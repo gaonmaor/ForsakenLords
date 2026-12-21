@@ -45,10 +45,14 @@ namespace ForsakenLords.Rendering
         public static Texture2D? HeroShadowstalkerBack { get; private set; }
         public static Texture2D? HeroArchmageBack { get; private set; }
 
-        // Action / Attack / Cast pose sprites
+        // Action / Windup / Attack / Carry / Cast pose sprites
+        public static Texture2D? UnitPeasantChopUp { get; private set; }
+        public static Texture2D? UnitPeasantMineUp { get; private set; }
+        public static Texture2D? UnitPeasantCarry { get; private set; }
         public static Texture2D? UnitPeasantAction { get; private set; }
         public static Texture2D? UnitPeasantMine { get; private set; }
         public static Texture2D? UnitPeasantBuild { get; private set; }
+        public static Texture2D? UnitFootmanWindup { get; private set; }
         public static Texture2D? UnitFootmanAttack { get; private set; }
         public static Texture2D? UnitArcherAttack { get; private set; }
         public static Texture2D? UnitAcolyteCast { get; private set; }
@@ -85,8 +89,40 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PropRuinedPillar { get; private set; }
         public static Texture2D? PropOreVein { get; private set; }
         public static Texture2D? PropRelicChest { get; private set; }
+        public static Texture2D? PropBridgeFord { get; private set; }
+        public static Texture2D? PropCampBanner { get; private set; }
+        public static Texture2D? PropFallenLog { get; private set; }
+        public static Texture2D? PropShrubBerry { get; private set; }
+
+        // Seamless Hand-Painted Terrain Tiles (512x512 opaque)
+        public static Texture2D? TileGrass { get; private set; }
+        public static Texture2D? TileDirt { get; private set; }
+        public static Texture2D? TileWater { get; private set; }
+        public static Texture2D? TileStone { get; private set; }
+
+        // Ornate Medieval 9-Slice UI Frames & Glossy HUD Icons
+        public static Texture2D? UiPanelStone { get; private set; }
+        public static Texture2D? UiBtnBevel { get; private set; }
+        public static Texture2D? IconTimber { get; private set; }
+        public static Texture2D? IconOre { get; private set; }
+        public static Texture2D? IconPop { get; private set; }
+        public static Texture2D? IconSun { get; private set; }
+        public static Texture2D? IconMoon { get; private set; }
+        public static Texture2D? IconWeatherRain { get; private set; }
+        public static Texture2D? IconCmdGuard { get; private set; }
+        public static Texture2D? IconCmdHold { get; private set; }
+        public static Texture2D? IconCmdHunt { get; private set; }
+        public static Texture2D? IconCmdAttack { get; private set; }
+        public static Texture2D? IconCmdCrown { get; private set; }
+        public static Texture2D? IconDutyBuild { get; private set; }
+        public static Texture2D? IconUpgWeapon { get; private set; }
+        public static Texture2D? IconUpgArmor { get; private set; }
+        public static Texture2D? IconRelicFang { get; private set; }
+        public static Texture2D? IconRelicCrown { get; private set; }
+        public static Texture2D? IconRelicFrost { get; private set; }
 
         public static Shader? FantasySpriteShader { get; private set; }
+        public static Shader? FantasyTerrainShader { get; private set; }
 
         public static void EnsureLoaded()
         {
@@ -124,9 +160,13 @@ namespace ForsakenLords.Rendering
             HeroShadowstalkerBack = LoadTex("res://Assets/Sprites/units/hero_shadowstalker_back.png");
             HeroArchmageBack = LoadTex("res://Assets/Sprites/units/hero_archmage_back.png");
 
+            UnitPeasantChopUp = LoadTex("res://Assets/Sprites/units/unit_peasant_chop_up.png");
+            UnitPeasantMineUp = LoadTex("res://Assets/Sprites/units/unit_peasant_mine_up.png");
+            UnitPeasantCarry = LoadTex("res://Assets/Sprites/units/unit_peasant_carry.png");
             UnitPeasantAction = LoadTex("res://Assets/Sprites/units/unit_peasant_action.png");
             UnitPeasantMine = LoadTex("res://Assets/Sprites/units/unit_peasant_mine.png");
             UnitPeasantBuild = LoadTex("res://Assets/Sprites/units/unit_peasant_build.png");
+            UnitFootmanWindup = LoadTex("res://Assets/Sprites/units/unit_footman_windup.png");
             UnitFootmanAttack = LoadTex("res://Assets/Sprites/units/unit_footman_attack.png");
             UnitArcherAttack = LoadTex("res://Assets/Sprites/units/unit_archer_attack.png");
             UnitAcolyteCast = LoadTex("res://Assets/Sprites/units/unit_acolyte_cast.png");
@@ -161,9 +201,41 @@ namespace ForsakenLords.Rendering
             PropRuinedPillar = LoadTex("res://Assets/Sprites/props/prop_ruined_pillar.png");
             PropOreVein = LoadTex("res://Assets/Sprites/props/prop_ore_vein.png");
             PropRelicChest = LoadTex("res://Assets/Sprites/props/prop_relic_chest.png");
+            PropBridgeFord = LoadTex("res://Assets/Sprites/props/prop_bridge_ford.png");
+            PropCampBanner = LoadTex("res://Assets/Sprites/props/prop_camp_banner.png");
+            PropFallenLog = LoadTex("res://Assets/Sprites/props/prop_fallen_log.png");
+            PropShrubBerry = LoadTex("res://Assets/Sprites/props/prop_shrub_berry.png");
+
+            TileGrass = LoadTex("res://Assets/Sprites/tiles/tile_grass.png");
+            TileDirt = LoadTex("res://Assets/Sprites/tiles/tile_dirt.png");
+            TileWater = LoadTex("res://Assets/Sprites/tiles/tile_water.png");
+            TileStone = LoadTex("res://Assets/Sprites/tiles/tile_stone.png");
+
+            UiPanelStone = LoadTex("res://Assets/Sprites/ui/ui_panel_stone.png");
+            UiBtnBevel = LoadTex("res://Assets/Sprites/ui/ui_btn_bevel.png");
+            IconTimber = LoadTex("res://Assets/Sprites/ui/icon_timber.png");
+            IconOre = LoadTex("res://Assets/Sprites/ui/icon_ore.png");
+            IconPop = LoadTex("res://Assets/Sprites/ui/icon_pop.png");
+            IconSun = LoadTex("res://Assets/Sprites/ui/icon_sun.png");
+            IconMoon = LoadTex("res://Assets/Sprites/ui/icon_moon.png");
+            IconWeatherRain = LoadTex("res://Assets/Sprites/ui/icon_weather_rain.png");
+            IconCmdGuard = LoadTex("res://Assets/Sprites/ui/icon_cmd_guard.png");
+            IconCmdHold = LoadTex("res://Assets/Sprites/ui/icon_cmd_hold.png");
+            IconCmdHunt = LoadTex("res://Assets/Sprites/ui/icon_cmd_hunt.png");
+            IconCmdAttack = LoadTex("res://Assets/Sprites/ui/icon_cmd_attack.png");
+            IconCmdCrown = LoadTex("res://Assets/Sprites/ui/icon_cmd_crown.png");
+            IconDutyBuild = LoadTex("res://Assets/Sprites/ui/icon_duty_build.png");
+            IconUpgWeapon = LoadTex("res://Assets/Sprites/ui/icon_upg_weapon.png");
+            IconUpgArmor = LoadTex("res://Assets/Sprites/ui/icon_upg_armor.png");
+            IconRelicFang = LoadTex("res://Assets/Sprites/ui/icon_relic_fang.png");
+            IconRelicCrown = LoadTex("res://Assets/Sprites/ui/icon_relic_crown.png");
+            IconRelicFrost = LoadTex("res://Assets/Sprites/ui/icon_relic_frost.png");
 
             FantasySpriteShader = ResourceLoader.Exists("res://Shaders/fantasy_sprite.gdshader")
                 ? GD.Load<Shader>("res://Shaders/fantasy_sprite.gdshader")
+                : null;
+            FantasyTerrainShader = ResourceLoader.Exists("res://Shaders/fantasy_terrain.gdshader")
+                ? GD.Load<Shader>("res://Shaders/fantasy_terrain.gdshader")
                 : null;
         }
 
@@ -196,11 +268,44 @@ namespace ForsakenLords.Rendering
             _ => UnitCommander ?? UnitLieutenant
         };
 
-        public static Texture2D? ForUnitDirectional(UnitEntity u, bool facingNorth, bool inActionPose, TileKind? gatherTileKind = null)
+        public static Texture2D? ForRelic(RelicKind kind)
+        {
+            EnsureLoaded();
+            return kind switch
+            {
+                RelicKind.VampiricFang or RelicKind.ChaliceOfRenewal => IconRelicFang,
+                RelicKind.CrownOfValor or RelicKind.BannerOfHaste => IconRelicCrown,
+                RelicKind.FrostbiteOrb or RelicKind.AegisShard => IconRelicFrost,
+                _ => IconRelicCrown
+            };
+        }
+
+        public static Texture2D? ForUnitDirectional(UnitEntity u, bool facingNorth, bool inActionPose, TileKind? gatherTileKind = null, bool inWindupPose = false, bool isCarrying = false)
         {
             EnsureLoaded();
             if (u.IsHero && u.Faction == FactionId.Enemy && HeroDreadlord != null)
                 return HeroDreadlord;
+
+            // Peasant carrying timber/ore shoulder pack
+            if (u.Type == UnitType.Peasant && isCarrying && !facingNorth && UnitPeasantCarry != null)
+                return UnitPeasantCarry;
+
+            // Dramatic overhead windup keyframes (raise axe / pickaxe / sword before strike!)
+            if (inWindupPose && !facingNorth)
+            {
+                if (u.Type == UnitType.Peasant)
+                {
+                    Texture2D? wu = u.State == UnitState.Building
+                        ? (UnitPeasantChopUp ?? UnitPeasantBuild)
+                        : (gatherTileKind == TileKind.OreVein ? (UnitPeasantMineUp ?? UnitPeasantMine) : (UnitPeasantChopUp ?? UnitPeasantAction));
+                    if (wu != null) return wu;
+                }
+                else if (u.Type == UnitType.Footman && !u.IsHero && !u.IsLieutenant && UnitFootmanWindup != null)
+                {
+                    return UnitFootmanWindup;
+                }
+            }
+
             if (inActionPose && !facingNorth)
             {
                 Texture2D? act;

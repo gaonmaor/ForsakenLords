@@ -58,7 +58,13 @@
 - **Dynamic Weather & Atmosphere:** `CLEAR`/`MIST`/`RAIN`/`STORM` cycles, wind-gust shader coupling, cloud shadows, water currents, sunlit motes, Night fireflies, mist ribbons, slanted rain + puddle ripples, and Storm lightning flashes.
 - **Animations, Craft & Judge Pass 5 (`91.8 / 100`):** Falling-tree stumps, ballistic arrow arcs, synchronized stride dust, bold diagonal scaffold cross-braces + night lanterns, fog-free Title diorama, top-center Event Toast lane, Rival AI Hovel-spam fix (`10`-structure fortress), and `17/17` CoreTests.
 
-### Milestone 7+ — Ambient Weather Audio, Asymmetric Factions & Campaign (Planned)
+### Milestone 7 — Artisanal Fantasy HUD, Hand-Painted Tiles & Multi-Frame Animations (`v0.7.0` — Done)
+- **97/97 Hand-Painted Nano Banana Assets (`+31` new):** 4 seamless 512×512 terrain tiles (`tile_grass`, `tile_dirt`, `tile_water`, `tile_stone`), 4 multi-frame unit keyframes (`unit_peasant_chop_up`, `unit_peasant_mine_up`, `unit_peasant_carry`, `unit_footman_windup`), 4 environment props (`prop_bridge_ford`, `prop_camp_banner`, `prop_fallen_log`, `prop_shrub_berry`), 2 ornate 9-slice UI frames (`ui_panel_stone`, `ui_btn_bevel`), and 17 glossy 128×128 HUD icons.
+- **GPU Splatmap Terrain Shader (`Shaders/fantasy_terrain.gdshader`):** `64×44` RGBA8 splatmap with single-pixel incremental updates, dual-scale sampling, animated river currents & wet shoreline foam, biome tint, and forest vignette.
+- **Ornate 9-Slice HUD & Relic Sockets (`Scripts/UI/RtsHud.cs`):** Carved stone/gold panels (`AxisStretchMode.Stretch`, zero seams), beveled buttons with centered icon+label layouts, top-bar resource/weather wells, framed minimap bezel, Relic icon sockets, golden corner L-brackets, and 3-tile fallen-log spacing.
+- **Judge Pass 7 Verified:** **`95.1 / 100`** (`63.5 → 79.0 → 87.4 → 91.8 → 93.0 → 95.1`), **`Avg 16.33 ms` (`61.2 FPS`)**, **`P99: 19.06 ms`**, `17/17` CoreTests.
+
+### Milestone 8+ — Ambient Weather Audio, Asymmetric Factions & Campaign (Planned)
 - Soft ambient wind/rain/thunder audio loops synced to active weather.
 - Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
 - Additional playable factions with unique evolution trees and conquest campaign maps.

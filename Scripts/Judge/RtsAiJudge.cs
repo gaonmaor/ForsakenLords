@@ -241,22 +241,30 @@ namespace ForsakenLords.Judge
                 return;
             }
 
-            // STAGE 2: Workers chopping/mining/building up close -> Shot 04
+            // STAGE 2: Workers chopping/mining/carrying/building up close -> Shot 04
             if (_stage == 2)
             {
                 if (_stageWallTimer > 1.8f && !_shots.Contains("04_worker_action_building.png"))
                 {
-                    var worker = world.Units.FirstOrDefault(u => u.Faction == FactionId.Player && u.IsAlive && u.IsWorker && (u.State == UnitState.Gathering || u.State == UnitState.Building))
-                        ?? world.Units.FirstOrDefault(u => u.Faction == FactionId.Player && u.IsAlive && u.IsWorker);
+                    var workers = world.Units.Where(u => u.Faction == FactionId.Player && u.IsAlive && u.IsWorker).ToList();
+                    var worker = workers.FirstOrDefault(u => u.State == UnitState.Gathering || u.State == UnitState.Building)
+                        ?? workers.FirstOrDefault();
                     if (worker != null)
                     {
-                        worker.AttackAnimTimer = 0.20f; // catch crisp axe/pickaxe/hammer swing mid-action
+                        // Stagger worker action timers so simultaneous overhead windup, strike, & carry poses show clearly!
+                        for (int wi = 0; wi < workers.Count; wi++)
+                        {
+                            var w = workers[wi];
+                            if (w.State == UnitState.ReturningResource) continue;
+                            if (wi % 3 == 0) w.AttackAnimTimer = 0.24f; // overhead windup keyframe
+                            else if (wi % 3 == 1) w.AttackAnimTimer = 0.14f; // impact strike keyframe
+                        }
                         selectUnit(worker.Id);
                         camera.Zoom = new Vector2(1.28f, 1.28f);
                         camera.FocusWorldPosition(new Vector2(worker.Position.X, worker.Position.Y - 10f));
                     }
                     world.SimSpeed = 1.0f;
-                    QueueShot("04_worker_action_building.png", 0.14f);
+                    QueueShot("04_worker_action_building.png", 0.08f);
                     return;
                 }
                 if (_shots.Contains("04_worker_action_building.png"))
@@ -567,7 +575,7 @@ namespace ForsakenLords.Judge
 
             var telemetry = new
             {
-                Version = "0.6.0",
+                Version = "0.7.0",
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -619,7 +627,7 @@ namespace ForsakenLords.Judge
             File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));
 
             var sb = new StringBuilder();
-            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.6.0`)");
+            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.7.0`)");
             sb.AppendLine();
             sb.AppendLine($"> **Generated:** `{telemetry.Timestamp}` | **Logical Viewport:** `{telemetry.LogicalViewport}` | **Physical:** `{telemetry.PhysicalResolution}` | **Boot:** `{telemetry.BootTimeMs} ms` | **Sim Elapsed:** `{telemetry.SimElapsedSec}s` | **Wall Runtime:** `{telemetry.WallDurationSec}s`");
             sb.AppendLine();

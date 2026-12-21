@@ -1,17 +1,38 @@
-# Forsaken Lords — Autonomous RTS Judge Report (`v0.6.0`)
+# Forsaken Lords — Autonomous RTS Judge Report (`v0.7.0` — Pass 7 Verified)
 
-> **Generated:** `2026-12-21 20:38:12` | **Logical Viewport:** `1280x720` | **Physical:** `2560x1440` | **Boot:** `0.7 ms` | **Sim Elapsed:** `92.4s` | **Wall Runtime:** `14.8s`
+> **Generated:** `2026-12-21 21:39:31` | **Logical Viewport:** `1280x720` | **Physical:** `2560x1440` | **Boot:** `0.8 ms` | **Sim Elapsed:** `92.3s` | **Wall Runtime:** `14.7s`
+
+## Real-Player Judge Score Progression (`rts-player-judge`)
+
+| Pass | Version | Overall | Avg Frame | P99 Frame | Key Highlights |
+| :---: | :---: | :---: | :---: | :---: | :--- |
+| Pass 1 | `v0.4.0` | `63.5 / 100` | — | — | Baseline critique; caught BUILD clipping, checkerboard grass, small buttons |
+| Pass 2 | `v0.4.0` | `79.0 / 100` | — | `126.38 ms` | Fixed BUILD icons, continuous meadow terrain, diorama Title, 44px touch floor |
+| Pass 4 | `v0.5.0` | `87.4 / 100` | — | `41.04 ms` | Rival AI Lord (`Dreadlord Kael`), sliders, Relic sockets, quick duties, `HOW TO PLAY` |
+| Pass 5 | `v0.6.0` | `91.8 / 100` | `17.43 ms` | `24.44 ms` | Biome terrain, incremental patching, dynamic weather, stumps, fog-free Title |
+| Pass 6 | `v0.7.0` | `93.0 / 100` | `16.29 ms` | `20.13 ms` | GPU splatmap tiles, 17 glossy icons, 9-slice HUD; caught `TileFit` crossbars & Flow icons |
+| **Pass 7** | **`v0.7.0`** | **`95.1 / 100`** | **`16.33 ms` (`61.2 FPS`)** | **`19.06 ms`** | **Zero panel seams (`Stretch`), ALL centered button icons restored, gold L-brackets, spaced logs!** |
+
+### Pass 7 Category Breakdown (`/10`)
+- First Impression & Title Screen: **`9.6 / 10`** *(+0.3 vs P6)*
+- Unit Action Animations & Combat Juice: **`9.3 / 10`**
+- Building Art, Scale & Living World: **`9.6 / 10`** *(+0.2 vs P6)*
+- Touch HUD, Readability & Layout: **`9.6 / 10`** *(+0.9 vs P6)*
+- Visual Hierarchy & Silhouette Clarity (Day/Night): **`9.4 / 10`** *(+0.2 vs P6)*
+- RTS Depth & Progression Telemetry: **`9.6 / 10`**
+- Performance & Frame Pacing: **`9.8 / 10`** *(+0.1 vs P6 — all-time best `19.06 ms` P99!)*
+- Orchestral Audio Coverage: **`9.2 / 10`**
 
 ## Live Telemetry Summary
 
 | Metric | Value |
 | :--- | :--- |
-| Frame Pacing | Avg `17.43 ms` (`57.4 FPS`), P95 `17.85 ms`, P99 `24.44 ms` |
+| Frame Pacing | Avg `16.33 ms` (`61.2 FPS`), P95 `17.98 ms`, P99 `19.06 ms` |
 | HUD Audit | `29` buttons, Min Height `44 px`, Overlap `False`, Build Icons Valid `True` |
-| Economy & Base | Peak `1518 T / 1138 O`, `10` placed, Max Pop `23`, Enemy Bldgs `10`, Enemy Hero `True` |
-| Living World & Weather | Decor Props `356`, Stumps `4`, Weather Particles `43123` |
-| Combat & Heroes | Kills `22`, Losses `3`, Max Hero `Lv.7`, Skills `2`, Ults `3` |
-| Action Animations | Action Pose Frames `5613`, Slash Arcs `436`, Heal Beams `81`, Tree Shakes `127`, Corpses `25` |
+| Economy & Base | Peak `1506 T / 1140 O`, `10` placed, Max Pop `22`, Enemy Bldgs `10`, Enemy Hero `True` |
+| Living World & Weather | Decor Props `389`, Stumps `4`, Weather Particles `37932` |
+| Combat & Heroes | Kills `20`, Losses `3`, Max Hero `Lv.7`, Skills `2`, Ults `3` |
+| Action Animations | Action Pose Frames `5426`, Slash Arcs `364`, Heal Beams `72`, Tree Shakes `125`, Corpses `23` |
 | Orchestral Audio | Loaded `4` Music / `34` SFX; Played `3` Themes / `23` SFX |
 
 ## Captured Screenshots (`judge_output/shots/`)
@@ -25,21 +46,3 @@
 - `08_pause_and_train_menu.png`
 - `09_rival_ai_lord_base.png`
 - `10_how_to_play_modal.png`
-
----
-
-## Real-Player Judgment Agent Audit Trail (`rts-player-judge`)
-
-| Pillar | Pass 1 | Pass 2 | Pass 4 | Pass 5 (`v0.6.0`) | Δ vs Pass 4 | Notes |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| 1. First Impression & Title Screen | 42 | 74 | 84 | **93** | **+9** | Full-width fog-free living diorama with oaks, pines, boulders & glowing rune pillars, zero HP-bar bleed, crisp `HOW TO PLAY`. |
-| 2. Unit Action Animations & Combat Juice | 64 | 82 | 87 | **90** | **+3** | 5,613 action frames, 436 slashes, 78 building pulses, falling-tree stumps, rain puddle splashes, storm Starfall & framed event toasts. |
-| 3. Building Art, Scale & Living World | 52 | 72 | 82 | **89** | **+7** | 62/62 game sprites (`66/66` incl. UI), 4 weather states, biome terrain palettes, shoreline transitions, glowing site lanterns & 10-bldg AI fortress. |
-| 4. Touch HUD, Readability & Layout | 40 | 76 | 90 | **92** | **+2** | Crisp `HOW TO COMMAND` (`10`), spaced `T`/`O` fixing `+280`→`+28 O`, `44 px` floor, weather indicator, Relic sockets & quick duties. |
-| 5. Visual Hierarchy & Silhouette Clarity | 58 | 78 | 85 | **91** | **+6** | Bold outer crimson base ring on casting Enemy Acolytes (`05`–`06`), `NIGHT • STORM` / `MIST` atmosphere, squad labels layered above ground decor. |
-| 6. RTS Depth & Progression Telemetry | 76 | 88 | 92 | **95** | **+3** | Visually confirmed 10-structure Rival AI fortress (`09`), `EnemyHeroActive: true`, `StumpsCreated: 4`, `DecorPropsPlaced: 356`, `WeatherParticlesRendered: 43123`. |
-| 7. Performance & Frame Pacing | 94 | 78 | 88 | **93** | **+5** | Incremental terrain patching cut **`P99` by 80.7% (`126.38 → 41.04 → 24.44 ms`)**, `P95: 17.85 ms`, `Avg: 17.43 ms` (`57.4 FPS`). |
-| 8. Orchestral Audio Coverage | 82 | 84 | 91 | **91** | **0** | Persistent 0–100% sliders (`85%`/`90%`), 4 themes & 34 SFX loaded, 23 SFX & 3 themes triggered live. |
-| **Overall Average** | **63.5** | **79.0** | **87.4** | **91.8** | **+4.4** | **`+28.3 pts` vs Pass 1 — Zero P0/P1 regressions!** |
-
-> **Final Pre-Release Polish Applied (from Pass 5 eagle-eye notes):** Clustered & softened grass/wildflower tufts around natural feature edges, moved squad zone labels above ground props, thickened diagonal scaffold cross-braces & lumber stacks, fixed last 2 unspaced `(50 O)` / `(90 T • 60 O)` strings, and cleaned `ENEMY HERO:` toast wording.

@@ -1,0 +1,100 @@
+shader_type canvas_item;
+
+// Forsaken Lords v0.7.0 GPU Hand-Painted Terrain Splatmap Shader (GLES3 / gl_compatibility & WebGL2 safe)
+// Blends 4 seamless hand-painted Nano Banana tile textures (grass, dirt, animated water, stone)
+// driven by a tiny 64x44 RGBA8 splatmap (R=Dirt, G=Water, B=Stone, A=ForestFloor) for razor-sharp
+// 2560x1440 detail, flowing river caustics, wet shoreline sand, foam lines, and <0.05 ms tile updates.
+
+uniform sampler2D u_splat_tex : filter_linear, repeat_disable;
+uniform sampler2D u_grass_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D u_dirt_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D u_water_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D u_stone_tex : filter_linear_mipmap, repeat_enable;
+uniform vec2 u_map_tiles = vec2(64.0, 44.0);
+uniform vec3 u_biome_tint = vec3(1.0, 1.0, 1.0);
+uniform float u_time = 0.0;
+
+float fl_hash2(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.5);
+    return fract(p.x * p.y);
+}
+
+float fl_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = fl_hash2(i);
+    float b = fl_hash2(i + vec2(1.0, 0.0));
+    float c = fl_hash2(i + vec2(0.0, 1.0));
+    float d = fl_hash2(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+void fragment() {
+    vec2 wt = UV * u_map_tiles;
+    vec4 splat = texture(u_splat_tex, UV);
+    float dirt_w = splat.r;
+    float water_w = splat.g;
+    float stone_w = splat.b;
+    float forest_w = splat.a;
+
+    // Dual-scale sampling eliminates visible tiling repetition across wide camera zooms
+    vec2 uv_a = wt * 0.27;
+    vec2 uv_b = wt * 0.11 + vec2(3.7, 1.9);
+
+    vec3 grass = mix(texture(u_grass_tex, uv_a).rgb, texture(u_grass_tex, uv_b).rgb, 0.26);
+    vec3 dirt = mix(texture(u_dirt_tex, uv_a * 1.15).rgb, texture(u_dirt_tex, uv_b * 1.1).rgb, 0.24);
+    vec3 stone = mix(texture(u_stone_tex, uv_a * 1.08).rgb, texture(u_stone_tex, uv_b).rgb, 0.25);
+
+    // Animated dual-counterflow river water texture
+    vec2 w_uv1 = wt * 0.26 + vec2(u_time * 0.075, u_time * 0.032);
+    vec2 w_uv2 = wt * 0.19 - vec2(u_time * 0.048, -u_time * 0.055);
+    vec3 water = mix(texture(u_water_tex, w_uv1).rgb, texture(u_water_tex, w_uv2).rgb, 0.44);
+
+    // Subtle organic noise modulation along biome blend seams so edges feel hand-painted
+    float seam_n = (fl_noise(wt * 1.65) - 0.5) * 0.18 + (fl_noise(wt * 3.8 + vec2(9.2, 4.1)) - 0.5) * 0.08;
+    float d_m = smoothstep(0.18, 0.62, dirt_w + seam_n);
+    float s_m = smoothstep(0.20, 0.58, stone_w + seam_n * 0.8);
+    float f_m = smoothstep(0.14, 0.64, forest_w + seam_n * 0.6);
+    float w_m = smoothstep(0.24, 0.56, water_w + seam_n * 0.35);
+
+    // Rich meadow macro dappling (sunlit vs mossy glades)
+    float macro = fl_noise(wt * 0.20) * 0.14 + fl_noise(wt * 0.58 + vec2(12.3, 5.7)) * 0.07 - 0.105;
+    vec3 base_grass = grass * (0.94 + macro * 1.25);
+    // Darkened cool mossy earth beneath forest canopies
+    vec3 col = mix(base_grass, base_grass * vec3(0.56, 0.72, 0.56), f_m * 0.88);
+    // Worn cobblestone/earth roads & clearings
+    col = mix(col, dirt * (0.96 + macro * 0.6), d_m);
+    // Highland basalt cliffs/ridges
+    col = mix(col, stone * (0.95 + macro * 0.5), s_m);
+
+    // Wet shoreline sand darkening & animated river foam crest
+    float shore_band = smoothstep(0.05, 0.28, water_w) * (1.0 - smoothstep(0.32, 0.62, water_w));
+    col = mix(col, col * vec3(0.76, 0.74, 0.64), shore_band * 0.78);
+
+    // Shallow turquoise edge tint vs deeper cobalt center water
+    float deep_w = smoothstep(0.58, 0.96, water_w);
+    vec3 water_col = mix(water * vec3(0.86, 1.12, 1.10), water * vec3(0.62, 0.76, 0.98), deep_w);
+    col = mix(col, water_col, w_m);
+
+    float foam_wave = 0.5 + 0.5 * sin(u_time * 2.8 + wt.x * 2.6 + wt.y * 2.1 + fl_noise(wt * 2.4) * 5.0);
+    float foam = smoothstep(0.24, 0.42, water_w) * (1.0 - smoothstep(0.44, 0.62, water_w)) * smoothstep(0.45, 0.88, foam_wave);
+    col = mix(col, vec3(0.78, 0.94, 1.0), foam * 0.42);
+
+    // Biome tint for TwinFords / ShatteredHighland / CrownBasin
+    col *= u_biome_tint;
+
+    // Slight darkening so bright sprites/projectiles/UI pop effortlessly
+    col *= 0.82;
+
+    // Smooth outer 2.6-tile deep-forest vignette edge (never a hard void border)
+    float edge_d = min(min(wt.x, u_map_tiles.x - wt.x), min(wt.y, u_map_tiles.y - wt.y));
+    if (edge_d < 2.6) {
+        float ef = clamp(edge_d / 2.6, 0.0, 1.0);
+        float vig = 0.30 + 0.70 * (ef * ef * (3.0 - 2.0 * ef));
+        col = mix(vec3(0.028, 0.055, 0.036), col, vig);
+    }
+
+    COLOR = vec4(clamp(col, 0.0, 1.0), 1.0);
+}

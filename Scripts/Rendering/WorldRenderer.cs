@@ -137,6 +137,10 @@ namespace ForsakenLords.Rendering
         private SimulationWorld? _world;
         private Image? _terrainImage;
         private ImageTexture? _terrainTex;
+        private Image? _splatImage;
+        private ImageTexture? _splatTex;
+        private Sprite2D? _terrainSprite;
+        private ShaderMaterial? _terrainMat;
         private Image? _fogImage;
         private ImageTexture? _fogTex;
         private Sprite2D? _fogSprite;
@@ -828,6 +832,8 @@ namespace ForsakenLords.Rendering
                 _sharedGrassMat.SetShaderParameter("u_time", _animTime);
                 _sharedGrassMat.SetShaderParameter("u_wind_gust", _currentWindGust * 1.15f);
             }
+            if (_terrainMat != null)
+                _terrainMat.SetShaderParameter("u_time", _animTime);
 
             if (_world != null)
             {
@@ -1180,12 +1186,12 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // Neutral Relic Camp landmarks: ancient weathered rune pillars flanking each shrine clearing
-            if (pillarTex != null)
+            // Neutral Relic Camp landmarks: ancient weathered rune pillars & campfire war-banner
+            for (int c = 0; c < map.NeutralCampTiles.Count; c++)
             {
-                for (int c = 0; c < map.NeutralCampTiles.Count; c++)
+                var ct = map.NeutralCampTiles[c];
+                if (pillarTex != null)
                 {
-                    var ct = map.NeutralCampTiles[c];
                     for (int s = 0; s < 2; s++)
                     {
                         float ox = s == 0 ? -94f : 92f;
@@ -1205,6 +1211,106 @@ namespace ForsakenLords.Rendering
                         DecorPropsPlaced++;
                     }
                 }
+                if (SpriteVault.PropCampBanner != null)
+                {
+                    Vector2 bp = new((ct.X + 1.15f) * ts, (ct.Y - 0.15f) * ts);
+                    var sp = new Sprite2D
+                    {
+                        Texture = SpriteVault.PropCampBanner,
+                        Position = bp,
+                        Offset = new Vector2(0, -SpriteVault.PropCampBanner.GetHeight() * 0.24f),
+                        Scale = Vector2.One * (62f / Math.Max(1, SpriteVault.PropCampBanner.GetWidth())),
+                        TextureFilter = TextureFilterEnum.Linear
+                    };
+                    _spriteLayer.AddChild(sp);
+                    _decorSprites.Add(sp);
+                    DecorPropsPlaced++;
+                }
+            }
+
+            // Wooden plank river ford walkways at key river crossings
+            if (SpriteVault.PropBridgeFord != null)
+            {
+                for (int ty = 2; ty < map.Height - 2; ty++)
+                    for (int tx = 2; tx < map.Width - 2; tx++)
+                    {
+                        if (map.GetTile(tx, ty) != TileKind.Dirt) continue;
+                        bool waterNS = map.GetTile(tx, ty - 2) == TileKind.Water || map.GetTile(tx, ty + 2) == TileKind.Water;
+                        bool waterEW = map.GetTile(tx - 2, ty) == TileKind.Water || map.GetTile(tx + 2, ty) == TileKind.Water;
+                        if ((waterNS || waterEW) && ((tx + ty) % 3 == 0))
+                        {
+                            Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts);
+                            var sp = new Sprite2D
+                            {
+                                Texture = SpriteVault.PropBridgeFord,
+                                Position = bp,
+                                Scale = Vector2.One * (56f / Math.Max(1, SpriteVault.PropBridgeFord.GetWidth())),
+                                TextureFilter = TextureFilterEnum.Linear,
+                                Modulate = new Color(0.92f, 0.90f, 0.86f, 0.88f),
+                                ZIndex = -2
+                            };
+                            _spriteLayer.AddChild(sp);
+                            _decorSprites.Add(sp);
+                            DecorPropsPlaced++;
+                        }
+                    }
+            }
+
+            // Forest perimeter fallen mossy logs & woodland berry bramble shrubs
+            if (SpriteVault.PropFallenLog != null || SpriteVault.PropShrubBerry != null)
+            {
+                var placedLogs = new List<Int2>();
+                for (int ty = 2; ty < map.Height - 2; ty++)
+                    for (int tx = 2; tx < map.Width - 2; tx++)
+                    {
+                        if (map.GetTile(tx, ty) != TileKind.Grass || map.BuildingOccupancy[map.Index(tx, ty)] >= 0) continue;
+                        bool adjForest = map.GetTile(tx - 1, ty) == TileKind.Forest || map.GetTile(tx + 1, ty) == TileKind.Forest
+                            || map.GetTile(tx, ty - 1) == TileKind.Forest || map.GetTile(tx, ty + 1) == TileKind.Forest;
+                        if (!adjForest) continue;
+                        int hh = Hash2(tx + 19, ty + 37);
+                        if ((hh % 100) < 9 && SpriteVault.PropFallenLog != null)
+                        {
+                            bool tooClose = false;
+                            for (int li = 0; li < placedLogs.Count; li++)
+                            {
+                                if (Math.Abs(placedLogs[li].X - tx) < 3 && Math.Abs(placedLogs[li].Y - ty) < 3)
+                                { tooClose = true; break; }
+                            }
+                            if (tooClose) continue;
+                            placedLogs.Add(new Int2(tx, ty));
+                            Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts + 4f);
+                            var sp = new Sprite2D
+                            {
+                                Texture = SpriteVault.PropFallenLog,
+                                Position = bp,
+                                Scale = Vector2.One * (46f / Math.Max(1, SpriteVault.PropFallenLog.GetWidth())),
+                                FlipH = (hh & 1) != 0,
+                                TextureFilter = TextureFilterEnum.Linear,
+                                ZIndex = -1
+                            };
+                            _spriteLayer.AddChild(sp);
+                            _decorSprites.Add(sp);
+                            DecorPropsPlaced++;
+                        }
+                        else if ((hh % 100) >= 9 && (hh % 100) < 20 && SpriteVault.PropShrubBerry != null)
+                        {
+                            Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts + 2f);
+                            var sp = new Sprite2D
+                            {
+                                Texture = SpriteVault.PropShrubBerry,
+                                Position = bp,
+                                Offset = new Vector2(0, -SpriteVault.PropShrubBerry.GetHeight() * 0.14f),
+                                Scale = Vector2.One * (40f / Math.Max(1, SpriteVault.PropShrubBerry.GetWidth())),
+                                FlipH = (hh & 2) != 0,
+                                Material = _sharedGrassMat,
+                                TextureFilter = TextureFilterEnum.Linear,
+                                ZIndex = -1
+                            };
+                            _spriteLayer.AddChild(sp);
+                            _decorSprites.Add(sp);
+                            DecorPropsPlaced++;
+                        }
+                    }
             }
         }
 
@@ -1323,14 +1429,32 @@ namespace ForsakenLords.Rendering
                 float dirX = MathF.Cos(u.FacingAngle);
                 float dirY = MathF.Sin(u.FacingAngle);
                 bool facingNorth = dirY < -0.32f;
-                bool inAction = u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f || u.State == UnitState.Gathering || u.State == UnitState.Building;
+                bool isCarrying = u.Type == UnitType.Peasant && u.State == UnitState.ReturningResource && u.CarriedAmount > 0;
+                bool inWindup = false;
+                bool inAction = false;
                 TileKind? gatherKind = null;
                 if (u.Type == UnitType.Peasant && u.State == UnitState.Gathering && u.TargetTile.HasValue)
                     gatherKind = _world.Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y);
 
-                Texture2D? tex = SpriteVault.ForUnitDirectional(u, facingNorth, inAction, gatherKind);
+                if (u.Type == UnitType.Peasant && (u.State == UnitState.Gathering || u.State == UnitState.Building))
+                {
+                    if (u.AttackAnimTimer > 0.04f) inAction = true;
+                    else inWindup = true; // Overhead raised axe / pickaxe anticipation between swings!
+                }
+                else if (u.AttackAnimTimer > 0.04f)
+                {
+                    float normA = Math.Clamp(u.AttackAnimTimer / 0.28f, 0f, 1f);
+                    if (normA > 0.62f) inWindup = true;
+                    else inAction = true;
+                }
+                else if (u.CastAnimTimer > 0.04f)
+                {
+                    inAction = true;
+                }
+
+                Texture2D? tex = SpriteVault.ForUnitDirectional(u, facingNorth, inAction, gatherKind, inWindup, isCarrying);
                 if (tex == null) continue;
-                if (inAction) ActionPoseFramesRendered++;
+                if (inAction || inWindup) ActionPoseFramesRendered++;
 
                 if (!_unitSprites.TryGetValue(u.Id, out var sp))
                 {
@@ -1426,9 +1550,20 @@ namespace ForsakenLords.Rendering
                     }
                     else if (u.State == UnitState.Gathering || u.State == UnitState.Building)
                     {
-                        float sw = MathF.Sin(_animTime * 9.5f + u.Id);
-                        actionSwing = sw * 0.72f * (sp.FlipH ? -1f : 1f);
-                        tilt += (sp.FlipH ? -1f : 1f) * sw * 0.16f;
+                        // Coiled overhead anticipation crouch before axe/pickaxe/hammer slam
+                        float sw = MathF.Sin((_animTime * 4.5f + u.Id) % MathF.PI);
+                        hop += sw * 2.2f;
+                        actionSwing = -0.58f * sw * (sp.FlipH ? -1f : 1f);
+                        tilt -= (sp.FlipH ? -1f : 1f) * (0.14f + sw * 0.08f);
+                        actScaleX = 1f - sw * 0.05f;
+                        actScaleY = 1f + sw * 0.07f;
+                    }
+                    else if (isCarrying && moving)
+                    {
+                        // Weighted trudging carry bob
+                        hop *= 0.72f;
+                        actScaleX = 1.05f;
+                        actScaleY = 0.95f;
                     }
                 }
 
@@ -1664,6 +1799,50 @@ namespace ForsakenLords.Rendering
             var map = _world.Map;
             map.TerrainDirty = false;
 
+            // 1. Primary path: crisp GPU hand-painted splatmap terrain shader (512x512 seamless tiles!)
+            if (SpriteVault.FantasyTerrainShader != null && SpriteVault.TileGrass != null
+                && SpriteVault.TileDirt != null && SpriteVault.TileWater != null && SpriteVault.TileStone != null)
+            {
+                _splatImage = Image.CreateEmpty(map.Width, map.Height, false, Image.Format.Rgba8);
+                for (int ty = 0; ty < map.Height; ty++)
+                    for (int tx = 0; tx < map.Width; tx++)
+                        _splatImage.SetPixel(tx, ty, EncodeSplatPixel(map, tx, ty));
+
+                _splatTex = ImageTexture.CreateFromImage(_splatImage);
+                if (_terrainSprite == null)
+                {
+                    _terrainSprite = new Sprite2D
+                    {
+                        Name = "GpuFantasyTerrain",
+                        Centered = false,
+                        ZIndex = -5,
+                        TextureFilter = TextureFilterEnum.LinearWithMipmaps
+                    };
+                    AddChild(_terrainSprite);
+                }
+                _terrainMat = new ShaderMaterial { Shader = SpriteVault.FantasyTerrainShader };
+                _terrainMat.SetShaderParameter("u_splat_tex", _splatTex);
+                _terrainMat.SetShaderParameter("u_grass_tex", SpriteVault.TileGrass);
+                _terrainMat.SetShaderParameter("u_dirt_tex", SpriteVault.TileDirt);
+                _terrainMat.SetShaderParameter("u_water_tex", SpriteVault.TileWater);
+                _terrainMat.SetShaderParameter("u_stone_tex", SpriteVault.TileStone);
+                _terrainMat.SetShaderParameter("u_map_tiles", new Vector2(map.Width, map.Height));
+                Vector3 biomeTint = map.Preset switch
+                {
+                    MapPreset.ShatteredHighland => new Vector3(0.95f, 0.92f, 0.88f),
+                    MapPreset.CrownBasin => new Vector3(0.94f, 1.04f, 1.00f),
+                    _ => new Vector3(1.02f, 1.02f, 0.96f)
+                };
+                _terrainMat.SetShaderParameter("u_biome_tint", biomeTint);
+                _terrainSprite.Texture = SpriteVault.TileGrass;
+                _terrainSprite.Scale = new Vector2(map.WorldWidth / SpriteVault.TileGrass.GetWidth(), map.WorldHeight / SpriteVault.TileGrass.GetHeight());
+                _terrainSprite.Material = _terrainMat;
+                _terrainSprite.Visible = true;
+                return;
+            }
+
+            // 2. Fallback CPU bilinear terrain if shader/tiles unavailable
+            if (_terrainSprite != null) _terrainSprite.Visible = false;
             const int pxPerTile = 8;
             int iw = map.Width * pxPerTile;
             int ih = map.Height * pxPerTile;
@@ -1686,40 +1865,67 @@ namespace ForsakenLords.Rendering
             _terrainTex = ImageTexture.CreateFromImage(_terrainImage);
         }
 
+        private static Color EncodeSplatPixel(WorldMap map, int tx, int ty)
+        {
+            TileKind k = map.GetTile(tx, ty);
+            float r = k == TileKind.Dirt ? 1f : 0f;
+            float g = k == TileKind.Water ? 1f : 0f;
+            float b = k == TileKind.Stone ? 1f : 0f;
+            float a = k == TileKind.Forest ? 1f : 0f;
+            // Subtle worn courtyard apron around Player & Enemy Keeps
+            float dp = MathF.Sqrt((tx - (map.PlayerKeepTile.X + 1)) * (tx - (map.PlayerKeepTile.X + 1)) + (ty - (map.PlayerKeepTile.Y + 1)) * (ty - (map.PlayerKeepTile.Y + 1)));
+            float de = MathF.Sqrt((tx - (map.EnemyKeepTile.X + 1)) * (tx - (map.EnemyKeepTile.X + 1)) + (ty - (map.EnemyKeepTile.Y + 1)) * (ty - (map.EnemyKeepTile.Y + 1)));
+            if (dp < 3.2f || de < 3.2f)
+                r = Math.Max(r, Math.Clamp(1f - MathF.Min(dp, de) / 3.2f, 0f, 1f) * 0.72f);
+            return new Color(r, g, b, a);
+        }
+
         private void ApplyIncrementalTerrainChanges()
         {
-            if (_world == null || _terrainImage == null || _terrainTex == null) return;
+            if (_world == null) return;
             var map = _world.Map;
             map.TerrainDirty = false;
 
-            const int pxPerTile = 8;
-            int iw = map.Width * pxPerTile;
-            int ih = map.Height * pxPerTile;
-
             if (map.ChangedTiles.Count > 0)
             {
-                for (int i = 0; i < map.ChangedTiles.Count; i++)
+                if (_splatImage != null && _splatTex != null)
                 {
-                    var ct = map.ChangedTiles[i];
-                    int x0 = Math.Max(0, (ct.X - 2) * pxPerTile);
-                    int x1 = Math.Min(iw - 1, (ct.X + 3) * pxPerTile - 1);
-                    int y0 = Math.Max(0, (ct.Y - 2) * pxPerTile);
-                    int y1 = Math.Min(ih - 1, (ct.Y + 3) * pxPerTile - 1);
-                    for (int py = y0; py <= y1; py++)
+                    for (int i = 0; i < map.ChangedTiles.Count; i++)
                     {
-                        for (int px = x0; px <= x1; px++)
+                        var ct = map.ChangedTiles[i];
+                        _splatImage.SetPixel(ct.X, ct.Y, EncodeSplatPixel(map, ct.X, ct.Y));
+                    }
+                    _splatTex.Update(_splatImage);
+                    map.ChangedTiles.Clear();
+                }
+                else if (_terrainImage != null && _terrainTex != null)
+                {
+                    const int pxPerTile = 8;
+                    int iw = map.Width * pxPerTile;
+                    int ih = map.Height * pxPerTile;
+                    for (int i = 0; i < map.ChangedTiles.Count; i++)
+                    {
+                        var ct = map.ChangedTiles[i];
+                        int x0 = Math.Max(0, (ct.X - 2) * pxPerTile);
+                        int x1 = Math.Min(iw - 1, (ct.X + 3) * pxPerTile - 1);
+                        int y0 = Math.Max(0, (ct.Y - 2) * pxPerTile);
+                        int y1 = Math.Min(ih - 1, (ct.Y + 3) * pxPerTile - 1);
+                        for (int py = y0; py <= y1; py++)
                         {
-                            Color col = ComputeTerrainPixel(map, px, py, pxPerTile);
-                            int off = (py * iw + px) * 3;
-                            _terrainBytes[off] = (byte)(col.R * 255f);
-                            _terrainBytes[off + 1] = (byte)(col.G * 255f);
-                            _terrainBytes[off + 2] = (byte)(col.B * 255f);
-                            _terrainImage.SetPixel(px, py, col);
+                            for (int px = x0; px <= x1; px++)
+                            {
+                                Color col = ComputeTerrainPixel(map, px, py, pxPerTile);
+                                int off = (py * iw + px) * 3;
+                                _terrainBytes[off] = (byte)(col.R * 255f);
+                                _terrainBytes[off + 1] = (byte)(col.G * 255f);
+                                _terrainBytes[off + 2] = (byte)(col.B * 255f);
+                                _terrainImage.SetPixel(px, py, col);
+                            }
                         }
                     }
+                    map.ChangedTiles.Clear();
+                    _terrainTex.Update(_terrainImage);
                 }
-                map.ChangedTiles.Clear();
-                _terrainTex.Update(_terrainImage);
             }
 
             // Spawn falling-tree animations & persistent stumps for chopped trees
@@ -1824,7 +2030,8 @@ namespace ForsakenLords.Rendering
         {
             if (_world == null) return;
             var map = _world.Map;
-            if (_terrainTex != null) DrawTextureRect(_terrainTex, new Rect2(0, 0, map.WorldWidth, map.WorldHeight), false);
+            if (_terrainSprite == null || !_terrainSprite.Visible)
+                if (_terrainTex != null) DrawTextureRect(_terrainTex, new Rect2(0, 0, map.WorldWidth, map.WorldHeight), false);
             DrawTerrainProps(map);
 
             // Drifting volumetric cloud shadows across sunlit meadows
@@ -2246,10 +2453,26 @@ namespace ForsakenLords.Rendering
 
             if (b.Id == SelectedBuildingId)
             {
-                float pulse = 0.68f + 0.32f * MathF.Sin(_animTime * 5.0f);
-                float pad = 4f + MathF.Sin(_animTime * 5.0f) * 2f;
-                DrawRect(new Rect2(rect.Position - new Vector2(pad, pad), rect.Size + new Vector2(pad * 2f, pad * 2f)),
-                    new Color(1f, 0.88f, 0.34f, pulse), false, 3.5f);
+                float pulse = 0.74f + 0.26f * MathF.Sin(_animTime * 5.0f);
+                float pad = 5f + MathF.Sin(_animTime * 5.0f) * 2f;
+                Vector2 b0 = rect.Position - new Vector2(pad, pad);
+                Vector2 b1 = rect.End + new Vector2(pad, pad);
+                float len = MathF.Min(22f, MathF.Min(rect.Size.X, rect.Size.Y) * 0.28f);
+                Color shadow = new(0.06f, 0.04f, 0.02f, pulse * 0.85f);
+                Color gold = new(1f, 0.88f, 0.34f, pulse);
+                // Four ornate golden corner L-brackets
+                Vector2[] corners = { b0, new(b1.X, b0.Y), b1, new(b0.X, b1.Y) };
+                Vector2[] dx = { new(len, 0), new(-len, 0), new(-len, 0), new(len, 0) };
+                Vector2[] dy = { new(0, len), new(0, len), new(0, -len), new(0, -len) };
+                for (int ci = 0; ci < 4; ci++)
+                {
+                    Vector2 cr = corners[ci];
+                    DrawLine(cr, cr + dx[ci], shadow, 5.4f);
+                    DrawLine(cr, cr + dy[ci], shadow, 5.4f);
+                    DrawLine(cr, cr + dx[ci], gold, 3.0f);
+                    DrawLine(cr, cr + dy[ci], gold, 3.0f);
+                    DrawCircle(cr, 2.8f, gold);
+                }
             }
 
             if (drawFallbackArt)
@@ -2451,12 +2674,38 @@ namespace ForsakenLords.Rendering
             Vector2 p = new(u.Position.X, u.Position.Y);
             float r = u.Spec.Radius;
 
-            // Directional class-specific combat & cast action FX
+            // Directional class-specific combat, gather & build action FX
             if (u.AttackAnimTimer > 0.04f)
             {
                 float t = Math.Clamp((u.AttackAnimTimer - 0.04f) / 0.24f, 0f, 1f);
                 float sweepSign = u.AttackSwingParity == 0 ? 1f : -1f;
-                if (!u.Spec.IsRanged && u.Type != UnitType.Peasant)
+                if (u.Type == UnitType.Peasant)
+                {
+                    // Crisp worker impact arcs: silver axe chop, golden-amber pickaxe spark cross, or warm hammer shockwave
+                    Vector2 fwd = new(MathF.Cos(u.FacingAngle), MathF.Sin(u.FacingAngle));
+                    Vector2 imp = p + fwd * (r + 16f);
+                    if (u.State == UnitState.Building)
+                    {
+                        ci.DrawArc(imp, 12f + (1f - t) * 14f, 0, Mathf.Tau, 14, new Color(1f, 0.84f, 0.30f, t * 0.88f), 2.8f * t + 0.8f);
+                        ci.DrawCircle(imp, 4.2f * t + 1f, new Color(1f, 0.96f, 0.72f, t));
+                    }
+                    else if (u.TargetTile.HasValue && _world != null && _world.Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) == TileKind.OreVein)
+                    {
+                        // Golden ore pickaxe glint cross + crisp downward arc
+                        ci.DrawArc(p, r + 14f, u.FacingAngle - 0.95f, u.FacingAngle + 0.95f, 10, new Color(1f, 0.88f, 0.32f, t * 0.72f), 3.6f * t + 1f);
+                        ci.DrawLine(imp - new Vector2(10, 0), imp + new Vector2(10, 0), new Color(1f, 0.96f, 0.62f, t * 0.95f), 2.4f * t + 0.8f);
+                        ci.DrawLine(imp - new Vector2(0, 10), imp + new Vector2(0, 10), new Color(1f, 0.96f, 0.62f, t * 0.95f), 2.4f * t + 0.8f);
+                    }
+                    else
+                    {
+                        // Silver-white woodcutter axe sweep arc
+                        float a0 = u.FacingAngle - 1.1f;
+                        float a1 = u.FacingAngle + 0.85f;
+                        ci.DrawArc(p, r + 16f, a0, a1, 12, new Color(0.84f, 0.92f, 1.0f, t * 0.82f), 4.5f * t + 1.2f);
+                        ci.DrawArc(p, r + 14f, a0, a1, 12, Colors.White, 1.8f * t + 0.5f);
+                    }
+                }
+                else if (!u.Spec.IsRanged)
                 {
                     SlashArcsRendered++;
                     Color outerCol = u.IsHero ? new Color(1f, 0.78f, 0.22f, t * 0.55f) : (u.Type == UnitType.Templar ? new Color(1f, 0.92f, 0.44f, t * 0.60f) : new Color(0.55f, 0.86f, 1f, t * 0.45f));
