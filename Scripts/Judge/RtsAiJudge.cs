@@ -214,8 +214,26 @@ namespace ForsakenLords.Judge
                     hud.SetActivePlacingBuilding(BuildingType.Barracks);
                     hud.SetModeBanner("Tap map to place Barracks (90 T • 60 O)");
                     Vec2 ghostPos = keep.Center + new Vec2(215f, -210f);
+                    // Search for a guaranteed valid green meadow tile near Keep for clean Shot 03
+                    for (int r = 0; r <= 7; r++)
+                    {
+                        bool found = false;
+                        for (int ox = -r; ox <= r && !found; ox++)
+                            for (int oy = -r; oy <= r && !found; oy++)
+                            {
+                                int tx = keep.TileOrigin.X + 4 + ox;
+                                int ty = keep.TileOrigin.Y - 4 + oy;
+                                if (world.Map.CanPlaceBuilding(BuildingType.Barracks, tx, ty))
+                                {
+                                    var bSpec = GameCatalog.GetBuilding(BuildingType.Barracks);
+                                    ghostPos = new Vec2((tx + bSpec.WidthTiles * 0.5f) * WorldMap.TileSize, (ty + bSpec.HeightTiles * 0.5f) * WorldMap.TileSize);
+                                    found = true;
+                                }
+                            }
+                        if (found) break;
+                    }
                     renderer.CursorWorldPos = new Vector2(ghostPos.X, ghostPos.Y);
-                    camera.FocusWorldPosition(new Vector2(keep.Center.X + 125f, keep.Center.Y - 125f));
+                    camera.FocusWorldPosition(new Vector2(ghostPos.X - 60f, ghostPos.Y + 60f));
                     QueueShot("03_building_placement_ghost.png", 0.20f);
                     return;
                 }
@@ -373,8 +391,8 @@ namespace ForsakenLords.Judge
                         world.IssueCommanderDirective(FactionId.Player, CommanderDirective.CreepAndLevel);
                         _commandsIssued++;
                     }
-                    var hWar = world.SpawnUnit(FactionId.Player, UnitType.Footman, heroSpot);
-                    var hArc = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, heroSpot + new Vec2(-60f, 34f));
+                    var hWar = world.SpawnUnit(FactionId.Player, UnitType.Templar, heroSpot);
+                    var hArc = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, heroSpot + new Vec2(-60f, 34f));
                     world.Player.Ore = Math.Max(world.Player.Ore, 500);
                     world.AscendToHero(hWar.Id);
                     world.AscendToHero(hArc.Id);
@@ -514,17 +532,20 @@ namespace ForsakenLords.Judge
                     var rShow = world.SpawnUnit(FactionId.Player, UnitType.Templar, stage + new Vec2(8f, -10f));
                     var aShow = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, stage + new Vec2(56f, -6f));
                     var cShow = world.SpawnUnit(FactionId.Player, UnitType.Champion, stage + new Vec2(108f, -10f));
-                    world.PromoteToLieutenant(vShow.Id, out _);
-                    world.PromoteToLieutenant(rShow.Id, out _);
+                    var tempSoldier = world.SpawnUnit(FactionId.Player, UnitType.Templar, stage + new Vec2(-130f, -12f));
+                    world.PromoteToLieutenant(vShow.Id, out var sqV);
+                    world.PromoteToLieutenant(rShow.Id, out var sqR);
                     world.PromoteToLieutenant(aShow.Id, out _);
+                    if (sqV != null) world.AssignUnitToSquad(pShow.Id, sqV.Id);
+                    if (sqR != null) world.AssignUnitToSquad(tempSoldier.Id, sqR.Id);
                     cShow.CastAnimTimer = 0.34f;
                     cShow.AttackAnimTimer = 0.22f;
-                    // Ensure a Peasant is also visibly demonstrating the MOVE button + live Blacksmith forging on screen!
+                    // Showcase live Blacksmith forging + Templar combat/magic/company HUD card!
                     hud.SelectTab(2);
                     var fBld = world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true);
                     if (fBld != null && fBld.ActiveUpgrade == UpgradeKind.None)
                         world.ResearchArmorUpgrade(FactionId.Player);
-                    selectUnit(pShow.Id);
+                    selectUnit(tempSoldier.Id);
                     world.IssueUnitMove(cShow.Id, stage + new Vec2(160f, -50f));
                     world.Map.RevealCircle(stage, 14f);
                     world.Map.FogDirty = true;
@@ -623,7 +644,7 @@ namespace ForsakenLords.Judge
 
             var telemetry = new
             {
-                Version = "0.9.0",
+                Version = "0.10.0",
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -675,7 +696,7 @@ namespace ForsakenLords.Judge
             File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));
 
             var sb = new StringBuilder();
-            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.9.0`)");
+            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.10.0`)");
             sb.AppendLine();
             sb.AppendLine($"> **Generated:** `{telemetry.Timestamp}` | **Logical Viewport:** `{telemetry.LogicalViewport}` | **Physical:** `{telemetry.PhysicalResolution}` | **Boot:** `{telemetry.BootTimeMs} ms` | **Sim Elapsed:** `{telemetry.SimElapsedSec}s` | **Wall Runtime:** `{telemetry.WallDurationSec}s`");
             sb.AppendLine();

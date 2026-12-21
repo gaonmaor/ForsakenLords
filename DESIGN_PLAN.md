@@ -77,8 +77,14 @@
 - **Timed Upgrades & Live Progress Everywhere:** Timed Blacksmith forging (`7.0s / 9.5s / 12.0s`, no double-start), gold-bordered world-space `DrawHouseProgressPill` overlays on every active Keep/Dojo/Blacksmith/construction site, and live progress bars in `TRAIN`, `TECH`, and the Context Selection Dock.
 - **Verification:** `23/23` CoreTests, `0 Warning(s) / 0 Error(s)`, Judge Pass 11 **`96.0 / 100`** (`RTS Depth: 10.0 / 10`, `61.3 FPS`, `P99: 21.44 ms`, zero P0 blockers).
 
-### Milestone 10+ — Ambient Weather Audio, Asymmetric Factions & Campaign (Planned)
-- `v0.9.1` polish: hide `BUILDING 0%` pills before work starts, compact `INCOMING:` pills, deduplicate Hero relic drops, `•` separators on `TECH` costs, armed `MOVE`/`RALLY` banner.
+### Milestone 10 — Company Clarity, Veteran Heroes, Combat Cards & FIFO Dojo Balance (`v0.10.0` — Done)
+- **Company Command & On-Field Identity:** 6-color `SquadColors`, compact `C1`–`C4` top-bar pills, colored rings + mini Company Number Crests on every soldier & banner, `+ASSIGN` multi-tap mode, 1-tap `→ CO. N` / `SELECT CO. N` / `LEAVE CO.`, live Roster/Aura lines, and balanced `AutoRecruit`.
+- **Veteran-Only Hero Ascension (`Tier >= 2` / `2+` Arts):** Enforced on both Player and Enemy AI (`Dreadlord Kael`), with rebalanced `2.05× HP / 1.55× DMG` scaling (`+10%` Sovereign Champion bonus).
+- **Combat & Magic Clarity + Single-Unit FIFO Dojo:** Dedicated `MELEE`/`RANGED`/`HYBRID` + `DMG`/`ARM` + Magic/How-to-Cast Context Dock line, `TRAIN` mode tags + full tooltips, strict FIFO single-unit dojo progression (`MaxDojoQueue = 4`), Hybrid **Warden**, frontline Holy Mend **Templar**, deduplicated Relic drops, hidden `BUILDING 0%` pills, and `•` separators on `TECH` costs.
+- **Verification:** `27/27` CoreTests, `0 Warning(s) / 0 Error(s)`, Judge Pass 12 **`96.5 / 100`** (`RTS Depth: 10.0 / 10`, `Touch HUD: 9.8 / 10`, `61.0 FPS`, zero P0 blockers).
+
+### Milestone 11+ — Layer Polish, Ambient Weather Audio & Campaign (Planned)
+- `v0.10.1` polish: draw `DrawHouseProgressPill` above Company Number Crests, lift `→ {UNIT}` pills clear of melee heads, add quick access picker for Companies `5+`.
 - Soft ambient wind/rain/thunder audio loops synced to active weather.
 - Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
 - Additional playable factions with unique evolution trees and conquest campaign maps.

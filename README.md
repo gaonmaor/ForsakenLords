@@ -1,4 +1,4 @@
-# Forsaken Lords `v0.9.0` — *Touch-First Autonomous Fantasy RTS*
+# Forsaken Lords `v0.10.0` — *Touch-First Autonomous Fantasy RTS*
 
 By **Wonky Wolf Games** — built in **Godot 4.7.2 (.NET 8 / C#)** for **Tablets, Phones (Landscape), PC (Win64), and Web (WebAssembly HTML5)**.
 
@@ -6,7 +6,24 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 
 ---
 
-## What's New in `v0.9.0` — *Direct Move, Touch Rally Points & Live Building Progress*
+## What's New in `v0.10.0` — *Company Clarity, Veteran Heroes, Combat Cards & FIFO Dojo Balance*
+
+- **Effortless Company Command & On-Field Identity:**
+  - Compact color-coded top-bar buttons **`C1`–`C4`** (fitting alongside `CMD`, `ZONE`, `!ALT`, `MENU` with zero overflow at `1280×720`).
+  - Every assigned soldier wears a matching **colored ground ring** and crisp **Company Number Crest** (`1`–`7`), Lieutenants display their number inside their banner, and tether lines light up whenever either the company **or any member** is selected.
+  - Tap **`+ASSIGN`** on a company to multi-tap soldiers directly on the map, use 1-tap colored **`→ CO. 1` / `→ CO. 2`** buttons on free soldiers, **`SELECT CO. N`** / **`LEAVE CO.`** on assigned soldiers, and see live **Roster Composition & Aura** lines on the Company Dock. Balanced `AutoRecruit` reinforces the smallest company first.
+- **Veteran-Only Hero Ascension (`Tier >= 2` / `2+` Disciplines):**
+  - Peasants and T1 soldiers (`Footman`, `Archer`, `Acolyte`) can no longer ascend to Hero (enforced fairly for **both** the Player and **Dreadlord Kael**!). Rebalanced Hero scaling (`2.05× HP / 1.55× DMG` + `1.10×` Sovereign Champion bonus).
+- **Clear Combat Style, Damage, Armor, Magic & How-to-Cast Info:**
+  - Context Dock shows `HP`, `DMG`, `ARM`, Combat Style (`MELEE`, `RANGED (175)`, `HYBRID (MELEE + 135)`), company tag, and a dedicated **Magic / Ability & How-to-Cast** summary line (plus `1/2 Arts` / `Veteran` progression hints).
+  - `TRAIN` tab displays compact mode tags (`[MELEE]`, `[RANGED]`, `[HEAL]`, `[HYBRID]`, `[FROST]`, `[3 ARTS]`) and full stat/magic/evolution tooltips.
+- **Strict Single-Unit FIFO Dojo Training & Rebalanced Kits:**
+  - Sending **1 Acolyte** to a Barracks trains **only that 1 Acolyte** into a **Templar** in strict FIFO order — sibling Acolytes remain untouched.
+  - **Warden** (`Combat + Archery`) is now a true **Hybrid** (melee blade up close + crossbow bolts at mid-range, holds frontline). **Templar** (`Combat + Arcane`) is now a frontline melee **Holy Battlemage** with **Holy Mend** (`+18 HP / 4s` + `+4.5 HP/s` regen).
+- **Pass 11 Visual Polish Included:** Deduplicated Hero Relic drops (`CROWN | FANG | FROST | AEGIS`), hidden `BUILDING 0%` pills until work begins, compact `→ {UNIT}` badges, `•` separators on `TECH` costs (`40 T • 70 O`), and valid green `03` placement ghost.
+- **`27/27` Core Tests, `0 Warning(s) / 0 Error(s)` & Judge Pass 12 Verified:** **`96.5 / 100`** (new all-time high, **`RTS Depth: 10.0 / 10`**, **`Touch HUD: 9.8 / 10`**), **`61.0 FPS`** (`Avg 16.39 ms`, `P95 18.26 ms`, `P99 24.31 ms`, `Boot 1.0 ms` at `2560×1440`).
+
+## Earlier Highlights (`v0.9.0` — *Direct Move, Touch Rally Points & Live Building Progress*)
 
 - **Direct `MOVE` Command (Touch & Desktop):** Every selected friendly unit and Squad now has a dedicated **`MOVE`** button with a bespoke emerald winged-boot Nano Banana icon (`icon_cmd_move.png`). Tap the map in touch mode (or right-click on desktop) to move units directly; individually moved soldiers set `HoldManualPosition` so they hold at the destination while still self-defending without being pulled back by squad auto-recruit.
 - **Touch & Desktop `RALLY` Points:** All production & revival buildings (`Keep`, `Barracks`, `Archery Range`, `Arcane Sanctum`, `Altar of Lords`) support setting a custom **`RALLY`** point (`icon_cmd_rally.png` button, tap-map preview, or desktop right-click). Live animated dashed flag lines show destinations and newly trained/evolved/revived units march cleanly from the doorway to the flag.
@@ -109,13 +126,13 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 ## Quick Start & Multi-Platform Builds
 
 - **Play on Windows (Dev):** Run [`run.bat`](run.bat) (or `run.bat editor` to open in Godot 4.7.2).
-- **Run Pure C# Core Tests (23 tests incl. Move, Rally, timed upgrades, Combo Lieutenants, Tri-Master Champion & 180s soak):**
+- **Run Pure C# Core Tests (27 tests incl. single-unit FIFO dojo, veteran-only Hero gate, company assign/transfer/leave, Move, Rally & 180s soak):**
   ```powershell
   & "$env:LOCALAPPDATA\dotnet-sdk-build\dotnet.exe" run --project Tests/ForsakenLords.Tests.csproj
   ```
-- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.9.0_Win64.zip`.
-- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.9.0.apk`.
-- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.9.0_Web_HTML5.zip`.
+- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.10.0_Win64.zip`.
+- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.10.0.apk`.
+- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.10.0_Web_HTML5.zip`.
 - **Run Autonomous Real-Player Judge:** Run [`run_judge.bat`](run_judge.bat) → `JUDGE_REPORT.md` & `judge_output\shots\`.
 - **Build All Platforms (+ Google Drive Upload):** Run [`build_all_releases.bat`](build_all_releases.bat) (pass `--release` to sync all artifacts to `Games/ForsakenLords` on Google Drive).
 - **Push to GitHub:** Run [`push_to_github.bat`](push_to_github.bat) → `https://github.com/gaonmaor/ForsakenLords`.

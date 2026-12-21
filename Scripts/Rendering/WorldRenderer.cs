@@ -215,14 +215,36 @@ namespace ForsakenLords.Rendering
         public SquadOrderType? PendingZoneOrder { get; set; }
         public bool PendingMoveMode { get; set; }
         public int PendingRallyBuildingId { get; set; } = -1;
+        public int PendingAssignSquadId { get; set; } = -1;
 
-        private static readonly Color[] SquadColors =
+        public static readonly Color[] SquadColors =
         {
-            new(0.95f, 0.78f, 0.28f),
-            new(0.32f, 0.82f, 0.96f),
-            new(0.76f, 0.48f, 0.98f),
-            new(0.42f, 0.92f, 0.56f)
+            new(0.96f, 0.78f, 0.24f), // Co. 1: Gold
+            new(0.28f, 0.84f, 0.98f), // Co. 2: Cyan
+            new(0.80f, 0.46f, 1.00f), // Co. 3: Violet
+            new(0.36f, 0.94f, 0.56f), // Co. 4: Emerald
+            new(1.00f, 0.48f, 0.36f), // Co. 5: Coral
+            new(0.54f, 0.70f, 1.00f)  // Co. 6: Sky
         };
+
+        private int GetPlayerCompanyNumber(int squadId, out Color color)
+        {
+            color = SquadColors[0];
+            if (_world == null || squadId < 0) return 0;
+            int idx = 0;
+            for (int i = 0; i < _world.Squads.Count; i++)
+            {
+                var sq = _world.Squads[i];
+                if (sq.Faction != FactionId.Player) continue;
+                idx++;
+                if (sq.Id == squadId)
+                {
+                    color = SquadColors[sq.ColorIndex % SquadColors.Length];
+                    return idx;
+                }
+            }
+            return 0;
+        }
 
         private sealed partial class TopFxCanvas : Node2D
         {
@@ -2436,11 +2458,12 @@ namespace ForsakenLords.Rendering
         private void DrawSquadZones()
         {
             if (_world == null || IsTitleDiorama) return;
+            int selUnitSquadId = SelectedUnitId >= 0 ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
             for (int i = 0; i < _world.Squads.Count; i++)
             {
                 var sq = _world.Squads[i];
                 if (sq.Faction != FactionId.Player) continue;
-                bool isSel = sq.Id == SelectedSquadId;
+                bool isSel = sq.Id == SelectedSquadId || sq.Id == selUnitSquadId || sq.Id == PendingAssignSquadId;
                 if (!ShowAllZones && !isSel) continue;
 
                 Color col = SquadColors[sq.ColorIndex % SquadColors.Length];
@@ -2460,7 +2483,7 @@ namespace ForsakenLords.Rendering
                         {
                             var mem = _world.GetUnit(sq.MemberIds[m]);
                             if (mem != null && mem.IsAlive && !mem.IsHiddenInside)
-                                DrawLine(lp, new Vector2(mem.Position.X, mem.Position.Y), new Color(col.R, col.G, col.B, 0.35f), 1.5f);
+                                DrawLine(lp, new Vector2(mem.Position.X, mem.Position.Y), new Color(col.R, col.G, col.B, 0.50f), 1.8f);
                         }
                     }
                 }
@@ -2658,12 +2681,14 @@ namespace ForsakenLords.Rendering
                     if (tr.State == UnitState.TrainingInside && tr.TrainingTotalTime > 0f)
                     {
                         float pct = 1f - Math.Clamp(tr.TrainingTimer / tr.TrainingTotalTime, 0f, 1f);
-                        string lbl = $"{tName} {(int)(pct * 100)}% • {tr.TrainingTimer:F1}s";
+                        string qTag = b.ActiveTraineeIds.Count > 1 ? $" [Q:{b.ActiveTraineeIds.Count}]" : "";
+                        string lbl = $"{tName} {(int)(pct * 100)}% • {tr.TrainingTimer:F1}s{qTag}";
                         DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(116f, rect.Size.X), pct, lbl, new Color(0.36f, 0.78f, 1.0f), new Color(1f, 0.84f, 0.32f));
                     }
                     else if (tr.State == UnitState.EnteringTraining)
                     {
-                        DrawHouseProgressPill(ci, c.X, tl.Y - 24f, 108f, 0f, $"INCOMING: {tName}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
+                        string qTag = b.ActiveTraineeIds.Count > 1 ? $" [Q:{b.ActiveTraineeIds.Count}]" : "";
+                        DrawHouseProgressPill(ci, c.X, tl.Y - 28f, 88f, 0f, $"→ {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
                     }
                 }
             }
@@ -2686,7 +2711,7 @@ namespace ForsakenLords.Rendering
                 Rect2 bar = new(tl.X, rect.End.Y + 4, rect.Size.X, 6);
                 ci.DrawRect(bar, new Color(0.08f, 0.08f, 0.10f, 0.88f));
                 ci.DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * ratio, 6)), fill);
-                if (!b.IsConstructed && _fontBold != null)
+                if (!b.IsConstructed && b.BuildProgress > 0.01f && _fontBold != null)
                 {
                     string bp = $"BUILDING {(int)(b.BuildRatio * 100)}%";
                     Rect2 pill = new(c.X - 46f, tl.Y - 22f, 92f, 17f);
@@ -2735,8 +2760,12 @@ namespace ForsakenLords.Rendering
             Vector2 p = new(u.Position.X, u.Position.Y);
             float r = u.Spec.Radius;
 
-            // Clear RTS faction rings: Green=Ally, Gold=Selected, Crimson=ALWAYS outer & bold under every Enemy unit (even casting Acolytes/Bosses)
+            // Clear RTS faction rings: Enemy=Crimson, Player=Company Color (Gold outer when selected), Assignable pulse when assigning!
+            int selUnitSquadId = (SelectedUnitId >= 0 && _world != null) ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
+            Color coCol = SquadColors[0];
+            int coNum = u.Faction == FactionId.Player ? GetPlayerCompanyNumber(u.SquadId, out coCol) : 0;
             bool isSelected = u.Id == SelectedUnitId || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
+            bool sameCoSelected = coNum > 0 && (u.SquadId == SelectedSquadId || u.SquadId == selUnitSquadId);
             if (u.Type == UnitType.Acolyte) VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -6), 24f, new Color(0.42f, 0.92f, 1f, u.Faction == FactionId.Enemy ? 0.16f : 0.24f));
             if (u.Faction == FactionId.Enemy)
             {
@@ -2746,14 +2775,26 @@ namespace ForsakenLords.Rendering
                 if (isSelected)
                     VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), er + 5.0f, new Color(1f, 0.90f, 0.30f, 0.92f));
             }
+            else if (!IsTitleDiorama && u.Faction == FactionId.Player && PendingAssignSquadId >= 0 && u.IsCombatUnit && !u.IsLieutenant)
+            {
+                float pulseA = 0.65f + 0.35f * MathF.Sin(_animTime * 8f + u.Id);
+                bool alreadyIn = u.SquadId == PendingAssignSquadId;
+                Color aCol = alreadyIn ? new Color(0.96f, 0.86f, 0.32f, 0.92f) : new Color(0.28f, 1.0f, 0.72f, pulseA);
+                DrawArc(p + new Vector2(0, 3), r + 14f, 0, Mathf.Tau, 24, aCol, 2.6f);
+            }
             else if (isSelected && !IsTitleDiorama)
             {
                 float selPulse = 1f + MathF.Sin(_animTime * 5.2f) * 0.08f;
-                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 13f) * selPulse, new Color(1f, 0.90f, 0.30f, 0.92f));
+                if (coNum > 0)
+                    DrawArc(p + new Vector2(0, 3), r + 11.5f, 0, Mathf.Tau, 24, new Color(coCol.R, coCol.G, coCol.B, 0.92f), 2.8f);
+                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 14.5f) * selPulse, new Color(1f, 0.90f, 0.30f, 0.92f));
             }
             else if (u.Faction == FactionId.Player && u.IsCombatUnit && !IsTitleDiorama)
             {
-                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 10f, new Color(0.28f, 0.88f, 0.42f, 0.45f));
+                if (coNum > 0)
+                    DrawArc(p + new Vector2(0, 3), r + 11f, 0, Mathf.Tau, 24, new Color(coCol.R, coCol.G, coCol.B, sameCoSelected ? 0.90f : 0.68f), sameCoSelected ? 2.6f : 2.1f);
+                else
+                    VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 10f, new Color(0.68f, 0.74f, 0.82f, 0.38f));
             }
 
             if (u.IsLieutenant && !IsTitleDiorama)
@@ -2944,12 +2985,28 @@ namespace ForsakenLords.Rendering
             }
             else if (u.IsLieutenant)
             {
+                int ltCoNum = GetPlayerCompanyNumber(u.SquadId, out Color sqCol);
+                if (ltCoNum <= 0) sqCol = SquadColors[Math.Max(0, (_world?.GetSquad(u.SquadId)?.ColorIndex ?? 0)) % SquadColors.Length];
                 Vector2 poleBase = p + new Vector2(8, -8);
                 Vector2 poleTop = poleBase + new Vector2(0, -28);
                 ci.DrawLine(poleBase, poleTop, new Color(0.92f, 0.80f, 0.48f), 2.4f);
-                Color sqCol = SquadColors[Math.Max(0, (_world?.GetSquad(u.SquadId)?.ColorIndex ?? 0)) % SquadColors.Length];
                 float flutter = MathF.Sin(_animTime * 6.5f + u.Id) * 2.8f;
-                ci.DrawColoredPolygon(new[] { poleTop, poleTop + new Vector2(17, 4 + flutter), poleTop + new Vector2(0, 12) }, sqCol);
+                ci.DrawColoredPolygon(new[] { poleTop, poleTop + new Vector2(20, 4 + flutter), poleTop + new Vector2(0, 14) }, sqCol);
+                if (ltCoNum > 0 && _fontBold != null)
+                    ci.DrawString(_fontBold, poleTop + new Vector2(3, 10.5f), $"{ltCoNum}", HorizontalAlignment.Left, -1, 10, new Color(0.05f, 0.05f, 0.08f, 0.95f));
+            }
+
+            // Crisp Company Number Crest beside every assigned player combat soldier
+            if (!IsTitleDiorama && u.Faction == FactionId.Player && u.SquadId >= 0 && u.IsCombatUnit)
+            {
+                int coNum = GetPlayerCompanyNumber(u.SquadId, out Color coCol);
+                if (coNum > 0 && _fontBold != null)
+                {
+                    Vector2 bp = p + new Vector2(r + 7f, 4f);
+                    ci.DrawCircle(bp, 7.2f, new Color(0.05f, 0.06f, 0.10f, 0.92f));
+                    ci.DrawArc(bp, 7.2f, 0, Mathf.Tau, 14, coCol, 1.8f);
+                    ci.DrawString(_fontBold, bp + new Vector2(-3.2f, 3.8f), $"{coNum}", HorizontalAlignment.Left, -1, 10, coCol);
+                }
             }
 
             bool isSelected = u.Id == SelectedUnitId || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);

@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.9.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.10.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -35,6 +35,10 @@ namespace ForsakenLords.Tests
             Run("Direct unit & squad Move command", TestDirectUnitMoveCommand);
             Run("Building Rally Point & door-to-rally march", TestBuildingRallyPointAndMarch);
             Run("Timed Blacksmith upgrades progress & cannot double-start", TestTimedUpgradesCannotDoubleStart);
+            Run("Single Acolyte trained at Barracks leaves other Acolytes untouched", TestSingleAcolyteBarracksLeavesOthersUntouched);
+            Run("Dojo trains queued units strictly sequentially (FIFO)", TestDojoTrainsSequentiallyFifo);
+            Run("Hero ascension requires fully trained Tier 2+ soldier", TestHeroAscensionRequiresFullyTrainedUnit);
+            Run("Company assign, transfer, leave & balanced AutoRecruit", TestCompanyAssignTransferLeaveAndBalancedAutoRecruit);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -170,10 +174,10 @@ namespace ForsakenLords.Tests
             var keep = world.GetKeep(FactionId.Player)!;
             world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
             world.Player.Ore = 600;
-            var u1 = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(80, -140));
-            var u2 = world.SpawnUnit(FactionId.Player, UnitType.Archer, keep.Center + new Vec2(110, -140));
-            var u3 = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, keep.Center + new Vec2(140, -140));
-            var u4 = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(170, -140));
+            var u1 = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(80, -140));
+            var u2 = world.SpawnUnit(FactionId.Player, UnitType.Warden, keep.Center + new Vec2(110, -140));
+            var u3 = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, keep.Center + new Vec2(140, -140));
+            var u4 = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(170, -140));
 
             Assert(world.AscendToHero(u1.Id) && u1.HeroLineage == HeroLineage.Warlord, "u1 should ascend to Warlord.");
             Assert(world.AscendToHero(u2.Id) && u2.HeroLineage == HeroLineage.Shadowstalker, "u2 should ascend to Shadowstalker.");
@@ -193,7 +197,7 @@ namespace ForsakenLords.Tests
             var keep = world.GetKeep(FactionId.Player)!;
             world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
             world.Player.Ore = 500;
-            var h = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(200, -200));
+            var h = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(200, -200));
             Assert(world.AscendToHero(h.Id), "Ascend failed.");
             h.HeroLevel = 4; h.Relics.Add(RelicKind.VampiricFang);
             h.Hp = 1f;
@@ -211,7 +215,7 @@ namespace ForsakenLords.Tests
             var keep = world.GetKeep(FactionId.Player)!;
             world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
             world.Player.Ore = 300;
-            var hero = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(80, -140));
+            var hero = world.SpawnUnit(FactionId.Player, UnitType.Warden, keep.Center + new Vec2(80, -140));
             Assert(world.AscendToHero(hero.Id), "Ascend failed.");
             world.RelicDrops.Add(new RelicDropEntity { Id = 99999, Kind = RelicKind.BannerOfHaste, Position = hero.Position + new Vec2(10, 0) });
             StepSeconds(world, 0.5f);
@@ -479,6 +483,87 @@ namespace ForsakenLords.Tests
             StepSeconds(world, 7.6f);
             Assert(forge.ActiveUpgrade == UpgradeKind.None && world.Player.WeaponUpgradeLevel == 1, "Upgrade should complete and free Blacksmith.");
             Assert(world.ResearchArmorUpgrade(FactionId.Player), "Armor upgrade should start once Blacksmith is free.");
+        }
+
+        private static void TestSingleAcolyteBarracksLeavesOthersUntouched()
+        {
+            var world = new SimulationWorld(1001);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var barracks = world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.Player.Timber = 400; world.Player.Ore = 400;
+            var a1 = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, barracks.Center + new Vec2(-40, 20));
+            var a2 = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, barracks.Center + new Vec2(70, 20));
+            var a3 = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, barracks.Center + new Vec2(100, 20));
+
+            Assert(world.SendUnitToBuilding(a1.Id, barracks.Id), "Sending Acolyte #1 to Barracks should succeed.");
+            StepSeconds(world, 9.0f);
+            Assert(a1.Type == UnitType.Templar && a1.Disciplines == (TrainingDiscipline.Combat | TrainingDiscipline.Arcane), "Only Acolyte #1 should become Templar.");
+            Assert(a1.CanHeal && a1.Spec.Style == CombatStyle.Melee, "Templar should be a melee Holy Battlemage with Holy Mend.");
+            Assert(a2.Type == UnitType.Acolyte && a2.Disciplines == TrainingDiscipline.Arcane, "Acolyte #2 must remain an untouched Acolyte.");
+            Assert(a3.Type == UnitType.Acolyte && a3.Disciplines == TrainingDiscipline.Arcane, "Acolyte #3 must remain an untouched Acolyte.");
+        }
+
+        private static void TestDojoTrainsSequentiallyFifo()
+        {
+            var world = new SimulationWorld(1002);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var barracks = world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.Player.Timber = 400; world.Player.Ore = 400;
+            var a1 = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, barracks.Center + new Vec2(-20, 10));
+            var a2 = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, barracks.Center + new Vec2(-15, 10));
+
+            Assert(world.SendUnitToBuilding(a1.Id, barracks.Id), "Enqueue Acolyte #1 failed.");
+            Assert(world.SendUnitToBuilding(a2.Id, barracks.Id), "Enqueue Acolyte #2 failed.");
+            Assert(barracks.ActiveTraineeIds.Count == 2 && barracks.ActiveTraineeIds[0] == a1.Id, "FIFO head should be Acolyte #1.");
+            StepSeconds(world, 2.5f);
+            Assert(a1.TrainingTimer < a1.TrainingTotalTime, "FIFO head timer must tick.");
+            Assert(MathF.Abs(a2.TrainingTimer - a2.TrainingTotalTime) < 0.01f, "FIFO tail must wait until head completes.");
+            StepSeconds(world, 12.0f);
+            Assert(a1.Type == UnitType.Templar && a2.Type == UnitType.Templar && barracks.ActiveTraineeIds.Count == 0, "Both should complete sequentially.");
+        }
+
+        private static void TestHeroAscensionRequiresFullyTrainedUnit()
+        {
+            var world = new SimulationWorld(1003);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            world.Player.Ore = 900;
+            var p = world.SpawnUnit(FactionId.Player, UnitType.Peasant, keep.Center + new Vec2(70, -130));
+            var f = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(95, -130));
+            var a = world.SpawnUnit(FactionId.Player, UnitType.Archer, keep.Center + new Vec2(120, -130));
+            var m = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, keep.Center + new Vec2(145, -130));
+            Assert(!world.AscendToHero(p.Id) && !world.AscendToHero(f.Id) && !world.AscendToHero(a.Id) && !world.AscendToHero(m.Id), "Untrained & T1 units must not ascend to Hero.");
+
+            var w = world.SpawnUnit(FactionId.Player, UnitType.Warden, keep.Center + new Vec2(170, -130));
+            var t = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(195, -130));
+            var c = world.SpawnUnit(FactionId.Player, UnitType.Champion, keep.Center + new Vec2(220, -130));
+            Assert(world.AscendToHero(w.Id) && w.HeroLineage == HeroLineage.Shadowstalker, "Warden should ascend to Shadowstalker.");
+            Assert(world.AscendToHero(t.Id) && t.HeroLineage == HeroLineage.Warlord, "Templar should ascend to Warlord.");
+            Assert(world.AscendToHero(c.Id) && c.HeroLineage == HeroLineage.Warlord, "Champion should ascend to Sovereign Warlord.");
+        }
+
+        private static void TestCompanyAssignTransferLeaveAndBalancedAutoRecruit()
+        {
+            var world = new SimulationWorld(1004);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var sq1 = world.GetFactionSquads(FactionId.Player)[0];
+            var off2 = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(150, -140));
+            world.Player.Ore = 200;
+            Assert(world.PromoteToLieutenant(off2.Id, out var sq2) && sq2 != null, "Should form Company 2.");
+            sq1.AutoRecruit = true;
+            sq2!.AutoRecruit = true;
+
+            var recruit = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(130, -110));
+            Assert(world.AssignUnitToSquad(recruit.Id, sq1.Id) && recruit.SquadId == sq1.Id, "Should assign soldier to Co. 1.");
+            Assert(world.AssignUnitToSquad(recruit.Id, sq2.Id) && recruit.SquadId == sq2.Id && !sq1.MemberIds.Contains(recruit.Id), "Should transfer soldier from Co. 1 to Co. 2.");
+            Assert(world.LeaveSquad(recruit.Id) && recruit.SquadId < 0 && recruit.HoldManualPosition, "LeaveSquad must detach and hold position.");
+            StepSeconds(world, 1.5f);
+            Assert(recruit.SquadId < 0, "AutoRecruit must not immediately re-grab detached soldier.");
+
+            // Balanced AutoRecruit should prefer the smaller Company (Co. 2) over larger Company (Co. 1)
+            var newbie = world.SpawnUnit(FactionId.Player, UnitType.Archer, keep.Center + new Vec2(140, -120));
+            StepSeconds(world, 0.5f);
+            Assert(newbie.SquadId == sq2.Id, "Balanced AutoRecruit should reinforce the smaller company first.");
         }
 
         private static void TestSkirmishSoak()

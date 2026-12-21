@@ -87,6 +87,7 @@ namespace ForsakenLords.Core
         public bool IsLieutenant => Rank == OfficerRank.Lieutenant || Rank == OfficerRank.Commander;
         public bool IsCommander => Rank == OfficerRank.Commander;
         public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && GameCatalog.CountDisciplines(Disciplines) >= 2;
+        public bool CanAscendToHero => IsAlive && !IsHero && !IsSummoned && !IsWorker && Spec.Tier >= 2 && GameCatalog.CountDisciplines(Disciplines) >= 2;
         public bool CanHeal => GameCatalog.GetUnit(Type).CanHeal;
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;
         public UnitSpec Spec => GameCatalog.GetUnit(Type);

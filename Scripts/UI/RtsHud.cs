@@ -167,6 +167,10 @@ namespace ForsakenLords.UI
         public event Action<int>? OnBeginMoveUnit;
         public event Action<int>? OnBeginMoveSquad;
         public event Action<int>? OnBeginSetRally;
+        public event Action<int>? OnBeginAssignToSquad;
+        public event Action<int, int>? OnAssignUnitToSquad;
+        public event Action<int>? OnLeaveSquad;
+        public event Action<int>? OnSelectSquad;
         public event Action<CommanderDirective>? OnCommanderDirective;
         public event Action? OnRallyAllSquads;
         public event Action<int>? OnReattachSquad;
@@ -229,8 +233,7 @@ namespace ForsakenLords.UI
         private Button _alertBtn = null!;
         private Button _zonesBtn = null!;
         private Button _cmdBtn = null!;
-        private Button _lt1Btn = null!;
-        private Button _lt2Btn = null!;
+        private readonly Button[] _coBtns = new Button[4];
         private MinimapControl _minimap = null!;
         private VBoxContainer _heroStrip = null!;
         private string _lastHeroKey = "";
@@ -269,6 +272,7 @@ namespace ForsakenLords.UI
         private TextureRect _contextPortrait = null!;
         private Label _contextTitle = null!;
         private Label _contextSub = null!;
+        private Label _unitAbilityLbl = null!;
         private Label _heroXpLabel = null!;
         private ProgressBar _heroXpBar = null!;
         private HBoxContainer _buildingProgRow = null!;
@@ -500,15 +504,23 @@ namespace ForsakenLords.UI
             _dayNightLbl.AddThemeColorOverride("font_color", dnc);
             _timerLabel.Text = $"{(int)(_world.ElapsedTime / 60f):00}:{(int)(_world.ElapsedTime % 60f):00}";
             _alertBtn.Visible = _world.AlertTimer > 0.1f;
-            _zonesBtn.Text = showZones ? "ZONES" : "ZONES✕";
+            _zonesBtn.Text = showZones ? "ZONE" : "ZONE✕";
 
             foreach (var kv in _speedBtns)
                 kv.Value.Modulate = Math.Abs(kv.Key - simSpeed) < 0.05f ? new Color(1f, 0.90f, 0.45f) : Colors.White;
 
             _cmdBtn.Visible = _world.GetCommander(FactionId.Player) != null;
             var squads = _world.GetFactionSquads(FactionId.Player);
-            _lt1Btn.Visible = squads.Count >= 1;
-            _lt2Btn.Visible = squads.Count >= 2;
+            for (int ci = 0; ci < _coBtns.Length; ci++)
+            {
+                bool vis = ci < squads.Count;
+                _coBtns[ci].Visible = vis;
+                if (vis)
+                {
+                    Color sc = WorldRenderer.SquadColors[squads[ci].ColorIndex % WorldRenderer.SquadColors.Length];
+                    _coBtns[ci].Modulate = squads[ci].Id == _selectedSquadId ? sc.Lightened(0.28f) : sc;
+                }
+            }
 
             // Live affordability tinting on Build Sprite Cards
             for (int i = 0; i < _buildCards.Count; i++)
@@ -563,7 +575,7 @@ namespace ForsakenLords.UI
             }
             else
             {
-                string wText = p.WeaponUpgradeLevel >= GameCatalog.MaxUpgradeLevel ? "Weapons MAX" : $"Weapons Lv.{p.WeaponUpgradeLevel + 1}\n{wt} T  {wo} O";
+                string wText = p.WeaponUpgradeLevel >= GameCatalog.MaxUpgradeLevel ? "Weapons MAX" : $"Weapons Lv.{p.WeaponUpgradeLevel + 1}\n{wt} T • {wo} O";
                 if (_weapUpgLbl != null) _weapUpgLbl.Text = wText; else _weapUpgBtn.Text = wText;
                 _weapUpgBtn.Modulate = (p.WeaponUpgradeLevel < GameCatalog.MaxUpgradeLevel && p.Timber >= wt && p.Ore >= wo) ? Colors.White : new Color(0.68f, 0.64f, 0.64f);
                 _weapProgBar.Visible = false;
@@ -581,7 +593,7 @@ namespace ForsakenLords.UI
             }
             else
             {
-                string aText = p.ArmorUpgradeLevel >= GameCatalog.MaxUpgradeLevel ? "Armor MAX" : $"Armor Lv.{p.ArmorUpgradeLevel + 1}\n{at} T  {ao} O";
+                string aText = p.ArmorUpgradeLevel >= GameCatalog.MaxUpgradeLevel ? "Armor MAX" : $"Armor Lv.{p.ArmorUpgradeLevel + 1}\n{at} T • {ao} O";
                 if (_armorUpgLbl != null) _armorUpgLbl.Text = aText; else _armorUpgBtn.Text = aText;
                 _armorUpgBtn.Modulate = (p.ArmorUpgradeLevel < GameCatalog.MaxUpgradeLevel && p.Timber >= at && p.Ore >= ao) ? Colors.White : new Color(0.68f, 0.64f, 0.64f);
                 _armorProgBar.Visible = false;
@@ -687,12 +699,15 @@ namespace ForsakenLords.UI
 
                     _contextPanel.Visible = true;
                     _contextPortrait.Texture = lt != null ? SpriteVault.ForUnit(lt) : SpriteVault.UnitLieutenant;
-                    _contextTitle.Text = (lt?.IsCommander == true ? "CMDR: " : "") + sq.Name.ToUpperInvariant();
+                    string coTag = FormatCompanyNumberTag(sq.Id);
+                    _contextTitle.Text = (lt?.IsCommander == true ? "CMDR: " : "") + $"{coTag}{sq.Name.ToUpperInvariant()}";
                     string st = sq.IsRetreating ? "RETREATING" : FormatSquadOrder(sq.Order);
                     string archLbl = (lt != null && lt.LtArchetype != LieutenantArchetype.None)
-                        ? $" • {GameCatalog.GetLieutenantArchetypeName(lt.LtArchetype).ToUpperInvariant()} ({GameCatalog.GetLieutenantAuraSummary(lt.LtArchetype)})"
+                        ? $" • {GameCatalog.GetLieutenantArchetypeName(lt.LtArchetype).ToUpperInvariant()}"
                         : "";
                     _contextSub.Text = $"{sq.MemberIds.Count + 1}/{GameCatalog.MaxSquadMembers + 1} • {st}{archLbl}";
+                    _unitAbilityLbl.Visible = true;
+                    _unitAbilityLbl.Text = BuildCompanyCompositionLine(sq, lt);
                     _heroXpBar.Visible = lt?.IsHero == true;
                     _heroXpLabel.Visible = lt?.IsHero == true;
                     if (lt?.IsHero == true)
@@ -720,6 +735,7 @@ namespace ForsakenLords.UI
                         AddActionBtn("HOLD", new Color(0.44f, 0.82f, 0.94f), () => OnBeginSquadOrder?.Invoke(sq.Id, SquadOrderType.HoldZone), SpriteVault.IconCmdHold);
                         AddActionBtn("HUNT", new Color(0.96f, 0.72f, 0.34f), () => OnBeginSquadOrder?.Invoke(sq.Id, SquadOrderType.HuntArea), SpriteVault.IconCmdHunt);
                         AddActionBtn("ATTACK", new Color(0.96f, 0.44f, 0.40f), () => OnBeginSquadOrder?.Invoke(sq.Id, SquadOrderType.AttackTarget), SpriteVault.IconCmdAttack);
+                        AddActionBtn("+ASSIGN", new Color(0.32f, 0.84f, 0.66f), () => OnBeginAssignToSquad?.Invoke(sq.Id), SpriteVault.IconPop);
                         AddActionBtn("+RECRUIT", new Color(0.50f, 0.80f, 0.52f), () => OnRecruitSquad?.Invoke(sq.Id), SpriteVault.IconPop);
                         AddActionBtn(sq.AutoRecruit ? "AUTO:ON" : "AUTO:OFF", sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.56f, 0.56f, 0.62f), () => OnToggleAutoRecruit?.Invoke(sq.Id));
                         if (cmdr == null && lt != null && lt.Rank == OfficerRank.Lieutenant)
@@ -727,7 +743,7 @@ namespace ForsakenLords.UI
                         else if (cmdr != null && !sq.AttachedToCommander)
                             AddActionBtn("JOIN CMD", new Color(0.68f, 0.58f, 0.88f), () => OnReattachSquad?.Invoke(sq.Id), SpriteVault.IconCmdCrown);
                     }
-                    if (lt != null && !lt.IsHero && canAscendMore)
+                    if (lt != null && lt.CanAscendToHero && canAscendMore)
                         AddActionBtn($"HERO ({GameCatalog.HeroAscendCostOre} O)", new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(lt.Id), SpriteVault.IconRelicCrown);
                     if (lt != null && !lt.IsHero && lt.Disciplines != TrainingDiscipline.AllThree && GameCatalog.CountDisciplines(lt.Disciplines) == 2)
                         AddMissingDojoButtons(lt, compactChampionLabel: true);
@@ -740,19 +756,20 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{u.AssignedDuty}_{u.Relics.Count}_{u.Disciplines}_{u.LtArchetype}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Disciplines}_{u.LtArchetype}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
                     _contextPanel.Visible = true;
                     _contextPortrait.Texture = SpriteVault.ForUnit(u);
                     _contextTitle.Text = u.DisplayName.ToUpperInvariant();
-                    string act = FormatUnitAction(u);
-                    string discStr = u.Disciplines == TrainingDiscipline.AllThree ? " • TRI-MASTER"
-                        : (u.Disciplines != TrainingDiscipline.None ? $" • {GameCatalog.FormatDisciplineBadges(u.Disciplines)}" : "");
+                    string modeStr = GameCatalog.GetCombatStyleLabel(u);
+                    string coBadge = u.IsCombatUnit ? (u.SquadId >= 0 ? $" • [{FormatCompanyBadge(u.SquadId)}]" : " • UNASSIGNED") : "";
                     _contextSub.Text = u.IsHero
-                        ? $"LV.{u.HeroLevel} • HP {(int)u.Hp}/{(int)u.MaxHp} • {act} • {u.Relics.Count}/{GameCatalog.MaxRelicsPerHero} Relics"
-                        : $"HP {(int)u.Hp}/{(int)u.MaxHp} • DMG {(int)u.AttackDamage} • {act}{discStr}";
+                        ? $"LV.{u.HeroLevel} • HP {(int)u.Hp}/{(int)u.MaxHp} • DMG {(int)u.AttackDamage} • ARM {(int)u.Armor} • {modeStr} • {u.Relics.Count}/{GameCatalog.MaxRelicsPerHero} Relics"
+                        : $"HP {(int)u.Hp}/{(int)u.MaxHp} • DMG {(int)u.AttackDamage} • ARM {(int)u.Armor} • {modeStr}{coBadge}";
+                    _unitAbilityLbl.Visible = true;
+                    _unitAbilityLbl.Text = GameCatalog.GetUnitMagicSummary(u);
                     _heroXpBar.Visible = u.IsHero;
                     _heroXpLabel.Visible = u.IsHero;
                     if (u.IsHero)
@@ -798,10 +815,31 @@ namespace ForsakenLords.UI
                                 };
                                 AddActionBtn($"PROMOTE → {ltShort} ({GameCatalog.LieutenantPromoteCostOre} O)", new Color(0.94f, 0.76f, 0.34f), () => OnPromoteUnit?.Invoke(u.Id), SpriteVault.IconCmdCrown);
                             }
-                            if (u.SquadId < 0) AddActionBtn("JOIN SQUAD", new Color(0.50f, 0.76f, 0.94f), () => OnJoinNearestSquad?.Invoke(u.Id), SpriteVault.IconCmdGuard);
+                            if (u.SquadId >= 0)
+                            {
+                                int coId = u.SquadId;
+                                AddActionBtn($"SELECT {FormatCompanyBadge(coId)}", new Color(0.44f, 0.72f, 0.94f), () => OnSelectSquad?.Invoke(coId), SpriteVault.IconCmdGuard);
+                                AddActionBtn("LEAVE CO.", new Color(0.68f, 0.44f, 0.42f), () => OnLeaveSquad?.Invoke(u.Id));
+                            }
+                            else
+                            {
+                                var pSquads = _world.GetFactionSquads(FactionId.Player);
+                                int addedAssign = 0;
+                                for (int si = 0; si < pSquads.Count && addedAssign < 3; si++)
+                                {
+                                    var sq = pSquads[si];
+                                    if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
+                                    int sqId = sq.Id;
+                                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                                    AddActionBtn($"→ CO. {si + 1}", sc.Darkened(0.18f), () => OnAssignUnitToSquad?.Invoke(u.Id, sqId), SpriteVault.IconCmdGuard);
+                                    addedAssign++;
+                                }
+                                if (addedAssign == 0 && pSquads.Count > 0)
+                                    AddActionBtn("JOIN CO.", new Color(0.50f, 0.76f, 0.94f), () => OnJoinNearestSquad?.Invoke(u.Id), SpriteVault.IconCmdGuard);
+                            }
                         }
-                        if (!u.IsHero && canAscendMore)
-                            AddActionBtn($"HERO ({GameCatalog.HeroAscendCostOre} O)", new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), SpriteVault.IconRelicCrown);
+                        if (u.CanAscendToHero && canAscendMore)
+                            AddActionBtn($"HERO → {GameCatalog.LineageForUnit(u.Type).ToString().ToUpperInvariant()} ({GameCatalog.HeroAscendCostOre} O)", new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), SpriteVault.IconRelicCrown);
                     }
                     return;
                 }
@@ -822,6 +860,7 @@ namespace ForsakenLords.UI
                     _contextSub.Text = b.IsConstructed ? $"HP {(int)b.Hp}/{(int)b.MaxHp}" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
                     _heroXpBar.Visible = false;
                     _heroXpLabel.Visible = false;
+                    _unitAbilityLbl.Visible = false;
                     _relicSocketRow.Visible = false;
                     RefreshBuildingProgressBar(b);
                     ClearActions();
@@ -848,6 +887,41 @@ namespace ForsakenLords.UI
 
             _lastContextKey = key;
             _contextPanel.Visible = false;
+        }
+
+        private string FormatCompanyBadge(int squadId)
+        {
+            if (_world == null || squadId < 0) return "";
+            var sqs = _world.GetFactionSquads(FactionId.Player);
+            for (int i = 0; i < sqs.Count; i++)
+                if (sqs[i].Id == squadId) return $"CO. {i + 1}";
+            return "CO.";
+        }
+
+        private string FormatCompanyNumberTag(int squadId)
+        {
+            string b = FormatCompanyBadge(squadId);
+            return string.IsNullOrEmpty(b) ? "" : $"[{b}] ";
+        }
+
+        private string BuildCompanyCompositionLine(SquadEntity sq, UnitEntity? lt)
+        {
+            if (_world == null) return "";
+            var counts = new Dictionary<string, int>();
+            for (int i = 0; i < sq.MemberIds.Count; i++)
+            {
+                var m = _world.GetUnit(sq.MemberIds[i]);
+                if (m == null || !m.IsAlive) continue;
+                string n = m.Spec.Name;
+                counts[n] = counts.TryGetValue(n, out int c) ? c + 1 : 1;
+            }
+            var parts = new List<string>(4);
+            foreach (var kv in counts) parts.Add($"{kv.Value} {kv.Key}");
+            string roster = parts.Count > 0 ? string.Join(" • ", parts) : "No soldiers yet (+ASSIGN)";
+            string aura = (lt != null && lt.LtArchetype != LieutenantArchetype.None)
+                ? $"  |  Aura: {GameCatalog.GetLieutenantAuraSummary(lt.LtArchetype)} (Passive)"
+                : "";
+            return $"Members: {roster}{aura}";
         }
 
         private string FormatUnitAction(UnitEntity u)
@@ -1050,29 +1124,42 @@ namespace ForsakenLords.UI
             topBar.OffsetLeft = 8; topBar.OffsetRight = -222; topBar.OffsetTop = 6; topBar.OffsetBottom = 64;
             _hudLayer.AddChild(topBar);
 
-            var topRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; topRow.AddThemeConstantOverride("separation", 5); topBar.AddChild(topRow);
-            topRow.AddChild(MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _, 34));
-            topRow.AddChild(MakeStatWell(SpriteVault.IconOre, "240", new Color(1f, 0.86f, 0.36f), out _resOre, out _, 34));
-            topRow.AddChild(MakeStatWell(SpriteVault.IconPop, "8/11", new Color(0.90f, 0.94f, 1f), out _resPop, out _, 38));
-            topRow.AddChild(MakeStatWell(SpriteVault.IconSun, "DAY • CLEAR", new Color(1f, 0.90f, 0.50f), out _dayNightLbl, out _dayNightIcon, 78));
-            topRow.AddChild(MakeStatWell(null, "00:00", new Color(0.86f, 0.86f, 0.92f), out _timerLabel, out _, 42));
+            var topRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; topRow.AddThemeConstantOverride("separation", 3); topBar.AddChild(topRow);
+            topRow.AddChild(MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _, 28));
+            topRow.AddChild(MakeStatWell(SpriteVault.IconOre, "240", new Color(1f, 0.86f, 0.36f), out _resOre, out _, 28));
+            topRow.AddChild(MakeStatWell(SpriteVault.IconPop, "8/11", new Color(0.90f, 0.94f, 1f), out _resPop, out _, 34));
+            topRow.AddChild(MakeStatWell(SpriteVault.IconSun, "DAY • CLEAR", new Color(1f, 0.90f, 0.50f), out _dayNightLbl, out _dayNightIcon, 68));
+            topRow.AddChild(MakeStatWell(null, "00:00", new Color(0.86f, 0.86f, 0.92f), out _timerLabel, out _, 36));
             topRow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 
             AddSpeedBtn(topRow, "||", 0f); AddSpeedBtn(topRow, ".35×", 0.35f); AddSpeedBtn(topRow, "1×", 1f); AddSpeedBtn(topRow, "1.5×", 1.5f);
 
             var campBtn = MakeButton("CAMP", new Color(0.46f, 0.68f, 0.92f), 44, 11);
+            campBtn.CustomMinimumSize = new Vector2(46, 44);
             campBtn.Pressed += () => OnSnapCamp?.Invoke(); topRow.AddChild(campBtn);
-            _cmdBtn = MakeButton("CMD", new Color(0.94f, 0.74f, 0.32f), 44, 11, SpriteVault.IconCmdCrown, 16); _cmdBtn.Visible = false;
+            _cmdBtn = MakeButton("CMD", new Color(0.94f, 0.74f, 0.32f), 44, 11); _cmdBtn.Visible = false;
+            _cmdBtn.CustomMinimumSize = new Vector2(44, 44);
             _cmdBtn.Pressed += () => OnSnapCommander?.Invoke(); topRow.AddChild(_cmdBtn);
-            _lt1Btn = MakeButton("LT 1", new Color(0.88f, 0.72f, 0.38f), 44, 11, SpriteVault.IconCmdGuard, 16);
-            _lt1Btn.Pressed += () => OnSnapSquad?.Invoke(0); topRow.AddChild(_lt1Btn);
-            _lt2Btn = MakeButton("LT 2", new Color(0.44f, 0.78f, 0.92f), 44, 11, SpriteVault.IconCmdGuard, 16);
-            _lt2Btn.Pressed += () => OnSnapSquad?.Invoke(1); topRow.AddChild(_lt2Btn);
+            for (int ci = 0; ci < _coBtns.Length; ci++)
+            {
+                int idx = ci;
+                var cb = MakeButton($"C{ci + 1}", WorldRenderer.SquadColors[ci % WorldRenderer.SquadColors.Length], 44, 12);
+                cb.CustomMinimumSize = new Vector2(36, 44);
+                cb.TooltipText = $"Select Company {ci + 1}";
+                cb.Visible = ci < 2;
+                cb.Pressed += () => OnSnapSquad?.Invoke(idx);
+                _coBtns[ci] = cb;
+                topRow.AddChild(cb);
+            }
             _zonesBtn = MakeButton("ZONES", new Color(0.56f, 0.58f, 0.66f), 44, 11);
+            _zonesBtn.CustomMinimumSize = new Vector2(52, 44);
             _zonesBtn.Pressed += () => OnToggleZones?.Invoke(); topRow.AddChild(_zonesBtn);
-            _alertBtn = MakeButton("!ALERT", new Color(0.98f, 0.36f, 0.34f), 44, 11); _alertBtn.Visible = false;
+            _alertBtn = MakeButton("!ALT", new Color(0.98f, 0.36f, 0.34f), 44, 11); _alertBtn.Visible = false;
+            _alertBtn.CustomMinimumSize = new Vector2(44, 44);
+            _alertBtn.TooltipText = "Jump to latest Alert";
             _alertBtn.Pressed += () => OnSnapAlert?.Invoke(); topRow.AddChild(_alertBtn);
             var menuBtn = MakeButton("MENU", new Color(0.72f, 0.52f, 0.50f), 44, 11);
+            menuBtn.CustomMinimumSize = new Vector2(48, 44);
             menuBtn.Pressed += () => OnTogglePauseMenu?.Invoke(); topRow.AddChild(menuBtn);
 
             _heroStrip = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -1197,7 +1284,7 @@ namespace ForsakenLords.UI
             _contextPanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.82f, 0.98f), 44, 18, 16));
             _contextPanel.AnchorLeft = 0; _contextPanel.AnchorRight = 1; _contextPanel.AnchorTop = 1; _contextPanel.AnchorBottom = 1;
-            _contextPanel.OffsetLeft = 528; _contextPanel.OffsetRight = -8; _contextPanel.OffsetTop = -184; _contextPanel.OffsetBottom = -8;
+            _contextPanel.OffsetLeft = 528; _contextPanel.OffsetRight = -8; _contextPanel.OffsetTop = -204; _contextPanel.OffsetBottom = -8;
             _hudLayer.AddChild(_contextPanel);
 
             var ctxRow = new HBoxContainer(); ctxRow.AddThemeConstantOverride("separation", 10); _contextPanel.AddChild(ctxRow);
@@ -1221,6 +1308,12 @@ namespace ForsakenLords.UI
             _contextTitle.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.44f));
             _contextSub = MakeStatLabel("", new Color(0.82f, 0.84f, 0.88f));
             ctxHeader.AddChild(_contextTitle); ctxHeader.AddChild(_contextSub); ctxVBox.AddChild(ctxHeader);
+
+            _unitAbilityLbl = new Label { Visible = false, VerticalAlignment = VerticalAlignment.Center, ClipText = true };
+            _unitAbilityLbl.AddThemeFontOverride("font", _fontSemi);
+            _unitAbilityLbl.AddThemeFontSizeOverride("font_size", 11);
+            _unitAbilityLbl.AddThemeColorOverride("font_color", new Color(0.62f, 0.92f, 1.0f));
+            ctxVBox.AddChild(_unitAbilityLbl);
 
             var xpRow = new HBoxContainer(); xpRow.AddThemeConstantOverride("separation", 6);
             _heroXpLabel = new Label { Visible = false, VerticalAlignment = VerticalAlignment.Center };
@@ -1322,6 +1415,7 @@ namespace ForsakenLords.UI
             btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(col, false, false, 8, 4));
             btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(col, true, false, 8, 4));
             btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(col, false, true, 8, 4));
+            btn.TooltipText = GameCatalog.GetUnitTooltip(ut);
             _trainBtns.Add(new TrainBtnRefs { UnitType = ut, Button = btn });
             return btn;
         }
@@ -1346,7 +1440,8 @@ namespace ForsakenLords.UI
         private void AddEvolveBtn(HBoxContainer row, string label, UnitType ut, BuildingType bt, Color col)
         {
             var spec = GameCatalog.GetUnit(ut);
-            var b = MakePortraitButton($"T1 {label}\n{spec.TrainCostOre} O • {spec.TrainCostTimber} T", ut, col, 48, 11);
+            string tag = ut switch { UnitType.Footman => "MELEE", UnitType.Archer => "RANGED", UnitType.Acolyte => "HEAL", _ => "" };
+            var b = MakePortraitButton($"T1 {label} [{tag}]\n{spec.TrainCostOre} O • {spec.TrainCostTimber} T", ut, col, 48, 10);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => OnEvolveByBuildingType?.Invoke(bt); row.AddChild(b);
         }
@@ -1354,7 +1449,8 @@ namespace ForsakenLords.UI
         private void AddCrossBtn(HBoxContainer row, string label, UnitType ut, Color col)
         {
             var spec = GameCatalog.GetUnit(ut);
-            string tag = ut == UnitType.Champion ? "T3 Champion\nAll 3 Arts" : $"T2 {label}\n{spec.TrainCostOre} O • {spec.TrainCostTimber} T";
+            string mode = ut switch { UnitType.Warden => "HYBRID", UnitType.Templar => "HEAL", UnitType.Spellbow => "FROST", _ => "3 ARTS" };
+            string tag = ut == UnitType.Champion ? $"T3 Champ [{mode}]\nAll 3 Arts" : $"T2 {label} [{mode}]\n{spec.TrainCostOre} O • {spec.TrainCostTimber} T";
             var b = MakePortraitButton(tag, ut, col, 48, 10);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => OnCrossTrainUnit?.Invoke(ut); row.AddChild(b);
@@ -1424,7 +1520,7 @@ namespace ForsakenLords.UI
             title.AddThemeFontOverride("font", _fontTitle); title.AddThemeFontSizeOverride("font_size", 56);
             title.AddThemeColorOverride("font_color", new Color(0.96f, 0.82f, 0.40f)); box.AddChild(title);
 
-            var sub = new Label { Text = "Command, Rally & Living Craft  •  v0.9.0", HorizontalAlignment = HorizontalAlignment.Center };
+            var sub = new Label { Text = "Companies, Veterans & Arcane Craft  •  v0.10.0", HorizontalAlignment = HorizontalAlignment.Center };
             sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 19);
             sub.AddThemeColorOverride("font_color", new Color(0.76f, 0.82f, 0.90f)); box.AddChild(sub);
 
@@ -1547,12 +1643,12 @@ namespace ForsakenLords.UI
 
             string[] tips =
             {
-                "•  TOUCH, MOVE & RALLY: Tap MOVE on any unit/squad or RALLY on any Keep/Dojo/Altar (or right-click on PC!).",
-                "•  DIRECT DOJO TRAINING: Select a Peasant or soldier & tap Barracks/Archery/Sanctum (or its button) to send them!",
-                "•  COMBO LIEUTENANTS: Master ANY 2 arts to unlock Vanguard (C+A), Runeblade (C+M), or Astral (A+M) officers!",
-                "•  TRI-MASTER CHAMPION: Master ALL 3 arts (Combat + Archery + Arcane) to forge a hybrid Grand Champion.",
-                "•  LIVE HOUSE PROGRESS: Watch recruiting, dojo training & Blacksmith forging bars right over each building!",
-                "•  HEROES, RELICS & RIVAL AI: Altar ascends 3 Heroes (Lv.1–10); watch out for Dreadlord Kael at Night!"
+                "•  COMPANIES (CO. 1–4): Soldiers show colored rings & number crests! Tap +ASSIGN on a company or → CO. on a soldier.",
+                "•  SINGLE-UNIT DOJO TRAINING: Select a unit & tap a Dojo (or TRAIN) to train ONLY that unit in FIFO order!",
+                "•  COMBO KITS & MAGIC: Check the dock for MELEE/RANGED/HYBRID mode, DMG, ARM & auto-cast magic details.",
+                "•  OFFICERS & VETERAN HEROES: Train 2+ arts (Tier 2+) to unlock Combo Lieutenants & Altar Hero ascension!",
+                "•  TRI-MASTER CHAMPION: Master all 3 arts (Combat + Archery + Arcane) for a hybrid melee+FrostBolt Champion.",
+                "•  TOUCH, MOVE & RALLY: Tap MOVE on units/companies or RALLY on Keep/Dojo/Altar (or right-click on PC!)."
             };
             foreach (var tip in tips)
             {

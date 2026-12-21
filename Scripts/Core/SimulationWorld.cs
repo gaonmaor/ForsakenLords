@@ -440,6 +440,7 @@ namespace ForsakenLords.Core
             if (u == null || !u.IsAlive || u.IsHero || u.IsSummoned) return false;
             if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
             if (b == null || !b.IsAlive || !b.IsConstructed || b.Faction != u.Faction) return false;
+            if (b.ActiveTraineeIds.Count >= GameCatalog.MaxDojoQueue) return false;
 
             TrainingDiscipline disc = GameCatalog.GetBuildingDiscipline(b.Type);
             if (disc == TrainingDiscipline.None) return false;
@@ -508,8 +509,13 @@ namespace ForsakenLords.Core
         }
 
         // Order-Independent Battle Realms Cross-Training (T2 from either parent T1; T3 Champion from any T2 + 3rd dojo)
-        public bool OrderCrossTrain(FactionId faction, UnitType targetType)
+        public bool OrderCrossTrain(FactionId faction, UnitType targetType, int preferredUnitId = -1) =>
+            OrderCrossTrain(faction, targetType, preferredUnitId, out _, out _);
+
+        public bool OrderCrossTrain(FactionId faction, UnitType targetType, int preferredUnitId, out UnitEntity? dispatchedUnit, out BuildingEntity? targetDojo)
         {
+            dispatchedUnit = null;
+            targetDojo = null;
             UnitSpec spec = GameCatalog.GetUnit(targetType);
             if (spec.Tier < 2) return false;
             FactionState fs = GetFaction(faction);
@@ -524,13 +530,32 @@ namespace ForsakenLords.Core
                 _ => Array.Empty<(UnitType, BuildingType)>()
             };
 
+            if (preferredUnitId >= 0)
+            {
+                var pref = GetUnit(preferredUnitId);
+                if (pref != null && pref.IsAlive && pref.Faction == faction && !pref.IsHero && !pref.IsSummoned)
+                {
+                    foreach (var (fromType, dojoType) in routes)
+                    {
+                        if (pref.Type != fromType) continue;
+                        var dojo = GetLeastBusyBuilding(faction, dojoType);
+                        if (dojo != null && SendUnitToBuilding(pref.Id, dojo.Id))
+                        {
+                            dispatchedUnit = pref;
+                            targetDojo = dojo;
+                            return true;
+                        }
+                    }
+                }
+            }
+
             UnitEntity? bestUnit = null;
             BuildingEntity? bestBuilding = null;
             float bestDist = float.MaxValue;
             foreach (var (fromType, dojoType) in routes)
             {
                 var dojo = GetLeastBusyBuilding(faction, dojoType);
-                if (dojo == null) continue;
+                if (dojo == null || dojo.ActiveTraineeIds.Count >= GameCatalog.MaxDojoQueue) continue;
                 var candidate = FindAvailableWarriorForEvolution(faction, fromType, dojo.Center);
                 if (candidate == null) continue;
                 float d = Vec2.Distance(candidate.Position, dojo.Center);
@@ -541,7 +566,13 @@ namespace ForsakenLords.Core
                     bestBuilding = dojo;
                 }
             }
-            return bestUnit != null && bestBuilding != null && SendUnitToBuilding(bestUnit.Id, bestBuilding.Id);
+            if (bestUnit != null && bestBuilding != null && SendUnitToBuilding(bestUnit.Id, bestBuilding.Id))
+            {
+                dispatchedUnit = bestUnit;
+                targetDojo = bestBuilding;
+                return true;
+            }
+            return false;
         }
 
         private BuildingEntity? GetLeastBusyBuilding(FactionId faction, BuildingType type)
@@ -706,7 +737,7 @@ namespace ForsakenLords.Core
         public bool AscendToHero(int unitId)
         {
             var u = GetUnit(unitId);
-            if (u == null || !u.IsAlive || u.IsHero || u.IsSummoned) return false;
+            if (u == null || !u.CanAscendToHero) return false;
             if (GetBuildingOfType(u.Faction, BuildingType.AltarOfLords, requireConstructed: true) == null) return false;
             if (CountTotalHeroes(u.Faction) >= GameCatalog.MaxHeroesPerPlayer) return false;
 
@@ -723,9 +754,10 @@ namespace ForsakenLords.Core
             u.HeroUltCooldown = 0f;
             if (string.IsNullOrEmpty(u.Name)) u.Name = NextOfficerName();
 
-            u.MaxHp = MathF.Round(u.MaxHp * 2.3f);
+            float sovBonus = u.Type == UnitType.Champion ? 1.10f : 1.0f;
+            u.MaxHp = MathF.Round(u.MaxHp * 2.05f * sovBonus);
             u.Hp = u.MaxHp;
-            u.AttackDamage = MathF.Round(u.AttackDamage * 1.75f);
+            u.AttackDamage = MathF.Round(u.AttackDamage * 1.55f * sovBonus);
             u.Armor += 3f;
 
             Events.Add(new SimEvent(SimEventKind.HeroAscended, u.Position, u.Faction, 0f, $"HERO: {u.DisplayName}"));
@@ -761,9 +793,10 @@ namespace ForsakenLords.Core
             h.HeroLevel = rec.Level;
             h.HeroXp = rec.Xp;
             h.HeroXpNext = 100 + (rec.Level - 1) * 85;
-            h.MaxHp = MathF.Round(h.MaxHp * 2.3f * MathF.Pow(1.14f, rec.Level - 1));
+            float sovBonus = rec.BaseType == UnitType.Champion ? 1.10f : 1.0f;
+            h.MaxHp = MathF.Round(h.MaxHp * 2.05f * sovBonus * MathF.Pow(1.14f, rec.Level - 1));
             h.Hp = h.MaxHp;
-            h.AttackDamage = MathF.Round(h.AttackDamage * 1.75f * MathF.Pow(1.12f, rec.Level - 1));
+            h.AttackDamage = MathF.Round(h.AttackDamage * 1.55f * sovBonus * MathF.Pow(1.12f, rec.Level - 1));
             h.Armor += 3f;
             foreach (var rel in rec.Relics)
             {
@@ -1053,6 +1086,30 @@ namespace ForsakenLords.Core
             return true;
         }
 
+        public bool AssignUnitToSquad(int unitId, int squadId)
+        {
+            var u = GetUnit(unitId);
+            var sq = GetSquad(squadId);
+            if (u == null || sq == null || !u.IsAlive || !u.IsCombatUnit || u.IsLieutenant || u.Faction != sq.Faction)
+                return false;
+            if (u.SquadId == sq.Id) return true;
+            if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) return false;
+            u.ManualMoveTarget = null;
+            AddUnitToSquad(u, sq);
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, $"{u.DisplayName} → {sq.Name}"));
+            return true;
+        }
+
+        public bool LeaveSquad(int unitId)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive || u.IsLieutenant || u.SquadId < 0) return false;
+            RemoveUnitFromSquad(u);
+            u.HoldManualPosition = true;
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, $"{u.DisplayName}: Detached"));
+            return true;
+        }
+
         public void ToggleSquadAutoRecruit(int squadId)
         {
             var sq = GetSquad(squadId);
@@ -1225,7 +1282,21 @@ namespace ForsakenLords.Core
                 if (!anyAlive)
                 {
                     _campStates[i] = (center, true);
-                    RelicKind rk = (RelicKind)((i + _rng.Next(0, 6)) % 6);
+                    var owned = new HashSet<RelicKind>();
+                    for (int h = 0; h < Units.Count; h++)
+                        if (Units[h].Faction == FactionId.Player && Units[h].IsHero)
+                            foreach (var rel in Units[h].Relics) owned.Add(rel);
+                    foreach (var fh in Player.FallenHeroes)
+                        foreach (var rel in fh.Relics) owned.Add(rel);
+                    foreach (var dr in RelicDrops)
+                        if (!dr.Collected) owned.Add(dr.Kind);
+                    var pool = new List<RelicKind>(6);
+                    for (int rkIdx = 0; rkIdx < 6; rkIdx++)
+                    {
+                        var candidate = (RelicKind)rkIdx;
+                        if (!owned.Contains(candidate)) pool.Add(candidate);
+                    }
+                    RelicKind rk = pool.Count > 0 ? pool[_rng.Next(0, pool.Count)] : (RelicKind)((i + _rng.Next(0, 6)) % 6);
                     RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk, Position = center });
                     Player.Ore += 30;
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, center, FactionId.Player, 30, "+30O CAMP"));
@@ -1444,11 +1515,24 @@ namespace ForsakenLords.Core
 
                 if (sq.AutoRecruit && sq.MemberIds.Count < GameCatalog.MaxSquadMembers && lt != null)
                 {
-                    for (int uIdx = 0; uIdx < Units.Count && sq.MemberIds.Count < GameCatalog.MaxSquadMembers; uIdx++)
+                    // Balance AutoRecruit: skip if another AutoRecruit company of the same faction has fewer members!
+                    bool hasSmaller = false;
+                    for (int s2 = 0; s2 < Squads.Count; s2++)
                     {
-                        var cand = Units[uIdx];
-                        if (!cand.IsAlive || cand.Faction != sq.Faction || !cand.IsCombatUnit || cand.IsLieutenant || cand.SquadId >= 0 || cand.ManualMoveTarget.HasValue || cand.HoldManualPosition) continue;
-                        AddUnitToSquad(cand, sq);
+                        var other = Squads[s2];
+                        if (other.Id != sq.Id && other.Faction == sq.Faction && other.AutoRecruit
+                            && other.MemberIds.Count < sq.MemberIds.Count && other.MemberIds.Count < GameCatalog.MaxSquadMembers)
+                        { hasSmaller = true; break; }
+                    }
+                    if (!hasSmaller)
+                    {
+                        for (int uIdx = 0; uIdx < Units.Count && sq.MemberIds.Count < GameCatalog.MaxSquadMembers; uIdx++)
+                        {
+                            var cand = Units[uIdx];
+                            if (!cand.IsAlive || cand.Faction != sq.Faction || !cand.IsCombatUnit || cand.IsLieutenant || cand.SquadId >= 0 || cand.ManualMoveTarget.HasValue || cand.HoldManualPosition) continue;
+                            AddUnitToSquad(cand, sq);
+                            break; // One balanced recruit per pass so sibling companies stay even
+                        }
                     }
                 }
 
@@ -1661,6 +1745,9 @@ namespace ForsakenLords.Core
                 var b = GetBuilding(u.TrainingBuildingId);
                 if (b == null || !b.IsAlive || !u.TrainingTargetType.HasValue)
                 { u.State = UnitState.Idle; u.TrainingBuildingId = -1; u.TrainingTargetType = null; return true; }
+                // Strict FIFO single-unit dojo training: only the front trainee progresses!
+                if (b.ActiveTraineeIds.Count > 0 && b.ActiveTraineeIds[0] != u.Id)
+                    return true;
                 u.TrainingTimer -= dt;
                 if (u.TrainingTimer <= 0f)
                 {
@@ -1827,7 +1914,7 @@ namespace ForsakenLords.Core
             if (u.Id == squad.LieutenantUnitId) return anchor + towardEnemy * 8f;
             int idx = squad.MemberIds.IndexOf(u.Id);
             if (idx < 0) idx = 0;
-            bool backline = u.Spec.IsRanged || u.CanHeal;
+            bool backline = u.Spec.IsRanged && u.Spec.Style != CombatStyle.Hybrid;
             float forwardOffset = backline ? -72f : 38f;
             float lateralOffset = ((idx % 3) - 1) * 44f + (idx >= 3 ? 18f : 0f);
             return anchor + towardEnemy * forwardOffset + right * lateralOffset;
@@ -1864,12 +1951,13 @@ namespace ForsakenLords.Core
             u.FacingAngle = MathF.Atan2(target.Position.Y - u.Position.Y, target.Position.X - u.Position.X);
 
             bool isVanguardHybrid = u.LtArchetype == LieutenantArchetype.VanguardCaptain;
+            bool isWardenHybrid = u.Type == UnitType.Warden && !isVanguardHybrid;
             bool isTriMaster = u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer;
             bool isRuneblade = u.LtArchetype == LieutenantArchetype.RunebladeMarshal;
             bool isAstral = u.LtArchetype == LieutenantArchetype.AstralRanger;
 
-            // Pure ranged units kite; hybrid Vanguard Captain & Tri-Master Champion hold ground!
-            if (u.Spec.IsRanged && !isTriMaster && !isVanguardHybrid && dist < 65f && u.AttackCooldownTimer > 0.25f)
+            // Pure ranged units kite; hybrid Warden, Vanguard Captain & Tri-Master Champion hold ground!
+            if (u.Spec.IsRanged && !isTriMaster && !isVanguardHybrid && !isWardenHybrid && dist < 65f && u.AttackCooldownTimer > 0.25f)
             {
                 MoveDirect(u, u.Position + (u.Position - target.Position).Normalized() * 55f, dt);
                 return;
@@ -1916,6 +2004,18 @@ namespace ForsakenLords.Core
                         // Vanguard Captain wrist-crossbow bolt
                         Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction));
                         SpawnProjectile(ProjectileKind.Arrow, u.Faction, u.Position, target.Id, -1, target.Position, 420f, dmg, frost, u.Id);
+                    }
+                    else if (isWardenHybrid && dist <= 42f + target.Spec.Radius)
+                    {
+                        // Warden close-range blade slash
+                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity));
+                        ApplyDamageToUnit(target, dmg * 1.08f, u.Faction, frost, u.Id);
+                    }
+                    else if (isWardenHybrid)
+                    {
+                        // Warden mid-range crossbow bolt
+                        Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction));
+                        SpawnProjectile(ProjectileKind.Arrow, u.Faction, u.Position, target.Id, -1, target.Position, 410f, dmg, frost, u.Id);
                     }
                     else if (isRuneblade)
                     {
@@ -2421,11 +2521,11 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < Units.Count; i++)
                     {
                         var u = Units[i];
-                        if (u.IsAlive && u.Faction == FactionId.Enemy && u.IsCombatUnit && !u.IsHero)
+                        if (u.IsAlive && u.Faction == FactionId.Enemy && u.CanAscendToHero)
                         { candidate = u; break; }
                     }
                     if (candidate == null)
-                        candidate = SpawnUnit(FactionId.Enemy, UnitType.Footman, altar.RallyPoint);
+                        candidate = SpawnUnit(FactionId.Enemy, UnitType.Templar, altar.RallyPoint);
                     if (AscendToHero(candidate.Id))
                     {
                         candidate.Name = "Dreadlord Kael";
@@ -2615,12 +2715,18 @@ namespace ForsakenLords.Core
         private void TryAutoJoinSquad(UnitEntity u)
         {
             if (u.ManualMoveTarget.HasValue || u.HoldManualPosition) return;
+            SquadEntity? best = null;
+            int minMembers = int.MaxValue;
             for (int i = 0; i < Squads.Count; i++)
             {
                 var sq = Squads[i];
-                if (sq.Faction == u.Faction && sq.AutoRecruit && sq.MemberIds.Count < GameCatalog.MaxSquadMembers)
-                { AddUnitToSquad(u, sq); return; }
+                if (sq.Faction == u.Faction && sq.AutoRecruit && sq.MemberIds.Count < GameCatalog.MaxSquadMembers && sq.MemberIds.Count < minMembers)
+                {
+                    minMembers = sq.MemberIds.Count;
+                    best = sq;
+                }
             }
+            if (best != null) AddUnitToSquad(u, best);
         }
 
         private UnitEntity? FindAvailableWorker(FactionId faction, Vec2 targetPos, bool preferBuilders)

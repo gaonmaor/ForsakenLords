@@ -79,6 +79,7 @@ namespace ForsakenLords.Core
     }
 
     public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
+    public enum CombatStyle : byte { Melee = 0, Ranged = 1, Hybrid = 2 }
     public enum UpgradeKind : byte { None = 0, Weapons = 1, Armor = 2 }
 
     [Flags]
@@ -202,6 +203,7 @@ namespace ForsakenLords.Core
         public int TimberCarry { get; init; }
         public int OreCarry { get; init; }
         public bool IsRanged { get; init; }
+        public CombatStyle Style { get; init; } = CombatStyle.Melee;
         public bool CanHeal { get; init; }
         public bool AppliesSlow { get; init; }
         public float SelfRegen { get; init; }
@@ -248,6 +250,7 @@ namespace ForsakenLords.Core
         public const float LieutenantAuraArmorBonus = 0.12f;
         public const float LieutenantAuraSpeedMult = 1.09f;
         public const int MaxSquadMembers = 6;
+        public const int MaxDojoQueue = 4;
         public const int MaxKeepQueue = 5;
         public const int DefaultAutoTrainTarget = 8;
         public const float DayCycleLength = 150f;
@@ -265,28 +268,30 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Footman = new()
         {
             Type = UnitType.Footman, Name = "Footman", Tier = 1,
-            MaxHp = 165f, AttackDamage = 16f, Armor = 3f, AttackRange = 28f, AttackCooldown = 1.0f,
+            MaxHp = 170f, AttackDamage = 16f, Armor = 3f, AttackRange = 28f, AttackCooldown = 1.0f,
             MoveSpeed = 104f, Radius = 12f, VisionTiles = 8f,
             TrainCostOre = 35, TrainCostTimber = 15, TrainTime = 4.5f,
+            Style = CombatStyle.Melee,
             TrainedAt = BuildingType.Barracks, EvolvesFrom = UnitType.Peasant
         };
 
         public static readonly UnitSpec Archer = new()
         {
             Type = UnitType.Archer, Name = "Archer", Tier = 1,
-            MaxHp = 95f, AttackDamage = 15f, Armor = 0f, AttackRange = 175f, AttackCooldown = 1.25f,
+            MaxHp = 100f, AttackDamage = 15f, Armor = 0f, AttackRange = 175f, AttackCooldown = 1.20f,
             MoveSpeed = 112f, Radius = 11f, VisionTiles = 10f,
             TrainCostOre = 40, TrainCostTimber = 30, TrainTime = 4.5f,
-            IsRanged = true, TrainedAt = BuildingType.ArcheryRange, EvolvesFrom = UnitType.Peasant
+            IsRanged = true, Style = CombatStyle.Ranged,
+            TrainedAt = BuildingType.ArcheryRange, EvolvesFrom = UnitType.Peasant
         };
 
         public static readonly UnitSpec Acolyte = new()
         {
             Type = UnitType.Acolyte, Name = "Acolyte", Tier = 1,
-            MaxHp = 105f, AttackDamage = 11f, Armor = 1f, AttackRange = 150f, AttackCooldown = 1.35f,
+            MaxHp = 110f, AttackDamage = 12f, Armor = 1f, AttackRange = 150f, AttackCooldown = 1.30f,
             MoveSpeed = 100f, Radius = 11f, VisionTiles = 9f,
             TrainCostOre = 45, TrainCostTimber = 25, TrainTime = 5.0f,
-            IsRanged = true, CanHeal = true, HealAmount = 22f, HealRange = 165f, HealCooldown = 2.0f,
+            IsRanged = true, Style = CombatStyle.Ranged, CanHeal = true, HealAmount = 22f, HealRange = 165f, HealCooldown = 2.0f,
             TrainedAt = BuildingType.ArcaneSanctum, EvolvesFrom = UnitType.Peasant
         };
 
@@ -294,37 +299,40 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Warden = new()
         {
             Type = UnitType.Warden, Name = "Warden", Tier = 2,
-            MaxHp = 210f, AttackDamage = 22f, Armor = 4f, AttackRange = 115f, AttackCooldown = 1.05f,
+            MaxHp = 215f, AttackDamage = 22f, Armor = 4f, AttackRange = 135f, AttackCooldown = 1.05f,
             MoveSpeed = 114f, Radius = 12f, VisionTiles = 10f,
             TrainCostOre = 55, TrainCostTimber = 30, TrainTime = 5.5f,
-            IsRanged = true, TrainedAt = BuildingType.ArcheryRange, EvolvesFrom = UnitType.Footman
+            IsRanged = true, Style = CombatStyle.Hybrid,
+            TrainedAt = BuildingType.ArcheryRange, EvolvesFrom = UnitType.Footman
         };
 
         public static readonly UnitSpec Templar = new()
         {
             Type = UnitType.Templar, Name = "Templar", Tier = 2,
-            MaxHp = 260f, AttackDamage = 24f, Armor = 6f, AttackRange = 30f, AttackCooldown = 0.95f,
+            MaxHp = 265f, AttackDamage = 24f, Armor = 6f, AttackRange = 32f, AttackCooldown = 0.95f,
             MoveSpeed = 106f, Radius = 13f, VisionTiles = 9f,
             TrainCostOre = 65, TrainCostTimber = 25, TrainTime = 6.0f,
+            IsRanged = false, Style = CombatStyle.Melee, CanHeal = true, HealAmount = 18f, HealRange = 130f, HealCooldown = 4.0f,
             SelfRegen = 4.5f, TrainedAt = BuildingType.ArcaneSanctum, EvolvesFrom = UnitType.Footman
         };
 
         public static readonly UnitSpec Spellbow = new()
         {
             Type = UnitType.Spellbow, Name = "Spellbow", Tier = 2,
-            MaxHp = 135f, AttackDamage = 22f, Armor = 1f, AttackRange = 195f, AttackCooldown = 1.15f,
+            MaxHp = 140f, AttackDamage = 23f, Armor = 1f, AttackRange = 195f, AttackCooldown = 1.15f,
             MoveSpeed = 116f, Radius = 11f, VisionTiles = 11f,
             TrainCostOre = 60, TrainCostTimber = 30, TrainTime = 5.5f,
-            IsRanged = true, AppliesSlow = true, TrainedAt = BuildingType.ArcaneSanctum, EvolvesFrom = UnitType.Archer
+            IsRanged = true, Style = CombatStyle.Ranged, AppliesSlow = true,
+            TrainedAt = BuildingType.ArcaneSanctum, EvolvesFrom = UnitType.Archer
         };
 
         public static readonly UnitSpec Champion = new()
         {
             Type = UnitType.Champion, Name = "Grand Champion", Tier = 3,
-            MaxHp = 360f, AttackDamage = 34f, Armor = 7f, AttackRange = 175f, AttackCooldown = 1.05f,
+            MaxHp = 370f, AttackDamage = 34f, Armor = 7f, AttackRange = 175f, AttackCooldown = 1.05f,
             MoveSpeed = 108f, Radius = 14f, VisionTiles = 10.5f,
             TrainCostOre = 85, TrainCostTimber = 45, TrainTime = 6.5f,
-            IsRanged = true, AppliesSlow = true, SelfRegen = 5.0f,
+            IsRanged = true, Style = CombatStyle.Hybrid, AppliesSlow = true, SelfRegen = 5.0f,
             BuildingDamageMult = 1.85f, TrainedAt = null, EvolvesFrom = null
         };
 
@@ -549,6 +557,93 @@ namespace ForsakenLords.Core
             if ((d & TrainingDiscipline.Archery) != 0) parts.Add("ARCHERY");
             if ((d & TrainingDiscipline.Arcane) != 0) parts.Add("ARCANE");
             return string.Join(" • ", parts);
+        }
+
+        public static string GetCombatStyleLabel(UnitType type)
+        {
+            UnitSpec s = GetUnit(type);
+            return s.Style switch
+            {
+                CombatStyle.Hybrid => $"HYBRID (MELEE + {(int)s.AttackRange})",
+                CombatStyle.Ranged => $"RANGED ({(int)s.AttackRange})",
+                _ => "MELEE"
+            };
+        }
+
+        public static string GetCombatStyleLabel(UnitEntity u)
+        {
+            if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer)
+                return $"HYBRID (MELEE + {(int)u.Spec.AttackRange})";
+            if (u.LtArchetype == LieutenantArchetype.VanguardCaptain)
+                return $"HYBRID (MELEE + {(int)u.Spec.AttackRange})";
+            if (u.LtArchetype == LieutenantArchetype.RunebladeMarshal)
+                return "MELEE • RUNIC";
+            if (u.LtArchetype == LieutenantArchetype.AstralRanger)
+                return $"RANGED ({(int)u.Spec.AttackRange}) • TWIN";
+            return GetCombatStyleLabel(u.Type);
+        }
+
+        public static string GetUnitMagicSummary(UnitEntity u)
+        {
+            var parts = new System.Collections.Generic.List<string>(3);
+            if (u.IsHero)
+            {
+                string sk = GetHeroSkillName(u.HeroLineage);
+                string ul = GetHeroUltName(u.HeroLineage);
+                string skDesc = u.HeroLineage switch
+                {
+                    HeroLineage.Warlord => $"{sk} (AoE 8.5s) & Lv.6 {ul} (Heal+Buff)",
+                    HeroLineage.Shadowstalker => $"{sk} (4-Arrow Fan) & Lv.6 {ul} (7 Frost Bolts)",
+                    HeroLineage.Archmage => $"{sk} (Slow Nova) & Lv.6 {ul} (Starfall+Heal)",
+                    _ => $"{sk} (Ally Heal) & Lv.6 {ul} (Oathguard)"
+                };
+                parts.Add($"Hero: {skDesc} — Auto or tap Skill");
+            }
+            if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer)
+                parts.Add("Cleave + FrostBolt + 1.85× Siege + 5 HP/s Regen");
+            else if (u.LtArchetype == LieutenantArchetype.VanguardCaptain)
+                parts.Add("Aura: +16% Attack Haste (Passive)");
+            else if (u.LtArchetype == LieutenantArchetype.RunebladeMarshal)
+                parts.Add("Shockwave + Heal Pulse • Aura: +2.5 HP/s & +22% Armor");
+            else if (u.LtArchetype == LieutenantArchetype.AstralRanger)
+                parts.Add("Twin FrostBolt (Slows) • Aura: +28 Range & Frost");
+            else if (u.Type == UnitType.Templar)
+                parts.Add($"Magic: Holy Mend (Auto-heals ally +{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F0}s) • +{u.Spec.SelfRegen:F1} HP/s");
+            else if (u.Type == UnitType.Acolyte)
+                parts.Add($"Magic: Auto-Heals wounded allies (+{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F0}s)");
+            else if (u.Type == UnitType.Spellbow)
+                parts.Add("Magic: Frost Arrows (Auto-slows enemies 2.8s)");
+            else if (u.Type == UnitType.Warden)
+                parts.Add("Kit: Sword up close + Crossbow bolts at mid-range");
+            else if (u.IsWorker)
+                parts.Add("Worker: Gather Timber/Ore, Build & Repair (Auto/Duties)");
+
+            if (!u.IsHero && !u.IsWorker && u.Spec.Tier == 1 && !u.IsSummoned)
+                parts.Add("1/2 Arts — Train at 2nd Dojo to unlock Officer & Hero");
+            else if (!u.IsHero && !u.IsWorker && u.CanAscendToHero && !u.IsLieutenant)
+                parts.Add("Veteran — Eligible for Hero (Altar) & Officer!");
+            else if (parts.Count == 0)
+                parts.Add("No active spells — Frontline melee fighter");
+
+            return string.Join("  •  ", parts);
+        }
+
+        public static string GetUnitTooltip(UnitType type)
+        {
+            UnitSpec s = GetUnit(type);
+            string role = type switch
+            {
+                UnitType.Peasant => "Worker: gathers Timber/Ore, constructs & repairs buildings.",
+                UnitType.Footman => "Melee tank. Train at Archery -> Warden, or Sanctum -> Templar.",
+                UnitType.Archer => "Ranged kiter. Train at Barracks -> Warden, or Sanctum -> Spellbow.",
+                UnitType.Acolyte => "Ranged mage. Auto-heals allies (+22 HP / 2s). Barracks -> Templar, Archery -> Spellbow.",
+                UnitType.Warden => "Hybrid Melee+Ranged (135). Holds frontline, shoots mid-range. Eligible for Hero/Officer.",
+                UnitType.Templar => "Melee Holy Battlemage. Auto-heals (+18 HP / 4s) & +4.5 HP/s regen. Eligible for Hero/Officer.",
+                UnitType.Spellbow => "Long-range Frost Archer (195). Slows foes 2.8s. Eligible for Hero/Officer.",
+                UnitType.Champion => "Tri-Master (all 3 arts): Melee Cleave, FrostBolt, 1.85× Siege, +5 HP/s regen.",
+                _ => s.Name
+            };
+            return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostOre} O • {s.TrainCostTimber} T\n{role}";
         }
 
         public static (int timber, int ore) GetUpgradeCost(int currentLevel) => currentLevel switch
