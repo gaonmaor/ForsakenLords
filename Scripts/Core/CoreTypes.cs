@@ -9,11 +9,7 @@ namespace ForsakenLords.Core
 
         public static readonly Vec2 Zero = new(0f, 0f);
 
-        public Vec2(float x, float y)
-        {
-            X = x;
-            Y = y;
-        }
+        public Vec2(float x, float y) { X = x; Y = y; }
 
         public float LengthSquared() => X * X + Y * Y;
         public float Length() => MathF.Sqrt(LengthSquared());
@@ -58,13 +54,7 @@ namespace ForsakenLords.Core
     {
         public readonly int X;
         public readonly int Y;
-
-        public Int2(int x, int y)
-        {
-            X = x;
-            Y = y;
-        }
-
+        public Int2(int x, int y) { X = x; Y = y; }
         public static bool operator ==(Int2 a, Int2 b) => a.X == b.X && a.Y == b.Y;
         public static bool operator !=(Int2 a, Int2 b) => !(a == b);
         public bool Equals(Int2 other) => X == other.X && Y == other.Y;
@@ -72,60 +62,55 @@ namespace ForsakenLords.Core
         public override int GetHashCode() => HashCode.Combine(X, Y);
     }
 
-    public enum FactionId
-    {
-        Player = 0,
-        Enemy = 1,
-        Neutral = 2
-    }
-
-    public enum TileKind : byte
-    {
-        Grass = 0,
-        Dirt = 1,
-        Forest = 2,
-        OreVein = 3,
-        Water = 4,
-        Stone = 5
-    }
-
-    public enum FogState : byte
-    {
-        Unexplored = 0,
-        Explored = 1,
-        Visible = 2
-    }
+    public enum FactionId { Player = 0, Enemy = 1, Neutral = 2 }
+    public enum TileKind : byte { Grass = 0, Dirt = 1, Forest = 2, OreVein = 3, Water = 4, Stone = 5 }
+    public enum FogState : byte { Unexplored = 0, Explored = 1, Visible = 2 }
 
     public enum UnitType
     {
         Peasant = 0,
         Footman = 1,
         Archer = 2,
-        Acolyte = 3
+        Acolyte = 3,
+        Warden = 4,
+        Templar = 5,
+        Spellbow = 6,
+        Champion = 7
     }
 
-    public enum OfficerRank
+    public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
+    public enum WorkerDuty { Auto = 0, GatherTimber = 1, MineOre = 2, BuildAndRepair = 3 }
+    public enum SquadOrderType { GuardCamp = 0, HoldZone = 1, HuntArea = 2, AttackTarget = 3 }
+
+    public enum CommanderDirective
     {
-        Soldier = 0,
-        Lieutenant = 1,
-        Commander = 2
+        DefendRealm = 0,
+        CreepAndLevel = 1,
+        ExpandAndFortify = 2,
+        GrandAssault = 3
     }
 
-    public enum WorkerDuty
+    public enum HeroLineage
     {
-        Auto = 0,
-        GatherTimber = 1,
-        MineOre = 2,
-        BuildAndRepair = 3
+        None = 0,
+        Warlord = 1,
+        Shadowstalker = 2,
+        Archmage = 3,
+        FolkSovereign = 4
     }
 
-    public enum SquadOrderType
+    public enum RelicKind
     {
-        GuardCamp = 0,
-        HoldZone = 1,
-        HuntArea = 2,
-        AttackTarget = 3
+        VampiricFang = 0,
+        BannerOfHaste = 1,
+        AegisShard = 2,
+        FrostbiteOrb = 3,
+        CrownOfValor = 4,
+        ChaliceOfRenewal = 5
     }
+
+    public enum SkirmishDifficulty { Squire = 0, Lord = 1, Forsaken = 2 }
+    public enum MapPreset { TwinFords = 0, ShatteredHighland = 1, CrownBasin = 2 }
 
     public enum BuildingType
     {
@@ -135,51 +120,28 @@ namespace ForsakenLords.Core
         Barracks = 3,
         ArcheryRange = 4,
         ArcaneSanctum = 5,
-        Watchtower = 6
+        Watchtower = 6,
+        Blacksmith = 7,
+        AltarOfLords = 8
     }
 
     public enum UnitState
     {
-        Idle = 0,
-        Moving = 1,
-        Gathering = 2,
-        ReturningResource = 3,
-        Building = 4,
-        EnteringTraining = 5,
-        TrainingInside = 6,
-        Combat = 7,
-        Retreating = 8,
-        Dead = 9
+        Idle = 0, Moving = 1, Gathering = 2, ReturningResource = 3,
+        Building = 4, EnteringTraining = 5, TrainingInside = 6,
+        Combat = 7, Retreating = 8, Dead = 9
     }
 
-    public enum ProjectileKind
-    {
-        Arrow = 0,
-        ArcaneBolt = 1,
-        HealOrb = 2,
-        TowerBolt = 3
-    }
-
-    public enum MatchStatus
-    {
-        Playing = 0,
-        Victory = 1,
-        Defeat = 2
-    }
+    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4 }
+    public enum MatchStatus { Playing = 0, Victory = 1, Defeat = 2 }
 
     public enum SimEventKind
     {
-        Damage = 0,
-        Heal = 1,
-        ResourceDeposit = 2,
-        UnitEvolved = 3,
-        BuildingComplete = 4,
-        SquadOrder = 5,
-        UnderAttack = 6,
-        UnitDied = 7,
-        MatchEnded = 8,
-        UnitTrained = 9,
-        Promoted = 10
+        Damage = 0, Heal = 1, ResourceDeposit = 2, UnitEvolved = 3,
+        BuildingComplete = 4, SquadOrder = 5, UnderAttack = 6,
+        UnitDied = 7, MatchEnded = 8, UnitTrained = 9, Promoted = 10,
+        HeroAscended = 11, HeroLevelUp = 12, HeroAbilityCast = 13,
+        RelicCollected = 14, CommanderOrder = 15, UpgradeComplete = 16
     }
 
     public readonly struct SimEvent
@@ -192,11 +154,7 @@ namespace ForsakenLords.Core
 
         public SimEvent(SimEventKind kind, Vec2 position, FactionId faction, float value = 0f, string text = "")
         {
-            Kind = kind;
-            Position = position;
-            Faction = faction;
-            Value = value;
-            Text = text;
+            Kind = kind; Position = position; Faction = faction; Value = value; Text = text;
         }
     }
 
@@ -204,6 +162,7 @@ namespace ForsakenLords.Core
     {
         public UnitType Type { get; init; }
         public string Name { get; init; } = "";
+        public int Tier { get; init; } = 1;
         public float MaxHp { get; init; }
         public float AttackDamage { get; init; }
         public float Armor { get; init; }
@@ -219,10 +178,14 @@ namespace ForsakenLords.Core
         public int OreCarry { get; init; }
         public bool IsRanged { get; init; }
         public bool CanHeal { get; init; }
+        public bool AppliesSlow { get; init; }
+        public float SelfRegen { get; init; }
+        public float BuildingDamageMult { get; init; } = 1.0f;
         public float HealAmount { get; init; }
         public float HealRange { get; init; }
         public float HealCooldown { get; init; }
         public BuildingType? TrainedAt { get; init; }
+        public UnitType? EvolvesFrom { get; init; }
     }
 
     public sealed class BuildingSpec
@@ -248,200 +211,159 @@ namespace ForsakenLords.Core
     public static class GameCatalog
     {
         public const int LieutenantPromoteCostOre = 40;
+        public const int CommanderPromoteCostOre = 80;
+        public const int HeroAscendCostOre = 100;
+        public const int MaxHeroesPerPlayer = 3;
+        public const int MaxRelicsPerHero = 4;
         public const float LieutenantHpMult = 1.35f;
         public const float LieutenantDamageMult = 1.20f;
-        public const float LieutenantAuraRadius = 180f;
-        public const float LieutenantAuraArmorBonus = 0.10f;
-        public const float LieutenantAuraSpeedMult = 1.08f;
+        public const float CommanderHpMult = 1.45f;
+        public const float CommanderDamageMult = 1.25f;
+        public const float LieutenantAuraRadius = 185f;
+        public const float LieutenantAuraArmorBonus = 0.12f;
+        public const float LieutenantAuraSpeedMult = 1.09f;
         public const int MaxSquadMembers = 6;
         public const int MaxKeepQueue = 5;
         public const int DefaultAutoTrainTarget = 8;
+        public const float DayCycleLength = 150f;
+        public const int MaxUpgradeLevel = 3;
 
         public static readonly UnitSpec Peasant = new()
         {
-            Type = UnitType.Peasant,
-            Name = "Peasant",
-            MaxHp = 65f,
-            AttackDamage = 6f,
-            Armor = 0f,
-            AttackRange = 24f,
-            AttackCooldown = 1.15f,
-            MoveSpeed = 92f,
-            Radius = 10f,
-            VisionTiles = 7f,
-            TrainCostOre = 50,
-            TrainCostTimber = 0,
-            TrainTime = 5.5f,
-            TimberCarry = 12,
-            OreCarry = 10
+            Type = UnitType.Peasant, Name = "Peasant", Tier = 0,
+            MaxHp = 65f, AttackDamage = 6f, Armor = 0f, AttackRange = 24f, AttackCooldown = 1.15f,
+            MoveSpeed = 92f, Radius = 10f, VisionTiles = 7f,
+            TrainCostOre = 50, TrainCostTimber = 0, TrainTime = 5.5f,
+            TimberCarry = 12, OreCarry = 10
         };
 
         public static readonly UnitSpec Footman = new()
         {
-            Type = UnitType.Footman,
-            Name = "Footman",
-            MaxHp = 165f,
-            AttackDamage = 16f,
-            Armor = 3f,
-            AttackRange = 28f,
-            AttackCooldown = 1.0f,
-            MoveSpeed = 104f,
-            Radius = 12f,
-            VisionTiles = 8f,
-            TrainCostOre = 35,
-            TrainCostTimber = 15,
-            TrainTime = 4.5f,
-            TrainedAt = BuildingType.Barracks
+            Type = UnitType.Footman, Name = "Footman", Tier = 1,
+            MaxHp = 165f, AttackDamage = 16f, Armor = 3f, AttackRange = 28f, AttackCooldown = 1.0f,
+            MoveSpeed = 104f, Radius = 12f, VisionTiles = 8f,
+            TrainCostOre = 35, TrainCostTimber = 15, TrainTime = 4.5f,
+            TrainedAt = BuildingType.Barracks, EvolvesFrom = UnitType.Peasant
         };
 
         public static readonly UnitSpec Archer = new()
         {
-            Type = UnitType.Archer,
-            Name = "Archer",
-            MaxHp = 95f,
-            AttackDamage = 15f,
-            Armor = 0f,
-            AttackRange = 175f,
-            AttackCooldown = 1.25f,
-            MoveSpeed = 112f,
-            Radius = 11f,
-            VisionTiles = 10f,
-            TrainCostOre = 40,
-            TrainCostTimber = 30,
-            TrainTime = 4.5f,
-            IsRanged = true,
-            TrainedAt = BuildingType.ArcheryRange
+            Type = UnitType.Archer, Name = "Archer", Tier = 1,
+            MaxHp = 95f, AttackDamage = 15f, Armor = 0f, AttackRange = 175f, AttackCooldown = 1.25f,
+            MoveSpeed = 112f, Radius = 11f, VisionTiles = 10f,
+            TrainCostOre = 40, TrainCostTimber = 30, TrainTime = 4.5f,
+            IsRanged = true, TrainedAt = BuildingType.ArcheryRange, EvolvesFrom = UnitType.Peasant
         };
 
         public static readonly UnitSpec Acolyte = new()
         {
-            Type = UnitType.Acolyte,
-            Name = "Acolyte",
-            MaxHp = 105f,
-            AttackDamage = 11f,
-            Armor = 1f,
-            AttackRange = 150f,
-            AttackCooldown = 1.35f,
-            MoveSpeed = 100f,
-            Radius = 11f,
-            VisionTiles = 9f,
-            TrainCostOre = 45,
-            TrainCostTimber = 25,
-            TrainTime = 5.0f,
-            IsRanged = true,
-            CanHeal = true,
-            HealAmount = 22f,
-            HealRange = 165f,
-            HealCooldown = 2.0f,
-            TrainedAt = BuildingType.ArcaneSanctum
+            Type = UnitType.Acolyte, Name = "Acolyte", Tier = 1,
+            MaxHp = 105f, AttackDamage = 11f, Armor = 1f, AttackRange = 150f, AttackCooldown = 1.35f,
+            MoveSpeed = 100f, Radius = 11f, VisionTiles = 9f,
+            TrainCostOre = 45, TrainCostTimber = 25, TrainTime = 5.0f,
+            IsRanged = true, CanHeal = true, HealAmount = 22f, HealRange = 165f, HealCooldown = 2.0f,
+            TrainedAt = BuildingType.ArcaneSanctum, EvolvesFrom = UnitType.Peasant
+        };
+
+        // Tier 2 Battle Realms Cross-Training Hybrids
+        public static readonly UnitSpec Warden = new()
+        {
+            Type = UnitType.Warden, Name = "Warden", Tier = 2,
+            MaxHp = 210f, AttackDamage = 22f, Armor = 4f, AttackRange = 115f, AttackCooldown = 1.05f,
+            MoveSpeed = 114f, Radius = 12f, VisionTiles = 10f,
+            TrainCostOre = 55, TrainCostTimber = 30, TrainTime = 5.5f,
+            IsRanged = true, TrainedAt = BuildingType.ArcheryRange, EvolvesFrom = UnitType.Footman
+        };
+
+        public static readonly UnitSpec Templar = new()
+        {
+            Type = UnitType.Templar, Name = "Templar", Tier = 2,
+            MaxHp = 260f, AttackDamage = 24f, Armor = 6f, AttackRange = 30f, AttackCooldown = 0.95f,
+            MoveSpeed = 106f, Radius = 13f, VisionTiles = 9f,
+            TrainCostOre = 65, TrainCostTimber = 25, TrainTime = 6.0f,
+            SelfRegen = 4.5f, TrainedAt = BuildingType.ArcaneSanctum, EvolvesFrom = UnitType.Footman
+        };
+
+        public static readonly UnitSpec Spellbow = new()
+        {
+            Type = UnitType.Spellbow, Name = "Spellbow", Tier = 2,
+            MaxHp = 135f, AttackDamage = 22f, Armor = 1f, AttackRange = 195f, AttackCooldown = 1.15f,
+            MoveSpeed = 116f, Radius = 11f, VisionTiles = 11f,
+            TrainCostOre = 60, TrainCostTimber = 30, TrainTime = 5.5f,
+            IsRanged = true, AppliesSlow = true, TrainedAt = BuildingType.ArcaneSanctum, EvolvesFrom = UnitType.Archer
+        };
+
+        public static readonly UnitSpec Champion = new()
+        {
+            Type = UnitType.Champion, Name = "Siege Champion", Tier = 2,
+            MaxHp = 310f, AttackDamage = 30f, Armor = 6f, AttackRange = 32f, AttackCooldown = 1.15f,
+            MoveSpeed = 98f, Radius = 14f, VisionTiles = 9f,
+            TrainCostOre = 75, TrainCostTimber = 45, TrainTime = 6.5f,
+            BuildingDamageMult = 1.8f, TrainedAt = BuildingType.Blacksmith, EvolvesFrom = UnitType.Footman
         };
 
         public static readonly BuildingSpec Keep = new()
         {
-            Type = BuildingType.Keep,
-            Name = "Keep",
-            ShortName = "Keep",
-            WidthTiles = 3,
-            HeightTiles = 3,
-            MaxHp = 900f,
-            CostTimber = 220,
-            CostOre = 180,
-            BuildTime = 16f,
-            VisionTiles = 11f,
-            PopBonus = 6,
-            IsDropOff = true
+            Type = BuildingType.Keep, Name = "Keep", ShortName = "Keep",
+            WidthTiles = 3, HeightTiles = 3, MaxHp = 950f,
+            CostTimber = 220, CostOre = 180, BuildTime = 16f, VisionTiles = 11f, PopBonus = 6, IsDropOff = true
         };
 
         public static readonly BuildingSpec Hovel = new()
         {
-            Type = BuildingType.Hovel,
-            Name = "Hovel",
-            ShortName = "Hovel",
-            WidthTiles = 2,
-            HeightTiles = 2,
-            MaxHp = 260f,
-            CostTimber = 45,
-            CostOre = 20,
-            BuildTime = 6f,
-            VisionTiles = 6f,
-            PopBonus = 5
+            Type = BuildingType.Hovel, Name = "Hovel", ShortName = "Hovel",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 260f,
+            CostTimber = 45, CostOre = 20, BuildTime = 6f, VisionTiles = 6f, PopBonus = 5
         };
 
         public static readonly BuildingSpec LumberMill = new()
         {
-            Type = BuildingType.LumberMill,
-            Name = "Lumber Mill",
-            ShortName = "Mill",
-            WidthTiles = 2,
-            HeightTiles = 2,
-            MaxHp = 320f,
-            CostTimber = 65,
-            CostOre = 35,
-            BuildTime = 7.5f,
-            VisionTiles = 7f,
-            IsDropOff = true
+            Type = BuildingType.LumberMill, Name = "Lumber Mill", ShortName = "Mill",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 320f,
+            CostTimber = 65, CostOre = 35, BuildTime = 7.5f, VisionTiles = 7f, IsDropOff = true
         };
 
         public static readonly BuildingSpec Barracks = new()
         {
-            Type = BuildingType.Barracks,
-            Name = "Barracks",
-            ShortName = "Barracks",
-            WidthTiles = 3,
-            HeightTiles = 2,
-            MaxHp = 500f,
-            CostTimber = 90,
-            CostOre = 60,
-            BuildTime = 9.5f,
-            VisionTiles = 8f,
-            EvolvesTo = UnitType.Footman
+            Type = BuildingType.Barracks, Name = "Barracks", ShortName = "Barracks",
+            WidthTiles = 3, HeightTiles = 2, MaxHp = 500f,
+            CostTimber = 90, CostOre = 60, BuildTime = 9.5f, VisionTiles = 8f, EvolvesTo = UnitType.Footman
         };
 
         public static readonly BuildingSpec ArcheryRange = new()
         {
-            Type = BuildingType.ArcheryRange,
-            Name = "Archery Range",
-            ShortName = "Archery",
-            WidthTiles = 3,
-            HeightTiles = 2,
-            MaxHp = 440f,
-            CostTimber = 100,
-            CostOre = 55,
-            BuildTime = 9.0f,
-            VisionTiles = 9f,
-            EvolvesTo = UnitType.Archer
+            Type = BuildingType.ArcheryRange, Name = "Archery Range", ShortName = "Archery",
+            WidthTiles = 3, HeightTiles = 2, MaxHp = 440f,
+            CostTimber = 100, CostOre = 55, BuildTime = 9.0f, VisionTiles = 9f, EvolvesTo = UnitType.Archer
         };
 
         public static readonly BuildingSpec ArcaneSanctum = new()
         {
-            Type = BuildingType.ArcaneSanctum,
-            Name = "Arcane Sanctum",
-            ShortName = "Sanctum",
-            WidthTiles = 3,
-            HeightTiles = 2,
-            MaxHp = 420f,
-            CostTimber = 85,
-            CostOre = 85,
-            BuildTime = 10.5f,
-            VisionTiles = 9f,
-            EvolvesTo = UnitType.Acolyte
+            Type = BuildingType.ArcaneSanctum, Name = "Arcane Sanctum", ShortName = "Sanctum",
+            WidthTiles = 3, HeightTiles = 2, MaxHp = 420f,
+            CostTimber = 85, CostOre = 85, BuildTime = 10.5f, VisionTiles = 9f, EvolvesTo = UnitType.Acolyte
         };
 
         public static readonly BuildingSpec Watchtower = new()
         {
-            Type = BuildingType.Watchtower,
-            Name = "Watchtower",
-            ShortName = "Tower",
-            WidthTiles = 2,
-            HeightTiles = 2,
-            MaxHp = 380f,
-            CostTimber = 55,
-            CostOre = 45,
-            BuildTime = 8.0f,
-            VisionTiles = 11f,
-            AttackDamage = 18f,
-            AttackRange = 235f,
-            AttackCooldown = 1.25f
+            Type = BuildingType.Watchtower, Name = "Watchtower", ShortName = "Tower",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 380f,
+            CostTimber = 55, CostOre = 45, BuildTime = 8.0f, VisionTiles = 11f,
+            AttackDamage = 19f, AttackRange = 235f, AttackCooldown = 1.25f
+        };
+
+        public static readonly BuildingSpec Blacksmith = new()
+        {
+            Type = BuildingType.Blacksmith, Name = "Blacksmith", ShortName = "Forge",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 460f,
+            CostTimber = 85, CostOre = 70, BuildTime = 9.5f, VisionTiles = 8f
+        };
+
+        public static readonly BuildingSpec AltarOfLords = new()
+        {
+            Type = BuildingType.AltarOfLords, Name = "Altar of Lords", ShortName = "Altar",
+            WidthTiles = 3, HeightTiles = 3, MaxHp = 600f,
+            CostTimber = 110, CostOre = 90, BuildTime = 11.5f, VisionTiles = 10f
         };
 
         public static UnitSpec GetUnit(UnitType type) => type switch
@@ -450,6 +372,10 @@ namespace ForsakenLords.Core
             UnitType.Footman => Footman,
             UnitType.Archer => Archer,
             UnitType.Acolyte => Acolyte,
+            UnitType.Warden => Warden,
+            UnitType.Templar => Templar,
+            UnitType.Spellbow => Spellbow,
+            UnitType.Champion => Champion,
             _ => Peasant
         };
 
@@ -462,7 +388,54 @@ namespace ForsakenLords.Core
             BuildingType.ArcheryRange => ArcheryRange,
             BuildingType.ArcaneSanctum => ArcaneSanctum,
             BuildingType.Watchtower => Watchtower,
+            BuildingType.Blacksmith => Blacksmith,
+            BuildingType.AltarOfLords => AltarOfLords,
             _ => Hovel
+        };
+
+        public static HeroLineage LineageForUnit(UnitType type) => type switch
+        {
+            UnitType.Footman or UnitType.Templar or UnitType.Champion => HeroLineage.Warlord,
+            UnitType.Archer or UnitType.Warden => HeroLineage.Shadowstalker,
+            UnitType.Acolyte or UnitType.Spellbow => HeroLineage.Archmage,
+            _ => HeroLineage.FolkSovereign
+        };
+
+        public static string GetHeroSkillName(HeroLineage lineage) => lineage switch
+        {
+            HeroLineage.Warlord => "CLEAVE",
+            HeroLineage.Shadowstalker => "VOLLEY",
+            HeroLineage.Archmage => "NOVA",
+            HeroLineage.FolkSovereign => "RALLY",
+            _ => "SKILL"
+        };
+
+        public static string GetHeroUltName(HeroLineage lineage) => lineage switch
+        {
+            HeroLineage.Warlord => "AVATAR",
+            HeroLineage.Shadowstalker => "BARRAGE",
+            HeroLineage.Archmage => "STARFALL",
+            HeroLineage.FolkSovereign => "MILITIA",
+            _ => "ULT"
+        };
+
+        public static string GetRelicName(RelicKind kind) => kind switch
+        {
+            RelicKind.VampiricFang => "Vampiric Fang",
+            RelicKind.BannerOfHaste => "Banner of Haste",
+            RelicKind.AegisShard => "Aegis Shard",
+            RelicKind.FrostbiteOrb => "Frostbite Orb",
+            RelicKind.CrownOfValor => "Crown of Valor",
+            RelicKind.ChaliceOfRenewal => "Chalice of Renewal",
+            _ => "Relic"
+        };
+
+        public static (int timber, int ore) GetUpgradeCost(int currentLevel) => currentLevel switch
+        {
+            0 => (40, 70),
+            1 => (70, 110),
+            2 => (100, 160),
+            _ => (9999, 9999)
         };
 
         public static readonly BuildingType[] BuildableList =
@@ -472,7 +445,9 @@ namespace ForsakenLords.Core
             BuildingType.Barracks,
             BuildingType.ArcheryRange,
             BuildingType.ArcaneSanctum,
-            BuildingType.Watchtower
+            BuildingType.Watchtower,
+            BuildingType.Blacksmith,
+            BuildingType.AltarOfLords
         };
     }
 }

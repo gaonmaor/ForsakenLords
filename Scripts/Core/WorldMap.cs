@@ -22,9 +22,11 @@ namespace ForsakenLords.Core
         public bool TerrainDirty { get; set; } = true;
         public bool FogDirty { get; set; } = true;
 
+        public MapPreset Preset { get; private set; } = MapPreset.TwinFords;
         public Int2 PlayerKeepTile { get; private set; }
         public Int2 EnemyKeepTile { get; private set; }
         public List<Int2> NeutralCampTiles { get; } = new();
+        public List<Int2> ExpansionOreTiles { get; } = new();
 
         public WorldMap(int width = DefaultWidth, int height = DefaultHeight)
         {
@@ -122,25 +124,16 @@ namespace ForsakenLords.Core
         public void SetBuildingOccupancy(int buildingId, int tx, int ty, int w, int h)
         {
             for (int y = ty; y < ty + h; y++)
-            {
                 for (int x = tx; x < tx + w; x++)
-                {
-                    if (InBounds(x, y))
-                        BuildingOccupancy[Index(x, y)] = buildingId;
-                }
-            }
+                    if (InBounds(x, y)) BuildingOccupancy[Index(x, y)] = buildingId;
         }
 
         public void ClearBuildingOccupancy(int buildingId, int tx, int ty, int w, int h)
         {
             for (int y = ty; y < ty + h; y++)
-            {
                 for (int x = tx; x < tx + w; x++)
-                {
                     if (InBounds(x, y) && BuildingOccupancy[Index(x, y)] == buildingId)
                         BuildingOccupancy[Index(x, y)] = -1;
-                }
-            }
         }
 
         public Int2? FindNearestResourceTile(Vec2 fromPos, TileKind resourceKind, int maxSearchRadiusTiles = 32)
@@ -167,16 +160,11 @@ namespace ForsakenLords.Core
                             float dx = x - origin.X;
                             float dy = y - origin.Y;
                             float d2 = dx * dx + dy * dy;
-                            if (d2 < bestDistSq)
-                            {
-                                bestDistSq = d2;
-                                best = new Int2(x, y);
-                            }
+                            if (d2 < bestDistSq) { bestDistSq = d2; best = new Int2(x, y); }
                         }
                     }
                 }
-                if (best.HasValue && r > MathF.Sqrt(bestDistSq) + 2f)
-                    break;
+                if (best.HasValue && r > MathF.Sqrt(bestDistSq) + 2f) break;
             }
             return best;
         }
@@ -185,30 +173,22 @@ namespace ForsakenLords.Core
         {
             tx = Math.Clamp(tx, 0, Width - 1);
             ty = Math.Clamp(ty, 0, Height - 1);
-            if (IsWalkableIgnoringBuilding(tx, ty, ignoreBuildingId))
-                return new Int2(tx, ty);
+            if (IsWalkableIgnoringBuilding(tx, ty, ignoreBuildingId)) return new Int2(tx, ty);
 
             for (int r = 1; r <= maxRadius; r++)
             {
                 Int2 best = new(tx, ty);
                 float bestDist = float.MaxValue;
                 bool found = false;
-
                 for (int dy = -r; dy <= r; dy++)
                 {
                     for (int dx = -r; dx <= r; dx++)
                     {
                         if (Math.Abs(dx) != r && Math.Abs(dy) != r) continue;
-                        int nx = tx + dx;
-                        int ny = ty + dy;
+                        int nx = tx + dx, ny = ty + dy;
                         if (!IsWalkableIgnoringBuilding(nx, ny, ignoreBuildingId)) continue;
                         float d2 = dx * dx + dy * dy;
-                        if (d2 < bestDist)
-                        {
-                            bestDist = d2;
-                            best = new Int2(nx, ny);
-                            found = true;
-                        }
+                        if (d2 < bestDist) { bestDist = d2; best = new Int2(nx, ny); found = true; }
                     }
                 }
                 if (found) return best;
@@ -216,102 +196,122 @@ namespace ForsakenLords.Core
             return new Int2(tx, ty);
         }
 
-        public void GenerateSkirmishMap(int seed = 1337)
+        public void GenerateSkirmishMap(int seed = 1337, MapPreset preset = MapPreset.TwinFords)
         {
-            Random rng = new(seed);
+            Preset = preset;
+            Random rng = new(seed + (int)preset * 97);
             Array.Fill(Tiles, TileKind.Grass);
             Array.Fill(TileResource, 0);
             Array.Fill(BuildingOccupancy, -1);
             Array.Fill(FogOfWar, FogState.Unexplored);
             NeutralCampTiles.Clear();
+            ExpansionOreTiles.Clear();
 
-            // Outer stone border
-            for (int x = 0; x < Width; x++)
-            {
-                SetTile(x, 0, TileKind.Stone);
-                SetTile(x, Height - 1, TileKind.Stone);
-            }
-            for (int y = 0; y < Height; y++)
-            {
-                SetTile(0, y, TileKind.Stone);
-                SetTile(Width - 1, y, TileKind.Stone);
-            }
+            for (int x = 0; x < Width; x++) { SetTile(x, 0, TileKind.Stone); SetTile(x, Height - 1, TileKind.Stone); }
+            for (int y = 0; y < Height; y++) { SetTile(0, y, TileKind.Stone); SetTile(Width - 1, y, TileKind.Stone); }
 
-            // Scatter scenic forest groves across the map (leaving bases clear later)
-            for (int i = 0; i < 42; i++)
+            // Scatter forest groves
+            int groveCount = preset == MapPreset.ShatteredHighland ? 34 : 42;
+            for (int i = 0; i < groveCount; i++)
             {
                 int cx = rng.Next(4, Width - 4);
                 int cy = rng.Next(4, Height - 4);
-                float rx = 2.0f + (float)rng.NextDouble() * 3.0f;
-                float ry = 2.0f + (float)rng.NextDouble() * 2.6f;
-                PaintEllipse(cx, cy, rx, ry, TileKind.Forest, 110, 0.72f, rng);
+                PaintEllipse(cx, cy, 2.0f + (float)rng.NextDouble() * 3.0f, 2.0f + (float)rng.NextDouble() * 2.5f, TileKind.Forest, 120, 0.72f, rng);
             }
 
-            // Scattered dirt roads/patches for natural fantasy look
+            // Scatter natural dirt clearings
             for (int i = 0; i < 16; i++)
             {
                 int cx = rng.Next(6, Width - 6);
                 int cy = rng.Next(6, Height - 6);
-                PaintEllipse(cx, cy, 2.5f + (float)rng.NextDouble() * 2.5f, 2.0f + (float)rng.NextDouble() * 2f, TileKind.Dirt, 0, 0.65f, rng);
+                PaintEllipse(cx, cy, 2.5f + (float)rng.NextDouble() * 2.4f, 2.0f + (float)rng.NextDouble() * 2f, TileKind.Dirt, 0, 0.65f, rng);
             }
 
-            // Central diagonal river running NW -> SE with two generous passable fords
-            for (int x = 4; x < Width - 4; x++)
-            {
-                float t = (x - 4f) / (Width - 8f);
-                int centerY = (int)MathF.Round(6f + t * (Height - 12f) + MathF.Sin(t * MathF.PI * 2.5f) * 3.2f);
-                for (int w = -1; w <= 1; w++)
-                {
-                    int y = centerY + w;
-                    if (y > 2 && y < Height - 3)
-                        SetTile(x, y, TileKind.Water);
-                }
-            }
-
-            // Carve two wide dirt fords across the river (north-mid & south-mid crossings)
-            CarveFord(20, 16, 4);
-            CarveFord(42, 27, 4);
-            // Also ensure a central crossing for bold pushes
-            CarveFord(31, 21, 3);
-
-            // Key base clearings
             PlayerKeepTile = new Int2(7, 34);
             EnemyKeepTile = new Int2(53, 7);
 
+            if (preset == MapPreset.TwinFords)
+            {
+                for (int x = 4; x < Width - 4; x++)
+                {
+                    float t = (x - 4f) / (Width - 8f);
+                    int cy = (int)MathF.Round(6f + t * (Height - 12f) + MathF.Sin(t * MathF.PI * 2.5f) * 3.2f);
+                    for (int w = -1; w <= 1; w++)
+                        if (cy + w > 2 && cy + w < Height - 3) SetTile(x, cy + w, TileKind.Water);
+                }
+                CarveFord(20, 16, 4);
+                CarveFord(31, 21, 3);
+                CarveFord(42, 27, 4);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(20, 16), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y + 1), new Int2(31, 21), 2);
+                CarveRoad(new Int2(31, 21), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(20, 16), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(42, 27), 1);
+                CarveRoad(new Int2(42, 27), new Int2(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 4), 1);
+            }
+            else if (preset == MapPreset.ShatteredHighland)
+            {
+                // Rocky highland ridges with wide flanking canyons and a central quarry
+                PaintEllipse(22, 22, 4.5f, 3.5f, TileKind.Stone, 0, 0.90f, rng);
+                PaintEllipse(41, 21, 4.5f, 3.5f, TileKind.Stone, 0, 0.90f, rng);
+                CarveClearing(31, 22, 6.2f);
+                PaintOreVein(31, 21, 4);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(16, 14), 2);
+                CarveRoad(new Int2(16, 14), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y + 1), new Int2(31, 22), 2);
+                CarveRoad(new Int2(31, 22), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 1), new Int2(46, 30), 2);
+                CarveRoad(new Int2(46, 30), new Int2(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 3), 2);
+            }
+            else // CrownBasin
+            {
+                // Ring moat surrounding a sacred central island clearing
+                int cx = 31, cy = 22;
+                for (int y = 9; y <= 35; y++)
+                {
+                    for (int x = 18; x <= 44; x++)
+                    {
+                        float d = MathF.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+                        if (d >= 6.8f && d <= 9.6f) SetTile(x, y, TileKind.Water);
+                    }
+                }
+                CarveClearing(cx, cy, 6.5f);
+                PaintOreVein(cx - 1, cy - 1, 4);
+                CarveFord(cx - 8, cy, 3);
+                CarveFord(cx + 8, cy, 3);
+                CarveFord(cx, cy - 8, 3);
+                CarveFord(cx, cy + 8, 3);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(cx - 8, cy), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(cx, cy + 8), 2);
+                CarveRoad(new Int2(cx - 8, cy), new Int2(cx + 8, cy), 2);
+                CarveRoad(new Int2(cx, cy - 8), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(cx + 8, cy), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 3), 2);
+            }
+
+            // Key base clearings & guaranteed resources
             CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 9.5f);
             CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 9.5f);
 
-            // Main road linking bases through the central valley
-            CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(20, 16), 2);
-            CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y + 1), new Int2(31, 21), 2);
-            CarveRoad(new Int2(31, 21), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
-            CarveRoad(new Int2(20, 16), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
-            CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(42, 27), 1);
-            CarveRoad(new Int2(42, 27), new Int2(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 4), 1);
-
-            // Player guaranteed Timber & Ore near Southwest Keep
             PaintCluster(3, 27, 3, 4, TileKind.Forest, 140);
             PaintCluster(15, 39, 3, 2, TileKind.Forest, 140);
             PaintOreVein(4, 39, 3);
             PaintOreVein(13, 31, 2);
 
-            // Enemy guaranteed Timber & Ore near Northeast Keep
             PaintCluster(57, 14, 3, 4, TileKind.Forest, 140);
             PaintCluster(45, 3, 3, 2, TileKind.Forest, 140);
             PaintOreVein(58, 4, 3);
             PaintOreVein(48, 12, 2);
 
-            // Contested expansion Ore Veins & Neutral Raider Camps
-            var camp1 = new Int2(16, 13);
-            var camp2 = new Int2(45, 31);
-            CarveClearing(camp1.X, camp1.Y, 5.2f);
-            CarveClearing(camp2.X, camp2.Y, 5.2f);
-            PaintOreVein(camp1.X - 2, camp1.Y - 2, 2);
-            PaintOreVein(camp2.X + 1, camp2.Y + 1, 2);
-            NeutralCampTiles.Add(camp1);
-            NeutralCampTiles.Add(camp2);
+            // 4 Neutral Relic Camps guarding contested Ore expansions
+            Int2[] camps = { new(16, 13), new(45, 31), new(31, 22), new(22, 34) };
+            foreach (var camp in camps)
+            {
+                CarveClearing(camp.X, camp.Y, 4.8f);
+                PaintOreVein(camp.X - 1, camp.Y - 1, 2);
+                NeutralCampTiles.Add(camp);
+                ExpansionOreTiles.Add(camp);
+            }
 
-            // Re-clear immediate base pads so nothing blocks Keep/Hovel placement
             CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 5.5f);
             CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 5.5f);
 
@@ -326,43 +326,28 @@ namespace ForsakenLords.Core
             int y0 = Math.Max(1, (int)MathF.Floor(cy - ry));
             int y1 = Math.Min(Height - 2, (int)MathF.Ceiling(cy + ry));
             for (int y = y0; y <= y1; y++)
-            {
                 for (int x = x0; x <= x1; x++)
                 {
-                    float nx = (x - cx) / rx;
-                    float ny = (y - cy) / ry;
+                    float nx = (x - cx) / rx, ny = (y - cy) / ry;
                     if (nx * nx + ny * ny <= 1f && rng.NextDouble() < density)
-                    {
                         SetTile(x, y, kind, resource);
-                    }
                 }
-            }
         }
 
         private void PaintCluster(int startX, int startY, int w, int h, TileKind kind, int resource)
         {
             for (int y = startY; y < startY + h; y++)
-            {
                 for (int x = startX; x < startX + w; x++)
-                {
-                    if (InBounds(x, y) && x > 0 && y > 0 && x < Width - 1 && y < Height - 1)
-                        SetTile(x, y, kind, resource);
-                }
-            }
+                    if (x > 0 && y > 0 && x < Width - 1 && y < Height - 1) SetTile(x, y, kind, resource);
         }
 
         private void PaintOreVein(int tx, int ty, int count)
         {
-            int[][] offsets =
-            {
-                new[] { 0, 0 }, new[] { 1, 0 }, new[] { 0, 1 }, new[] { 1, 1 }
-            };
+            int[][] offsets = { new[] { 0, 0 }, new[] { 1, 0 }, new[] { 0, 1 }, new[] { 1, 1 } };
             for (int i = 0; i < Math.Min(count, offsets.Length); i++)
             {
-                int x = tx + offsets[i][0];
-                int y = ty + offsets[i][1];
-                if (x > 0 && y > 0 && x < Width - 1 && y < Height - 1)
-                    SetTile(x, y, TileKind.OreVein, 520);
+                int x = tx + offsets[i][0], y = ty + offsets[i][1];
+                if (x > 0 && y > 0 && x < Width - 1 && y < Height - 1) SetTile(x, y, TileKind.OreVein, 520);
             }
         }
 
@@ -370,27 +355,18 @@ namespace ForsakenLords.Core
         {
             int r = (int)MathF.Ceiling(radius);
             for (int y = Math.Max(1, cy - r); y <= Math.Min(Height - 2, cy + r); y++)
-            {
                 for (int x = Math.Max(1, cx - r); x <= Math.Min(Width - 2, cx + r); x++)
                 {
                     float d = MathF.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
-                    if (d <= radius)
-                        SetTile(x, y, d < radius * 0.48f ? TileKind.Dirt : TileKind.Grass, 0);
+                    if (d <= radius) SetTile(x, y, d < radius * 0.48f ? TileKind.Dirt : TileKind.Grass, 0);
                 }
-            }
         }
 
         private void CarveFord(int cx, int cy, int radius)
         {
             for (int y = Math.Max(1, cy - radius); y <= Math.Min(Height - 2, cy + radius); y++)
-            {
                 for (int x = Math.Max(1, cx - radius); x <= Math.Min(Width - 2, cx + radius); x++)
-                {
-                    int d = Math.Abs(x - cx) + Math.Abs(y - cy);
-                    if (d <= radius + 2)
-                        SetTile(x, y, TileKind.Dirt, 0);
-                }
-            }
+                    if (Math.Abs(x - cx) + Math.Abs(y - cy) <= radius + 2) SetTile(x, y, TileKind.Dirt, 0);
         }
 
         private void CarveRoad(Int2 a, Int2 b, int halfWidth)
@@ -403,29 +379,23 @@ namespace ForsakenLords.Core
                 int cx = (int)MathF.Round(a.X + (b.X - a.X) * t);
                 int cy = (int)MathF.Round(a.Y + (b.Y - a.Y) * t);
                 for (int dy = -halfWidth; dy <= halfWidth; dy++)
-                {
                     for (int dx = -halfWidth; dx <= halfWidth; dx++)
                     {
-                        int x = cx + dx;
-                        int y = cy + dy;
+                        int x = cx + dx, y = cy + dy;
                         if (x > 1 && y > 1 && x < Width - 2 && y < Height - 2)
                         {
                             TileKind cur = GetTile(x, y);
-                            if (cur == TileKind.Forest || cur == TileKind.Water || (Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1))
+                            if (cur == TileKind.Forest || cur == TileKind.Water || cur == TileKind.Stone || (Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1))
                                 SetTile(x, y, Math.Abs(dx) + Math.Abs(dy) <= 1 ? TileKind.Dirt : TileKind.Grass, 0);
                         }
                     }
-                }
             }
         }
 
         public void BeginFogUpdate()
         {
             for (int i = 0; i < FogOfWar.Length; i++)
-            {
-                if (FogOfWar[i] == FogState.Visible)
-                    FogOfWar[i] = FogState.Explored;
-            }
+                if (FogOfWar[i] == FogState.Visible) FogOfWar[i] = FogState.Explored;
             FogDirty = true;
         }
 
@@ -434,24 +404,14 @@ namespace ForsakenLords.Core
             Int2 center = WorldToTile(worldPos);
             int r = (int)MathF.Ceiling(radiusTiles);
             float r2 = radiusTiles * radiusTiles;
-            int minX = Math.Max(0, center.X - r);
-            int maxX = Math.Min(Width - 1, center.X + r);
-            int minY = Math.Max(0, center.Y - r);
-            int maxY = Math.Min(Height - 1, center.Y + r);
-
+            int minX = Math.Max(0, center.X - r), maxX = Math.Min(Width - 1, center.X + r);
+            int minY = Math.Max(0, center.Y - r), maxY = Math.Min(Height - 1, center.Y + r);
             for (int y = minY; y <= maxY; y++)
-            {
                 for (int x = minX; x <= maxX; x++)
-                {
-                    float dx = x - center.X;
-                    float dy = y - center.Y;
-                    if (dx * dx + dy * dy <= r2)
+                    if ((x - center.X) * (x - center.X) + (y - center.Y) * (y - center.Y) <= r2)
                         FogOfWar[Index(x, y)] = FogState.Visible;
-                }
-            }
         }
 
-        // Reusable scratch buffers for zero-churn A* pathfinding
         private readonly float[] _gScore = new float[DefaultWidth * DefaultHeight];
         private readonly int[] _cameFrom = new int[DefaultWidth * DefaultHeight];
         private readonly int[] _stamp = new int[DefaultWidth * DefaultHeight];
@@ -469,39 +429,22 @@ namespace ForsakenLords.Core
             List<Vec2> result = new();
             Int2 start = WorldToTile(from);
             Int2 goal = WorldToTile(to);
-
             if (!IsWalkableIgnoringBuilding(start.X, start.Y, ignoreBuildingId))
                 start = FindNearestWalkableTile(start.X, start.Y, 6, ignoreBuildingId);
             if (!IsWalkableIgnoringBuilding(goal.X, goal.Y, ignoreBuildingId))
                 goal = FindNearestWalkableTile(goal.X, goal.Y, 8, ignoreBuildingId);
-
-            if (start == goal)
-            {
-                result.Add(TileToWorldCenter(goal.X, goal.Y));
-                return result;
-            }
-
-            if (Width * Height != _gScore.Length)
+            if (start == goal || Width * Height != _gScore.Length)
             {
                 result.Add(TileToWorldCenter(goal.X, goal.Y));
                 return result;
             }
 
             _currentStamp++;
-            if (_currentStamp >= int.MaxValue - 2)
-            {
-                Array.Clear(_stamp);
-                _currentStamp = 1;
-            }
+            if (_currentStamp >= int.MaxValue - 2) { Array.Clear(_stamp); _currentStamp = 1; }
 
             PriorityQueue<int, float> open = new();
-            int startIdx = Index(start.X, start.Y);
-            int goalIdx = Index(goal.X, goal.Y);
-
-            _stamp[startIdx] = _currentStamp;
-            _gScore[startIdx] = 0f;
-            _cameFrom[startIdx] = -1;
-            _closed[startIdx] = false;
+            int startIdx = Index(start.X, start.Y), goalIdx = Index(goal.X, goal.Y);
+            _stamp[startIdx] = _currentStamp; _gScore[startIdx] = 0f; _cameFrom[startIdx] = -1; _closed[startIdx] = false;
             open.Enqueue(startIdx, Heuristic(start.X, start.Y, goal.X, goal.Y));
 
             int bestIdx = startIdx;
@@ -514,90 +457,51 @@ namespace ForsakenLords.Core
                 if (_closed[current]) continue;
                 _closed[current] = true;
                 expansions++;
+                if (current == goalIdx) { bestIdx = goalIdx; break; }
 
-                if (current == goalIdx)
-                {
-                    bestIdx = goalIdx;
-                    break;
-                }
-
-                int cx = current % Width;
-                int cy = current / Width;
+                int cx = current % Width, cy = current / Width;
                 float ch = Heuristic(cx, cy, goal.X, goal.Y);
-                if (ch < bestH)
-                {
-                    bestH = ch;
-                    bestIdx = current;
-                }
+                if (ch < bestH) { bestH = ch; bestIdx = current; }
 
                 float curG = _gScore[current];
                 for (int i = 0; i < Dirs.Length; i++)
                 {
-                    int dx = Dirs[i].dx;
-                    int dy = Dirs[i].dy;
-                    int nx = cx + dx;
-                    int ny = cy + dy;
+                    int dx = Dirs[i].dx, dy = Dirs[i].dy, nx = cx + dx, ny = cy + dy;
                     if (!IsWalkableIgnoringBuilding(nx, ny, ignoreBuildingId)) continue;
-
-                    // Prevent diagonal corner cutting
-                    if (dx != 0 && dy != 0)
-                    {
-                        if (!IsWalkableIgnoringBuilding(cx + dx, cy, ignoreBuildingId) ||
-                            !IsWalkableIgnoringBuilding(cx, cy + dy, ignoreBuildingId))
-                            continue;
-                    }
+                    if (dx != 0 && dy != 0 && (!IsWalkableIgnoringBuilding(cx + dx, cy, ignoreBuildingId) || !IsWalkableIgnoringBuilding(cx, cy + dy, ignoreBuildingId)))
+                        continue;
 
                     int nIdx = Index(nx, ny);
                     if (_stamp[nIdx] == _currentStamp && _closed[nIdx]) continue;
-
                     float tentativeG = curG + Dirs[i].cost;
                     if (_stamp[nIdx] != _currentStamp || tentativeG < _gScore[nIdx])
                     {
-                        _stamp[nIdx] = _currentStamp;
-                        _closed[nIdx] = false;
-                        _cameFrom[nIdx] = current;
-                        _gScore[nIdx] = tentativeG;
-                        float f = tentativeG + Heuristic(nx, ny, goal.X, goal.Y) * 1.05f;
-                        open.Enqueue(nIdx, f);
+                        _stamp[nIdx] = _currentStamp; _closed[nIdx] = false;
+                        _cameFrom[nIdx] = current; _gScore[nIdx] = tentativeG;
+                        open.Enqueue(nIdx, tentativeG + Heuristic(nx, ny, goal.X, goal.Y) * 1.05f);
                     }
                 }
             }
 
-            // Reconstruct path
             List<Int2> tiles = new();
             int step = bestIdx;
-            while (step >= 0)
-            {
-                tiles.Add(new Int2(step % Width, step / Width));
-                step = _cameFrom[step];
-            }
+            while (step >= 0) { tiles.Add(new Int2(step % Width, step / Width)); step = _cameFrom[step]; }
             tiles.Reverse();
-
-            // Skip start tile if we have more steps
-            int startOffset = tiles.Count > 1 ? 1 : 0;
-
-            // Prune collinear waypoints for cleaner movement
-            for (int i = startOffset; i < tiles.Count; i++)
+            for (int i = tiles.Count > 1 ? 1 : 0; i < tiles.Count; i++)
             {
                 if (result.Count >= 1 && i < tiles.Count - 1)
                 {
-                    Int2 prev = tiles[i - 1];
-                    Int2 curr = tiles[i];
-                    Int2 next = tiles[i + 1];
-                    if ((curr.X - prev.X) == (next.X - curr.X) &&
-                        (curr.Y - prev.Y) == (next.Y - curr.Y))
-                        continue;
+                    Int2 prev = tiles[i - 1], curr = tiles[i], next = tiles[i + 1];
+                    if ((curr.X - prev.X) == (next.X - curr.X) && (curr.Y - prev.Y) == (next.Y - curr.Y)) continue;
                 }
                 result.Add(TileToWorldCenter(tiles[i].X, tiles[i].Y));
             }
-
             return result;
         }
 
         private static float Heuristic(int ax, int ay, int bx, int by)
         {
-            float dx = Math.Abs(ax - bx);
-            float dy = Math.Abs(ay - by);
+            float dx = Math.Abs(ax - bx), dy = Math.Abs(ay - by);
             return (dx + dy) + (1.414f - 2f) * Math.Min(dx, dy);
         }
     }

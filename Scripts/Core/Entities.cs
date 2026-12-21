@@ -23,7 +23,23 @@ namespace ForsakenLords.Core
         public float HitFlashTimer { get; set; }
         public float HealFlashTimer { get; set; }
         public float AttackAnimTimer { get; set; }
+        public float SlowTimer { get; set; }
+        public float BuffTimer { get; set; }
         public float AnimPhase { get; set; }
+
+        // Summoned spectral militia support
+        public bool IsSummoned { get; set; }
+        public float SummonLifeRemaining { get; set; }
+
+        // Warcraft III Hero progression (up to 3 per player)
+        public bool IsHero { get; set; }
+        public HeroLineage HeroLineage { get; set; } = HeroLineage.None;
+        public int HeroLevel { get; set; } = 1;
+        public int HeroXp { get; set; }
+        public int HeroXpNext { get; set; } = 100;
+        public float HeroSkillCooldown { get; set; }
+        public float HeroUltCooldown { get; set; }
+        public List<RelicKind> Relics { get; } = new();
 
         public UnitState State { get; set; } = UnitState.Idle;
         public WorkerDuty AssignedDuty { get; set; } = WorkerDuty.Auto;
@@ -57,17 +73,30 @@ namespace ForsakenLords.Core
         public bool HasLieutenantAura { get; set; }
 
         public bool IsAlive => State != UnitState.Dead && Hp > 0f;
-        public bool IsWorker => Type == UnitType.Peasant;
-        public bool IsCombatUnit => Type != UnitType.Peasant;
+        public bool IsWorker => Type == UnitType.Peasant && !IsHero;
+        public bool IsCombatUnit => Type != UnitType.Peasant || IsHero;
         public bool IsLieutenant => Rank == OfficerRank.Lieutenant || Rank == OfficerRank.Commander;
+        public bool IsCommander => Rank == OfficerRank.Commander;
         public bool CanHeal => GameCatalog.GetUnit(Type).CanHeal;
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;
         public UnitSpec Spec => GameCatalog.GetUnit(Type);
+
+        public bool HasRelic(RelicKind kind) => Relics.Contains(kind);
+
+        public int CountRelic(RelicKind kind)
+        {
+            int c = 0;
+            for (int i = 0; i < Relics.Count; i++)
+                if (Relics[i] == kind) c++;
+            return c;
+        }
 
         public string DisplayName
         {
             get
             {
+                if (IsHero)
+                    return string.IsNullOrEmpty(Name) ? $"{HeroLineage} Lv.{HeroLevel}" : $"{Name} ({HeroLineage})";
                 string title = Rank switch
                 {
                     OfficerRank.Lieutenant => "Lt. ",
@@ -127,9 +156,39 @@ namespace ForsakenLords.Core
         public Vec2 ZoneCenter { get; set; }
         public float ZoneRadius { get; set; } = 220f;
         public bool AutoRecruit { get; set; } = true;
+        public bool AttachedToCommander { get; set; } = true;
         public bool IsRetreating { get; set; }
         public float PatrolAngle { get; set; }
         public int ColorIndex { get; set; }
+    }
+
+    public sealed class CommanderEntity
+    {
+        public int Id { get; init; }
+        public FactionId Faction { get; init; }
+        public int CommanderUnitId { get; set; }
+        public CommanderDirective Directive { get; set; } = CommanderDirective.DefendRealm;
+        public List<int> AttachedSquadIds { get; } = new();
+        public Vec2 DirectiveTarget { get; set; }
+    }
+
+    public sealed class RelicDropEntity
+    {
+        public int Id { get; init; }
+        public RelicKind Kind { get; init; }
+        public Vec2 Position { get; init; }
+        public bool Collected { get; set; }
+    }
+
+    public sealed class FallenHeroRecord
+    {
+        public string Name { get; init; } = "";
+        public UnitType BaseType { get; init; }
+        public HeroLineage Lineage { get; init; }
+        public int Level { get; init; }
+        public int Xp { get; init; }
+        public List<RelicKind> Relics { get; } = new();
+        public int ReviveCostOre => 65 + Level * 15;
     }
 
     public sealed class ProjectileEntity
@@ -144,6 +203,8 @@ namespace ForsakenLords.Core
         public Vec2 FallbackTarget { get; init; }
         public float Speed { get; init; }
         public float Amount { get; init; }
+        public bool AppliesSlow { get; init; }
+        public int ShooterUnitId { get; init; } = -1;
         public float LifeRemaining { get; set; } = 4f;
     }
 
@@ -154,6 +215,13 @@ namespace ForsakenLords.Core
         public int Ore { get; set; }
         public int PopUsed { get; set; }
         public int PopCap { get; set; }
+
+        // Blacksmith upgrades (0..3)
+        public int WeaponUpgradeLevel { get; set; }
+        public int ArmorUpgradeLevel { get; set; }
+
+        // Fallen heroes awaiting revival at the Altar of Lords
+        public List<FallenHeroRecord> FallenHeroes { get; } = new();
 
         // Autonomous worker duty targets
         public int DesiredTimberWorkers { get; set; } = 2;

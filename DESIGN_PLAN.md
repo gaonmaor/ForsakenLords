@@ -16,7 +16,7 @@
 
 ## 5-Milestone Roadmap
 
-### Milestone 1 — Touch Foundation, Economy & First Squads (`v0.1.0`)
+### Milestone 1 — Touch Foundation, Economy & First Squads (`v0.1.0` — Done)
 - Project scaffold, studio splash, procedural audio, smooth GPU Fog of War.
 - `64×44` deterministic skirmish map with choppable forests, Ore veins, central river with 2 fords, neutral camps, and enemy raider base.
 - Keep queued Peasant training + `AUTO` toggle; autonomous Timber/Ore/Build&Repair duty pools.
@@ -24,20 +24,21 @@
 - Organic Lieutenant promotion, squad recruitment, `GuardCamp` / `HoldZone` / `HuntArea` / `AttackTarget` orders, formation screening, Acolyte healing, Archer kiting, tactical retreat.
 - Pure C# headless unit tests & 120s skirmish soak test.
 
-### Milestone 2 — Commander Hierarchy & Tier 2 Cross-Training
-- **Commander** rank directing 2–4 Lieutenants (*Defend Territory / Expand & Secure / Creep & Level / Assault Objective*).
-- Tier 2 cross-training evolutions (Footman + Archery → Warden, Footman + Sanctum → Templar, Archer + Sanctum → Spellbow, Footman + Foundry → Siege Champion).
-- Blacksmith/Foundry upgrades, radial order wheel on tap, and squad reinforcement templates.
+### Milestone 2 — Commander Hierarchy, Tier 2 Cross-Training, Heroes & Relics (`v0.2.0` — Done)
+- **25 Hand-Painted Nano Banana Sprites** across units, officers, heroes, buildings, and environment/relic props rendered with `YSortEnabled` `Sprite2D`, `fantasy_sprite.gdshader`, feathered shadows, and volumetric glows.
+- **Commander** rank directing multiple Lieutenants (*Defend Realm / Creep & Level / Expand & Fortify / Grand Assault*).
+- **Tier 2 cross-training** evolutions: **Warden**, **Templar**, **Spellbow**, and **Siege Champion**.
+- **Blacksmith** building & weapon/armor upgrades Lv.1–3.
+- **Altar of Lords**: organically ascend any unit into a Hero (cap 3 per player; Warlord, Archmage, Shadowstalker lineages), Levels 1–10, active skills + Level 6 Ultimates (auto-cast + manual clutch **Hero Strip**), Altar revival keeping level & relics.
+- **4 Neutral Creep Camps** dropping **6 equippable Relics** (rendered with animated glowing chest sprite); **`150s` Day/Night cycle** (`CanvasModulate`).
+- **3 Map Presets** (*Twin Fords*, *Shattered Highland*, *Crown Basin*) × **3 Difficulties** (*Squire*, *Lord*, *Forsaken*).
+- **Adaptive Medieval Music** (procedural D Dorian Title & Battlefield scores + Web Audio bridge + independent `MUSIC`/`SFX` toggles) and **Persistent `PlayerProfile`** (atomic `.tmp`+`.bak` / Web `localStorage`).
+- **14 Pure C# Core Tests** including a 180s full-feature soak test.
 
-### Milestone 3 — Warcraft III Heroes, Leveling & Relics
-- **Altar of Lords**: ascend any unit into a Hero (max 3 per player), keeping lineage archetype and history.
-- Levels 1–10 with 3 upgradable skills + Level 6 Ultimate (smart auto-cast + manual clutch Hero strip).
-- Neutral creep camps dropping Ore, XP, and equippable Relics; Reliquary building; Day/Night cycle.
-
-### Milestone 4 — Full Skirmish AI, Art/Audio Polish & Multi-Platform Releases
+### Milestone 3 — Full Skirmish AI & Deeper Polish (Planned)
 - Full AI Lord opponent obeying the same economy/command/hero rules.
-- Hand-painted sprites & living GPU shaders, adaptive music, atomic mid-match auto-save/resume.
-- Android APK/AAB, Windows ZIP, and Web HTML5 release scripts.
+- Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
+- Ambient battle soundscapes and richer terrain biome variations.
 
-### Milestone 5+ — Asymmetric Factions & Campaign
+### Milestone 4+ — Asymmetric Factions & Campaign (Planned)
 - Additional playable factions with unique evolution trees, conquest campaign maps, and automated balance judge.

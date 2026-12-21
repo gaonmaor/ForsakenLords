@@ -59,7 +59,19 @@
     <script>
         (function () {
             let ctx = null, masterGain = null, tabSuspended = false, activeSfx = 0;
+            let musicNode = null, musicGainNode = null, musicId = null, pendingMusic = null;
             const buffers = new Map();
+
+            function startMusic(id, gain, pitch) {
+                const c = ensureCtx(); if (!c) return;
+                const buf = buffers.get(id); if (!buf) return;
+                const now = c.currentTime;
+                if (musicNode && musicGainNode) { try { musicNode.stop(now + 0.15); } catch (_) { } }
+                const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = pitch || 1.0;
+                const gn = c.createGain(); gn.gain.setValueAtTime(0.0001, now); gn.gain.linearRampToValueAtTime(Math.max(0.0001, gain), now + 0.25);
+                src.connect(gn); gn.connect(masterGain); src.start(now);
+                musicNode = src; musicGainNode = gn; musicId = id; pendingMusic = null;
+            }
 
             function ensureCtx() {
                 if (ctx) return ctx;
@@ -113,8 +125,29 @@
                         src.onended = () => { activeSfx = Math.max(0, activeSfx - 1); };
                         src.start();
                     } catch (_) { }
+                },
+                playMusic(id, gain, pitch) {
+                    try {
+                        const c = ensureCtx(); if (!c) return;
+                        if (tabSuspended || document.hidden || c.state !== 'running') { pendingMusic = { id, gain, pitch: pitch || 1.0 }; return; }
+                        if (musicId === id && musicNode) { this.setMusicState(gain, pitch, false); return; }
+                        startMusic(id, gain, pitch || 1.0);
+                    } catch (_) { }
+                },
+                setMusicState(gain, pitch) {
+                    try {
+                        if (!ctx || !musicGainNode || !musicNode) return;
+                        const now = ctx.currentTime;
+                        musicGainNode.gain.setTargetAtTime(Math.max(0.0001, gain), now, 0.08);
+                        musicNode.playbackRate.setTargetAtTime(Math.max(0.5, Math.min(2.0, pitch || 1.0)), now, 0.08);
+                    } catch (_) { }
+                },
+                stopMusic() {
+                    try { pendingMusic = null; if (musicNode) { musicNode.stop(); musicNode = null; musicGainNode = null; musicId = null; } } catch (_) { }
                 }
             };
+            window.__flStorageGet = function (k) { try { return window.localStorage.getItem('fl_' + k) || ''; } catch (_) { return ''; } };
+            window.__flStorageSet = function (k, v) { try { window.localStorage.setItem('fl_' + k, v); return true; } catch (_) { return false; } };
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) window.__flWebAudio.suspend();
                 else window.__flWebAudio.resume();

@@ -1,33 +1,42 @@
-# Forsaken Lords `v0.1.0` — *Touch-First Autonomous Fantasy RTS*
+# Forsaken Lords `v0.2.0` — *Touch-First Autonomous Fantasy RTS*
 
 By **Wonky Wolf Games** — built in **Godot 4.7.2 (.NET 8 / C#)** for **Tablets, Phones (Landscape), PC (Win64), and Web (WebAssembly HTML5)**.
 
-A dark-fantasy RTS inspired by **Warcraft III** and **Battle Realms**, engineered from the ground up for touch screens: command by **intent, duties, and squad zones** rather than 200 APM box-selection.
+A dark-fantasy RTS inspired by **Warcraft III** and **Battle Realms**, engineered from the ground up for touch screens: command by **intent, duties, officers, heroes, and squad zones** rather than 200 APM box-selection.
 
 ---
 
-## Milestone 1 Features (`v0.1.0`)
+## What's New in `v0.2.0` — *Lords of Command & Relics*
 
-- **Wonky Wolf Games Opening Splash:** Exact animated howling wolf & bouncing carrot-nose snowman intro with iconic procedural audio, Title logo branding, and **`REPLAY INTRO`** + **`EXIT GAME`** buttons + in-match **Pause Menu** (`MENU` / `Esc` / Android Back).
-- **Touch-First Landscape Camera & Minimap:** 1-finger pan with gentle inertia, 2-finger pinch-zoom, tap-to-jump interactive minimap, Quick-Snap pills (`CAMP`, `LT 1`, `LT 2`, `ALERT`), and Command Time (`||`, `0.35×`, `1×`, `1.5×`).
+- **25 Hand-Painted Nano Banana Sprites:** Full Warcraft III-inspired raster sprite cast mounted via `YSortEnabled` `Sprite2D` + `fantasy_sprite.gdshader` (13 units/officers/heroes, 9 buildings, 3 environment/relic props) with feathered shadows, volumetric glows, and crisp alpha cutouts.
+- **Tier 2 Cross-Training (Battle Realms):** Cross-train evolved soldiers across secondary buildings to unlock **Warden**, **Templar**, **Spellbow**, and **Siege Champion**.
+- **Commander Hierarchy:** Promote a Lieutenant into an army **Commander** commanding multiple squads with 4 strategic directives: *Defend Realm*, *Creep & Level*, *Expand & Fortify*, and *Grand Assault*.
+- **Warcraft III Heroes & Relics:** Build the **Altar of Lords** to organically ascend any unit into a Hero (cap 3 per player; Warlord, Archmage, or Shadowstalker lineages). Level 1–10 with XP, active skills + Level 6 Ultimates (smart auto-cast + manual clutch **Hero Strip**), Altar revival keeping level & relics, and **6 equippable Relics** dropped by **4 neutral creep camps**.
+- **Blacksmith Upgrades & Day/Night Cycle:** Forged Weapons/Armor upgrades Lv.1–3 plus a dynamic `150s` Day/Night lighting cycle (`CanvasModulate` scoped to world space).
+- **3 Maps × 3 Difficulties & Persistent Profile:** Choose *Twin Fords*, *Shattered Highland*, or *Crown Basin* at *Squire*, *Lord*, or *Forsaken* difficulty. Atomic `PlayerProfile` saves settings, wins, matches, and highest Hero level (`.tmp` + `.bak` on Desktop/Android; `localStorage` on Web).
+- **Adaptive Medieval Music:** Procedural D Dorian harp/cello Title theme and dynamic Battlefield war-drum/brass/string score with Web Audio bridge and independent `MUSIC` / `SFX` toggles in Pause Menu.
+
+## Foundation Features (`v0.1.0`)
+
+- **Wonky Wolf Games Opening Splash:** Exact animated howling wolf & bouncing carrot-nose snowman intro with iconic procedural audio, Title logo branding, **`REPLAY INTRO`**, **`EXIT GAME`**, and in-match **Pause Menu** (`MENU` / `Esc` / Android Back).
+- **Touch-First Landscape Camera & Minimap:** 1-finger pan with gentle inertia, 2-finger pinch-zoom, tap-to-jump interactive minimap, Quick-Snap pills (`CAMP`, `CMD`, `LT 1`, `LT 2`, `ALERT`), and Command Time (`||`, `0.35×`, `1×`, `1.5×`).
 - **Queued Peasant Training + Auto-Train Toggle:** Train Peasants in a Keep queue (up to 5, 50 Ore, respects Pop Cap) or toggle `AUTO` on the Keep for hands-free growth.
 - **Autonomous Worker Duties:** Balance Peasants across **Timber**, **Ore**, and **Build/Repair** pools. Workers chop dynamic forest lanes (`Forest → Dirt`), mine Ore, build blueprints, repair structures, and flee raids briefly.
-- **Battle Realms Unit Evolution:** Dispatch Peasants directly into constructed Barracks, Archery Range, or Arcane Sanctum to transform into **Footmen**, **Archers**, or **Acolytes**.
+- **Battle Realms Unit Evolution:** Dispatch Peasants into Barracks, Archery Range, or Arcane Sanctum to transform into **Footmen**, **Archers**, or **Acolytes**.
 - **Organic Lieutenant Squads:** Promote any warrior to a **Lieutenant** (`40 Ore`, aura buff, max 6 members) with `GuardCamp`, `HoldZone`, `HuntArea`, and `AttackTarget` orders, formation screening, Acolyte healing, Archer kiting, and tactical retreat.
-- **Living Animations & Shader Pipeline:** Running dust puffs, gather/build chip sparks, animated rally-point banners, pulsing selection rings, slash arcs, glowing projectile trails, particles, and `fantasy_sprite.gdshader` + `SpriteVault` ready for hand-painted sprites.
 
 ---
 
 ## Quick Start & Multi-Platform Builds
 
 - **Play on Windows (Dev):** Run [`run.bat`](run.bat) (or `run.bat editor` to open in Godot 4.7.2).
-- **Run Pure C# Core Tests:**
+- **Run Pure C# Core Tests (14 tests incl. 180s soak):**
   ```powershell
   & "$env:LOCALAPPDATA\dotnet-sdk-build\dotnet.exe" run --project Tests/ForsakenLords.Tests.csproj
   ```
-- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.1.0_Win64.zip`.
-- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.1.0.apk`.
-- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.1.0_Web_HTML5.zip`.
+- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.2.0_Win64.zip`.
+- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.2.0.apk`.
+- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.2.0_Web_HTML5.zip`.
 - **Build All Platforms (+ Google Drive Upload):** Run [`build_all_releases.bat`](build_all_releases.bat) (pass `--release` to sync all artifacts to `Games/ForsakenLords` on Google Drive).
 - **Push to GitHub:** Run [`push_to_github.bat`](push_to_github.bat) → `https://github.com/gaonmaor/ForsakenLords`.
 - **See Full Roadmap:** [`DESIGN_PLAN.md`](DESIGN_PLAN.md)

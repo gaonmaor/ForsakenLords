@@ -1,0 +1,87 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using ForsakenLords.Core;
+using Godot;
+
+namespace ForsakenLords.Persistence
+{
+    public sealed class PlayerProfileData
+    {
+        public int Wins { get; set; }
+        public int MatchesPlayed { get; set; }
+        public float BestWinSeconds { get; set; }
+        public int TotalHeroesAscended { get; set; }
+        public bool MusicMuted { get; set; }
+        public bool SfxMuted { get; set; }
+        public int LastMapPreset { get; set; } = (int)MapPreset.TwinFords;
+        public int LastDifficulty { get; set; } = (int)SkirmishDifficulty.Lord;
+    }
+
+    /// <summary>
+    /// Atomic JSON persistence matching Wyrm-Morph / Immune Vector reliability:
+    /// Desktop/Android writes user://profile.json via .tmp rename + .bak recovery.
+    /// WebAssembly persists via window.__flStorageGet/Set (localStorage).
+    /// </summary>
+    public sealed class PlayerProfileStore
+    {
+        private static bool IsWeb => OperatingSystem.IsBrowser() || OS.HasFeature("web");
+        private const string SaveKey = "profile";
+        private static string SavePath => ProjectSettings.GlobalizePath("user://profile.json");
+
+        public PlayerProfileData Data { get; private set; } = new();
+
+        public void Load()
+        {
+            try
+            {
+                string? json = null;
+                if (IsWeb)
+                {
+                    var res = JavaScriptBridge.Eval($"window.__flStorageGet?window.__flStorageGet('{SaveKey}'):'';");
+                    if (res.VariantType == Variant.Type.String) json = res.AsString();
+                }
+                else
+                {
+                    string path = SavePath;
+                    if (File.Exists(path)) json = File.ReadAllText(path);
+                    else if (File.Exists(path + ".bak")) json = File.ReadAllText(path + ".bak");
+                }
+                if (!string.IsNullOrWhiteSpace(json) && json.Length < 65536)
+                {
+                    var parsed = JsonSerializer.Deserialize<PlayerProfileData>(json);
+                    if (parsed != null) Data = parsed;
+                }
+            }
+            catch
+            {
+                Data = new PlayerProfileData();
+            }
+        }
+
+        public void Save()
+        {
+            try
+            {
+                string json = JsonSerializer.Serialize(Data);
+                if (IsWeb)
+                {
+                    string escaped = json.Replace("\\", "\\\\").Replace("'", "\\'");
+                    JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SaveKey}','{escaped}');");
+                    return;
+                }
+                string path = SavePath;
+                string? dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                string tmp = path + ".tmp";
+                File.WriteAllText(tmp, json);
+                if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);
+                File.Move(tmp, path, overwrite: true);
+            }
+            catch
+            {
+                // Keep gameplay uninterrupted on read-only paths
+            }
+        }
+    }
+}

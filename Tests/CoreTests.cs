@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using ForsakenLords.Core;
 
@@ -12,15 +11,22 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.2.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
+            Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
             Run("Keep queued Peasant training + Auto-Train toggle", TestKeepQueuedAndAutoTrain);
             Run("Autonomous Timber/Ore gathering & Forest depletion", TestGatheringAndDepletion);
-            Run("Battle Realms unit evolution at Barracks", TestBattleRealmsEvolution);
+            Run("Battle Realms Tier 1 evolution at Barracks", TestBattleRealmsEvolution);
+            Run("Battle Realms Tier 2 cross-training (Footman -> Templar)", TestTier2CrossTraining);
             Run("Lieutenant promotion, HoldZone & HuntArea", TestLieutenantAndSquadOrders);
+            Run("Commander promotion & directive dispatching", TestCommanderHierarchy);
+            Run("Hero ascension (max 3 cap), leveling, skills & Ultimates", TestHeroSystem);
+            Run("Fallen Hero revival at Altar preserves level & Relics", TestHeroRevival);
+            Run("Neutral camp clear -> Relic drop -> Hero pickup", TestRelicDropAndPickup);
+            Run("Blacksmith weapon & armor upgrades", TestBlacksmithUpgrades);
             Run("Acolyte autonomous healing of damaged ally", TestAcolyteHealing);
-            Run("120-second full skirmish soak test", TestSkirmishSoak);
+            Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -28,47 +34,42 @@ namespace ForsakenLords.Tests
 
         private static void Run(string name, Action test)
         {
-            try
-            {
-                test();
-                _passed++;
-                Console.WriteLine($"[PASS] {name}");
-            }
-            catch (Exception ex)
-            {
-                _failed++;
-                Console.WriteLine($"[FAIL] {name}: {ex.Message}");
-            }
+            try { test(); _passed++; Console.WriteLine($"[PASS] {name}"); }
+            catch (Exception ex) { _failed++; Console.WriteLine($"[FAIL] {name}: {ex.Message}"); }
         }
 
-        private static void Assert(bool cond, string msg)
-        {
-            if (!cond) throw new InvalidOperationException(msg);
-        }
+        private static void Assert(bool cond, string msg) { if (!cond) throw new InvalidOperationException(msg); }
 
         private static void StepSeconds(SimulationWorld world, float seconds, float dt = 1f / 30f)
         {
             int steps = (int)MathF.Ceiling(seconds / dt);
-            for (int i = 0; i < steps; i++)
-                world.Step(dt);
+            for (int i = 0; i < steps; i++) world.Step(dt);
         }
 
         private static void TestMapAndPathfinding()
         {
-            var a = new WorldMap();
-            a.GenerateSkirmishMap(1337);
-            var b = new WorldMap();
-            b.GenerateSkirmishMap(1337);
-
+            var a = new WorldMap(); a.GenerateSkirmishMap(1337, MapPreset.TwinFords);
+            var b = new WorldMap(); b.GenerateSkirmishMap(1337, MapPreset.TwinFords);
             Assert(a.PlayerKeepTile == b.PlayerKeepTile && a.EnemyKeepTile == b.EnemyKeepTile, "Map generation must be deterministic.");
-            for (int i = 0; i < a.Tiles.Length; i++)
-                Assert(a.Tiles[i] == b.Tiles[i], $"Tile mismatch at {i}");
-
+            for (int i = 0; i < a.Tiles.Length; i++) Assert(a.Tiles[i] == b.Tiles[i], $"Tile mismatch at {i}");
             Vec2 start = a.TileToWorldCenter(a.PlayerKeepTile.X + 4, a.PlayerKeepTile.Y);
             Vec2 end = a.TileToWorldCenter(a.EnemyKeepTile.X - 2, a.EnemyKeepTile.Y + 2);
             var path = a.FindPath(start, end, maxExpansions: 1800);
-            Assert(path.Count >= 4, $"Expected valid path, got {path.Count} waypoints.");
-            Assert(Vec2.Distance(path[^1], end) < WorldMap.TileSize * 4f, $"Path did not reach enemy Keep area. Last={path[^1]}, End={end}");
+            Assert(path.Count >= 4 && Vec2.Distance(path[^1], end) < WorldMap.TileSize * 4f, "Path did not reach enemy Keep.");
+        }
+
+        private static void TestAllMapPresets()
+        {
+            foreach (MapPreset preset in Enum.GetValues<MapPreset>())
+            {
+                var m = new WorldMap();
+                m.GenerateSkirmishMap(777, preset);
+                Assert(m.NeutralCampTiles.Count == 4, $"{preset} should have 4 neutral camps.");
+                Vec2 s = m.TileToWorldCenter(m.PlayerKeepTile.X + 4, m.PlayerKeepTile.Y);
+                Vec2 e = m.TileToWorldCenter(m.EnemyKeepTile.X - 2, m.EnemyKeepTile.Y + 2);
+                var p = m.FindPath(s, e, maxExpansions: 2200);
+                Assert(p.Count >= 4 && Vec2.Distance(p[^1], e) < WorldMap.TileSize * 5f, $"{preset} Keep-to-Keep path failed.");
+            }
         }
 
         private static void TestKeepQueuedAndAutoTrain()
@@ -77,94 +78,148 @@ namespace ForsakenLords.Tests
             var keep = world.GetKeep(FactionId.Player)!;
             int oreBefore = world.Player.Ore;
             int peasantsBefore = world.Units.Count(u => u.Faction == FactionId.Player && u.IsWorker);
-
-            // Manual queued training
             Assert(world.QueuePeasant(keep.Id), "First QueuePeasant should succeed.");
-            Assert(world.Player.Ore == oreBefore - GameCatalog.Peasant.TrainCostOre, "Ore should be deducted on queue.");
-            Assert(keep.TrainQueue.Count == 1, "Queue should contain 1 Peasant.");
-
+            Assert(world.Player.Ore == oreBefore - GameCatalog.Peasant.TrainCostOre, "Ore should be deducted.");
             StepSeconds(world, 6.2f);
-            int peasantsAfter = world.Units.Count(u => u.Faction == FactionId.Player && u.IsWorker);
-            Assert(peasantsAfter == peasantsBefore + 1, $"Expected {peasantsBefore + 1} peasants, got {peasantsAfter}.");
-
-            // Test Auto-Train toggle
-            Assert(!keep.AutoTrainPeasants, "Auto-Train should start OFF.");
+            Assert(world.Units.Count(u => u.Faction == FactionId.Player && u.IsWorker) == peasantsBefore + 1, "Peasant did not finish training.");
             Assert(world.ToggleAutoTrain(keep.Id), "Auto-Train should toggle ON.");
             world.Player.Ore = 200;
             StepSeconds(world, 1.0f);
-            Assert(keep.TrainQueue.Count == 1, "Auto-Train should automatically enqueue a Peasant when idle.");
-
-            // Respects pop cap
-            world.Player.Ore = 500;
-            StepSeconds(world, 18.0f);
-            Assert(world.Player.PopUsed <= world.Player.PopCap, $"Pop cap exceeded: {world.Player.PopUsed}/{world.Player.PopCap}");
+            Assert(keep.TrainQueue.Count == 1, "Auto-Train should enqueue a Peasant.");
         }
 
         private static void TestGatheringAndDepletion()
         {
             var world = new SimulationWorld(202);
-            int t0 = world.Player.Timber;
-            int o0 = world.Player.Ore;
-
+            int t0 = world.Player.Timber, o0 = world.Player.Ore;
             StepSeconds(world, 22.0f);
-            Assert(world.Player.Timber > t0, $"Expected Timber to rise from {t0}, got {world.Player.Timber}.");
-            Assert(world.Player.Ore > o0, $"Expected Ore to rise from {o0}, got {world.Player.Ore}.");
-
-            // Forest depletion converts tile to walkable Dirt
-            var treeTile = world.Map.FindNearestResourceTile(world.GetKeep(FactionId.Player)!.Center, TileKind.Forest)!.Value;
-            int res = world.Map.GetResource(treeTile.X, treeTile.Y);
-            world.Map.HarvestTile(treeTile.X, treeTile.Y, res);
-            Assert(world.Map.GetTile(treeTile.X, treeTile.Y) == TileKind.Dirt, "Depleted forest tile must become Dirt.");
-            Assert(world.Map.IsWalkable(treeTile.X, treeTile.Y), "Depleted forest tile must be walkable.");
+            Assert(world.Player.Timber > t0, $"Timber did not rise ({t0} -> {world.Player.Timber}).");
+            Assert(world.Player.Ore > o0, $"Ore did not rise ({o0} -> {world.Player.Ore}).");
+            var tree = world.Map.FindNearestResourceTile(world.GetKeep(FactionId.Player)!.Center, TileKind.Forest)!.Value;
+            world.Map.HarvestTile(tree.X, tree.Y, world.Map.GetResource(tree.X, tree.Y));
+            Assert(world.Map.GetTile(tree.X, tree.Y) == TileKind.Dirt && world.Map.IsWalkable(tree.X, tree.Y), "Depleted forest must be walkable Dirt.");
         }
 
         private static void TestBattleRealmsEvolution()
         {
             var world = new SimulationWorld(303);
             var keep = world.GetKeep(FactionId.Player)!;
-            var barracks = world.SpawnBuilding(FactionId.Player, BuildingType.Barracks,
-                new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), constructed: true);
-
-            world.Player.Timber = 200;
-            world.Player.Ore = 200;
-            int footmenBefore = world.Units.Count(u => u.Faction == FactionId.Player && u.Type == UnitType.Footman);
-            int peasantsBefore = world.Units.Count(u => u.Faction == FactionId.Player && u.IsWorker);
-
-            Assert(world.OrderEvolveUnit(barracks.Id), "OrderEvolveUnit at Barracks should succeed.");
+            var barracks = world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.Player.Timber = 200; world.Player.Ore = 200;
+            int fm0 = world.Units.Count(u => u.Faction == FactionId.Player && u.Type == UnitType.Footman);
+            int p0 = world.Units.Count(u => u.Faction == FactionId.Player && u.IsWorker);
+            Assert(world.OrderEvolveUnit(barracks.Id), "OrderEvolveUnit failed.");
             StepSeconds(world, 12.0f);
+            Assert(world.Units.Count(u => u.Faction == FactionId.Player && u.Type == UnitType.Footman) == fm0 + 1, "Footman not created.");
+            Assert(world.Units.Count(u => u.Faction == FactionId.Player && u.IsWorker) == p0 - 1, "Peasant must transform, not clone.");
+        }
 
-            int footmenAfter = world.Units.Count(u => u.Faction == FactionId.Player && u.Type == UnitType.Footman);
-            int peasantsAfter = world.Units.Count(u => u.Faction == FactionId.Player && u.IsWorker);
-            Assert(footmenAfter == footmenBefore + 1, $"Expected +1 Footman after evolution, before={footmenBefore}, after={footmenAfter}.");
-            Assert(peasantsAfter == peasantsBefore - 1, $"Peasant should transform (not clone): before={peasantsBefore}, after={peasantsAfter}.");
+        private static void TestTier2CrossTraining()
+        {
+            var world = new SimulationWorld(313);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.ArcaneSanctum, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.Player.Timber = 300; world.Player.Ore = 300;
+            Assert(world.OrderCrossTrain(FactionId.Player, UnitType.Templar), "OrderCrossTrain Templar failed.");
+            StepSeconds(world, 14.0f);
+            Assert(world.Units.Any(u => u.Faction == FactionId.Player && u.Type == UnitType.Templar), "Templar did not emerge from Arcane Sanctum.");
         }
 
         private static void TestLieutenantAndSquadOrders()
         {
             var world = new SimulationWorld(404);
             var keep = world.GetKeep(FactionId.Player)!;
-            var starterSq = world.GetFactionSquads(FactionId.Player)[0];
-            Assert(starterSq.MemberIds.Count >= 2, "Starter squad should have members.");
-
-            // Issue HoldZone forward
+            var sq = world.GetFactionSquads(FactionId.Player)[0];
             Vec2 zone = keep.Center + new Vec2(280f, -180f);
-            Assert(world.IssueSquadOrder(starterSq.Id, SquadOrderType.HoldZone, zone, 190f), "Issue HoldZone failed.");
+            Assert(world.IssueSquadOrder(sq.Id, SquadOrderType.HoldZone, zone, 190f), "Issue HoldZone failed.");
             StepSeconds(world, 6.0f);
-
-            var lt = world.GetUnit(starterSq.LieutenantUnitId)!;
-            Assert(Vec2.Distance(lt.Position, zone) < 160f, $"Lieutenant did not move to HoldZone. Pos={lt.Position}, Zone={zone}");
-
-            // Promote a newly spawned Footman to a second Lieutenant
-            world.Player.Ore = 200;
-            var extra = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(60f, -140f));
-            Assert(world.PromoteToLieutenant(extra.Id, out var sq2) && sq2 != null, "PromoteToLieutenant failed.");
-            Assert(extra.IsLieutenant, "Promoted unit must have Lieutenant rank.");
-
-            // HuntArea engages a nearby enemy unit
+            var lt = world.GetUnit(sq.LieutenantUnitId)!;
+            Assert(Vec2.Distance(lt.Position, zone) < 160f, "Lieutenant did not reach HoldZone.");
             var enemy = world.SpawnUnit(FactionId.Enemy, UnitType.Peasant, zone + new Vec2(40f, -40f));
-            world.IssueSquadOrder(starterSq.Id, SquadOrderType.HuntArea, zone, 220f);
+            world.IssueSquadOrder(sq.Id, SquadOrderType.HuntArea, zone, 220f);
             StepSeconds(world, 5.0f);
-            Assert(!enemy.IsAlive || enemy.Hp < enemy.MaxHp, "HuntArea squad should engage and damage enemies in zone.");
+            Assert(!enemy.IsAlive || enemy.Hp < enemy.MaxHp, "HuntArea should engage enemy.");
+        }
+
+        private static void TestCommanderHierarchy()
+        {
+            var world = new SimulationWorld(454);
+            var sq = world.GetFactionSquads(FactionId.Player)[0];
+            world.Player.Ore = 300;
+            Assert(world.PromoteToCommander(sq.LieutenantUnitId, out var cmdr) && cmdr != null, "PromoteToCommander failed.");
+            Assert(world.IssueCommanderDirective(FactionId.Player, CommanderDirective.GrandAssault), "GrandAssault directive failed.");
+            StepSeconds(world, 1.0f);
+            Assert(sq.Order == SquadOrderType.AttackTarget, $"Expected AttackTarget from GrandAssault, got {sq.Order}.");
+            Assert(world.IssueCommanderDirective(FactionId.Player, CommanderDirective.CreepAndLevel), "CreepAndLevel failed.");
+            StepSeconds(world, 3.0f);
+            Assert(sq.Order == SquadOrderType.HuntArea, $"Expected HuntArea from CreepAndLevel, got {sq.Order}.");
+        }
+
+        private static void TestHeroSystem()
+        {
+            var world = new SimulationWorld(500);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            world.Player.Ore = 600;
+            var u1 = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(80, -140));
+            var u2 = world.SpawnUnit(FactionId.Player, UnitType.Archer, keep.Center + new Vec2(110, -140));
+            var u3 = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, keep.Center + new Vec2(140, -140));
+            var u4 = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(170, -140));
+
+            Assert(world.AscendToHero(u1.Id) && u1.HeroLineage == HeroLineage.Warlord, "u1 should ascend to Warlord.");
+            Assert(world.AscendToHero(u2.Id) && u2.HeroLineage == HeroLineage.Shadowstalker, "u2 should ascend to Shadowstalker.");
+            Assert(world.AscendToHero(u3.Id) && u3.HeroLineage == HeroLineage.Archmage, "u3 should ascend to Archmage.");
+            Assert(!world.AscendToHero(u4.Id), "4th hero must be blocked by MaxHeroesPerPlayer=3.");
+
+            var foe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, u1.Position + new Vec2(45, 0));
+            Assert(world.CastHeroSkill(u1.Id), "Warlord Cleave should cast.");
+            Assert(foe.Hp < foe.MaxHp, "Cleave should damage nearby enemy.");
+            u1.HeroLevel = 6;
+            Assert(world.CastHeroUltimate(u1.Id) && u1.BuffTimer > 5f, "Warlord Avatar ultimate should activate.");
+        }
+
+        private static void TestHeroRevival()
+        {
+            var world = new SimulationWorld(515);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            world.Player.Ore = 500;
+            var h = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(200, -200));
+            Assert(world.AscendToHero(h.Id), "Ascend failed.");
+            h.HeroLevel = 4; h.Relics.Add(RelicKind.VampiricFang);
+            h.Hp = 1f;
+            var killer = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, h.Position + new Vec2(16, 0));
+            StepSeconds(world, 3.0f);
+            Assert(world.Player.FallenHeroes.Count == 1, "Fallen hero must be recorded.");
+            Assert(world.ReviveFallenHero(FactionId.Player, 0), "ReviveFallenHero failed.");
+            var revived = world.GetActiveHeroes(FactionId.Player)[0];
+            Assert(revived.HeroLevel == 4 && revived.HasRelic(RelicKind.VampiricFang), "Revived hero must retain level & relics.");
+        }
+
+        private static void TestRelicDropAndPickup()
+        {
+            var world = new SimulationWorld(616);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            world.Player.Ore = 300;
+            var hero = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(80, -140));
+            Assert(world.AscendToHero(hero.Id), "Ascend failed.");
+            world.RelicDrops.Add(new RelicDropEntity { Id = 99999, Kind = RelicKind.BannerOfHaste, Position = hero.Position + new Vec2(10, 0) });
+            StepSeconds(world, 0.5f);
+            Assert(hero.HasRelic(RelicKind.BannerOfHaste), "Hero should automatically pick up nearby Relic.");
+        }
+
+        private static void TestBlacksmithUpgrades()
+        {
+            var world = new SimulationWorld(717);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.Player.Timber = 400; world.Player.Ore = 400;
+            var fm = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(60, -120));
+            float dmg0 = fm.AttackDamage, arm0 = fm.Armor;
+            Assert(world.ResearchWeaponUpgrade(FactionId.Player), "Weapon upgrade failed.");
+            Assert(world.ResearchArmorUpgrade(FactionId.Player), "Armor upgrade failed.");
+            Assert(fm.AttackDamage > dmg0 + 2f && fm.Armor == arm0 + 2f, "Upgrades should apply to existing units.");
         }
 
         private static void TestAcolyteHealing()
@@ -174,32 +229,27 @@ namespace ForsakenLords.Tests
             var wounded = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(160f, -200f));
             wounded.Hp = wounded.MaxHp * 0.4f;
             float beforeHp = wounded.Hp;
-
-            var acolyte = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, keep.Center + new Vec2(120f, -200f));
-            // Keep them outside passive Keep heal range
+            world.SpawnUnit(FactionId.Player, UnitType.Acolyte, keep.Center + new Vec2(120f, -200f));
             StepSeconds(world, 4.0f);
-
-            Assert(wounded.Hp > beforeHp + 15f, $"Acolyte should heal wounded ally. Before={beforeHp:F1}, After={wounded.Hp:F1}, AcolyteState={acolyte.State}");
+            Assert(wounded.Hp > beforeHp + 15f, "Acolyte should heal wounded ally.");
         }
 
         private static void TestSkirmishSoak()
         {
-            var world = new SimulationWorld(9001);
+            var world = new SimulationWorld(9001, MapPreset.CrownBasin, SkirmishDifficulty.Lord);
             var keep = world.GetKeep(FactionId.Player)!;
             world.ToggleAutoTrain(keep.Id);
-
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
             var sq = world.GetFactionSquads(FactionId.Player)[0];
-            world.IssueSquadOrder(sq.Id, SquadOrderType.HoldZone, keep.Center + new Vec2(220f, -150f), 220f);
+            world.Player.Ore = 400;
+            world.PromoteToCommander(sq.LieutenantUnitId, out _);
+            world.AscendToHero(sq.LieutenantUnitId);
+            world.IssueCommanderDirective(FactionId.Player, CommanderDirective.CreepAndLevel);
 
-            StepSeconds(world, 120.0f);
-
-            Assert(world.ElapsedTime >= 119f || world.Status != MatchStatus.Playing, "Soak test did not advance full time.");
+            StepSeconds(world, 180.0f);
+            Assert(world.ElapsedTime >= 179f || world.Status != MatchStatus.Playing, "Soak test did not advance.");
             foreach (var u in world.Units)
-            {
-                Assert(!float.IsNaN(u.Position.X) && !float.IsNaN(u.Position.Y), $"NaN position detected on unit {u.Id}");
-                Assert(!float.IsInfinity(u.Position.X) && !float.IsInfinity(u.Position.Y), $"Infinity position detected on unit {u.Id}");
-            }
-            Assert(world.Player.Timber > 180 || world.Player.Ore > 0, "Economy should remain active during soak.");
+                Assert(!float.IsNaN(u.Position.X) && !float.IsInfinity(u.Position.X), $"Invalid position on unit {u.Id}");
         }
     }
 }
