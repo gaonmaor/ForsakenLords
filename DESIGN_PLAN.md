@@ -64,7 +64,13 @@
 - **Ornate 9-Slice HUD & Relic Sockets (`Scripts/UI/RtsHud.cs`):** Carved stone/gold panels (`AxisStretchMode.Stretch`, zero seams), beveled buttons with centered icon+label layouts, top-bar resource/weather wells, framed minimap bezel, Relic icon sockets, golden corner L-brackets, and 3-tile fallen-log spacing.
 - **Judge Pass 7 Verified:** **`95.1 / 100`** (`63.5 → 79.0 → 87.4 → 91.8 → 93.0 → 95.1`), **`Avg 16.33 ms` (`61.2 FPS`)**, **`P99: 19.06 ms`**, `17/17` CoreTests.
 
-### Milestone 8+ — Ambient Weather Audio, Asymmetric Factions & Campaign (Planned)
+### Milestone 8 — Disciplines of War: Dojo Training, Combo Lieutenants & Tri-Master Champion (`v0.8.0` — Done)
+- **108/108 Hand-Painted Nano Banana Assets (`+11` new):** Front/back/attack sprites for **Vanguard Captain**, **Runeblade Marshal**, and **Astral Ranger**, plus `unit_champion_cast.png` and dedicated `icon_relic_chalice.png`.
+- **Direct Dojo Sending & Order-Independent Evolution:** Select any Peasant, T1, T2, or 2-discipline Lieutenant and tap/right-click a dojo (or use its Context Dock button `→ BARRACKS` / `→ ARCHERY` / `→ SANCTUM`); any 2 arts work in either order.
+- **2-Discipline Combo Lieutenants & Tri-Master Grand Champion:** Enforces 2+ arts for Lieutenant promotion (3 bespoke archetypes with custom auras & hybrid kits) and requires all 3 arts (Combat + Archery + Arcane) for the ranged+melee **Grand Champion** crowned with an orbiting 3-color Discipline Halo.
+- **Verification:** `20/20` CoreTests, `0 warn / 0 err`, Judge Pass 9 **`95.9 / 100`** (`RTS Depth: 9.9 / 10`) + Pass 10 polish (`61.4 FPS`, `P99: 19.97 ms`, zero dock clipping).
+
+### Milestone 9+ — Ambient Weather Audio, Asymmetric Factions & Campaign (Planned)
 - Soft ambient wind/rain/thunder audio loops synced to active weather.
 - Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
 - Additional playable factions with unique evolution trees and conquest campaign maps.

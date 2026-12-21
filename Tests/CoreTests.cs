@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.6.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.8.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -29,6 +29,9 @@ namespace ForsakenLords.Tests
             Run("Granular combat/gather/build/tower/death events", TestGranularEvents);
             Run("Rival Enemy AI Lord constructs base, ascends hero & defends Keep", TestRivalEnemyAiLord);
             Run("Dynamic weather transitions & incremental tile harvest tracking", TestWeatherAndIncrementalMap);
+            Run("Direct Peasant dojo sending & order-independent T2 combos", TestDirectPeasantAndOrderIndependentCombos);
+            Run("Special Combo Lieutenants (2-discipline gate & 3 archetypes)", TestSpecialComboLieutenants);
+            Run("Tri-Master Grand Champion (requires all 3 arts, melee + FrostBolt)", TestTriMasterChampionAllThreeDisciplines);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -324,6 +327,102 @@ namespace ForsakenLords.Tests
             world.SetWeather(WeatherKind.Clear, 0f);
             StepSeconds(world, 72f);
             Assert(world.CurrentWeather != WeatherKind.Clear || world.WeatherIntensity >= 0f, "Weather director should advance cleanly.");
+        }
+
+        private static void TestDirectPeasantAndOrderIndependentCombos()
+        {
+            var world = new SimulationWorld(801);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var barracks = world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            var archery = world.SpawnBuilding(FactionId.Player, BuildingType.ArcheryRange, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 1), true);
+            world.Player.Timber = 500; world.Player.Ore = 500;
+
+            var peasant = world.SpawnUnit(FactionId.Player, UnitType.Peasant, keep.Center + new Vec2(-40, 80));
+            Assert(world.CanSendUnitToBuilding(peasant.Id, barracks.Id, out var r1) && r1 == UnitType.Footman, "Peasant -> Barracks should yield Footman.");
+            Assert(world.SendUnitToBuilding(peasant.Id, barracks.Id), "Direct SendUnitToBuilding(peasant, barracks) failed.");
+            StepSeconds(world, 12.0f);
+            Assert(peasant.Type == UnitType.Footman && peasant.Disciplines == TrainingDiscipline.Combat, "Specific peasant should evolve to Footman with Combat.");
+
+            // Order-independent combo: Archer -> Barracks ALSO yields Warden (Combat | Archery)!
+            var archer = world.SpawnUnit(FactionId.Player, UnitType.Archer, barracks.Center + new Vec2(-50, 0));
+            Assert(world.CanSendUnitToBuilding(archer.Id, barracks.Id, out var r2) && r2 == UnitType.Warden, "Archer -> Barracks must yield Warden.");
+            Assert(world.SendUnitToBuilding(archer.Id, barracks.Id), "Archer -> Barracks failed.");
+            StepSeconds(world, 12.0f);
+            Assert(archer.Type == UnitType.Warden && archer.Disciplines == (TrainingDiscipline.Combat | TrainingDiscipline.Archery), "Archer -> Barracks should produce Warden.");
+
+            // Already mastered dojo should reject duplicate training
+            Assert(!world.CanSendUnitToBuilding(archer.Id, archery.Id, out _), "Warden already knows Archery.");
+            Assert(!world.CanSendUnitToBuilding(archer.Id, barracks.Id, out _), "Warden already knows Combat.");
+        }
+
+        private static void TestSpecialComboLieutenants()
+        {
+            var world = new SimulationWorld(802);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.Player.Ore = 400;
+
+            // T1 units & Peasants must be blocked from Lieutenant promotion
+            var peasant = world.SpawnUnit(FactionId.Player, UnitType.Peasant, keep.Center + new Vec2(-60, 40));
+            var t1Fm = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(60, 40));
+            var t1Ar = world.SpawnUnit(FactionId.Player, UnitType.Archer, keep.Center + new Vec2(90, 40));
+            var t1Ac = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, keep.Center + new Vec2(120, 40));
+            Assert(!world.PromoteToLieutenant(peasant.Id, out _), "Peasant must not promote to Lt.");
+            Assert(!world.PromoteToLieutenant(t1Fm.Id, out _), "1-discipline Footman must not promote to Lt.");
+            Assert(!world.PromoteToLieutenant(t1Ar.Id, out _), "1-discipline Archer must not promote to Lt.");
+            Assert(!world.PromoteToLieutenant(t1Ac.Id, out _), "1-discipline Acolyte must not promote to Lt.");
+
+            // Starter Vanguard Captain (Combat+Archery) already exists; now promote Runeblade & Astral!
+            var tm = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(140, -60));
+            var sb = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, keep.Center + new Vec2(180, -60));
+            Assert(world.PromoteToLieutenant(tm.Id, out _) && tm.LtArchetype == LieutenantArchetype.RunebladeMarshal, "Templar should promote to RunebladeMarshal.");
+            Assert(world.PromoteToLieutenant(sb.Id, out _) && sb.LtArchetype == LieutenantArchetype.AstralRanger, "Spellbow should promote to AstralRanger.");
+            var starterLt = world.GetFactionSquads(FactionId.Player)[0];
+            var starterUnit = world.GetUnit(starterLt.LieutenantUnitId)!;
+            Assert(starterUnit.LtArchetype == LieutenantArchetype.VanguardCaptain, "Starter 1st Vanguard Lt should be VanguardCaptain.");
+
+            StepSeconds(world, 0.2f);
+            Assert(tm.ActiveSquadAura == LieutenantArchetype.RunebladeMarshal, "Runeblade aura should activate.");
+            Assert(sb.ActiveSquadAura == LieutenantArchetype.AstralRanger, "Astral aura should activate.");
+        }
+
+        private static void TestTriMasterChampionAllThreeDisciplines()
+        {
+            var world = new SimulationWorld(803);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var sanctum = world.SpawnBuilding(FactionId.Player, BuildingType.ArcaneSanctum, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.Player.Timber = 600; world.Player.Ore = 600;
+
+            // T1 Footman CANNOT jump directly to Champion!
+            var fm = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(40, -80));
+            Assert(world.CanSendUnitToBuilding(fm.Id, sanctum.Id, out var mid) && mid == UnitType.Templar, "Footman + Sanctum must be Templar, not Champion.");
+
+            // Warden (Combat+Archery) + Sanctum (Arcane) => Grand Champion (All 3!)
+            var wd = world.SpawnUnit(FactionId.Player, UnitType.Warden, sanctum.Center + new Vec2(-40, 0));
+            Assert(world.CanSendUnitToBuilding(wd.Id, sanctum.Id, out var champType) && champType == UnitType.Champion, "Warden + Sanctum must yield Champion.");
+            Assert(world.OrderCrossTrain(FactionId.Player, UnitType.Champion), "OrderCrossTrain Champion failed.");
+            StepSeconds(world, 14.0f);
+            var champ = world.Units.FirstOrDefault(u => u.Faction == FactionId.Player && u.Type == UnitType.Champion);
+            Assert(champ != null && champ.Disciplines == TrainingDiscipline.AllThree, "Grand Champion must master all 3 disciplines.");
+
+            // Also verify ranged FrostBolt at distance AND melee cleave close-up!
+            var farFoe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, champ!.Position + new Vec2(130f, 0f));
+            bool sawMagic = false, sawMelee = false;
+            for (int i = 0; i < 45; i++)
+            {
+                world.Step(1f / 30f);
+                foreach (var ev in world.DrainEvents())
+                    if (ev.Kind == SimEventKind.AttackMagic && ev.Faction == FactionId.Player) sawMagic = true;
+            }
+            Assert(sawMagic && farFoe.Hp < farFoe.MaxHp, "Grand Champion should cast ranged FrostBolt at 130px.");
+            farFoe.Position = champ.Position + new Vec2(28f, 0f);
+            champ.AttackCooldownTimer = 0f;
+            for (int i = 0; i < 15; i++)
+            {
+                world.Step(1f / 30f);
+                foreach (var ev in world.DrainEvents())
+                    if (ev.Kind == SimEventKind.AttackMelee && ev.Faction == FactionId.Player) sawMelee = true;
+            }
+            Assert(sawMelee, "Grand Champion should switch to melee greatsword cleave at close range.");
         }
 
         private static void TestSkirmishSoak()

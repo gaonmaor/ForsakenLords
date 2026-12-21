@@ -256,6 +256,23 @@ namespace ForsakenLords
             _hud.OnToggleAutoTrain += () => { var k = _world?.GetKeep(FactionId.Player); if (k != null) { _world!.ToggleAutoTrain(k.Id); _audio.PlayUiClick(); } };
             _hud.OnEvolveByBuildingType += bt => { if (_world?.OrderEvolveByBuildingType(FactionId.Player, bt) == true) _audio.PlayOrderMove(); };
             _hud.OnCrossTrainUnit += ut => { if (_world?.OrderCrossTrain(FactionId.Player, ut) == true) _audio.PlayOrderMove(); };
+            _hud.OnSendUnitToBuilding += (uid, bt) =>
+            {
+                if (_world == null) return;
+                var u = _world.GetUnit(uid);
+                if (u != null && _world.SendUnitToDisciplineBuilding(uid, bt))
+                {
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(new Vector2(u.Position.X, u.Position.Y), new Color(1f, 0.86f, 0.34f));
+                    var b = _world.GetBuilding(u.TrainingBuildingId);
+                    if (b != null) _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
+                    _hud.ShowToast($"{u.Spec.Name} → {GameCatalog.GetBuilding(bt).ShortName}", new Color(1f, 0.86f, 0.38f));
+                }
+                else if (u != null)
+                {
+                    _renderer.SpawnFloatingText(new Vector2(u.Position.X, u.Position.Y), "Need dojo / resources", new Color(1f, 0.44f, 0.36f), 0.9f);
+                }
+            };
             _hud.OnResearchWeapon += () => _world?.ResearchWeaponUpgrade(FactionId.Player);
             _hud.OnResearchArmor += () => _world?.ResearchArmorUpgrade(FactionId.Player);
             _hud.OnReviveHero += idx => _world?.ReviveFallenHero(FactionId.Player, idx);
@@ -337,7 +354,8 @@ namespace ForsakenLords
                 return;
             }
 
-            _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
+            if (_judge?.Active != true)
+                _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
             if (!_pauseMenuOpen)
             {
                 _accum += (float)delta;
@@ -445,7 +463,23 @@ namespace ForsakenLords
                 if (!b.IsAlive) continue;
                 if (new Rect2(b.TileOrigin.X * WorldMap.TileSize, b.TileOrigin.Y * WorldMap.TileSize,
                     b.WidthTiles * WorldMap.TileSize, b.HeightTiles * WorldMap.TileSize).HasPoint(worldPos))
-                { _audio.PlaySelectBuilding(); SelectBuilding(b.Id); return; }
+                {
+                    // If a trainable friendly unit (or 2-discipline Lieutenant) is selected and taps a dojo, send them directly!
+                    int directUid = _selectedUnitId >= 0 ? _selectedUnitId
+                        : (_selectedSquadId >= 0 ? (_world.GetSquad(_selectedSquadId)?.LieutenantUnitId ?? -1) : -1);
+                    if (directUid >= 0 && b.Faction == FactionId.Player && _world.CanSendUnitToBuilding(directUid, b.Id, out UnitType resulting))
+                    {
+                        var u = _world.GetUnit(directUid)!;
+                        if (_world.SendUnitToBuilding(directUid, b.Id))
+                        {
+                            _audio.PlayOrderMove();
+                            _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
+                            _hud.ShowToast($"{u.Spec.Name} → {b.Spec.ShortName} ({GameCatalog.GetUnit(resulting).Name})", new Color(1f, 0.86f, 0.38f));
+                            return;
+                        }
+                    }
+                    _audio.PlaySelectBuilding(); SelectBuilding(b.Id); return;
+                }
             }
             ClearSelection();
         }
@@ -454,6 +488,31 @@ namespace ForsakenLords
         {
             if (!_inMatch || _pauseMenuOpen || _world == null) return;
             if (_placingBuilding.HasValue || _pendingOrderType.HasValue) { CancelPendingModes(); return; }
+
+            // Right-clicking a friendly dojo sends the selected Peasant / T1 / T2 / 2-discipline Lieutenant directly to train!
+            int directUid = _selectedUnitId >= 0 ? _selectedUnitId
+                : (_selectedSquadId >= 0 ? (_world.GetSquad(_selectedSquadId)?.LieutenantUnitId ?? -1) : -1);
+            if (directUid >= 0)
+            {
+                for (int i = 0; i < _world.Buildings.Count; i++)
+                {
+                    var b = _world.Buildings[i];
+                    if (!b.IsAlive || b.Faction != FactionId.Player) continue;
+                    if (new Rect2(b.TileOrigin.X * WorldMap.TileSize, b.TileOrigin.Y * WorldMap.TileSize,
+                        b.WidthTiles * WorldMap.TileSize, b.HeightTiles * WorldMap.TileSize).HasPoint(worldPos))
+                    {
+                        if (_world.CanSendUnitToBuilding(directUid, b.Id, out UnitType res) && _world.SendUnitToBuilding(directUid, b.Id))
+                        {
+                            var u = _world.GetUnit(directUid)!;
+                            _audio.PlayOrderMove();
+                            _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
+                            _hud.ShowToast($"{u.Spec.Name} → {b.Spec.ShortName} ({GameCatalog.GetUnit(res).Name})", new Color(1f, 0.86f, 0.38f));
+                            return;
+                        }
+                    }
+                }
+            }
+
             if (_selectedSquadId >= 0)
             {
                 _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.HuntArea, new Vec2(worldPos.X, worldPos.Y));

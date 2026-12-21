@@ -23,6 +23,9 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitChampion { get; private set; }
         public static Texture2D? UnitLieutenant { get; private set; }
         public static Texture2D? UnitCommander { get; private set; }
+        public static Texture2D? UnitLtVanguard { get; private set; }
+        public static Texture2D? UnitLtRuneblade { get; private set; }
+        public static Texture2D? UnitLtAstral { get; private set; }
 
         public static Texture2D? HeroWarlord { get; private set; }
         public static Texture2D? HeroShadowstalker { get; private set; }
@@ -40,6 +43,9 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitChampionBack { get; private set; }
         public static Texture2D? UnitLieutenantBack { get; private set; }
         public static Texture2D? UnitCommanderBack { get; private set; }
+        public static Texture2D? UnitLtVanguardBack { get; private set; }
+        public static Texture2D? UnitLtRunebladeBack { get; private set; }
+        public static Texture2D? UnitLtAstralBack { get; private set; }
 
         public static Texture2D? HeroWarlordBack { get; private set; }
         public static Texture2D? HeroShadowstalkerBack { get; private set; }
@@ -60,8 +66,12 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitTemplarAttack { get; private set; }
         public static Texture2D? UnitSpellbowAttack { get; private set; }
         public static Texture2D? UnitChampionAttack { get; private set; }
+        public static Texture2D? UnitChampionCast { get; private set; }
         public static Texture2D? UnitLieutenantAttack { get; private set; }
         public static Texture2D? UnitCommanderAttack { get; private set; }
+        public static Texture2D? UnitLtVanguardAttack { get; private set; }
+        public static Texture2D? UnitLtRunebladeAttack { get; private set; }
+        public static Texture2D? UnitLtAstralAttack { get; private set; }
         public static Texture2D? HeroWarlordAttack { get; private set; }
         public static Texture2D? HeroShadowstalkerAttack { get; private set; }
         public static Texture2D? HeroArchmageCast { get; private set; }
@@ -120,6 +130,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? IconRelicFang { get; private set; }
         public static Texture2D? IconRelicCrown { get; private set; }
         public static Texture2D? IconRelicFrost { get; private set; }
+        public static Texture2D? IconRelicChalice { get; private set; }
 
         public static Shader? FantasySpriteShader { get; private set; }
         public static Shader? FantasyTerrainShader { get; private set; }
@@ -139,6 +150,9 @@ namespace ForsakenLords.Rendering
             UnitChampion = LoadTex("res://Assets/Sprites/units/unit_champion.png");
             UnitLieutenant = LoadTex("res://Assets/Sprites/units/unit_lieutenant.png");
             UnitCommander = LoadTex("res://Assets/Sprites/units/unit_commander.png");
+            UnitLtVanguard = LoadTex("res://Assets/Sprites/units/unit_lt_vanguard.png");
+            UnitLtRuneblade = LoadTex("res://Assets/Sprites/units/unit_lt_runeblade.png");
+            UnitLtAstral = LoadTex("res://Assets/Sprites/units/unit_lt_astral.png");
 
             HeroWarlord = LoadTex("res://Assets/Sprites/units/hero_warlord.png");
             HeroShadowstalker = LoadTex("res://Assets/Sprites/units/hero_shadowstalker.png");
@@ -155,6 +169,9 @@ namespace ForsakenLords.Rendering
             UnitChampionBack = LoadTex("res://Assets/Sprites/units/unit_champion_back.png");
             UnitLieutenantBack = LoadTex("res://Assets/Sprites/units/unit_lieutenant_back.png");
             UnitCommanderBack = LoadTex("res://Assets/Sprites/units/unit_commander_back.png");
+            UnitLtVanguardBack = LoadTex("res://Assets/Sprites/units/unit_lt_vanguard_back.png");
+            UnitLtRunebladeBack = LoadTex("res://Assets/Sprites/units/unit_lt_runeblade_back.png");
+            UnitLtAstralBack = LoadTex("res://Assets/Sprites/units/unit_lt_astral_back.png");
 
             HeroWarlordBack = LoadTex("res://Assets/Sprites/units/hero_warlord_back.png");
             HeroShadowstalkerBack = LoadTex("res://Assets/Sprites/units/hero_shadowstalker_back.png");
@@ -174,8 +191,12 @@ namespace ForsakenLords.Rendering
             UnitTemplarAttack = LoadTex("res://Assets/Sprites/units/unit_templar_attack.png");
             UnitSpellbowAttack = LoadTex("res://Assets/Sprites/units/unit_spellbow_attack.png");
             UnitChampionAttack = LoadTex("res://Assets/Sprites/units/unit_champion_attack.png");
+            UnitChampionCast = LoadTex("res://Assets/Sprites/units/unit_champion_cast.png");
             UnitLieutenantAttack = LoadTex("res://Assets/Sprites/units/unit_lieutenant_attack.png");
             UnitCommanderAttack = LoadTex("res://Assets/Sprites/units/unit_commander_attack.png");
+            UnitLtVanguardAttack = LoadTex("res://Assets/Sprites/units/unit_lt_vanguard_attack.png");
+            UnitLtRunebladeAttack = LoadTex("res://Assets/Sprites/units/unit_lt_runeblade_attack.png");
+            UnitLtAstralAttack = LoadTex("res://Assets/Sprites/units/unit_lt_astral_attack.png");
             HeroWarlordAttack = LoadTex("res://Assets/Sprites/units/hero_warlord_attack.png");
             HeroShadowstalkerAttack = LoadTex("res://Assets/Sprites/units/hero_shadowstalker_attack.png");
             HeroArchmageCast = LoadTex("res://Assets/Sprites/units/hero_archmage_cast.png");
@@ -230,6 +251,7 @@ namespace ForsakenLords.Rendering
             IconRelicFang = LoadTex("res://Assets/Sprites/ui/icon_relic_fang.png");
             IconRelicCrown = LoadTex("res://Assets/Sprites/ui/icon_relic_crown.png");
             IconRelicFrost = LoadTex("res://Assets/Sprites/ui/icon_relic_frost.png");
+            IconRelicChalice = LoadTex("res://Assets/Sprites/ui/icon_relic_chalice.png");
 
             FantasySpriteShader = ResourceLoader.Exists("res://Shaders/fantasy_sprite.gdshader")
                 ? GD.Load<Shader>("res://Shaders/fantasy_sprite.gdshader")
@@ -239,11 +261,31 @@ namespace ForsakenLords.Rendering
                 : null;
         }
 
+        public static Texture2D? ForLieutenantArchetype(LieutenantArchetype arch)
+        {
+            EnsureLoaded();
+            return arch switch
+            {
+                LieutenantArchetype.VanguardCaptain => UnitLtVanguard ?? UnitLieutenant,
+                LieutenantArchetype.RunebladeMarshal => UnitLtRuneblade ?? UnitLieutenant,
+                LieutenantArchetype.AstralRanger => UnitLtAstral ?? UnitLieutenant,
+                LieutenantArchetype.GrandChampionOfficer => UnitChampion ?? UnitCommander,
+                _ => UnitLieutenant
+            };
+        }
+
         public static Texture2D? ForUnit(UnitEntity u)
         {
             EnsureLoaded();
             if (u.IsHero && u.Faction == FactionId.Enemy && HeroDreadlord != null)
                 return HeroDreadlord;
+            if (!u.IsHero && u.IsLieutenant && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
+            {
+                Texture2D? ltTex = ForLieutenantArchetype(u.LtArchetype);
+                if (ltTex != null) return ltTex;
+            }
+            if (!u.IsHero && (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer) && UnitChampion != null)
+                return UnitChampion;
             return ForUnitArchetype(u.Type, u.Rank, u.IsHero ? u.HeroLineage : HeroLineage.None);
         }
 
@@ -273,7 +315,8 @@ namespace ForsakenLords.Rendering
             EnsureLoaded();
             return kind switch
             {
-                RelicKind.VampiricFang or RelicKind.ChaliceOfRenewal => IconRelicFang,
+                RelicKind.VampiricFang => IconRelicFang,
+                RelicKind.ChaliceOfRenewal => IconRelicChalice ?? IconRelicCrown,
                 RelicKind.CrownOfValor or RelicKind.BannerOfHaste => IconRelicCrown,
                 RelicKind.FrostbiteOrb or RelicKind.AegisShard => IconRelicFrost,
                 _ => IconRelicCrown
@@ -319,6 +362,20 @@ namespace ForsakenLords.Rendering
                         _ => UnitCommanderAttack ?? UnitLieutenantAttack
                     };
                 }
+                else if (!u.IsHero && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
+                {
+                    act = u.LtArchetype switch
+                    {
+                        LieutenantArchetype.VanguardCaptain => UnitLtVanguardAttack ?? UnitLtVanguard ?? UnitLieutenantAttack,
+                        LieutenantArchetype.RunebladeMarshal => UnitLtRunebladeAttack ?? UnitLtRuneblade ?? UnitLieutenantAttack,
+                        LieutenantArchetype.AstralRanger => UnitLtAstralAttack ?? UnitLtAstral ?? UnitLieutenantAttack,
+                        _ => UnitLieutenantAttack
+                    };
+                }
+                else if (!u.IsHero && (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer))
+                {
+                    act = (u.CastAnimTimer > 0.08f && UnitChampionCast != null) ? UnitChampionCast : (UnitChampionAttack ?? UnitChampion);
+                }
                 else if (u.IsCommander)
                 {
                     act = UnitCommanderAttack ?? UnitLieutenantAttack;
@@ -362,6 +419,17 @@ namespace ForsakenLords.Rendering
                         _ => UnitCommanderBack ?? UnitLieutenantBack
                     };
                     if (hb != null) return hb;
+                }
+                if (!u.IsHero && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
+                {
+                    Texture2D? ltb = u.LtArchetype switch
+                    {
+                        LieutenantArchetype.VanguardCaptain => UnitLtVanguardBack ?? UnitLtVanguard ?? UnitLieutenantBack,
+                        LieutenantArchetype.RunebladeMarshal => UnitLtRunebladeBack ?? UnitLtRuneblade ?? UnitLieutenantBack,
+                        LieutenantArchetype.AstralRanger => UnitLtAstralBack ?? UnitLtAstral ?? UnitLieutenantBack,
+                        _ => UnitLieutenantBack
+                    };
+                    if (ltb != null) return ltb;
                 }
                 if (u.IsCommander && UnitCommanderBack != null) return UnitCommanderBack;
                 if (u.IsLieutenant && UnitLieutenantBack != null) return UnitLieutenantBack;

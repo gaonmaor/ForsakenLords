@@ -209,9 +209,9 @@ namespace ForsakenLords.Judge
                     setPlacingBuilding(BuildingType.Barracks);
                     hud.SetActivePlacingBuilding(BuildingType.Barracks);
                     hud.SetModeBanner("Tap map to place Barracks (90 T • 60 O)");
-                    Vec2 ghostPos = keep.Center + new Vec2(180f, -110f);
+                    Vec2 ghostPos = keep.Center + new Vec2(165f, -155f);
                     renderer.CursorWorldPos = new Vector2(ghostPos.X, ghostPos.Y);
-                    camera.FocusWorldPosition(new Vector2(keep.Center.X + 120f, keep.Center.Y - 60f));
+                    camera.FocusWorldPosition(new Vector2(keep.Center.X + 120f, keep.Center.Y - 95f));
                     QueueShot("03_building_placement_ghost.png", 0.20f);
                     return;
                 }
@@ -263,6 +263,11 @@ namespace ForsakenLords.Judge
                         camera.Zoom = new Vector2(1.28f, 1.28f);
                         camera.FocusWorldPosition(new Vector2(worker.Position.X, worker.Position.Y - 10f));
                     }
+                    // Also put one Peasant visibly marching into the Barracks dojo!
+                    var dojo = world.GetBuildingOfType(FactionId.Player, BuildingType.Barracks, requireConstructed: false);
+                    var runner = workers.FirstOrDefault(w => w.Id != worker?.Id);
+                    if (dojo != null && dojo.IsConstructed && runner != null)
+                        world.SendUnitToBuilding(runner.Id, dojo.Id);
                     world.SimSpeed = 1.0f;
                     QueueShot("04_worker_action_building.png", 0.08f);
                     return;
@@ -292,16 +297,21 @@ namespace ForsakenLords.Judge
                     if (world.OrderEvolveByBuildingType(FactionId.Player, BuildingType.ArcheryRange)) _evolutionsOrdered++;
                     if (world.OrderEvolveByBuildingType(FactionId.Player, BuildingType.ArcaneSanctum)) _evolutionsOrdered++;
 
-                    // Create an exciting skirmish near the central river crossing so player sees ALL actions!
+                    // Create an exciting skirmish featuring ALL 3 Combo Lieutenants + Tri-Master Grand Champion!
                     Vec2 arena = keep.Center + new Vec2(360f, -150f);
-                    var fm1 = world.SpawnUnit(FactionId.Player, UnitType.Footman, arena + new Vec2(-36f, -14f));
-                    var fm2 = world.SpawnUnit(FactionId.Player, UnitType.Templar, arena + new Vec2(-28f, 20f));
-                    var ch = world.SpawnUnit(FactionId.Player, UnitType.Champion, arena + new Vec2(-52f, 2f));
+                    var wdSrc = world.SpawnUnit(FactionId.Player, UnitType.Warden, arena + new Vec2(-42f, -34f));
+                    var tmSrc = world.SpawnUnit(FactionId.Player, UnitType.Templar, arena + new Vec2(-28f, 24f));
+                    var sbSrc = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, arena + new Vec2(-128f, 22f));
+                    world.Player.Ore = Math.Max(world.Player.Ore, 400);
+                    world.PromoteToLieutenant(wdSrc.Id, out _); // Vanguard Captain
+                    world.PromoteToLieutenant(tmSrc.Id, out _); // Runeblade Marshal
+                    world.PromoteToLieutenant(sbSrc.Id, out _); // Astral Ranger
+                    var ch = world.SpawnUnit(FactionId.Player, UnitType.Champion, arena + new Vec2(-78f, 2f)); // Tri-Master!
+                    ch.CastAnimTimer = 0.30f;
+                    var fm1 = world.SpawnUnit(FactionId.Player, UnitType.Footman, arena + new Vec2(-36f, -6f));
                     var ar = world.SpawnUnit(FactionId.Player, UnitType.Archer, arena + new Vec2(-118f, -18f));
-                    var sb = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, arena + new Vec2(-128f, 22f));
                     var ac = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, arena + new Vec2(-100f, 4f));
                     fm1.Hp = fm1.MaxHp * 0.62f; // Trigger Acolyte heal beam!
-                    var wd = world.SpawnUnit(FactionId.Player, UnitType.Warden, arena + new Vec2(-84f, -34f));
 
                     // Enemy squad engaging them
                     var e1 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, arena + new Vec2(22f, -12f));
@@ -309,15 +319,14 @@ namespace ForsakenLords.Judge
                     var e3 = world.SpawnUnit(FactionId.Enemy, UnitType.Archer, arena + new Vec2(96f, -8f));
                     var e4 = world.SpawnUnit(FactionId.Enemy, UnitType.Acolyte, arena + new Vec2(88f, 28f));
 
-                    // Also ensure Player squad 1 engages right there
-                    var squads = world.GetFactionSquads(FactionId.Player);
-                    if (squads.Count > 0)
+                    // Select Runeblade Marshal squad so Pass 8 displays the combo Lieutenant HUD!
+                    if (tmSrc.SquadId >= 0)
                     {
-                        world.IssueSquadOrder(squads[0].Id, SquadOrderType.HuntArea, arena, 260f);
+                        world.IssueSquadOrder(tmSrc.SquadId, SquadOrderType.HuntArea, arena, 260f);
                         _commandsIssued++;
-                        selectSquad(squads[0].Id);
+                        selectSquad(tmSrc.SquadId);
                     }
-                    _ = fm2; _ = ch; _ = ar; _ = sb; _ = ac; _ = wd; _ = e1; _ = e2; _ = e3; _ = e4;
+                    _ = ar; _ = ac; _ = e1; _ = e2; _ = e3; _ = e4;
 
                     // Activate dynamic Day Rain so rain streaks, puddle ripples & wind gusts shine in combat!
                     world.SetWeather(WeatherKind.Rain, 1.0f);
@@ -485,7 +494,35 @@ namespace ForsakenLords.Judge
                     QueueShot("10_how_to_play_modal.png", 0.20f);
                     return;
                 }
-                if (_shots.Contains("10_how_to_play_modal.png") && _stageWallTimer > 0.95f)
+                if (_shots.Contains("10_how_to_play_modal.png") && !_shots.Contains("11_combo_dojo_and_champion.png") && _stageWallTimer > 0.90f)
+                {
+                    // Clean daylight showcase: Peasant selected (→ Barracks / → Archery / → Sanctum!) + ALL 3 Combo Lts + Tri-Master Champion!
+                    setPauseMenu(false);
+                    hud.SetHowToPlayVisible(false);
+                    world.SetWeather(WeatherKind.Clear, 0f);
+                    // Force crisp daytime lighting for clear showcase evaluation
+                    world.Player.Timber = Math.Max(world.Player.Timber, 600);
+                    world.Player.Ore = Math.Max(world.Player.Ore, 600);
+                    Vec2 stage = keep.Center + new Vec2(280f, -210f);
+                    var pShow = world.SpawnUnit(FactionId.Player, UnitType.Peasant, stage + new Vec2(-96f, 16f));
+                    var vShow = world.SpawnUnit(FactionId.Player, UnitType.Warden, stage + new Vec2(-40f, -6f));
+                    var rShow = world.SpawnUnit(FactionId.Player, UnitType.Templar, stage + new Vec2(8f, -10f));
+                    var aShow = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, stage + new Vec2(56f, -6f));
+                    var cShow = world.SpawnUnit(FactionId.Player, UnitType.Champion, stage + new Vec2(108f, -10f));
+                    world.PromoteToLieutenant(vShow.Id, out _);
+                    world.PromoteToLieutenant(rShow.Id, out _);
+                    world.PromoteToLieutenant(aShow.Id, out _);
+                    cShow.CastAnimTimer = 0.34f;
+                    cShow.AttackAnimTimer = 0.22f;
+                    selectUnit(pShow.Id);
+                    world.Map.RevealCircle(stage, 14f);
+                    world.Map.FogDirty = true;
+                    camera.Zoom = new Vector2(1.38f, 1.38f);
+                    camera.FocusWorldPosition(new Vector2(stage.X + 8f, stage.Y + 12f));
+                    QueueShot("11_combo_dojo_and_champion.png", 0.22f);
+                    return;
+                }
+                if (_shots.Contains("11_combo_dojo_and_champion.png") && _stageWallTimer > 1.35f)
                 {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
@@ -575,7 +612,7 @@ namespace ForsakenLords.Judge
 
             var telemetry = new
             {
-                Version = "0.7.0",
+                Version = "0.8.0",
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -627,7 +664,7 @@ namespace ForsakenLords.Judge
             File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));
 
             var sb = new StringBuilder();
-            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.7.0`)");
+            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.8.0`)");
             sb.AppendLine();
             sb.AppendLine($"> **Generated:** `{telemetry.Timestamp}` | **Logical Viewport:** `{telemetry.LogicalViewport}` | **Physical:** `{telemetry.PhysicalResolution}` | **Boot:** `{telemetry.BootTimeMs} ms` | **Sim Elapsed:** `{telemetry.SimElapsedSec}s` | **Wall Runtime:** `{telemetry.WallDurationSec}s`");
             sb.AppendLine();

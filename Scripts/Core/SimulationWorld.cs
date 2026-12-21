@@ -7,7 +7,7 @@ namespace ForsakenLords.Core
     {
         private static readonly string[] OfficerNames =
         {
-            "Aldric", "Maren", "Garrick", "Sera", "Torin", "Lyra", "Bram", "Kael",
+            "Aldric", "Maren", "Garrick", "Sera", "Torin", "Lyra", "Bram", "Valen",
             "Vesper", "Orin", "Daria", "Halden", "Thane", "Riven", "Isolde", "Corvus"
         };
 
@@ -215,8 +215,8 @@ namespace ForsakenLords.Core
                 p.AssignedDuty = i < 2 ? WorkerDuty.GatherTimber : WorkerDuty.MineOre;
             }
 
-            // Starter combat squad ("1st Vanguard") so player can command immediately
-            var lt = SpawnUnit(FactionId.Player, UnitType.Footman, keepPos + new Vec2(125f, -72f));
+            // Starter combat squad ("1st Vanguard") led by a real Vanguard Captain (Combat + Archery)
+            var lt = SpawnUnit(FactionId.Player, UnitType.Warden, keepPos + new Vec2(125f, -72f));
             var f1 = SpawnUnit(FactionId.Player, UnitType.Footman, keepPos + new Vec2(158f, -52f));
             var f2 = SpawnUnit(FactionId.Player, UnitType.Footman, keepPos + new Vec2(142f, -106f));
             var a1 = SpawnUnit(FactionId.Player, UnitType.Archer, keepPos + new Vec2(96f, -92f));
@@ -284,6 +284,7 @@ namespace ForsakenLords.Core
                 MaxHp = spec.MaxHp,
                 Armor = spec.Armor + armorAdd,
                 AttackDamage = spec.AttackDamage * weapMult,
+                Disciplines = GameCatalog.GetDefaultDisciplines(type),
                 AnimPhase = (float)(_rng.NextDouble() * MathF.PI * 2f)
             };
             Units.Add(unit);
@@ -430,14 +431,131 @@ namespace ForsakenLords.Core
             return best != null && OrderEvolveUnit(best.Id);
         }
 
-        // Tier 2 Battle Realms Cross-Training
+        // Direct Battle Realms Dojo Sending (any specific unit -> Barracks / Archery / Sanctum)
+        public bool CanSendUnitToBuilding(int unitId, int buildingId, out UnitType resultingType)
+        {
+            resultingType = UnitType.Peasant;
+            var u = GetUnit(unitId);
+            var b = GetBuilding(buildingId);
+            if (u == null || !u.IsAlive || u.IsHero || u.IsSummoned) return false;
+            if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
+            if (b == null || !b.IsAlive || !b.IsConstructed || b.Faction != u.Faction) return false;
+
+            TrainingDiscipline disc = GameCatalog.GetBuildingDiscipline(b.Type);
+            if (disc == TrainingDiscipline.None) return false;
+            if ((u.Disciplines & disc) != 0) return false; // already mastered this dojo's art
+
+            resultingType = GameCatalog.ResolveUnitTypeForDisciplines(u.Disciplines | disc);
+            return resultingType != u.Type;
+        }
+
+        public bool SendUnitToBuilding(int unitId, int buildingId)
+        {
+            if (!CanSendUnitToBuilding(unitId, buildingId, out UnitType targetType)) return false;
+            var u = GetUnit(unitId)!;
+            var b = GetBuilding(buildingId)!;
+            UnitSpec targetSpec = GameCatalog.GetUnit(targetType);
+            FactionState fs = GetFaction(u.Faction);
+            if (fs.Ore < targetSpec.TrainCostOre || fs.Timber < targetSpec.TrainCostTimber) return false;
+
+            fs.Ore -= targetSpec.TrainCostOre;
+            fs.Timber -= targetSpec.TrainCostTimber;
+
+            // Remove previous training link if any
+            if (u.TrainingBuildingId >= 0)
+            {
+                var prev = GetBuilding(u.TrainingBuildingId);
+                prev?.ActiveTraineeIds.Remove(u.Id);
+            }
+
+            u.CarriedAmount = 0;
+            u.TargetTile = null;
+            u.TargetUnitId = -1;
+            u.TargetBuildingId = b.Id;
+            u.TrainingBuildingId = b.Id;
+            u.TrainingTargetType = targetType;
+            u.TrainingTotalTime = targetSpec.TrainTime;
+            u.TrainingTimer = targetSpec.TrainTime;
+            u.State = UnitState.EnteringTraining;
+            if (!b.ActiveTraineeIds.Contains(u.Id)) b.ActiveTraineeIds.Add(u.Id);
+            AssignPath(u, NearestPointAroundBuilding(b, u.Position));
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, b.Center, u.Faction, 0f, $"{u.Spec.Name} → {b.Spec.ShortName}"));
+            return true;
+        }
+
+        public bool SendUnitToDisciplineBuilding(int unitId, BuildingType buildingType)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive) return false;
+            BuildingEntity? best = null;
+            int minQueue = int.MaxValue;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (!b.IsAlive || !b.IsConstructed || b.Faction != u.Faction || b.Type != buildingType) continue;
+                float d = Vec2.Distance(u.Position, b.Center);
+                if (b.ActiveTraineeIds.Count < minQueue || (b.ActiveTraineeIds.Count == minQueue && d < bestDist))
+                {
+                    minQueue = b.ActiveTraineeIds.Count;
+                    bestDist = d;
+                    best = b;
+                }
+            }
+            return best != null && SendUnitToBuilding(unitId, best.Id);
+        }
+
+        // Order-Independent Battle Realms Cross-Training (T2 from either parent T1; T3 Champion from any T2 + 3rd dojo)
         public bool OrderCrossTrain(FactionId faction, UnitType targetType)
         {
             UnitSpec spec = GameCatalog.GetUnit(targetType);
-            if (spec.Tier != 2 || !spec.TrainedAt.HasValue || !spec.EvolvesFrom.HasValue) return false;
-            var building = GetBuildingOfType(faction, spec.TrainedAt.Value, requireConstructed: true);
-            if (building == null) return false;
-            return DispatchTrainee(building, targetType, spec.EvolvesFrom.Value);
+            if (spec.Tier < 2) return false;
+            FactionState fs = GetFaction(faction);
+            if (fs.Ore < spec.TrainCostOre || fs.Timber < spec.TrainCostTimber) return false;
+
+            (UnitType from, BuildingType dojo)[] routes = targetType switch
+            {
+                UnitType.Warden => new[] { (UnitType.Footman, BuildingType.ArcheryRange), (UnitType.Archer, BuildingType.Barracks) },
+                UnitType.Templar => new[] { (UnitType.Footman, BuildingType.ArcaneSanctum), (UnitType.Acolyte, BuildingType.Barracks) },
+                UnitType.Spellbow => new[] { (UnitType.Archer, BuildingType.ArcaneSanctum), (UnitType.Acolyte, BuildingType.ArcheryRange) },
+                UnitType.Champion => new[] { (UnitType.Warden, BuildingType.ArcaneSanctum), (UnitType.Templar, BuildingType.ArcheryRange), (UnitType.Spellbow, BuildingType.Barracks) },
+                _ => Array.Empty<(UnitType, BuildingType)>()
+            };
+
+            UnitEntity? bestUnit = null;
+            BuildingEntity? bestBuilding = null;
+            float bestDist = float.MaxValue;
+            foreach (var (fromType, dojoType) in routes)
+            {
+                var dojo = GetLeastBusyBuilding(faction, dojoType);
+                if (dojo == null) continue;
+                var candidate = FindAvailableWarriorForEvolution(faction, fromType, dojo.Center);
+                if (candidate == null) continue;
+                float d = Vec2.Distance(candidate.Position, dojo.Center);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestUnit = candidate;
+                    bestBuilding = dojo;
+                }
+            }
+            return bestUnit != null && bestBuilding != null && SendUnitToBuilding(bestUnit.Id, bestBuilding.Id);
+        }
+
+        private BuildingEntity? GetLeastBusyBuilding(FactionId faction, BuildingType type)
+        {
+            BuildingEntity? best = null;
+            int minQ = int.MaxValue;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.IsAlive && b.IsConstructed && b.Faction == faction && b.Type == type && b.ActiveTraineeIds.Count < minQ)
+                {
+                    minQ = b.ActiveTraineeIds.Count;
+                    best = b;
+                }
+            }
+            return best;
         }
 
         private bool DispatchTrainee(BuildingEntity b, UnitType targetType, UnitType requiredFrom)
@@ -450,28 +568,15 @@ namespace ForsakenLords.Core
                 ? FindAvailableWorker(b.Faction, b.Center, preferBuilders: false)
                 : FindAvailableWarriorForEvolution(b.Faction, requiredFrom, b.Center);
             if (trainee == null) return false;
-
-            fs.Ore -= targetSpec.TrainCostOre;
-            fs.Timber -= targetSpec.TrainCostTimber;
-
-            trainee.CarriedAmount = 0;
-            trainee.TargetTile = null;
-            trainee.TargetBuildingId = b.Id;
-            trainee.TrainingBuildingId = b.Id;
-            trainee.TrainingTargetType = targetType;
-            trainee.TrainingTotalTime = targetSpec.TrainTime;
-            trainee.TrainingTimer = targetSpec.TrainTime;
-            trainee.State = UnitState.EnteringTraining;
-            b.ActiveTraineeIds.Add(trainee.Id);
-            AssignPath(trainee, NearestPointAroundBuilding(b, trainee.Position));
-            return true;
+            return SendUnitToBuilding(trainee.Id, b.Id);
         }
 
         public bool PromoteToLieutenant(int unitId, out SquadEntity? squad)
         {
             squad = null;
             var u = GetUnit(unitId);
-            if (u == null || !u.IsAlive || !u.IsCombatUnit || u.IsLieutenant) return false;
+            if (u == null || !u.IsAlive || !u.IsCombatUnit || u.IsLieutenant || u.IsHero) return false;
+            if (GameCatalog.CountDisciplines(u.Disciplines) < 2) return false;
             FactionState fs = GetFaction(u.Faction);
             if (fs.Ore < GameCatalog.LieutenantPromoteCostOre) return false;
             fs.Ore -= GameCatalog.LieutenantPromoteCostOre;
@@ -484,17 +589,27 @@ namespace ForsakenLords.Core
         private SquadEntity PromoteUnitInternal(UnitEntity u, string? customSquadName = null)
         {
             u.Rank = OfficerRank.Lieutenant;
+            u.LtArchetype = GameCatalog.ResolveLieutenantArchetype(u.Disciplines);
             if (string.IsNullOrEmpty(u.Name)) u.Name = NextOfficerName();
             float hpPct = u.HpRatio;
             u.MaxHp *= GameCatalog.LieutenantHpMult;
             u.Hp = u.MaxHp * Math.Max(0.75f, hpPct);
             u.AttackDamage *= GameCatalog.LieutenantDamageMult;
 
+            string defaultSquadName = u.LtArchetype switch
+            {
+                LieutenantArchetype.VanguardCaptain => $"{_nextSquadNumber} Vanguard",
+                LieutenantArchetype.RunebladeMarshal => $"{_nextSquadNumber} Runeblades",
+                LieutenantArchetype.AstralRanger => $"{_nextSquadNumber} Astrals",
+                LieutenantArchetype.GrandChampionOfficer => $"{_nextSquadNumber} Champions",
+                _ => $"{_nextSquadNumber} Squad"
+            };
+
             var squad = new SquadEntity
             {
                 Id = _nextId++,
                 Faction = u.Faction,
-                Name = customSquadName ?? $"{_nextSquadNumber} Squad",
+                Name = customSquadName ?? defaultSquadName,
                 LieutenantUnitId = u.Id,
                 Order = SquadOrderType.GuardCamp,
                 ZoneCenter = GetKeep(u.Faction)?.Center ?? u.Position,
@@ -1073,18 +1188,27 @@ namespace ForsakenLords.Core
 
         private void UpdateAuras()
         {
-            for (int i = 0; i < Units.Count; i++) Units[i].HasLieutenantAura = false;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                Units[i].HasLieutenantAura = false;
+                Units[i].ActiveSquadAura = LieutenantArchetype.None;
+            }
             for (int i = 0; i < Squads.Count; i++)
             {
                 var sq = Squads[i];
                 var lt = GetUnit(sq.LieutenantUnitId);
                 if (lt == null || !lt.IsAlive) continue;
+                lt.ActiveSquadAura = lt.LtArchetype;
+                lt.HasLieutenantAura = lt.LtArchetype != LieutenantArchetype.None;
                 float r2 = GameCatalog.LieutenantAuraRadius * GameCatalog.LieutenantAuraRadius;
                 for (int j = 0; j < sq.MemberIds.Count; j++)
                 {
                     var m = GetUnit(sq.MemberIds[j]);
                     if (m != null && m.IsAlive && Vec2.DistanceSquared(lt.Position, m.Position) <= r2)
+                    {
                         m.HasLieutenantAura = true;
+                        m.ActiveSquadAura = lt.LtArchetype;
+                    }
                 }
             }
         }
@@ -1238,9 +1362,11 @@ namespace ForsakenLords.Core
                 if (u.RepathTimer > 0f) u.RepathTimer = Math.Max(0f, u.RepathTimer - dt);
                 if (u.FleeTimer > 0f) u.FleeTimer = Math.Max(0f, u.FleeTimer - dt);
 
-                // Passive regeneration (Keep proximity, Templar innate, Chalice of Renewal relic)
+                // Passive regeneration (Keep proximity, Templar/Champion innate, Chalice relic, Runeblade/Champion aura)
                 var homeKeep = GetKeep(u.Faction);
                 float regen = u.Spec.SelfRegen + u.CountRelic(RelicKind.ChaliceOfRenewal) * 5.0f;
+                if (u.ActiveSquadAura == LieutenantArchetype.RunebladeMarshal || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)
+                    regen += 2.5f;
                 if (homeKeep != null && Vec2.DistanceSquared(u.Position, homeKeep.Center) <= 220f * 220f)
                     regen += 4.5f;
                 if (regen > 0f && u.Hp < u.MaxHp)
@@ -1399,17 +1525,33 @@ namespace ForsakenLords.Core
                     UnitSpec spec = GameCatalog.GetUnit(evolved);
                     FactionState fs = GetFaction(u.Faction);
                     b.ActiveTraineeIds.Remove(u.Id);
+                    u.Disciplines |= GameCatalog.GetBuildingDiscipline(b.Type);
                     u.Type = evolved;
-                    u.MaxHp = spec.MaxHp; u.Hp = spec.MaxHp;
+                    u.MaxHp = spec.MaxHp;
                     u.Armor = spec.Armor + fs.ArmorUpgradeLevel * 2f;
                     u.AttackDamage = spec.AttackDamage * (1f + fs.WeaponUpgradeLevel * 0.18f);
+                    if (u.IsLieutenant)
+                    {
+                        u.LtArchetype = GameCatalog.ResolveLieutenantArchetype(u.Disciplines);
+                        u.MaxHp *= GameCatalog.LieutenantHpMult;
+                        u.AttackDamage *= GameCatalog.LieutenantDamageMult;
+                        if (u.IsCommander)
+                        {
+                            u.MaxHp *= GameCatalog.CommanderHpMult;
+                            u.AttackDamage *= GameCatalog.CommanderDamageMult;
+                        }
+                    }
+                    u.Hp = u.MaxHp;
                     u.AssignedDuty = WorkerDuty.Auto;
                     u.TrainingBuildingId = -1; u.TrainingTargetType = null; u.TrainingTimer = 0f; u.TrainingTotalTime = 0f;
                     Int2 rallyTile = Map.WorldToTile(b.RallyPoint);
                     if (!Map.IsWalkable(rallyTile.X, rallyTile.Y)) rallyTile = Map.FindNearestWalkableTile(rallyTile.X, rallyTile.Y, 6);
                     u.Position = Map.TileToWorldCenter(rallyTile.X, rallyTile.Y);
                     u.LastProgressPos = u.Position; u.State = UnitState.Idle;
-                    Events.Add(new SimEvent(SimEventKind.UnitEvolved, u.Position, u.Faction, 0f, $"Evolved: {spec.Name}"));
+                    string evoMsg = evolved == UnitType.Champion
+                        ? "Tri-Master: Grand Champion!"
+                        : (u.IsLieutenant ? $"{GameCatalog.GetLieutenantArchetypeName(u.LtArchetype)} Ready!" : $"Evolved: {spec.Name}");
+                    Events.Add(new SimEvent(SimEventKind.UnitEvolved, u.Position, u.Faction, 0f, evoMsg));
                     if (u.Faction == FactionId.Player && u.SquadId < 0) TryAutoJoinSquad(u);
                 }
                 return true;
@@ -1563,23 +1705,101 @@ namespace ForsakenLords.Core
             float dist = Vec2.Distance(u.Position, target.Position);
             u.FacingAngle = MathF.Atan2(target.Position.Y - u.Position.Y, target.Position.X - u.Position.X);
 
-            if (u.Spec.IsRanged && dist < 65f && u.AttackCooldownTimer > 0.25f)
+            bool isVanguardHybrid = u.LtArchetype == LieutenantArchetype.VanguardCaptain;
+            bool isTriMaster = u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer;
+            bool isRuneblade = u.LtArchetype == LieutenantArchetype.RunebladeMarshal;
+            bool isAstral = u.LtArchetype == LieutenantArchetype.AstralRanger;
+
+            // Pure ranged units kite; hybrid Vanguard Captain & Tri-Master Champion hold ground!
+            if (u.Spec.IsRanged && !isTriMaster && !isVanguardHybrid && dist < 65f && u.AttackCooldownTimer > 0.25f)
             {
                 MoveDirect(u, u.Position + (u.Position - target.Position).Normalized() * 55f, dt);
                 return;
             }
 
-            if (dist <= u.Spec.AttackRange + target.Spec.Radius)
+            float auraRangeBonus = (u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)) ? 28f : 0f;
+            float effectiveRange = u.Spec.AttackRange + auraRangeBonus;
+            if (dist <= effectiveRange + target.Spec.Radius)
             {
                 u.Velocity = Vec2.Zero;
                 if (u.AttackCooldownTimer <= 0f)
                 {
-                    u.AttackCooldownTimer = u.Spec.AttackCooldown * (u.BuffTimer > 0f ? 0.80f : 1f);
+                    float hasteMult = (u.ActiveSquadAura == LieutenantArchetype.VanguardCaptain || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer) ? 0.86f : 1f;
+                    u.AttackCooldownTimer = u.Spec.AttackCooldown * hasteMult * (u.BuffTimer > 0f ? 0.80f : 1f);
                     u.AttackAnimTimer = 0.28f;
                     u.AttackSwingParity ^= 1;
-                    bool frost = u.Spec.AppliesSlow || u.HasRelic(RelicKind.FrostbiteOrb);
+                    bool auraFrost = u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer);
+                    bool frost = u.Spec.AppliesSlow || u.HasRelic(RelicKind.FrostbiteOrb) || auraFrost;
                     float dmg = u.AttackDamage * (u.BuffTimer > 0f ? 1.35f : 1f);
-                    if (u.Spec.IsRanged)
+
+                    if (isTriMaster && dist <= 48f + target.Spec.Radius)
+                    {
+                        // Tri-Master Grand Champion close-range Runic Greatsword Cleave!
+                        u.CastAnimTimer = 0.24f;
+                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity));
+                        ApplyDamageToUnit(target, dmg * 1.15f, u.Faction, frost, u.Id);
+                        DamageEnemiesInRadius(u.Faction, target.Position, 48f, dmg * 0.45f, false);
+                    }
+                    else if (isTriMaster)
+                    {
+                        // Tri-Master Grand Champion ranged Arcane-Frost Volley!
+                        u.CastAnimTimer = 0.36f;
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1f));
+                        SpawnProjectile(ProjectileKind.FrostBolt, u.Faction, u.Position, target.Id, -1, target.Position, 410f, dmg, true, u.Id);
+                    }
+                    else if (isVanguardHybrid && dist <= 46f + target.Spec.Radius)
+                    {
+                        // Vanguard Captain close-range halberd strike
+                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity));
+                        ApplyDamageToUnit(target, dmg * 1.10f, u.Faction, frost, u.Id);
+                    }
+                    else if (isVanguardHybrid)
+                    {
+                        // Vanguard Captain wrist-crossbow bolt
+                        Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction));
+                        SpawnProjectile(ProjectileKind.Arrow, u.Faction, u.Position, target.Id, -1, target.Position, 420f, dmg, frost, u.Id);
+                    }
+                    else if (isRuneblade)
+                    {
+                        // Runeblade Marshal melee strike + Runic Shockwave + squad heal pulse on even swings
+                        u.CastAnimTimer = 0.22f;
+                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity));
+                        ApplyDamageToUnit(target, dmg, u.Faction, frost, u.Id);
+                        DamageEnemiesInRadius(u.Faction, target.Position, 54f, dmg * 0.35f, false);
+                        if (u.AttackSwingParity == 0)
+                        {
+                            for (int ai = 0; ai < Units.Count; ai++)
+                            {
+                                var ally = Units[ai];
+                                if (ally.IsAlive && !ally.IsHiddenInside && ally.Faction == u.Faction && ally.Hp < ally.MaxHp && Vec2.DistanceSquared(u.Position, ally.Position) <= 130f * 130f)
+                                {
+                                    ally.Hp = Math.Min(ally.MaxHp, ally.Hp + 6f);
+                                    ally.HealFlashTimer = 0.30f;
+                                    Events.Add(new SimEvent(SimEventKind.Heal, ally.Position, u.Faction, 6f, "+6"));
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    else if (isAstral)
+                    {
+                        // Astral Ranger twin Starlight Frost volley!
+                        u.CastAnimTimer = 0.34f;
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1f));
+                        SpawnProjectile(ProjectileKind.FrostBolt, u.Faction, u.Position, target.Id, -1, target.Position, 415f, dmg, true, u.Id);
+                        UnitEntity? secondary = null;
+                        float bestS = 195f * 195f;
+                        for (int si = 0; si < Units.Count; si++)
+                        {
+                            var cand = Units[si];
+                            if (cand.Id == target.Id || !cand.IsAlive || cand.IsHiddenInside || !AreHostile(u.Faction, cand.Faction)) continue;
+                            float d2 = Vec2.DistanceSquared(u.Position, cand.Position);
+                            if (d2 < bestS) { bestS = d2; secondary = cand; }
+                        }
+                        if (secondary != null)
+                            SpawnProjectile(ProjectileKind.FrostBolt, u.Faction, u.Position, secondary.Id, -1, secondary.Position, 415f, dmg * 0.65f, true, u.Id);
+                    }
+                    else if (u.Spec.IsRanged)
                     {
                         var pk = frost ? ProjectileKind.FrostBolt : (u.Type == UnitType.Acolyte ? ProjectileKind.ArcaneBolt : ProjectileKind.Arrow);
                         if (pk == ProjectileKind.ArcaneBolt || pk == ProjectileKind.FrostBolt)
@@ -1666,7 +1886,11 @@ namespace ForsakenLords.Core
         private void ApplyDamageToUnit(UnitEntity target, float rawDamage, FactionId attackerFaction, bool applySlow = false, int attackerUnitId = -1)
         {
             if (!target.IsAlive) return;
-            float armorMult = target.HasLieutenantAura ? 1f + GameCatalog.LieutenantAuraArmorBonus : 1f;
+            float armorMult = 1f;
+            if (target.HasLieutenantAura)
+                armorMult = (target.ActiveSquadAura == LieutenantArchetype.RunebladeMarshal || target.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)
+                    ? 1.22f
+                    : 1f + GameCatalog.LieutenantAuraArmorBonus;
             float mitigation = (target.Armor + (target.BuffTimer > 0f ? 3f : 0f)) * armorMult * 0.55f;
             float dmg = Math.Max(2f, rawDamage - mitigation);
             target.Hp -= dmg;
@@ -1866,7 +2090,7 @@ namespace ForsakenLords.Core
             float dist = diff.Length();
             if (dist < 1f) { u.Velocity = Vec2.Zero; return; }
             float speed = u.Spec.MoveSpeed
-                * (u.HasLieutenantAura ? GameCatalog.LieutenantAuraSpeedMult : 1f)
+                * ((u.ActiveSquadAura == LieutenantArchetype.VanguardCaptain || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer || u.HasLieutenantAura) ? GameCatalog.LieutenantAuraSpeedMult : 1f)
                 * (1f + u.CountRelic(RelicKind.BannerOfHaste) * 0.18f)
                 * (u.BuffTimer > 0f ? 1.18f : 1f)
                 * (u.SlowTimer > 0f ? 0.62f : 1f);

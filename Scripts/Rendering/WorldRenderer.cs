@@ -2232,9 +2232,10 @@ namespace ForsakenLords.Rendering
             // 12. Dynamic weather overlay (sunlit motes, Night fireflies, mist ribbons, rain streaks, ripples & lightning)
             DrawWeatherOverlay(ci);
 
-            // 12b. Squad zone labels drawn above all decor grass/props so text is always crisp
+            // 12b. Squad zone labels drawn above all decor grass/props with Y-stagger anti-overlap pills
             if (!IsTitleDiorama && _fontBold != null)
             {
+                var placedLabels = new List<Vector2>(8);
                 for (int i = 0; i < _world.Squads.Count; i++)
                 {
                     var sq = _world.Squads[i];
@@ -2251,8 +2252,23 @@ namespace ForsakenLords.Rendering
                         SquadOrderType.AttackTarget => $"{sq.Name} [ATTACK]",
                         _ => sq.Name
                     };
-                    ci.DrawString(_fontBold, zc + new Vector2(-55, -sq.ZoneRadius + 21), glyph, HorizontalAlignment.Left, -1, 14, new Color(0f, 0f, 0f, 0.72f));
-                    ci.DrawString(_fontBold, zc + new Vector2(-56, -sq.ZoneRadius + 20), glyph, HorizontalAlignment.Left, -1, 14, new Color(col.R, col.G, col.B, isSel ? 1f : 0.72f));
+                    Vector2 lp = zc + new Vector2(-60f, -sq.ZoneRadius + 20f);
+                    for (int guard = 0; guard < 6; guard++)
+                    {
+                        bool collide = false;
+                        for (int pi = 0; pi < placedLabels.Count; pi++)
+                        {
+                            if (MathF.Abs(lp.X - placedLabels[pi].X) < 165f && MathF.Abs(lp.Y - placedLabels[pi].Y) < 20f)
+                            { collide = true; break; }
+                        }
+                        if (!collide) break;
+                        lp.Y -= 20f;
+                    }
+                    placedLabels.Add(lp);
+                    float pillW = MathF.Max(110f, glyph.Length * 7.6f + 14f);
+                    ci.DrawRect(new Rect2(lp.X - 6f, lp.Y - 14f, pillW, 19f), new Color(0.05f, 0.06f, 0.09f, isSel ? 0.80f : 0.62f));
+                    ci.DrawString(_fontBold, lp + new Vector2(1f, 1f), glyph, HorizontalAlignment.Left, -1, 13, new Color(0f, 0f, 0f, 0.80f));
+                    ci.DrawString(_fontBold, lp, glyph, HorizontalAlignment.Left, -1, 13, new Color(col.R, col.G, col.B, isSel ? 1f : 0.86f));
                 }
             }
 
@@ -2592,9 +2608,11 @@ namespace ForsakenLords.Rendering
                     ci.DrawCircle(qp, 4.5f, q == 0 ? new Color(1f, 0.85f, 0.30f) : new Color(0.65f, 0.65f, 0.72f));
                 }
 
-            // Active training progress bar
+            // Active training progress bar & glowing golden dojo ring
             if (b.ActiveTraineeIds.Count > 0 && _world != null)
             {
+                float pulseT = 0.65f + 0.35f * MathF.Sin(_animTime * 4.5f + b.Id);
+                ci.DrawArc(c, MathF.Max(rect.Size.X, rect.Size.Y) * 0.50f + 6f, _animTime * 1.4f, _animTime * 1.4f + Mathf.Tau, 32, new Color(1f, 0.84f, 0.28f, 0.48f * pulseT), 2.8f);
                 var tr = _world.GetUnit(b.ActiveTraineeIds[0]);
                 if (tr != null && tr.State == UnitState.TrainingInside && tr.TrainingTotalTime > 0f)
                 {
@@ -2652,10 +2670,57 @@ namespace ForsakenLords.Rendering
                 VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 10f, new Color(0.28f, 0.88f, 0.42f, 0.45f));
             }
 
-            if (u.IsLieutenant && isSelected && !IsTitleDiorama)
+            if (u.IsLieutenant && !IsTitleDiorama)
             {
                 float auraPulse = 1f + MathF.Sin(_animTime * 4f + u.Id) * 0.07f;
-                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 18f) * auraPulse, new Color(1f, 0.82f, 0.28f, 0.58f));
+                Color auraCol = u.LtArchetype switch
+                {
+                    LieutenantArchetype.VanguardCaptain => new Color(0.96f, 0.34f, 0.26f, isSelected ? 0.82f : 0.42f),
+                    LieutenantArchetype.RunebladeMarshal => new Color(0.32f, 0.86f, 1.0f, isSelected ? 0.84f : 0.44f),
+                    LieutenantArchetype.AstralRanger => new Color(0.56f, 0.76f, 1.0f, isSelected ? 0.84f : 0.44f),
+                    LieutenantArchetype.GrandChampionOfficer => new Color(1.0f, 0.86f, 0.30f, isSelected ? 0.90f : 0.56f),
+                    _ => new Color(1f, 0.82f, 0.28f, isSelected ? 0.58f : 0.0f)
+                };
+                if (auraCol.A > 0.02f)
+                    VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 18f) * auraPulse, auraCol);
+            }
+
+            // Tri-Master Grand Champion: radiant orbiting 3-color Discipline Halo (Combat=Ruby, Archery=Emerald, Arcane=Sapphire)
+            if ((u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer) && !IsTitleDiorama)
+            {
+                Vector2 hc = p + new Vector2(0, -18f);
+                float hr = 27f;
+                DrawArc(hc, hr, 0, Mathf.Tau, 28, new Color(1f, 0.88f, 0.38f, 0.42f), 2.0f);
+                Color[] discCols = { new(1f, 0.28f, 0.24f, 1f), new(0.32f, 0.98f, 0.48f, 1f), new(0.34f, 0.84f, 1f, 1f) };
+                for (int di = 0; di < 3; di++)
+                {
+                    float a = _animTime * 2.6f + u.Id + di * (Mathf.Tau / 3f);
+                    Vector2 mp = hc + new Vector2(MathF.Cos(a) * hr, MathF.Sin(a) * (hr * 0.48f));
+                    VisualCraft.DrawSoftGlow(this, mp, 14f, new Color(discCols[di].R, discCols[di].G, discCols[di].B, 0.72f));
+                    DrawCircle(mp, 4.2f, discCols[di]);
+                    DrawCircle(mp, 1.8f, Colors.White);
+                }
+            }
+
+            // Dojo Training March Path (ground-level golden dashed line; pill badge drawn in DrawUnitOverlay above scaffolding!)
+            if (u.State == UnitState.EnteringTraining && u.TrainingBuildingId >= 0 && _world != null && !IsTitleDiorama)
+            {
+                var dojo = _world.GetBuilding(u.TrainingBuildingId);
+                if (dojo != null && dojo.IsAlive)
+                {
+                    Vector2 targetPt = new(dojo.Center.X, dojo.Center.Y);
+                    Vector2 delta = targetPt - p;
+                    float total = delta.Length();
+                    if (total > 12f)
+                    {
+                        Vector2 dir = delta / total;
+                        for (float d = 12f; d < total - 18f; d += 18f)
+                        {
+                            float d2 = MathF.Min(d + 9f, total - 18f);
+                            DrawLine(p + dir * d, p + dir * d2, new Color(1f, 0.86f, 0.32f, 0.78f), 2.4f);
+                        }
+                    }
+                }
             }
 
             if (u.CastAnimTimer > 0f)
@@ -2794,6 +2859,21 @@ namespace ForsakenLords.Rendering
                 ci.DrawRect(bar, new Color(0.08f, 0.08f, 0.1f, 0.88f));
                 Color hpCol = u.HpRatio > 0.55f ? new Color(0.32f, 0.90f, 0.38f) : u.HpRatio > 0.28f ? new Color(0.96f, 0.78f, 0.22f) : new Color(0.95f, 0.28f, 0.26f);
                 ci.DrawRect(new Rect2(bar.Position, new Vector2(bw * u.HpRatio, 4.5f)), hpCol);
+            }
+
+            // Crisp dark-slate gold dojo march badge drawn above ALL sprites & scaffolding!
+            if (u.State == UnitState.EnteringTraining && u.TrainingBuildingId >= 0 && _world != null && _fontBold != null && !IsTitleDiorama)
+            {
+                var dojo = _world.GetBuilding(u.TrainingBuildingId);
+                if (dojo != null && dojo.IsAlive)
+                {
+                    string badge = $"→ {dojo.Spec.ShortName}";
+                    float pw = MathF.Max(70f, badge.Length * 7.2f + 12f);
+                    Rect2 pill = new(p.X - pw * 0.5f, p.Y - r - 48f, pw, 18f);
+                    ci.DrawRect(pill, new Color(0.06f, 0.07f, 0.11f, 0.92f));
+                    ci.DrawRect(pill, new Color(0.95f, 0.78f, 0.30f, 0.90f), false, 1.3f);
+                    ci.DrawString(_fontBold, new Vector2(pill.Position.X + 6f, pill.Position.Y + 13.5f), badge, HorizontalAlignment.Left, -1, 12, new Color(1f, 0.92f, 0.48f, 0.98f));
+                }
             }
         }
 

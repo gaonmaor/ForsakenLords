@@ -79,6 +79,26 @@ namespace ForsakenLords.Core
     }
 
     public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
+
+    [Flags]
+    public enum TrainingDiscipline : byte
+    {
+        None = 0,
+        Combat = 1 << 0,
+        Archery = 1 << 1,
+        Arcane = 1 << 2,
+        AllThree = Combat | Archery | Arcane
+    }
+
+    public enum LieutenantArchetype : byte
+    {
+        None = 0,
+        VanguardCaptain = 1,
+        RunebladeMarshal = 2,
+        AstralRanger = 3,
+        GrandChampionOfficer = 4
+    }
+
     public enum WorkerDuty { Auto = 0, GatherTimber = 1, MineOre = 2, BuildAndRepair = 3 }
     public enum SquadOrderType { GuardCamp = 0, HoldZone = 1, HuntArea = 2, AttackTarget = 3 }
 
@@ -299,11 +319,12 @@ namespace ForsakenLords.Core
 
         public static readonly UnitSpec Champion = new()
         {
-            Type = UnitType.Champion, Name = "Siege Champion", Tier = 2,
-            MaxHp = 310f, AttackDamage = 30f, Armor = 6f, AttackRange = 32f, AttackCooldown = 1.15f,
-            MoveSpeed = 98f, Radius = 14f, VisionTiles = 9f,
-            TrainCostOre = 75, TrainCostTimber = 45, TrainTime = 6.5f,
-            BuildingDamageMult = 1.8f, TrainedAt = BuildingType.Blacksmith, EvolvesFrom = UnitType.Footman
+            Type = UnitType.Champion, Name = "Grand Champion", Tier = 3,
+            MaxHp = 360f, AttackDamage = 34f, Armor = 7f, AttackRange = 175f, AttackCooldown = 1.05f,
+            MoveSpeed = 108f, Radius = 14f, VisionTiles = 10.5f,
+            TrainCostOre = 85, TrainCostTimber = 45, TrainTime = 6.5f,
+            IsRanged = true, AppliesSlow = true, SelfRegen = 5.0f,
+            BuildingDamageMult = 1.85f, TrainedAt = null, EvolvesFrom = null
         };
 
         public static readonly BuildingSpec Keep = new()
@@ -441,6 +462,93 @@ namespace ForsakenLords.Core
             WeatherKind.Storm => "STORM",
             _ => "CLEAR"
         };
+
+        public static TrainingDiscipline GetBuildingDiscipline(BuildingType bt) => bt switch
+        {
+            BuildingType.Barracks => TrainingDiscipline.Combat,
+            BuildingType.ArcheryRange => TrainingDiscipline.Archery,
+            BuildingType.ArcaneSanctum => TrainingDiscipline.Arcane,
+            _ => TrainingDiscipline.None
+        };
+
+        public static BuildingType? GetDisciplineBuilding(TrainingDiscipline d) => d switch
+        {
+            TrainingDiscipline.Combat => BuildingType.Barracks,
+            TrainingDiscipline.Archery => BuildingType.ArcheryRange,
+            TrainingDiscipline.Arcane => BuildingType.ArcaneSanctum,
+            _ => null
+        };
+
+        public static TrainingDiscipline GetDefaultDisciplines(UnitType type) => type switch
+        {
+            UnitType.Footman => TrainingDiscipline.Combat,
+            UnitType.Archer => TrainingDiscipline.Archery,
+            UnitType.Acolyte => TrainingDiscipline.Arcane,
+            UnitType.Warden => TrainingDiscipline.Combat | TrainingDiscipline.Archery,
+            UnitType.Templar => TrainingDiscipline.Combat | TrainingDiscipline.Arcane,
+            UnitType.Spellbow => TrainingDiscipline.Archery | TrainingDiscipline.Arcane,
+            UnitType.Champion => TrainingDiscipline.AllThree,
+            _ => TrainingDiscipline.None
+        };
+
+        public static int CountDisciplines(TrainingDiscipline d)
+        {
+            int c = 0;
+            if ((d & TrainingDiscipline.Combat) != 0) c++;
+            if ((d & TrainingDiscipline.Archery) != 0) c++;
+            if ((d & TrainingDiscipline.Arcane) != 0) c++;
+            return c;
+        }
+
+        public static UnitType ResolveUnitTypeForDisciplines(TrainingDiscipline d) => d switch
+        {
+            TrainingDiscipline.AllThree => UnitType.Champion,
+            TrainingDiscipline.Combat | TrainingDiscipline.Archery => UnitType.Warden,
+            TrainingDiscipline.Combat | TrainingDiscipline.Arcane => UnitType.Templar,
+            TrainingDiscipline.Archery | TrainingDiscipline.Arcane => UnitType.Spellbow,
+            TrainingDiscipline.Combat => UnitType.Footman,
+            TrainingDiscipline.Archery => UnitType.Archer,
+            TrainingDiscipline.Arcane => UnitType.Acolyte,
+            _ => UnitType.Peasant
+        };
+
+        public static LieutenantArchetype ResolveLieutenantArchetype(TrainingDiscipline d) => d switch
+        {
+            TrainingDiscipline.AllThree => LieutenantArchetype.GrandChampionOfficer,
+            TrainingDiscipline.Combat | TrainingDiscipline.Archery => LieutenantArchetype.VanguardCaptain,
+            TrainingDiscipline.Combat | TrainingDiscipline.Arcane => LieutenantArchetype.RunebladeMarshal,
+            TrainingDiscipline.Archery | TrainingDiscipline.Arcane => LieutenantArchetype.AstralRanger,
+            _ => LieutenantArchetype.None
+        };
+
+        public static string GetLieutenantArchetypeName(LieutenantArchetype a) => a switch
+        {
+            LieutenantArchetype.VanguardCaptain => "Vanguard Captain",
+            LieutenantArchetype.RunebladeMarshal => "Runeblade Marshal",
+            LieutenantArchetype.AstralRanger => "Astral Ranger",
+            LieutenantArchetype.GrandChampionOfficer => "Grand Champion",
+            _ => "Lieutenant"
+        };
+
+        public static string GetLieutenantAuraSummary(LieutenantArchetype a) => a switch
+        {
+            LieutenantArchetype.VanguardCaptain => "Skirmish Haste",
+            LieutenantArchetype.RunebladeMarshal => "Bastion Regen",
+            LieutenantArchetype.AstralRanger => "Astral Volley",
+            LieutenantArchetype.GrandChampionOfficer => "Tri-Master Aura",
+            _ => "Command Aura"
+        };
+
+        public static string FormatDisciplineBadges(TrainingDiscipline d)
+        {
+            if (d == TrainingDiscipline.AllThree) return "COMBAT • ARCHERY • ARCANE";
+            if (d == TrainingDiscipline.None) return "UNTRAINED";
+            var parts = new System.Collections.Generic.List<string>(3);
+            if ((d & TrainingDiscipline.Combat) != 0) parts.Add("COMBAT");
+            if ((d & TrainingDiscipline.Archery) != 0) parts.Add("ARCHERY");
+            if ((d & TrainingDiscipline.Arcane) != 0) parts.Add("ARCANE");
+            return string.Join(" • ", parts);
+        }
 
         public static (int timber, int ore) GetUpgradeCost(int currentLevel) => currentLevel switch
         {

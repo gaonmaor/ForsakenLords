@@ -1,4 +1,4 @@
-# Forsaken Lords `v0.7.0` — *Touch-First Autonomous Fantasy RTS*
+# Forsaken Lords `v0.8.0` — *Touch-First Autonomous Fantasy RTS*
 
 By **Wonky Wolf Games** — built in **Godot 4.7.2 (.NET 8 / C#)** for **Tablets, Phones (Landscape), PC (Win64), and Web (WebAssembly HTML5)**.
 
@@ -6,7 +6,23 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 
 ---
 
-## What's New in `v0.7.0` — *Artisanal Fantasy HUD, Hand-Painted Tiles & Multi-Frame Animations*
+## What's New in `v0.8.0` — *Disciplines of War: Battle Realms Dojo Training, Combo Lieutenants & Tri-Master Champion*
+
+- **Direct Dojo Sending & Order-Independent Cross-Training:**
+  - Select any **Peasant**, **T1 soldier**, **T2 combo unit**, or **2-discipline Lieutenant** and tap/right-click a constructed `Barracks`, `Archery Range`, or `Arcane Sanctum` — or press its Context Dock button (`→ BARRACKS`, `→ ARCHERY`, `→ SANCTUM`) — to march them directly into training with a golden dashed path & top-layer `→ Dojo` pill badge.
+  - Any 2-discipline combo works in **either order** (e.g., `Footman + Archery` OR `Archer + Barracks` = **Warden**).
+- **3 Bespoke Special Combo Lieutenants (`2-Discipline Promotion Gate`):**
+  - Promoting to **Lieutenant** now requires mastering **at least 2 disciplines** — and the combination dictates the special combo officer class, bespoke front/back/attack Nano Banana sprites, combat kit, and squad aura:
+    - `Combat + Archery` → **Vanguard Captain** (halberd + wrist crossbow hybrid; *Skirmish Haste* aura)
+    - `Combat + Arcane` → **Runeblade Marshal** (runic greatsword cleave + shockwave + heal pulse; *Bastion Regen* aura)
+    - `Archery + Arcane` → **Astral Ranger** (twin starlight FrostBolt volley; *Astral Volley* aura)
+- **Tri-Master Grand Champion (`All 3 Disciplines`):**
+  - Requires mastering **Combat + Archery + Arcane** (from any T2 unit + 3rd missing dojo, or via **`MASTER 3RD → CHAMP`** on a 2-discipline Lieutenant).
+  - Switches seamlessly between **ranged arcane-frost longbow volleys** (`unit_champion_cast.png`) and **close-range runic greatsword cleave**, crowned by a bright orbiting **3-color Discipline Halo** (ruby/emerald/sapphire).
+- **108/108 Hand-Painted Sprites & Polish Pass:** Added **11 new Nano Banana assets** (full front/back/attack sets for all 3 Combo Lieutenants, `unit_champion_cast.png`, and dedicated golden-emerald **`icon_relic_chalice.png`** for `4/4` distinct Relic sockets). Fixed Y-staggered dark-backed squad zone pills, top-layer dojo march pills, 2-row non-clipping Peasant Context Dock, `03` ghost preview capture, and allied officer naming (`Valen` instead of duplicating `Dreadlord Kael`).
+- **20/20 Pure C# Core Tests & Judge Pass 9/10 Verified:** **`95.9 / 100`** (`RTS Depth: 9.9 / 10`!), **`61.4 FPS`** (`Avg 16.29 ms`, `P95 17.75 ms`, `P99 19.97 ms`, `Boot 0.7 ms` at `2560×1440`).
+
+## Earlier Highlights (`v0.7.0` — *Artisanal Fantasy HUD, Hand-Painted Tiles & Multi-Frame Animations*)
 
 - **97/97 Hand-Painted Nano Banana Assets (+31 New):**
   - **4 Seamless 512×512 Terrain Tiles (`Assets/Sprites/tiles/`):** `tile_grass`, `tile_dirt`, `tile_water`, `tile_stone` blended on-GPU via **`Shaders/fantasy_terrain.gdshader`** (`64×44` RGBA8 splatmap, dual-scale anti-tiling, animated counterflow river currents, wet shoreline foam, and 2.6-tile forest vignette).
@@ -89,9 +105,9 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
   ```powershell
   & "$env:LOCALAPPDATA\dotnet-sdk-build\dotnet.exe" run --project Tests/ForsakenLords.Tests.csproj
   ```
-- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.7.0_Win64.zip`.
-- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.7.0.apk`.
-- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.7.0_Web_HTML5.zip`.
+- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.8.0_Win64.zip`.
+- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.8.0.apk`.
+- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.8.0_Web_HTML5.zip`.
 - **Run Autonomous Real-Player Judge:** Run [`run_judge.bat`](run_judge.bat) → `JUDGE_REPORT.md` & `judge_output\shots\`.
 - **Build All Platforms (+ Google Drive Upload):** Run [`build_all_releases.bat`](build_all_releases.bat) (pass `--release` to sync all artifacts to `Games/ForsakenLords` on Google Drive).
 - **Push to GitHub:** Run [`push_to_github.bat`](push_to_github.bat) → `https://github.com/gaonmaor/ForsakenLords`.

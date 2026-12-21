@@ -58,6 +58,9 @@ namespace ForsakenLords.Core
         public float GatherProgress { get; set; }
 
         // Battle Realms training inside building
+        public TrainingDiscipline Disciplines { get; set; } = TrainingDiscipline.None;
+        public LieutenantArchetype LtArchetype { get; set; } = LieutenantArchetype.None;
+        public LieutenantArchetype ActiveSquadAura { get; set; } = LieutenantArchetype.None;
         public int TrainingBuildingId { get; set; } = -1;
         public UnitType? TrainingTargetType { get; set; }
         public float TrainingTimer { get; set; }
@@ -81,6 +84,7 @@ namespace ForsakenLords.Core
         public bool IsCombatUnit => Type != UnitType.Peasant || IsHero;
         public bool IsLieutenant => Rank == OfficerRank.Lieutenant || Rank == OfficerRank.Commander;
         public bool IsCommander => Rank == OfficerRank.Commander;
+        public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && GameCatalog.CountDisciplines(Disciplines) >= 2;
         public bool CanHeal => GameCatalog.GetUnit(Type).CanHeal;
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;
         public UnitSpec Spec => GameCatalog.GetUnit(Type);
@@ -103,7 +107,14 @@ namespace ForsakenLords.Core
                     return string.IsNullOrEmpty(Name) ? $"{HeroLineage} Lv.{HeroLevel}" : $"{Name} ({HeroLineage})";
                 string title = Rank switch
                 {
-                    OfficerRank.Lieutenant => "Lt. ",
+                    OfficerRank.Lieutenant => LtArchetype switch
+                    {
+                        LieutenantArchetype.VanguardCaptain => "Vanguard Capt. ",
+                        LieutenantArchetype.RunebladeMarshal => "Runeblade ",
+                        LieutenantArchetype.AstralRanger => "Astral Ranger ",
+                        LieutenantArchetype.GrandChampionOfficer => "Grand Champion ",
+                        _ => "Lt. "
+                    },
                     OfficerRank.Commander => "Cmdr. ",
                     _ => ""
                 };
