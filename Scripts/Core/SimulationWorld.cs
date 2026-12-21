@@ -624,6 +624,7 @@ namespace ForsakenLords.Core
                 case HeroLineage.Warlord: // Whirlwind Cleave (115px AoE)
                     h.HeroSkillCooldown = 8.5f;
                     h.AttackAnimTimer = 0.35f;
+                    h.CastAnimTimer = 0.48f;
                     DamageEnemiesInRadius(h.Faction, h.Position, 115f, 44f * dmgScale, applySlow: false);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 115f, "CLEAVE!"));
                     return true;
@@ -632,6 +633,8 @@ namespace ForsakenLords.Core
                     h.HeroSkillCooldown = 8.0f;
                     var targets = FindHostilesInRadius(h.Faction, h.Position, 240f, 4);
                     if (targets.Count == 0) return false;
+                    h.AttackAnimTimer = 0.32f;
+                    h.CastAnimTimer = 0.42f;
                     foreach (var t in targets)
                         SpawnProjectile(ProjectileKind.Arrow, h.Faction, h.Position, t.Id, -1, t.Position, 440f, 36f * dmgScale, false, h.Id);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 140f, "VOLLEY!"));
@@ -639,12 +642,14 @@ namespace ForsakenLords.Core
 
                 case HeroLineage.Archmage: // Arcane Nova (145px AoE + slow)
                     h.HeroSkillCooldown = 9.5f;
+                    h.CastAnimTimer = 0.50f;
                     DamageEnemiesInRadius(h.Faction, h.Position, 145f, 38f * dmgScale, applySlow: true);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 145f, "NOVA!"));
                     return true;
 
                 case HeroLineage.FolkSovereign: // Rally the Levy (180px ally heal + buff)
                     h.HeroSkillCooldown = 10.5f;
+                    h.CastAnimTimer = 0.50f;
                     HealAndBuffAllies(h.Faction, h.Position, 180f, 42f * dmgScale, 8f);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 180f, "RALLY!"));
                     return true;
@@ -665,30 +670,35 @@ namespace ForsakenLords.Core
                     h.BuffTimer = 12f;
                     h.Hp = Math.Min(h.MaxHp, h.Hp + h.MaxHp * 0.45f);
                     h.HealFlashTimer = 0.8f;
-                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 130f, "AVATAR!"));
+                    h.CastAnimTimer = 0.62f;
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 130f, "AVATAR! [ULT]"));
                     return true;
 
                 case HeroLineage.Shadowstalker: // Phantom Barrage (7 arrows)
                     h.HeroUltCooldown = 24f;
                     var targets = FindHostilesInRadius(h.Faction, h.Position, 300f, 7);
                     if (targets.Count == 0) return false;
+                    h.AttackAnimTimer = 0.36f;
+                    h.CastAnimTimer = 0.58f;
                     for (int i = 0; i < 7; i++)
                     {
                         var t = targets[i % targets.Count];
                         SpawnProjectile(ProjectileKind.FrostBolt, h.Faction, h.Position, t.Id, -1, t.Position, 480f, 46f * dmgScale, true, h.Id);
                     }
-                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 190f, "BARRAGE!"));
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 190f, "BARRAGE! [ULT]"));
                     return true;
 
                 case HeroLineage.Archmage: // Starfall Tempest (210px AoE + ally heal)
                     h.HeroUltCooldown = 26f;
+                    h.CastAnimTimer = 0.65f;
                     DamageEnemiesInRadius(h.Faction, h.Position, 210f, 78f * dmgScale, applySlow: true);
                     HealAndBuffAllies(h.Faction, h.Position, 210f, 60f, 5f);
-                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 210f, "STARFALL!"));
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 210f, "STARFALL! [ULT]"));
                     return true;
 
                 case HeroLineage.FolkSovereign: // Call the Banner (3 spectral Footmen for 28s)
                     h.HeroUltCooldown = 30f;
+                    h.CastAnimTimer = 0.62f;
                     for (int i = 0; i < 3; i++)
                     {
                         var s = SpawnUnit(h.Faction, UnitType.Footman, h.Position + new Vec2((i - 1) * 32f, 24f));
@@ -696,7 +706,7 @@ namespace ForsakenLords.Core
                         s.SummonLifeRemaining = 28f;
                         s.Name = "Oathguard";
                     }
-                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 140f, "CALL BANNER!"));
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 140f, "CALL BANNER! [ULT]"));
                     return true;
             }
             return false;
@@ -1051,6 +1061,8 @@ namespace ForsakenLords.Core
                 var b = Buildings[i];
                 if (!b.IsAlive) continue;
                 if (b.HitFlashTimer > 0f) b.HitFlashTimer = Math.Max(0f, b.HitFlashTimer - dt);
+                if (b.FireAnimTimer > 0f) b.FireAnimTimer = Math.Max(0f, b.FireAnimTimer - dt);
+                if (b.WorkPulseTimer > 0f) b.WorkPulseTimer = Math.Max(0f, b.WorkPulseTimer - dt);
                 if (!b.IsConstructed) continue;
 
                 if (b.Type == BuildingType.Keep)
@@ -1089,7 +1101,9 @@ namespace ForsakenLords.Core
                         if (target != null)
                         {
                             b.AttackCooldownTimer = b.Spec.AttackCooldown;
+                            b.FireAnimTimer = 0.35f;
                             SpawnProjectile(ProjectileKind.TowerBolt, b.Faction, b.Center + new Vec2(0f, -24f), target.Id, -1, target.Position, 420f, b.Spec.AttackDamage);
+                            Events.Add(new SimEvent(SimEventKind.TowerFired, b.Center + new Vec2(0f, -24f), b.Faction));
                         }
                     }
                 }
@@ -1181,6 +1195,7 @@ namespace ForsakenLords.Core
                 if (u.HitFlashTimer > 0f) u.HitFlashTimer = Math.Max(0f, u.HitFlashTimer - dt);
                 if (u.HealFlashTimer > 0f) u.HealFlashTimer = Math.Max(0f, u.HealFlashTimer - dt);
                 if (u.AttackAnimTimer > 0f) u.AttackAnimTimer = Math.Max(0f, u.AttackAnimTimer - dt);
+                if (u.CastAnimTimer > 0f) u.CastAnimTimer = Math.Max(0f, u.CastAnimTimer - dt);
                 if (u.SlowTimer > 0f) u.SlowTimer = Math.Max(0f, u.SlowTimer - dt);
                 if (u.BuffTimer > 0f) u.BuffTimer = Math.Max(0f, u.BuffTimer - dt);
                 if (u.HeroSkillCooldown > 0f) u.HeroSkillCooldown = Math.Max(0f, u.HeroSkillCooldown - dt);
@@ -1247,6 +1262,16 @@ namespace ForsakenLords.Core
                     if (Vec2.Distance(u.Position, buildTarget.Center) <= Math.Max(buildTarget.WidthTiles, buildTarget.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
                     {
                         u.Velocity = Vec2.Zero;
+                        u.FacingAngle = MathF.Atan2(buildTarget.Center.Y - u.Position.Y, buildTarget.Center.X - u.Position.X);
+                        u.GatherProgress += dt;
+                        if (u.GatherProgress >= 0.85f)
+                        {
+                            u.GatherProgress = 0f;
+                            u.AttackAnimTimer = 0.28f;
+                            u.AttackSwingParity ^= 1;
+                            buildTarget.WorkPulseTimer = 0.50f;
+                            Events.Add(new SimEvent(SimEventKind.BuildHammer, buildTarget.Center, u.Faction));
+                        }
                         if (!buildTarget.IsConstructed)
                         {
                             buildTarget.BuildProgress += dt;
@@ -1288,7 +1313,14 @@ namespace ForsakenLords.Core
                     u.Velocity = Vec2.Zero;
                     u.FacingAngle = MathF.Atan2(resPos.Y - u.Position.Y, resPos.X - u.Position.X);
                     float speedBonus = HasLumberMill(u.Faction) && desiredKind == TileKind.Forest ? 1.25f : 1.0f;
+                    float prevGp = u.GatherProgress;
                     u.GatherProgress += dt * speedBonus;
+                    if (MathF.Floor(prevGp / 0.80f) != MathF.Floor(u.GatherProgress / 0.80f))
+                    {
+                        u.AttackAnimTimer = 0.28f;
+                        u.AttackSwingParity ^= 1;
+                        Events.Add(new SimEvent(desiredKind == TileKind.Forest ? SimEventKind.GatherChop : SimEventKind.GatherMine, resPos, u.Faction));
+                    }
                     if (u.GatherProgress >= (desiredKind == TileKind.Forest ? 1.65f : 1.95f))
                     {
                         u.GatherProgress = 0f;
@@ -1474,7 +1506,9 @@ namespace ForsakenLords.Core
             healer.HealCooldownTimer = healer.Spec.HealCooldown;
             healer.FacingAngle = MathF.Atan2(mostWounded.Position.Y - healer.Position.Y, mostWounded.Position.X - healer.Position.X);
             healer.Velocity = Vec2.Zero;
+            healer.CastAnimTimer = 0.42f;
             SpawnProjectile(ProjectileKind.HealOrb, healer.Faction, healer.Position, mostWounded.Id, -1, mostWounded.Position, 310f, healer.Spec.HealAmount);
+            Events.Add(new SimEvent(SimEventKind.AttackMagic, healer.Position, healer.Faction, 0f, "HEAL"));
             return true;
         }
 
@@ -1497,15 +1531,26 @@ namespace ForsakenLords.Core
                 {
                     u.AttackCooldownTimer = u.Spec.AttackCooldown * (u.BuffTimer > 0f ? 0.80f : 1f);
                     u.AttackAnimTimer = 0.28f;
+                    u.AttackSwingParity ^= 1;
                     bool frost = u.Spec.AppliesSlow || u.HasRelic(RelicKind.FrostbiteOrb);
                     float dmg = u.AttackDamage * (u.BuffTimer > 0f ? 1.35f : 1f);
                     if (u.Spec.IsRanged)
                     {
                         var pk = frost ? ProjectileKind.FrostBolt : (u.Type == UnitType.Acolyte ? ProjectileKind.ArcaneBolt : ProjectileKind.Arrow);
+                        if (pk == ProjectileKind.ArcaneBolt || pk == ProjectileKind.FrostBolt)
+                        {
+                            u.CastAnimTimer = 0.38f;
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, pk == ProjectileKind.FrostBolt ? 1f : 0f));
+                        }
+                        else
+                        {
+                            Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction));
+                        }
                         SpawnProjectile(pk, u.Faction, u.Position, target.Id, -1, target.Position, 390f, dmg, frost, u.Id);
                     }
                     else
                     {
+                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity));
                         ApplyDamageToUnit(target, dmg, u.Faction, frost, u.Id);
                     }
                 }
@@ -1526,13 +1571,20 @@ namespace ForsakenLords.Core
                 {
                     u.AttackCooldownTimer = u.Spec.AttackCooldown;
                     u.AttackAnimTimer = 0.28f;
+                    u.AttackSwingParity ^= 1;
                     float dmg = u.AttackDamage * u.Spec.BuildingDamageMult * (u.BuffTimer > 0f ? 1.35f : 1f);
                     if (u.Spec.IsRanged)
                     {
                         var pk = u.Type == UnitType.Acolyte ? ProjectileKind.ArcaneBolt : ProjectileKind.Arrow;
+                        if (pk == ProjectileKind.ArcaneBolt) { u.CastAnimTimer = 0.38f; Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction)); }
+                        else Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction));
                         SpawnProjectile(pk, u.Faction, u.Position, -1, target.Id, target.Center, 390f, dmg, false, u.Id);
                     }
-                    else ApplyDamageToBuilding(target, dmg, u.Faction);
+                    else
+                    {
+                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Center, u.Faction, u.AttackSwingParity));
+                        ApplyDamageToBuilding(target, dmg, u.Faction);
+                    }
                 }
             }
             else MoveAlongPath(u, NearestPointAroundBuilding(target, u.Position), dt);
@@ -1613,7 +1665,8 @@ namespace ForsakenLords.Core
                     AwardHeroXp(target.Position, FactionId.Player, xp);
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, target.Position, FactionId.Player, bounty, $"+{bounty}O"));
                 }
-                Events.Add(new SimEvent(SimEventKind.UnitDied, target.Position, target.Faction));
+                Events.Add(new SimEvent(SimEventKind.UnitDied, target.Position, target.Faction, target.Id,
+                    $"{(int)target.Type}|{(int)target.Rank}|{(int)target.HeroLineage}|{target.FacingAngle:F2}"));
             }
         }
 
@@ -1628,6 +1681,7 @@ namespace ForsakenLords.Core
             {
                 target.Hp = 0f;
                 Map.ClearBuildingOccupancy(target.Id, target.TileOrigin.X, target.TileOrigin.Y, target.WidthTiles, target.HeightTiles);
+                Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, target.Center, target.Faction, (float)target.Type, $"{target.WidthTiles}x{target.HeightTiles}"));
                 if (attackerFaction == FactionId.Player && target.Faction == FactionId.Enemy)
                 {
                     Player.Ore += 55;

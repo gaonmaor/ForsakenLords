@@ -7,14 +7,17 @@ using Godot;
 namespace ForsakenLords.Audio
 {
     /// <summary>
-    /// Procedural 22,050 Hz fantasy SFX + adaptive looping medieval music engine.
-    /// Desktop/Android: cached 16-bit PCM AudioStreamWav.
-    /// WebAssembly: identical PCM clips bridged to hardware-thread Web Audio API (window.__flWebAudio).
+    /// Orchestral SoundFont2 Music Director & Mastered 32-SFX Engine for Forsaken Lords v0.3.0.
+    /// Loads 4 seamless orchestral OGG Vorbis themes (Title, Peacetime, Night, Battle) with
+    /// dual-deck 2.0s crossfade, plus 32 mastered Foley+Orchestral WAV sound effects with
+    /// cooldown throttling and natural pitch variation.
+    /// WebAssembly bridges identical mastered assets directly to Web Audio API (window.__flWebAudio).
     /// </summary>
     public partial class RtsAudioEngine : Node
     {
         private static bool IsWeb => OperatingSystem.IsBrowser() || OS.HasFeature("web");
         private const int SampleRate = 22050;
+        private const float CrossfadeSeconds = 2.0f;
 
         public bool SfxMuted { get; set; }
         public bool MusicMuted
@@ -28,68 +31,128 @@ namespace ForsakenLords.Audio
                     if (_musicMuted) JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopMusic();");
                     return;
                 }
-                if (_musicPlayer != null)
+                if (_musicMuted)
                 {
-                    if (_musicMuted) _musicPlayer.Stop();
-                    else if (_activeMusicTrack != null) _musicPlayer.Play();
+                    _musicDeckA?.Stop();
+                    _musicDeckB?.Stop();
                 }
             }
         }
 
         private bool _musicMuted;
         private readonly Dictionary<string, AudioStreamWav> _clips = new();
+        private readonly Dictionary<string, AudioStreamOggVorbis> _musicTracks = new();
+        private readonly Dictionary<string, float> _lastPlayedAt = new();
         private readonly List<AudioStreamPlayer> _pool = new();
-        private AudioStreamPlayer? _musicPlayer;
-        private AudioStreamWav? _musicTitle;
-        private AudioStreamWav? _musicBattle;
-        private AudioStreamWav? _activeMusicTrack;
-        private string _webMusicId = "";
+        private readonly Random _rng = new(109);
 
+        private AudioStreamPlayer? _musicDeckA;
+        private AudioStreamPlayer? _musicDeckB;
+        private bool _activeIsA = true;
+        private string _activeMusicId = "";
+        private string _webMusicId = "";
+        private float _crossfade = 1.0f;
+        private float _combatHeat;
         private bool _suspended;
-        private float _lastHitTime;
         private float _clock;
 
-        private static readonly float[] EvolveChord = { 330f, 440f, 659f };
-        private static readonly float[] AlertChord = { 220f, 261f };
-        private static readonly float[] VictoryChord = { 261.6f, 329.6f, 392f, 523.2f };
-        private static readonly float[] DefeatChord = { 220f, 207.6f, 164.8f };
-        private static readonly float[] HeroChord = { 293.6f, 440f, 587.3f, 880f };
-        private static readonly float[] RelicChord = { 523.2f, 659.2f, 784f, 1046.5f };
+        private static readonly string[] MusicIds =
+        {
+            "music_title",
+            "music_peacetime",
+            "music_night",
+            "music_battle"
+        };
+
+        private static readonly string[] SfxFiles =
+        {
+            "sfx_sword_hit_1", "sfx_sword_hit_2", "sfx_bow_shoot", "sfx_arrow_hit",
+            "sfx_arcane_cast", "sfx_frost_cast", "sfx_tower_fire", "sfx_heal", "sfx_unit_die",
+            "sfx_chop_wood", "sfx_mine_ore", "sfx_deposit", "sfx_build_place", "sfx_build_hammer",
+            "sfx_build_complete", "sfx_building_destroy", "sfx_select_unit", "sfx_select_building",
+            "sfx_order_move", "sfx_order_attack", "sfx_commander_directive", "sfx_train_complete",
+            "sfx_promote", "sfx_upgrade_complete", "sfx_hero_ascend", "sfx_hero_levelup",
+            "sfx_hero_skill", "sfx_hero_ult", "sfx_relic_pickup", "sfx_alert", "sfx_victory", "sfx_defeat"
+        };
 
         public override void _Ready()
         {
             if (!IsWeb)
             {
-                for (int i = 0; i < 10; i++)
+                for (int i = 0; i < 16; i++)
                 {
                     var p = new AudioStreamPlayer { VolumeDb = -8f };
                     AddChild(p);
                     _pool.Add(p);
                 }
-                _musicPlayer = new AudioStreamPlayer { VolumeDb = -13f };
-                AddChild(_musicPlayer);
+                _musicDeckA = new AudioStreamPlayer { VolumeDb = -80f };
+                _musicDeckB = new AudioStreamPlayer { VolumeDb = -80f };
+                AddChild(_musicDeckA);
+                AddChild(_musicDeckB);
             }
 
-            RegisterClip("warhorn", MakeTonePcm(196f, 246f, 0.36f, 0.32f, saw: true));
-            RegisterClip("hit", MakeNoiseBurstPcm(0.08f, 0.16f));
-            RegisterClip("heal", MakeTonePcm(523f, 784f, 0.24f, 0.22f, saw: false));
-            RegisterClip("evolve", MakeChordPcm(EvolveChord, 0.42f, 0.24f));
-            RegisterClip("build", MakeTonePcm(130f, 92f, 0.18f, 0.28f, saw: true));
-            RegisterClip("alert", MakeChordPcm(AlertChord, 0.42f, 0.30f));
-            RegisterClip("hero_ascend", MakeChordPcm(HeroChord, 0.65f, 0.28f));
-            RegisterClip("hero_cast", MakeTonePcm(340f, 680f, 0.26f, 0.28f, saw: true));
-            RegisterClip("level_up", MakeChordPcm(RelicChord, 0.48f, 0.26f));
-            RegisterClip("relic_pickup", MakeChordPcm(RelicChord, 0.56f, 0.28f));
-            RegisterClip("wolf_howl", SynthWolfHowlPcm(1.28f));
-            RegisterClip("nose_plop", SynthNosePlopPcm(1.15f));
-            RegisterClip("victory", MakeChordPcm(VictoryChord, 0.85f, 0.26f));
-            RegisterClip("defeat", MakeChordPcm(DefeatChord, 0.95f, 0.26f));
+            // Load 32 mastered SFX (with graceful procedural fallback if missing)
+            for (int i = 0; i < SfxFiles.Length; i++)
+            {
+                string id = SfxFiles[i];
+                string path = $"res://Assets/Audio/Sfx/{id}.wav";
+                if (ResourceLoader.Exists(path))
+                {
+                    var wav = GD.Load<AudioStreamWav>(path);
+                    if (wav != null)
+                    {
+                        if (IsWeb) RegisterWebWav(id, wav);
+                        else _clips[id] = wav;
+                        continue;
+                    }
+                }
+                RegisterClipFallback(id);
+            }
 
-            _musicTitle = RegisterMusic("music_title", SynthTitleMusicPcm());
-            _musicBattle = RegisterMusic("music_battle", SynthBattleMusicPcm());
+            // Iconic Wonky Wolf Games splash audio (unchanged)
+            RegisterRawClip("wolf_howl", SynthWolfHowlPcm(1.28f));
+            RegisterRawClip("nose_plop", SynthNosePlopPcm(1.15f));
+
+            // Load 4 seamless orchestral themes
+            for (int i = 0; i < MusicIds.Length; i++)
+            {
+                string id = MusicIds[i];
+                string path = $"res://Assets/Audio/Music/{id}.ogg";
+                if (IsWeb)
+                {
+                    if (FileAccess.FileExists(path))
+                    {
+                        byte[] bytes = FileAccess.GetFileAsBytes(path);
+                        if (bytes.Length > 0)
+                        {
+                            string b64 = Convert.ToBase64String(bytes);
+                            JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.registerEncoded('{id}','{b64}');");
+                            continue;
+                        }
+                    }
+                    RegisterWebPcm(id, id == "music_battle" ? SynthBattleFallbackPcm() : SynthTitleFallbackPcm());
+                }
+                else if (ResourceLoader.Exists(path))
+                {
+                    var ogg = GD.Load<AudioStreamOggVorbis>(path);
+                    if (ogg != null)
+                    {
+                        ogg.Loop = true;
+                        _musicTracks[id] = ogg;
+                    }
+                }
+            }
         }
 
-        public override void _Process(double delta) => _clock += (float)delta;
+        public override void _Process(double delta)
+        {
+            float dt = (float)delta;
+            _clock += dt;
+            if (_combatHeat > 0f) _combatHeat = Math.Max(0f, _combatHeat - dt / 12.0f);
+            if (_crossfade < 1f) _crossfade = Math.Min(1f, _crossfade + dt / CrossfadeSeconds);
+        }
+
+        public float CombatHeat => _combatHeat;
 
         public void SetMuted(bool muted)
         {
@@ -99,15 +162,21 @@ namespace ForsakenLords.Audio
                 if (muted) JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.suspend();");
                 else JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.resume();");
             }
-            else if (_musicPlayer != null)
+            else
             {
-                _musicPlayer.StreamPaused = muted;
+                if (_musicDeckA != null) _musicDeckA.StreamPaused = muted;
+                if (_musicDeckB != null) _musicDeckB.StreamPaused = muted;
             }
         }
 
-        public void SetMusicState(bool inMatch, bool paused, bool splashPlaying)
+        public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f)
         {
             if (_suspended) return;
+            float heat = Math.Max(_combatHeat, externalHeat);
+            string desiredId = !inMatch
+                ? "music_title"
+                : (heat > 0.25f ? "music_battle" : (nightFactor > 0.55f ? "music_night" : "music_peacetime"));
+
             if (IsWeb)
             {
                 if (splashPlaying || _musicMuted)
@@ -119,13 +188,12 @@ namespace ForsakenLords.Audio
                     }
                     return;
                 }
-                string id = inMatch ? "music_battle" : "music_title";
-                float gain = paused ? 0.14f : (inMatch ? 0.28f : 0.24f);
+                float gain = paused ? 0.14f : (desiredId == "music_battle" ? 0.34f : 0.28f);
                 string gStr = gain.ToString("F3", CultureInfo.InvariantCulture);
-                if (_webMusicId != id)
+                if (_webMusicId != desiredId)
                 {
-                    _webMusicId = id;
-                    JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playMusic('{id}',{gStr},1.0);");
+                    _webMusicId = desiredId;
+                    JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playMusic('{desiredId}',{gStr},1.0);");
                 }
                 else
                 {
@@ -134,63 +202,174 @@ namespace ForsakenLords.Audio
                 return;
             }
 
-            if (_musicPlayer == null) return;
-            if (splashPlaying || _musicMuted) { if (_musicPlayer.Playing) _musicPlayer.Stop(); return; }
-
-            var desired = inMatch ? _musicBattle : _musicTitle;
-            if (_activeMusicTrack != desired || !_musicPlayer.Playing)
+            if (_musicDeckA == null || _musicDeckB == null) return;
+            if (splashPlaying || _musicMuted)
             {
-                _activeMusicTrack = desired;
-                _musicPlayer.Stream = desired;
-                _musicPlayer.Play();
+                if (_musicDeckA.Playing) _musicDeckA.Stop();
+                if (_musicDeckB.Playing) _musicDeckB.Stop();
+                _activeMusicId = "";
+                return;
             }
-            float targetDb = paused ? -19f : (inMatch ? -12.5f : -13.5f);
-            _musicPlayer.VolumeDb = Mathf.Lerp(_musicPlayer.VolumeDb, targetDb, 0.1f);
+
+            if (_activeMusicId != desiredId && _musicTracks.TryGetValue(desiredId, out var desiredStream))
+            {
+                _activeMusicId = desiredId;
+                _activeIsA = !_activeIsA;
+                _crossfade = 0f;
+                var incoming = _activeIsA ? _musicDeckA : _musicDeckB;
+                incoming.Stream = desiredStream;
+                incoming.VolumeDb = -60f;
+                incoming.Play();
+            }
+
+            float targetDb = paused ? -18f : (desiredId == "music_battle" ? -8.5f : -10.5f);
+            var active = _activeIsA ? _musicDeckA : _musicDeckB;
+            var fading = _activeIsA ? _musicDeckB : _musicDeckA;
+
+            float inLin = MathF.Sin(_crossfade * MathF.PI * 0.5f);
+            float outLin = MathF.Cos(_crossfade * MathF.PI * 0.5f);
+            active.VolumeDb = inLin > 0.005f ? targetDb + Mathf.LinearToDb(inLin) : -60f;
+            if (fading.Playing)
+            {
+                if (_crossfade >= 0.99f || outLin <= 0.005f) fading.Stop();
+                else fading.VolumeDb = targetDb + Mathf.LinearToDb(outLin);
+            }
         }
 
         public void ConsumeSimEvents(List<SimEvent> events)
         {
             for (int i = 0; i < events.Count; i++)
             {
-                switch (events[i].Kind)
+                var ev = events[i];
+                switch (ev.Kind)
                 {
-                    case SimEventKind.Damage:
-                        if (_clock - _lastHitTime > 0.14f) { _lastHitTime = _clock; Play("hit", -14f); }
+                    case SimEventKind.AttackMelee:
+                        _combatHeat = Math.Min(1f, _combatHeat + 0.14f);
+                        PlayThrottled((ev.Value > 0.5f) ? "sfx_sword_hit_1" : "sfx_sword_hit_2", -11f, 0.09f, 0.09f);
                         break;
-                    case SimEventKind.Heal: Play("heal", -11f); break;
+                    case SimEventKind.AttackRanged:
+                        _combatHeat = Math.Min(1f, _combatHeat + 0.10f);
+                        PlayThrottled("sfx_bow_shoot", -12f, 0.12f, 0.10f);
+                        break;
+                    case SimEventKind.AttackMagic:
+                        if (ev.Text == "HEAL") PlayThrottled("sfx_heal", -10f, 0.22f, 0.06f);
+                        else
+                        {
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.12f);
+                            PlayThrottled(ev.Value > 0.5f ? "sfx_frost_cast" : "sfx_arcane_cast", -10f, 0.14f, 0.08f);
+                        }
+                        break;
+                    case SimEventKind.Damage:
+                        _combatHeat = Math.Min(1f, _combatHeat + 0.08f);
+                        break;
+                    case SimEventKind.TowerFired:
+                        _combatHeat = Math.Min(1f, _combatHeat + 0.12f);
+                        PlayThrottled("sfx_tower_fire", -10f, 0.18f, 0.08f);
+                        break;
+                    case SimEventKind.GatherChop:
+                        PlayThrottled("sfx_chop_wood", -14f, 0.22f, 0.10f);
+                        break;
+                    case SimEventKind.GatherMine:
+                        PlayThrottled("sfx_mine_ore", -14f, 0.22f, 0.10f);
+                        break;
+                    case SimEventKind.ResourceDeposit:
+                        if (ev.Faction == FactionId.Player) PlayThrottled("sfx_deposit", -15f, 0.35f, 0.06f);
+                        break;
+                    case SimEventKind.BuildHammer:
+                        PlayThrottled("sfx_build_hammer", -14f, 0.24f, 0.10f);
+                        break;
+                    case SimEventKind.BuildingComplete:
+                        Play("sfx_build_complete", -6f);
+                        break;
+                    case SimEventKind.BuildingDestroyed:
+                        _combatHeat = Math.Min(1f, _combatHeat + 0.40f);
+                        Play("sfx_building_destroy", -4f, Jitter(0.06f));
+                        break;
+                    case SimEventKind.Heal:
+                        PlayThrottled("sfx_heal", -11f, 0.22f, 0.05f);
+                        break;
+                    case SimEventKind.UnitTrained:
                     case SimEventKind.UnitEvolved:
+                        PlayThrottled("sfx_train_complete", -7f, 0.18f, 0.04f);
+                        break;
                     case SimEventKind.Promoted:
-                    case SimEventKind.UpgradeComplete: Play("evolve", -7f); break;
-                    case SimEventKind.HeroAscended: Play("hero_ascend", -5f); break;
-                    case SimEventKind.HeroAbilityCast: Play("hero_cast", -7f); break;
-                    case SimEventKind.HeroLevelUp: Play("level_up", -6f); break;
-                    case SimEventKind.RelicCollected: Play("relic_pickup", -5f); break;
-                    case SimEventKind.BuildingComplete: Play("build", -7f); break;
+                        Play("sfx_promote", -5f);
+                        break;
+                    case SimEventKind.UpgradeComplete:
+                        Play("sfx_upgrade_complete", -5f);
+                        break;
+                    case SimEventKind.HeroAscended:
+                        Play("sfx_hero_ascend", -4f);
+                        break;
+                    case SimEventKind.HeroAbilityCast:
+                        _combatHeat = Math.Min(1f, _combatHeat + 0.35f);
+                        Play(ev.Text.Contains("ULT") ? "sfx_hero_ult" : "sfx_hero_skill", ev.Text.Contains("ULT") ? -3f : -6f);
+                        break;
+                    case SimEventKind.HeroLevelUp:
+                        Play("sfx_hero_levelup", -4f);
+                        break;
+                    case SimEventKind.RelicCollected:
+                        Play("sfx_relic_pickup", -4f);
+                        break;
                     case SimEventKind.SquadOrder:
-                    case SimEventKind.CommanderOrder: Play("warhorn", -9f); break;
-                    case SimEventKind.UnderAttack: Play("alert", -6f); break;
+                        PlayThrottled("sfx_order_move", -8f, 0.15f, 0.05f);
+                        break;
+                    case SimEventKind.CommanderOrder:
+                        Play("sfx_commander_directive", -6f);
+                        break;
+                    case SimEventKind.UnderAttack:
+                        _combatHeat = Math.Min(1f, _combatHeat + 0.45f);
+                        PlayThrottled("sfx_alert", -5f, 2.2f, 0.0f);
+                        break;
+                    case SimEventKind.UnitDied:
+                        _combatHeat = Math.Min(1f, _combatHeat + 0.16f);
+                        PlayThrottled("sfx_unit_die", -10f, 0.16f, 0.10f);
+                        break;
                     case SimEventKind.MatchEnded:
-                        Play(events[i].Faction == FactionId.Player ? "victory" : "defeat", -5f);
+                        Play(ev.Faction == FactionId.Player ? "sfx_victory" : "sfx_defeat", -4f);
                         break;
                 }
             }
         }
 
-        public void PlayOrderHorn() => Play("warhorn", -9f);
-        public void PlayBuildClick() => Play("build", -10f);
+        public void PlaySelectUnit() => PlayThrottled("sfx_select_unit", -10f, 0.06f, 0.04f);
+        public void PlaySelectBuilding() => PlayThrottled("sfx_select_building", -10f, 0.06f, 0.03f);
+        public void PlayOrderMove() => PlayThrottled("sfx_order_move", -8f, 0.12f, 0.04f);
+        public void PlayOrderAttack() => PlayThrottled("sfx_order_attack", -7f, 0.14f, 0.04f);
+        public void PlayOrderHorn() => PlayOrderMove();
+        public void PlayBuildPlace() => Play("sfx_build_place", -8f);
+        public void PlayBuildClick() => PlayBuildPlace();
+        public void PlayUiClick() => PlayThrottled("sfx_select_unit", -14f, 0.05f, 0.03f);
         public void PlayHowl() => Play("wolf_howl", -8f);
         public void PlayNosePlop() => Play("nose_plop", -8f);
 
-        private void RegisterClip(string id, short[] pcm)
+        private float Jitter(float amt) => amt <= 0.001f ? 1f : 1f + ((float)_rng.NextDouble() * 2f - 1f) * amt;
+
+        private void PlayThrottled(string id, float volumeDb, float minInterval, float pitchJitter)
+        {
+            if (_lastPlayedAt.TryGetValue(id, out float prev) && _clock - prev < minInterval) return;
+            _lastPlayedAt[id] = _clock;
+            Play(id, volumeDb, Jitter(pitchJitter));
+        }
+
+        private void RegisterRawClip(string id, short[] pcm)
         {
             if (IsWeb) { RegisterWebPcm(id, pcm); return; }
             _clips[id] = CreateWavFromPcm(pcm, loop: false);
         }
 
-        private AudioStreamWav RegisterMusic(string id, short[] pcm)
+        private void RegisterClipFallback(string id)
         {
-            if (IsWeb) { RegisterWebPcm(id, pcm); return new AudioStreamWav(); }
-            return CreateWavFromPcm(pcm, loop: true);
+            short[] pcm = MakeTonePcm(220f, 330f, 0.16f, 0.20f, saw: false);
+            RegisterRawClip(id, pcm);
+        }
+
+        private static void RegisterWebWav(string id, AudioStreamWav wav)
+        {
+            byte[] data = wav.Data;
+            if (data == null || data.Length == 0) return;
+            string b64 = Convert.ToBase64String(data);
+            JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.register('{id}','{b64}',{wav.MixRate});");
         }
 
         private static void RegisterWebPcm(string id, short[] pcm)
@@ -206,7 +385,7 @@ namespace ForsakenLords.Audio
             if (SfxMuted || _suspended) return;
             if (IsWeb)
             {
-                float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f), 0.02f, 1.25f);
+                float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f), 0.02f, 1.35f);
                 string g = gain.ToString("F3", CultureInfo.InvariantCulture);
                 string p = Math.Clamp(pitchScale, 0.5f, 2.2f).ToString("F3", CultureInfo.InvariantCulture);
                 JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playSfx('{id}',{g},{p});");
@@ -217,7 +396,11 @@ namespace ForsakenLords.Audio
             {
                 if (!_pool[i].Playing)
                 {
-                    _pool[i].Stream = wav; _pool[i].VolumeDb = volumeDb; _pool[i].PitchScale = pitchScale; _pool[i].Play(); return;
+                    _pool[i].Stream = wav;
+                    _pool[i].VolumeDb = volumeDb;
+                    _pool[i].PitchScale = pitchScale;
+                    _pool[i].Play();
+                    return;
                 }
             }
         }
@@ -229,73 +412,6 @@ namespace ForsakenLords.Audio
             var wav = new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = SampleRate, Stereo = false, Data = bytes };
             if (loop) { wav.LoopMode = AudioStreamWav.LoopModeEnum.Forward; wav.LoopBegin = 0; wav.LoopEnd = pcm.Length; }
             return wav;
-        }
-
-        // Medieval harp & warm cello drone (D Dorian, 88 BPM, 16 beats)
-        private static short[] SynthTitleMusicPcm()
-        {
-            const float bpm = 88f;
-            float beatSec = 60f / bpm;
-            int count = (int)(SampleRate * beatSec * 16f);
-            short[] pcm = new short[count];
-            float[] roots = { 73.42f, 65.41f, 87.31f, 73.42f };
-            float[][] harp =
-            {
-                new[] { 293.66f, 349.23f, 440.00f, 523.25f },
-                new[] { 261.63f, 329.63f, 392.00f, 493.88f },
-                new[] { 261.63f, 349.23f, 440.00f, 587.33f },
-                new[] { 293.66f, 349.23f, 440.00f, 587.33f }
-            };
-            double pBass = 0, pFifth = 0, pHarp = 0;
-            for (int i = 0; i < count; i++)
-            {
-                float bp = (float)i / SampleRate / beatSec;
-                int bar = Math.Min(3, (int)(bp / 4f));
-                int noteIdx = (int)(bp * 2f) % 4;
-                float sub = bp % 0.5f;
-                pBass += 2.0 * Math.PI * roots[bar] / SampleRate;
-                pFifth += 2.0 * Math.PI * (roots[bar] * 1.498f) / SampleRate;
-                pHarp += 2.0 * Math.PI * harp[bar][noteIdx] / SampleRate;
-                float drone = (MathF.Sin((float)pBass) * 0.48f + MathF.Sin((float)pFifth) * 0.24f) * (0.76f + 0.24f * MathF.Sin(bp * MathF.PI * 0.5f));
-                float pluck = MathF.Sin((float)pHarp) * MathF.Min(1f, sub * 32f) * MathF.Exp(-sub * 5.6f) * 0.36f;
-                pcm[i] = (short)(Math.Clamp(MathF.Tanh((drone + pluck) * 0.9f) * 0.54f, -1f, 1f) * 32767f);
-            }
-            return pcm;
-        }
-
-        // Low war drums + brass fifths + string motif (D minor, 108 BPM, 32 beats)
-        private static short[] SynthBattleMusicPcm()
-        {
-            const float bpm = 108f;
-            float beatSec = 60f / bpm;
-            int count = (int)(SampleRate * beatSec * 32f);
-            short[] pcm = new short[count];
-            float[] prog = { 73.42f, 73.42f, 58.27f, 65.41f, 73.42f, 87.31f, 65.41f, 55.00f };
-            float[] motif = { 293.66f, 0f, 349.23f, 440.00f, 392.00f, 0f, 349.23f, 329.63f };
-            double pBass = 0, pBrass = 0, pMotif = 0;
-            for (int i = 0; i < count; i++)
-            {
-                float bp = (float)i / SampleRate / beatSec;
-                int bar = Math.Min(7, (int)(bp / 4f));
-                float inBeat = bp % 1f;
-                int beatInBar = (int)bp % 4;
-                pBass += 2.0 * Math.PI * prog[bar] / SampleRate;
-                pBrass += 2.0 * Math.PI * (prog[bar] * 1.498f) / SampleRate;
-                float drum = (beatInBar == 0 || beatInBar == 2 || (beatInBar == 3 && inBeat > 0.5f))
-                    ? MathF.Sin(2f * MathF.PI * (102f - 54f * Math.Min(1f, inBeat / 0.16f)) * (inBeat % 0.5f)) * MathF.Exp(-(inBeat % 0.5f) * 18f) * 0.48f
-                    : 0f;
-                float brass = (MathF.Sin((float)pBass) * 0.45f + MathF.Sin((float)pBrass) * 0.28f + MathF.Sin((float)pBass * 2f) * 0.16f) * 0.40f;
-                float mf = motif[(int)(bp * 2f) % motif.Length];
-                float str = 0f;
-                if (bar >= 2 && mf > 0f)
-                {
-                    pMotif += 2.0 * Math.PI * mf / SampleRate;
-                    float sub = (bp * 2f) % 1f;
-                    str = MathF.Sin((float)pMotif) * MathF.Min(1f, sub * 18f) * MathF.Exp(-sub * 2.8f) * 0.24f;
-                }
-                pcm[i] = (short)(Math.Clamp(MathF.Tanh((drum + brass + str) * 1.0f) * 0.55f, -1f, 1f) * 32767f);
-            }
-            return pcm;
         }
 
         private static short[] MakeTonePcm(float f0, float f1, float duration, float amp, bool saw)
@@ -313,30 +429,10 @@ namespace ForsakenLords.Audio
             return pcm;
         }
 
-        private static short[] MakeChordPcm(float[] freqs, float duration, float amp)
-        {
-            int samples = Math.Max(1, (int)(SampleRate * duration));
-            short[] pcm = new short[samples];
-            for (int i = 0; i < samples; i++)
-            {
-                float t = i / (float)samples;
-                float env = MathF.Min(1f, t * 14f) * MathF.Exp(-t * 2.4f);
-                double sum = 0.0;
-                for (int f = 0; f < freqs.Length; f++) sum += Math.Sin(2.0 * Math.PI * freqs[f] * i / SampleRate);
-                pcm[i] = (short)Math.Clamp((sum / Math.Max(1, freqs.Length)) * env * amp * 32767.0, -32767, 32767);
-            }
-            return pcm;
-        }
+        private static short[] SynthTitleFallbackPcm() => MakeTonePcm(146.8f, 146.8f, 2.0f, 0.22f, false);
+        private static short[] SynthBattleFallbackPcm() => MakeTonePcm(110f, 146.8f, 2.0f, 0.24f, true);
 
-        private static short[] MakeNoiseBurstPcm(float duration, float amp)
-        {
-            int samples = Math.Max(1, (int)(SampleRate * duration));
-            short[] pcm = new short[samples]; var rng = new Random(42);
-            for (int i = 0; i < samples; i++)
-                pcm[i] = (short)Math.Clamp((rng.NextDouble() * 2.0 - 1.0) * (1f - i / (float)samples) * amp * 32767.0, -32767, 32767);
-            return pcm;
-        }
-
+        // Exact Wonky Wolf Games studio splash signature audio
         private static short[] SynthWolfHowlPcm(float duration)
         {
             int count = Math.Max(1, (int)(SampleRate * duration));

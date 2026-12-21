@@ -1,13 +1,19 @@
 shader_type canvas_item;
 
-// Forsaken Lords Living Fantasy Sprite 2D Shader (GLES3 / gl_compatibility & Forward+ safe)
-// Provides organic wind/cape sway, breathing swell, faction armor tinting, rim-lighting,
-// selective emissive magic/fire glow, hit-flash, heal shimmer, and bottom-up construction reveal.
+// Forsaken Lords Living Fantasy Sprite 2D Shader v0.3.0 (GLES3 / gl_compatibility & WebGL2 safe)
+// Provides 8-direction 3D yaw banking, articulated leg-stride walk cycles, upper-body attack/chop/cast
+// swings, organic cape/banner sway, breathing swell, faction armor tinting, rim-lighting, selective
+// emissive magic/fire glow, hit-flash, heal shimmer, glowing bottom-up construction reveal, and
+// procedural ember/ash dissolve for deaths & building destruction.
 
 uniform float u_time = 0.0;
 uniform float u_sway_amp = 0.010;
 uniform float u_sway_speed = 2.6;
 uniform float u_breath_amp = 0.016;
+uniform float u_bank = 0.0;
+uniform float u_walk_phase = 0.0;
+uniform float u_walk_amp = 0.0;
+uniform float u_action_swing = 0.0;
 uniform vec4 u_team_col : source_color = vec4(0.24, 0.56, 0.96, 1.0);
 uniform float u_team_tint = 0.0;
 uniform vec4 u_rim_col : source_color = vec4(0.45, 0.78, 1.0, 1.0);
@@ -17,6 +23,7 @@ uniform float u_emissive_boost = 0.0;
 uniform float u_hit_flash = 0.0;
 uniform float u_heal_flash = 0.0;
 uniform float u_build_pct = 1.0;
+uniform float u_dissolve = 0.0;
 
 varying vec4 v_mod;
 
@@ -24,15 +31,61 @@ void vertex() {
     v_mod = COLOR;
 }
 
+float fl_hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float fl_vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = fl_hash21(i);
+    float b = fl_hash21(i + vec2(1.0, 0.0));
+    float c = fl_hash21(i + vec2(0.0, 1.0));
+    float d = fl_hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 void fragment() {
     vec2 uv = UV;
-    // Sway upper half of sprite more (trees, banners, capes, flames)
+    float bank_inner = 0.0;
+
+    // 1. 8-direction 3D perspective yaw banking
+    if (abs(u_bank) > 0.005) {
+        float dx = uv.x - 0.5;
+        float side_sign = dx < 0.0 ? -1.0 : 1.0;
+        bank_inner = clamp(side_sign * u_bank, -1.0, 1.0);
+        float scale_x = bank_inner > 0.0 ? (1.0 + bank_inner * 0.24) : (1.0 + bank_inner * 0.08);
+        uv.x = 0.5 + dx * scale_x;
+        uv.y += max(0.0, bank_inner) * abs(dx) * 0.08;
+    }
+
+    // 2. Articulated lower-body stride walk shear & alternating foot bob
+    if (u_walk_amp > 0.001) {
+        float leg_mask = smoothstep(0.56, 0.90, uv.y);
+        float side = uv.x < 0.5 ? -1.0 : 1.0;
+        float stride = sin(u_walk_phase);
+        uv.x += stride * u_walk_amp * leg_mask * (0.65 + 0.35 * side);
+        uv.y += max(0.0, stride * side) * u_walk_amp * 0.65 * leg_mask;
+    }
+
+    // 3. Upper-body torso twist & weapon-arm lunge during attack / chop / mine / cast
+    if (abs(u_action_swing) > 0.002) {
+        float upper = smoothstep(0.72, 0.14, uv.y);
+        uv.x += u_action_swing * 0.055 * upper;
+        uv.y += abs(u_action_swing) * 0.022 * upper * (uv.x - 0.5);
+    }
+
+    // 4. Organic upper sway (trees, banners, capes, flames)
     float top_mask = clamp(1.0 - uv.y, 0.0, 1.0);
     top_mask = top_mask * top_mask;
-
     if (u_sway_amp > 0.0005) {
         uv.x += sin(u_time * u_sway_speed + uv.y * 4.5) * u_sway_amp * top_mask;
     }
+
+    // 5. Breathing swell
     if (u_breath_amp > 0.0005) {
         float br = sin(u_time * 3.1) * u_breath_amp;
         uv.y = (uv.y - 0.85) * (1.0 - br) + 0.85;
@@ -47,6 +100,11 @@ void fragment() {
         float alpha = tex.a * v_mod.a;
         float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
 
+        // Subtle directional shading when banked for strong 3D volume
+        if (abs(bank_inner) > 0.01) {
+            rgb *= (1.0 - max(0.0, bank_inner) * 0.10 + max(0.0, -bank_inner) * 0.06);
+        }
+
         // Faction color shift (enemy crimson / neutral bronze) targeting cool blue/mid-tone cloth & steel
         if (u_team_tint > 0.01) {
             float blue_bias = clamp((tex.b - max(tex.r * 0.85, tex.g * 0.85)) * 2.8, 0.0, 1.0);
@@ -55,7 +113,7 @@ void fragment() {
             rgb = tinted;
         }
 
-        // Emissive magic/fire core boost (Sanctum crystal, Watchtower brazier, Acolyte staff)
+        // Emissive magic/fire core boost (Sanctum crystal, Watchtower brazier, Acolyte staff, Altar)
         if (u_emissive_boost > 0.01 && lum > 0.58) {
             float pulse = 0.78 + 0.22 * sin(u_time * 5.2);
             float em = smoothstep(0.58, 0.96, lum) * u_emissive_boost * pulse;
@@ -69,14 +127,16 @@ void fragment() {
             rgb += u_rim_col.rgb * (rim_edge * u_rim_strength);
         }
 
-        // Construction bottom-up blueprint reveal
+        // Construction bottom-up blueprint reveal with glowing golden construction seam
         if (u_build_pct < 0.995) {
             float height_from_bottom = 1.0 - uv.y;
+            float seam = 1.0 - smoothstep(0.0, 0.055, abs(height_from_bottom - u_build_pct));
             if (height_from_bottom > u_build_pct) {
                 float gray = dot(rgb, vec3(0.299, 0.587, 0.114));
                 rgb = mix(vec3(gray * 0.75), vec3(0.52, 0.66, 0.85), 0.28);
                 alpha *= 0.42;
             }
+            rgb += vec3(1.0, 0.84, 0.34) * (seam * 0.95);
         }
 
         // Heal emerald shimmer
@@ -89,6 +149,17 @@ void fragment() {
         if (u_hit_flash > 0.01) {
             float fk = clamp(u_hit_flash, 0.0, 1.0);
             rgb = mix(rgb, vec3(1.25, 1.16, 0.98), fk * 0.65);
+        }
+
+        // Ember/ash dissolve for death & building destruction animations
+        if (u_dissolve > 0.005) {
+            float dn = fl_vnoise(uv * 9.0) * 0.65 + fl_vnoise(uv * 21.0) * 0.35;
+            if (dn < u_dissolve) {
+                alpha = 0.0;
+            } else {
+                float edge = 1.0 - smoothstep(u_dissolve, u_dissolve + 0.12, dn);
+                rgb += mix(vec3(0.95, 0.42, 0.14), vec3(1.0, 0.92, 0.56), edge) * (edge * 2.0);
+            }
         }
 
         COLOR = vec4(rgb, alpha);

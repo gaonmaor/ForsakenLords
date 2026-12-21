@@ -1,0 +1,939 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using MeltySynth;
+
+namespace AudioForge;
+
+// Offline Orchestral Soundtrack & Mastered Foley SFX Generator for Forsaken Lords v0.3.0.
+// Uses MeltySynth + GeneralUser GS v1.471.sf2 (full GM orchestral SoundFont) combined with
+// physical-modeling DSP foley layers to produce Warcraft II / III caliber music & SFX.
+internal static class Program
+{
+    private const int MusicRate = 44100;
+    private const int SfxRate = 22050;
+
+    private static int Main(string[] args)
+    {
+        if (args.Length < 2)
+        {
+            Console.Error.WriteLine("Usage: AudioForge <sf2Path> <rawOutDir>");
+            return 1;
+        }
+        string sf2Path = args[0];
+        string outDir = args[1];
+        if (!File.Exists(sf2Path))
+        {
+            Console.Error.WriteLine($"SoundFont not found: {sf2Path}");
+            return 1;
+        }
+
+        string musicDir = Path.Combine(outDir, "music");
+        string sfxDir = Path.Combine(outDir, "sfx");
+        Directory.CreateDirectory(musicDir);
+        Directory.CreateDirectory(sfxDir);
+
+        Console.WriteLine($"Loading SoundFont: {sf2Path}");
+        var sf = new SoundFont(sf2Path);
+
+        Console.WriteLine("=== Rendering 4 Seamless Orchestral Themes (44.1kHz stereo) ===");
+        RenderMusic(sf, Path.Combine(musicDir, "music_title_raw.wav"), ComposeTitleTheme(), 84f, 24);
+        RenderMusic(sf, Path.Combine(musicDir, "music_peacetime_raw.wav"), ComposePeacetimeTheme(), 102f, 32);
+        RenderMusic(sf, Path.Combine(musicDir, "music_night_raw.wav"), ComposeNightTheme(), 82f, 24);
+        RenderMusic(sf, Path.Combine(musicDir, "music_battle_raw.wav"), ComposeBattleTheme(), 126f, 32);
+
+        Console.WriteLine("=== Rendering 32 Orchestral + Foley SFX (22.05kHz mono) ===");
+        RenderAllSfx(sf, sfxDir);
+
+        Console.WriteLine("AudioForge complete!");
+        return 0;
+    }
+
+    // -------------------------------------------------------------------------
+    // Lightweight Event-Based MIDI-to-MeltySynth Orchestral Sequencer
+    // -------------------------------------------------------------------------
+    private readonly record struct SeqEvent(double Beat, int Order, Action<Synthesizer> Apply);
+
+    private sealed class Score
+    {
+        private readonly List<SeqEvent> _events = new();
+        private readonly double _totalBeats;
+
+        public Score(int bars, int beatsPerBar = 4) => _totalBeats = bars * beatsPerBar;
+        public double TotalBeats => _totalBeats;
+
+        public void Program(int ch, int gmProgram, int pan = 64, int vol = 100, int reverb = 58, int chorus = 12)
+        {
+            _events.Add(new SeqEvent(0.0, 0, s =>
+            {
+                s.ProcessMidiMessage(ch, 0xC0, gmProgram, 0);
+                s.ProcessMidiMessage(ch, 0xB0, 10, Math.Clamp(pan, 0, 127));
+                s.ProcessMidiMessage(ch, 0xB0, 7, Math.Clamp(vol, 0, 127));
+                s.ProcessMidiMessage(ch, 0xB0, 11, 118);
+                s.ProcessMidiMessage(ch, 0xB0, 91, Math.Clamp(reverb, 0, 127));
+                s.ProcessMidiMessage(ch, 0xB0, 93, Math.Clamp(chorus, 0, 127));
+            }));
+        }
+
+        public void Expr(int ch, double beat, int val)
+        {
+            int v = Math.Clamp(val, 0, 127);
+            _events.Add(new SeqEvent(beat, 1, s => s.ProcessMidiMessage(ch, 0xB0, 11, v)));
+        }
+
+        public void Note(int ch, int midi, double beat, double dur, int vel)
+        {
+            if (midi < 0 || midi > 127 || dur <= 0.01) return;
+            int v = Math.Clamp(vel, 1, 127);
+            double offBeat = beat + dur;
+            _events.Add(new SeqEvent(beat, 2, s => s.NoteOn(ch, midi, v)));
+            _events.Add(new SeqEvent(offBeat, 1, s => s.NoteOff(ch, midi)));
+        }
+
+        public void Chord(int ch, int[] notes, double beat, double dur, int vel, double strum = 0.0)
+        {
+            for (int i = 0; i < notes.Length; i++)
+                Note(ch, notes[i], beat + i * strum, Math.Max(0.08, dur - i * strum), vel);
+        }
+
+        public void Drum(int key, double beat, int vel)
+        {
+            int v = Math.Clamp(vel, 1, 127);
+            _events.Add(new SeqEvent(beat, 2, s => s.NoteOn(9, key, v)));
+            _events.Add(new SeqEvent(beat + 0.18, 1, s => s.NoteOff(9, key)));
+        }
+
+        public void Arp(int ch, int[] notes, double startBeat, int steps, double stepDur, int vel, int accent = 12)
+        {
+            for (int i = 0; i < steps; i++)
+            {
+                int n = notes[i % notes.Length];
+                int v = vel + (i % 4 == 0 ? accent : 0);
+                Note(ch, n, startBeat + i * stepDur, stepDur * 1.45, v);
+            }
+        }
+
+        public List<SeqEvent> BuildSorted(double offsetBeats = 0.0)
+        {
+            var list = new List<SeqEvent>(_events.Count);
+            foreach (var e in _events)
+                list.Add(new SeqEvent(e.Beat + offsetBeats, e.Order, e.Apply));
+            list.Sort((a, b) =>
+            {
+                int c = a.Beat.CompareTo(b.Beat);
+                return c != 0 ? c : a.Order.CompareTo(b.Order);
+            });
+            return list;
+        }
+    }
+
+    // Channel layout for orchestral scores
+    private const int ChHarp = 0;      // 46 Orchestral Harp
+    private const int ChStrings = 1;   // 48 String Ensemble 1
+    private const int ChCello = 2;     // 42 Cello
+    private const int ChBass = 3;      // 43 Contrabass
+    private const int ChHorn = 4;      // 60 French Horn
+    private const int ChBrass = 5;     // 61 Brass Section / 56 Trumpet
+    private const int ChWind = 6;      // 68 Oboe / 73 Flute
+    private const int ChPluck = 7;     // 6 Harpsichord / 24 Lute
+    private const int ChChoir = 8;     // 52 Choir Aahs / 53 Voice Oohs
+    // Ch 9 = GM Percussion
+    private const int ChTimpani = 10;  // 47 Timpani
+    private const int ChTaiko = 11;    // 116 Taiko Drum
+    private const int ChPizz = 12;     // 45 Pizzicato Strings
+    private const int ChBell = 13;     // 14 Tubular Bells / 8 Celesta
+
+    private static void RenderMusic(SoundFont sf, string outWav, Score score, float bpm, int bars)
+    {
+        double secPerBeat = 60.0 / bpm;
+        double passBeats = bars * 4.0;
+        int passSamples = (int)Math.Round(passBeats * secPerBeat * MusicRate);
+        int totalSamples = passSamples * 2;
+
+        var settings = new SynthesizerSettings(MusicRate) { EnableReverbAndChorus = true, MaximumPolyphony = 96 };
+        var synth = new Synthesizer(sf, settings);
+
+        // Build 2-pass seamless loop schedule: slice pass 2 so final reverb/sustain wraps into bar 1!
+        var events = new List<SeqEvent>();
+        events.AddRange(score.BuildSorted(0.0));
+        events.AddRange(score.BuildSorted(passBeats));
+        events.Sort((a, b) =>
+        {
+            int c = a.Beat.CompareTo(b.Beat);
+            return c != 0 ? c : a.Order.CompareTo(b.Order);
+        });
+
+        float[] left = new float[passSamples];
+        float[] right = new float[passSamples];
+        const int block = 256;
+        float[] tmpL = new float[block];
+        float[] tmpR = new float[block];
+
+        int evIdx = 0;
+        for (int pos = 0; pos < totalSamples; pos += block)
+        {
+            double curBeat = pos / (MusicRate * secPerBeat);
+            while (evIdx < events.Count && events[evIdx].Beat <= curBeat)
+            {
+                events[evIdx].Apply(synth);
+                evIdx++;
+            }
+            int len = Math.Min(block, totalSamples - pos);
+            synth.Render(tmpL.AsSpan(0, len), tmpR.AsSpan(0, len));
+            if (pos + len > passSamples)
+            {
+                int srcStart = Math.Max(0, passSamples - pos);
+                int dstStart = Math.Max(0, pos - passSamples);
+                int copyLen = Math.Min(len - srcStart, passSamples - dstStart);
+                if (copyLen > 0)
+                {
+                    Array.Copy(tmpL, srcStart, left, dstStart, copyLen);
+                    Array.Copy(tmpR, srcStart, right, dstStart, copyLen);
+                }
+            }
+        }
+
+        // Tiny crossfade at seam (48ms) for guaranteed click-free looping
+        int xf = (int)(MusicRate * 0.048);
+        for (int i = 0; i < xf; i++)
+        {
+            float t = i / (float)xf;
+            float inv = 1f - t;
+            int tail = passSamples - xf + i;
+            left[i] = left[i] * t + left[tail] * inv;
+            right[i] = right[i] * t + right[tail] * inv;
+        }
+
+        NormalizeStereo(left, right, 0.90f);
+        WriteWavStereo16(outWav, left, right, MusicRate);
+        Console.WriteLine($"  -> {Path.GetFileName(outWav)} ({passSamples / (double)MusicRate:F1}s, {bars} bars @ {bpm} BPM)");
+    }
+
+    // -------------------------------------------------------------------------
+    // THEME 1: "Crown of the Forsaken" (Title — D Dorian/Minor, 84 BPM, 24 bars)
+    // -------------------------------------------------------------------------
+    private static Score ComposeTitleTheme()
+    {
+        var s = new Score(24);
+        s.Program(ChHarp, 46, pan: 42, vol: 98, reverb: 78);
+        s.Program(ChStrings, 48, pan: 64, vol: 84, reverb: 82, chorus: 24);
+        s.Program(ChCello, 42, pan: 84, vol: 96, reverb: 72);
+        s.Program(ChBass, 43, pan: 72, vol: 90, reverb: 62);
+        s.Program(ChHorn, 60, pan: 48, vol: 102, reverb: 84);
+        s.Program(ChWind, 68, pan: 76, vol: 92, reverb: 74); // Oboe
+        s.Program(ChChoir, 52, pan: 64, vol: 80, reverb: 92, chorus: 30);
+        s.Program(ChTimpani, 47, pan: 60, vol: 100, reverb: 74);
+        s.Program(ChBell, 14, pan: 36, vol: 72, reverb: 95);
+
+        // Chord progression: Dm | C | Bb | A7sus4->A | Dm | F | C | G/B | Dm | C | Bb | Am | ...
+        int[][] chords =
+        {
+            new[]{50,53,57}, new[]{48,52,55}, new[]{46,50,53}, new[]{45,50,52},
+            new[]{50,53,57}, new[]{53,57,60}, new[]{48,52,55}, new[]{47,50,55},
+            new[]{50,53,57}, new[]{48,52,55}, new[]{46,50,53}, new[]{45,48,52},
+            new[]{50,53,57}, new[]{48,52,55}, new[]{46,50,53}, new[]{53,57,60},
+            new[]{55,58,62}, new[]{50,53,57}, new[]{48,52,55}, new[]{45,49,52},
+            new[]{50,53,57}, new[]{46,50,53}, new[]{48,52,55}, new[]{45,50,52}
+        };
+        int[] bass = { 38,36,34,33, 38,41,36,35, 38,36,34,33, 38,36,34,41, 43,38,36,33, 38,34,36,33 };
+
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            var ch = chords[b];
+            // Harp arpeggios throughout
+            int[] arp = { ch[0], ch[1], ch[2], ch[0] + 12, ch[2], ch[1], ch[0] + 12, ch[1] + 12 };
+            s.Arp(ChHarp, arp, t, b >= 22 ? 4 : 8, 0.5, b < 4 ? 76 : (b >= 12 && b < 20 ? 86 : 74), 10);
+
+            // Deep bass & cello from bar 4
+            if (b >= 2 && b < 23)
+            {
+                s.Note(ChBass, bass[b], t, 3.8, b >= 12 && b < 20 ? 88 : 66);
+                s.Note(ChCello, bass[b] + 12, t, 3.6, b >= 8 ? 78 : 62);
+            }
+
+            // Warm string pad from bar 4
+            if (b >= 4)
+            {
+                int sv = b >= 12 && b < 20 ? 82 : (b >= 20 ? 60 : 66);
+                s.Chord(ChStrings, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.9, sv, 0.04);
+            }
+
+            // Choir Aahs swell in heroic C section (bars 12-19)
+            if (b >= 12 && b < 20)
+                s.Chord(ChChoir, new[] { ch[0] + 12, ch[2] + 12, ch[0] + 24 }, t, 3.85, 72, 0.05);
+
+            // Timpani & distant bell accents
+            if (b == 4 || b == 8 || b == 12 || b == 16 || b == 20)
+                s.Note(ChTimpani, bass[b], t, 2.0, b >= 12 && b < 20 ? 96 : 72);
+            if (b == 0 || b == 12 || b == 20)
+                s.Note(ChBell, 62, t, 3.5, 68);
+        }
+
+        // Section A: Noble Oboe melody (bars 4-11)
+        (int note, double beat, double dur, int vel)[] oboe =
+        {
+            (69, 16, 1.5, 86), (67, 17.5, 0.5, 76), (65, 18, 1.0, 82), (64, 19, 1.0, 78),
+            (67, 20, 2.0, 84), (64, 22, 1.5, 78), (62, 23.5, 0.5, 72),
+            (65, 24, 1.5, 86), (69, 25.5, 0.5, 80), (70, 26, 1.0, 84), (69, 27, 1.0, 80),
+            (64, 28, 3.5, 84),
+            (74, 32, 1.5, 92), (72, 33.5, 0.5, 82), (69, 34, 1.5, 88), (65, 35.5, 0.5, 76),
+            (69, 36, 1.5, 90), (72, 37.5, 0.5, 84), (74, 38, 2.0, 94),
+            (72, 40, 1.5, 86), (69, 41.5, 0.5, 78), (67, 42, 1.0, 82), (65, 43, 1.0, 78),
+            (69, 44, 3.5, 88)
+        };
+        foreach (var n in oboe) s.Note(ChWind, n.note, n.beat, n.dur, n.vel);
+
+        // Section B/C: Soaring French Horn main theme (bars 12-19)
+        (int note, double beat, double dur, int vel)[] horn =
+        {
+            (62, 48, 1.5, 102), (65, 49.5, 0.5, 90), (69, 50, 2.0, 108),
+            (67, 52, 1.5, 96), (64, 53.5, 0.5, 86), (60, 54, 2.0, 98),
+            (62, 56, 1.0, 96), (65, 57, 1.0, 100), (70, 58, 2.0, 108),
+            (69, 60, 1.5, 104), (65, 61.5, 0.5, 90), (60, 62, 2.0, 96),
+            (67, 64, 1.5, 106), (70, 65.5, 0.5, 96), (74, 66, 2.0, 114),
+            (72, 68, 1.5, 108), (69, 69.5, 0.5, 94), (65, 70, 2.0, 100),
+            (67, 72, 1.5, 104), (64, 73.5, 0.5, 92), (60, 74, 1.0, 94), (64, 75, 1.0, 96),
+            (69, 76, 3.6, 108)
+        };
+        foreach (var n in horn)
+        {
+            s.Note(ChHorn, n.note, n.beat, n.dur, n.vel);
+            s.Note(ChCello, n.note - 12, n.beat, n.dur, n.vel - 18);
+        }
+
+        // Gentle closing horn echo (bars 20-23)
+        s.Note(ChHorn, 62, 80, 3.2, 80);
+        s.Note(ChHorn, 58, 84, 3.2, 74);
+        s.Note(ChHorn, 60, 88, 3.2, 76);
+        s.Note(ChHorn, 62, 92, 3.8, 72);
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // THEME 2: "Hearth and Timber" (Peacetime Day — A Dorian, 102 BPM, 32 bars)
+    // Classic Warcraft II Human / medieval village warmth!
+    // -------------------------------------------------------------------------
+    private static Score ComposePeacetimeTheme()
+    {
+        var s = new Score(32);
+        s.Program(ChPluck, 6, pan: 38, vol: 84, reverb: 60);  // Harpsichord
+        s.Program(ChHarp, 24, pan: 88, vol: 92, reverb: 66);  // Nylon Lute
+        s.Program(ChPizz, 45, pan: 72, vol: 90, reverb: 54);  // Pizzicato Strings
+        s.Program(ChWind, 73, pan: 52, vol: 94, reverb: 72);  // Flute
+        s.Program(ChHorn, 60, pan: 46, vol: 88, reverb: 76);
+        s.Program(ChStrings, 48, pan: 64, vol: 76, reverb: 74, chorus: 20);
+        s.Program(ChCello, 42, pan: 84, vol: 86, reverb: 66);
+        s.Program(ChBass, 43, pan: 68, vol: 82, reverb: 58);
+
+        int[][] chords =
+        {
+            // A (0-7): Am | G | F | G | Am | G | D | E
+            new[]{57,60,64}, new[]{55,59,62}, new[]{53,57,60}, new[]{55,59,62},
+            new[]{57,60,64}, new[]{55,59,62}, new[]{50,54,57}, new[]{52,55,59},
+            // B (8-15): C | G | Am | Em | F | C | Dm | G
+            new[]{48,52,55}, new[]{55,59,62}, new[]{57,60,64}, new[]{52,55,59},
+            new[]{53,57,60}, new[]{48,52,55}, new[]{50,53,57}, new[]{55,59,62},
+            // A' (16-23)
+            new[]{57,60,64}, new[]{55,59,62}, new[]{53,57,60}, new[]{55,59,62},
+            new[]{57,60,64}, new[]{59,62,66}, new[]{50,54,57}, new[]{52,56,59},
+            // C (24-31): F | G | Am | Em | F | Dm | G | Am
+            new[]{53,57,60}, new[]{55,59,62}, new[]{57,60,64}, new[]{52,55,59},
+            new[]{53,57,60}, new[]{50,53,57}, new[]{55,59,62}, new[]{57,60,64}
+        };
+        int[] bass =
+        {
+            45,43,41,43, 45,43,38,40,
+            36,43,45,40, 41,36,38,43,
+            45,43,41,43, 45,47,38,40,
+            41,43,45,40, 41,38,43,45
+        };
+
+        for (int b = 0; b < 32; b++)
+        {
+            double t = b * 4.0;
+            var ch = chords[b];
+            // Lute + Harpsichord medieval accompaniment
+            s.Chord(ChHarp, ch, t, 1.5, 76, 0.03);
+            s.Note(ChHarp, ch[1], t + 1.5, 0.5, 64);
+            s.Note(ChHarp, ch[2], t + 2.0, 1.0, 72);
+            s.Note(ChHarp, ch[0] + 12, t + 3.0, 0.9, 68);
+
+            if (b >= 4 && b < 28)
+                s.Arp(ChPluck, new[] { ch[0], ch[1], ch[2], ch[1] }, t, 8, 0.5, 60, 10);
+
+            // Pizzicato walking bass
+            s.Note(ChPizz, bass[b], t, 0.8, 86);
+            s.Note(ChPizz, bass[b] + 7, t + 1.0, 0.6, 70);
+            s.Note(ChPizz, bass[b] + 12, t + 2.0, 0.8, 80);
+            s.Note(ChPizz, bass[b] + 7, t + 3.0, 0.6, 68);
+
+            // Warm strings & horn pads in B/C
+            if (b >= 8)
+                s.Chord(ChStrings, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.85, b >= 16 && b < 24 ? 64 : 74, 0.04);
+            if (b >= 24)
+            {
+                s.Note(ChBass, bass[b], t, 3.7, 78);
+                s.Note(ChHorn, ch[2] + 12, t, 3.6, 72);
+            }
+
+            // Light medieval marching snare & tambourine
+            if (b >= 8 && b < 30)
+            {
+                s.Drum(54, t + 1.0, 52); // tambourine
+                s.Drum(54, t + 3.0, 50);
+                if (b % 2 == 1) { s.Drum(38, t + 2.0, 48); s.Drum(38, t + 2.5, 42); }
+            }
+        }
+
+        // Playful Warcraft II Flute melody
+        int[] mA = { 69,72,74,76, 74,72,71,67, 69,72,69,65, 67,71,74,71, 69,72,76,79, 76,74,71,67, 69,71,74,78, 76,74,71,68 };
+        for (int i = 0; i < mA.Length; i++)
+        {
+            double beat = 16.0 + i * 1.0; // bars 4-11? 32 beats = 8 bars
+            s.Note(ChWind, mA[i], beat, 0.88, i % 4 == 0 ? 96 : 82);
+        }
+        // Heroic mid-section French Horn (bars 12-19, beats 48-79)
+        (int n, double b, double d)[] hornB =
+        {
+            (65,48,1.5),(69,49.5,0.5),(72,50,2.0), (67,52,1.5),(71,53.5,0.5),(74,54,2.0),
+            (69,56,2.0),(64,58,2.0), (67,60,3.5),
+            (69,64,1.5),(72,65.5,0.5),(76,66,2.0), (74,68,1.5),(72,69.5,0.5),(69,70,2.0),
+            (72,72,1.5),(71,73.5,0.5),(69,74,2.0), (71,76,3.5)
+        };
+        foreach (var h in hornB) s.Note(ChHorn, h.n, h.b, h.d, 90);
+        // Flute reprise with upbeat harmony (bars 20-31)
+        for (int i = 0; i < mA.Length; i++)
+            s.Note(ChWind, mA[i], 80.0 + i, 0.86, 86);
+        // Gentle tail
+        s.Note(ChWind, 76, 112, 2.0, 84); s.Note(ChWind, 74, 114, 2.0, 80);
+        s.Note(ChWind, 72, 116, 2.0, 82); s.Note(ChWind, 69, 118, 2.0, 78);
+        s.Note(ChWind, 71, 120, 2.0, 76); s.Note(ChWind, 67, 122, 2.0, 74);
+        s.Note(ChWind, 69, 124, 3.6, 78);
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // THEME 3: "Shadows Over the Fords" (Night — E Minor/Phrygian, 82 BPM, 24 bars)
+    // Atmospheric Warcraft III night theme
+    // -------------------------------------------------------------------------
+    private static Score ComposeNightTheme()
+    {
+        var s = new Score(24);
+        s.Program(ChBass, 43, pan: 64, vol: 90, reverb: 84);
+        s.Program(ChCello, 42, pan: 78, vol: 88, reverb: 86);
+        s.Program(ChHarp, 46, pan: 36, vol: 82, reverb: 92);
+        s.Program(ChBell, 8, pan: 84, vol: 84, reverb: 98, chorus: 34); // Celesta
+        s.Program(ChStrings, 48, pan: 64, vol: 70, reverb: 94, chorus: 28);
+        s.Program(ChChoir, 53, pan: 64, vol: 78, reverb: 98, chorus: 36); // Voice Oohs
+        s.Program(ChHorn, 60, pan: 46, vol: 88, reverb: 92);
+
+        int[][] chords =
+        {
+            new[]{52,55,59}, new[]{52,55,59}, new[]{53,57,60}, new[]{52,55,59},
+            new[]{48,52,55}, new[]{50,53,57}, new[]{52,55,59}, new[]{51,54,59},
+            new[]{52,55,59}, new[]{53,57,60}, new[]{55,58,62}, new[]{53,57,60},
+            new[]{48,52,55}, new[]{47,50,54}, new[]{52,55,59}, new[]{52,55,59},
+            new[]{53,57,60}, new[]{52,55,59}, new[]{50,53,57}, new[]{48,52,55},
+            new[]{47,50,55}, new[]{53,57,60}, new[]{51,54,59}, new[]{52,55,59}
+        };
+        int[] bass = { 40,40,41,40, 36,38,40,39, 40,41,43,41, 36,35,40,40, 41,40,38,36, 35,41,39,40 };
+
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            var ch = chords[b];
+            // Hypnotic slow cello + contrabass pedal ostinato
+            s.Note(ChBass, bass[b], t, 3.85, 76);
+            s.Note(ChCello, bass[b] + 12, t, 1.85, 68);
+            s.Note(ChCello, ch[1], t + 2.0, 1.85, 60);
+
+            // Eerie Harp & Celesta droplets
+            s.Note(ChHarp, ch[0] + 12, t + 0.0, 1.4, 62);
+            s.Note(ChHarp, ch[2] + 12, t + 1.0, 1.4, 58);
+            s.Note(ChHarp, ch[1] + 12, t + 2.5, 1.4, 54);
+            if (b % 2 == 0)
+            {
+                s.Note(ChBell, ch[2] + 24, t + 1.5, 2.2, 58);
+                s.Note(ChBell, ch[1] + 24, t + 3.0, 1.8, 52);
+            }
+
+            // Whispered choir oohs & mist strings
+            if (b >= 4)
+            {
+                s.Chord(ChStrings, new[] { ch[0] + 12, ch[2] + 12 }, t, 3.9, 58, 0.06);
+                s.Chord(ChChoir, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.8, b >= 12 && b < 20 ? 72 : 56, 0.05);
+            }
+        }
+
+        // Mournful solitary French Horn calls
+        (int n, double b, double d, int v)[] horn =
+        {
+            (64, 16, 2.8, 78), (65, 19, 1.0, 72), (64, 20, 3.6, 80),
+            (67, 28, 2.2, 82), (65, 30.2, 0.8, 74), (64, 31, 3.0, 76),
+            (71, 48, 2.5, 86), (72, 50.5, 1.5, 80), (67, 52, 2.8, 84), (65, 55, 1.0, 72),
+            (64, 56, 3.5, 82), (62, 60, 2.0, 76), (59, 62, 2.0, 72),
+            (65, 72, 2.5, 80), (64, 74.5, 1.5, 74), (59, 76, 3.6, 76),
+            (64, 88, 4.0, 72), (64, 92, 3.8, 66)
+        };
+        foreach (var h in horn) s.Note(ChHorn, h.n, h.b, h.d, h.v);
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // THEME 4: "March of the Iron Lords" (Battle — D Minor, 126 BPM, 32 bars)
+    // Epic Warcraft II/III war march!
+    // -------------------------------------------------------------------------
+    private static Score ComposeBattleTheme()
+    {
+        var s = new Score(32);
+        s.Program(ChStrings, 48, pan: 52, vol: 98, reverb: 66, chorus: 18);
+        s.Program(ChCello, 42, pan: 82, vol: 108, reverb: 56);
+        s.Program(ChBass, 43, pan: 72, vol: 104, reverb: 50);
+        s.Program(ChHorn, 60, pan: 42, vol: 112, reverb: 72);
+        s.Program(ChBrass, 61, pan: 86, vol: 108, reverb: 74); // Brass section
+        s.Program(ChChoir, 52, pan: 64, vol: 96, reverb: 84, chorus: 28);
+        s.Program(ChTimpani, 47, pan: 56, vol: 116, reverb: 68);
+        s.Program(ChTaiko, 116, pan: 70, vol: 118, reverb: 60);
+
+        int[] roots =
+        {
+            38,38,34,36, 38,38,41,33,
+            38,34,36,38, 43,41,36,33,
+            38,38,34,36, 38,41,43,33,
+            38,34,36,41, 43,38,34,33
+        };
+
+        for (int b = 0; b < 32; b++)
+        {
+            double t = b * 4.0;
+            int r = roots[b];
+
+            // Driving Warcraft war percussion (Taiko + Snare + Bass Drum + Cymbal crashes)
+            s.Note(ChTaiko, r + 12, t + 0.0, 0.3, 114);
+            s.Note(ChTaiko, r + 12, t + 2.0, 0.3, 102);
+            s.Note(ChTaiko, r + 12, t + 3.5, 0.25, 96);
+            s.Drum(36, t + 0.0, 112);
+            s.Drum(36, t + 1.5, 88);
+            s.Drum(36, t + 2.0, 104);
+            s.Drum(38, t + 1.0, 96);
+            s.Drum(38, t + 3.0, 100);
+            if (b % 4 == 3) { s.Drum(38, t + 3.25, 86); s.Drum(38, t + 3.5, 98); s.Drum(38, t + 3.75, 110); }
+            if (b == 0 || b == 8 || b == 16 || b == 24) s.Drum(49, t, 102); // Crash cymbal
+
+            // Timpani strikes
+            if (b % 2 == 0) s.Note(ChTimpani, r, t, 0.9, 106);
+            if (b % 4 == 3) { s.Note(ChTimpani, r, t + 2.0, 0.4, 96); s.Note(ChTimpani, r + 7, t + 3.0, 0.5, 108); }
+
+            // Driving staccato low-string spiccato gallop (da-da-da DUM)
+            for (int k = 0; k < 4; k++)
+            {
+                s.Note(ChCello, r + 12, t + k, 0.38, k == 0 ? 104 : 88);
+                s.Note(ChCello, r + 12, t + k + 0.5, 0.26, 78);
+                s.Note(ChBass, r, t + k, 0.42, k == 0 ? 100 : 80);
+            }
+
+            // Punchy Brass fifth stabs
+            int bv = b >= 16 ? 104 : 86;
+            s.Chord(ChBrass, new[] { r + 12, r + 19, r + 24 }, t, 0.85, bv);
+            s.Chord(ChBrass, new[] { r + 12, r + 19, r + 24 }, t + 2.0, 0.85, bv - 8);
+            if (b >= 8)
+                s.Chord(ChStrings, new[] { r + 24, r + 27, r + 31 }, t, 3.8, 76, 0.02);
+
+            // Dramatic Choir Aahs on climax (bars 16-31)
+            if (b >= 16)
+                s.Chord(ChChoir, new[] { r + 12, r + 19, r + 24 }, t, 3.85, b >= 24 ? 96 : 82, 0.03);
+        }
+
+        // Heroic Warcraft II/III Horn Fanfare Theme (bars 4-15)
+        (int n, double b, double d, int v)[] fanfare1 =
+        {
+            (62,16,0.75,112),(62,16.75,0.25,92),(65,17,1.0,110),(69,18,2.0,118),
+            (67,20,1.0,108),(65,21,0.5,96),(64,21.5,0.5,92),(62,22,2.0,114),
+            (65,24,1.0,112),(69,25,1.0,114),(70,26,1.0,116),(69,27,1.0,108),
+            (64,28,3.2,114),
+            (74,32,1.5,120),(72,33.5,0.5,104),(69,34,1.0,112),(70,35,1.0,108),
+            (67,36,1.5,112),(65,37.5,0.5,100),(64,38,2.0,110),
+            (69,40,1.5,114),(70,41.5,0.5,106),(72,42,1.0,116),(74,43,1.0,120),
+            (76,44,1.0,120),(74,45,1.0,116),(69,46,2.0,118),
+            (67,48,1.5,112),(65,49.5,0.5,100),(62,50,2.0,114),
+            (65,52,1.5,114),(69,53.5,0.5,102),(72,54,2.0,118),
+            (70,56,1.5,114),(67,57.5,0.5,104),(64,58,2.0,112),
+            (69,60,3.5,120)
+        };
+        foreach (var f in fanfare1)
+        {
+            s.Note(ChHorn, f.n, f.b, f.d, f.v);
+            s.Note(ChStrings, f.n + 12, f.b, f.d, Math.Max(70, f.v - 20));
+        }
+
+        // Climax reprise an octave up with full brass & choir (bars 16-31)
+        foreach (var f in fanfare1)
+        {
+            double nb = f.b + 48.0; // bars 16..27
+            if (nb < 112.0)
+            {
+                s.Note(ChHorn, f.n, nb, f.d, f.v);
+                s.Note(ChBrass, f.n + 12, nb, f.d, Math.Max(75, f.v - 18));
+            }
+        }
+        // Final driving cadence bars 28-31 (beats 112-127)
+        s.Note(ChHorn, 74, 112, 1.5, 122); s.Note(ChHorn, 72, 113.5, 0.5, 108); s.Note(ChHorn, 69, 114, 2.0, 120);
+        s.Note(ChHorn, 70, 116, 2.0, 118); s.Note(ChHorn, 67, 118, 2.0, 114);
+        s.Note(ChHorn, 69, 120, 2.0, 120); s.Note(ChHorn, 65, 122, 2.0, 114);
+        s.Note(ChHorn, 64, 124, 3.6, 118);
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // 32 Orchestral + Physical-Modeling Foley SFX (22,050 Hz 16-bit mono)
+    // -------------------------------------------------------------------------
+    private static void RenderAllSfx(SoundFont sf, string sfxDir)
+    {
+        var rng = new Random(1337);
+
+        // Combat
+        SaveSfx(sfxDir, "sfx_sword_hit_1.wav", Mix(
+            MetallicClang(0.22f, 880f, 1.0f, rng),
+            BandNoise(0.11f, 0.65f, 1800f, 2.0f, rng, decay: 24f)));
+        SaveSfx(sfxDir, "sfx_sword_hit_2.wav", Mix(
+            MetallicClang(0.24f, 1090f, 0.95f, rng),
+            BandNoise(0.13f, 0.60f, 1400f, 1.6f, rng, decay: 20f)));
+        SaveSfx(sfxDir, "sfx_bow_shoot.wav", Mix(
+            PluckString(0.22f, 220f, 0.8f, 0.992f, rng),
+            BandNoise(0.14f, 0.55f, 2600f, 1.2f, rng, decay: 18f)));
+        SaveSfx(sfxDir, "sfx_arrow_hit.wav", Mix(
+            WoodThwack(0.14f, 195f, rng),
+            BandNoise(0.08f, 0.45f, 1200f, 2.5f, rng, decay: 30f)));
+        SaveSfx(sfxDir, "sfx_arcane_cast.wav", Mix(
+            RenderOneShot(sf, 0.55f, s => { s.ProcessMidiMessage(0, 0xC0, 88, 0); s.NoteOn(0, 74, 100); s.NoteOn(0, 81, 92); }),
+            ChirpSweep(0.32f, 420f, 1480f, 0.40f)));
+        SaveSfx(sfxDir, "sfx_frost_cast.wav", Mix(
+            RenderOneShot(sf, 0.60f, s => { s.ProcessMidiMessage(0, 0xC0, 98, 0); s.NoteOn(0, 86, 105); s.NoteOn(0, 91, 95); }),
+            BandNoise(0.28f, 0.35f, 4200f, 2.2f, rng, decay: 10f)));
+        SaveSfx(sfxDir, "sfx_tower_fire.wav", Mix(
+            WoodThwack(0.20f, 145f, rng),
+            PluckString(0.24f, 185f, 0.75f, 0.990f, rng)));
+        SaveSfx(sfxDir, "sfx_heal.wav", RenderOneShot(sf, 0.85f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 46, 0); s.ProcessMidiMessage(0, 0xB0, 91, 92);
+            s.ProcessMidiMessage(1, 0xC0, 53, 0); s.ProcessMidiMessage(1, 0xB0, 91, 96);
+            s.NoteOn(0, 69, 92); s.NoteOn(0, 73, 92); s.NoteOn(0, 76, 95); s.NoteOn(0, 81, 100);
+            s.NoteOn(1, 76, 76);
+        }));
+        SaveSfx(sfxDir, "sfx_unit_die.wav", Mix(
+            LowBoom(0.45f, 125f, 42f, 0.75f),
+            BandNoise(0.28f, 0.55f, 650f, 1.4f, rng, decay: 11f)));
+
+        // Economy & Buildings
+        SaveSfx(sfxDir, "sfx_chop_wood.wav", Mix(
+            WoodThwack(0.18f, 165f, rng),
+            BandNoise(0.10f, 0.58f, 920f, 1.8f, rng, decay: 26f)));
+        SaveSfx(sfxDir, "sfx_mine_ore.wav", Mix(
+            MetallicClang(0.28f, 1620f, 0.85f, rng),
+            WoodThwack(0.15f, 240f, rng)));
+        SaveSfx(sfxDir, "sfx_deposit.wav", RenderOneShot(sf, 0.50f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 14, 0); s.NoteOn(0, 81, 86);
+            s.ProcessMidiMessage(1, 0xC0, 46, 0); s.NoteOn(1, 74, 92);
+        }));
+        SaveSfx(sfxDir, "sfx_build_place.wav", Mix(
+            WoodThwack(0.22f, 130f, rng),
+            LowBoom(0.22f, 98f, 52f, 0.65f)));
+        SaveSfx(sfxDir, "sfx_build_hammer.wav", Mix(
+            WoodThwack(0.16f, 220f, rng),
+            MetallicClang(0.18f, 1240f, 0.55f, rng)));
+        SaveSfx(sfxDir, "sfx_build_complete.wav", RenderOneShot(sf, 1.15f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 60, 0); s.ProcessMidiMessage(0, 0xB0, 91, 84);
+            s.ProcessMidiMessage(1, 0xC0, 46, 0); s.ProcessMidiMessage(1, 0xB0, 91, 88);
+            s.NoteOn(0, 62, 102); s.NoteOn(0, 69, 104);
+            s.NoteOn(1, 74, 95); s.NoteOn(1, 78, 95); s.NoteOn(1, 81, 102);
+        }));
+        SaveSfx(sfxDir, "sfx_building_destroy.wav", Mix(
+            LowBoom(0.95f, 110f, 28f, 0.95f),
+            BandNoise(0.85f, 0.80f, 420f, 0.8f, rng, decay: 4.0f)));
+
+        // UI, Orders, Officers, Heroes & Match
+        SaveSfx(sfxDir, "sfx_select_unit.wav", RenderOneShot(sf, 0.25f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 45, 0); s.NoteOn(0, 69, 92);
+        }));
+        SaveSfx(sfxDir, "sfx_select_building.wav", RenderOneShot(sf, 0.30f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 46, 0); s.NoteOn(0, 62, 88); s.NoteOn(0, 69, 76);
+        }));
+        SaveSfx(sfxDir, "sfx_order_move.wav", RenderOneShot(sf, 0.65f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 60, 0); s.ProcessMidiMessage(0, 0xB0, 91, 82);
+            s.NoteOn(0, 57, 102); s.NoteOn(0, 62, 108);
+        }));
+        SaveSfx(sfxDir, "sfx_order_attack.wav", Mix(
+            RenderOneShot(sf, 0.80f, s =>
+            {
+                s.ProcessMidiMessage(0, 0xC0, 61, 0); s.ProcessMidiMessage(0, 0xB0, 91, 82);
+                s.NoteOn(0, 50, 112); s.NoteOn(0, 57, 112); s.NoteOn(0, 62, 118);
+            }),
+            MetallicClang(0.28f, 1180f, 0.50f, rng)));
+        SaveSfx(sfxDir, "sfx_commander_directive.wav", RenderOneShot(sf, 1.05f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 60, 0); s.ProcessMidiMessage(0, 0xB0, 91, 90);
+            s.ProcessMidiMessage(1, 0xC0, 47, 0); s.NoteOn(1, 38, 106);
+            s.NoteOn(0, 50, 110); s.NoteOn(0, 57, 108); s.NoteOn(0, 62, 114); s.NoteOn(0, 65, 106);
+        }));
+        SaveSfx(sfxDir, "sfx_train_complete.wav", RenderOneShot(sf, 0.80f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 60, 0); s.ProcessMidiMessage(0, 0xB0, 91, 80);
+            s.NoteOn(0, 62, 98); s.NoteOn(0, 69, 106);
+        }));
+        SaveSfx(sfxDir, "sfx_promote.wav", RenderOneShot(sf, 1.15f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 56, 0); s.ProcessMidiMessage(0, 0xB0, 91, 88);
+            s.ProcessMidiMessage(1, 0xC0, 48, 0); s.NoteOn(1, 62, 86); s.NoteOn(1, 69, 86);
+            s.NoteOn(0, 62, 104); s.NoteOn(0, 69, 108); s.NoteOn(0, 74, 116);
+        }));
+        SaveSfx(sfxDir, "sfx_upgrade_complete.wav", Mix(
+            MetallicClang(0.45f, 1480f, 0.72f, rng),
+            RenderOneShot(sf, 0.90f, s =>
+            {
+                s.ProcessMidiMessage(0, 0xC0, 60, 0); s.NoteOn(0, 62, 98); s.NoteOn(0, 66, 98); s.NoteOn(0, 69, 104);
+            })));
+        SaveSfx(sfxDir, "sfx_hero_ascend.wav", RenderOneShot(sf, 1.65f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 61, 0); s.ProcessMidiMessage(0, 0xB0, 91, 96);
+            s.ProcessMidiMessage(1, 0xC0, 52, 0); s.ProcessMidiMessage(1, 0xB0, 91, 100);
+            s.ProcessMidiMessage(2, 0xC0, 14, 0); s.NoteOn(2, 74, 96);
+            s.NoteOn(0, 50, 112); s.NoteOn(0, 57, 110); s.NoteOn(0, 62, 116); s.NoteOn(0, 69, 114);
+            s.NoteOn(1, 62, 98); s.NoteOn(1, 69, 96); s.NoteOn(1, 74, 102);
+        }));
+        SaveSfx(sfxDir, "sfx_hero_levelup.wav", RenderOneShot(sf, 1.35f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 46, 0); s.ProcessMidiMessage(0, 0xB0, 91, 94);
+            s.ProcessMidiMessage(1, 0xC0, 60, 0);
+            s.NoteOn(0, 62, 96); s.NoteOn(0, 66, 96); s.NoteOn(0, 69, 100); s.NoteOn(0, 74, 108); s.NoteOn(0, 78, 108);
+            s.NoteOn(1, 62, 100); s.NoteOn(1, 74, 108);
+        }));
+        SaveSfx(sfxDir, "sfx_hero_skill.wav", Mix(
+            RenderOneShot(sf, 0.70f, s =>
+            {
+                s.ProcessMidiMessage(0, 0xC0, 61, 0); s.NoteOn(0, 69, 106); s.NoteOn(0, 74, 110);
+            }),
+            ChirpSweep(0.30f, 340f, 920f, 0.45f)));
+        SaveSfx(sfxDir, "sfx_hero_ult.wav", Mix(
+            LowBoom(0.85f, 130f, 34f, 0.90f),
+            RenderOneShot(sf, 1.50f, s =>
+            {
+                s.ProcessMidiMessage(0, 0xC0, 61, 0); s.ProcessMidiMessage(0, 0xB0, 91, 102);
+                s.ProcessMidiMessage(1, 0xC0, 52, 0); s.ProcessMidiMessage(1, 0xB0, 91, 104);
+                s.NoteOn(0, 50, 116); s.NoteOn(0, 62, 118); s.NoteOn(0, 69, 116);
+                s.NoteOn(1, 74, 104); s.NoteOn(1, 81, 100);
+            })));
+        SaveSfx(sfxDir, "sfx_relic_pickup.wav", RenderOneShot(sf, 1.20f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 8, 0); s.ProcessMidiMessage(0, 0xB0, 91, 98);
+            s.ProcessMidiMessage(1, 0xC0, 46, 0);
+            s.NoteOn(0, 74, 100); s.NoteOn(0, 78, 102); s.NoteOn(0, 81, 106); s.NoteOn(0, 86, 112);
+            s.NoteOn(1, 62, 92); s.NoteOn(1, 69, 96);
+        }));
+        SaveSfx(sfxDir, "sfx_alert.wav", RenderOneShot(sf, 0.95f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 60, 0); s.ProcessMidiMessage(0, 0xB0, 91, 86);
+            s.NoteOn(0, 57, 116); s.NoteOn(0, 58, 114);
+        }));
+        SaveSfx(sfxDir, "sfx_victory.wav", RenderOneShot(sf, 2.40f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 61, 0); s.ProcessMidiMessage(0, 0xB0, 91, 96);
+            s.ProcessMidiMessage(1, 0xC0, 52, 0); s.ProcessMidiMessage(1, 0xB0, 91, 100);
+            s.ProcessMidiMessage(2, 0xC0, 47, 0); s.NoteOn(2, 38, 112);
+            s.NoteOn(0, 50, 112); s.NoteOn(0, 57, 110); s.NoteOn(0, 62, 118); s.NoteOn(0, 66, 114); s.NoteOn(0, 69, 118);
+            s.NoteOn(1, 62, 100); s.NoteOn(1, 66, 98); s.NoteOn(1, 69, 102); s.NoteOn(1, 74, 108);
+        }));
+        SaveSfx(sfxDir, "sfx_defeat.wav", RenderOneShot(sf, 2.40f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 60, 0); s.ProcessMidiMessage(0, 0xB0, 91, 98);
+            s.ProcessMidiMessage(1, 0xC0, 42, 0); s.ProcessMidiMessage(1, 0xB0, 91, 96);
+            s.NoteOn(0, 50, 104); s.NoteOn(0, 53, 98); s.NoteOn(0, 57, 94);
+            s.NoteOn(1, 38, 104); s.NoteOn(1, 45, 96);
+        }));
+    }
+
+    private static float[] RenderOneShot(SoundFont sf, float seconds, Action<Synthesizer> trigger)
+    {
+        int n = Math.Max(64, (int)(seconds * SfxRate));
+        var settings = new SynthesizerSettings(SfxRate) { EnableReverbAndChorus = true, MaximumPolyphony = 32 };
+        var synth = new Synthesizer(sf, settings);
+        trigger(synth);
+        float[] l = new float[n];
+        float[] r = new float[n];
+        synth.Render(l, r);
+        for (int i = 0; i < n; i++) l[i] = (l[i] + r[i]) * 0.5f;
+        return l;
+    }
+
+    private static float[] Mix(float[] a, float[] b)
+    {
+        int n = Math.Max(a.Length, b.Length);
+        float[] outBuf = new float[n];
+        for (int i = 0; i < n; i++)
+            outBuf[i] = (i < a.Length ? a[i] : 0f) + (i < b.Length ? b[i] : 0f);
+        return outBuf;
+    }
+
+    private static float[] LowBoom(float sec, float f0, float f1, float amp)
+    {
+        int n = (int)(sec * SfxRate);
+        float[] b = new float[n];
+        double ph = 0;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)n;
+            float f = f0 + (f1 - f0) * MathF.Pow(t, 0.45f);
+            ph += 2.0 * Math.PI * f / SfxRate;
+            float env = MathF.Min(1f, i / 120f) * MathF.Exp(-t * 5.2f);
+            b[i] = MathF.Sin((float)ph) * env * amp;
+        }
+        return b;
+    }
+
+    private static float[] ChirpSweep(float sec, float f0, float f1, float amp)
+    {
+        int n = (int)(sec * SfxRate);
+        float[] b = new float[n];
+        double ph = 0;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)n;
+            float f = f0 + (f1 - f0) * t * t;
+            ph += 2.0 * Math.PI * f / SfxRate;
+            b[i] = MathF.Sin((float)ph) * MathF.Sin(t * MathF.PI) * amp;
+        }
+        return b;
+    }
+
+    private static float[] WoodThwack(float sec, float baseFreq, Random rng)
+    {
+        int n = (int)(sec * SfxRate);
+        float[] b = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SfxRate;
+            float env = MathF.Exp(-t * 30f);
+            float body = MathF.Sin(2f * MathF.PI * (baseFreq + 90f * MathF.Exp(-t * 55f)) * t);
+            float snap = (float)(rng.NextDouble() * 2 - 1) * MathF.Exp(-t * 80f) * 0.45f;
+            b[i] = (body * 0.85f + snap) * env;
+        }
+        return b;
+    }
+
+    private static float[] MetallicClang(float sec, float freq, float amp, Random rng)
+    {
+        int n = (int)(sec * SfxRate);
+        float[] b = new float[n];
+        float[] ratios = { 1.0f, 1.59f, 2.14f, 2.76f, 3.88f };
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SfxRate;
+            float env = MathF.Min(1f, i / 20f) * MathF.Exp(-t * 14f);
+            float sum = 0f;
+            for (int k = 0; k < ratios.Length; k++)
+                sum += MathF.Sin(2f * MathF.PI * freq * ratios[k] * t) * MathF.Exp(-t * (6f + k * 6f)) / (k + 1f);
+            float transient = (float)(rng.NextDouble() * 2 - 1) * MathF.Exp(-t * 95f) * 0.55f;
+            b[i] = (sum * 0.72f + transient) * env * amp;
+        }
+        return b;
+    }
+
+    private static float[] BandNoise(float sec, float amp, float cutHz, float q, Random rng, float decay)
+    {
+        int n = (int)(sec * SfxRate);
+        float[] b = new float[n];
+        float f = Math.Clamp(2f * MathF.Sin(MathF.PI * cutHz / SfxRate), 0.05f, 0.8f);
+        float damp = Math.Clamp(1f / q, 0.2f, 1.5f);
+        float low = 0f, band = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)SfxRate;
+            float x = (float)(rng.NextDouble() * 2 - 1);
+            low += f * band;
+            float high = x - low - damp * band;
+            band += f * high;
+            b[i] = Math.Clamp(band, -2f, 2f) * MathF.Exp(-t * decay) * amp;
+        }
+        return b;
+    }
+
+    private static float[] PluckString(float sec, float freq, float amp, float damp, Random rng)
+    {
+        int n = (int)(sec * SfxRate);
+        int delayLen = Math.Max(4, (int)(SfxRate / freq));
+        float[] dl = new float[delayLen];
+        for (int i = 0; i < delayLen; i++) dl[i] = (float)(rng.NextDouble() * 2 - 1);
+        float[] b = new float[n];
+        int p = 0;
+        for (int i = 0; i < n; i++)
+        {
+            int next = (p + 1) % delayLen;
+            float v = 0.5f * (dl[p] + dl[next]) * damp;
+            dl[p] = v;
+            p = next;
+            b[i] = v * amp * MathF.Exp(-(i / (float)n) * 3.0f);
+        }
+        return b;
+    }
+
+    private static void SaveSfx(string dir, string file, float[] mono)
+    {
+        NormalizeMono(mono, 0.90f);
+        WriteWavMono16(Path.Combine(dir, file), mono, SfxRate);
+    }
+
+    private static void NormalizeMono(float[] x, float targetPeak)
+    {
+        float peak = 1e-6f;
+        for (int i = 0; i < x.Length; i++) peak = Math.Max(peak, MathF.Abs(x[i]));
+        float g = targetPeak / peak;
+        for (int i = 0; i < x.Length; i++) x[i] = MathF.Tanh(x[i] * g * 1.15f) * targetPeak;
+    }
+
+    private static void NormalizeStereo(float[] l, float[] r, float targetPeak)
+    {
+        float peak = 1e-6f;
+        for (int i = 0; i < l.Length; i++)
+            peak = Math.Max(peak, Math.Max(MathF.Abs(l[i]), MathF.Abs(r[i])));
+        float g = targetPeak / peak;
+        for (int i = 0; i < l.Length; i++)
+        {
+            l[i] = MathF.Tanh(l[i] * g * 1.05f) * targetPeak;
+            r[i] = MathF.Tanh(r[i] * g * 1.05f) * targetPeak;
+        }
+    }
+
+    private static void WriteWavMono16(string path, float[] samples, int rate)
+    {
+        using var fs = new FileStream(path, FileMode.Create);
+        using var bw = new BinaryWriter(fs);
+        int dataBytes = samples.Length * 2;
+        bw.Write("RIFF"u8); bw.Write(36 + dataBytes); bw.Write("WAVE"u8);
+        bw.Write("fmt "u8); bw.Write(16); bw.Write((short)1); bw.Write((short)1);
+        bw.Write(rate); bw.Write(rate * 2); bw.Write((short)2); bw.Write((short)16);
+        bw.Write("data"u8); bw.Write(dataBytes);
+        for (int i = 0; i < samples.Length; i++)
+            bw.Write((short)Math.Clamp((int)(samples[i] * 32767f), -32767, 32767));
+    }
+
+    private static void WriteWavStereo16(string path, float[] l, float[] r, int rate)
+    {
+        using var fs = new FileStream(path, FileMode.Create);
+        using var bw = new BinaryWriter(fs);
+        int dataBytes = l.Length * 4;
+        bw.Write("RIFF"u8); bw.Write(36 + dataBytes); bw.Write("WAVE"u8);
+        bw.Write("fmt "u8); bw.Write(16); bw.Write((short)1); bw.Write((short)2);
+        bw.Write(rate); bw.Write(rate * 4); bw.Write((short)4); bw.Write((short)16);
+        bw.Write("data"u8); bw.Write(dataBytes);
+        for (int i = 0; i < l.Length; i++)
+        {
+            bw.Write((short)Math.Clamp((int)(l[i] * 32767f), -32767, 32767));
+            bw.Write((short)Math.Clamp((int)(r[i] * 32767f), -32767, 32767));
+        }
+    }
+}

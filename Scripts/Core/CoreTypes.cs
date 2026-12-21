@@ -141,7 +141,10 @@ namespace ForsakenLords.Core
         BuildingComplete = 4, SquadOrder = 5, UnderAttack = 6,
         UnitDied = 7, MatchEnded = 8, UnitTrained = 9, Promoted = 10,
         HeroAscended = 11, HeroLevelUp = 12, HeroAbilityCast = 13,
-        RelicCollected = 14, CommanderOrder = 15, UpgradeComplete = 16
+        RelicCollected = 14, CommanderOrder = 15, UpgradeComplete = 16,
+        AttackMelee = 17, AttackRanged = 18, AttackMagic = 19,
+        GatherChop = 20, GatherMine = 21, BuildHammer = 22,
+        BuildingDestroyed = 23, TowerFired = 24, OrderIssued = 25
     }
 
     public readonly struct SimEvent

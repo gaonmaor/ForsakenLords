@@ -33,9 +33,16 @@ namespace ForsakenLords.Input
 
         private Vector2 _inertia;
         private Vector2 _targetZoom = new(0.95f, 0.95f);
+        private float _shakeIntensity;
+        private readonly Random _shakeRng = new(42);
 
         private const float TapThresholdPx = 15f;
         private const float KeyPanSpeed = 680f;
+
+        public void AddShake(float intensity)
+        {
+            _shakeIntensity = Math.Clamp(Math.Max(_shakeIntensity, intensity), 0f, 12f);
+        }
 
         public override void _Ready()
         {
@@ -80,6 +87,20 @@ namespace ForsakenLords.Input
             else if (_activeTouches.Count == 0)
             {
                 _inertia = Vector2.Zero;
+            }
+
+            // Camera micro-shake with smooth exponential decay
+            if (_shakeIntensity > 0.1f)
+            {
+                float ox = ((float)_shakeRng.NextDouble() * 2f - 1f) * _shakeIntensity;
+                float oy = ((float)_shakeRng.NextDouble() * 2f - 1f) * _shakeIntensity;
+                Offset = new Vector2(ox, oy);
+                _shakeIntensity *= MathF.Exp(-9.5f * dt);
+            }
+            else if (Offset != Vector2.Zero)
+            {
+                Offset = Vector2.Zero;
+                _shakeIntensity = 0f;
             }
 
             Position = ClampToBounds(Position);

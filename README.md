@@ -1,12 +1,27 @@
-# Forsaken Lords `v0.2.0` — *Touch-First Autonomous Fantasy RTS*
+# Forsaken Lords `v0.3.0` — *Touch-First Autonomous Fantasy RTS*
 
 By **Wonky Wolf Games** — built in **Godot 4.7.2 (.NET 8 / C#)** for **Tablets, Phones (Landscape), PC (Win64), and Web (WebAssembly HTML5)**.
 
-A dark-fantasy RTS inspired by **Warcraft III** and **Battle Realms**, engineered from the ground up for touch screens: command by **intent, duties, officers, heroes, and squad zones** rather than 200 APM box-selection.
+A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engineered from the ground up for touch screens: command by **intent, duties, officers, heroes, and squad zones** rather than 200 APM box-selection.
 
 ---
 
-## What's New in `v0.2.0` — *Lords of Command & Relics*
+## What's New in `v0.3.0` — *Living Armies & Symphony of Iron*
+
+- **Warcraft II/III-Grade Orchestral Soundtrack & 32 Mastered SFX:** Built offline via [`Tools/AudioForge`](Tools/AudioForge) using **MeltySynth** + **GeneralUser GS v1.471.sf2** orchestral SoundFont2 + **FFmpeg** mastering (`loudnorm`, concert-hall warmth, Vorbis encoding).
+  - **4 Seamless Orchestral Themes (`Assets/Audio/Music/*.ogg`, 3.69 MB total):** *Crown of the Forsaken* (Title), *Hearth and Timber* (Peacetime Day), *Shadows Over the Fords* (Night), and *March of the Iron Lords* (Battle) with dual-deck **2.0s crossfade** on Desktop, Android, and WebAssembly.
+  - **32 Mastered Orchestral + Physical-Modeling Foley SFX (`Assets/Audio/Sfx/*.wav`, 1.05 MB total):** sword clangs, bow twangs, arcane/frost casts, tower bolts, chops, ore strikes, hammers, warhorns, commander directives, promotions, Hero ascensions/ultimates, Relic pickups, victory/defeat fanfares, and UI feedback with throttling & pitch variation.
+- **45 Hand-Painted Nano Banana Sprites & All-Direction / All-Action Animations:**
+  - Added **13 back-3/4 sprites** (walking North/away) and **7 dynamic action/attack/cast pose sprites** on top of the 25 base sprites.
+  - Upgraded `fantasy_sprite.gdshader` (GLES3 & WebGL2 safe) with 8-octant 3D perspective yaw banking (`u_bank`), articulated leg-stride walk cycles (`u_walk_phase`), upper-body attack/chop/cast twists (`u_action_swing`), glowing construction scanlines, and ember/ash death dissolves (`u_dissolve`).
+  - Full action choreography: 2-phase windup→strike lunges, directional slash arcs, bow glints, cast rune sigils, corpse knockback/fall/dissolve deaths, retreat leans, and directional dust/splinters.
+- **Living Building Animations & Illustrated Menus:**
+  - Every building animates uniquely (Keep pennants/torches/smoke/training halo, Hovel chimney smoke & warm windows, Lumber Mill spinning saw & sawdust, Barracks war-sparks, Archery Range practice arrows, Arcane Sanctum counter-rotating rune rings, Watchtower brazier/recoil/night sweep, Blacksmith bellows/sparks, Altar sacred flame/ascension light pillars), plus damaged smoke/flames, construction scaffolding, and rubble collapse.
+  - **Illustrated 4×2 Build Menu** with animated sprite cards, live affordability tinting, and glowing hand-painted sprite placement ghosts (+ Watchtower range preview).
+  - Unit portraits on **TRAIN** buttons, **Hero Strip**, and an animated `58×58` portrait frame in the **Context Selection Dock**.
+- **RTS Juice:** Granular `SimEventKind`s, tap-to-command ground pings, camera micro-shake on Ultimates/destruction, floating combat damage numbers, and pulsing red minimap battle pings.
+
+## Earlier Features (`v0.2.0`)
 
 - **25 Hand-Painted Nano Banana Sprites:** Full Warcraft III-inspired raster sprite cast mounted via `YSortEnabled` `Sprite2D` + `fantasy_sprite.gdshader` (13 units/officers/heroes, 9 buildings, 3 environment/relic props) with feathered shadows, volumetric glows, and crisp alpha cutouts.
 - **Tier 2 Cross-Training (Battle Realms):** Cross-train evolved soldiers across secondary buildings to unlock **Warden**, **Templar**, **Spellbow**, and **Siege Champion**.
@@ -30,13 +45,13 @@ A dark-fantasy RTS inspired by **Warcraft III** and **Battle Realms**, engineere
 ## Quick Start & Multi-Platform Builds
 
 - **Play on Windows (Dev):** Run [`run.bat`](run.bat) (or `run.bat editor` to open in Godot 4.7.2).
-- **Run Pure C# Core Tests (14 tests incl. 180s soak):**
+- **Run Pure C# Core Tests (15 tests incl. 180s soak):**
   ```powershell
   & "$env:LOCALAPPDATA\dotnet-sdk-build\dotnet.exe" run --project Tests/ForsakenLords.Tests.csproj
   ```
-- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.2.0_Win64.zip`.
-- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.2.0.apk`.
-- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.2.0_Web_HTML5.zip`.
+- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.3.0_Win64.zip`.
+- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.3.0.apk`.
+- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.3.0_Web_HTML5.zip`.
 - **Build All Platforms (+ Google Drive Upload):** Run [`build_all_releases.bat`](build_all_releases.bat) (pass `--release` to sync all artifacts to `Games/ForsakenLords` on Google Drive).
 - **Push to GitHub:** Run [`push_to_github.bat`](push_to_github.bat) → `https://github.com/gaonmaor/ForsakenLords`.
 - **See Full Roadmap:** [`DESIGN_PLAN.md`](DESIGN_PLAN.md)

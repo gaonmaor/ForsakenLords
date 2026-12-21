@@ -23,6 +23,8 @@ namespace ForsakenLords.Core
         public float HitFlashTimer { get; set; }
         public float HealFlashTimer { get; set; }
         public float AttackAnimTimer { get; set; }
+        public float CastAnimTimer { get; set; }
+        public int AttackSwingParity { get; set; }
         public float SlowTimer { get; set; }
         public float BuffTimer { get; set; }
         public float AnimPhase { get; set; }
@@ -124,6 +126,8 @@ namespace ForsakenLords.Core
         public float BuildProgress { get; set; }
         public float HitFlashTimer { get; set; }
         public float AttackCooldownTimer { get; set; }
+        public float FireAnimTimer { get; set; }
+        public float WorkPulseTimer { get; set; }
 
         // Keep queued Peasant training + optional Auto-Train toggle
         public List<UnitType> TrainQueue { get; } = new();

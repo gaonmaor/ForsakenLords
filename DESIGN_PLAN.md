@@ -35,7 +35,14 @@
 - **Adaptive Medieval Music** (procedural D Dorian Title & Battlefield scores + Web Audio bridge + independent `MUSIC`/`SFX` toggles) and **Persistent `PlayerProfile`** (atomic `.tmp`+`.bak` / Web `localStorage`).
 - **14 Pure C# Core Tests** including a 180s full-feature soak test.
 
-### Milestone 3 — Full Skirmish AI & Deeper Polish (Planned)
+### Milestone 3 — Living Armies & Symphony of Iron (`v0.3.0` — Done)
+- **Warcraft II/III-Grade Orchestral Audio** produced with **MeltySynth** + **GeneralUser GS v1.471.sf2** + **FFmpeg** (`Tools/AudioForge/`): 4 seamless 44.1 kHz stereo Vorbis themes (Title, Peacetime Day, Night, Battle) with 2.0s dual-deck crossfading + 32 mastered Foley+Orchestral WAV SFX across Desktop, Android, and WebAssembly.
+- **45 Hand-Painted Nano Banana Sprites** (+13 back-3/4 views +7 action/attack/cast pose sprites) with 8-direction `u_bank` perspective yaw, articulated `u_walk_phase` stride, `u_action_swing` torso/weapon swings, directional FX, and `u_dissolve` corpse deaths.
+- **Living Building Animations** for all 9 structures, construction scaffolding & golden scanline, damaged smoke/flames, rubble destruction, and animated sprite placement ghosts.
+- **Illustrated HUD Menus:** 4×2 sprite-card Build Menu, unit portrait Train buttons, Hero Strip portraits, animated Context Dock portrait, live affordability tinting, command ground pings, camera micro-shake, combat damage numbers, and minimap battle pings.
+- **15 Pure C# Core Tests** including granular combat/gather/build/tower/destruction event assertions and 180s soak test.
+
+### Milestone 4 — Full Skirmish AI & Deeper Polish (Planned)
 - Full AI Lord opponent obeying the same economy/command/hero rules.
 - Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
 - Ambient battle soundscapes and richer terrain biome variations.

@@ -4,13 +4,15 @@ using Godot;
 namespace ForsakenLords.Rendering
 {
     /// <summary>
-    /// Zero-GC registry of Forsaken Lords' hand-painted fantasy sprites paired with fantasy_sprite.gdshader.
-    /// Automatically falls back gracefully when an optional Tier 2/Hero sprite isn't yet dropped in.
+    /// Zero-GC registry of Forsaken Lords' hand-painted fantasy sprites (front, back-3/4,
+    /// attack/cast/action poses, buildings, and props) paired with fantasy_sprite.gdshader.
+    /// Gracefully falls back to front sprites when an optional pose variant isn't present.
     /// </summary>
     public static class SpriteVault
     {
         private static bool _loaded;
 
+        // Front / base unit sprites
         public static Texture2D? UnitPeasant { get; private set; }
         public static Texture2D? UnitFootman { get; private set; }
         public static Texture2D? UnitArcher { get; private set; }
@@ -26,6 +28,32 @@ namespace ForsakenLords.Rendering
         public static Texture2D? HeroShadowstalker { get; private set; }
         public static Texture2D? HeroArchmage { get; private set; }
 
+        // Back-3/4 directional sprites (walking North / away from camera)
+        public static Texture2D? UnitPeasantBack { get; private set; }
+        public static Texture2D? UnitFootmanBack { get; private set; }
+        public static Texture2D? UnitArcherBack { get; private set; }
+        public static Texture2D? UnitAcolyteBack { get; private set; }
+        public static Texture2D? UnitWardenBack { get; private set; }
+        public static Texture2D? UnitTemplarBack { get; private set; }
+        public static Texture2D? UnitSpellbowBack { get; private set; }
+        public static Texture2D? UnitChampionBack { get; private set; }
+        public static Texture2D? UnitLieutenantBack { get; private set; }
+        public static Texture2D? UnitCommanderBack { get; private set; }
+
+        public static Texture2D? HeroWarlordBack { get; private set; }
+        public static Texture2D? HeroShadowstalkerBack { get; private set; }
+        public static Texture2D? HeroArchmageBack { get; private set; }
+
+        // Action / Attack / Cast pose sprites
+        public static Texture2D? UnitPeasantAction { get; private set; }
+        public static Texture2D? UnitFootmanAttack { get; private set; }
+        public static Texture2D? UnitArcherAttack { get; private set; }
+        public static Texture2D? UnitAcolyteCast { get; private set; }
+        public static Texture2D? HeroWarlordAttack { get; private set; }
+        public static Texture2D? HeroShadowstalkerAttack { get; private set; }
+        public static Texture2D? HeroArchmageCast { get; private set; }
+
+        // Buildings
         public static Texture2D? BldKeep { get; private set; }
         public static Texture2D? BldHovel { get; private set; }
         public static Texture2D? BldLumberMill { get; private set; }
@@ -36,6 +64,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? BldBlacksmith { get; private set; }
         public static Texture2D? BldAltar { get; private set; }
 
+        // Props
         public static Texture2D? PropPineCluster { get; private set; }
         public static Texture2D? PropOreVein { get; private set; }
         public static Texture2D? PropRelicChest { get; private set; }
@@ -62,6 +91,29 @@ namespace ForsakenLords.Rendering
             HeroShadowstalker = LoadTex("res://Assets/Sprites/units/hero_shadowstalker.png");
             HeroArchmage = LoadTex("res://Assets/Sprites/units/hero_archmage.png");
 
+            UnitPeasantBack = LoadTex("res://Assets/Sprites/units/unit_peasant_back.png");
+            UnitFootmanBack = LoadTex("res://Assets/Sprites/units/unit_footman_back.png");
+            UnitArcherBack = LoadTex("res://Assets/Sprites/units/unit_archer_back.png");
+            UnitAcolyteBack = LoadTex("res://Assets/Sprites/units/unit_acolyte_back.png");
+            UnitWardenBack = LoadTex("res://Assets/Sprites/units/unit_warden_back.png");
+            UnitTemplarBack = LoadTex("res://Assets/Sprites/units/unit_templar_back.png");
+            UnitSpellbowBack = LoadTex("res://Assets/Sprites/units/unit_spellbow_back.png");
+            UnitChampionBack = LoadTex("res://Assets/Sprites/units/unit_champion_back.png");
+            UnitLieutenantBack = LoadTex("res://Assets/Sprites/units/unit_lieutenant_back.png");
+            UnitCommanderBack = LoadTex("res://Assets/Sprites/units/unit_commander_back.png");
+
+            HeroWarlordBack = LoadTex("res://Assets/Sprites/units/hero_warlord_back.png");
+            HeroShadowstalkerBack = LoadTex("res://Assets/Sprites/units/hero_shadowstalker_back.png");
+            HeroArchmageBack = LoadTex("res://Assets/Sprites/units/hero_archmage_back.png");
+
+            UnitPeasantAction = LoadTex("res://Assets/Sprites/units/unit_peasant_action.png");
+            UnitFootmanAttack = LoadTex("res://Assets/Sprites/units/unit_footman_attack.png");
+            UnitArcherAttack = LoadTex("res://Assets/Sprites/units/unit_archer_attack.png");
+            UnitAcolyteCast = LoadTex("res://Assets/Sprites/units/unit_acolyte_cast.png");
+            HeroWarlordAttack = LoadTex("res://Assets/Sprites/units/hero_warlord_attack.png");
+            HeroShadowstalkerAttack = LoadTex("res://Assets/Sprites/units/hero_shadowstalker_attack.png");
+            HeroArchmageCast = LoadTex("res://Assets/Sprites/units/hero_archmage_cast.png");
+
             BldKeep = LoadTex("res://Assets/Sprites/buildings/bld_keep.png");
             BldHovel = LoadTex("res://Assets/Sprites/buildings/bld_hovel.png");
             BldLumberMill = LoadTex("res://Assets/Sprites/buildings/bld_lumber_mill.png");
@@ -81,35 +133,101 @@ namespace ForsakenLords.Rendering
                 : null;
         }
 
-        public static Texture2D? ForUnit(UnitEntity u)
+        public static Texture2D? ForUnit(UnitEntity u) =>
+            ForUnitArchetype(u.Type, u.Rank, u.IsHero ? u.HeroLineage : HeroLineage.None);
+
+        public static Texture2D? ForUnitType(UnitType type) => type switch
+        {
+            UnitType.Peasant => UnitPeasant,
+            UnitType.Footman => UnitFootman,
+            UnitType.Archer => UnitArcher,
+            UnitType.Acolyte => UnitAcolyte,
+            UnitType.Warden => UnitWarden ?? UnitFootman,
+            UnitType.Templar => UnitTemplar ?? UnitLieutenant ?? UnitFootman,
+            UnitType.Spellbow => UnitSpellbow ?? UnitArcher,
+            UnitType.Champion => UnitChampion ?? UnitCommander ?? UnitFootman,
+            _ => UnitPeasant
+        };
+
+        public static Texture2D? ForHeroLineage(HeroLineage lineage) => lineage switch
+        {
+            HeroLineage.Warlord => HeroWarlord ?? UnitCommander ?? UnitLieutenant,
+            HeroLineage.Shadowstalker => HeroShadowstalker ?? UnitArcher,
+            HeroLineage.Archmage => HeroArchmage ?? UnitAcolyte,
+            _ => UnitCommander ?? UnitLieutenant
+        };
+
+        public static Texture2D? ForUnitDirectional(UnitEntity u, bool facingNorth, bool inActionPose)
         {
             EnsureLoaded();
-            if (u.IsHero)
+            if (inActionPose && !facingNorth)
             {
-                Texture2D? h = u.HeroLineage switch
+                Texture2D? act = u.IsHero
+                    ? u.HeroLineage switch
+                    {
+                        HeroLineage.Warlord => HeroWarlordAttack,
+                        HeroLineage.Shadowstalker => HeroShadowstalkerAttack,
+                        HeroLineage.Archmage => HeroArchmageCast,
+                        _ => null
+                    }
+                    : u.Type switch
+                    {
+                        UnitType.Peasant => UnitPeasantAction,
+                        UnitType.Footman => u.IsLieutenant ? null : UnitFootmanAttack,
+                        UnitType.Archer => u.IsLieutenant ? null : UnitArcherAttack,
+                        UnitType.Acolyte => u.IsLieutenant ? null : UnitAcolyteCast,
+                        _ => null
+                    };
+                if (act != null) return act;
+            }
+
+            if (facingNorth)
+            {
+                if (u.IsHero)
                 {
-                    HeroLineage.Warlord => HeroWarlord,
-                    HeroLineage.Shadowstalker => HeroShadowstalker,
-                    HeroLineage.Archmage => HeroArchmage,
-                    _ => UnitCommander ?? UnitLieutenant
+                    Texture2D? hb = u.HeroLineage switch
+                    {
+                        HeroLineage.Warlord => HeroWarlordBack,
+                        HeroLineage.Shadowstalker => HeroShadowstalkerBack,
+                        HeroLineage.Archmage => HeroArchmageBack,
+                        _ => UnitCommanderBack ?? UnitLieutenantBack
+                    };
+                    if (hb != null) return hb;
+                }
+                if (u.IsCommander && UnitCommanderBack != null) return UnitCommanderBack;
+                if (u.IsLieutenant && UnitLieutenantBack != null) return UnitLieutenantBack;
+                Texture2D? ub = u.Type switch
+                {
+                    UnitType.Peasant => UnitPeasantBack,
+                    UnitType.Footman => UnitFootmanBack,
+                    UnitType.Archer => UnitArcherBack,
+                    UnitType.Acolyte => UnitAcolyteBack,
+                    UnitType.Warden => UnitWardenBack ?? UnitFootmanBack,
+                    UnitType.Templar => UnitTemplarBack ?? UnitLieutenantBack ?? UnitFootmanBack,
+                    UnitType.Spellbow => UnitSpellbowBack ?? UnitArcherBack,
+                    UnitType.Champion => UnitChampionBack ?? UnitCommanderBack ?? UnitFootmanBack,
+                    _ => UnitPeasantBack
                 };
+                if (ub != null) return ub;
+            }
+
+            return ForUnit(u);
+        }
+
+        public static Texture2D? ForCorpse(UnitType type, OfficerRank rank, HeroLineage lineage) =>
+            ForUnitArchetype(type, rank, lineage);
+
+        private static Texture2D? ForUnitArchetype(UnitType type, OfficerRank rank, HeroLineage lineage)
+        {
+            EnsureLoaded();
+            if (lineage != HeroLineage.None)
+            {
+                Texture2D? h = ForHeroLineage(lineage);
                 if (h != null) return h;
             }
-            if (u.IsCommander && UnitCommander != null) return UnitCommander;
-            if (u.IsLieutenant && UnitLieutenant != null) return UnitLieutenant;
-
-            return u.Type switch
-            {
-                UnitType.Peasant => UnitPeasant,
-                UnitType.Footman => UnitFootman,
-                UnitType.Archer => UnitArcher,
-                UnitType.Acolyte => UnitAcolyte,
-                UnitType.Warden => UnitWarden ?? UnitFootman,
-                UnitType.Templar => UnitTemplar ?? UnitLieutenant ?? UnitFootman,
-                UnitType.Spellbow => UnitSpellbow ?? UnitArcher,
-                UnitType.Champion => UnitChampion ?? UnitCommander ?? UnitFootman,
-                _ => UnitPeasant
-            };
+            if (rank == OfficerRank.Commander && UnitCommander != null) return UnitCommander;
+            if (rank == OfficerRank.Lieutenant && UnitLieutenant != null) return UnitLieutenant;
+            return ForUnitType(type);
         }
 
         public static Texture2D? ForBuilding(BuildingType type)

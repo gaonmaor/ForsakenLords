@@ -194,13 +194,14 @@ namespace ForsakenLords
             _hud.OnToggleZones += () => _renderer.ShowAllZones = !_renderer.ShowAllZones;
             _hud.OnSelectPlaceBuilding += bt =>
             {
-                CancelPendingModes(); _placingBuilding = bt; _renderer.PlacingBuildingType = bt;
+                CancelPendingModes(); _placingBuilding = bt; _renderer.PlacingBuildingType = bt; _hud.SetActivePlacingBuilding(bt);
+                _audio.PlayUiClick();
                 if (bt.HasValue) { var s = GameCatalog.GetBuilding(bt.Value); _hud.SetModeBanner($"Tap map to place {s.Name} ({s.CostTimber}T/{s.CostOre}O)"); }
             };
-            _hud.OnQueuePeasant += () => { if (_world?.QueuePeasantAtAnyKeep(FactionId.Player) == true) _audio.PlayBuildClick(); };
-            _hud.OnToggleAutoTrain += () => { var k = _world?.GetKeep(FactionId.Player); if (k != null) _world!.ToggleAutoTrain(k.Id); };
-            _hud.OnEvolveByBuildingType += bt => { if (_world?.OrderEvolveByBuildingType(FactionId.Player, bt) == true) _audio.PlayOrderHorn(); };
-            _hud.OnCrossTrainUnit += ut => { if (_world?.OrderCrossTrain(FactionId.Player, ut) == true) _audio.PlayOrderHorn(); };
+            _hud.OnQueuePeasant += () => { if (_world?.QueuePeasantAtAnyKeep(FactionId.Player) == true) _audio.PlayUiClick(); };
+            _hud.OnToggleAutoTrain += () => { var k = _world?.GetKeep(FactionId.Player); if (k != null) { _world!.ToggleAutoTrain(k.Id); _audio.PlayUiClick(); } };
+            _hud.OnEvolveByBuildingType += bt => { if (_world?.OrderEvolveByBuildingType(FactionId.Player, bt) == true) _audio.PlayOrderMove(); };
+            _hud.OnCrossTrainUnit += ut => { if (_world?.OrderCrossTrain(FactionId.Player, ut) == true) _audio.PlayOrderMove(); };
             _hud.OnResearchWeapon += () => _world?.ResearchWeaponUpgrade(FactionId.Player);
             _hud.OnResearchArmor += () => _world?.ResearchArmorUpgrade(FactionId.Player);
             _hud.OnReviveHero += idx => _world?.ReviveFallenHero(FactionId.Player, idx);
@@ -246,7 +247,7 @@ namespace ForsakenLords
 
         public override void _Process(double delta)
         {
-            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying);
+            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f);
             if (!_inMatch || _world == null) return;
 
             _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
@@ -256,7 +257,18 @@ namespace ForsakenLords
                 int steps = 0;
                 while (_accum >= FixedDt && steps < 4) { _world.Step(FixedDt); _accum -= FixedDt; steps++; }
                 var events = _world.DrainEvents();
-                if (events.Count > 0) { _renderer.ConsumeSimEvents(events); _audio.ConsumeSimEvents(events); }
+                if (events.Count > 0)
+                {
+                    _renderer.ConsumeSimEvents(events);
+                    _audio.ConsumeSimEvents(events);
+                    for (int i = 0; i < events.Count; i++)
+                    {
+                        var ev = events[i];
+                        if (ev.Kind == SimEventKind.UnderAttack) _hud.AddMinimapPing(ev.Position);
+                        else if (ev.Kind == SimEventKind.BuildingDestroyed) _camera.AddShake(9f);
+                        else if (ev.Kind == SimEventKind.HeroAbilityCast && ev.Text.Contains("ULT")) _camera.AddShake(7f);
+                    }
+                }
             }
 
             _hud.Refresh(_world.SimSpeed, _renderer.ShowAllZones);
@@ -287,14 +299,23 @@ namespace ForsakenLords
                 BuildingSpec spec = GameCatalog.GetBuilding(bt);
                 Int2 tile = _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y));
                 Int2 origin = new(tile.X - spec.WidthTiles / 2, tile.Y - spec.HeightTiles / 2);
-                if (_world.PlaceBuilding(FactionId.Player, bt, origin, out _)) { _audio.PlayBuildClick(); CancelPendingModes(); }
+                if (_world.PlaceBuilding(FactionId.Player, bt, origin, out _))
+                {
+                    _audio.PlayBuildPlace();
+                    _renderer.SpawnCommandPing(worldPos, new Color(0.45f, 1f, 0.56f));
+                    CancelPendingModes();
+                }
                 else _renderer.SpawnFloatingText(worldPos, "Cannot place here", new Color(1f, 0.42f, 0.36f), 0.9f);
                 return;
             }
 
             if (_pendingOrderType.HasValue && _pendingOrderSquadId >= 0)
             {
-                _world.IssueSquadOrder(_pendingOrderSquadId, _pendingOrderType.Value, new Vec2(worldPos.X, worldPos.Y));
+                var ord = _pendingOrderType.Value;
+                _world.IssueSquadOrder(_pendingOrderSquadId, ord, new Vec2(worldPos.X, worldPos.Y));
+                bool atk = ord == SquadOrderType.AttackTarget || ord == SquadOrderType.HuntArea;
+                if (atk) _audio.PlayOrderAttack(); else _audio.PlayOrderMove();
+                _renderer.SpawnCommandPing(worldPos, atk ? new Color(1f, 0.36f, 0.30f) : new Color(0.36f, 0.88f, 1f));
                 CancelPendingModes();
                 return;
             }
@@ -310,6 +331,7 @@ namespace ForsakenLords
             }
             if (bestUnit != null)
             {
+                _audio.PlaySelectUnit();
                 if (bestUnit.IsLieutenant && bestUnit.SquadId >= 0) SelectSquad(bestUnit.SquadId);
                 else SelectUnit(bestUnit.Id);
                 return;
@@ -321,7 +343,7 @@ namespace ForsakenLords
                 if (!b.IsAlive) continue;
                 if (new Rect2(b.TileOrigin.X * WorldMap.TileSize, b.TileOrigin.Y * WorldMap.TileSize,
                     b.WidthTiles * WorldMap.TileSize, b.HeightTiles * WorldMap.TileSize).HasPoint(worldPos))
-                { SelectBuilding(b.Id); return; }
+                { _audio.PlaySelectBuilding(); SelectBuilding(b.Id); return; }
             }
             ClearSelection();
         }
@@ -330,8 +352,15 @@ namespace ForsakenLords
         {
             if (!_inMatch || _pauseMenuOpen || _world == null) return;
             if (_placingBuilding.HasValue || _pendingOrderType.HasValue) { CancelPendingModes(); return; }
-            if (_selectedSquadId >= 0) { _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.HuntArea, new Vec2(worldPos.X, worldPos.Y)); return; }
+            if (_selectedSquadId >= 0)
+            {
+                _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.HuntArea, new Vec2(worldPos.X, worldPos.Y));
+                _audio.PlayOrderAttack();
+                _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.72f, 0.25f));
+                return;
+            }
             _world.AssignWorkersToResourceTile(FactionId.Player, _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y)));
+            _renderer.SpawnCommandPing(worldPos, new Color(0.55f, 0.94f, 0.48f));
         }
 
         private void SelectUnit(int id) { _selectedUnitId = id; _selectedBuildingId = -1; _selectedSquadId = -1; SyncSelectionToViews(); }
@@ -350,7 +379,8 @@ namespace ForsakenLords
         private void CancelPendingModes()
         {
             _placingBuilding = null; _pendingOrderSquadId = -1; _pendingOrderType = null;
-            _renderer.PlacingBuildingType = null; _renderer.PendingZoneOrder = null; _hud.SetModeBanner(null);
+            _renderer.PlacingBuildingType = null; _renderer.PendingZoneOrder = null;
+            _hud.SetActivePlacingBuilding(null); _hud.SetModeBanner(null);
         }
     }
 }

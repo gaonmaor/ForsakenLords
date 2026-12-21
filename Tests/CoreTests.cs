@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.2.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.3.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -26,6 +26,7 @@ namespace ForsakenLords.Tests
             Run("Neutral camp clear -> Relic drop -> Hero pickup", TestRelicDropAndPickup);
             Run("Blacksmith weapon & armor upgrades", TestBlacksmithUpgrades);
             Run("Acolyte autonomous healing of damaged ally", TestAcolyteHealing);
+            Run("Granular combat/gather/build/tower/death events", TestGranularEvents);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -232,6 +233,49 @@ namespace ForsakenLords.Tests
             world.SpawnUnit(FactionId.Player, UnitType.Acolyte, keep.Center + new Vec2(120f, -200f));
             StepSeconds(world, 4.0f);
             Assert(wounded.Hp > beforeHp + 15f, "Acolyte should heal wounded ally.");
+        }
+
+        private static void TestGranularEvents()
+        {
+            var world = new SimulationWorld(808);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var tower = world.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            var enemy = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, tower.Center + new Vec2(90f, 0f));
+            var melee = world.SpawnUnit(FactionId.Player, UnitType.Footman, enemy.Position + new Vec2(-22f, 0f));
+            var archer = world.SpawnUnit(FactionId.Player, UnitType.Archer, enemy.Position + new Vec2(-110f, 10f));
+            var bldg = world.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(32, 8), true);
+            bldg.Hp = 4f;
+            var raider = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, bldg.Center + new Vec2(-36f, 0f));
+            raider.TargetBuildingId = bldg.Id;
+            var site = world.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 3), false);
+            var bWorker = world.Units.First(u => u.Faction == FactionId.Player && u.IsWorker);
+            bWorker.AssignedDuty = WorkerDuty.BuildAndRepair;
+            bWorker.Position = site.Center + new Vec2(-42f, 0f);
+            bWorker.TargetBuildingId = site.Id;
+            bWorker.State = UnitState.Building;
+
+            bool gotGather = false, gotMelee = false, gotRanged = false, gotTower = false, gotBuild = false, gotBldgDead = false;
+            for (int i = 0; i < 30 * 14; i++)
+            {
+                world.Step(1f / 30f);
+                var evs = world.DrainEvents();
+                foreach (var ev in evs)
+                {
+                    if (ev.Kind == SimEventKind.GatherChop || ev.Kind == SimEventKind.GatherMine) gotGather = true;
+                    if (ev.Kind == SimEventKind.AttackMelee) gotMelee = true;
+                    if (ev.Kind == SimEventKind.AttackRanged) gotRanged = true;
+                    if (ev.Kind == SimEventKind.TowerFired) gotTower = true;
+                    if (ev.Kind == SimEventKind.BuildHammer) gotBuild = true;
+                    if (ev.Kind == SimEventKind.BuildingDestroyed) gotBldgDead = true;
+                }
+            }
+            Assert(gotGather, "Expected GatherChop/GatherMine event.");
+            Assert(gotMelee, "Expected AttackMelee event.");
+            Assert(gotRanged, "Expected AttackRanged event.");
+            Assert(gotTower, "Expected TowerFired event.");
+            Assert(gotBuild, "Expected BuildHammer event.");
+            Assert(gotBldgDead, "Expected BuildingDestroyed event.");
+            Assert(melee != null && archer != null, "Sanity.");
         }
 
         private static void TestSkirmishSoak()
