@@ -1,0 +1,15 @@
+.godot/
+bin/
+obj/
+dist/
+*.user
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+bin-web/
+obj-web/
+ForsakenLords.web/AppBundle/
+ForsakenLords.web/bin/
+ForsakenLords.web/obj/
+*.csproj.old

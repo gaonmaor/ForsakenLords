@@ -1,0 +1,266 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace ForsakenLords.Input
+{
+    /// <summary>
+    /// Touch-first landscape RTS camera:
+    /// - 1-finger drag pans with gentle inertia; short tap emits OnWorldTap.
+    /// - 2-finger pinch zooms smoothly.
+    /// - PC support: WASD/Arrow keys, right/middle-drag pan, mouse wheel zoom, left-click tap, right-click quick order.
+    /// </summary>
+    public partial class CameraTouchController : Camera2D
+    {
+        public event Action<Vector2>? OnWorldTap;
+        public event Action<Vector2>? OnWorldRightClick;
+
+        public float MinZoom { get; set; } = 0.52f;
+        public float MaxZoom { get; set; } = 1.65f;
+        public Vector2 WorldBounds { get; set; } = new(3072f, 2112f);
+        public bool InputEnabled { get; set; } = true;
+
+        private readonly Dictionary<int, Vector2> _activeTouches = new();
+        private Vector2 _touchStartPos;
+        private int _primaryTouchId = -1;
+        private bool _touchIsDragging;
+        private float _prevPinchDist;
+
+        private bool _mousePanning;
+        private Vector2 _mouseDownPos;
+        private bool _mouseLeftDown;
+        private bool _mouseLeftDragged;
+
+        private Vector2 _inertia;
+        private Vector2 _targetZoom = new(0.95f, 0.95f);
+
+        private const float TapThresholdPx = 15f;
+        private const float KeyPanSpeed = 680f;
+
+        public override void _Ready()
+        {
+            Enabled = true;
+            Zoom = _targetZoom;
+            Position = new Vector2(560f, 1680f);
+        }
+
+        public void FocusWorldPosition(Vector2 worldPos)
+        {
+            _inertia = Vector2.Zero;
+            Position = ClampToBounds(worldPos);
+        }
+
+        public override void _Process(double delta)
+        {
+            float dt = (float)delta;
+
+            // Smooth zoom lerp
+            Zoom = Zoom.Lerp(_targetZoom, Math.Clamp(dt * 12f, 0f, 1f));
+
+            if (InputEnabled)
+            {
+                Vector2 keyDir = Vector2.Zero;
+                if (Godot.Input.IsKeyPressed(Key.W) || Godot.Input.IsKeyPressed(Key.Up)) keyDir.Y -= 1f;
+                if (Godot.Input.IsKeyPressed(Key.S) || Godot.Input.IsKeyPressed(Key.Down)) keyDir.Y += 1f;
+                if (Godot.Input.IsKeyPressed(Key.A) || Godot.Input.IsKeyPressed(Key.Left)) keyDir.X -= 1f;
+                if (Godot.Input.IsKeyPressed(Key.D) || Godot.Input.IsKeyPressed(Key.Right)) keyDir.X += 1f;
+                if (keyDir.LengthSquared() > 0.01f)
+                {
+                    Position += keyDir.Normalized() * (KeyPanSpeed / Math.Max(0.4f, Zoom.X)) * dt;
+                    _inertia = Vector2.Zero;
+                }
+            }
+
+            // Apply touch drag inertia when released
+            if (_activeTouches.Count == 0 && !_mousePanning && _inertia.LengthSquared() > 4f)
+            {
+                Position += _inertia * dt;
+                _inertia *= MathF.Exp(-8.5f * dt);
+            }
+            else if (_activeTouches.Count == 0)
+            {
+                _inertia = Vector2.Zero;
+            }
+
+            Position = ClampToBounds(Position);
+        }
+
+        public override void _UnhandledInput(InputEvent @event)
+        {
+            if (!InputEnabled) return;
+
+            if (@event is InputEventScreenTouch st)
+            {
+                HandleScreenTouch(st);
+                return;
+            }
+            if (@event is InputEventScreenDrag sd)
+            {
+                HandleScreenDrag(sd);
+                return;
+            }
+            if (@event is InputEventMouseButton mb)
+            {
+                HandleMouseButton(mb);
+                return;
+            }
+            if (@event is InputEventMouseMotion mm)
+            {
+                HandleMouseMotion(mm);
+            }
+        }
+
+        private void HandleScreenTouch(InputEventScreenTouch st)
+        {
+            if (st.Pressed)
+            {
+                _activeTouches[st.Index] = st.Position;
+                if (_activeTouches.Count == 1)
+                {
+                    _primaryTouchId = st.Index;
+                    _touchStartPos = st.Position;
+                    _touchIsDragging = false;
+                    _inertia = Vector2.Zero;
+                }
+                else if (_activeTouches.Count == 2)
+                {
+                    _touchIsDragging = true;
+                    _prevPinchDist = ComputePinchDistance();
+                }
+            }
+            else
+            {
+                bool wasTap = _activeTouches.Count == 1 && st.Index == _primaryTouchId && !_touchIsDragging;
+                _activeTouches.Remove(st.Index);
+
+                if (wasTap)
+                {
+                    Vector2 world = ScreenToWorld(st.Position);
+                    OnWorldTap?.Invoke(world);
+                }
+
+                if (_activeTouches.Count < 2)
+                    _prevPinchDist = 0f;
+                if (_activeTouches.Count == 0)
+                    _primaryTouchId = -1;
+            }
+        }
+
+        private void HandleScreenDrag(InputEventScreenDrag sd)
+        {
+            _activeTouches[sd.Index] = sd.Position;
+
+            if (_activeTouches.Count == 1 && sd.Index == _primaryTouchId)
+            {
+                if (!_touchIsDragging && sd.Position.DistanceTo(_touchStartPos) >= TapThresholdPx)
+                    _touchIsDragging = true;
+
+                if (_touchIsDragging)
+                {
+                    Vector2 worldDelta = -sd.Relative / Zoom;
+                    Position = ClampToBounds(Position + worldDelta);
+                    _inertia = worldDelta * 26f;
+                }
+            }
+            else if (_activeTouches.Count >= 2)
+            {
+                float dist = ComputePinchDistance();
+                if (_prevPinchDist > 10f && dist > 10f)
+                {
+                    float factor = dist / _prevPinchDist;
+                    float z = Math.Clamp(_targetZoom.X * factor, MinZoom, MaxZoom);
+                    _targetZoom = new Vector2(z, z);
+                }
+                _prevPinchDist = dist;
+            }
+        }
+
+        private void HandleMouseButton(InputEventMouseButton mb)
+        {
+            if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed)
+            {
+                float z = Math.Clamp(_targetZoom.X * 1.12f, MinZoom, MaxZoom);
+                _targetZoom = new Vector2(z, z);
+                return;
+            }
+            if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed)
+            {
+                float z = Math.Clamp(_targetZoom.X * 0.89f, MinZoom, MaxZoom);
+                _targetZoom = new Vector2(z, z);
+                return;
+            }
+            if (mb.ButtonIndex == MouseButton.Middle || mb.ButtonIndex == MouseButton.Right)
+            {
+                if (mb.Pressed)
+                {
+                    _mousePanning = true;
+                    _mouseDownPos = mb.Position;
+                }
+                else
+                {
+                    bool wasRightClick = mb.ButtonIndex == MouseButton.Right && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
+                    _mousePanning = false;
+                    if (wasRightClick)
+                        OnWorldRightClick?.Invoke(ScreenToWorld(mb.Position));
+                }
+                return;
+            }
+            if (mb.ButtonIndex == MouseButton.Left)
+            {
+                if (mb.Pressed)
+                {
+                    _mouseLeftDown = true;
+                    _mouseLeftDragged = false;
+                    _mouseDownPos = mb.Position;
+                }
+                else if (_mouseLeftDown)
+                {
+                    _mouseLeftDown = false;
+                    if (!_mouseLeftDragged)
+                        OnWorldTap?.Invoke(ScreenToWorld(mb.Position));
+                }
+            }
+        }
+
+        private void HandleMouseMotion(InputEventMouseMotion mm)
+        {
+            if (_mousePanning)
+            {
+                Position = ClampToBounds(Position - mm.Relative / Zoom);
+            }
+            else if (_mouseLeftDown)
+            {
+                if (!_mouseLeftDragged && mm.Position.DistanceTo(_mouseDownPos) >= TapThresholdPx)
+                    _mouseLeftDragged = true;
+                if (_mouseLeftDragged)
+                    Position = ClampToBounds(Position - mm.Relative / Zoom);
+            }
+        }
+
+        private float ComputePinchDistance()
+        {
+            using var e = _activeTouches.Values.GetEnumerator();
+            if (!e.MoveNext()) return 0f;
+            Vector2 a = e.Current;
+            if (!e.MoveNext()) return 0f;
+            Vector2 b = e.Current;
+            return a.DistanceTo(b);
+        }
+
+        public Vector2 ScreenToWorld(Vector2 screenPos)
+        {
+            return GetCanvasTransform().AffineInverse() * screenPos;
+        }
+
+        private Vector2 ClampToBounds(Vector2 pos)
+        {
+            Vector2 vp = GetViewportRect().Size / Zoom;
+            float halfW = Math.Min(vp.X * 0.5f, WorldBounds.X * 0.5f);
+            float halfH = Math.Min(vp.Y * 0.5f, WorldBounds.Y * 0.5f);
+            return new Vector2(
+                Math.Clamp(pos.X, halfW * 0.35f, WorldBounds.X - halfW * 0.35f),
+                Math.Clamp(pos.Y, halfH * 0.35f, WorldBounds.Y - halfH * 0.35f)
+            );
+        }
+    }
+}

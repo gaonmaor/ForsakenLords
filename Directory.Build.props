@@ -1,0 +1,19 @@
+<Project>
+    <PropertyGroup>
+        <_TwoDogParentProps>$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))</_TwoDogParentProps>
+    </PropertyGroup>
+    <Import Project="$(_TwoDogParentProps)" Condition="'$(_TwoDogParentProps)' != ''"/>
+
+    <PropertyGroup Label="2dog">
+        <TwoDogVersion>4.7.2.225</TwoDogVersion>
+        <TwoDogNativesVersion>4.7.2.225</TwoDogNativesVersion>
+        <TwoDogGodotVersion>4.7.2</TwoDogGodotVersion>
+        <TwoDogPrecision Condition="'$(TwoDogPrecision)' == ''">single</TwoDogPrecision>
+        <GodotFloat64 Condition="'$(TwoDogPrecision)' == 'double'">true</GodotFloat64>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(TwoDogWeb)' == 'true' And '$(MSBuildProjectName)' == 'ForsakenLords'">
+        <BaseIntermediateOutputPath>obj-web\</BaseIntermediateOutputPath>
+        <BaseOutputPath>bin-web\</BaseOutputPath>
+    </PropertyGroup>
+</Project>

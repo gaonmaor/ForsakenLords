@@ -1,0 +1,10 @@
+<Project>
+    <PropertyGroup>
+        <_TwoDogParentProps>$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))</_TwoDogParentProps>
+    </PropertyGroup>
+    <Import Project="$(_TwoDogParentProps)" Condition="'$(_TwoDogParentProps)' != ''"/>
+    <PropertyGroup>
+        <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+        <TwoDogWeb>true</TwoDogWeb>
+    </PropertyGroup>
+</Project>

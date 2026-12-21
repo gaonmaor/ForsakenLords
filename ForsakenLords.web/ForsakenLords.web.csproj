@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!-- Browser (WebAssembly) host powered by 2dog + .NET 10 AOT wasm-tools.
+         Publish via build_web_release.bat -> dist/ForsakenLords_vX.Y.Z_Web_HTML5.zip -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <OutputType>Exe</OutputType>
+        <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+        <WasmEnableThreads>false</WasmEnableThreads>
+        <RunAOTCompilation>true</RunAOTCompilation>
+        <WasmStripILAfterAOT>true</WasmStripILAfterAOT>
+        <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>false</IsPackable>
+        <RootNamespace>ForsakenLords.Web</RootNamespace>
+    </PropertyGroup>
+    <PropertyGroup>
+        <GodotProjectDir>..</GodotProjectDir>
+        <TwoDogRemoveDuplicateGodotAnalyzers>true</TwoDogRemoveDuplicateGodotAnalyzers>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="2dog.engine" Version="$(TwoDogVersion)" />
+        <PackageReference Include="2dog.browser-wasm" Version="[$(TwoDogNativesVersion)]" Condition="'$(WasmEnableThreads)' != 'true'" />
+        <PackageReference Include="2dog.browser-wasm.threads" Version="[$(TwoDogNativesVersion)]" Condition="'$(WasmEnableThreads)' == 'true'" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../ForsakenLords.csproj" AdditionalProperties="TwoDogWeb=true" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <TrimmerRootAssembly Include="ForsakenLords" />
+        <TrimmerRootAssembly Include="$(TargetName)" />
+    </ItemGroup>
+
+    <Target Name="DeepClean" AfterTargets="Clean">
+        <RemoveDir Directories="AppBundle" />
+    </Target>
+</Project>

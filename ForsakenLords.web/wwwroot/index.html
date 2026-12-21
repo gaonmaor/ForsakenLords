@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Forsaken Lords — Wonky Wolf Games</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <script>
+        const TWODOG_PCK_GZ = false;
+        const twodogGz = TWODOG_PCK_GZ && typeof DecompressionStream !== 'undefined';
+        for (const file of ['godot.wasm', 'godot.pck']) {
+            const hint = document.createElement('link');
+            hint.rel = 'preload';
+            hint.as = 'fetch';
+            hint.crossOrigin = 'anonymous';
+            hint.href = twodogGz ? file + '.gz' : file;
+            document.head.appendChild(hint);
+        }
+    </script>
+    <link rel="modulepreload" href="_framework/dotnet.js">
+    <link rel="modulepreload" href="_framework/dotnet.runtime.js">
+    <link rel="modulepreload" href="_framework/dotnet.native.js">
+    <style>
+        html, body {
+            width: 100%; height: 100%; margin: 0; padding: 0; border: 0;
+            color: #f6eedc; background-color: #0b0c12; overflow: hidden;
+            touch-action: none; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        }
+        #canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+        #status {
+            position: absolute; inset: 0;
+            background: radial-gradient(circle at center, #201318 0%, #0b0c12 72%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1.15rem;
+        }
+        #status-splash { width: clamp(92px, 20vmin, 176px); height: auto; animation: fl-pulse 2.2s ease-in-out infinite; }
+        #status-title { font-size: clamp(22px, 4vmin, 34px); font-weight: 800; letter-spacing: 0.14em; color: #f2c85b; text-shadow: 0 0 18px rgba(242, 200, 91, 0.42); }
+        #status-sub { font-size: 13px; letter-spacing: 0.18em; color: #d86e66; opacity: 0.92; }
+        @keyframes fl-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.04); opacity: 0.78; } }
+        #status-bar { position: relative; width: min(62%, 320px); height: 6px; border-radius: 3px; overflow: hidden; background-color: #24191e; display: none; }
+        #status-bar::after { content: ''; position: absolute; inset: 0; width: 34%; background: linear-gradient(90deg, #b8322c, #f2c85b); animation: status-busy 1.2s ease-in-out infinite; }
+        @keyframes status-busy { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+        #status-notice { background-color: #461724; border-radius: 0.5rem; border: 1px solid #d63c5e; color: #ffecef; line-height: 1.35; margin: 0 2rem; padding: 1rem; text-align: center; white-space: pre-line; display: none; }
+    </style>
+</head>
+
+<body>
+    <canvas id="canvas">Your browser does not support the canvas tag.</canvas>
+    <noscript>JavaScript is required to play Forsaken Lords.</noscript>
+
+    <div id="status">
+        <img id="status-splash" src="wonky_wolf_splash.png" alt="Wonky Wolf Games">
+        <div id="status-title">FORSAKEN LORDS</div>
+        <div id="status-sub">WONKY WOLF GAMES · LOADING WEBASSEMBLY</div>
+        <div id="status-bar"></div>
+        <div id="status-notice" role="alert"></div>
+    </div>
+
+    <script>
+        (function () {
+            let ctx = null, masterGain = null, tabSuspended = false, activeSfx = 0;
+            const buffers = new Map();
+
+            function ensureCtx() {
+                if (ctx) return ctx;
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return null;
+                ctx = new AC();
+                masterGain = ctx.createGain();
+                masterGain.gain.value = 1.0;
+                masterGain.connect(ctx.destination);
+                return ctx;
+            }
+            function decodeMonoPcm16(b64, sampleRate) {
+                const c = ensureCtx();
+                if (!c || !b64) return null;
+                const bin = atob(b64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                const i16 = new Int16Array(bytes.buffer, bytes.byteOffset, bin.length >> 1);
+                if (i16.length <= 0) return null;
+                const buf = c.createBuffer(1, i16.length, sampleRate);
+                const ch = buf.getChannelData(0);
+                for (let i = 0; i < i16.length; i++) ch[i] = i16[i] / 32768;
+                return buf;
+            }
+            const unlock = () => {
+                if (tabSuspended || document.hidden) return;
+                const c = ensureCtx();
+                if (c && c.state !== 'running') c.resume().catch(() => { });
+            };
+            for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'click'])
+                window.addEventListener(ev, unlock, { capture: true, passive: true });
+
+            window.__flWebAudio = {
+                register(id, b64, rate) { try { const b = decodeMonoPcm16(b64, rate); if (b) buffers.set(id, b); } catch (_) { } },
+                suspend() { try { tabSuspended = true; if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { }); } catch (_) { } },
+                resume() { try { tabSuspended = false; if (!document.hidden && ctx && ctx.state === 'suspended') ctx.resume().catch(() => { }); } catch (_) { } },
+                playSfx(id, gain, pitch) {
+                    try {
+                        if (tabSuspended || document.hidden || activeSfx >= 16) return;
+                        const c = ensureCtx();
+                        if (!c || c.state !== 'running') return;
+                        const buf = buffers.get(id);
+                        if (!buf) return;
+                        const src = c.createBufferSource();
+                        src.buffer = buf;
+                        src.playbackRate.value = Math.max(0.5, Math.min(2.4, pitch || 1.0));
+                        const gn = c.createGain();
+                        gn.gain.value = Math.max(0.001, Math.min(1.4, gain || 0.5));
+                        src.connect(gn); gn.connect(masterGain);
+                        activeSfx++;
+                        src.onended = () => { activeSfx = Math.max(0, activeSfx - 1); };
+                        src.start();
+                    } catch (_) { }
+                }
+            };
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) window.__flWebAudio.suspend();
+                else window.__flWebAudio.resume();
+            });
+        }());
+    </script>
+
+    <script src="godot.js"></script>
+    <script>
+        const GODOT_CONFIG = {
+            'args': [], 'canvasResizePolicy': 2, 'ensureCrossOriginIsolationHeaders': false,
+            'executable': 'godot', 'experimentalVK': false, 'focusCanvas': true, 'gdextensionLibs': []
+        };
+        (function () {
+            const statusOverlay = document.getElementById('status');
+            const statusBar = document.getElementById('status-bar');
+            const statusNotice = document.getElementById('status-notice');
+            let initializing = true;
+            function hide() { if (initializing) { statusOverlay.remove(); initializing = false; } }
+            function fail(err) {
+                console.error(err);
+                statusNotice.textContent = typeof err?.message === 'string' ? err.message : String(err);
+                statusBar.style.display = 'none'; statusNotice.style.display = 'block'; initializing = false;
+            }
+            const missing = Engine.getMissingFeatures({ threads: false });
+            if (missing.length !== 0) { fail('Missing Web features:\n' + missing.join('\n')); return; }
+            fetch('twodog.sizes.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(fileSizes => {
+                GODOT_CONFIG['fileSizes'] = fileSizes;
+                GODOT_CONFIG['precompressedSuffix'] = '';
+                const engine = new Engine(GODOT_CONFIG);
+                statusBar.style.display = 'block';
+                const started = engine.startGame({});
+                if (Engine.reportsFrames) {
+                    const onFrame = ev => { if (ev.detail > 3) { window.removeEventListener('2dog:frame', onFrame); hide(); } };
+                    window.addEventListener('2dog:frame', onFrame);
+                    return started.then(null, err => { window.removeEventListener('2dog:frame', onFrame); fail(err); });
+                }
+                return started.then(hide, fail);
+            }).catch(fail);
+        }());
+    </script>
+</body>
+
+</html>

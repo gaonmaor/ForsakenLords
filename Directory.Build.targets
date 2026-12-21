@@ -1,0 +1,6 @@
+<Project>
+    <Target Name="TwoDogDeepClean" AfterTargets="Clean">
+        <RemoveDir Directories="$(BaseIntermediateOutputPath)" />
+        <RemoveDir Directories="$(BaseOutputPath)" />
+    </Target>
+</Project>
