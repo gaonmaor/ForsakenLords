@@ -191,9 +191,13 @@ namespace ForsakenLords.Judge
             {
                 if (_stageWallTimer > 0.45f && !_shots.Contains("02_early_camp_build_menu.png"))
                 {
+                    // Queue 2 Peasants & set a custom northeast Rally Point so Shot 02 showcases live Keep Progress + Rally Flag + RALLY button!
+                    world.QueuePeasant(keep.Id);
+                    world.QueuePeasant(keep.Id);
+                    world.SetBuildingRallyPoint(keep.Id, keep.Center + new Vec2(175f, -135f));
                     hud.SelectTab(0); // BUILD tab
                     camera.Zoom = new Vector2(0.95f, 0.95f);
-                    camera.FocusWorldPosition(new Vector2(keep.Center.X + 100f, keep.Center.Y - 30f));
+                    camera.FocusWorldPosition(new Vector2(keep.Center.X + 100f, keep.Center.Y - 40f));
                     selectBuilding(keep.Id);
                     var metrics = hud.GetHudAuditMetrics();
                     _hudButtonCount = metrics.ButtonCount;
@@ -201,7 +205,7 @@ namespace ForsakenLords.Judge
                     _hudHasOverlap = metrics.HasOverlap;
                     _hudBuildIconsValid = metrics.BuildIconsValid;
                     _hudViewport = metrics.ViewportSize;
-                    QueueShot("02_early_camp_build_menu.png", 0.22f);
+                    QueueShot("02_early_camp_build_menu.png", 0.35f);
                     return;
                 }
                 if (_shots.Contains("02_early_camp_build_menu.png") && !_shots.Contains("03_building_placement_ghost.png"))
@@ -209,9 +213,9 @@ namespace ForsakenLords.Judge
                     setPlacingBuilding(BuildingType.Barracks);
                     hud.SetActivePlacingBuilding(BuildingType.Barracks);
                     hud.SetModeBanner("Tap map to place Barracks (90 T • 60 O)");
-                    Vec2 ghostPos = keep.Center + new Vec2(165f, -155f);
+                    Vec2 ghostPos = keep.Center + new Vec2(215f, -210f);
                     renderer.CursorWorldPos = new Vector2(ghostPos.X, ghostPos.Y);
-                    camera.FocusWorldPosition(new Vector2(keep.Center.X + 120f, keep.Center.Y - 95f));
+                    camera.FocusWorldPosition(new Vector2(keep.Center.X + 125f, keep.Center.Y - 125f));
                     QueueShot("03_building_placement_ghost.png", 0.20f);
                     return;
                 }
@@ -290,9 +294,8 @@ namespace ForsakenLords.Judge
 
                     world.Player.Timber = Math.Max(world.Player.Timber, 650);
                     world.Player.Ore = Math.Max(world.Player.Ore, 750);
-                    world.ResearchWeaponUpgrade(FactionId.Player);
-                    world.ResearchArmorUpgrade(FactionId.Player);
-                    _upgradesResearched += 2;
+                    world.ResearchWeaponUpgrade(FactionId.Player); // timed forge progress bar shows live on Blacksmith!
+                    _upgradesResearched += 1;
                     if (world.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks)) _evolutionsOrdered++;
                     if (world.OrderEvolveByBuildingType(FactionId.Player, BuildingType.ArcheryRange)) _evolutionsOrdered++;
                     if (world.OrderEvolveByBuildingType(FactionId.Player, BuildingType.ArcaneSanctum)) _evolutionsOrdered++;
@@ -350,6 +353,8 @@ namespace ForsakenLords.Judge
                         if (u.CanHeal) u.CastAnimTimer = 0.36f;
                         else if (u.IsCombatUnit) u.AttackAnimTimer = 0.16f;
                     }
+                    // Switch to TECH tab to show live Blacksmith FORGING progress bar!
+                    hud.SelectTab(2);
                     camera.Zoom = new Vector2(1.22f, 1.22f);
                     camera.FocusWorldPosition(new Vector2(arena.X - 18f, arena.Y));
                     world.SimSpeed = 1.0f;
@@ -514,7 +519,13 @@ namespace ForsakenLords.Judge
                     world.PromoteToLieutenant(aShow.Id, out _);
                     cShow.CastAnimTimer = 0.34f;
                     cShow.AttackAnimTimer = 0.22f;
+                    // Ensure a Peasant is also visibly demonstrating the MOVE button + live Blacksmith forging on screen!
+                    hud.SelectTab(2);
+                    var fBld = world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true);
+                    if (fBld != null && fBld.ActiveUpgrade == UpgradeKind.None)
+                        world.ResearchArmorUpgrade(FactionId.Player);
                     selectUnit(pShow.Id);
+                    world.IssueUnitMove(cShow.Id, stage + new Vec2(160f, -50f));
                     world.Map.RevealCircle(stage, 14f);
                     world.Map.FogDirty = true;
                     camera.Zoom = new Vector2(1.38f, 1.38f);
@@ -612,7 +623,7 @@ namespace ForsakenLords.Judge
 
             var telemetry = new
             {
-                Version = "0.8.0",
+                Version = "0.9.0",
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -664,7 +675,7 @@ namespace ForsakenLords.Judge
             File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));
 
             var sb = new StringBuilder();
-            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.8.0`)");
+            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.9.0`)");
             sb.AppendLine();
             sb.AppendLine($"> **Generated:** `{telemetry.Timestamp}` | **Logical Viewport:** `{telemetry.LogicalViewport}` | **Physical:** `{telemetry.PhysicalResolution}` | **Boot:** `{telemetry.BootTimeMs} ms` | **Sim Elapsed:** `{telemetry.SimElapsedSec}s` | **Wall Runtime:** `{telemetry.WallDurationSec}s`");
             sb.AppendLine();

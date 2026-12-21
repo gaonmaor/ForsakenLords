@@ -34,6 +34,9 @@ namespace ForsakenLords
         private BuildingType? _placingBuilding;
         private int _pendingOrderSquadId = -1;
         private SquadOrderType? _pendingOrderType;
+        private int _pendingMoveUnitId = -1;
+        private int _pendingMoveSquadId = -1;
+        private int _pendingRallyBuildingId = -1;
 
         public override void _Ready()
         {
@@ -149,7 +152,7 @@ namespace ForsakenLords
         private void HandleBackOrMenuAction()
         {
             if (!_inMatch || _world == null || _world.Status != MatchStatus.Playing) return;
-            if (_placingBuilding.HasValue || _pendingOrderType.HasValue) { CancelPendingModes(); return; }
+            if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0) { CancelPendingModes(); return; }
             SetPauseMenuOpen(!_pauseMenuOpen);
         }
 
@@ -282,6 +285,39 @@ namespace ForsakenLords
                 if (_world == null) return;
                 if (order == SquadOrderType.GuardCamp) { _world.IssueSquadOrder(sqId, order, _world.GetKeep(FactionId.Player)?.Center ?? Vec2.Zero); CancelPendingModes(); }
                 else { CancelPendingModes(); _pendingOrderSquadId = sqId; _pendingOrderType = order; _renderer.PendingZoneOrder = order; _hud.SetModeBanner($"Tap map to set {order} zone"); }
+            };
+            _hud.OnBeginMoveUnit += uid =>
+            {
+                if (_world == null) return;
+                var u = _world.GetUnit(uid);
+                if (u == null || !u.IsAlive) return;
+                CancelPendingModes();
+                _pendingMoveUnitId = uid;
+                _renderer.PendingMoveMode = true;
+                _audio.PlayUiClick();
+                _hud.SetModeBanner($"Tap map to move {u.DisplayName}");
+            };
+            _hud.OnBeginMoveSquad += sqId =>
+            {
+                if (_world == null) return;
+                var sq = _world.GetSquad(sqId);
+                if (sq == null) return;
+                CancelPendingModes();
+                _pendingMoveSquadId = sqId;
+                _renderer.PendingMoveMode = true;
+                _audio.PlayUiClick();
+                _hud.SetModeBanner($"Tap map to move {sq.Name}");
+            };
+            _hud.OnBeginSetRally += bid =>
+            {
+                if (_world == null) return;
+                var b = _world.GetBuilding(bid);
+                if (b == null || !b.IsAlive || !b.SupportsRallyPoint) return;
+                CancelPendingModes();
+                _pendingRallyBuildingId = bid;
+                _renderer.PendingRallyBuildingId = bid;
+                _audio.PlayUiClick();
+                _hud.SetModeBanner($"Tap map to set {b.Spec.Name} Rally Point");
             };
             _hud.OnCommanderDirective += dir => _world?.IssueCommanderDirective(FactionId.Player, dir);
             _hud.OnRallyAllSquads += () => _world?.AttachAllSquadsToCommander(FactionId.Player);
@@ -429,6 +465,40 @@ namespace ForsakenLords
                 return;
             }
 
+            if (_pendingMoveUnitId >= 0)
+            {
+                if (_world.IssueUnitMove(_pendingMoveUnitId, new Vec2(worldPos.X, worldPos.Y)))
+                {
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
+                }
+                CancelPendingModes();
+                return;
+            }
+
+            if (_pendingMoveSquadId >= 0)
+            {
+                if (_world.IssueSquadMove(_pendingMoveSquadId, new Vec2(worldPos.X, worldPos.Y)))
+                {
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
+                }
+                CancelPendingModes();
+                return;
+            }
+
+            if (_pendingRallyBuildingId >= 0)
+            {
+                if (_world.SetBuildingRallyPoint(_pendingRallyBuildingId, new Vec2(worldPos.X, worldPos.Y)))
+                {
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.86f, 0.34f));
+                    _hud.ShowToast("Rally Point Set", new Color(0.54f, 0.88f, 1f));
+                }
+                CancelPendingModes();
+                return;
+            }
+
             if (_pendingOrderType.HasValue && _pendingOrderSquadId >= 0)
             {
                 var ord = _pendingOrderType.Value;
@@ -487,7 +557,23 @@ namespace ForsakenLords
         private void HandleWorldRightClick(Vector2 worldPos)
         {
             if (!_inMatch || _pauseMenuOpen || _world == null) return;
-            if (_placingBuilding.HasValue || _pendingOrderType.HasValue) { CancelPendingModes(); return; }
+            if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0) { CancelPendingModes(); return; }
+
+            // Right-clicking with a production building selected sets its Rally Point!
+            if (_selectedBuildingId >= 0)
+            {
+                var sb = _world.GetBuilding(_selectedBuildingId);
+                if (sb != null && sb.IsAlive && sb.Faction == FactionId.Player && sb.SupportsRallyPoint && sb.IsConstructed)
+                {
+                    if (_world.SetBuildingRallyPoint(sb.Id, new Vec2(worldPos.X, worldPos.Y)))
+                    {
+                        _audio.PlayOrderMove();
+                        _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.86f, 0.34f));
+                        _hud.ShowToast("Rally Point Set", new Color(0.54f, 0.88f, 1f));
+                        return;
+                    }
+                }
+            }
 
             // Right-clicking a friendly dojo sends the selected Peasant / T1 / T2 / 2-discipline Lieutenant directly to train!
             int directUid = _selectedUnitId >= 0 ? _selectedUnitId
@@ -520,6 +606,23 @@ namespace ForsakenLords
                 _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.72f, 0.25f));
                 return;
             }
+            if (_selectedUnitId >= 0)
+            {
+                var selU = _world.GetUnit(_selectedUnitId);
+                var tile = _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y));
+                TileKind tk = _world.Map.GetTile(tile.X, tile.Y);
+                if (selU != null && selU.IsWorker && (tk == TileKind.Forest || tk == TileKind.OreVein))
+                {
+                    _world.AssignWorkersToResourceTile(FactionId.Player, tile);
+                    _renderer.SpawnCommandPing(worldPos, new Color(0.55f, 0.94f, 0.48f));
+                }
+                else if (selU != null && _world.IssueUnitMove(_selectedUnitId, new Vec2(worldPos.X, worldPos.Y)))
+                {
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
+                }
+                return;
+            }
             _world.AssignWorkersToResourceTile(FactionId.Player, _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y)));
             _renderer.SpawnCommandPing(worldPos, new Color(0.55f, 0.94f, 0.48f));
         }
@@ -540,7 +643,9 @@ namespace ForsakenLords
         private void CancelPendingModes()
         {
             _placingBuilding = null; _pendingOrderSquadId = -1; _pendingOrderType = null;
+            _pendingMoveUnitId = -1; _pendingMoveSquadId = -1; _pendingRallyBuildingId = -1;
             _renderer.PlacingBuildingType = null; _renderer.PendingZoneOrder = null;
+            _renderer.PendingMoveMode = false; _renderer.PendingRallyBuildingId = -1;
             _hud.SetActivePlacingBuilding(null); _hud.SetModeBanner(null);
         }
     }

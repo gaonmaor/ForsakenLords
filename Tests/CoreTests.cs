@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.8.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.9.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -32,6 +32,9 @@ namespace ForsakenLords.Tests
             Run("Direct Peasant dojo sending & order-independent T2 combos", TestDirectPeasantAndOrderIndependentCombos);
             Run("Special Combo Lieutenants (2-discipline gate & 3 archetypes)", TestSpecialComboLieutenants);
             Run("Tri-Master Grand Champion (requires all 3 arts, melee + FrostBolt)", TestTriMasterChampionAllThreeDisciplines);
+            Run("Direct unit & squad Move command", TestDirectUnitMoveCommand);
+            Run("Building Rally Point & door-to-rally march", TestBuildingRallyPointAndMarch);
+            Run("Timed Blacksmith upgrades progress & cannot double-start", TestTimedUpgradesCannotDoubleStart);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -219,13 +222,22 @@ namespace ForsakenLords.Tests
         {
             var world = new SimulationWorld(717);
             var keep = world.GetKeep(FactionId.Player)!;
-            world.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            var forge = world.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
             world.Player.Timber = 400; world.Player.Ore = 400;
             var fm = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(60, -120));
             float dmg0 = fm.AttackDamage, arm0 = fm.Armor;
-            Assert(world.ResearchWeaponUpgrade(FactionId.Player), "Weapon upgrade failed.");
-            Assert(world.ResearchArmorUpgrade(FactionId.Player), "Armor upgrade failed.");
-            Assert(fm.AttackDamage > dmg0 + 2f && fm.Armor == arm0 + 2f, "Upgrades should apply to existing units.");
+
+            Assert(world.ResearchWeaponUpgrade(FactionId.Player), "Weapon upgrade failed to start.");
+            Assert(forge.ActiveUpgrade == UpgradeKind.Weapons && world.Player.WeaponUpgradeLevel == 0, "Weapon upgrade should progress over time, not finish instantly.");
+            StepSeconds(world, 3.5f);
+            Assert(forge.UpgradeRatio > 0.35f && forge.UpgradeRatio < 0.70f, $"Unexpected mid-forge ratio {forge.UpgradeRatio:F2}.");
+            StepSeconds(world, 5.0f);
+            Assert(world.Player.WeaponUpgradeLevel == 1 && fm.AttackDamage > dmg0 + 2f, "Weapon upgrade did not finish applying.");
+
+            Assert(world.ResearchArmorUpgrade(FactionId.Player), "Armor upgrade failed to start.");
+            Assert(forge.ActiveUpgrade == UpgradeKind.Armor, "Armor upgrade should be forging.");
+            StepSeconds(world, 8.5f);
+            Assert(world.Player.ArmorUpgradeLevel == 1 && fm.Armor == arm0 + 2f, "Armor upgrade did not finish applying.");
         }
 
         private static void TestAcolyteHealing()
@@ -404,8 +416,11 @@ namespace ForsakenLords.Tests
             var champ = world.Units.FirstOrDefault(u => u.Faction == FactionId.Player && u.Type == UnitType.Champion);
             Assert(champ != null && champ.Disciplines == TrainingDiscipline.AllThree, "Grand Champion must master all 3 disciplines.");
 
+            // Clear any post-dojo Rally walk before testing direct ranged & melee engagement!
+            champ!.ManualMoveTarget = null;
+            if (champ.SquadId >= 0) champ.SquadId = -1;
             // Also verify ranged FrostBolt at distance AND melee cleave close-up!
-            var farFoe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, champ!.Position + new Vec2(130f, 0f));
+            var farFoe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, champ.Position + new Vec2(130f, 0f));
             bool sawMagic = false, sawMelee = false;
             for (int i = 0; i < 45; i++)
             {
@@ -413,7 +428,7 @@ namespace ForsakenLords.Tests
                 foreach (var ev in world.DrainEvents())
                     if (ev.Kind == SimEventKind.AttackMagic && ev.Faction == FactionId.Player) sawMagic = true;
             }
-            Assert(sawMagic && farFoe.Hp < farFoe.MaxHp, "Grand Champion should cast ranged FrostBolt at 130px.");
+            Assert(sawMagic && farFoe.Hp < farFoe.MaxHp, $"Grand Champion should cast ranged FrostBolt at 130px (sawMagic={sawMagic}, foeHp={farFoe.Hp:F1}/{farFoe.MaxHp:F1}, dist={Vec2.Distance(champ.Position, farFoe.Position):F1}, manual={champ.ManualMoveTarget}, sq={champ.SquadId}).");
             farFoe.Position = champ.Position + new Vec2(28f, 0f);
             champ.AttackCooldownTimer = 0f;
             for (int i = 0; i < 15; i++)
@@ -423,6 +438,47 @@ namespace ForsakenLords.Tests
                     if (ev.Kind == SimEventKind.AttackMelee && ev.Faction == FactionId.Player) sawMelee = true;
             }
             Assert(sawMelee, "Grand Champion should switch to melee greatsword cleave at close range.");
+        }
+
+        private static void TestDirectUnitMoveCommand()
+        {
+            var world = new SimulationWorld(901);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var fm = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(60, -80));
+            Vec2 goal = keep.Center + new Vec2(240, -160);
+            Assert(world.IssueUnitMove(fm.Id, goal), "IssueUnitMove should succeed.");
+            Assert(fm.ManualMoveTarget.HasValue && fm.State == UnitState.Moving, "Unit should enter Moving state with ManualMoveTarget.");
+            Vec2 actualGoal = fm.ManualMoveTarget!.Value;
+            StepSeconds(world, 3.0f);
+            Assert(Vec2.Distance(fm.Position, actualGoal) < 42f && !fm.ManualMoveTarget.HasValue, $"Unit should arrive and hold near move target (dist={Vec2.Distance(fm.Position, actualGoal):F1}).");
+        }
+
+        private static void TestBuildingRallyPointAndMarch()
+        {
+            var world = new SimulationWorld(902);
+            var keep = world.GetKeep(FactionId.Player)!;
+            Vec2 rally = keep.Center + new Vec2(190, -120);
+            Assert(world.SetBuildingRallyPoint(keep.Id, rally), "SetBuildingRallyPoint should succeed on Keep.");
+            Assert(Vec2.Distance(keep.RallyPoint, rally) < WorldMap.TileSize * 2f, "Keep RallyPoint should update.");
+            Assert(world.QueuePeasant(keep.Id), "QueuePeasant should succeed.");
+            StepSeconds(world, 6.2f);
+            var newest = world.Units.Where(u => u.Faction == FactionId.Player && u.IsWorker).OrderByDescending(u => u.Id).First();
+            Assert(newest.ManualMoveTarget.HasValue || Vec2.Distance(newest.Position, keep.RallyPoint) < 60f, "New Peasant should march to custom Rally Point.");
+        }
+
+        private static void TestTimedUpgradesCannotDoubleStart()
+        {
+            var world = new SimulationWorld(903);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var forge = world.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.Player.Timber = 500; world.Player.Ore = 500;
+            Assert(world.ResearchWeaponUpgrade(FactionId.Player), "First weapon upgrade start should succeed.");
+            Assert(!world.ResearchWeaponUpgrade(FactionId.Player), "Second concurrent weapon upgrade must be rejected.");
+            Assert(!world.ResearchArmorUpgrade(FactionId.Player), "Busy single Blacksmith must reject second simultaneous upgrade.");
+            Assert(world.HasUpgradeInProgress(FactionId.Player, UpgradeKind.Weapons), "HasUpgradeInProgress should report true.");
+            StepSeconds(world, 7.6f);
+            Assert(forge.ActiveUpgrade == UpgradeKind.None && world.Player.WeaponUpgradeLevel == 1, "Upgrade should complete and free Blacksmith.");
+            Assert(world.ResearchArmorUpgrade(FactionId.Player), "Armor upgrade should start once Blacksmith is free.");
         }
 
         private static void TestSkirmishSoak()

@@ -79,6 +79,7 @@ namespace ForsakenLords.Core
     }
 
     public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
+    public enum UpgradeKind : byte { None = 0, Weapons = 1, Armor = 2 }
 
     [Flags]
     public enum TrainingDiscipline : byte
@@ -556,6 +557,14 @@ namespace ForsakenLords.Core
             1 => (70, 110),
             2 => (100, 160),
             _ => (9999, 9999)
+        };
+
+        public static float GetUpgradeTime(int currentLevel) => currentLevel switch
+        {
+            0 => 7.0f,
+            1 => 9.5f,
+            2 => 12.0f,
+            _ => 12.0f
         };
 
         public static readonly BuildingType[] BuildableList =

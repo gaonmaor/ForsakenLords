@@ -123,6 +123,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? IconCmdHold { get; private set; }
         public static Texture2D? IconCmdHunt { get; private set; }
         public static Texture2D? IconCmdAttack { get; private set; }
+        public static Texture2D? IconCmdMove { get; private set; }
+        public static Texture2D? IconCmdRally { get; private set; }
         public static Texture2D? IconCmdCrown { get; private set; }
         public static Texture2D? IconDutyBuild { get; private set; }
         public static Texture2D? IconUpgWeapon { get; private set; }
@@ -244,6 +246,8 @@ namespace ForsakenLords.Rendering
             IconCmdHold = LoadTex("res://Assets/Sprites/ui/icon_cmd_hold.png");
             IconCmdHunt = LoadTex("res://Assets/Sprites/ui/icon_cmd_hunt.png");
             IconCmdAttack = LoadTex("res://Assets/Sprites/ui/icon_cmd_attack.png");
+            IconCmdMove = LoadTex("res://Assets/Sprites/ui/icon_cmd_move.png");
+            IconCmdRally = LoadTex("res://Assets/Sprites/ui/icon_cmd_rally.png");
             IconCmdCrown = LoadTex("res://Assets/Sprites/ui/icon_cmd_crown.png");
             IconDutyBuild = LoadTex("res://Assets/Sprites/ui/icon_duty_build.png");
             IconUpgWeapon = LoadTex("res://Assets/Sprites/ui/icon_upg_weapon.png");

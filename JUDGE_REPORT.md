@@ -1,31 +1,17 @@
-# Forsaken Lords — Autonomous RTS Judge Report (`v0.8.0` — Pass 10 Verified)
+# Forsaken Lords — Autonomous RTS Judge Report (`v0.9.0`)
 
-> **Generated:** `2026-12-21 22:20:47` | **Logical Viewport:** `1280x720` | **Physical:** `2560x1440` | **Boot:** `0.7 ms` | **Sim Elapsed:** `92.7s` | **Wall Runtime:** `15.1s`
-
-## Real-Player Judge Score Progression (`rts-player-judge`)
-
-| Pass | Version | Overall | Avg Frame | P99 Frame | Key Highlights |
-| :---: | :---: | :---: | :---: | :---: | :--- |
-| Pass 1 | `v0.4.0` | `63.5 / 100` | — | — | Baseline critique; caught BUILD clipping, checkerboard grass, small buttons |
-| Pass 2 | `v0.4.0` | `79.0 / 100` | — | `126.38 ms` | Fixed BUILD icons, continuous meadow terrain, diorama Title, 44px touch floor |
-| Pass 4 | `v0.5.0` | `87.4 / 100` | — | `41.04 ms` | Rival AI Lord (`Dreadlord Kael`), sliders, Relic sockets, quick duties, `HOW TO PLAY` |
-| Pass 5 | `v0.6.0` | `91.8 / 100` | `17.43 ms` | `24.44 ms` | Biome terrain, incremental patching, dynamic weather, stumps, fog-free Title |
-| Pass 6 | `v0.7.0` | `93.0 / 100` | `16.29 ms` | `20.13 ms` | GPU splatmap tiles, 17 glossy icons, 9-slice HUD; caught `TileFit` crossbars & Flow icons |
-| Pass 7 | `v0.7.0` | `95.1 / 100` | `16.33 ms` | `19.06 ms` | Zero panel seams (`Stretch`), ALL centered button icons, gold L-brackets, spaced logs |
-| Pass 8 | `v0.8.0` | `94.9 / 100` | `16.36 ms` | `20.36 ms` | Direct dojo training, 3 combo LTs, Tri-Master Champion; caught label overlap & Chalice icon |
-| Pass 9 | `v0.8.0` | `95.9 / 100` | `16.31 ms` | `20.47 ms` | Dedicated `icon_relic_chalice`, Y-staggered zone pills, top-layer `→ Sanctum` pill, `11_` shot |
-| **Pass 10** | **`v0.8.0`** | **Final Verified** | **`16.29 ms` (`61.4 FPS`)** | **`19.97 ms`** | **2-row Peasant dock (zero clipping!), `03` ghost centered (`!_judge.Active`), `Valen`, bright 3-color halo!** |
+> **Generated:** `2026-12-21 22:53:49` | **Logical Viewport:** `1280x720` | **Physical:** `2560x1440` | **Boot:** `0.7 ms` | **Sim Elapsed:** `92.8s` | **Wall Runtime:** `15.1s`
 
 ## Live Telemetry Summary
 
 | Metric | Value |
 | :--- | :--- |
-| Frame Pacing | Avg `16.29 ms` (`61.4 FPS`), P95 `17.75 ms`, P99 `19.97 ms` |
-| HUD Audit | `29` buttons, Min Height `44 px`, Overlap `False`, Build Icons Valid `True` |
-| Economy & Base | Peak `1506 T / 1042 O`, `10` placed, Max Pop `28`, Enemy Bldgs `10`, Enemy Hero `True` |
-| Living World & Weather | Decor Props `410`, Stumps `4`, Weather Particles `38408` |
+| Frame Pacing | Avg `16.32 ms` (`61.3 FPS`), P95 `17.8 ms`, P99 `21.44 ms` |
+| HUD Audit | `31` buttons, Min Height `44 px`, Overlap `False`, Build Icons Valid `True` |
+| Economy & Base | Peak `1090 T / 972 O`, `10` placed, Max Pop `28`, Enemy Bldgs `10`, Enemy Hero `True` |
+| Living World & Weather | Decor Props `410`, Stumps `1`, Weather Particles `38086` |
 | Combat & Heroes | Kills `21`, Losses `0`, Max Hero `Lv.8`, Skills `8`, Ults `4` |
-| Action Animations | Action Pose Frames `5469`, Slash Arcs `179`, Heal Beams `93`, Tree Shakes `123`, Corpses `21` |
+| Action Animations | Action Pose Frames `3650`, Slash Arcs `158`, Heal Beams `109`, Tree Shakes `44`, Corpses `21` |
 | Orchestral Audio | Loaded `4` Music / `34` SFX; Played `3` Themes / `24` SFX |
 
 ## Captured Screenshots (`judge_output/shots/`)
@@ -40,3 +26,27 @@
 - `09_rival_ai_lord_base.png`
 - `10_how_to_play_modal.png`
 - `11_combo_dojo_and_champion.png`
+
+---
+
+## Independent Real-Player Judge Verdict — Pass 11 (`v0.9.0`)
+
+**Score: `96.0 / 100` (NEW ALL-TIME HIGH — zero P0 blockers, shippable as-is)**
+
+*Progression:* Pass 1 `63.5` → Pass 2 `79.0` → Pass 4 `87.4` → Pass 5 `91.8` → Pass 6 `93.0` → Pass 7 `95.1` → Pass 8 `94.9` → Pass 9 `95.9` → **Pass 11 `96.0`** (`+32.5 pts`!)
+
+| # | Category | Pass 9 | Pass 11 (`v0.9.0`) | Δ |
+| :--- | :--- | :---: | :---: | :---: |
+| 1 | First Impression & Title Screen | 9.6 | **9.6 / 10** | 0.0 |
+| 2 | Unit Action Animations & Combat Juice | 9.5 | **9.6 / 10** | +0.1 |
+| 3 | Building Art, Scale & Living World | 9.6 | **9.6 / 10** | 0.0 |
+| 4 | Touch HUD, Readability & Layout | 9.5 | **9.7 / 10** | +0.2 |
+| 5 | Visual Hierarchy & Silhouette Clarity (Day/Night) | 9.6 | **9.3 / 10** | -0.3 |
+| 6 | RTS Depth & Progression Telemetry | 9.9 | **10.0 / 10** | +0.1 |
+| 7 | Performance & Frame Pacing | 9.7 | **9.7 / 10** | 0.0 |
+| 8 | Orchestral Audio Coverage | 9.3 | **9.3 / 10** | 0.0 |
+
+### Noted `v0.9.1` Polish Opportunities (Non-Blocking)
+- Hide `BUILDING 0%` text pill until progress `> 0%` and make `INCOMING: {UNIT}` compact/translucent so busy fights (`05`–`06`) stay extra clean.
+- Deduplicate Hero Relic drops so a Hero collects 4 distinct icons rather than rolling two `CROWN` relics.
+- Add `•` separators on `TECH` cost labels (`40 T • 70 O`), sync Keep world pill / dock `%` on the same tick, add tap-mode top banner for armed `MOVE`/`RALLY`, and add looped rain/mist weather ambience.

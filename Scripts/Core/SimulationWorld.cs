@@ -469,6 +469,8 @@ namespace ForsakenLords.Core
             }
 
             u.CarriedAmount = 0;
+            u.ManualMoveTarget = null;
+            u.HoldManualPosition = false;
             u.TargetTile = null;
             u.TargetUnitId = -1;
             u.TargetBuildingId = b.Id;
@@ -588,6 +590,7 @@ namespace ForsakenLords.Core
 
         private SquadEntity PromoteUnitInternal(UnitEntity u, string? customSquadName = null)
         {
+            u.HoldManualPosition = false;
             u.Rank = OfficerRank.Lieutenant;
             u.LtArchetype = GameCatalog.ResolveLieutenantArchetype(u.Disciplines);
             if (string.IsNullOrEmpty(u.Name)) u.Name = NextOfficerName();
@@ -741,7 +744,17 @@ namespace ForsakenLords.Core
             fs.Ore -= rec.ReviveCostOre;
             fs.FallenHeroes.RemoveAt(fallenIndex);
 
-            var h = SpawnUnit(faction, rec.BaseType, altar.RallyPoint);
+            Vec2 spawnPt = NearestPointAroundBuilding(altar, altar.RallyPoint);
+            Int2 sTile = Map.WorldToTile(spawnPt);
+            if (!Map.IsWalkable(sTile.X, sTile.Y)) sTile = Map.FindNearestWalkableTile(sTile.X, sTile.Y, 6);
+            spawnPt = Map.TileToWorldCenter(sTile.X, sTile.Y);
+            var h = SpawnUnit(faction, rec.BaseType, spawnPt);
+            if (Vec2.Distance(spawnPt, altar.RallyPoint) > 64f)
+            {
+                h.ManualMoveTarget = altar.RallyPoint;
+                h.State = UnitState.Moving;
+                AssignPath(h, altar.RallyPoint);
+            }
             h.Name = rec.Name;
             h.IsHero = true;
             h.HeroLineage = rec.Lineage;
@@ -861,37 +874,119 @@ namespace ForsakenLords.Core
             return false;
         }
 
+        // Direct Move command for any individual unit (touch + desktop)
+        public bool IssueUnitMove(int unitId, Vec2 worldPos)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive || u.State == UnitState.TrainingInside) return false;
+            Vec2 clamped = new(Math.Clamp(worldPos.X, 96f, Map.WorldWidth - 96f), Math.Clamp(worldPos.Y, 96f, Map.WorldHeight - 96f));
+            Int2 tile = Map.WorldToTile(clamped);
+            if (!Map.IsWalkable(tile.X, tile.Y))
+                tile = Map.FindNearestWalkableTile(tile.X, tile.Y, 6);
+            Vec2 goal = Map.TileToWorldCenter(tile.X, tile.Y);
+
+            u.TargetTile = null;
+            u.TargetUnitId = -1;
+            u.TargetBuildingId = -1;
+            // A manual Move command on an individual soldier detaches them from passive squad auto-follow so they hold at the destination!
+            if (!u.IsLieutenant && u.SquadId >= 0) RemoveUnitFromSquad(u);
+            if (!u.IsWorker) u.HoldManualPosition = true;
+            u.ManualMoveTarget = goal;
+            u.State = UnitState.Moving;
+            AssignPath(u, goal);
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, goal, u.Faction, 0f, $"{u.DisplayName}: Move"));
+            return true;
+        }
+
+        // Direct Move command for an entire Lieutenant squad (keeps formation)
+        public bool IssueSquadMove(int squadId, Vec2 worldPos)
+        {
+            var sq = GetSquad(squadId);
+            if (sq == null) return false;
+            var lt = GetUnit(sq.LieutenantUnitId);
+            if (lt != null) lt.ManualMoveTarget = null;
+            for (int i = 0; i < sq.MemberIds.Count; i++)
+            {
+                var m = GetUnit(sq.MemberIds[i]);
+                if (m != null) m.ManualMoveTarget = null;
+            }
+            return IssueSquadOrder(squadId, SquadOrderType.HoldZone, worldPos, manualOverride: true);
+        }
+
+        // Set building Rally Point (Keep, Barracks, Archery Range, Arcane Sanctum, Altar of Lords)
+        public bool SetBuildingRallyPoint(int buildingId, Vec2 worldPos)
+        {
+            var b = GetBuilding(buildingId);
+            if (b == null || !b.IsAlive || !b.IsConstructed || !b.SupportsRallyPoint) return false;
+            Vec2 clamped = new(Math.Clamp(worldPos.X, 96f, Map.WorldWidth - 96f), Math.Clamp(worldPos.Y, 96f, Map.WorldHeight - 96f));
+            Int2 tile = Map.WorldToTile(clamped);
+            if (!Map.IsWalkable(tile.X, tile.Y))
+                tile = Map.FindNearestWalkableTile(tile.X, tile.Y, 6);
+            b.RallyPoint = Map.TileToWorldCenter(tile.X, tile.Y);
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, b.RallyPoint, b.Faction, 0f, $"{b.Spec.ShortName} Rally Set"));
+            return true;
+        }
+
+        public BuildingEntity? GetActiveUpgradeBuilding(FactionId faction, UpgradeKind kind)
+        {
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.IsAlive && b.IsConstructed && b.Faction == faction && b.Type == BuildingType.Blacksmith && b.ActiveUpgrade == kind)
+                    return b;
+            }
+            return null;
+        }
+
+        public bool HasUpgradeInProgress(FactionId faction, UpgradeKind kind) => GetActiveUpgradeBuilding(faction, kind) != null;
+
         public bool ResearchWeaponUpgrade(FactionId faction)
         {
-            if (GetBuildingOfType(faction, BuildingType.Blacksmith, requireConstructed: true) == null) return false;
+            BuildingEntity? forge = null;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.IsAlive && b.IsConstructed && b.Faction == faction && b.Type == BuildingType.Blacksmith && b.ActiveUpgrade == UpgradeKind.None)
+                { forge = b; break; }
+            }
+            if (forge == null) return false;
+            if (HasUpgradeInProgress(faction, UpgradeKind.Weapons)) return false;
             FactionState fs = GetFaction(faction);
             if (fs.WeaponUpgradeLevel >= GameCatalog.MaxUpgradeLevel) return false;
             var (t, o) = GameCatalog.GetUpgradeCost(fs.WeaponUpgradeLevel);
             if (fs.Timber < t || fs.Ore < o) return false;
 
             fs.Timber -= t; fs.Ore -= o;
-            fs.WeaponUpgradeLevel++;
-            for (int i = 0; i < Units.Count; i++)
-                if (Units[i].IsAlive && Units[i].Faction == faction)
-                    Units[i].AttackDamage *= 1.18f;
-            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, GetKeep(faction)?.Center ?? Vec2.Zero, faction, fs.WeaponUpgradeLevel, $"Weapons Lv.{fs.WeaponUpgradeLevel}!"));
+            forge.ActiveUpgrade = UpgradeKind.Weapons;
+            forge.UpgradeTotalTime = GameCatalog.GetUpgradeTime(fs.WeaponUpgradeLevel);
+            forge.UpgradeTimer = forge.UpgradeTotalTime;
+            forge.WorkPulseTimer = 0.5f;
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, forge.Center, faction, 0f, $"Forging Weapons Lv.{fs.WeaponUpgradeLevel + 1}..."));
             return true;
         }
 
         public bool ResearchArmorUpgrade(FactionId faction)
         {
-            if (GetBuildingOfType(faction, BuildingType.Blacksmith, requireConstructed: true) == null) return false;
+            BuildingEntity? forge = null;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.IsAlive && b.IsConstructed && b.Faction == faction && b.Type == BuildingType.Blacksmith && b.ActiveUpgrade == UpgradeKind.None)
+                { forge = b; break; }
+            }
+            if (forge == null) return false;
+            if (HasUpgradeInProgress(faction, UpgradeKind.Armor)) return false;
             FactionState fs = GetFaction(faction);
             if (fs.ArmorUpgradeLevel >= GameCatalog.MaxUpgradeLevel) return false;
             var (t, o) = GameCatalog.GetUpgradeCost(fs.ArmorUpgradeLevel);
             if (fs.Timber < t || fs.Ore < o) return false;
 
             fs.Timber -= t; fs.Ore -= o;
-            fs.ArmorUpgradeLevel++;
-            for (int i = 0; i < Units.Count; i++)
-                if (Units[i].IsAlive && Units[i].Faction == faction)
-                    Units[i].Armor += 2f;
-            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, GetKeep(faction)?.Center ?? Vec2.Zero, faction, fs.ArmorUpgradeLevel, $"Armor Lv.{fs.ArmorUpgradeLevel}!"));
+            forge.ActiveUpgrade = UpgradeKind.Armor;
+            forge.UpgradeTotalTime = GameCatalog.GetUpgradeTime(fs.ArmorUpgradeLevel);
+            forge.UpgradeTimer = forge.UpgradeTotalTime;
+            forge.WorkPulseTimer = 0.5f;
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, forge.Center, faction, 0f, $"Forging Armor Lv.{fs.ArmorUpgradeLevel + 1}..."));
             return true;
         }
 
@@ -999,6 +1094,7 @@ namespace ForsakenLords.Core
         private void AddUnitToSquad(UnitEntity u, SquadEntity squad)
         {
             RemoveUnitFromSquad(u);
+            u.HoldManualPosition = false;
             if (!squad.MemberIds.Contains(u.Id)) squad.MemberIds.Add(u.Id);
             u.SquadId = squad.Id;
         }
@@ -1233,8 +1329,18 @@ namespace ForsakenLords.Core
                         {
                             UnitType trained = b.TrainQueue[0];
                             b.TrainQueue.RemoveAt(0);
-                            var u = SpawnUnit(b.Faction, trained, b.RallyPoint);
+                            Vec2 doorPt = NearestPointAroundBuilding(b, b.RallyPoint);
+                            Int2 dtile = Map.WorldToTile(doorPt);
+                            if (!Map.IsWalkable(dtile.X, dtile.Y)) dtile = Map.FindNearestWalkableTile(dtile.X, dtile.Y, 6);
+                            doorPt = Map.TileToWorldCenter(dtile.X, dtile.Y);
+                            var u = SpawnUnit(b.Faction, trained, doorPt);
                             u.AssignedDuty = WorkerDuty.Auto;
+                            if (Vec2.Distance(doorPt, b.RallyPoint) > 64f)
+                            {
+                                u.ManualMoveTarget = b.RallyPoint;
+                                u.State = UnitState.Moving;
+                                AssignPath(u, b.RallyPoint);
+                            }
                             Events.Add(new SimEvent(SimEventKind.UnitTrained, u.Position, b.Faction, 0f, $"{u.Spec.Name} ready"));
                             if (b.TrainQueue.Count > 0)
                             {
@@ -1248,6 +1354,36 @@ namespace ForsakenLords.Core
                     else if (b.AutoTrainPeasants && b.Faction == FactionId.Player && CountWorkers(b.Faction) < b.AutoTrainTarget)
                     {
                         TryEnqueuePeasant(b);
+                    }
+                }
+
+                if (b.Type == BuildingType.Blacksmith && b.ActiveUpgrade != UpgradeKind.None)
+                {
+                    b.UpgradeTimer -= dt;
+                    b.WorkPulseTimer = 0.25f;
+                    if (b.UpgradeTimer <= 0f)
+                    {
+                        FactionState fs = GetFaction(b.Faction);
+                        UpgradeKind doneKind = b.ActiveUpgrade;
+                        b.ActiveUpgrade = UpgradeKind.None;
+                        b.UpgradeTimer = 0f;
+                        b.UpgradeTotalTime = 0f;
+                        if (doneKind == UpgradeKind.Weapons)
+                        {
+                            fs.WeaponUpgradeLevel++;
+                            for (int ui = 0; ui < Units.Count; ui++)
+                                if (Units[ui].IsAlive && Units[ui].Faction == b.Faction)
+                                    Units[ui].AttackDamage *= 1.18f;
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.WeaponUpgradeLevel, $"Weapons Lv.{fs.WeaponUpgradeLevel}!"));
+                        }
+                        else if (doneKind == UpgradeKind.Armor)
+                        {
+                            fs.ArmorUpgradeLevel++;
+                            for (int ui = 0; ui < Units.Count; ui++)
+                                if (Units[ui].IsAlive && Units[ui].Faction == b.Faction)
+                                    Units[ui].Armor += 2f;
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.ArmorUpgradeLevel, $"Armor Lv.{fs.ArmorUpgradeLevel}!"));
+                        }
                     }
                 }
 
@@ -1311,7 +1447,7 @@ namespace ForsakenLords.Core
                     for (int uIdx = 0; uIdx < Units.Count && sq.MemberIds.Count < GameCatalog.MaxSquadMembers; uIdx++)
                     {
                         var cand = Units[uIdx];
-                        if (!cand.IsAlive || cand.Faction != sq.Faction || !cand.IsCombatUnit || cand.IsLieutenant || cand.SquadId >= 0) continue;
+                        if (!cand.IsAlive || cand.Faction != sq.Faction || !cand.IsCombatUnit || cand.IsLieutenant || cand.SquadId >= 0 || cand.ManualMoveTarget.HasValue || cand.HoldManualPosition) continue;
                         AddUnitToSquad(cand, sq);
                     }
                 }
@@ -1380,6 +1516,13 @@ namespace ForsakenLords.Core
         private void UpdateWorker(UnitEntity u, float dt)
         {
             if (HandleTrainingLifecycle(u, dt)) return;
+
+            if (u.ManualMoveTarget.HasValue)
+            {
+                if (Vec2.Distance(u.Position, u.ManualMoveTarget.Value) <= 22f)
+                { u.ManualMoveTarget = null; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
+                else { u.State = UnitState.Moving; MoveAlongPath(u, u.ManualMoveTarget.Value, dt); return; }
+            }
 
             if (u.FleeTimer > 0f)
             {
@@ -1544,10 +1687,18 @@ namespace ForsakenLords.Core
                     u.Hp = u.MaxHp;
                     u.AssignedDuty = WorkerDuty.Auto;
                     u.TrainingBuildingId = -1; u.TrainingTargetType = null; u.TrainingTimer = 0f; u.TrainingTotalTime = 0f;
-                    Int2 rallyTile = Map.WorldToTile(b.RallyPoint);
-                    if (!Map.IsWalkable(rallyTile.X, rallyTile.Y)) rallyTile = Map.FindNearestWalkableTile(rallyTile.X, rallyTile.Y, 6);
-                    u.Position = Map.TileToWorldCenter(rallyTile.X, rallyTile.Y);
-                    u.LastProgressPos = u.Position; u.State = UnitState.Idle;
+                    Vec2 doorPt = NearestPointAroundBuilding(b, b.RallyPoint);
+                    Int2 doorTile = Map.WorldToTile(doorPt);
+                    if (!Map.IsWalkable(doorTile.X, doorTile.Y)) doorTile = Map.FindNearestWalkableTile(doorTile.X, doorTile.Y, 6);
+                    u.Position = Map.TileToWorldCenter(doorTile.X, doorTile.Y);
+                    u.LastProgressPos = u.Position;
+                    if (Vec2.Distance(u.Position, b.RallyPoint) > 64f)
+                    {
+                        u.ManualMoveTarget = b.RallyPoint;
+                        u.State = UnitState.Moving;
+                        AssignPath(u, b.RallyPoint);
+                    }
+                    else u.State = UnitState.Idle;
                     string evoMsg = evolved == UnitType.Champion
                         ? "Tri-Master: Grand Champion!"
                         : (u.IsLieutenant ? $"{GameCatalog.GetLieutenantArchetypeName(u.LtArchetype)} Ready!" : $"Evolved: {spec.Name}");
@@ -1562,6 +1713,13 @@ namespace ForsakenLords.Core
         private void UpdateCombatUnit(UnitEntity u, float dt)
         {
             if (HandleTrainingLifecycle(u, dt)) return;
+
+            if (u.ManualMoveTarget.HasValue)
+            {
+                if (Vec2.Distance(u.Position, u.ManualMoveTarget.Value) <= 22f)
+                { u.ManualMoveTarget = null; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
+                else { u.State = UnitState.Moving; MoveAlongPath(u, u.ManualMoveTarget.Value, dt); return; }
+            }
 
             SquadEntity? squad = u.SquadId >= 0 ? GetSquad(u.SquadId) : null;
 
@@ -2456,6 +2614,7 @@ namespace ForsakenLords.Core
 
         private void TryAutoJoinSquad(UnitEntity u)
         {
+            if (u.ManualMoveTarget.HasValue || u.HoldManualPosition) return;
             for (int i = 0; i < Squads.Count; i++)
             {
                 var sq = Squads[i];

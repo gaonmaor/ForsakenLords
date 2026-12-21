@@ -70,6 +70,8 @@ namespace ForsakenLords.Core
         public List<Vec2> Path { get; } = new();
         public int PathIndex { get; set; }
         public Vec2 MoveGoal { get; set; }
+        public Vec2? ManualMoveTarget { get; set; }
+        public bool HoldManualPosition { get; set; }
         public float RepathTimer { get; set; }
         public float StuckTimer { get; set; }
         public Vec2 LastProgressPos { get; set; }
@@ -152,12 +154,20 @@ namespace ForsakenLords.Core
         // Rally point for newly trained or evolved units
         public Vec2 RallyPoint { get; set; }
 
+        // Timed Blacksmith upgrade progression
+        public UpgradeKind ActiveUpgrade { get; set; } = UpgradeKind.None;
+        public float UpgradeTimer { get; set; }
+        public float UpgradeTotalTime { get; set; }
+
         // Battle Realms active trainee IDs currently entering/inside
         public List<int> ActiveTraineeIds { get; } = new();
 
         public bool IsAlive => Hp > 0f;
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;
         public float BuildRatio => IsConstructed ? 1f : Math.Clamp(BuildProgress / Math.Max(0.1f, Spec.BuildTime), 0f, 1f);
+        public float KeepTrainRatio => (TrainQueue.Count > 0 && CurrentTrainTotal > 0.01f) ? Math.Clamp(1f - CurrentTrainTimer / CurrentTrainTotal, 0f, 1f) : 0f;
+        public float UpgradeRatio => (ActiveUpgrade != UpgradeKind.None && UpgradeTotalTime > 0.01f) ? Math.Clamp(1f - UpgradeTimer / UpgradeTotalTime, 0f, 1f) : 0f;
+        public bool SupportsRallyPoint => Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.AltarOfLords;
         public BuildingSpec Spec => GameCatalog.GetBuilding(Type);
     }
 

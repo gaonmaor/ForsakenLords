@@ -70,7 +70,15 @@
 - **2-Discipline Combo Lieutenants & Tri-Master Grand Champion:** Enforces 2+ arts for Lieutenant promotion (3 bespoke archetypes with custom auras & hybrid kits) and requires all 3 arts (Combat + Archery + Arcane) for the ranged+melee **Grand Champion** crowned with an orbiting 3-color Discipline Halo.
 - **Verification:** `20/20` CoreTests, `0 warn / 0 err`, Judge Pass 9 **`95.9 / 100`** (`RTS Depth: 9.9 / 10`) + Pass 10 polish (`61.4 FPS`, `P99: 19.97 ms`, zero dock clipping).
 
-### Milestone 9+ — Ambient Weather Audio, Asymmetric Factions & Campaign (Planned)
+### Milestone 9 — Direct Move, Touch Rally Points & Live Building Progress (`v0.9.0` — Done)
+- **110/110 Hand-Painted Nano Banana Assets (`+2` new):** `icon_cmd_move.png` (emerald winged boot + arrow) and `icon_cmd_rally.png` (royal sapphire-gold banner).
+- **Direct Unit & Squad Move (`HoldManualPosition`):** Dedicated `MOVE` button (touch tap-map or desktop right-click) with cyan-gold path & ring preview; individually moved soldiers hold their manual position while still self-defending.
+- **Touch & Desktop Building Rally Points:** `RALLY` button, tap-map preview, and right-click rally flag on `Keep`, `Barracks`, `ArcheryRange`, `ArcaneSanctum`, and `AltarOfLords` with door-to-rally marches.
+- **Timed Upgrades & Live Progress Everywhere:** Timed Blacksmith forging (`7.0s / 9.5s / 12.0s`, no double-start), gold-bordered world-space `DrawHouseProgressPill` overlays on every active Keep/Dojo/Blacksmith/construction site, and live progress bars in `TRAIN`, `TECH`, and the Context Selection Dock.
+- **Verification:** `23/23` CoreTests, `0 Warning(s) / 0 Error(s)`, Judge Pass 11 **`96.0 / 100`** (`RTS Depth: 10.0 / 10`, `61.3 FPS`, `P99: 21.44 ms`, zero P0 blockers).
+
+### Milestone 10+ — Ambient Weather Audio, Asymmetric Factions & Campaign (Planned)
+- `v0.9.1` polish: hide `BUILDING 0%` pills before work starts, compact `INCOMING:` pills, deduplicate Hero relic drops, `•` separators on `TECH` costs, armed `MOVE`/`RALLY` banner.
 - Soft ambient wind/rain/thunder audio loops synced to active weather.
 - Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
 - Additional playable factions with unique evolution trees and conquest campaign maps.

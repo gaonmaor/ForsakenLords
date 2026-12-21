@@ -213,6 +213,8 @@ namespace ForsakenLords.Rendering
         public BuildingType? PlacingBuildingType { get; set; }
         public Vector2 CursorWorldPos { get; set; }
         public SquadOrderType? PendingZoneOrder { get; set; }
+        public bool PendingMoveMode { get; set; }
+        public int PendingRallyBuildingId { get; set; } = -1;
 
         private static readonly Color[] SquadColors =
         {
@@ -2229,11 +2231,41 @@ namespace ForsakenLords.Rendering
                 ci.DrawCircle(CursorWorldPos, 10f, c);
             }
 
+            // 11b. Pending Move order reticle
+            if (PendingMoveMode)
+            {
+                float p = 1f + MathF.Sin(_animTime * 7f) * 0.14f;
+                ci.DrawArc(CursorWorldPos, 22f * p, 0, Mathf.Tau, 28, new Color(0.28f, 0.96f, 0.78f, 0.90f), 2.6f);
+                ci.DrawArc(CursorWorldPos, 10f, 0, Mathf.Tau, 20, new Color(1f, 0.92f, 0.42f, 0.85f), 2.0f);
+                ci.DrawCircle(CursorWorldPos, 4f, new Color(0.62f, 1f, 0.90f));
+            }
+
+            // 11c. Pending Rally Point live flag preview
+            if (PendingRallyBuildingId >= 0 && _world != null)
+            {
+                var rb = _world.GetBuilding(PendingRallyBuildingId);
+                if (rb != null && rb.IsAlive)
+                {
+                    Vector2 bc = new(rb.Center.X, rb.Center.Y);
+                    Vector2 delta = CursorWorldPos - bc;
+                    float total = delta.Length();
+                    if (total > 16f)
+                    {
+                        Vector2 dir = delta / total;
+                        for (float d = 16f; d < total - 10f; d += 18f)
+                            ci.DrawLine(bc + dir * d, bc + dir * MathF.Min(d + 9f, total - 10f), new Color(0.46f, 0.84f, 1f, 0.85f), 2.4f);
+                    }
+                    ci.DrawLine(CursorWorldPos, CursorWorldPos + new Vector2(0, -28), new Color(1f, 0.88f, 0.42f), 2.6f);
+                    float fl = MathF.Sin(_animTime * 7f) * 2.5f;
+                    ci.DrawColoredPolygon(new[] { CursorWorldPos + new Vector2(0, -28), CursorWorldPos + new Vector2(18, -22 + fl), CursorWorldPos + new Vector2(0, -14) }, new Color(0.28f, 0.76f, 1f, 0.95f));
+                }
+            }
+
             // 12. Dynamic weather overlay (sunlit motes, Night fireflies, mist ribbons, rain streaks, ripples & lightning)
             DrawWeatherOverlay(ci);
 
             // 12b. Squad zone labels drawn above all decor grass/props with Y-stagger anti-overlap pills
-            if (!IsTitleDiorama && _fontBold != null)
+            if (!IsTitleDiorama && _fontBold != null && _world != null)
             {
                 var placedLabels = new List<Vector2>(8);
                 for (int i = 0; i < _world.Squads.Count; i++)
@@ -2599,31 +2631,54 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // Keep queue pips
+            // Keep Recruiting progress bar & pill + queue pips
             if (b.Type == BuildingType.Keep && b.Faction == FactionId.Player && b.TrainQueue.Count > 0)
+            {
+                float kpct = b.KeepTrainRatio;
+                string klbl = $"PEASANT {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
+                DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(118f, rect.Size.X), kpct, klbl, new Color(0.32f, 0.92f, 0.50f), new Color(0.95f, 0.80f, 0.34f));
                 for (int q = 0; q < b.TrainQueue.Count; q++)
                 {
-                    Vector2 qp = new(tl.X + 12 + q * 16, tl.Y - 14);
-                    ci.DrawCircle(qp, 6f, new Color(0.08f, 0.08f, 0.1f, 0.8f));
-                    ci.DrawCircle(qp, 4.5f, q == 0 ? new Color(1f, 0.85f, 0.30f) : new Color(0.65f, 0.65f, 0.72f));
+                    Vector2 qp = new(c.X - (b.TrainQueue.Count - 1) * 8f + q * 16f, tl.Y - 38f);
+                    ci.DrawCircle(qp, 5.5f, new Color(0.08f, 0.08f, 0.1f, 0.85f));
+                    ci.DrawCircle(qp, 3.8f, q == 0 ? new Color(1f, 0.88f, 0.32f) : new Color(0.62f, 0.66f, 0.74f));
                 }
+            }
 
-            // Active training progress bar & glowing golden dojo ring
+            // Active Dojo training progress bar, golden ring & incoming pill
             if (b.ActiveTraineeIds.Count > 0 && _world != null)
             {
                 float pulseT = 0.65f + 0.35f * MathF.Sin(_animTime * 4.5f + b.Id);
                 ci.DrawArc(c, MathF.Max(rect.Size.X, rect.Size.Y) * 0.50f + 6f, _animTime * 1.4f, _animTime * 1.4f + Mathf.Tau, 32, new Color(1f, 0.84f, 0.28f, 0.48f * pulseT), 2.8f);
                 var tr = _world.GetUnit(b.ActiveTraineeIds[0]);
-                if (tr != null && tr.State == UnitState.TrainingInside && tr.TrainingTotalTime > 0f)
+                if (tr != null && tr.TrainingTargetType.HasValue)
                 {
-                    float pct = 1f - Math.Clamp(tr.TrainingTimer / tr.TrainingTotalTime, 0f, 1f);
-                    Rect2 bar = new(tl.X, tl.Y - 10, rect.Size.X, 6);
-                    ci.DrawRect(bar, new Color(0.1f, 0.1f, 0.12f, 0.88f));
-                    ci.DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * pct, 6)), new Color(0.98f, 0.78f, 0.25f));
+                    string tName = GameCatalog.GetUnit(tr.TrainingTargetType.Value).Name.ToUpperInvariant();
+                    if (tName.Length > 10) tName = tName.Substring(0, 10);
+                    if (tr.State == UnitState.TrainingInside && tr.TrainingTotalTime > 0f)
+                    {
+                        float pct = 1f - Math.Clamp(tr.TrainingTimer / tr.TrainingTotalTime, 0f, 1f);
+                        string lbl = $"{tName} {(int)(pct * 100)}% • {tr.TrainingTimer:F1}s";
+                        DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(116f, rect.Size.X), pct, lbl, new Color(0.36f, 0.78f, 1.0f), new Color(1f, 0.84f, 0.32f));
+                    }
+                    else if (tr.State == UnitState.EnteringTraining)
+                    {
+                        DrawHouseProgressPill(ci, c.X, tl.Y - 24f, 108f, 0f, $"INCOMING: {tName}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
+                    }
                 }
             }
 
-            // HP / Build bar
+            // Blacksmith Forging upgrade progress bar & molten glow!
+            if (b.Type == BuildingType.Blacksmith && b.ActiveUpgrade != UpgradeKind.None && b.IsConstructed)
+            {
+                float fp = b.UpgradeRatio;
+                string uname = b.ActiveUpgrade == UpgradeKind.Weapons ? "WEAPONS" : "ARMOR";
+                Color barCol = b.ActiveUpgrade == UpgradeKind.Weapons ? new Color(1f, 0.46f, 0.22f) : new Color(0.46f, 0.78f, 1f);
+                VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -10), 46f + MathF.Sin(_animTime * 8f) * 6f, new Color(barCol.R, barCol.G, barCol.B, 0.30f));
+                DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(124f, rect.Size.X + 18f), fp, $"FORGING {uname} {(int)(fp * 100)}% • {b.UpgradeTimer:F1}s", barCol, new Color(1f, 0.80f, 0.30f));
+            }
+
+            // HP / Build bar + percentage pill while constructing
             if (!b.IsConstructed || b.HpRatio < 0.99f || b.Id == SelectedBuildingId)
             {
                 float ratio = b.IsConstructed ? b.HpRatio : b.BuildRatio;
@@ -2631,17 +2686,48 @@ namespace ForsakenLords.Rendering
                 Rect2 bar = new(tl.X, rect.End.Y + 4, rect.Size.X, 6);
                 ci.DrawRect(bar, new Color(0.08f, 0.08f, 0.10f, 0.88f));
                 ci.DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * ratio, 6)), fill);
+                if (!b.IsConstructed && _fontBold != null)
+                {
+                    string bp = $"BUILDING {(int)(b.BuildRatio * 100)}%";
+                    Rect2 pill = new(c.X - 46f, tl.Y - 22f, 92f, 17f);
+                    ci.DrawRect(pill, new Color(0.06f, 0.07f, 0.10f, 0.86f));
+                    ci.DrawRect(pill, new Color(0.95f, 0.76f, 0.28f, 0.82f), false, 1.1f);
+                    ci.DrawString(_fontBold, new Vector2(pill.Position.X + 7f, pill.Position.Y + 12.5f), bp, HorizontalAlignment.Left, -1, 11, new Color(1f, 0.90f, 0.52f));
+                }
             }
 
-            // Animated rally point banner
-            if (b.Id == SelectedBuildingId && b.Faction == FactionId.Player && (b.Type == BuildingType.Keep || b.Spec.EvolvesTo.HasValue))
+            // Animated rally point banner (Keep, Barracks, Archery, Sanctum, Altar)
+            if ((b.Id == SelectedBuildingId || b.Id == PendingRallyBuildingId) && b.Faction == FactionId.Player && b.SupportsRallyPoint && b.IsConstructed)
             {
                 Vector2 rp = new(b.RallyPoint.X, b.RallyPoint.Y);
-                ci.DrawLine(c, rp, new Color(1f, 0.86f, 0.34f, 0.45f), 2f);
-                ci.DrawLine(rp, rp + new Vector2(0, -24), new Color(0.94f, 0.82f, 0.46f), 2.5f);
+                Vector2 delta = rp - c;
+                float total = delta.Length();
+                if (total > 16f)
+                {
+                    Vector2 dir = delta / total;
+                    for (float d = 16f; d < total - 10f; d += 18f)
+                        ci.DrawLine(c + dir * d, c + dir * MathF.Min(d + 9f, total - 10f), new Color(1f, 0.86f, 0.34f, 0.70f), 2.2f);
+                }
+                ci.DrawCircle(rp, 5f, new Color(0.32f, 0.78f, 1f, 0.45f));
+                ci.DrawLine(rp, rp + new Vector2(0, -26), new Color(0.94f, 0.82f, 0.46f), 2.5f);
                 float fl = MathF.Sin(_animTime * 7f) * 2.5f;
-                ci.DrawColoredPolygon(new[] { rp + new Vector2(0, -24), rp + new Vector2(16, -19 + fl), rp + new Vector2(0, -12) }, new Color(0.32f, 0.72f, 1f, 0.92f));
+                ci.DrawColoredPolygon(new[] { rp + new Vector2(0, -26), rp + new Vector2(18, -20 + fl), rp + new Vector2(0, -13) }, new Color(0.32f, 0.72f, 1f, 0.95f));
             }
+        }
+
+        private void DrawHouseProgressPill(CanvasItem ci, float centerX, float topY, float width, float ratio, string text, Color fillCol, Color borderCol)
+        {
+            if (_fontBold == null) return;
+            float w = MathF.Max(width, text.Length * 6.5f + 16f);
+            float x = centerX - w * 0.5f;
+            Rect2 pill = new(x, topY, w, 24f);
+            ci.DrawRect(pill, new Color(0.05f, 0.06f, 0.10f, 0.92f));
+            ci.DrawRect(pill, new Color(borderCol.R, borderCol.G, borderCol.B, 0.90f), false, 1.3f);
+            ci.DrawString(_fontBold, new Vector2(x + 6f, topY + 12f), text, HorizontalAlignment.Center, w - 12f, 11, new Color(0.98f, 0.94f, 0.82f));
+            Rect2 barBg = new(x + 5f, topY + 16f, w - 10f, 5.5f);
+            ci.DrawRect(barBg, new Color(0.12f, 0.14f, 0.18f, 0.95f));
+            if (ratio > 0.01f)
+                ci.DrawRect(new Rect2(barBg.Position, new Vector2(barBg.Size.X * Math.Clamp(ratio, 0f, 1f), 5.5f)), fillCol);
         }
 
         private void DrawUnitBase(UnitEntity u)
@@ -2703,6 +2789,22 @@ namespace ForsakenLords.Rendering
             }
 
             // Dojo Training March Path (ground-level golden dashed line; pill badge drawn in DrawUnitOverlay above scaffolding!)
+            if (u.ManualMoveTarget.HasValue && u.Faction == FactionId.Player && !IsTitleDiorama)
+            {
+                Vector2 targetPt = new(u.ManualMoveTarget.Value.X, u.ManualMoveTarget.Value.Y);
+                Vector2 delta = targetPt - p;
+                float total = delta.Length();
+                bool sel = u.Id == SelectedUnitId;
+                Color mc = new(0.32f, 0.94f, 0.82f, sel ? 0.82f : 0.38f);
+                if (total > 12f)
+                {
+                    Vector2 dir = delta / total;
+                    for (float d = 10f; d < total - 10f; d += 16f)
+                        DrawLine(p + dir * d, p + dir * MathF.Min(d + 8f, total - 10f), mc, sel ? 2.4f : 1.6f);
+                }
+                DrawArc(targetPt, sel ? 10f : 7f, 0, Mathf.Tau, 18, mc, 2.0f);
+            }
+
             if (u.State == UnitState.EnteringTraining && u.TrainingBuildingId >= 0 && _world != null && !IsTitleDiorama)
             {
                 var dojo = _world.GetBuilding(u.TrainingBuildingId);

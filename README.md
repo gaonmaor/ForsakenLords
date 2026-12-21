@@ -1,4 +1,4 @@
-# Forsaken Lords `v0.8.0` — *Touch-First Autonomous Fantasy RTS*
+# Forsaken Lords `v0.9.0` — *Touch-First Autonomous Fantasy RTS*
 
 By **Wonky Wolf Games** — built in **Godot 4.7.2 (.NET 8 / C#)** for **Tablets, Phones (Landscape), PC (Win64), and Web (WebAssembly HTML5)**.
 
@@ -6,7 +6,15 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 
 ---
 
-## What's New in `v0.8.0` — *Disciplines of War: Battle Realms Dojo Training, Combo Lieutenants & Tri-Master Champion*
+## What's New in `v0.9.0` — *Direct Move, Touch Rally Points & Live Building Progress*
+
+- **Direct `MOVE` Command (Touch & Desktop):** Every selected friendly unit and Squad now has a dedicated **`MOVE`** button with a bespoke emerald winged-boot Nano Banana icon (`icon_cmd_move.png`). Tap the map in touch mode (or right-click on desktop) to move units directly; individually moved soldiers set `HoldManualPosition` so they hold at the destination while still self-defending without being pulled back by squad auto-recruit.
+- **Touch & Desktop `RALLY` Points:** All production & revival buildings (`Keep`, `Barracks`, `Archery Range`, `Arcane Sanctum`, `Altar of Lords`) support setting a custom **`RALLY`** point (`icon_cmd_rally.png` button, tap-map preview, or desktop right-click). Live animated dashed flag lines show destinations and newly trained/evolved/revived units march cleanly from the doorway to the flag.
+- **Timed Blacksmith Upgrades:** Weapons and Armor upgrades (`Lv.1–3`) now forge over timed progression (`7.0s / 9.5s / 12.0s`) on an idle Blacksmith (rejecting double-starts) with pulsing forge sparks.
+- **Live House & HUD Progress Feedback:** Crisp dark-slate, gold-bordered `DrawHouseProgressPill` overlays appear directly above active structures (**Keep Recruiting** `% • s [Q:N]` + queue pips, **Dojo Training** `% • s` / `INCOMING: {UNIT}`, **Blacksmith Forging** `% • s`, **Constructing** `%`), paired with live progress bars in the **`TRAIN`** tab (Keep), **`TECH`** tab (Weapons & Armor), and **Context Selection Dock**.
+- **110/110 Hand-Painted Sprites, `23/23` Core Tests & Judge Pass 11 Verified:** **`96.0 / 100`** (all-time high, **`RTS Depth: 10.0 / 10`**!), **`61.3 FPS`** (`Avg 16.32 ms`, `P95 17.8 ms`, `P99 21.44 ms`, `Boot 0.7 ms` at `2560×1440`), `0 Warning(s), 0 Error(s)`.
+
+## Earlier Highlights (`v0.8.0` — *Disciplines of War: Battle Realms Dojo Training, Combo Lieutenants & Tri-Master Champion*)
 
 - **Direct Dojo Sending & Order-Independent Cross-Training:**
   - Select any **Peasant**, **T1 soldier**, **T2 combo unit**, or **2-discipline Lieutenant** and tap/right-click a constructed `Barracks`, `Archery Range`, or `Arcane Sanctum` — or press its Context Dock button (`→ BARRACKS`, `→ ARCHERY`, `→ SANCTUM`) — to march them directly into training with a golden dashed path & top-layer `→ Dojo` pill badge.
@@ -101,13 +109,13 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 ## Quick Start & Multi-Platform Builds
 
 - **Play on Windows (Dev):** Run [`run.bat`](run.bat) (or `run.bat editor` to open in Godot 4.7.2).
-- **Run Pure C# Core Tests (17 tests incl. weather/incremental map, Rival AI Lord & 180s soak):**
+- **Run Pure C# Core Tests (23 tests incl. Move, Rally, timed upgrades, Combo Lieutenants, Tri-Master Champion & 180s soak):**
   ```powershell
   & "$env:LOCALAPPDATA\dotnet-sdk-build\dotnet.exe" run --project Tests/ForsakenLords.Tests.csproj
   ```
-- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.8.0_Win64.zip`.
-- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.8.0.apk`.
-- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.8.0_Web_HTML5.zip`.
+- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.9.0_Win64.zip`.
+- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.9.0.apk`.
+- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.9.0_Web_HTML5.zip`.
 - **Run Autonomous Real-Player Judge:** Run [`run_judge.bat`](run_judge.bat) → `JUDGE_REPORT.md` & `judge_output\shots\`.
 - **Build All Platforms (+ Google Drive Upload):** Run [`build_all_releases.bat`](build_all_releases.bat) (pass `--release` to sync all artifacts to `Games/ForsakenLords` on Google Drive).
 - **Push to GitHub:** Run [`push_to_github.bat`](push_to_github.bat) → `https://github.com/gaonmaor/ForsakenLords`.
