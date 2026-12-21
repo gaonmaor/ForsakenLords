@@ -20,6 +20,16 @@ namespace ForsakenLords.Audio
         private const float CrossfadeSeconds = 2.0f;
 
         public bool SfxMuted { get; set; }
+        public float MusicVolume
+        {
+            get => _musicVolume;
+            set => _musicVolume = Math.Clamp(value, 0f, 1f);
+        }
+        public float SfxVolume
+        {
+            get => _sfxVolume;
+            set => _sfxVolume = Math.Clamp(value, 0f, 1f);
+        }
         public bool MusicMuted
         {
             get => _musicMuted;
@@ -40,6 +50,8 @@ namespace ForsakenLords.Audio
         }
 
         private bool _musicMuted;
+        private float _musicVolume = 0.85f;
+        private float _sfxVolume = 0.90f;
         private readonly Dictionary<string, AudioStreamWav> _clips = new();
         private readonly Dictionary<string, AudioStreamOggVorbis> _musicTracks = new();
         private readonly Dictionary<string, float> _lastPlayedAt = new();
@@ -196,8 +208,8 @@ namespace ForsakenLords.Audio
                     }
                     return;
                 }
-                float gain = paused ? 0.14f : (desiredId == "music_battle" ? 0.34f : 0.28f);
-                string gStr = gain.ToString("F3", CultureInfo.InvariantCulture);
+                float gain = (paused ? 0.14f : (desiredId == "music_battle" ? 0.34f : 0.28f)) * _musicVolume;
+                string gStr = Math.Max(0.0001f, gain).ToString("F3", CultureInfo.InvariantCulture);
                 if (_webMusicId != desiredId)
                 {
                     _webMusicId = desiredId;
@@ -231,16 +243,17 @@ namespace ForsakenLords.Audio
                 _distinctMusicPlayed.Add(desiredId);
             }
 
-            float targetDb = paused ? -18f : (desiredId == "music_battle" ? -8.5f : -10.5f);
+            float volDbOffset = _musicVolume <= 0.001f ? -80f : Mathf.LinearToDb(_musicVolume);
+            float targetDb = (paused ? -18f : (desiredId == "music_battle" ? -8.5f : -10.5f)) + volDbOffset;
             var active = _activeIsA ? _musicDeckA : _musicDeckB;
             var fading = _activeIsA ? _musicDeckB : _musicDeckA;
 
             float inLin = MathF.Sin(_crossfade * MathF.PI * 0.5f);
             float outLin = MathF.Cos(_crossfade * MathF.PI * 0.5f);
-            active.VolumeDb = inLin > 0.005f ? targetDb + Mathf.LinearToDb(inLin) : -60f;
+            active.VolumeDb = (_musicVolume > 0.001f && inLin > 0.005f) ? targetDb + Mathf.LinearToDb(inLin) : -80f;
             if (fading.Playing)
             {
-                if (_crossfade >= 0.99f || outLin <= 0.005f) fading.Stop();
+                if (_crossfade >= 0.99f || outLin <= 0.005f || _musicVolume <= 0.001f) fading.Stop();
                 else fading.VolumeDb = targetDb + Mathf.LinearToDb(outLin);
             }
         }
@@ -391,23 +404,24 @@ namespace ForsakenLords.Audio
 
         private void Play(string id, float volumeDb, float pitchScale = 1.0f)
         {
-            if (SfxMuted || _suspended) return;
+            if (SfxMuted || _suspended || _sfxVolume <= 0.001f) return;
             _distinctSfxPlayed.Add(id);
             if (IsWeb)
             {
-                float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f), 0.02f, 1.35f);
+                float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * _sfxVolume, 0.005f, 1.35f);
                 string g = gain.ToString("F3", CultureInfo.InvariantCulture);
                 string p = Math.Clamp(pitchScale, 0.5f, 2.2f).ToString("F3", CultureInfo.InvariantCulture);
                 JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playSfx('{id}',{g},{p});");
                 return;
             }
             if (!_clips.TryGetValue(id, out var wav)) return;
+            float scaledDb = volumeDb + Mathf.LinearToDb(_sfxVolume);
             for (int i = 0; i < _pool.Count; i++)
             {
                 if (!_pool[i].Playing)
                 {
                     _pool[i].Stream = wav;
-                    _pool[i].VolumeDb = volumeDb;
+                    _pool[i].VolumeDb = scaledDb;
                     _pool[i].PitchScale = pitchScale;
                     _pool[i].Play();
                     return;

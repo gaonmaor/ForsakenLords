@@ -52,6 +52,8 @@ namespace ForsakenLords
             AddChild(_audio);
             _audio.MusicMuted = _profile.Data.MusicMuted;
             _audio.SfxMuted = _profile.Data.SfxMuted;
+            _audio.MusicVolume = _profile.Data.MusicVolume;
+            _audio.SfxVolume = _profile.Data.SfxVolume;
 
             _hud = new RtsHud { Name = "RtsHud" };
             AddChild(_hud);
@@ -186,6 +188,29 @@ namespace ForsakenLords
                 _profile.Save();
                 _hud.SyncTitleConfig(_profile.Data);
             };
+            _hud.OnMusicVolumeChanged += vol =>
+            {
+                _profile.Data.MusicVolume = Math.Clamp(vol, 0f, 1f);
+                _audio.MusicVolume = _profile.Data.MusicVolume;
+                _profile.Save();
+            };
+            _hud.OnSfxVolumeChanged += vol =>
+            {
+                _profile.Data.SfxVolume = Math.Clamp(vol, 0f, 1f);
+                _audio.SfxVolume = _profile.Data.SfxVolume;
+                _profile.Save();
+            };
+            _hud.OnSetWorkerDuty += (uid, duty) =>
+            {
+                var u = _world?.GetUnit(uid);
+                if (u == null || !u.IsAlive || !u.IsWorker) return;
+                u.AssignedDuty = duty;
+                u.TargetTile = null;
+                u.TargetBuildingId = -1;
+                u.State = UnitState.Idle;
+                _audio.PlayUiClick();
+                _renderer.SpawnCommandPing(new Vector2(u.Position.X, u.Position.Y), new Color(0.55f, 0.94f, 0.48f));
+            };
             _hud.OnSelectMapPreset += mp => { _profile.Data.LastMapPreset = (int)mp; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnSelectDifficulty += d => { _profile.Data.LastDifficulty = (int)d; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnSetSimSpeed += spd => { if (_world != null) { _world.SimSpeed = spd; if (spd > 0.01f) _prePauseSpeed = spd; } };
@@ -221,7 +246,7 @@ namespace ForsakenLords
             {
                 CancelPendingModes(); _placingBuilding = bt; _renderer.PlacingBuildingType = bt; _hud.SetActivePlacingBuilding(bt);
                 _audio.PlayUiClick();
-                if (bt.HasValue) { var s = GameCatalog.GetBuilding(bt.Value); _hud.SetModeBanner($"Tap map to place {s.Name} ({s.CostTimber}T/{s.CostOre}O)"); }
+                if (bt.HasValue) { var s = GameCatalog.GetBuilding(bt.Value); _hud.SetModeBanner($"Tap map to place {s.Name} ({s.CostTimber} T • {s.CostOre} O)"); }
             };
             _hud.OnQueuePeasant += () => { if (_world?.QueuePeasantAtAnyKeep(FactionId.Player) == true) _audio.PlayUiClick(); };
             _hud.OnToggleAutoTrain += () => { var k = _world?.GetKeep(FactionId.Player); if (k != null) { _world!.ToggleAutoTrain(k.Id); _audio.PlayUiClick(); } };

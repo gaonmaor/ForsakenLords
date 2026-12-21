@@ -14,6 +14,8 @@ namespace ForsakenLords.Persistence
         public int TotalHeroesAscended { get; set; }
         public bool MusicMuted { get; set; }
         public bool SfxMuted { get; set; }
+        public float MusicVolume { get; set; } = 0.85f;
+        public float SfxVolume { get; set; } = 0.90f;
         public int LastMapPreset { get; set; } = (int)MapPreset.TwinFords;
         public int LastDifficulty { get; set; } = (int)SkirmishDifficulty.Lord;
     }
@@ -50,7 +52,12 @@ namespace ForsakenLords.Persistence
                 if (!string.IsNullOrWhiteSpace(json) && json.Length < 65536)
                 {
                     var parsed = JsonSerializer.Deserialize<PlayerProfileData>(json);
-                    if (parsed != null) Data = parsed;
+                    if (parsed != null)
+                    {
+                        parsed.MusicVolume = Math.Clamp(parsed.MusicVolume, 0f, 1f);
+                        parsed.SfxVolume = Math.Clamp(parsed.SfxVolume, 0f, 1f);
+                        Data = parsed;
+                    }
                 }
             }
             catch

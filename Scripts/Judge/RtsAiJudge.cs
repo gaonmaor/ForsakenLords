@@ -208,7 +208,7 @@ namespace ForsakenLords.Judge
                 {
                     setPlacingBuilding(BuildingType.Barracks);
                     hud.SetActivePlacingBuilding(BuildingType.Barracks);
-                    hud.SetModeBanner("Tap map to place Barracks (90T/60O)");
+                    hud.SetModeBanner("Tap map to place Barracks (90T • 60O)");
                     Vec2 ghostPos = keep.Center + new Vec2(180f, -110f);
                     renderer.CursorWorldPos = new Vector2(ghostPos.X, ghostPos.Y);
                     camera.FocusWorldPosition(new Vector2(keep.Center.X + 120f, keep.Center.Y - 60f));
@@ -505,7 +505,7 @@ namespace ForsakenLords.Judge
 
             var telemetry = new
             {
-                Version = "0.4.0",
+                Version = "0.5.0",
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -551,7 +551,7 @@ namespace ForsakenLords.Judge
             File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));
 
             var sb = new StringBuilder();
-            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.4.0`)");
+            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.5.0`)");
             sb.AppendLine();
             sb.AppendLine($"> **Generated:** `{telemetry.Timestamp}` | **Viewport:** `{telemetry.ViewportSize}` | **Boot:** `{telemetry.BootTimeMs} ms` | **Sim Elapsed:** `{telemetry.SimElapsedSec}s` | **Wall Runtime:** `{telemetry.WallDurationSec}s`");
             sb.AppendLine();

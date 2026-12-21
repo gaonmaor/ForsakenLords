@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.3.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.5.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -27,6 +27,7 @@ namespace ForsakenLords.Tests
             Run("Blacksmith weapon & armor upgrades", TestBlacksmithUpgrades);
             Run("Acolyte autonomous healing of damaged ally", TestAcolyteHealing);
             Run("Granular combat/gather/build/tower/death events", TestGranularEvents);
+            Run("Rival Enemy AI Lord constructs base, ascends hero & defends Keep", TestRivalEnemyAiLord);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -276,6 +277,30 @@ namespace ForsakenLords.Tests
             Assert(gotBuild, "Expected BuildHammer event.");
             Assert(gotBldgDead, "Expected BuildingDestroyed event.");
             Assert(melee != null && archer != null, "Sanity.");
+        }
+
+        private static void TestRivalEnemyAiLord()
+        {
+            var world = new SimulationWorld(4242, MapPreset.TwinFords, SkirmishDifficulty.Forsaken);
+            world.Enemy.Timber = 600;
+            world.Enemy.Ore = 600;
+            int initialEnemyBuildings = world.Buildings.Count(b => b.Faction == FactionId.Enemy);
+
+            StepSeconds(world, 65.0f);
+            int afterEnemyBuildings = world.Buildings.Count(b => b.Faction == FactionId.Enemy);
+            Assert(afterEnemyBuildings > initialEnemyBuildings, $"Enemy AI should expand base ({initialEnemyBuildings} -> {afterEnemyBuildings}).");
+            Assert(world.GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null, "Enemy AI should build Altar of Lords.");
+            var enemyHeroes = world.GetActiveHeroes(FactionId.Enemy);
+            Assert(enemyHeroes.Count >= 1 && enemyHeroes[0].Name == "Dreadlord Kael", "Enemy AI should ascend Dreadlord Kael.");
+
+            // Threaten Enemy Keep and verify Keep defense recall assigns MoveGoal near intruder
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            var defender = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-420f, 320f));
+            var intruder = world.SpawnUnit(FactionId.Player, UnitType.Footman, eKeep.Center + new Vec2(-180f, 120f));
+            Assert(world.EnemyKeepUnderAttack, "EnemyKeepUnderAttack should report true.");
+            StepSeconds(world, 3.5f);
+            Assert(Vec2.Distance(defender.MoveGoal, intruder.Position) < 260f || Vec2.Distance(defender.Position, intruder.Position) < 260f,
+                "Enemy defender should recall toward intruder attacking Enemy Keep.");
         }
 
         private static void TestSkirmishSoak()

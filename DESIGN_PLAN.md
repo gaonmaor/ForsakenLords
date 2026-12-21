@@ -47,10 +47,12 @@
 - **3-Phase Action Choreography:** Anticipation crouch → explosive lunge → elastic recovery, micro hit-stop, directional hit-flinch recoil, targeted pine-tree chop shudder, 3-layer slash smears, Templar cross flash, Champion shockwaves, tapered falling Starfall meteors, Blade Hurricanes, Arrow Fans, and tethered emerald Acolyte heal beams.
 - **Autonomous Real-Player Judgment Harness (`Scripts/Judge/RtsAiJudge.cs`, `run_judge.bat`, `JUDGE_REPORT.md`):** Live windowed Vulkan playtester capturing 8 screenshots + full frame/HUD/animation/audio telemetry, audited by an independent `rts-player-judge` critic agent (**63.5 → 79.0/100** Pass 1→2 + Pass 3 polish fixing the P99 frame hitch, `44px` touch floor, open timber scaffolding, seamless meadow terrain, and Title Screen diorama).
 
-### Milestone 5+ — Full Skirmish AI & Campaign (Planned)
-- Full AI Lord opponent obeying the same economy/command/hero rules.
-- Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
-- Ambient battle soundscapes and richer terrain biome variations.
+### Milestone 5 — Sovereign Polish & Full AI Lord (`v0.5.0` — Done)
+- **Rival Enemy AI Lord (`Dreadlord Kael`):** Staged base expansion (Archery Range, Altar of Lords, Blacksmith, Watchtower, Hovels), worker build rescue, Blacksmith upgrades, Warlord Hero ascension/revival & auto-cast combat skills, Keep defense recall, and difficulty-scaled mixed T1/T2 waves.
+- **Audio Volume Sliders + Persistence:** Smooth `0–100%` Music/SFX sliders synced across Desktop, Android, and WebAudio in `PlayerProfile`.
+- **Judge Pass 4 Verified (`63.5 → 79.0 → 87.4 / 100`, Zero P0s):** Forest-fade map edge & tight camera bounds, bold outer crimson rings on casting enemies, Hero 4-slot Relic sockets, Peasant 4-button quick duties, `HOW TO PLAY` modal, `EVOLVE` T2 labels, unified `T • O` currency spacing, feathered Starfall glow, and coalesced deposit popups (`16/16` CoreTests).
 
-### Milestone 4+ — Asymmetric Factions & Campaign (Planned)
-- Additional playable factions with unique evolution trees, conquest campaign maps, and automated balance judge.
+### Milestone 6+ — Asymmetric Factions & Campaign (Planned)
+- Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
+- Ambient battle soundscapes, top-center event toast lane, and expanded Judge Pass coverage (`09_` rival base + `10_` modal).
+- Additional playable factions with unique evolution trees and conquest campaign maps.

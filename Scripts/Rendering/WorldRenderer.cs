@@ -377,11 +377,40 @@ namespace ForsakenLords.Rendering
                         SpawnBurst(p, new Color(1f, 0.78f, 0.28f), 7, 74f, 3.2f, 0.30f);
                         break;
                     case SimEventKind.ResourceDeposit:
-                        bool isTimber = ev.Text.EndsWith('T');
-                        Color rc = isTimber ? new Color(0.55f, 0.92f, 0.45f) : new Color(1f, 0.84f, 0.35f);
-                        SpawnFloatingText(p + new Vector2(0, -20), ev.Text, rc, 1.15f);
-                        SpawnBurst(p + new Vector2(0, -10), rc, 5, 44f, 2.5f, 0.48f);
-                        break;
+                        {
+                            bool isTimber = ev.Text.EndsWith('T');
+                            Color rc = isTimber ? new Color(0.55f, 0.92f, 0.45f) : new Color(1f, 0.84f, 0.35f);
+                            string unitSuffix = isTimber ? " T" : " O";
+                            string rawNum = ev.Text.Replace("+", "").Replace("T", "").Replace("O", "").Replace(" CAMP", "").Trim();
+                            string displayText = ev.Text.Contains("CAMP")
+                                ? $"+{(int)ev.Value} O CAMP"
+                                : $"+{(int)ev.Value}{unitSuffix}";
+                            bool coalesced = false;
+                            // Coalesce rapid identical Keep/bounty resource-deposit popups within 0.35s
+                            for (int f = _floats.Count - 1; f >= 0; f--)
+                            {
+                                var prev = _floats[f];
+                                if (prev.MaxLife - prev.Life <= 0.35f && prev.Text.StartsWith('+') && prev.Text.EndsWith(unitSuffix)
+                                    && prev.Position.DistanceTo(p + new Vector2(0, -20)) < 96f)
+                                {
+                                    var numPart = prev.Text.AsSpan(1, prev.Text.Length - 1 - unitSuffix.Length).Trim();
+                                    if (int.TryParse(numPart, out int prevVal))
+                                    {
+                                        int nextVal = prevVal + (int)ev.Value;
+                                        prev.Text = $"+{nextVal}{unitSuffix}";
+                                        prev.Life = 1.15f;
+                                        prev.MaxLife = 1.15f;
+                                        coalesced = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!coalesced)
+                                SpawnFloatingText(p + new Vector2(0, -20), displayText, rc, 1.15f);
+                            SpawnBurst(p + new Vector2(0, -10), rc, 5, 44f, 2.5f, 0.48f);
+                            _ = rawNum;
+                            break;
+                        }
                     case SimEventKind.Heal:
                         SpawnFloatingText(p + new Vector2(0, -18), ev.Text, new Color(0.42f, 1f, 0.72f), 0.95f);
                         SpawnBurst(p + new Vector2(0, -10), new Color(0.42f, 1f, 0.74f), 6, 36f, 3.0f, 0.56f, rise: true);
@@ -1245,6 +1274,17 @@ namespace ForsakenLords.Rendering
                         r += shade; g += shade * 0.90f; b += shade * 0.75f;
                     }
 
+                    // Natural deep-forest/shadow vignette border along outer 2.5 tiles (no harsh void edge)
+                    float edgeTiles = MathF.Min(MathF.Min(wx, map.Width - wx), MathF.Min(wy, map.Height - wy));
+                    if (edgeTiles < 2.6f)
+                    {
+                        float ef = Math.Clamp(edgeTiles / 2.6f, 0f, 1f);
+                        float vig = 0.34f + 0.66f * (ef * ef * (3f - 2f * ef));
+                        r = r * vig + 0.028f * (1f - vig);
+                        g = g * vig + 0.055f * (1f - vig);
+                        b = b * vig + 0.036f * (1f - vig);
+                    }
+
                     int off = (rowOff + px) * 3;
                     data[off] = (byte)Math.Clamp((int)(r * 255f), 0, 255);
                     data[off + 1] = (byte)Math.Clamp((int)(g * 255f), 0, 255);
@@ -1413,10 +1453,16 @@ namespace ForsakenLords.Rendering
                 float fall = 1f - a;
                 Vector2 head = new(sb.Pos.X - (1f - fall) * 48f, sb.Pos.Y - (1f - fall) * 195f);
                 Vector2 tail = head + new Vector2(-42f, -150f);
-                VisualCraft.DrawSoftGlow(ci, sb.Pos, 46f * (0.6f + fall * 0.5f), new Color(sb.Color.R, sb.Color.G, sb.Color.B, a * 0.55f));
-                ci.DrawLine(tail, head, new Color(sb.Color.R, sb.Color.G, sb.Color.B, a * 0.35f), 14f * a + 3f);
-                ci.DrawLine(tail.Lerp(head, 0.35f), head, new Color(0.92f, 0.98f, 1f, a * 0.88f), 5f * a + 1.5f);
-                ci.DrawCircle(head, 10f * a + 4f, new Color(1f, 0.98f, 0.85f, a * 0.92f));
+                VisualCraft.DrawSoftGlow(ci, sb.Pos, 54f * (0.6f + fall * 0.5f), new Color(sb.Color.R, sb.Color.G, sb.Color.B, a * 0.52f));
+                ci.DrawLine(tail, head, new Color(sb.Color.R, sb.Color.G, sb.Color.B, a * 0.28f), 16f * a + 3f);
+                ci.DrawLine(tail.Lerp(head, 0.32f), head, new Color(0.88f, 0.96f, 1f, a * 0.78f), 6f * a + 1.5f);
+                VisualCraft.DrawSoftGlow(ci, head, 28f * a + 10f, new Color(0.68f, 0.94f, 1f, a * 0.85f));
+                VisualCraft.DrawSoftGlow(ci, head, 14f * a + 6f, new Color(1f, 0.99f, 0.90f, a * 0.95f));
+                for (int sp = 1; sp <= 3; sp++)
+                {
+                    Vector2 sparkPos = head.Lerp(tail, sp * 0.16f) + new Vector2(MathF.Sin(_animTime * 28f + i + sp) * 5f, 0f);
+                    ci.DrawCircle(sparkPos, (3.2f - sp * 0.6f) * a + 0.8f, new Color(0.85f, 0.98f, 1f, a * (0.85f - sp * 0.18f)));
+                }
             }
             for (int i = 0; i < _hurricanes.Count; i++)
             {
@@ -1762,23 +1808,28 @@ namespace ForsakenLords.Rendering
             Vector2 p = new(u.Position.X, u.Position.Y);
             float r = u.Spec.Radius;
 
-            // Clear RTS faction rings: Green=Ally, Gold=Selected, Red=Enemy (cyan reserved strictly for magic!)
+            // Clear RTS faction rings: Green=Ally, Gold=Selected, Crimson=ALWAYS outer & bold under every Enemy unit (even casting Acolytes/Bosses)
             bool isSelected = u.Id == SelectedUnitId || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
-            if (isSelected)
+            if (u.Type == UnitType.Acolyte) VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -6), 24f, new Color(0.42f, 0.92f, 1f, u.Faction == FactionId.Enemy ? 0.16f : 0.24f));
+            if (u.Faction == FactionId.Enemy)
+            {
+                float er = u.IsHero ? r + 15.5f : r + 13.0f;
+                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), er, new Color(1.0f, 0.16f, 0.16f, u.IsHero ? 1.0f : 0.95f));
+                DrawArc(p + new Vector2(0, 3), er + 1.0f, 0, Mathf.Tau, 28, new Color(1.0f, 0.22f, 0.20f, 0.72f), u.IsHero ? 2.8f : 2.2f);
+                if (isSelected)
+                    VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), er + 5.0f, new Color(1f, 0.90f, 0.30f, 0.92f));
+            }
+            else if (isSelected && !IsTitleDiorama)
             {
                 float selPulse = 1f + MathF.Sin(_animTime * 5.2f) * 0.08f;
                 VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 13f) * selPulse, new Color(1f, 0.90f, 0.30f, 0.92f));
             }
-            else if (u.Faction == FactionId.Enemy)
-            {
-                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 11f, new Color(0.96f, 0.24f, 0.22f, 0.78f));
-            }
-            else if (u.Faction == FactionId.Player && u.IsCombatUnit)
+            else if (u.Faction == FactionId.Player && u.IsCombatUnit && !IsTitleDiorama)
             {
                 VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 10f, new Color(0.28f, 0.88f, 0.42f, 0.45f));
             }
 
-            if (u.IsLieutenant && isSelected)
+            if (u.IsLieutenant && isSelected && !IsTitleDiorama)
             {
                 float auraPulse = 1f + MathF.Sin(_animTime * 4f + u.Id) * 0.07f;
                 VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 18f) * auraPulse, new Color(1f, 0.82f, 0.28f, 0.58f));
@@ -1787,11 +1838,10 @@ namespace ForsakenLords.Rendering
             if (u.CastAnimTimer > 0f)
             {
                 float cp = MathF.Sin(Math.Clamp(u.CastAnimTimer / 0.50f, 0f, 1f) * MathF.PI);
-                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 18f + cp * 10f,
-                    u.IsHero ? new Color(1f, 0.84f, 0.28f, cp * 0.85f) : new Color(0.38f, 0.95f, 0.90f, cp * 0.80f));
+                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 10f + cp * 6f,
+                    u.IsHero ? new Color(1f, 0.84f, 0.28f, cp * 0.85f) : (u.Faction == FactionId.Enemy ? new Color(0.95f, 0.38f, 0.82f, cp * 0.65f) : new Color(0.38f, 0.95f, 0.90f, cp * 0.78f)));
             }
 
-            if (u.Type == UnitType.Acolyte) VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -6), 28f, new Color(0.42f, 0.92f, 1f, 0.24f));
             if (u.HealFlashTimer > 0f) VisualCraft.DrawSoftGlow(this, p, r + 18f, new Color(0.32f, 1f, 0.68f, Math.Clamp(u.HealFlashTimer * 1.1f, 0f, 0.58f)));
             VisualCraft.DrawDropShadow(this, p + new Vector2(1, 8), r * 1.45f, r * 0.72f, 0.50f);
         }
@@ -1887,7 +1937,7 @@ namespace ForsakenLords.Rendering
             }
 
             bool isSelected = u.Id == SelectedUnitId || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
-            if (u.HpRatio < 0.98f || isSelected || u.IsLieutenant)
+            if (!IsTitleDiorama && (u.HpRatio < 0.98f || isSelected || u.IsLieutenant))
             {
                 float bw = u.IsLieutenant ? 32f : 24f;
                 float topY = p.Y - (u.IsLieutenant ? r + 24f : r + 18f);

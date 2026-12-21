@@ -276,12 +276,15 @@ namespace ForsakenLords.Input
         private Vector2 ClampToBounds(Vector2 pos)
         {
             Vector2 vp = GetViewportRect().Size / Zoom;
-            float halfW = Math.Min(vp.X * 0.5f, WorldBounds.X * 0.5f);
-            float halfH = Math.Min(vp.Y * 0.5f, WorldBounds.Y * 0.5f);
-            return new Vector2(
-                Math.Clamp(pos.X, halfW * 0.35f, WorldBounds.X - halfW * 0.35f),
-                Math.Clamp(pos.Y, halfH * 0.35f, WorldBounds.Y - halfH * 0.35f)
-            );
+            float halfW = vp.X * 0.5f;
+            float halfH = vp.Y * 0.5f;
+            float cx = halfW * 2f >= WorldBounds.X
+                ? WorldBounds.X * 0.5f
+                : Math.Clamp(pos.X, halfW, WorldBounds.X - halfW);
+            float cy = halfH * 2f >= WorldBounds.Y
+                ? WorldBounds.Y * 0.5f
+                : Math.Clamp(pos.Y, halfH, WorldBounds.Y - halfH);
+            return new Vector2(cx, cy);
         }
     }
 }
