@@ -1,14 +1,15 @@
 shader_type canvas_item;
 
-// Forsaken Lords Living Fantasy Sprite 2D Shader v0.3.0 (GLES3 / gl_compatibility & WebGL2 safe)
+// Forsaken Lords Living Fantasy Sprite 2D Shader v0.6.0 (GLES3 / gl_compatibility & WebGL2 safe)
 // Provides 8-direction 3D yaw banking, articulated leg-stride walk cycles, upper-body attack/chop/cast
-// swings, organic cape/banner sway, breathing swell, faction armor tinting, rim-lighting, selective
-// emissive magic/fire glow, hit-flash, heal shimmer, glowing bottom-up construction reveal, and
-// procedural ember/ash dissolve for deaths & building destruction.
+// swings, organic cape/banner sway coupled with dynamic wind gusts, breathing swell, faction armor tinting,
+// rim-lighting, selective emissive magic/fire glow, hit-flash, heal shimmer, glowing bottom-up
+// construction reveal, and procedural ember/ash dissolve for deaths & building destruction.
 
 uniform float u_time = 0.0;
 uniform float u_sway_amp = 0.010;
 uniform float u_sway_speed = 2.6;
+uniform float u_wind_gust = 0.0;
 uniform float u_breath_amp = 0.016;
 uniform float u_bank = 0.0;
 uniform float u_walk_phase = 0.0;
@@ -78,11 +79,12 @@ void fragment() {
         uv.y += abs(u_action_swing) * 0.022 * upper * (uv.x - 0.5);
     }
 
-    // 4. Organic upper sway (trees, banners, capes, flames)
+    // 4. Organic upper sway coupled with live weather wind gusts (trees, grass, banners, capes, flames)
     float top_mask = clamp(1.0 - uv.y, 0.0, 1.0);
     top_mask = top_mask * top_mask;
-    if (u_sway_amp > 0.0005) {
-        uv.x += sin(u_time * u_sway_speed + uv.y * 4.5) * u_sway_amp * top_mask;
+    if (u_sway_amp > 0.0005 || u_wind_gust > 0.005) {
+        float wind_wave = sin(u_time * (u_sway_speed + u_wind_gust * 2.2) + uv.y * 4.5);
+        uv.x += (wind_wave * (u_sway_amp + u_wind_gust * 0.012) + u_wind_gust * 0.010) * top_mask;
     }
 
     // 5. Breathing swell

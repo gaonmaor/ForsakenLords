@@ -106,8 +106,12 @@ namespace ForsakenLords
             var keep = _world.GetKeep(FactionId.Player);
             if (keep != null)
             {
+                // Reveal a wide panoramic swath so the entire 16:9 Title Screen feels like sunlit painted key art
+                _world.Map.RevealCircle(keep.Center + new Vec2(320f, -60f), 26f);
+                _world.Map.RevealCircle(keep.Center + new Vec2(-80f, -110f), 16f);
+                _world.Map.FogDirty = true;
                 _camera.Zoom = new Vector2(0.96f, 0.96f);
-                _camera.FocusWorldPosition(new Vector2(keep.Center.X + 190f, keep.Center.Y - 40f));
+                _camera.FocusWorldPosition(new Vector2(keep.Center.X + 240f, keep.Center.Y - 60f));
             }
         }
 
@@ -351,6 +355,20 @@ namespace ForsakenLords
                         if (ev.Kind == SimEventKind.UnderAttack) _hud.AddMinimapPing(ev.Position);
                         else if (ev.Kind == SimEventKind.BuildingDestroyed) _camera.AddShake(9f);
                         else if (ev.Kind == SimEventKind.HeroAbilityCast && ev.Text.Contains("ULT")) _camera.AddShake(7f);
+
+                        // Route major announcements into top-center HUD toast lane so combat HP bars stay crisp
+                        if (ev.Kind == SimEventKind.HeroAscended)
+                        {
+                            string clean = ev.Text.StartsWith("HERO: ") ? ev.Text.Substring(6) : ev.Text;
+                            _hud.ShowToast(ev.Faction == FactionId.Enemy
+                                ? (clean.Contains("DREADLORD") ? clean : $"ENEMY HERO: {clean}")
+                                : $"HERO: {clean}",
+                                ev.Faction == FactionId.Enemy ? new Color(1f, 0.30f, 0.26f) : new Color(1f, 0.86f, 0.32f));
+                        }
+                        else if (ev.Kind == SimEventKind.Promoted || ev.Kind == SimEventKind.CommanderOrder)
+                            _hud.ShowToast(ev.Text, new Color(0.96f, 0.82f, 0.38f));
+                        else if (ev.Kind == SimEventKind.UpgradeComplete || ev.Kind == SimEventKind.RelicCollected || ev.Kind == SimEventKind.BuildingComplete)
+                            _hud.ShowToast(ev.Text, new Color(0.48f, 0.92f, 0.68f));
                     }
                 }
             }

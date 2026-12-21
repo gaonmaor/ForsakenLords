@@ -202,6 +202,7 @@ namespace ForsakenLords.Core
         public int Id { get; init; }
         public ProjectileKind Kind { get; init; }
         public FactionId Faction { get; init; }
+        public Vec2 StartPos { get; init; }
         public Vec2 Position { get; set; }
         public Vec2 Velocity { get; set; }
         public int TargetUnitId { get; init; } = -1;

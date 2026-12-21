@@ -99,6 +99,32 @@ namespace ForsakenLords.Rendering
         public float MaxLife;
     }
 
+    public sealed class FallingTreeAnim
+    {
+        public Sprite2D Sprite = null!;
+        public Vector2 BasePos;
+        public float FallSign;
+        public float BaseScale;
+        public float Age;
+        public const float Duration = 0.65f;
+    }
+
+    public struct RainRippleFx
+    {
+        public Vector2 Pos;
+        public float Life;
+        public float MaxLife;
+    }
+
+    public struct WeatherParticle
+    {
+        public Vector2 Offset; // Offset relative to camera viewport center
+        public Vector2 Vel;
+        public float Size;
+        public float Phase;
+        public float Len;
+    }
+
     /// <summary>
     /// Forsaken Lords v0.3.0 Hybrid YSort Sprite2D + Living Shader + Full 8-Direction &amp; All-Action
     /// Animation Renderer. Supports Nano Banana front/back-3/4/action sprites, 8-octant directional
@@ -121,6 +147,8 @@ namespace ForsakenLords.Rendering
         private CanvasModulate? _dayNightMod;
 
         private ShaderMaterial? _sharedForestMat;
+        private ShaderMaterial? _sharedGrassMat;
+        private byte[] _terrainBytes = Array.Empty<byte>();
         private readonly Dictionary<int, Sprite2D> _unitSprites = new();
         private readonly Dictionary<int, ShaderMaterial?> _unitMats = new();
         private readonly Dictionary<int, Sprite2D> _buildingSprites = new();
@@ -131,6 +159,11 @@ namespace ForsakenLords.Rendering
         private readonly Dictionary<int, float> _hitStopTimers = new();
         private readonly Dictionary<int, bool> _hitStopFired = new();
         private readonly List<Sprite2D> _propSprites = new();
+        private readonly List<Sprite2D> _decorSprites = new();
+        private readonly List<Sprite2D> _stumpSprites = new();
+        private readonly List<FallingTreeAnim> _fallingTrees = new();
+        private readonly List<RainRippleFx> _rainRipples = new();
+        private readonly WeatherParticle[] _weatherPool = new WeatherParticle[120];
         private readonly List<int> _staleIds = new();
 
         private readonly List<FloatingText> _floats = new();
@@ -146,17 +179,24 @@ namespace ForsakenLords.Rendering
         private readonly List<(int tx, int ty)> _staleProps = new();
         private readonly Dictionary<int, float> _unitAmbientTimers = new();
 
-        // Action animation telemetry counters (read by RtsAiJudge)
+        // Action animation & living-world telemetry counters (read by RtsAiJudge)
         public int ActionPoseFramesRendered { get; private set; }
         public int SlashArcsRendered { get; private set; }
         public int CastBeamsRendered { get; private set; }
         public int CorpsesSpawned { get; private set; }
         public int TreeChopsShaken { get; private set; }
         public int BuildingFxPulses { get; private set; }
+        public int DecorPropsPlaced { get; private set; }
+        public int WeatherParticlesRendered { get; private set; }
+        public int StumpsCreated { get; private set; }
 
         private float _animTime;
         private float _lastDmgTextTime;
-        private float _terrainRebakeCooldown;
+        private float _lightningAlpha;
+        private float _lightningTimer = 11f;
+        private float _rainRippleTimer;
+        private float _currentWindGust = 0.35f;
+        private readonly Dictionary<int, int> _lastStrideSign = new();
         public bool IsTitleDiorama { get; set; }
         private const int MaxParticles = 240;
         private readonly Random _fxRng = new(77);
@@ -211,11 +251,35 @@ namespace ForsakenLords.Rendering
             if (SpriteVault.FantasySpriteShader != null)
             {
                 _sharedForestMat = new ShaderMaterial { Shader = SpriteVault.FantasySpriteShader };
-                _sharedForestMat.SetShaderParameter("u_sway_amp", 0.016f);
-                _sharedForestMat.SetShaderParameter("u_sway_speed", 2.0f);
+                _sharedForestMat.SetShaderParameter("u_sway_amp", 0.015f);
+                _sharedForestMat.SetShaderParameter("u_sway_speed", 1.85f);
                 _sharedForestMat.SetShaderParameter("u_breath_amp", 0.008f);
                 _sharedForestMat.SetShaderParameter("u_rim_col", new Color(0.46f, 0.82f, 0.44f));
                 _sharedForestMat.SetShaderParameter("u_rim_strength", 0.16f);
+
+                _sharedGrassMat = new ShaderMaterial { Shader = SpriteVault.FantasySpriteShader };
+                _sharedGrassMat.SetShaderParameter("u_sway_amp", 0.022f);
+                _sharedGrassMat.SetShaderParameter("u_sway_speed", 2.9f);
+                _sharedGrassMat.SetShaderParameter("u_breath_amp", 0.0f);
+                _sharedGrassMat.SetShaderParameter("u_rim_col", new Color(0.55f, 0.88f, 0.42f));
+                _sharedGrassMat.SetShaderParameter("u_rim_strength", 0.12f);
+            }
+
+            InitWeatherPool();
+        }
+
+        private void InitWeatherPool()
+        {
+            for (int i = 0; i < _weatherPool.Length; i++)
+            {
+                _weatherPool[i] = new WeatherParticle
+                {
+                    Offset = new Vector2((float)(_fxRng.NextDouble() - 0.5) * 1650f, (float)(_fxRng.NextDouble() - 0.5) * 980f),
+                    Vel = new Vector2(-120f - (float)_fxRng.NextDouble() * 80f, 520f + (float)_fxRng.NextDouble() * 240f),
+                    Size = 1.6f + (float)_fxRng.NextDouble() * 2.2f,
+                    Phase = (float)(_fxRng.NextDouble() * Math.PI * 2.0),
+                    Len = 14f + (float)_fxRng.NextDouble() * 14f
+                };
             }
         }
 
@@ -237,8 +301,18 @@ namespace ForsakenLords.Rendering
             CorpsesSpawned = 0;
             TreeChopsShaken = 0;
             BuildingFxPulses = 0;
+            DecorPropsPlaced = 0;
+            WeatherParticlesRendered = 0;
+            StumpsCreated = 0;
+            _rainRipples.Clear();
+            _lightningAlpha = 0f;
+            _lastStrideSign.Clear();
             ClearDynamicSprites();
             BakeTerrainTexture();
+            _world.Map.FullTerrainRebuildNeeded = false;
+            _world.Map.ChangedTiles.Clear();
+            _world.Map.DepletedForestTiles.Clear();
+            _world.Map.DepletedOreTiles.Clear();
             RebuildPropSprites();
             InitFogOverlay();
             SyncFogTexture();
@@ -249,6 +323,9 @@ namespace ForsakenLords.Rendering
             foreach (var sp in _unitSprites.Values) sp.QueueFree();
             foreach (var sp in _buildingSprites.Values) sp.QueueFree();
             foreach (var sp in _propSprites) sp.QueueFree();
+            foreach (var sp in _decorSprites) sp.QueueFree();
+            foreach (var sp in _stumpSprites) sp.QueueFree();
+            foreach (var ft in _fallingTrees) ft.Sprite.QueueFree();
             foreach (var c in _corpses) c.Sprite.QueueFree();
             _unitSprites.Clear();
             _unitMats.Clear();
@@ -261,6 +338,9 @@ namespace ForsakenLords.Rendering
             _hitStopTimers.Clear();
             _hitStopFired.Clear();
             _propSprites.Clear();
+            _decorSprites.Clear();
+            _stumpSprites.Clear();
+            _fallingTrees.Clear();
             _corpses.Clear();
         }
 
@@ -416,19 +496,23 @@ namespace ForsakenLords.Rendering
                         SpawnBurst(p + new Vector2(0, -10), new Color(0.42f, 1f, 0.74f), 6, 36f, 3.0f, 0.56f, rise: true);
                         break;
                     case SimEventKind.UnitEvolved:
-                    case SimEventKind.Promoted:
                     case SimEventKind.UpgradeComplete:
-                    case SimEventKind.CommanderOrder:
-                        SpawnFloatingText(p + new Vector2(0, -32), ev.Text, new Color(1f, 0.9f, 0.48f), 1.55f, 17);
+                    case SimEventKind.BuildingComplete:
                         SpawnBurst(p + new Vector2(0, -10), new Color(1f, 0.86f, 0.36f), 14, 88f, 3.8f, 0.68f);
-                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 72f, Color = new Color(1f, 0.86f, 0.34f), Life = 0.52f, MaxLife = 0.52f });
+                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = ev.Kind == SimEventKind.BuildingComplete ? 110f : 72f, Color = new Color(1f, 0.86f, 0.34f), Life = 0.56f, MaxLife = 0.56f });
+                        break;
+                    case SimEventKind.Promoted:
+                    case SimEventKind.CommanderOrder:
+                        // Shown cleanly in top-center HUD toast lane so combat HP bars stay readable
+                        SpawnBurst(p + new Vector2(0, -10), new Color(1f, 0.86f, 0.36f), 14, 88f, 3.8f, 0.68f);
+                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 78f, Color = new Color(1f, 0.86f, 0.34f), Life = 0.56f, MaxLife = 0.56f });
                         break;
                     case SimEventKind.HeroAscended:
                     case SimEventKind.HeroLevelUp:
-                        SpawnFloatingText(p + new Vector2(0, -60), ev.Text, new Color(1f, 0.94f, 0.45f), 1.85f, 18);
-                        SpawnBurst(p + new Vector2(0, -12), new Color(1f, 0.88f, 0.30f), 22, 115f, 4.4f, 0.85f);
-                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 120f, Color = new Color(1f, 0.88f, 0.32f), Life = 0.70f, MaxLife = 0.70f });
-                        _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(1f, 0.88f, 0.36f), Width = 48f, Life = 1.0f, MaxLife = 1.0f });
+                        SpawnFloatingText(p + new Vector2(0, -60), ev.Kind == SimEventKind.HeroLevelUp ? ev.Text : "ASCENDED!", new Color(1f, 0.94f, 0.45f), 1.45f, 17);
+                        SpawnBurst(p + new Vector2(0, -12), ev.Faction == FactionId.Enemy ? new Color(1f, 0.30f, 0.24f) : new Color(1f, 0.88f, 0.30f), 22, 115f, 4.4f, 0.85f);
+                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 120f, Color = ev.Faction == FactionId.Enemy ? new Color(1f, 0.26f, 0.24f) : new Color(1f, 0.88f, 0.32f), Life = 0.70f, MaxLife = 0.70f });
+                        _pillars.Add(new LightPillarFx { Pos = p, Color = ev.Faction == FactionId.Enemy ? new Color(1f, 0.28f, 0.26f) : new Color(1f, 0.88f, 0.36f), Width = 48f, Life = 1.0f, MaxLife = 1.0f });
                         break;
                     case SimEventKind.HeroAbilityCast:
                         bool isUlt = ev.Text.Contains("ULT");
@@ -461,11 +545,6 @@ namespace ForsakenLords.Rendering
                         SpawnFloatingText(p + new Vector2(0, -34), ev.Text, new Color(1f, 0.84f, 0.28f), 1.75f, 17);
                         SpawnBurst(p, new Color(1f, 0.88f, 0.36f), 16, 95f, 3.8f, 0.72f);
                         _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(1f, 0.88f, 0.30f), Width = 32f, Life = 0.65f, MaxLife = 0.65f });
-                        break;
-                    case SimEventKind.BuildingComplete:
-                        SpawnFloatingText(p + new Vector2(0, -34), ev.Text, new Color(1f, 0.9f, 0.48f), 1.55f, 17);
-                        SpawnBurst(p + new Vector2(0, -4), new Color(0.92f, 0.82f, 0.54f), 18, 92f, 4.4f, 0.72f);
-                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 110f, Color = new Color(1f, 0.86f, 0.36f), Life = 0.60f, MaxLife = 0.60f });
                         break;
                     case SimEventKind.BuildingDestroyed:
                         {
@@ -683,27 +762,91 @@ namespace ForsakenLords.Rendering
                 }
             }
 
+            for (int i = _fallingTrees.Count - 1; i >= 0; i--)
+            {
+                var ft = _fallingTrees[i];
+                ft.Age += dt;
+                if (ft.Age >= FallingTreeAnim.Duration)
+                {
+                    ft.Sprite.QueueFree();
+                    _fallingTrees.RemoveAt(i);
+                    continue;
+                }
+                float t = ft.Age / FallingTreeAnim.Duration;
+                float ease = t * t;
+                ft.Sprite.Rotation = ft.FallSign * ease * 1.42f;
+                ft.Sprite.Position = ft.BasePos + new Vector2(ft.FallSign * ease * 18f, ease * 8f);
+                ft.Sprite.Modulate = new Color(1f, 1f, 1f, Math.Clamp(1f - MathF.Max(0f, t - 0.35f) / 0.65f, 0f, 1f));
+            }
+
+            for (int i = _rainRipples.Count - 1; i >= 0; i--)
+            {
+                var rr = _rainRipples[i];
+                rr.Life -= dt;
+                if (rr.Life <= 0f) _rainRipples.RemoveAt(i);
+                else _rainRipples[i] = rr;
+            }
+
+            if (_lightningAlpha > 0f) _lightningAlpha = Math.Max(0f, _lightningAlpha - dt * 3.8f);
+
             if (_world != null && _dayNightMod != null)
             {
                 float nf = _world.NightFactor;
                 Color dayCol = new(1.0f, 0.99f, 0.96f);
                 Color nightCol = new(0.36f, 0.44f, 0.72f);
-                _dayNightMod.Color = dayCol.Lerp(nightCol, nf);
+                Color baseCol = dayCol.Lerp(nightCol, nf);
+
+                float wi = _world.WeatherIntensity;
+                if (_world.CurrentWeather == WeatherKind.Rain && wi > 0.01f)
+                    baseCol = baseCol.Lerp(baseCol * new Color(0.76f, 0.82f, 0.94f), wi * 0.65f);
+                else if (_world.CurrentWeather == WeatherKind.Storm && wi > 0.01f)
+                {
+                    baseCol = baseCol.Lerp(baseCol * new Color(0.60f, 0.66f, 0.82f), wi * 0.80f);
+                    _lightningTimer -= dt;
+                    if (_lightningTimer <= 0f)
+                    {
+                        _lightningTimer = 11f + (float)_fxRng.NextDouble() * 8f;
+                        _lightningAlpha = 0.55f;
+                    }
+                    if (_lightningAlpha > 0.01f)
+                        baseCol = baseCol.Lerp(new Color(0.95f, 0.98f, 1.0f), _lightningAlpha * 0.65f);
+                }
+                else if (_world.CurrentWeather == WeatherKind.Misty && wi > 0.01f)
+                    baseCol = baseCol.Lerp(new Color(0.84f, 0.90f, 0.94f), wi * 0.25f);
+
+                _dayNightMod.Color = baseCol;
+                _currentWindGust = _world.WindStrength * (0.76f + 0.34f * MathF.Sin(_animTime * 0.95f));
             }
 
             if (_sharedForestMat != null)
+            {
                 _sharedForestMat.SetShaderParameter("u_time", _animTime);
+                _sharedForestMat.SetShaderParameter("u_wind_gust", _currentWindGust);
+            }
+            if (_sharedGrassMat != null)
+            {
+                _sharedGrassMat.SetShaderParameter("u_time", _animTime);
+                _sharedGrassMat.SetShaderParameter("u_wind_gust", _currentWindGust * 1.15f);
+            }
 
             if (_world != null)
             {
-                if (_terrainRebakeCooldown > 0f) _terrainRebakeCooldown -= dt;
-                if (_world.Map.TerrainDirty && _terrainRebakeCooldown <= 0f)
+                if (_fogSprite != null) _fogSprite.Visible = !IsTitleDiorama;
+                if (_world.Map.FullTerrainRebuildNeeded)
                 {
-                    _terrainRebakeCooldown = 0.65f;
+                    _world.Map.FullTerrainRebuildNeeded = false;
+                    _world.Map.ChangedTiles.Clear();
+                    _world.Map.DepletedForestTiles.Clear();
+                    _world.Map.DepletedOreTiles.Clear();
                     BakeTerrainTexture();
                     RebuildPropSprites();
                 }
+                else if (_world.Map.TerrainDirty)
+                {
+                    ApplyIncrementalTerrainChanges();
+                }
                 if (_world.Map.FogDirty) SyncFogTexture();
+                UpdateWeatherParticles(dt);
                 EmitAmbientUnitParticles(dt);
                 EmitAmbientBuildingParticles(dt);
                 SyncEntitySprites();
@@ -711,6 +854,51 @@ namespace ForsakenLords.Rendering
 
             QueueRedraw();
             _topFxLayer?.QueueRedraw();
+        }
+
+        private void UpdateWeatherParticles(float dt)
+        {
+            if (_world == null) return;
+            var w = _world.CurrentWeather;
+            float wi = _world.WeatherIntensity;
+            float speedMul = w == WeatherKind.Storm ? 1.38f : 1.0f;
+
+            for (int i = 0; i < _weatherPool.Length; i++)
+            {
+                var wp = _weatherPool[i];
+                if (w == WeatherKind.Rain || w == WeatherKind.Storm)
+                {
+                    wp.Offset += new Vector2(wp.Vel.X * speedMul * (0.65f + _currentWindGust * 0.55f), wp.Vel.Y * speedMul) * dt;
+                }
+                else if (w == WeatherKind.Misty)
+                {
+                    wp.Offset += new Vector2((24f + _currentWindGust * 20f) * dt, MathF.Sin(_animTime * 0.45f + wp.Phase) * 6f * dt);
+                }
+                else
+                {
+                    // Gentle firefly/pollen drift
+                    wp.Offset += new Vector2(MathF.Cos(_animTime * 0.9f + wp.Phase) * 16f * dt + _currentWindGust * 10f * dt,
+                                             MathF.Sin(_animTime * 1.25f + wp.Phase * 1.3f) * 12f * dt);
+                }
+                if (wp.Offset.Y > 520f) wp.Offset.Y -= 1040f;
+                if (wp.Offset.Y < -520f) wp.Offset.Y += 1040f;
+                if (wp.Offset.X < -860f) wp.Offset.X += 1720f;
+                if (wp.Offset.X > 860f) wp.Offset.X -= 1720f;
+                _weatherPool[i] = wp;
+            }
+
+            if ((w == WeatherKind.Rain || w == WeatherKind.Storm) && wi > 0.25f)
+            {
+                _rainRippleTimer -= dt;
+                if (_rainRippleTimer <= 0f)
+                {
+                    _rainRippleTimer = w == WeatherKind.Storm ? 0.06f : 0.11f;
+                    Vector2 camPos = GetViewport().GetCamera2D()?.Position ?? new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f);
+                    Vector2 rp = camPos + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 1280f, (float)(_fxRng.NextDouble() - 0.5) * 720f);
+                    if (_rainRipples.Count > 24) _rainRipples.RemoveAt(0);
+                    _rainRipples.Add(new RainRippleFx { Pos = rp, Life = 0.45f, MaxLife = 0.45f });
+                }
+            }
         }
 
         private void EmitAmbientUnitParticles(float dt)
@@ -732,9 +920,17 @@ namespace ForsakenLords.Rendering
                 Vector2 p = new(u.Position.X, u.Position.Y);
                 if (moving)
                 {
-                    _unitAmbientTimers[u.Id] = retreating ? 0.18f : 0.32f;
-                    Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
-                    SpawnBurst(p + back * 8f + new Vector2(0, 8), new Color(0.66f, 0.56f, 0.40f, 0.65f), retreating ? 2 : 1, 22f, 2.8f, 0.40f);
+                    // Synchronized footstep dust puffs at stride contact peaks
+                    int strideSign = MathF.Sin(u.AnimPhase) >= 0f ? 1 : -1;
+                    bool stepHit = !_lastStrideSign.TryGetValue(u.Id, out int prevSign) || prevSign != strideSign;
+                    _lastStrideSign[u.Id] = strideSign;
+                    if (stepHit)
+                    {
+                        _unitAmbientTimers[u.Id] = retreating ? 0.14f : 0.22f;
+                        Vector2 back = new(-MathF.Cos(u.FacingAngle), -MathF.Sin(u.FacingAngle));
+                        SpawnBurst(p + back * 8f + new Vector2(0, 8), new Color(0.68f, 0.58f, 0.42f, 0.62f), retreating ? 2 : 1, 24f, 2.8f, 0.38f);
+                    }
+                    else _unitAmbientTimers[u.Id] = 0.05f;
                 }
                 else if (u.State == UnitState.Gathering && u.TargetTile.HasValue)
                 {
@@ -829,31 +1025,55 @@ namespace ForsakenLords.Rendering
         private void RebuildPropSprites()
         {
             foreach (var sp in _propSprites) sp.QueueFree();
+            foreach (var sp in _decorSprites) sp.QueueFree();
+            foreach (var sp in _stumpSprites) sp.QueueFree();
             _propSprites.Clear();
+            _decorSprites.Clear();
+            _stumpSprites.Clear();
             _propSpritesByTile.Clear();
             _propShakeTimers.Clear();
+            DecorPropsPlaced = 0;
 
             if (_world == null || _spriteLayer == null) return;
             Texture2D? pineTex = SpriteVault.PropPineCluster;
+            Texture2D? oakTex = SpriteVault.PropOakTree;
+            Texture2D? ancientTex = SpriteVault.PropAncientPine;
             Texture2D? oreTex = SpriteVault.PropOreVein;
-            if (pineTex == null && oreTex == null) return;
+            Texture2D? boulderTex = SpriteVault.PropBoulderMossy;
+            Texture2D? riverRockTex = SpriteVault.PropRiverRocks;
+            Texture2D? grassTex = SpriteVault.PropGrassTuft;
+            Texture2D? flowerTex = SpriteVault.PropWildflowerBush;
+            Texture2D? pillarTex = SpriteVault.PropRuinedPillar;
 
             var map = _world.Map;
             float ts = WorldMap.TileSize;
+            static int Hash2(int x, int y) => ((x * 374761393) ^ (y * 668265263)) & 0x7FFFFFFF;
+
             for (int ty = 0; ty < map.Height; ty++)
             {
                 for (int tx = 0; tx < map.Width; tx++)
                 {
                     TileKind kind = map.GetTile(tx, ty);
-                    if (kind == TileKind.Forest && pineTex != null)
+                    int h = Hash2(tx, ty);
+                    if (kind == TileKind.Forest && (pineTex != null || oakTex != null || ancientTex != null))
                     {
-                        Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts + 8f);
+                        bool nearEdge = tx <= 3 || ty <= 3 || tx >= map.Width - 4 || ty >= map.Height - 4;
+                        int pick = h % 100;
+                        Texture2D? tTex = (nearEdge && ancientTex != null && pick < 45) ? ancientTex
+                            : (pick < 36 && oakTex != null) ? oakTex
+                            : (pick < 56 && ancientTex != null) ? ancientTex
+                            : (pineTex ?? oakTex ?? ancientTex);
+                        if (tTex == null) continue;
+                        float jx = ((h & 15) - 7.5f) * 0.55f;
+                        float jy = (((h >> 4) & 15) - 7.5f) * 0.45f;
+                        float sz = 72f + (h % 18);
+                        Vector2 bp = new((tx + 0.5f) * ts + jx, (ty + 0.5f) * ts + 8f + jy);
                         var sp = new Sprite2D
                         {
-                            Texture = pineTex,
+                            Texture = tTex,
                             Position = bp,
-                            Offset = new Vector2(0, -pineTex.GetHeight() * 0.22f),
-                            Scale = Vector2.One * (78f / Math.Max(1, pineTex.GetWidth())),
+                            Offset = new Vector2(0, -tTex.GetHeight() * 0.22f),
+                            Scale = Vector2.One * (sz / Math.Max(1, tTex.GetWidth())),
                             FlipH = ((tx * 17 + ty * 31) & 1) == 1,
                             Material = _sharedForestMat,
                             TextureFilter = TextureFilterEnum.Linear
@@ -877,6 +1097,112 @@ namespace ForsakenLords.Rendering
                         _spriteLayer.AddChild(sp);
                         _propSprites.Add(sp);
                         _propSpritesByTile[(tx, ty)] = (sp, bp);
+                    }
+                    else if (kind == TileKind.Stone && boulderTex != null)
+                    {
+                        bool interior = tx > 0 && ty > 0 && tx < map.Width - 1 && ty < map.Height - 1;
+                        bool showBorderRock = !interior && (h % 3 == 0);
+                        if (interior || showBorderRock)
+                        {
+                            float sz = interior ? (64f + (h % 20)) : (56f + (h % 16));
+                            Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts + 6f);
+                            var sp = new Sprite2D
+                            {
+                                Texture = boulderTex,
+                                Position = bp,
+                                Offset = new Vector2(0, -boulderTex.GetHeight() * 0.16f),
+                                Scale = Vector2.One * (sz / Math.Max(1, boulderTex.GetWidth())),
+                                FlipH = (h & 2) != 0,
+                                TextureFilter = TextureFilterEnum.Linear
+                            };
+                            _spriteLayer.AddChild(sp);
+                            _decorSprites.Add(sp);
+                            DecorPropsPlaced++;
+                        }
+                    }
+                    else if (kind == TileKind.Water && riverRockTex != null)
+                    {
+                        bool adjLand = map.GetTile(tx - 1, ty) is TileKind.Grass or TileKind.Dirt
+                            || map.GetTile(tx + 1, ty) is TileKind.Grass or TileKind.Dirt
+                            || map.GetTile(tx, ty - 1) is TileKind.Grass or TileKind.Dirt
+                            || map.GetTile(tx, ty + 1) is TileKind.Grass or TileKind.Dirt;
+                        if (adjLand && (h % 100) < 26)
+                        {
+                            Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts + 4f);
+                            var sp = new Sprite2D
+                            {
+                                Texture = riverRockTex,
+                                Position = bp,
+                                Offset = new Vector2(0, -riverRockTex.GetHeight() * 0.10f),
+                                Scale = Vector2.One * ((42f + (h % 12)) / Math.Max(1, riverRockTex.GetWidth())),
+                                FlipH = (h & 4) != 0,
+                                TextureFilter = TextureFilterEnum.Linear
+                            };
+                            _spriteLayer.AddChild(sp);
+                            _decorSprites.Add(sp);
+                            DecorPropsPlaced++;
+                        }
+                    }
+                    else if (kind == TileKind.Grass && (grassTex != null || flowerTex != null) && map.BuildingOccupancy[map.Index(tx, ty)] < 0)
+                    {
+                        bool nearFeature = map.GetTile(tx - 1, ty) is TileKind.Forest or TileKind.Stone or TileKind.Dirt
+                            || map.GetTile(tx + 1, ty) is TileKind.Forest or TileKind.Stone or TileKind.Dirt
+                            || map.GetTile(tx, ty - 1) is TileKind.Forest or TileKind.Stone or TileKind.Dirt
+                            || map.GetTile(tx, ty + 1) is TileKind.Forest or TileKind.Stone or TileKind.Dirt;
+                        int chance = nearFeature ? 24 : 3;
+                        if ((h % 100) < chance)
+                        {
+                            bool isFlower = flowerTex != null && ((h >> 8) % 100) < (nearFeature ? 36 : 45);
+                            Texture2D? gTex = isFlower ? flowerTex : (grassTex ?? flowerTex);
+                            if (gTex != null)
+                            {
+                                float sz = isFlower ? (28f + (h % 12)) : (24f + (h % 14));
+                                Vector2 bp = new((tx + 0.5f) * ts + ((h & 7) - 3.5f) * 3.0f, (ty + 0.5f) * ts + (((h >> 3) & 7) - 3.5f) * 2.5f);
+                                float alpha = nearFeature ? 0.84f : 0.70f;
+                                var sp = new Sprite2D
+                                {
+                                    Texture = gTex,
+                                    Position = bp,
+                                    Offset = new Vector2(0, -gTex.GetHeight() * 0.14f),
+                                    Scale = Vector2.One * (sz / Math.Max(1, gTex.GetWidth())),
+                                    FlipH = (h & 1) != 0,
+                                    Modulate = new Color(0.95f, 1.0f, 0.90f, alpha),
+                                    Material = _sharedGrassMat,
+                                    TextureFilter = TextureFilterEnum.Linear,
+                                    ZIndex = -1
+                                };
+                                _spriteLayer.AddChild(sp);
+                                _decorSprites.Add(sp);
+                                DecorPropsPlaced++;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Neutral Relic Camp landmarks: ancient weathered rune pillars flanking each shrine clearing
+            if (pillarTex != null)
+            {
+                for (int c = 0; c < map.NeutralCampTiles.Count; c++)
+                {
+                    var ct = map.NeutralCampTiles[c];
+                    for (int s = 0; s < 2; s++)
+                    {
+                        float ox = s == 0 ? -94f : 92f;
+                        float oy = s == 0 ? -62f : 58f;
+                        Vector2 bp = new((ct.X + 0.5f) * ts + ox, (ct.Y + 0.5f) * ts + oy);
+                        var sp = new Sprite2D
+                        {
+                            Texture = pillarTex,
+                            Position = bp,
+                            Offset = new Vector2(0, -pillarTex.GetHeight() * 0.24f),
+                            Scale = Vector2.One * (68f / Math.Max(1, pillarTex.GetWidth())),
+                            FlipH = s == 1,
+                            TextureFilter = TextureFilterEnum.Linear
+                        };
+                        _spriteLayer.AddChild(sp);
+                        _decorSprites.Add(sp);
+                        DecorPropsPlaced++;
                     }
                 }
             }
@@ -926,7 +1252,7 @@ namespace ForsakenLords.Rendering
                     _buildingMats[b.Id] = mat;
                 }
 
-                bool visible = b.Faction == FactionId.Player || IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1);
+                bool visible = IsTitleDiorama || b.Faction == FactionId.Player || IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1);
                 sp.Visible = visible;
                 if (!visible) continue;
 
@@ -1023,7 +1349,7 @@ namespace ForsakenLords.Rendering
                 }
 
                 Int2 t = map.WorldToTile(u.Position);
-                bool visible = !u.IsHiddenInside && (u.Faction == FactionId.Player || map.GetFog(t.X, t.Y) == FogState.Visible);
+                bool visible = !u.IsHiddenInside && (IsTitleDiorama || u.Faction == FactionId.Player || map.GetFog(t.X, t.Y) == FogState.Visible);
                 sp.Visible = visible;
                 if (!visible) continue;
 
@@ -1138,6 +1464,7 @@ namespace ForsakenLords.Rendering
                 {
                     um.SetShaderParameter("u_time", _animTime + u.Id * 0.43f);
                     um.SetShaderParameter("u_sway_amp", u.IsLieutenant ? 0.015f : 0.008f);
+                    um.SetShaderParameter("u_wind_gust", _currentWindGust * 0.45f);
                     um.SetShaderParameter("u_breath_amp", 0.018f);
                     um.SetShaderParameter("u_bank", bank);
                     um.SetShaderParameter("u_walk_phase", u.AnimPhase);
@@ -1201,6 +1528,136 @@ namespace ForsakenLords.Rendering
             return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
         }
 
+        private Color ComputeTerrainPixel(WorldMap map, int px, int py, int pxPerTile)
+        {
+            float wx = (px + 0.5f) / pxPerTile;
+            float wy = (py + 0.5f) / pxPerTile;
+            int tx = Math.Clamp((int)wx, 0, map.Width - 1);
+            int ty = Math.Clamp((int)wy, 0, map.Height - 1);
+
+            Color TileCol(TileKind k) => map.Preset switch
+            {
+                MapPreset.ShatteredHighland => k switch
+                {
+                    TileKind.Grass => new Color(0.22f, 0.30f, 0.16f),
+                    TileKind.Dirt => new Color(0.36f, 0.31f, 0.24f),
+                    TileKind.Forest => new Color(0.11f, 0.21f, 0.12f),
+                    TileKind.OreVein => new Color(0.26f, 0.23f, 0.20f),
+                    TileKind.Water => new Color(0.08f, 0.22f, 0.40f),
+                    TileKind.Stone => new Color(0.20f, 0.21f, 0.26f),
+                    _ => new Color(0.22f, 0.30f, 0.16f)
+                },
+                MapPreset.CrownBasin => k switch
+                {
+                    TileKind.Grass => new Color(0.16f, 0.33f, 0.17f),
+                    TileKind.Dirt => new Color(0.43f, 0.33f, 0.20f),
+                    TileKind.Forest => new Color(0.09f, 0.22f, 0.12f),
+                    TileKind.OreVein => new Color(0.25f, 0.23f, 0.19f),
+                    TileKind.Water => new Color(0.07f, 0.28f, 0.48f),
+                    TileKind.Stone => new Color(0.18f, 0.20f, 0.24f),
+                    _ => new Color(0.16f, 0.33f, 0.17f)
+                },
+                _ => k switch
+                {
+                    TileKind.Grass => new Color(0.19f, 0.34f, 0.14f),
+                    TileKind.Dirt => new Color(0.42f, 0.31f, 0.20f),
+                    TileKind.Forest => new Color(0.10f, 0.22f, 0.11f),
+                    TileKind.OreVein => new Color(0.24f, 0.22f, 0.19f),
+                    TileKind.Water => new Color(0.07f, 0.24f, 0.46f),
+                    TileKind.Stone => new Color(0.18f, 0.19f, 0.23f),
+                    _ => new Color(0.19f, 0.34f, 0.14f)
+                }
+            };
+
+            // Continuous bilinear blending across tile borders (zero checkerboard!)
+            float sx = wx - 0.5f, sy = wy - 0.5f;
+            int x0 = Math.Clamp((int)MathF.Floor(sx), 0, map.Width - 1);
+            int y0 = Math.Clamp((int)MathF.Floor(sy), 0, map.Height - 1);
+            int x1 = Math.Clamp(x0 + 1, 0, map.Width - 1);
+            int y1 = Math.Clamp(y0 + 1, 0, map.Height - 1);
+            float fx = sx - MathF.Floor(sx);
+            float fy = sy - MathF.Floor(sy);
+            fx = fx * fx * (3f - 2f * fx);
+            fy = fy * fy * (3f - 2f * fy);
+
+            Color c00 = TileCol(map.GetTile(x0, y0));
+            Color c10 = TileCol(map.GetTile(x1, y0));
+            Color c01 = TileCol(map.GetTile(x0, y1));
+            Color c11 = TileCol(map.GetTile(x1, y1));
+            float r = (c00.R * (1f - fx) + c10.R * fx) * (1f - fy) + (c01.R * (1f - fx) + c11.R * fx) * fy;
+            float g = (c00.G * (1f - fx) + c10.G * fx) * (1f - fy) + (c01.G * (1f - fx) + c11.G * fx) * fy;
+            float b = (c00.B * (1f - fx) + c10.B * fx) * (1f - fy) + (c01.B * (1f - fx) + c11.B * fx) * fy;
+
+            float nLarge = ValueNoise2D(wx * 0.24f, wy * 0.24f) - 0.5f;
+            float nMed = ValueNoise2D(wx * 0.85f + 13.7f, wy * 0.85f + 7.3f) - 0.5f;
+            float nFine = ValueNoise2D(wx * 3.1f + 41.2f, wy * 3.1f + 19.5f) - 0.5f;
+            float shade = nLarge * 0.105f + nMed * 0.06f + nFine * 0.032f;
+
+            TileKind k = map.GetTile(tx, ty);
+            bool adjWater = map.GetTile(tx - 1, ty) == TileKind.Water || map.GetTile(tx + 1, ty) == TileKind.Water
+                || map.GetTile(tx, ty - 1) == TileKind.Water || map.GetTile(tx, ty + 1) == TileKind.Water;
+            bool adjLand = map.GetTile(tx - 1, ty) != TileKind.Water || map.GetTile(tx + 1, ty) != TileKind.Water
+                || map.GetTile(tx, ty - 1) != TileKind.Water || map.GetTile(tx, ty + 1) != TileKind.Water;
+
+            if (k == TileKind.Grass)
+            {
+                r += shade * 0.85f; g += shade * 1.18f; b += shade * 0.52f;
+                if (nLarge > 0.20f) { r += 0.030f; g += 0.024f; }
+                if (adjWater) { r = r * 0.65f + 0.13f; g = g * 0.65f + 0.12f; b = b * 0.65f + 0.08f; }
+            }
+            else if (k == TileKind.Dirt)
+            {
+                // Subtle worn flagstone & pebble road texture
+                float pebble = ValueNoise2D(wx * 4.8f + 9.1f, wy * 4.8f + 3.7f);
+                r += shade + (pebble > 0.66f ? 0.055f : 0f);
+                g += shade * 0.90f + (pebble > 0.66f ? 0.048f : 0f);
+                b += shade * 0.72f + (pebble > 0.66f ? 0.036f : 0f);
+                if (adjWater) { r -= 0.05f; g -= 0.04f; b -= 0.02f; } // wet ford bank
+            }
+            else if (k == TileKind.Water)
+            {
+                if (adjLand)
+                {
+                    // Shallow turquoise shoreline edge
+                    r += 0.06f + nMed * 0.05f; g += 0.14f + nMed * 0.09f; b += 0.12f + nMed * 0.10f;
+                }
+                else
+                {
+                    // Deep river cobalt
+                    r -= 0.03f; g += nMed * 0.06f; b += 0.04f + nMed * 0.10f;
+                }
+            }
+            else
+            {
+                r += shade; g += shade * 0.90f; b += shade * 0.75f;
+            }
+
+            // Warm worn foundation apron around Player & Enemy Keeps
+            float dp = MathF.Sqrt((wx - (map.PlayerKeepTile.X + 1.5f)) * (wx - (map.PlayerKeepTile.X + 1.5f)) + (wy - (map.PlayerKeepTile.Y + 1.5f)) * (wy - (map.PlayerKeepTile.Y + 1.5f)));
+            float de = MathF.Sqrt((wx - (map.EnemyKeepTile.X + 1.5f)) * (wx - (map.EnemyKeepTile.X + 1.5f)) + (wy - (map.EnemyKeepTile.Y + 1.5f)) * (wy - (map.EnemyKeepTile.Y + 1.5f)));
+            if (dp < 3.4f || de < 3.4f)
+            {
+                float d = MathF.Min(dp, de);
+                float apron = Math.Clamp(1f - d / 3.4f, 0f, 1f) * 0.32f;
+                r = r * (1f - apron) + 0.44f * apron;
+                g = g * (1f - apron) + 0.36f * apron;
+                b = b * (1f - apron) + 0.25f * apron;
+            }
+
+            // Natural deep-forest/shadow vignette border along outer 2.6 tiles (no harsh void edge)
+            float edgeTiles = MathF.Min(MathF.Min(wx, map.Width - wx), MathF.Min(wy, map.Height - wy));
+            if (edgeTiles < 2.6f)
+            {
+                float ef = Math.Clamp(edgeTiles / 2.6f, 0f, 1f);
+                float vig = 0.34f + 0.66f * (ef * ef * (3f - 2f * ef));
+                r = r * vig + 0.028f * (1f - vig);
+                g = g * vig + 0.055f * (1f - vig);
+                b = b * vig + 0.036f * (1f - vig);
+            }
+
+            return new Color(Math.Clamp(r, 0f, 1f), Math.Clamp(g, 0f, 1f), Math.Clamp(b, 0f, 1f));
+        }
+
         private void BakeTerrainTexture()
         {
             if (_world == null) return;
@@ -1210,90 +1667,114 @@ namespace ForsakenLords.Rendering
             const int pxPerTile = 8;
             int iw = map.Width * pxPerTile;
             int ih = map.Height * pxPerTile;
-            byte[] data = new byte[iw * ih * 3];
-
-            static Color TileColor(TileKind k) => k switch
-            {
-                TileKind.Grass => new Color(0.20f, 0.34f, 0.14f),
-                TileKind.Dirt => new Color(0.40f, 0.30f, 0.19f),
-                TileKind.Forest => new Color(0.11f, 0.23f, 0.11f),
-                TileKind.OreVein => new Color(0.24f, 0.22f, 0.20f),
-                TileKind.Water => new Color(0.08f, 0.25f, 0.46f),
-                TileKind.Stone => new Color(0.18f, 0.19f, 0.23f),
-                _ => new Color(0.20f, 0.34f, 0.14f)
-            };
+            if (_terrainBytes.Length != iw * ih * 3) _terrainBytes = new byte[iw * ih * 3];
 
             for (int py = 0; py < ih; py++)
             {
-                float wy = (py + 0.5f) / pxPerTile;
-                int ty = Math.Clamp((int)wy, 0, map.Height - 1);
                 int rowOff = py * iw;
                 for (int px = 0; px < iw; px++)
                 {
-                    float wx = (px + 0.5f) / pxPerTile;
-                    int tx = Math.Clamp((int)wx, 0, map.Width - 1);
-
-                    // Continuous bilinear blending across tile borders (eliminates checkerboard!)
-                    float sx = wx - 0.5f, sy = wy - 0.5f;
-                    int x0 = Math.Clamp((int)MathF.Floor(sx), 0, map.Width - 1);
-                    int y0 = Math.Clamp((int)MathF.Floor(sy), 0, map.Height - 1);
-                    int x1 = Math.Clamp(x0 + 1, 0, map.Width - 1);
-                    int y1 = Math.Clamp(y0 + 1, 0, map.Height - 1);
-                    float fx = sx - MathF.Floor(sx);
-                    float fy = sy - MathF.Floor(sy);
-                    fx = fx * fx * (3f - 2f * fx);
-                    fy = fy * fy * (3f - 2f * fy);
-
-                    Color c00 = TileColor(map.GetTile(x0, y0));
-                    Color c10 = TileColor(map.GetTile(x1, y0));
-                    Color c01 = TileColor(map.GetTile(x0, y1));
-                    Color c11 = TileColor(map.GetTile(x1, y1));
-                    float r = (c00.R * (1f - fx) + c10.R * fx) * (1f - fy) + (c01.R * (1f - fx) + c11.R * fx) * fy;
-                    float g = (c00.G * (1f - fx) + c10.G * fx) * (1f - fy) + (c01.G * (1f - fx) + c11.G * fx) * fy;
-                    float b = (c00.B * (1f - fx) + c10.B * fx) * (1f - fy) + (c01.B * (1f - fx) + c11.B * fx) * fy;
-
-                    // Multi-octave painterly world-space noise for natural meadows, worn paths & mossy patches
-                    float nLarge = ValueNoise2D(wx * 0.24f, wy * 0.24f) - 0.5f;
-                    float nMed = ValueNoise2D(wx * 0.85f + 13.7f, wy * 0.85f + 7.3f) - 0.5f;
-                    float nFine = ValueNoise2D(wx * 3.1f + 41.2f, wy * 3.1f + 19.5f) - 0.5f;
-                    float shade = nLarge * 0.095f + nMed * 0.055f + nFine * 0.028f;
-
-                    TileKind k = map.GetTile(tx, ty);
-                    if (k == TileKind.Grass)
-                    {
-                        r += shade * 0.85f; g += shade * 1.15f; b += shade * 0.50f;
-                        // Very subtle warm meadow variation (no blocky lime strips)
-                        if (nLarge > 0.25f) { r += 0.025f; g += 0.020f; }
-                    }
-                    else if (k == TileKind.Water)
-                    {
-                        r += nMed * 0.05f; g += nMed * 0.09f; b += nMed * 0.12f;
-                    }
-                    else
-                    {
-                        r += shade; g += shade * 0.90f; b += shade * 0.75f;
-                    }
-
-                    // Natural deep-forest/shadow vignette border along outer 2.5 tiles (no harsh void edge)
-                    float edgeTiles = MathF.Min(MathF.Min(wx, map.Width - wx), MathF.Min(wy, map.Height - wy));
-                    if (edgeTiles < 2.6f)
-                    {
-                        float ef = Math.Clamp(edgeTiles / 2.6f, 0f, 1f);
-                        float vig = 0.34f + 0.66f * (ef * ef * (3f - 2f * ef));
-                        r = r * vig + 0.028f * (1f - vig);
-                        g = g * vig + 0.055f * (1f - vig);
-                        b = b * vig + 0.036f * (1f - vig);
-                    }
-
+                    Color col = ComputeTerrainPixel(map, px, py, pxPerTile);
                     int off = (rowOff + px) * 3;
-                    data[off] = (byte)Math.Clamp((int)(r * 255f), 0, 255);
-                    data[off + 1] = (byte)Math.Clamp((int)(g * 255f), 0, 255);
-                    data[off + 2] = (byte)Math.Clamp((int)(b * 255f), 0, 255);
+                    _terrainBytes[off] = (byte)(col.R * 255f);
+                    _terrainBytes[off + 1] = (byte)(col.G * 255f);
+                    _terrainBytes[off + 2] = (byte)(col.B * 255f);
                 }
             }
 
-            _terrainImage = Image.CreateFromData(iw, ih, false, Image.Format.Rgb8, data);
+            _terrainImage = Image.CreateFromData(iw, ih, false, Image.Format.Rgb8, _terrainBytes);
             _terrainTex = ImageTexture.CreateFromImage(_terrainImage);
+        }
+
+        private void ApplyIncrementalTerrainChanges()
+        {
+            if (_world == null || _terrainImage == null || _terrainTex == null) return;
+            var map = _world.Map;
+            map.TerrainDirty = false;
+
+            const int pxPerTile = 8;
+            int iw = map.Width * pxPerTile;
+            int ih = map.Height * pxPerTile;
+
+            if (map.ChangedTiles.Count > 0)
+            {
+                for (int i = 0; i < map.ChangedTiles.Count; i++)
+                {
+                    var ct = map.ChangedTiles[i];
+                    int x0 = Math.Max(0, (ct.X - 2) * pxPerTile);
+                    int x1 = Math.Min(iw - 1, (ct.X + 3) * pxPerTile - 1);
+                    int y0 = Math.Max(0, (ct.Y - 2) * pxPerTile);
+                    int y1 = Math.Min(ih - 1, (ct.Y + 3) * pxPerTile - 1);
+                    for (int py = y0; py <= y1; py++)
+                    {
+                        for (int px = x0; px <= x1; px++)
+                        {
+                            Color col = ComputeTerrainPixel(map, px, py, pxPerTile);
+                            int off = (py * iw + px) * 3;
+                            _terrainBytes[off] = (byte)(col.R * 255f);
+                            _terrainBytes[off + 1] = (byte)(col.G * 255f);
+                            _terrainBytes[off + 2] = (byte)(col.B * 255f);
+                            _terrainImage.SetPixel(px, py, col);
+                        }
+                    }
+                }
+                map.ChangedTiles.Clear();
+                _terrainTex.Update(_terrainImage);
+            }
+
+            // Spawn falling-tree animations & persistent stumps for chopped trees
+            if (map.DepletedForestTiles.Count > 0 && _spriteLayer != null)
+            {
+                for (int i = 0; i < map.DepletedForestTiles.Count; i++)
+                {
+                    var dt = map.DepletedForestTiles[i];
+                    if (_propSpritesByTile.TryGetValue((dt.X, dt.Y), out var entry))
+                    {
+                        _propSpritesByTile.Remove((dt.X, dt.Y));
+                        _propSprites.Remove(entry.Sprite);
+                        _fallingTrees.Add(new FallingTreeAnim
+                        {
+                            Sprite = entry.Sprite,
+                            BasePos = entry.BasePos,
+                            FallSign = ((dt.X + dt.Y) & 1) == 0 ? 1f : -1f,
+                            BaseScale = entry.Sprite.Scale.X
+                        });
+                        SpawnBurst(entry.BasePos + new Vector2(0, -18f), new Color(0.28f, 0.62f, 0.24f), 10, 68f, 3.6f, 0.72f);
+                    }
+                    if (SpriteVault.PropTreeStump != null)
+                    {
+                        Vector2 spPos = new((dt.X + 0.5f) * WorldMap.TileSize, (dt.Y + 0.5f) * WorldMap.TileSize + 8f);
+                        var stump = new Sprite2D
+                        {
+                            Texture = SpriteVault.PropTreeStump,
+                            Position = spPos,
+                            Offset = new Vector2(0, -SpriteVault.PropTreeStump.GetHeight() * 0.14f),
+                            Scale = Vector2.One * (36f / Math.Max(1, SpriteVault.PropTreeStump.GetWidth())),
+                            TextureFilter = TextureFilterEnum.Linear,
+                            ZIndex = -1
+                        };
+                        _spriteLayer.AddChild(stump);
+                        _stumpSprites.Add(stump);
+                        StumpsCreated++;
+                    }
+                }
+                map.DepletedForestTiles.Clear();
+            }
+
+            if (map.DepletedOreTiles.Count > 0)
+            {
+                for (int i = 0; i < map.DepletedOreTiles.Count; i++)
+                {
+                    var ot = map.DepletedOreTiles[i];
+                    if (_propSpritesByTile.TryGetValue((ot.X, ot.Y), out var entry))
+                    {
+                        _propSpritesByTile.Remove((ot.X, ot.Y));
+                        _propSprites.Remove(entry.Sprite);
+                        entry.Sprite.QueueFree();
+                    }
+                }
+                map.DepletedOreTiles.Clear();
+            }
         }
 
         private void InitFogOverlay()
@@ -1345,6 +1826,20 @@ namespace ForsakenLords.Rendering
             var map = _world.Map;
             if (_terrainTex != null) DrawTextureRect(_terrainTex, new Rect2(0, 0, map.WorldWidth, map.WorldHeight), false);
             DrawTerrainProps(map);
+
+            // Drifting volumetric cloud shadows across sunlit meadows
+            float cloudAlpha = (_world.CurrentWeather == WeatherKind.Rain || _world.CurrentWeather == WeatherKind.Storm ? 0.22f
+                : (_world.CurrentWeather == WeatherKind.Misty ? 0.17f : 0.13f)) * (1f - _world.NightFactor * 0.65f);
+            if (cloudAlpha > 0.01f)
+            {
+                for (int c = 0; c < 7; c++)
+                {
+                    float cx = ((c * 530f + _animTime * (16f + (c % 3) * 6f)) % (map.WorldWidth + 640f)) - 320f;
+                    float cy = ((c * 310f + _animTime * 4f) % (map.WorldHeight + 360f)) - 180f;
+                    VisualCraft.DrawDropShadow(this, new Vector2(cx, cy), 240f + (c % 2) * 80f, 115f + (c % 3) * 30f, cloudAlpha);
+                }
+            }
+
             DrawSquadZones();
 
             for (int i = 0; i < _world.Buildings.Count; i++)
@@ -1527,7 +2022,34 @@ namespace ForsakenLords.Rendering
                 ci.DrawCircle(CursorWorldPos, 10f, c);
             }
 
-            // 12. Floating combat/resource texts
+            // 12. Dynamic weather overlay (sunlit motes, Night fireflies, mist ribbons, rain streaks, ripples & lightning)
+            DrawWeatherOverlay(ci);
+
+            // 12b. Squad zone labels drawn above all decor grass/props so text is always crisp
+            if (!IsTitleDiorama && _fontBold != null)
+            {
+                for (int i = 0; i < _world.Squads.Count; i++)
+                {
+                    var sq = _world.Squads[i];
+                    if (sq.Faction != FactionId.Player) continue;
+                    bool isSel = sq.Id == SelectedSquadId;
+                    if (!ShowAllZones && !isSel) continue;
+                    Color col = SquadColors[sq.ColorIndex % SquadColors.Length];
+                    Vector2 zc = new(sq.ZoneCenter.X, sq.ZoneCenter.Y);
+                    string glyph = sq.Order switch
+                    {
+                        SquadOrderType.GuardCamp => $"{sq.Name} [GUARD]",
+                        SquadOrderType.HoldZone => $"{sq.Name} [HOLD]",
+                        SquadOrderType.HuntArea => $"{sq.Name} [HUNT]",
+                        SquadOrderType.AttackTarget => $"{sq.Name} [ATTACK]",
+                        _ => sq.Name
+                    };
+                    ci.DrawString(_fontBold, zc + new Vector2(-55, -sq.ZoneRadius + 21), glyph, HorizontalAlignment.Left, -1, 14, new Color(0f, 0f, 0f, 0.72f));
+                    ci.DrawString(_fontBold, zc + new Vector2(-56, -sq.ZoneRadius + 20), glyph, HorizontalAlignment.Left, -1, 14, new Color(col.R, col.G, col.B, isSel ? 1f : 0.72f));
+                }
+            }
+
+            // 13. Floating combat/resource texts
             if (_fontBold != null)
             {
                 for (int i = 0; i < _floats.Count; i++)
@@ -1536,6 +2058,82 @@ namespace ForsakenLords.Rendering
                     float a = Math.Clamp(ft.Life / Math.Max(0.1f, ft.MaxLife), 0f, 1f);
                     ci.DrawString(_fontBold, ft.Position + new Vector2(-17, 1), ft.Text, HorizontalAlignment.Left, -1, ft.FontSize, new Color(0f, 0f, 0f, a * 0.85f));
                     ci.DrawString(_fontBold, ft.Position + new Vector2(-18, 0), ft.Text, HorizontalAlignment.Left, -1, ft.FontSize, new Color(ft.Color.R, ft.Color.G, ft.Color.B, a));
+                }
+            }
+        }
+
+        private void DrawWeatherOverlay(CanvasItem ci)
+        {
+            if (_world == null) return;
+            var cam = GetViewport().GetCamera2D();
+            Vector2 camPos = cam?.Position ?? new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f);
+            var w = _world.CurrentWeather;
+            float wi = _world.WeatherIntensity;
+            float nf = _world.NightFactor;
+
+            if ((w == WeatherKind.Rain || w == WeatherKind.Storm) && wi > 0.05f)
+            {
+                int count = w == WeatherKind.Storm ? 115 : 88;
+                float slantX = -(10f + _currentWindGust * 10f);
+                Color rainCol = w == WeatherKind.Storm
+                    ? new Color(0.76f, 0.86f, 1.0f, 0.42f * wi)
+                    : new Color(0.72f, 0.86f, 1.0f, 0.34f * wi);
+                for (int i = 0; i < count; i++)
+                {
+                    var wp = _weatherPool[i];
+                    Vector2 p0 = camPos + wp.Offset;
+                    Vector2 p1 = p0 + new Vector2(slantX, wp.Len);
+                    ci.DrawLine(p0, p1, rainCol, w == WeatherKind.Storm ? 1.8f : 1.4f);
+                    WeatherParticlesRendered++;
+                }
+                // Expanding elliptical rain puddle splash ripples
+                for (int i = 0; i < _rainRipples.Count; i++)
+                {
+                    var rr = _rainRipples[i];
+                    float t = 1f - Math.Clamp(rr.Life / rr.MaxLife, 0f, 1f);
+                    float r = 4f + t * 18f;
+                    ci.DrawArc(rr.Pos, r, 0, Mathf.Tau, 14, new Color(0.78f, 0.90f, 1.0f, (1f - t) * 0.38f * wi), 1.3f);
+                }
+                if (_lightningAlpha > 0.01f)
+                    ci.DrawRect(new Rect2(camPos - new Vector2(960, 560), new Vector2(1920, 1120)),
+                        new Color(0.88f, 0.95f, 1.0f, _lightningAlpha * 0.14f));
+            }
+            else if (w == WeatherKind.Misty && wi > 0.05f)
+            {
+                for (int i = 0; i < 14; i++)
+                {
+                    var wp = _weatherPool[i];
+                    Vector2 mp = camPos + wp.Offset;
+                    ci.DrawTextureRect(VisualCraft.SoftGlowTex,
+                        new Rect2(mp - new Vector2(210f, 70f), new Vector2(420f, 140f)),
+                        false, new Color(0.78f, 0.88f, 0.92f, 0.14f * wi));
+                    WeatherParticlesRendered++;
+                }
+            }
+            else if (nf > 0.35f)
+            {
+                // Glowing emerald-gold Night fireflies drifting over meadows & forests
+                for (int i = 0; i < 34; i++)
+                {
+                    var wp = _weatherPool[i];
+                    float pulse = 0.45f + 0.55f * MathF.Sin(_animTime * 4.2f + wp.Phase);
+                    Vector2 fp = camPos + wp.Offset;
+                    Color fc = (i % 3 == 0) ? new Color(0.56f, 1.0f, 0.68f) : new Color(1.0f, 0.90f, 0.42f);
+                    VisualCraft.DrawSoftGlow(ci, fp, 11f * pulse + 4f, new Color(fc.R, fc.G, fc.B, 0.42f * pulse * nf));
+                    ci.DrawCircle(fp, 1.8f, new Color(1f, 0.98f, 0.80f, 0.88f * pulse * nf));
+                    WeatherParticlesRendered++;
+                }
+            }
+            else
+            {
+                // Warm sunlit pollen motes drifting on clear days
+                for (int i = 0; i < 24; i++)
+                {
+                    var wp = _weatherPool[i];
+                    float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 2.5f + wp.Phase);
+                    Vector2 mp = camPos + wp.Offset;
+                    VisualCraft.DrawSoftGlow(ci, mp, 6.5f, new Color(1f, 0.95f, 0.68f, 0.22f * pulse));
+                    WeatherParticlesRendered++;
                 }
             }
         }
@@ -1564,12 +2162,17 @@ namespace ForsakenLords.Rendering
                     }
                     else if (kind == TileKind.Water)
                     {
-                        float shimmer = 0.5f + 0.5f * MathF.Sin(_animTime * 2.3f + tx * 1.1f + ty * 0.8f);
-                        if (shimmer > 0.62f)
+                        float shimmer = 0.5f + 0.5f * MathF.Sin(_animTime * 2.4f + tx * 1.1f + ty * 0.8f);
+                        float drift = ((_animTime * 14f + tx * 9f + ty * 13f) % 28f) - 14f;
+                        if (shimmer > 0.52f)
                         {
-                            float drift = MathF.Sin(_animTime * 1.4f + tx) * 4f;
-                            DrawLine(c + new Vector2(-10 + drift, -2), c + new Vector2(9 + drift, -2),
-                                new Color(0.58f, 0.84f, 1.0f, 0.34f * (shimmer - 0.5f) * 2f), 2f);
+                            DrawLine(c + new Vector2(-10 + drift * 0.5f, -3), c + new Vector2(8 + drift * 0.5f, -3),
+                                new Color(0.62f, 0.88f, 1.0f, 0.38f * (shimmer - 0.45f) * 1.8f), 2.0f);
+                        }
+                        if (shimmer > 0.82f)
+                        {
+                            DrawArc(c + new Vector2(drift * 0.3f, 4f), 6f + (shimmer - 0.82f) * 32f, 0, Mathf.Tau, 12,
+                                new Color(0.72f, 0.92f, 1.0f, 0.25f), 1.2f);
                         }
                     }
                 }
@@ -1606,18 +2209,6 @@ namespace ForsakenLords.Rendering
                         }
                     }
                 }
-                if (_fontBold != null && (isSel || ShowAllZones))
-                {
-                    string glyph = sq.Order switch
-                    {
-                        SquadOrderType.GuardCamp => $"{sq.Name} [GUARD]",
-                        SquadOrderType.HoldZone => $"{sq.Name} [HOLD]",
-                        SquadOrderType.HuntArea => $"{sq.Name} [HUNT]",
-                        SquadOrderType.AttackTarget => $"{sq.Name} [ATTACK]",
-                        _ => sq.Name
-                    };
-                    DrawString(_fontBold, zc + new Vector2(-56, -sq.ZoneRadius + 20), glyph, HorizontalAlignment.Left, -1, 14, new Color(col.R, col.G, col.B, isSel ? 1f : 0.65f));
-                }
             }
         }
 
@@ -1633,14 +2224,14 @@ namespace ForsakenLords.Rendering
             VisualCraft.DrawDropShadow(this, new Vector2(b.Center.X + 4, b.Center.Y + h * 0.28f), w * 0.62f, h * 0.40f, 0.54f);
             Vector2 c = new(b.Center.X, b.Center.Y);
             if (b.Type == BuildingType.AltarOfLords)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -4), 156f, new Color(1f, 0.76f, 0.24f, Math.Clamp((0.36f + 0.12f * MathF.Sin(_animTime * 4.2f + b.Id)) * nightBoost, 0f, 0.92f)));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -4), 178f, new Color(1f, 0.78f, 0.26f, Math.Clamp((0.40f + 0.14f * MathF.Sin(_animTime * 4.2f + b.Id)) * nightBoost, 0f, 0.95f)));
             else if (b.Type == BuildingType.Blacksmith)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 2), 124f, new Color(1f, 0.44f, 0.12f, Math.Clamp((0.34f + 0.14f * MathF.Sin(_animTime * (b.WorkPulseTimer > 0f ? 14f : 7.5f) + b.Id)) * nightBoost, 0f, 0.92f)));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 2), 144f, new Color(1f, 0.46f, 0.14f, Math.Clamp((0.38f + 0.14f * MathF.Sin(_animTime * (b.WorkPulseTimer > 0f ? 14f : 7.5f) + b.Id)) * nightBoost, 0f, 0.95f)));
             else if (b.Type == BuildingType.ArcaneSanctum)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -6), 146f, new Color(0.38f, 0.80f, 1f, Math.Clamp((0.34f + 0.10f * MathF.Sin(_animTime * (b.ActiveTraineeIds.Count > 0 ? 7f : 3.5f))) * nightBoost, 0f, 0.92f)));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -6), 162f, new Color(0.38f, 0.82f, 1f, Math.Clamp((0.36f + 0.12f * MathF.Sin(_animTime * (b.ActiveTraineeIds.Count > 0 ? 7f : 3.5f))) * nightBoost, 0f, 0.94f)));
             else if (b.Type == BuildingType.Watchtower)
             {
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -14), 118f, new Color(1f, 0.56f, 0.16f, Math.Clamp((0.32f + 0.12f * MathF.Sin(_animTime * 9f + b.Id)) * nightBoost, 0f, 0.92f)));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -14), 132f, new Color(1f, 0.58f, 0.18f, Math.Clamp((0.36f + 0.12f * MathF.Sin(_animTime * 9f + b.Id)) * nightBoost, 0f, 0.94f)));
                 if (nf > 0.25f)
                 {
                     float sw = _animTime * 0.7f + b.Id;
@@ -1649,9 +2240,9 @@ namespace ForsakenLords.Rendering
                 }
             }
             else if (b.Type == BuildingType.Keep && b.IsConstructed)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 22), 130f, new Color(1f, 0.72f, 0.22f, Math.Clamp((0.28f + 0.08f * MathF.Sin(_animTime * 8f)) * nightBoost, 0f, 0.85f)));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 22), 148f, new Color(1f, 0.74f, 0.24f, Math.Clamp((0.32f + 0.08f * MathF.Sin(_animTime * 8f)) * nightBoost, 0f, 0.88f)));
             else if (b.Type == BuildingType.Hovel && b.IsConstructed)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 12), 88f, new Color(1f, 0.74f, 0.24f, Math.Clamp(0.28f * nightBoost, 0f, 0.80f)));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 12), 102f, new Color(1f, 0.74f, 0.24f, Math.Clamp(0.32f * nightBoost, 0f, 0.84f)));
 
             if (b.Id == SelectedBuildingId)
             {
@@ -1676,22 +2267,31 @@ namespace ForsakenLords.Rendering
             Rect2 rect = new(tl, new Vector2(w - 6, h - 6));
             Vector2 c = new(b.Center.X, b.Center.Y);
 
-            // Open rising timber scaffolding & stacked lumber (clear view of building underneath!)
+            // Crafted construction scaffolding: dirt foundation pad, corner poles, diagonal cross-braces, lumber stack & lantern
             if (!b.IsConstructed)
             {
-                Color timberDark = new(0.32f, 0.20f, 0.10f, 0.88f);
-                Color timberLight = new(0.72f, 0.50f, 0.24f, 0.94f);
-                ci.DrawRect(rect, new Color(0.28f, 0.20f, 0.12f, 0.26f));
-                ci.DrawRect(rect, timberDark, false, 3.5f);
-                ci.DrawRect(rect, timberLight, false, 1.5f);
-                // Timber corner posts & angled side braces (open center!)
-                ci.DrawRect(new Rect2(tl - new Vector2(3, 14), new Vector2(6, 22)), timberLight);
-                ci.DrawRect(new Rect2(rect.End.X - 3, tl.Y - 14, 6, 22), timberLight);
-                ci.DrawLine(tl + new Vector2(2, 16), tl + new Vector2(20, 2), timberLight, 2.2f);
-                ci.DrawLine(new Vector2(rect.End.X - 2, tl.Y + 16), new Vector2(rect.End.X - 20, tl.Y + 2), timberLight, 2.2f);
-                // Stacked lumber pile at bottom-left corner
-                for (int l = 0; l < 3; l++)
-                    ci.DrawRect(new Rect2(tl.X + 4, rect.End.Y - 20 + l * 4, 22, 3), new Color(0.62f, 0.42f, 0.20f, 0.95f));
+                Color timberDark = new(0.32f, 0.20f, 0.10f, 0.90f);
+                Color timberLight = new(0.76f, 0.54f, 0.26f, 0.96f);
+                ci.DrawRect(new Rect2(rect.Position - new Vector2(4, 4), rect.Size + new Vector2(8, 8)), new Color(0.34f, 0.26f, 0.16f, 0.28f));
+                ci.DrawRect(rect, timberDark, false, 3.8f);
+                ci.DrawRect(rect, timberLight, false, 1.6f);
+                // Timber corner posts
+                ci.DrawRect(new Rect2(tl - new Vector2(3, 16), new Vector2(6, 26)), timberLight);
+                ci.DrawRect(new Rect2(rect.End.X - 3, tl.Y - 16, 6, 26), timberLight);
+                ci.DrawRect(new Rect2(tl.X - 3, rect.End.Y - 12, 6, 16), timberLight);
+                ci.DrawRect(new Rect2(rect.End.X - 3, rect.End.Y - 12, 6, 16), timberLight);
+                // Diagonal cross-braces on top & side scaffold framing (bold readable timber struts!)
+                ci.DrawLine(tl + new Vector2(2, 24), tl + new Vector2(28, 1), timberLight, 3.4f);
+                ci.DrawLine(new Vector2(rect.End.X - 2, tl.Y + 24), new Vector2(rect.End.X - 28, tl.Y + 1), timberLight, 3.4f);
+                ci.DrawLine(new Vector2(tl.X + 2, rect.End.Y - 2), new Vector2(tl.X + 26, rect.End.Y - 24), timberDark, 3.6f);
+                ci.DrawLine(new Vector2(rect.End.X - 2, rect.End.Y - 2), new Vector2(rect.End.X - 26, rect.End.Y - 24), timberDark, 3.6f);
+                // Stacked lumber pile & small crate at bottom-left corner
+                for (int l = 0; l < 4; l++)
+                    ci.DrawRect(new Rect2(tl.X + 4, rect.End.Y - 26 + l * 4.2f, 30, 3.2f), l % 2 == 0 ? timberLight : new Color(0.58f, 0.38f, 0.18f, 0.98f));
+                // Warm swaying lantern at top-right post
+                Vector2 lanternPos = new(rect.End.X, tl.Y - 6f + MathF.Sin(_animTime * 4.5f + b.Id) * 1.6f);
+                VisualCraft.DrawSoftGlow(ci, lanternPos, 24f + (_world?.NightFactor ?? 0f) * 18f, new Color(1f, 0.72f, 0.24f, 0.50f));
+                ci.DrawCircle(lanternPos, 2.6f, new Color(1f, 0.92f, 0.56f));
                 // Gold-framed build progress bar
                 Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
                 ci.DrawRect(pBar, new Color(0.08f, 0.08f, 0.10f, 0.92f));
@@ -1957,10 +2557,19 @@ namespace ForsakenLords.Rendering
             {
                 case ProjectileKind.Arrow:
                 case ProjectileKind.TowerBolt:
-                    bool isTower = p.Kind == ProjectileKind.TowerBolt;
-                    ci.DrawLine(pos - d * 18f, pos, new Color(isTower ? 1f : 0.95f, isTower ? 0.70f : 0.90f, isTower ? 0.28f : 0.72f, 0.38f), isTower ? 4f : 3f);
-                    ci.DrawLine(pos - d * 10f, pos + d * 6f, isTower ? new Color(1f, 0.84f, 0.36f) : new Color(0.96f, 0.92f, 0.80f), 2.5f);
-                    break;
+                    {
+                        bool isTower = p.Kind == ProjectileKind.TowerBolt;
+                        float totalDist = Math.Max(30f, Vec2.Distance(p.StartPos, p.FallbackTarget));
+                        float doneDist = Vec2.Distance(p.StartPos, p.Position);
+                        float frac = Math.Clamp(doneDist / totalDist, 0f, 1f);
+                        float arcH = MathF.Sin(frac * MathF.PI) * Math.Min(36f, totalDist * 0.16f);
+                        Vector2 airPos = pos + new Vector2(0, -arcH);
+                        // Subtle shadow directly on the ground underneath the flying arrow/bolt
+                        VisualCraft.DrawDropShadow(ci, pos + new Vector2(0, 4f), isTower ? 7f : 5f, 3f, 0.32f);
+                        ci.DrawLine(airPos - d * 18f, airPos, new Color(isTower ? 1f : 0.95f, isTower ? 0.70f : 0.90f, isTower ? 0.28f : 0.72f, 0.42f), isTower ? 4f : 3f);
+                        ci.DrawLine(airPos - d * 10f, airPos + d * 6f, isTower ? new Color(1f, 0.84f, 0.36f) : new Color(0.96f, 0.92f, 0.80f), 2.6f);
+                        break;
+                    }
                 case ProjectileKind.ArcaneBolt:
                     ci.DrawLine(pos - d * 18f, pos, new Color(0.42f, 0.72f, 1f, 0.40f), 5f);
                     ci.DrawCircle(pos, 7f, new Color(0.48f, 0.78f, 1f, 0.45f));

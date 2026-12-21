@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.5.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.6.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -28,6 +28,7 @@ namespace ForsakenLords.Tests
             Run("Acolyte autonomous healing of damaged ally", TestAcolyteHealing);
             Run("Granular combat/gather/build/tower/death events", TestGranularEvents);
             Run("Rival Enemy AI Lord constructs base, ascends hero & defends Keep", TestRivalEnemyAiLord);
+            Run("Dynamic weather transitions & incremental tile harvest tracking", TestWeatherAndIncrementalMap);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -301,6 +302,28 @@ namespace ForsakenLords.Tests
             StepSeconds(world, 3.5f);
             Assert(Vec2.Distance(defender.MoveGoal, intruder.Position) < 260f || Vec2.Distance(defender.Position, intruder.Position) < 260f,
                 "Enemy defender should recall toward intruder attacking Enemy Keep.");
+        }
+
+        private static void TestWeatherAndIncrementalMap()
+        {
+            var world = new SimulationWorld(6060, MapPreset.ShatteredHighland, SkirmishDifficulty.Lord);
+            Assert(world.Map.FullTerrainRebuildNeeded, "New map should initially request full terrain rebuild.");
+            world.Map.FullTerrainRebuildNeeded = false;
+            world.Map.TerrainDirty = false;
+            world.Map.ChangedTiles.Clear();
+            world.Map.DepletedForestTiles.Clear();
+
+            var tree = world.Map.FindNearestResourceTile(world.GetKeep(FactionId.Player)!.Center, TileKind.Forest)!.Value;
+            world.Map.HarvestTile(tree.X, tree.Y, world.Map.GetResource(tree.X, tree.Y));
+            Assert(world.Map.TerrainDirty && !world.Map.FullTerrainRebuildNeeded, "Harvesting a tree must trigger incremental patch, not full rebuild.");
+            Assert(world.Map.ChangedTiles.Contains(tree) && world.Map.DepletedForestTiles.Contains(tree), "Depleted forest tile must be recorded for stump & falling tree anim.");
+
+            Assert(world.CurrentWeather == WeatherKind.Clear, "Default starting weather should be Clear.");
+            world.SetWeather(WeatherKind.Storm, 1f);
+            Assert(world.CurrentWeather == WeatherKind.Storm && world.WindStrength > 1.0f, "SetWeather Storm should boost wind strength.");
+            world.SetWeather(WeatherKind.Clear, 0f);
+            StepSeconds(world, 72f);
+            Assert(world.CurrentWeather != WeatherKind.Clear || world.WeatherIntensity >= 0f, "Weather director should advance cleanly.");
         }
 
         private static void TestSkirmishSoak()

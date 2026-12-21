@@ -232,6 +232,9 @@ namespace ForsakenLords.UI
 
         private Label _modeBanner = null!;
         private Control _bannerPanel = null!;
+        private VBoxContainer _toastLane = null!;
+        private sealed class ToastEntry { public PanelContainer Panel = null!; public float Life; public float MaxLife; }
+        private readonly List<ToastEntry> _toasts = new();
 
         private Control _tabBuild = null!;
         private Control _tabTrain = null!;
@@ -366,6 +369,34 @@ namespace ForsakenLords.UI
                 float s = 1f + MathF.Sin(_uiAnimTime * 3.0f) * 0.03f;
                 _contextPortrait.Scale = new Vector2(s, s);
             }
+            float dt = (float)delta;
+            for (int i = _toasts.Count - 1; i >= 0; i--)
+            {
+                var te = _toasts[i];
+                te.Life -= dt;
+                if (te.Life <= 0f) { te.Panel.QueueFree(); _toasts.RemoveAt(i); continue; }
+                float a = te.Life < 0.55f ? Math.Clamp(te.Life / 0.55f, 0f, 1f) : 1f;
+                te.Panel.Modulate = new Color(1f, 1f, 1f, a);
+            }
+        }
+
+        public void ShowToast(string text, Color accentColor)
+        {
+            if (_toastLane == null || string.IsNullOrWhiteSpace(text)) return;
+            while (_toasts.Count >= 3)
+            {
+                _toasts[0].Panel.QueueFree();
+                _toasts.RemoveAt(0);
+            }
+            var pc = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
+            pc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.07f, 0.11f, 0.90f), accentColor, 1));
+            var lbl = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            lbl.AddThemeFontOverride("font", _fontBold);
+            lbl.AddThemeFontSizeOverride("font_size", 14);
+            lbl.AddThemeColorOverride("font_color", accentColor.Lightened(0.28f));
+            pc.AddChild(lbl);
+            _toastLane.AddChild(pc);
+            _toasts.Add(new ToastEntry { Panel = pc, Life = 2.85f, MaxLife = 2.85f });
         }
 
         public void BindWorld(SimulationWorld world, Camera2D camera)
@@ -437,8 +468,17 @@ namespace ForsakenLords.UI
             _resOre.Text = $"Ore {p.Ore}";
             _resPop.Text = $"POP {p.PopUsed}/{p.PopCap}";
             _resPop.AddThemeColorOverride("font_color", p.PopUsed > p.PopCap ? new Color(1f, 0.34f, 0.30f) : new Color(0.84f, 0.90f, 1f));
-            _dayNightLbl.Text = _world.IsNight ? "NIGHT" : "DAY";
-            _dayNightLbl.AddThemeColorOverride("font_color", _world.IsNight ? new Color(0.68f, 0.80f, 1f) : new Color(1f, 0.90f, 0.50f));
+            string tod = _world.IsNight ? "NIGHT" : "DAY";
+            string wn = GameCatalog.GetWeatherName(_world.CurrentWeather);
+            _dayNightLbl.Text = $"{tod} • {wn}";
+            Color dnc = _world.CurrentWeather switch
+            {
+                WeatherKind.Storm => new Color(0.76f, 0.72f, 1.0f),
+                WeatherKind.Rain => new Color(0.58f, 0.84f, 1.0f),
+                WeatherKind.Misty => new Color(0.78f, 0.90f, 0.88f),
+                _ => _world.IsNight ? new Color(0.68f, 0.80f, 1f) : new Color(1f, 0.90f, 0.50f)
+            };
+            _dayNightLbl.AddThemeColorOverride("font_color", dnc);
             _timerLabel.Text = $"{(int)(_world.ElapsedTime / 60f):00}:{(int)(_world.ElapsedTime % 60f):00}";
             _alertBtn.Visible = _world.AlertTimer > 0.1f;
             _zonesBtn.Text = showZones ? "ZONES" : "ZONES✕";
@@ -618,12 +658,12 @@ namespace ForsakenLords.UI
                         AddActionBtn("+RECRUIT", new Color(0.38f, 0.68f, 0.38f), () => OnRecruitSquad?.Invoke(sq.Id));
                         AddActionBtn(sq.AutoRecruit ? "AUTO:ON" : "AUTO:OFF", sq.AutoRecruit ? new Color(0.26f, 0.58f, 0.44f) : new Color(0.34f, 0.34f, 0.38f), () => OnToggleAutoRecruit?.Invoke(sq.Id));
                         if (cmdr == null && lt != null && lt.Rank == OfficerRank.Lieutenant)
-                            AddActionBtn($"CMD ({GameCatalog.CommanderPromoteCostOre}O)", new Color(0.88f, 0.70f, 0.22f), () => OnPromoteCommander?.Invoke(lt.Id));
+                            AddActionBtn($"CMD ({GameCatalog.CommanderPromoteCostOre} O)", new Color(0.88f, 0.70f, 0.22f), () => OnPromoteCommander?.Invoke(lt.Id));
                         else if (cmdr != null && !sq.AttachedToCommander)
                             AddActionBtn("JOIN CMD", new Color(0.54f, 0.44f, 0.78f), () => OnReattachSquad?.Invoke(sq.Id));
                     }
                     if (lt != null && !lt.IsHero && canAscendMore)
-                        AddActionBtn($"HERO ({GameCatalog.HeroAscendCostOre}O)", new Color(0.90f, 0.76f, 0.22f), () => OnAscendHero?.Invoke(lt.Id));
+                        AddActionBtn($"HERO ({GameCatalog.HeroAscendCostOre} O)", new Color(0.90f, 0.76f, 0.22f), () => OnAscendHero?.Invoke(lt.Id));
                     return;
                 }
             }
@@ -670,11 +710,11 @@ namespace ForsakenLords.UI
                         }
                         if (u.IsCombatUnit && !u.IsLieutenant)
                         {
-                            AddActionBtn($"PROMOTE LT ({GameCatalog.LieutenantPromoteCostOre}O)", new Color(0.82f, 0.64f, 0.20f), () => OnPromoteUnit?.Invoke(u.Id));
+                            AddActionBtn($"PROMOTE LT ({GameCatalog.LieutenantPromoteCostOre} O)", new Color(0.82f, 0.64f, 0.20f), () => OnPromoteUnit?.Invoke(u.Id));
                             if (u.SquadId < 0) AddActionBtn("JOIN SQUAD", new Color(0.32f, 0.64f, 0.82f), () => OnJoinNearestSquad?.Invoke(u.Id));
                         }
                         if (!u.IsHero && canAscendMore)
-                            AddActionBtn($"ASCEND HERO ({GameCatalog.HeroAscendCostOre}O)", new Color(0.90f, 0.76f, 0.22f), () => OnAscendHero?.Invoke(u.Id));
+                            AddActionBtn($"ASCEND HERO ({GameCatalog.HeroAscendCostOre} O)", new Color(0.90f, 0.76f, 0.22f), () => OnAscendHero?.Invoke(u.Id));
                     }
                     return;
                 }
@@ -701,7 +741,7 @@ namespace ForsakenLords.UI
                     {
                         if (b.Type == BuildingType.Keep)
                         {
-                            AddActionBtn($"TRAIN PEASANT ({GameCatalog.Peasant.TrainCostOre}O)", new Color(0.28f, 0.56f, 0.32f), () => OnQueuePeasant?.Invoke());
+                            AddActionBtn($"TRAIN PEASANT ({GameCatalog.Peasant.TrainCostOre} O)", new Color(0.28f, 0.56f, 0.32f), () => OnQueuePeasant?.Invoke());
                             AddActionBtn(b.AutoTrainPeasants ? "AUTO: ON" : "AUTO: OFF", new Color(0.32f, 0.44f, 0.54f), () => OnToggleAutoTrain?.Invoke());
                         }
                         else if (b.Spec.EvolvesTo.HasValue)
@@ -845,6 +885,13 @@ namespace ForsakenLords.UI
             _modeBanner = MakeStatLabel("", new Color(1f, 0.90f, 0.52f)); _modeBanner.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             var cBtn = MakeButton("CANCEL", new Color(0.55f, 0.22f, 0.22f), 44, 12); cBtn.Pressed += () => OnCancelModes?.Invoke();
             bRow.AddChild(_modeBanner); bRow.AddChild(cBtn); _bannerPanel.AddChild(bRow); _hudLayer.AddChild(_bannerPanel);
+
+            // Top-center non-blocking Event Toast Lane (promotions, ascensions, upgrades, Dreadlord warnings)
+            _toastLane = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            _toastLane.AddThemeConstantOverride("separation", 4);
+            _toastLane.AnchorLeft = 0.5f; _toastLane.AnchorRight = 0.5f; _toastLane.AnchorTop = 0; _toastLane.AnchorBottom = 0;
+            _toastLane.OffsetLeft = -230; _toastLane.OffsetRight = 230; _toastLane.OffsetTop = 64; _toastLane.OffsetBottom = 180;
+            _hudLayer.AddChild(_toastLane);
 
             // Bottom-Left Command Drawer (expanded for illustrated sprite cards)
             _drawerPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
@@ -1124,7 +1171,7 @@ namespace ForsakenLords.UI
             title.AddThemeFontOverride("font", _fontTitle); title.AddThemeFontSizeOverride("font_size", 56);
             title.AddThemeColorOverride("font_color", new Color(0.96f, 0.82f, 0.40f)); box.AddChild(title);
 
-            var sub = new Label { Text = "Sovereign Command & Living War  •  v0.5.0", HorizontalAlignment = HorizontalAlignment.Center };
+            var sub = new Label { Text = "Living World, Weather & Sovereign Craft  •  v0.6.0", HorizontalAlignment = HorizontalAlignment.Center };
             sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 19);
             sub.AddThemeColorOverride("font_color", new Color(0.76f, 0.82f, 0.90f)); box.AddChild(sub);
 
@@ -1250,7 +1297,7 @@ namespace ForsakenLords.UI
                 "•  TOUCH & CAMERA: 1-finger drag pans, 2-finger pinch zooms, tap minimap to jump instantly.",
                 "•  AUTONOMOUS WORKERS: Peasants harvest Timber, mine Ore, build & repair — tap one for quick duties.",
                 "•  BATTLE REALMS EVOLUTION: Build Barracks/Archery/Sanctum to evolve T1 soldiers; cross-train T2 elites!",
-                "•  OFFICERS & ARMY ORDERS: Promote Lieutenants (40O) to lead squads & a Commander (80O) for army directives.",
+                "•  OFFICERS & ARMY ORDERS: Promote Lieutenants (40 O) to lead squads & a Commander (80 O) for army directives.",
                 "•  HEROES & RELICS: Build the Altar of Lords to ascend up to 3 Heroes (Lv.1–10), Ultimates & 4 Relic slots.",
                 "•  DAY / NIGHT & RIVAL AI: Use Watchtowers at Night; clear creep camps before Dreadlord Kael strikes!"
             };

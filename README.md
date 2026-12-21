@@ -1,4 +1,4 @@
-# Forsaken Lords `v0.5.0` — *Touch-First Autonomous Fantasy RTS*
+# Forsaken Lords `v0.6.0` — *Touch-First Autonomous Fantasy RTS*
 
 By **Wonky Wolf Games** — built in **Godot 4.7.2 (.NET 8 / C#)** for **Tablets, Phones (Landscape), PC (Win64), and Web (WebAssembly HTML5)**.
 
@@ -6,7 +6,15 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 
 ---
 
-## What's New in `v0.5.0` — *Sovereign Polish & Full AI Lord*
+## What's New in `v0.6.0` — *Living World, Weather, Terrain & Animation Overhaul*
+
+- **62/62 Hand-Painted Game Sprites (`66/66` incl. UI splash):** Added 9 new Nano Banana sprites — oak tree, ancient pine, chopped tree stump, mossy highland boulder crag, wet river rocks & cattails, meadow grass/fern tuft, alpine wildflower bush, glowing ruined rune pillar archways flanking neutral camps, and bespoke Rival Boss **Dreadlord Kael** (`hero_dreadlord.png`).
+- **Rich Biome Terrain & Zero-Hitch Incremental Patching:** Preset-aware biome palettes (*Twin Fords*, *Shattered Highland*, *Crown Basin*), shoreline wet sand transitions, shallow-to-deep river gradients, cobblestone dirt paths, Keep foundation aprons, and **incremental `±2` tile pixel patching** that cut **`P99` frame time by 80.7%** (`126.38 ms → 41.04 ms → 24.44 ms`!).
+- **Dynamic Weather & Atmosphere System:** Deterministically cycles `CLEAR`, `MIST`, `RAIN`, and `STORM` (displayed live in the top bar) with wind-gust shader coupling (`u_wind_gust`), drifting cloud shadows, animated water currents & ripples, sunlit pollen motes, emerald-gold Night fireflies, drifting mist ribbons, slanted rain streaks, puddle splash rings, and Storm lightning flashes.
+- **Upgraded Animations, Building Craft & HUD:** Falling-tree timber collapse leaving persistent stumps, ballistic arrow/bolt parabolic arcs with ground shadows, synchronized footstep dust puffs, crafted construction scaffolding with bold diagonal cross-braces + stacked lumber + warm swaying night lanterns, **full-width fog-free Title Screen diorama**, **top-center Event Toast Lane**, Rival AI Hovel cap fix (clean 10-structure fortress + **Dreadlord Kael**), and **17/17 Core Tests**.
+- **Real-Player Judge Pass 5 Verdict:** **`91.8 / 100`** (`63.5 → 79.0 → 87.4 → 91.8`, **`+28.3 pts`**, zero P0/P1 regressions across 10 `2560×1440` screenshots!).
+
+## Earlier Highlights (`v0.5.0` — *Sovereign Polish & Full AI Lord*)
 
 - **Rival Enemy AI Lord (`Dreadlord Kael`):** The enemy faction now expands its own base (Archery Range, Altar of Lords, Blacksmith, Watchtowers, Hovels respecting Ore clearance), dispatches builders to unfinished sites, researches weapon/armor upgrades, ascends & revives its own Warlord Hero (**Dreadlord Kael** with combat auto-cast skills/ultimates), recalls nearby defenders when its Keep is threatened, and scales mixed T1/T2 waves by difficulty (*Squire* / *Lord* / *Forsaken*).
 - **Music & SFX Volume Sliders + Persistence:** Smooth `0–100%` `HSlider` controls beside mute toggles in the Pause Menu across Desktop, Android, and WebAudio, saved atomically in `PlayerProfile`.
@@ -63,13 +71,13 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 ## Quick Start & Multi-Platform Builds
 
 - **Play on Windows (Dev):** Run [`run.bat`](run.bat) (or `run.bat editor` to open in Godot 4.7.2).
-- **Run Pure C# Core Tests (16 tests incl. Rival AI Lord & 180s soak):**
+- **Run Pure C# Core Tests (17 tests incl. weather/incremental map, Rival AI Lord & 180s soak):**
   ```powershell
   & "$env:LOCALAPPDATA\dotnet-sdk-build\dotnet.exe" run --project Tests/ForsakenLords.Tests.csproj
   ```
-- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.5.0_Win64.zip`.
-- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.5.0.apk`.
-- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.5.0_Web_HTML5.zip`.
+- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.6.0_Win64.zip`.
+- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.6.0.apk`.
+- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.6.0_Web_HTML5.zip`.
 - **Run Autonomous Real-Player Judge:** Run [`run_judge.bat`](run_judge.bat) → `JUDGE_REPORT.md` & `judge_output\shots\`.
 - **Build All Platforms (+ Google Drive Upload):** Run [`build_all_releases.bat`](build_all_releases.bat) (pass `--release` to sync all artifacts to `Games/ForsakenLords` on Google Drive).
 - **Push to GitHub:** Run [`push_to_github.bat`](push_to_github.bat) → `https://github.com/gaonmaor/ForsakenLords`.

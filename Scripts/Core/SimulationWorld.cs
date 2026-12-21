@@ -52,6 +52,28 @@ namespace ForsakenLords.Core
         // Camp tracking for Relic drops
         private readonly List<(Vec2 Center, bool Rewarded)> _campStates = new();
 
+        // Dynamic weather state (deterministic per match & map preset)
+        public WeatherKind CurrentWeather { get; private set; } = WeatherKind.Clear;
+        public float WeatherIntensity { get; private set; }
+        public float WindStrength { get; private set; } = 0.35f;
+        private WeatherKind _targetWeather = WeatherKind.Clear;
+        private float _weatherTimer = 55f;
+        private int _weatherStep;
+
+        public void SetWeather(WeatherKind kind, float intensity = 1f)
+        {
+            CurrentWeather = kind;
+            _targetWeather = kind;
+            WeatherIntensity = Math.Clamp(intensity, 0f, 1f);
+            WindStrength = kind switch
+            {
+                WeatherKind.Misty => 0.25f,
+                WeatherKind.Rain => 0.78f,
+                WeatherKind.Storm => 1.25f,
+                _ => 0.35f
+            };
+        }
+
         // Timers
         private float _enemyWaveTimer = 48f;
         private int _enemyWaveIndex;
@@ -899,6 +921,7 @@ namespace ForsakenLords.Core
             UpdateProjectiles(dt);
             UpdateRelicPickups();
             CheckNeutralCampsCleared();
+            UpdateWeather(dt);
             UpdateEnemyWaves(dt);
             CleanupDeadEntities();
             RefreshPopulation();
@@ -1735,7 +1758,7 @@ namespace ForsakenLords.Core
         {
             Projectiles.Add(new ProjectileEntity
             {
-                Id = _nextId++, Kind = kind, Faction = faction, Position = pos,
+                Id = _nextId++, Kind = kind, Faction = faction, StartPos = pos, Position = pos,
                 TargetUnitId = targetUnitId, TargetBuildingId = targetBuildingId,
                 FallbackTarget = fallback, Speed = speed, Amount = amount,
                 AppliesSlow = appliesSlow, ShooterUnitId = shooterUnitId
@@ -1946,12 +1969,22 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // Ensure Enemy has enough Hovels as army grows
+            // Ensure Enemy has enough Hovels as army grows (max 1 under construction, max 4 total)
             RefreshPopulation();
-            if (Enemy.PopUsed >= Enemy.PopCap - 2 && Enemy.Timber >= 45 && Enemy.Ore >= 20)
+            int enemyHovels = 0;
+            bool enemyHovelInProgress = false;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var eb = Buildings[i];
+                if (eb.IsAlive && eb.Faction == FactionId.Enemy && eb.Type == BuildingType.Hovel)
+                {
+                    enemyHovels++;
+                    if (!eb.IsConstructed) enemyHovelInProgress = true;
+                }
+            }
+            if (!enemyHovelInProgress && enemyHovels < 4 && Enemy.PopUsed >= Enemy.PopCap - 2 && Enemy.Timber >= 45 && Enemy.Ore >= 20)
             {
                 TryPlaceEnemyBuilding(BuildingType.Hovel, eKeep.TileOrigin, -2, -3);
-                TryPlaceEnemyBuilding(BuildingType.Hovel, eKeep.TileOrigin, 3, 2);
             }
 
             // Staged base expansion (respects 1-tile Ore buffer via Map.CanPlaceBuilding)
@@ -2017,6 +2050,7 @@ namespace ForsakenLords.Core
                         candidate.HeroLevel = Difficulty switch { SkirmishDifficulty.Forsaken => 4, SkirmishDifficulty.Lord => 2, _ => 1 };
                         candidate.HeroXpNext = 100 + (candidate.HeroLevel - 1) * 85;
                         _enemyHeroAscended = true;
+                        Events.Add(new SimEvent(SimEventKind.HeroAscended, candidate.Position, FactionId.Enemy, 0f, "DREADLORD KAEL RISES!"));
                     }
                 }
                 else if (Enemy.FallenHeroes.Count > 0 && Enemy.Ore >= Enemy.FallenHeroes[0].ReviveCostOre)
@@ -2031,6 +2065,44 @@ namespace ForsakenLords.Core
                 if (Enemy.WeaponUpgradeLevel < 2) ResearchWeaponUpgrade(FactionId.Enemy);
                 else if (Enemy.ArmorUpgradeLevel < 2) ResearchArmorUpgrade(FactionId.Enemy);
             }
+        }
+
+        private void UpdateWeather(float dt)
+        {
+            _weatherTimer -= dt;
+            if (_weatherTimer <= 0f)
+            {
+                _weatherTimer = 65f;
+                _weatherStep++;
+                _targetWeather = Preset switch
+                {
+                    MapPreset.ShatteredHighland => (_weatherStep % 5) switch { 0 => WeatherKind.Misty, 1 => WeatherKind.Storm, 2 => WeatherKind.Clear, 3 => WeatherKind.Rain, _ => WeatherKind.Clear },
+                    MapPreset.CrownBasin => (_weatherStep % 5) switch { 0 => WeatherKind.Misty, 1 => WeatherKind.Rain, 2 => WeatherKind.Clear, 3 => WeatherKind.Misty, _ => WeatherKind.Storm },
+                    _ => (_weatherStep % 5) switch { 0 => WeatherKind.Misty, 1 => WeatherKind.Rain, 2 => WeatherKind.Clear, 3 => WeatherKind.Storm, _ => WeatherKind.Clear }
+                };
+            }
+
+            if (CurrentWeather != _targetWeather)
+            {
+                WeatherIntensity = Math.Max(0f, WeatherIntensity - dt / 3.5f);
+                if (WeatherIntensity <= 0.01f) CurrentWeather = _targetWeather;
+            }
+            else
+            {
+                float targetInt = CurrentWeather == WeatherKind.Clear ? 0f : 1f;
+                float step = dt / 6.0f;
+                if (WeatherIntensity < targetInt) WeatherIntensity = Math.Min(targetInt, WeatherIntensity + step);
+                else WeatherIntensity = Math.Max(targetInt, WeatherIntensity - step);
+            }
+
+            float targetWind = CurrentWeather switch
+            {
+                WeatherKind.Misty => 0.25f,
+                WeatherKind.Rain => 0.78f,
+                WeatherKind.Storm => 1.25f,
+                _ => 0.35f
+            };
+            WindStrength += (targetWind - WindStrength) * Math.Clamp(dt * 0.65f, 0f, 1f);
         }
 
         private void UpdateEnemyWaves(float dt)

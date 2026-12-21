@@ -27,6 +27,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? HeroWarlord { get; private set; }
         public static Texture2D? HeroShadowstalker { get; private set; }
         public static Texture2D? HeroArchmage { get; private set; }
+        public static Texture2D? HeroDreadlord { get; private set; }
 
         // Back-3/4 directional sprites (walking North / away from camera)
         public static Texture2D? UnitPeasantBack { get; private set; }
@@ -72,8 +73,16 @@ namespace ForsakenLords.Rendering
         public static Texture2D? BldBlacksmith { get; private set; }
         public static Texture2D? BldAltar { get; private set; }
 
-        // Props
+        // Props & Environment Flora / Terrain
         public static Texture2D? PropPineCluster { get; private set; }
+        public static Texture2D? PropOakTree { get; private set; }
+        public static Texture2D? PropAncientPine { get; private set; }
+        public static Texture2D? PropTreeStump { get; private set; }
+        public static Texture2D? PropBoulderMossy { get; private set; }
+        public static Texture2D? PropRiverRocks { get; private set; }
+        public static Texture2D? PropGrassTuft { get; private set; }
+        public static Texture2D? PropWildflowerBush { get; private set; }
+        public static Texture2D? PropRuinedPillar { get; private set; }
         public static Texture2D? PropOreVein { get; private set; }
         public static Texture2D? PropRelicChest { get; private set; }
 
@@ -98,6 +107,7 @@ namespace ForsakenLords.Rendering
             HeroWarlord = LoadTex("res://Assets/Sprites/units/hero_warlord.png");
             HeroShadowstalker = LoadTex("res://Assets/Sprites/units/hero_shadowstalker.png");
             HeroArchmage = LoadTex("res://Assets/Sprites/units/hero_archmage.png");
+            HeroDreadlord = LoadTex("res://Assets/Sprites/units/hero_dreadlord.png");
 
             UnitPeasantBack = LoadTex("res://Assets/Sprites/units/unit_peasant_back.png");
             UnitFootmanBack = LoadTex("res://Assets/Sprites/units/unit_footman_back.png");
@@ -141,6 +151,14 @@ namespace ForsakenLords.Rendering
             BldAltar = LoadTex("res://Assets/Sprites/buildings/bld_altar.png");
 
             PropPineCluster = LoadTex("res://Assets/Sprites/props/prop_pine_cluster.png");
+            PropOakTree = LoadTex("res://Assets/Sprites/props/prop_oak_tree.png");
+            PropAncientPine = LoadTex("res://Assets/Sprites/props/prop_ancient_pine.png");
+            PropTreeStump = LoadTex("res://Assets/Sprites/props/prop_tree_stump.png");
+            PropBoulderMossy = LoadTex("res://Assets/Sprites/props/prop_boulder_mossy.png");
+            PropRiverRocks = LoadTex("res://Assets/Sprites/props/prop_river_rocks.png");
+            PropGrassTuft = LoadTex("res://Assets/Sprites/props/prop_grass_tuft.png");
+            PropWildflowerBush = LoadTex("res://Assets/Sprites/props/prop_wildflower_bush.png");
+            PropRuinedPillar = LoadTex("res://Assets/Sprites/props/prop_ruined_pillar.png");
             PropOreVein = LoadTex("res://Assets/Sprites/props/prop_ore_vein.png");
             PropRelicChest = LoadTex("res://Assets/Sprites/props/prop_relic_chest.png");
 
@@ -149,8 +167,13 @@ namespace ForsakenLords.Rendering
                 : null;
         }
 
-        public static Texture2D? ForUnit(UnitEntity u) =>
-            ForUnitArchetype(u.Type, u.Rank, u.IsHero ? u.HeroLineage : HeroLineage.None);
+        public static Texture2D? ForUnit(UnitEntity u)
+        {
+            EnsureLoaded();
+            if (u.IsHero && u.Faction == FactionId.Enemy && HeroDreadlord != null)
+                return HeroDreadlord;
+            return ForUnitArchetype(u.Type, u.Rank, u.IsHero ? u.HeroLineage : HeroLineage.None);
+        }
 
         public static Texture2D? ForUnitType(UnitType type) => type switch
         {
@@ -176,6 +199,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? ForUnitDirectional(UnitEntity u, bool facingNorth, bool inActionPose, TileKind? gatherTileKind = null)
         {
             EnsureLoaded();
+            if (u.IsHero && u.Faction == FactionId.Enemy && HeroDreadlord != null)
+                return HeroDreadlord;
             if (inActionPose && !facingNorth)
             {
                 Texture2D? act;

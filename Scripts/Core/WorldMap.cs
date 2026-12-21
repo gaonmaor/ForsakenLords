@@ -20,6 +20,10 @@ namespace ForsakenLords.Core
         public FogState[] FogOfWar { get; }
 
         public bool TerrainDirty { get; set; } = true;
+        public bool FullTerrainRebuildNeeded { get; set; } = true;
+        public List<Int2> ChangedTiles { get; } = new();
+        public List<Int2> DepletedForestTiles { get; } = new();
+        public List<Int2> DepletedOreTiles { get; } = new();
         public bool FogDirty { get; set; } = true;
 
         public MapPreset Preset { get; private set; } = MapPreset.TwinFords;
@@ -99,6 +103,9 @@ namespace ForsakenLords.Core
             {
                 TileResource[idx] = 0;
                 Tiles[idx] = TileKind.Dirt;
+                ChangedTiles.Add(new Int2(tx, ty));
+                if (kind == TileKind.Forest) DepletedForestTiles.Add(new Int2(tx, ty));
+                else if (kind == TileKind.OreVein) DepletedOreTiles.Add(new Int2(tx, ty));
                 TerrainDirty = true;
             }
             return taken;
@@ -215,6 +222,9 @@ namespace ForsakenLords.Core
             Array.Fill(FogOfWar, FogState.Unexplored);
             NeutralCampTiles.Clear();
             ExpansionOreTiles.Clear();
+            ChangedTiles.Clear();
+            DepletedForestTiles.Clear();
+            DepletedOreTiles.Clear();
 
             for (int x = 0; x < Width; x++) { SetTile(x, 0, TileKind.Stone); SetTile(x, Height - 1, TileKind.Stone); }
             for (int y = 0; y < Height; y++) { SetTile(0, y, TileKind.Stone); SetTile(Width - 1, y, TileKind.Stone); }
@@ -324,6 +334,7 @@ namespace ForsakenLords.Core
             CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 5.5f);
             CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 5.5f);
 
+            FullTerrainRebuildNeeded = true;
             TerrainDirty = true;
             FogDirty = true;
         }

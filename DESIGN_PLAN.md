@@ -52,7 +52,13 @@
 - **Audio Volume Sliders + Persistence:** Smooth `0–100%` Music/SFX sliders synced across Desktop, Android, and WebAudio in `PlayerProfile`.
 - **Judge Pass 4 Verified (`63.5 → 79.0 → 87.4 / 100`, Zero P0s):** Forest-fade map edge & tight camera bounds, bold outer crimson rings on casting enemies, Hero 4-slot Relic sockets, Peasant 4-button quick duties, `HOW TO PLAY` modal, `EVOLVE` T2 labels, unified `T • O` currency spacing, feathered Starfall glow, and coalesced deposit popups (`16/16` CoreTests).
 
-### Milestone 6+ — Asymmetric Factions & Campaign (Planned)
+### Milestone 6 — Living World, Weather, Terrain & Animation Overhaul (`v0.6.0` — Done)
+- **62/62 Hand-Painted Game Sprites (`66/66` incl. UI):** Added oak tree, ancient pine, chopped stump, mossy boulder crag, river rocks & cattails, grass/fern tuft, wildflower shrub, glowing ruined rune pillars, and bespoke Rival Boss **Dreadlord Kael** (`hero_dreadlord.png`).
+- **Biome Terrain & Zero-Hitch Incremental Patching:** Preset-aware palettes, shoreline transitions, shallow-to-deep river gradients, cobblestone roads, Keep aprons, and `±2` tile pixel patching (**`P99: 24.44 ms`**, down 80.7%!).
+- **Dynamic Weather & Atmosphere:** `CLEAR`/`MIST`/`RAIN`/`STORM` cycles, wind-gust shader coupling, cloud shadows, water currents, sunlit motes, Night fireflies, mist ribbons, slanted rain + puddle ripples, and Storm lightning flashes.
+- **Animations, Craft & Judge Pass 5 (`91.8 / 100`):** Falling-tree stumps, ballistic arrow arcs, synchronized stride dust, bold diagonal scaffold cross-braces + night lanterns, fog-free Title diorama, top-center Event Toast lane, Rival AI Hovel-spam fix (`10`-structure fortress), and `17/17` CoreTests.
+
+### Milestone 7+ — Ambient Weather Audio, Asymmetric Factions & Campaign (Planned)
+- Soft ambient wind/rain/thunder audio loops synced to active weather.
 - Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
-- Ambient battle soundscapes, top-center event toast lane, and expanded Judge Pass coverage (`09_` rival base + `10_` modal).
 - Additional playable factions with unique evolution trees and conquest campaign maps.

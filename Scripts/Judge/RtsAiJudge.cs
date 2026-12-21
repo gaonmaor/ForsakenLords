@@ -77,7 +77,7 @@ namespace ForsakenLords.Judge
             _startBootMs = bootMs;
             Directory.CreateDirectory(_shotsDir);
             _lastTicksUsec = Time.GetTicksUsec();
-            GD.Print("[RtsAiJudge] Active — capturing 8 live RTS playtest screenshots & telemetry...");
+            GD.Print("[RtsAiJudge] Active — capturing 10 live RTS playtest screenshots & telemetry...");
         }
 
         public void ObserveEvents(List<SimEvent> events)
@@ -208,7 +208,7 @@ namespace ForsakenLords.Judge
                 {
                     setPlacingBuilding(BuildingType.Barracks);
                     hud.SetActivePlacingBuilding(BuildingType.Barracks);
-                    hud.SetModeBanner("Tap map to place Barracks (90T • 60O)");
+                    hud.SetModeBanner("Tap map to place Barracks (90 T • 60 O)");
                     Vec2 ghostPos = keep.Center + new Vec2(180f, -110f);
                     renderer.CursorWorldPos = new Vector2(ghostPos.X, ghostPos.Y);
                     camera.FocusWorldPosition(new Vector2(keep.Center.X + 120f, keep.Center.Y - 60f));
@@ -311,6 +311,8 @@ namespace ForsakenLords.Judge
                     }
                     _ = fm2; _ = ch; _ = ar; _ = sb; _ = ac; _ = wd; _ = e1; _ = e2; _ = e3; _ = e4;
 
+                    // Activate dynamic Day Rain so rain streaks, puddle ripples & wind gusts shine in combat!
+                    world.SetWeather(WeatherKind.Rain, 1.0f);
                     world.SimSpeed = 1.4f;
                     _stage = 3;
                     _stageWallTimer = 0f;
@@ -389,7 +391,8 @@ namespace ForsakenLords.Judge
                 }
                 if (_shots.Contains("06_hero_and_commander_hud.png"))
                 {
-                    // Fast-forward sim time to Night so Night music & lighting activate!
+                    // Switch to Clear + Night so Night fireflies, moonlit lighting & warm torch glows shine!
+                    world.SetWeather(WeatherKind.Clear, 0.0f);
                     world.SimSpeed = 12f;
                     _stage = 5;
                     _stageWallTimer = 0f;
@@ -426,16 +429,55 @@ namespace ForsakenLords.Judge
                 return;
             }
 
-            // STAGE 6: Train tab & Pause modal audit -> Shot 08 -> Finish
+            // STAGE 6: Reveal Rival AI Lord base (Dreadlord Kael + expanded structures) -> Shot 09 -> Pause (08) -> How To Play (10)
             if (_stage == 6)
             {
-                if (!_shots.Contains("08_pause_and_train_menu.png") && _stageWallTimer > 0.25f)
+                if (!_shots.Contains("09_rival_ai_lord_base.png"))
+                {
+                    var eKeep = world.GetKeep(FactionId.Enemy);
+                    if (eKeep != null)
+                    {
+                        world.Enemy.Timber = Math.Max(world.Enemy.Timber, 900);
+                        world.Enemy.Ore = Math.Max(world.Enemy.Ore, 900);
+                        TryPlaceEnemyCompleted(world, BuildingType.AltarOfLords, eKeep.TileOrigin, -4, -3);
+                        TryPlaceEnemyCompleted(world, BuildingType.ArcheryRange, eKeep.TileOrigin, -7, 1);
+                        TryPlaceEnemyCompleted(world, BuildingType.Blacksmith, eKeep.TileOrigin, 3, 3);
+                        var eAltar = world.GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, true);
+                        var eHeroes = world.GetActiveHeroes(FactionId.Enemy);
+                        UnitEntity? kael;
+                        if (eHeroes.Count == 0 && eAltar != null)
+                        {
+                            kael = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-95f, 125f));
+                            world.AscendToHero(kael.Id);
+                            kael.Name = "Dreadlord Kael";
+                            kael.HeroLevel = 4;
+                        }
+                        else kael = eHeroes.FirstOrDefault();
+                        if (kael != null)
+                            kael.Position = eKeep.Center + new Vec2(-85f, 118f);
+                        world.Map.RevealCircle(eKeep.Center, 18f);
+                        world.Map.FogDirty = true;
+                        camera.Zoom = new Vector2(0.92f, 0.92f);
+                        camera.FocusWorldPosition(new Vector2(eKeep.Center.X - 65f, eKeep.Center.Y + 55f));
+                    }
+                    world.SetWeather(WeatherKind.Misty, 0.55f);
+                    setPauseMenu(false);
+                    QueueShot("09_rival_ai_lord_base.png", 0.25f);
+                    return;
+                }
+                if (!_shots.Contains("08_pause_and_train_menu.png") && _stageWallTimer > 0.35f)
                 {
                     setPauseMenu(true);
                     QueueShot("08_pause_and_train_menu.png", 0.22f);
                     return;
                 }
-                if (_shots.Contains("08_pause_and_train_menu.png") && _stageWallTimer > 0.65f)
+                if (_shots.Contains("08_pause_and_train_menu.png") && !_shots.Contains("10_how_to_play_modal.png") && _stageWallTimer > 0.65f)
+                {
+                    hud.SetHowToPlayVisible(true);
+                    QueueShot("10_how_to_play_modal.png", 0.20f);
+                    return;
+                }
+                if (_shots.Contains("10_how_to_play_modal.png") && _stageWallTimer > 0.95f)
                 {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
@@ -463,6 +505,21 @@ namespace ForsakenLords.Judge
                         int tx = origin.X + dx + ox, ty = origin.Y + dy + oy;
                         if (world.Map.CanPlaceBuilding(bt, tx, ty))
                         { world.SpawnBuilding(FactionId.Player, bt, new Int2(tx, ty), true); return; }
+                    }
+            }
+        }
+
+        private static void TryPlaceEnemyCompleted(SimulationWorld world, BuildingType bt, Int2 origin, int dx, int dy)
+        {
+            if (world.GetBuildingOfType(FactionId.Enemy, bt, false) != null) return;
+            for (int r = 0; r <= 6; r++)
+            {
+                for (int ox = -r; ox <= r; ox++)
+                    for (int oy = -r; oy <= r; oy++)
+                    {
+                        int tx = origin.X + dx + ox, ty = origin.Y + dy + oy;
+                        if (world.Map.CanPlaceBuilding(bt, tx, ty))
+                        { world.SpawnBuilding(FactionId.Enemy, bt, new Int2(tx, ty), true); return; }
                     }
             }
         }
@@ -503,9 +560,14 @@ namespace ForsakenLords.Judge
             float p99Ms = sorted.Count > 0 ? sorted[(int)Math.Clamp(sorted.Count * 0.99f, 0, sorted.Count - 1)] : 16.6f;
             float fps = avgMs > 0.1f ? 1000f / avgMs : 60f;
 
+            var winSz = DisplayServer.WindowGetSize();
+            string physRes = $"{winSz.X}x{winSz.Y}";
+            int enemyBldgs = world?.Buildings.Count(b => b.IsAlive && b.Faction == FactionId.Enemy) ?? 0;
+            bool enemyHeroActive = world?.GetActiveHeroes(FactionId.Enemy).Count > 0;
+
             var telemetry = new
             {
-                Version = "0.5.0",
+                Version = "0.6.0",
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -514,7 +576,8 @@ namespace ForsakenLords.Judge
                 P95FrameMs = MathF.Round(p95Ms, 2),
                 P99FrameMs = MathF.Round(p99Ms, 2),
                 AvgFps = MathF.Round(fps, 1),
-                ViewportSize = _hudViewport,
+                LogicalViewport = _hudViewport,
+                PhysicalResolution = physRes,
                 HudButtonCount = _hudButtonCount,
                 HudMinButtonHeightPx = MathF.Round(_hudMinBtnHeight, 1),
                 HudOverlapDetected = _hudHasOverlap,
@@ -524,6 +587,8 @@ namespace ForsakenLords.Judge
                 MaxPopUsed = _maxPopUsed,
                 MaxAliveUnits = _maxUnitCount,
                 BuildingsPlaced = _buildingsPlaced,
+                EnemyBuildingsCount = enemyBldgs,
+                EnemyHeroActive = enemyHeroActive,
                 EvolutionsOrdered = _evolutionsOrdered,
                 UpgradesResearched = _upgradesResearched,
                 CommandsIssued = _commandsIssued,
@@ -539,6 +604,9 @@ namespace ForsakenLords.Judge
                 CastBeamsRendered = renderer.CastBeamsRendered,
                 CorpsesSpawned = renderer.CorpsesSpawned,
                 TreeChopsShaken = renderer.TreeChopsShaken,
+                StumpsCreated = renderer.StumpsCreated,
+                DecorPropsPlaced = renderer.DecorPropsPlaced,
+                WeatherParticlesRendered = renderer.WeatherParticlesRendered,
                 BuildingFxPulses = renderer.BuildingFxPulses,
                 LoadedMusicTracks = audio.LoadedMusicCount,
                 LoadedSfxClips = audio.LoadedSfxCount,
@@ -551,9 +619,9 @@ namespace ForsakenLords.Judge
             File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));
 
             var sb = new StringBuilder();
-            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.5.0`)");
+            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.6.0`)");
             sb.AppendLine();
-            sb.AppendLine($"> **Generated:** `{telemetry.Timestamp}` | **Viewport:** `{telemetry.ViewportSize}` | **Boot:** `{telemetry.BootTimeMs} ms` | **Sim Elapsed:** `{telemetry.SimElapsedSec}s` | **Wall Runtime:** `{telemetry.WallDurationSec}s`");
+            sb.AppendLine($"> **Generated:** `{telemetry.Timestamp}` | **Logical Viewport:** `{telemetry.LogicalViewport}` | **Physical:** `{telemetry.PhysicalResolution}` | **Boot:** `{telemetry.BootTimeMs} ms` | **Sim Elapsed:** `{telemetry.SimElapsedSec}s` | **Wall Runtime:** `{telemetry.WallDurationSec}s`");
             sb.AppendLine();
             sb.AppendLine("## Live Telemetry Summary");
             sb.AppendLine();
@@ -561,7 +629,8 @@ namespace ForsakenLords.Judge
             sb.AppendLine("| :--- | :--- |");
             sb.AppendLine($"| Frame Pacing | Avg `{telemetry.AvgFrameMs} ms` (`{telemetry.AvgFps} FPS`), P95 `{telemetry.P95FrameMs} ms`, P99 `{telemetry.P99FrameMs} ms` |");
             sb.AppendLine($"| HUD Audit | `{telemetry.HudButtonCount}` buttons, Min Height `{telemetry.HudMinButtonHeightPx} px`, Overlap `{telemetry.HudOverlapDetected}`, Build Icons Valid `{telemetry.HudBuildIconsValid}` |");
-            sb.AppendLine($"| Economy & Base | Peak `{telemetry.PeakTimber}T / {telemetry.PeakOre}O`, `{telemetry.BuildingsPlaced}` placed, Max Pop `{telemetry.MaxPopUsed}` |");
+            sb.AppendLine($"| Economy & Base | Peak `{telemetry.PeakTimber} T / {telemetry.PeakOre} O`, `{telemetry.BuildingsPlaced}` placed, Max Pop `{telemetry.MaxPopUsed}`, Enemy Bldgs `{telemetry.EnemyBuildingsCount}`, Enemy Hero `{telemetry.EnemyHeroActive}` |");
+            sb.AppendLine($"| Living World & Weather | Decor Props `{telemetry.DecorPropsPlaced}`, Stumps `{telemetry.StumpsCreated}`, Weather Particles `{telemetry.WeatherParticlesRendered}` |");
             sb.AppendLine($"| Combat & Heroes | Kills `{telemetry.EnemyKills}`, Losses `{telemetry.FriendlyLosses}`, Max Hero `Lv.{telemetry.MaxHeroLevel}`, Skills `{telemetry.HeroSkillsCast}`, Ults `{telemetry.HeroUltimatesCast}` |");
             sb.AppendLine($"| Action Animations | Action Pose Frames `{telemetry.ActionPoseFramesRendered}`, Slash Arcs `{telemetry.SlashArcsRendered}`, Heal Beams `{telemetry.CastBeamsRendered}`, Tree Shakes `{telemetry.TreeChopsShaken}`, Corpses `{telemetry.CorpsesSpawned}` |");
             sb.AppendLine($"| Orchestral Audio | Loaded `{telemetry.LoadedMusicTracks}` Music / `{telemetry.LoadedSfxClips}` SFX; Played `{telemetry.DistinctMusicPlayed}` Themes / `{telemetry.DistinctSfxPlayed}` SFX |");

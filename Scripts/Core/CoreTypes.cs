@@ -134,6 +134,7 @@ namespace ForsakenLords.Core
 
     public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4 }
     public enum MatchStatus { Playing = 0, Victory = 1, Defeat = 2 }
+    public enum WeatherKind { Clear = 0, Misty = 1, Rain = 2, Storm = 3 }
 
     public enum SimEventKind
     {
@@ -431,6 +432,14 @@ namespace ForsakenLords.Core
             RelicKind.CrownOfValor => "Crown of Valor",
             RelicKind.ChaliceOfRenewal => "Chalice of Renewal",
             _ => "Relic"
+        };
+
+        public static string GetWeatherName(WeatherKind w) => w switch
+        {
+            WeatherKind.Misty => "MIST",
+            WeatherKind.Rain => "RAIN",
+            WeatherKind.Storm => "STORM",
+            _ => "CLEAR"
         };
 
         public static (int timber, int ore) GetUpgradeCost(int currentLevel) => currentLevel switch
