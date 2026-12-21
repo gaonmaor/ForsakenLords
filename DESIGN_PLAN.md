@@ -42,7 +42,12 @@
 - **Illustrated HUD Menus:** 4×2 sprite-card Build Menu, unit portrait Train buttons, Hero Strip portraits, animated Context Dock portrait, live affordability tinting, command ground pings, camera micro-shake, combat damage numbers, and minimap battle pings.
 - **15 Pure C# Core Tests** including granular combat/gather/build/tower/destruction event assertions and 180s soak test.
 
-### Milestone 4 — Full Skirmish AI & Deeper Polish (Planned)
+### Milestone 4 — Action Mastery & Real-Player Judgment Loop (`v0.4.0` — Done)
+- **53/53 Hand-Painted Nano Banana Sprites:** Complete action/attack/gather/build/cast roster across every unit, officer, and hero (`+8` dedicated action sprites).
+- **3-Phase Action Choreography:** Anticipation crouch → explosive lunge → elastic recovery, micro hit-stop, directional hit-flinch recoil, targeted pine-tree chop shudder, 3-layer slash smears, Templar cross flash, Champion shockwaves, tapered falling Starfall meteors, Blade Hurricanes, Arrow Fans, and tethered emerald Acolyte heal beams.
+- **Autonomous Real-Player Judgment Harness (`Scripts/Judge/RtsAiJudge.cs`, `run_judge.bat`, `JUDGE_REPORT.md`):** Live windowed Vulkan playtester capturing 8 screenshots + full frame/HUD/animation/audio telemetry, audited by an independent `rts-player-judge` critic agent (**63.5 → 79.0/100** Pass 1→2 + Pass 3 polish fixing the P99 frame hitch, `44px` touch floor, open timber scaffolding, seamless meadow terrain, and Title Screen diorama).
+
+### Milestone 5+ — Full Skirmish AI & Campaign (Planned)
 - Full AI Lord opponent obeying the same economy/command/hero rules.
 - Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
 - Ambient battle soundscapes and richer terrain biome variations.

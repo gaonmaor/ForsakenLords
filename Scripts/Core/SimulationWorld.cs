@@ -519,7 +519,15 @@ namespace ForsakenLords.Core
             AttachAllSquadsToCommander(faction);
             _commanderTimer = 0.05f;
             var cu = GetUnit(cmdr.CommanderUnitId);
-            Events.Add(new SimEvent(SimEventKind.CommanderOrder, cu?.Position ?? Vec2.Zero, faction, 0f, $"Directive: {directive}"));
+            string label = directive switch
+            {
+                CommanderDirective.DefendRealm => "Army: Defending",
+                CommanderDirective.CreepAndLevel => "Army: Hunting Camps",
+                CommanderDirective.ExpandAndFortify => "Army: Expanding",
+                CommanderDirective.GrandAssault => "Army: Grand Assault",
+                _ => "Army Ready"
+            };
+            Events.Add(new SimEvent(SimEventKind.CommanderOrder, cu?.Position ?? Vec2.Zero, faction, 0f, label));
             return true;
         }
 
@@ -1507,6 +1515,7 @@ namespace ForsakenLords.Core
             healer.FacingAngle = MathF.Atan2(mostWounded.Position.Y - healer.Position.Y, mostWounded.Position.X - healer.Position.X);
             healer.Velocity = Vec2.Zero;
             healer.CastAnimTimer = 0.42f;
+            healer.LastHealTargetId = mostWounded.Id;
             SpawnProjectile(ProjectileKind.HealOrb, healer.Faction, healer.Position, mostWounded.Id, -1, mostWounded.Position, 310f, healer.Spec.HealAmount);
             Events.Add(new SimEvent(SimEventKind.AttackMagic, healer.Position, healer.Faction, 0f, "HEAL"));
             return true;
@@ -1628,12 +1637,17 @@ namespace ForsakenLords.Core
             target.HitFlashTimer = 0.14f;
             if (applySlow) target.SlowTimer = Math.Max(target.SlowTimer, 2.8f);
 
-            // Lifesteal from Vampiric Fang relic
+            // Lifesteal from Vampiric Fang relic + directional hit-flinch recoil vector
             if (attackerUnitId >= 0)
             {
                 var atk = GetUnit(attackerUnitId);
-                if (atk != null && atk.IsAlive && atk.HasRelic(RelicKind.VampiricFang))
-                    atk.Hp = Math.Min(atk.MaxHp, atk.Hp + dmg * 0.25f * atk.CountRelic(RelicKind.VampiricFang));
+                if (atk != null)
+                {
+                    Vec2 d = (target.Position - atk.Position).Normalized();
+                    if (d.LengthSquared() > 0.01f) target.LastHitFromDir = d;
+                    if (atk.IsAlive && atk.HasRelic(RelicKind.VampiricFang))
+                        atk.Hp = Math.Min(atk.MaxHp, atk.Hp + dmg * 0.25f * atk.CountRelic(RelicKind.VampiricFang));
+                }
             }
 
             if (target.IsWorker && target.FleeTimer <= 0f) target.FleeTimer = 2.6f;

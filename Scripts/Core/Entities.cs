@@ -25,6 +25,8 @@ namespace ForsakenLords.Core
         public float AttackAnimTimer { get; set; }
         public float CastAnimTimer { get; set; }
         public int AttackSwingParity { get; set; }
+        public Vec2 LastHitFromDir { get; set; }
+        public int LastHealTargetId { get; set; } = -1;
         public float SlowTimer { get; set; }
         public float BuffTimer { get; set; }
         public float AnimPhase { get; set; }

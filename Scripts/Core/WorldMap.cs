@@ -118,6 +118,15 @@ namespace ForsakenLords.Core
                     if (kind != TileKind.Grass && kind != TileKind.Dirt) return false;
                 }
             }
+            // Enforce a 1-tile clearance buffer around Ore veins so buildings never clip crystals
+            for (int y = ty - 1; y <= ty + spec.HeightTiles; y++)
+            {
+                for (int x = tx - 1; x <= tx + spec.WidthTiles; x++)
+                {
+                    if (!InBounds(x, y)) continue;
+                    if (Tiles[Index(x, y)] == TileKind.OreVein) return false;
+                }
+            }
             return true;
         }
 

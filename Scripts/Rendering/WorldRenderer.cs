@@ -64,6 +64,33 @@ namespace ForsakenLords.Rendering
         public const float Duration = 1.15f;
     }
 
+    public struct SkyBeamFx
+    {
+        public Vector2 Pos;
+        public Color Color;
+        public float Delay;
+        public float Life;
+        public float MaxLife;
+    }
+
+    public struct BladeHurricaneFx
+    {
+        public Vector2 Pos;
+        public float Radius;
+        public Color Color;
+        public float Life;
+        public float MaxLife;
+    }
+
+    public struct ArrowFanFx
+    {
+        public Vector2 Pos;
+        public float BaseAngle;
+        public Color Color;
+        public float Life;
+        public float MaxLife;
+    }
+
     public struct BuildingRuinAnim
     {
         public Vector2 Pos;
@@ -99,6 +126,10 @@ namespace ForsakenLords.Rendering
         private readonly Dictionary<int, Sprite2D> _buildingSprites = new();
         private readonly Dictionary<int, ShaderMaterial?> _buildingMats = new();
         private readonly Dictionary<int, float> _buildingSmokeTimers = new();
+        private readonly Dictionary<(int tx, int ty), (Sprite2D Sprite, Vector2 BasePos)> _propSpritesByTile = new();
+        private readonly Dictionary<(int tx, int ty), float> _propShakeTimers = new();
+        private readonly Dictionary<int, float> _hitStopTimers = new();
+        private readonly Dictionary<int, bool> _hitStopFired = new();
         private readonly List<Sprite2D> _propSprites = new();
         private readonly List<int> _staleIds = new();
 
@@ -107,12 +138,26 @@ namespace ForsakenLords.Rendering
         private readonly List<SpellRingFx> _spellRings = new();
         private readonly List<CommandPingFx> _commandPings = new();
         private readonly List<LightPillarFx> _pillars = new();
+        private readonly List<SkyBeamFx> _skyBeams = new();
+        private readonly List<BladeHurricaneFx> _hurricanes = new();
+        private readonly List<ArrowFanFx> _arrowFans = new();
         private readonly List<CorpseAnim> _corpses = new();
         private readonly List<BuildingRuinAnim> _ruins = new();
+        private readonly List<(int tx, int ty)> _staleProps = new();
         private readonly Dictionary<int, float> _unitAmbientTimers = new();
+
+        // Action animation telemetry counters (read by RtsAiJudge)
+        public int ActionPoseFramesRendered { get; private set; }
+        public int SlashArcsRendered { get; private set; }
+        public int CastBeamsRendered { get; private set; }
+        public int CorpsesSpawned { get; private set; }
+        public int TreeChopsShaken { get; private set; }
+        public int BuildingFxPulses { get; private set; }
 
         private float _animTime;
         private float _lastDmgTextTime;
+        private float _terrainRebakeCooldown;
+        public bool IsTitleDiorama { get; set; }
         private const int MaxParticles = 240;
         private readonly Random _fxRng = new(77);
 
@@ -182,7 +227,16 @@ namespace ForsakenLords.Rendering
             _spellRings.Clear();
             _commandPings.Clear();
             _pillars.Clear();
+            _skyBeams.Clear();
+            _hurricanes.Clear();
+            _arrowFans.Clear();
             _ruins.Clear();
+            ActionPoseFramesRendered = 0;
+            SlashArcsRendered = 0;
+            CastBeamsRendered = 0;
+            CorpsesSpawned = 0;
+            TreeChopsShaken = 0;
+            BuildingFxPulses = 0;
             ClearDynamicSprites();
             BakeTerrainTexture();
             RebuildPropSprites();
@@ -202,17 +256,40 @@ namespace ForsakenLords.Rendering
             _buildingSprites.Clear();
             _buildingMats.Clear();
             _buildingSmokeTimers.Clear();
+            _propSpritesByTile.Clear();
+            _propShakeTimers.Clear();
+            _hitStopTimers.Clear();
+            _hitStopFired.Clear();
             _propSprites.Clear();
             _corpses.Clear();
         }
 
         public void SpawnFloatingText(Vector2 pos, string text, Color color, float duration = 1.05f, int fontSize = 16)
         {
+            if (string.IsNullOrEmpty(text)) return;
+            // Clean any raw [ULT] brackets from display text
+            string clean = text.Replace(" [ULT]", "");
             if (_floats.Count > 55) _floats.RemoveAt(0);
+            // Anti-overlap stacker: bump vertically if another recent label sits nearby
+            Vector2 p = pos;
+            for (int pass = 0; pass < 5; pass++)
+            {
+                bool collided = false;
+                for (int i = 0; i < _floats.Count; i++)
+                {
+                    var o = _floats[i];
+                    if (MathF.Abs(o.Position.X - p.X) < 115f && MathF.Abs(o.Position.Y - p.Y) < 23f)
+                    {
+                        p.Y = o.Position.Y - 23f;
+                        collided = true;
+                    }
+                }
+                if (!collided) break;
+            }
             _floats.Add(new FloatingText
             {
-                Position = pos,
-                Text = text,
+                Position = p,
+                Text = clean,
                 Color = color,
                 Life = duration,
                 MaxLife = duration,
@@ -276,12 +353,25 @@ namespace ForsakenLords.Rendering
                         break;
                     case SimEventKind.GatherChop:
                         SpawnBurst(p + new Vector2(0, -6), new Color(0.66f, 0.44f, 0.20f), 4, 58f, 2.6f, 0.38f);
+                        SpawnBurst(p + new Vector2(0, -24), new Color(0.28f, 0.64f, 0.26f), 4, 48f, 3.2f, 0.62f);
+                        if (_world != null)
+                        {
+                            Int2 tt = _world.Map.WorldToTile(ev.Position);
+                            _propShakeTimers[(tt.X, tt.Y)] = 0.28f;
+                            TreeChopsShaken++;
+                        }
                         break;
                     case SimEventKind.GatherMine:
-                        SpawnBurst(p + new Vector2(0, -6), new Color(1f, 0.86f, 0.28f), 5, 68f, 2.5f, 0.36f);
+                        SpawnBurst(p + new Vector2(0, -6), new Color(1f, 0.86f, 0.28f), 6, 78f, 2.7f, 0.40f);
+                        if (_world != null)
+                        {
+                            Int2 tt = _world.Map.WorldToTile(ev.Position);
+                            _propShakeTimers[(tt.X, tt.Y)] = 0.22f;
+                        }
                         break;
                     case SimEventKind.BuildHammer:
                         SpawnBurst(p + new Vector2(0, -8), new Color(0.98f, 0.84f, 0.44f), 4, 62f, 2.6f, 0.34f);
+                        BuildingFxPulses++;
                         break;
                     case SimEventKind.TowerFired:
                         SpawnBurst(p, new Color(1f, 0.78f, 0.28f), 7, 74f, 3.2f, 0.30f);
@@ -306,7 +396,7 @@ namespace ForsakenLords.Rendering
                         break;
                     case SimEventKind.HeroAscended:
                     case SimEventKind.HeroLevelUp:
-                        SpawnFloatingText(p + new Vector2(0, -38), ev.Text, new Color(1f, 0.94f, 0.45f), 1.85f, 19);
+                        SpawnFloatingText(p + new Vector2(0, -60), ev.Text, new Color(1f, 0.94f, 0.45f), 1.85f, 18);
                         SpawnBurst(p + new Vector2(0, -12), new Color(1f, 0.88f, 0.30f), 22, 115f, 4.4f, 0.85f);
                         _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 120f, Color = new Color(1f, 0.88f, 0.32f), Life = 0.70f, MaxLife = 0.70f });
                         _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(1f, 0.88f, 0.36f), Width = 48f, Life = 1.0f, MaxLife = 1.0f });
@@ -317,6 +407,26 @@ namespace ForsakenLords.Rendering
                         _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(80f, ev.Value), Color = isUlt ? new Color(1f, 0.72f, 0.24f) : new Color(0.45f, 0.88f, 1f), Life = isUlt ? 0.75f : 0.55f, MaxLife = isUlt ? 0.75f : 0.55f });
                         SpawnBurst(p, isUlt ? new Color(1f, 0.76f, 0.28f) : new Color(0.55f, 0.92f, 1f), isUlt ? 26 : 14, isUlt ? 150f : 120f, isUlt ? 4.4f : 3.6f, 0.62f);
                         if (isUlt) _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(1f, 0.78f, 0.32f), Width = 62f, Life = 0.85f, MaxLife = 0.85f });
+                        if (ev.Text.Contains("STARFALL"))
+                        {
+                            for (int k = 0; k < 5; k++)
+                            {
+                                float ang = k * Mathf.Tau / 5f;
+                                _skyBeams.Add(new SkyBeamFx { Pos = p + new Vector2(MathF.Cos(ang) * 78f, MathF.Sin(ang) * 56f), Color = new Color(0.52f, 0.92f, 1f), Delay = k * 0.09f, Life = 0.52f, MaxLife = 0.52f });
+                            }
+                        }
+                        else if (ev.Text.Contains("CLEAVE") || ev.Text.Contains("AVATAR"))
+                        {
+                            _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = Math.Max(90f, ev.Value * 0.85f), Color = new Color(1f, 0.86f, 0.32f), Life = ev.Text.Contains("AVATAR") ? 0.95f : 0.55f, MaxLife = ev.Text.Contains("AVATAR") ? 0.95f : 0.55f });
+                        }
+                        else if (ev.Text.Contains("VOLLEY") || ev.Text.Contains("BARRAGE"))
+                        {
+                            _arrowFans.Add(new ArrowFanFx { Pos = p, BaseAngle = (float)(_fxRng.NextDouble() * Math.PI * 2.0), Color = new Color(0.45f, 1f, 0.68f), Life = 0.55f, MaxLife = 0.55f });
+                        }
+                        else if (ev.Text.Contains("NOVA"))
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(110f, ev.Value * 1.15f), Color = new Color(0.68f, 0.96f, 1f), Life = 0.65f, MaxLife = 0.65f });
+                        }
                         break;
                     case SimEventKind.RelicCollected:
                         SpawnFloatingText(p + new Vector2(0, -34), ev.Text, new Color(1f, 0.84f, 0.28f), 1.75f, 17);
@@ -401,6 +511,7 @@ namespace ForsakenLords.Rendering
                 ZIndex = -1
             };
             _spriteLayer.AddChild(sp);
+            CorpsesSpawned++;
             _corpses.Add(new CorpseAnim
             {
                 Sprite = sp,
@@ -458,6 +569,59 @@ namespace ForsakenLords.Rendering
                 else _pillars[i] = lp;
             }
 
+            for (int i = _skyBeams.Count - 1; i >= 0; i--)
+            {
+                var sb = _skyBeams[i];
+                if (sb.Delay > 0f) { sb.Delay -= dt; _skyBeams[i] = sb; continue; }
+                sb.Life -= dt;
+                if (sb.Life <= 0f) _skyBeams.RemoveAt(i);
+                else _skyBeams[i] = sb;
+            }
+
+            for (int i = _hurricanes.Count - 1; i >= 0; i--)
+            {
+                var h = _hurricanes[i];
+                h.Life -= dt;
+                if (h.Life <= 0f) _hurricanes.RemoveAt(i);
+                else _hurricanes[i] = h;
+            }
+
+            for (int i = _arrowFans.Count - 1; i >= 0; i--)
+            {
+                var af = _arrowFans[i];
+                af.Life -= dt;
+                if (af.Life <= 0f) _arrowFans.RemoveAt(i);
+                else _arrowFans[i] = af;
+            }
+
+            // Targeted pine-tree chop shudder & ore vein glint shake
+            _staleProps.Clear();
+            foreach (var kv in _propShakeTimers)
+            {
+                float rem = kv.Value - dt;
+                if (_propSpritesByTile.TryGetValue(kv.Key, out var entry))
+                {
+                    if (rem > 0f)
+                    {
+                        float sway = MathF.Sin(rem * 52f) * 5.2f * (rem / 0.28f);
+                        entry.Sprite.Position = entry.BasePos + new Vector2(sway, 0f);
+                    }
+                    else entry.Sprite.Position = entry.BasePos;
+                }
+                if (rem <= 0f) _staleProps.Add(kv.Key);
+                else _propShakeTimers[kv.Key] = rem;
+            }
+            for (int i = 0; i < _staleProps.Count; i++) _propShakeTimers.Remove(_staleProps[i]);
+
+            _staleIds.Clear();
+            foreach (var kv in _hitStopTimers)
+            {
+                float rem = kv.Value - dt;
+                if (rem <= 0f) _staleIds.Add(kv.Key);
+                else _hitStopTimers[kv.Key] = rem;
+            }
+            for (int i = 0; i < _staleIds.Count; i++) _hitStopTimers.Remove(_staleIds[i]);
+
             for (int i = _ruins.Count - 1; i >= 0; i--)
             {
                 var rn = _ruins[i];
@@ -494,7 +658,7 @@ namespace ForsakenLords.Rendering
             {
                 float nf = _world.NightFactor;
                 Color dayCol = new(1.0f, 0.99f, 0.96f);
-                Color nightCol = new(0.60f, 0.66f, 0.88f);
+                Color nightCol = new(0.36f, 0.44f, 0.72f);
                 _dayNightMod.Color = dayCol.Lerp(nightCol, nf);
             }
 
@@ -503,8 +667,10 @@ namespace ForsakenLords.Rendering
 
             if (_world != null)
             {
-                if (_world.Map.TerrainDirty)
+                if (_terrainRebakeCooldown > 0f) _terrainRebakeCooldown -= dt;
+                if (_world.Map.TerrainDirty && _terrainRebakeCooldown <= 0f)
                 {
+                    _terrainRebakeCooldown = 0.65f;
                     BakeTerrainTexture();
                     RebuildPropSprites();
                 }
@@ -635,6 +801,8 @@ namespace ForsakenLords.Rendering
         {
             foreach (var sp in _propSprites) sp.QueueFree();
             _propSprites.Clear();
+            _propSpritesByTile.Clear();
+            _propShakeTimers.Clear();
 
             if (_world == null || _spriteLayer == null) return;
             Texture2D? pineTex = SpriteVault.PropPineCluster;
@@ -650,10 +818,11 @@ namespace ForsakenLords.Rendering
                     TileKind kind = map.GetTile(tx, ty);
                     if (kind == TileKind.Forest && pineTex != null)
                     {
+                        Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts + 8f);
                         var sp = new Sprite2D
                         {
                             Texture = pineTex,
-                            Position = new Vector2((tx + 0.5f) * ts, (ty + 0.5f) * ts + 8f),
+                            Position = bp,
                             Offset = new Vector2(0, -pineTex.GetHeight() * 0.22f),
                             Scale = Vector2.One * (78f / Math.Max(1, pineTex.GetWidth())),
                             FlipH = ((tx * 17 + ty * 31) & 1) == 1,
@@ -662,13 +831,15 @@ namespace ForsakenLords.Rendering
                         };
                         _spriteLayer.AddChild(sp);
                         _propSprites.Add(sp);
+                        _propSpritesByTile[(tx, ty)] = (sp, bp);
                     }
                     else if (kind == TileKind.OreVein && oreTex != null)
                     {
+                        Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts + 4f);
                         var sp = new Sprite2D
                         {
                             Texture = oreTex,
-                            Position = new Vector2((tx + 0.5f) * ts, (ty + 0.5f) * ts + 4f),
+                            Position = bp,
                             Offset = new Vector2(0, -oreTex.GetHeight() * 0.08f),
                             Scale = Vector2.One * (64f / Math.Max(1, oreTex.GetWidth())),
                             FlipH = ((tx * 13 + ty * 7) & 1) == 1,
@@ -676,6 +847,7 @@ namespace ForsakenLords.Rendering
                         };
                         _spriteLayer.AddChild(sp);
                         _propSprites.Add(sp);
+                        _propSpritesByTile[(tx, ty)] = (sp, bp);
                     }
                 }
             }
@@ -797,9 +969,13 @@ namespace ForsakenLords.Rendering
                 float dirY = MathF.Sin(u.FacingAngle);
                 bool facingNorth = dirY < -0.32f;
                 bool inAction = u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f || u.State == UnitState.Gathering || u.State == UnitState.Building;
+                TileKind? gatherKind = null;
+                if (u.Type == UnitType.Peasant && u.State == UnitState.Gathering && u.TargetTile.HasValue)
+                    gatherKind = _world.Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y);
 
-                Texture2D? tex = SpriteVault.ForUnitDirectional(u, facingNorth, inAction);
+                Texture2D? tex = SpriteVault.ForUnitDirectional(u, facingNorth, inAction, gatherKind);
                 if (tex == null) continue;
+                if (inAction) ActionPoseFramesRendered++;
 
                 if (!_unitSprites.TryGetValue(u.Id, out var sp))
                 {
@@ -836,41 +1012,79 @@ namespace ForsakenLords.Rendering
                 float hop = moving ? MathF.Abs(MathF.Sin(u.AnimPhase)) * (retreating ? 6.8f : 5.4f) : 0f;
                 float tilt = moving ? MathF.Sin(u.AnimPhase) * (retreating ? 0.13f : 0.09f) : 0f;
                 float squash = moving ? MathF.Sin(u.AnimPhase * 2f) * 0.048f : MathF.Sin(_animTime * 2.8f + u.Id) * 0.02f;
+                float actScaleX = 1f, actScaleY = 1f;
                 float actionSwing = 0f;
 
                 Vector2 lunge = Vector2.Zero;
+                bool isHeavy = u.IsHero || u.Type is UnitType.Champion or UnitType.Templar;
                 if (u.AttackAnimTimer > 0f)
                 {
                     float norm = Math.Clamp(u.AttackAnimTimer / 0.28f, 0f, 1f);
                     float parity = u.AttackSwingParity == 0 ? 1f : -1f;
-                    if (norm > 0.65f)
+                    // Micro hit-stop visual freeze on heavy strike peak
+                    if (isHeavy && norm > 0.42f && norm < 0.54f && !_hitStopFired.ContainsKey(u.Id))
                     {
-                        // Phase 1: Windup pull-back
-                        float wu = (norm - 0.65f) / 0.35f;
-                        lunge = new Vector2(-dirX, -dirY) * (wu * 4.5f);
-                        actionSwing = -0.75f * parity * wu * (sp.FlipH ? -1f : 1f);
-                        tilt -= (sp.FlipH ? -1f : 1f) * wu * 0.14f;
+                        _hitStopFired[u.Id] = true;
+                        _hitStopTimers[u.Id] = 0.045f;
+                    }
+                    if (_hitStopTimers.ContainsKey(u.Id)) norm = 0.48f;
+
+                    if (norm > 0.68f)
+                    {
+                        // Phase A: Coiled anticipation crouch & pull-back
+                        float wu = (norm - 0.68f) / 0.32f;
+                        lunge = new Vector2(-dirX, -dirY) * (wu * 5.5f);
+                        actionSwing = -0.85f * parity * wu * (sp.FlipH ? -1f : 1f);
+                        tilt -= (sp.FlipH ? -1f : 1f) * wu * 0.16f;
+                        actScaleX = 1f + wu * 0.09f;
+                        actScaleY = 1f - wu * 0.10f;
+                    }
+                    else if (norm > 0.28f)
+                    {
+                        // Phase B: Explosive forward strike lunge & momentum stretch
+                        float st = MathF.Sin(((norm - 0.28f) / 0.40f) * MathF.PI);
+                        lunge = new Vector2(dirX, dirY) * (st * 14f);
+                        actionSwing = 1.15f * parity * st * (sp.FlipH ? -1f : 1f);
+                        tilt += (sp.FlipH ? -1f : 1f) * st * 0.28f;
+                        actScaleX = 1f + st * 0.12f;
+                        actScaleY = 1f - st * 0.07f;
                     }
                     else
                     {
-                        // Phase 2: Strike lunge forward
-                        float st = MathF.Sin((norm / 0.65f) * MathF.PI);
-                        lunge = new Vector2(dirX, dirY) * (st * 11f);
-                        actionSwing = 1.0f * parity * st * (sp.FlipH ? -1f : 1f);
-                        tilt += (sp.FlipH ? -1f : 1f) * st * 0.25f;
+                        // Phase C: Elastic recovery follow-through
+                        float rec = norm / 0.28f;
+                        lunge = new Vector2(dirX, dirY) * (rec * 4.5f);
+                        actionSwing = 0.35f * parity * rec * (sp.FlipH ? -1f : 1f);
+                        tilt += (sp.FlipH ? -1f : 1f) * rec * 0.08f;
                     }
                 }
-                else if (u.CastAnimTimer > 0f)
+                else
                 {
-                    float castP = MathF.Sin(Math.Clamp(u.CastAnimTimer / 0.50f, 0f, 1f) * MathF.PI);
-                    hop += castP * 6.5f;
-                    actionSwing = castP * 0.45f * MathF.Sin(_animTime * 12f);
+                    _hitStopFired.Remove(u.Id);
+                    if (u.CastAnimTimer > 0f)
+                    {
+                        float castP = MathF.Sin(Math.Clamp(u.CastAnimTimer / 0.50f, 0f, 1f) * MathF.PI);
+                        hop += castP * 7.5f;
+                        actionSwing = castP * 0.50f * MathF.Sin(_animTime * 12f);
+                        actScaleX = 1f - castP * 0.04f;
+                        actScaleY = 1f + castP * 0.07f;
+                    }
+                    else if (u.State == UnitState.Gathering || u.State == UnitState.Building)
+                    {
+                        float sw = MathF.Sin(_animTime * 9.5f + u.Id);
+                        actionSwing = sw * 0.72f * (sp.FlipH ? -1f : 1f);
+                        tilt += (sp.FlipH ? -1f : 1f) * sw * 0.16f;
+                    }
                 }
-                else if (u.State == UnitState.Gathering || u.State == UnitState.Building)
+
+                // Target directional hit-flinch recoil away from incoming blow
+                Vector2 recoil = Vector2.Zero;
+                if (u.HitFlashTimer > 0f)
                 {
-                    float sw = MathF.Sin(_animTime * 9.5f + u.Id);
-                    actionSwing = sw * 0.65f * (sp.FlipH ? -1f : 1f);
-                    tilt += (sp.FlipH ? -1f : 1f) * sw * 0.14f;
+                    float hf = Math.Clamp(u.HitFlashTimer / 0.14f, 0f, 1f);
+                    Vector2 rd = u.LastHitFromDir.LengthSquared() > 0.01f ? new Vector2(u.LastHitFromDir.X, u.LastHitFromDir.Y) : new Vector2(-dirX, -dirY);
+                    recoil = rd * (hf * 5.5f);
+                    tilt += (rd.X >= 0f ? 1f : -1f) * hf * 0.16f;
                 }
 
                 float desiredSize = u.IsHero ? 78f : (u.IsCommander ? 76f : (u.IsLieutenant ? 70f : u.Type switch
@@ -885,10 +1099,10 @@ namespace ForsakenLords.Rendering
                     _ => 54f
                 }));
                 float baseScale = desiredSize / Math.Max(1, tex.GetWidth());
-                sp.Position = new Vector2(u.Position.X, u.Position.Y + 6f - hop) + lunge;
+                sp.Position = new Vector2(u.Position.X, u.Position.Y + 6f - hop) + lunge + recoil;
                 sp.Offset = new Vector2(0, -tex.GetHeight() * 0.24f);
                 sp.Rotation = tilt;
-                sp.Scale = new Vector2(baseScale * (1f - squash * 0.5f), baseScale * (1f + squash) * dirScaleY);
+                sp.Scale = new Vector2(baseScale * (1f - squash * 0.5f) * actScaleX, baseScale * (1f + squash) * dirScaleY * actScaleY);
 
                 var um = _unitMats[u.Id];
                 if (um != null)
@@ -945,109 +1159,96 @@ namespace ForsakenLords.Rendering
             mat.SetShaderParameter("u_emissive_boost", emissive ? 0.65f : 0.0f);
         }
 
+        private static float ValueNoise2D(float x, float y)
+        {
+            int ix = (int)MathF.Floor(x);
+            int iy = (int)MathF.Floor(y);
+            float fx = x - ix;
+            float fy = y - iy;
+            fx = fx * fx * (3f - 2f * fx);
+            fy = fy * fy * (3f - 2f * fy);
+            static float H(int px, int py) => (((px * 374761393) ^ (py * 668265263)) & 1023) / 1023f;
+            float a = H(ix, iy), b = H(ix + 1, iy), c = H(ix, iy + 1), d = H(ix + 1, iy + 1);
+            return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+        }
+
         private void BakeTerrainTexture()
         {
             if (_world == null) return;
             var map = _world.Map;
             map.TerrainDirty = false;
 
-            const int pxPerTile = 20;
+            const int pxPerTile = 8;
             int iw = map.Width * pxPerTile;
             int ih = map.Height * pxPerTile;
             byte[] data = new byte[iw * ih * 3];
 
-            for (int ty = 0; ty < map.Height; ty++)
+            static Color TileColor(TileKind k) => k switch
             {
-                for (int tx = 0; tx < map.Width; tx++)
+                TileKind.Grass => new Color(0.20f, 0.34f, 0.14f),
+                TileKind.Dirt => new Color(0.40f, 0.30f, 0.19f),
+                TileKind.Forest => new Color(0.11f, 0.23f, 0.11f),
+                TileKind.OreVein => new Color(0.24f, 0.22f, 0.20f),
+                TileKind.Water => new Color(0.08f, 0.25f, 0.46f),
+                TileKind.Stone => new Color(0.18f, 0.19f, 0.23f),
+                _ => new Color(0.20f, 0.34f, 0.14f)
+            };
+
+            for (int py = 0; py < ih; py++)
+            {
+                float wy = (py + 0.5f) / pxPerTile;
+                int ty = Math.Clamp((int)wy, 0, map.Height - 1);
+                int rowOff = py * iw;
+                for (int px = 0; px < iw; px++)
                 {
-                    TileKind kind = map.GetTile(tx, ty);
-                    float h1 = (((tx * 73856093) ^ (ty * 19349663)) & 255) / 255f;
-                    float h2 = (((tx * 83492791) ^ (ty * 297121507)) & 255) / 255f;
-                    float jitter = (h1 - 0.5f) * 0.065f;
-                    float dapple = MathF.Sin(tx * 0.42f + ty * 0.18f) * MathF.Cos(ty * 0.38f - tx * 0.15f) * 0.036f;
+                    float wx = (px + 0.5f) / pxPerTile;
+                    int tx = Math.Clamp((int)wx, 0, map.Width - 1);
 
-                    Color baseCol = kind switch
+                    // Continuous bilinear blending across tile borders (eliminates checkerboard!)
+                    float sx = wx - 0.5f, sy = wy - 0.5f;
+                    int x0 = Math.Clamp((int)MathF.Floor(sx), 0, map.Width - 1);
+                    int y0 = Math.Clamp((int)MathF.Floor(sy), 0, map.Height - 1);
+                    int x1 = Math.Clamp(x0 + 1, 0, map.Width - 1);
+                    int y1 = Math.Clamp(y0 + 1, 0, map.Height - 1);
+                    float fx = sx - MathF.Floor(sx);
+                    float fy = sy - MathF.Floor(sy);
+                    fx = fx * fx * (3f - 2f * fx);
+                    fy = fy * fy * (3f - 2f * fy);
+
+                    Color c00 = TileColor(map.GetTile(x0, y0));
+                    Color c10 = TileColor(map.GetTile(x1, y0));
+                    Color c01 = TileColor(map.GetTile(x0, y1));
+                    Color c11 = TileColor(map.GetTile(x1, y1));
+                    float r = (c00.R * (1f - fx) + c10.R * fx) * (1f - fy) + (c01.R * (1f - fx) + c11.R * fx) * fy;
+                    float g = (c00.G * (1f - fx) + c10.G * fx) * (1f - fy) + (c01.G * (1f - fx) + c11.G * fx) * fy;
+                    float b = (c00.B * (1f - fx) + c10.B * fx) * (1f - fy) + (c01.B * (1f - fx) + c11.B * fx) * fy;
+
+                    // Multi-octave painterly world-space noise for natural meadows, worn paths & mossy patches
+                    float nLarge = ValueNoise2D(wx * 0.24f, wy * 0.24f) - 0.5f;
+                    float nMed = ValueNoise2D(wx * 0.85f + 13.7f, wy * 0.85f + 7.3f) - 0.5f;
+                    float nFine = ValueNoise2D(wx * 3.1f + 41.2f, wy * 3.1f + 19.5f) - 0.5f;
+                    float shade = nLarge * 0.095f + nMed * 0.055f + nFine * 0.028f;
+
+                    TileKind k = map.GetTile(tx, ty);
+                    if (k == TileKind.Grass)
                     {
-                        TileKind.Grass => new Color(0.19f + jitter + dapple, 0.33f + jitter * 1.15f + dapple * 1.25f, 0.14f + jitter * 0.55f),
-                        TileKind.Dirt => new Color(0.39f + jitter + dapple * 0.4f, 0.30f + jitter * 0.85f, 0.19f + jitter * 0.55f),
-                        TileKind.Forest => new Color(0.11f + jitter * 0.6f, 0.23f + jitter * 0.8f, 0.11f + jitter * 0.45f),
-                        TileKind.OreVein => new Color(0.24f + jitter, 0.22f + jitter, 0.24f + jitter),
-                        TileKind.Water => new Color(0.08f, 0.24f + jitter * 0.4f, 0.45f + jitter * 0.55f),
-                        TileKind.Stone => new Color(0.13f + jitter * 0.4f, 0.14f + jitter * 0.4f, 0.18f + jitter * 0.4f),
-                        _ => new Color(0.19f, 0.33f, 0.14f)
-                    };
-
-                    bool waterN = map.GetTile(tx, ty - 1) == TileKind.Water;
-                    bool waterS = map.GetTile(tx, ty + 1) == TileKind.Water;
-                    bool waterW = map.GetTile(tx - 1, ty) == TileKind.Water;
-                    bool waterE = map.GetTile(tx + 1, ty) == TileKind.Water;
-                    bool dirtN = map.GetTile(tx, ty - 1) == TileKind.Dirt;
-                    bool dirtS = map.GetTile(tx, ty + 1) == TileKind.Dirt;
-                    bool dirtW = map.GetTile(tx - 1, ty) == TileKind.Dirt;
-                    bool dirtE = map.GetTile(tx + 1, ty) == TileKind.Dirt;
-
-                    for (int py = 0; py < pxPerTile; py++)
-                    {
-                        float fy = (py + 0.5f) / pxPerTile;
-                        int rowBase = (ty * pxPerTile + py) * iw;
-                        for (int px = 0; px < pxPerTile; px++)
-                        {
-                            float fx = (px + 0.5f) / pxPerTile;
-                            float r = baseCol.R, g = baseCol.G, b = baseCol.B;
-
-                            if (kind != TileKind.Water)
-                            {
-                                float shore = 0f;
-                                if (waterN) shore = Math.Max(shore, 1f - fy * 1.4f);
-                                if (waterS) shore = Math.Max(shore, 1f - (1f - fy) * 1.4f);
-                                if (waterW) shore = Math.Max(shore, 1f - fx * 1.4f);
-                                if (waterE) shore = Math.Max(shore, 1f - (1f - fx) * 1.4f);
-                                if (shore > 0f)
-                                {
-                                    r = r * (1f - shore * 0.72f) + 0.34f * shore * 0.72f;
-                                    g = g * (1f - shore * 0.72f) + 0.28f * shore * 0.72f;
-                                    b = b * (1f - shore * 0.72f) + 0.18f * shore * 0.72f;
-                                }
-                                if (kind == TileKind.Grass)
-                                {
-                                    float blend = 0f;
-                                    if (dirtN) blend = Math.Max(blend, 1f - fy * 2.1f);
-                                    if (dirtS) blend = Math.Max(blend, 1f - (1f - fy) * 2.1f);
-                                    if (dirtW) blend = Math.Max(blend, 1f - fx * 2.1f);
-                                    if (dirtE) blend = Math.Max(blend, 1f - (1f - fx) * 2.1f);
-                                    if (blend > 0f)
-                                    {
-                                        float bf = blend * 0.55f;
-                                        r = r * (1f - bf) + 0.38f * bf;
-                                        g = g * (1f - bf) + 0.29f * bf;
-                                        b = b * (1f - bf) + 0.19f * bf;
-                                    }
-                                }
-                            }
-                            else
-                            {
-                                float foam = 0f;
-                                if (!waterN) foam = Math.Max(foam, 1f - fy * 3.8f);
-                                if (!waterS) foam = Math.Max(foam, 1f - (1f - fy) * 3.8f);
-                                if (!waterW) foam = Math.Max(foam, 1f - fx * 3.8f);
-                                if (!waterE) foam = Math.Max(foam, 1f - (1f - fx) * 3.8f);
-                                if (foam > 0f) { r += 0.26f * foam; g += 0.34f * foam; b += 0.36f * foam; }
-                            }
-
-                            int ix = tx * pxPerTile + px;
-                            int iy = ty * pxPerTile + py;
-                            float sub = (((ix * 1973) ^ (iy * 9277)) & 63) / 63f;
-                            float grain = (sub - 0.5f) * 0.032f;
-                            if (kind == TileKind.Grass && h2 > 0.72f && px >= 8 && px <= 11 && py >= 9 && py <= 11) { grain += 0.05f; g += 0.03f; }
-                            if (kind == TileKind.Dirt && h2 > 0.78f && px >= 6 && px <= 8 && py >= 12 && py <= 14) grain -= 0.055f;
-                            if (kind == TileKind.Stone && (px == 0 || py == 0 || px == pxPerTile - 1)) grain -= 0.055f;
-
-                            int off = (rowBase + ix) * 3;
-                            data[off] = (byte)Math.Clamp((int)((r + grain) * 255f), 0, 255);
-                            data[off + 1] = (byte)Math.Clamp((int)((g + grain) * 255f), 0, 255);
-                            data[off + 2] = (byte)Math.Clamp((int)((b + grain) * 255f), 0, 255);
-                        }
+                        r += shade * 0.85f; g += shade * 1.15f; b += shade * 0.50f;
+                        // Very subtle warm meadow variation (no blocky lime strips)
+                        if (nLarge > 0.25f) { r += 0.025f; g += 0.020f; }
                     }
+                    else if (k == TileKind.Water)
+                    {
+                        r += nMed * 0.05f; g += nMed * 0.09f; b += nMed * 0.12f;
+                    }
+                    else
+                    {
+                        r += shade; g += shade * 0.90f; b += shade * 0.75f;
+                    }
+
+                    int off = (rowOff + px) * 3;
+                    data[off] = (byte)Math.Clamp((int)(r * 255f), 0, 255);
+                    data[off + 1] = (byte)Math.Clamp((int)(g * 255f), 0, 255);
+                    data[off + 2] = (byte)Math.Clamp((int)(b * 255f), 0, 255);
                 }
             }
 
@@ -1173,14 +1374,25 @@ namespace ForsakenLords.Rendering
                 ci.DrawArc(rn.Pos, rn.Size.X * (0.4f + (1f - a) * 0.5f), 0, Mathf.Tau, 28, new Color(1f, 0.56f, 0.18f, a * 0.65f), 4f * a);
             }
 
-            // 6. Sacred golden light pillars (Ascension / LevelUp / Ult / Relic)
+            // 6. Sacred tapered soft light pillars (Ascension / LevelUp / Ult / Relic)
             for (int i = 0; i < _pillars.Count; i++)
             {
                 var lp = _pillars[i];
                 float a = Math.Clamp(lp.Life / lp.MaxLife, 0f, 1f);
-                float w = lp.Width * (0.55f + 0.45f * a);
-                ci.DrawRect(new Rect2(lp.Pos.X - w * 0.5f, lp.Pos.Y - 260f, w, 268f), new Color(lp.Color.R, lp.Color.G, lp.Color.B, a * 0.36f));
-                ci.DrawRect(new Rect2(lp.Pos.X - w * 0.22f, lp.Pos.Y - 260f, w * 0.44f, 268f), new Color(1f, 0.98f, 0.82f, a * 0.52f));
+                VisualCraft.DrawSoftGlow(ci, lp.Pos + new Vector2(0, -4f), lp.Width * 1.9f, new Color(lp.Color.R, lp.Color.G, lp.Color.B, a * 0.52f));
+                for (int s = 0; s < 5; s++)
+                {
+                    float frac = s / 4f;
+                    float w = lp.Width * (0.35f + frac * 0.55f);
+                    float yTop = lp.Pos.Y - 220f * (1f - frac * 0.35f);
+                    ci.DrawColoredPolygon(new[]
+                    {
+                        new Vector2(lp.Pos.X - w * 0.25f, yTop),
+                        new Vector2(lp.Pos.X + w * 0.25f, yTop),
+                        new Vector2(lp.Pos.X + w * 0.65f, lp.Pos.Y + 6f),
+                        new Vector2(lp.Pos.X - w * 0.65f, lp.Pos.Y + 6f)
+                    }, new Color(lp.Color.R, lp.Color.G, lp.Color.B, a * 0.14f));
+                }
             }
 
             // 7. Expanding Spell AoE rings
@@ -1189,7 +1401,46 @@ namespace ForsakenLords.Rendering
                 var sr = _spellRings[i];
                 float t = 1f - Math.Clamp(sr.Life / Math.Max(0.05f, sr.MaxLife), 0f, 1f);
                 float r = sr.MaxRadius * (0.25f + 0.75f * t);
-                ci.DrawArc(sr.Pos, r, 0, Mathf.Tau, 40, new Color(sr.Color.R, sr.Color.G, sr.Color.B, (1f - t) * 0.9f), 5f * (1f - t) + 1f);
+                ci.DrawArc(sr.Pos, r, 0, Mathf.Tau, 40, new Color(sr.Color.R, sr.Color.G, sr.Color.B, (1f - t) * 0.85f), 4.5f * (1f - t) + 1f);
+            }
+
+            // 7b. Bespoke Hero Skill / Ultimate FX (tapered Starfall meteors, Blade Hurricanes, Arrow Fans)
+            for (int i = 0; i < _skyBeams.Count; i++)
+            {
+                var sb = _skyBeams[i];
+                if (sb.Delay > 0f) continue;
+                float a = Math.Clamp(sb.Life / sb.MaxLife, 0f, 1f);
+                float fall = 1f - a;
+                Vector2 head = new(sb.Pos.X - (1f - fall) * 48f, sb.Pos.Y - (1f - fall) * 195f);
+                Vector2 tail = head + new Vector2(-42f, -150f);
+                VisualCraft.DrawSoftGlow(ci, sb.Pos, 46f * (0.6f + fall * 0.5f), new Color(sb.Color.R, sb.Color.G, sb.Color.B, a * 0.55f));
+                ci.DrawLine(tail, head, new Color(sb.Color.R, sb.Color.G, sb.Color.B, a * 0.35f), 14f * a + 3f);
+                ci.DrawLine(tail.Lerp(head, 0.35f), head, new Color(0.92f, 0.98f, 1f, a * 0.88f), 5f * a + 1.5f);
+                ci.DrawCircle(head, 10f * a + 4f, new Color(1f, 0.98f, 0.85f, a * 0.92f));
+            }
+            for (int i = 0; i < _hurricanes.Count; i++)
+            {
+                var h = _hurricanes[i];
+                float a = Math.Clamp(h.Life / h.MaxLife, 0f, 1f);
+                float spin = _animTime * 14f;
+                for (int b = 0; b < 3; b++)
+                {
+                    float sa = spin + b * Mathf.Tau / 3f;
+                    ci.DrawArc(h.Pos, h.Radius * (0.7f + 0.3f * (1f - a)), sa, sa + 1.45f, 14, new Color(h.Color.R, h.Color.G, h.Color.B, a * 0.9f), 7f * a + 2f);
+                }
+            }
+            for (int i = 0; i < _arrowFans.Count; i++)
+            {
+                var af = _arrowFans[i];
+                float t = 1f - Math.Clamp(af.Life / af.MaxLife, 0f, 1f);
+                for (int k = -3; k <= 3; k++)
+                {
+                    float ang = af.BaseAngle + k * 0.16f;
+                    Vector2 d = new(MathF.Cos(ang), MathF.Sin(ang));
+                    Vector2 start = af.Pos + d * (t * 60f);
+                    Vector2 end = af.Pos + d * (40f + t * 185f);
+                    ci.DrawLine(start, end, new Color(af.Color.R, af.Color.G, af.Color.B, (1f - t) * 0.92f), 3.2f);
+                }
             }
 
             // 8. Tap Command Ground Pings
@@ -1280,7 +1531,7 @@ namespace ForsakenLords.Rendering
 
         private void DrawSquadZones()
         {
-            if (_world == null) return;
+            if (_world == null || IsTitleDiorama) return;
             for (int i = 0; i < _world.Squads.Count; i++)
             {
                 var sq = _world.Squads[i];
@@ -1336,25 +1587,25 @@ namespace ForsakenLords.Rendering
             VisualCraft.DrawDropShadow(this, new Vector2(b.Center.X + 4, b.Center.Y + h * 0.28f), w * 0.62f, h * 0.40f, 0.54f);
             Vector2 c = new(b.Center.X, b.Center.Y);
             if (b.Type == BuildingType.AltarOfLords)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -4), 126f, new Color(1f, 0.78f, 0.28f, (0.34f + 0.09f * MathF.Sin(_animTime * 4.2f + b.Id)) * nightBoost));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -4), 156f, new Color(1f, 0.76f, 0.24f, Math.Clamp((0.36f + 0.12f * MathF.Sin(_animTime * 4.2f + b.Id)) * nightBoost, 0f, 0.92f)));
             else if (b.Type == BuildingType.Blacksmith)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 2), 96f, new Color(1f, 0.44f, 0.14f, (0.30f + 0.12f * MathF.Sin(_animTime * (b.WorkPulseTimer > 0f ? 14f : 7.5f) + b.Id)) * nightBoost));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 2), 124f, new Color(1f, 0.44f, 0.12f, Math.Clamp((0.34f + 0.14f * MathF.Sin(_animTime * (b.WorkPulseTimer > 0f ? 14f : 7.5f) + b.Id)) * nightBoost, 0f, 0.92f)));
             else if (b.Type == BuildingType.ArcaneSanctum)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -6), 114f, new Color(0.38f, 0.78f, 1f, (0.32f + 0.10f * MathF.Sin(_animTime * (b.ActiveTraineeIds.Count > 0 ? 7f : 3.5f))) * nightBoost));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -6), 146f, new Color(0.38f, 0.80f, 1f, Math.Clamp((0.34f + 0.10f * MathF.Sin(_animTime * (b.ActiveTraineeIds.Count > 0 ? 7f : 3.5f))) * nightBoost, 0f, 0.92f)));
             else if (b.Type == BuildingType.Watchtower)
             {
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -14), 90f, new Color(1f, 0.56f, 0.16f, (0.28f + 0.10f * MathF.Sin(_animTime * 9f + b.Id)) * nightBoost));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, -14), 118f, new Color(1f, 0.56f, 0.16f, Math.Clamp((0.32f + 0.12f * MathF.Sin(_animTime * 9f + b.Id)) * nightBoost, 0f, 0.92f)));
                 if (nf > 0.25f)
                 {
                     float sw = _animTime * 0.7f + b.Id;
-                    Vector2 beam = c + new Vector2(MathF.Cos(sw), MathF.Sin(sw)) * 120f;
-                    DrawLine(c + new Vector2(0, -18), beam, new Color(1f, 0.88f, 0.56f, nf * 0.22f), 26f);
+                    Vector2 beam = c + new Vector2(MathF.Cos(sw), MathF.Sin(sw)) * 135f;
+                    DrawLine(c + new Vector2(0, -18), beam, new Color(1f, 0.88f, 0.56f, nf * 0.30f), 32f);
                 }
             }
             else if (b.Type == BuildingType.Keep && b.IsConstructed)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 22), 86f, new Color(1f, 0.74f, 0.26f, (0.22f + 0.06f * MathF.Sin(_animTime * 8f)) * nightBoost));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 22), 130f, new Color(1f, 0.72f, 0.22f, Math.Clamp((0.28f + 0.08f * MathF.Sin(_animTime * 8f)) * nightBoost, 0f, 0.85f)));
             else if (b.Type == BuildingType.Hovel && b.IsConstructed)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 12), 58f, new Color(1f, 0.76f, 0.28f, 0.20f * nightBoost));
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 12), 88f, new Color(1f, 0.74f, 0.24f, Math.Clamp(0.28f * nightBoost, 0f, 0.80f)));
 
             if (b.Id == SelectedBuildingId)
             {
@@ -1379,16 +1630,27 @@ namespace ForsakenLords.Rendering
             Rect2 rect = new(tl, new Vector2(w - 6, h - 6));
             Vector2 c = new(b.Center.X, b.Center.Y);
 
-            // Animated wooden construction scaffolding when building
+            // Open rising timber scaffolding & stacked lumber (clear view of building underneath!)
             if (!b.IsConstructed)
             {
-                Color beam = new(0.76f, 0.56f, 0.26f, 0.82f);
-                ci.DrawRect(rect, new Color(0.95f, 0.78f, 0.32f, 0.45f), false, 2f);
-                ci.DrawLine(tl, new Vector2(rect.End.X, rect.End.Y), beam, 2.2f);
-                ci.DrawLine(new Vector2(rect.End.X, tl.Y), new Vector2(tl.X, rect.End.Y), beam, 2.2f);
-                // Vertical scaffold poles
-                ci.DrawLine(tl, tl + new Vector2(0, -14), beam, 3f);
-                ci.DrawLine(new Vector2(rect.End.X, tl.Y), new Vector2(rect.End.X, tl.Y - 14), beam, 3f);
+                Color timberDark = new(0.32f, 0.20f, 0.10f, 0.88f);
+                Color timberLight = new(0.72f, 0.50f, 0.24f, 0.94f);
+                ci.DrawRect(rect, new Color(0.28f, 0.20f, 0.12f, 0.26f));
+                ci.DrawRect(rect, timberDark, false, 3.5f);
+                ci.DrawRect(rect, timberLight, false, 1.5f);
+                // Timber corner posts & angled side braces (open center!)
+                ci.DrawRect(new Rect2(tl - new Vector2(3, 14), new Vector2(6, 22)), timberLight);
+                ci.DrawRect(new Rect2(rect.End.X - 3, tl.Y - 14, 6, 22), timberLight);
+                ci.DrawLine(tl + new Vector2(2, 16), tl + new Vector2(20, 2), timberLight, 2.2f);
+                ci.DrawLine(new Vector2(rect.End.X - 2, tl.Y + 16), new Vector2(rect.End.X - 20, tl.Y + 2), timberLight, 2.2f);
+                // Stacked lumber pile at bottom-left corner
+                for (int l = 0; l < 3; l++)
+                    ci.DrawRect(new Rect2(tl.X + 4, rect.End.Y - 20 + l * 4, 22, 3), new Color(0.62f, 0.42f, 0.20f, 0.95f));
+                // Gold-framed build progress bar
+                Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
+                ci.DrawRect(pBar, new Color(0.08f, 0.08f, 0.10f, 0.92f));
+                ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * b.BuildRatio, 5)), new Color(0.98f, 0.78f, 0.24f));
+                ci.DrawRect(pBar, new Color(0.86f, 0.72f, 0.34f, 0.85f), false, 1.2f);
             }
             else
             {
@@ -1500,18 +1762,26 @@ namespace ForsakenLords.Rendering
             Vector2 p = new(u.Position.X, u.Position.Y);
             float r = u.Spec.Radius;
 
+            // Clear RTS faction rings: Green=Ally, Gold=Selected, Red=Enemy (cyan reserved strictly for magic!)
             bool isSelected = u.Id == SelectedUnitId || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
             if (isSelected)
             {
                 float selPulse = 1f + MathF.Sin(_animTime * 5.2f) * 0.08f;
-                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 13f) * selPulse, new Color(1f, 0.90f, 0.36f, 0.88f));
+                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 13f) * selPulse, new Color(1f, 0.90f, 0.30f, 0.92f));
+            }
+            else if (u.Faction == FactionId.Enemy)
+            {
+                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 11f, new Color(0.96f, 0.24f, 0.22f, 0.78f));
+            }
+            else if (u.Faction == FactionId.Player && u.IsCombatUnit)
+            {
+                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 10f, new Color(0.28f, 0.88f, 0.42f, 0.45f));
             }
 
-            if (u.IsLieutenant)
+            if (u.IsLieutenant && isSelected)
             {
-                Color sqCol = SquadColors[Math.Max(0, (_world?.GetSquad(u.SquadId)?.ColorIndex ?? 0)) % SquadColors.Length];
-                float auraPulse = 1f + MathF.Sin(_animTime * 4f + u.Id) * 0.08f;
-                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 17f) * auraPulse, new Color(sqCol.R, sqCol.G, sqCol.B, 0.68f));
+                float auraPulse = 1f + MathF.Sin(_animTime * 4f + u.Id) * 0.07f;
+                VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 18f) * auraPulse, new Color(1f, 0.82f, 0.28f, 0.58f));
             }
 
             if (u.CastAnimTimer > 0f)
@@ -1531,19 +1801,63 @@ namespace ForsakenLords.Rendering
             Vector2 p = new(u.Position.X, u.Position.Y);
             float r = u.Spec.Radius;
 
-            // Directional combat action FX (melee slash arc / bow release glint / cast flare)
-            if (u.AttackAnimTimer > 0.06f)
+            // Directional class-specific combat & cast action FX
+            if (u.AttackAnimTimer > 0.04f)
             {
-                float t = Math.Clamp((u.AttackAnimTimer - 0.06f) / 0.22f, 0f, 1f);
+                float t = Math.Clamp((u.AttackAnimTimer - 0.04f) / 0.24f, 0f, 1f);
+                float sweepSign = u.AttackSwingParity == 0 ? 1f : -1f;
                 if (!u.Spec.IsRanged && u.Type != UnitType.Peasant)
                 {
-                    ci.DrawArc(p, r + 16f, u.FacingAngle - 1.05f, u.FacingAngle + 1.05f, 14,
-                        new Color(u.IsHero ? 1f : 0.94f, u.IsHero ? 0.84f : 0.96f, u.IsHero ? 0.34f : 0.78f, t * 0.95f), 4.2f * t + 1f);
+                    SlashArcsRendered++;
+                    Color outerCol = u.IsHero ? new Color(1f, 0.78f, 0.22f, t * 0.55f) : (u.Type == UnitType.Templar ? new Color(1f, 0.92f, 0.44f, t * 0.60f) : new Color(0.55f, 0.86f, 1f, t * 0.45f));
+                    Color coreCol = new(1f, 0.98f, 0.88f, t * 0.95f);
+                    float a0 = u.FacingAngle - 1.15f * sweepSign;
+                    float a1 = u.FacingAngle + 1.15f * sweepSign;
+                    // 3-layer crescent slash smear
+                    ci.DrawArc(p, r + 19f, Math.Min(a0, a1), Math.Max(a0, a1), 14, outerCol, 10f * t + 2f);
+                    ci.DrawArc(p, r + 16f, Math.Min(a0, a1), Math.Max(a0, a1), 14, coreCol, 3.8f * t + 1f);
+                    float tipA = u.FacingAngle + (1f - t * 2f) * 0.95f * sweepSign;
+                    ci.DrawCircle(p + new Vector2(MathF.Cos(tipA), MathF.Sin(tipA)) * (r + 17f), 4.2f * t + 1.2f, Colors.White);
+
+                    if (u.Type == UnitType.Templar)
+                    {
+                        Vector2 hit = p + new Vector2(MathF.Cos(u.FacingAngle), MathF.Sin(u.FacingAngle)) * (r + 18f);
+                        ci.DrawLine(hit - new Vector2(12, 0), hit + new Vector2(12, 0), new Color(1f, 0.94f, 0.48f, t * 0.9f), 3.5f * t);
+                        ci.DrawLine(hit - new Vector2(0, 12), hit + new Vector2(0, 12), new Color(1f, 0.94f, 0.48f, t * 0.9f), 3.5f * t);
+                    }
+                    else if (u.Type == UnitType.Champion)
+                    {
+                        Vector2 imp = p + new Vector2(MathF.Cos(u.FacingAngle), MathF.Sin(u.FacingAngle)) * (r + 22f);
+                        ci.DrawArc(imp, 24f * (1.2f - t * 0.5f), 0, Mathf.Tau, 16, new Color(0.95f, 0.68f, 0.28f, t * 0.85f), 3.5f * t + 1f);
+                    }
                 }
-                else if (u.Type is UnitType.Archer or UnitType.Warden or UnitType.Spellbow)
+                else if (u.Type is UnitType.Archer or UnitType.Warden or UnitType.Spellbow || (u.IsHero && u.HeroLineage == HeroLineage.Shadowstalker))
                 {
-                    Vector2 tip = p + new Vector2(MathF.Cos(u.FacingAngle), MathF.Sin(u.FacingAngle)) * (r + 12f);
-                    ci.DrawCircle(tip, 4.5f * t + 1f, new Color(1f, 0.96f, 0.72f, t * 0.88f));
+                    Vector2 fwd = new(MathF.Cos(u.FacingAngle), MathF.Sin(u.FacingAngle));
+                    Vector2 tip = p + fwd * (r + 14f);
+                    Color glint = u.Type == UnitType.Spellbow ? new Color(0.45f, 0.92f, 1f, t * 0.95f) : (u.IsHero ? new Color(0.42f, 1f, 0.62f, t * 0.95f) : new Color(1f, 0.95f, 0.72f, t * 0.92f));
+                    ci.DrawArc(p + fwd * 6f, r + 6f, u.FacingAngle - 0.7f, u.FacingAngle + 0.7f, 10, glint, 2.5f * t + 0.8f);
+                    ci.DrawCircle(tip, 4.8f * t + 1f, glint);
+                }
+            }
+
+            // Rotating arcane rune circle + tethered emerald heal beam during CastAnimTimer
+            if (u.CastAnimTimer > 0.04f)
+            {
+                float ct = Math.Clamp(u.CastAnimTimer / 0.45f, 0f, 1f);
+                Color rc = u.CanHeal ? new Color(0.36f, 1f, 0.72f, ct * 0.82f) : (u.IsHero ? new Color(1f, 0.86f, 0.30f, ct * 0.85f) : new Color(0.42f, 0.90f, 1f, ct * 0.82f));
+                ci.DrawArc(p + new Vector2(0, 4), r + 14f, _animTime * 4f, _animTime * 4f + 1.8f, 12, rc, 2.4f);
+                ci.DrawArc(p + new Vector2(0, 4), r + 14f, _animTime * 4f + MathF.PI, _animTime * 4f + MathF.PI + 1.8f, 12, rc, 2.4f);
+                if (u.CanHeal && u.LastHealTargetId >= 0 && _world != null)
+                {
+                    var ht = _world.GetUnit(u.LastHealTargetId);
+                    if (ht != null && ht.IsAlive)
+                    {
+                        CastBeamsRendered++;
+                        Vector2 targetP = new(ht.Position.X, ht.Position.Y - 6f);
+                        ci.DrawLine(p + new Vector2(0, -14f), targetP, new Color(0.34f, 1f, 0.70f, ct * 0.72f), 6f * ct + 1.5f);
+                        ci.DrawLine(p + new Vector2(0, -14f), targetP, new Color(0.86f, 1f, 0.94f, ct * 0.95f), 2.2f * ct + 0.8f);
+                    }
                 }
             }
 

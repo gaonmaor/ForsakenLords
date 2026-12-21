@@ -43,7 +43,15 @@ namespace ForsakenLords.Audio
         private readonly Dictionary<string, AudioStreamWav> _clips = new();
         private readonly Dictionary<string, AudioStreamOggVorbis> _musicTracks = new();
         private readonly Dictionary<string, float> _lastPlayedAt = new();
+        private readonly HashSet<string> _distinctSfxPlayed = new();
+        private readonly HashSet<string> _distinctMusicPlayed = new();
         private readonly List<AudioStreamPlayer> _pool = new();
+
+        public int DistinctSfxPlayedCount => _distinctSfxPlayed.Count;
+        public int DistinctMusicPlayedCount => _distinctMusicPlayed.Count;
+        public int LoadedSfxCount => _clips.Count;
+        public int LoadedMusicCount => _musicTracks.Count;
+        public string ActiveMusicId => _activeMusicId;
         private readonly Random _rng = new(109);
 
         private AudioStreamPlayer? _musicDeckA;
@@ -220,6 +228,7 @@ namespace ForsakenLords.Audio
                 incoming.Stream = desiredStream;
                 incoming.VolumeDb = -60f;
                 incoming.Play();
+                _distinctMusicPlayed.Add(desiredId);
             }
 
             float targetDb = paused ? -18f : (desiredId == "music_battle" ? -8.5f : -10.5f);
@@ -383,6 +392,7 @@ namespace ForsakenLords.Audio
         private void Play(string id, float volumeDb, float pitchScale = 1.0f)
         {
             if (SfxMuted || _suspended) return;
+            _distinctSfxPlayed.Add(id);
             if (IsWeb)
             {
                 float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f), 0.02f, 1.35f);

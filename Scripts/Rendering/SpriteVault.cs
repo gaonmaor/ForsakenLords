@@ -46,9 +46,17 @@ namespace ForsakenLords.Rendering
 
         // Action / Attack / Cast pose sprites
         public static Texture2D? UnitPeasantAction { get; private set; }
+        public static Texture2D? UnitPeasantMine { get; private set; }
+        public static Texture2D? UnitPeasantBuild { get; private set; }
         public static Texture2D? UnitFootmanAttack { get; private set; }
         public static Texture2D? UnitArcherAttack { get; private set; }
         public static Texture2D? UnitAcolyteCast { get; private set; }
+        public static Texture2D? UnitWardenAttack { get; private set; }
+        public static Texture2D? UnitTemplarAttack { get; private set; }
+        public static Texture2D? UnitSpellbowAttack { get; private set; }
+        public static Texture2D? UnitChampionAttack { get; private set; }
+        public static Texture2D? UnitLieutenantAttack { get; private set; }
+        public static Texture2D? UnitCommanderAttack { get; private set; }
         public static Texture2D? HeroWarlordAttack { get; private set; }
         public static Texture2D? HeroShadowstalkerAttack { get; private set; }
         public static Texture2D? HeroArchmageCast { get; private set; }
@@ -107,9 +115,17 @@ namespace ForsakenLords.Rendering
             HeroArchmageBack = LoadTex("res://Assets/Sprites/units/hero_archmage_back.png");
 
             UnitPeasantAction = LoadTex("res://Assets/Sprites/units/unit_peasant_action.png");
+            UnitPeasantMine = LoadTex("res://Assets/Sprites/units/unit_peasant_mine.png");
+            UnitPeasantBuild = LoadTex("res://Assets/Sprites/units/unit_peasant_build.png");
             UnitFootmanAttack = LoadTex("res://Assets/Sprites/units/unit_footman_attack.png");
             UnitArcherAttack = LoadTex("res://Assets/Sprites/units/unit_archer_attack.png");
             UnitAcolyteCast = LoadTex("res://Assets/Sprites/units/unit_acolyte_cast.png");
+            UnitWardenAttack = LoadTex("res://Assets/Sprites/units/unit_warden_attack.png");
+            UnitTemplarAttack = LoadTex("res://Assets/Sprites/units/unit_templar_attack.png");
+            UnitSpellbowAttack = LoadTex("res://Assets/Sprites/units/unit_spellbow_attack.png");
+            UnitChampionAttack = LoadTex("res://Assets/Sprites/units/unit_champion_attack.png");
+            UnitLieutenantAttack = LoadTex("res://Assets/Sprites/units/unit_lieutenant_attack.png");
+            UnitCommanderAttack = LoadTex("res://Assets/Sprites/units/unit_commander_attack.png");
             HeroWarlordAttack = LoadTex("res://Assets/Sprites/units/hero_warlord_attack.png");
             HeroShadowstalkerAttack = LoadTex("res://Assets/Sprites/units/hero_shadowstalker_attack.png");
             HeroArchmageCast = LoadTex("res://Assets/Sprites/units/hero_archmage_cast.png");
@@ -157,27 +173,50 @@ namespace ForsakenLords.Rendering
             _ => UnitCommander ?? UnitLieutenant
         };
 
-        public static Texture2D? ForUnitDirectional(UnitEntity u, bool facingNorth, bool inActionPose)
+        public static Texture2D? ForUnitDirectional(UnitEntity u, bool facingNorth, bool inActionPose, TileKind? gatherTileKind = null)
         {
             EnsureLoaded();
             if (inActionPose && !facingNorth)
             {
-                Texture2D? act = u.IsHero
-                    ? u.HeroLineage switch
+                Texture2D? act;
+                if (u.IsHero)
+                {
+                    act = u.HeroLineage switch
                     {
                         HeroLineage.Warlord => HeroWarlordAttack,
                         HeroLineage.Shadowstalker => HeroShadowstalkerAttack,
                         HeroLineage.Archmage => HeroArchmageCast,
-                        _ => null
-                    }
-                    : u.Type switch
+                        _ => UnitCommanderAttack ?? UnitLieutenantAttack
+                    };
+                }
+                else if (u.IsCommander)
+                {
+                    act = UnitCommanderAttack ?? UnitLieutenantAttack;
+                }
+                else if (u.IsLieutenant)
+                {
+                    act = UnitLieutenantAttack ?? UnitFootmanAttack;
+                }
+                else if (u.Type == UnitType.Peasant)
+                {
+                    act = u.State == UnitState.Building
+                        ? (UnitPeasantBuild ?? UnitPeasantAction)
+                        : (gatherTileKind == TileKind.OreVein ? (UnitPeasantMine ?? UnitPeasantAction) : UnitPeasantAction);
+                }
+                else
+                {
+                    act = u.Type switch
                     {
-                        UnitType.Peasant => UnitPeasantAction,
-                        UnitType.Footman => u.IsLieutenant ? null : UnitFootmanAttack,
-                        UnitType.Archer => u.IsLieutenant ? null : UnitArcherAttack,
-                        UnitType.Acolyte => u.IsLieutenant ? null : UnitAcolyteCast,
+                        UnitType.Footman => UnitFootmanAttack,
+                        UnitType.Archer => UnitArcherAttack,
+                        UnitType.Acolyte => UnitAcolyteCast,
+                        UnitType.Warden => UnitWardenAttack ?? UnitFootmanAttack,
+                        UnitType.Templar => UnitTemplarAttack ?? UnitLieutenantAttack,
+                        UnitType.Spellbow => UnitSpellbowAttack ?? UnitArcherAttack,
+                        UnitType.Champion => UnitChampionAttack ?? UnitCommanderAttack,
                         _ => null
                     };
+                }
                 if (act != null) return act;
             }
 

@@ -13,3 +13,6 @@ ForsakenLords.web/AppBundle/
 ForsakenLords.web/bin/
 ForsakenLords.web/obj/
 *.csproj.old
+judge_output/
+Tools/*/bin/
+Tools/*/obj/

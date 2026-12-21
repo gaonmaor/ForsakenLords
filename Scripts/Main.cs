@@ -2,6 +2,7 @@ using System;
 using ForsakenLords.Audio;
 using ForsakenLords.Core;
 using ForsakenLords.Input;
+using ForsakenLords.Judge;
 using ForsakenLords.Persistence;
 using ForsakenLords.Rendering;
 using ForsakenLords.UI;
@@ -18,6 +19,7 @@ namespace ForsakenLords
         private RtsAudioEngine _audio = null!;
         private RtsHud _hud = null!;
         private StudioSplashOverlay _splash = null!;
+        private RtsAiJudge? _judge;
 
         private bool _inMatch;
         private bool _pauseMenuOpen;
@@ -71,17 +73,40 @@ namespace ForsakenLords
             GetViewport().SizeChanged += SyncSplashSize;
             SyncSplashSize();
 
-            bool skipSplash = false, autoStart = false;
+            bool skipSplash = false, autoStart = false, runJudge = false;
 #if DEBUG
+            ulong readyStartUsec = Time.GetTicksUsec();
             foreach (var arg in OS.GetCmdlineUserArgs())
             {
                 if (arg == "--skip-splash") skipSplash = true;
                 if (arg == "--auto-start") autoStart = true;
+                if (arg == "--judge") { runJudge = true; skipSplash = true; }
+            }
+            if (runJudge)
+            {
+                _judge = new RtsAiJudge();
+                _judge.Activate((Time.GetTicksUsec() - readyStartUsec) / 1000f);
             }
 #endif
             if (autoStart) StartNewMatch();
-            else if (skipSplash) { _camera.InputEnabled = false; _hud.ShowTitleScreen(); }
-            else { _camera.InputEnabled = false; _hud.HideAll(); SyncSplashSize(); _splash.StartSplash(); }
+            else if (skipSplash) { InitTitleDiorama(); _camera.InputEnabled = false; _hud.ShowTitleScreen(); }
+            else { InitTitleDiorama(); _camera.InputEnabled = false; _hud.HideAll(); SyncSplashSize(); _splash.StartSplash(); }
+        }
+
+        private void InitTitleDiorama()
+        {
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 2);
+            _world = new SimulationWorld(seed: 1337, preset: preset, difficulty: SkirmishDifficulty.Lord);
+            _world.SimSpeed = 0.6f;
+            _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+            _renderer.IsTitleDiorama = true;
+            _renderer.BindWorld(_world);
+            var keep = _world.GetKeep(FactionId.Player);
+            if (keep != null)
+            {
+                _camera.Zoom = new Vector2(0.96f, 0.96f);
+                _camera.FocusWorldPosition(new Vector2(keep.Center.X + 190f, keep.Center.Y - 40f));
+            }
         }
 
         private void SyncSplashSize()
@@ -235,6 +260,7 @@ namespace ForsakenLords
 
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
             _camera.InputEnabled = true;
+            _renderer.IsTitleDiorama = false;
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);
             _hud.ShowGameplayHud();
@@ -248,7 +274,39 @@ namespace ForsakenLords
         public override void _Process(double delta)
         {
             _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f);
-            if (!_inMatch || _world == null) return;
+            if (_judge != null && _judge.Active)
+            {
+                _judge.Tick(
+                    (float)delta,
+                    this,
+                    _world,
+                    _camera,
+                    _renderer,
+                    _hud,
+                    _audio,
+                    StartNewMatch,
+                    SelectUnit,
+                    SelectSquad,
+                    SelectBuilding,
+                    SetPauseMenuOpen,
+                    bt => { _placingBuilding = bt; _renderer.PlacingBuildingType = bt; });
+            }
+            if (!_inMatch || _world == null)
+            {
+                // Keep Title Screen diorama alive with gentle ambient camera pan!
+                if (!_inMatch && _world != null && !_splash.IsPlaying)
+                {
+                    var k = _world.GetKeep(FactionId.Player);
+                    if (k != null)
+                    {
+                        float t = (float)Time.GetTicksMsec() * 0.00028f;
+                        _camera.FocusWorldPosition(new Vector2(k.Center.X + 80f + MathF.Sin(t) * 65f, k.Center.Y - 40f + MathF.Cos(t * 0.7f) * 32f));
+                    }
+                    _world.Step(FixedDt * 0.4f);
+                    _world.DrainEvents();
+                }
+                return;
+            }
 
             _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
             if (!_pauseMenuOpen)
@@ -259,6 +317,7 @@ namespace ForsakenLords
                 var events = _world.DrainEvents();
                 if (events.Count > 0)
                 {
+                    _judge?.ObserveEvents(events);
                     _renderer.ConsumeSimEvents(events);
                     _audio.ConsumeSimEvents(events);
                     for (int i = 0; i < events.Count; i++)

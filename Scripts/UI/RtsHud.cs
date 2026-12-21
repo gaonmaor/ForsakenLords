@@ -242,11 +242,56 @@ namespace ForsakenLords.UI
         private Label _oreDutyLbl = null!;
         private Label _buildDutyLbl = null!;
 
+        private PanelContainer _drawerPanel = null!;
         private PanelContainer _contextPanel = null!;
         private TextureRect _contextPortrait = null!;
         private Label _contextTitle = null!;
         private Label _contextSub = null!;
-        private HBoxContainer _contextActions = null!;
+        private Label _heroXpLabel = null!;
+        private ProgressBar _heroXpBar = null!;
+        private HFlowContainer _contextActions = null!;
+
+        public readonly struct HudAuditMetrics
+        {
+            public readonly int ButtonCount;
+            public readonly float MinButtonHeight;
+            public readonly bool HasOverlap;
+            public readonly bool BuildIconsValid;
+            public readonly string ViewportSize;
+            public HudAuditMetrics(int count, float minH, bool overlap, bool iconsValid, string vp)
+            { ButtonCount = count; MinButtonHeight = minH; HasOverlap = overlap; BuildIconsValid = iconsValid; ViewportSize = vp; }
+        }
+
+        public HudAuditMetrics GetHudAuditMetrics()
+        {
+            Rect2 dRect = _drawerPanel.GetGlobalRect();
+            Rect2 cRect = _contextPanel.GetGlobalRect();
+            bool overlap = _contextPanel.Visible && dRect.Intersects(cRect);
+            bool iconsValid = _buildCards.Count == 8;
+            for (int i = 0; i < _buildCards.Count; i++)
+            {
+                var c = _buildCards[i];
+                if (c.Icon.Texture == null || c.Icon.Size.X > 96f || c.Icon.Size.Y > 96f || c.Icon.Size.X < 16f)
+                    iconsValid = false;
+            }
+            int count = 0; float minH = 999f;
+            ScanButtons(_hudLayer, ref count, ref minH);
+            Vector2 vp = GetViewport().GetVisibleRect().Size;
+            return new HudAuditMetrics(count, count > 0 ? minH : 0f, overlap, iconsValid, $"{(int)vp.X}x{(int)vp.Y}");
+        }
+
+        private static void ScanButtons(Node node, ref int count, ref float minH)
+        {
+            if (node is Button b && b.Visible && b.IsVisibleInTree())
+            {
+                count++;
+                float h = b.Size.Y > 1f ? b.Size.Y : b.CustomMinimumSize.Y;
+                if (h > 0f && h < minH) minH = h;
+            }
+            for (int i = 0; i < node.GetChildCount(); i++) ScanButtons(node.GetChild(i), ref count, ref minH);
+        }
+
+        public void SelectTab(int tabIdx) => SwitchDrawerTab(tabIdx);
 
         private readonly Dictionary<float, Button> _speedBtns = new();
 
@@ -277,7 +322,20 @@ namespace ForsakenLords.UI
             BuildTitleOverlay();
             BuildPauseModal();
             BuildEndModal();
+            GetViewport().SizeChanged += ApplyResponsiveBottomLayout;
+            ApplyResponsiveBottomLayout();
             HideAll();
+        }
+
+        private void ApplyResponsiveBottomLayout()
+        {
+            if (_drawerPanel == null || _contextPanel == null) return;
+            float vpW = Math.Max(800f, GetViewport().GetVisibleRect().Size.X);
+            float drawerW = Math.Clamp(vpW * 0.395f, 440f, 512f);
+            _drawerPanel.OffsetLeft = 10;
+            _drawerPanel.OffsetRight = 10 + drawerW;
+            _contextPanel.OffsetLeft = 10 + drawerW + 10;
+            _contextPanel.OffsetRight = -10;
         }
 
         public override void _Process(double delta)
@@ -357,9 +415,10 @@ namespace ForsakenLords.UI
         {
             if (_world == null) return;
             var p = _world.Player;
-            _resTimber.Text = $"T {p.Timber}";
-            _resOre.Text = $"O {p.Ore}";
+            _resTimber.Text = $"Timber {p.Timber}";
+            _resOre.Text = $"Ore {p.Ore}";
             _resPop.Text = $"POP {p.PopUsed}/{p.PopCap}";
+            _resPop.AddThemeColorOverride("font_color", p.PopUsed > p.PopCap ? new Color(1f, 0.34f, 0.30f) : new Color(0.84f, 0.90f, 1f));
             _dayNightLbl.Text = _world.IsNight ? "NIGHT" : "DAY";
             _dayNightLbl.AddThemeColorOverride("font_color", _world.IsNight ? new Color(0.68f, 0.80f, 1f) : new Color(1f, 0.90f, 0.50f));
             _timerLabel.Text = $"{(int)(_world.ElapsedTime / 60f):00}:{(int)(_world.ElapsedTime % 60f):00}";
@@ -399,7 +458,7 @@ namespace ForsakenLords.UI
             {
                 _autoTrainBtn.Text = keep.AutoTrainPeasants ? "AUTO: ON" : "AUTO: OFF";
                 _autoTrainBtn.Modulate = keep.AutoTrainPeasants ? new Color(0.55f, 1f, 0.62f) : Colors.White;
-                _queueLabel.Text = keep.TrainQueue.Count > 0 ? $"Q {keep.TrainQueue.Count}/{GameCatalog.MaxKeepQueue} ({keep.CurrentTrainTimer:F0}s)" : "Q Empty";
+                _queueLabel.Text = keep.TrainQueue.Count > 0 ? $"Queue: {keep.TrainQueue.Count}/{GameCatalog.MaxKeepQueue} ({keep.CurrentTrainTimer:F0}s)" : $"Queue: 0/{GameCatalog.MaxKeepQueue}";
             }
 
             // Tech tab upgrades + affordability
@@ -462,22 +521,26 @@ namespace ForsakenLords.UI
                     });
                 }
                 var pill = MakeButton($"{h.Name} L{h.HeroLevel} ({(int)(h.HpRatio * 100)}%){(h.Relics.Count > 0 ? $" ★{h.Relics.Count}" : "")}",
-                    new Color(0.46f, 0.34f, 0.14f), 34, 12);
+                    new Color(0.46f, 0.34f, 0.14f), 42, 12);
                 int hid = h.Id;
                 pill.Pressed += () => OnSnapHero?.Invoke(hid);
                 row.AddChild(pill);
 
-                bool skReady = h.HeroSkillCooldown <= 0.1f;
-                var skBtn = MakeButton(skReady ? GameCatalog.GetHeroSkillName(h.HeroLineage) : $"{(int)h.HeroSkillCooldown}s",
-                    skReady ? new Color(0.24f, 0.56f, 0.86f) : new Color(0.24f, 0.24f, 0.28f), 34, 11);
+                bool skReady = h.HeroSkillCooldown <= 0.45f;
+                string skName = GameCatalog.GetHeroSkillName(h.HeroLineage);
+                string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
+                var skBtn = MakeButton(skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
+                    skReady ? new Color(0.24f, 0.56f, 0.86f) : new Color(0.24f, 0.24f, 0.28f), 42, 11);
                 skBtn.Pressed += () => OnCastHeroSkill?.Invoke(hid);
                 row.AddChild(skBtn);
 
                 if (h.HeroLevel >= 6)
                 {
-                    bool uReady = h.HeroUltCooldown <= 0.1f;
-                    var uBtn = MakeButton(uReady ? GameCatalog.GetHeroUltName(h.HeroLineage) : $"{(int)h.HeroUltCooldown}s",
-                        uReady ? new Color(0.84f, 0.52f, 0.16f) : new Color(0.24f, 0.24f, 0.28f), 34, 11);
+                    bool uReady = h.HeroUltCooldown <= 0.45f;
+                    string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
+                    string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
+                    var uBtn = MakeButton(uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
+                        uReady ? new Color(0.84f, 0.52f, 0.16f) : new Color(0.24f, 0.24f, 0.28f), 42, 11);
                     uBtn.Pressed += () => OnCastHeroUlt?.Invoke(hid);
                     row.AddChild(uBtn);
                 }
@@ -507,8 +570,15 @@ namespace ForsakenLords.UI
                     _contextPanel.Visible = true;
                     _contextPortrait.Texture = lt != null ? SpriteVault.ForUnit(lt) : SpriteVault.UnitLieutenant;
                     _contextTitle.Text = (lt?.IsCommander == true ? "CMDR: " : "") + sq.Name.ToUpperInvariant();
-                    string st = sq.IsRetreating ? "RETREATING" : sq.Order.ToString().ToUpperInvariant();
+                    string st = sq.IsRetreating ? "RETREATING" : FormatSquadOrder(sq.Order);
                     _contextSub.Text = $"{sq.MemberIds.Count + 1}/{GameCatalog.MaxSquadMembers + 1} • {st}";
+                    _heroXpBar.Visible = lt?.IsHero == true;
+                    _heroXpLabel.Visible = lt?.IsHero == true;
+                    if (lt?.IsHero == true)
+                    {
+                        _heroXpBar.MaxValue = Math.Max(1, lt.HeroXpNext); _heroXpBar.Value = lt.HeroXp;
+                        _heroXpLabel.Text = $"XP {lt.HeroXp}/{lt.HeroXpNext}";
+                    }
                     ClearActions();
 
                     if (lt?.IsCommander == true)
@@ -550,9 +620,17 @@ namespace ForsakenLords.UI
                     _contextPanel.Visible = true;
                     _contextPortrait.Texture = SpriteVault.ForUnit(u);
                     _contextTitle.Text = u.DisplayName.ToUpperInvariant();
+                    string act = FormatUnitAction(u);
                     _contextSub.Text = u.IsHero
-                        ? $"LV.{u.HeroLevel} • HP {(int)u.Hp}/{(int)u.MaxHp} • {u.Relics.Count}/{GameCatalog.MaxRelicsPerHero} Relics"
-                        : $"HP {(int)u.Hp}/{(int)u.MaxHp} • DMG {(int)u.AttackDamage} • {u.State}";
+                        ? $"LV.{u.HeroLevel} • HP {(int)u.Hp}/{(int)u.MaxHp} • {act} • {u.Relics.Count}/{GameCatalog.MaxRelicsPerHero} Relics"
+                        : $"HP {(int)u.Hp}/{(int)u.MaxHp} • DMG {(int)u.AttackDamage} • {act}";
+                    _heroXpBar.Visible = u.IsHero;
+                    _heroXpLabel.Visible = u.IsHero;
+                    if (u.IsHero)
+                    {
+                        _heroXpBar.MaxValue = Math.Max(1, u.HeroXpNext); _heroXpBar.Value = u.HeroXp;
+                        _heroXpLabel.Text = $"XP {u.HeroXp}/{u.HeroXpNext}";
+                    }
                     ClearActions();
                     if (u.Faction == FactionId.Player)
                     {
@@ -586,6 +664,8 @@ namespace ForsakenLords.UI
                     _contextPortrait.Texture = SpriteVault.ForBuilding(b.Type);
                     _contextTitle.Text = b.Spec.Name.ToUpperInvariant();
                     _contextSub.Text = b.IsConstructed ? $"HP {(int)b.Hp}/{(int)b.MaxHp}" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
+                    _heroXpBar.Visible = false;
+                    _heroXpLabel.Visible = false;
                     ClearActions();
                     if (b.Faction == FactionId.Player && b.IsConstructed)
                     {
@@ -610,10 +690,37 @@ namespace ForsakenLords.UI
             _contextPanel.Visible = false;
         }
 
+        private string FormatUnitAction(UnitEntity u)
+        {
+            if (u.CastAnimTimer > 0.05f) return "CASTING";
+            if (u.AttackAnimTimer > 0.05f) return u.IsWorker ? "WORKING" : "ATTACKING";
+            if (u.State == UnitState.Gathering && u.TargetTile.HasValue && _world != null)
+                return _world.Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) == TileKind.Forest ? "CHOPPING TIMBER" : "MINING ORE";
+            return u.State switch
+            {
+                UnitState.Building => "BUILDING",
+                UnitState.ReturningResource => "RETURNING",
+                UnitState.Combat => "FIGHTING",
+                UnitState.Retreating => "RETREATING",
+                UnitState.Moving => "MARCHING",
+                UnitState.EnteringTraining or UnitState.TrainingInside => "EVOLVING",
+                _ => "READY"
+            };
+        }
+
+        private static string FormatSquadOrder(SquadOrderType ord) => ord switch
+        {
+            SquadOrderType.GuardCamp => "GUARDING CAMP",
+            SquadOrderType.HoldZone => "HOLDING ZONE",
+            SquadOrderType.HuntArea => "HUNTING",
+            SquadOrderType.AttackTarget => "ATTACKING",
+            _ => "READY"
+        };
+
         private void ClearActions() { foreach (Node c in _contextActions.GetChildren()) c.QueueFree(); }
         private void AddActionBtn(string text, Color tint, Action onPress)
         {
-            var btn = MakeButton(text, tint, 44, 12);
+            var btn = MakeButton(text, tint, 44, 11);
             btn.Pressed += onPress;
             _contextActions.AddChild(btn);
         }
@@ -642,19 +749,19 @@ namespace ForsakenLords.UI
 
             AddSpeedBtn(topRow, "||", 0f); AddSpeedBtn(topRow, ".35×", 0.35f); AddSpeedBtn(topRow, "1×", 1f); AddSpeedBtn(topRow, "1.5×", 1.5f);
 
-            var campBtn = MakeButton("CAMP", new Color(0.26f, 0.46f, 0.72f), 38, 12);
+            var campBtn = MakeButton("CAMP", new Color(0.26f, 0.46f, 0.72f), 44, 12);
             campBtn.Pressed += () => OnSnapCamp?.Invoke(); topRow.AddChild(campBtn);
-            _cmdBtn = MakeButton("CMD", new Color(0.80f, 0.58f, 0.16f), 38, 12); _cmdBtn.Visible = false;
+            _cmdBtn = MakeButton("CMD", new Color(0.80f, 0.58f, 0.16f), 44, 12); _cmdBtn.Visible = false;
             _cmdBtn.Pressed += () => OnSnapCommander?.Invoke(); topRow.AddChild(_cmdBtn);
-            _lt1Btn = MakeButton("LT 1", new Color(0.72f, 0.56f, 0.22f), 38, 12);
+            _lt1Btn = MakeButton("LT 1", new Color(0.72f, 0.56f, 0.22f), 44, 12);
             _lt1Btn.Pressed += () => OnSnapSquad?.Invoke(0); topRow.AddChild(_lt1Btn);
-            _lt2Btn = MakeButton("LT 2", new Color(0.24f, 0.62f, 0.78f), 38, 12);
+            _lt2Btn = MakeButton("LT 2", new Color(0.24f, 0.62f, 0.78f), 44, 12);
             _lt2Btn.Pressed += () => OnSnapSquad?.Invoke(1); topRow.AddChild(_lt2Btn);
-            _zonesBtn = MakeButton("ZONES", new Color(0.32f, 0.34f, 0.40f), 38, 11);
+            _zonesBtn = MakeButton("ZONES", new Color(0.32f, 0.34f, 0.40f), 44, 11);
             _zonesBtn.Pressed += () => OnToggleZones?.Invoke(); topRow.AddChild(_zonesBtn);
-            _alertBtn = MakeButton("!ALERT", new Color(0.88f, 0.22f, 0.20f), 38, 12); _alertBtn.Visible = false;
+            _alertBtn = MakeButton("!ALERT", new Color(0.88f, 0.22f, 0.20f), 44, 12); _alertBtn.Visible = false;
             _alertBtn.Pressed += () => OnSnapAlert?.Invoke(); topRow.AddChild(_alertBtn);
-            var menuBtn = MakeButton("MENU", new Color(0.42f, 0.28f, 0.28f), 38, 12);
+            var menuBtn = MakeButton("MENU", new Color(0.42f, 0.28f, 0.28f), 44, 12);
             menuBtn.Pressed += () => OnTogglePauseMenu?.Invoke(); topRow.AddChild(menuBtn);
 
             _heroStrip = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -674,17 +781,17 @@ namespace ForsakenLords.UI
             _bannerPanel.OffsetLeft = -220; _bannerPanel.OffsetRight = 220; _bannerPanel.OffsetTop = 64; _bannerPanel.OffsetBottom = 104;
             var bRow = new HBoxContainer(); bRow.AddThemeConstantOverride("separation", 10);
             _modeBanner = MakeStatLabel("", new Color(1f, 0.90f, 0.52f)); _modeBanner.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            var cBtn = MakeButton("CANCEL", new Color(0.55f, 0.22f, 0.22f), 28, 12); cBtn.Pressed += () => OnCancelModes?.Invoke();
+            var cBtn = MakeButton("CANCEL", new Color(0.55f, 0.22f, 0.22f), 44, 12); cBtn.Pressed += () => OnCancelModes?.Invoke();
             bRow.AddChild(_modeBanner); bRow.AddChild(cBtn); _bannerPanel.AddChild(bRow); _hudLayer.AddChild(_bannerPanel);
 
             // Bottom-Left Command Drawer (expanded for illustrated sprite cards)
-            var drawer = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
-            drawer.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.07f, 0.08f, 0.11f, 0.93f), new Color(0.68f, 0.55f, 0.28f)));
-            drawer.AnchorLeft = 0; drawer.AnchorRight = 0; drawer.AnchorTop = 1; drawer.AnchorBottom = 1;
-            drawer.OffsetLeft = 10; drawer.OffsetRight = 516; drawer.OffsetTop = -216; drawer.OffsetBottom = -10;
-            _hudLayer.AddChild(drawer);
+            _drawerPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+            _drawerPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.07f, 0.08f, 0.11f, 0.93f), new Color(0.68f, 0.55f, 0.28f)));
+            _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 0; _drawerPanel.AnchorTop = 1; _drawerPanel.AnchorBottom = 1;
+            _drawerPanel.OffsetLeft = 10; _drawerPanel.OffsetRight = 516; _drawerPanel.OffsetTop = -226; _drawerPanel.OffsetBottom = -10;
+            _hudLayer.AddChild(_drawerPanel);
 
-            var dBox = new VBoxContainer(); dBox.AddThemeConstantOverride("separation", 5); drawer.AddChild(dBox);
+            var dBox = new VBoxContainer(); dBox.AddThemeConstantOverride("separation", 5); _drawerPanel.AddChild(dBox);
             var tabRow = new HBoxContainer(); tabRow.AddThemeConstantOverride("separation", 5); dBox.AddChild(tabRow);
             _tabBuildBtn = MakeTabBtn(tabRow, "BUILD", 0);
             _tabTrainBtn = MakeTabBtn(tabRow, "TRAIN", 1);
@@ -767,14 +874,27 @@ namespace ForsakenLords.UI
             portraitFrame.AddChild(_contextPortrait);
             ctxRow.AddChild(portraitFrame);
 
-            var ctxVBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; ctxVBox.AddThemeConstantOverride("separation", 6); ctxRow.AddChild(ctxVBox);
+            var ctxVBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; ctxVBox.AddThemeConstantOverride("separation", 4); ctxRow.AddChild(ctxVBox);
             var ctxHeader = new HBoxContainer(); ctxHeader.AddThemeConstantOverride("separation", 12);
             _contextTitle = new Label(); _contextTitle.AddThemeFontOverride("font", _fontTitle);
-            _contextTitle.AddThemeFontSizeOverride("font_size", 17);
+            _contextTitle.AddThemeFontSizeOverride("font_size", 16);
             _contextTitle.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.44f));
             _contextSub = MakeStatLabel("", new Color(0.82f, 0.84f, 0.88f));
             ctxHeader.AddChild(_contextTitle); ctxHeader.AddChild(_contextSub); ctxVBox.AddChild(ctxHeader);
-            _contextActions = new HBoxContainer(); _contextActions.AddThemeConstantOverride("separation", 5); ctxVBox.AddChild(_contextActions);
+
+            var xpRow = new HBoxContainer(); xpRow.AddThemeConstantOverride("separation", 6);
+            _heroXpLabel = new Label { Visible = false, VerticalAlignment = VerticalAlignment.Center };
+            _heroXpLabel.AddThemeFontOverride("font", _fontSemi); _heroXpLabel.AddThemeFontSizeOverride("font_size", 11);
+            _heroXpLabel.AddThemeColorOverride("font_color", new Color(0.62f, 0.88f, 1f));
+            _heroXpBar = new ProgressBar { Visible = false, ShowPercentage = false, CustomMinimumSize = new Vector2(120, 8), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            _heroXpBar.AddThemeStyleboxOverride("background", MakePanelStyle(new Color(0.10f, 0.10f, 0.14f), new Color(0.55f, 0.44f, 0.18f), 1));
+            _heroXpBar.AddThemeStyleboxOverride("fill", MakePanelStyle(new Color(0.42f, 0.78f, 1.0f), Colors.Transparent, 0));
+            xpRow.AddChild(_heroXpLabel); xpRow.AddChild(_heroXpBar); ctxVBox.AddChild(xpRow);
+
+            _contextActions = new HFlowContainer();
+            _contextActions.AddThemeConstantOverride("h_separation", 5);
+            _contextActions.AddThemeConstantOverride("v_separation", 4);
+            ctxVBox.AddChild(_contextActions);
         }
 
         private Button MakeBuildSpriteCard(BuildingType bt)
@@ -782,28 +902,37 @@ namespace ForsakenLords.UI
             var spec = GameCatalog.GetBuilding(bt);
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(118, 76),
+                CustomMinimumSize = new Vector2(114, 76),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-                FocusMode = Control.FocusModeEnum.None
+                FocusMode = Control.FocusModeEnum.None,
+                ClipContents = true
             };
             Color bg = new(0.14f, 0.17f, 0.23f, 0.96f);
             btn.AddThemeStyleboxOverride("normal", MakePanelStyle(bg, new Color(0.72f, 0.58f, 0.30f, 0.78f), 1));
             btn.AddThemeStyleboxOverride("hover", MakePanelStyle(bg.Lightened(0.14f), new Color(1f, 0.86f, 0.40f), 2));
             btn.AddThemeStyleboxOverride("pressed", MakePanelStyle(bg.Darkened(0.12f), new Color(1f, 0.90f, 0.46f), 2));
 
-            var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+            var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center, ClipContents = true };
             vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            vb.AddThemeConstantOverride("separation", 1);
+            vb.OffsetLeft = 4; vb.OffsetRight = -4; vb.OffsetTop = 3; vb.OffsetBottom = -3;
+            vb.AddThemeConstantOverride("separation", 0);
 
-            var iconHost = new Control { CustomMinimumSize = new Vector2(44, 40), MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
+            var iconHost = new Control
+            {
+                CustomMinimumSize = new Vector2(44, 38),
+                SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                ClipContents = true
+            };
             var icon = new TextureRect
             {
                 Texture = SpriteVault.ForBuilding(bt),
-                Size = new Vector2(44, 40),
+                CustomMinimumSize = new Vector2(44, 38),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
+            icon.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             iconHost.AddChild(icon);
             vb.AddChild(iconHost);
 
@@ -812,8 +941,8 @@ namespace ForsakenLords.UI
             nameLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.94f, 0.88f));
             vb.AddChild(nameLbl);
 
-            var costLbl = new Label { Text = $"{spec.CostTimber}T {spec.CostOre}O", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-            costLbl.AddThemeFontOverride("font", _fontSemi); costLbl.AddThemeFontSizeOverride("font_size", 11);
+            var costLbl = new Label { Text = $"{spec.CostTimber}T • {spec.CostOre}O", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            costLbl.AddThemeFontOverride("font", _fontSemi); costLbl.AddThemeFontSizeOverride("font_size", 10);
             costLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.88f, 0.52f));
             vb.AddChild(costLbl);
 
@@ -847,7 +976,7 @@ namespace ForsakenLords.UI
 
         private Button MakeTabBtn(HBoxContainer row, string label, int tabIdx)
         {
-            var b = MakeButton(label, new Color(0.30f, 0.38f, 0.50f), 34, 12);
+            var b = MakeButton(label, new Color(0.30f, 0.38f, 0.50f), 44, 12);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => SwitchDrawerTab(tabIdx);
             row.AddChild(b); return b;
@@ -855,21 +984,23 @@ namespace ForsakenLords.UI
 
         private void AddSpeedBtn(HBoxContainer row, string label, float speed)
         {
-            var b = MakeButton(label, new Color(0.22f, 0.24f, 0.30f), 38, 12);
+            var b = MakeButton(label, new Color(0.22f, 0.24f, 0.30f), 44, 12);
             b.Pressed += () => OnSetSimSpeed?.Invoke(speed);
             _speedBtns[speed] = b; row.AddChild(b);
         }
 
         private void AddEvolveBtn(HBoxContainer row, string label, UnitType ut, BuildingType bt, Color col)
         {
-            var b = MakePortraitButton($"T1 {label}", ut, col, 48, 12);
+            var spec = GameCatalog.GetUnit(ut);
+            var b = MakePortraitButton($"T1 {label}\n{spec.TrainCostOre}O {spec.TrainCostTimber}T", ut, col, 48, 11);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => OnEvolveByBuildingType?.Invoke(bt); row.AddChild(b);
         }
 
         private void AddCrossBtn(HBoxContainer row, string label, UnitType ut, Color col)
         {
-            var b = MakePortraitButton($"T2 {label}", ut, col, 46, 11);
+            var spec = GameCatalog.GetUnit(ut);
+            var b = MakePortraitButton($"T2 {label}\n{spec.TrainCostOre}O {spec.TrainCostTimber}T", ut, col, 46, 10);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => OnCrossTrainUnit?.Invoke(ut); row.AddChild(b);
         }
@@ -900,7 +1031,8 @@ namespace ForsakenLords.UI
         {
             _titleOverlay = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
             _titleOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            _titleOverlay.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.045f, 0.068f, 0.96f), new Color(0.55f, 0.42f, 0.18f), 0));
+            // Semi-transparent vignette over live panning diorama camp!
+            _titleOverlay.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.03f, 0.038f, 0.062f, 0.68f), Colors.Transparent, 0));
             _root.AddChild(_titleOverlay);
 
             var center = new CenterContainer(); _titleOverlay.AddChild(center);
@@ -926,7 +1058,7 @@ namespace ForsakenLords.UI
             title.AddThemeFontOverride("font", _fontTitle); title.AddThemeFontSizeOverride("font_size", 56);
             title.AddThemeColorOverride("font_color", new Color(0.96f, 0.82f, 0.40f)); box.AddChild(title);
 
-            var sub = new Label { Text = "Living Armies & Symphony of Iron  •  v0.3.0", HorizontalAlignment = HorizontalAlignment.Center };
+            var sub = new Label { Text = "Action Mastery & Symphony of Iron  •  v0.4.0", HorizontalAlignment = HorizontalAlignment.Center };
             sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 19);
             sub.AddThemeColorOverride("font_color", new Color(0.76f, 0.82f, 0.90f)); box.AddChild(sub);
 
@@ -934,12 +1066,18 @@ namespace ForsakenLords.UI
             _profileStatsLbl.AddThemeFontOverride("font", _fontSemi); _profileStatsLbl.AddThemeFontSizeOverride("font_size", 15);
             _profileStatsLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.84f, 0.54f)); box.AddChild(_profileStatsLbl);
 
+            var mapLbl = new Label { Text = "MAP", HorizontalAlignment = HorizontalAlignment.Center };
+            mapLbl.AddThemeFontOverride("font", _fontBold); mapLbl.AddThemeFontSizeOverride("font_size", 12);
+            mapLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.80f, 0.88f)); box.AddChild(mapLbl);
             var mapRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; mapRow.AddThemeConstantOverride("separation", 8);
             AddMapBtn(mapRow, "TWIN FORDS", MapPreset.TwinFords);
             AddMapBtn(mapRow, "HIGHLAND", MapPreset.ShatteredHighland);
             AddMapBtn(mapRow, "CROWN BASIN", MapPreset.CrownBasin);
             box.AddChild(mapRow);
 
+            var diffLbl = new Label { Text = "DIFFICULTY", HorizontalAlignment = HorizontalAlignment.Center };
+            diffLbl.AddThemeFontOverride("font", _fontBold); diffLbl.AddThemeFontSizeOverride("font_size", 12);
+            diffLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.80f, 0.88f)); box.AddChild(diffLbl);
             var diffRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; diffRow.AddThemeConstantOverride("separation", 8);
             AddDiffBtn(diffRow, "SQUIRE", SkirmishDifficulty.Squire);
             AddDiffBtn(diffRow, "LORD", SkirmishDifficulty.Lord);

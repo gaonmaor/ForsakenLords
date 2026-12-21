@@ -1,4 +1,4 @@
-# Forsaken Lords `v0.3.0` — *Touch-First Autonomous Fantasy RTS*
+# Forsaken Lords `v0.4.0` — *Touch-First Autonomous Fantasy RTS*
 
 By **Wonky Wolf Games** — built in **Godot 4.7.2 (.NET 8 / C#)** for **Tablets, Phones (Landscape), PC (Win64), and Web (WebAssembly HTML5)**.
 
@@ -6,7 +6,15 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 
 ---
 
-## What's New in `v0.3.0` — *Living Armies & Symphony of Iron*
+## What's New in `v0.4.0` — *Action Mastery & Real-Player Judgment Loop*
+
+- **53/53 Hand-Painted Nano Banana Sprites (Complete Action Roster):** Added 8 more dedicated action sprites (`unit_peasant_mine`, `unit_peasant_build`, `unit_lieutenant_attack`, `unit_commander_attack`, `unit_warden_attack`, `unit_templar_attack`, `unit_spellbow_attack`, `unit_champion_attack`) so every unit, officer, and hero has bespoke idle, back-3/4, and action/attack/gather/build/cast poses.
+- **3-Phase Action Choreography & Visceral Combat Juice:** Coiled anticipation crouch → explosive strike lunge → elastic follow-through, micro hit-stop on heavy Hero/Templar/Champion strikes, directional hit-flinch recoil (`LastHitFromDir`), targeted pine-tree chop shaking & ore vein glint shakes, 3-layer melee crescent slash smears, Templar golden cross flashes, Champion shockwaves, tapered falling **Starfall** meteors, **Blade Hurricanes**, **Arrow Fans**, and tethered emerald **Acolyte Heal Beams**.
+- **Autonomous Real-Player Judgment System ([`run_judge.bat`](run_judge.bat) & [`JUDGE_REPORT.md`](JUDGE_REPORT.md)):** Built `Scripts/Judge/RtsAiJudge.cs` capturing 8 live rendered screenshots + full telemetry and ran an iterative **multi-pass critique loop** with an independent `rts-player-judge` subagent — jumping overall player verdict from **63.5 → 79.0/100 (+15.5 pts)** in Pass 2 plus Pass 3 performance & touch-target polish:
+  - Fixed `BUILD` menu sprite-card clipping (`HudBuildIconsValid: true`), added unit costs + `Queue: 0/5` on `TRAIN`, `Timber`/`Ore` labels, labeled `XP` bar, `>=44px` touch buttons, and `CLV 9s`/`AVA 28s`/`STA 26s` cooldown chips.
+  - Replaced checkerboard grass with continuous multi-octave bilinear painterly terrain, added a live panning camp diorama Title Screen with `MAP`/`DIFFICULTY` labels, open timber scaffolding construction sites, 1-tile Ore clearance buffer, green/gold/red faction rings, anti-overlap floating text stacker, and deeper moonlit Night lighting with warm amber torch/forge/altar glow pools.
+
+## Earlier Highlights (`v0.3.0` — *Living Armies & Symphony of Iron*)
 
 - **Warcraft II/III-Grade Orchestral Soundtrack & 32 Mastered SFX:** Built offline via [`Tools/AudioForge`](Tools/AudioForge) using **MeltySynth** + **GeneralUser GS v1.471.sf2** orchestral SoundFont2 + **FFmpeg** mastering (`loudnorm`, concert-hall warmth, Vorbis encoding).
   - **4 Seamless Orchestral Themes (`Assets/Audio/Music/*.ogg`, 3.69 MB total):** *Crown of the Forsaken* (Title), *Hearth and Timber* (Peacetime Day), *Shadows Over the Fords* (Night), and *March of the Iron Lords* (Battle) with dual-deck **2.0s crossfade** on Desktop, Android, and WebAssembly.
@@ -49,9 +57,10 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
   ```powershell
   & "$env:LOCALAPPDATA\dotnet-sdk-build\dotnet.exe" run --project Tests/ForsakenLords.Tests.csproj
   ```
-- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.3.0_Win64.zip`.
-- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.3.0.apk`.
-- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.3.0_Web_HTML5.zip`.
+- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.4.0_Win64.zip`.
+- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.4.0.apk`.
+- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.4.0_Web_HTML5.zip`.
+- **Run Autonomous Real-Player Judge:** Run [`run_judge.bat`](run_judge.bat) → `JUDGE_REPORT.md` & `judge_output\shots\`.
 - **Build All Platforms (+ Google Drive Upload):** Run [`build_all_releases.bat`](build_all_releases.bat) (pass `--release` to sync all artifacts to `Games/ForsakenLords` on Google Drive).
 - **Push to GitHub:** Run [`push_to_github.bat`](push_to_github.bat) → `https://github.com/gaonmaor/ForsakenLords`.
 - **See Full Roadmap:** [`DESIGN_PLAN.md`](DESIGN_PLAN.md)
