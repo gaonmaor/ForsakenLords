@@ -237,6 +237,12 @@ namespace ForsakenLords.UI
         private Control _endModal = null!;
         private PanelContainer _campaignModal = null!;
         private VBoxContainer _campaignListBox = null!;
+        private PanelContainer _briefingModal = null!;
+        private Label _briefTitleLbl = null!;
+        private Label _briefMetaLbl = null!;
+        private Label _briefBodyLbl = null!;
+        private Label _briefObjLbl = null!;
+        private int _pendingMissionId = 1;
         private PanelContainer _lanModal = null!;
         private Label _lanStatusLbl = null!;
         private LineEdit _lanIpEdit = null!;
@@ -578,10 +584,24 @@ namespace ForsakenLords.UI
                 b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 b.TooltipText = m.Briefing;
                 int mid = m.Id;
-                b.Pressed += () => { _campaignModal.Visible = false; OnStartCampaignMission?.Invoke(mid); };
+                b.Pressed += () => { _campaignModal.Visible = false; ShowBriefingModal(mid); };
                 _campaignListBox.AddChild(b);
             }
             _campaignModal.Visible = true;
+        }
+
+        private void ShowBriefingModal(int missionId)
+        {
+            var m = CampaignCatalog.GetMission(missionId);
+            if (m == null || _briefingModal == null) { OnStartCampaignMission?.Invoke(missionId); return; }
+            _pendingMissionId = m.Id;
+            _briefTitleLbl.Text = $"{m.Code}: {m.Title}";
+            string pTag = m.PlayerRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
+            string eTag = m.EnemyRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
+            _briefMetaLbl.Text = $"{pTag}  vs  {eTag}   •   {m.Difficulty.ToString().ToUpperInvariant()}";
+            _briefBodyLbl.Text = m.Briefing;
+            _briefObjLbl.Text = $"OBJECTIVE: {m.Objective}";
+            _briefingModal.Visible = true;
         }
         public void ShowTitleScreen() { _titleOverlay.Visible = true; _hudLayer.Visible = false; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; }
         public void ShowGameplayHud() { _titleOverlay.Visible = false; _hudLayer.Visible = true; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; }
@@ -2479,6 +2499,37 @@ namespace ForsakenLords.UI
             var cClose = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 15);
             cClose.CustomMinimumSize = new Vector2(140, 44); cClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
             cClose.Pressed += () => _campaignModal.Visible = false; cBox.AddChild(cClose);
+
+            // Pre-Mission Briefing Modal
+            _briefingModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _briefingModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _briefingModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.86f), Colors.Transparent, 0));
+            _root.AddChild(_briefingModal);
+            var bCenter = new CenterContainer(); _briefingModal.AddChild(bCenter);
+            var bCard = new PanelContainer { CustomMinimumSize = new Vector2(540, 320) };
+            bCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 50, 28, 22));
+            bCenter.AddChild(bCard);
+            var bBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bBox.AddThemeConstantOverride("separation", 12); bCard.AddChild(bBox);
+            _briefTitleLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
+            _briefTitleLbl.AddThemeFontOverride("font", _fontTitle); _briefTitleLbl.AddThemeFontSizeOverride("font_size", 26);
+            _briefTitleLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f)); bBox.AddChild(_briefTitleLbl);
+            _briefMetaLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
+            _briefMetaLbl.AddThemeFontOverride("font", _fontBold); _briefMetaLbl.AddThemeFontSizeOverride("font_size", 13);
+            _briefMetaLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.90f, 1f)); bBox.AddChild(_briefMetaLbl);
+            _briefBodyLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            _briefBodyLbl.AddThemeFontOverride("font", _fontSemi); _briefBodyLbl.AddThemeFontSizeOverride("font_size", 15);
+            _briefBodyLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.90f, 0.86f)); bBox.AddChild(_briefBodyLbl);
+            _briefObjLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
+            _briefObjLbl.AddThemeFontOverride("font", _fontBold); _briefObjLbl.AddThemeFontSizeOverride("font_size", 14);
+            _briefObjLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.62f)); bBox.AddChild(_briefObjLbl);
+            var bRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bRow.AddThemeConstantOverride("separation", 12);
+            var bGo = MakeButton("LAUNCH MISSION", new Color(0.86f, 0.62f, 0.22f), 48, 16);
+            bGo.CustomMinimumSize = new Vector2(190, 48);
+            bGo.Pressed += () => { _briefingModal.Visible = false; OnStartCampaignMission?.Invoke(_pendingMissionId); };
+            var bBack = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 48, 15);
+            bBack.CustomMinimumSize = new Vector2(120, 48);
+            bBack.Pressed += () => { _briefingModal.Visible = false; _campaignModal.Visible = true; };
+            bRow.AddChild(bGo); bRow.AddChild(bBack); bBox.AddChild(bRow);
 
             // LAN / Direct-IP Multiplayer Modal
             _lanModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };

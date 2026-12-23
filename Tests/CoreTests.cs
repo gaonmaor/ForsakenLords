@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.20.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.21.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -71,9 +71,10 @@ namespace ForsakenLords.Tests
             Run("Xeno Acid Spitter & Mutalisk bouncing Bio-Glaive", TestXenoAcidAndBouncingBioGlaive);
             Run("Xeno Cerebrate casts Bile Nova & spawns Broodlings", TestXenoCerebrateSkills);
             Run("Xeno Rival AI expands Hive & sends alien swarm waves", TestXenoRivalAiExpandsAndAttacks);
-            Run("Campaign catalog has 5 valid sequential missions", TestCampaignCatalogValid);
+            Run("Campaign catalog has 7 valid sequential missions", TestCampaignCatalogValid);
             Run("Campaign M3 spawns Iron Crown vs Xeno Overhive", TestCampaignMission3FirstContact);
-            Run("Campaign M4 & M5 spawn playable Xeno Hive & endgame tech", TestCampaignMission4And5Setup);
+            Run("Campaign M4, M5, M6 & M7 spawn distinct setups", TestCampaignMission4And5Setup);
+            Run("Campaign M6 scripted reinforcement event fires at 50s", TestCampaignScriptedEventTrigger);
             Run("LAN NetProtocol command JSON round-trip (AOT-safe)", TestNetProtocolCommandRoundTrip);
             Run("LAN NetProtocol snapshot sync Host -> Client", TestNetProtocolSnapshotSyncHostToClient);
             Run("LAN NetProtocol executes remote Client commands on Host", TestNetProtocolRemoteClientCommandExecution);
@@ -1246,8 +1247,8 @@ namespace ForsakenLords.Tests
 
         private static void TestCampaignCatalogValid()
         {
-            Assert(CampaignCatalog.Missions.Length == 5, "Campaign must have 5 missions.");
-            for (int i = 0; i < 5; i++)
+            Assert(CampaignCatalog.Missions.Length == 7, "Campaign must have 7 missions.");
+            for (int i = 0; i < 7; i++)
             {
                 var m = CampaignCatalog.Missions[i];
                 Assert(m.Id == i + 1 && !string.IsNullOrWhiteSpace(m.Title) && !string.IsNullOrWhiteSpace(m.Objective), $"Mission {i + 1} invalid.");
@@ -1269,8 +1270,24 @@ namespace ForsakenLords.Tests
             Assert(m4.GetBuildingOfType(FactionId.Player, BuildingType.SpawningPool, true) != null, "M4 starts with SpawningPool.");
 
             var m5 = SimulationWorld.CreateCampaignWorld(5);
-            Assert(m5.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1 && m5.CountAliveUnitsOfType(FactionId.Player, UnitType.Catapult) >= 1, "M5 must start with Dragon & Trebuchet.");
-            Assert(m5.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Mutalisk) >= 1, "M5 enemy starts with Mutalisk.");
+            Assert(m5.CountAliveUnitsOfType(FactionId.Player, UnitType.Champion) >= 1 && m5.RelicDrops.Count >= 1, "M5 starts with Champion & Relic.");
+
+            var m6 = SimulationWorld.CreateCampaignWorld(6);
+            Assert(m6.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider) >= 2 && m6.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1, "M6 starts with Air Armada.");
+
+            var m7 = SimulationWorld.CreateCampaignWorld(7);
+            Assert(m7.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1 && m7.CountAliveUnitsOfType(FactionId.Player, UnitType.Catapult) >= 1, "M7 must start with Dragon & Trebuchet.");
+            Assert(m7.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Mutalisk) >= 1, "M7 enemy starts with Mutalisk.");
+        }
+
+        private static void TestCampaignScriptedEventTrigger()
+        {
+            var m6 = SimulationWorld.CreateCampaignWorld(6);
+            int g0 = m6.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider);
+            m6.ElapsedTime = 50.5f;
+            StepSeconds(m6, 0.2f);
+            int g1 = m6.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider);
+            Assert(g1 >= g0 + 2, $"M6 scripted event must spawn +2 Skyclaw Griffins (before={g0}, after={g1}).");
         }
 
         private static void TestNetProtocolCommandRoundTrip()

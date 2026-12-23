@@ -57,6 +57,7 @@ namespace ForsakenLords.Core
         public int ActiveMissionId { get; private set; }
         public string ActiveMissionTitle { get; private set; } = "";
         public string ActiveMissionObjective { get; private set; } = "";
+        private int _campaignEventStage;
 
         // Dynamic weather state (deterministic per match & map preset)
         public WeatherKind CurrentWeather { get; private set; } = WeatherKind.Clear;
@@ -157,6 +158,23 @@ namespace ForsakenLords.Core
                 SpawnBuilding(FactionId.Player, BuildingType.SporeNest, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
                 SpawnUnit(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(165f, -35f));
                 SpawnUnit(FactionId.Player, UnitType.AcidSpitter, pKeep.Center + new Vec2(140f, 32f));
+            }
+            if (pKeep != null && spec.BonusRelicSquad)
+            {
+                SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
+                var ch = SpawnUnit(FactionId.Player, UnitType.Champion, pKeep.Center + new Vec2(160f, -20f));
+                RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.CrownOfValor, Position = ch.Position + new Vec2(45f, -15f) });
+            }
+            if (pKeep != null && spec.BonusAirArmada)
+            {
+                SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnBuilding(FactionId.Player, BuildingType.Stables, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
+                SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
+                SpawnBuilding(FactionId.Player, BuildingType.DragonRoost, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                SpawnUnit(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(140f, -55f));
+                SpawnUnit(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(170f, -80f));
+                SpawnUnit(FactionId.Player, UnitType.Dragon, pKeep.Center + new Vec2(190f, -35f));
             }
             if (pKeep != null && spec.BonusFullTechEndgame)
             {
@@ -1915,6 +1933,7 @@ namespace ForsakenLords.Core
             CheckNeutralCampsCleared();
             UpdateWeather(dt);
             UpdateEnemyWaves(dt);
+            UpdateCampaignEvents();
             CleanupDeadEntities();
             RefreshPopulation();
 
@@ -4042,6 +4061,45 @@ namespace ForsakenLords.Core
         {
             for (int i = Units.Count - 1; i >= 0; i--) if (!Units[i].IsAlive) Units.RemoveAt(i);
             for (int i = Buildings.Count - 1; i >= 0; i--) if (!Buildings[i].IsAlive) Buildings.RemoveAt(i);
+        }
+
+        private void UpdateCampaignEvents()
+        {
+            if (ActiveMissionId <= 0 || _campaignEventStage > 0) return;
+            var pKeep = GetKeep(FactionId.Player);
+            var eKeep = GetKeep(FactionId.Enemy);
+            if (pKeep == null || eKeep == null) return;
+
+            if (ActiveMissionId == 3 && ElapsedTime >= 45f)
+            {
+                _campaignEventStage = 1;
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "HIVE MIND: Flanking Scytheling swarm inbound!"));
+                for (int i = 0; i < 4; i++)
+                {
+                    var u = SpawnUnit(FactionId.Enemy, UnitType.Scytheling, eKeep.Center + new Vec2(-130f + i * 20f, 120f));
+                    AssignPath(u, pKeep.Center);
+                }
+            }
+            else if (ActiveMissionId == 6 && ElapsedTime >= 50f)
+            {
+                _campaignEventStage = 1;
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "REINFORCEMENTS: 2 Skyclaw Griffins arrived!"));
+                SpawnUnit(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(120f, -70f));
+                SpawnUnit(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(155f, -50f));
+            }
+            else if (ActiveMissionId == 7 && ElapsedTime >= 65f)
+            {
+                _campaignEventStage = 1;
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Elder Cerebrate & Mutalisk brood awakening!"));
+                var cer = SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-80f, 100f));
+                cer.Name = "Apex Overmind";
+                AssignPath(cer, pKeep.Center);
+                for (int i = 0; i < 2; i++)
+                {
+                    var m = SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-110f + i * 35f, 80f));
+                    AssignPath(m, pKeep.Center);
+                }
+            }
         }
 
         private void CheckVictoryDefeat()

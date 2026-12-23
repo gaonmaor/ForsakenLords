@@ -19,13 +19,15 @@ namespace ForsakenLords.Core
         public int EnemyBonusTimber { get; init; }
         public int EnemyBonusOre { get; init; }
         public bool BonusForgeAndCavalry { get; init; }
+        public bool BonusRelicSquad { get; init; }
+        public bool BonusAirArmada { get; init; }
         public bool BonusFullTechEndgame { get; init; }
         public bool BonusXenoOutpost { get; init; }
         public int Seed { get; init; }
     }
 
     /// <summary>
-    /// Five handcrafted single-player campaign missions spanning both Iron Crown
+    /// Seven handcrafted single-player campaign missions spanning Iron Crown
     /// and asymmetric Xeno Hive factions (pure C#, zero Godot imports).
     /// </summary>
     public static class CampaignCatalog
@@ -35,7 +37,7 @@ namespace ForsakenLords.Core
             new()
             {
                 Id = 1, Code = "M1", Title = "Twin Fords Vanguard",
-                Briefing = "Hold the river crossings and rally your Peasant militia against rival raiders.",
+                Briefing = "Hold the river crossings and rally your Peasant militia against rival raiders threatening the borderland Keep.",
                 Objective = "Destroy the Enemy Keep",
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Squire,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
@@ -44,7 +46,7 @@ namespace ForsakenLords.Core
             new()
             {
                 Id = 2, Code = "M2", Title = "Siege of Iron Pass",
-                Briefing = "A fortified rival citadel blocks the highlands. Forge siege engines and smash its walls.",
+                Briefing = "A fortified rival citadel blocks the mountain pass. Forge siege engines and smash its watchtowers.",
                 Objective = "Raze the Highland Citadel",
                 Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
@@ -54,7 +56,7 @@ namespace ForsakenLords.Core
             new()
             {
                 Id = 3, Code = "M3", Title = "First Contact — The Overhive",
-                Briefing = "An alien bio-meteor has taken root in Crown Basin. Purge the living Overhive before it spreads.",
+                Briefing = "An alien bio-meteor has taken root in Crown Basin. Purge the living Overhive before its swarm overwhelms the realm.",
                 Objective = "Destroy the Xeno Overhive",
                 Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
@@ -64,7 +66,7 @@ namespace ForsakenLords.Core
             new()
             {
                 Id = 4, Code = "M4", Title = "Brood Awakening",
-                Briefing = "Command the Xeno Hive! Morph Drones into living structures and overwhelm the human garrison.",
+                Briefing = "Command the Xeno Hive! Morph Drones into living bio-structures and assimilate the Iron Crown garrison.",
                 Objective = "Assimilate the Iron Crown Keep",
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
@@ -72,14 +74,35 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 5, Code = "M5", Title = "Fall of the Overhive",
-                Briefing = "All-out war across Crown Basin: Dragons, Trebuchets & Heroes clash against the full Apex Swarm.",
+                Id = 5, Code = "M5", Title = "Relics of the Ancients",
+                Briefing = "Ancient crowns and frost shards lie guarded in the highlands. Ascend a Champion Hero and reclaim them before the Hive arrives.",
+                Objective = "Ascend & Crush the Enemy Base",
+                Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Lord,
+                PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
+                StartTimber = 380, StartOre = 460, StartKeepTier = 2,
+                BonusRelicSquad = true, Seed = 2505
+            },
+            new()
+            {
+                Id = 6, Code = "M6", Title = "Wings Over Dragonspire",
+                Briefing = "The skies burn above the twin rivers! Deploy Emberwyrm Dragons and Skyclaw Griffins against swarming Brood Mutalisks.",
+                Objective = "Win the Air War & Destroy Hive",
+                Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Forsaken,
+                PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
+                StartTimber = 440, StartOre = 480, StartKeepTier = 2,
+                EnemyBonusTimber = 180, EnemyBonusOre = 200,
+                BonusAirArmada = true, Seed = 2606
+            },
+            new()
+            {
+                Id = 7, Code = "M7", Title = "Fall of the Apex Overhive",
+                Briefing = "All-out finale across Crown Basin: Dragons, Trebuchets & Heroes clash against the full Apex Overhive and Elder Cerebrate.",
                 Objective = "Purge the Apex Overhive",
                 Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Forsaken,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
-                StartTimber = 480, StartOre = 520, StartKeepTier = 2,
-                EnemyBonusTimber = 240, EnemyBonusOre = 280,
-                BonusFullTechEndgame = true, Seed = 2505
+                StartTimber = 520, StartOre = 560, StartKeepTier = 2,
+                EnemyBonusTimber = 260, EnemyBonusOre = 300,
+                BonusFullTechEndgame = true, Seed = 2707
             }
         };
 
