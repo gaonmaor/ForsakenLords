@@ -40,11 +40,12 @@ Write-Host "====================================================================
 Copy-Item "$ProjectDir\Assets\Sprites\ui\wonky_wolf_logo.png" "$ProjectDir\ForsakenLords.web\wwwroot\wonky_wolf_splash.png" -Force
 Copy-Item "$ProjectDir\icon.png" "$ProjectDir\ForsakenLords.web\wwwroot\favicon.png" -Force
 
-Write-Host "[0/2] Staging browser-native Web Audio assets (32 WAV SFX + 4 MP3 music tracks)..." -ForegroundColor Yellow
+Write-Host "[0/2] Staging browser-native Web Audio assets (32 WAV SFX + 4 MP3 music + 129 MP3 voices)..." -ForegroundColor Yellow
 $webAudioRoot  = "$ProjectDir\ForsakenLords.web\wwwroot\audio"
 $webSfxDir     = "$webAudioRoot\sfx"
 $webMusicDir   = "$webAudioRoot\music"
-New-Item -ItemType Directory -Force -Path $webSfxDir, $webMusicDir | Out-Null
+$webVoiceDir   = "$webAudioRoot\voices"
+New-Item -ItemType Directory -Force -Path $webSfxDir, $webMusicDir, $webVoiceDir | Out-Null
 
 # Copy 32 uncompressed 16-bit PCM WAV SFX (zero QOA, universal browser decode)
 Get-ChildItem "$ProjectDir\Assets\Audio\Sfx\*.wav" | ForEach-Object {
@@ -67,6 +68,17 @@ Get-ChildItem "$ProjectDir\Assets\Audio\Music\*.ogg" | ForEach-Object {
         Write-Host "  Transcoding $($_.Name) -> $($_.BaseName).mp3 (128k 44.1kHz stereo)..." -ForegroundColor DarkCyan
         & $ffmpegPath -y -loglevel error -i $_.FullName -codec:a libmp3lame -b:a 128k -ar 44100 -ac 2 $mp3Out
         if ($LASTEXITCODE -ne 0) { throw "FFmpeg failed transcoding $($_.Name) (exit $LASTEXITCODE)" }
+    }
+}
+
+# Transcode Warcraft-style character voice lines to compact universal 64k mono MP3
+if (Test-Path "$ProjectDir\Assets\Audio\Voices") {
+    Get-ChildItem "$ProjectDir\Assets\Audio\Voices\*.ogg" | ForEach-Object {
+        $mp3Out = Join-Path $webVoiceDir ($_.BaseName + ".mp3")
+        if ((-not (Test-Path $mp3Out)) -or ((Get-Item $mp3Out).LastWriteTimeUtc -lt $_.LastWriteTimeUtc)) {
+            & $ffmpegPath -y -loglevel error -i $_.FullName -codec:a libmp3lame -b:a 64k -ar 22050 -ac 1 $mp3Out
+            if ($LASTEXITCODE -ne 0) { throw "FFmpeg failed transcoding voice $($_.Name) (exit $LASTEXITCODE)" }
+        }
     }
 }
 
@@ -136,7 +148,9 @@ with zipfile.ZipFile(out_zip, 'r') as zf:
     assert 'audio/sfx/sfx_sword_hit_1.wav' in names and 'audio/sfx/sfx_select_unit.wav' in names, 'Missing core SFX wavs in ZIP!'
     sfx_count = sum(1 for n in names if n.startswith('audio/sfx/') and n.endswith('.wav'))
     assert sfx_count >= 32, f'Expected >= 32 SFX wavs in ZIP, found {sfx_count}'
-    print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + 4 music mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
+    voice_count = sum(1 for n in names if n.startswith('audio/voices/') and n.endswith('.mp3'))
+    assert voice_count >= 80, f'Expected >= 80 voice mp3s in ZIP, found {voice_count}'
+    print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + 4 music mp3s + {voice_count} voice mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
 "@
 & $py -c $pyScript
 if ($LASTEXITCODE -ne 0) { throw "POSIX ZIP packaging failed!" }

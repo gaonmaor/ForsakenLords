@@ -60,13 +60,15 @@
         (function () {
             let ctx = null, masterGain = null, tabSuspended = false, activeSfx = 0;
             let musicNode = null, musicGainNode = null, musicId = null, pendingMusic = null;
-            let sfxPlayedCount = 0, musicStartedCount = 0;
+            let voiceNode = null;
+            let sfxPlayedCount = 0, musicStartedCount = 0, voicesPlayedCount = 0;
             const buffers = new Map();
             const rawCache = new Map();
             const inflight = new Map();
             const failed = new Set();
             const sfxUrls = new Map();
             const musicUrls = new Map();
+            const voiceUrls = new Map();
             const fetchQueue = [];
             let activeFetches = 0;
             const MAX_CONCURRENT_FETCHES = 4;
@@ -299,6 +301,63 @@
                         console.warn('[FL Audio] initAssets error:', err);
                     }
                 },
+                initVoices(voiceIds) {
+                    try {
+                        ensureCtx();
+                        const list = Array.isArray(voiceIds) ? voiceIds : [];
+                        for (const id of list) {
+                            const url = 'audio/voices/' + id + '.mp3';
+                            voiceUrls.set(id, url);
+                            if (id.startsWith('peasant_') || id.startsWith('herald_') || id.startsWith('footman_select') || id.startsWith('footman_ready')) {
+                                enqueueAsset(id, url);
+                            }
+                        }
+                        pumpQueue();
+                    } catch (err) {
+                        console.warn('[FL Audio] initVoices error:', err);
+                    }
+                },
+                playVoice(id, gain) {
+                    try {
+                        if (tabSuspended || document.hidden) return;
+                        const c = ensureCtx(); if (!c) return;
+                        const stopCurrent = () => {
+                            if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; }
+                        };
+                        const startBuf = buf => {
+                            stopCurrent();
+                            const src = c.createBufferSource();
+                            src.buffer = buf;
+                            const gn = c.createGain();
+                            gn.gain.value = Math.max(0.01, Math.min(1.5, gain || 0.85));
+                            src.connect(gn); gn.connect(masterGain);
+                            voiceNode = src;
+                            voicesPlayedCount++;
+                            src.onended = () => { if (voiceNode === src) voiceNode = null; };
+                            src.start();
+                        };
+                        const buf = buffers.get(id);
+                        if (!buf) {
+                            const url = voiceUrls.get(id);
+                            if (!url) return;
+                            const t0 = performance.now();
+                            fetchAsset(id, url).then(b => {
+                                if (b && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 900) {
+                                    startBuf(b);
+                                }
+                            });
+                            return;
+                        }
+                        if (c.state === 'running') {
+                            startBuf(buf);
+                        } else if (c.state === 'suspended') {
+                            const t0 = performance.now();
+                            c.resume().then(() => {
+                                if (!tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 350) startBuf(buf);
+                            }).catch(() => { });
+                        }
+                    } catch (_) { }
+                },
                 register(id, b64, rate, channels) {
                     try {
                         const b = decodePcm16(b64, rate, channels || 1);
@@ -402,6 +461,7 @@
                         activeSfx,
                         sfxPlayedCount,
                         musicStartedCount,
+                        voicesPlayedCount,
                         hasMusicTitle: buffers.has('music_title'),
                         hasSwordHit: buffers.has('sfx_sword_hit_1')
                     };
