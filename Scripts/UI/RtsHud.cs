@@ -141,6 +141,7 @@ namespace ForsakenLords.UI
         public event Action? OnResumeMatch;
         public event Action? OnToggleMusic;
         public event Action? OnToggleSfx;
+        public event Action<bool>? OnToggleCompactHud;
         public event Action<float>? OnMusicVolumeChanged;
         public event Action<float>? OnSfxVolumeChanged;
         public event Action<int, WorkerDuty>? OnSetWorkerDuty;
@@ -305,6 +306,10 @@ namespace ForsakenLords.UI
         private Label _buildDutyLbl = null!;
 
         private PanelContainer _drawerPanel = null!;
+        private Button _drawerToggleBtn = null!;
+        private Button _compactHudBtn = null!;
+        private bool _compactHudMode;
+        private bool _drawerCollapsed;
         private PanelContainer _contextPanel = null!;
         private TextureRect _contextPortrait = null!;
         private Label _contextTitle = null!;
@@ -333,7 +338,8 @@ namespace ForsakenLords.UI
         {
             Rect2 dRect = _drawerPanel.GetGlobalRect();
             Rect2 cRect = _contextPanel.GetGlobalRect();
-            bool overlap = _contextPanel.Visible && dRect.Intersects(cRect);
+            bool overlap = (_drawerPanel.Visible && _contextPanel.Visible && dRect.Intersects(cRect))
+                || (_drawerToggleBtn != null && _drawerToggleBtn.Visible && _contextPanel.Visible && _drawerToggleBtn.GetGlobalRect().Intersects(cRect));
             bool iconsValid = _buildCards.Count == GameCatalog.BuildableList.Length;
             for (int i = 0; i < _buildCards.Count; i++)
             {
@@ -395,15 +401,49 @@ namespace ForsakenLords.UI
             HideAll();
         }
 
+        public bool IsCompactHudMode => _compactHudMode;
+
+        public void SetCompactHudMode(bool compact)
+        {
+            _compactHudMode = compact;
+            _drawerCollapsed = compact;
+            if (_compactHudBtn != null)
+                _compactHudBtn.Text = compact ? "HUD: COMPACT (PHONE)" : "HUD: FULL (DESKTOP)";
+            ApplyResponsiveBottomLayout();
+        }
+
         private void ApplyResponsiveBottomLayout()
         {
             if (_drawerPanel == null || _contextPanel == null) return;
-            float vpW = Math.Max(800f, GetViewport().GetVisibleRect().Size.X);
-            float drawerW = Math.Clamp(vpW * 0.395f, 440f, 512f);
-            _drawerPanel.OffsetLeft = 10;
-            _drawerPanel.OffsetRight = 10 + drawerW;
-            _contextPanel.OffsetLeft = 10 + drawerW + 10;
-            _contextPanel.OffsetRight = -10;
+            float vpW = Math.Max(640f, GetViewport().GetVisibleRect().Size.X);
+            bool phoneMode = _compactHudMode || vpW < 1040f;
+            float drawerW = Math.Clamp(vpW * (phoneMode ? 0.46f : 0.395f), 410f, 512f);
+
+            if (_drawerToggleBtn != null)
+            {
+                _drawerToggleBtn.Visible = phoneMode;
+                _drawerToggleBtn.Text = _drawerCollapsed ? "CMD ▲" : "CMD ▼";
+            }
+
+            if (phoneMode && _drawerCollapsed)
+            {
+                _drawerPanel.Visible = false;
+                _contextPanel.OffsetLeft = 124;
+                _contextPanel.OffsetRight = -10;
+            }
+            else
+            {
+                _drawerPanel.Visible = true;
+                _drawerPanel.OffsetLeft = 10;
+                _drawerPanel.OffsetRight = 10 + drawerW;
+                _contextPanel.OffsetLeft = 10 + drawerW + 10;
+                _contextPanel.OffsetRight = -10;
+            }
+
+            if (_minimap != null)
+            {
+                _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : new Vector2(200, 140);
+            }
         }
 
         public override void _Process(double delta)
@@ -1658,6 +1698,14 @@ namespace ForsakenLords.UI
             _drawerPanel.OffsetLeft = 8; _drawerPanel.OffsetRight = 520; _drawerPanel.OffsetTop = -258; _drawerPanel.OffsetBottom = -8;
             _hudLayer.AddChild(_drawerPanel);
 
+            // Compact Phone Mode collapsible Command Drawer toggle (48px thumb target)
+            _drawerToggleBtn = MakeButton("CMD ▲", new Color(0.86f, 0.64f, 0.24f), 48, 13);
+            _drawerToggleBtn.Visible = false;
+            _drawerToggleBtn.AnchorLeft = 0; _drawerToggleBtn.AnchorRight = 0; _drawerToggleBtn.AnchorTop = 1; _drawerToggleBtn.AnchorBottom = 1;
+            _drawerToggleBtn.OffsetLeft = 10; _drawerToggleBtn.OffsetRight = 116; _drawerToggleBtn.OffsetTop = -58; _drawerToggleBtn.OffsetBottom = -10;
+            _drawerToggleBtn.Pressed += () => { _drawerCollapsed = !_drawerCollapsed; ApplyResponsiveBottomLayout(); };
+            _hudLayer.AddChild(_drawerToggleBtn);
+
             var dBox = new VBoxContainer(); dBox.AddThemeConstantOverride("separation", 6); _drawerPanel.AddChild(dBox);
             var tabRow = new HBoxContainer(); tabRow.AddThemeConstantOverride("separation", 3); dBox.AddChild(tabRow);
             _tabBuildBtn = MakeTabBtn(tabRow, "BUILD", 0, SpriteVault.IconDutyBuild);
@@ -2298,6 +2346,9 @@ namespace ForsakenLords.UI
             _sfxVolLbl = MakeStatLabel("90%", new Color(0.90f, 0.88f, 0.78f)); _sfxVolLbl.CustomMinimumSize = new Vector2(44, 0); _sfxVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             sfxRow.AddChild(_sfxToggleBtn); sfxRow.AddChild(_sfxSlider); sfxRow.AddChild(_sfxVolLbl); box.AddChild(sfxRow);
 
+            _compactHudBtn = MakeButton("HUD: FULL (DESKTOP)", new Color(0.32f, 0.42f, 0.56f), 44, 14);
+            _compactHudBtn.Pressed += () => { SetCompactHudMode(!_compactHudMode); OnToggleCompactHud?.Invoke(_compactHudMode); };
+            box.AddChild(_compactHudBtn);
             var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 44, 15); howBtn.Pressed += () => SetHowToPlayVisible(true); box.AddChild(howBtn);
             var restart = MakeButton("RESTART SKIRMISH", new Color(0.32f, 0.44f, 0.64f), 44, 15); restart.Pressed += () => OnStartMatch?.Invoke(); box.AddChild(restart);
             var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 44, 15); menu.Pressed += () => OnReturnToTitle?.Invoke(); box.AddChild(menu);

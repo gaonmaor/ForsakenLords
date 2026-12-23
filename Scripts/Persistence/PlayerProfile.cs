@@ -22,6 +22,7 @@ namespace ForsakenLords.Persistence
         public int LastEnemyRace { get; set; } = (int)RaceId.XenoHive;
         public int HighestCampaignMissionUnlocked { get; set; } = 1;
         public int CompletedMissionMask { get; set; }
+        public bool CompactHudMode { get; set; }
     }
 
     /// <summary>

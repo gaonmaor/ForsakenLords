@@ -522,6 +522,11 @@ namespace ForsakenLords
                 _profile.Save();
                 _hud.SyncTitleConfig(_profile.Data);
             };
+            _hud.OnToggleCompactHud += compact =>
+            {
+                _profile.Data.CompactHudMode = compact;
+                _profile.Save();
+            };
             _hud.OnMusicVolumeChanged += vol =>
             {
                 _profile.Data.MusicVolume = Math.Clamp(vol, 0f, 1f);
