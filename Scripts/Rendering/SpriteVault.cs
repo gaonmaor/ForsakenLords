@@ -25,7 +25,10 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitHorseArcher { get; private set; }
         public static Texture2D? UnitPaladinRider { get; private set; }
         public static Texture2D? UnitBallista { get; private set; }
+        public static Texture2D? UnitBallistaFired { get; private set; }
         public static Texture2D? UnitDragon { get; private set; }
+        public static Texture2D? UnitDragonFlyDown { get; private set; }
+        public static Texture2D? UnitDragonBreath { get; private set; }
         public static Texture2D? UnitLieutenant { get; private set; }
         public static Texture2D? UnitCommander { get; private set; }
         public static Texture2D? UnitLtVanguard { get; private set; }
@@ -174,7 +177,10 @@ namespace ForsakenLords.Rendering
             UnitHorseArcher = LoadTex("res://Assets/Sprites/units/unit_windstrider.png");
             UnitPaladinRider = LoadTex("res://Assets/Sprites/units/unit_dawnstrider.png");
             UnitBallista = LoadTex("res://Assets/Sprites/units/unit_ballista.png");
+            UnitBallistaFired = LoadTex("res://Assets/Sprites/units/unit_ballista_fired.png");
             UnitDragon = LoadTex("res://Assets/Sprites/units/unit_dragon.png");
+            UnitDragonFlyDown = LoadTex("res://Assets/Sprites/units/unit_dragon_fly_down.png");
+            UnitDragonBreath = LoadTex("res://Assets/Sprites/units/unit_dragon_breath.png");
             UnitLieutenant = LoadTex("res://Assets/Sprites/units/unit_lieutenant.png");
             UnitCommander = LoadTex("res://Assets/Sprites/units/unit_commander.png");
             UnitLtVanguard = LoadTex("res://Assets/Sprites/units/unit_lt_vanguard.png");
@@ -394,6 +400,24 @@ namespace ForsakenLords.Rendering
             EnsureLoaded();
             if (u.IsHero && u.Faction == FactionId.Enemy && HeroDreadlord != null)
                 return HeroDreadlord;
+
+            // Emberwyrm Dragon: upstroke / downstroke flight cycle + roaring fire-breath pose
+            if (u.Type == UnitType.Dragon && !u.IsHero)
+            {
+                if (u.CastAnimTimer > 0.04f || inActionPose)
+                    return UnitDragonBreath ?? UnitDragon;
+                if (inWindupPose)
+                    return UnitDragonFlyDown ?? UnitDragon;
+                return UnitDragon;
+            }
+
+            // Ironbolt Ballista: sprung post-fire recoil/reloading pose vs loaded ironbolt pose
+            if (u.Type == UnitType.Ballista && !u.IsHero)
+            {
+                if (u.AttackAnimTimer > 0.02f || u.AttackCooldownTimer > u.Spec.AttackCooldown * 0.45f)
+                    return UnitBallistaFired ?? UnitBallista;
+                return UnitBallista;
+            }
 
             // Peasant carrying timber/ore shoulder pack
             if (u.Type == UnitType.Peasant && isCarrying && !facingNorth && UnitPeasantCarry != null)

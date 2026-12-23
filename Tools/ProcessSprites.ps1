@@ -18,10 +18,12 @@ public static class SpriteProcessor
 {
     public static string Process(string inputPath, string outputPath, int targetSize, double padFraction)
     {
-        using var orig = new Bitmap(inputPath);
+        using (var orig = new Bitmap(inputPath))
+        {
         int w = orig.Width;
         int h = orig.Height;
-        using var src = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+        using (var src = new Bitmap(w, h, PixelFormat.Format32bppArgb))
+        {
         using (var g = Graphics.FromImage(src))
         {
             g.DrawImage(orig, 0, 0, w, h);
@@ -143,7 +145,8 @@ public static class SpriteProcessor
         float drawX = (targetSize - drawW) * 0.5f;
         float drawY = (targetSize - drawH) * 0.5f;
 
-        using var outBmp = new Bitmap(targetSize, targetSize, PixelFormat.Format32bppArgb);
+        using (var outBmp = new Bitmap(targetSize, targetSize, PixelFormat.Format32bppArgb))
+        {
         using (var g = Graphics.FromImage(outBmp))
         {
             g.Clear(Color.Transparent);
@@ -177,7 +180,10 @@ public static class SpriteProcessor
 
         double tp = transCount * 100.0 / total;
         double op = opaqCount * 100.0 / total;
-        return $"{System.IO.Path.GetFileName(outputPath)}: {targetSize}x{targetSize} trans={tp:F1}% opaque={op:F1}%";
+        return string.Format("{0}: {1}x{2} trans={3:F1}% opaque={4:F1}%", System.IO.Path.GetFileName(outputPath), targetSize, targetSize, tp, op);
+        }
+        }
+        }
     }
 }
 "@

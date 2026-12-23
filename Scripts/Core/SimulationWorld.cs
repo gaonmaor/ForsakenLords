@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace ForsakenLords.Core
 {
@@ -2174,8 +2175,10 @@ namespace ForsakenLords.Core
 
                     if (u.Type == UnitType.Dragon)
                     {
-                        u.CastAnimTimer = 0.42f;
-                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, "FIRE"));
+                        u.AttackAnimTimer = 0.38f;
+                        u.CastAnimTimer = 0.50f;
+                        string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", target.Position.X, target.Position.Y);
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
                         SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), target.Id, -1, target.Position, 320f, dmg, false, u.Id, u.Spec.SplashRadius, u.Spec.BuildingDamageMult);
                     }
                     else if (u.Type == UnitType.Ballista)
@@ -2304,8 +2307,10 @@ namespace ForsakenLords.Core
                     float dmg = u.AttackDamage * chargeDmgMult * u.Spec.BuildingDamageMult * (u.BuffTimer > 0f ? 1.35f : 1f);
                     if (u.Type == UnitType.Dragon)
                     {
-                        u.CastAnimTimer = 0.42f;
-                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, "FIRE"));
+                        u.AttackAnimTimer = 0.38f;
+                        u.CastAnimTimer = 0.50f;
+                        string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", target.Center.X, target.Center.Y);
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
                         SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), -1, target.Id, target.Center, 320f, dmg, false, u.Id, u.Spec.SplashRadius, 1.0f);
                     }
                     else if (u.Type == UnitType.Ballista)
@@ -2508,9 +2513,11 @@ namespace ForsakenLords.Core
                             DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.55f, applySlow: false, hitsAir: true, excludeUnitId: tu?.Id ?? -1);
                             Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, "FIREBREATH"));
                         }
-                        else if (p.Kind == ProjectileKind.SiegeBolt && p.SplashRadius > 1f && tu != null)
+                        else if (p.Kind == ProjectileKind.SiegeBolt)
                         {
-                            DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.40f, applySlow: false, hitsAir: false, excludeUnitId: tu.Id);
+                            if (p.SplashRadius > 1f && tu != null)
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.40f, applySlow: false, hitsAir: false, excludeUnitId: tu.Id);
+                            Events.Add(new SimEvent(SimEventKind.AttackRanged, dest, p.Faction, tb != null ? 1.5f : 1.0f, "SIEGE_HIT"));
                         }
                     }
                     Projectiles.RemoveAt(i);

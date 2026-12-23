@@ -1,9 +1,10 @@
 shader_type canvas_item;
 
-// Forsaken Lords Living Fantasy Sprite 2D Shader v0.6.0 (GLES3 / gl_compatibility & WebGL2 safe)
-// Provides 8-direction 3D yaw banking, articulated leg-stride walk cycles, upper-body attack/chop/cast
+// Forsaken Lords Living Fantasy Sprite 2D Shader v0.7.0 (GLES3 / gl_compatibility & WebGL2 safe)
+// Provides archetype-aware kinematics (u_anim_mode: 0=humanoid, 1=dragon, 2=ballista, 3=cavalry),
+// 8-direction 3D yaw banking, articulated walk/gallop/wing/wheel cycles, upper-body attack/chop/cast
 // swings, organic cape/banner sway coupled with dynamic wind gusts, breathing swell, faction armor tinting,
-// rim-lighting, selective emissive magic/fire glow, hit-flash, heal shimmer, glowing bottom-up
+// rim-lighting, selective emissive magic/fire/magma glow, hit-flash, heal shimmer, glowing bottom-up
 // construction reveal, and procedural ember/ash dissolve for deaths & building destruction.
 
 uniform float u_time = 0.0;
@@ -12,6 +13,8 @@ uniform float u_sway_speed = 2.6;
 uniform float u_wind_gust = 0.0;
 uniform float u_breath_amp = 0.016;
 uniform float u_bank = 0.0;
+uniform int u_anim_mode = 0;
+uniform float u_wing_phase = 0.0;
 uniform float u_walk_phase = 0.0;
 uniform float u_walk_amp = 0.0;
 uniform float u_action_swing = 0.0;
@@ -63,20 +66,60 @@ void fragment() {
         uv.y += max(0.0, bank_inner) * abs(dx) * 0.08;
     }
 
-    // 2. Articulated lower-body stride walk shear & alternating foot bob
-    if (u_walk_amp > 0.001) {
-        float leg_mask = smoothstep(0.56, 0.90, uv.y);
-        float side = uv.x < 0.5 ? -1.0 : 1.0;
-        float stride = sin(u_walk_phase);
-        uv.x += stride * u_walk_amp * leg_mask * (0.65 + 0.35 * side);
-        uv.y += max(0.0, stride * side) * u_walk_amp * 0.65 * leg_mask;
+    // 2. Archetype-aware motion cycles
+    if (u_anim_mode == 1) {
+        // Flying Dragon: sweeping wing-membrane arc + serpentine tail whip (zero humanoid leg shear)
+        float wing_mask = smoothstep(0.62, 0.14, uv.y) * smoothstep(0.10, 0.44, abs(uv.x - 0.5));
+        float side_s = uv.x < 0.5 ? -1.0 : 1.0;
+        uv.y += sin(u_wing_phase) * 0.085 * wing_mask;
+        uv.x += cos(u_wing_phase) * 0.028 * wing_mask * side_s;
+        float tail_mask = smoothstep(0.58, 0.92, uv.y) * smoothstep(0.68, 0.25, uv.x);
+        uv.x += sin(u_time * 4.2 + uv.y * 8.0) * 0.025 * tail_mask;
+    } else if (u_anim_mode == 2) {
+        // Wheeled Siege Ballista: cobblestone axle rolling rumble + subtle wheel shimmer
+        if (u_walk_amp > 0.001) {
+            float rumble = sin(u_walk_phase * 2.5) * 0.006 * (u_walk_amp * 20.0);
+            uv.y += rumble;
+            float wheel_band = smoothstep(0.55, 0.88, uv.y);
+            uv.x += sin(u_walk_phase * 3.0 + uv.y * 12.0) * 0.005 * wheel_band;
+        }
+    } else if (u_anim_mode == 3) {
+        // Mounted Cavalry: 4-beat opposite-phase foreleg/hindleg gallop scissor + rider plume ripple
+        if (u_walk_amp > 0.001) {
+            float leg_mask = smoothstep(0.56, 0.94, uv.y);
+            bool is_front = uv.x >= 0.5;
+            float gp = is_front ? u_walk_phase : (u_walk_phase + 2.2);
+            float gs = sin(gp);
+            uv.x += gs * u_walk_amp * 1.15 * leg_mask;
+            uv.y += max(0.0, gs) * u_walk_amp * 0.55 * leg_mask;
+            float plume_mask = smoothstep(0.36, 0.08, uv.y);
+            uv.x += sin(u_time * 8.5 + uv.y * 10.0) * u_walk_amp * 0.55 * plume_mask;
+        }
+    } else {
+        // Humanoid biped: articulated leg-stride shear & subtle hip counter-sway
+        if (u_walk_amp > 0.001) {
+            float leg_mask = smoothstep(0.54, 0.92, uv.y);
+            float torso_mask = smoothstep(0.25, 0.52, uv.y) * smoothstep(0.75, 0.52, uv.y);
+            float side = uv.x < 0.5 ? -1.0 : 1.0;
+            float stride = sin(u_walk_phase);
+            uv.x += stride * u_walk_amp * 1.10 * leg_mask * (0.65 + 0.35 * side);
+            uv.y += max(0.0, stride * side) * u_walk_amp * 0.85 * leg_mask;
+            uv.x -= stride * u_walk_amp * 0.22 * torso_mask;
+        }
     }
 
-    // 3. Upper-body torso twist & weapon-arm lunge during attack / chop / mine / cast
+    // 3. Upper-body torso twist / bow-arm torsion flex / weapon-arm lunge
     if (abs(u_action_swing) > 0.002) {
-        float upper = smoothstep(0.72, 0.14, uv.y);
-        uv.x += u_action_swing * 0.055 * upper;
-        uv.y += abs(u_action_swing) * 0.022 * upper * (uv.x - 0.5);
+        if (u_anim_mode == 2) {
+            // Ballista torsion bow-arm flex (back during cocking, snaps forward on release)
+            float arm_mask = smoothstep(0.65, 0.18, uv.y);
+            uv.x += u_action_swing * 0.042 * arm_mask * (uv.x < 0.5 ? -0.6 : 1.0);
+            uv.y += u_action_swing * 0.018 * arm_mask;
+        } else {
+            float upper = smoothstep(0.72, 0.14, uv.y);
+            uv.x += u_action_swing * 0.062 * upper;
+            uv.y += abs(u_action_swing) * 0.024 * upper * (uv.x - 0.5);
+        }
     }
 
     // 4. Organic upper sway coupled with live weather wind gusts (trees, grass, banners, capes, flames)
@@ -115,11 +158,16 @@ void fragment() {
             rgb = tinted;
         }
 
-        // Emissive magic/fire core boost (Sanctum crystal, Watchtower brazier, Acolyte staff, Altar)
-        if (u_emissive_boost > 0.01 && lum > 0.58) {
-            float pulse = 0.78 + 0.22 * sin(u_time * 5.2);
-            float em = smoothstep(0.58, 0.96, lum) * u_emissive_boost * pulse;
-            rgb += mix(tex.rgb, u_emissive_col.rgb, 0.55) * (em * 0.75);
+        // Emissive magic/fire core boost (Sanctum crystal, Watchtower brazier, Acolyte staff, Altar, Dragon magma)
+        if (u_emissive_boost > 0.01) {
+            if (u_anim_mode == 1 && tex.r > tex.g * 1.25 && tex.r > 0.35) {
+                float magma_pulse = 0.72 + 0.28 * sin(u_time * 7.5 + uv.y * 6.0);
+                rgb += vec3(1.0, 0.48, 0.10) * (u_emissive_boost * magma_pulse * 0.68);
+            } else if (lum > 0.58) {
+                float pulse = 0.78 + 0.22 * sin(u_time * 5.2);
+                float em = smoothstep(0.58, 0.96, lum) * u_emissive_boost * pulse;
+                rgb += mix(tex.rgb, u_emissive_col.rgb, 0.55) * (em * 0.75);
+            }
         }
 
         // Directional top-rim highlight for crisp silhouette separation over dark terrain
