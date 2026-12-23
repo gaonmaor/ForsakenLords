@@ -20,6 +20,7 @@ namespace ForsakenLords
         private RtsHud _hud = null!;
         private StudioSplashOverlay _splash = null!;
         private RtsAiJudge? _judge;
+        private TrailerDirector? _trailer;
 
         private bool _inMatch;
         private bool _pauseMenuOpen;
@@ -79,7 +80,7 @@ namespace ForsakenLords
             GetViewport().SizeChanged += SyncSplashSize;
             SyncSplashSize();
 
-            bool skipSplash = false, autoStart = false, runJudge = false;
+            bool skipSplash = false, autoStart = false, runJudge = false, runTrailer = false;
 #if DEBUG
             ulong readyStartUsec = Time.GetTicksUsec();
             foreach (var arg in OS.GetCmdlineUserArgs())
@@ -87,14 +88,21 @@ namespace ForsakenLords
                 if (arg == "--skip-splash") skipSplash = true;
                 if (arg == "--auto-start") autoStart = true;
                 if (arg == "--judge") { runJudge = true; skipSplash = true; }
+                if (arg == "--store-trailer") { runTrailer = true; skipSplash = true; }
             }
-            if (runJudge)
+            if (runTrailer)
+            {
+                _trailer = new TrailerDirector();
+                _trailer.Activate(this);
+            }
+            else if (runJudge)
             {
                 _judge = new RtsAiJudge();
                 _judge.Activate((Time.GetTicksUsec() - readyStartUsec) / 1000f);
             }
 #endif
-            if (autoStart) StartNewMatch();
+            if (runTrailer) { InitTitleDiorama(); _camera.InputEnabled = false; _hud.HideAll(); }
+            else if (autoStart) StartNewMatch();
             else if (skipSplash) { InitTitleDiorama(); _camera.InputEnabled = false; _hud.ShowTitleScreen(); }
             else { InitTitleDiorama(); _camera.InputEnabled = false; _hud.HideAll(); SyncSplashSize(); _splash.StartSplash(); }
         }
@@ -450,6 +458,12 @@ namespace ForsakenLords
         public override void _Process(double delta)
         {
             _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f);
+#if DEBUG
+            if (_trailer != null && _trailer.Active)
+            {
+                _trailer.Tick((float)delta, this, _inMatch ? _world : null, _camera, _renderer, _hud, _audio, StartNewMatch);
+            }
+#endif
             if (_judge != null && _judge.Active)
             {
                 _judge.Tick(

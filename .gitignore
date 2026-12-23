@@ -16,3 +16,5 @@ ForsakenLords.web/obj/
 judge_output/
 Tools/*/bin/
 Tools/*/obj/
+store_kit/video/*.mp4
+store_kit/video/*.avi

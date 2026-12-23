@@ -1,0 +1,426 @@
+using System;
+using System.Linq;
+using ForsakenLords.Audio;
+using ForsakenLords.Core;
+using ForsakenLords.Input;
+using ForsakenLords.Rendering;
+using ForsakenLords.UI;
+using Godot;
+
+namespace ForsakenLords.Judge
+{
+    /// <summary>
+    /// Debug-only automated 32-second 60 FPS gameplay trailer choreographer.
+    /// Launch with: godot --resolution 1920x1080 --write-movie store_kit/video/ForsakenLords_Trailer_Raw.avi --fixed-fps 60 -- --store-trailer
+    /// </summary>
+    public sealed class TrailerDirector : IDisposable
+    {
+        public bool Active { get; private set; }
+        public bool Done { get; private set; }
+
+        public void Dispose()
+        {
+#if DEBUG
+            _overlay?.QueueFree();
+            _overlay = null;
+            _captionBox = null;
+            _captionLbl = null;
+            _fadeRect = null;
+            _endCard = null;
+#endif
+        }
+
+#if DEBUG
+        private float _time;
+        private int _beat = -1;
+        private CanvasLayer? _overlay;
+        private PanelContainer? _captionBox;
+        private Label? _captionLbl;
+        private ColorRect? _fadeRect;
+        private Control? _endCard;
+        private Vector2 _camFrom;
+        private Vector2 _camTo;
+        private float _zoomFrom = 1.0f;
+        private float _zoomTo = 1.0f;
+        private float _beatStart;
+        private float _beatEnd = 4.5f;
+        private Vec2 _arena;
+        private Vec2 _siegeArena;
+        private Vec2 _dragonArena;
+        private Vec2 _heroArena;
+        private bool _triggeredBallistaBoom;
+        private bool _triggeredUlt;
+        private bool _triggeredDragonFire;
+
+        public void Activate(Node rootNode)
+        {
+            Active = true;
+            _time = 0f;
+            _beat = -1;
+            BuildOverlay(rootNode);
+            GD.Print("[TrailerDirector] Active — choreographing 32s 60 FPS gameplay trailer...");
+        }
+
+        private void BuildOverlay(Node rootNode)
+        {
+            var titleFont = GD.Load<Font>("res://Assets/Fonts/Cinzel-Variable.ttf") ?? ThemeDB.FallbackFont;
+            var boldFont = GD.Load<Font>("res://Assets/Fonts/Rajdhani-Bold.ttf") ?? ThemeDB.FallbackFont;
+            var semiFont = GD.Load<Font>("res://Assets/Fonts/Rajdhani-SemiBold.ttf") ?? ThemeDB.FallbackFont;
+            var logoTex = ResourceLoader.Exists("res://Assets/Sprites/ui/wonky_wolf_logo.png")
+                ? GD.Load<Texture2D>("res://Assets/Sprites/ui/wonky_wolf_logo.png") : null;
+
+            _overlay = new CanvasLayer { Layer = 60, Name = "TrailerOverlay" };
+            rootNode.AddChild(_overlay);
+
+            var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+            root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _overlay.AddChild(root);
+
+            // Soft top/bottom cinematic scrims
+            var botScrim = new ColorRect { Color = new Color(0.02f, 0.025f, 0.045f, 0.56f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            botScrim.AnchorLeft = 0; botScrim.AnchorRight = 1; botScrim.AnchorTop = 1; botScrim.AnchorBottom = 1;
+            botScrim.OffsetTop = -98; botScrim.OffsetBottom = 0;
+            root.AddChild(botScrim);
+
+            // Gold-trimmed cinematic caption bar
+            _captionBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            var capStyle = new StyleBoxFlat
+            {
+                BgColor = new Color(0.04f, 0.05f, 0.08f, 0.86f),
+                BorderColor = new Color(0.92f, 0.74f, 0.30f, 0.92f),
+                BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+                CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6,
+                ContentMarginLeft = 26, ContentMarginRight = 26, ContentMarginTop = 9, ContentMarginBottom = 9
+            };
+            _captionBox.AddThemeStyleboxOverride("panel", capStyle);
+            _captionBox.AnchorLeft = 0.5f; _captionBox.AnchorRight = 0.5f;
+            _captionBox.AnchorTop = 1; _captionBox.AnchorBottom = 1;
+            _captionBox.OffsetLeft = -420; _captionBox.OffsetRight = 420;
+            _captionBox.OffsetTop = -76; _captionBox.OffsetBottom = -22;
+            root.AddChild(_captionBox);
+
+            _captionLbl = new Label { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            _captionLbl.AddThemeFontOverride("font", titleFont);
+            _captionLbl.AddThemeFontSizeOverride("font_size", 24);
+            _captionLbl.AddThemeColorOverride("font_color", new Color(1.0f, 0.88f, 0.44f));
+            _captionLbl.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.9f));
+            _captionLbl.AddThemeConstantOverride("shadow_offset_y", 2);
+            _captionBox.AddChild(_captionLbl);
+
+            // Subtle cross-cut fade rect
+            _fadeRect = new ColorRect { Color = new Color(0.02f, 0.025f, 0.04f, 0f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            _fadeRect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            root.AddChild(_fadeRect);
+
+            // Ornate End Card (Beat 6)
+            _endCard = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _endCard.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _endCard.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.03f, 0.035f, 0.06f, 0.90f) });
+            root.AddChild(_endCard);
+
+            var center = new CenterContainer();
+            center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _endCard.AddChild(center);
+
+            var vb = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            vb.AddThemeConstantOverride("separation", 14);
+            center.AddChild(vb);
+
+            if (logoTex != null)
+            {
+                vb.AddChild(new TextureRect
+                {
+                    Texture = logoTex,
+                    CustomMinimumSize = new Vector2(120, 120),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter
+                });
+            }
+
+            var studio = new Label { Text = "WONKY WOLF GAMES", HorizontalAlignment = HorizontalAlignment.Center };
+            studio.AddThemeFontOverride("font", boldFont);
+            studio.AddThemeFontSizeOverride("font_size", 20);
+            studio.AddThemeColorOverride("font_color", new Color(0.52f, 0.88f, 1.0f));
+            vb.AddChild(studio);
+
+            var title = new Label { Text = "FORSAKEN LORDS", HorizontalAlignment = HorizontalAlignment.Center };
+            title.AddThemeFontOverride("font", titleFont);
+            title.AddThemeFontSizeOverride("font_size", 76);
+            title.AddThemeColorOverride("font_color", new Color(0.98f, 0.84f, 0.40f));
+            title.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.92f));
+            title.AddThemeConstantOverride("shadow_offset_y", 4);
+            vb.AddChild(title);
+
+            var tag = new Label { Text = "WINGS  •  WARSTEEDS  •  SIEGECRAFT", HorizontalAlignment = HorizontalAlignment.Center };
+            tag.AddThemeFontOverride("font", boldFont);
+            tag.AddThemeFontSizeOverride("font_size", 26);
+            tag.AddThemeColorOverride("font_color", new Color(1.0f, 0.56f, 0.24f));
+            vb.AddChild(tag);
+
+            var cta = new Label { Text = "Touch-First Autonomous Fantasy RTS  •  Play Free on Web, Android & Windows", HorizontalAlignment = HorizontalAlignment.Center };
+            cta.AddThemeFontOverride("font", semiFont);
+            cta.AddThemeFontSizeOverride("font_size", 24);
+            cta.AddThemeColorOverride("font_color", new Color(0.88f, 0.92f, 0.98f));
+            vb.AddChild(cta);
+        }
+
+        private void SetCaption(string text)
+        {
+            if (_captionLbl != null) _captionLbl.Text = text;
+            if (_captionBox != null) _captionBox.Visible = !string.IsNullOrEmpty(text);
+        }
+
+        public void Tick(
+            float dt,
+            Node rootNode,
+            SimulationWorld? world,
+            CameraTouchController camera,
+            WorldRenderer renderer,
+            RtsHud hud,
+            RtsAudioEngine audio,
+            Action startNewMatch)
+        {
+            if (!Active || Done) return;
+
+            // Keep game UI completely hidden for clean cinema frames
+            if (world == null && _time == 0f)
+            {
+                startNewMatch();
+                hud.HideAll();
+                camera.InputEnabled = false;
+                renderer.IsTitleDiorama = true;
+                renderer.ShowAllZones = false;
+                return;
+            }
+            if (world == null) return;
+
+            _time += dt;
+            hud.HideAll();
+            renderer.IsTitleDiorama = true;
+            renderer.ShowAllZones = false;
+            camera.InputEnabled = false;
+            audio.MusicMuted = true; // FFmpeg masters crisp orchestral music_battle.ogg directly
+            world.SimSpeed = 1.15f;
+
+            var keep = world.GetKeep(FactionId.Player);
+            if (keep == null) return;
+
+            // Beat transitions
+            if (_beat < 0)
+            {
+                _beat = 0; _beatStart = 0f; _beatEnd = 4.6f;
+                SetCaption("COMMAND AN AUTONOMOUS FANTASY ARMY");
+                world.SetWeather(WeatherKind.Clear, 0f);
+                world.Player.Timber = 1800; world.Player.Ore = 1800;
+                world.Map.RevealCircle(keep.Center + new Vec2(350f, -150f), 42f);
+                world.Map.FogDirty = true;
+
+                // Build lush starting base
+                TryPlaceDone(world, BuildingType.Hovel, keep.TileOrigin, -3, 2);
+                TryPlaceDone(world, BuildingType.Hovel, keep.TileOrigin, 2, 4);
+                TryPlaceDone(world, BuildingType.Barracks, keep.TileOrigin, 4, -3);
+                TryPlaceDone(world, BuildingType.ArcheryRange, keep.TileOrigin, 4, 1);
+                TryPlaceDone(world, BuildingType.ArcaneSanctum, keep.TileOrigin, -4, -2);
+                TryPlaceDone(world, BuildingType.Blacksmith, keep.TileOrigin, -3, 0);
+                TryPlaceDone(world, BuildingType.AltarOfLords, keep.TileOrigin, 1, -4);
+                TryPlaceDone(world, BuildingType.Stables, keep.TileOrigin, -5, 4);
+                TryPlaceDone(world, BuildingType.DragonRoost, keep.TileOrigin, 5, -5);
+
+                for (int i = 0; i < 4; i++)
+                {
+                    var f = world.SpawnUnit(FactionId.Player, i < 2 ? UnitType.Footman : UnitType.Archer, keep.Center + new Vec2(160f + i * 24f, -90f));
+                    world.IssueUnitMove(f.Id, keep.Center + new Vec2(340f + i * 18f, -140f));
+                }
+
+                _camFrom = new Vector2(keep.Center.X + 40f, keep.Center.Y - 40f);
+                _camTo = new Vector2(keep.Center.X + 240f, keep.Center.Y - 120f);
+                _zoomFrom = 1.08f; _zoomTo = 1.24f;
+            }
+            else if (_beat == 0 && _time >= 4.6f)
+            {
+                // Beat 2: Warhorse Stables Cavalry Clash
+                _beat = 1; _beatStart = 4.6f; _beatEnd = 10.2f;
+                SetCaption("EVOLVE SOLDIERS  •  MOUNT WARSTEEDS");
+                _arena = keep.Center + new Vec2(360f, -130f);
+                var s1 = world.SpawnUnit(FactionId.Player, UnitType.KnightRider, _arena + new Vec2(-130f, -20f));
+                var s2 = world.SpawnUnit(FactionId.Player, UnitType.KnightRider, _arena + new Vec2(-115f, 22f));
+                var d1 = world.SpawnUnit(FactionId.Player, UnitType.PaladinRider, _arena + new Vec2(-145f, 0f));
+                var w1 = world.SpawnUnit(FactionId.Player, UnitType.HorseArcher, _arena + new Vec2(-175f, -28f));
+                world.PromoteToLieutenant(s1.Id, out var sqCav);
+                if (sqCav != null)
+                {
+                    world.AssignUnitToSquad(s2.Id, sqCav.Id);
+                    world.AssignUnitToSquad(d1.Id, sqCav.Id);
+                    world.AssignUnitToSquad(w1.Id, sqCav.Id);
+                    world.IssueSquadOrder(sqCav.Id, SquadOrderType.HuntArea, _arena + new Vec2(40f, 0f), 260f);
+                }
+                for (int i = 0; i < 6; i++)
+                {
+                    var e = world.SpawnUnit(FactionId.Enemy, i < 4 ? UnitType.Footman : UnitType.Archer, _arena + new Vec2(75f + (i % 3) * 32f, -38f + (i / 3) * 52f));
+                    e.MoveGoal = _arena;
+                }
+                world.SetWeather(WeatherKind.Clear, 0f);
+                _camFrom = new Vector2(_arena.X - 65f, _arena.Y + 18f);
+                _camTo = new Vector2(_arena.X + 45f, _arena.Y - 12f);
+                _zoomFrom = 1.42f; _zoomTo = 1.54f;
+            }
+            else if (_beat == 1 && _time >= 10.2f)
+            {
+                // Beat 3: Ironbolt Ballista Siege Demolition
+                _beat = 2; _beatStart = 10.2f; _beatEnd = 15.6f;
+                SetCaption("CRUSH FORTRESSES WITH IRONBOLT SIEGE");
+                _siegeArena = keep.Center + new Vec2(560f, -260f);
+                Int2 eOrigin = world.Map.WorldToTile(_siegeArena + new Vec2(120f, -20f));
+                var t1 = SpawnForced(world, FactionId.Enemy, BuildingType.Watchtower, eOrigin);
+                var b1 = SpawnForced(world, FactionId.Enemy, BuildingType.Barracks, new Int2(eOrigin.X + 2, eOrigin.Y - 2));
+                t1.Hp = 190f; // Shatters cleanly during Beat 3!
+                _ = b1;
+                var bal1 = world.SpawnUnit(FactionId.Player, UnitType.Ballista, _siegeArena + new Vec2(-130f, -25f));
+                var bal2 = world.SpawnUnit(FactionId.Player, UnitType.Ballista, _siegeArena + new Vec2(-120f, 35f));
+                world.SpawnUnit(FactionId.Player, UnitType.KnightRider, _siegeArena + new Vec2(-45f, 10f));
+                bal1.HoldManualPosition = false; bal2.HoldManualPosition = false;
+                bal1.AttackCooldownTimer = 0.05f; bal2.AttackCooldownTimer = 0.35f;
+                world.Map.RevealCircle(_siegeArena, 24f); world.Map.FogDirty = true;
+                world.SetWeather(WeatherKind.Misty, 0.35f);
+                _camFrom = new Vector2(_siegeArena.X - 30f, _siegeArena.Y + 10f);
+                _camTo = new Vector2(_siegeArena.X + 90f, _siegeArena.Y - 20f);
+                _zoomFrom = 1.32f; _zoomTo = 1.44f;
+            }
+            else if (_beat == 2 && _time >= 15.6f)
+            {
+                // Beat 4: Flying Emberwyrm Dragons Crossing the River & Breathing Fire!
+                _beat = 3; _beatStart = 15.6f; _beatEnd = 21.4f;
+                SetCaption("UNLEASH FLYING EMBERWYRM DRAGONS");
+                _dragonArena = new Vec2(world.Map.WorldWidth * 0.48f, world.Map.WorldHeight * 0.50f);
+                world.Map.RevealCircle(_dragonArena, 28f); world.Map.FogDirty = true;
+                var dr1 = world.SpawnUnit(FactionId.Player, UnitType.Dragon, _dragonArena + new Vec2(-180f, 30f));
+                var dr2 = world.SpawnUnit(FactionId.Player, UnitType.Dragon, _dragonArena + new Vec2(-150f, -55f));
+                world.IssueUnitMove(dr1.Id, _dragonArena + new Vec2(10f, 10f));
+                world.IssueUnitMove(dr2.Id, _dragonArena + new Vec2(20f, -35f));
+                for (int i = 0; i < 6; i++)
+                {
+                    world.SpawnUnit(FactionId.Enemy, UnitType.Footman, _dragonArena + new Vec2(90f + (i % 3) * 28f, -34f + (i / 3) * 44f));
+                }
+                world.SetWeather(WeatherKind.Rain, 0.85f);
+                _camFrom = new Vector2(_dragonArena.X - 110f, _dragonArena.Y + 8f);
+                _camTo = new Vector2(_dragonArena.X + 70f, _dragonArena.Y - 12f);
+                _zoomFrom = 1.28f; _zoomTo = 1.40f;
+            }
+            else if (_beat == 3 && _time >= 21.4f)
+            {
+                // Beat 5: Heroes, Relics, Grand Archon & Ultimates vs Dreadlord Kael (Night Rain!)
+                _beat = 4; _beatStart = 21.4f; _beatEnd = 27.6f;
+                SetCaption("ASCEND HEROES  •  WIELD RELICS & ULTIMATES");
+                _heroArena = keep.Center + new Vec2(290f, -150f);
+                var hWar = world.SpawnUnit(FactionId.Player, UnitType.Templar, _heroArena + new Vec2(-36f, -8f));
+                var hArc = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, _heroArena + new Vec2(-92f, 22f));
+                var champ = world.SpawnUnit(FactionId.Player, UnitType.Champion, _heroArena + new Vec2(-64f, -36f));
+                var drgHero = world.SpawnUnit(FactionId.Player, UnitType.Dragon, _heroArena + new Vec2(-18f, -72f));
+                world.Player.Ore = 900;
+                world.AscendToHero(hWar.Id);
+                world.AscendToHero(hArc.Id);
+                hWar.HeroLevel = 6; hArc.HeroLevel = 6;
+                var kael = world.SpawnUnit(FactionId.Enemy, UnitType.Templar, _heroArena + new Vec2(56f, 0f));
+                world.Enemy.Ore = 500;
+                world.AscendToHero(kael.Id);
+                kael.Name = "Dreadlord Kael"; kael.HeroLevel = 6;
+                for (int i = 0; i < 6; i++)
+                    world.SpawnUnit(FactionId.Enemy, i < 3 ? UnitType.Footman : UnitType.Archer, _heroArena + new Vec2(82f + (i % 3) * 28f, -36f + (i / 3) * 52f));
+                _ = champ; _ = drgHero;
+                world.SetWeather(WeatherKind.Storm, 1.0f);
+                _camFrom = new Vector2(_heroArena.X - 24f, _heroArena.Y - 12f);
+                _camTo = new Vector2(_heroArena.X + 26f, _heroArena.Y - 22f);
+                _zoomFrom = 1.38f; _zoomTo = 1.50f;
+            }
+            else if (_beat == 4 && _time >= 27.6f)
+            {
+                // Beat 6: Clean End Card
+                _beat = 5; _beatStart = 27.6f; _beatEnd = 32.0f;
+                SetCaption("");
+                if (_endCard != null) { _endCard.Visible = true; _endCard.Modulate = new Color(1f, 1f, 1f, 0f); }
+            }
+
+            // Mid-beat dramatic triggers
+            if (_beat == 2 && !_triggeredBallistaBoom && _time >= 13.0f)
+            {
+                _triggeredBallistaBoom = true;
+                var eT = world.Buildings.FirstOrDefault(b => b.IsAlive && b.Faction == FactionId.Enemy && b.Type == BuildingType.Watchtower && Vec2.Distance(b.Center, _siegeArena) < 350f);
+                if (eT != null)
+                {
+                    eT.Hp = 20f;
+                    world.Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, eT.Center, FactionId.Enemy, (float)eT.Type, "2x2"));
+                    camera.AddShake(11f);
+                }
+            }
+            if (_beat == 3 && !_triggeredDragonFire && _time >= 17.6f)
+            {
+                _triggeredDragonFire = true;
+                foreach (var d in world.Units.Where(u => u.IsAlive && u.Faction == FactionId.Player && u.Type == UnitType.Dragon))
+                {
+                    d.ManualMoveTarget = null;
+                    d.AttackCooldownTimer = 0f;
+                }
+            }
+            if (_beat == 4 && !_triggeredUlt && _time >= 22.8f)
+            {
+                _triggeredUlt = true;
+                foreach (var h in world.GetActiveHeroes(FactionId.Player))
+                {
+                    if (h.HeroLevel >= 6) world.CastHeroUltimate(h.Id);
+                    else world.CastHeroSkill(h.Id);
+                }
+                camera.AddShake(9f);
+            }
+
+            // Smooth camera pan & zoom interpolation
+            float frac = Math.Clamp((_time - _beatStart) / Math.Max(0.1f, _beatEnd - _beatStart), 0f, 1f);
+            float ease = frac * frac * (3f - 2f * frac);
+            camera.FocusWorldPosition(_camFrom.Lerp(_camTo, ease));
+            float z = _zoomFrom + (_zoomTo - _zoomFrom) * ease;
+            camera.Zoom = new Vector2(z, z);
+
+            // Subtle cross-beat dips & Beat 6 end-card fade-in
+            if (_fadeRect != null)
+            {
+                float a = 0f;
+                if (_time < 0.45f) a = 1f - _time / 0.45f;
+                else if (_beat < 5 && frac < 0.08f) a = (1f - frac / 0.08f) * 0.65f;
+                else if (_beat < 5 && frac > 0.93f) a = ((frac - 0.93f) / 0.07f) * 0.65f;
+                _fadeRect.Color = new Color(0.02f, 0.025f, 0.04f, Math.Clamp(a, 0f, 1f));
+            }
+            if (_beat == 5 && _endCard != null)
+            {
+                float ecA = Math.Clamp((_time - 27.6f) / 0.85f, 0f, 1f);
+                _endCard.Modulate = new Color(1f, 1f, 1f, ecA);
+            }
+
+            if (_time >= 32.0f)
+            {
+                Done = true;
+                GD.Print("[TrailerDirector] Trailer sequence complete (32.0s). Exiting cleanly.");
+                rootNode.GetTree().Quit(0);
+            }
+        }
+
+        private static void TryPlaceDone(SimulationWorld world, BuildingType bt, Int2 origin, int dx, int dy)
+        {
+            for (int r = 0; r <= 6; r++)
+                for (int ox = -r; ox <= r; ox++)
+                    for (int oy = -r; oy <= r; oy++)
+                    {
+                        int tx = origin.X + dx + ox, ty = origin.Y + dy + oy;
+                        if (world.Map.CanPlaceBuilding(bt, tx, ty))
+                        { world.SpawnBuilding(FactionId.Player, bt, new Int2(tx, ty), true); return; }
+                    }
+        }
+
+        private static BuildingEntity SpawnForced(SimulationWorld world, FactionId faction, BuildingType bt, Int2 origin)
+        {
+            int tx = Math.Clamp(origin.X, 4, world.Map.Width - 6);
+            int ty = Math.Clamp(origin.Y, 4, world.Map.Height - 6);
+            return world.SpawnBuilding(faction, bt, new Int2(tx, ty), true);
+        }
+#endif
+    }
+}
