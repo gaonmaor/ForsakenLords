@@ -57,6 +57,9 @@ namespace ForsakenLords.Core
         public int ActiveMissionId { get; private set; }
         public string ActiveMissionTitle { get; private set; } = "";
         public string ActiveMissionObjective { get; private set; } = "";
+        public int UnitsTrainedCount { get; private set; }
+        public int EnemiesSlainCount { get; private set; }
+        public int BuildingsRazedCount { get; private set; }
         private int _campaignEventStage;
 
         // Dynamic weather state (deterministic per match & map preset)
@@ -1524,6 +1527,40 @@ namespace ForsakenLords.Core
 
             return false;
         }
+        public List<UnitEntity> GetIdleWorkers(FactionId faction)
+        {
+            var list = new List<UnitEntity>();
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == faction && u.IsWorker && u.State == UnitState.Idle && !u.IsHiddenInside)
+                    list.Add(u);
+            }
+            return list;
+        }
+
+        public int IssueGroupMove(IReadOnlyList<int> unitIds, Vec2 worldPos)
+        {
+            int issued = 0;
+            int n = Math.Min(12, unitIds.Count);
+            int cols = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(n)));
+            for (int i = 0; i < n; i++)
+            {
+                int r = i / cols, c = i % cols;
+                Vec2 offset = new((c - (cols - 1) * 0.5f) * 48f, (r - (n / cols) * 0.5f) * 48f);
+                if (IssueUnitMove(unitIds[i], worldPos + offset)) issued++;
+            }
+            return issued;
+        }
+
+        public string ComputeMatchRating(MatchStatus status)
+        {
+            if (status != MatchStatus.Victory) return "B";
+            int pts = EnemiesSlainCount * 2 + BuildingsRazedCount * 15 + UnitsTrainedCount * 3;
+            if (ElapsedTime < 600f) pts += 25;
+            return pts >= 90 ? "S" : (pts >= 50 ? "A" : "B");
+        }
+
         public bool IssueUnitMove(int unitId, Vec2 worldPos)
         {
             var u = GetUnit(unitId);
@@ -2190,6 +2227,7 @@ namespace ForsakenLords.Core
                             u.State = UnitState.Moving;
                             AssignPath(u, b.RallyPoint);
                         }
+                        if (b.Faction == FactionId.Player) UnitsTrainedCount++;
                         string readyMsg = trained == UnitType.Dragon ? "Emberwyrm Hatched!" : $"{u.Spec.Name} ready";
                         if (u.Spec.IsXeno)
                             Events.Add(new SimEvent(SimEventKind.UnitTrained, u.Position, b.Faction, 0f, trained == UnitType.Cerebrate ? "XENO_CEREBRATE" : "XENO_SPAWN"));
@@ -3324,6 +3362,7 @@ namespace ForsakenLords.Core
                     int xp = target.Spec.Tier >= 2 ? 60 : 38;
                     AwardHeroXp(target.Position, FactionId.Enemy, xp);
                 }
+                if (target.Faction == FactionId.Enemy && attackerFaction == FactionId.Player) EnemiesSlainCount++;
                 Events.Add(new SimEvent(SimEventKind.UnitDied, target.Position, target.Faction, target.Id,
                     $"{(int)target.Type}|{(int)target.Rank}|{(int)target.HeroLineage}|{target.FacingAngle:F2}"));
             }
@@ -3345,6 +3384,7 @@ namespace ForsakenLords.Core
                 Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, target.Center, target.Faction, (float)target.Type, $"{target.WidthTiles}x{target.HeightTiles}"));
                 if (attackerFaction == FactionId.Player && target.Faction == FactionId.Enemy)
                 {
+                    BuildingsRazedCount++;
                     Player.Ore += 55;
                     AwardHeroXp(target.Center, FactionId.Player, 80);
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, target.Center, FactionId.Player, 55, "+55O"));

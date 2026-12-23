@@ -35,6 +35,7 @@ namespace ForsakenLords
         private int _selectedUnitId = -1;
         private int _selectedBuildingId = -1;
         private int _selectedSquadId = -1;
+        private int _idleCycleIdx;
         private FactionId _localFaction = FactionId.Player;
         private BuildingType? _placingBuilding;
         private int _pendingOrderSquadId = -1;
@@ -915,6 +916,19 @@ namespace ForsakenLords
             _hud.OnAscendHero += uid => { if (_world?.AscendToHero(uid) == true) { _profile.Data.TotalHeroesAscended++; _profile.Save(); SelectUnit(uid); } };
             _hud.OnJoinNearestSquad += uid => _world?.JoinNearestSquad(uid);
             _hud.OnMinimapJump += pos => _camera.FocusWorldPosition(pos);
+            _hud.OnMinimapOrder += pos => HandleSmartCommand(pos, fromTouchDoubleTap: false);
+            _hud.OnCycleIdleWorker += () =>
+            {
+                if (_world == null) return;
+                var idles = _world.GetIdleWorkers(_localFaction);
+                if (idles.Count == 0) return;
+                var w = idles[_idleCycleIdx % idles.Count];
+                _idleCycleIdx++;
+                SelectUnit(w.Id);
+                _camera.FocusWorldPosition(new Vector2(w.Position.X, w.Position.Y));
+                _audio.PlaySelectUnit();
+                _hud.ShowToast($"Idle {w.Spec.Name}", new Color(1f, 0.84f, 0.36f));
+            };
             _hud.OnCancelModes += CancelPendingModes;
         }
 
@@ -1066,7 +1080,7 @@ namespace ForsakenLords
                     }
                 }
                 _profile.Save();
-                _hud.ShowEndModal(_world.Status, _world.ElapsedTime, _world.ActiveMissionId);
+                _hud.ShowEndModal(_world.Status, _world.ElapsedTime, _world.ActiveMissionId, _world);
             }
         }
 

@@ -10,6 +10,7 @@ namespace ForsakenLords.UI
     public partial class MinimapControl : Control
     {
         public event Action<Vector2>? OnJumpWorld;
+        public event Action<Vector2>? OnOrderWorld;
         private SimulationWorld? _world;
         public FactionId LocalFaction { get; set; } = FactionId.Player;
         private Camera2D? _camera;
@@ -41,7 +42,14 @@ namespace ForsakenLords.UI
             if (@event is InputEventScreenTouch st) { _dragging = st.Pressed; if (st.Pressed) EmitJump(st.Position); AcceptEvent(); }
             else if (@event is InputEventScreenDrag sd && _dragging) { EmitJump(sd.Position); AcceptEvent(); }
             else if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left) { _dragging = mb.Pressed; if (mb.Pressed) EmitJump(mb.Position); AcceptEvent(); }
+            else if (@event is InputEventMouseButton rmb && rmb.ButtonIndex == MouseButton.Right && rmb.Pressed) { EmitOrder(rmb.Position); AcceptEvent(); }
             else if (@event is InputEventMouseMotion mm && _dragging) { EmitJump(mm.Position); AcceptEvent(); }
+        }
+
+        private void EmitOrder(Vector2 localPos)
+        {
+            if (_world == null || Size.X <= 1f || Size.Y <= 1f) return;
+            OnOrderWorld?.Invoke(new Vector2(Math.Clamp(localPos.X / Size.X, 0f, 1f) * _world.Map.WorldWidth, Math.Clamp(localPos.Y / Size.Y, 0f, 1f) * _world.Map.WorldHeight));
         }
 
         private void EmitJump(Vector2 localPos)
@@ -198,6 +206,8 @@ namespace ForsakenLords.UI
         public event Action<int>? OnAscendHero;
         public event Action<int>? OnJoinNearestSquad;
         public event Action<Vector2>? OnMinimapJump;
+        public event Action<Vector2>? OnMinimapOrder;
+        public event Action? OnCycleIdleWorker;
         public event Action? OnCancelModes;
 
         private sealed class BuildCardRefs
@@ -277,6 +287,7 @@ namespace ForsakenLords.UI
         private TextureRect? _dayNightIcon;
         private Label _timerLabel = null!;
         private Button _alertBtn = null!;
+        private Button _idleBtn = null!;
         private Button _zonesBtn = null!;
         private Button _cmdBtn = null!;
         private readonly Button[] _coBtns = new Button[4];
@@ -609,16 +620,23 @@ namespace ForsakenLords.UI
         public void SetHowToPlayVisible(bool visible) => _howToPlayModal.Visible = visible;
         public bool IsHowToPlayVisible => _howToPlayModal != null && _howToPlayModal.Visible;
 
-        public void ShowEndModal(MatchStatus status, float elapsedSeconds, int activeMissionId = 0)
+        public void ShowEndModal(MatchStatus status, float elapsedSeconds, int activeMissionId = 0, SimulationWorld? world = null)
         {
             _pauseModal.Visible = false;
             _endModal.Visible = true;
             bool won = status == MatchStatus.Victory;
             _endTitle.Text = won ? "VICTORY" : "DEFEAT";
             _endTitle.AddThemeColorOverride("font_color", won ? new Color(1f, 0.86f, 0.36f) : new Color(0.95f, 0.34f, 0.30f));
-            _endStats.Text = won
-                ? $"Enemy stronghold fell in {(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}."
-                : $"Your stronghold fell after {(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}.";
+            string timeStr = $"{(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}";
+            string summary = won
+                ? $"Enemy stronghold fell in {timeStr}."
+                : $"Your stronghold fell after {timeStr}.";
+            if (world != null)
+            {
+                string rank = world.ComputeMatchRating(status);
+                summary += $"\nRank: [{rank}]   •   Trained: {world.UnitsTrainedCount}   •   Slain: {world.EnemiesSlainCount}   •   Razed: {world.BuildingsRazedCount}";
+            }
+            _endStats.Text = summary;
             if (_nextMissionBtn != null)
                 _nextMissionBtn.Visible = won && activeMissionId > 0 && activeMissionId < CampaignCatalog.Missions.Length;
         }
@@ -666,6 +684,12 @@ namespace ForsakenLords.UI
             };
             _dayNightLbl.AddThemeColorOverride("font_color", dnc);
             _timerLabel.Text = $"{(int)(_world.ElapsedTime / 60f):00}:{(int)(_world.ElapsedTime % 60f):00}";
+            if (_idleBtn != null)
+            {
+                int idleCnt = _world.GetIdleWorkers(LocalFaction).Count;
+                _idleBtn.Visible = idleCnt > 0;
+                if (idleCnt > 0) _idleBtn.Text = $"IDLE:{idleCnt}";
+            }
             if (_missionPill != null)
             {
                 bool inCamp = _world.ActiveMissionId > 0;
@@ -1695,6 +1719,10 @@ namespace ForsakenLords.UI
             _alertBtn.CustomMinimumSize = new Vector2(44, 44);
             _alertBtn.TooltipText = "Jump to latest Alert";
             _alertBtn.Pressed += () => OnSnapAlert?.Invoke(); topRow.AddChild(_alertBtn);
+            _idleBtn = MakeButton("IDLE:0", new Color(0.94f, 0.72f, 0.24f), 44, 11); _idleBtn.Visible = false;
+            _idleBtn.CustomMinimumSize = new Vector2(56, 44);
+            _idleBtn.TooltipText = "Cycle idle Peasants/Drones";
+            _idleBtn.Pressed += () => OnCycleIdleWorker?.Invoke(); topRow.AddChild(_idleBtn);
             var menuBtn = MakeButton("MENU", new Color(0.72f, 0.52f, 0.50f), 44, 11);
             menuBtn.CustomMinimumSize = new Vector2(48, 44);
             menuBtn.Pressed += () => OnTogglePauseMenu?.Invoke(); topRow.AddChild(menuBtn);
@@ -1712,6 +1740,7 @@ namespace ForsakenLords.UI
 
             _minimap = new MinimapControl { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             _minimap.OnJumpWorld += pos => OnMinimapJump?.Invoke(pos);
+            _minimap.OnOrderWorld += pos => OnMinimapOrder?.Invoke(pos);
             minimapFrame.AddChild(_minimap);
 
             _bannerPanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };

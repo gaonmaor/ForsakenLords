@@ -3303,6 +3303,13 @@ namespace ForsakenLords.Rendering
                 Vector2 tl = new(b.TileOrigin.X * WorldMap.TileSize + 3, b.TileOrigin.Y * WorldMap.TileSize + 3);
                 Rect2 rect = new(tl, new Vector2(w - 6, h - 6));
 
+                if (b.Spec.IsOrganic && b.IsConstructed && b.Type is BuildingType.SpawningPool or BuildingType.Overhive)
+                {
+                    // Ambient toxic lime bubbles rising from living Spawning Pools & Overhives
+                    float bp = MathF.Sin(_animTime * 3.1f + b.Id);
+                    Vector2 slimePt = c + new Vector2(MathF.Cos(_animTime * 1.4f + b.Id) * 18f, -4f - MathF.Abs(bp) * 16f);
+                    ci.DrawCircle(slimePt, 2.8f + MathF.Abs(bp) * 1.4f, new Color(0.46f, 1f, 0.28f, 0.72f * (1f - MathF.Abs(bp) * 0.4f)));
+                }
                 if (b.Spec.IsOrganic && b.IsConstructed && b.HpRatio < 0.88f)
                 {
                     // Ambient bleeding ichor shimmer when wounded

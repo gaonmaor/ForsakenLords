@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.21.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.22.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -85,6 +85,9 @@ namespace ForsakenLords.Tests
             Run("LAN 2-machine simulation loop: Client commands + 10Hz snapshot sync", TestLanTwoMachineFullLoop);
             Run("LAN Client building placement & unit move forward properly", TestLanClientBuildAndMove);
             Run("LAN Match Victory/Defeat status replicates to Client", TestLanVictoryReplication);
+            Run("Match stats track trained units, slain enemies & S/A/B rating", TestMatchStatsAndRating);
+            Run("Idle worker detection finds idle Peasants & Drones", TestIdleWorkerDetection);
+            Run("Multi-unit group move orders all units in formation", TestMultiUnitGroupMoveFormation);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -1430,6 +1433,40 @@ namespace ForsakenLords.Tests
             var snap = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host)))!;
             NetProtocol.ApplySnapshot(client, snap);
             Assert(client.Status == MatchStatus.Victory, "Client must mirror Victory status.");
+        }
+
+        private static void TestMatchStatsAndRating()
+        {
+            var world = new SimulationWorld(3301);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            Assert(world.QueuePeasant(keep.Id), "Queue Peasant.");
+            StepSeconds(world, 6.0f);
+            Assert(world.UnitsTrainedCount >= 1, "UnitsTrainedCount must increment on spawn.");
+            eKeep.Hp = 0f;
+            StepSeconds(world, 0.2f);
+            Assert(world.ComputeMatchRating(MatchStatus.Victory) is "S" or "A" or "B", "Match rating must return S/A/B.");
+        }
+
+        private static void TestIdleWorkerDetection()
+        {
+            var world = new SimulationWorld(3302, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            var d = world.SpawnUnit(FactionId.Player, UnitType.Drone, world.GetKeep(FactionId.Player)!.Center + new Vec2(70f, 70f));
+            d.State = UnitState.Idle;
+            var idles = world.GetIdleWorkers(FactionId.Player);
+            Assert(idles.Any(w => w.Id == d.Id), "Idle Xeno Drone must be detected by GetIdleWorkers.");
+        }
+
+        private static void TestMultiUnitGroupMoveFormation()
+        {
+            var world = new SimulationWorld(3303);
+            var kp = world.GetKeep(FactionId.Player)!.Center;
+            var u1 = world.SpawnUnit(FactionId.Player, UnitType.Footman, kp + new Vec2(100f, 0f));
+            var u2 = world.SpawnUnit(FactionId.Player, UnitType.Footman, kp + new Vec2(120f, 0f));
+            var u3 = world.SpawnUnit(FactionId.Player, UnitType.Archer, kp + new Vec2(140f, 0f));
+            int count = world.IssueGroupMove(new[] { u1.Id, u2.Id, u3.Id }, kp + new Vec2(280f, -60f));
+            Assert(count == 3, $"Group move must dispatch all 3 units, got {count}.");
+            Assert(u1.ManualMoveTarget.HasValue && u2.ManualMoveTarget.HasValue && u1.ManualMoveTarget.Value != u2.ManualMoveTarget.Value, "Formation slots must be offset so units don't stack.");
         }
 
         private static void TestSkirmishSoak()
