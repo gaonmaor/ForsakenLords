@@ -170,7 +170,7 @@ namespace ForsakenLords.Core
         Combat = 7, Retreating = 8, Dead = 9
     }
 
-    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4, SiegeBolt = 5, DragonFire = 6 }
+    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4, SiegeBolt = 5, DragonFire = 6, SunfireOrb = 7 }
     public enum MatchStatus { Playing = 0, Victory = 1, Defeat = 2 }
     public enum WeatherKind { Clear = 0, Misty = 1, Rain = 2, Storm = 3 }
 
@@ -550,6 +550,58 @@ namespace ForsakenLords.Core
             _ => "ULT"
         };
 
+        public static bool HasSpecialSkill1(UnitEntity u) =>
+            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Templar);
+
+        public static bool HasSpecialSkill2(UnitEntity u) =>
+            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte);
+
+        public static string GetSpecialSkill1Name(UnitEntity u)
+        {
+            if (u.IsCommander) return "WARHORN";
+            return u.Type switch
+            {
+                UnitType.Champion => "SLAM",
+                UnitType.Acolyte => "SUNFIRE",
+                UnitType.Templar => "SMITE",
+                _ => "SKILL"
+            };
+        }
+
+        public static string GetSpecialSkill2Name(UnitEntity u)
+        {
+            if (u.IsCommander) return "BANNER";
+            return u.Type switch
+            {
+                UnitType.Champion => "STORM",
+                UnitType.Acolyte => "WARD",
+                _ => "SKILL"
+            };
+        }
+
+        public static string GetSpecialSkill1Tooltip(UnitEntity u)
+        {
+            if (u.IsCommander) return "Warhorn (18s CD): Buffs & shields nearby army + all attached companies (+35 Shield, +35% Dmg/Armor, 9s).";
+            return u.Type switch
+            {
+                UnitType.Champion => "Archon Slam (11s CD): 120px seismic AoE shockwave + 2.5s slow.",
+                UnitType.Acolyte => "Sunfire (9.5s CD): Blazing solar orb that splashes enemies & scorches ground.",
+                UnitType.Templar => "Holy Smite (11s CD): Radiant AoE burst + heals nearby allies.",
+                _ => ""
+            };
+        }
+
+        public static string GetSpecialSkill2Tooltip(UnitEntity u)
+        {
+            if (u.IsCommander) return "War Banner (28s CD): Heals & buffs allies (240px) and summons 2 spectral Oathguards (24s).";
+            return u.Type switch
+            {
+                UnitType.Champion => "Astral Storm (18s CD): Fires 5 homing FrostBolts, heals self +65 HP & grants 55 Shield.",
+                UnitType.Acolyte => "Aegis Ward (14s CD): Shields up to 4 allies (+48 Shield, 8.5s) & heals +18 HP.",
+                _ => ""
+            };
+        }
+
         public static string GetRelicName(RelicKind kind) => kind switch
         {
             RelicKind.VampiricFang => "Vampiric Fang",
@@ -714,7 +766,9 @@ namespace ForsakenLords.Core
                 parts.Add($"Hero: {skDesc} — Auto or tap Skill");
             }
             if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer)
-                parts.Add("Cleave + FrostBolt + 1.85× Siege + 5 HP/s Regen");
+                parts.Add("Archon Slam + Astral Storm + Cleave + FrostBolt + 1.85× Siege");
+            else if (u.IsCommander)
+                parts.Add("Commander: Warhorn (Army Buff+Shield) & War Banner (Heal + 2 Oathguards)");
             else if (u.LtArchetype == LieutenantArchetype.StormriderCaptain)
                 parts.Add("Mounted Officer • Aura: +16% Move Speed & +15% Attack Dmg");
             else if (u.LtArchetype == LieutenantArchetype.VanguardCaptain)
@@ -734,9 +788,9 @@ namespace ForsakenLords.Core
             else if (u.Type == UnitType.PaladinRider)
                 parts.Add($"Cavalry: Mounted Holy Mend (+{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F1}s) & +4 HP/s regen");
             else if (u.Type == UnitType.Templar)
-                parts.Add($"Magic: Holy Mend (Auto-heals ally +{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F0}s) • +{u.Spec.SelfRegen:F1} HP/s");
+                parts.Add($"Magic: Holy Smite (AoE + Heal) & Holy Mend (+{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F0}s)");
             else if (u.Type == UnitType.Acolyte)
-                parts.Add($"Magic: Auto-Heals wounded allies (+{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F0}s)");
+                parts.Add($"Magic: Sunfire Orb, Aegis Ward (Shield) & Auto-Heal (+{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F0}s)");
             else if (u.Type == UnitType.Spellbow)
                 parts.Add("Magic: Frost Arrows (Auto-slows enemies 2.8s)");
             else if (u.Type == UnitType.Warden)
@@ -780,15 +834,17 @@ namespace ForsakenLords.Core
         public static string GetUnitMagicShortTag(UnitEntity u)
         {
             if (u.IsHero) return $"{GetHeroSkillName(u.HeroLineage)}/{GetHeroUltName(u.HeroLineage)}";
+            if (u.IsCommander) return "Warhorn/Banner";
             if (u.Type == UnitType.Dragon) return "Fire Breath";
             if (u.Type == UnitType.Ballista) return "Siege 2.75×";
-            if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer) return "Siege+Frost";
+            if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer) return "Slam/Storm";
             if (u.LtArchetype == LieutenantArchetype.StormriderCaptain) return "Charge Aura";
             if (u.LtArchetype == LieutenantArchetype.VanguardCaptain) return "Haste Aura";
             if (u.LtArchetype == LieutenantArchetype.RunebladeMarshal) return "Heal+Wave";
             if (u.LtArchetype == LieutenantArchetype.AstralRanger) return "Twin Frost";
-            if (u.Type == UnitType.Templar || u.Type == UnitType.PaladinRider) return "Holy Mend";
-            if (u.Type == UnitType.Acolyte) return $"Heal +{(int)u.Spec.HealAmount}";
+            if (u.Type == UnitType.Templar) return "Smite+Mend";
+            if (u.Type == UnitType.PaladinRider) return "Holy Mend";
+            if (u.Type == UnitType.Acolyte) return "Sunfire/Ward";
             if (u.Type == UnitType.Spellbow) return "Frost Slow";
             return "";
         }

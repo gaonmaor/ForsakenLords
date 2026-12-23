@@ -41,8 +41,8 @@ DSP_CHAINS = {
     "workshop": "highpass=f=95,equalizer=f=240:t=q:w=1.3:g=2.5,equalizer=f=3000:t=q:w=1.6:g=2.0,aecho=0.8:0.72:18:0.14,acompressor=threshold=-18dB:ratio=3:attack=8:release=100",
     "field": "highpass=f=100,equalizer=f=2200:t=q:w=1.4:g=2.2,aecho=0.8:0.70:32:0.10,acompressor=threshold=-18dB:ratio=3:attack=6:release=100",
     "broadcast": "highpass=f=80,equalizer=f=160:t=q:w=1.0:g=2.2,equalizer=f=3200:t=q:w=1.5:g=2.0,aecho=0.8:0.75:26:0.12,acompressor=threshold=-20dB:ratio=3.5:attack=5:release=110",
-    # Deep ancient dragon: pitch down ~3.2 semitones (0.83x), snappy tempo, cavern echo + warm low-end
-    "dragon": "asetrate=24000*0.83,aresample=24000,atempo=1.22,highpass=f=45,equalizer=f=110:t=q:w=0.9:g=5.5,equalizer=f=1800:t=q:w=1.5:g=2.0,aecho=0.8:0.86:44|88:0.28|0.18,acompressor=threshold=-20dB:ratio=4:attack=6:release=160",
+    # Monstrous ancient dragon handled via multi-layer filter_complex in master_to_ogg()
+    "dragon": "DRAGON_COMPLEX",
     # Dark Dreadlord: pitch down ~2 semitones (0.89x) + dark ominous echo
     "dreadlord": "asetrate=24000*0.89,aresample=24000,atempo=1.12,highpass=f=55,equalizer=f=130:t=q:w=1.0:g=4.5,aecho=0.8:0.84:38|80:0.26|0.16,acompressor=threshold=-20dB:ratio=3.5:attack=8:release=140",
 }
@@ -365,22 +365,44 @@ def split_wav_by_silence(wav_bytes: bytes, count: int, texts: list = None):
 
 
 def master_to_ogg(ffmpeg_exe: str, wav_bytes: bytes, out_path: Path, dsp_name: str) -> None:
-    dsp = DSP_CHAINS.get(dsp_name, DSP_CHAINS["dry"])
     trim = "silenceremove=start_periods=1:start_silence=0.05:start_threshold=-42dB,areverse,silenceremove=start_periods=1:start_silence=0.12:start_threshold=-42dB,areverse"
-    af = f"{trim},{dsp},loudnorm=I=-16:TP=-1.5:LRA=11"
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
         tf.write(wav_bytes)
         tmp_wav = Path(tf.name)
     try:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        cmd = [
-            ffmpeg_exe, "-y", "-loglevel", "error",
-            "-i", str(tmp_wav),
-            "-af", af,
-            "-ar", "22050", "-ac", "1",
-            "-c:a", "libvorbis", "-b:a", "48k",
-            str(out_path),
-        ]
+        if dsp_name == "dragon":
+            fc = (
+                f"[0:a]{trim},asplit=2[a][b];"
+                "[a]asetrate=24000*0.64,aresample=24000,atempo=1.42,tremolo=f=32:d=0.45,asoftclip=type=tanh:threshold=0.75[main];"
+                "[b]asetrate=24000*0.48,aresample=24000,atempo=1.82,lowpass=f=520,tremolo=f=24:d=0.70,volume=0.62[sub];"
+                "[main][sub]amix=inputs=2:normalize=0,"
+                "highpass=f=38,equalizer=f=90:t=q:w=0.8:g=7.5,equalizer=f=260:t=q:w=1.2:g=3.5,"
+                "equalizer=f=1550:t=q:w=1.4:g=4.5,lowpass=f=4400,"
+                "aecho=0.8:0.88:52|108|170:0.32|0.22|0.14,"
+                "acompressor=threshold=-20dB:ratio=4.5:attack=5:release=160,"
+                "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
+            )
+            cmd = [
+                ffmpeg_exe, "-y", "-loglevel", "error",
+                "-i", str(tmp_wav),
+                "-filter_complex", fc,
+                "-map", "[out]",
+                "-ar", "22050", "-ac", "1",
+                "-c:a", "libvorbis", "-b:a", "48k",
+                str(out_path),
+            ]
+        else:
+            dsp = DSP_CHAINS.get(dsp_name, DSP_CHAINS["dry"])
+            af = f"{trim},{dsp},loudnorm=I=-16:TP=-1.5:LRA=11"
+            cmd = [
+                ffmpeg_exe, "-y", "-loglevel", "error",
+                "-i", str(tmp_wav),
+                "-af", af,
+                "-ar", "22050", "-ac", "1",
+                "-c:a", "libvorbis", "-b:a", "48k",
+                str(out_path),
+            ]
         res = subprocess.run(cmd, capture_output=True, text=True)
         if res.returncode != 0:
             raise RuntimeError(f"FFmpeg failed ({res.returncode}): {res.stderr.strip()}")

@@ -43,6 +43,11 @@ namespace ForsakenLords.Core
         public int HeroXpNext { get; set; } = 100;
         public float HeroSkillCooldown { get; set; }
         public float HeroUltCooldown { get; set; }
+        public float SpecialSkill1Cooldown { get; set; }
+        public float SpecialSkill2Cooldown { get; set; }
+        public float ShieldHp { get; set; }
+        public float ShieldTimer { get; set; }
+        public float LastChargeFxTimer { get; set; }
         public List<RelicKind> Relics { get; } = new();
 
         public UnitState State { get; set; } = UnitState.Idle;
@@ -90,6 +95,7 @@ namespace ForsakenLords.Core
         public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && !IsSummoned && !Spec.IsSiege && !Spec.IsFlying && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted);
         public bool CanAscendToHero => IsAlive && !IsHero && !IsSummoned && !IsWorker && !Spec.IsSiege && !Spec.IsFlying && Spec.Tier >= 2 && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted);
         public bool CanHeal => GameCatalog.GetUnit(Type).CanHeal;
+        public bool IsShielded => ShieldHp > 0.5f && ShieldTimer > 0f;
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;
         public UnitSpec Spec => GameCatalog.GetUnit(Type);
 

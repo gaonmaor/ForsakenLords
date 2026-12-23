@@ -42,7 +42,7 @@ internal static class Program
         RenderMusic(sf, Path.Combine(musicDir, "music_night_raw.wav"), ComposeNightTheme(), 82f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_battle_raw.wav"), ComposeBattleTheme(), 126f, 32);
 
-        Console.WriteLine("=== Rendering 32 Orchestral + Foley SFX (22.05kHz mono) ===");
+        Console.WriteLine("=== Rendering 42 Orchestral + Foley SFX (22.05kHz mono) ===");
         RenderAllSfx(sf, sfxDir);
 
         Console.WriteLine("AudioForge complete!");
@@ -142,6 +142,8 @@ internal static class Program
     private const int ChTaiko = 11;    // 116 Taiko Drum
     private const int ChPizz = 12;     // 45 Pizzicato Strings
     private const int ChBell = 13;     // 14 Tubular Bells / 8 Celesta
+    private const int ChCounter = 14;  // 71 Clarinet / 70 Bassoon / 56 Trumpet counterpoint
+    private const int ChTrem = 15;     // 44 Tremolo Strings shimmer
 
     private static void RenderMusic(SoundFont sf, string outWav, Score score, float bpm, int bars)
     {
@@ -224,6 +226,8 @@ internal static class Program
         s.Program(ChChoir, 52, pan: 64, vol: 80, reverb: 92, chorus: 30);
         s.Program(ChTimpani, 47, pan: 60, vol: 100, reverb: 74);
         s.Program(ChBell, 14, pan: 36, vol: 72, reverb: 95);
+        s.Program(ChCounter, 71, pan: 58, vol: 84, reverb: 78); // Clarinet inner counterpoint
+        s.Program(ChTrem, 44, pan: 64, vol: 66, reverb: 88, chorus: 28); // Tremolo shimmer
 
         // Chord progression: Dm | C | Bb | A7sus4->A | Dm | F | C | G/B | Dm | C | Bb | Am | ...
         int[][] chords =
@@ -241,9 +245,33 @@ internal static class Program
         {
             double t = b * 4.0;
             var ch = chords[b];
-            // Harp arpeggios throughout
+            // Harp arpeggios throughout + upper-octave counter-arpeggios in B/C
             int[] arp = { ch[0], ch[1], ch[2], ch[0] + 12, ch[2], ch[1], ch[0] + 12, ch[1] + 12 };
             s.Arp(ChHarp, arp, t, b >= 22 ? 4 : 8, 0.5, b < 4 ? 76 : (b >= 12 && b < 20 ? 86 : 74), 10);
+            if (b >= 8 && b < 20)
+                s.Arp(ChHarp, new[] { ch[2] + 12, ch[0] + 24, ch[1] + 24, ch[0] + 24 }, t + 0.25, 4, 1.0, 58, 8);
+
+            // Dynamic MIDI Expression swells across phrases
+            int swLo = b >= 12 && b < 20 ? 96 : 78;
+            int swHi = b >= 12 && b < 20 ? 124 : 104;
+            s.Expr(ChStrings, t, swLo);
+            s.Expr(ChStrings, t + 2.0, swHi);
+            s.Expr(ChChoir, t, b >= 12 && b < 20 ? 92 : 70);
+            s.Expr(ChChoir, t + 2.0, b >= 12 && b < 20 ? 122 : 84);
+
+            // Tremolo shimmer & Clarinet inner counterpoint harmony
+            if (b >= 6 && b < 22)
+                s.Chord(ChTrem, new[] { ch[0] + 24, ch[2] + 24 }, t, 3.85, b >= 12 && b < 20 ? 58 : 40, 0.03);
+            if (b >= 4 && b < 12)
+            {
+                s.Note(ChCounter, ch[2] + 12, t + 0.5, 1.4, 62);
+                s.Note(ChCounter, ch[1] + 12, t + 2.25, 1.5, 58);
+            }
+            if (b >= 12 && b < 20)
+            {
+                s.Note(ChCounter, ch[0] + 12, t, 1.8, 72);
+                s.Note(ChCounter, ch[1] + 12, t + 2.0, 1.7, 74);
+            }
 
             // Deep bass & cello from bar 4
             if (b >= 2 && b < 23)
@@ -263,11 +291,20 @@ internal static class Program
             if (b >= 12 && b < 20)
                 s.Chord(ChChoir, new[] { ch[0] + 12, ch[2] + 12, ch[0] + 24 }, t, 3.85, 72, 0.05);
 
-            // Timpani & distant bell accents
+            // Timpani crescendo roll into bar 12 + distant bell harmonic overtones
+            if (b == 11)
+            {
+                for (int k = 0; k < 8; k++)
+                    s.Note(ChTimpani, 33, t + 2.0 + k * 0.25, 0.22, 54 + k * 7);
+            }
             if (b == 4 || b == 8 || b == 12 || b == 16 || b == 20)
                 s.Note(ChTimpani, bass[b], t, 2.0, b >= 12 && b < 20 ? 96 : 72);
             if (b == 0 || b == 12 || b == 20)
+            {
                 s.Note(ChBell, 62, t, 3.5, 68);
+                s.Note(ChBell, 69, t + 0.06, 3.4, 48);
+                s.Note(ChBell, 74, t + 0.12, 3.2, 38);
+            }
         }
 
         // Section A: Noble Oboe melody (bars 4-11)
@@ -325,6 +362,8 @@ internal static class Program
         s.Program(ChStrings, 48, pan: 64, vol: 76, reverb: 74, chorus: 20);
         s.Program(ChCello, 42, pan: 84, vol: 86, reverb: 66);
         s.Program(ChBass, 43, pan: 68, vol: 82, reverb: 58);
+        s.Program(ChCounter, 68, pan: 34, vol: 84, reverb: 72); // Oboe call-and-response counter-melody
+        s.Program(ChBell, 14, pan: 82, vol: 54, reverb: 84);
 
         int[][] chords =
         {
@@ -360,7 +399,16 @@ internal static class Program
             s.Note(ChHarp, ch[0] + 12, t + 3.0, 0.9, 68);
 
             if (b >= 4 && b < 28)
+            {
                 s.Arp(ChPluck, new[] { ch[0], ch[1], ch[2], ch[1] }, t, 8, 0.5, 60, 10);
+                // Ornate harpsichord grace flourishes every 4th bar
+                if (b % 4 == 3)
+                {
+                    s.Note(ChPluck, ch[2] + 12, t + 3.0, 0.22, 74);
+                    s.Note(ChPluck, ch[1] + 12, t + 3.25, 0.22, 70);
+                    s.Note(ChPluck, ch[0] + 12, t + 3.5, 0.42, 76);
+                }
+            }
 
             // Pizzicato walking bass
             s.Note(ChPizz, bass[b], t, 0.8, 86);
@@ -368,22 +416,41 @@ internal static class Program
             s.Note(ChPizz, bass[b] + 12, t + 2.0, 0.8, 80);
             s.Note(ChPizz, bass[b] + 7, t + 3.0, 0.6, 68);
 
-            // Warm strings & horn pads in B/C
+            // Warm strings, lyrical cello counter-line & horn pads in B/C
+            if (b >= 8 && b < 24)
+            {
+                s.Note(ChCello, bass[b] + 12, t, 1.4, 72);
+                s.Note(ChCello, ch[1], t + 1.5, 1.0, 68);
+                s.Note(ChCello, ch[2], t + 2.5, 1.4, 74);
+            }
             if (b >= 8)
+            {
                 s.Chord(ChStrings, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.85, b >= 16 && b < 24 ? 64 : 74, 0.04);
+                s.Expr(ChStrings, t, 86);
+                s.Expr(ChStrings, t + 2.0, 114);
+            }
+            // Oboe call-and-response echoing flute phrases
+            if ((b >= 4 && b < 12 && b % 2 == 1) || (b >= 20 && b < 28 && b % 2 == 1))
+            {
+                s.Note(ChCounter, ch[2] + 12, t + 1.5, 0.45, 70);
+                s.Note(ChCounter, ch[1] + 12, t + 2.0, 0.90, 76);
+                s.Note(ChCounter, ch[0] + 12, t + 3.0, 0.85, 72);
+            }
             if (b >= 24)
             {
                 s.Note(ChBass, bass[b], t, 3.7, 78);
                 s.Note(ChHorn, ch[2] + 12, t, 3.6, 72);
             }
 
-            // Light medieval marching snare & tambourine
+            // Medieval marching snare, tambourine & cadence fills
             if (b >= 8 && b < 30)
             {
                 s.Drum(54, t + 1.0, 52); // tambourine
                 s.Drum(54, t + 3.0, 50);
                 if (b % 2 == 1) { s.Drum(38, t + 2.0, 48); s.Drum(38, t + 2.5, 42); }
+                if (b % 4 == 3) { s.Drum(38, t + 3.0, 52); s.Drum(38, t + 3.33, 56); s.Drum(38, t + 3.66, 62); }
             }
+            if (b == 15 || b == 27) s.Note(ChBell, 69, t + 3.0, 2.5, 58);
         }
 
         // Playful Warcraft II Flute melody
@@ -427,6 +494,8 @@ internal static class Program
         s.Program(ChStrings, 48, pan: 64, vol: 70, reverb: 94, chorus: 28);
         s.Program(ChChoir, 53, pan: 64, vol: 78, reverb: 98, chorus: 36); // Voice Oohs
         s.Program(ChHorn, 60, pan: 46, vol: 88, reverb: 92);
+        s.Program(ChTrem, 44, pan: 58, vol: 62, reverb: 96, chorus: 32); // Ethereal tremolo strings
+        s.Program(ChCounter, 73, pan: 72, vol: 66, reverb: 94); // Soft nocturnal flute echo
 
         int[][] chords =
         {
@@ -458,12 +527,23 @@ internal static class Program
                 s.Note(ChBell, ch[1] + 24, t + 3.0, 1.8, 52);
             }
 
-            // Whispered choir oohs & mist strings
+            // Whispered choir oohs, tremolo mist shimmer & breathing swells
             if (b >= 4)
             {
                 s.Chord(ChStrings, new[] { ch[0] + 12, ch[2] + 12 }, t, 3.9, 58, 0.06);
-                s.Chord(ChChoir, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.8, b >= 12 && b < 20 ? 72 : 56, 0.05);
+                s.Chord(ChTrem, new[] { ch[0] + 24, ch[1] + 24 }, t, 3.8, b >= 12 && b < 20 ? 52 : 34, 0.05);
+                s.Chord(ChChoir, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[0] + 24 }, t, 3.8, b >= 12 && b < 20 ? 74 : 56, 0.05);
+                s.Expr(ChChoir, t, 68);
+                s.Expr(ChChoir, t + 2.0, b >= 12 && b < 20 ? 116 : 92);
             }
+            // Expressive nocturnal cello counter-line & woodwind echo
+            if (b >= 8 && b < 20 && b % 2 == 0)
+            {
+                s.Note(ChCello, ch[2] + 12, t + 0.5, 1.8, 72);
+                s.Note(ChCello, ch[1] + 12, t + 2.5, 1.4, 66);
+            }
+            if (b >= 5 && b < 21 && b % 4 == 1)
+                s.Note(ChCounter, ch[2] + 24, t + 2.0, 1.7, 52);
         }
 
         // Mournful solitary French Horn calls
@@ -495,6 +575,8 @@ internal static class Program
         s.Program(ChChoir, 52, pan: 64, vol: 96, reverb: 84, chorus: 28);
         s.Program(ChTimpani, 47, pan: 56, vol: 116, reverb: 68);
         s.Program(ChTaiko, 116, pan: 70, vol: 118, reverb: 60);
+        s.Program(ChCounter, 56, pan: 36, vol: 100, reverb: 72); // Bright heroic Trumpet harmony
+        s.Program(ChTrem, 44, pan: 64, vol: 78, reverb: 64);     // Rapid 16th string ostinato drive
 
         int[] roots =
         {
@@ -519,18 +601,31 @@ internal static class Program
             s.Drum(38, t + 1.0, 96);
             s.Drum(38, t + 3.0, 100);
             if (b % 4 == 3) { s.Drum(38, t + 3.25, 86); s.Drum(38, t + 3.5, 98); s.Drum(38, t + 3.75, 110); }
+            if (b == 7 || b == 15 || b == 23 || b == 31)
+            {
+                // Dramatic Timpani/Taiko triplet war-fill before major sections
+                for (int k = 0; k < 6; k++)
+                    s.Note(ChTaiko, r + 12, t + 2.0 + k * 0.333, 0.20, 90 + k * 6);
+            }
             if (b == 0 || b == 8 || b == 16 || b == 24) s.Drum(49, t, 102); // Crash cymbal
 
             // Timpani strikes
             if (b % 2 == 0) s.Note(ChTimpani, r, t, 0.9, 106);
             if (b % 4 == 3) { s.Note(ChTimpani, r, t + 2.0, 0.4, 96); s.Note(ChTimpani, r + 7, t + 3.0, 0.5, 108); }
 
-            // Driving staccato low-string spiccato gallop (da-da-da DUM)
+            // Driving staccato low-string spiccato gallop (da-da-da DUM) + rapid 16th string ostinato
             for (int k = 0; k < 4; k++)
             {
                 s.Note(ChCello, r + 12, t + k, 0.38, k == 0 ? 104 : 88);
                 s.Note(ChCello, r + 12, t + k + 0.5, 0.26, 78);
                 s.Note(ChBass, r, t + k, 0.42, k == 0 ? 100 : 80);
+                if (b >= 8)
+                {
+                    s.Note(ChTrem, r + 24, t + k, 0.20, 74);
+                    s.Note(ChTrem, r + 24, t + k + 0.25, 0.20, 62);
+                    s.Note(ChTrem, r + 24, t + k + 0.50, 0.20, 68);
+                    s.Note(ChTrem, r + 24, t + k + 0.75, 0.20, 62);
+                }
             }
 
             // Punchy Brass fifth stabs
@@ -575,13 +670,19 @@ internal static class Program
             {
                 s.Note(ChHorn, f.n, nb, f.d, f.v);
                 s.Note(ChBrass, f.n + 12, nb, f.d, Math.Max(75, f.v - 18));
+                // Trumpet harmony 3rds/5ths doubling the Horn fanfare in the climax!
+                s.Note(ChCounter, f.n + 4, nb, f.d, Math.Max(70, f.v - 22));
+                s.Note(ChCounter, f.n + 7, nb, f.d, Math.Max(68, f.v - 28));
             }
         }
         // Final driving cadence bars 28-31 (beats 112-127)
         s.Note(ChHorn, 74, 112, 1.5, 122); s.Note(ChHorn, 72, 113.5, 0.5, 108); s.Note(ChHorn, 69, 114, 2.0, 120);
+        s.Note(ChCounter, 78, 112, 1.5, 104); s.Note(ChCounter, 76, 113.5, 0.5, 96); s.Note(ChCounter, 74, 114, 2.0, 108);
         s.Note(ChHorn, 70, 116, 2.0, 118); s.Note(ChHorn, 67, 118, 2.0, 114);
+        s.Note(ChCounter, 74, 116, 2.0, 104); s.Note(ChCounter, 72, 118, 2.0, 100);
         s.Note(ChHorn, 69, 120, 2.0, 120); s.Note(ChHorn, 65, 122, 2.0, 114);
         s.Note(ChHorn, 64, 124, 3.6, 118);
+        s.Note(ChCounter, 76, 124, 3.6, 108);
         return s;
     }
 
@@ -592,38 +693,88 @@ internal static class Program
     {
         var rng = new Random(1337);
 
-        // Combat
+        // Combat (punchier layered metallic transients & body)
         SaveSfx(sfxDir, "sfx_sword_hit_1.wav", Mix(
-            MetallicClang(0.22f, 880f, 1.0f, rng),
-            BandNoise(0.11f, 0.65f, 1800f, 2.0f, rng, decay: 24f)));
+            Mix(MetallicClang(0.24f, 880f, 1.05f, rng), LowBoom(0.14f, 145f, 55f, 0.36f)),
+            BandNoise(0.12f, 0.72f, 1900f, 1.9f, rng, decay: 22f)));
         SaveSfx(sfxDir, "sfx_sword_hit_2.wav", Mix(
-            MetallicClang(0.24f, 1090f, 0.95f, rng),
-            BandNoise(0.13f, 0.60f, 1400f, 1.6f, rng, decay: 20f)));
+            Mix(MetallicClang(0.26f, 1120f, 1.02f, rng), LowBoom(0.15f, 130f, 48f, 0.34f)),
+            BandNoise(0.14f, 0.68f, 1500f, 1.6f, rng, decay: 19f)));
         SaveSfx(sfxDir, "sfx_bow_shoot.wav", Mix(
-            PluckString(0.22f, 220f, 0.8f, 0.992f, rng),
-            BandNoise(0.14f, 0.55f, 2600f, 1.2f, rng, decay: 18f)));
+            Mix(PluckString(0.24f, 210f, 0.88f, 0.992f, rng), WoodThwack(0.09f, 280f, rng)),
+            BandNoise(0.16f, 0.62f, 2900f, 1.1f, rng, decay: 16f)));
         SaveSfx(sfxDir, "sfx_arrow_hit.wav", Mix(
             WoodThwack(0.14f, 195f, rng),
             BandNoise(0.08f, 0.45f, 1200f, 2.5f, rng, decay: 30f)));
         SaveSfx(sfxDir, "sfx_arcane_cast.wav", Mix(
-            RenderOneShot(sf, 0.55f, s => { s.ProcessMidiMessage(0, 0xC0, 88, 0); s.NoteOn(0, 74, 100); s.NoteOn(0, 81, 92); }),
-            ChirpSweep(0.32f, 420f, 1480f, 0.40f)));
+            RenderOneShot(sf, 0.62f, s => { s.ProcessMidiMessage(0, 0xC0, 88, 0); s.ProcessMidiMessage(0, 0xB0, 91, 90); s.NoteOn(0, 74, 108); s.NoteOn(0, 81, 100); s.NoteOn(0, 86, 84); }),
+            ChirpSweep(0.36f, 420f, 1620f, 0.48f)));
         SaveSfx(sfxDir, "sfx_frost_cast.wav", Mix(
-            RenderOneShot(sf, 0.60f, s => { s.ProcessMidiMessage(0, 0xC0, 98, 0); s.NoteOn(0, 86, 105); s.NoteOn(0, 91, 95); }),
-            BandNoise(0.28f, 0.35f, 4200f, 2.2f, rng, decay: 10f)));
+            RenderOneShot(sf, 0.65f, s => { s.ProcessMidiMessage(0, 0xC0, 98, 0); s.ProcessMidiMessage(0, 0xB0, 91, 92); s.NoteOn(0, 86, 110); s.NoteOn(0, 91, 100); s.NoteOn(0, 93, 88); }),
+            BandNoise(0.32f, 0.44f, 4400f, 2.0f, rng, decay: 9f)));
         SaveSfx(sfxDir, "sfx_tower_fire.wav", Mix(
             WoodThwack(0.20f, 145f, rng),
             PluckString(0.24f, 185f, 0.75f, 0.990f, rng)));
-        SaveSfx(sfxDir, "sfx_heal.wav", RenderOneShot(sf, 0.85f, s =>
+        SaveSfx(sfxDir, "sfx_heal.wav", RenderOneShot(sf, 0.95f, s =>
         {
-            s.ProcessMidiMessage(0, 0xC0, 46, 0); s.ProcessMidiMessage(0, 0xB0, 91, 92);
-            s.ProcessMidiMessage(1, 0xC0, 53, 0); s.ProcessMidiMessage(1, 0xB0, 91, 96);
-            s.NoteOn(0, 69, 92); s.NoteOn(0, 73, 92); s.NoteOn(0, 76, 95); s.NoteOn(0, 81, 100);
-            s.NoteOn(1, 76, 76);
+            s.ProcessMidiMessage(0, 0xC0, 46, 0); s.ProcessMidiMessage(0, 0xB0, 91, 98);
+            s.ProcessMidiMessage(1, 0xC0, 53, 0); s.ProcessMidiMessage(1, 0xB0, 91, 100);
+            s.ProcessMidiMessage(2, 0xC0, 8, 0); s.NoteOn(2, 81, 86);
+            s.NoteOn(0, 69, 96); s.NoteOn(0, 73, 96); s.NoteOn(0, 76, 100); s.NoteOn(0, 81, 106);
+            s.NoteOn(1, 76, 82);
         }));
         SaveSfx(sfxDir, "sfx_unit_die.wav", Mix(
             LowBoom(0.45f, 125f, 42f, 0.75f),
             BandNoise(0.28f, 0.55f, 650f, 1.4f, rng, decay: 11f)));
+
+        // 10 New Specialized Unit, Siege, Dragon, Cavalry, Mage & Commander SFX (42 total)
+        SaveSfx(sfxDir, "sfx_dragon_roar.wav", Mix(
+            Mix(LowBoom(1.40f, 118f, 38f, 0.95f), ChirpSweep(0.95f, 210f, 82f, 0.55f)),
+            Mix(BandNoise(1.25f, 0.78f, 520f, 1.1f, rng, decay: 2.2f),
+                BandNoise(0.95f, 0.42f, 1480f, 1.8f, rng, decay: 3.1f))));
+        SaveSfx(sfxDir, "sfx_dragon_fire.wav", Mix(
+            Mix(LowBoom(1.05f, 92f, 34f, 0.78f), BandNoise(1.10f, 0.92f, 680f, 0.75f, rng, decay: 2.4f)),
+            Mix(BandNoise(0.95f, 0.58f, 1950f, 1.0f, rng, decay: 2.8f),
+                BandNoise(0.85f, 0.34f, 4200f, 2.2f, rng, decay: 3.6f))));
+        SaveSfx(sfxDir, "sfx_dragon_wing.wav", Mix(
+            LowBoom(0.42f, 84f, 32f, 0.85f),
+            BandNoise(0.36f, 0.52f, 340f, 0.9f, rng, decay: 6.5f)));
+        SaveSfx(sfxDir, "sfx_ballista_fire.wav", Mix(
+            Mix(WoodThwack(0.26f, 112f, rng), PluckString(0.34f, 118f, 0.95f, 0.991f, rng)),
+            BandNoise(0.24f, 0.65f, 2400f, 1.3f, rng, decay: 11f)));
+        SaveSfx(sfxDir, "sfx_ballista_impact.wav", Mix(
+            Mix(LowBoom(0.68f, 125f, 30f, 0.96f), WoodThwack(0.32f, 140f, rng)),
+            BandNoise(0.55f, 0.82f, 780f, 1.0f, rng, decay: 5.5f)));
+        SaveSfx(sfxDir, "sfx_cavalry_charge.wav", Mix(
+            RenderOneShot(sf, 0.95f, s =>
+            {
+                s.ProcessMidiMessage(0, 0xC0, 56, 0); s.ProcessMidiMessage(0, 0xB0, 91, 88);
+                s.NoteOn(0, 62, 108); s.NoteOn(0, 69, 112); s.NoteOn(0, 74, 114);
+            }),
+            Mix(WoodThwack(0.14f, 175f, rng),
+                ShiftSamples(WoodThwack(0.14f, 155f, rng), (int)(SfxRate * 0.14f)))));
+        SaveSfx(sfxDir, "sfx_mage_fireball.wav", Mix(
+            Mix(LowBoom(0.58f, 165f, 44f, 0.72f), ChirpSweep(0.35f, 310f, 1180f, 0.50f)),
+            BandNoise(0.52f, 0.78f, 1650f, 1.0f, rng, decay: 4.8f)));
+        SaveSfx(sfxDir, "sfx_mage_shield.wav", RenderOneShot(sf, 1.05f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 98, 0); s.ProcessMidiMessage(0, 0xB0, 91, 100);
+            s.ProcessMidiMessage(1, 0xC0, 8, 0); s.ProcessMidiMessage(1, 0xB0, 91, 98);
+            s.NoteOn(0, 74, 96); s.NoteOn(0, 81, 100); s.NoteOn(0, 86, 104);
+            s.NoteOn(1, 78, 92); s.NoteOn(1, 86, 98);
+        }));
+        SaveSfx(sfxDir, "sfx_commander_horn.wav", Mix(
+            LowBoom(0.95f, 108f, 38f, 0.85f),
+            RenderOneShot(sf, 1.45f, s =>
+            {
+                s.ProcessMidiMessage(0, 0xC0, 60, 0); s.ProcessMidiMessage(0, 0xB0, 91, 96);
+                s.ProcessMidiMessage(1, 0xC0, 47, 0); s.NoteOn(1, 38, 112);
+                s.NoteOn(0, 50, 116); s.NoteOn(0, 57, 114); s.NoteOn(0, 62, 120); s.NoteOn(0, 69, 118);
+                s.NoteOn(9, 38, 104);
+            })));
+        SaveSfx(sfxDir, "sfx_champion_slam.wav", Mix(
+            Mix(LowBoom(0.82f, 145f, 26f, 0.98f), MetallicClang(0.48f, 640f, 0.85f, rng)),
+            BandNoise(0.55f, 0.72f, 1200f, 1.2f, rng, decay: 5.0f)));
 
         // Economy & Buildings
         SaveSfx(sfxDir, "sfx_chop_wood.wav", Mix(
@@ -651,8 +802,8 @@ internal static class Program
             s.NoteOn(1, 74, 95); s.NoteOn(1, 78, 95); s.NoteOn(1, 81, 102);
         }));
         SaveSfx(sfxDir, "sfx_building_destroy.wav", Mix(
-            LowBoom(0.95f, 110f, 28f, 0.95f),
-            BandNoise(0.85f, 0.80f, 420f, 0.8f, rng, decay: 4.0f)));
+            Mix(LowBoom(1.05f, 118f, 26f, 1.0f), WoodThwack(0.40f, 120f, rng)),
+            BandNoise(0.92f, 0.88f, 440f, 0.8f, rng, decay: 3.6f)));
 
         // UI, Orders, Officers, Heroes & Match
         SaveSfx(sfxDir, "sfx_select_unit.wav", RenderOneShot(sf, 0.25f, s =>
@@ -777,6 +928,13 @@ internal static class Program
         for (int i = 0; i < n; i++)
             outBuf[i] = (i < a.Length ? a[i] : 0f) + (i < b.Length ? b[i] : 0f);
         return outBuf;
+    }
+
+    private static float[] ShiftSamples(float[] src, int delaySamples)
+    {
+        float[] dst = new float[src.Length + delaySamples];
+        Array.Copy(src, 0, dst, delaySamples, src.Length);
+        return dst;
     }
 
     private static float[] LowBoom(float sec, float f0, float f1, float amp)

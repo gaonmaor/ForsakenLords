@@ -151,6 +151,8 @@ namespace ForsakenLords.UI
         public event Action<int>? OnSnapHero;
         public event Action<int>? OnCastHeroSkill;
         public event Action<int>? OnCastHeroUlt;
+        public event Action<int>? OnCastUnitSpecial1;
+        public event Action<int>? OnCastUnitSpecial2;
         public event Action? OnSnapAlert;
         public event Action? OnToggleZones;
         public event Action<BuildingType?>? OnSelectPlaceBuilding;
@@ -754,7 +756,7 @@ namespace ForsakenLords.UI
                 else
                 {
                     var lt = _world.GetUnit(sq.LieutenantUnitId);
-                    key += $"_{sq.Order}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}";
+                    key += $"_{sq.Order}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -779,6 +781,15 @@ namespace ForsakenLords.UI
                     AddCmdTile("Move", SpriteVault.IconCmdMove, new Color(0.32f, 0.80f, 0.68f), () => OnBeginMoveSquad?.Invoke(sq.Id), "Move company to location");
                     if (lt?.IsCommander == true)
                     {
+                        bool s1Ready = lt.SpecialSkill1Cooldown <= 0.1f;
+                        bool s2Ready = lt.SpecialSkill2Cooldown <= 0.1f;
+                        int cid = lt.Id;
+                        AddCmdTile(s1Ready ? "Warhorn" : $"Horn {(int)MathF.Ceiling(lt.SpecialSkill1Cooldown)}s", SpriteVault.IconCmdCrown,
+                            s1Ready ? new Color(0.96f, 0.72f, 0.24f) : new Color(0.46f, 0.46f, 0.52f),
+                            () => OnCastUnitSpecial1?.Invoke(cid), GameCatalog.GetSpecialSkill1Tooltip(lt));
+                        AddCmdTile(s2Ready ? "Banner" : $"Ban {(int)MathF.Ceiling(lt.SpecialSkill2Cooldown)}s", SpriteVault.IconRelicCrown,
+                            s2Ready ? new Color(0.92f, 0.52f, 0.28f) : new Color(0.46f, 0.46f, 0.52f),
+                            () => OnCastUnitSpecial2?.Invoke(cid), GameCatalog.GetSpecialSkill2Tooltip(lt));
                         AddCmdTile("Defend", SpriteVault.IconCmdGuard, new Color(0.46f, 0.72f, 0.96f), () => OnCommanderDirective?.Invoke(CommanderDirective.DefendRealm), "All squads guard camp");
                         AddCmdTile("Creep", SpriteVault.IconCmdHunt, new Color(0.96f, 0.72f, 0.36f), () => OnCommanderDirective?.Invoke(CommanderDirective.CreepAndLevel), "Hunt neutral camps for relics & XP");
                         AddCmdTile("Expand", SpriteVault.IconDutyBuild, new Color(0.46f, 0.82f, 0.58f), () => OnCommanderDirective?.Invoke(CommanderDirective.ExpandAndFortify), "Hold expansion ore veins");
@@ -812,7 +823,7 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Disciplines}_{u.LtArchetype}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{u.IsShielded}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -849,6 +860,25 @@ namespace ForsakenLords.UI
                             AddCmdTile(GameCatalog.GetHeroSkillName(u.HeroLineage), SpriteVault.IconStatMagic, new Color(0.44f, 0.74f, 0.98f), () => OnCastHeroSkill?.Invoke(u.Id), GameCatalog.GetUnitMagicSummary(u));
                             if (u.HeroLevel >= 6)
                                 AddCmdTile(GameCatalog.GetHeroUltName(u.HeroLineage), SpriteVault.IconRelicCrown, new Color(0.98f, 0.68f, 0.28f), () => OnCastHeroUlt?.Invoke(u.Id), $"Ultimate — {GameCatalog.GetUnitMagicSummary(u)}");
+                        }
+                        else
+                        {
+                            if (GameCatalog.HasSpecialSkill1(u))
+                            {
+                                bool r1 = u.SpecialSkill1Cooldown <= 0.1f;
+                                string n1 = GameCatalog.GetSpecialSkill1Name(u);
+                                string lbl1 = r1 ? n1 : $"{(n1.Length > 4 ? n1.Substring(0, 4) : n1)} {(int)MathF.Ceiling(u.SpecialSkill1Cooldown)}s";
+                                Color c1 = u.IsCommander ? new Color(0.96f, 0.72f, 0.24f) : (u.Type == UnitType.Acolyte ? new Color(0.98f, 0.54f, 0.22f) : new Color(0.46f, 0.74f, 0.98f));
+                                AddCmdTile(lbl1, SpriteVault.IconStatMagic, r1 ? c1 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial1?.Invoke(u.Id), GameCatalog.GetSpecialSkill1Tooltip(u));
+                            }
+                            if (GameCatalog.HasSpecialSkill2(u))
+                            {
+                                bool r2 = u.SpecialSkill2Cooldown <= 0.1f;
+                                string n2 = GameCatalog.GetSpecialSkill2Name(u);
+                                string lbl2 = r2 ? n2 : $"{(n2.Length > 4 ? n2.Substring(0, 4) : n2)} {(int)MathF.Ceiling(u.SpecialSkill2Cooldown)}s";
+                                Color c2 = u.IsCommander ? new Color(0.92f, 0.52f, 0.28f) : new Color(0.42f, 0.86f, 0.96f);
+                                AddCmdTile(lbl2, u.IsCommander ? SpriteVault.IconRelicCrown : SpriteVault.IconStatArmor, r2 ? c2 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial2?.Invoke(u.Id), GameCatalog.GetSpecialSkill2Tooltip(u));
+                            }
                         }
                         if (!u.IsHero && !u.IsSummoned)
                         {

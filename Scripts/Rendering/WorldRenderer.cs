@@ -150,6 +150,9 @@ namespace ForsakenLords.Rendering
         public Vector2 LastPos;
         public bool HasLastPos;
         public float SpawnPopTimer = 0.32f;
+        public float VisualFacing;
+        public bool HasVisualFacing;
+        public float DustTimer;
     }
 
     /// <summary>
@@ -535,10 +538,20 @@ namespace ForsakenLords.Rendering
                                 Origin = p + new Vector2(0, -34f),
                                 Target = targetPos,
                                 ShooterId = shooterId,
-                                Life = 0.50f,
-                                MaxLife = 0.50f
+                                Life = 0.62f,
+                                MaxLife = 0.62f
                             });
-                            SpawnBurst(p + new Vector2(0, -32f), new Color(1f, 0.62f, 0.14f), 10, 96f, 4.2f, 0.44f);
+                            SpawnBurst(p + new Vector2(0, -32f), new Color(1f, 0.72f, 0.22f), 14, 118f, 4.6f, 0.50f);
+                            SpawnBurst(p + new Vector2(0, -34f), new Color(0.18f, 0.14f, 0.12f, 0.68f), 6, 48f, 5.2f, 0.85f, rise: true);
+                        }
+                        else if (ev.Text == "SUNFIRE")
+                        {
+                            SpawnBurst(p + new Vector2(0, -14f), new Color(1f, 0.70f, 0.18f), 12, 86f, 3.8f, 0.44f);
+                        }
+                        else if (ev.Text == "WARD")
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(140f, ev.Value), Color = new Color(0.42f, 0.92f, 1f), Life = 0.60f, MaxLife = 0.60f });
+                            SpawnBurst(p + new Vector2(0, -8f), new Color(0.62f, 0.96f, 1f), 16, 72f, 3.2f, 0.68f, rise: true);
                         }
                         else
                         {
@@ -629,32 +642,44 @@ namespace ForsakenLords.Rendering
                         _pillars.Add(new LightPillarFx { Pos = p, Color = ev.Faction == FactionId.Enemy ? new Color(1f, 0.28f, 0.26f) : new Color(1f, 0.88f, 0.36f), Width = 48f, Life = 1.0f, MaxLife = 1.0f });
                         break;
                     case SimEventKind.HeroAbilityCast:
-                        if (ev.Text == "FIREBREATH")
+                        if (ev.Text == "FIREBREATH" || ev.Text == "SUNFIRE_HIT")
                         {
+                            bool isSunfire = ev.Text == "SUNFIRE_HIT";
                             _scorchPatches.Add(new ScorchPatchFx
                             {
                                 Pos = p,
-                                Radius = Math.Max(42f, ev.Value),
-                                Life = 3.2f,
-                                MaxLife = 3.2f
+                                Radius = Math.Max(isSunfire ? 34f : 48f, ev.Value),
+                                Life = isSunfire ? 2.4f : 4.2f,
+                                MaxLife = isSunfire ? 2.4f : 4.2f
                             });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(54f, ev.Value * 1.15f), Color = new Color(1f, 0.46f, 0.10f), Life = 0.48f, MaxLife = 0.48f });
-                            SpawnBurst(p, new Color(1f, 0.52f, 0.12f), 16, 118f, 4.6f, 0.58f);
-                            SpawnBurst(p, new Color(0.22f, 0.18f, 0.16f, 0.72f), 10, 62f, 6.2f, 0.95f, rise: true);
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(54f, ev.Value * 1.25f), Color = isSunfire ? new Color(1f, 0.72f, 0.18f) : new Color(1f, 0.44f, 0.08f), Life = 0.52f, MaxLife = 0.52f });
+                            SpawnBurst(p, new Color(1f, 0.58f, 0.12f), 20, 128f, 4.8f, 0.62f);
+                            SpawnBurst(p, new Color(0.18f, 0.14f, 0.12f, 0.76f), 12, 68f, 6.8f, 1.15f, rise: true);
                             break;
                         }
                         bool isUlt = ev.Text.Contains("ULT");
                         SpawnFloatingText(p + new Vector2(0, -36), ev.Text, isUlt ? new Color(1f, 0.86f, 0.32f) : new Color(0.75f, 0.94f, 1f), isUlt ? 1.65f : 1.35f, isUlt ? 20 : 16);
                         _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(80f, ev.Value), Color = isUlt ? new Color(1f, 0.72f, 0.24f) : new Color(0.45f, 0.88f, 1f), Life = isUlt ? 0.75f : 0.55f, MaxLife = isUlt ? 0.75f : 0.55f });
                         SpawnBurst(p, isUlt ? new Color(1f, 0.76f, 0.28f) : new Color(0.55f, 0.92f, 1f), isUlt ? 26 : 14, isUlt ? 150f : 120f, isUlt ? 4.4f : 3.6f, 0.62f);
-                        if (isUlt) _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(1f, 0.78f, 0.32f), Width = 62f, Life = 0.85f, MaxLife = 0.85f });
-                        if (ev.Text.Contains("STARFALL"))
+                        if (isUlt || ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER"))
+                            _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(1f, 0.82f, 0.32f), Width = ev.Text.Contains("WARHORN") ? 54f : 62f, Life = 0.88f, MaxLife = 0.88f });
+                        if (ev.Text.Contains("STARFALL") || ev.Text.Contains("ASTRAL_STORM"))
                         {
                             for (int k = 0; k < 5; k++)
                             {
                                 float ang = k * Mathf.Tau / 5f;
-                                _skyBeams.Add(new SkyBeamFx { Pos = p + new Vector2(MathF.Cos(ang) * 78f, MathF.Sin(ang) * 56f), Color = new Color(0.52f, 0.92f, 1f), Delay = k * 0.09f, Life = 0.52f, MaxLife = 0.52f });
+                                _skyBeams.Add(new SkyBeamFx { Pos = p + new Vector2(MathF.Cos(ang) * 78f, MathF.Sin(ang) * 56f), Color = new Color(0.52f, 0.92f, 1f), Delay = k * 0.08f, Life = 0.52f, MaxLife = 0.52f });
                             }
+                        }
+                        else if (ev.Text.Contains("ARCHON_SLAM"))
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value * 1.15f), Color = new Color(0.48f, 0.86f, 1f), Life = 0.58f, MaxLife = 0.58f });
+                            _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = Math.Max(84f, ev.Value * 0.78f), Color = new Color(0.48f, 0.90f, 1f), Life = 0.55f, MaxLife = 0.55f });
+                        }
+                        else if (ev.Text.Contains("HOLY_SMITE"))
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(108f, ev.Value), Color = new Color(1f, 0.92f, 0.44f), Life = 0.56f, MaxLife = 0.56f });
+                            SpawnBurst(p, new Color(1f, 0.95f, 0.54f), 18, 98f, 3.8f, 0.62f, rise: true);
                         }
                         else if (ev.Text.Contains("CLEAVE") || ev.Text.Contains("AVATAR"))
                         {
@@ -1614,25 +1639,45 @@ namespace ForsakenLords.Rendering
                     {
                         WingPhase = u.Id * 1.7f,
                         LastPos = new Vector2(u.Position.X, u.Position.Y),
-                        HasLastPos = true
+                        HasLastPos = true,
+                        VisualFacing = u.FacingAngle,
+                        HasVisualFacing = true
                     };
                     _unitAnimStates[u.Id] = animSt;
                 }
                 if (animSt.SpawnPopTimer > 0f)
                     animSt.SpawnPopTimer = Math.Max(0f, animSt.SpawnPopTimer - dt);
 
+                // Smooth facing angle interpolation so units pivot naturally
+                if (!animSt.HasVisualFacing) { animSt.VisualFacing = u.FacingAngle; animSt.HasVisualFacing = true; }
+                else
+                {
+                    float angDiff = Mathf.Wrap(u.FacingAngle - animSt.VisualFacing, -Mathf.Pi, Mathf.Pi);
+                    animSt.VisualFacing += angDiff * Math.Clamp(dt * 12f, 0f, 1f);
+                }
+
                 Vector2 curPos = new(u.Position.X, u.Position.Y);
                 float disp = animSt.HasLastPos ? curPos.DistanceTo(animSt.LastPos) : 0f;
                 animSt.LastPos = curPos;
                 animSt.HasLastPos = true;
 
-                float dirX = MathF.Cos(u.FacingAngle);
-                float dirY = MathF.Sin(u.FacingAngle);
+                float dirX = MathF.Cos(animSt.VisualFacing);
+                float dirY = MathF.Sin(animSt.VisualFacing);
                 bool facingNorth = dirY < -0.32f;
                 bool movingEarly = u.Velocity.Length() > 5f;
                 bool isDragon = u.Type == UnitType.Dragon && !u.IsHero;
                 bool isBallista = u.Type == UnitType.Ballista && !u.IsHero;
                 bool isMounted = u.Spec.IsMounted;
+
+                if (isMounted && movingEarly && !u.IsHiddenInside)
+                {
+                    animSt.DustTimer -= dt;
+                    if (animSt.DustTimer <= 0f)
+                    {
+                        animSt.DustTimer = 0.14f;
+                        SpawnBurst(curPos + new Vector2(-dirX * 10f, 10f), new Color(0.76f, 0.68f, 0.54f, 0.48f), 2, 24f, 3.2f, 0.36f, rise: true);
+                    }
+                }
 
                 if (isDragon)
                 {
@@ -1640,15 +1685,16 @@ namespace ForsakenLords.Rendering
                     int wingSign = MathF.Sin(animSt.WingPhase) >= 0f ? 1 : -1;
                     if (wingSign == 1 && animSt.LastWingSign == -1 && !u.IsHiddenInside)
                     {
-                        // Soft translucent wing-downdraft wind ring on ground below each downstroke
+                        // Soft translucent wing-downdraft wind ring + dust puffs below each downstroke
                         _spellRings.Add(new SpellRingFx
                         {
                             Pos = curPos + new Vector2(6f, 14f),
-                            MaxRadius = 46f,
-                            Color = new Color(0.96f, 0.88f, 0.72f, 0.22f),
-                            Life = 0.40f,
-                            MaxLife = 0.40f
+                            MaxRadius = 52f,
+                            Color = new Color(0.96f, 0.88f, 0.72f, 0.24f),
+                            Life = 0.44f,
+                            MaxLife = 0.44f
                         });
+                        SpawnBurst(curPos + new Vector2(6f, 16f), new Color(0.82f, 0.72f, 0.56f, 0.40f), 4, 48f, 3.6f, 0.42f, rise: true);
                     }
                     animSt.LastWingSign = wingSign;
                 }
@@ -1736,10 +1782,10 @@ namespace ForsakenLords.Rendering
                     if (u.CastAnimTimer > 0f)
                     {
                         float bp = MathF.Sin(Math.Clamp(u.CastAnimTimer / 0.50f, 0f, 1f) * MathF.PI);
-                        lunge = new Vector2(dirX, dirY) * (bp * 9f);
-                        tilt += (sp.FlipH ? -1f : 1f) * bp * 0.12f;
-                        actScaleX = 1f + bp * 0.07f;
-                        actScaleY = 1f + bp * 0.03f;
+                        lunge = new Vector2(dirX, dirY) * (bp * 13.5f);
+                        tilt += (sp.FlipH ? -1f : 1f) * bp * 0.16f;
+                        actScaleX = 1f + bp * 0.09f;
+                        actScaleY = 1f + bp * 0.04f;
                     }
                     float wingFlap = MathF.Sin(animSt.WingPhase);
                     actScaleX *= 1f + wingFlap * 0.05f;
@@ -1931,7 +1977,7 @@ namespace ForsakenLords.Rendering
                     Color eCol = isDragon ? new Color(1f, 0.48f, 0.10f) : (u.IsHero ? new Color(1f, 0.86f, 0.34f) : new Color(0.45f, 0.96f, 0.88f));
                     ApplyFactionShaderParams(um, u.Faction, emissive, eCol);
                     if (isDragon)
-                        um.SetShaderParameter("u_emissive_boost", u.CastAnimTimer > 0f ? 1.35f : 0.45f);
+                        um.SetShaderParameter("u_emissive_boost", u.CastAnimTimer > 0f ? 1.85f : 0.52f);
                     if (u.SlowTimer > 0f)
                         sp.Modulate = new Color(0.68f, 0.86f, 1f);
                     else if (u.IsSummoned)
@@ -2367,14 +2413,24 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // Scorched-earth craters from Dragon firebreath (charred patch + glowing ember fissures)
+            // Scorched-earth craters from Dragon firebreath (charred patch + glowing ember fissures + soot wisps)
             for (int i = 0; i < _scorchPatches.Count; i++)
             {
                 var spf = _scorchPatches[i];
                 float a = Math.Clamp(spf.Life / spf.MaxLife, 0f, 1f);
-                VisualCraft.DrawDropShadow(this, spf.Pos, spf.Radius * 1.15f, spf.Radius * 0.65f, a * 0.68f);
+                VisualCraft.DrawDropShadow(this, spf.Pos, spf.Radius * 1.20f, spf.Radius * 0.70f, a * 0.74f);
                 float pulse = 0.65f + 0.35f * MathF.Sin(_animTime * 6.5f + i);
-                VisualCraft.DrawSoftGlow(this, spf.Pos, spf.Radius * 0.95f, new Color(1f, 0.42f, 0.08f, a * 0.28f * pulse));
+                VisualCraft.DrawSoftGlow(this, spf.Pos, spf.Radius * 0.98f, new Color(1f, 0.38f, 0.06f, a * 0.32f * pulse));
+                // Cracked magma fissures radiating across charred patch
+                for (int k = 0; k < 5; k++)
+                {
+                    float ang = k * 1.25f + spf.Pos.X * 0.03f;
+                    Vector2 d = new(MathF.Cos(ang), MathF.Sin(ang) * 0.58f);
+                    Vector2 mid = spf.Pos + d * (spf.Radius * 0.38f) + new Vector2(-d.Y, d.X) * MathF.Sin(k * 3.1f) * 6f;
+                    Vector2 tip = spf.Pos + d * (spf.Radius * 0.78f);
+                    DrawLine(spf.Pos, mid, new Color(1f, 0.64f, 0.14f, a * 0.65f * pulse), 2.2f);
+                    DrawLine(mid, tip, new Color(0.95f, 0.28f, 0.06f, a * 0.45f * pulse), 1.4f);
+                }
             }
 
             DrawSquadZones();
@@ -3463,6 +3519,16 @@ namespace ForsakenLords.Rendering
                 }
             }
 
+            if (u.IsShielded)
+            {
+                // Translucent pulsing cyan-gold Aegis Ward energy dome
+                float pulse = 0.85f + 0.15f * MathF.Sin(_animTime * 6.5f + u.Id);
+                float sr = r + 15f;
+                VisualCraft.DrawSoftGlow(ci, p + new Vector2(0, -10f), sr * 1.35f, new Color(0.38f, 0.88f, 1f, 0.24f * pulse));
+                ci.DrawArc(p + new Vector2(0, -10f), sr, 0, Mathf.Tau, 6, new Color(0.56f, 0.94f, 1f, 0.66f * pulse), 2.2f);
+                ci.DrawArc(p + new Vector2(0, -10f), sr * 0.82f, _animTime * 1.6f, _animTime * 1.6f + Mathf.Tau * 0.72f, 16, new Color(1f, 0.92f, 0.56f, 0.50f * pulse), 1.5f);
+            }
+
             if (u.IsWorker && u.CarriedAmount > 0)
             {
                 Color resCol = u.CarriedResourceKind == TileKind.Forest ? new Color(0.58f, 0.36f, 0.16f) : new Color(1f, 0.84f, 0.24f);
@@ -3573,43 +3639,61 @@ namespace ForsakenLords.Rendering
             if (len < 12f) return;
             Vector2 dir = delta / len;
             Vector2 side = new(-dir.Y, dir.X);
-            float reach = len * Math.Clamp(1.05f - alpha * 0.28f, 0.55f, 1.0f);
+            float reach = len * Math.Clamp(1.06f - alpha * 0.22f, 0.58f, 1.04f);
+            Vector2 tipPos = origin + dir * reach;
 
-            // Multi-layer billowing volumetric fire-breath cone
-            const int segs = 8;
-            Vector2[] BuildCone(float baseW, float tipW, float waveAmp, float phaseOff)
+            // 1. Dynamic warm ground illumination pool along the fire path
+            VisualCraft.DrawSoftGlow(ci, Vector2.Zero == origin ? tipPos : origin.Lerp(tipPos, 0.55f) + new Vector2(0, 26f), reach * 0.52f + 22f, new Color(1f, 0.42f, 0.08f, alpha * 0.22f));
+            VisualCraft.DrawSoftGlow(ci, origin, 38f * alpha + 12f, new Color(1f, 0.78f, 0.26f, alpha * 0.90f));
+
+            // 2. Outer rolling dark charcoal soot & smoke billows rising behind the flame jet
+            for (int i = 0; i < 10; i++)
             {
-                var poly = new Vector2[(segs + 1) * 2];
-                for (int i = 0; i <= segs; i++)
-                {
-                    float f = i / (float)segs;
-                    float w = baseW + (tipW - baseW) * f;
-                    float wave = MathF.Sin(time * 24f + f * 7.5f + phaseOff) * waveAmp * f;
-                    Vector2 spine = origin + dir * (reach * f) + side * wave;
-                    poly[i] = spine + side * w;
-                    poly[(segs + 1) * 2 - 1 - i] = spine - side * w;
-                }
-                return poly;
+                float phase = ((time * 2.1f + i * 0.10f) % 1f);
+                float puffFrac = 0.20f + phase * 0.84f;
+                float curl = MathF.Sin(time * 9f + i * 1.9f + puffFrac * 6f) * (16f * puffFrac);
+                float riseY = -phase * 26f;
+                Vector2 sp = origin + dir * (reach * puffFrac) + side * curl + new Vector2(0, riseY);
+                float rad = (10f + puffFrac * 26f) * (0.75f + alpha * 0.40f);
+                ci.DrawCircle(sp, rad, new Color(0.16f, 0.12f, 0.10f, alpha * (1f - phase * 0.55f) * 0.34f));
             }
 
-            VisualCraft.DrawSoftGlow(ci, origin, 32f * alpha + 10f, new Color(1f, 0.58f, 0.14f, alpha * 0.85f));
-            ci.DrawColoredPolygon(BuildCone(5f, 34f * alpha + 8f, 9f, 0f), new Color(1f, 0.28f, 0.06f, alpha * 0.56f));
-            ci.DrawColoredPolygon(BuildCone(3.5f, 22f * alpha + 5f, 6f, 1.7f), new Color(1f, 0.62f, 0.12f, alpha * 0.78f));
-            ci.DrawColoredPolygon(BuildCone(2f, 10f * alpha + 3f, 3.5f, 3.1f), new Color(1f, 0.96f, 0.68f, alpha * 0.94f));
-
-            // Blazing rounded impact fireball plume at the breath tip (eliminates flat cone edge!)
-            Vector2 tipPos = origin + dir * reach;
-            VisualCraft.DrawSoftGlow(ci, tipPos, 46f * alpha + 16f, new Color(1f, 0.42f, 0.08f, alpha * 0.74f));
-            VisualCraft.DrawSoftGlow(ci, tipPos, 24f * alpha + 10f, new Color(1f, 0.82f, 0.24f, alpha * 0.84f));
-            ci.DrawCircle(tipPos, 11f * alpha + 4f, new Color(1f, 0.96f, 0.68f, alpha * 0.72f));
-
-            // Streaming ember sparks racing down the fire cone
-            for (int k = 0; k < 5; k++)
+            // 3. 22 overlapping advecting fluid-like fire puffs (blackbody thermal gradient: white-hot -> gold -> orange -> crimson)
+            const int puffs = 22;
+            for (int i = 0; i < puffs; i++)
             {
-                float sf = ((time * 3.8f + k * 0.20f) % 1f);
-                float off = MathF.Sin(time * 18f + k * 2.4f) * (18f * sf);
-                Vector2 spPos = origin + dir * (reach * sf) + side * off;
-                ci.DrawCircle(spPos, 3.2f * alpha + 1f, new Color(1f, 0.94f, 0.52f, alpha * (1f - sf * 0.5f)));
+                float flow = ((time * 3.6f + i / (float)puffs) % 1f);
+                float turbA = MathF.Sin(time * 18f + i * 2.3f + flow * 9f) * (15f * flow);
+                float turbB = MathF.Cos(time * 13f + i * 1.7f - flow * 7f) * (9f * flow);
+                Vector2 pp = origin + dir * (reach * flow) + side * (turbA + turbB * 0.5f) + new Vector2(0, -flow * 7f);
+                float radius = (6.5f + flow * 24f) * (0.68f + alpha * 0.48f);
+
+                Color c = flow < 0.18f
+                    ? new Color(1f, 0.98f, 0.82f, alpha * 0.92f)            // White-hot jaw ignition
+                    : flow < 0.42f
+                    ? new Color(1f, 0.78f, 0.18f, alpha * 0.82f)            // Golden plasma core
+                    : flow < 0.72f
+                    ? new Color(1f, 0.44f, 0.08f, alpha * 0.68f)            // Turbulent orange flame tongues
+                    : new Color(0.86f, 0.18f, 0.04f, alpha * 0.48f);        // Cooling crimson outer licks
+
+                VisualCraft.DrawSoftGlow(ci, pp, radius * 1.65f, new Color(c.R, c.G, c.B, c.A * 0.42f));
+                ci.DrawCircle(pp, radius * 0.68f, c);
+            }
+
+            // 4. Blazing white-hot ignition spine & roaring rounded impact fireball plume
+            ci.DrawLine(origin, origin + dir * (reach * 0.36f), new Color(1f, 0.98f, 0.76f, alpha * 0.88f), 7f * alpha + 2f);
+            VisualCraft.DrawSoftGlow(ci, tipPos, 58f * alpha + 18f, new Color(1f, 0.38f, 0.06f, alpha * 0.78f));
+            VisualCraft.DrawSoftGlow(ci, tipPos, 30f * alpha + 10f, new Color(1f, 0.84f, 0.24f, alpha * 0.88f));
+            ci.DrawCircle(tipPos, 13f * alpha + 4f, new Color(1f, 0.97f, 0.72f, alpha * 0.76f));
+
+            // 5. 14 wind-drifted incandescent ember sparks racing down & swirling outward
+            for (int k = 0; k < 14; k++)
+            {
+                float sf = ((time * (3.2f + (k % 3) * 0.6f) + k * 0.071f) % 1f);
+                float off = MathF.Sin(time * 20f + k * 2.1f) * (24f * sf + 3f);
+                float lift = -sf * (10f + (k % 4) * 5f);
+                Vector2 spPos = origin + dir * (reach * sf) + side * off + new Vector2(0, lift);
+                ci.DrawCircle(spPos, (2.8f - sf * 1.2f) * alpha + 0.8f, new Color(1f, 0.94f - sf * 0.35f, 0.56f - sf * 0.38f, alpha * (1f - sf * 0.45f)));
             }
         }
 
@@ -3699,25 +3783,35 @@ namespace ForsakenLords.Rendering
                 case ProjectileKind.DragonFire:
                     {
                         Vector2 perp = new(-d.Y, d.X);
-                        float wig = MathF.Sin(animTime * 28f + p.Id) * 5.5f;
-                        // Warm ground illumination below fireball
-                        VisualCraft.DrawSoftGlow(ci, pos + new Vector2(0, 14f), 32f, new Color(1f, 0.42f, 0.08f, 0.34f));
-                        // Dancing flame comet tail polygon
-                        ci.DrawColoredPolygon(new[]
+                        VisualCraft.DrawSoftGlow(ci, pos + new Vector2(0, 14f), 38f, new Color(1f, 0.42f, 0.08f, 0.36f));
+                        // Multi-puff soot smoke + blazing ember comet tail
+                        for (int k = 4; k >= 1; k--)
                         {
-                            pos + perp * 11f,
-                            pos - d * 42f + perp * wig,
-                            pos - perp * 11f
-                        }, new Color(1f, 0.30f, 0.06f, 0.68f));
-                        ci.DrawColoredPolygon(new[]
+                            float tf = k * 0.25f;
+                            float wig = MathF.Sin(animTime * 24f + p.Id + k * 1.4f) * (4.5f * tf);
+                            Vector2 tp = pos - d * (k * 12f) + perp * wig + new Vector2(0, -k * 1.8f);
+                            ci.DrawCircle(tp, 10f + k * 2.6f, new Color(0.18f, 0.13f, 0.10f, 0.30f * (1f - tf * 0.45f)));
+                            Color fc = k <= 2 ? new Color(1f, 0.68f, 0.14f, 0.76f) : new Color(0.95f, 0.30f, 0.06f, 0.55f);
+                            VisualCraft.DrawSoftGlow(ci, tp, 18f + k * 3f, fc);
+                        }
+                        VisualCraft.DrawSoftGlow(ci, pos, 32f, new Color(1f, 0.50f, 0.10f, 0.92f));
+                        ci.DrawCircle(pos, 9.6f, new Color(1f, 0.78f, 0.22f));
+                        ci.DrawCircle(pos, 5.2f, new Color(1f, 0.98f, 0.86f));
+                        break;
+                    }
+                case ProjectileKind.SunfireOrb:
+                    {
+                        float ps = 0.90f + 0.14f * MathF.Sin(animTime * 12f + p.Id);
+                        ci.DrawLine(pos - d * 24f, pos, new Color(1f, 0.66f, 0.16f, 0.46f), 7f);
+                        VisualCraft.DrawSoftGlow(ci, pos, 28f * ps, new Color(1f, 0.58f, 0.10f, 0.78f));
+                        // Rotating solar corona flare rays
+                        for (int k = 0; k < 4; k++)
                         {
-                            pos + perp * 6f,
-                            pos - d * 28f - perp * (wig * 0.6f),
-                            pos - perp * 6f
-                        }, new Color(1f, 0.70f, 0.16f, 0.86f));
-                        VisualCraft.DrawSoftGlow(ci, pos, 30f, new Color(1f, 0.48f, 0.10f, 0.88f));
-                        ci.DrawCircle(pos, 9.2f, new Color(1f, 0.74f, 0.18f));
-                        ci.DrawCircle(pos, 4.8f, new Color(1f, 0.98f, 0.82f));
+                            float a = animTime * 6.5f + k * (MathF.PI * 0.25f);
+                            Vector2 ray = new Vector2(MathF.Cos(a), MathF.Sin(a)) * (13f * ps);
+                            ci.DrawLine(pos - ray, pos + ray, new Color(1f, 0.92f, 0.42f, 0.88f), 2.2f);
+                        }
+                        ci.DrawCircle(pos, 6.4f * ps, new Color(1f, 0.98f, 0.80f));
                         break;
                     }
             }

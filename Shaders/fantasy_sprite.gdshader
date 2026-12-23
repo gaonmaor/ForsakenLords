@@ -68,11 +68,13 @@ void fragment() {
 
     // 2. Archetype-aware motion cycles
     if (u_anim_mode == 1) {
-        // Flying Dragon: sweeping wing-membrane arc + serpentine tail whip (zero humanoid leg shear)
+        // Flying Dragon: sweeping wing-membrane arc + subtle wing-tip flutter + serpentine tail whip
         float wing_mask = smoothstep(0.62, 0.14, uv.y) * smoothstep(0.10, 0.44, abs(uv.x - 0.5));
         float side_s = uv.x < 0.5 ? -1.0 : 1.0;
-        uv.y += sin(u_wing_phase) * 0.085 * wing_mask;
-        uv.x += cos(u_wing_phase) * 0.028 * wing_mask * side_s;
+        float tip_mask = smoothstep(0.28, 0.48, abs(uv.x - 0.5)) * smoothstep(0.55, 0.12, uv.y);
+        float tip_flutter = sin(u_wing_phase * 2.0 - 0.9) * 0.024 * tip_mask;
+        uv.y += sin(u_wing_phase) * 0.088 * wing_mask + tip_flutter;
+        uv.x += cos(u_wing_phase) * 0.030 * wing_mask * side_s;
         float tail_mask = smoothstep(0.58, 0.92, uv.y) * smoothstep(0.68, 0.25, uv.x);
         uv.x += sin(u_time * 4.2 + uv.y * 8.0) * 0.025 * tail_mask;
     } else if (u_anim_mode == 2) {
@@ -161,8 +163,9 @@ void fragment() {
         // Emissive magic/fire core boost (Sanctum crystal, Watchtower brazier, Acolyte staff, Altar, Dragon magma)
         if (u_emissive_boost > 0.01) {
             if (u_anim_mode == 1 && tex.r > tex.g * 1.25 && tex.r > 0.35) {
-                float magma_pulse = 0.72 + 0.28 * sin(u_time * 7.5 + uv.y * 6.0);
-                rgb += vec3(1.0, 0.48, 0.10) * (u_emissive_boost * magma_pulse * 0.68);
+                float breath_hot = smoothstep(1.1, 1.8, u_emissive_boost);
+                float magma_pulse = 0.72 + 0.28 * sin(u_time * (7.5 + breath_hot * 5.0) + uv.y * 6.0);
+                rgb += mix(vec3(1.0, 0.48, 0.10), vec3(1.0, 0.82, 0.28), breath_hot * 0.55) * (u_emissive_boost * magma_pulse * 0.72);
             } else if (lum > 0.58) {
                 float pulse = 0.78 + 0.22 * sin(u_time * 5.2);
                 float em = smoothstep(0.58, 0.96, lum) * u_emissive_boost * pulse;

@@ -60,7 +60,7 @@ namespace ForsakenLords.Audio
         private readonly Dictionary<string, AudioStreamWav> _clips = new();
         private readonly Dictionary<string, AudioStreamOggVorbis> _musicTracks = new();
         private readonly Dictionary<string, AudioStreamOggVorbis> _voiceClips = new();
-        private readonly Dictionary<string, string> _lastVoicePick = new();
+        private readonly Dictionary<string, int> _voiceCycleIndex = new();
         private readonly Dictionary<string, float> _lastPlayedAt = new();
         private readonly HashSet<string> _distinctSfxPlayed = new();
         private readonly HashSet<string> _distinctMusicPlayed = new();
@@ -107,43 +107,70 @@ namespace ForsakenLords.Audio
             "sfx_build_complete", "sfx_building_destroy", "sfx_select_unit", "sfx_select_building",
             "sfx_order_move", "sfx_order_attack", "sfx_commander_directive", "sfx_train_complete",
             "sfx_promote", "sfx_upgrade_complete", "sfx_hero_ascend", "sfx_hero_levelup",
-            "sfx_hero_skill", "sfx_hero_ult", "sfx_relic_pickup", "sfx_alert", "sfx_victory", "sfx_defeat"
+            "sfx_hero_skill", "sfx_hero_ult", "sfx_relic_pickup", "sfx_alert", "sfx_victory", "sfx_defeat",
+            "sfx_dragon_roar", "sfx_dragon_fire", "sfx_dragon_wing",
+            "sfx_ballista_fire", "sfx_ballista_impact", "sfx_cavalry_charge",
+            "sfx_mage_fireball", "sfx_mage_shield", "sfx_commander_horn", "sfx_champion_slam"
         };
 
+        // Exact 163 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
         private static readonly string[] VoiceIds =
         {
-            "peasant_ready", "peasant_select_1", "peasant_select_2", "peasant_select_3",
-            "peasant_order_timber", "peasant_order_ore", "peasant_order_build", "peasant_order_train",
-            "peasant_move", "peasant_poked_1", "peasant_poked_2", "peasant_poked_3",
-            "footman_ready", "footman_select_1", "footman_select_2", "footman_move_1", "footman_move_2",
-            "footman_attack_1", "footman_attack_2", "footman_poked_1", "footman_poked_2",
-            "archer_ready", "archer_select_1", "archer_select_2", "archer_move_1", "archer_move_2",
-            "archer_attack_1", "archer_attack_2", "archer_poked_1", "archer_poked_2",
-            "acolyte_ready", "acolyte_select_1", "acolyte_select_2", "acolyte_move", "acolyte_heal",
-            "acolyte_attack", "acolyte_poked_1", "acolyte_poked_2",
-            "warden_ready", "warden_select_1", "warden_select_2", "warden_move", "warden_attack", "warden_poked_1",
-            "templar_ready", "templar_select_1", "templar_select_2", "templar_move", "templar_attack_1", "templar_attack_2", "templar_poked_1",
-            "spellbow_ready", "spellbow_select_1", "spellbow_select_2", "spellbow_move", "spellbow_attack_1", "spellbow_attack_2", "spellbow_poked_1",
-            "champion_ready", "champion_select_1", "champion_select_2", "champion_move", "champion_attack_1", "champion_attack_2", "champion_poked_1",
-            "cavalry_ready", "cavalry_select_1", "cavalry_select_2", "cavalry_move", "cavalry_attack_1", "cavalry_attack_2", "cavalry_poked_1",
-            "windstrider_ready", "windstrider_select_1", "windstrider_select_2", "windstrider_move", "windstrider_attack", "windstrider_poked_1",
-            "ballista_ready", "ballista_select_1", "ballista_select_2", "ballista_move_1", "ballista_move_2",
-            "ballista_attack_1", "ballista_attack_2", "ballista_poked_1", "ballista_poked_2",
-            "dragon_ready", "dragon_select_1", "dragon_select_2", "dragon_move", "dragon_attack_1", "dragon_attack_2",
-            "dragon_poked_1", "dragon_poked_2",
-            "officer_ready_lt", "officer_ready_cmdr", "officer_select_1", "officer_select_2",
-            "officer_order_hold", "officer_order_hunt", "officer_order_assault", "officer_poked_1",
-            "hero_warlord_ready", "hero_warlord_select_1", "hero_warlord_select_2", "hero_warlord_skill", "hero_warlord_ult", "hero_warlord_poked_1",
-            "hero_shadowstalker_ready", "hero_shadowstalker_select_1", "hero_shadowstalker_select_2", "hero_shadowstalker_skill", "hero_shadowstalker_ult", "hero_shadowstalker_poked_1",
-            "hero_archmage_ready", "hero_archmage_select_1", "hero_archmage_select_2", "hero_archmage_skill", "hero_archmage_ult", "hero_archmage_poked_1",
+            "acolyte_attack", "acolyte_attack_2", "acolyte_cast_sunfire", "acolyte_cast_ward",
+            "acolyte_heal", "acolyte_heal_2", "acolyte_mount", "acolyte_move", "acolyte_move_2",
+            "acolyte_poked_1", "acolyte_poked_2", "acolyte_poked_3", "acolyte_ready",
+            "acolyte_select_1", "acolyte_select_2", "acolyte_select_3",
+            "archer_attack_1", "archer_attack_2", "archer_move_1", "archer_move_2",
+            "archer_poked_1", "archer_poked_2", "archer_ready", "archer_select_1", "archer_select_2",
+            "ballista_attack_1", "ballista_attack_2", "ballista_move_1", "ballista_move_2",
+            "ballista_poked_1", "ballista_poked_2", "ballista_poked_3", "ballista_ready",
+            "ballista_select_1", "ballista_select_2", "ballista_select_3", "ballista_siege",
+            "cavalry_attack_1", "cavalry_attack_2", "cavalry_move", "cavalry_poked_1",
+            "cavalry_ready", "cavalry_select_1", "cavalry_select_2",
+            "champion_attack_1", "champion_attack_2", "champion_attack_3",
+            "champion_cast_slam", "champion_cast_storm", "champion_move", "champion_move_2",
+            "champion_poked_1", "champion_poked_2", "champion_poked_3", "champion_ready",
+            "champion_select_1", "champion_select_2", "champion_select_3",
+            "dragon_attack_1", "dragon_attack_2", "dragon_attack_3", "dragon_move", "dragon_move_2",
+            "dragon_poked_1", "dragon_poked_2", "dragon_poked_3", "dragon_ready",
+            "dragon_select_1", "dragon_select_2", "dragon_select_3", "dragon_siege",
             "dreadlord_spawn_1", "dreadlord_spawn_2",
-            "herald_pop_full", "herald_under_attack", "herald_hero_ascended", "herald_upgrade_done", "herald_victory", "herald_defeat"
+            "footman_attack_1", "footman_attack_2", "footman_move_1", "footman_move_2",
+            "footman_poked_1", "footman_poked_2", "footman_ready", "footman_select_1", "footman_select_2",
+            "herald_defeat", "herald_hero_ascended", "herald_pop_full", "herald_under_attack",
+            "herald_upgrade_done", "herald_victory",
+            "hero_archmage_poked_1", "hero_archmage_ready", "hero_archmage_select_1", "hero_archmage_select_2",
+            "hero_archmage_skill", "hero_archmage_ult",
+            "hero_shadowstalker_poked_1", "hero_shadowstalker_ready", "hero_shadowstalker_select_1",
+            "hero_shadowstalker_select_2", "hero_shadowstalker_skill", "hero_shadowstalker_ult",
+            "hero_warlord_move", "hero_warlord_poked_1", "hero_warlord_poked_2", "hero_warlord_ready",
+            "hero_warlord_select_1", "hero_warlord_select_2", "hero_warlord_skill", "hero_warlord_ult",
+            "officer_order_assault", "officer_order_hold", "officer_order_hunt", "officer_poked_1",
+            "officer_ready_cmdr", "officer_ready_lt", "officer_select_1", "officer_select_2",
+            "peasant_move", "peasant_move_2", "peasant_move_3",
+            "peasant_order_build", "peasant_order_build_2", "peasant_order_ore", "peasant_order_ore_2",
+            "peasant_order_repair", "peasant_order_timber", "peasant_order_timber_2",
+            "peasant_order_train", "peasant_order_train_2",
+            "peasant_poked_1", "peasant_poked_2", "peasant_poked_3", "peasant_poked_4",
+            "peasant_ready", "peasant_select_1", "peasant_select_2", "peasant_select_3", "peasant_select_4",
+            "spellbow_attack_1", "spellbow_attack_2", "spellbow_move", "spellbow_poked_1",
+            "spellbow_ready", "spellbow_select_1", "spellbow_select_2",
+            "templar_attack_1", "templar_attack_2", "templar_move", "templar_poked_1",
+            "templar_ready", "templar_select_1", "templar_select_2",
+            "warden_attack", "warden_move", "warden_poked_1", "warden_ready", "warden_select_1", "warden_select_2",
+            "windstrider_attack", "windstrider_move", "windstrider_poked_1", "windstrider_ready",
+            "windstrider_select_1", "windstrider_select_2"
         };
 
         private static readonly Dictionary<string, string[]> VoicePoolMap = new()
         {
-            ["peasant_select"] = new[] { "peasant_select_1", "peasant_select_2", "peasant_select_3" },
-            ["peasant_poked"] = new[] { "peasant_poked_1", "peasant_poked_2", "peasant_poked_3" },
+            ["peasant_select"] = new[] { "peasant_select_1", "peasant_select_2", "peasant_select_3", "peasant_select_4" },
+            ["peasant_move"] = new[] { "peasant_move", "peasant_move_2", "peasant_move_3" },
+            ["peasant_order_timber"] = new[] { "peasant_order_timber", "peasant_order_timber_2" },
+            ["peasant_order_ore"] = new[] { "peasant_order_ore", "peasant_order_ore_2" },
+            ["peasant_order_build"] = new[] { "peasant_order_build", "peasant_order_build_2" },
+            ["peasant_order_train"] = new[] { "peasant_order_train", "peasant_order_train_2" },
+            ["peasant_poked"] = new[] { "peasant_poked_1", "peasant_poked_2", "peasant_poked_3", "peasant_poked_4" },
             ["footman_select"] = new[] { "footman_select_1", "footman_select_2" },
             ["footman_move"] = new[] { "footman_move_1", "footman_move_2" },
             ["footman_attack"] = new[] { "footman_attack_1", "footman_attack_2" },
@@ -152,27 +179,34 @@ namespace ForsakenLords.Audio
             ["archer_move"] = new[] { "archer_move_1", "archer_move_2" },
             ["archer_attack"] = new[] { "archer_attack_1", "archer_attack_2" },
             ["archer_poked"] = new[] { "archer_poked_1", "archer_poked_2" },
-            ["acolyte_select"] = new[] { "acolyte_select_1", "acolyte_select_2" },
-            ["acolyte_poked"] = new[] { "acolyte_poked_1", "acolyte_poked_2" },
+            ["acolyte_select"] = new[] { "acolyte_select_1", "acolyte_select_2", "acolyte_select_3" },
+            ["acolyte_move"] = new[] { "acolyte_move", "acolyte_move_2" },
+            ["acolyte_heal"] = new[] { "acolyte_heal", "acolyte_heal_2" },
+            ["acolyte_attack"] = new[] { "acolyte_attack", "acolyte_attack_2" },
+            ["acolyte_poked"] = new[] { "acolyte_poked_1", "acolyte_poked_2", "acolyte_poked_3" },
             ["warden_select"] = new[] { "warden_select_1", "warden_select_2" },
             ["templar_select"] = new[] { "templar_select_1", "templar_select_2" },
             ["templar_attack"] = new[] { "templar_attack_1", "templar_attack_2" },
             ["spellbow_select"] = new[] { "spellbow_select_1", "spellbow_select_2" },
             ["spellbow_attack"] = new[] { "spellbow_attack_1", "spellbow_attack_2" },
-            ["champion_select"] = new[] { "champion_select_1", "champion_select_2" },
-            ["champion_attack"] = new[] { "champion_attack_1", "champion_attack_2" },
+            ["champion_select"] = new[] { "champion_select_1", "champion_select_2", "champion_select_3" },
+            ["champion_move"] = new[] { "champion_move", "champion_move_2" },
+            ["champion_attack"] = new[] { "champion_attack_1", "champion_attack_2", "champion_attack_3" },
+            ["champion_poked"] = new[] { "champion_poked_1", "champion_poked_2", "champion_poked_3" },
             ["cavalry_select"] = new[] { "cavalry_select_1", "cavalry_select_2" },
             ["cavalry_attack"] = new[] { "cavalry_attack_1", "cavalry_attack_2" },
             ["windstrider_select"] = new[] { "windstrider_select_1", "windstrider_select_2" },
-            ["ballista_select"] = new[] { "ballista_select_1", "ballista_select_2" },
+            ["ballista_select"] = new[] { "ballista_select_1", "ballista_select_2", "ballista_select_3" },
             ["ballista_move"] = new[] { "ballista_move_1", "ballista_move_2" },
             ["ballista_attack"] = new[] { "ballista_attack_1", "ballista_attack_2" },
-            ["ballista_poked"] = new[] { "ballista_poked_1", "ballista_poked_2" },
-            ["dragon_select"] = new[] { "dragon_select_1", "dragon_select_2" },
-            ["dragon_attack"] = new[] { "dragon_attack_1", "dragon_attack_2" },
-            ["dragon_poked"] = new[] { "dragon_poked_1", "dragon_poked_2" },
+            ["ballista_poked"] = new[] { "ballista_poked_1", "ballista_poked_2", "ballista_poked_3" },
+            ["dragon_select"] = new[] { "dragon_select_1", "dragon_select_2", "dragon_select_3" },
+            ["dragon_move"] = new[] { "dragon_move", "dragon_move_2" },
+            ["dragon_attack"] = new[] { "dragon_attack_1", "dragon_attack_2", "dragon_attack_3" },
+            ["dragon_poked"] = new[] { "dragon_poked_1", "dragon_poked_2", "dragon_poked_3" },
             ["officer_select"] = new[] { "officer_select_1", "officer_select_2" },
             ["hero_warlord_select"] = new[] { "hero_warlord_select_1", "hero_warlord_select_2" },
+            ["hero_warlord_poked"] = new[] { "hero_warlord_poked_1", "hero_warlord_poked_2" },
             ["hero_shadowstalker_select"] = new[] { "hero_shadowstalker_select_1", "hero_shadowstalker_select_2" },
             ["hero_archmage_select"] = new[] { "hero_archmage_select_1", "hero_archmage_select_2" },
             ["dreadlord_spawn"] = new[] { "dreadlord_spawn_1", "dreadlord_spawn_2" },
@@ -371,20 +405,31 @@ namespace ForsakenLords.Audio
                 {
                     case SimEventKind.AttackMelee:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.14f);
+                        if (ev.Text == "CHARGE") PlayThrottled("sfx_cavalry_charge", -8.5f, 1.4f, 0.05f);
                         PlayThrottled((ev.Value > 0.5f) ? "sfx_sword_hit_1" : "sfx_sword_hit_2", -11f, 0.09f, 0.09f);
                         break;
                     case SimEventKind.AttackRanged:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.10f);
-                        if (ev.Text == "SIEGE") PlayThrottled("sfx_tower_fire", -7.5f, 0.22f, 0.06f);
-                        else if (ev.Text == "SIEGE_HIT") PlayThrottled("sfx_building_destroy", -12f, 0.25f, 0.12f);
+                        if (ev.Text == "SIEGE") PlayThrottled("sfx_ballista_fire", -6.5f, 0.22f, 0.06f);
+                        else if (ev.Text == "SIEGE_HIT") PlayThrottled("sfx_ballista_impact", -7.5f, 0.25f, 0.10f);
                         else PlayThrottled("sfx_bow_shoot", -12f, 0.12f, 0.10f);
                         break;
                     case SimEventKind.AttackMagic:
                         if (ev.Text == "HEAL") PlayThrottled("sfx_heal", -10f, 0.22f, 0.06f);
+                        else if (ev.Text == "SUNFIRE")
+                        {
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.16f);
+                            PlayThrottled("sfx_mage_fireball", -7.5f, 0.20f, 0.07f);
+                        }
+                        else if (ev.Text == "WARD")
+                        {
+                            PlayThrottled("sfx_mage_shield", -7.0f, 0.30f, 0.05f);
+                        }
                         else if (ev.Text.StartsWith("FIRE", StringComparison.Ordinal))
                         {
-                            _combatHeat = Math.Min(1f, _combatHeat + 0.18f);
-                            PlayThrottled("sfx_hero_ult", -9.5f, 0.28f, 0.08f);
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.20f);
+                            PlayThrottled("sfx_dragon_fire", -6.0f, 0.28f, 0.06f);
+                            PlayThrottled("sfx_dragon_roar", -8.5f, 4.2f, 0.05f);
                         }
                         else
                         {
@@ -459,8 +504,23 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.HeroAbilityCast:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.35f);
-                        Play(ev.Text.Contains("ULT") ? "sfx_hero_ult" : "sfx_hero_skill", ev.Text.Contains("ULT") ? -3f : -6f);
-                        if (ev.Faction == FactionId.Player && _clock - _lastVoiceTime > 1.2f)
+                        if (ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER"))
+                            Play("sfx_commander_horn", -4.0f, Jitter(0.03f));
+                        else if (ev.Text.Contains("ARCHON_SLAM"))
+                            Play("sfx_champion_slam", -4.5f, Jitter(0.04f));
+                        else if (ev.Text.Contains("HOLY_SMITE"))
+                        {
+                            Play("sfx_heal", -7.5f);
+                            Play("sfx_arcane_cast", -6.5f);
+                        }
+                        else if (ev.Text.Contains("ASTRAL_STORM"))
+                            Play("sfx_frost_cast", -5.0f, 0.92f);
+                        else if (ev.Text.Contains("FIREBREATH"))
+                            PlayThrottled("sfx_dragon_fire", -9.0f, 0.35f, 0.07f);
+                        else
+                            Play(ev.Text.Contains("ULT") ? "sfx_hero_ult" : "sfx_hero_skill", ev.Text.Contains("ULT") ? -3f : -6f);
+
+                        if (ev.Faction == FactionId.Player && _clock - _lastVoiceTime > 1.0f)
                         {
                             if (ev.Text.Contains("AVATAR")) PlayVoiceId("hero_warlord_ult", 0f);
                             else if (ev.Text.Contains("CLEAVE")) PlayVoiceId("hero_warlord_skill", -0.5f);
@@ -468,6 +528,11 @@ namespace ForsakenLords.Audio
                             else if (ev.Text.Contains("VOLLEY")) PlayVoiceId("hero_shadowstalker_skill", -0.5f);
                             else if (ev.Text.Contains("STARFALL")) PlayVoiceId("hero_archmage_ult", 0f);
                             else if (ev.Text.Contains("NOVA")) PlayVoiceId("hero_archmage_skill", -0.5f);
+                            else if (ev.Text.Contains("ARCHON_SLAM")) PlayVoiceId("champion_cast_slam", -0.5f);
+                            else if (ev.Text.Contains("ASTRAL_STORM")) PlayVoiceId("champion_cast_storm", -0.5f);
+                            else if (ev.Text.Contains("WARHORN")) PlayVoiceId("officer_order_assault", -0.5f);
+                            else if (ev.Text.Contains("WAR_BANNER")) PlayVoiceId("officer_ready_cmdr", -0.5f);
+                            else if (ev.Text.Contains("HOLY_SMITE")) PlayVoiceId("templar_attack_1", -0.5f);
                         }
                         break;
                     case SimEventKind.HeroLevelUp:
@@ -550,17 +615,32 @@ namespace ForsakenLords.Audio
             };
         }
 
-        public void PlayUnitSelectVoice(UnitEntity u, bool isPoked)
+        public void PlayUnitSelectVoice(UnitEntity u, int consecutiveClicks)
         {
-            if (_clock - _lastVoiceTime < 0.25f) return;
+            if (_clock - _lastVoiceTime < 0.22f) return;
             string arch = ResolveVoiceArchetype(u);
-            string id = PickVoice(isPoked ? $"{arch}_poked" : $"{arch}_select", $"{arch}_select_1");
-            PlayVoiceId(id, isPoked ? -0.5f : -1.5f);
+            if (consecutiveClicks >= 4)
+            {
+                string pokeKey = $"{arch}_poked";
+                string id;
+                if (VoicePoolMap.TryGetValue(pokeKey, out var pool) && pool.Length > 0)
+                {
+                    int idx = (consecutiveClicks - 4) % pool.Length;
+                    id = pool[idx];
+                }
+                else id = HasVoiceClip($"{arch}_poked_1") ? $"{arch}_poked_1" : $"{arch}_select_1";
+                PlayVoiceId(id, -0.5f);
+            }
+            else
+            {
+                string id = PickVoice($"{arch}_select", $"{arch}_select_1");
+                PlayVoiceId(id, -1.5f);
+            }
         }
 
         public void PlayUnitOrderVoice(UnitEntity u, string action)
         {
-            if (_clock - _lastOrderVoiceTime < 0.65f) return;
+            if (_clock - _lastOrderVoiceTime < 0.55f) return;
             _lastOrderVoiceTime = _clock;
             string arch = ResolveVoiceArchetype(u);
             string key = action switch
@@ -568,15 +648,36 @@ namespace ForsakenLords.Audio
                 "timber" when arch == "peasant" => "peasant_order_timber",
                 "ore" when arch == "peasant" => "peasant_order_ore",
                 "build" when arch == "peasant" => "peasant_order_build",
+                "repair" when arch == "peasant" => "peasant_order_repair",
                 "train" when arch == "peasant" => "peasant_order_train",
+                "mount" => arch == "acolyte" ? "acolyte_mount" : "cavalry_ready",
                 "heal" when arch == "acolyte" => "acolyte_heal",
+                "sunfire" => "acolyte_cast_sunfire",
+                "ward" => "acolyte_cast_ward",
+                "smite" => "templar_attack_1",
+                "slam" => "champion_cast_slam",
+                "storm" => "champion_cast_storm",
+                "warcry" => "officer_order_assault",
+                "banner" => "officer_ready_cmdr",
                 "hold" when arch == "officer" => "officer_order_hold",
+                "retreat" when arch == "officer" => "officer_order_hold",
                 "hunt" when arch == "officer" => "officer_order_hunt",
                 "assault" when arch == "officer" => "officer_order_assault",
+                "siege" => arch switch
+                {
+                    "ballista" => "ballista_siege",
+                    "dragon" => "dragon_siege",
+                    _ => $"{arch}_attack"
+                },
                 "attack" => $"{arch}_attack",
-                _ => $"{arch}_move"
+                _ => arch switch
+                {
+                    "hero_warlord" => "hero_warlord_move",
+                    "officer" => "officer_order_hunt",
+                    _ => $"{arch}_move"
+                }
             };
-            string fallback = $"{arch}_select_1";
+            string fallback = HasVoiceClip($"{arch}_move") ? $"{arch}_move" : $"{arch}_select_1";
             PlayVoiceId(PickVoice(key, fallback), -1.2f);
         }
 
@@ -591,18 +692,20 @@ namespace ForsakenLords.Audio
         }
 
         public void PlayDreadlordTaunt() => PlayVoiceId(PickVoice("dreadlord_spawn", "dreadlord_spawn_1"), 0f);
+        public void PlayDragonWingSfx() => PlayThrottled("sfx_dragon_wing", -17f, 0.55f, 0.08f);
+
+        private bool HasVoiceClip(string id) => IsWeb ? Array.IndexOf(VoiceIds, id) >= 0 : _voiceClips.ContainsKey(id);
 
         private string PickVoice(string key, string fallback)
         {
             if (VoicePoolMap.TryGetValue(key, out var pool) && pool.Length > 0)
             {
-                string pick = pool[_rng.Next(pool.Length)];
-                if (pool.Length > 1 && _lastVoicePick.TryGetValue(key, out var prev) && prev == pick)
-                    pick = pool[(Array.IndexOf(pool, pick) + 1) % pool.Length];
-                _lastVoicePick[key] = pick;
+                int idx = _voiceCycleIndex.TryGetValue(key, out int cur) ? cur : 0;
+                string pick = pool[idx % pool.Length];
+                _voiceCycleIndex[key] = (idx + 1) % pool.Length;
                 return pick;
             }
-            if (IsWeb || _voiceClips.ContainsKey(key)) return key;
+            if (HasVoiceClip(key)) return key;
             return fallback;
         }
 

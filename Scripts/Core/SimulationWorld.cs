@@ -1053,7 +1053,158 @@ namespace ForsakenLords.Core
             return false;
         }
 
-        // Direct Move command for any individual unit (touch + desktop)
+        public bool CastUnitSpecial1(int unitId)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive || u.IsHero || u.IsHiddenInside || u.SpecialSkill1Cooldown > 0f) return false;
+            float arcaneMult = 1f + GetFaction(u.Faction).ArcaneUpgradeLevel * 0.25f;
+
+            if (u.IsCommander)
+            {
+                // WARHORN: buff & shield nearby army + all attached squad members (18s CD)
+                u.SpecialSkill1Cooldown = 18f;
+                u.CastAnimTimer = 0.56f;
+                float r2 = 280f * 280f;
+                var cmdr = GetCommander(u.Faction);
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var a = Units[i];
+                    if (!a.IsAlive || a.IsHiddenInside || a.Faction != u.Faction) continue;
+                    bool inRange = Vec2.DistanceSquared(u.Position, a.Position) <= r2;
+                    bool inAttached = cmdr != null && a.SquadId >= 0 && cmdr.AttachedSquadIds.Contains(a.SquadId);
+                    if (inRange || inAttached)
+                    {
+                        a.BuffTimer = Math.Max(a.BuffTimer, 9f);
+                        a.ShieldHp = Math.Max(a.ShieldHp, 35f);
+                        a.ShieldTimer = Math.Max(a.ShieldTimer, 9f);
+                        a.HealFlashTimer = Math.Max(a.HealFlashTimer, 0.45f);
+                    }
+                }
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 260f, "WARHORN!"));
+                return true;
+            }
+
+            if (u.Type == UnitType.Champion)
+            {
+                // ARCHON SLAM: 120px seismic AoE + 2.5s slow (11s CD)
+                u.SpecialSkill1Cooldown = 11f;
+                u.AttackAnimTimer = 0.36f;
+                u.CastAnimTimer = 0.52f;
+                DamageEnemiesInRadius(u.Faction, u.Position, 120f, 58f * arcaneMult, applySlow: true, hitsAir: false);
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 120f, "ARCHON_SLAM!"));
+                return true;
+            }
+
+            if (u.Type == UnitType.Acolyte)
+            {
+                // SUNFIRE: blazing solar flare orb splashing 62px (9.5s CD)
+                var targetU = FindNearestHostileUnit(u.Faction, u.Position, 195f, u);
+                BuildingEntity? targetB = targetU == null ? FindNearestHostileBuilding(u.Faction, u.Position, 205f) : null;
+                if (targetU == null && targetB == null) return false;
+                Vec2 dest = targetU != null ? targetU.Position : targetB!.Center;
+                u.SpecialSkill1Cooldown = 9.5f;
+                u.CastAnimTimer = 0.48f;
+                u.FacingAngle = MathF.Atan2(dest.Y - u.Position.Y, dest.X - u.Position.X);
+                SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -10f),
+                    targetU?.Id ?? -1, targetB?.Id ?? -1, dest, 340f, 30f * arcaneMult,
+                    appliesSlow: false, shooterUnitId: u.Id, splashRadius: 62f, buildingDamageMult: 1.35f);
+                Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "SUNFIRE"));
+                return true;
+            }
+
+            if (u.Type == UnitType.Templar)
+            {
+                // HOLY SMITE: 95px radiant AoE burst + 130px ally heal (11s CD)
+                u.SpecialSkill1Cooldown = 11f;
+                u.AttackAnimTimer = 0.34f;
+                u.CastAnimTimer = 0.50f;
+                DamageEnemiesInRadius(u.Faction, u.Position, 95f, 36f * arcaneMult, applySlow: false, hitsAir: false);
+                HealAndBuffAllies(u.Faction, u.Position, 130f, 24f * arcaneMult, 3.0f);
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 115f, "HOLY_SMITE!"));
+                return true;
+            }
+
+            return false;
+        }
+
+        public bool CastUnitSpecial2(int unitId)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive || u.IsHero || u.IsHiddenInside || u.SpecialSkill2Cooldown > 0f) return false;
+            float arcaneMult = 1f + GetFaction(u.Faction).ArcaneUpgradeLevel * 0.25f;
+
+            if (u.IsCommander)
+            {
+                // WAR BANNER: heals & buffs allies (240px) + summons 2 spectral Oathguards (28s CD)
+                u.SpecialSkill2Cooldown = 28f;
+                u.CastAnimTimer = 0.62f;
+                HealAndBuffAllies(u.Faction, u.Position, 240f, 45f, 6f);
+                for (int i = 0; i < 2; i++)
+                {
+                    var sg = SpawnUnit(u.Faction, UnitType.Footman, u.Position + new Vec2((i == 0 ? -30f : 30f), 20f));
+                    sg.IsSummoned = true;
+                    sg.SummonLifeRemaining = 24f;
+                    sg.Name = "Oathguard";
+                }
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 220f, "WAR_BANNER! [ULT]"));
+                return true;
+            }
+
+            if (u.Type == UnitType.Champion)
+            {
+                // ASTRAL STORM: fires up to 5 homing FrostBolts + heals self +65 + Shield 55 (18s CD)
+                var targets = FindHostilesInRadius(u.Faction, u.Position, 230f, 5);
+                u.SpecialSkill2Cooldown = 18f;
+                u.CastAnimTimer = 0.58f;
+                u.Hp = Math.Min(u.MaxHp, u.Hp + 65f);
+                u.ShieldHp = Math.Max(u.ShieldHp, 55f);
+                u.ShieldTimer = Math.Max(u.ShieldTimer, 8f);
+                u.HealFlashTimer = 0.65f;
+                if (targets.Count > 0)
+                {
+                    for (int i = 0; i < 5; i++)
+                    {
+                        var t = targets[i % targets.Count];
+                        SpawnProjectile(ProjectileKind.FrostBolt, u.Faction, u.Position, t.Id, -1, t.Position, 430f, 36f * arcaneMult, true, u.Id);
+                    }
+                }
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 195f, "ASTRAL_STORM!"));
+                return true;
+            }
+
+            if (u.Type == UnitType.Acolyte)
+            {
+                // AEGIS WARD: shields up to 4 friendly units within 185px + heals +18 (14s CD)
+                var candidates = new List<UnitEntity>(8);
+                float r2 = 185f * 185f;
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var a = Units[i];
+                    if (!a.IsAlive || a.IsHiddenInside || a.Faction != u.Faction) continue;
+                    if (Vec2.DistanceSquared(u.Position, a.Position) <= r2) candidates.Add(a);
+                }
+                if (candidates.Count == 0) return false;
+                candidates.Sort((a, b) => a.HpRatio.CompareTo(b.HpRatio));
+                u.SpecialSkill2Cooldown = 14f;
+                u.CastAnimTimer = 0.50f;
+                float shieldAmt = 48f * arcaneMult;
+                float healAmt = 18f * arcaneMult;
+                int applied = 0;
+                for (int i = 0; i < candidates.Count && applied < 4; i++)
+                {
+                    var a = candidates[i];
+                    a.ShieldHp = Math.Max(a.ShieldHp, shieldAmt);
+                    a.ShieldTimer = Math.Max(a.ShieldTimer, 8.5f);
+                    a.Hp = Math.Min(a.MaxHp, a.Hp + healAmt);
+                    a.HealFlashTimer = 0.50f;
+                    applied++;
+                }
+                Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 175f, "WARD"));
+                return true;
+            }
+
+            return false;
+        }
         public bool IssueUnitMove(int unitId, Vec2 worldPos)
         {
             var u = GetUnit(unitId);
@@ -1882,6 +2033,14 @@ namespace ForsakenLords.Core
                 if (u.BuffTimer > 0f) u.BuffTimer = Math.Max(0f, u.BuffTimer - dt);
                 if (u.HeroSkillCooldown > 0f) u.HeroSkillCooldown = Math.Max(0f, u.HeroSkillCooldown - dt);
                 if (u.HeroUltCooldown > 0f) u.HeroUltCooldown = Math.Max(0f, u.HeroUltCooldown - dt);
+                if (u.SpecialSkill1Cooldown > 0f) u.SpecialSkill1Cooldown = Math.Max(0f, u.SpecialSkill1Cooldown - dt);
+                if (u.SpecialSkill2Cooldown > 0f) u.SpecialSkill2Cooldown = Math.Max(0f, u.SpecialSkill2Cooldown - dt);
+                if (u.ShieldTimer > 0f)
+                {
+                    u.ShieldTimer = Math.Max(0f, u.ShieldTimer - dt);
+                    if (u.ShieldTimer <= 0f) u.ShieldHp = 0f;
+                }
+                if (u.LastChargeFxTimer > 0f) u.LastChargeFxTimer = Math.Max(0f, u.LastChargeFxTimer - dt);
                 if (u.RepathTimer > 0f) u.RepathTimer = Math.Max(0f, u.RepathTimer - dt);
                 if (u.FleeTimer > 0f) u.FleeTimer = Math.Max(0f, u.FleeTimer - dt);
 
@@ -2208,6 +2367,20 @@ namespace ForsakenLords.Core
                 {
                     u.State = UnitState.Retreating;
                     if (u.CanHeal && TryHealAlly(u)) return;
+
+            // Sunpriest proactive Aegis Ward on wounded unshielded ally
+            if (u.Type == UnitType.Acolyte && !u.IsHero && u.SpecialSkill2Cooldown <= 0f)
+            {
+                for (int ai = 0; ai < Units.Count; ai++)
+                {
+                    var a = Units[ai];
+                    if (a.IsAlive && !a.IsHiddenInside && a.Faction == u.Faction && a.HpRatio < 0.75f && !a.IsShielded && Vec2.DistanceSquared(u.Position, a.Position) <= 185f * 185f)
+                    {
+                        CastUnitSpecial2(u.Id);
+                        break;
+                    }
+                }
+            }
                     MoveAlongPath(u, keep.Center + new Vec2(95f, -55f), dt);
                     return;
                 }
@@ -2221,6 +2394,20 @@ namespace ForsakenLords.Core
             }
 
             if (u.CanHeal && TryHealAlly(u)) return;
+
+            // Sunpriest proactive Aegis Ward on wounded unshielded ally
+            if (u.Type == UnitType.Acolyte && !u.IsHero && u.SpecialSkill2Cooldown <= 0f)
+            {
+                for (int ai = 0; ai < Units.Count; ai++)
+                {
+                    var a = Units[ai];
+                    if (a.IsAlive && !a.IsHiddenInside && a.Faction == u.Faction && a.HpRatio < 0.75f && !a.IsShielded && Vec2.DistanceSquared(u.Position, a.Position) <= 185f * 185f)
+                    {
+                        CastUnitSpecial2(u.Id);
+                        break;
+                    }
+                }
+            }
 
             Vec2 anchor = squad?.ZoneCenter ?? u.Position;
             float leashRadius = squad != null ? squad.ZoneRadius + 100f : 280f;
@@ -2255,11 +2442,23 @@ namespace ForsakenLords.Core
 
             if (hostile != null && Vec2.Distance(hostile.Position, squad?.ZoneCenter ?? u.Position) <= leashRadius + 140f)
             {
+                float hDist = Vec2.Distance(u.Position, hostile.Position);
                 // Smart Hero auto-cast during combat!
-                if (u.IsHero && Vec2.Distance(u.Position, hostile.Position) <= 185f)
+                if (u.IsHero && hDist <= 185f)
                 {
                     if (u.HeroLevel >= 6 && u.HeroUltCooldown <= 0f) CastHeroUltimate(u.Id);
                     else if (u.HeroSkillCooldown <= 0f) CastHeroSkill(u.Id);
+                }
+                else if (!u.IsHero)
+                {
+                    if (u.IsCommander && hDist <= 220f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
+                    else if (u.Type == UnitType.Champion && hDist <= 185f)
+                    {
+                        if (u.SpecialSkill2Cooldown <= 0f && u.HpRatio < 0.85f) CastUnitSpecial2(u.Id);
+                        else if (u.SpecialSkill1Cooldown <= 0f && hDist <= 125f) CastUnitSpecial1(u.Id);
+                    }
+                    else if (u.Type == UnitType.Templar && hDist <= 95f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
+                    else if (u.Type == UnitType.Acolyte && hDist <= 190f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
                 }
                 ExecuteCombatAgainstUnit(u, hostile, dt);
                 return;
@@ -2460,7 +2659,9 @@ namespace ForsakenLords.Core
                     }
                     else
                     {
-                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity));
+                        bool cavCharge = u.Spec.IsMounted && u.LastChargeFxTimer <= 0f;
+                        if (cavCharge) u.LastChargeFxTimer = 2.6f;
+                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity, cavCharge ? "CHARGE" : ""));
                         ApplyDamageToUnit(target, dmg, u.Faction, frost, u.Id);
                     }
                 }
@@ -2553,6 +2754,14 @@ namespace ForsakenLords.Core
                     : 1f + GameCatalog.LieutenantAuraArmorBonus;
             float mitigation = (target.Armor + (target.BuffTimer > 0f ? 3f : 0f)) * armorMult * 0.55f;
             float dmg = Math.Max(2f, rawDamage - mitigation);
+            if (target.ShieldHp > 0f && target.ShieldTimer > 0f)
+            {
+                float absorbed = Math.Min(target.ShieldHp, dmg);
+                target.ShieldHp -= absorbed;
+                dmg -= absorbed;
+                if (target.ShieldHp <= 0.1f) { target.ShieldHp = 0f; target.ShieldTimer = 0f; }
+                target.HealFlashTimer = Math.Max(target.HealFlashTimer, 0.16f);
+            }
             target.Hp -= dmg;
             target.HitFlashTimer = 0.14f;
             if (applySlow)
@@ -2691,6 +2900,12 @@ namespace ForsakenLords.Core
                         {
                             DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.55f, applySlow: false, hitsAir: true, excludeUnitId: tu?.Id ?? -1);
                             Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, "FIREBREATH"));
+                        }
+                        else if (p.Kind == ProjectileKind.SunfireOrb)
+                        {
+                            if (p.SplashRadius > 1f)
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.60f, applySlow: false, hitsAir: true, excludeUnitId: tu?.Id ?? -1);
+                            Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, "SUNFIRE_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.SiegeBolt)
                         {
@@ -2919,33 +3134,60 @@ namespace ForsakenLords.Core
                         _enemyBuildStage = 1;
                     }
                 }
-                else if (_enemyBuildStage == 1 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null)
+                else if (_enemyBuildStage == 1 && GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, false) == null)
+                {
+                    var spec = GameCatalog.GetBuilding(BuildingType.Stables);
+                    if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
+                    {
+                        TryPlaceEnemyBuilding(BuildingType.Stables, eKeep.TileOrigin, -3, 5);
+                        _enemyBuildStage = 2;
+                    }
+                }
+                else if (_enemyBuildStage == 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null)
                 {
                     var spec = GameCatalog.GetBuilding(BuildingType.AltarOfLords);
                     if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
                     {
                         TryPlaceEnemyBuilding(BuildingType.AltarOfLords, eKeep.TileOrigin, -4, -3);
-                        _enemyBuildStage = 2;
+                        _enemyBuildStage = 3;
                     }
                 }
-                else if (_enemyBuildStage == 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, false) == null)
+                else if (_enemyBuildStage == 3 && GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, false) == null)
                 {
                     var spec = GameCatalog.GetBuilding(BuildingType.Blacksmith);
                     if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
                     {
                         TryPlaceEnemyBuilding(BuildingType.Blacksmith, eKeep.TileOrigin, 3, 3);
-                        _enemyBuildStage = 3;
+                        _enemyBuildStage = 4;
                     }
                 }
-                else if (_enemyBuildStage == 3)
+                else if (_enemyBuildStage == 4)
                 {
                     var spec = GameCatalog.GetBuilding(BuildingType.Watchtower);
                     if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
                     {
                         TryPlaceEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, -6, 6);
-                        _enemyBuildStage = 4;
+                        _enemyBuildStage = 5;
                     }
                 }
+                else if (_enemyBuildStage == 5 && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, false) == null)
+                {
+                    var spec = GameCatalog.GetBuilding(BuildingType.ArcaneSanctum);
+                    if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
+                    {
+                        TryPlaceEnemyBuilding(BuildingType.ArcaneSanctum, eKeep.TileOrigin, 4, -2);
+                        _enemyBuildStage = 6;
+                    }
+                }
+            }
+
+            // Real-time Enemy Stables mounting: periodically send foot soldiers to mount warhorses!
+            var enemyStables = GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, requireConstructed: true);
+            if (enemyStables != null && enemyStables.ActiveTraineeIds.Count < 2 && Enemy.Ore >= 75 && Enemy.Timber >= 55)
+            {
+                if (!OrderMountCavalry(FactionId.Enemy, UnitType.KnightRider, -1, out _, out _))
+                    if (!OrderMountCavalry(FactionId.Enemy, UnitType.HorseArcher, -1, out _, out _))
+                        OrderMountCavalry(FactionId.Enemy, UnitType.PaladinRider, -1, out _, out _);
             }
 
             // Ascend Rival Enemy Warlord Hero ("Dreadlord Kael") once Altar of Lords completes
@@ -2978,11 +3220,15 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // Upgrade enemy Weapons/Armor on Lord & Forsaken once Blacksmith is built
+            // Upgrade enemy Weapons/Armor/Arcane on Lord & Forsaken once Forge/Sanctum are built
             if (Difficulty != SkirmishDifficulty.Squire && GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, true) != null)
             {
                 if (Enemy.WeaponUpgradeLevel < 2) ResearchWeaponUpgrade(FactionId.Enemy);
                 else if (Enemy.ArmorUpgradeLevel < 2) ResearchArmorUpgrade(FactionId.Enemy);
+            }
+            if (Difficulty != SkirmishDifficulty.Squire && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, true) != null)
+            {
+                if (Enemy.ArcaneUpgradeLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);
             }
         }
 
@@ -3078,10 +3324,15 @@ namespace ForsakenLords.Core
 
                 int foot = 2 + Math.Min(3, _enemyWaveIndex / 2);
                 int arch = Math.Min(3, (_enemyWaveIndex + 1) / 2);
+                bool hasStables = GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, true) != null;
+                bool upgradedStables = hasStables && (Enemy.WeaponUpgradeLevel >= 1 || Enemy.ArmorUpgradeLevel >= 1);
+
                 for (int i = 0; i < foot; i++)
                 {
                     UnitType ut = UnitType.Footman;
-                    if (Difficulty == SkirmishDifficulty.Forsaken && _enemyWaveIndex >= 2 && i == 0) ut = UnitType.Templar;
+                    if (upgradedStables && i == 0) ut = UnitType.PaladinRider;
+                    else if (hasStables && i <= (upgradedStables ? 2 : 1)) ut = UnitType.KnightRider;
+                    else if (Difficulty == SkirmishDifficulty.Forsaken && _enemyWaveIndex >= 2 && i == 0) ut = UnitType.Templar;
                     else if (Difficulty == SkirmishDifficulty.Forsaken && _enemyWaveIndex >= 3 && i == 1) ut = UnitType.Champion;
                     else if (Difficulty == SkirmishDifficulty.Lord && _enemyWaveIndex >= 3 && i == 0) ut = UnitType.Templar;
                     var u = SpawnUnit(FactionId.Enemy, ut, spawn + new Vec2(i * 22f - 20f, 0f));
@@ -3089,15 +3340,29 @@ namespace ForsakenLords.Core
                 }
                 for (int i = 0; i < arch; i++)
                 {
-                    UnitType ut = (Difficulty == SkirmishDifficulty.Forsaken && _enemyWaveIndex >= 3 && i == 0) ? UnitType.Spellbow
+                    UnitType ut = (hasStables && (i == 0 || (upgradedStables && i == 1))) ? UnitType.HorseArcher
+                        : (Difficulty == SkirmishDifficulty.Forsaken && _enemyWaveIndex >= 3 && i == 0) ? UnitType.Spellbow
                         : ((Difficulty == SkirmishDifficulty.Lord && _enemyWaveIndex >= 4 && i == 0) ? UnitType.Warden : UnitType.Archer);
                     var u = SpawnUnit(FactionId.Enemy, ut, spawn + new Vec2(i * 22f - 10f, 34f));
                     AssignPath(u, pKeep.Center);
                 }
                 if (Difficulty != SkirmishDifficulty.Squire && _enemyWaveIndex >= 2)
                 {
-                    var ac = SpawnUnit(FactionId.Enemy, UnitType.Acolyte, spawn + new Vec2(0f, 56f));
+                    UnitType sup = hasStables ? UnitType.PaladinRider : UnitType.Acolyte;
+                    var ac = SpawnUnit(FactionId.Enemy, sup, spawn + new Vec2(0f, 56f));
                     AssignPath(ac, pKeep.Center);
+                }
+                // Mounted Crimson Stormrider Captain leading cavalry raiding wing from Wave 2+ with Stables
+                if (hasStables && _enemyWaveIndex >= 2)
+                {
+                    var capt = SpawnUnit(FactionId.Enemy, UnitType.KnightRider, spawn + new Vec2(-34f, -12f));
+                    capt.Rank = OfficerRank.Lieutenant;
+                    capt.LtArchetype = LieutenantArchetype.StormriderCaptain;
+                    capt.MaxHp *= GameCatalog.LieutenantHpMult;
+                    capt.Hp = capt.MaxHp;
+                    capt.AttackDamage *= GameCatalog.LieutenantDamageMult;
+                    capt.Name = "Crimson Outrider";
+                    AssignPath(capt, pKeep.Center);
                 }
                 if (Difficulty != SkirmishDifficulty.Squire && ElapsedTime >= 95f && _enemyWaveIndex % 2 == 0)
                 {

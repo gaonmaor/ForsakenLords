@@ -355,15 +355,41 @@ namespace ForsakenLords
                     break;
                 case Key.Q:
                     {
-                        var hero = GetActiveHotkeyHero();
-                        if (hero != null && _world.CastHeroSkill(hero.Id)) _audio.PlayOrderAttack();
+                        var selU = _selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null;
+                        if (selU == null && _selectedSquadId >= 0)
+                        {
+                            var sq = _world.GetSquad(_selectedSquadId);
+                            if (sq != null) selU = _world.GetUnit(sq.LieutenantUnitId);
+                        }
+                        if (selU != null && !selU.IsHero && GameCatalog.HasSpecialSkill1(selU))
+                        {
+                            if (_world.CastUnitSpecial1(selU.Id)) PlaySpecialVoice(selU, 1);
+                        }
+                        else
+                        {
+                            var hero = GetActiveHotkeyHero();
+                            if (hero != null && _world.CastHeroSkill(hero.Id)) _audio.PlayOrderAttack();
+                        }
                         GetViewport().SetInputAsHandled();
                         break;
                     }
                 case Key.E:
                     {
-                        var hero = GetActiveHotkeyHero();
-                        if (hero != null && _world.CastHeroUltimate(hero.Id)) _audio.PlayOrderAttack();
+                        var selU = _selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null;
+                        if (selU == null && _selectedSquadId >= 0)
+                        {
+                            var sq = _world.GetSquad(_selectedSquadId);
+                            if (sq != null) selU = _world.GetUnit(sq.LieutenantUnitId);
+                        }
+                        if (selU != null && !selU.IsHero && GameCatalog.HasSpecialSkill2(selU))
+                        {
+                            if (_world.CastUnitSpecial2(selU.Id)) PlaySpecialVoice(selU, 2);
+                        }
+                        else
+                        {
+                            var hero = GetActiveHotkeyHero();
+                            if (hero != null && _world.CastHeroUltimate(hero.Id)) _audio.PlayOrderAttack();
+                        }
                         GetViewport().SetInputAsHandled();
                         break;
                     }
@@ -546,6 +572,18 @@ namespace ForsakenLords
             };
             _hud.OnCastHeroSkill += hid => _world?.CastHeroSkill(hid);
             _hud.OnCastHeroUlt += hid => _world?.CastHeroUltimate(hid);
+            _hud.OnCastUnitSpecial1 += uid =>
+            {
+                if (_world == null) return;
+                var u = _world.GetUnit(uid);
+                if (u != null && _world.CastUnitSpecial1(uid)) PlaySpecialVoice(u, 1);
+            };
+            _hud.OnCastUnitSpecial2 += uid =>
+            {
+                if (_world == null) return;
+                var u = _world.GetUnit(uid);
+                if (u != null && _world.CastUnitSpecial2(uid)) PlaySpecialVoice(u, 2);
+            };
             _hud.OnSnapAlert += () => { if (_world != null) _camera.FocusWorldPosition(new Vector2(_world.LastAlertPosition.X, _world.LastAlertPosition.Y)); };
             _hud.OnToggleZones += () => _renderer.ShowAllZones = !_renderer.ShowAllZones;
             _hud.OnSelectPlaceBuilding += bt =>
@@ -626,6 +664,7 @@ namespace ForsakenLords
                 if (u != null && _world.SendUnitToDisciplineBuilding(uid, bt))
                 {
                     _audio.PlayOrderMove();
+                    _audio.PlayUnitOrderVoice(u, bt == BuildingType.Stables ? "mount" : "train");
                     _renderer.SpawnCommandPing(new Vector2(u.Position.X, u.Position.Y), new Color(1f, 0.86f, 0.34f));
                     var b = _world.GetBuilding(u.TrainingBuildingId);
                     if (b != null) _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
@@ -1220,7 +1259,7 @@ namespace ForsakenLords
                 {
                     _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
                     _audio.PlayOrderAttack();
-                    PlaySquadVoice(_selectedSquadId, "attack");
+                    PlaySquadVoice(_selectedSquadId, "siege");
                     _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
                     _hud.ShowToast($"Company sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                     return;
@@ -1247,7 +1286,7 @@ namespace ForsakenLords
                             if ((!bld.IsConstructed || bld.Hp < bld.MaxHp) && _world.OrderWorkerToBuildOrRepair(selU.Id, bld.Id))
                             {
                                 _audio.PlayBuildClick();
-                                _audio.PlayUnitOrderVoice(selU, "build");
+                                _audio.PlayUnitOrderVoice(selU, bld.IsConstructed ? "repair" : "build");
                                 _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
                                 _hud.ShowToast($"Peasant → {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
                                 return;
@@ -1293,6 +1332,7 @@ namespace ForsakenLords
                         if (bld != null && bld.Faction != FactionId.Player && _world.IssueUnitAttackBuilding(selU.Id, bld.Id))
                         {
                             _audio.PlayOrderAttack();
+                            _audio.PlayUnitOrderVoice(selU, "siege");
                             _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
                             _hud.ShowToast($"{selU.DisplayName} sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                             return;
@@ -1341,7 +1381,7 @@ namespace ForsakenLords
             if (_world.SendUnitToBuilding(unitId, b.Id))
             {
                 _audio.PlayOrderMove();
-                _audio.PlayUnitOrderVoice(u, "train");
+                _audio.PlayUnitOrderVoice(u, b.Type == BuildingType.Stables ? "mount" : "train");
                 _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
                 _hud.ShowToast($"{u.Spec.Name} → {b.Spec.ShortName} ({resSpec.Name})", new Color(1f, 0.86f, 0.38f));
                 return true;
@@ -1434,6 +1474,25 @@ namespace ForsakenLords
             if (lt != null && lt.IsAlive) _audio.PlayUnitOrderVoice(lt, action);
         }
 
+        private void PlaySpecialVoice(UnitEntity u, int slot)
+        {
+            string act = slot == 1
+                ? (u.IsCommander ? "warcry" : u.Type switch
+                {
+                    UnitType.Champion => "slam",
+                    UnitType.Acolyte => "sunfire",
+                    UnitType.Templar => "smite",
+                    _ => "attack"
+                })
+                : (u.IsCommander ? "banner" : u.Type switch
+                {
+                    UnitType.Champion => "storm",
+                    UnitType.Acolyte => "ward",
+                    _ => "attack"
+                });
+            _audio.PlayUnitOrderVoice(u, act);
+        }
+
         private void TriggerUnitSelectVoice(UnitEntity u)
         {
             double now = Time.GetTicksMsec() * 0.001;
@@ -1445,7 +1504,7 @@ namespace ForsakenLords
                 _sameUnitClickCount = 1;
             }
             _lastUnitClickTimeSec = now;
-            _audio.PlayUnitSelectVoice(u, isPoked: _sameUnitClickCount >= 4);
+            _audio.PlayUnitSelectVoice(u, _sameUnitClickCount);
         }
 
         private void SelectUnit(int id) { _selectedUnitId = id; _selectedBuildingId = -1; _selectedSquadId = -1; SyncSelectionToViews(); }

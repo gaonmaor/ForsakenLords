@@ -50,6 +50,11 @@ namespace ForsakenLords.Tests
             Run("Smart gather locks ManualDutyOverride across rebalance", TestOrderWorkerToGatherLocksDuty);
             Run("Smart build orders Peasant to construct incomplete building", TestOrderWorkerToBuildOrRepair);
             Run("Smart attack focuses hostile unit and hostile building", TestIssueUnitAttackUnitAndBuilding);
+            Run("Sunpriest Sunfire AoE & Aegis Ward shield absorption", TestSunpriestSunfireAndAegisWard);
+            Run("Templar Holy Smite AoE damage & ally heal", TestTemplarHolySmite);
+            Run("Champion Archon Slam AoE slow & Astral Storm shield/bolts", TestChampionSlamAndAstralStorm);
+            Run("Commander Warhorn buff/shield & War Banner Oathguards", TestCommanderWarhornAndBanner);
+            Run("Enemy AI builds Stables and deploys mounted cavalry & Stormrider", TestEnemyStablesMountedCavalryAndStormrider);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -790,6 +795,98 @@ namespace ForsakenLords.Tests
             float hp0 = eKeep.Hp;
             StepSeconds(world, 4.0f);
             Assert(eKeep.Hp < hp0, "Ballista should damage the focused enemy Keep.");
+        }
+
+        private static void TestSunpriestSunfireAndAegisWard()
+        {
+            var world = new SimulationWorld(1401);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var mage = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, keep.Center + new Vec2(120f, 0f));
+            var ally = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(145f, 0f));
+            ally.Hp = ally.MaxHp * 0.6f;
+            var foe1 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, keep.Center + new Vec2(250f, 0f));
+            var foe2 = world.SpawnUnit(FactionId.Enemy, UnitType.Archer, keep.Center + new Vec2(270f, 12f));
+
+            Assert(world.CastUnitSpecial2(mage.Id), "Sunpriest Aegis Ward should cast.");
+            Assert(ally.IsShielded && ally.ShieldHp >= 40f, "Ally should receive Aegis Ward shield.");
+            Assert(world.CastUnitSpecial1(mage.Id), "Sunpriest Sunfire should cast on hostile within 195px.");
+            Assert(world.Projectiles.Any(p => p.Kind == ProjectileKind.SunfireOrb), "Sunfire should spawn SunfireOrb projectile.");
+            float f2Hp = foe2.Hp;
+            float shBefore = ally.ShieldHp;
+            foe1.Position = ally.Position + new Vec2(20f, 0f);
+            foe1.TargetUnitId = ally.Id;
+            mage.HealCooldownTimer = 5f;
+            float allyHpAfterWard = ally.Hp;
+            StepSeconds(world, 1.0f);
+            Assert(ally.ShieldHp < shBefore && ally.Hp >= allyHpAfterWard - 0.1f, "Aegis Ward shield should absorb incoming damage before HP drops.");
+            Assert(foe2.Hp < f2Hp || foe1.Hp < foe1.MaxHp, "Sunfire splash should damage nearby enemies.");
+        }
+
+        private static void TestTemplarHolySmite()
+        {
+            var world = new SimulationWorld(1402);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var templar = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(120f, 0f));
+            var ally = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(150f, 0f));
+            ally.Hp = ally.MaxHp - 40f;
+            var foe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, keep.Center + new Vec2(165f, 0f));
+            float foeHp0 = foe.Hp;
+            float allyHp0 = ally.Hp;
+            Assert(world.CastUnitSpecial1(templar.Id), "Templar Holy Smite should cast.");
+            Assert(foe.Hp < foeHp0, "Holy Smite must damage nearby hostile unit.");
+            Assert(ally.Hp > allyHp0, "Holy Smite must heal nearby friendly unit.");
+        }
+
+        private static void TestChampionSlamAndAstralStorm()
+        {
+            var world = new SimulationWorld(1403);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var champ = world.SpawnUnit(FactionId.Player, UnitType.Champion, keep.Center + new Vec2(120f, 0f));
+            champ.Hp = champ.MaxHp - 80f;
+            var foe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, keep.Center + new Vec2(180f, 0f));
+            float hp0 = foe.Hp;
+            Assert(world.CastUnitSpecial1(champ.Id), "Champion Archon Slam should cast.");
+            Assert(foe.Hp < hp0 && foe.SlowTimer > 0.5f, "Archon Slam must damage and slow enemies.");
+
+            Assert(world.CastUnitSpecial2(champ.Id), "Champion Astral Storm should cast.");
+            Assert(champ.IsShielded && champ.ShieldHp >= 50f, "Astral Storm must grant Champion a protective shield.");
+            Assert(world.Projectiles.Count(p => p.Kind == ProjectileKind.FrostBolt) >= 3, "Astral Storm must fire FrostBolt barrage.");
+        }
+
+        private static void TestCommanderWarhornAndBanner()
+        {
+            var world = new SimulationWorld(1404);
+            var sq = world.GetFactionSquads(FactionId.Player)[0];
+            world.Player.Ore = 300;
+            Assert(world.PromoteToCommander(sq.LieutenantUnitId, out var cmdr) && cmdr != null, "Commander promotion must succeed.");
+            var cu = world.GetUnit(cmdr!.CommanderUnitId)!;
+            var ally = world.SpawnUnit(FactionId.Player, UnitType.Footman, cu.Position + new Vec2(80f, 0f));
+            ally.Hp = ally.MaxHp * 0.5f;
+
+            Assert(world.CastUnitSpecial1(cu.Id), "Commander Warhorn should cast.");
+            Assert(ally.BuffTimer > 5f && ally.IsShielded && ally.ShieldHp >= 30f, "Warhorn must buff and shield nearby/attached allies.");
+
+            int beforeCount = world.Units.Count(u => u.Faction == FactionId.Player && u.IsSummoned);
+            Assert(world.CastUnitSpecial2(cu.Id), "Commander War Banner should cast.");
+            int afterCount = world.Units.Count(u => u.Faction == FactionId.Player && u.IsSummoned);
+            Assert(afterCount - beforeCount == 2, "War Banner must summon 2 spectral Oathguards beside Commander.");
+        }
+
+        private static void TestEnemyStablesMountedCavalryAndStormrider()
+        {
+            var world = new SimulationWorld(1405, MapPreset.TwinFords, SkirmishDifficulty.Forsaken);
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            world.Enemy.Timber = 600;
+            world.Enemy.Ore = 600;
+            world.SpawnBuilding(FactionId.Enemy, BuildingType.Stables, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y + 4), true);
+            world.Enemy.WeaponUpgradeLevel = 1;
+
+            // Advance until Wave 2 spawns with constructed upgraded Enemy Stables
+            StepSeconds(world, 95f);
+            bool hasMountedEnemy = world.Units.Any(u => u.Faction == FactionId.Enemy && u.Spec.IsMounted);
+            bool hasStormrider = world.Units.Any(u => u.Faction == FactionId.Enemy && u.IsLieutenant && u.LtArchetype == LieutenantArchetype.StormriderCaptain);
+            Assert(hasMountedEnemy, "Enemy AI with upgraded Stables must field mounted cavalry.");
+            Assert(hasStormrider, "Enemy AI with Stables should deploy a Stormrider Captain by Wave 2+.");
         }
 
         private static void TestSkirmishSoak()
