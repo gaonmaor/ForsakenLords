@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.16.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.18.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -74,6 +74,9 @@ namespace ForsakenLords.Tests
             Run("Campaign catalog has 5 valid sequential missions", TestCampaignCatalogValid);
             Run("Campaign M3 spawns Iron Crown vs Xeno Overhive", TestCampaignMission3FirstContact);
             Run("Campaign M4 & M5 spawn playable Xeno Hive & endgame tech", TestCampaignMission4And5Setup);
+            Run("LAN NetProtocol command JSON round-trip (AOT-safe)", TestNetProtocolCommandRoundTrip);
+            Run("LAN NetProtocol snapshot sync Host -> Client", TestNetProtocolSnapshotSyncHostToClient);
+            Run("LAN NetProtocol executes remote Client commands on Host", TestNetProtocolRemoteClientCommandExecution);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -1261,6 +1264,46 @@ namespace ForsakenLords.Tests
             var m5 = SimulationWorld.CreateCampaignWorld(5);
             Assert(m5.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1 && m5.CountAliveUnitsOfType(FactionId.Player, UnitType.Catapult) >= 1, "M5 must start with Dragon & Trebuchet.");
             Assert(m5.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Mutalisk) >= 1, "M5 enemy starts with Mutalisk.");
+        }
+
+        private static void TestNetProtocolCommandRoundTrip()
+        {
+            var cmd = new NetCommandMsg { Kind = NetCmdKind.PlaceBuilding, EntityId = 7, TargetId = 19, IntArg = (int)BuildingType.Barracks, X = 14.5f, Y = 22.0f };
+            string json = NetProtocol.SerializeCommand(cmd);
+            var back = NetProtocol.DeserializeCommand(json);
+            Assert(back != null && back.Kind == NetCmdKind.PlaceBuilding && back.EntityId == 7 && back.TargetId == 19 && back.IntArg == (int)BuildingType.Barracks && MathF.Abs(back.X - 14.5f) < 0.2f, "NetCommandMsg round-trip mismatch.");
+        }
+
+        private static void TestNetProtocolSnapshotSyncHostToClient()
+        {
+            var host = new SimulationWorld(3001, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            host.Player.Ore = 777;
+            host.Enemy.Timber = 555;
+            StepSeconds(host, 2.0f);
+            string json = NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host));
+            var snap = NetProtocol.DeserializeSnapshot(json)!;
+
+            var client = new SimulationWorld(3001, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            NetProtocol.ApplySnapshot(client, snap);
+            Assert(client.Player.Ore == 777 && client.Enemy.Timber == 555, "Snapshot must sync resources.");
+            Assert(client.Units.Count == host.Units.Count(u => u.IsAlive), "Snapshot must sync alive unit count.");
+            Assert(client.Buildings.Count == host.Buildings.Count(b => b.IsAlive), "Snapshot must sync alive building count.");
+        }
+
+        private static void TestNetProtocolRemoteClientCommandExecution()
+        {
+            var host = new SimulationWorld(3002, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            host.DisableEnemyAi = true;
+            var eHive = host.GetKeep(FactionId.Enemy)!;
+            host.Enemy.Ore = 400; host.Enemy.Timber = 400;
+            int qBefore = eHive.TrainQueue.Count;
+            var qCmd = new NetCommandMsg { Kind = NetCmdKind.QueueUnit, EntityId = eHive.Id, IntArg = (int)UnitType.Drone };
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, qCmd), "Remote Client QueueUnit Drone should execute on Host.");
+            Assert(eHive.TrainQueue.Count == qBefore + 1, "Enemy Overhive queue must increment.");
+
+            var unit = host.Units.First(u => u.Faction == FactionId.Enemy && u.IsAlive);
+            var mCmd = new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = unit.Id, X = unit.Position.X - 60f, Y = unit.Position.Y + 40f };
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, mCmd), "Remote Client MoveUnit should execute on Host.");
         }
 
         private static void TestSkirmishSoak()

@@ -3,6 +3,7 @@ using ForsakenLords.Audio;
 using ForsakenLords.Core;
 using ForsakenLords.Input;
 using ForsakenLords.Judge;
+using ForsakenLords.Net;
 using ForsakenLords.Persistence;
 using ForsakenLords.Rendering;
 using ForsakenLords.UI;
@@ -18,6 +19,8 @@ namespace ForsakenLords
         private WorldRenderer _renderer = null!;
         private RtsAudioEngine _audio = null!;
         private RtsHud _hud = null!;
+        private LanMultiplayerController _lan = null!;
+        private float _netSnapTimer;
         private StudioSplashOverlay _splash = null!;
         private RtsAiJudge? _judge;
         private TrailerDirector? _trailer;
@@ -76,6 +79,34 @@ namespace ForsakenLords
 
             _hud = new RtsHud { Name = "RtsHud" };
             AddChild(_hud);
+            _lan = new LanMultiplayerController { Name = "LanMultiplayer" };
+            AddChild(_lan);
+            _lan.OnStatusChanged += status => _hud.SetLanStatus(status);
+            _lan.OnMatchStarted += (seed, presetInt, hostRaceInt, clientRaceInt) =>
+            {
+                _hud.CloseLanModal();
+                _world = new SimulationWorld(seed, (MapPreset)presetInt, SkirmishDifficulty.Lord, (RaceId)hostRaceInt, (RaceId)clientRaceInt);
+                _world.DisableEnemyAi = true;
+                ActivateMatchWorld();
+                _hud.ShowToast(_lan.IsHost ? "LAN Match Live — You are Iron/Host!" : "LAN Match Live — Connected!", new Color(0.56f, 0.90f, 1f));
+            };
+            _lan.OnClientCommandReceived += cmd =>
+            {
+                if (_world != null && _lan.IsHost) NetProtocol.ApplyCommandToWorld(_world, FactionId.Enemy, cmd);
+            };
+            _lan.OnSnapshotReceived += snap =>
+            {
+                if (_world != null && _lan.IsClient) NetProtocol.ApplySnapshot(_world, snap);
+            };
+            _lan.OnPeerDisconnected += () =>
+            {
+                if (_inMatch)
+                {
+                    _inMatch = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
+                    _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
+                    _hud.ShowToast("Rival disconnected from LAN match.", new Color(1f, 0.56f, 0.42f));
+                }
+            };
             _hud.SyncTitleConfig(_profile.Data);
             WireHudEvents();
 
@@ -495,6 +526,18 @@ namespace ForsakenLords
             _hud.SetOpenCampaignHandler(() => _hud.ShowCampaignModal(_profile.Data));
             _hud.OnStartCampaignMission += StartCampaignMission;
             _hud.OnNextMission += () => { if (_world != null && _world.ActiveMissionId > 0) StartCampaignMission(_world.ActiveMissionId + 1); };
+            _hud.OnHostLanMatch += port =>
+            {
+                var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+                var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 2);
+                _lan.HostMatch(port, pRace, preset);
+            };
+            _hud.OnJoinLanMatch += (ip, port) =>
+            {
+                var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+                _lan.JoinMatch(ip, port, pRace);
+            };
+            _hud.OnCancelLanMatch += () => _lan.Disconnect();
             _hud.OnReturnToTitle += () =>
             {
                 _inMatch = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
@@ -942,9 +985,17 @@ namespace ForsakenLords
                 _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
             if (!_pauseMenuOpen)
             {
-                _accum += (float)delta;
-                int steps = 0;
-                while (_accum >= FixedDt && steps < 4) { _world.Step(FixedDt); _accum -= FixedDt; steps++; }
+                if (!_lan.IsClient)
+                {
+                    _accum += (float)delta;
+                    int steps = 0;
+                    while (_accum >= FixedDt && steps < 4) { _world.Step(FixedDt); _accum -= FixedDt; steps++; }
+                }
+                if (_lan.IsHost && _lan.IsConnectedMatch)
+                {
+                    _netSnapTimer -= (float)delta;
+                    if (_netSnapTimer <= 0f) { _netSnapTimer = 0.10f; _lan.BroadcastSnapshot(_world); }
+                }
                 var events = _world.DrainEvents();
                 if (events.Count > 0)
                 {

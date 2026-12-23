@@ -27,9 +27,10 @@ namespace ForsakenLords.Core
         public List<ProjectileEntity> Projectiles { get; } = new();
         public List<SimEvent> Events { get; } = new();
 
-        public MatchStatus Status { get; private set; } = MatchStatus.Playing;
-        public float ElapsedTime { get; private set; }
+        public MatchStatus Status { get; internal set; } = MatchStatus.Playing;
+        public float ElapsedTime { get; internal set; }
         public float SimSpeed { get; set; } = 1.0f;
+        public bool DisableEnemyAi { get; set; }
 
         // Day / Night cycle (0..90s Day, 90..150s Night)
         public float DayTimeSeconds => ElapsedTime % GameCatalog.DayCycleLength;
@@ -3815,6 +3816,7 @@ namespace ForsakenLords.Core
 
         private void UpdateEnemyWaves(float dt)
         {
+            if (DisableEnemyAi) return;
             _enemyIncomeTimer += dt;
             if (_enemyIncomeTimer >= 4f)
             {

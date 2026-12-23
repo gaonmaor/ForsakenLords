@@ -134,6 +134,9 @@ namespace ForsakenLords.UI
         public event Action? OnStartMatch;
         public event Action<int>? OnStartCampaignMission;
         public event Action? OnNextMission;
+        public event Action<int>? OnHostLanMatch;
+        public event Action<string, int>? OnJoinLanMatch;
+        public event Action? OnCancelLanMatch;
         public event Action? OnReturnToTitle;
         public event Action? OnReplayIntro;
         public event Action? OnExitGame;
@@ -233,6 +236,10 @@ namespace ForsakenLords.UI
         private Control _endModal = null!;
         private PanelContainer _campaignModal = null!;
         private VBoxContainer _campaignListBox = null!;
+        private PanelContainer _lanModal = null!;
+        private Label _lanStatusLbl = null!;
+        private LineEdit _lanIpEdit = null!;
+        private LineEdit _lanPortEdit = null!;
         private PanelContainer _missionPill = null!;
         private Label _missionPillLbl = null!;
         private Button _nextMissionBtn = null!;
@@ -531,7 +538,24 @@ namespace ForsakenLords.UI
             _syncingSliders = false;
         }
 
-        public void HideAll() { _titleOverlay.Visible = false; _hudLayer.Visible = false; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; if (_campaignModal != null) _campaignModal.Visible = false; }
+        public void HideAll() { _titleOverlay.Visible = false; _hudLayer.Visible = false; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; if (_campaignModal != null) _campaignModal.Visible = false; if (_lanModal != null) _lanModal.Visible = false; }
+
+        public void ShowLanModal(string status = "Host or join a LAN / Direct-IP rival.")
+        {
+            if (_lanModal == null) return;
+            _lanStatusLbl.Text = status;
+            _lanModal.Visible = true;
+        }
+
+        public void SetLanStatus(string status)
+        {
+            if (_lanStatusLbl != null) _lanStatusLbl.Text = status;
+        }
+
+        public void CloseLanModal()
+        {
+            if (_lanModal != null) _lanModal.Visible = false;
+        }
 
         public void ShowCampaignModal(PlayerProfileData profile)
         {
@@ -2260,13 +2284,16 @@ namespace ForsakenLords.UI
             box.AddChild(raceRow);
 
             var playRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; playRow.AddThemeConstantOverride("separation", 10);
-            var playBtn = MakeButton("PLAY SKIRMISH", new Color(0.96f, 0.42f, 0.36f), 58, 21, SpriteVault.IconCmdAttack, 22);
-            playBtn.CustomMinimumSize = new Vector2(246, 58);
+            var playBtn = MakeButton("PLAY SKIRMISH", new Color(0.96f, 0.42f, 0.36f), 56, 19, SpriteVault.IconCmdAttack, 20);
+            playBtn.CustomMinimumSize = new Vector2(214, 56);
             playBtn.Pressed += () => OnStartMatch?.Invoke();
-            var campBtn = MakeButton("CAMPAIGN", new Color(0.86f, 0.64f, 0.24f), 58, 20, SpriteVault.IconCmdCrown, 22);
-            campBtn.CustomMinimumSize = new Vector2(204, 58);
+            var campBtn = MakeButton("CAMPAIGN", new Color(0.86f, 0.64f, 0.24f), 56, 18, SpriteVault.IconCmdCrown, 20);
+            campBtn.CustomMinimumSize = new Vector2(174, 56);
             campBtn.Pressed += () => { if (_onOpenCampaign != null) _onOpenCampaign(); };
-            playRow.AddChild(playBtn); playRow.AddChild(campBtn);
+            var lanBtn = MakeButton("MULTIPLAYER", new Color(0.32f, 0.54f, 0.82f), 56, 16, SpriteVault.IconCmdRally, 18);
+            lanBtn.CustomMinimumSize = new Vector2(174, 56);
+            lanBtn.Pressed += () => ShowLanModal();
+            playRow.AddChild(playBtn); playRow.AddChild(campBtn); playRow.AddChild(lanBtn);
             box.AddChild(playRow);
 
             var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; footer.AddThemeConstantOverride("separation", 10);
@@ -2445,6 +2472,38 @@ namespace ForsakenLords.UI
             var cClose = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 15);
             cClose.CustomMinimumSize = new Vector2(140, 44); cClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
             cClose.Pressed += () => _campaignModal.Visible = false; cBox.AddChild(cClose);
+
+            // LAN / Direct-IP Multiplayer Modal
+            _lanModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _lanModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _lanModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.84f), Colors.Transparent, 0));
+            _root.AddChild(_lanModal);
+            var lCenter = new CenterContainer(); _lanModal.AddChild(lCenter);
+            var lCard = new PanelContainer { CustomMinimumSize = new Vector2(490, 350) };
+            lCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.90f, 0.94f, 0.99f), 50, 26, 20));
+            lCenter.AddChild(lCard);
+            var lBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; lBox.AddThemeConstantOverride("separation", 10); lCard.AddChild(lBox);
+            var lTitle = new Label { Text = "LAN / IP MULTIPLAYER", HorizontalAlignment = HorizontalAlignment.Center };
+            lTitle.AddThemeFontOverride("font", _fontTitle); lTitle.AddThemeFontSizeOverride("font_size", 26);
+            lTitle.AddThemeColorOverride("font_color", new Color(0.56f, 0.86f, 1f)); lBox.AddChild(lTitle);
+            _lanStatusLbl = new Label { Text = "Host or join a LAN / Direct-IP rival.", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            _lanStatusLbl.AddThemeFontOverride("font", _fontSemi); _lanStatusLbl.AddThemeFontSizeOverride("font_size", 13);
+            _lanStatusLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.88f, 0.56f)); lBox.AddChild(_lanStatusLbl);
+            var fieldRow = new HBoxContainer(); fieldRow.AddThemeConstantOverride("separation", 8);
+            _lanIpEdit = new LineEdit { Text = "127.0.0.1", PlaceholderText = "Host IP (e.g. 192.168.1.25)", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 42) };
+            _lanPortEdit = new LineEdit { Text = "24810", PlaceholderText = "Port", CustomMinimumSize = new Vector2(96, 42) };
+            fieldRow.AddChild(_lanIpEdit); fieldRow.AddChild(_lanPortEdit); lBox.AddChild(fieldRow);
+            var actRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; actRow.AddThemeConstantOverride("separation", 10);
+            var hostBtn = MakeButton("HOST MATCH", new Color(0.28f, 0.58f, 0.36f), 46, 15);
+            hostBtn.CustomMinimumSize = new Vector2(160, 46);
+            hostBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnHostLanMatch?.Invoke(p); };
+            var joinBtn = MakeButton("JOIN HOST", new Color(0.30f, 0.52f, 0.84f), 46, 15);
+            joinBtn.CustomMinimumSize = new Vector2(160, 46);
+            joinBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnJoinLanMatch?.Invoke(_lanIpEdit.Text, p); };
+            actRow.AddChild(hostBtn); actRow.AddChild(joinBtn); lBox.AddChild(actRow);
+            var lClose = MakeButton("CANCEL", new Color(0.36f, 0.30f, 0.34f), 44, 14);
+            lClose.CustomMinimumSize = new Vector2(140, 44); lClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            lClose.Pressed += () => { _lanModal.Visible = false; OnCancelLanMatch?.Invoke(); }; lBox.AddChild(lClose);
         }
 
         private Action? _onOpenCampaign;

@@ -797,8 +797,8 @@ namespace ForsakenLords.Judge
             sb.AppendLine();
             sb.AppendLine("### Next Polish Opportunities");
             sb.AppendLine("- Complete the 44 deferred medieval TTS voice lines once Gemini Free Tier daily quota resets.");
-            sb.AppendLine("- Add live LAN/Direct-IP PvP lobby & Host/Client replication (`v0.18.0`).");
             sb.AppendLine("- Add directional attack/back pose frames for Xeno Hive units and Skyclaw Griffin.");
+            sb.AppendLine("- Add client-side command forwarding/prediction for full live 2-machine LAN matches beyond snapshot sync.");
             sb.AppendLine();
             sb.AppendLine();
             sb.AppendLine("## Captured Screenshots (`judge_output/shots/`)");
