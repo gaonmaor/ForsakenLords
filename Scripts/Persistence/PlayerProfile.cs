@@ -20,6 +20,8 @@ namespace ForsakenLords.Persistence
         public int LastDifficulty { get; set; } = (int)SkirmishDifficulty.Lord;
         public int LastPlayerRace { get; set; } = (int)RaceId.IronCrown;
         public int LastEnemyRace { get; set; } = (int)RaceId.XenoHive;
+        public int HighestCampaignMissionUnlocked { get; set; } = 1;
+        public int CompletedMissionMask { get; set; }
     }
 
     /// <summary>

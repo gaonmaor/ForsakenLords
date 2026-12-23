@@ -53,6 +53,10 @@ namespace ForsakenLords.Core
         // Camp tracking for Relic drops
         private readonly List<(Vec2 Center, bool Rewarded)> _campStates = new();
 
+        public int ActiveMissionId { get; private set; }
+        public string ActiveMissionTitle { get; private set; } = "";
+        public string ActiveMissionObjective { get; private set; } = "";
+
         // Dynamic weather state (deterministic per match & map preset)
         public WeatherKind CurrentWeather { get; private set; } = WeatherKind.Clear;
         public float WeatherIntensity { get; private set; }
@@ -109,6 +113,69 @@ namespace ForsakenLords.Core
             SetupInitialMatch();
             RefreshPopulation();
             UpdateFogOfWar();
+        }
+
+        public static SimulationWorld CreateCampaignWorld(int missionId)
+        {
+            var spec = CampaignCatalog.GetMission(missionId) ?? CampaignCatalog.Missions[0];
+            var world = new SimulationWorld(spec.Seed, spec.Preset, spec.Difficulty, spec.PlayerRace, spec.EnemyRace);
+            world.ApplyCampaignMission(spec.Id);
+            return world;
+        }
+
+        public void ApplyCampaignMission(int missionId)
+        {
+            var spec = CampaignCatalog.GetMission(missionId);
+            if (spec == null) return;
+            ActiveMissionId = spec.Id;
+            ActiveMissionTitle = $"{spec.Code}: {spec.Title}";
+            ActiveMissionObjective = spec.Objective;
+            Player.Timber = spec.StartTimber;
+            Player.Ore = spec.StartOre;
+            Player.KeepTier = Math.Max(Player.KeepTier, spec.StartKeepTier);
+            Enemy.Timber += spec.EnemyBonusTimber;
+            Enemy.Ore += spec.EnemyBonusOre;
+
+            var pKeep = GetKeep(FactionId.Player);
+            if (pKeep != null && spec.StartKeepTier >= 2)
+            {
+                pKeep.MaxHp += 260f * (spec.StartKeepTier - 1);
+                pKeep.Hp = pKeep.MaxHp;
+            }
+
+            if (pKeep != null && spec.BonusForgeAndCavalry)
+            {
+                SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 1), true);
+                SpawnUnit(FactionId.Player, UnitType.KnightRider, pKeep.Center + new Vec2(165f, -35f));
+                SpawnUnit(FactionId.Player, UnitType.Ballista, pKeep.Center + new Vec2(130f, 35f));
+            }
+            if (pKeep != null && spec.BonusXenoOutpost)
+            {
+                SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnBuilding(FactionId.Player, BuildingType.SporeNest, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
+                SpawnUnit(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(165f, -35f));
+                SpawnUnit(FactionId.Player, UnitType.AcidSpitter, pKeep.Center + new Vec2(140f, 32f));
+            }
+            if (pKeep != null && spec.BonusFullTechEndgame)
+            {
+                SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 1), true);
+                SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
+                SpawnBuilding(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                SpawnUnit(FactionId.Player, UnitType.Catapult, pKeep.Center + new Vec2(160f, 20f));
+                SpawnUnit(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(150f, -65f));
+                SpawnUnit(FactionId.Player, UnitType.Dragon, pKeep.Center + new Vec2(190f, -45f));
+                var eKeep = GetKeep(FactionId.Enemy);
+                if (eKeep != null && Enemy.Race == RaceId.XenoHive)
+                {
+                    SpawnBuilding(FactionId.Enemy, BuildingType.SporeNest, new Int2(eKeep.TileOrigin.X + 4, eKeep.TileOrigin.Y + 1), true);
+                    SpawnBuilding(FactionId.Enemy, BuildingType.BioSpire, new Int2(eKeep.TileOrigin.X + 1, eKeep.TileOrigin.Y - 3), true);
+                    SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-80f, 90f));
+                    SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-50f, 120f));
+                }
+            }
+            RefreshPopulation();
         }
 
         public List<SimEvent> DrainEvents()

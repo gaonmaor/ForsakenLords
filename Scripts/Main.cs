@@ -492,6 +492,9 @@ namespace ForsakenLords
         private void WireHudEvents()
         {
             _hud.OnStartMatch += StartNewMatch;
+            _hud.SetOpenCampaignHandler(() => _hud.ShowCampaignModal(_profile.Data));
+            _hud.OnStartCampaignMission += StartCampaignMission;
+            _hud.OnNextMission += () => { if (_world != null && _world.ActiveMissionId > 0) StartCampaignMission(_world.ActiveMissionId + 1); };
             _hud.OnReturnToTitle += () =>
             {
                 _inMatch = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
@@ -858,6 +861,19 @@ namespace ForsakenLords
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
             _world = new SimulationWorld(seed: 1337 + (int)(_profile.Data.MatchesPlayed * 13), preset: preset, difficulty: diff, playerRace: pRace, enemyRace: eRace);
+            ActivateMatchWorld();
+        }
+
+        private void StartCampaignMission(int missionId)
+        {
+            _world = SimulationWorld.CreateCampaignWorld(missionId);
+            ActivateMatchWorld();
+            _hud.ShowToast($"{_world.ActiveMissionTitle} — {_world.ActiveMissionObjective}", new Color(1f, 0.88f, 0.42f));
+        }
+
+        private void ActivateMatchWorld()
+        {
+            if (_world == null) return;
             _inMatch = true; _pauseMenuOpen = false; _prePauseSpeed = 1.0f; _endModalShown = false; _accum = 0f;
             CancelPendingModes();
 
@@ -965,9 +981,15 @@ namespace ForsakenLords
                     _profile.Data.Wins++;
                     if (_profile.Data.BestWinSeconds <= 0f || _world.ElapsedTime < _profile.Data.BestWinSeconds)
                         _profile.Data.BestWinSeconds = _world.ElapsedTime;
+                    if (_world.ActiveMissionId > 0)
+                    {
+                        _profile.Data.CompletedMissionMask |= 1 << (_world.ActiveMissionId - 1);
+                        if (_world.ActiveMissionId >= _profile.Data.HighestCampaignMissionUnlocked)
+                            _profile.Data.HighestCampaignMissionUnlocked = Math.Min(CampaignCatalog.Missions.Length, _world.ActiveMissionId + 1);
+                    }
                 }
                 _profile.Save();
-                _hud.ShowEndModal(_world.Status, _world.ElapsedTime);
+                _hud.ShowEndModal(_world.Status, _world.ElapsedTime, _world.ActiveMissionId);
             }
         }
 

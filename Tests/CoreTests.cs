@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.15.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.16.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -71,6 +71,9 @@ namespace ForsakenLords.Tests
             Run("Xeno Acid Spitter & Mutalisk bouncing Bio-Glaive", TestXenoAcidAndBouncingBioGlaive);
             Run("Xeno Cerebrate casts Bile Nova & spawns Broodlings", TestXenoCerebrateSkills);
             Run("Xeno Rival AI expands Hive & sends alien swarm waves", TestXenoRivalAiExpandsAndAttacks);
+            Run("Campaign catalog has 5 valid sequential missions", TestCampaignCatalogValid);
+            Run("Campaign M3 spawns Iron Crown vs Xeno Overhive", TestCampaignMission3FirstContact);
+            Run("Campaign M4 & M5 spawn playable Xeno Hive & endgame tech", TestCampaignMission4And5Setup);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -1229,6 +1232,35 @@ namespace ForsakenLords.Tests
             StepSeconds(world, 65.0f);
             bool hasXenoArmy = world.Units.Any(u => u.Faction == FactionId.Enemy && u.Type is UnitType.Scytheling or UnitType.AcidSpitter or UnitType.Ravager);
             Assert(hasXenoArmy, "Enemy Xeno AI must field alien swarm units.");
+        }
+
+        private static void TestCampaignCatalogValid()
+        {
+            Assert(CampaignCatalog.Missions.Length == 5, "Campaign must have 5 missions.");
+            for (int i = 0; i < 5; i++)
+            {
+                var m = CampaignCatalog.Missions[i];
+                Assert(m.Id == i + 1 && !string.IsNullOrWhiteSpace(m.Title) && !string.IsNullOrWhiteSpace(m.Objective), $"Mission {i + 1} invalid.");
+            }
+        }
+
+        private static void TestCampaignMission3FirstContact()
+        {
+            var world = SimulationWorld.CreateCampaignWorld(3);
+            Assert(world.ActiveMissionId == 3 && world.Player.Race == RaceId.IronCrown && world.Enemy.Race == RaceId.XenoHive, "M3 must be Iron Crown vs Xeno Hive.");
+            Assert(world.GetKeep(FactionId.Enemy)?.Type == BuildingType.Overhive, "M3 enemy stronghold must be Overhive.");
+            Assert(world.Player.KeepTier == 2, "M3 starts at Stronghold tier.");
+        }
+
+        private static void TestCampaignMission4And5Setup()
+        {
+            var m4 = SimulationWorld.CreateCampaignWorld(4);
+            Assert(m4.Player.Race == RaceId.XenoHive && m4.Enemy.Race == RaceId.IronCrown, "M4 must be playable Xeno Hive vs Iron Crown.");
+            Assert(m4.GetBuildingOfType(FactionId.Player, BuildingType.SpawningPool, true) != null, "M4 starts with SpawningPool.");
+
+            var m5 = SimulationWorld.CreateCampaignWorld(5);
+            Assert(m5.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1 && m5.CountAliveUnitsOfType(FactionId.Player, UnitType.Catapult) >= 1, "M5 must start with Dragon & Trebuchet.");
+            Assert(m5.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Mutalisk) >= 1, "M5 enemy starts with Mutalisk.");
         }
 
         private static void TestSkirmishSoak()

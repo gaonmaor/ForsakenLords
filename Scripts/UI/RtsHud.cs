@@ -132,6 +132,8 @@ namespace ForsakenLords.UI
         private static bool IsWeb => OperatingSystem.IsBrowser() || OS.HasFeature("web");
 
         public event Action? OnStartMatch;
+        public event Action<int>? OnStartCampaignMission;
+        public event Action? OnNextMission;
         public event Action? OnReturnToTitle;
         public event Action? OnReplayIntro;
         public event Action? OnExitGame;
@@ -228,6 +230,11 @@ namespace ForsakenLords.UI
         private Control _pauseModal = null!;
         private Control _howToPlayModal = null!;
         private Control _endModal = null!;
+        private PanelContainer _campaignModal = null!;
+        private VBoxContainer _campaignListBox = null!;
+        private PanelContainer _missionPill = null!;
+        private Label _missionPillLbl = null!;
+        private Button _nextMissionBtn = null!;
         private Label _endTitle = null!;
         private Label _endStats = null!;
         private Label _profileStatsLbl = null!;
@@ -484,14 +491,39 @@ namespace ForsakenLords.UI
             _syncingSliders = false;
         }
 
-        public void HideAll() { _titleOverlay.Visible = false; _hudLayer.Visible = false; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; }
+        public void HideAll() { _titleOverlay.Visible = false; _hudLayer.Visible = false; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; if (_campaignModal != null) _campaignModal.Visible = false; }
+
+        public void ShowCampaignModal(PlayerProfileData profile)
+        {
+            if (_campaignModal == null) return;
+            foreach (Node ch in _campaignListBox.GetChildren()) ch.QueueFree();
+            int unlocked = Math.Max(1, profile.HighestCampaignMissionUnlocked);
+            foreach (var m in CampaignCatalog.Missions)
+            {
+                bool isUnlocked = m.Id <= unlocked;
+                bool isDone = (profile.CompletedMissionMask & (1 << (m.Id - 1))) != 0;
+                string badge = isDone ? " [CLEARED]" : (isUnlocked ? "" : " [LOCKED]");
+                string raceTag = m.PlayerRace == RaceId.XenoHive ? "XENO" : "CROWN";
+                string foeTag = m.EnemyRace == RaceId.XenoHive ? "XENO" : "CROWN";
+                Color btnCol = isDone ? new Color(0.22f, 0.44f, 0.28f) : (isUnlocked ? (m.PlayerRace == RaceId.XenoHive ? new Color(0.42f, 0.18f, 0.48f) : new Color(0.24f, 0.34f, 0.50f)) : new Color(0.18f, 0.18f, 0.22f));
+                var b = MakeButton($"{m.Code}: {m.Title}{badge}\n{raceTag} vs {foeTag} • {m.Objective}", btnCol, 56, 13);
+                b.Disabled = !isUnlocked;
+                b.Alignment = HorizontalAlignment.Left;
+                b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                b.TooltipText = m.Briefing;
+                int mid = m.Id;
+                b.Pressed += () => { _campaignModal.Visible = false; OnStartCampaignMission?.Invoke(mid); };
+                _campaignListBox.AddChild(b);
+            }
+            _campaignModal.Visible = true;
+        }
         public void ShowTitleScreen() { _titleOverlay.Visible = true; _hudLayer.Visible = false; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; }
         public void ShowGameplayHud() { _titleOverlay.Visible = false; _hudLayer.Visible = true; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; }
         public void SetPauseMenuVisible(bool visible) { _pauseModal.Visible = visible; if (!visible) _howToPlayModal.Visible = false; }
         public void SetHowToPlayVisible(bool visible) => _howToPlayModal.Visible = visible;
         public bool IsHowToPlayVisible => _howToPlayModal != null && _howToPlayModal.Visible;
 
-        public void ShowEndModal(MatchStatus status, float elapsedSeconds)
+        public void ShowEndModal(MatchStatus status, float elapsedSeconds, int activeMissionId = 0)
         {
             _pauseModal.Visible = false;
             _endModal.Visible = true;
@@ -499,8 +531,10 @@ namespace ForsakenLords.UI
             _endTitle.Text = won ? "VICTORY" : "DEFEAT";
             _endTitle.AddThemeColorOverride("font_color", won ? new Color(1f, 0.86f, 0.36f) : new Color(0.95f, 0.34f, 0.30f));
             _endStats.Text = won
-                ? $"The enemy Keep has fallen in {(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}."
-                : $"Your Keep fell after {(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}.";
+                ? $"Enemy stronghold fell in {(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}."
+                : $"Your stronghold fell after {(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}.";
+            if (_nextMissionBtn != null)
+                _nextMissionBtn.Visible = won && activeMissionId > 0 && activeMissionId < CampaignCatalog.Missions.Length;
         }
 
         public void SetModeBanner(string? text)
@@ -546,6 +580,12 @@ namespace ForsakenLords.UI
             };
             _dayNightLbl.AddThemeColorOverride("font_color", dnc);
             _timerLabel.Text = $"{(int)(_world.ElapsedTime / 60f):00}:{(int)(_world.ElapsedTime % 60f):00}";
+            if (_missionPill != null)
+            {
+                bool inCamp = _world.ActiveMissionId > 0;
+                _missionPill.Visible = inCamp;
+                if (inCamp) _missionPillLbl.Text = $"{_world.ActiveMissionTitle}  •  {_world.ActiveMissionObjective}";
+            }
             _alertBtn.Visible = _world.AlertTimer > 0.1f;
             _zonesBtn.Text = showZones ? "ZONE" : "ZONE✕";
 
@@ -1599,6 +1639,18 @@ namespace ForsakenLords.UI
             _toastLane.OffsetLeft = -230; _toastLane.OffsetRight = 230; _toastLane.OffsetTop = 72; _toastLane.OffsetBottom = 190;
             _hudLayer.AddChild(_toastLane);
 
+            // Compact top-center Campaign Objective Pill (only shown during Campaign missions)
+            _missionPill = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _missionPill.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.84f, 0.72f, 0.34f, 0.94f), 10, 12, 3));
+            _missionPill.AnchorLeft = 0.5f; _missionPill.AnchorRight = 0.5f; _missionPill.AnchorTop = 0; _missionPill.AnchorBottom = 0;
+            _missionPill.OffsetLeft = -220; _missionPill.OffsetRight = 220; _missionPill.OffsetTop = 52; _missionPill.OffsetBottom = 74;
+            _missionPillLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _missionPillLbl.AddThemeFontOverride("font", _fontBold);
+            _missionPillLbl.AddThemeFontSizeOverride("font_size", 11);
+            _missionPillLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.90f, 0.48f));
+            _missionPill.AddChild(_missionPillLbl);
+            _hudLayer.AddChild(_missionPill);
+
             // Bottom-Left Command Drawer (ornate carved stone & gold 9-slice frame)
             _drawerPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
             _drawerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.84f, 0.88f, 0.98f), 44, 16, 15));
@@ -2159,9 +2211,15 @@ namespace ForsakenLords.UI
             AddRaceBtn(raceRow, "XENO HIVE", RaceId.XenoHive, false);
             box.AddChild(raceRow);
 
-            var playBtn = MakeButton("PLAY SKIRMISH", new Color(0.96f, 0.42f, 0.36f), 60, 23, SpriteVault.IconCmdAttack, 24);
-            playBtn.CustomMinimumSize = new Vector2(316, 60); playBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
-            playBtn.Pressed += () => OnStartMatch?.Invoke(); box.AddChild(playBtn);
+            var playRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; playRow.AddThemeConstantOverride("separation", 10);
+            var playBtn = MakeButton("PLAY SKIRMISH", new Color(0.96f, 0.42f, 0.36f), 58, 21, SpriteVault.IconCmdAttack, 22);
+            playBtn.CustomMinimumSize = new Vector2(246, 58);
+            playBtn.Pressed += () => OnStartMatch?.Invoke();
+            var campBtn = MakeButton("CAMPAIGN", new Color(0.86f, 0.64f, 0.24f), 58, 20, SpriteVault.IconCmdCrown, 22);
+            campBtn.CustomMinimumSize = new Vector2(204, 58);
+            campBtn.Pressed += () => { if (_onOpenCampaign != null) _onOpenCampaign(); };
+            playRow.AddChild(playBtn); playRow.AddChild(campBtn);
+            box.AddChild(playRow);
 
             var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; footer.AddThemeConstantOverride("separation", 10);
             var howBtn = MakeButton("HOW TO PLAY", new Color(0.46f, 0.74f, 0.60f), 44, 14);
@@ -2309,12 +2367,37 @@ namespace ForsakenLords.UI
             _endStats.AddThemeFontOverride("font", _fontSemi); _endStats.AddThemeFontSizeOverride("font_size", 19); box.AddChild(_endStats);
 
             var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; btnRow.AddThemeConstantOverride("separation", 12);
+            _nextMissionBtn = MakeButton("NEXT MISSION", new Color(0.86f, 0.64f, 0.24f), 50, 17);
+            _nextMissionBtn.CustomMinimumSize = new Vector2(160, 50);
+            _nextMissionBtn.Visible = false;
+            _nextMissionBtn.Pressed += () => OnNextMission?.Invoke();
             var replay = MakeButton("PLAY AGAIN", new Color(0.28f, 0.56f, 0.32f), 50, 17); replay.CustomMinimumSize = new Vector2(140, 50); replay.Pressed += () => OnStartMatch?.Invoke();
             var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 50, 17); menu.CustomMinimumSize = new Vector2(140, 50); menu.Pressed += () => OnReturnToTitle?.Invoke();
-            btnRow.AddChild(replay); btnRow.AddChild(menu);
+            btnRow.AddChild(_nextMissionBtn); btnRow.AddChild(replay); btnRow.AddChild(menu);
             if (!IsWeb) { var exit = MakeButton("EXIT", new Color(0.56f, 0.20f, 0.20f), 50, 17); exit.CustomMinimumSize = new Vector2(110, 50); exit.Pressed += () => OnExitGame?.Invoke(); btnRow.AddChild(exit); }
             box.AddChild(btnRow);
+
+            // Campaign Mission Select Modal
+            _campaignModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _campaignModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _campaignModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.84f), Colors.Transparent, 0));
+            _root.AddChild(_campaignModal);
+            var cCenter = new CenterContainer(); _campaignModal.AddChild(cCenter);
+            var cCard = new PanelContainer { CustomMinimumSize = new Vector2(580, 470) };
+            cCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 26, 20));
+            cCenter.AddChild(cCard);
+            var cBox = new VBoxContainer(); cBox.AddThemeConstantOverride("separation", 10); cCard.AddChild(cBox);
+            var cTitle = new Label { Text = "CAMPAIGN", HorizontalAlignment = HorizontalAlignment.Center };
+            cTitle.AddThemeFontOverride("font", _fontTitle); cTitle.AddThemeFontSizeOverride("font_size", 30);
+            cTitle.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.42f)); cBox.AddChild(cTitle);
+            _campaignListBox = new VBoxContainer(); _campaignListBox.AddThemeConstantOverride("separation", 6); cBox.AddChild(_campaignListBox);
+            var cClose = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 15);
+            cClose.CustomMinimumSize = new Vector2(140, 44); cClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            cClose.Pressed += () => _campaignModal.Visible = false; cBox.AddChild(cClose);
         }
+
+        private Action? _onOpenCampaign;
+        public void SetOpenCampaignHandler(Action handler) => _onOpenCampaign = handler;
 
         private Label MakeStatLabel(string text, Color color)
         {
