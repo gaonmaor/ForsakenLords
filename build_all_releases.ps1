@@ -2,8 +2,10 @@
     [switch]$SkipWindows,
     [switch]$SkipAndroid,
     [switch]$SkipWeb,
+    [switch]$SkipItch,
     [switch]$Release,
     [string]$DriveFolderId = "1EGUQTxWNBMA1B9joiyO7pOvnPBTOCisF",
+    [string]$ItchTarget = "gaonmaor/forsaken-lords",
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$ExtraArgs
 )
@@ -101,6 +103,17 @@ if ($Release) {
         if ($LASTEXITCODE -ne 0) { throw "Google Drive upload failed for $fileName" }
     }
     Write-Host "  All release artifacts synced to Google Drive!" -ForegroundColor Green
+
+    if (-not $SkipItch) {
+        Write-Host ""
+        Write-Host ">>> [ITCH.IO PUBLISH] Pushing channels to $ItchTarget via butler..." -ForegroundColor Yellow
+        $itchArgs = @("-ItchTarget", $ItchTarget)
+        if ($SkipWindows) { $itchArgs += "-SkipWindows" }
+        if ($SkipAndroid) { $itchArgs += "-SkipAndroid" }
+        if ($SkipWeb)     { $itchArgs += "-SkipWeb" }
+        & "$ProjectDir\publish_to_itch.ps1" @itchArgs
+        if ($LASTEXITCODE -ne 0) { throw "itch.io butler publish failed with exit code $LASTEXITCODE" }
+    }
 }
 
 Write-Host ""
