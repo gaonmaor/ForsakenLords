@@ -63,6 +63,7 @@ namespace ForsakenLords.Core
     }
 
     public enum FactionId { Player = 0, Enemy = 1, Neutral = 2 }
+    public enum RaceId : byte { IronCrown = 0, XenoHive = 1 }
     public enum TileKind : byte { Grass = 0, Dirt = 1, Forest = 2, OreVein = 3, Water = 4, Stone = 5 }
     public enum FogState : byte { Unexplored = 0, Explored = 1, Visible = 2 }
 
@@ -85,7 +86,13 @@ namespace ForsakenLords.Core
         Crossbowman = 14,
         Warlock = 15,
         Catapult = 16,
-        GryphonRider = 17
+        GryphonRider = 17,
+        Drone = 18,
+        Scytheling = 19,
+        AcidSpitter = 20,
+        Ravager = 21,
+        Mutalisk = 22,
+        Cerebrate = 23
     }
 
     public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
@@ -172,7 +179,14 @@ namespace ForsakenLords.Core
         AltarOfLords = 8,
         Stables = 9,
         DragonRoost = 10,
-        SiegeWorkshop = 11
+        SiegeWorkshop = 11,
+        Overhive = 12,
+        BroodPit = 13,
+        SpawningPool = 14,
+        SporeNest = 15,
+        SpineCrawler = 16,
+        BioSpire = 17,
+        EvoChamber = 18
     }
 
     public enum UnitState
@@ -182,7 +196,7 @@ namespace ForsakenLords.Core
         Combat = 7, Retreating = 8, Dead = 9
     }
 
-    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4, SiegeBolt = 5, DragonFire = 6, SunfireOrb = 7, Boulder = 8, ChainLightning = 9 }
+    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4, SiegeBolt = 5, DragonFire = 6, SunfireOrb = 7, Boulder = 8, ChainLightning = 9, AcidGlob = 10, BioGlaive = 11 }
     public enum MatchStatus { Playing = 0, Victory = 1, Defeat = 2 }
     public enum WeatherKind { Clear = 0, Misty = 1, Rain = 2, Storm = 3 }
 
@@ -234,6 +248,7 @@ namespace ForsakenLords.Core
         public bool IsFlying { get; init; }
         public bool IsMounted { get; init; }
         public bool IsSiege { get; init; }
+        public bool IsXeno { get; init; }
         public float SplashRadius { get; init; }
         public CombatStyle Style { get; init; } = CombatStyle.Melee;
         public bool CanHeal { get; init; }
@@ -261,6 +276,8 @@ namespace ForsakenLords.Core
         public float VisionTiles { get; init; }
         public int PopBonus { get; init; }
         public bool IsDropOff { get; init; }
+        public bool IsOrganic { get; init; }
+        public float SelfRegen { get; init; }
         public UnitType? EvolvesTo { get; init; }
         public float AttackDamage { get; init; }
         public float AttackRange { get; init; }
@@ -478,6 +495,67 @@ namespace ForsakenLords.Core
             TrainedAt = BuildingType.Stables, EvolvesFrom = null
         };
 
+        // --- Asymmetric Alien Xeno Hive Roster ---
+        public static readonly UnitSpec Drone = new()
+        {
+            Type = UnitType.Drone, Name = "Xeno Drone", Tier = 1,
+            MaxHp = 65f, AttackDamage = 6f, Armor = 1f, AttackRange = 22f, AttackCooldown = 1.15f,
+            MoveSpeed = 112f, Radius = 9.5f, VisionTiles = 7.5f,
+            TrainCostOre = 45, TrainCostTimber = 0, TrainTime = 4.5f,
+            TimberCarry = 12, OreCarry = 12, SelfRegen = 1.2f, IsXeno = true,
+            Style = CombatStyle.Melee, TrainedAt = BuildingType.Overhive
+        };
+
+        public static readonly UnitSpec Scytheling = new()
+        {
+            Type = UnitType.Scytheling, Name = "Scytheling", Tier = 1,
+            MaxHp = 90f, AttackDamage = 15f, Armor = 1f, AttackRange = 24f, AttackCooldown = 0.68f,
+            MoveSpeed = 156f, Radius = 9f, VisionTiles = 8.5f,
+            TrainCostOre = 35, TrainCostTimber = 10, TrainTime = 3.2f,
+            SelfRegen = 1.6f, IsXeno = true, Style = CombatStyle.Melee,
+            TrainedAt = BuildingType.SpawningPool
+        };
+
+        public static readonly UnitSpec AcidSpitter = new()
+        {
+            Type = UnitType.AcidSpitter, Name = "Acid Spitter", Tier = 2,
+            MaxHp = 130f, AttackDamage = 22f, Armor = 2f, AttackRange = 185f, AttackCooldown = 1.15f,
+            MoveSpeed = 122f, Radius = 11f, VisionTiles = 10f,
+            TrainCostOre = 60, TrainCostTimber = 30, TrainTime = 4.8f,
+            IsRanged = true, AppliesSlow = true, SplashRadius = 36f, SelfRegen = 1.8f, IsXeno = true,
+            Style = CombatStyle.Ranged, TrainedAt = BuildingType.SporeNest
+        };
+
+        public static readonly UnitSpec Ravager = new()
+        {
+            Type = UnitType.Ravager, Name = "Ravager", Tier = 2,
+            MaxHp = 330f, AttackDamage = 32f, Armor = 6f, AttackRange = 32f, AttackCooldown = 1.10f,
+            MoveSpeed = 108f, Radius = 15f, VisionTiles = 9f,
+            TrainCostOre = 110, TrainCostTimber = 45, TrainTime = 7.2f,
+            SplashRadius = 48f, BuildingDamageMult = 1.55f, SelfRegen = 3.0f, IsXeno = true,
+            Style = CombatStyle.Melee, TrainedAt = BuildingType.SpawningPool
+        };
+
+        public static readonly UnitSpec Mutalisk = new()
+        {
+            Type = UnitType.Mutalisk, Name = "Brood Mutalisk", Tier = 3,
+            MaxHp = 235f, AttackDamage = 26f, Armor = 3f, AttackRange = 165f, AttackCooldown = 1.05f,
+            MoveSpeed = 162f, Radius = 13f, VisionTiles = 12f,
+            TrainCostOre = 105, TrainCostTimber = 85, TrainTime = 8.0f,
+            IsFlying = true, IsRanged = true, SelfRegen = 2.4f, IsXeno = true,
+            Style = CombatStyle.Ranged, TrainedAt = BuildingType.BioSpire
+        };
+
+        public static readonly UnitSpec Cerebrate = new()
+        {
+            Type = UnitType.Cerebrate, Name = "Cerebrate", Tier = 3,
+            MaxHp = 360f, AttackDamage = 28f, Armor = 5f, AttackRange = 195f, AttackCooldown = 1.20f,
+            MoveSpeed = 118f, Radius = 15f, VisionTiles = 13f,
+            TrainCostOre = 140, TrainCostTimber = 90, TrainTime = 9.0f,
+            IsRanged = true, IsFlying = true, AppliesSlow = true, SelfRegen = 3.5f, IsXeno = true,
+            Style = CombatStyle.Ranged, TrainedAt = BuildingType.Overhive
+        };
+
         public static readonly BuildingSpec Keep = new()
         {
             Type = BuildingType.Keep, Name = "Keep", ShortName = "Keep",
@@ -563,6 +641,64 @@ namespace ForsakenLords.Core
             CostTimber = 115, CostOre = 90, BuildTime = 10.5f, VisionTiles = 8f
         };
 
+        // --- Asymmetric Alien Xeno Hive Living Bio-Buildings ---
+        public static readonly BuildingSpec Overhive = new()
+        {
+            Type = BuildingType.Overhive, Name = "Overhive", ShortName = "Overhive",
+            WidthTiles = 3, HeightTiles = 3, MaxHp = 1050f,
+            CostTimber = 180, CostOre = 160, BuildTime = 14f, VisionTiles = 12f,
+            PopBonus = 6, IsDropOff = true, IsOrganic = true, SelfRegen = 2.4f
+        };
+
+        public static readonly BuildingSpec BroodPit = new()
+        {
+            Type = BuildingType.BroodPit, Name = "Brood Pit", ShortName = "Brood Pit",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 290f,
+            CostTimber = 40, CostOre = 25, BuildTime = 5.5f, VisionTiles = 7f,
+            PopBonus = 5, IsOrganic = true, SelfRegen = 1.4f
+        };
+
+        public static readonly BuildingSpec SpawningPool = new()
+        {
+            Type = BuildingType.SpawningPool, Name = "Spawning Pool", ShortName = "Pool",
+            WidthTiles = 3, HeightTiles = 2, MaxHp = 520f,
+            CostTimber = 85, CostOre = 55, BuildTime = 8.5f, VisionTiles = 8f,
+            IsOrganic = true, SelfRegen = 1.8f
+        };
+
+        public static readonly BuildingSpec SporeNest = new()
+        {
+            Type = BuildingType.SporeNest, Name = "Spore Nest", ShortName = "SporeNest",
+            WidthTiles = 3, HeightTiles = 2, MaxHp = 450f,
+            CostTimber = 90, CostOre = 65, BuildTime = 8.5f, VisionTiles = 9f,
+            IsOrganic = true, SelfRegen = 1.6f
+        };
+
+        public static readonly BuildingSpec SpineCrawler = new()
+        {
+            Type = BuildingType.SpineCrawler, Name = "Spine Crawler", ShortName = "Crawler",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 420f,
+            CostTimber = 50, CostOre = 55, BuildTime = 7.5f, VisionTiles = 11f,
+            AttackDamage = 23f, AttackRange = 225f, AttackCooldown = 1.05f,
+            IsOrganic = true, SelfRegen = 2.2f
+        };
+
+        public static readonly BuildingSpec BioSpire = new()
+        {
+            Type = BuildingType.BioSpire, Name = "Bio-Spire", ShortName = "BioSpire",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 540f,
+            CostTimber = 120, CostOre = 110, BuildTime = 11.0f, VisionTiles = 10f,
+            IsOrganic = true, SelfRegen = 1.9f
+        };
+
+        public static readonly BuildingSpec EvoChamber = new()
+        {
+            Type = BuildingType.EvoChamber, Name = "Evo Chamber", ShortName = "EvoChmbr",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 480f,
+            CostTimber = 75, CostOre = 70, BuildTime = 9.0f, VisionTiles = 8f,
+            IsOrganic = true, SelfRegen = 1.7f
+        };
+
         public static UnitSpec GetUnit(UnitType type) => type switch
         {
             UnitType.Peasant => Peasant,
@@ -583,6 +719,12 @@ namespace ForsakenLords.Core
             UnitType.Warlock => Warlock,
             UnitType.Catapult => Catapult,
             UnitType.GryphonRider => GryphonRider,
+            UnitType.Drone => Drone,
+            UnitType.Scytheling => Scytheling,
+            UnitType.AcidSpitter => AcidSpitter,
+            UnitType.Ravager => Ravager,
+            UnitType.Mutalisk => Mutalisk,
+            UnitType.Cerebrate => Cerebrate,
             _ => Peasant
         };
 
@@ -600,6 +742,13 @@ namespace ForsakenLords.Core
             BuildingType.Stables => Stables,
             BuildingType.DragonRoost => DragonRoost,
             BuildingType.SiegeWorkshop => SiegeWorkshop,
+            BuildingType.Overhive => Overhive,
+            BuildingType.BroodPit => BroodPit,
+            BuildingType.SpawningPool => SpawningPool,
+            BuildingType.SporeNest => SporeNest,
+            BuildingType.SpineCrawler => SpineCrawler,
+            BuildingType.BioSpire => BioSpire,
+            BuildingType.EvoChamber => EvoChamber,
             _ => Hovel
         };
 
@@ -937,6 +1086,10 @@ namespace ForsakenLords.Core
             if (u.Type == UnitType.Berserker) return "Bloodlust";
             if (u.Type == UnitType.Crossbowman) return "60% Pierce";
             if (u.Type == UnitType.Warlock) return "Meteor/Ignite";
+            if (u.Type == UnitType.Cerebrate) return "Bile/Brood";
+            if (u.Type == UnitType.Mutalisk) return "Bio-Glaive";
+            if (u.Type == UnitType.AcidSpitter) return "Acid Slow";
+            if (u.Type == UnitType.Ravager) return "Bio-Cleave";
             if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer) return "Slam/Storm";
             if (u.LtArchetype == LieutenantArchetype.StormriderCaptain) return "Charge Aura";
             if (u.LtArchetype == LieutenantArchetype.VanguardCaptain) return "Haste Aura";
@@ -958,12 +1111,14 @@ namespace ForsakenLords.Core
             _ => 0
         };
 
-        public static string GetKeepTierName(int tier) => tier switch
-        {
-            2 => "Stronghold",
-            3 => "Grand Citadel",
-            _ => "Keep"
-        };
+        public static string GetKeepTierName(int tier) => GetKeepTierName(tier, RaceId.IronCrown);
+
+        public static string GetKeepTierName(int tier, RaceId race) => race == RaceId.XenoHive
+            ? (tier switch { 2 => "Lair", 3 => "Overhive Apex", _ => "Hatchery" })
+            : (tier switch { 2 => "Stronghold", 3 => "Grand Citadel", _ => "Keep" });
+
+        public static bool IsXenoBuilding(BuildingType bt) => GetBuilding(bt).IsOrganic;
+        public static bool IsXenoUnit(UnitType ut) => GetUnit(ut).IsXeno;
 
         public static (int minKeepTier, BuildingType? reqBuilding) GetBuildingRequirement(BuildingType bt) => bt switch
         {
@@ -973,6 +1128,9 @@ namespace ForsakenLords.Core
             BuildingType.AltarOfLords => (2, BuildingType.Barracks),
             BuildingType.DragonRoost => (2, BuildingType.AltarOfLords),
             BuildingType.SiegeWorkshop => (2, BuildingType.Blacksmith),
+            BuildingType.SporeNest => (1, BuildingType.SpawningPool),
+            BuildingType.EvoChamber => (1, BuildingType.SpawningPool),
+            BuildingType.BioSpire => (2, BuildingType.SpawningPool),
             _ => (1, null)
         };
 
@@ -987,17 +1145,31 @@ namespace ForsakenLords.Core
             return $"Need {GetBuilding(reqB!.Value).ShortName}";
         }
 
-        public static BuildingType GetUpgradeRequiredBuilding(UpgradeKind kind) => kind switch
+        public static BuildingType GetUpgradeRequiredBuilding(UpgradeKind kind) => GetUpgradeRequiredBuilding(kind, RaceId.IronCrown);
+
+        public static BuildingType GetUpgradeRequiredBuilding(UpgradeKind kind, RaceId race)
         {
-            UpgradeKind.ArcaneMastery => BuildingType.ArcaneSanctum,
-            UpgradeKind.SacredVigor => BuildingType.AltarOfLords,
-            UpgradeKind.FortifiedMasonry or UpgradeKind.TimberAxes => BuildingType.LumberMill,
-            UpgradeKind.WarBarding => BuildingType.Stables,
-            UpgradeKind.DragonfireScale => BuildingType.DragonRoost,
-            UpgradeKind.BattleTactics => BuildingType.Barracks,
-            UpgradeKind.KeepTierUpgrade => BuildingType.Keep,
-            _ => BuildingType.Blacksmith
-        };
+            if (race == RaceId.XenoHive)
+            {
+                return kind switch
+                {
+                    UpgradeKind.KeepTierUpgrade => BuildingType.Overhive,
+                    UpgradeKind.BattleTactics => BuildingType.SpawningPool,
+                    _ => BuildingType.EvoChamber
+                };
+            }
+            return kind switch
+            {
+                UpgradeKind.ArcaneMastery => BuildingType.ArcaneSanctum,
+                UpgradeKind.SacredVigor => BuildingType.AltarOfLords,
+                UpgradeKind.FortifiedMasonry or UpgradeKind.TimberAxes => BuildingType.LumberMill,
+                UpgradeKind.WarBarding => BuildingType.Stables,
+                UpgradeKind.DragonfireScale => BuildingType.DragonRoost,
+                UpgradeKind.BattleTactics => BuildingType.Barracks,
+                UpgradeKind.KeepTierUpgrade => BuildingType.Keep,
+                _ => BuildingType.Blacksmith
+            };
+        }
 
         public static string GetUpgradeShortName(UpgradeKind kind) => kind switch
         {
@@ -1085,5 +1257,18 @@ namespace ForsakenLords.Core
             BuildingType.DragonRoost,
             BuildingType.SiegeWorkshop
         };
+
+        public static readonly BuildingType[] XenoBuildableList =
+        {
+            BuildingType.BroodPit,
+            BuildingType.SpawningPool,
+            BuildingType.SporeNest,
+            BuildingType.SpineCrawler,
+            BuildingType.EvoChamber,
+            BuildingType.BioSpire
+        };
+
+        public static BuildingType[] GetBuildableList(RaceId race) =>
+            race == RaceId.XenoHive ? XenoBuildableList : BuildableList;
     }
 }

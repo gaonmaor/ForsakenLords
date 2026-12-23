@@ -545,6 +545,21 @@ namespace ForsakenLords
             };
             _hud.OnSelectMapPreset += mp => { _profile.Data.LastMapPreset = (int)mp; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnSelectDifficulty += d => { _profile.Data.LastDifficulty = (int)d; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
+            _hud.OnSelectPlayerRace += r => { _profile.Data.LastPlayerRace = (int)r; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
+            _hud.OnSelectEnemyRace += r => { _profile.Data.LastEnemyRace = (int)r; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
+            _hud.OnQueueXenoUnit += ut =>
+            {
+                if (_world == null) return;
+                if (_world.QueueXenoUnit(FactionId.Player, ut))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Spawning {GameCatalog.GetUnit(ut).Name}...", new Color(0.54f, 0.96f, 0.36f));
+                }
+                else
+                {
+                    _hud.ShowToast("Need resources, Hatchery tier, or Brood Pit!", new Color(1f, 0.46f, 0.64f));
+                }
+            };
             _hud.OnSetSimSpeed += spd => { if (_world != null) { _world.SimSpeed = spd; if (spd > 0.01f) _prePauseSpeed = spd; } };
             _hud.OnSnapCamp += () => { var k = _world?.GetKeep(FactionId.Player); if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y)); };
             _hud.OnSnapCommander += () =>
@@ -840,7 +855,9 @@ namespace ForsakenLords
         {
             var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 2);
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
-            _world = new SimulationWorld(seed: 1337 + (int)(_profile.Data.MatchesPlayed * 13), preset: preset, difficulty: diff);
+            var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+            var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
+            _world = new SimulationWorld(seed: 1337 + (int)(_profile.Data.MatchesPlayed * 13), preset: preset, difficulty: diff, playerRace: pRace, enemyRace: eRace);
             _inMatch = true; _pauseMenuOpen = false; _prePauseSpeed = 1.0f; _endModalShown = false; _accum = 0f;
             CancelPendingModes();
 

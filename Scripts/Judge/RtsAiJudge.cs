@@ -560,7 +560,37 @@ namespace ForsakenLords.Judge
                     QueueShot("11_combo_dojo_and_champion.png", 0.24f);
                     return;
                 }
-                if (_shots.Contains("11_combo_dojo_and_champion.png") && _stageWallTimer > 1.35f)
+                if (_shots.Contains("11_combo_dojo_and_champion.png") && !_shots.Contains("12_xeno_hive_invasion.png") && _stageWallTimer > 1.15f)
+                {
+                    // Showcase Asymmetric Xeno Hive invasion: Overhive, Spawning Pool, Spore Nest, Spine Crawler, Bio-Spire, Drone, Scythelings, Spitter, Ravager, Mutalisk & Cerebrate!
+                    Vec2 xBase = keep.Center + new Vec2(560f, -60f);
+                    Int2 xTile = world.Map.WorldToTile(xBase);
+                    var xHive = world.SpawnBuilding(FactionId.Enemy, BuildingType.Overhive, new Int2(xTile.X, xTile.Y), true);
+                    xHive.Hp = xHive.MaxHp * 0.72f; // Showcase bleeding ichor & self-heal HP bar!
+                    world.SpawnBuilding(FactionId.Enemy, BuildingType.SpawningPool, new Int2(xTile.X - 4, xTile.Y + 1), true);
+                    world.SpawnBuilding(FactionId.Enemy, BuildingType.SporeNest, new Int2(xTile.X + 4, xTile.Y + 1), true);
+                    world.SpawnBuilding(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(xTile.X - 2, xTile.Y + 4), true);
+                    world.SpawnBuilding(FactionId.Enemy, BuildingType.BioSpire, new Int2(xTile.X + 1, xTile.Y - 3), true);
+                    world.SpawnBuilding(FactionId.Enemy, BuildingType.EvoChamber, new Int2(xTile.X - 3, xTile.Y - 2), true);
+                    world.SpawnUnit(FactionId.Enemy, UnitType.Drone, xHive.Center + new Vec2(-95f, 40f));
+                    world.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, xHive.Center + new Vec2(-68f, 110f));
+                    world.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, xHive.Center + new Vec2(-42f, 128f));
+                    world.SpawnUnit(FactionId.Enemy, UnitType.AcidSpitter, xHive.Center + new Vec2(36f, 115f));
+                    world.SpawnUnit(FactionId.Enemy, UnitType.Ravager, xHive.Center + new Vec2(-12f, 108f));
+                    world.SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, xHive.Center + new Vec2(72f, -24f));
+                    var cer = world.SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, xHive.Center + new Vec2(-48f, -18f));
+                    cer.CastAnimTimer = 0.35f;
+                    // Player scouting Knight + Griffin engaging the Hive!
+                    world.SpawnUnit(FactionId.Player, UnitType.KnightRider, xHive.Center + new Vec2(-124f, 118f));
+                    world.SpawnUnit(FactionId.Player, UnitType.GryphonRider, xHive.Center + new Vec2(-130f, 32f));
+                    world.Map.RevealCircle(xHive.Center, 18f);
+                    world.Map.FogDirty = true;
+                    camera.Zoom = new Vector2(1.02f, 1.02f);
+                    camera.FocusWorldPosition(new Vector2(xHive.Center.X - 10f, xHive.Center.Y + 28f));
+                    QueueShot("12_xeno_hive_invasion.png", 0.28f);
+                    return;
+                }
+                if (_shots.Contains("12_xeno_hive_invasion.png") && _stageWallTimer > 1.75f)
                 {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }

@@ -34,6 +34,12 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitWarlock { get; private set; }
         public static Texture2D? UnitCatapult { get; private set; }
         public static Texture2D? UnitGryphonRider { get; private set; }
+        public static Texture2D? UnitXenoDrone { get; private set; }
+        public static Texture2D? UnitXenoScytheling { get; private set; }
+        public static Texture2D? UnitXenoSpitter { get; private set; }
+        public static Texture2D? UnitXenoRavager { get; private set; }
+        public static Texture2D? UnitXenoMutalisk { get; private set; }
+        public static Texture2D? UnitXenoCerebrate { get; private set; }
         public static Texture2D? UnitLieutenant { get; private set; }
         public static Texture2D? UnitCommander { get; private set; }
         public static Texture2D? UnitLtVanguard { get; private set; }
@@ -103,6 +109,13 @@ namespace ForsakenLords.Rendering
         public static Texture2D? BldStables { get; private set; }
         public static Texture2D? BldDragonRoost { get; private set; }
         public static Texture2D? BldSiegeWorkshop { get; private set; }
+        public static Texture2D? BldXenoOverhive { get; private set; }
+        public static Texture2D? BldXenoBroodPit { get; private set; }
+        public static Texture2D? BldXenoSpawningPool { get; private set; }
+        public static Texture2D? BldXenoSporeNest { get; private set; }
+        public static Texture2D? BldXenoSpineCrawler { get; private set; }
+        public static Texture2D? BldXenoBioSpire { get; private set; }
+        public static Texture2D? BldXenoEvoChamber { get; private set; }
 
         // Props & Environment Flora / Terrain
         public static Texture2D? PropPineCluster { get; private set; }
@@ -192,6 +205,12 @@ namespace ForsakenLords.Rendering
             UnitWarlock = LoadTex("res://Assets/Sprites/units/unit_pyromancer.png");
             UnitCatapult = LoadTex("res://Assets/Sprites/units/unit_trebuchet.png");
             UnitGryphonRider = LoadTex("res://Assets/Sprites/units/unit_griffin.png");
+            UnitXenoDrone = LoadTex("res://Assets/Sprites/units/unit_xeno_drone.png");
+            UnitXenoScytheling = LoadTex("res://Assets/Sprites/units/unit_xeno_scytheling.png");
+            UnitXenoSpitter = LoadTex("res://Assets/Sprites/units/unit_xeno_spitter.png");
+            UnitXenoRavager = LoadTex("res://Assets/Sprites/units/unit_xeno_ravager.png");
+            UnitXenoMutalisk = LoadTex("res://Assets/Sprites/units/unit_xeno_mutalisk.png");
+            UnitXenoCerebrate = LoadTex("res://Assets/Sprites/units/unit_xeno_cerebrate.png");
             UnitLieutenant = LoadTex("res://Assets/Sprites/units/unit_lieutenant.png");
             UnitCommander = LoadTex("res://Assets/Sprites/units/unit_commander.png");
             UnitLtVanguard = LoadTex("res://Assets/Sprites/units/unit_lt_vanguard.png");
@@ -258,6 +277,13 @@ namespace ForsakenLords.Rendering
             BldStables = LoadTex("res://Assets/Sprites/buildings/bld_stables.png");
             BldDragonRoost = LoadTex("res://Assets/Sprites/buildings/bld_wyrmspire.png");
             BldSiegeWorkshop = LoadTex("res://Assets/Sprites/buildings/bld_siege_foundry.png");
+            BldXenoOverhive = LoadTex("res://Assets/Sprites/buildings/bld_xeno_overhive.png");
+            BldXenoBroodPit = LoadTex("res://Assets/Sprites/buildings/bld_xeno_brood_pit.png");
+            BldXenoSpawningPool = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spawning_pool.png");
+            BldXenoSporeNest = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spore_nest.png");
+            BldXenoSpineCrawler = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spine_crawler.png");
+            BldXenoBioSpire = LoadTex("res://Assets/Sprites/buildings/bld_xeno_bio_spire.png");
+            BldXenoEvoChamber = LoadTex("res://Assets/Sprites/buildings/bld_xeno_evo_chamber.png");
 
             PropPineCluster = LoadTex("res://Assets/Sprites/props/prop_pine_cluster.png");
             PropOakTree = LoadTex("res://Assets/Sprites/props/prop_oak_tree.png");
@@ -374,6 +400,12 @@ namespace ForsakenLords.Rendering
             UnitType.Warlock => UnitWarlock ?? UnitAcolyte,
             UnitType.Catapult => UnitCatapult ?? UnitBallista,
             UnitType.GryphonRider => UnitGryphonRider ?? UnitDragon,
+            UnitType.Drone => UnitXenoDrone ?? UnitPeasant,
+            UnitType.Scytheling => UnitXenoScytheling ?? UnitFootman,
+            UnitType.AcidSpitter => UnitXenoSpitter ?? UnitArcher,
+            UnitType.Ravager => UnitXenoRavager ?? UnitChampion,
+            UnitType.Mutalisk => UnitXenoMutalisk ?? UnitDragon,
+            UnitType.Cerebrate => UnitXenoCerebrate ?? UnitAcolyte,
             _ => UnitPeasant
         };
 
@@ -525,6 +557,12 @@ namespace ForsakenLords.Rendering
                         UnitType.Warlock => UnitWarlock ?? UnitAcolyteCast,
                         UnitType.Catapult => UnitCatapult ?? UnitBallista,
                         UnitType.GryphonRider => UnitGryphonRider ?? UnitDragon,
+                        UnitType.Drone => UnitXenoDrone,
+                        UnitType.Scytheling => UnitXenoScytheling,
+                        UnitType.AcidSpitter => UnitXenoSpitter,
+                        UnitType.Ravager => UnitXenoRavager,
+                        UnitType.Mutalisk => UnitXenoMutalisk,
+                        UnitType.Cerebrate => UnitXenoCerebrate,
                         _ => null
                     };
                 }
@@ -578,6 +616,12 @@ namespace ForsakenLords.Rendering
                     UnitType.Warlock => UnitWarlock ?? UnitAcolyteBack,
                     UnitType.Catapult => UnitCatapult ?? UnitBallista,
                     UnitType.GryphonRider => UnitGryphonRider ?? UnitDragon,
+                    UnitType.Drone => UnitXenoDrone,
+                    UnitType.Scytheling => UnitXenoScytheling,
+                    UnitType.AcidSpitter => UnitXenoSpitter,
+                    UnitType.Ravager => UnitXenoRavager,
+                    UnitType.Mutalisk => UnitXenoMutalisk,
+                    UnitType.Cerebrate => UnitXenoCerebrate,
                     _ => UnitPeasantBack
                 };
                 if (ub != null) return ub;
@@ -619,6 +663,13 @@ namespace ForsakenLords.Rendering
                 BuildingType.Stables => BldStables ?? BldHovel,
                 BuildingType.DragonRoost => BldDragonRoost ?? BldAltar,
                 BuildingType.SiegeWorkshop => BldSiegeWorkshop ?? BldBlacksmith,
+                BuildingType.Overhive => BldXenoOverhive ?? BldKeep,
+                BuildingType.BroodPit => BldXenoBroodPit ?? BldHovel,
+                BuildingType.SpawningPool => BldXenoSpawningPool ?? BldBarracks,
+                BuildingType.SporeNest => BldXenoSporeNest ?? BldArcheryRange,
+                BuildingType.SpineCrawler => BldXenoSpineCrawler ?? BldWatchtower,
+                BuildingType.BioSpire => BldXenoBioSpire ?? BldDragonRoost,
+                BuildingType.EvoChamber => BldXenoEvoChamber ?? BldBlacksmith,
                 _ => BldHovel
             };
         }

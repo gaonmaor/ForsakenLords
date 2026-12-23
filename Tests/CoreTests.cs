@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.14.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.15.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -65,6 +65,12 @@ namespace ForsakenLords.Tests
             Run("Skyclaw Griffin flies over water & casts Chain Lightning", TestSkyclawGriffinFlyingChainLightning);
             Run("Pyromancer casts Meteor AoE & Ignite blast", TestPyromancerMeteorAndIgniteSpells);
             Run("Arbalest armor-piercing bolts outdamage Longbow vs heavy armor", TestArbalestArmorPiercingOutdamagesHeavyArmor);
+            Run("Xeno Drone morphs directly into living Spore Nest (consumed)", TestXenoDroneMorphsIntoLivingBuilding);
+            Run("Xeno living buildings slowly self-heal when wounded", TestXenoLivingBuildingSelfHeals);
+            Run("Xeno Overhive, Spawning Pool, Spore Nest & Bio-Spire spawn queues", TestXenoProductionQueues);
+            Run("Xeno Acid Spitter & Mutalisk bouncing Bio-Glaive", TestXenoAcidAndBouncingBioGlaive);
+            Run("Xeno Cerebrate casts Bile Nova & spawns Broodlings", TestXenoCerebrateSkills);
+            Run("Xeno Rival AI expands Hive & sends alien swarm waves", TestXenoRivalAiExpandsAndAttacks);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -1126,6 +1132,103 @@ namespace ForsakenLords.Tests
             float dmgArcher = 500f - tankA.Hp;
             float dmgArbalest = 500f - tankB.Hp;
             Assert(dmgArbalest > dmgArcher * 1.4f, $"Arbalest ({dmgArbalest:F1}) must significantly outdamage Archer ({dmgArcher:F1}) vs 14 armor.");
+        }
+
+        private static void TestXenoDroneMorphsIntoLivingBuilding()
+        {
+            var world = new SimulationWorld(1701, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            var hive = world.GetKeep(FactionId.Player)!;
+            Assert(hive.Type == BuildingType.Overhive, "Xeno player keep must be Overhive.");
+            world.Player.Timber = 600; world.Player.Ore = 600;
+            world.SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(hive.TileOrigin.X + 4, hive.TileOrigin.Y - 2), true);
+            int dronesBefore = world.CountAliveUnitsOfType(FactionId.Player, UnitType.Drone);
+
+            Assert(world.PlaceBuilding(FactionId.Player, BuildingType.SporeNest, new Int2(hive.TileOrigin.X - 3, hive.TileOrigin.Y + 2), out var nest) && nest != null, "Xeno must place SporeNest.");
+            StepSeconds(world, 3.0f);
+            Assert(nest!.IsMorphing || nest.IsConstructed, "Drone must begin morphing SporeNest.");
+            int dronesAfter = world.CountAliveUnitsOfType(FactionId.Player, UnitType.Drone);
+            Assert(dronesAfter == dronesBefore - 1, $"Morphing Drone must be consumed (before={dronesBefore}, after={dronesAfter}).");
+            StepSeconds(world, 10.0f);
+            Assert(nest.IsConstructed && nest.Hp >= nest.MaxHp * 0.99f, "Morphing Xeno building must finish growing autonomously to full HP.");
+        }
+
+        private static void TestXenoLivingBuildingSelfHeals()
+        {
+            var world = new SimulationWorld(1702, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            var hive = world.GetKeep(FactionId.Player)!;
+            hive.Hp = hive.MaxHp * 0.50f;
+            float hp0 = hive.Hp;
+            StepSeconds(world, 8.0f);
+            Assert(hive.Hp > hp0 + 12f, $"Living Overhive must slowly self-heal (before={hp0:F1}, after={hive.Hp:F1}).");
+        }
+
+        private static void TestXenoProductionQueues()
+        {
+            var world = new SimulationWorld(1703, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            var hive = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 900; world.Player.Ore = 900;
+            world.SpawnBuilding(FactionId.Player, BuildingType.BroodPit, new Int2(hive.TileOrigin.X - 3, hive.TileOrigin.Y + 2), true);
+            world.SpawnBuilding(FactionId.Player, BuildingType.BroodPit, new Int2(hive.TileOrigin.X - 3, hive.TileOrigin.Y - 2), true);
+            world.SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(hive.TileOrigin.X + 4, hive.TileOrigin.Y - 2), true);
+            world.SpawnBuilding(FactionId.Player, BuildingType.SporeNest, new Int2(hive.TileOrigin.X + 4, hive.TileOrigin.Y + 2), true);
+            world.Player.KeepTier = 2;
+            world.SpawnBuilding(FactionId.Player, BuildingType.BioSpire, new Int2(hive.TileOrigin.X, hive.TileOrigin.Y - 4), true);
+
+            Assert(world.QueueXenoUnit(FactionId.Player, UnitType.Scytheling), "Queue Scytheling at Pool.");
+            Assert(world.QueueXenoUnit(FactionId.Player, UnitType.Ravager), "Queue Ravager at Pool (Lair tier).");
+            Assert(world.QueueXenoUnit(FactionId.Player, UnitType.AcidSpitter), "Queue Acid Spitter at SporeNest.");
+            Assert(world.QueueXenoUnit(FactionId.Player, UnitType.Mutalisk), "Queue Mutalisk at BioSpire.");
+            Assert(world.QueueXenoUnit(FactionId.Player, UnitType.Cerebrate), "Queue Cerebrate at Overhive.");
+            StepSeconds(world, 12.0f);
+            Assert(world.CountAliveUnitsOfType(FactionId.Player, UnitType.AcidSpitter) >= 2, "Acid Spitter must spawn.");
+            Assert(world.CountAliveUnitsOfType(FactionId.Player, UnitType.Mutalisk) >= 1, "Mutalisk must spawn.");
+            Assert(world.CountAliveUnitsOfType(FactionId.Player, UnitType.Cerebrate) >= 1, "Cerebrate must spawn.");
+        }
+
+        private static void TestXenoAcidAndBouncingBioGlaive()
+        {
+            var world = new SimulationWorld(1704, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            var hive = world.GetKeep(FactionId.Player)!;
+            Vec2 spot = hive.Center + new Vec2(200f, 0f);
+            var mut = world.SpawnUnit(FactionId.Player, UnitType.Mutalisk, spot);
+            var e1 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, spot + new Vec2(95f, 0f));
+            var e2 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, spot + new Vec2(128f, 20f));
+            float h1 = e1.Hp, h2 = e2.Hp;
+            StepSeconds(world, 2.0f);
+            Assert(e1.Hp < h1 && e2.Hp < h2, "Mutalisk bouncing BioGlaive must hit multiple clustered foes.");
+
+            var spitter = world.SpawnUnit(FactionId.Player, UnitType.AcidSpitter, spot + new Vec2(-20f, 90f));
+            var e3 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, spot + new Vec2(80f, 90f));
+            float h3 = e3.Hp;
+            StepSeconds(world, 2.0f);
+            Assert(e3.Hp < h3 && e3.SlowTimer > 0f, "AcidSpitter AcidGlob must damage and slow enemy.");
+            _ = mut; _ = spitter;
+        }
+
+        private static void TestXenoCerebrateSkills()
+        {
+            var world = new SimulationWorld(1705, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            var hive = world.GetKeep(FactionId.Player)!;
+            var cer = world.SpawnUnit(FactionId.Player, UnitType.Cerebrate, hive.Center + new Vec2(160f, 0f));
+            var foe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, hive.Center + new Vec2(220f, 0f));
+            float hp0 = foe.Hp;
+            Assert(world.CastUnitSpecial1(cer.Id), "Cerebrate Bile Nova must cast.");
+            Assert(foe.Hp < hp0 && foe.SlowTimer > 0f, "Bile Nova must damage and slow enemy.");
+            int before = world.Units.Count(u => u.Faction == FactionId.Player && u.IsSummoned);
+            Assert(world.CastUnitSpecial2(cer.Id), "Cerebrate Spawn Broodlings must cast.");
+            int after = world.Units.Count(u => u.Faction == FactionId.Player && u.IsSummoned);
+            Assert(after - before == 2, "Spawn Broodlings must summon 2 Scytheling broodlings.");
+        }
+
+        private static void TestXenoRivalAiExpandsAndAttacks()
+        {
+            var world = new SimulationWorld(1706, MapPreset.TwinFords, SkirmishDifficulty.Forsaken, RaceId.IronCrown, RaceId.XenoHive);
+            var eHive = world.GetKeep(FactionId.Enemy)!;
+            Assert(eHive.Type == BuildingType.Overhive, "Enemy Xeno AI must start with Overhive.");
+            world.Enemy.Timber = 600; world.Enemy.Ore = 600;
+            StepSeconds(world, 65.0f);
+            bool hasXenoArmy = world.Units.Any(u => u.Faction == FactionId.Enemy && u.Type is UnitType.Scytheling or UnitType.AcidSpitter or UnitType.Ravager);
+            Assert(hasXenoArmy, "Enemy Xeno AI must field alien swarm units.");
         }
 
         private static void TestSkirmishSoak()

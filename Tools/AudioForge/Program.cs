@@ -912,6 +912,103 @@ internal static class Program
             s.NoteOn(0, 50, 104); s.NoteOn(0, 53, 98); s.NoteOn(0, 57, 94);
             s.NoteOn(1, 38, 104); s.NoteOn(1, 45, 96);
         }));
+
+        // 8 Asymmetric Xeno Hive Bio-SFX & Hive Mind / Cerebrate Psychic Audio (52 total)
+        SaveSfx(sfxDir, "sfx_xeno_chitter.wav", Mix(
+            Mix(ChirpSweep(0.055f, 1850f, 3200f, 0.55f),
+                ShiftSamples(ChirpSweep(0.048f, 2400f, 1300f, 0.62f), (int)(SfxRate * 0.045f))),
+            Mix(ShiftSamples(BandNoise(0.05f, 0.60f, 3400f, 2.4f, rng, decay: 42f), (int)(SfxRate * 0.085f)),
+                ShiftSamples(ChirpSweep(0.052f, 2900f, 1650f, 0.50f), (int)(SfxRate * 0.115f)))));
+        SaveSfx(sfxDir, "sfx_xeno_screech.wav", Mix(
+            Mix(BioFmShriek(0.62f, 920f, 2650f, 190f, 42f, 0.72f),
+                BioFmShriek(0.48f, 1480f, 3100f, 320f, 58f, 0.45f)),
+            BandNoise(0.55f, 0.58f, 2800f, 1.8f, rng, decay: 4.8f)));
+        SaveSfx(sfxDir, "sfx_xeno_acid_spit.wav", Mix(
+            Mix(ChirpSweep(0.18f, 680f, 220f, 0.52f),
+                BandNoise(0.46f, 0.85f, 2600f, 1.0f, rng, decay: 6.2f)),
+            ShiftSamples(BandNoise(0.32f, 0.48f, 4200f, 1.4f, rng, decay: 8.5f), (int)(SfxRate * 0.06f))));
+        SaveSfx(sfxDir, "sfx_xeno_morph.wav", Mix(
+            Mix(LowBoom(0.88f, 96f, 34f, 0.88f),
+                BioBubbleBurst(0.85f, rng, 0.78f)),
+            BandNoise(0.75f, 0.45f, 720f, 1.2f, rng, decay: 3.8f)));
+        SaveSfx(sfxDir, "sfx_xeno_hive_thrum.wav", Mix(
+            Mix(LowBoom(1.45f, 68f, 44f, 0.92f),
+                BioFormantDrone(1.55f, 72f, 144f, 0.65f, 2.2f)),
+            BioBubbleBurst(0.95f, rng, 0.42f)));
+        SaveSfx(sfxDir, "sfx_xeno_bleed.wav", Mix(
+            BioBubbleBurst(0.34f, rng, 0.78f),
+            BandNoise(0.28f, 0.58f, 1180f, 1.5f, rng, decay: 11f)));
+        SaveSfx(sfxDir, "sfx_hivemind_pulse.wav", Mix(
+            Mix(BioFormantDrone(1.85f, 58f, 116f, 0.85f, 1.8f),
+                BioFormantDrone(1.75f, 87f, 174f, 0.52f, 2.7f)),
+            Mix(LowBoom(1.40f, 64f, 28f, 0.72f),
+                BioFmShriek(0.75f, 240f, 480f, 54f, 6.5f, 0.24f))));
+        SaveSfx(sfxDir, "sfx_cerebrate_call.wav", Mix(
+            Mix(BioFormantDrone(1.05f, 118f, 236f, 0.72f, 3.6f),
+                BioFmShriek(0.72f, 540f, 1180f, 88f, 14f, 0.46f)),
+            ShiftSamples(ChirpSweep(0.26f, 820f, 1680f, 0.42f), (int)(SfxRate * 0.20f))));
+    }
+
+    private static float[] BioFmShriek(float sec, float f0, float f1, float modFreq, float modIndex, float amp)
+    {
+        int n = Math.Max(64, (int)(sec * SfxRate));
+        float[] b = new float[n];
+        double ph = 0, mph = 0;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)n;
+            float baseF = f0 + (f1 - f0) * MathF.Sin(t * MathF.PI * 0.82f);
+            mph += 2.0 * Math.PI * modFreq / SfxRate;
+            float f = baseF + MathF.Sin((float)mph) * modIndex * (1f + t * 2f);
+            ph += 2.0 * Math.PI * f / SfxRate;
+            float env = MathF.Min(1f, i / 220f) * MathF.Exp(-t * 3.2f);
+            b[i] = MathF.Sin((float)ph) * env * amp;
+        }
+        return b;
+    }
+
+    private static float[] BioBubbleBurst(float sec, Random rng, float amp)
+    {
+        int n = Math.Max(64, (int)(sec * SfxRate));
+        float[] b = new float[n];
+        int bubbles = Math.Max(4, (int)(sec * 16f));
+        for (int k = 0; k < bubbles; k++)
+        {
+            int start = (int)(rng.NextDouble() * Math.Max(1, n - 1400));
+            int len = 500 + rng.Next(1100);
+            float f0 = 160f + (float)rng.NextDouble() * 340f;
+            float f1 = f0 * (1.8f + (float)rng.NextDouble() * 1.1f);
+            double ph = 0;
+            for (int i = 0; i < len && start + i < n; i++)
+            {
+                float t = i / (float)len;
+                float f = f0 + (f1 - f0) * t * t;
+                ph += 2.0 * Math.PI * f / SfxRate;
+                b[start + i] += MathF.Sin((float)ph) * MathF.Sin(t * MathF.PI) * amp * 0.36f;
+            }
+        }
+        return b;
+    }
+
+    private static float[] BioFormantDrone(float sec, float f0, float f1, float amp, float lfoHz)
+    {
+        int n = Math.Max(64, (int)(sec * SfxRate));
+        float[] b = new float[n];
+        double ph1 = 0, ph2 = 0, ph3 = 0;
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)n;
+            float ts = i / (float)SfxRate;
+            float lfo = 0.5f + 0.5f * MathF.Sin(2f * MathF.PI * lfoHz * ts);
+            float detune = 1f + MathF.Sin(2f * MathF.PI * 0.7f * ts) * 0.015f;
+            ph1 += 2.0 * Math.PI * f0 / SfxRate;
+            ph2 += 2.0 * Math.PI * (f1 * detune) / SfxRate;
+            ph3 += 2.0 * Math.PI * (f0 * 3.01f) / SfxRate;
+            float env = MathF.Min(1f, i / 1800f) * MathF.Min(1f, (n - i) / 3600f);
+            float sig = MathF.Sin((float)ph1) * 0.55f + MathF.Sin((float)ph2) * (0.30f + lfo * 0.25f) + MathF.Sin((float)ph3) * (0.20f * lfo);
+            b[i] = MathF.Tanh(sig * 1.4f) * env * amp;
+        }
+        return b;
     }
 
     private static float[] RenderOneShot(SoundFont sf, float seconds, Action<Synthesizer> trigger)

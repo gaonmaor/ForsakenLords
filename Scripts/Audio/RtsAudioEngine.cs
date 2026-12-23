@@ -111,7 +111,9 @@ namespace ForsakenLords.Audio
             "sfx_dragon_roar", "sfx_dragon_fire", "sfx_dragon_wing",
             "sfx_ballista_fire", "sfx_ballista_impact", "sfx_cavalry_charge",
             "sfx_mage_fireball", "sfx_mage_shield", "sfx_commander_horn", "sfx_champion_slam",
-            "sfx_trebuchet_fire", "sfx_lightning_bolt"
+            "sfx_trebuchet_fire", "sfx_lightning_bolt",
+            "sfx_xeno_chitter", "sfx_xeno_screech", "sfx_xeno_acid_spit", "sfx_xeno_morph",
+            "sfx_xeno_hive_thrum", "sfx_xeno_bleed", "sfx_hivemind_pulse", "sfx_cerebrate_call"
         };
 
         // Exact 163 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
@@ -419,6 +421,16 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.AttackMagic:
                         if (ev.Text == "HEAL") PlayThrottled("sfx_heal", -10f, 0.22f, 0.06f);
+                        else if (ev.Text == "ACID" || ev.Text == "ACID_HIT")
+                        {
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.12f);
+                            PlayThrottled("sfx_xeno_acid_spit", -7.0f, 0.16f, 0.10f);
+                        }
+                        else if (ev.Text == "CEREBRATE")
+                        {
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.18f);
+                            PlayThrottled("sfx_cerebrate_call", -5.5f, 1.4f, 0.06f);
+                        }
                         else if (ev.Text == "LIGHTNING" || ev.Text.StartsWith("LIGHTNING|", StringComparison.Ordinal))
                         {
                             _combatHeat = Math.Min(1f, _combatHeat + 0.15f);
@@ -447,6 +459,7 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.Damage:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.08f);
+                        if (ev.Text == "XENO_BLEED") PlayThrottled("sfx_xeno_bleed", -11f, 0.65f, 0.10f);
                         break;
                     case SimEventKind.TowerFired:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.12f);
@@ -462,10 +475,16 @@ namespace ForsakenLords.Audio
                         if (ev.Faction == FactionId.Player) PlayThrottled("sfx_deposit", -15f, 0.35f, 0.06f);
                         break;
                     case SimEventKind.BuildHammer:
-                        PlayThrottled("sfx_build_hammer", -14f, 0.24f, 0.10f);
+                        if (ev.Text == "XENO_MORPH") Play("sfx_xeno_morph", -5.5f, Jitter(0.06f));
+                        else PlayThrottled("sfx_build_hammer", -14f, 0.24f, 0.10f);
                         break;
                     case SimEventKind.BuildingComplete:
-                        Play("sfx_build_complete", -6f);
+                        if (ev.Text == "XENO_HIVE_READY")
+                        {
+                            Play("sfx_xeno_hive_thrum", -5.0f);
+                            if (ev.Faction == FactionId.Player) Play("sfx_hivemind_pulse", -7.0f);
+                        }
+                        else Play("sfx_build_complete", -6f);
                         break;
                     case SimEventKind.BuildingDestroyed:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.40f);
@@ -476,7 +495,12 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.UnitTrained:
                     case SimEventKind.UnitEvolved:
-                        PlayThrottled("sfx_train_complete", -7f, 0.18f, 0.04f);
+                        if (ev.Text == "XENO_CEREBRATE")
+                            Play("sfx_cerebrate_call", -4.5f);
+                        else if (ev.Text == "XENO_SPAWN")
+                            PlayThrottled("sfx_xeno_screech", -8.0f, 0.35f, 0.10f);
+                        else
+                            PlayThrottled("sfx_train_complete", -7f, 0.18f, 0.04f);
                         if (ev.Faction == FactionId.Player && _clock - _lastReadyVoiceTime > 2.4f)
                         {
                             _lastReadyVoiceTime = _clock;
@@ -523,6 +547,8 @@ namespace ForsakenLords.Audio
                         }
                         else if (ev.Text.Contains("ASTRAL_STORM"))
                             Play("sfx_frost_cast", -5.0f, 0.92f);
+                        else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("BROODLINGS"))
+                            Play("sfx_cerebrate_call", -4.5f, Jitter(0.05f));
                         else if (ev.Text.Contains("METEOR") || ev.Text.Contains("IGNITE"))
                             Play("sfx_mage_fireball", -4.5f, 0.85f);
                         else if (ev.Text.Contains("FIREBREATH"))
@@ -633,6 +659,15 @@ namespace ForsakenLords.Audio
         public void PlayUnitSelectVoice(UnitEntity u, int consecutiveClicks)
         {
             if (_clock - _lastVoiceTime < 0.22f) return;
+            if (u.Spec.IsXeno)
+            {
+                _lastVoiceTime = _clock;
+                if (u.Type == UnitType.Cerebrate || u.IsHero)
+                    PlayThrottled("sfx_cerebrate_call", -5.5f, 0.45f, 0.06f);
+                else
+                    PlayThrottled(consecutiveClicks >= 3 ? "sfx_xeno_screech" : "sfx_xeno_chitter", -6.5f, 0.25f, 0.12f);
+                return;
+            }
             string arch = ResolveVoiceArchetype(u);
             if (consecutiveClicks >= 4)
             {
@@ -657,6 +692,16 @@ namespace ForsakenLords.Audio
         {
             if (_clock - _lastOrderVoiceTime < 0.55f) return;
             _lastOrderVoiceTime = _clock;
+            if (u.Spec.IsXeno)
+            {
+                if (u.Type == UnitType.Cerebrate || u.IsHero)
+                    PlayThrottled("sfx_cerebrate_call", -5.5f, 0.65f, 0.07f);
+                else if (action is "attack" or "siege")
+                    PlayThrottled("sfx_xeno_screech", -6.5f, 0.45f, 0.10f);
+                else
+                    PlayThrottled("sfx_xeno_chitter", -7.0f, 0.35f, 0.12f);
+                return;
+            }
             string arch = ResolveVoiceArchetype(u);
             string key = action switch
             {

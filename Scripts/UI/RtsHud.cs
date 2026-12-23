@@ -144,6 +144,9 @@ namespace ForsakenLords.UI
         public event Action<int, WorkerDuty>? OnSetWorkerDuty;
         public event Action<MapPreset>? OnSelectMapPreset;
         public event Action<SkirmishDifficulty>? OnSelectDifficulty;
+        public event Action<RaceId>? OnSelectPlayerRace;
+        public event Action<RaceId>? OnSelectEnemyRace;
+        public event Action<UnitType>? OnQueueXenoUnit;
         public event Action<float>? OnSetSimSpeed;
         public event Action? OnSnapCamp;
         public event Action? OnSnapCommander;
@@ -238,6 +241,10 @@ namespace ForsakenLords.UI
 
         private readonly Dictionary<MapPreset, Button> _mapBtns = new();
         private readonly Dictionary<SkirmishDifficulty, Button> _diffBtns = new();
+        private readonly Dictionary<RaceId, Button> _pRaceBtns = new();
+        private readonly Dictionary<RaceId, Button> _eRaceBtns = new();
+        private GridContainer _buildGrid = null!;
+        private RaceId _builtRace = RaceId.IronCrown;
         private readonly List<BuildCardRefs> _buildCards = new();
         private readonly List<TrainBtnRefs> _trainBtns = new();
 
@@ -263,6 +270,8 @@ namespace ForsakenLords.UI
 
         private Control _tabBuild = null!;
         private Control _tabTrain = null!;
+        private Control _tabXenoTrain = null!;
+        private int _activeTab;
         private Control _tabElite = null!;
         private Control _tabTech = null!;
         private Control _tabDuties = null!;
@@ -441,6 +450,10 @@ namespace ForsakenLords.UI
         {
             _world = world;
             _minimap.Bind(world, camera);
+            if (_buildGrid != null && _builtRace != world.Player.Race)
+                RebuildBuildCards(world.Player.Race);
+            if (_tabXenoTrain != null)
+                SwitchDrawerTab(_activeTab);
             _lastContextKey = "";
             _lastHeroKey = "";
             _lastTrainCountKey = "";
@@ -455,6 +468,10 @@ namespace ForsakenLords.UI
                 kv.Value.Modulate = (int)kv.Key == profile.LastMapPreset ? new Color(1f, 0.90f, 0.42f) : Colors.White;
             foreach (var kv in _diffBtns)
                 kv.Value.Modulate = (int)kv.Key == profile.LastDifficulty ? new Color(1f, 0.90f, 0.42f) : Colors.White;
+            foreach (var kv in _pRaceBtns)
+                kv.Value.Modulate = (int)kv.Key == profile.LastPlayerRace ? new Color(0.54f, 1f, 0.68f) : Colors.White;
+            foreach (var kv in _eRaceBtns)
+                kv.Value.Modulate = (int)kv.Key == profile.LastEnemyRace ? new Color(1f, 0.56f, 0.86f) : Colors.White;
             string best = profile.BestWinSeconds > 0f ? $"{(int)(profile.BestWinSeconds / 60f):00}:{(int)(profile.BestWinSeconds % 60f):00}" : "—";
             _profileStatsLbl.Text = $"Wins: {profile.Wins}/{profile.MatchesPlayed}   •   Best Win: {best}   •   Heroes Ascended: {profile.TotalHeroesAscended}";
             _musicToggleBtn.Text = profile.MusicMuted ? "MUSIC: OFF" : "MUSIC: ON";
@@ -1007,6 +1024,32 @@ namespace ForsakenLords.UI
                         {
                             AddCmdTile($"Emberwyrm\n{GameCatalog.Dragon.TrainCostTimber}T • {GameCatalog.Dragon.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Dragon));
                         }
+                        else if (b.Type == BuildingType.Overhive)
+                        {
+                            AddCmdTile($"Drone\n{GameCatalog.Drone.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.GetUnitTooltip(UnitType.Drone));
+                            AddCmdTile($"Cerebrate\n{GameCatalog.Cerebrate.TrainCostTimber}T • {GameCatalog.Cerebrate.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.GetUnitTooltip(UnitType.Cerebrate));
+                            AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
+                        }
+                        else if (b.Type == BuildingType.SpawningPool)
+                        {
+                            AddCmdTile($"Scytheling\n{GameCatalog.Scytheling.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), GameCatalog.GetUnitTooltip(UnitType.Scytheling));
+                            AddCmdTile($"Ravager\n{GameCatalog.Ravager.TrainCostTimber}T • {GameCatalog.Ravager.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.GetUnitTooltip(UnitType.Ravager));
+                            AddUpgradeCmdTile(UpgradeKind.BattleTactics);
+                        }
+                        else if (b.Type == BuildingType.SporeNest)
+                        {
+                            AddCmdTile($"Spitter\n{GameCatalog.AcidSpitter.TrainCostTimber}T • {GameCatalog.AcidSpitter.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.GetUnitTooltip(UnitType.AcidSpitter));
+                        }
+                        else if (b.Type == BuildingType.BioSpire)
+                        {
+                            AddCmdTile($"Mutalisk\n{GameCatalog.Mutalisk.TrainCostTimber}T • {GameCatalog.Mutalisk.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
+                        }
+                        else if (b.Type == BuildingType.EvoChamber)
+                        {
+                            AddUpgradeCmdTile(UpgradeKind.Weapons);
+                            AddUpgradeCmdTile(UpgradeKind.Armor);
+                            AddUpgradeCmdTile(UpgradeKind.ArcaneMastery);
+                        }
                         else if (b.Type == BuildingType.ArcaneSanctum)
                             AddUpgradeCmdTile(UpgradeKind.ArcaneMastery);
                         else if (b.Type == BuildingType.LumberMill)
@@ -1321,11 +1364,11 @@ namespace ForsakenLords.UI
             if (!b.IsConstructed)
             {
                 _buildingProgRow.Visible = true;
-                _buildingProgLbl.Text = $"BUILDING {(int)(b.BuildRatio * 100)}%";
+                _buildingProgLbl.Text = b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
                 _buildingProgBar.Value = b.BuildRatio * 100f;
                 return;
             }
-            if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost && b.TrainQueue.Count > 0)
+            if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire && b.TrainQueue.Count > 0)
             {
                 string qn = b.TrainQueue[0] == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(b.TrainQueue[0]).Name.ToUpperInvariant();
                 _buildingProgRow.Visible = true;
@@ -1571,14 +1614,11 @@ namespace ForsakenLords.UI
             _tabTechBtn = MakeTabBtn(tabRow, "TECH", 3, SpriteVault.IconUpgWeapon);
             _tabDutiesBtn = MakeTabBtn(tabRow, "DUTY", 4, SpriteVault.IconTimber);
 
-            // Illustrated Build Tab (6×2 hand-painted sprite cards — 11 buildings!)
-            var buildGrid = new GridContainer { Columns = 6 };
-            buildGrid.AddThemeConstantOverride("h_separation", 4); buildGrid.AddThemeConstantOverride("v_separation", 4);
-            foreach (var bt in GameCatalog.BuildableList)
-            {
-                buildGrid.AddChild(MakeBuildSpriteCard(bt));
-            }
-            _tabBuild = buildGrid; dBox.AddChild(_tabBuild);
+            // Illustrated Build Tab (6×2 hand-painted sprite cards — adapts to Iron Crown or Xeno Hive!)
+            _buildGrid = new GridContainer { Columns = 6 };
+            _buildGrid.AddThemeConstantOverride("h_separation", 4); _buildGrid.AddThemeConstantOverride("v_separation", 4);
+            RebuildBuildCards(RaceId.IronCrown);
+            _tabBuild = _buildGrid; dBox.AddChild(_tabBuild);
 
             // Illustrated Train Tab (Supply/Farm bar + Peasant + AUTO + Tier 1 + Tier 2/3 with live counts!)
             var trainVBox = new VBoxContainer(); trainVBox.AddThemeConstantOverride("separation", 4);
@@ -1616,6 +1656,31 @@ namespace ForsakenLords.UI
             AddCrossBtn(t2, "Archon", UnitType.Champion, new Color(0.88f, 0.48f, 0.44f));
             trainVBox.AddChild(t2);
             _tabTrain = trainVBox; dBox.AddChild(_tabTrain);
+
+            // Xeno Hive 1-Tap Spawn Panel (shown automatically on TRAIN tab when playing as Xeno Hive)
+            var xenoGrid = new GridContainer { Columns = 3, Visible = false };
+            xenoGrid.AddThemeConstantOverride("h_separation", 4);
+            xenoGrid.AddThemeConstantOverride("v_separation", 4);
+            (string lbl, UnitType ut, Color col)[] xRoster =
+            {
+                ("Drone", UnitType.Drone, new Color(0.42f, 0.80f, 0.54f)),
+                ("Scytheling", UnitType.Scytheling, new Color(0.68f, 0.38f, 0.84f)),
+                ("Spitter", UnitType.AcidSpitter, new Color(0.46f, 0.86f, 0.28f)),
+                ("Ravager", UnitType.Ravager, new Color(0.84f, 0.32f, 0.42f)),
+                ("Mutalisk", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
+                ("Cerebrate", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
+            };
+            foreach (var (lbl, ut, col) in xRoster)
+            {
+                var sp = GameCatalog.GetUnit(ut);
+                string xTpl = $"{lbl}{{C}}\n{sp.TrainCostOre}O•{sp.TrainCostTimber}T";
+                var xb = MakePortraitButton(xTpl.Replace("{C}", ""), ut, col, 68, 11, xTpl);
+                xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                UnitType capUt = ut;
+                xb.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
+                xenoGrid.AddChild(xb);
+            }
+            _tabXenoTrain = xenoGrid; dBox.AddChild(_tabXenoTrain);
 
             // Elite Tab: Forge Specialists, Cavalry, Siege Foundry & Airborne Beasts
             var eliteVBox = new VBoxContainer(); eliteVBox.AddThemeConstantOverride("separation", 5);
@@ -1752,6 +1817,15 @@ namespace ForsakenLords.UI
             _contextActions.AddThemeConstantOverride("h_separation", 5);
             _contextActions.AddThemeConstantOverride("v_separation", 4);
             ctxVBox.AddChild(_contextActions);
+        }
+
+        private void RebuildBuildCards(RaceId race)
+        {
+            _builtRace = race;
+            _buildCards.Clear();
+            foreach (Node ch in _buildGrid.GetChildren()) ch.QueueFree();
+            foreach (var bt in GameCatalog.GetBuildableList(race))
+                _buildGrid.AddChild(MakeBuildSpriteCard(bt));
         }
 
         private Button MakeBuildSpriteCard(BuildingType bt)
@@ -2001,7 +2075,12 @@ namespace ForsakenLords.UI
 
         private void SwitchDrawerTab(int tab)
         {
-            _tabBuild.Visible = tab == 0; _tabTrain.Visible = tab == 1; _tabElite.Visible = tab == 2; _tabTech.Visible = tab == 3; _tabDuties.Visible = tab == 4;
+            _activeTab = tab;
+            bool isXeno = _world?.Player.Race == RaceId.XenoHive;
+            _tabBuild.Visible = tab == 0;
+            _tabTrain.Visible = tab == 1 && !isXeno;
+            _tabXenoTrain.Visible = tab == 1 && isXeno;
+            _tabElite.Visible = tab == 2; _tabTech.Visible = tab == 3; _tabDuties.Visible = tab == 4;
             _tabBuildBtn.Modulate = tab == 0 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
             _tabTrainBtn.Modulate = tab == 1 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
             _tabEliteBtn.Modulate = tab == 2 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
@@ -2040,7 +2119,8 @@ namespace ForsakenLords.UI
             title.AddThemeFontOverride("font", _fontTitle); title.AddThemeFontSizeOverride("font_size", 56);
             title.AddThemeColorOverride("font_color", new Color(0.96f, 0.82f, 0.40f)); box.AddChild(title);
 
-            var sub = new Label { Text = "Wings, Warsteeds & Siegecraft  •  v0.12.0", HorizontalAlignment = HorizontalAlignment.Center };
+            string appVer = ProjectSettings.GetSetting("application/config/version", "0.15.0").AsString();
+            var sub = new Label { Text = $"Iron Crown vs Xeno Hive  •  v{appVer}", HorizontalAlignment = HorizontalAlignment.Center };
             sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 19);
             sub.AddThemeColorOverride("font_color", new Color(0.76f, 0.82f, 0.90f)); box.AddChild(sub);
 
@@ -2065,6 +2145,19 @@ namespace ForsakenLords.UI
             AddDiffBtn(diffRow, "LORD", SkirmishDifficulty.Lord);
             AddDiffBtn(diffRow, "FORSAKEN", SkirmishDifficulty.Forsaken);
             box.AddChild(diffRow);
+
+            var raceRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; raceRow.AddThemeConstantOverride("separation", 6);
+            var yLbl = new Label { Text = "YOU:", VerticalAlignment = VerticalAlignment.Center };
+            yLbl.AddThemeFontOverride("font", _fontBold); yLbl.AddThemeFontSizeOverride("font_size", 11);
+            yLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.94f, 0.72f)); raceRow.AddChild(yLbl);
+            AddRaceBtn(raceRow, "IRON CROWN", RaceId.IronCrown, true);
+            AddRaceBtn(raceRow, "XENO HIVE", RaceId.XenoHive, true);
+            var rLbl = new Label { Text = "  VS:", VerticalAlignment = VerticalAlignment.Center };
+            rLbl.AddThemeFontOverride("font", _fontBold); rLbl.AddThemeFontSizeOverride("font_size", 11);
+            rLbl.AddThemeColorOverride("font_color", new Color(1f, 0.62f, 0.84f)); raceRow.AddChild(rLbl);
+            AddRaceBtn(raceRow, "IRON CROWN", RaceId.IronCrown, false);
+            AddRaceBtn(raceRow, "XENO HIVE", RaceId.XenoHive, false);
+            box.AddChild(raceRow);
 
             var playBtn = MakeButton("PLAY SKIRMISH", new Color(0.96f, 0.42f, 0.36f), 60, 23, SpriteVault.IconCmdAttack, 24);
             playBtn.CustomMinimumSize = new Vector2(316, 60); playBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
@@ -2097,6 +2190,16 @@ namespace ForsakenLords.UI
             b.CustomMinimumSize = new Vector2(106, 34);
             b.Pressed += () => OnSelectDifficulty?.Invoke(diff);
             _diffBtns[diff] = b; row.AddChild(b);
+        }
+
+        private void AddRaceBtn(HBoxContainer row, string label, RaceId race, bool isPlayer)
+        {
+            Color col = race == RaceId.XenoHive ? new Color(0.42f, 0.18f, 0.48f) : new Color(0.22f, 0.30f, 0.44f);
+            var b = MakeButton(label, col, 32, 10);
+            b.CustomMinimumSize = new Vector2(96, 32);
+            b.Pressed += () => { if (isPlayer) OnSelectPlayerRace?.Invoke(race); else OnSelectEnemyRace?.Invoke(race); };
+            if (isPlayer) _pRaceBtns[race] = b; else _eRaceBtns[race] = b;
+            row.AddChild(b);
         }
 
         private void BuildPauseModal()

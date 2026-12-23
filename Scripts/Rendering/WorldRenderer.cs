@@ -488,7 +488,12 @@ namespace ForsakenLords.Rendering
                 switch (ev.Kind)
                 {
                     case SimEventKind.Damage:
-                        SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.72f, 0.34f), 4, 62f, 2.8f, 0.32f);
+                        if (ev.Text == "XENO_BLEED")
+                        {
+                            SpawnBurst(p + new Vector2(0, -8f), new Color(0.54f, 0.14f, 0.42f, 0.88f), 5, 42f, 3.4f, 0.62f);
+                            SpawnBurst(p + new Vector2(0, -4f), new Color(0.32f, 0.90f, 0.30f, 0.72f), 2, 28f, 2.4f, 0.46f);
+                        }
+                        else SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.72f, 0.34f), 4, 62f, 2.8f, 0.32f);
                         if (ev.Value >= 18f && _animTime - _lastDmgTextTime > 0.10f)
                         {
                             _lastDmgTextTime = _animTime;
@@ -571,6 +576,15 @@ namespace ForsakenLords.Rendering
                                 SpawnBurst(new Vector2(lx2, ly2 - 10f), new Color(0.58f, 0.92f, 1f), 8, 92f, 3.2f, 0.34f);
                             }
                         }
+                        else if (ev.Text == "ACID" || ev.Text == "ACID_HIT")
+                        {
+                            SpawnBurst(p + new Vector2(0, -8f), new Color(0.42f, 0.98f, 0.28f), 8, 68f, 3.2f, 0.42f);
+                        }
+                        else if (ev.Text == "CEREBRATE")
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 92f, Color = new Color(0.84f, 0.32f, 0.96f), Life = 0.50f, MaxLife = 0.50f });
+                            SpawnBurst(p + new Vector2(0, -10f), new Color(0.88f, 0.36f, 1f), 14, 92f, 3.6f, 0.55f);
+                        }
                         else if (ev.Text == "LIGHTNING")
                         {
                             SpawnBurst(p + new Vector2(0, -16f), new Color(0.62f, 0.94f, 1f), 8, 76f, 3.0f, 0.32f);
@@ -604,7 +618,12 @@ namespace ForsakenLords.Rendering
                         }
                         break;
                     case SimEventKind.BuildHammer:
-                        SpawnBurst(p + new Vector2(0, -8), new Color(0.98f, 0.84f, 0.44f), 4, 62f, 2.6f, 0.34f);
+                        if (ev.Text == "XENO_MORPH")
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 64f, Color = new Color(0.58f, 0.96f, 0.34f), Life = 0.55f, MaxLife = 0.55f });
+                            SpawnBurst(p, new Color(0.46f, 0.92f, 0.36f, 0.85f), 14, 72f, 4.2f, 0.65f, rise: true);
+                        }
+                        else SpawnBurst(p + new Vector2(0, -8), new Color(0.98f, 0.84f, 0.44f), 4, 62f, 2.6f, 0.34f);
                         BuildingFxPulses++;
                         break;
                     case SimEventKind.TowerFired:
@@ -714,6 +733,11 @@ namespace ForsakenLords.Rendering
                             _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = Math.Max(52f, ev.Value * 0.65f), Life = 3.2f, MaxLife = 3.2f });
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(88f, ev.Value), Color = new Color(1f, 0.48f, 0.10f), Life = 0.58f, MaxLife = 0.58f });
                             SpawnBurst(p, new Color(1f, 0.52f, 0.12f), 22, 132f, 4.4f, 0.60f);
+                        }
+                        else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("BROODLINGS"))
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(96f, ev.Value), Color = new Color(0.46f, 0.96f, 0.28f), Life = 0.60f, MaxLife = 0.60f });
+                            SpawnBurst(p, new Color(0.68f, 0.32f, 0.94f), 18, 120f, 4.0f, 0.58f);
                         }
                         else if (ev.Text.Contains("IGNITE"))
                         {
@@ -1614,15 +1638,16 @@ namespace ForsakenLords.Rendering
 
                 float targetW = b.Type switch
                 {
-                    BuildingType.Keep => 200f,
+                    BuildingType.Keep or BuildingType.Overhive => 200f,
                     BuildingType.AltarOfLords => 194f,
                     BuildingType.DragonRoost => 196f,
-                    BuildingType.Barracks => 180f,
+                    BuildingType.Barracks or BuildingType.SpawningPool or BuildingType.SporeNest => 180f,
                     BuildingType.Stables => 180f,
                     BuildingType.ArcheryRange => 176f,
                     BuildingType.ArcaneSanctum => 176f,
-                    BuildingType.Blacksmith => 142f,
+                    BuildingType.Blacksmith or BuildingType.EvoChamber => 142f,
                     BuildingType.SiegeWorkshop => 186f,
+                    BuildingType.BioSpire => 170f,
                     _ => 132f
                 };
                 float recoilY = b.Type == BuildingType.Watchtower && b.FireAnimTimer > 0f
@@ -1638,16 +1663,18 @@ namespace ForsakenLords.Rendering
                 if (bm != null)
                 {
                     bm.SetShaderParameter("u_time", _animTime + b.Id * 0.7f);
-                    bm.SetShaderParameter("u_sway_amp", b.Type == BuildingType.Keep ? 0.008f : 0.003f);
-                    bm.SetShaderParameter("u_breath_amp", b.ActiveTraineeIds.Count > 0 ? 0.008f : 0.0f);
+                    bm.SetShaderParameter("u_sway_amp", b.Type is BuildingType.Keep or BuildingType.Overhive ? 0.008f : (b.Spec.IsOrganic ? 0.006f : 0.003f));
+                    bm.SetShaderParameter("u_breath_amp", b.Spec.IsOrganic ? 0.022f : (b.ActiveTraineeIds.Count > 0 ? 0.008f : 0.0f));
                     bm.SetShaderParameter("u_bank", 0f);
                     bm.SetShaderParameter("u_walk_amp", 0f);
                     bm.SetShaderParameter("u_action_swing", 0f);
                     bm.SetShaderParameter("u_dissolve", 0f);
                     bm.SetShaderParameter("u_hit_flash", b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
                     bm.SetShaderParameter("u_build_pct", b.BuildRatio);
-                    bool emissive = b.Type is BuildingType.ArcaneSanctum or BuildingType.Watchtower or BuildingType.AltarOfLords or BuildingType.Blacksmith or BuildingType.DragonRoost or BuildingType.SiegeWorkshop;
-                    Color eCol = b.Type switch
+                    bool emissive = b.Spec.IsOrganic || b.Type is BuildingType.ArcaneSanctum or BuildingType.Watchtower or BuildingType.AltarOfLords or BuildingType.Blacksmith or BuildingType.DragonRoost or BuildingType.SiegeWorkshop;
+                    Color eCol = b.Spec.IsOrganic
+                        ? new Color(0.42f, 0.96f, 0.34f)
+                        : b.Type switch
                     {
                         BuildingType.Watchtower => new Color(1f, 0.62f, 0.20f),
                         BuildingType.Blacksmith or BuildingType.SiegeWorkshop => new Color(1f, 0.44f, 0.14f),
@@ -1714,7 +1741,7 @@ namespace ForsakenLords.Rendering
                 bool facingNorth = dirY < -0.32f;
                 bool movingEarly = u.Velocity.Length() > 5f;
                 bool isDragon = u.Type == UnitType.Dragon && !u.IsHero;
-                bool isGryphon = u.Type == UnitType.GryphonRider && !u.IsHero;
+                bool isGryphon = u.Type is UnitType.GryphonRider or UnitType.Mutalisk or UnitType.Cerebrate && !u.IsHero;
                 bool isBallista = (u.Type == UnitType.Ballista || u.Type == UnitType.Catapult) && !u.IsHero;
                 bool isMounted = u.Spec.IsMounted;
 
@@ -1982,7 +2009,12 @@ namespace ForsakenLords.Rendering
                 float desiredSize = u.IsHero ? 78f : (u.IsCommander ? 76f : (u.IsLieutenant ? (u.Spec.IsMounted ? 80f : 70f) : u.Type switch
                 {
                     UnitType.Dragon => 104f,
-                    UnitType.GryphonRider => 86f,
+                    UnitType.GryphonRider or UnitType.Mutalisk => 84f,
+                    UnitType.Cerebrate => 86f,
+                    UnitType.Ravager => 78f,
+                    UnitType.AcidSpitter => 64f,
+                    UnitType.Scytheling => 54f,
+                    UnitType.Drone => 56f,
                     UnitType.Catapult => 86f,
                     UnitType.Ballista => 74f,
                     UnitType.Berserker => 64f,
@@ -2957,6 +2989,14 @@ namespace ForsakenLords.Rendering
             float nf = _world?.NightFactor ?? 0f;
             float nightBoost = 1f + nf * 0.75f;
 
+            if (b.Spec.IsOrganic)
+            {
+                // Pulsing living purple-violet Bio-Creep carpet drawn underneath building sprites
+                float creepPulse = 0.94f + 0.06f * MathF.Sin(_animTime * 2.2f + b.Id);
+                float cr = MathF.Max(w, h) * 0.72f * creepPulse;
+                VisualCraft.DrawSoftGlow(this, new Vector2(b.Center.X, b.Center.Y + h * 0.14f), cr * 1.15f, new Color(0.32f, 0.08f, 0.36f, 0.52f));
+                DrawArc(new Vector2(b.Center.X, b.Center.Y + h * 0.14f), cr * 0.90f, 0, Mathf.Tau, 32, new Color(0.58f, 0.20f, 0.68f, 0.42f), 2.4f);
+            }
             VisualCraft.DrawDropShadow(this, new Vector2(b.Center.X + 4, b.Center.Y + h * 0.28f), w * 0.62f, h * 0.40f, 0.54f);
             Vector2 c = new(b.Center.X, b.Center.Y);
             if (b.Type == BuildingType.AltarOfLords)
@@ -3262,15 +3302,23 @@ namespace ForsakenLords.Rendering
                 Vector2 tl = new(b.TileOrigin.X * WorldMap.TileSize + 3, b.TileOrigin.Y * WorldMap.TileSize + 3);
                 Rect2 rect = new(tl, new Vector2(w - 6, h - 6));
 
+                if (b.Spec.IsOrganic && b.IsConstructed && b.HpRatio < 0.88f)
+                {
+                    // Ambient bleeding ichor shimmer when wounded
+                    float bp = 0.5f + 0.5f * MathF.Sin(_animTime * 5.0f + b.Id);
+                    ci.DrawCircle(c + new Vector2(-14f, 12f + bp * 8f), 3.6f, new Color(0.62f, 0.14f, 0.42f, 0.78f * (1f - bp * 0.4f)));
+                    ci.DrawCircle(c + new Vector2(18f, 10f + (1f - bp) * 7f), 2.8f, new Color(0.32f, 0.92f, 0.30f, 0.72f));
+                }
                 if (!b.IsConstructed && b.BuildProgress > 0.01f)
                 {
-                    DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(92f, rect.Size.X * 0.72f), b.BuildRatio,
-                        $"BUILDING {(int)(b.BuildRatio * 100)}%", new Color(0.95f, 0.74f, 0.26f), new Color(0.95f, 0.76f, 0.28f));
+                    string lbl = b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
+                    Color col = b.Spec.IsOrganic ? new Color(0.46f, 0.94f, 0.34f) : new Color(0.95f, 0.74f, 0.26f);
+                    DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(92f, rect.Size.X * 0.72f), b.BuildRatio, lbl, col, col);
                     continue;
                 }
 
                 float pillTopY = tl.Y - 28f;
-                if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost && b.Faction == FactionId.Player && b.TrainQueue.Count > 0)
+                if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire && b.Faction == FactionId.Player && b.TrainQueue.Count > 0)
                 {
                     float kpct = b.KeepTrainRatio;
                     UnitType qType = b.TrainQueue[0];
@@ -3965,6 +4013,25 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(pos, 5.2f * ps, Colors.White);
                         break;
                     }
+                case ProjectileKind.AcidGlob:
+                    {
+                        float ps = 0.88f + 0.16f * MathF.Sin(animTime * 16f + p.Id);
+                        ci.DrawLine(pos - d * 20f, pos, new Color(0.32f, 0.90f, 0.20f, 0.48f), 6.2f);
+                        VisualCraft.DrawSoftGlow(ci, pos, 22f * ps, new Color(0.38f, 0.96f, 0.24f, 0.78f));
+                        ci.DrawCircle(pos, 6.0f * ps, new Color(0.46f, 1f, 0.28f));
+                        ci.DrawCircle(pos + new Vector2(-1.6f, -1.6f), 2.8f * ps, new Color(0.86f, 1f, 0.68f));
+                        break;
+                    }
+                case ProjectileKind.BioGlaive:
+                    {
+                        float spin = animTime * 16f + p.Id;
+                        Vector2 arm = new Vector2(MathF.Cos(spin), MathF.Sin(spin)) * 10.5f;
+                        VisualCraft.DrawSoftGlow(ci, pos, 20f, new Color(0.68f, 0.28f, 0.96f, 0.72f));
+                        ci.DrawLine(pos - arm, pos + arm, new Color(0.46f, 1f, 0.34f, 0.95f), 3.6f);
+                        ci.DrawLine(pos + new Vector2(-arm.Y, arm.X) * 0.7f, pos - new Vector2(-arm.Y, arm.X) * 0.7f, new Color(0.84f, 0.34f, 1f, 0.90f), 2.6f);
+                        ci.DrawCircle(pos, 3.2f, Colors.White);
+                        break;
+                    }
             }
         }
 
@@ -3997,7 +4064,7 @@ namespace ForsakenLords.Rendering
             Texture2D? tex = SpriteVault.ForBuilding(type);
             if (tex != null)
             {
-                float targetW = type switch { BuildingType.Keep => 200f, BuildingType.AltarOfLords => 194f, BuildingType.DragonRoost => 196f, BuildingType.SiegeWorkshop => 186f, BuildingType.Barracks => 180f, BuildingType.Stables => 180f, BuildingType.ArcheryRange => 176f, BuildingType.ArcaneSanctum => 176f, BuildingType.Blacksmith => 142f, _ => 132f };
+                float targetW = type switch { BuildingType.Keep or BuildingType.Overhive => 200f, BuildingType.AltarOfLords => 194f, BuildingType.DragonRoost => 196f, BuildingType.SiegeWorkshop => 186f, BuildingType.Barracks or BuildingType.SpawningPool or BuildingType.SporeNest => 180f, BuildingType.Stables => 180f, BuildingType.ArcheryRange => 176f, BuildingType.ArcaneSanctum => 176f, BuildingType.Blacksmith or BuildingType.EvoChamber => 142f, BuildingType.BioSpire => 170f, _ => 132f };
                 float bob = MathF.Sin(_animTime * 4.5f) * 3f;
                 Vector2 center = rect.GetCenter() + new Vector2(0, -10f + bob);
                 float h = targetW * (tex.GetHeight() / (float)Math.Max(1, tex.GetWidth()));
