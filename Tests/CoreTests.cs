@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.19.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.20.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -81,6 +81,9 @@ namespace ForsakenLords.Tests
             Run("Xeno Hive revives fallen Hero at Overhive keeping level & Relics", TestXenoHeroRevivalAtOverhive);
             Run("Xeno Hive Hero picks up Relics for stat boosts", TestXenoHeroRelicPickup);
             Run("All 24 units & 19 buildings have valid GameCatalog specs", TestCatalogIntegritySprint7);
+            Run("LAN 2-machine simulation loop: Client commands + 10Hz snapshot sync", TestLanTwoMachineFullLoop);
+            Run("LAN Client building placement & unit move forward properly", TestLanClientBuildAndMove);
+            Run("LAN Match Victory/Defeat status replicates to Client", TestLanVictoryReplication);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -1364,6 +1367,52 @@ namespace ForsakenLords.Tests
                 var s = GameCatalog.GetBuilding(bt);
                 Assert(!string.IsNullOrWhiteSpace(s.Name) && s.MaxHp > 0f, $"Invalid BuildingSpec for {bt}");
             }
+        }
+
+        private static void TestLanTwoMachineFullLoop()
+        {
+            var host = new SimulationWorld(3201, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var client = new SimulationWorld(3201, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var eHive = host.GetKeep(FactionId.Enemy)!;
+            host.Enemy.Ore = 500; host.Enemy.Timber = 500;
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.QueueUnit, EntityId = eHive.Id, IntArg = (int)UnitType.Drone }), "Client queued Drone.");
+            for (int tick = 0; tick < 10; tick++)
+            {
+                StepSeconds(host, 0.5f);
+                var snap = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host)))!;
+                NetProtocol.ApplySnapshot(client, snap);
+            }
+            Assert(MathF.Abs(client.ElapsedTime - host.ElapsedTime) < 0.1f, "Client elapsed time must mirror Host.");
+            Assert(client.Enemy.Ore == host.Enemy.Ore && client.Units.Count == host.Units.Count(u => u.IsAlive), "Client must stay synced across 10 snapshots.");
+        }
+
+        private static void TestLanClientBuildAndMove()
+        {
+            var host = new SimulationWorld(3202, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var eHive = host.GetKeep(FactionId.Enemy)!;
+            host.Enemy.Ore = 500; host.Enemy.Timber = 500;
+            Int2 buildTile = new(eHive.TileOrigin.X + 4, eHive.TileOrigin.Y + 1);
+            for (int r = 0; r <= 5 && !host.Map.CanPlaceBuilding(BuildingType.BroodPit, buildTile.X, buildTile.Y); r++)
+                for (int ox = -r; ox <= r; ox++)
+                    for (int oy = -r; oy <= r; oy++)
+                        if (host.Map.CanPlaceBuilding(BuildingType.BroodPit, eHive.TileOrigin.X + 4 + ox, eHive.TileOrigin.Y + oy))
+                        { buildTile = new Int2(eHive.TileOrigin.X + 4 + ox, eHive.TileOrigin.Y + oy); ox = r + 1; break; }
+            bool placed = NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.PlaceBuilding, IntArg = (int)BuildingType.BroodPit, X = buildTile.X, Y = buildTile.Y });
+            Assert(placed, "Remote Client must be able to place BroodPit.");
+            var u = host.Units.First(x => x.Faction == FactionId.Enemy && x.IsCombatUnit);
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = u.Id, X = u.Position.X - 80f, Y = u.Position.Y + 40f }), "Remote Client MoveUnit must succeed.");
+        }
+
+        private static void TestLanVictoryReplication()
+        {
+            var host = new SimulationWorld(3203, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            var client = new SimulationWorld(3203, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            host.GetKeep(FactionId.Enemy)!.Hp = 0f;
+            StepSeconds(host, 0.2f);
+            Assert(host.Status == MatchStatus.Victory, "Host should detect Victory.");
+            var snap = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host)))!;
+            NetProtocol.ApplySnapshot(client, snap);
+            Assert(client.Status == MatchStatus.Victory, "Client must mirror Victory status.");
         }
 
         private static void TestSkirmishSoak()

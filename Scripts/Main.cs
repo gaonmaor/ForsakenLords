@@ -35,6 +35,7 @@ namespace ForsakenLords
         private int _selectedUnitId = -1;
         private int _selectedBuildingId = -1;
         private int _selectedSquadId = -1;
+        private FactionId _localFaction = FactionId.Player;
         private BuildingType? _placingBuilding;
         private int _pendingOrderSquadId = -1;
         private SquadOrderType? _pendingOrderType;
@@ -85,10 +86,11 @@ namespace ForsakenLords
             _lan.OnMatchStarted += (seed, presetInt, hostRaceInt, clientRaceInt) =>
             {
                 _hud.CloseLanModal();
+                _localFaction = _lan.IsClient ? FactionId.Enemy : FactionId.Player;
                 _world = new SimulationWorld(seed, (MapPreset)presetInt, SkirmishDifficulty.Lord, (RaceId)hostRaceInt, (RaceId)clientRaceInt);
                 _world.DisableEnemyAi = true;
                 ActivateMatchWorld();
-                _hud.ShowToast(_lan.IsHost ? "LAN Match Live — You are Iron/Host!" : "LAN Match Live — Connected!", new Color(0.56f, 0.90f, 1f));
+                _hud.ShowToast(_lan.IsHost ? "LAN Match Live — Host!" : "LAN Match Live — Client!", new Color(0.56f, 0.90f, 1f));
             };
             _lan.OnClientCommandReceived += cmd =>
             {
@@ -601,6 +603,13 @@ namespace ForsakenLords
             _hud.OnQueueXenoUnit += ut =>
             {
                 if (_world == null) return;
+                if (_lan.IsClient && _lan.IsConnectedMatch)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, IntArg = (int)ut });
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Spawning {GameCatalog.GetUnit(ut).Name}...", new Color(0.54f, 0.96f, 0.36f));
+                    return;
+                }
                 if (_world.QueueXenoUnit(FactionId.Player, ut))
                 {
                     _audio.PlayUiClick();
@@ -667,6 +676,13 @@ namespace ForsakenLords
             _hud.OnQueuePeasant += () =>
             {
                 if (_world == null) return;
+                if (_lan.IsClient && _lan.IsConnectedMatch)
+                {
+                    var ut = _world.GetFaction(_localFaction).Race == RaceId.XenoHive ? UnitType.Drone : UnitType.Peasant;
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, IntArg = (int)ut });
+                    _audio.PlayUiClick();
+                    return;
+                }
                 if (_world.QueuePeasantAtAnyKeep(FactionId.Player)) _audio.PlayUiClick();
                 else if (_world.Player.PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
             };
@@ -904,6 +920,7 @@ namespace ForsakenLords
 
         private void StartNewMatch()
         {
+            _localFaction = FactionId.Player;
             var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 2);
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
@@ -914,6 +931,7 @@ namespace ForsakenLords
 
         private void StartCampaignMission(int missionId)
         {
+            _localFaction = FactionId.Player;
             _world = SimulationWorld.CreateCampaignWorld(missionId);
             ActivateMatchWorld();
             _hud.ShowToast($"{_world.ActiveMissionTitle} — {_world.ActiveMissionObjective}", new Color(1f, 0.88f, 0.42f));
@@ -927,14 +945,16 @@ namespace ForsakenLords
 
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
             _camera.InputEnabled = true;
+            _renderer.LocalFaction = _localFaction;
+            _hud.LocalFaction = _localFaction;
             _renderer.IsTitleDiorama = false;
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);
             _hud.ShowGameplayHud();
 
-            var keep = _world.GetKeep(FactionId.Player);
+            var keep = _world.GetKeep(_localFaction);
             if (keep != null) _camera.FocusWorldPosition(new Vector2(keep.Center.X + 90f, keep.Center.Y - 40f));
-            var squads = _world.GetFactionSquads(FactionId.Player);
+            var squads = _world.GetFactionSquads(_localFaction);
             if (squads.Count > 0) SelectSquad(squads[0].Id); else ClearSelection();
         }
 
@@ -1061,6 +1081,14 @@ namespace ForsakenLords
                 BuildingSpec spec = GameCatalog.GetBuilding(bt);
                 Int2 tile = _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y));
                 Int2 origin = new(tile.X - spec.WidthTiles / 2, tile.Y - spec.HeightTiles / 2);
+                if (_lan.IsClient && _lan.IsConnectedMatch)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.PlaceBuilding, IntArg = (int)bt, X = origin.X, Y = origin.Y });
+                    _audio.PlayBuildPlace();
+                    _renderer.SpawnCommandPing(worldPos, new Color(0.56f, 0.90f, 1f));
+                    CancelPendingModes();
+                    return;
+                }
                 if (_world.PlaceBuilding(FactionId.Player, bt, origin, out _))
                 {
                     _audio.PlayBuildPlace();

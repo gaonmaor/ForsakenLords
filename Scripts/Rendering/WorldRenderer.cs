@@ -244,6 +244,7 @@ namespace ForsakenLords.Rendering
         private float _currentWindGust = 0.35f;
         private readonly Dictionary<int, int> _lastStrideSign = new();
         public bool IsTitleDiorama { get; set; }
+        public FactionId LocalFaction { get; set; } = FactionId.Player;
         private const int MaxParticles = 240;
         private readonly Random _fxRng = new(77);
 
@@ -1632,7 +1633,7 @@ namespace ForsakenLords.Rendering
                     _buildingMats[b.Id] = mat;
                 }
 
-                bool visible = IsTitleDiorama || b.Faction == FactionId.Player || IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1);
+                bool visible = IsTitleDiorama || b.Faction == LocalFaction || IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1);
                 sp.Visible = visible;
                 if (!visible) continue;
 
@@ -1828,7 +1829,7 @@ namespace ForsakenLords.Rendering
                 }
 
                 Int2 t = map.WorldToTile(u.Position);
-                bool visible = !u.IsHiddenInside && (IsTitleDiorama || u.Faction == FactionId.Player || map.GetFog(t.X, t.Y) == FogState.Visible);
+                bool visible = !u.IsHiddenInside && (IsTitleDiorama || u.Faction == LocalFaction || map.GetFog(t.X, t.Y) == FogState.Visible);
                 sp.Visible = visible;
                 if (!visible) continue;
 
@@ -3318,7 +3319,7 @@ namespace ForsakenLords.Rendering
                 }
 
                 float pillTopY = tl.Y - 28f;
-                if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire && b.Faction == FactionId.Player && b.TrainQueue.Count > 0)
+                if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire && b.Faction == LocalFaction && b.TrainQueue.Count > 0)
                 {
                     float kpct = b.KeepTrainRatio;
                     UnitType qType = b.TrainQueue[0];

@@ -11,6 +11,7 @@ namespace ForsakenLords.UI
     {
         public event Action<Vector2>? OnJumpWorld;
         private SimulationWorld? _world;
+        public FactionId LocalFaction { get; set; } = FactionId.Player;
         private Camera2D? _camera;
         private bool _dragging;
 
@@ -376,6 +377,7 @@ namespace ForsakenLords.UI
         private readonly Dictionary<float, Button> _speedBtns = new();
 
         private SimulationWorld? _world;
+        public FactionId LocalFaction { get; set; } = FactionId.Player;
         private int _selectedUnitId = -1;
         private int _selectedBuildingId = -1;
         private int _selectedSquadId = -1;
@@ -504,8 +506,8 @@ namespace ForsakenLords.UI
         {
             _world = world;
             _minimap.Bind(world, camera);
-            if (_buildGrid != null && _builtRace != world.Player.Race)
-                RebuildBuildCards(world.Player.Race);
+            if (_buildGrid != null && _builtRace != world.GetFaction(LocalFaction).Race)
+                RebuildBuildCards(world.GetFaction(LocalFaction).Race);
             if (_tabXenoTrain != null)
                 SwitchDrawerTab(_activeTab);
             _lastContextKey = "";
@@ -617,7 +619,7 @@ namespace ForsakenLords.UI
         public void Refresh(float simSpeed, bool showZones)
         {
             if (_world == null) return;
-            var p = _world.Player;
+            var p = _world.GetFaction(LocalFaction);
             _resTimber.Text = $"{p.Timber}";
             _resOre.Text = $"{p.Ore}";
             _resPop.Text = p.PopFree > 0 ? $"{p.PopUsed}/{p.PopCap} (+{p.PopFree})" : $"{p.PopUsed}/{p.PopCap} FULL";
@@ -2205,7 +2207,7 @@ namespace ForsakenLords.UI
         private void SwitchDrawerTab(int tab)
         {
             _activeTab = tab;
-            bool isXeno = _world?.Player.Race == RaceId.XenoHive;
+            bool isXeno = _world?.GetFaction(LocalFaction).Race == RaceId.XenoHive;
             _tabBuild.Visible = tab == 0;
             _tabTrain.Visible = tab == 1 && !isXeno;
             _tabXenoTrain.Visible = tab == 1 && isXeno;
