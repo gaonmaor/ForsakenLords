@@ -75,7 +75,12 @@ namespace ForsakenLords.Core
         Warden = 4,
         Templar = 5,
         Spellbow = 6,
-        Champion = 7
+        Champion = 7,
+        KnightRider = 8,
+        HorseArcher = 9,
+        PaladinRider = 10,
+        Ballista = 11,
+        Dragon = 12
     }
 
     public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
@@ -106,7 +111,8 @@ namespace ForsakenLords.Core
         VanguardCaptain = 1,
         RunebladeMarshal = 2,
         AstralRanger = 3,
-        GrandChampionOfficer = 4
+        GrandChampionOfficer = 4,
+        StormriderCaptain = 5
     }
 
     public enum WorkerDuty { Auto = 0, GatherTimber = 1, MineOre = 2, BuildAndRepair = 3 }
@@ -152,7 +158,9 @@ namespace ForsakenLords.Core
         ArcaneSanctum = 5,
         Watchtower = 6,
         Blacksmith = 7,
-        AltarOfLords = 8
+        AltarOfLords = 8,
+        Stables = 9,
+        DragonRoost = 10
     }
 
     public enum UnitState
@@ -162,7 +170,7 @@ namespace ForsakenLords.Core
         Combat = 7, Retreating = 8, Dead = 9
     }
 
-    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4 }
+    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4, SiegeBolt = 5, DragonFire = 6 }
     public enum MatchStatus { Playing = 0, Victory = 1, Defeat = 2 }
     public enum WeatherKind { Clear = 0, Misty = 1, Rain = 2, Storm = 3 }
 
@@ -211,6 +219,10 @@ namespace ForsakenLords.Core
         public int TimberCarry { get; init; }
         public int OreCarry { get; init; }
         public bool IsRanged { get; init; }
+        public bool IsFlying { get; init; }
+        public bool IsMounted { get; init; }
+        public bool IsSiege { get; init; }
+        public float SplashRadius { get; init; }
         public CombatStyle Style { get; init; } = CombatStyle.Melee;
         public bool CanHeal { get; init; }
         public bool AppliesSlow { get; init; }
@@ -276,7 +288,7 @@ namespace ForsakenLords.Core
 
         public static readonly UnitSpec Footman = new()
         {
-            Type = UnitType.Footman, Name = "Footman", Tier = 1,
+            Type = UnitType.Footman, Name = "Shieldguard", Tier = 1,
             MaxHp = 170f, AttackDamage = 16f, Armor = 3f, AttackRange = 28f, AttackCooldown = 1.0f,
             MoveSpeed = 104f, Radius = 12f, VisionTiles = 8f,
             TrainCostOre = 35, TrainCostTimber = 15, TrainTime = 4.5f,
@@ -286,7 +298,7 @@ namespace ForsakenLords.Core
 
         public static readonly UnitSpec Archer = new()
         {
-            Type = UnitType.Archer, Name = "Archer", Tier = 1,
+            Type = UnitType.Archer, Name = "Longbowman", Tier = 1,
             MaxHp = 100f, AttackDamage = 15f, Armor = 0f, AttackRange = 175f, AttackCooldown = 1.20f,
             MoveSpeed = 112f, Radius = 11f, VisionTiles = 10f,
             TrainCostOre = 40, TrainCostTimber = 30, TrainTime = 4.5f,
@@ -296,7 +308,7 @@ namespace ForsakenLords.Core
 
         public static readonly UnitSpec Acolyte = new()
         {
-            Type = UnitType.Acolyte, Name = "Acolyte", Tier = 1,
+            Type = UnitType.Acolyte, Name = "Sunpriest", Tier = 1,
             MaxHp = 110f, AttackDamage = 12f, Armor = 1f, AttackRange = 150f, AttackCooldown = 1.30f,
             MoveSpeed = 100f, Radius = 11f, VisionTiles = 9f,
             TrainCostOre = 45, TrainCostTimber = 25, TrainTime = 5.0f,
@@ -307,7 +319,7 @@ namespace ForsakenLords.Core
         // Tier 2 Battle Realms Cross-Training Hybrids
         public static readonly UnitSpec Warden = new()
         {
-            Type = UnitType.Warden, Name = "Warden", Tier = 2,
+            Type = UnitType.Warden, Name = "Bladewarden", Tier = 2,
             MaxHp = 215f, AttackDamage = 22f, Armor = 4f, AttackRange = 135f, AttackCooldown = 1.05f,
             MoveSpeed = 114f, Radius = 12f, VisionTiles = 10f,
             TrainCostOre = 55, TrainCostTimber = 30, TrainTime = 5.5f,
@@ -317,7 +329,7 @@ namespace ForsakenLords.Core
 
         public static readonly UnitSpec Templar = new()
         {
-            Type = UnitType.Templar, Name = "Templar", Tier = 2,
+            Type = UnitType.Templar, Name = "Dawnblade", Tier = 2,
             MaxHp = 265f, AttackDamage = 24f, Armor = 6f, AttackRange = 32f, AttackCooldown = 0.95f,
             MoveSpeed = 106f, Radius = 13f, VisionTiles = 9f,
             TrainCostOre = 65, TrainCostTimber = 25, TrainTime = 6.0f,
@@ -327,7 +339,7 @@ namespace ForsakenLords.Core
 
         public static readonly UnitSpec Spellbow = new()
         {
-            Type = UnitType.Spellbow, Name = "Spellbow", Tier = 2,
+            Type = UnitType.Spellbow, Name = "Starweaver", Tier = 2,
             MaxHp = 140f, AttackDamage = 23f, Armor = 1f, AttackRange = 195f, AttackCooldown = 1.15f,
             MoveSpeed = 116f, Radius = 11f, VisionTiles = 11f,
             TrainCostOre = 60, TrainCostTimber = 30, TrainTime = 5.5f,
@@ -337,12 +349,67 @@ namespace ForsakenLords.Core
 
         public static readonly UnitSpec Champion = new()
         {
-            Type = UnitType.Champion, Name = "Grand Champion", Tier = 3,
+            Type = UnitType.Champion, Name = "Grand Archon", Tier = 3,
             MaxHp = 370f, AttackDamage = 34f, Armor = 7f, AttackRange = 175f, AttackCooldown = 1.05f,
             MoveSpeed = 108f, Radius = 14f, VisionTiles = 10.5f,
             TrainCostOre = 85, TrainCostTimber = 45, TrainTime = 6.5f,
             IsRanged = true, Style = CombatStyle.Hybrid, AppliesSlow = true, SelfRegen = 5.0f,
             BuildingDamageMult = 1.85f, TrainedAt = null, EvolvesFrom = null
+        };
+
+        // Mounted Cavalry Specialists (Warhorse Stables)
+        public static readonly UnitSpec KnightRider = new()
+        {
+            Type = UnitType.KnightRider, Name = "Sunlance", Tier = 2,
+            MaxHp = 285f, AttackDamage = 28f, Armor = 6f, AttackRange = 32f, AttackCooldown = 0.95f,
+            MoveSpeed = 146f, Radius = 14f, VisionTiles = 9.5f,
+            TrainCostOre = 60, TrainCostTimber = 45, TrainTime = 5.5f,
+            IsMounted = true, Style = CombatStyle.Melee,
+            TrainedAt = BuildingType.Stables, EvolvesFrom = UnitType.Footman
+        };
+
+        public static readonly UnitSpec HorseArcher = new()
+        {
+            Type = UnitType.HorseArcher, Name = "Windstrider", Tier = 2,
+            MaxHp = 180f, AttackDamage = 22f, Armor = 2f, AttackRange = 192f, AttackCooldown = 0.95f,
+            MoveSpeed = 154f, Radius = 13f, VisionTiles = 11f,
+            TrainCostOre = 60, TrainCostTimber = 50, TrainTime = 5.5f,
+            IsMounted = true, IsRanged = true, Style = CombatStyle.Ranged,
+            TrainedAt = BuildingType.Stables, EvolvesFrom = UnitType.Archer
+        };
+
+        public static readonly UnitSpec PaladinRider = new()
+        {
+            Type = UnitType.PaladinRider, Name = "Dawnstrider", Tier = 2,
+            MaxHp = 295f, AttackDamage = 25f, Armor = 6f, AttackRange = 32f, AttackCooldown = 0.98f,
+            MoveSpeed = 142f, Radius = 14f, VisionTiles = 10f,
+            TrainCostOre = 70, TrainCostTimber = 45, TrainTime = 6.0f,
+            IsMounted = true, Style = CombatStyle.Melee, CanHeal = true, HealAmount = 24f, HealRange = 150f, HealCooldown = 3.5f,
+            SelfRegen = 4.0f, TrainedAt = BuildingType.Stables, EvolvesFrom = UnitType.Acolyte
+        };
+
+        // Heavy Siege Engine (Blacksmith)
+        public static readonly UnitSpec Ballista = new()
+        {
+            Type = UnitType.Ballista, Name = "Ironbolt Ballista", Tier = 2,
+            MaxHp = 210f, AttackDamage = 36f, Armor = 3f, AttackRange = 268f, AttackCooldown = 2.45f,
+            MoveSpeed = 72f, Radius = 15f, VisionTiles = 11f,
+            TrainCostOre = 95, TrainCostTimber = 85, TrainTime = 9.0f,
+            IsSiege = true, IsRanged = true, Style = CombatStyle.Ranged,
+            BuildingDamageMult = 2.75f, SplashRadius = 36f,
+            TrainedAt = BuildingType.Blacksmith, EvolvesFrom = null
+        };
+
+        // Airborne Dragon (Wyrmspire)
+        public static readonly UnitSpec Dragon = new()
+        {
+            Type = UnitType.Dragon, Name = "Emberwyrm", Tier = 3,
+            MaxHp = 440f, AttackDamage = 38f, Armor = 5f, AttackRange = 172f, AttackCooldown = 1.45f,
+            MoveSpeed = 132f, Radius = 16f, VisionTiles = 12.5f,
+            TrainCostOre = 145, TrainCostTimber = 110, TrainTime = 12.0f,
+            IsFlying = true, IsRanged = true, Style = CombatStyle.Ranged,
+            BuildingDamageMult = 1.65f, SplashRadius = 54f, SelfRegen = 3.0f,
+            TrainedAt = BuildingType.DragonRoost, EvolvesFrom = null
         };
 
         public static readonly BuildingSpec Keep = new()
@@ -409,6 +476,20 @@ namespace ForsakenLords.Core
             CostTimber = 110, CostOre = 90, BuildTime = 11.5f, VisionTiles = 10f
         };
 
+        public static readonly BuildingSpec Stables = new()
+        {
+            Type = BuildingType.Stables, Name = "Warhorse Stables", ShortName = "Stables",
+            WidthTiles = 3, HeightTiles = 2, MaxHp = 480f,
+            CostTimber = 85, CostOre = 60, BuildTime = 9.5f, VisionTiles = 8f
+        };
+
+        public static readonly BuildingSpec DragonRoost = new()
+        {
+            Type = BuildingType.DragonRoost, Name = "Wyrmspire", ShortName = "Wyrmspire",
+            WidthTiles = 3, HeightTiles = 3, MaxHp = 620f,
+            CostTimber = 135, CostOre = 125, BuildTime = 12.5f, VisionTiles = 10f
+        };
+
         public static UnitSpec GetUnit(UnitType type) => type switch
         {
             UnitType.Peasant => Peasant,
@@ -419,6 +500,11 @@ namespace ForsakenLords.Core
             UnitType.Templar => Templar,
             UnitType.Spellbow => Spellbow,
             UnitType.Champion => Champion,
+            UnitType.KnightRider => KnightRider,
+            UnitType.HorseArcher => HorseArcher,
+            UnitType.PaladinRider => PaladinRider,
+            UnitType.Ballista => Ballista,
+            UnitType.Dragon => Dragon,
             _ => Peasant
         };
 
@@ -433,13 +519,15 @@ namespace ForsakenLords.Core
             BuildingType.Watchtower => Watchtower,
             BuildingType.Blacksmith => Blacksmith,
             BuildingType.AltarOfLords => AltarOfLords,
+            BuildingType.Stables => Stables,
+            BuildingType.DragonRoost => DragonRoost,
             _ => Hovel
         };
 
         public static HeroLineage LineageForUnit(UnitType type) => type switch
         {
-            UnitType.Footman or UnitType.Templar or UnitType.Champion => HeroLineage.Warlord,
-            UnitType.Archer or UnitType.Warden => HeroLineage.Shadowstalker,
+            UnitType.Footman or UnitType.Templar or UnitType.Champion or UnitType.KnightRider or UnitType.PaladinRider => HeroLineage.Warlord,
+            UnitType.Archer or UnitType.Warden or UnitType.HorseArcher => HeroLineage.Shadowstalker,
             UnitType.Acolyte or UnitType.Spellbow => HeroLineage.Archmage,
             _ => HeroLineage.FolkSovereign
         };
@@ -499,15 +587,27 @@ namespace ForsakenLords.Core
 
         public static TrainingDiscipline GetDefaultDisciplines(UnitType type) => type switch
         {
-            UnitType.Footman => TrainingDiscipline.Combat,
-            UnitType.Archer => TrainingDiscipline.Archery,
+            UnitType.Footman or UnitType.KnightRider => TrainingDiscipline.Combat,
+            UnitType.Archer or UnitType.HorseArcher => TrainingDiscipline.Archery,
             UnitType.Acolyte => TrainingDiscipline.Arcane,
             UnitType.Warden => TrainingDiscipline.Combat | TrainingDiscipline.Archery,
-            UnitType.Templar => TrainingDiscipline.Combat | TrainingDiscipline.Arcane,
+            UnitType.Templar or UnitType.PaladinRider => TrainingDiscipline.Combat | TrainingDiscipline.Arcane,
             UnitType.Spellbow => TrainingDiscipline.Archery | TrainingDiscipline.Arcane,
             UnitType.Champion => TrainingDiscipline.AllThree,
             _ => TrainingDiscipline.None
         };
+
+        public static UnitType? ResolveMountedType(UnitType baseType) => baseType switch
+        {
+            UnitType.Footman or UnitType.Warden => UnitType.KnightRider,
+            UnitType.Archer or UnitType.Spellbow => UnitType.HorseArcher,
+            UnitType.Acolyte or UnitType.Templar => UnitType.PaladinRider,
+            _ => null
+        };
+
+        public static bool CanMountAtStables(UnitEntity u) =>
+            u.IsAlive && !u.IsHero && !u.IsSummoned && !u.Spec.IsMounted && !u.Spec.IsFlying && !u.Spec.IsSiege
+            && ResolveMountedType(u.Type).HasValue;
 
         public static int CountDisciplines(TrainingDiscipline d)
         {
@@ -530,6 +630,9 @@ namespace ForsakenLords.Core
             _ => UnitType.Peasant
         };
 
+        public static LieutenantArchetype ResolveLieutenantArchetype(UnitEntity u) =>
+            u.Spec.IsMounted ? LieutenantArchetype.StormriderCaptain : ResolveLieutenantArchetype(u.Disciplines);
+
         public static LieutenantArchetype ResolveLieutenantArchetype(TrainingDiscipline d) => d switch
         {
             TrainingDiscipline.AllThree => LieutenantArchetype.GrandChampionOfficer,
@@ -541,11 +644,12 @@ namespace ForsakenLords.Core
 
         public static string GetLieutenantArchetypeName(LieutenantArchetype a) => a switch
         {
-            LieutenantArchetype.VanguardCaptain => "Vanguard Captain",
-            LieutenantArchetype.RunebladeMarshal => "Runeblade Marshal",
-            LieutenantArchetype.AstralRanger => "Astral Ranger",
-            LieutenantArchetype.GrandChampionOfficer => "Grand Champion",
-            _ => "Lieutenant"
+            LieutenantArchetype.VanguardCaptain => "High Marshal",
+            LieutenantArchetype.RunebladeMarshal => "Dawnblade Lord",
+            LieutenantArchetype.AstralRanger => "Starfall Warden",
+            LieutenantArchetype.StormriderCaptain => "Stormrider Captain",
+            LieutenantArchetype.GrandChampionOfficer => "Grand Archon",
+            _ => "Captain"
         };
 
         public static string GetLieutenantAuraSummary(LieutenantArchetype a) => a switch
@@ -553,6 +657,7 @@ namespace ForsakenLords.Core
             LieutenantArchetype.VanguardCaptain => "Skirmish Haste",
             LieutenantArchetype.RunebladeMarshal => "Bastion Regen",
             LieutenantArchetype.AstralRanger => "Astral Volley",
+            LieutenantArchetype.StormriderCaptain => "Thunder Charge (+16% Spd & +15% Dmg)",
             LieutenantArchetype.GrandChampionOfficer => "Tri-Master Aura",
             _ => "Command Aura"
         };
@@ -610,12 +715,24 @@ namespace ForsakenLords.Core
             }
             if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer)
                 parts.Add("Cleave + FrostBolt + 1.85× Siege + 5 HP/s Regen");
+            else if (u.LtArchetype == LieutenantArchetype.StormriderCaptain)
+                parts.Add("Mounted Officer • Aura: +16% Move Speed & +15% Attack Dmg");
             else if (u.LtArchetype == LieutenantArchetype.VanguardCaptain)
                 parts.Add("Aura: +16% Attack Haste (Passive)");
             else if (u.LtArchetype == LieutenantArchetype.RunebladeMarshal)
                 parts.Add("Shockwave + Heal Pulse • Aura: +2.5 HP/s & +22% Armor");
             else if (u.LtArchetype == LieutenantArchetype.AstralRanger)
                 parts.Add("Twin FrostBolt (Slows) • Aura: +28 Range & Frost");
+            else if (u.Type == UnitType.Dragon)
+                parts.Add("Flying: Crosses water/forests, immune to ground melee • Splash Dragonfire (1.65× Siege)");
+            else if (u.Type == UnitType.Ballista)
+                parts.Add("Siege: Prioritizes buildings (2.75× dmg) • Outranges Watchtowers (268 > 235)");
+            else if (u.Type == UnitType.KnightRider)
+                parts.Add("Cavalry: Fast armored lancer • Eligible for Stormrider Captain & Hero!");
+            else if (u.Type == UnitType.HorseArcher)
+                parts.Add("Cavalry: Swift mounted archer specialist • Eligible for Stormrider Captain & Hero!");
+            else if (u.Type == UnitType.PaladinRider)
+                parts.Add($"Cavalry: Mounted Holy Mend (+{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F1}s) & +4 HP/s regen");
             else if (u.Type == UnitType.Templar)
                 parts.Add($"Magic: Holy Mend (Auto-heals ally +{(int)u.Spec.HealAmount} HP/{u.Spec.HealCooldown:F0}s) • +{u.Spec.SelfRegen:F1} HP/s");
             else if (u.Type == UnitType.Acolyte)
@@ -628,7 +745,7 @@ namespace ForsakenLords.Core
                 parts.Add("Worker: Gather Timber/Ore, Build & Repair (Auto/Duties)");
 
             if (!u.IsHero && !u.IsWorker && u.Spec.Tier == 1 && !u.IsSummoned)
-                parts.Add("1/2 Arts — Train at 2nd Dojo to unlock Officer & Hero");
+                parts.Add("1/2 Arts — Train at 2nd Dojo or mount at Stables");
             else if (!u.IsHero && !u.IsWorker && u.CanAscendToHero && !u.IsLieutenant)
                 parts.Add("Veteran — Eligible for Hero (Altar) & Officer!");
             else if (parts.Count == 0)
@@ -643,13 +760,18 @@ namespace ForsakenLords.Core
             string role = type switch
             {
                 UnitType.Peasant => "Worker: gathers Timber/Ore, constructs & repairs buildings.",
-                UnitType.Footman => "Melee tank. Train at Archery -> Warden, or Sanctum -> Templar.",
-                UnitType.Archer => "Ranged kiter. Train at Barracks -> Warden, or Sanctum -> Spellbow.",
-                UnitType.Acolyte => "Ranged mage. Auto-heals allies (+22 HP / 2s). Barracks -> Templar, Archery -> Spellbow.",
+                UnitType.Footman => "Melee tank. Archery -> Bladewarden, Sanctum -> Dawnblade, Stables -> Sunlance.",
+                UnitType.Archer => "Ranged kiter. Barracks -> Bladewarden, Sanctum -> Starweaver, Stables -> Windstrider.",
+                UnitType.Acolyte => "Ranged healer (+22 HP/2s). Barracks -> Dawnblade, Archery -> Starweaver, Stables -> Dawnstrider.",
                 UnitType.Warden => "Hybrid Melee+Ranged (135). Holds frontline, shoots mid-range. Eligible for Hero/Officer.",
-                UnitType.Templar => "Melee Holy Battlemage. Auto-heals (+18 HP / 4s) & +4.5 HP/s regen. Eligible for Hero/Officer.",
+                UnitType.Templar => "Melee Holy Battlemage. Auto-heals (+18 HP/4s) & +4.5 HP/s regen. Eligible for Hero/Officer.",
                 UnitType.Spellbow => "Long-range Frost Archer (195). Slows foes 2.8s. Eligible for Hero/Officer.",
                 UnitType.Champion => "Tri-Master (all 3 arts): Melee Cleave, FrostBolt, 1.85× Siege, +5 HP/s regen.",
+                UnitType.KnightRider => "Mounted Lancer (Warhorse Stables): fast armored cavalry charger. Promotes to Stormrider Captain!",
+                UnitType.HorseArcher => "Mounted Archer Specialist (Warhorse Stables): swift kiting bowman. Promotes to Stormrider Captain!",
+                UnitType.PaladinRider => "Mounted Holy Paladin (Warhorse Stables): fast healer + heavy lance. Promotes to Stormrider Captain!",
+                UnitType.Ballista => "Heavy Siege Engine (Blacksmith): 2.75× building damage, outranges Watchtowers (268 > 235), splashes foes.",
+                UnitType.Dragon => "Flying Dragon (Wyrmspire): crosses rivers/forests, immune to melee, splash Dragonfire & 1.65× siege!",
                 _ => s.Name
             };
             return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostOre} O • {s.TrainCostTimber} T\n{role}";
@@ -658,11 +780,14 @@ namespace ForsakenLords.Core
         public static string GetUnitMagicShortTag(UnitEntity u)
         {
             if (u.IsHero) return $"{GetHeroSkillName(u.HeroLineage)}/{GetHeroUltName(u.HeroLineage)}";
+            if (u.Type == UnitType.Dragon) return "Fire Breath";
+            if (u.Type == UnitType.Ballista) return "Siege 2.75×";
             if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer) return "Siege+Frost";
+            if (u.LtArchetype == LieutenantArchetype.StormriderCaptain) return "Charge Aura";
             if (u.LtArchetype == LieutenantArchetype.VanguardCaptain) return "Haste Aura";
             if (u.LtArchetype == LieutenantArchetype.RunebladeMarshal) return "Heal+Wave";
             if (u.LtArchetype == LieutenantArchetype.AstralRanger) return "Twin Frost";
-            if (u.Type == UnitType.Templar) return "Holy Mend";
+            if (u.Type == UnitType.Templar || u.Type == UnitType.PaladinRider) return "Holy Mend";
             if (u.Type == UnitType.Acolyte) return $"Heal +{(int)u.Spec.HealAmount}";
             if (u.Type == UnitType.Spellbow) return "Frost Slow";
             return "";
@@ -740,7 +865,9 @@ namespace ForsakenLords.Core
             BuildingType.ArcaneSanctum,
             BuildingType.Watchtower,
             BuildingType.Blacksmith,
-            BuildingType.AltarOfLords
+            BuildingType.AltarOfLords,
+            BuildingType.Stables,
+            BuildingType.DragonRoost
         };
     }
 }

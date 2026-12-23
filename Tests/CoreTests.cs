@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.11.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.12.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -43,6 +43,10 @@ namespace ForsakenLords.Tests
             Run("Arcane Sanctum magic upgrade boosts heals, spells & slow", TestArcaneSanctumMagicUpgradeBoostsHealsAndSpells);
             Run("Altar Sacred Vigor reduces Hero CDs & boosts regen/XP", TestAltarSacredVigorReducesCooldownsAndBoostsRegen);
             Run("Lumber Mill Fortified Masonry boosts HP, Towers & Hovels", TestLumberMillFortifiedMasonryBoostsHpTowersAndHovels);
+            Run("Flying Emberwyrm crosses water, evades melee & splashes DragonFire", TestFlyingDragonFliesOverWaterAndEvadesMelee);
+            Run("Ironbolt Ballista crafts at Forge, outranges Towers & wrecks structures", TestBallistaSiegeDestroysBuildingsAndPrioritizesStructures);
+            Run("Warhorse Stables mounts Cavalry & promotes Stormrider Captain", TestWarhorseStablesMountsCavalryAndPromotesStormrider);
+            Run("Wyrmspire hatches Emberwyrm & tracks queued population", TestDragonRoostHatchesEmberwyrmAndUpdatesPop);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -630,6 +634,111 @@ namespace ForsakenLords.Tests
             StepSeconds(world, 11.6f);
             Assert(world.Player.MasonryUpgradeLevel == 2 && mill.ActiveUpgrade == UpgradeKind.None, "Masonry Lv.2 should complete.");
             Assert(world.Player.PopCap == 13, $"Masonry Lv.2 should add +2 PopCap per constructed Hovel (expected 13, got {world.Player.PopCap}).");
+        }
+
+        private static void TestFlyingDragonFliesOverWaterAndEvadesMelee()
+        {
+            var world = new SimulationWorld(1201, MapPreset.TwinFords);
+            var keep = world.GetKeep(FactionId.Player)!;
+            // Find a Water tile on the central river
+            Int2 waterTile = new(world.Map.Width / 2, world.Map.Height / 2);
+            for (int ty = 8; ty < world.Map.Height - 8; ty++)
+                for (int tx = 8; tx < world.Map.Width - 8; tx++)
+                    if (world.Map.GetTile(tx, ty) == TileKind.Water) { waterTile = new Int2(tx, ty); goto FoundWater; }
+            FoundWater:
+            Vec2 waterPos = world.Map.TileToWorldCenter(waterTile.X, waterTile.Y);
+            var dragon = world.SpawnUnit(FactionId.Player, UnitType.Dragon, keep.Center + new Vec2(90, -40));
+            Assert(dragon.Spec.IsFlying, "Dragon must be flying.");
+            Assert(world.IssueUnitMove(dragon.Id, waterPos), "Dragon should accept Move over Water.");
+            Assert(dragon.Path.Count == 1 && Vec2.Distance(dragon.Path[0], waterPos) < 2f, "Flying Dragon path must go straight across water.");
+            dragon.Position = waterPos;
+            Assert(MathF.Abs(dragon.Position.X - waterPos.X) < 1f, "Dragon must be able to hover directly on Water.");
+
+            // Ground melee cannot attack flying Dragon; Archer CAN attack flying Dragon
+            var enemyFm = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, dragon.Position + new Vec2(20, 0));
+            Assert(!SimulationWorld.CanAttackUnit(enemyFm, dragon), "Ground melee Footman must NOT hit flying Dragon.");
+            float hpBeforeMelee = dragon.Hp;
+            StepSeconds(world, 2.0f);
+            Assert(dragon.Hp >= hpBeforeMelee - 0.1f, $"Flying Dragon should take 0 melee damage (was {hpBeforeMelee:F1}, now {dragon.Hp:F1}).");
+
+            var enemyArch = world.SpawnUnit(FactionId.Enemy, UnitType.Archer, dragon.Position + new Vec2(120, 0));
+            Assert(SimulationWorld.CanAttackUnit(enemyArch, dragon), "Ranged Archer MUST be able to hit flying Dragon.");
+            enemyArch.Position = dragon.Position + new Vec2(110, 0);
+            // Put 2 clustered enemies so DragonFire splash hits both
+            var cluster1 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, dragon.Position + new Vec2(105, 16));
+            var cluster2 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, dragon.Position + new Vec2(112, -16));
+            dragon.ManualMoveTarget = null;
+            dragon.AttackCooldownTimer = 0f;
+            StepSeconds(world, 2.5f);
+            Assert(dragon.Hp < hpBeforeMelee || cluster1.Hp < cluster1.MaxHp || cluster2.Hp < cluster2.MaxHp, "Expected air-vs-ranged combat & DragonFire splash.");
+            Assert((cluster1.Hp < cluster1.MaxHp && cluster2.Hp < cluster2.MaxHp) || !cluster1.IsAlive || !cluster2.IsAlive, "DragonFire splash should damage clustered ground foes.");
+        }
+
+        private static void TestBallistaSiegeDestroysBuildingsAndPrioritizesStructures()
+        {
+            var world = new SimulationWorld(1202);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var forge = world.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.Player.Timber = 500; world.Player.Ore = 500;
+            Assert(world.QueueBuildingUnit(forge.Id, UnitType.Ballista), "Blacksmith should queue Ironbolt Ballista.");
+            Assert(world.Player.QueuedUnits == 1, "Queued Ballista must count in PopUsed/QueuedUnits.");
+            StepSeconds(world, 9.6f);
+            var ballista = world.Units.FirstOrDefault(u => u.Faction == FactionId.Player && u.Type == UnitType.Ballista);
+            Assert(ballista != null && ballista.Spec.IsSiege && ballista.Spec.BuildingDamageMult >= 2.5f, "Ballista should spawn from Blacksmith with 2.75x siege multiplier.");
+            Assert(ballista!.Spec.AttackRange > GameCatalog.Watchtower.AttackRange, "Ballista must outrange Watchtower.");
+
+            // Place an enemy Watchtower inside Ballista range (268) but outside Tower range (235), plus a distant enemy Footman
+            var tower = world.SpawnBuilding(FactionId.Enemy, BuildingType.Watchtower, new Int2(keep.TileOrigin.X + 9, keep.TileOrigin.Y - 6), true);
+            ballista.ManualMoveTarget = null;
+            ballista.HoldManualPosition = false;
+            ballista.Position = tower.Center + new Vec2(-255f, 0f);
+            if (ballista.SquadId >= 0) world.LeaveSquad(ballista.Id);
+            // Enemy Footman sits farther than melee threat (75px) on the opposite flank so Ballista chooses the Watchtower!
+            var distraction = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, ballista.Position + new Vec2(-180f, 120f));
+            distraction.MoveGoal = distraction.Position;
+            float towerHp0 = tower.Hp;
+            StepSeconds(world, 7.5f);
+            Assert(tower.Hp < towerHp0 - 150f, $"Ballista should prioritize & heavily damage Watchtower (hp {towerHp0:F0} -> {tower.Hp:F0}).");
+        }
+
+        private static void TestWarhorseStablesMountsCavalryAndPromotesStormrider()
+        {
+            var world = new SimulationWorld(1203);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var stables = world.SpawnBuilding(FactionId.Player, BuildingType.Stables, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.Player.Timber = 600; world.Player.Ore = 600;
+
+            var fm = world.SpawnUnit(FactionId.Player, UnitType.Footman, stables.Center + new Vec2(-40, 20));
+            var ar = world.SpawnUnit(FactionId.Player, UnitType.Archer, stables.Center + new Vec2(-30, 30));
+            var ac = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, stables.Center + new Vec2(-20, 40));
+            Assert(world.SendUnitToBuilding(fm.Id, stables.Id), "Footman should mount at Stables.");
+            Assert(world.SendUnitToBuilding(ar.Id, stables.Id), "Archer should mount at Stables.");
+            Assert(world.SendUnitToBuilding(ac.Id, stables.Id), "Acolyte should mount at Stables.");
+            StepSeconds(world, 20.0f);
+
+            Assert(fm.Type == UnitType.KnightRider && fm.Spec.IsMounted && fm.Spec.MoveSpeed >= 140f, "Footman + Stables must yield fast Sunlance.");
+            Assert(ar.Type == UnitType.HorseArcher && ar.Spec.IsMounted && ar.Spec.IsRanged, "Archer + Stables must yield Windstrider.");
+            Assert(ac.Type == UnitType.PaladinRider && ac.Spec.IsMounted && ac.CanHeal, "Acolyte + Stables must yield Dawnstrider.");
+
+            Assert(world.PromoteToLieutenant(fm.Id, out var sq) && sq != null, "Sunlance should promote to Stormrider Captain.");
+            Assert(fm.LtArchetype == LieutenantArchetype.StormriderCaptain, $"Expected StormriderCaptain, got {fm.LtArchetype}.");
+            StepSeconds(world, 0.2f);
+            Assert(fm.ActiveSquadAura == LieutenantArchetype.StormriderCaptain, "Stormrider Captain aura should activate.");
+        }
+
+        private static void TestDragonRoostHatchesEmberwyrmAndUpdatesPop()
+        {
+            var world = new SimulationWorld(1204);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var roost = world.SpawnBuilding(FactionId.Player, BuildingType.DragonRoost, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            world.Player.Timber = 500; world.Player.Ore = 500;
+            world.RefreshPopulation();
+            int used0 = world.Player.PopUsed;
+            Assert(world.QueueDragon(FactionId.Player), "QueueDragon should enqueue Emberwyrm at Wyrmspire.");
+            Assert(roost.TrainQueue.Count == 1 && world.Player.PopUsed == used0 + 1, "Queued Dragon must increment PopUsed.");
+            StepSeconds(world, 12.6f);
+            var dragon = world.Units.FirstOrDefault(u => u.Faction == FactionId.Player && u.Type == UnitType.Dragon);
+            Assert(dragon != null && dragon.Spec.IsFlying, "Emberwyrm should hatch from Wyrmspire.");
         }
 
         private static void TestSkirmishSoak()

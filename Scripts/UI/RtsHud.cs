@@ -158,6 +158,9 @@ namespace ForsakenLords.UI
         public event Action? OnToggleAutoTrain;
         public event Action<BuildingType>? OnEvolveByBuildingType;
         public event Action<UnitType>? OnCrossTrainUnit;
+        public event Action<UnitType>? OnOrderMountCavalry;
+        public event Action? OnQueueBallista;
+        public event Action? OnQueueDragon;
         public event Action<int, BuildingType>? OnSendUnitToBuilding;
         public event Action<UpgradeKind>? OnResearchUpgrade;
         public event Action<int>? OnReviveHero;
@@ -255,10 +258,12 @@ namespace ForsakenLords.UI
 
         private Control _tabBuild = null!;
         private Control _tabTrain = null!;
+        private Control _tabElite = null!;
         private Control _tabTech = null!;
         private Control _tabDuties = null!;
         private Button _tabBuildBtn = null!;
         private Button _tabTrainBtn = null!;
+        private Button _tabEliteBtn = null!;
         private Button _tabTechBtn = null!;
         private Button _tabDutiesBtn = null!;
 
@@ -308,7 +313,7 @@ namespace ForsakenLords.UI
             Rect2 dRect = _drawerPanel.GetGlobalRect();
             Rect2 cRect = _contextPanel.GetGlobalRect();
             bool overlap = _contextPanel.Visible && dRect.Intersects(cRect);
-            bool iconsValid = _buildCards.Count == 8;
+            bool iconsValid = _buildCards.Count == GameCatalog.BuildableList.Length;
             for (int i = 0; i < _buildCards.Count; i++)
             {
                 var c = _buildCards[i];
@@ -855,11 +860,12 @@ namespace ForsakenLords.UI
                                 var targetArch = GameCatalog.ResolveLieutenantArchetype(u.Disciplines);
                                 string ltShort = targetArch switch
                                 {
-                                    LieutenantArchetype.VanguardCaptain => "Vanguard",
-                                    LieutenantArchetype.RunebladeMarshal => "Runeblade",
-                                    LieutenantArchetype.AstralRanger => "Astral",
-                                    LieutenantArchetype.GrandChampionOfficer => "Champ Lt",
-                                    _ => "Officer"
+                                    LieutenantArchetype.VanguardCaptain => "Marshal",
+                                    LieutenantArchetype.RunebladeMarshal => "Dawnlord",
+                                    LieutenantArchetype.AstralRanger => "Starfall",
+                                    LieutenantArchetype.StormriderCaptain => "Stormrider",
+                                    LieutenantArchetype.GrandChampionOfficer => "Archon",
+                                    _ => "Captain"
                                 };
                                 AddCmdTile($"{ltShort}\n{GameCatalog.LieutenantPromoteCostOre} O", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.34f), () => OnPromoteUnit?.Invoke(u.Id), $"Promote to {GameCatalog.GetLieutenantArchetypeName(targetArch)}");
                             }
@@ -927,8 +933,19 @@ namespace ForsakenLords.UI
                         }
                         if (b.Type == BuildingType.Blacksmith)
                         {
+                            AddCmdTile($"Ballista\n{GameCatalog.Ballista.TrainCostTimber}T • {GameCatalog.Ballista.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Ballista));
                             AddUpgradeCmdTile(UpgradeKind.Weapons);
                             AddUpgradeCmdTile(UpgradeKind.Armor);
+                        }
+                        else if (b.Type == BuildingType.Stables)
+                        {
+                            AddCmdTile($"Sunlance\n{GameCatalog.KnightRider.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.GetUnitTooltip(UnitType.KnightRider));
+                            AddCmdTile($"Windstrider\n{GameCatalog.HorseArcher.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.GetUnitTooltip(UnitType.HorseArcher));
+                            AddCmdTile($"Dawnstrider\n{GameCatalog.PaladinRider.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.GetUnitTooltip(UnitType.PaladinRider));
+                        }
+                        else if (b.Type == BuildingType.DragonRoost)
+                        {
+                            AddCmdTile($"Emberwyrm\n{GameCatalog.Dragon.TrainCostTimber}T • {GameCatalog.Dragon.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Dragon));
                         }
                         else if (b.Type == BuildingType.ArcaneSanctum)
                             AddUpgradeCmdTile(UpgradeKind.ArcaneMastery);
@@ -1020,6 +1037,12 @@ namespace ForsakenLords.UI
             _unitStatsRow.AddChild(MakeStatChip(atkIcon, $"{(int)u.AttackDamage}", new Color(1f, 0.88f, 0.52f),
                 $"Attack Damage: {(int)u.AttackDamage} • {GameCatalog.GetCombatStyleLabel(u)} • CD {u.Spec.AttackCooldown:F2}s"));
             _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatArmor, $"{(int)u.Armor}", new Color(0.76f, 0.88f, 1f), "Armor Mitigation"));
+            if (u.Spec.IsFlying)
+                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdEvolve, "FLY", new Color(1f, 0.66f, 0.26f), "Flying: crosses water/forests & immune to ground melee!"));
+            else if (u.Spec.IsSiege)
+                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconUpgWeapon, "SIEGE 2.75×", new Color(1f, 0.80f, 0.36f), "Siege: prioritizes buildings & outranges Watchtowers!"));
+            else if (u.Spec.IsMounted)
+                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdMove, "MOUNTED", new Color(0.54f, 0.90f, 1f), "Warsteed Cavalry: fast speed & promotes to Stormrider Captain!"));
             string mTag = GameCatalog.GetUnitMagicShortTag(u);
             if (!string.IsNullOrEmpty(mTag))
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatMagic, mTag, new Color(0.72f, 0.92f, 1f), GameCatalog.GetUnitMagicSummary(u)));
@@ -1037,7 +1060,7 @@ namespace ForsakenLords.UI
             {
                 var m = _world.GetUnit(sq.MemberIds[i]);
                 if (m == null || !m.IsAlive) continue;
-                string n = m.Spec.Name.Length > 7 ? m.Spec.Name.Substring(0, 7) : m.Spec.Name;
+                string n = m.Spec.Name.Length > 9 ? m.Spec.Name.Substring(0, 9) : m.Spec.Name;
                 counts[n] = counts.TryGetValue(n, out int c) ? c + 1 : 1;
             }
             var parts = new List<string>(4);
@@ -1184,7 +1207,7 @@ namespace ForsakenLords.UI
 
         private void AddMissingDojoButtons(UnitEntity u, bool compactChampionLabel)
         {
-            if (_world == null) return;
+            if (_world == null || u.Spec.IsFlying || u.Spec.IsSiege || u.Spec.IsMounted) return;
             (BuildingType bt, TrainingDiscipline disc, Color tint, Texture2D? icon)[] dojos =
             {
                 (BuildingType.Barracks, TrainingDiscipline.Combat, new Color(0.76f, 0.44f, 0.40f), SpriteVault.IconStatMelee),
@@ -1206,6 +1229,18 @@ namespace ForsakenLords.UI
                     () => OnSendUnitToBuilding?.Invoke(uid, capturedBt),
                     $"Send to {b.Spec.Name} → {GameCatalog.GetUnit(nextType).Name}");
             }
+            if (GameCatalog.CanMountAtStables(u))
+            {
+                var stables = _world.GetBuildingOfType(FactionId.Player, BuildingType.Stables, requireConstructed: true);
+                var mounted = GameCatalog.ResolveMountedType(u.Type);
+                if (stables != null && mounted.HasValue)
+                {
+                    int uid = u.Id;
+                    AddCmdTile("→ Stables", SpriteVault.ForUnitType(mounted.Value), new Color(0.46f, 0.72f, 0.96f),
+                        () => OnSendUnitToBuilding?.Invoke(uid, BuildingType.Stables),
+                        $"Mount at Warhorse Stables → {GameCatalog.GetUnit(mounted.Value).Name}");
+                }
+            }
         }
 
         private void RefreshBuildingProgressBar(BuildingEntity b)
@@ -1218,10 +1253,11 @@ namespace ForsakenLords.UI
                 _buildingProgBar.Value = b.BuildRatio * 100f;
                 return;
             }
-            if (b.Type == BuildingType.Keep && b.TrainQueue.Count > 0)
+            if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.DragonRoost && b.TrainQueue.Count > 0)
             {
+                string qn = b.TrainQueue[0] == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(b.TrainQueue[0]).Name.ToUpperInvariant();
                 _buildingProgRow.Visible = true;
-                _buildingProgLbl.Text = $"PEASANT {(int)(b.KeepTrainRatio * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
+                _buildingProgLbl.Text = $"{qn} {(int)(b.KeepTrainRatio * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
                 _buildingProgBar.Value = b.KeepTrainRatio * 100f;
                 return;
             }
@@ -1456,15 +1492,16 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_drawerPanel);
 
             var dBox = new VBoxContainer(); dBox.AddThemeConstantOverride("separation", 6); _drawerPanel.AddChild(dBox);
-            var tabRow = new HBoxContainer(); tabRow.AddThemeConstantOverride("separation", 5); dBox.AddChild(tabRow);
+            var tabRow = new HBoxContainer(); tabRow.AddThemeConstantOverride("separation", 3); dBox.AddChild(tabRow);
             _tabBuildBtn = MakeTabBtn(tabRow, "BUILD", 0, SpriteVault.IconDutyBuild);
             _tabTrainBtn = MakeTabBtn(tabRow, "TRAIN", 1, SpriteVault.IconCmdAttack);
-            _tabTechBtn = MakeTabBtn(tabRow, "TECH", 2, SpriteVault.IconUpgWeapon);
-            _tabDutiesBtn = MakeTabBtn(tabRow, "DUTIES", 3, SpriteVault.IconTimber);
+            _tabEliteBtn = MakeTabBtn(tabRow, "ELITE", 2, SpriteVault.IconCmdCrown);
+            _tabTechBtn = MakeTabBtn(tabRow, "TECH", 3, SpriteVault.IconUpgWeapon);
+            _tabDutiesBtn = MakeTabBtn(tabRow, "DUTY", 4, SpriteVault.IconTimber);
 
-            // Illustrated Build Tab (4×2 hand-painted sprite cards)
-            var buildGrid = new GridContainer { Columns = 4 };
-            buildGrid.AddThemeConstantOverride("h_separation", 5); buildGrid.AddThemeConstantOverride("v_separation", 5);
+            // Illustrated Build Tab (5×2 hand-painted sprite cards — 10 buildings!)
+            var buildGrid = new GridContainer { Columns = 5 };
+            buildGrid.AddThemeConstantOverride("h_separation", 4); buildGrid.AddThemeConstantOverride("v_separation", 4);
             foreach (var bt in GameCatalog.BuildableList)
             {
                 buildGrid.AddChild(MakeBuildSpriteCard(bt));
@@ -1495,18 +1532,51 @@ namespace ForsakenLords.UI
             trainVBox.AddChild(_keepTrainBar);
 
             var t1 = new HBoxContainer(); t1.AddThemeConstantOverride("separation", 5);
-            AddEvolveBtn(t1, "Footman", UnitType.Footman, BuildingType.Barracks, new Color(0.50f, 0.68f, 0.90f));
-            AddEvolveBtn(t1, "Archer", UnitType.Archer, BuildingType.ArcheryRange, new Color(0.46f, 0.76f, 0.56f));
-            AddEvolveBtn(t1, "Acolyte", UnitType.Acolyte, BuildingType.ArcaneSanctum, new Color(0.68f, 0.54f, 0.88f));
+            AddEvolveBtn(t1, "Shield", UnitType.Footman, BuildingType.Barracks, new Color(0.50f, 0.68f, 0.90f));
+            AddEvolveBtn(t1, "Longbow", UnitType.Archer, BuildingType.ArcheryRange, new Color(0.46f, 0.76f, 0.56f));
+            AddEvolveBtn(t1, "Sunpriest", UnitType.Acolyte, BuildingType.ArcaneSanctum, new Color(0.68f, 0.54f, 0.88f));
             trainVBox.AddChild(t1);
 
             var t2 = new HBoxContainer(); t2.AddThemeConstantOverride("separation", 4);
             AddCrossBtn(t2, "Warden", UnitType.Warden, new Color(0.46f, 0.74f, 0.84f));
-            AddCrossBtn(t2, "Templar", UnitType.Templar, new Color(0.84f, 0.70f, 0.42f));
-            AddCrossBtn(t2, "Spellbow", UnitType.Spellbow, new Color(0.58f, 0.62f, 0.92f));
-            AddCrossBtn(t2, "Champ", UnitType.Champion, new Color(0.88f, 0.48f, 0.44f));
+            AddCrossBtn(t2, "Dawnblade", UnitType.Templar, new Color(0.84f, 0.70f, 0.42f));
+            AddCrossBtn(t2, "Starweav", UnitType.Spellbow, new Color(0.58f, 0.62f, 0.92f));
+            AddCrossBtn(t2, "Archon", UnitType.Champion, new Color(0.88f, 0.48f, 0.44f));
             trainVBox.AddChild(t2);
             _tabTrain = trainVBox; dBox.AddChild(_tabTrain);
+
+            // Elite Tab: Warhorse Stables Cavalry + Blacksmith Siege + Wyrmspire Dragon
+            var eliteVBox = new VBoxContainer(); eliteVBox.AddThemeConstantOverride("separation", 6);
+            var eTipPanel = new PanelContainer();
+            eTipPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.92f), new Color(0.62f, 0.50f, 0.24f, 0.72f), 1, 7, 3));
+            var eTipLbl = new Label { Text = "Stables: Mount Soldiers  •  Forge: Ballista  •  Wyrmspire: Dragon", HorizontalAlignment = HorizontalAlignment.Center };
+            eTipLbl.AddThemeFontOverride("font", _fontBold);
+            eTipLbl.AddThemeFontSizeOverride("font_size", 11);
+            eTipLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.84f, 0.50f));
+            eTipPanel.AddChild(eTipLbl);
+            eliteVBox.AddChild(eTipPanel);
+
+            var cavRow = new HBoxContainer(); cavRow.AddThemeConstantOverride("separation", 5);
+            AddMountBtn(cavRow, "Sunlance", UnitType.KnightRider, new Color(0.46f, 0.68f, 0.94f));
+            AddMountBtn(cavRow, "Windstrider", UnitType.HorseArcher, new Color(0.46f, 0.78f, 0.56f));
+            AddMountBtn(cavRow, "Dawnstrider", UnitType.PaladinRider, new Color(0.88f, 0.74f, 0.38f));
+            eliteVBox.AddChild(cavRow);
+
+            var legRow = new HBoxContainer(); legRow.AddThemeConstantOverride("separation", 6);
+            var bTpl = "Ballista{C} [SIEGE]\n85 T • 95 O (Forge)";
+            var ballBtn = MakePortraitButton(bTpl.Replace("{C}", ""), UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 54, 11, bTpl);
+            ballBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            ballBtn.Pressed += () => OnQueueBallista?.Invoke();
+            legRow.AddChild(ballBtn);
+
+            var dTpl = "Emberwyrm{C} [FLY]\n110 T • 145 O (Spire)";
+            var drgBtn = MakePortraitButton(dTpl.Replace("{C}", ""), UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 54, 11, dTpl);
+            drgBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            drgBtn.Pressed += () => OnQueueDragon?.Invoke();
+            legRow.AddChild(drgBtn);
+            eliteVBox.AddChild(legRow);
+
+            _tabElite = eliteVBox; dBox.AddChild(_tabElite);
 
             // Organized 3×2 Technology Tree (Weapons, Armor, Masonry / Arcane, Vigor, Heroes)
             var techGrid = new GridContainer { Columns = 3 };
@@ -1595,23 +1665,23 @@ namespace ForsakenLords.UI
             var spec = GameCatalog.GetBuilding(bt);
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(114, 76),
+                CustomMinimumSize = new Vector2(88, 74),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 FocusMode = Control.FocusModeEnum.None,
                 ClipContents = true
             };
-            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.62f, 0.66f, 0.74f), false, false, 8, 4));
-            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(new Color(1f, 0.90f, 0.62f), true, false, 8, 4));
-            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(new Color(0.76f, 0.66f, 0.42f), false, true, 8, 4));
+            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.62f, 0.66f, 0.74f), false, false, 4, 3));
+            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(new Color(1f, 0.90f, 0.62f), true, false, 4, 3));
+            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(new Color(0.76f, 0.66f, 0.42f), false, true, 4, 3));
 
             var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center, ClipContents = true };
             vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            vb.OffsetLeft = 4; vb.OffsetRight = -4; vb.OffsetTop = 3; vb.OffsetBottom = -3;
+            vb.OffsetLeft = 2; vb.OffsetRight = -2; vb.OffsetTop = 2; vb.OffsetBottom = -2;
             vb.AddThemeConstantOverride("separation", 0);
 
             var iconHost = new Control
             {
-                CustomMinimumSize = new Vector2(44, 38),
+                CustomMinimumSize = new Vector2(36, 36),
                 SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
                 ClipContents = true
@@ -1619,7 +1689,7 @@ namespace ForsakenLords.UI
             var icon = new TextureRect
             {
                 Texture = SpriteVault.ForBuilding(bt),
-                CustomMinimumSize = new Vector2(44, 38),
+                CustomMinimumSize = new Vector2(36, 36),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 MouseFilter = Control.MouseFilterEnum.Ignore
@@ -1629,12 +1699,12 @@ namespace ForsakenLords.UI
             vb.AddChild(iconHost);
 
             var nameLbl = new Label { Text = spec.ShortName, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-            nameLbl.AddThemeFontOverride("font", _fontBold); nameLbl.AddThemeFontSizeOverride("font_size", 12);
+            nameLbl.AddThemeFontOverride("font", _fontBold); nameLbl.AddThemeFontSizeOverride("font_size", 11);
             nameLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.94f, 0.88f));
             vb.AddChild(nameLbl);
 
-            var costLbl = new Label { Text = $"{spec.CostTimber} T • {spec.CostOre} O", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-            costLbl.AddThemeFontOverride("font", _fontSemi); costLbl.AddThemeFontSizeOverride("font_size", 10);
+            var costLbl = new Label { Text = $"{spec.CostTimber}T • {spec.CostOre} O", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            costLbl.AddThemeFontOverride("font", _fontSemi); costLbl.AddThemeFontSizeOverride("font_size", 9);
             costLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.88f, 0.52f));
             vb.AddChild(costLbl);
 
@@ -1762,10 +1832,22 @@ namespace ForsakenLords.UI
 
         private Button MakeTabBtn(HBoxContainer row, string label, int tabIdx, Texture2D? icon = null)
         {
-            var b = MakeButton(label, new Color(0.60f, 0.68f, 0.80f), 44, 12, icon);
+            var b = MakeButton(label, new Color(0.60f, 0.68f, 0.80f), 44, 11, icon, 16);
+            b.CustomMinimumSize = new Vector2(0, 44);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => SwitchDrawerTab(tabIdx);
             row.AddChild(b); return b;
+        }
+
+        private void AddMountBtn(HBoxContainer row, string label, UnitType ut, Color col)
+        {
+            var spec = GameCatalog.GetUnit(ut);
+            string tag = ut switch { UnitType.KnightRider => "CAV", UnitType.HorseArcher => "RNG", UnitType.PaladinRider => "H", _ => "M" };
+            string tpl = $"{label}{{C}} [{tag}]\n{spec.TrainCostOre} O • {spec.TrainCostTimber} T";
+            var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 52, 10, tpl);
+            b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            b.Pressed += () => OnOrderMountCavalry?.Invoke(ut);
+            row.AddChild(b);
         }
 
         private void AddSpeedBtn(HBoxContainer row, string label, float speed)
@@ -1792,7 +1874,7 @@ namespace ForsakenLords.UI
             var spec = GameCatalog.GetUnit(ut);
             string mode = ut switch { UnitType.Warden => "HYB", UnitType.Templar => "H", UnitType.Spellbow => "FRS", _ => "3A" };
             string tpl = ut == UnitType.Champion
-                ? $"Champ{{C}} [{mode}]\nAll 3 Arts"
+                ? $"Archon{{C}} [{mode}]\nAll 3 Arts"
                 : $"{label}{{C}} [{mode}]\n{spec.TrainCostOre} O • {spec.TrainCostTimber} T";
             var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 46, 10, tpl);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -1825,11 +1907,12 @@ namespace ForsakenLords.UI
 
         private void SwitchDrawerTab(int tab)
         {
-            _tabBuild.Visible = tab == 0; _tabTrain.Visible = tab == 1; _tabTech.Visible = tab == 2; _tabDuties.Visible = tab == 3;
+            _tabBuild.Visible = tab == 0; _tabTrain.Visible = tab == 1; _tabElite.Visible = tab == 2; _tabTech.Visible = tab == 3; _tabDuties.Visible = tab == 4;
             _tabBuildBtn.Modulate = tab == 0 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
             _tabTrainBtn.Modulate = tab == 1 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
-            _tabTechBtn.Modulate = tab == 2 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
-            _tabDutiesBtn.Modulate = tab == 3 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
+            _tabEliteBtn.Modulate = tab == 2 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
+            _tabTechBtn.Modulate = tab == 3 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
+            _tabDutiesBtn.Modulate = tab == 4 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
         }
 
         private void BuildTitleOverlay()
@@ -1863,7 +1946,7 @@ namespace ForsakenLords.UI
             title.AddThemeFontOverride("font", _fontTitle); title.AddThemeFontSizeOverride("font_size", 56);
             title.AddThemeColorOverride("font_color", new Color(0.96f, 0.82f, 0.40f)); box.AddChild(title);
 
-            var sub = new Label { Text = "Warcraft Command, Arcane Tech & Supply  •  v0.11.0", HorizontalAlignment = HorizontalAlignment.Center };
+            var sub = new Label { Text = "Wings, Warsteeds & Siegecraft  •  v0.12.0", HorizontalAlignment = HorizontalAlignment.Center };
             sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 19);
             sub.AddThemeColorOverride("font_color", new Color(0.76f, 0.82f, 0.90f)); box.AddChild(sub);
 

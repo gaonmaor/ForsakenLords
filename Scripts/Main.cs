@@ -270,6 +270,50 @@ namespace ForsakenLords
                     _hud.ShowToast($"{du.Spec.Name} → {dj.Spec.ShortName} ({GameCatalog.GetUnit(ut).Name})", new Color(1f, 0.86f, 0.38f));
                 }
             };
+            _hud.OnOrderMountCavalry += ut =>
+            {
+                if (_world == null) return;
+                if (_world.OrderMountCavalry(FactionId.Player, ut, _selectedUnitId, out var du, out var st) && du != null && st != null)
+                {
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(new Vector2(du.Position.X, du.Position.Y), new Color(0.46f, 0.86f, 1f));
+                    _renderer.SpawnCommandPing(new Vector2(st.Center.X, st.Center.Y), new Color(0.46f, 0.86f, 1f));
+                    _hud.ShowToast($"{du.Spec.Name} → Stables ({GameCatalog.GetUnit(ut).Name})", new Color(0.54f, 0.90f, 1f));
+                }
+                else
+                {
+                    bool hasStables = _world.GetBuildingOfType(FactionId.Player, BuildingType.Stables, true) != null;
+                    _hud.ShowToast(hasStables ? "Need eligible soldier & resources" : "Build Warhorse Stables first!", new Color(1f, 0.46f, 0.36f));
+                }
+            };
+            _hud.OnQueueBallista += () =>
+            {
+                if (_world == null) return;
+                if (_world.QueueBallista(FactionId.Player))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast("Forging Ironbolt Ballista!", new Color(0.95f, 0.78f, 0.34f));
+                }
+                else
+                {
+                    bool hasForge = _world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true) != null;
+                    _hud.ShowToast(hasForge ? "Need 85T • 95O & free Pop" : "Build Blacksmith first!", new Color(1f, 0.46f, 0.36f));
+                }
+            };
+            _hud.OnQueueDragon += () =>
+            {
+                if (_world == null) return;
+                if (_world.QueueDragon(FactionId.Player))
+                {
+                    _audio.PlayOrderHorn();
+                    _hud.ShowToast("Hatching Emberwyrm Dragon!", new Color(1f, 0.50f, 0.20f));
+                }
+                else
+                {
+                    bool hasSpire = _world.GetBuildingOfType(FactionId.Player, BuildingType.DragonRoost, true) != null;
+                    _hud.ShowToast(hasSpire ? "Need 110T • 145O & free Pop" : "Build Wyrmspire first!", new Color(1f, 0.46f, 0.36f));
+                }
+            };
             _hud.OnSendUnitToBuilding += (uid, bt) =>
             {
                 if (_world == null) return;

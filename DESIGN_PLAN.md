@@ -89,9 +89,15 @@
 - **3 New Building Magic / Realm Upgrades & 3×2 Tech Tree:** `ArcaneMastery` (Sanctum), `SacredVigor` (Altar), and `FortifiedMasonry` (Mill — `+2` Pop Cap per Hovel at Lv.2!) organized in a balanced 3×2 Tech Tree with inline progress bars and prerequisite badges, plus direct building-dock upgrade tiles.
 - **Layering & Verification:** House progress pills draw above unit Company Number Crests & skip clipped edge stubs. `31/31` CoreTests, `0 Warning(s) / 0 Error(s)`, `SMOKE_EXIT=0` (zero leaks), Judge Pass 13 **`96.6 / 100`** (`RTS Depth: 10.0 / 10`, **`61.2 FPS`**, **`P99: 23.12 ms`**, Modern RTS Benchmark **`8.5 / 10`** overall / **`9.5`** touch UX & autonomy).
 
-### Milestone 12+ — Dread Court Faction, Voice Barks, Conquest Campaign & Hero Paths (Planned)
-- **`v0.12.0`:** Second playable faction (**The Dread Court**) with Crypt/Bone/Shadow Dojos, Necromancers, Reavers & Dark Relics (biggest jump in Content & Replayability).
-- **`v0.13.0`:** Unit voice barks (*"Ready to work!"*, *"More Hovels required!"*) + looped rain/storm/mist ambient SFX.
-- **`v0.14.0`:** 5–7 mission **Realm Conquest** mini-campaign with persisted Hero traits.
-- **`v0.15.0`:** Branching Lv.6 Hero Ultimates, Company formation presets, scouting shrines & post-match MVP timeline.
-- **Parallel Art Pass:** Generate the 12 dedicated HUD icons once `gemini-nano-banana-3` HTTP 503 capacity clears.
+### Milestone 12 — Wings, Warsteeds & Siegecraft (`v0.12.0` — Done)
+- **7 New Bespoke Nano Banana Sprites (`256×256` RGBA):** `unit_dragon.png` (Emberwyrm Dragon), `bld_stables.png` (Warhorse Stables), `bld_wyrmspire.png` (Wyrmspire), `unit_ballista.png` (Ironbolt Ballista), `unit_sunlance.png` (Sunlance Cavalier), `unit_dawnstrider.png` (Dawnstrider Paladin), and `unit_lt_stormrider.png` (Stormrider Captain); `unit_windstrider` falls back cleanly to genuine Nano Banana `Archer`.
+- **Flying & Air-vs-Ground Rules (`Wyrmspire` + `Emberwyrm`):** Direct flight over water/forests/buildings, elevated wing-shadow & flapping lift, `CanAttackUnit` blocks ground melee vs air, splash `DragonFire` (`54px` AoE, `1.65×` siege), live Wyrmspire queue & progress pill.
+- **Siege Warfare (`Ironbolt Ballista` at `Blacksmith`):** Crafted in the Forge queue (`85 T • 95 O`), `2.75×` building damage, outranges Watchtowers (`268 > 235`), prioritizes hostile structures, splash `SiegeBolt`.
+- **Warhorse Stables Mounting (*Battle Realms* Style):** Mount land soldiers (`Footman/Warden` → **Sunlance**, `Archer/Spellbow` → **Windstrider**, `Acolyte/Templar` → **Dawnstrider**), preserving Disciplines; mounted officers become **Stormrider Captains** (*Thunder Charge*: `+16%` speed & `+15%` dmg).
+- **Fantasy Roster, 5×2 `BUILD` Grid & `ELITE` Tab:** Refreshed fantasy display names/titles (`Shieldguard`, `Longbowman`, `Sunpriest`, `Bladewarden`, `Dawnblade`, `Starweaver`, `Grand Archon`, `High Marshal`, `Dawnblade Lord`, `Starfall Warden`), 10-card `5×2` `BUILD` grid, new `ELITE` tab, `[FLY]`/`[SIEGE 2.75×]`/`[MOUNTED]` chips, Enemy AI late-game Ballista/Dragon waves.
+- **Verification:** `35/35` CoreTests, `0 Warning(s) / 0 Error(s)`, `SMOKE_EXIT=0`, Judge Pass 14 **`97.1 / 100`** (All-Time High! **`61.2 FPS`**, **`P99: 20.32 ms`**, Modern RTS Benchmark **`8.7 / 10`**).
+
+### Milestone 13+ — Polish, Dread Court Faction, Voice Barks & Campaign (Planned)
+- **`v0.13.0`:** Pass 14 polish (`Shieldguard` truncation, `T • O` cost consistency in `ELITE`, `HOW TO PLAY` Elite bullet, flame icon for `Fire Breath`, bespoke `unit_windstrider`) + unit voice barks & weather ambient audio beds (`Audio 7.8 → 9.2+`).
+- **`v0.14.0`:** Second playable faction (**The Dread Court**) with Crypt/Bone/Shadow Dojos, Necromancers, Reavers & Dark Relics (biggest jump in Content & Replayability).
+- **`v0.15.0`:** 5–7 mission **Realm Conquest** mini-campaign with persisted Hero traits, branching Lv.6 Hero Ultimates & post-match MVP timeline.

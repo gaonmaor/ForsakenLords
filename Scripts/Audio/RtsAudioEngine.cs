@@ -271,10 +271,16 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.AttackRanged:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.10f);
-                        PlayThrottled("sfx_bow_shoot", -12f, 0.12f, 0.10f);
+                        if (ev.Text == "SIEGE") PlayThrottled("sfx_tower_fire", -7.5f, 0.22f, 0.06f);
+                        else PlayThrottled("sfx_bow_shoot", -12f, 0.12f, 0.10f);
                         break;
                     case SimEventKind.AttackMagic:
                         if (ev.Text == "HEAL") PlayThrottled("sfx_heal", -10f, 0.22f, 0.06f);
+                        else if (ev.Text == "FIRE")
+                        {
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.18f);
+                            PlayThrottled("sfx_hero_ult", -9.5f, 0.28f, 0.08f);
+                        }
                         else
                         {
                             _combatHeat = Math.Min(1f, _combatHeat + 0.12f);

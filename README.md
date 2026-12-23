@@ -1,4 +1,4 @@
-# Forsaken Lords `v0.11.0` — *Touch-First Autonomous Fantasy RTS*
+# Forsaken Lords `v0.12.0` — *Touch-First Autonomous Fantasy RTS*
 
 By **Wonky Wolf Games** — built in **Godot 4.7.2 (.NET 8 / C#)** for **Tablets, Phones (Landscape), PC (Win64), and Web (WebAssembly HTML5)**.
 
@@ -6,7 +6,25 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 
 ---
 
-## What's New in `v0.11.0` — *Warcraft III Icon-First Command HUD, Pop/Farm Clarity, Building Magic Upgrades & 3×2 Tech Tree*
+## What's New in `v0.12.0` — *Wings, Warsteeds & Siegecraft*
+
+- **Flying `Emberwyrm Dragon` & True Air-vs-Ground Combat (`Wyrmspire`):**
+  - New **`Wyrmspire` (`DragonRoost`, 3×3)** structure hatches **Emberwyrm Dragons** (`110 T • 145 O`, `12s` live queue + progress pill).
+  - Dragons fly **directly over rivers, forests, stone ridges, and buildings** with elevated soaring altitude, flapping animation, and offset winged ground shadows.
+  - True *Warcraft II/III* targeting: pure ground melee units **cannot** attack flying units (`CanAttackUnit`); ranged units, Watchtowers, Arcane/Starfall spells, and other flyers engage them! Breathes splash **`DragonFire`** (`54px` AoE, `1.65×` building damage).
+- **Heavy Siege Engine (`Ironbolt Ballista` at `Blacksmith`):**
+  - Crafted directly in the **Blacksmith** production queue (`85 T • 95 O`, live `BALLISTA % • s` world-space pill).
+  - **`2.75×` building damage multiplier**, splash damage vs ground clumps, **prioritizes hostile structures**, and **outranges Watchtowers (`268 > 235`)**.
+- **`Warhorse Stables` Cavalry Mounting (*Battle Realms* Style!):**
+  - Send eligible ground soldiers into **`Warhorse Stables` (3×2)** via tap, right-click, `→ Stables` dock button, or the new **`ELITE`** tab to mount warsteeds (**`Sunlance`** armored lancer, **`Windstrider`** swift mounted archer specialist, **`Dawnstrider`** mounted holy healer-paladin).
+  - Promoting a mounted veteran forms a **`Stormrider Captain`** with the passive **Thunder Charge** aura (`+16%` move speed & `+15%` attack damage)!
+- **Refreshed High-Fantasy Roster, Captains & 5×2 `BUILD` Grid + `ELITE` Tab:**
+  - Fantasy names across units & officers: **Shieldguard**, **Longbowman**, **Sunpriest**, **Bladewarden**, **Dawnblade**, **Starweaver**, **Grand Archon**; Captains: **High Marshal**, **Dawnblade Lord**, **Starfall Warden**, **Stormrider Captain**, **Grand Archon**.
+  - Crisp **5×2 `BUILD` grid** (all **10 buildings** with spaced `O` costs), new **`ELITE`** drawer tab (`Sunlance`, `Windstrider`, `Dawnstrider`, `Ballista`, `Emberwyrm`), `[FLY]` / `[SIEGE 2.75×]` / `[MOUNTED]` stat chips, and clean context docks (no invalid dojo buttons on Dragons/Ballistas/Cavalry).
+- **7 New Bespoke Nano Banana Hand-Painted Sprites:** `unit_dragon.png`, `bld_stables.png`, `bld_wyrmspire.png`, `unit_ballista.png`, `unit_sunlance.png`, `unit_dawnstrider.png`, and `unit_lt_stormrider.png` (`unit_windstrider` cleanly falls back to genuine Nano Banana `Archer` after HTTP 503).
+- **Verification:** **`35/35` Core Tests**, **`0 Warning(s) / 0 Error(s)`**, **`SMOKE_EXIT=0`** (zero leaks!), **Judge Pass 14 `97.1 / 100`** (New All-Time High! **`RTS Depth: 10.0 / 10`**, **`61.2 FPS`**, **`P99: 20.32 ms`**, Modern RTS Benchmark **`8.7 / 10`**!).
+
+## Earlier Highlights (`v0.11.0` — *Warcraft III Icon-First Command HUD, Pop/Farm Clarity, Building Magic Upgrades & 3×2 Tech Tree*)
 
 - **Clear Population, Farm & Supply Tracking:**
   - Top-bar Pop well now shows **`{Used}/{Cap} (+{Free})`** (turning coral-red **`FULL`** at 0 free slots and amber at `+1`) with full hover breakdown (`Alive`, `Queued`, `Cap`, `Hovels`, `Free Recruit Slots`).

@@ -373,8 +373,8 @@ namespace ForsakenLords.Judge
                         if (u.CanHeal) u.CastAnimTimer = 0.36f;
                         else if (u.IsCombatUnit) u.AttackAnimTimer = 0.16f;
                     }
-                    // Switch to TECH tab to show live Blacksmith FORGING progress bar!
-                    hud.SelectTab(2);
+                    // Switch to TECH tab (index 3) to show live Blacksmith + Sanctum progress bars!
+                    hud.SelectTab(3);
                     camera.Zoom = new Vector2(1.22f, 1.22f);
                     camera.FocusWorldPosition(new Vector2(arena.X - 18f, arena.Y));
                     world.SimSpeed = 1.0f;
@@ -521,41 +521,37 @@ namespace ForsakenLords.Judge
                 }
                 if (_shots.Contains("10_how_to_play_modal.png") && !_shots.Contains("11_combo_dojo_and_champion.png") && _stageWallTimer > 0.90f)
                 {
-                    // Clean daylight showcase: Peasant selected (→ Barracks / → Archery / → Sanctum!) + ALL 3 Combo Lts + Tri-Master Champion!
+                    // Clean daylight showcase: Warhorse Stables, Wyrmspire, Emberwyrm Dragon, Ironbolt Ballista & Mounted Cavalry!
                     setPauseMenu(false);
                     hud.SetHowToPlayVisible(false);
                     world.SetWeather(WeatherKind.Clear, 0f);
-                    // Force crisp daytime lighting for clear showcase evaluation
-                    world.Player.Timber = Math.Max(world.Player.Timber, 600);
-                    world.Player.Ore = Math.Max(world.Player.Ore, 600);
+                    world.Player.Timber = Math.Max(world.Player.Timber, 900);
+                    world.Player.Ore = Math.Max(world.Player.Ore, 900);
+                    TryPlaceCompleted(world, BuildingType.Stables, keep.TileOrigin, -5, 4);
+                    TryPlaceCompleted(world, BuildingType.DragonRoost, keep.TileOrigin, 5, -5);
                     Vec2 stage = keep.Center + new Vec2(280f, -210f);
-                    var pShow = world.SpawnUnit(FactionId.Player, UnitType.Peasant, stage + new Vec2(-96f, 16f));
-                    var vShow = world.SpawnUnit(FactionId.Player, UnitType.Warden, stage + new Vec2(-40f, -6f));
-                    var rShow = world.SpawnUnit(FactionId.Player, UnitType.Templar, stage + new Vec2(8f, -10f));
-                    var aShow = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, stage + new Vec2(56f, -6f));
-                    var cShow = world.SpawnUnit(FactionId.Player, UnitType.Champion, stage + new Vec2(108f, -10f));
-                    var tempSoldier = world.SpawnUnit(FactionId.Player, UnitType.Templar, stage + new Vec2(-130f, -12f));
-                    world.PromoteToLieutenant(vShow.Id, out var sqV);
-                    world.PromoteToLieutenant(rShow.Id, out var sqR);
-                    world.PromoteToLieutenant(aShow.Id, out _);
-                    if (sqV != null) world.AssignUnitToSquad(pShow.Id, sqV.Id);
-                    if (sqR != null) world.AssignUnitToSquad(tempSoldier.Id, sqR.Id);
-                    cShow.CastAnimTimer = 0.34f;
-                    cShow.AttackAnimTimer = 0.22f;
-                    // Showcase live Blacksmith + Arcane/Masonry upgrades + Templar Iconic Stat Strip & Warcraft Command Grid!
+                    var sunlance = world.SpawnUnit(FactionId.Player, UnitType.KnightRider, stage + new Vec2(-84f, 4f));
+                    var windstrider = world.SpawnUnit(FactionId.Player, UnitType.HorseArcher, stage + new Vec2(-34f, 22f));
+                    var dawnstrider = world.SpawnUnit(FactionId.Player, UnitType.PaladinRider, stage + new Vec2(14f, 6f));
+                    var ballista = world.SpawnUnit(FactionId.Player, UnitType.Ballista, stage + new Vec2(-132f, 24f));
+                    var dragon = world.SpawnUnit(FactionId.Player, UnitType.Dragon, stage + new Vec2(64f, -18f));
+                    var cShow = world.SpawnUnit(FactionId.Player, UnitType.Champion, stage + new Vec2(114f, 12f));
+                    world.PromoteToLieutenant(sunlance.Id, out var sqSt);
+                    if (sqSt != null) { world.AssignUnitToSquad(windstrider.Id, sqSt.Id); world.AssignUnitToSquad(dawnstrider.Id, sqSt.Id); }
+                    dragon.CastAnimTimer = 0.34f;
+                    var enemyDummy = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, stage + new Vec2(170f, -16f));
+                    var enemyTower = world.SpawnBuilding(FactionId.Enemy, BuildingType.Watchtower, new Int2(keep.TileOrigin.X + 12, keep.TileOrigin.Y - 7), true);
+                    _ = ballista; _ = cShow; _ = enemyDummy; _ = enemyTower;
+                    world.QueueBallista(FactionId.Player);
+                    world.QueueDragon(FactionId.Player);
+                    // Showcase ELITE tab (index 2) with Dragon selected ([FLY] chip)!
                     hud.SelectTab(2);
-                    var fBld = world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true);
-                    if (fBld != null && fBld.ActiveUpgrade == UpgradeKind.None)
-                        world.ResearchArmorUpgrade(FactionId.Player);
-                    if (world.GetBuildingOfType(FactionId.Player, BuildingType.LumberMill, true) != null)
-                        world.ResearchUpgrade(FactionId.Player, UpgradeKind.FortifiedMasonry);
-                    selectUnit(tempSoldier.Id);
-                    world.IssueUnitMove(cShow.Id, stage + new Vec2(160f, -50f));
-                    world.Map.RevealCircle(stage, 14f);
+                    selectUnit(dragon.Id);
+                    world.Map.RevealCircle(stage, 16f);
                     world.Map.FogDirty = true;
-                    camera.Zoom = new Vector2(1.38f, 1.38f);
-                    camera.FocusWorldPosition(new Vector2(stage.X + 8f, stage.Y + 12f));
-                    QueueShot("11_combo_dojo_and_champion.png", 0.22f);
+                    camera.Zoom = new Vector2(1.22f, 1.22f);
+                    camera.FocusWorldPosition(new Vector2(stage.X + 10f, stage.Y + 4f));
+                    QueueShot("11_combo_dojo_and_champion.png", 0.24f);
                     return;
                 }
                 if (_shots.Contains("11_combo_dojo_and_champion.png") && _stageWallTimer > 1.35f)
@@ -648,7 +644,7 @@ namespace ForsakenLords.Judge
 
             var telemetry = new
             {
-                Version = "0.11.0",
+                Version = "0.12.0",
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -700,7 +696,7 @@ namespace ForsakenLords.Judge
             File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));
 
             var sb = new StringBuilder();
-            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.11.0`)");
+            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.12.0`)");
             sb.AppendLine();
             sb.AppendLine($"> **Generated:** `{telemetry.Timestamp}` | **Logical Viewport:** `{telemetry.LogicalViewport}` | **Physical:** `{telemetry.PhysicalResolution}` | **Boot:** `{telemetry.BootTimeMs} ms` | **Sim Elapsed:** `{telemetry.SimElapsedSec}s` | **Wall Runtime:** `{telemetry.WallDurationSec}s`");
             sb.AppendLine();

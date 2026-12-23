@@ -1045,6 +1045,15 @@ namespace ForsakenLords.Rendering
                         float ang = _animTime * 2.4f + b.Id;
                         SpawnBurst(c + new Vector2(MathF.Cos(ang) * 28f, -16f + MathF.Sin(ang) * 14f), new Color(1f, 0.86f, 0.32f, 0.92f), 1, 34f, 3.0f, 0.72f, rise: true);
                         break;
+                    case BuildingType.Stables:
+                        _buildingSmokeTimers[b.Id] = b.ActiveTraineeIds.Count > 0 ? 0.26f : 0.65f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 44f, 18f), new Color(0.84f, 0.72f, 0.44f, 0.58f), b.ActiveTraineeIds.Count > 0 ? 2 : 1, 28f, 2.8f, 0.55f);
+                        break;
+                    case BuildingType.DragonRoost:
+                        _buildingSmokeTimers[b.Id] = b.TrainQueue.Count > 0 ? 0.14f : 0.26f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -38f), new Color(1f, 0.48f, 0.14f, 0.94f), b.TrainQueue.Count > 0 ? 3 : 1, 46f, 3.4f, 0.72f, rise: true);
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 24f, -44f), new Color(0.24f, 0.20f, 0.22f, 0.56f), 1, 30f, 5.2f, 1.05f, rise: true);
+                        break;
                     default:
                         _buildingSmokeTimers[b.Id] = 0.8f;
                         break;
@@ -1390,7 +1399,9 @@ namespace ForsakenLords.Rendering
                 {
                     BuildingType.Keep => 200f,
                     BuildingType.AltarOfLords => 194f,
+                    BuildingType.DragonRoost => 196f,
                     BuildingType.Barracks => 180f,
+                    BuildingType.Stables => 180f,
                     BuildingType.ArcheryRange => 176f,
                     BuildingType.ArcaneSanctum => 176f,
                     BuildingType.Blacksmith => 142f,
@@ -1417,11 +1428,12 @@ namespace ForsakenLords.Rendering
                     bm.SetShaderParameter("u_dissolve", 0f);
                     bm.SetShaderParameter("u_hit_flash", b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
                     bm.SetShaderParameter("u_build_pct", b.BuildRatio);
-                    bool emissive = b.Type is BuildingType.ArcaneSanctum or BuildingType.Watchtower or BuildingType.AltarOfLords or BuildingType.Blacksmith;
+                    bool emissive = b.Type is BuildingType.ArcaneSanctum or BuildingType.Watchtower or BuildingType.AltarOfLords or BuildingType.Blacksmith or BuildingType.DragonRoost;
                     Color eCol = b.Type switch
                     {
                         BuildingType.Watchtower => new Color(1f, 0.62f, 0.20f),
                         BuildingType.Blacksmith => new Color(1f, 0.44f, 0.14f),
+                        BuildingType.DragonRoost => new Color(1f, 0.42f, 0.10f),
                         BuildingType.AltarOfLords => new Color(1f, 0.86f, 0.32f),
                         _ => new Color(0.45f, 0.88f, 1f)
                     };
@@ -1601,8 +1613,13 @@ namespace ForsakenLords.Rendering
                     tilt += (rd.X >= 0f ? 1f : -1f) * hf * 0.16f;
                 }
 
-                float desiredSize = u.IsHero ? 78f : (u.IsCommander ? 76f : (u.IsLieutenant ? 70f : u.Type switch
+                float desiredSize = u.IsHero ? 78f : (u.IsCommander ? 76f : (u.IsLieutenant ? (u.Spec.IsMounted ? 80f : 70f) : u.Type switch
                 {
+                    UnitType.Dragon => 104f,
+                    UnitType.Ballista => 74f,
+                    UnitType.KnightRider => 76f,
+                    UnitType.HorseArcher => 74f,
+                    UnitType.PaladinRider => 76f,
                     UnitType.Champion => 68f,
                     UnitType.Templar => 65f,
                     UnitType.Warden => 63f,
@@ -1612,8 +1629,18 @@ namespace ForsakenLords.Rendering
                     UnitType.Acolyte => 60f,
                     _ => 54f
                 }));
+                bool isFlying = u.Spec.IsFlying;
+                float flyLift = isFlying ? (28f + MathF.Sin(_animTime * 4.5f + u.Id) * 6.5f) : 0f;
+                if (isFlying)
+                {
+                    float flap = MathF.Sin(_animTime * 7.2f + u.Id);
+                    actScaleX *= 1f + flap * 0.04f;
+                    actScaleY *= 1f - flap * 0.07f;
+                    hop = 0f;
+                }
+                sp.ZIndex = isFlying ? 12 : 0;
                 float baseScale = desiredSize / Math.Max(1, tex.GetWidth());
-                sp.Position = new Vector2(u.Position.X, u.Position.Y + 6f - hop) + lunge + recoil;
+                sp.Position = new Vector2(u.Position.X, u.Position.Y + 6f - hop - flyLift) + lunge + recoil;
                 sp.Offset = new Vector2(0, -tex.GetHeight() * 0.24f);
                 sp.Rotation = tilt;
                 sp.Scale = new Vector2(baseScale * (1f - squash * 0.5f) * actScaleX, baseScale * (1f + squash) * dirScaleY * actScaleY);
@@ -2740,11 +2767,14 @@ namespace ForsakenLords.Rendering
                 }
 
                 float pillTopY = tl.Y - 28f;
-                if (b.Type == BuildingType.Keep && b.Faction == FactionId.Player && b.TrainQueue.Count > 0)
+                if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.DragonRoost && b.Faction == FactionId.Player && b.TrainQueue.Count > 0)
                 {
                     float kpct = b.KeepTrainRatio;
-                    string klbl = $"PEASANT {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
-                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(118f, rect.Size.X), kpct, klbl, new Color(0.32f, 0.92f, 0.50f), new Color(0.95f, 0.80f, 0.34f));
+                    UnitType qType = b.TrainQueue[0];
+                    string qName = qType == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(qType).Name.ToUpperInvariant();
+                    Color qCol = qType == UnitType.Dragon ? new Color(1f, 0.50f, 0.18f) : (qType == UnitType.Ballista ? new Color(0.95f, 0.76f, 0.34f) : new Color(0.32f, 0.92f, 0.50f));
+                    string klbl = $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(118f, rect.Size.X), kpct, klbl, qCol, new Color(0.95f, 0.80f, 0.34f));
                     for (int q = 0; q < b.TrainQueue.Count; q++)
                     {
                         Vector2 qp = new(c.X - (b.TrainQueue.Count - 1) * 8f + q * 16f, pillTopY - 12f);
@@ -2787,8 +2817,8 @@ namespace ForsakenLords.Rendering
                         }
                         else if (tr.State == UnitState.EnteringTraining)
                         {
-                            // Lift incoming badge clear of melee heads in crowded brawls!
-                            DrawHouseProgressPill(ci, c.X, pillTopY - 10f, 88f, 0f, $"→ {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
+                            // Lift incoming badge clear of melee heads & HP bars in crowded brawls!
+                            DrawHouseProgressPill(ci, c.X, pillTopY - 22f, 88f, 0f, $"→ {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
                         }
                     }
                 }
@@ -2860,6 +2890,7 @@ namespace ForsakenLords.Rendering
                     LieutenantArchetype.VanguardCaptain => new Color(0.96f, 0.34f, 0.26f, isSelected ? 0.82f : 0.42f),
                     LieutenantArchetype.RunebladeMarshal => new Color(0.32f, 0.86f, 1.0f, isSelected ? 0.84f : 0.44f),
                     LieutenantArchetype.AstralRanger => new Color(0.56f, 0.76f, 1.0f, isSelected ? 0.84f : 0.44f),
+                    LieutenantArchetype.StormriderCaptain => new Color(0.28f, 0.82f, 1.0f, isSelected ? 0.88f : 0.50f),
                     LieutenantArchetype.GrandChampionOfficer => new Color(1.0f, 0.86f, 0.30f, isSelected ? 0.90f : 0.56f),
                     _ => new Color(1f, 0.82f, 0.28f, isSelected ? 0.58f : 0.0f)
                 };
@@ -2929,7 +2960,17 @@ namespace ForsakenLords.Rendering
             }
 
             if (u.HealFlashTimer > 0f) VisualCraft.DrawSoftGlow(this, p, r + 18f, new Color(0.32f, 1f, 0.68f, Math.Clamp(u.HealFlashTimer * 1.1f, 0f, 0.58f)));
-            VisualCraft.DrawDropShadow(this, p + new Vector2(1, 8), r * 1.45f, r * 0.72f, 0.50f);
+            if (u.Spec.IsFlying)
+            {
+                // Distinct elevated soaring wing-shadow far below the hovering Dragon!
+                float wingW = r * 2.85f + MathF.Sin(_animTime * 7.2f + u.Id) * 6f;
+                VisualCraft.DrawDropShadow(this, p + new Vector2(8, 16), wingW, r * 0.92f, 0.36f);
+                DrawArc(p + new Vector2(0, 3), r + 12f, 0, Mathf.Tau, 24, new Color(1f, 0.56f, 0.18f, isSelected ? 0.88f : 0.36f), isSelected ? 2.6f : 1.4f);
+            }
+            else
+            {
+                VisualCraft.DrawDropShadow(this, p + new Vector2(1, 8), r * 1.45f, r * 0.72f, 0.50f);
+            }
         }
 
         private void DrawUnitOverlay(CanvasItem ci, UnitEntity u)
@@ -3128,6 +3169,17 @@ namespace ForsakenLords.Rendering
                     ci.DrawCircle(pos, 8f, new Color(0.35f, 1f, 0.68f, 0.45f));
                     ci.DrawCircle(pos, 4.2f, new Color(0.78f, 1f, 0.90f));
                     break;
+                case ProjectileKind.SiegeBolt:
+                    ci.DrawLine(pos - d * 28f, pos + d * 8f, new Color(0.28f, 0.18f, 0.10f, 0.95f), 5.2f);
+                    ci.DrawLine(pos - d * 24f, pos, new Color(1f, 0.84f, 0.36f, 0.52f), 3.0f);
+                    ci.DrawCircle(pos + d * 8f, 4.2f, new Color(0.88f, 0.94f, 1f));
+                    break;
+                case ProjectileKind.DragonFire:
+                    ci.DrawLine(pos - d * 32f, pos, new Color(1f, 0.34f, 0.08f, 0.50f), 14f);
+                    VisualCraft.DrawSoftGlow(ci, pos, 26f, new Color(1f, 0.46f, 0.10f, 0.85f));
+                    ci.DrawCircle(pos, 8.5f, new Color(1f, 0.72f, 0.18f));
+                    ci.DrawCircle(pos, 4.5f, new Color(1f, 0.98f, 0.82f));
+                    break;
             }
         }
 
@@ -3160,7 +3212,7 @@ namespace ForsakenLords.Rendering
             Texture2D? tex = SpriteVault.ForBuilding(type);
             if (tex != null)
             {
-                float targetW = type switch { BuildingType.Keep => 200f, BuildingType.AltarOfLords => 194f, BuildingType.Barracks => 180f, BuildingType.ArcheryRange => 176f, BuildingType.ArcaneSanctum => 176f, BuildingType.Blacksmith => 142f, _ => 132f };
+                float targetW = type switch { BuildingType.Keep => 200f, BuildingType.AltarOfLords => 194f, BuildingType.DragonRoost => 196f, BuildingType.Barracks => 180f, BuildingType.Stables => 180f, BuildingType.ArcheryRange => 176f, BuildingType.ArcaneSanctum => 176f, BuildingType.Blacksmith => 142f, _ => 132f };
                 float bob = MathF.Sin(_animTime * 4.5f) * 3f;
                 Vector2 center = rect.GetCenter() + new Vector2(0, -10f + bob);
                 float h = targetW * (tex.GetHeight() / (float)Math.Max(1, tex.GetWidth()));

@@ -86,8 +86,8 @@ namespace ForsakenLords.Core
         public bool IsCombatUnit => Type != UnitType.Peasant || IsHero;
         public bool IsLieutenant => Rank == OfficerRank.Lieutenant || Rank == OfficerRank.Commander;
         public bool IsCommander => Rank == OfficerRank.Commander;
-        public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && GameCatalog.CountDisciplines(Disciplines) >= 2;
-        public bool CanAscendToHero => IsAlive && !IsHero && !IsSummoned && !IsWorker && Spec.Tier >= 2 && GameCatalog.CountDisciplines(Disciplines) >= 2;
+        public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && !IsSummoned && !Spec.IsSiege && !Spec.IsFlying && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted);
+        public bool CanAscendToHero => IsAlive && !IsHero && !IsSummoned && !IsWorker && !Spec.IsSiege && !Spec.IsFlying && Spec.Tier >= 2 && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted);
         public bool CanHeal => GameCatalog.GetUnit(Type).CanHeal;
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;
         public UnitSpec Spec => GameCatalog.GetUnit(Type);
@@ -112,11 +112,12 @@ namespace ForsakenLords.Core
                 {
                     OfficerRank.Lieutenant => LtArchetype switch
                     {
-                        LieutenantArchetype.VanguardCaptain => "Vanguard Capt. ",
-                        LieutenantArchetype.RunebladeMarshal => "Runeblade ",
-                        LieutenantArchetype.AstralRanger => "Astral Ranger ",
-                        LieutenantArchetype.GrandChampionOfficer => "Grand Champion ",
-                        _ => "Lt. "
+                        LieutenantArchetype.VanguardCaptain => "High Marshal ",
+                        LieutenantArchetype.RunebladeMarshal => "Dawnblade Lord ",
+                        LieutenantArchetype.AstralRanger => "Starfall ",
+                        LieutenantArchetype.StormriderCaptain => "Stormrider ",
+                        LieutenantArchetype.GrandChampionOfficer => "Archon ",
+                        _ => "Capt. "
                     },
                     OfficerRank.Commander => "Cmdr. ",
                     _ => ""
@@ -168,7 +169,7 @@ namespace ForsakenLords.Core
         public float BuildRatio => IsConstructed ? 1f : Math.Clamp(BuildProgress / Math.Max(0.1f, Spec.BuildTime), 0f, 1f);
         public float KeepTrainRatio => (TrainQueue.Count > 0 && CurrentTrainTotal > 0.01f) ? Math.Clamp(1f - CurrentTrainTimer / CurrentTrainTotal, 0f, 1f) : 0f;
         public float UpgradeRatio => (ActiveUpgrade != UpgradeKind.None && UpgradeTotalTime > 0.01f) ? Math.Clamp(1f - UpgradeTimer / UpgradeTotalTime, 0f, 1f) : 0f;
-        public bool SupportsRallyPoint => Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.AltarOfLords;
+        public bool SupportsRallyPoint => Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Blacksmith or BuildingType.AltarOfLords or BuildingType.Stables or BuildingType.DragonRoost;
         public BuildingSpec Spec => GameCatalog.GetBuilding(Type);
     }
 
@@ -232,6 +233,8 @@ namespace ForsakenLords.Core
         public Vec2 FallbackTarget { get; init; }
         public float Speed { get; init; }
         public float Amount { get; init; }
+        public float SplashRadius { get; init; }
+        public float BuildingDamageMult { get; init; } = 1.0f;
         public bool AppliesSlow { get; init; }
         public int ShooterUnitId { get; init; } = -1;
         public float LifeRemaining { get; set; } = 4f;

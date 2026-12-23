@@ -21,11 +21,17 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitTemplar { get; private set; }
         public static Texture2D? UnitSpellbow { get; private set; }
         public static Texture2D? UnitChampion { get; private set; }
+        public static Texture2D? UnitKnightRider { get; private set; }
+        public static Texture2D? UnitHorseArcher { get; private set; }
+        public static Texture2D? UnitPaladinRider { get; private set; }
+        public static Texture2D? UnitBallista { get; private set; }
+        public static Texture2D? UnitDragon { get; private set; }
         public static Texture2D? UnitLieutenant { get; private set; }
         public static Texture2D? UnitCommander { get; private set; }
         public static Texture2D? UnitLtVanguard { get; private set; }
         public static Texture2D? UnitLtRuneblade { get; private set; }
         public static Texture2D? UnitLtAstral { get; private set; }
+        public static Texture2D? UnitLtStormrider { get; private set; }
 
         public static Texture2D? HeroWarlord { get; private set; }
         public static Texture2D? HeroShadowstalker { get; private set; }
@@ -86,6 +92,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? BldWatchtower { get; private set; }
         public static Texture2D? BldBlacksmith { get; private set; }
         public static Texture2D? BldAltar { get; private set; }
+        public static Texture2D? BldStables { get; private set; }
+        public static Texture2D? BldDragonRoost { get; private set; }
 
         // Props & Environment Flora / Terrain
         public static Texture2D? PropPineCluster { get; private set; }
@@ -162,11 +170,17 @@ namespace ForsakenLords.Rendering
             UnitTemplar = LoadTex("res://Assets/Sprites/units/unit_templar.png");
             UnitSpellbow = LoadTex("res://Assets/Sprites/units/unit_spellbow.png");
             UnitChampion = LoadTex("res://Assets/Sprites/units/unit_champion.png");
+            UnitKnightRider = LoadTex("res://Assets/Sprites/units/unit_sunlance.png");
+            UnitHorseArcher = LoadTex("res://Assets/Sprites/units/unit_windstrider.png");
+            UnitPaladinRider = LoadTex("res://Assets/Sprites/units/unit_dawnstrider.png");
+            UnitBallista = LoadTex("res://Assets/Sprites/units/unit_ballista.png");
+            UnitDragon = LoadTex("res://Assets/Sprites/units/unit_dragon.png");
             UnitLieutenant = LoadTex("res://Assets/Sprites/units/unit_lieutenant.png");
             UnitCommander = LoadTex("res://Assets/Sprites/units/unit_commander.png");
             UnitLtVanguard = LoadTex("res://Assets/Sprites/units/unit_lt_vanguard.png");
             UnitLtRuneblade = LoadTex("res://Assets/Sprites/units/unit_lt_runeblade.png");
             UnitLtAstral = LoadTex("res://Assets/Sprites/units/unit_lt_astral.png");
+            UnitLtStormrider = LoadTex("res://Assets/Sprites/units/unit_lt_stormrider.png");
 
             HeroWarlord = LoadTex("res://Assets/Sprites/units/hero_warlord.png");
             HeroShadowstalker = LoadTex("res://Assets/Sprites/units/hero_shadowstalker.png");
@@ -224,6 +238,8 @@ namespace ForsakenLords.Rendering
             BldWatchtower = LoadTex("res://Assets/Sprites/buildings/bld_watchtower.png");
             BldBlacksmith = LoadTex("res://Assets/Sprites/buildings/bld_blacksmith.png");
             BldAltar = LoadTex("res://Assets/Sprites/buildings/bld_altar.png");
+            BldStables = LoadTex("res://Assets/Sprites/buildings/bld_stables.png");
+            BldDragonRoost = LoadTex("res://Assets/Sprites/buildings/bld_wyrmspire.png");
 
             PropPineCluster = LoadTex("res://Assets/Sprites/props/prop_pine_cluster.png");
             PropOakTree = LoadTex("res://Assets/Sprites/props/prop_oak_tree.png");
@@ -299,6 +315,7 @@ namespace ForsakenLords.Rendering
                 LieutenantArchetype.VanguardCaptain => UnitLtVanguard ?? UnitLieutenant,
                 LieutenantArchetype.RunebladeMarshal => UnitLtRuneblade ?? UnitLieutenant,
                 LieutenantArchetype.AstralRanger => UnitLtAstral ?? UnitLieutenant,
+                LieutenantArchetype.StormriderCaptain => UnitLtStormrider ?? UnitKnightRider ?? UnitCommander,
                 LieutenantArchetype.GrandChampionOfficer => UnitChampion ?? UnitCommander,
                 _ => UnitLieutenant
             };
@@ -329,6 +346,11 @@ namespace ForsakenLords.Rendering
             UnitType.Templar => UnitTemplar ?? UnitLieutenant ?? UnitFootman,
             UnitType.Spellbow => UnitSpellbow ?? UnitArcher,
             UnitType.Champion => UnitChampion ?? UnitCommander ?? UnitFootman,
+            UnitType.KnightRider => UnitKnightRider ?? UnitCommander ?? UnitFootman,
+            UnitType.HorseArcher => UnitHorseArcher ?? UnitArcher,
+            UnitType.PaladinRider => UnitPaladinRider ?? UnitTemplar ?? UnitLieutenant,
+            UnitType.Ballista => UnitBallista ?? UnitArcher,
+            UnitType.Dragon => UnitDragon ?? HeroDreadlord ?? UnitCommander,
             _ => UnitPeasant
         };
 
@@ -413,6 +435,7 @@ namespace ForsakenLords.Rendering
                         LieutenantArchetype.VanguardCaptain => UnitLtVanguardAttack ?? UnitLtVanguard ?? UnitLieutenantAttack,
                         LieutenantArchetype.RunebladeMarshal => UnitLtRunebladeAttack ?? UnitLtRuneblade ?? UnitLieutenantAttack,
                         LieutenantArchetype.AstralRanger => UnitLtAstralAttack ?? UnitLtAstral ?? UnitLieutenantAttack,
+                        LieutenantArchetype.StormriderCaptain => UnitLtStormrider ?? UnitKnightRider ?? UnitCommanderAttack,
                         _ => UnitLieutenantAttack
                     };
                 }
@@ -445,6 +468,11 @@ namespace ForsakenLords.Rendering
                         UnitType.Templar => UnitTemplarAttack ?? UnitLieutenantAttack,
                         UnitType.Spellbow => UnitSpellbowAttack ?? UnitArcherAttack,
                         UnitType.Champion => UnitChampionAttack ?? UnitCommanderAttack,
+                        UnitType.KnightRider => UnitKnightRider,
+                        UnitType.HorseArcher => UnitHorseArcher,
+                        UnitType.PaladinRider => UnitPaladinRider,
+                        UnitType.Ballista => UnitBallista,
+                        UnitType.Dragon => UnitDragon,
                         _ => null
                     };
                 }
@@ -471,6 +499,7 @@ namespace ForsakenLords.Rendering
                         LieutenantArchetype.VanguardCaptain => UnitLtVanguardBack ?? UnitLtVanguard ?? UnitLieutenantBack,
                         LieutenantArchetype.RunebladeMarshal => UnitLtRunebladeBack ?? UnitLtRuneblade ?? UnitLieutenantBack,
                         LieutenantArchetype.AstralRanger => UnitLtAstralBack ?? UnitLtAstral ?? UnitLieutenantBack,
+                        LieutenantArchetype.StormriderCaptain => UnitLtStormrider ?? UnitKnightRider ?? UnitLieutenantBack,
                         _ => UnitLieutenantBack
                     };
                     if (ltb != null) return ltb;
@@ -487,6 +516,11 @@ namespace ForsakenLords.Rendering
                     UnitType.Templar => UnitTemplarBack ?? UnitLieutenantBack ?? UnitFootmanBack,
                     UnitType.Spellbow => UnitSpellbowBack ?? UnitArcherBack,
                     UnitType.Champion => UnitChampionBack ?? UnitCommanderBack ?? UnitFootmanBack,
+                    UnitType.KnightRider => UnitKnightRider ?? UnitFootmanBack,
+                    UnitType.HorseArcher => UnitHorseArcher ?? UnitArcherBack,
+                    UnitType.PaladinRider => UnitPaladinRider ?? UnitTemplarBack,
+                    UnitType.Ballista => UnitBallista ?? UnitArcherBack,
+                    UnitType.Dragon => UnitDragon ?? UnitCommanderBack,
                     _ => UnitPeasantBack
                 };
                 if (ub != null) return ub;
@@ -525,6 +559,8 @@ namespace ForsakenLords.Rendering
                 BuildingType.Watchtower => BldWatchtower,
                 BuildingType.Blacksmith => BldBlacksmith ?? BldBarracks,
                 BuildingType.AltarOfLords => BldAltar ?? BldArcaneSanctum,
+                BuildingType.Stables => BldStables ?? BldHovel,
+                BuildingType.DragonRoost => BldDragonRoost ?? BldAltar,
                 _ => BldHovel
             };
         }
