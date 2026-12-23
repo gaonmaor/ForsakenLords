@@ -40,6 +40,36 @@ Write-Host "====================================================================
 Copy-Item "$ProjectDir\Assets\Sprites\ui\wonky_wolf_logo.png" "$ProjectDir\ForsakenLords.web\wwwroot\wonky_wolf_splash.png" -Force
 Copy-Item "$ProjectDir\icon.png" "$ProjectDir\ForsakenLords.web\wwwroot\favicon.png" -Force
 
+Write-Host "[0/2] Staging browser-native Web Audio assets (32 WAV SFX + 4 MP3 music tracks)..." -ForegroundColor Yellow
+$webAudioRoot  = "$ProjectDir\ForsakenLords.web\wwwroot\audio"
+$webSfxDir     = "$webAudioRoot\sfx"
+$webMusicDir   = "$webAudioRoot\music"
+New-Item -ItemType Directory -Force -Path $webSfxDir, $webMusicDir | Out-Null
+
+# Copy 32 uncompressed 16-bit PCM WAV SFX (zero QOA, universal browser decode)
+Get-ChildItem "$ProjectDir\Assets\Audio\Sfx\*.wav" | ForEach-Object {
+    Copy-Item $_.FullName (Join-Path $webSfxDir $_.Name) -Force
+}
+
+# Locate FFmpeg to transcode 4 OGG music tracks to universal 128 kbps stereo MP3
+$ffmpegPath = "$env:LOCALAPPDATA\android-build\ffmpeg\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe"
+if (-not (Test-Path $ffmpegPath)) {
+    $cmd = Get-Command ffmpeg -ErrorAction SilentlyContinue
+    if ($cmd) { $ffmpegPath = $cmd.Source } else { $ffmpegPath = $null }
+}
+if (-not $ffmpegPath -or -not (Test-Path $ffmpegPath)) {
+    throw "FFmpeg not found! Required to transcode music OGG tracks to MP3 for WebAssembly."
+}
+
+Get-ChildItem "$ProjectDir\Assets\Audio\Music\*.ogg" | ForEach-Object {
+    $mp3Out = Join-Path $webMusicDir ($_.BaseName + ".mp3")
+    if ((-not (Test-Path $mp3Out)) -or ((Get-Item $mp3Out).LastWriteTimeUtc -lt $_.LastWriteTimeUtc)) {
+        Write-Host "  Transcoding $($_.Name) -> $($_.BaseName).mp3 (128k 44.1kHz stereo)..." -ForegroundColor DarkCyan
+        & $ffmpegPath -y -loglevel error -i $_.FullName -codec:a libmp3lame -b:a 128k -ar 44100 -ac 2 $mp3Out
+        if ($LASTEXITCODE -ne 0) { throw "FFmpeg failed transcoding $($_.Name) (exit $LASTEXITCODE)" }
+    }
+}
+
 Write-Host "[1/2] Publishing ForsakenLords.web (Release AOT, single-threaded browser-wasm)..." -ForegroundColor Yellow
 $csprojPath = "$ProjectDir\ForsakenLords.csproj"
 $csprojOriginal = Get-Content $csprojPath -Raw
@@ -72,6 +102,16 @@ foreach ($f in (Get-ChildItem $appBundle -Recurse -File)) {
     Copy-Item $f.FullName $dst -Force
 }
 
+if (-not (Test-Path "$appBundle\audio\music\music_title.mp3")) {
+    Write-Host "  Mirroring wwwroot/audio into AppBundle and web_stage..." -ForegroundColor DarkCyan
+    New-Item -ItemType Directory -Force -Path "$appBundle\audio", "$stageDir\audio" | Out-Null
+    Copy-Item "$webAudioRoot\*" "$appBundle\audio" -Recurse -Force
+    Copy-Item "$webAudioRoot\*" "$stageDir\audio" -Recurse -Force
+} elseif (-not (Test-Path "$stageDir\audio\music\music_title.mp3")) {
+    New-Item -ItemType Directory -Force -Path "$stageDir\audio" | Out-Null
+    Copy-Item "$webAudioRoot\*" "$stageDir\audio" -Recurse -Force
+}
+
 $py = (Get-ChildItem "$ShortSdk\packs\Microsoft.NET.Runtime.Emscripten.*.Python.win-x64\*\tools\python.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
 if (-not $py) { $py = "python" }
 
@@ -91,7 +131,12 @@ with zipfile.ZipFile(out_zip, 'r') as zf:
     names = zf.namelist()
     assert not any('\\' in n for n in names), 'Backslashes found in ZIP!'
     assert 'index.html' in names and '_framework/dotnet.js' in names and 'godot.pck' in names
-    print(f'Verified POSIX ZIP: {len(names)} files, {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
+    for m in ('music_title', 'music_peacetime', 'music_night', 'music_battle'):
+        assert f'audio/music/{m}.mp3' in names, f'Missing audio/music/{m}.mp3 in ZIP!'
+    assert 'audio/sfx/sfx_sword_hit_1.wav' in names and 'audio/sfx/sfx_select_unit.wav' in names, 'Missing core SFX wavs in ZIP!'
+    sfx_count = sum(1 for n in names if n.startswith('audio/sfx/') and n.endswith('.wav'))
+    assert sfx_count >= 32, f'Expected >= 32 SFX wavs in ZIP, found {sfx_count}'
+    print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + 4 music mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
 "@
 & $py -c $pyScript
 if ($LASTEXITCODE -ne 0) { throw "POSIX ZIP packaging failed!" }

@@ -146,7 +146,8 @@ namespace ForsakenLords
 
         public override void _Notification(int what)
         {
-            if (what == NotificationApplicationPaused || what == NotificationWMWindowFocusOut)
+            bool isWeb = OperatingSystem.IsBrowser() || OS.HasFeature("web");
+            if (what == NotificationApplicationPaused || (!isWeb && what == NotificationWMWindowFocusOut))
             {
                 _audio?.SetMuted(true);
                 if (_inMatch && _world != null && _world.Status == MatchStatus.Playing && !_pauseMenuOpen)

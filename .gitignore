@@ -10,6 +10,7 @@ Thumbs.db
 bin-web/
 obj-web/
 ForsakenLords.web/AppBundle/
+ForsakenLords.web/wwwroot/audio/
 ForsakenLords.web/bin/
 ForsakenLords.web/obj/
 *.csproj.old

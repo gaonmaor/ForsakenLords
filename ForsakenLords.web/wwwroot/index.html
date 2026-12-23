@@ -60,26 +60,21 @@
         (function () {
             let ctx = null, masterGain = null, tabSuspended = false, activeSfx = 0;
             let musicNode = null, musicGainNode = null, musicId = null, pendingMusic = null;
+            let sfxPlayedCount = 0, musicStartedCount = 0;
             const buffers = new Map();
+            const rawCache = new Map();
+            const inflight = new Map();
+            const failed = new Set();
+            const sfxUrls = new Map();
+            const musicUrls = new Map();
+            const fetchQueue = [];
+            let activeFetches = 0;
+            const MAX_CONCURRENT_FETCHES = 4;
 
-            function startMusic(id, gain, pitch) {
-                const c = ensureCtx(); if (!c) return;
-                const buf = buffers.get(id); if (!buf) { pendingMusic = { id, gain, pitch: pitch || 1.0 }; return; }
-                const now = c.currentTime;
-                if (musicNode && musicGainNode) {
-                    const oldNode = musicNode, oldGain = musicGainNode;
-                    try {
-                        oldGain.gain.cancelScheduledValues(now);
-                        oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
-                        oldGain.gain.linearRampToValueAtTime(0.0001, now + 1.8);
-                        oldNode.stop(now + 1.9);
-                    } catch (_) { }
-                }
-                const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = pitch || 1.0;
-                const gn = c.createGain(); gn.gain.setValueAtTime(0.0001, now); gn.gain.linearRampToValueAtTime(Math.max(0.0001, gain), now + 1.8);
-                src.connect(gn); gn.connect(masterGain); src.start(now);
-                musicNode = src; musicGainNode = gn; musicId = id; pendingMusic = null;
-            }
+            const PRIORITY_SFX = [
+                'sfx_select_unit', 'sfx_select_building', 'sfx_order_move',
+                'sfx_order_attack', 'sfx_build_place', 'sfx_sword_hit_1', 'sfx_chop_wood'
+            ];
 
             function ensureCtx() {
                 if (ctx) return ctx;
@@ -91,77 +86,292 @@
                 masterGain.connect(ctx.destination);
                 return ctx;
             }
-            function decodeMonoPcm16(b64, sampleRate) {
+
+            function startMusic(id, gain, pitch) {
+                const c = ensureCtx(); if (!c) return;
+                const buf = buffers.get(id);
+                if (!buf) {
+                    pendingMusic = { id, gain, pitch: pitch || 1.0 };
+                    if (musicUrls.has(id)) fetchAsset(id, musicUrls.get(id));
+                    return;
+                }
+                const now = c.currentTime;
+                if (musicNode && musicGainNode) {
+                    const oldNode = musicNode, oldGain = musicGainNode;
+                    try {
+                        oldGain.gain.cancelScheduledValues(now);
+                        oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
+                        oldGain.gain.linearRampToValueAtTime(0.0001, now + 1.8);
+                        oldNode.stop(now + 1.9);
+                    } catch (_) { }
+                }
+                const src = c.createBufferSource();
+                src.buffer = buf;
+                src.loop = true;
+                src.playbackRate.value = Math.max(0.5, Math.min(2.0, pitch || 1.0));
+                const gn = c.createGain();
+                const targetGain = Math.max(0.0001, gain);
+                gn.gain.setValueAtTime(0.0001, now);
+                gn.gain.linearRampToValueAtTime(targetGain, now + 1.8);
+                src.connect(gn);
+                gn.connect(masterGain);
+                src.start(now);
+                musicNode = src;
+                musicGainNode = gn;
+                musicId = id;
+                pendingMusic = null;
+                musicStartedCount++;
+            }
+
+            function tryStartPendingMusic() {
+                if (!pendingMusic || tabSuspended || document.hidden) return;
+                const c = ensureCtx();
+                if (!c || c.state !== 'running') return;
+                if (buffers.has(pendingMusic.id)) {
+                    startMusic(pendingMusic.id, pendingMusic.gain, pendingMusic.pitch);
+                } else if (musicUrls.has(pendingMusic.id)) {
+                    fetchAsset(pendingMusic.id, musicUrls.get(pendingMusic.id));
+                }
+            }
+
+            function decodeArrayBuffer(id, ab) {
+                const c = ensureCtx();
+                if (!c || !ab) return Promise.resolve(null);
+                return new Promise(resolve => {
+                    const onOk = buf => {
+                        buffers.set(id, buf);
+                        rawCache.delete(id);
+                        failed.delete(id);
+                        if (pendingMusic && pendingMusic.id === id) tryStartPendingMusic();
+                        resolve(buf);
+                    };
+                    const onErr = err => {
+                        if (c.state === 'suspended') {
+                            rawCache.set(id, ab);
+                        } else {
+                            failed.add(id);
+                            console.warn('[FL Audio] decode failed:', id, err);
+                        }
+                        resolve(null);
+                    };
+                    try {
+                        const copy = ab.slice(0);
+                        const p = c.decodeAudioData(copy, onOk, onErr);
+                        if (p && typeof p.then === 'function') {
+                            p.catch(() => { });
+                        }
+                    } catch (err) {
+                        onErr(err);
+                    }
+                });
+            }
+
+            function fetchAsset(id, url) {
+                if (buffers.has(id)) return Promise.resolve(buffers.get(id));
+                if (inflight.has(id)) return inflight.get(id);
+                const p = fetch(url)
+                    .then(res => {
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        return res.arrayBuffer();
+                    })
+                    .then(ab => decodeArrayBuffer(id, ab))
+                    .catch(err => {
+                        failed.add(id);
+                        console.warn('[FL Audio] fetch failed:', id, url, err);
+                        return null;
+                    })
+                    .finally(() => {
+                        inflight.delete(id);
+                    });
+                inflight.set(id, p);
+                return p;
+            }
+
+            function pumpQueue() {
+                while (activeFetches < MAX_CONCURRENT_FETCHES && fetchQueue.length > 0) {
+                    const item = fetchQueue.shift();
+                    if (buffers.has(item.id) || inflight.has(item.id)) continue;
+                    activeFetches++;
+                    fetchAsset(item.id, item.url).finally(() => {
+                        activeFetches = Math.max(0, activeFetches - 1);
+                        pumpQueue();
+                    });
+                }
+            }
+
+            function enqueueAsset(id, url) {
+                if (!buffers.has(id) && !inflight.has(id)) {
+                    fetchQueue.push({ id, url });
+                }
+            }
+
+            function decodePcm16(b64, sampleRate, channels) {
                 const c = ensureCtx();
                 if (!c || !b64) return null;
+                const chCount = channels === 2 ? 2 : 1;
                 const bin = atob(b64);
                 const bytes = new Uint8Array(bin.length);
                 for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
                 const i16 = new Int16Array(bytes.buffer, bytes.byteOffset, bin.length >> 1);
-                if (i16.length <= 0) return null;
-                const buf = c.createBuffer(1, i16.length, sampleRate);
-                const ch = buf.getChannelData(0);
-                for (let i = 0; i < i16.length; i++) ch[i] = i16[i] / 32768;
+                const frames = Math.floor(i16.length / chCount);
+                if (frames <= 0) return null;
+                const buf = c.createBuffer(chCount, frames, sampleRate);
+                if (chCount === 1) {
+                    const ch0 = buf.getChannelData(0);
+                    for (let i = 0; i < frames; i++) ch0[i] = i16[i] / 32768;
+                } else {
+                    const ch0 = buf.getChannelData(0);
+                    const ch1 = buf.getChannelData(1);
+                    for (let i = 0; i < frames; i++) {
+                        ch0[i] = i16[i * 2] / 32768;
+                        ch1[i] = i16[i * 2 + 1] / 32768;
+                    }
+                }
                 return buf;
             }
+
+            function playBufferNow(c, buf, gain, pitch) {
+                if (tabSuspended || document.hidden || activeSfx >= 16 || c.state !== 'running') return;
+                const src = c.createBufferSource();
+                src.buffer = buf;
+                src.playbackRate.value = Math.max(0.5, Math.min(2.4, pitch || 1.0));
+                const gn = c.createGain();
+                gn.gain.value = Math.max(0.001, Math.min(1.4, gain || 0.5));
+                src.connect(gn);
+                gn.connect(masterGain);
+                activeSfx++;
+                sfxPlayedCount++;
+                src.onended = () => { activeSfx = Math.max(0, activeSfx - 1); };
+                src.start();
+            }
+
+            const flushRawCache = () => {
+                if (rawCache.size === 0) return;
+                const entries = Array.from(rawCache.entries());
+                rawCache.clear();
+                for (const [id, ab] of entries) {
+                    decodeArrayBuffer(id, ab);
+                }
+            };
+
             const unlock = () => {
-                if (tabSuspended || document.hidden) return;
+                if (document.hidden) return;
+                tabSuspended = false;
                 const c = ensureCtx();
-                if (c && c.state !== 'running') {
-                    c.resume().then(() => { if (pendingMusic) startMusic(pendingMusic.id, pendingMusic.gain, pendingMusic.pitch); }).catch(() => { });
-                } else if (pendingMusic && c && c.state === 'running') {
-                    startMusic(pendingMusic.id, pendingMusic.gain, pendingMusic.pitch);
+                if (!c) return;
+                if (c.state !== 'running') {
+                    c.resume().then(() => {
+                        flushRawCache();
+                        tryStartPendingMusic();
+                    }).catch(() => { });
+                } else {
+                    flushRawCache();
+                    tryStartPendingMusic();
                 }
             };
             for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'click'])
                 window.addEventListener(ev, unlock, { capture: true, passive: true });
 
             window.__flWebAudio = {
-                register(id, b64, rate) { try { const b = decodeMonoPcm16(b64, rate); if (b) buffers.set(id, b); } catch (_) { } },
-                registerEncoded(id, b64) {
+                initAssets(sfxIds, musicIds) {
                     try {
-                        const c = ensureCtx(); if (!c || !b64) return;
-                        const bin = atob(b64);
-                        const bytes = new Uint8Array(bin.length);
-                        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-                        c.decodeAudioData(bytes.buffer.slice(0), buf => {
-                            buffers.set(id, buf);
-                            if (pendingMusic && pendingMusic.id === id && !tabSuspended && !document.hidden && c.state === 'running') {
-                                startMusic(pendingMusic.id, pendingMusic.gain, pendingMusic.pitch);
-                            }
-                        }, () => { });
+                        ensureCtx();
+                        const sfxList = Array.isArray(sfxIds) ? sfxIds : [];
+                        const musicList = Array.isArray(musicIds) ? musicIds : [];
+                        for (const id of sfxList) sfxUrls.set(id, 'audio/sfx/' + id + '.wav');
+                        for (const id of musicList) musicUrls.set(id, 'audio/music/' + id + '.mp3');
+
+                        // Priority immediate fetches
+                        if (musicUrls.has('music_title')) enqueueAsset('music_title', musicUrls.get('music_title'));
+                        for (const id of PRIORITY_SFX) {
+                            if (sfxUrls.has(id)) enqueueAsset(id, sfxUrls.get(id));
+                        }
+                        // Remaining music tracks
+                        for (const id of musicList) {
+                            if (id !== 'music_title') enqueueAsset(id, musicUrls.get(id));
+                        }
+                        // Remaining SFX
+                        for (const id of sfxList) {
+                            if (!PRIORITY_SFX.includes(id)) enqueueAsset(id, sfxUrls.get(id));
+                        }
+                        pumpQueue();
+                    } catch (err) {
+                        console.warn('[FL Audio] initAssets error:', err);
+                    }
+                },
+                register(id, b64, rate, channels) {
+                    try {
+                        const b = decodePcm16(b64, rate, channels || 1);
+                        if (b) buffers.set(id, b);
+                    } catch (err) {
+                        console.warn('[FL Audio] register error:', id, err);
+                    }
+                },
+                suspend() {
+                    try {
+                        tabSuspended = true;
+                        if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { });
                     } catch (_) { }
                 },
-                suspend() { try { tabSuspended = true; if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { }); } catch (_) { } },
-                resume() { try { tabSuspended = false; if (!document.hidden && ctx && ctx.state === 'suspended') ctx.resume().catch(() => { }); } catch (_) { } },
+                resume() {
+                    try {
+                        tabSuspended = false;
+                        if (!document.hidden && ctx) {
+                            if (ctx.state === 'suspended') {
+                                ctx.resume().then(() => {
+                                    flushRawCache();
+                                    tryStartPendingMusic();
+                                }).catch(() => { });
+                            } else if (ctx.state === 'running') {
+                                flushRawCache();
+                                tryStartPendingMusic();
+                            }
+                        }
+                    } catch (_) { }
+                },
                 playSfx(id, gain, pitch) {
                     try {
                         if (tabSuspended || document.hidden || activeSfx >= 16) return;
                         const c = ensureCtx();
-                        if (!c || c.state !== 'running') return;
+                        if (!c) return;
                         const buf = buffers.get(id);
-                        if (!buf) return;
-                        const src = c.createBufferSource();
-                        src.buffer = buf;
-                        src.playbackRate.value = Math.max(0.5, Math.min(2.4, pitch || 1.0));
-                        const gn = c.createGain();
-                        gn.gain.value = Math.max(0.001, Math.min(1.4, gain || 0.5));
-                        src.connect(gn); gn.connect(masterGain);
-                        activeSfx++;
-                        src.onended = () => { activeSfx = Math.max(0, activeSfx - 1); };
-                        src.start();
+                        if (!buf) {
+                            if (sfxUrls.has(id)) fetchAsset(id, sfxUrls.get(id));
+                            return;
+                        }
+                        if (c.state === 'running') {
+                            playBufferNow(c, buf, gain, pitch);
+                        } else if (c.state === 'suspended') {
+                            const t0 = performance.now();
+                            c.resume().then(() => {
+                                if (!tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 250) {
+                                    playBufferNow(c, buf, gain, pitch);
+                                }
+                            }).catch(() => { });
+                        }
                     } catch (_) { }
                 },
                 playMusic(id, gain, pitch) {
                     try {
                         const c = ensureCtx(); if (!c) return;
-                        if (tabSuspended || document.hidden || c.state !== 'running') { pendingMusic = { id, gain, pitch: pitch || 1.0 }; return; }
-                        if (musicId === id && musicNode) { this.setMusicState(gain, pitch, false); return; }
+                        if (!buffers.has(id) && musicUrls.has(id)) fetchAsset(id, musicUrls.get(id));
+                        if (tabSuspended || document.hidden || c.state !== 'running' || !buffers.has(id)) {
+                            pendingMusic = { id, gain, pitch: pitch || 1.0 };
+                            return;
+                        }
+                        if (musicId === id && musicNode) {
+                            this.setMusicState(gain, pitch);
+                            return;
+                        }
                         startMusic(id, gain, pitch || 1.0);
                     } catch (_) { }
                 },
                 setMusicState(gain, pitch) {
                     try {
+                        if (pendingMusic) {
+                            pendingMusic.gain = gain;
+                            pendingMusic.pitch = pitch || 1.0;
+                        }
                         if (!ctx || !musicGainNode || !musicNode) return;
                         const now = ctx.currentTime;
                         musicGainNode.gain.setTargetAtTime(Math.max(0.0001, gain), now, 0.08);
@@ -169,7 +379,32 @@
                     } catch (_) { }
                 },
                 stopMusic() {
-                    try { pendingMusic = null; if (musicNode) { musicNode.stop(); musicNode = null; musicGainNode = null; musicId = null; } } catch (_) { }
+                    try {
+                        pendingMusic = null;
+                        if (musicNode) {
+                            musicNode.stop();
+                            musicNode = null;
+                            musicGainNode = null;
+                            musicId = null;
+                        }
+                    } catch (_) { }
+                },
+                getStats() {
+                    return {
+                        state: ctx ? ctx.state : 'none',
+                        tabSuspended,
+                        hidden: document.hidden,
+                        loadedCount: buffers.size,
+                        failedCount: failed.size,
+                        failedIds: Array.from(failed),
+                        musicId,
+                        pendingMusicId: pendingMusic ? pendingMusic.id : null,
+                        activeSfx,
+                        sfxPlayedCount,
+                        musicStartedCount,
+                        hasMusicTitle: buffers.has('music_title'),
+                        hasSwordHit: buffers.has('sfx_sword_hit_1')
+                    };
                 }
             };
             window.__flStorageGet = function (k) { try { return window.localStorage.getItem('fl_' + k) || ''; } catch (_) { return ''; } };

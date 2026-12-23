@@ -38,7 +38,12 @@ namespace ForsakenLords.Audio
                 _musicMuted = value;
                 if (IsWeb)
                 {
-                    if (_musicMuted) JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopMusic();");
+                    if (_musicMuted)
+                    {
+                        _webMusicId = "";
+                        _lastWebMusicGain = -1f;
+                        JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopMusic();");
+                    }
                     return;
                 }
                 if (_musicMuted)
@@ -71,6 +76,7 @@ namespace ForsakenLords.Audio
         private bool _activeIsA = true;
         private string _activeMusicId = "";
         private string _webMusicId = "";
+        private float _lastWebMusicGain = -1f;
         private float _crossfade = 1.0f;
         private float _combatHeat;
         private bool _suspended;
@@ -111,6 +117,20 @@ namespace ForsakenLords.Audio
                 AddChild(_musicDeckB);
             }
 
+            // Iconic Wonky Wolf Games splash audio (unchanged)
+            RegisterRawClip("wolf_howl", SynthWolfHowlPcm(1.28f));
+            RegisterRawClip("nose_plop", SynthNosePlopPcm(1.15f));
+
+            if (IsWeb)
+            {
+                // Fetch browser-native WAV SFX and MP3 music tracks asynchronously from wwwroot/audio/
+                // (avoids Godot 4.7 QOA compression static, missing raw .ogg in godot.pck, and Base64 Eval overhead)
+                string sfxJson = "[" + string.Join(",", Array.ConvertAll(SfxFiles, id => $"\"{id}\"")) + "]";
+                string musicJson = "[" + string.Join(",", Array.ConvertAll(MusicIds, id => $"\"{id}\"")) + "]";
+                JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.initAssets({sfxJson},{musicJson});");
+                return;
+            }
+
             // Load 32 mastered SFX (with graceful procedural fallback if missing)
             for (int i = 0; i < SfxFiles.Length; i++)
             {
@@ -121,38 +141,19 @@ namespace ForsakenLords.Audio
                     var wav = GD.Load<AudioStreamWav>(path);
                     if (wav != null)
                     {
-                        if (IsWeb) RegisterWebWav(id, wav);
-                        else _clips[id] = wav;
+                        _clips[id] = wav;
                         continue;
                     }
                 }
                 RegisterClipFallback(id);
             }
 
-            // Iconic Wonky Wolf Games splash audio (unchanged)
-            RegisterRawClip("wolf_howl", SynthWolfHowlPcm(1.28f));
-            RegisterRawClip("nose_plop", SynthNosePlopPcm(1.15f));
-
             // Load 4 seamless orchestral themes
             for (int i = 0; i < MusicIds.Length; i++)
             {
                 string id = MusicIds[i];
                 string path = $"res://Assets/Audio/Music/{id}.ogg";
-                if (IsWeb)
-                {
-                    if (FileAccess.FileExists(path))
-                    {
-                        byte[] bytes = FileAccess.GetFileAsBytes(path);
-                        if (bytes.Length > 0)
-                        {
-                            string b64 = Convert.ToBase64String(bytes);
-                            JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.registerEncoded('{id}','{b64}');");
-                            continue;
-                        }
-                    }
-                    RegisterWebPcm(id, id == "music_battle" ? SynthBattleFallbackPcm() : SynthTitleFallbackPcm());
-                }
-                else if (ResourceLoader.Exists(path))
+                if (ResourceLoader.Exists(path))
                 {
                     var ogg = GD.Load<AudioStreamOggVorbis>(path);
                     if (ogg != null)
@@ -180,7 +181,11 @@ namespace ForsakenLords.Audio
             if (IsWeb)
             {
                 if (muted) JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.suspend();");
-                else JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.resume();");
+                else
+                {
+                    _lastWebMusicGain = -1f;
+                    JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.resume();");
+                }
             }
             else
             {
@@ -204,6 +209,7 @@ namespace ForsakenLords.Audio
                     if (!string.IsNullOrEmpty(_webMusicId))
                     {
                         _webMusicId = "";
+                        _lastWebMusicGain = -1f;
                         JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopMusic();");
                     }
                     return;
@@ -213,11 +219,14 @@ namespace ForsakenLords.Audio
                 if (_webMusicId != desiredId)
                 {
                     _webMusicId = desiredId;
+                    _lastWebMusicGain = gain;
+                    _distinctMusicPlayed.Add(desiredId);
                     JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playMusic('{desiredId}',{gStr},1.0);");
                 }
-                else
+                else if (MathF.Abs(gain - _lastWebMusicGain) > 0.005f)
                 {
-                    JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.setMusicState({gStr},1.0,false);");
+                    _lastWebMusicGain = gain;
+                    JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.setMusicState({gStr},1.0);");
                 }
                 return;
             }
@@ -392,20 +401,12 @@ namespace ForsakenLords.Audio
             RegisterRawClip(id, pcm);
         }
 
-        private static void RegisterWebWav(string id, AudioStreamWav wav)
-        {
-            byte[] data = wav.Data;
-            if (data == null || data.Length == 0) return;
-            string b64 = Convert.ToBase64String(data);
-            JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.register('{id}','{b64}',{wav.MixRate});");
-        }
-
         private static void RegisterWebPcm(string id, short[] pcm)
         {
             byte[] bytes = new byte[pcm.Length * 2];
             Buffer.BlockCopy(pcm, 0, bytes, 0, bytes.Length);
             string b64 = Convert.ToBase64String(bytes);
-            JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.register('{id}','{b64}',{SampleRate});");
+            JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.register('{id}','{b64}',{SampleRate},1);");
         }
 
         private void Play(string id, float volumeDb, float pitchScale = 1.0f)
@@ -458,9 +459,6 @@ namespace ForsakenLords.Audio
             }
             return pcm;
         }
-
-        private static short[] SynthTitleFallbackPcm() => MakeTonePcm(146.8f, 146.8f, 2.0f, 0.22f, false);
-        private static short[] SynthBattleFallbackPcm() => MakeTonePcm(110f, 146.8f, 2.0f, 0.24f, true);
 
         // Exact Wonky Wolf Games studio splash signature audio
         private static short[] SynthWolfHowlPcm(float duration)
