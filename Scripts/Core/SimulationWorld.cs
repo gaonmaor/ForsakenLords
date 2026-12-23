@@ -282,7 +282,8 @@ namespace ForsakenLords.Core
             Vec2 safePos = Map.TileToWorldCenter(tile.X, tile.Y) + new Vec2((float)(_rng.NextDouble() - 0.5) * 14f, (float)(_rng.NextDouble() - 0.5) * 14f);
 
             float weapMult = 1f + fs.WeaponUpgradeLevel * 0.18f;
-            float armorAdd = fs.ArmorUpgradeLevel * 2f;
+            float armorAdd = fs.ArmorUpgradeLevel * 2f + (spec.IsMounted ? fs.WarBardingLevel * 3f : 0f);
+            float maxHpAdd = spec.IsFlying ? fs.DragonScaleLevel * 60f : 0f;
 
             var unit = new UnitEntity
             {
@@ -292,8 +293,8 @@ namespace ForsakenLords.Core
                 Position = safePos,
                 LastProgressPos = safePos,
                 MoveGoal = safePos,
-                Hp = spec.MaxHp,
-                MaxHp = spec.MaxHp,
+                Hp = spec.MaxHp + maxHpAdd,
+                MaxHp = spec.MaxHp + maxHpAdd,
                 Armor = spec.Armor + armorAdd,
                 AttackDamage = spec.AttackDamage * weapMult,
                 Disciplines = GameCatalog.GetDefaultDisciplines(type),
@@ -360,6 +361,7 @@ namespace ForsakenLords.Core
                     if (b.IsConstructed)
                     {
                         pCap += b.Spec.PopBonus;
+                        if (b.Type == BuildingType.Keep) pCap += (Player.KeepTier - 1) * 3;
                         if (b.Type == BuildingType.Hovel)
                         {
                             pHovels++;
@@ -373,6 +375,7 @@ namespace ForsakenLords.Core
                     if (b.IsConstructed)
                     {
                         eCap += b.Spec.PopBonus;
+                        if (b.Type == BuildingType.Keep) eCap += (Enemy.KeepTier - 1) * 3;
                         if (b.Type == BuildingType.Hovel)
                         {
                             eHovels++;
@@ -395,9 +398,28 @@ namespace ForsakenLords.Core
 
         // ---- PLAYER COMMAND API ----
 
-        public bool PlaceBuilding(FactionId faction, BuildingType type, Int2 tileOrigin, out BuildingEntity? created)
+        public bool HasBuildingRequirement(FactionId faction, BuildingType type, out string missingReason)
+        {
+            var (minKeepTier, reqBldg) = GameCatalog.GetBuildingRequirement(type);
+            var fs = GetFaction(faction);
+            if (fs.KeepTier < minKeepTier)
+            {
+                missingReason = $"Upgrade Keep to {GameCatalog.GetKeepTierName(minKeepTier)} first";
+                return false;
+            }
+            if (reqBldg.HasValue && GetBuildingOfType(faction, reqBldg.Value, requireConstructed: true) == null)
+            {
+                missingReason = $"Build {GameCatalog.GetBuilding(reqBldg.Value).Name} first";
+                return false;
+            }
+            missingReason = "";
+            return true;
+        }
+
+        public bool PlaceBuilding(FactionId faction, BuildingType type, Int2 tileOrigin, out BuildingEntity? created, bool ignoreDependencies = false)
         {
             created = null;
+            if (!ignoreDependencies && !HasBuildingRequirement(faction, type, out _)) return false;
             BuildingSpec spec = GameCatalog.GetBuilding(type);
             FactionState fs = GetFaction(faction);
             if (fs.Timber < spec.CostTimber || fs.Ore < spec.CostOre) return false;
@@ -1057,12 +1079,14 @@ namespace ForsakenLords.Core
         {
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.IsHero || u.IsHiddenInside || u.SpecialSkill1Cooldown > 0f) return false;
-            float arcaneMult = 1f + GetFaction(u.Faction).ArcaneUpgradeLevel * 0.25f;
+            var ufs = GetFaction(u.Faction);
+            float arcaneMult = 1f + ufs.ArcaneUpgradeLevel * 0.25f;
+            float cdMult = Math.Max(0.45f, 1f - ufs.BattleTacticsLevel * 0.18f);
 
             if (u.IsCommander)
             {
                 // WARHORN: buff & shield nearby army + all attached squad members (18s CD)
-                u.SpecialSkill1Cooldown = 18f;
+                u.SpecialSkill1Cooldown = 18f * cdMult;
                 u.CastAnimTimer = 0.56f;
                 float r2 = 280f * 280f;
                 var cmdr = GetCommander(u.Faction);
@@ -1087,7 +1111,7 @@ namespace ForsakenLords.Core
             if (u.Type == UnitType.Champion)
             {
                 // ARCHON SLAM: 120px seismic AoE + 2.5s slow (11s CD)
-                u.SpecialSkill1Cooldown = 11f;
+                u.SpecialSkill1Cooldown = 11f * cdMult;
                 u.AttackAnimTimer = 0.36f;
                 u.CastAnimTimer = 0.52f;
                 DamageEnemiesInRadius(u.Faction, u.Position, 120f, 58f * arcaneMult, applySlow: true, hitsAir: false);
@@ -1102,7 +1126,7 @@ namespace ForsakenLords.Core
                 BuildingEntity? targetB = targetU == null ? FindNearestHostileBuilding(u.Faction, u.Position, 205f) : null;
                 if (targetU == null && targetB == null) return false;
                 Vec2 dest = targetU != null ? targetU.Position : targetB!.Center;
-                u.SpecialSkill1Cooldown = 9.5f;
+                u.SpecialSkill1Cooldown = 9.5f * cdMult;
                 u.CastAnimTimer = 0.48f;
                 u.FacingAngle = MathF.Atan2(dest.Y - u.Position.Y, dest.X - u.Position.X);
                 SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -10f),
@@ -1115,7 +1139,7 @@ namespace ForsakenLords.Core
             if (u.Type == UnitType.Templar)
             {
                 // HOLY SMITE: 95px radiant AoE burst + 130px ally heal (11s CD)
-                u.SpecialSkill1Cooldown = 11f;
+                u.SpecialSkill1Cooldown = 11f * cdMult;
                 u.AttackAnimTimer = 0.34f;
                 u.CastAnimTimer = 0.50f;
                 DamageEnemiesInRadius(u.Faction, u.Position, 95f, 36f * arcaneMult, applySlow: false, hitsAir: false);
@@ -1131,12 +1155,14 @@ namespace ForsakenLords.Core
         {
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.IsHero || u.IsHiddenInside || u.SpecialSkill2Cooldown > 0f) return false;
-            float arcaneMult = 1f + GetFaction(u.Faction).ArcaneUpgradeLevel * 0.25f;
+            var ufs2 = GetFaction(u.Faction);
+            float arcaneMult = 1f + ufs2.ArcaneUpgradeLevel * 0.25f;
+            float cdMult2 = Math.Max(0.45f, 1f - ufs2.BattleTacticsLevel * 0.18f);
 
             if (u.IsCommander)
             {
                 // WAR BANNER: heals & buffs allies (240px) + summons 2 spectral Oathguards (28s CD)
-                u.SpecialSkill2Cooldown = 28f;
+                u.SpecialSkill2Cooldown = 28f * cdMult2;
                 u.CastAnimTimer = 0.62f;
                 HealAndBuffAllies(u.Faction, u.Position, 240f, 45f, 6f);
                 for (int i = 0; i < 2; i++)
@@ -1154,7 +1180,7 @@ namespace ForsakenLords.Core
             {
                 // ASTRAL STORM: fires up to 5 homing FrostBolts + heals self +65 + Shield 55 (18s CD)
                 var targets = FindHostilesInRadius(u.Faction, u.Position, 230f, 5);
-                u.SpecialSkill2Cooldown = 18f;
+                u.SpecialSkill2Cooldown = 18f * cdMult2;
                 u.CastAnimTimer = 0.58f;
                 u.Hp = Math.Min(u.MaxHp, u.Hp + 65f);
                 u.ShieldHp = Math.Max(u.ShieldHp, 55f);
@@ -1185,7 +1211,7 @@ namespace ForsakenLords.Core
                 }
                 if (candidates.Count == 0) return false;
                 candidates.Sort((a, b) => a.HpRatio.CompareTo(b.HpRatio));
-                u.SpecialSkill2Cooldown = 14f;
+                u.SpecialSkill2Cooldown = 14f * cdMult2;
                 u.CastAnimTimer = 0.50f;
                 float shieldAmt = 48f * arcaneMult;
                 float healAmt = 18f * arcaneMult;
@@ -1790,7 +1816,8 @@ namespace ForsakenLords.Core
                 if (lt == null || !lt.IsAlive) continue;
                 lt.ActiveSquadAura = lt.LtArchetype;
                 lt.HasLieutenantAura = lt.LtArchetype != LieutenantArchetype.None;
-                float r2 = GameCatalog.LieutenantAuraRadius * GameCatalog.LieutenantAuraRadius;
+                float auraRad = GameCatalog.LieutenantAuraRadius * (1f + GetFaction(lt.Faction).BattleTacticsLevel * 0.20f);
+                float r2 = auraRad * auraRad;
                 for (int j = 0; j < sq.MemberIds.Count; j++)
                 {
                     var m = GetUnit(sq.MemberIds[j]);
@@ -1905,6 +1932,53 @@ namespace ForsakenLords.Core
                             RefreshPopulation();
                             Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.MasonryUpgradeLevel,
                                 fs.MasonryUpgradeLevel >= 2 ? "Masonry Lv.2! (+2 Pop/Hovel)" : "Masonry Lv.1!"));
+                        }
+                        else if (doneKind == UpgradeKind.TimberAxes)
+                        {
+                            fs.TimberAxesLevel++;
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.TimberAxesLevel, $"Keen Axes Lv.{fs.TimberAxesLevel}!"));
+                        }
+                        else if (doneKind == UpgradeKind.WarBarding)
+                        {
+                            fs.WarBardingLevel++;
+                            for (int ui = 0; ui < Units.Count; ui++)
+                                if (Units[ui].IsAlive && Units[ui].Faction == b.Faction && Units[ui].Spec.IsMounted)
+                                    Units[ui].Armor += 3f;
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.WarBardingLevel, $"Iron Barding Lv.{fs.WarBardingLevel}!"));
+                        }
+                        else if (doneKind == UpgradeKind.DragonfireScale)
+                        {
+                            fs.DragonScaleLevel++;
+                            for (int ui = 0; ui < Units.Count; ui++)
+                                if (Units[ui].IsAlive && Units[ui].Faction == b.Faction && Units[ui].Spec.IsFlying)
+                                {
+                                    Units[ui].MaxHp += 60f;
+                                    Units[ui].Hp += 60f;
+                                }
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.DragonScaleLevel, $"Volcanic Scales Lv.{fs.DragonScaleLevel}!"));
+                        }
+                        else if (doneKind == UpgradeKind.SiegeEngineering)
+                        {
+                            fs.SiegeEngineeringLevel++;
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.SiegeEngineeringLevel, $"Torsion Guild Lv.{fs.SiegeEngineeringLevel}!"));
+                        }
+                        else if (doneKind == UpgradeKind.BattleTactics)
+                        {
+                            fs.BattleTacticsLevel++;
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.BattleTacticsLevel, $"War Drums Lv.{fs.BattleTacticsLevel}!"));
+                        }
+                        else if (doneKind == UpgradeKind.KeepTierUpgrade)
+                        {
+                            fs.KeepTier = Math.Min(3, fs.KeepTier + 1);
+                            for (int bi = 0; bi < Buildings.Count; bi++)
+                            {
+                                var fb = Buildings[bi];
+                                if (!fb.IsAlive || fb.Faction != b.Faction || fb.Type != BuildingType.Keep) continue;
+                                fb.MaxHp += 260f;
+                                fb.Hp = Math.Min(fb.MaxHp, fb.Hp + 260f);
+                            }
+                            RefreshPopulation();
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.KeepTier, $"{GameCatalog.GetKeepTierName(fs.KeepTier)} Complete!"));
                         }
                     }
                 }
@@ -2186,7 +2260,8 @@ namespace ForsakenLords.Core
                 {
                     u.Velocity = Vec2.Zero;
                     u.FacingAngle = MathF.Atan2(resPos.Y - u.Position.Y, resPos.X - u.Position.X);
-                    float speedBonus = HasLumberMill(u.Faction) && desiredKind == TileKind.Forest ? 1.25f : 1.0f;
+                    float axesLv = GetFaction(u.Faction).TimberAxesLevel;
+                    float speedBonus = (HasLumberMill(u.Faction) && desiredKind == TileKind.Forest ? 1.25f : 1.0f) * (1f + axesLv * 0.35f);
                     float prevGp = u.GatherProgress;
                     u.GatherProgress += dt * speedBonus;
                     if (MathF.Floor(prevGp / 0.80f) != MathF.Floor(u.GatherProgress / 0.80f))
@@ -2199,7 +2274,7 @@ namespace ForsakenLords.Core
                     {
                         u.GatherProgress = 0f;
                         u.AttackAnimTimer = 0.24f;
-                        int carryCap = desiredKind == TileKind.Forest ? u.Spec.TimberCarry : u.Spec.OreCarry;
+                        int carryCap = (desiredKind == TileKind.Forest ? u.Spec.TimberCarry : u.Spec.OreCarry) + (int)axesLv * 4;
                         int harvested = Map.HarvestTile(u.TargetTile.Value.X, u.TargetTile.Value.Y, carryCap);
                         if (harvested > 0)
                         {
@@ -2535,8 +2610,10 @@ namespace ForsakenLords.Core
                 return;
             }
 
-                    float auraRangeBonus = (u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)) ? 28f : 0f;
-            float effectiveRange = u.Spec.AttackRange + auraRangeBonus;
+            var atkFs = GetFaction(u.Faction);
+            float siegeRangeMult = u.Spec.IsSiege ? (1f + atkFs.SiegeEngineeringLevel * 0.22f) : 1f;
+            float auraRangeBonus = (u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)) ? 28f : 0f;
+            float effectiveRange = u.Spec.AttackRange * siegeRangeMult + auraRangeBonus;
             if (dist <= effectiveRange + target.Spec.Radius)
             {
                 u.Velocity = Vec2.Zero;
@@ -2555,14 +2632,16 @@ namespace ForsakenLords.Core
                     {
                         u.AttackAnimTimer = 0.38f;
                         u.CastAnimTimer = 0.50f;
+                        float drSplash = u.Spec.SplashRadius * (1f + atkFs.DragonScaleLevel * 0.25f);
                         string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", target.Position.X, target.Position.Y);
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
-                        SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), target.Id, -1, target.Position, 320f, dmg, false, u.Id, u.Spec.SplashRadius, u.Spec.BuildingDamageMult);
+                        SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), target.Id, -1, target.Position, 320f, dmg, false, u.Id, drSplash, u.Spec.BuildingDamageMult);
                     }
                     else if (u.Type == UnitType.Ballista)
                     {
+                        float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
                         Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.0f, "SIEGE"));
-                        SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, target.Id, -1, target.Position, 420f, dmg, false, u.Id, u.Spec.SplashRadius, u.Spec.BuildingDamageMult);
+                        SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, target.Id, -1, target.Position, 420f, dmg, false, u.Id, u.Spec.SplashRadius, bldgMult);
                     }
                     else if (isTriMaster && dist <= 48f + target.Spec.Radius)
                     {
@@ -2675,7 +2754,10 @@ namespace ForsakenLords.Core
             float bRadius = Math.Max(target.WidthTiles, target.HeightTiles) * WorldMap.TileSize * 0.5f;
             float dist = Vec2.Distance(u.Position, target.Center);
             u.FacingAngle = MathF.Atan2(target.Center.Y - u.Position.Y, target.Center.X - u.Position.X);
-            if (dist <= u.Spec.AttackRange + bRadius + 10f)
+            var bAtkFs = GetFaction(u.Faction);
+            float bSiegeRangeMult = u.Spec.IsSiege ? (1f + bAtkFs.SiegeEngineeringLevel * 0.22f) : 1f;
+            float bSiegeDmgMult = u.Spec.IsSiege ? (1f + bAtkFs.SiegeEngineeringLevel * 0.30f) : 1f;
+            if (dist <= u.Spec.AttackRange * bSiegeRangeMult + bRadius + 10f)
             {
                 u.Velocity = Vec2.Zero;
                 if (u.AttackCooldownTimer <= 0f)
@@ -2684,14 +2766,15 @@ namespace ForsakenLords.Core
                     u.AttackAnimTimer = 0.28f;
                     u.AttackSwingParity ^= 1;
                     float chargeDmgMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.15f : 1f;
-                    float dmg = u.AttackDamage * chargeDmgMult * u.Spec.BuildingDamageMult * (u.BuffTimer > 0f ? 1.35f : 1f);
+                    float dmg = u.AttackDamage * chargeDmgMult * u.Spec.BuildingDamageMult * bSiegeDmgMult * (u.BuffTimer > 0f ? 1.35f : 1f);
                     if (u.Type == UnitType.Dragon)
                     {
                         u.AttackAnimTimer = 0.38f;
                         u.CastAnimTimer = 0.50f;
+                        float drSplash = u.Spec.SplashRadius * (1f + bAtkFs.DragonScaleLevel * 0.25f);
                         string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", target.Center.X, target.Center.Y);
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
-                        SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), -1, target.Id, target.Center, 320f, dmg, false, u.Id, u.Spec.SplashRadius, 1.0f);
+                        SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), -1, target.Id, target.Center, 320f, dmg, false, u.Id, drSplash, 1.0f);
                     }
                     else if (u.Type == UnitType.Ballista)
                     {
@@ -2989,7 +3072,9 @@ namespace ForsakenLords.Core
             float dist = diff.Length();
             if (dist < 1f) { u.Velocity = Vec2.Zero; return; }
             float stormMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.16f : 1f;
+            float bardingMult = u.Spec.IsMounted ? (1f + GetFaction(u.Faction).WarBardingLevel * 0.15f) : 1f;
             float speed = u.Spec.MoveSpeed
+                * bardingMult
                 * ((u.ActiveSquadAura == LieutenantArchetype.VanguardCaptain || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer || u.HasLieutenantAura) ? GameCatalog.LieutenantAuraSpeedMult : 1f)
                 * stormMult
                 * (1f + u.CountRelic(RelicKind.BannerOfHaste) * 0.18f)
@@ -3143,6 +3228,11 @@ namespace ForsakenLords.Core
                         _enemyBuildStage = 2;
                     }
                 }
+                else if (_enemyBuildStage == 2 && Enemy.KeepTier < 2)
+                {
+                    if (!HasUpgradeInProgress(FactionId.Enemy, UpgradeKind.KeepTierUpgrade))
+                        ResearchUpgrade(FactionId.Enemy, UpgradeKind.KeepTierUpgrade);
+                }
                 else if (_enemyBuildStage == 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null)
                 {
                     var spec = GameCatalog.GetBuilding(BuildingType.AltarOfLords);
@@ -3230,6 +3320,8 @@ namespace ForsakenLords.Core
             {
                 if (Enemy.ArcaneUpgradeLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);
             }
+            if (Difficulty != SkirmishDifficulty.Squire && enemyStables != null && Enemy.WarBardingLevel < 1)
+                ResearchUpgrade(FactionId.Enemy, UpgradeKind.WarBarding);
         }
 
         private void UpdateWeather(float dt)

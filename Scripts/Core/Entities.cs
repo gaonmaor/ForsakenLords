@@ -259,12 +259,18 @@ namespace ForsakenLords.Core
         public int ConstructedHovels { get; set; }
         public int PopFree => Math.Max(0, PopCap - PopUsed);
 
-        // Building Upgrades (Blacksmith 0..3; Sanctum/Altar/Mill 0..2)
+        // Building Upgrades (Blacksmith 0..3; Sanctum/Altar/Mill/Stables/Roost/Barracks/Keep 0..2)
+        public int KeepTier { get; set; } = 1;
         public int WeaponUpgradeLevel { get; set; }
         public int ArmorUpgradeLevel { get; set; }
         public int ArcaneUpgradeLevel { get; set; }
         public int SanctuaryUpgradeLevel { get; set; }
         public int MasonryUpgradeLevel { get; set; }
+        public int TimberAxesLevel { get; set; }
+        public int WarBardingLevel { get; set; }
+        public int DragonScaleLevel { get; set; }
+        public int SiegeEngineeringLevel { get; set; }
+        public int BattleTacticsLevel { get; set; }
 
         public int GetUpgradeLevel(UpgradeKind kind) => kind switch
         {
@@ -273,6 +279,12 @@ namespace ForsakenLords.Core
             UpgradeKind.ArcaneMastery => ArcaneUpgradeLevel,
             UpgradeKind.SacredVigor => SanctuaryUpgradeLevel,
             UpgradeKind.FortifiedMasonry => MasonryUpgradeLevel,
+            UpgradeKind.TimberAxes => TimberAxesLevel,
+            UpgradeKind.WarBarding => WarBardingLevel,
+            UpgradeKind.DragonfireScale => DragonScaleLevel,
+            UpgradeKind.SiegeEngineering => SiegeEngineeringLevel,
+            UpgradeKind.BattleTactics => BattleTacticsLevel,
+            UpgradeKind.KeepTierUpgrade => Math.Max(0, KeepTier - 1),
             _ => 0
         };
 

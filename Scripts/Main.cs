@@ -588,6 +588,12 @@ namespace ForsakenLords
             _hud.OnToggleZones += () => _renderer.ShowAllZones = !_renderer.ShowAllZones;
             _hud.OnSelectPlaceBuilding += bt =>
             {
+                if (bt.HasValue && _world != null && !_world.HasBuildingRequirement(FactionId.Player, bt.Value, out string reqMsg))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Locked: {reqMsg}", new Color(1f, 0.62f, 0.34f));
+                    return;
+                }
                 CancelPendingModes(); _placingBuilding = bt; _renderer.PlacingBuildingType = bt; _hud.SetActivePlacingBuilding(bt);
                 _audio.PlayUiClick();
                 if (bt.HasValue) { var s = GameCatalog.GetBuilding(bt.Value); _hud.SetModeBanner($"Tap map to place {s.Name} ({s.CostTimber} T • {s.CostOre} O)"); }

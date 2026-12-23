@@ -550,15 +550,29 @@ namespace ForsakenLords.UI
                 }
             }
 
-            // Live affordability tinting on Build Sprite Cards
+            // Live affordability & tech-tree dependency lock tinting on Build Sprite Cards
             for (int i = 0; i < _buildCards.Count; i++)
             {
                 var card = _buildCards[i];
                 var spec = GameCatalog.GetBuilding(card.Type);
+                bool hasReq = _world.HasBuildingRequirement(FactionId.Player, card.Type, out string reqMsg);
                 bool canAfford = p.Timber >= spec.CostTimber && p.Ore >= spec.CostOre;
                 bool isActive = _activePlacingType.HasValue && _activePlacingType.Value == card.Type;
-                card.CostLabel.AddThemeColorOverride("font_color", canAfford ? new Color(0.95f, 0.88f, 0.52f) : new Color(1f, 0.42f, 0.38f));
-                if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
+                if (!hasReq)
+                {
+                    string shortReq = GameCatalog.GetBuildingRequirementText(card.Type);
+                    card.CostLabel.Text = shortReq.Length > 14 ? shortReq.Replace("Stronghold", "Tier2") : shortReq;
+                    card.CostLabel.AddThemeColorOverride("font_color", new Color(0.86f, 0.62f, 0.48f));
+                    card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} T • {spec.CostOre} O";
+                    if (!isActive) card.Button.Modulate = new Color(0.52f, 0.50f, 0.56f);
+                }
+                else
+                {
+                    card.CostLabel.Text = $"{spec.CostTimber}T • {spec.CostOre} O";
+                    card.CostLabel.AddThemeColorOverride("font_color", canAfford ? new Color(0.95f, 0.88f, 0.52f) : new Color(1f, 0.42f, 0.38f));
+                    card.Button.TooltipText = $"{spec.Name}\nCost: {spec.CostTimber} T • {spec.CostOre} O";
+                    if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
+                }
             }
 
             // Supply / Farm summary bar inside TRAIN tab + live unit counts
@@ -936,13 +950,15 @@ namespace ForsakenLords.UI
                 if (b != null && b.IsAlive)
                 {
                     var pf = _world.Player;
-                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{(int)(b.CurrentTrainTimer * 4)}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{(int)(b.UpgradeTimer * 4)}_{b.ActiveTraineeIds.Count}_{(int)b.Hp}_{pf.PopCap}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.FallenHeroes.Count}";
+                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{(int)(b.CurrentTrainTimer * 4)}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{(int)(b.UpgradeTimer * 4)}_{b.ActiveTraineeIds.Count}_{(int)b.Hp}_{pf.PopCap}_{pf.KeepTier}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
                     _contextPanel.Visible = true;
                     _contextPortrait.Texture = SpriteVault.ForBuilding(b.Type);
-                    _contextTitle.Text = b.Spec.Name.ToUpperInvariant();
+                    _contextTitle.Text = b.Type == BuildingType.Keep
+                        ? GameCatalog.GetKeepTierName(_world.GetFaction(b.Faction).KeepTier).ToUpperInvariant()
+                        : b.Spec.Name.ToUpperInvariant();
                     _contextSub.Text = b.IsConstructed ? "" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
                     RebuildBuildingStatChips(b);
                     _heroXpBar.Visible = false;
@@ -956,6 +972,7 @@ namespace ForsakenLords.UI
                         {
                             AddCmdTile($"Peasant\n{GameCatalog.Peasant.TrainCostOre} O", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Peasant));
                             AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.50f, 0.62f, 0.74f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-training Peasants");
+                            AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
                         }
                         else if (b.Spec.EvolvesTo.HasValue)
                         {
@@ -1609,15 +1626,21 @@ namespace ForsakenLords.UI
 
             _tabElite = eliteVBox; dBox.AddChild(_tabElite);
 
-            // Organized 3×2 Technology Tree (Weapons, Armor, Masonry / Arcane, Vigor, Heroes)
-            var techGrid = new GridContainer { Columns = 3 };
-            techGrid.AddThemeConstantOverride("h_separation", 6);
-            techGrid.AddThemeConstantOverride("v_separation", 6);
+            // Organized 4×3 Technology Tree (Keep Tier + 10 Classic RTS Upgrades + Hero Revive)
+            var techGrid = new GridContainer { Columns = 4 };
+            techGrid.AddThemeConstantOverride("h_separation", 4);
+            techGrid.AddThemeConstantOverride("v_separation", 4);
+            techGrid.AddChild(MakeTechCard(UpgradeKind.KeepTierUpgrade, new Color(0.96f, 0.78f, 0.30f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.Weapons, new Color(0.86f, 0.50f, 0.42f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.Armor, new Color(0.48f, 0.68f, 0.90f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.FortifiedMasonry, new Color(0.78f, 0.64f, 0.42f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.ArcaneMastery, new Color(0.68f, 0.46f, 0.92f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.SacredVigor, new Color(0.94f, 0.76f, 0.34f)));
+            techGrid.AddChild(MakeTechCard(UpgradeKind.TimberAxes, new Color(0.50f, 0.80f, 0.46f)));
+            techGrid.AddChild(MakeTechCard(UpgradeKind.BattleTactics, new Color(0.86f, 0.60f, 0.34f)));
+            techGrid.AddChild(MakeTechCard(UpgradeKind.WarBarding, new Color(0.46f, 0.74f, 0.92f)));
+            techGrid.AddChild(MakeTechCard(UpgradeKind.SiegeEngineering, new Color(0.78f, 0.54f, 0.32f)));
+            techGrid.AddChild(MakeTechCard(UpgradeKind.DragonfireScale, new Color(0.94f, 0.42f, 0.24f)));
             techGrid.AddChild(MakeHeroReviveCard());
             _tabTech = techGrid; dBox.AddChild(_tabTech);
 
@@ -1750,27 +1773,27 @@ namespace ForsakenLords.UI
         {
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(146, 74),
+                CustomMinimumSize = new Vector2(114, 52),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 FocusMode = Control.FocusModeEnum.None,
                 ClipContents = true,
                 TooltipText = GameCatalog.GetUpgradeTooltip(kind, 0)
             };
-            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(tint, false, false, 6, 4));
-            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(tint, true, false, 6, 4));
-            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(tint, false, true, 6, 4));
+            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(tint, false, false, 4, 3));
+            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(tint, true, false, 4, 3));
+            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(tint, false, true, 4, 3));
 
             var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
             vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            vb.OffsetLeft = 4; vb.OffsetRight = -4; vb.OffsetTop = 4; vb.OffsetBottom = -4;
-            vb.AddThemeConstantOverride("separation", 2);
+            vb.OffsetLeft = 3; vb.OffsetRight = -3; vb.OffsetTop = 2; vb.OffsetBottom = -2;
+            vb.AddThemeConstantOverride("separation", 1);
 
             var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-            row.AddThemeConstantOverride("separation", 6);
+            row.AddThemeConstantOverride("separation", 4);
             row.AddChild(new TextureRect
             {
                 Texture = SpriteVault.ForUpgrade(kind),
-                CustomMinimumSize = new Vector2(28, 28),
+                CustomMinimumSize = new Vector2(22, 22),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 MouseFilter = Control.MouseFilterEnum.Ignore
@@ -1778,16 +1801,16 @@ namespace ForsakenLords.UI
             var txtCol = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             txtCol.AddThemeConstantOverride("separation", 0);
             var title = new Label { Text = $"{GameCatalog.GetUpgradeShortName(kind)} 0/{GameCatalog.GetMaxUpgradeLevel(kind)}", MouseFilter = Control.MouseFilterEnum.Ignore };
-            title.AddThemeFontOverride("font", _fontBold); title.AddThemeFontSizeOverride("font_size", 12);
+            title.AddThemeFontOverride("font", _fontBold); title.AddThemeFontSizeOverride("font_size", 10);
             title.AddThemeColorOverride("font_color", new Color(0.98f, 0.96f, 0.90f));
             var sub = new Label { Text = "", MouseFilter = Control.MouseFilterEnum.Ignore };
-            sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 10);
+            sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 9);
             sub.AddThemeColorOverride("font_color", new Color(0.95f, 0.88f, 0.52f));
             txtCol.AddChild(title); txtCol.AddChild(sub);
             row.AddChild(txtCol);
             vb.AddChild(row);
 
-            var bar = new ProgressBar { Visible = false, ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(0, 6), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            var bar = new ProgressBar { Visible = false, ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(0, 5), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
             bar.AddThemeStyleboxOverride("background", MakePanelStyle(new Color(0.08f, 0.08f, 0.12f), new Color(0.68f, 0.52f, 0.24f), 1, 0, 0));
             bar.AddThemeStyleboxOverride("fill", MakePanelStyle(tint.Lightened(0.28f), Colors.Transparent, 0, 0, 0));
             vb.AddChild(bar);
@@ -1803,7 +1826,7 @@ namespace ForsakenLords.UI
         {
             _reviveCardBtn = new Button
             {
-                CustomMinimumSize = new Vector2(146, 74),
+                CustomMinimumSize = new Vector2(114, 52),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 FocusMode = Control.FocusModeEnum.None,
                 ClipContents = true

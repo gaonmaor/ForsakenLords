@@ -2983,11 +2983,34 @@ namespace ForsakenLords.Rendering
                 {
                     case BuildingType.Keep:
                         {
+                            int kTier = _world?.GetFaction(b.Faction).KeepTier ?? 1;
                             float fl = MathF.Sin(_animTime * (5.8f + _currentWindGust * 4.5f) + b.Id) * (3.2f + _currentWindGust * 3.0f);
                             Vector2 flag = c + new Vector2(0, -76);
                             Color fc = b.Faction == FactionId.Player ? new Color(0.24f, 0.62f, 1f) : new Color(0.92f, 0.26f, 0.24f);
                             ci.DrawLine(flag + new Vector2(0, 16), flag, new Color(0.95f, 0.82f, 0.34f), 2f);
                             ci.DrawColoredPolygon(new[] { flag, flag + new Vector2(18 + _currentWindGust * 4f, 4 + fl), flag + new Vector2(0, 11) }, fc);
+                            if (kTier >= 2)
+                            {
+                                // Stronghold / Citadel golden royal flank banners & parapet braziers
+                                float fl2 = MathF.Sin(_animTime * 6.4f + b.Id + 1.1f) * 2.8f;
+                                Vector2 bfL = c + new Vector2(-46f, -54f);
+                                Vector2 bfR = c + new Vector2(46f, -54f);
+                                ci.DrawLine(bfL + new Vector2(0, 18), bfL, new Color(1f, 0.86f, 0.34f), 2.2f);
+                                ci.DrawColoredPolygon(new[] { bfL, bfL + new Vector2(14, 3 + fl2), bfL + new Vector2(0, 11) }, new Color(1f, 0.84f, 0.28f));
+                                ci.DrawLine(bfR + new Vector2(0, 18), bfR, new Color(1f, 0.86f, 0.34f), 2.2f);
+                                ci.DrawColoredPolygon(new[] { bfR, bfR + new Vector2(14, 3 - fl2), bfR + new Vector2(0, 11) }, new Color(1f, 0.84f, 0.28f));
+                                float pulse = 0.78f + 0.22f * MathF.Sin(_animTime * 8.5f + b.Id);
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(-34f, -34f), 20f * pulse, new Color(1f, 0.68f, 0.18f, 0.52f * pulse));
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(34f, -34f), 20f * pulse, new Color(1f, 0.68f, 0.18f, 0.52f * pulse));
+                            }
+                            if (kTier >= 3)
+                            {
+                                // Grand Citadel royal crown sigil & golden aura ring
+                                ci.DrawArc(c + new Vector2(0, 4f), 74f, 0, Mathf.Tau, 40, new Color(1f, 0.88f, 0.36f, 0.42f + 0.12f * MathF.Sin(_animTime * 3.2f)), 2.5f);
+                                Vector2 cp = flag + new Vector2(0, -10f);
+                                ci.DrawColoredPolygon(new[] { cp + new Vector2(-9, 5), cp + new Vector2(-7, -4), cp + new Vector2(-3, 1), cp + new Vector2(0, -6), cp + new Vector2(3, 1), cp + new Vector2(7, -4), cp + new Vector2(9, 5) },
+                                    new Color(1f, 0.90f, 0.30f));
+                            }
                             if (b.TrainQueue.Count > 0)
                                 ci.DrawArc(c, 58f, _animTime * 1.8f, _animTime * 1.8f + Mathf.Tau * 0.65f, 24, new Color(1f, 0.86f, 0.30f, 0.65f), 3f);
                             break;
@@ -3089,19 +3112,38 @@ namespace ForsakenLords.Rendering
                     UpgradeKind.ArcaneMastery => new Color(0.76f, 0.46f, 1f),
                     UpgradeKind.SacredVigor => new Color(1f, 0.84f, 0.30f),
                     UpgradeKind.FortifiedMasonry => new Color(0.92f, 0.70f, 0.38f),
+                    UpgradeKind.TimberAxes => new Color(0.46f, 0.88f, 0.46f),
+                    UpgradeKind.WarBarding => new Color(0.42f, 0.78f, 0.98f),
+                    UpgradeKind.DragonfireScale => new Color(1f, 0.42f, 0.14f),
+                    UpgradeKind.SiegeEngineering => new Color(0.95f, 0.66f, 0.28f),
+                    UpgradeKind.BattleTactics => new Color(1f, 0.74f, 0.26f),
+                    UpgradeKind.KeepTierUpgrade => new Color(1f, 0.90f, 0.36f),
                     _ => new Color(1f, 0.80f, 0.30f)
                 };
                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -10), 48f + MathF.Sin(_animTime * 8f) * 6f, new Color(glowCol.R, glowCol.G, glowCol.B, 0.32f));
             }
 
-            // HP / Build bar while constructing or damaged (text pills rendered above units in DrawBuildingProgressPills!)
-            if (!b.IsConstructed || b.HpRatio < 0.99f || b.Id == SelectedBuildingId)
+            // Always-visible compact Building HP & Construction status bar with crisp frame
+            if (!IsTitleDiorama)
             {
+                bool isSel = b.Id == SelectedBuildingId;
+                bool isDamaged = b.IsConstructed && b.HpRatio < 0.99f;
                 float ratio = b.IsConstructed ? b.HpRatio : b.BuildRatio;
-                Color fill = b.IsConstructed ? (b.HpRatio > 0.5f ? new Color(0.32f, 0.86f, 0.36f) : new Color(0.96f, 0.38f, 0.24f)) : new Color(0.95f, 0.74f, 0.26f);
-                Rect2 bar = new(tl.X, rect.End.Y + 4, rect.Size.X, 6);
-                ci.DrawRect(bar, new Color(0.08f, 0.08f, 0.10f, 0.88f));
-                ci.DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * ratio, 6)), fill);
+                Color fill = !b.IsConstructed
+                    ? new Color(0.95f, 0.74f, 0.26f)
+                    : (b.HpRatio > 0.55f ? new Color(0.32f, 0.88f, 0.38f) : (b.HpRatio > 0.28f ? new Color(0.96f, 0.74f, 0.22f) : new Color(0.96f, 0.28f, 0.24f)));
+                float barW = rect.Size.X;
+                float barH = isSel || isDamaged ? 7f : 5f;
+                Rect2 bar = new(tl.X, rect.End.Y + 4, barW, barH);
+                ci.DrawRect(bar, new Color(0.05f, 0.06f, 0.10f, 0.90f));
+                ci.DrawRect(new Rect2(bar.Position.X + 1f, bar.Position.Y + 1f, MathF.Max(0f, (barW - 2f) * ratio), barH - 2f), fill);
+                ci.DrawRect(bar, b.Faction == FactionId.Enemy ? new Color(0.92f, 0.32f, 0.28f, 0.85f) : (isSel ? new Color(1f, 0.88f, 0.36f, 0.95f) : new Color(0.55f, 0.52f, 0.44f, 0.65f)), false, 1f);
+                if ((isSel || isDamaged) && _fontBold != null)
+                {
+                    string hpTxt = b.IsConstructed ? $"{(int)b.Hp}/{(int)b.MaxHp}" : $"BUILD {(int)(b.BuildRatio * 100)}%";
+                    ci.DrawString(_fontBold, new Vector2(bar.Position.X + 2f, bar.End.Y + 11f), hpTxt, HorizontalAlignment.Left, -1, 10,
+                        new Color(0.98f, 0.96f, 0.88f, 0.95f));
+                }
             }
 
             // Animated rally point banner (Keep, Barracks, Archery, Sanctum, Altar)
@@ -3182,6 +3224,12 @@ namespace ForsakenLords.Rendering
                         UpgradeKind.ArcaneMastery => new Color(0.76f, 0.46f, 1f),
                         UpgradeKind.SacredVigor => new Color(1f, 0.86f, 0.30f),
                         UpgradeKind.FortifiedMasonry => new Color(0.92f, 0.70f, 0.38f),
+                        UpgradeKind.TimberAxes => new Color(0.46f, 0.88f, 0.46f),
+                        UpgradeKind.WarBarding => new Color(0.42f, 0.78f, 0.98f),
+                        UpgradeKind.DragonfireScale => new Color(1f, 0.42f, 0.14f),
+                        UpgradeKind.SiegeEngineering => new Color(0.95f, 0.66f, 0.28f),
+                        UpgradeKind.BattleTactics => new Color(1f, 0.74f, 0.26f),
+                        UpgradeKind.KeepTierUpgrade => new Color(1f, 0.90f, 0.36f),
                         _ => new Color(1f, 0.80f, 0.30f)
                     };
                     string prefix = (b.ActiveUpgrade == UpgradeKind.Weapons || b.ActiveUpgrade == UpgradeKind.Armor) ? "FORGING" : "TECH";

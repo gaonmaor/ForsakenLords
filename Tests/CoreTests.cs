@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.12.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.13.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -55,6 +55,11 @@ namespace ForsakenLords.Tests
             Run("Champion Archon Slam AoE slow & Astral Storm shield/bolts", TestChampionSlamAndAstralStorm);
             Run("Commander Warhorn buff/shield & War Banner Oathguards", TestCommanderWarhornAndBanner);
             Run("Enemy AI builds Stables and deploys mounted cavalry & Stormrider", TestEnemyStablesMountedCavalryAndStormrider);
+            Run("Building dependency tree enforces Keep & prerequisite buildings", TestBuildingDependencyTreeEnforced);
+            Run("Keep Tier progression (Stronghold -> Grand Citadel) boosts HP & Pop", TestKeepTierProgressionStrongholdAndCitadel);
+            Run("Keen Axes speeds Peasant gather & Iron Barding buffs Cavalry", TestTimberAxesAndWarBardingUpgrades);
+            Run("Torsion Guild buffs Ballista siege & Volcanic Scales buffs Dragons", TestSiegeEngineeringAndDragonScalesUpgrades);
+            Run("War Drums reduces special skill cooldowns & expands aura", TestBattleTacticsReducesSpecialCooldownsAndBoostsAura);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -887,6 +892,118 @@ namespace ForsakenLords.Tests
             bool hasStormrider = world.Units.Any(u => u.Faction == FactionId.Enemy && u.IsLieutenant && u.LtArchetype == LieutenantArchetype.StormriderCaptain);
             Assert(hasMountedEnemy, "Enemy AI with upgraded Stables must field mounted cavalry.");
             Assert(hasStormrider, "Enemy AI with Stables should deploy a Stormrider Captain by Wave 2+.");
+        }
+
+        private static void TestBuildingDependencyTreeEnforced()
+        {
+            var world = new SimulationWorld(1501);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 1000;
+            world.Player.Ore = 1000;
+
+            Assert(!world.HasBuildingRequirement(FactionId.Player, BuildingType.Blacksmith, out string r1) && r1.Contains("Barracks"), "Blacksmith must require Barracks.");
+            Assert(!world.HasBuildingRequirement(FactionId.Player, BuildingType.Stables, out _), "Stables must require Barracks.");
+            Assert(!world.HasBuildingRequirement(FactionId.Player, BuildingType.ArcaneSanctum, out string r2) && r2.Contains("Lumber Mill"), "Arcane Sanctum must require Lumber Mill.");
+            Assert(!world.HasBuildingRequirement(FactionId.Player, BuildingType.AltarOfLords, out string r3) && r3.Contains("Stronghold"), "Altar must require Stronghold.");
+            Assert(!world.HasBuildingRequirement(FactionId.Player, BuildingType.DragonRoost, out _), "Wyrmspire must require Stronghold + Altar.");
+
+            // Try PlaceBuilding blocked before prerequisites
+            Assert(!world.PlaceBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(keep.TileOrigin.X - 3, keep.TileOrigin.Y + 1), out _), "PlaceBuilding must block Blacksmith without Barracks.");
+
+            world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            world.SpawnBuilding(FactionId.Player, BuildingType.LumberMill, new Int2(keep.TileOrigin.X - 3, keep.TileOrigin.Y - 2), true);
+            Assert(world.HasBuildingRequirement(FactionId.Player, BuildingType.Blacksmith, out _), "Barracks must unlock Blacksmith.");
+            Assert(world.HasBuildingRequirement(FactionId.Player, BuildingType.Stables, out _), "Barracks must unlock Stables.");
+            Assert(world.HasBuildingRequirement(FactionId.Player, BuildingType.ArcaneSanctum, out _), "Lumber Mill must unlock Arcane Sanctum.");
+            Assert(!world.HasBuildingRequirement(FactionId.Player, BuildingType.AltarOfLords, out _), "Altar still locked at Keep Tier 1.");
+
+            world.Player.KeepTier = 2;
+            Assert(world.HasBuildingRequirement(FactionId.Player, BuildingType.AltarOfLords, out _), "Stronghold + Barracks must unlock Altar.");
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 2), true);
+            Assert(world.HasBuildingRequirement(FactionId.Player, BuildingType.DragonRoost, out _), "Stronghold + Altar must unlock Wyrmspire.");
+        }
+
+        private static void TestKeepTierProgressionStrongholdAndCitadel()
+        {
+            var world = new SimulationWorld(1502);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 1000;
+            world.Player.Ore = 1000;
+            float hp0 = keep.MaxHp;
+            int pop0 = world.Player.PopCap;
+
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.KeepTierUpgrade), "Keep Tier 2 upgrade should start.");
+            StepSeconds(world, 10.5f);
+            Assert(world.Player.KeepTier == 2, "Keep must reach Tier 2 (Stronghold).");
+            Assert(keep.MaxHp >= hp0 + 259f, "Stronghold must add +260 Keep HP.");
+            Assert(world.Player.PopCap == pop0 + 3, "Stronghold must add +3 Pop Cap.");
+
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.KeepTierUpgrade), "Keep Tier 3 upgrade should start.");
+            StepSeconds(world, 14.0f);
+            Assert(world.Player.KeepTier == 3, "Keep must reach Tier 3 (Grand Citadel).");
+            Assert(keep.MaxHp >= hp0 + 519f, "Grand Citadel must add +520 total Keep HP.");
+            Assert(world.Player.PopCap == pop0 + 6, "Grand Citadel must add +6 total Pop Cap.");
+        }
+
+        private static void TestTimberAxesAndWarBardingUpgrades()
+        {
+            var world = new SimulationWorld(1503);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 1000;
+            world.Player.Ore = 1000;
+            world.SpawnBuilding(FactionId.Player, BuildingType.LumberMill, new Int2(keep.TileOrigin.X - 3, keep.TileOrigin.Y - 2), true);
+            world.SpawnBuilding(FactionId.Player, BuildingType.Stables, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            var cav = world.SpawnUnit(FactionId.Player, UnitType.KnightRider, keep.Center + new Vec2(80f, 0f));
+            float armor0 = cav.Armor;
+
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.TimberAxes), "Keen Axes should start at Lumber Mill.");
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.WarBarding), "Iron Barding should start at Stables.");
+            StepSeconds(world, 9.0f);
+            Assert(world.Player.TimberAxesLevel == 1, "TimberAxesLevel must be 1.");
+            Assert(world.Player.WarBardingLevel == 1 && cav.Armor >= armor0 + 3f, "WarBarding must grant +3 armor to mounted cavalry.");
+            var cav2 = world.SpawnUnit(FactionId.Player, UnitType.HorseArcher, keep.Center + new Vec2(95f, 0f));
+            Assert(cav2.Armor >= GameCatalog.HorseArcher.Armor + 3f, "Newly spawned cavalry must inherit WarBarding armor.");
+        }
+
+        private static void TestSiegeEngineeringAndDragonScalesUpgrades()
+        {
+            var world = new SimulationWorld(1504);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 1000;
+            world.Player.Ore = 1000;
+            world.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(keep.TileOrigin.X - 3, keep.TileOrigin.Y - 2), true);
+            world.SpawnBuilding(FactionId.Player, BuildingType.DragonRoost, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            var dragon = world.SpawnUnit(FactionId.Player, UnitType.Dragon, keep.Center + new Vec2(90f, 0f));
+            float drHp0 = dragon.MaxHp;
+
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.SiegeEngineering), "Torsion Guild should start at Blacksmith.");
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.DragonfireScale), "Volcanic Scales should start at Wyrmspire.");
+            StepSeconds(world, 10.5f);
+            Assert(world.Player.SiegeEngineeringLevel == 1, "SiegeEngineeringLevel must be 1.");
+            Assert(world.Player.DragonScaleLevel == 1 && dragon.MaxHp >= drHp0 + 59f, "DragonfireScale must add +60 MaxHp to Dragons.");
+        }
+
+        private static void TestBattleTacticsReducesSpecialCooldownsAndBoostsAura()
+        {
+            var world = new SimulationWorld(1505);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 1000;
+            world.Player.Ore = 1000;
+            world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            var mage = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, keep.Center + new Vec2(120f, 0f));
+            var foe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, keep.Center + new Vec2(210f, 0f));
+            Assert(world.CastUnitSpecial1(mage.Id), "Sunfire casts cleanly before upgrade.");
+            float baseCd = mage.SpecialSkill1Cooldown;
+            _ = foe;
+
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.BattleTactics), "War Drums should start at Barracks.");
+            StepSeconds(world, 8.5f);
+            Assert(world.Player.BattleTacticsLevel == 1, "BattleTacticsLevel must be 1.");
+            mage.SpecialSkill1Cooldown = 0f;
+            var foe2 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, mage.Position + new Vec2(100f, 0f));
+            Assert(world.CastUnitSpecial1(mage.Id), "Sunfire casts after War Drums.");
+            Assert(mage.SpecialSkill1Cooldown < baseCd * 0.90f, "War Drums must reduce special skill cooldown by ~18%.");
+            _ = foe2;
         }
 
         private static void TestSkirmishSoak()

@@ -391,6 +391,12 @@ namespace ForsakenLords.Rendering
                 UpgradeKind.ArcaneMastery => IconUpgArcane ?? IconRelicFrost,
                 UpgradeKind.SacredVigor => IconUpgSanctuary ?? IconRelicChalice,
                 UpgradeKind.FortifiedMasonry => IconUpgMasonry ?? IconDutyBuild,
+                UpgradeKind.TimberAxes => IconTimber ?? IconDutyBuild,
+                UpgradeKind.WarBarding => IconCmdMove ?? IconUpgArmor,
+                UpgradeKind.DragonfireScale => IconStatMagic ?? IconRelicFang,
+                UpgradeKind.SiegeEngineering => IconStatRanged ?? IconUpgWeapon,
+                UpgradeKind.BattleTactics => IconCmdCrown ?? IconRelicCrown,
+                UpgradeKind.KeepTierUpgrade => IconRelicCrown ?? BldKeep,
                 _ => IconUpgWeapon
             };
         }

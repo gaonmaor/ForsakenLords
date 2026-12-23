@@ -567,7 +567,7 @@ namespace ForsakenLords.Judge
             {
                 for (int ox = -r; ox <= r; ox++)
                     for (int oy = -r; oy <= r; oy++)
-                        if (world.PlaceBuilding(FactionId.Player, bt, new Int2(origin.X + dx + ox, origin.Y + dy + oy), out _))
+                        if (world.PlaceBuilding(FactionId.Player, bt, new Int2(origin.X + dx + ox, origin.Y + dy + oy), out _, ignoreDependencies: true))
                         { _buildingsPlaced++; return; }
             }
         }

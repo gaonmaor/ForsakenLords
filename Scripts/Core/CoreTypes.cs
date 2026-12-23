@@ -92,7 +92,13 @@ namespace ForsakenLords.Core
         Armor = 2,
         ArcaneMastery = 3,
         SacredVigor = 4,
-        FortifiedMasonry = 5
+        FortifiedMasonry = 5,
+        TimberAxes = 6,
+        WarBarding = 7,
+        DragonfireScale = 8,
+        SiegeEngineering = 9,
+        BattleTactics = 10,
+        KeepTierUpgrade = 11
     }
 
     [Flags]
@@ -852,15 +858,49 @@ namespace ForsakenLords.Core
         public static int GetMaxUpgradeLevel(UpgradeKind kind) => kind switch
         {
             UpgradeKind.Weapons or UpgradeKind.Armor => MaxUpgradeLevel,
-            UpgradeKind.ArcaneMastery or UpgradeKind.SacredVigor or UpgradeKind.FortifiedMasonry => MaxBuildingMagicLevel,
+            UpgradeKind.ArcaneMastery or UpgradeKind.SacredVigor or UpgradeKind.FortifiedMasonry
+                or UpgradeKind.TimberAxes or UpgradeKind.WarBarding or UpgradeKind.DragonfireScale
+                or UpgradeKind.SiegeEngineering or UpgradeKind.BattleTactics or UpgradeKind.KeepTierUpgrade => MaxBuildingMagicLevel,
             _ => 0
         };
+
+        public static string GetKeepTierName(int tier) => tier switch
+        {
+            2 => "Stronghold",
+            3 => "Grand Citadel",
+            _ => "Keep"
+        };
+
+        public static (int minKeepTier, BuildingType? reqBuilding) GetBuildingRequirement(BuildingType bt) => bt switch
+        {
+            BuildingType.ArcaneSanctum => (1, BuildingType.LumberMill),
+            BuildingType.Blacksmith => (1, BuildingType.Barracks),
+            BuildingType.Stables => (1, BuildingType.Barracks),
+            BuildingType.AltarOfLords => (2, BuildingType.Barracks),
+            BuildingType.DragonRoost => (2, BuildingType.AltarOfLords),
+            _ => (1, null)
+        };
+
+        public static string GetBuildingRequirementText(BuildingType bt)
+        {
+            var (minKeep, reqB) = GetBuildingRequirement(bt);
+            if (minKeep <= 1 && !reqB.HasValue) return "";
+            if (minKeep >= 2 && reqB.HasValue)
+                return $"Need {GetKeepTierName(minKeep)} + {GetBuilding(reqB.Value).ShortName}";
+            if (minKeep >= 2)
+                return $"Need {GetKeepTierName(minKeep)}";
+            return $"Need {GetBuilding(reqB!.Value).ShortName}";
+        }
 
         public static BuildingType GetUpgradeRequiredBuilding(UpgradeKind kind) => kind switch
         {
             UpgradeKind.ArcaneMastery => BuildingType.ArcaneSanctum,
             UpgradeKind.SacredVigor => BuildingType.AltarOfLords,
-            UpgradeKind.FortifiedMasonry => BuildingType.LumberMill,
+            UpgradeKind.FortifiedMasonry or UpgradeKind.TimberAxes => BuildingType.LumberMill,
+            UpgradeKind.WarBarding => BuildingType.Stables,
+            UpgradeKind.DragonfireScale => BuildingType.DragonRoost,
+            UpgradeKind.BattleTactics => BuildingType.Barracks,
+            UpgradeKind.KeepTierUpgrade => BuildingType.Keep,
             _ => BuildingType.Blacksmith
         };
 
@@ -871,6 +911,12 @@ namespace ForsakenLords.Core
             UpgradeKind.ArcaneMastery => "Arcane",
             UpgradeKind.SacredVigor => "Vigor",
             UpgradeKind.FortifiedMasonry => "Masonry",
+            UpgradeKind.TimberAxes => "Keen Axes",
+            UpgradeKind.WarBarding => "Barding",
+            UpgradeKind.DragonfireScale => "Scales",
+            UpgradeKind.SiegeEngineering => "Torsion",
+            UpgradeKind.BattleTactics => "War Drums",
+            UpgradeKind.KeepTierUpgrade => "Keep Tier",
             _ => "Upgrade"
         };
 
@@ -881,6 +927,12 @@ namespace ForsakenLords.Core
             UpgradeKind.ArcaneMastery => currentLevel switch { 0 => (55, 80), 1 => (90, 130), _ => (9999, 9999) },
             UpgradeKind.SacredVigor => currentLevel switch { 0 => (60, 90), 1 => (100, 140), _ => (9999, 9999) },
             UpgradeKind.FortifiedMasonry => currentLevel switch { 0 => (75, 65), 1 => (120, 105), _ => (9999, 9999) },
+            UpgradeKind.TimberAxes => currentLevel switch { 0 => (45, 50), 1 => (75, 90), _ => (9999, 9999) },
+            UpgradeKind.WarBarding => currentLevel switch { 0 => (65, 85), 1 => (105, 135), _ => (9999, 9999) },
+            UpgradeKind.DragonfireScale => currentLevel switch { 0 => (95, 120), 1 => (145, 180), _ => (9999, 9999) },
+            UpgradeKind.SiegeEngineering => currentLevel switch { 0 => (70, 90), 1 => (110, 140), _ => (9999, 9999) },
+            UpgradeKind.BattleTactics => currentLevel switch { 0 => (60, 75), 1 => (95, 125), _ => (9999, 9999) },
+            UpgradeKind.KeepTierUpgrade => currentLevel switch { 0 => (120, 140), 1 => (210, 240), _ => (9999, 9999) },
             _ => currentLevel switch { 0 => (40, 70), 1 => (70, 110), 2 => (100, 160), _ => (9999, 9999) }
         };
 
@@ -891,6 +943,12 @@ namespace ForsakenLords.Core
             UpgradeKind.ArcaneMastery => currentLevel == 0 ? 8.0f : 11.0f,
             UpgradeKind.SacredVigor => currentLevel == 0 ? 8.5f : 11.5f,
             UpgradeKind.FortifiedMasonry => currentLevel == 0 ? 8.0f : 11.0f,
+            UpgradeKind.TimberAxes => currentLevel == 0 ? 6.5f : 9.0f,
+            UpgradeKind.WarBarding => currentLevel == 0 ? 8.0f : 11.0f,
+            UpgradeKind.DragonfireScale => currentLevel == 0 ? 9.5f : 12.5f,
+            UpgradeKind.SiegeEngineering => currentLevel == 0 ? 8.5f : 11.5f,
+            UpgradeKind.BattleTactics => currentLevel == 0 ? 7.5f : 10.5f,
+            UpgradeKind.KeepTierUpgrade => currentLevel == 0 ? 9.5f : 13.0f,
             _ => currentLevel switch { 0 => 7.0f, 1 => 9.5f, 2 => 12.0f, _ => 12.0f }
         };
 
@@ -907,6 +965,12 @@ namespace ForsakenLords.Core
                 UpgradeKind.ArcaneMastery => "+25% magic healing & spell damage, +0.8s Frost slow per level.",
                 UpgradeKind.SacredVigor => "-15% Hero skill/ult cooldown, +2 HP/s regen (Heroes/Templars/Champions), +15% Hero XP per level.",
                 UpgradeKind.FortifiedMasonry => "+25% building Max HP, +20% Tower damage & +15% range per level. Lv.2 adds +2 Pop Cap per Hovel!",
+                UpgradeKind.TimberAxes => "+35% Peasant gather speed & +4 Timber/Ore carry capacity per level.",
+                UpgradeKind.WarBarding => "+15% Cavalry move speed & +3 Armor for mounted units per level.",
+                UpgradeKind.DragonfireScale => "+25% Dragon splash radius & +60 Max HP for flying Dragons per level.",
+                UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
+                UpgradeKind.BattleTactics => "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
+                UpgradeKind.KeepTierUpgrade => "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",
                 _ => ""
             };
             return $"{GetUpgradeShortName(kind)} ({currentLevel}/{max}) — {bName}\n{cost}\n{effect}";
