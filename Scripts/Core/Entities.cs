@@ -176,7 +176,7 @@ namespace ForsakenLords.Core
         public float BuildRatio => IsConstructed ? 1f : Math.Clamp(BuildProgress / Math.Max(0.1f, Spec.BuildTime), 0f, 1f);
         public float KeepTrainRatio => (TrainQueue.Count > 0 && CurrentTrainTotal > 0.01f) ? Math.Clamp(1f - CurrentTrainTimer / CurrentTrainTotal, 0f, 1f) : 0f;
         public float UpgradeRatio => (ActiveUpgrade != UpgradeKind.None && UpgradeTotalTime > 0.01f) ? Math.Clamp(1f - UpgradeTimer / UpgradeTotalTime, 0f, 1f) : 0f;
-        public bool SupportsRallyPoint => Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Blacksmith or BuildingType.AltarOfLords or BuildingType.Stables or BuildingType.DragonRoost;
+        public bool SupportsRallyPoint => Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Blacksmith or BuildingType.AltarOfLords or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.SiegeWorkshop;
         public BuildingSpec Spec => GameCatalog.GetBuilding(Type);
     }
 

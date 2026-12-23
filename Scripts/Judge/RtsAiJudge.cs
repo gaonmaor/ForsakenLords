@@ -529,11 +529,17 @@ namespace ForsakenLords.Judge
                     world.Player.Ore = Math.Max(world.Player.Ore, 900);
                     TryPlaceCompleted(world, BuildingType.Stables, keep.TileOrigin, -5, 4);
                     TryPlaceCompleted(world, BuildingType.DragonRoost, keep.TileOrigin, 5, -5);
+                    TryPlaceCompleted(world, BuildingType.SiegeWorkshop, keep.TileOrigin, -5, -4);
                     Vec2 stage = keep.Center + new Vec2(280f, -210f);
                     var sunlance = world.SpawnUnit(FactionId.Player, UnitType.KnightRider, stage + new Vec2(-84f, 4f));
                     var windstrider = world.SpawnUnit(FactionId.Player, UnitType.HorseArcher, stage + new Vec2(-34f, 22f));
                     var dawnstrider = world.SpawnUnit(FactionId.Player, UnitType.PaladinRider, stage + new Vec2(14f, 6f));
                     var ballista = world.SpawnUnit(FactionId.Player, UnitType.Ballista, stage + new Vec2(-132f, 24f));
+                    var treb = world.SpawnUnit(FactionId.Player, UnitType.Catapult, stage + new Vec2(-168f, -14f));
+                    var ironbrk = world.SpawnUnit(FactionId.Player, UnitType.Berserker, stage + new Vec2(-112f, -38f));
+                    var arbalest = world.SpawnUnit(FactionId.Player, UnitType.Crossbowman, stage + new Vec2(-56f, -44f));
+                    var pyro = world.SpawnUnit(FactionId.Player, UnitType.Warlock, stage + new Vec2(4f, -48f));
+                    var grif = world.SpawnUnit(FactionId.Player, UnitType.GryphonRider, stage + new Vec2(118f, -44f));
                     var dragon = world.SpawnUnit(FactionId.Player, UnitType.Dragon, stage + new Vec2(64f, -18f));
                     var cShow = world.SpawnUnit(FactionId.Player, UnitType.Champion, stage + new Vec2(114f, 12f));
                     world.PromoteToLieutenant(sunlance.Id, out var sqSt);
@@ -541,7 +547,7 @@ namespace ForsakenLords.Judge
                     dragon.CastAnimTimer = 0.34f;
                     var enemyDummy = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, stage + new Vec2(170f, -16f));
                     var enemyTower = world.SpawnBuilding(FactionId.Enemy, BuildingType.Watchtower, new Int2(keep.TileOrigin.X + 12, keep.TileOrigin.Y - 7), true);
-                    _ = ballista; _ = cShow; _ = enemyDummy; _ = enemyTower;
+                    _ = ballista; _ = treb; _ = ironbrk; _ = arbalest; _ = pyro; _ = grif; _ = cShow; _ = enemyDummy; _ = enemyTower;
                     world.QueueBallista(FactionId.Player);
                     world.QueueDragon(FactionId.Player);
                     // Showcase ELITE tab (index 2) with Dragon selected ([FLY] chip)!
@@ -642,9 +648,10 @@ namespace ForsakenLords.Judge
             int enemyBldgs = world?.Buildings.Count(b => b.IsAlive && b.Faction == FactionId.Enemy) ?? 0;
             bool enemyHeroActive = world?.GetActiveHeroes(FactionId.Enemy).Count > 0;
 
+            string appVersion = ProjectSettings.GetSetting("application/config/version", "0.14.0").AsString();
             var telemetry = new
             {
-                Version = "0.12.0",
+                Version = appVersion,
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -696,7 +703,7 @@ namespace ForsakenLords.Judge
             File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));
 
             var sb = new StringBuilder();
-            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.12.0`)");
+            sb.AppendLine($"# Forsaken Lords — Autonomous RTS Judge Report (`v{telemetry.Version}`)");
             sb.AppendLine();
             sb.AppendLine($"> **Generated:** `{telemetry.Timestamp}` | **Logical Viewport:** `{telemetry.LogicalViewport}` | **Physical:** `{telemetry.PhysicalResolution}` | **Boot:** `{telemetry.BootTimeMs} ms` | **Sim Elapsed:** `{telemetry.SimElapsedSec}s` | **Wall Runtime:** `{telemetry.WallDurationSec}s`");
             sb.AppendLine();

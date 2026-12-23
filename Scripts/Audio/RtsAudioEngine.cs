@@ -110,7 +110,8 @@ namespace ForsakenLords.Audio
             "sfx_hero_skill", "sfx_hero_ult", "sfx_relic_pickup", "sfx_alert", "sfx_victory", "sfx_defeat",
             "sfx_dragon_roar", "sfx_dragon_fire", "sfx_dragon_wing",
             "sfx_ballista_fire", "sfx_ballista_impact", "sfx_cavalry_charge",
-            "sfx_mage_fireball", "sfx_mage_shield", "sfx_commander_horn", "sfx_champion_slam"
+            "sfx_mage_fireball", "sfx_mage_shield", "sfx_commander_horn", "sfx_champion_slam",
+            "sfx_trebuchet_fire", "sfx_lightning_bolt"
         };
 
         // Exact 163 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
@@ -410,12 +411,19 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.AttackRanged:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.10f);
-                        if (ev.Text == "SIEGE") PlayThrottled("sfx_ballista_fire", -6.5f, 0.22f, 0.06f);
+                        if (ev.Text == "TREBUCHET") PlayThrottled("sfx_trebuchet_fire", -5.5f, 0.25f, 0.07f);
+                        else if (ev.Text == "BOULDER_HIT") PlayThrottled("sfx_ballista_impact", -5.0f, 0.22f, 0.10f);
+                        else if (ev.Text == "SIEGE") PlayThrottled("sfx_ballista_fire", -6.5f, 0.22f, 0.06f);
                         else if (ev.Text == "SIEGE_HIT") PlayThrottled("sfx_ballista_impact", -7.5f, 0.25f, 0.10f);
                         else PlayThrottled("sfx_bow_shoot", -12f, 0.12f, 0.10f);
                         break;
                     case SimEventKind.AttackMagic:
                         if (ev.Text == "HEAL") PlayThrottled("sfx_heal", -10f, 0.22f, 0.06f);
+                        else if (ev.Text == "LIGHTNING" || ev.Text.StartsWith("LIGHTNING|", StringComparison.Ordinal))
+                        {
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.15f);
+                            PlayThrottled("sfx_lightning_bolt", -6.5f, 0.16f, 0.08f);
+                        }
                         else if (ev.Text == "SUNFIRE")
                         {
                             _combatHeat = Math.Min(1f, _combatHeat + 0.16f);
@@ -473,17 +481,17 @@ namespace ForsakenLords.Audio
                         {
                             _lastReadyVoiceTime = _clock;
                             string readyVoice = ev.Text.Contains("Emberwyrm") ? "dragon_ready"
-                                : ev.Text.Contains("Ballista") ? "ballista_ready"
+                                : ev.Text.Contains("Ballista") || ev.Text.Contains("Trebuchet") ? "ballista_ready"
                                 : ev.Text.Contains("Peasant") ? "peasant_ready"
-                                : ev.Text.Contains("Shieldguard") ? "footman_ready"
-                                : ev.Text.Contains("Longbow") ? "archer_ready"
-                                : ev.Text.Contains("Sunpriest") ? "acolyte_ready"
+                                : ev.Text.Contains("Shieldguard") || ev.Text.Contains("Ironbreaker") ? "footman_ready"
+                                : ev.Text.Contains("Longbow") || ev.Text.Contains("Arbalest") ? "archer_ready"
+                                : ev.Text.Contains("Sunpriest") || ev.Text.Contains("Pyromancer") ? "acolyte_ready"
                                 : ev.Text.Contains("Bladewarden") ? "warden_ready"
                                 : ev.Text.Contains("Dawnblade") ? "templar_ready"
                                 : ev.Text.Contains("Starweaver") ? "spellbow_ready"
                                 : ev.Text.Contains("Archon") ? "champion_ready"
                                 : ev.Text.Contains("Sunlance") || ev.Text.Contains("Dawnstrider") ? "cavalry_ready"
-                                : ev.Text.Contains("Windstrider") ? "windstrider_ready"
+                                : ev.Text.Contains("Windstrider") || ev.Text.Contains("Skyclaw") ? "windstrider_ready"
                                 : "";
                             if (!string.IsNullOrEmpty(readyVoice)) PlayVoiceId(readyVoice, -1.5f);
                         }
@@ -515,6 +523,8 @@ namespace ForsakenLords.Audio
                         }
                         else if (ev.Text.Contains("ASTRAL_STORM"))
                             Play("sfx_frost_cast", -5.0f, 0.92f);
+                        else if (ev.Text.Contains("METEOR") || ev.Text.Contains("IGNITE"))
+                            Play("sfx_mage_fireball", -4.5f, 0.85f);
                         else if (ev.Text.Contains("FIREBREATH"))
                             PlayThrottled("sfx_dragon_fire", -9.0f, 0.35f, 0.07f);
                         else
@@ -611,6 +621,11 @@ namespace ForsakenLords.Audio
                 UnitType.HorseArcher => "windstrider",
                 UnitType.Ballista => "ballista",
                 UnitType.Dragon => "dragon",
+                UnitType.Berserker => "footman",
+                UnitType.Crossbowman => "archer",
+                UnitType.Warlock => "acolyte",
+                UnitType.Catapult => "ballista",
+                UnitType.GryphonRider => "windstrider",
                 _ => "footman"
             };
         }

@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.13.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.14.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -60,6 +60,11 @@ namespace ForsakenLords.Tests
             Run("Keen Axes speeds Peasant gather & Iron Barding buffs Cavalry", TestTimberAxesAndWarBardingUpgrades);
             Run("Torsion Guild buffs Ballista siege & Volcanic Scales buffs Dragons", TestSiegeEngineeringAndDragonScalesUpgrades);
             Run("War Drums reduces special skill cooldowns & expands aura", TestBattleTacticsReducesSpecialCooldownsAndBoostsAura);
+            Run("Siege Foundry unlocks & Trebuchet fires high-arc Boulders", TestSiegeFoundryAndTrebuchetArtillery);
+            Run("Blacksmith forge-trains Ironbreaker, Arbalest & Pyromancer", TestBlacksmithSpecialistsIronbreakerArbalestPyromancer);
+            Run("Skyclaw Griffin flies over water & casts Chain Lightning", TestSkyclawGriffinFlyingChainLightning);
+            Run("Pyromancer casts Meteor AoE & Ignite blast", TestPyromancerMeteorAndIgniteSpells);
+            Run("Arbalest armor-piercing bolts outdamage Longbow vs heavy armor", TestArbalestArmorPiercingOutdamagesHeavyArmor);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -1004,6 +1009,123 @@ namespace ForsakenLords.Tests
             Assert(world.CastUnitSpecial1(mage.Id), "Sunfire casts after War Drums.");
             Assert(mage.SpecialSkill1Cooldown < baseCd * 0.90f, "War Drums must reduce special skill cooldown by ~18%.");
             _ = foe2;
+        }
+
+        private static void TestSiegeFoundryAndTrebuchetArtillery()
+        {
+            var world = new SimulationWorld(1601);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            world.Player.Timber = 1200;
+            world.Player.Ore = 1200;
+
+            Assert(!world.HasBuildingRequirement(FactionId.Player, BuildingType.SiegeWorkshop, out _), "Siege Foundry must be locked initially.");
+            world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            world.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(keep.TileOrigin.X - 3, keep.TileOrigin.Y - 2), true);
+            Assert(!world.HasBuildingRequirement(FactionId.Player, BuildingType.SiegeWorkshop, out _), "Siege Foundry requires Keep Tier 2.");
+            world.Player.KeepTier = 2;
+            Assert(world.HasBuildingRequirement(FactionId.Player, BuildingType.SiegeWorkshop, out _), "Stronghold + Blacksmith must unlock Siege Foundry.");
+
+            var foundry = world.SpawnBuilding(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 2), true);
+            Assert(world.QueueCatapult(FactionId.Player), "QueueCatapult should enqueue Trebuchet.");
+            Assert(foundry.TrainQueue.Count == 1, "Foundry queue must contain Trebuchet.");
+            StepSeconds(world, 11.5f);
+            var treb = world.Units.FirstOrDefault(u => u.Faction == FactionId.Player && u.Type == UnitType.Catapult);
+            Assert(treb != null && treb.Spec.IsSiege, "Trebuchet must spawn from Siege Foundry.");
+
+            treb!.Position = eKeep.Center + new Vec2(-260f, 0f);
+            world.IssueUnitAttackBuilding(treb.Id, eKeep.Id);
+            float eHp0 = eKeep.Hp;
+            StepSeconds(world, 2.0f);
+            Assert(world.Projectiles.Any(p => p.Kind == ProjectileKind.Boulder) || eKeep.Hp < eHp0, "Trebuchet must fire Boulder at enemy Keep.");
+            StepSeconds(world, 3.0f);
+            Assert(eKeep.Hp < eHp0 - 80f, "Trebuchet Boulder must deal heavy siege damage.");
+        }
+
+        private static void TestBlacksmithSpecialistsIronbreakerArbalestPyromancer()
+        {
+            var world = new SimulationWorld(1602);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 900;
+            world.Player.Ore = 900;
+            world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            var forge = world.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(keep.TileOrigin.X - 3, keep.TileOrigin.Y - 2), true);
+
+            var fm = world.SpawnUnit(FactionId.Player, UnitType.Footman, forge.Center + new Vec2(45f, 0f));
+            var ar = world.SpawnUnit(FactionId.Player, UnitType.Archer, forge.Center + new Vec2(55f, 15f));
+            var ac = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, forge.Center + new Vec2(60f, -15f));
+
+            Assert(world.OrderForgeSpecialist(FactionId.Player, UnitType.Berserker, fm.Id, out var u1, out _) && u1?.Id == fm.Id, "Footman must dispatch for Ironbreaker.");
+            Assert(world.OrderForgeSpecialist(FactionId.Player, UnitType.Crossbowman, ar.Id, out var u2, out _) && u2?.Id == ar.Id, "Archer must dispatch for Arbalest.");
+            Assert(world.OrderForgeSpecialist(FactionId.Player, UnitType.Warlock, ac.Id, out var u3, out _) && u3?.Id == ac.Id, "Acolyte must dispatch for Pyromancer.");
+
+            StepSeconds(world, 22.0f);
+            Assert(fm.Type == UnitType.Berserker, $"Footman should become Ironbreaker, got {fm.Type}.");
+            Assert(ar.Type == UnitType.Crossbowman, $"Archer should become Arbalest, got {ar.Type}.");
+            Assert(ac.Type == UnitType.Warlock, $"Acolyte should become Pyromancer, got {ac.Type}.");
+        }
+
+        private static void TestSkyclawGriffinFlyingChainLightning()
+        {
+            var world = new SimulationWorld(1603);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 900;
+            world.Player.Ore = 900;
+            world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            world.SpawnBuilding(FactionId.Player, BuildingType.Stables, new Int2(keep.TileOrigin.X - 3, keep.TileOrigin.Y + 2), true);
+            Assert(!world.QueueGryphon(FactionId.Player), "Skyclaw Griffin must require Stronghold (Keep Tier 2).");
+            world.Player.KeepTier = 2;
+            Assert(world.QueueGryphon(FactionId.Player), "Stronghold + Stables must queue Skyclaw Griffin.");
+            StepSeconds(world, 10.2f);
+
+            var grif = world.Units.FirstOrDefault(u => u.Faction == FactionId.Player && u.Type == UnitType.GryphonRider);
+            Assert(grif != null && grif.Spec.IsFlying, "Skyclaw Griffin must spawn and fly.");
+
+            Vec2 spot = keep.Center + new Vec2(200f, 0f);
+            grif!.Position = spot;
+            var e1 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, spot + new Vec2(95f, 0f));
+            var e2 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, spot + new Vec2(130f, 22f));
+            var e3 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, spot + new Vec2(160f, -18f));
+            float h1 = e1.Hp, h2 = e2.Hp, h3 = e3.Hp;
+            StepSeconds(world, 2.2f);
+            int damaged = (e1.Hp < h1 ? 1 : 0) + (e2.Hp < h2 ? 1 : 0) + (e3.Hp < h3 ? 1 : 0);
+            Assert(damaged >= 2, $"Chain Lightning should strike >= 2 clustered enemies, hit {damaged}.");
+        }
+
+        private static void TestPyromancerMeteorAndIgniteSpells()
+        {
+            var world = new SimulationWorld(1604);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var pyro = world.SpawnUnit(FactionId.Player, UnitType.Warlock, keep.Center + new Vec2(120f, 0f));
+            var foe1 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, keep.Center + new Vec2(180f, 0f));
+            var foe2 = world.SpawnUnit(FactionId.Enemy, UnitType.Archer, keep.Center + new Vec2(200f, 12f));
+            float h1 = foe1.Hp, h2 = foe2.Hp;
+
+            Assert(world.CastUnitSpecial1(pyro.Id), "Pyromancer METEOR should cast.");
+            Assert(foe1.Hp < h1 && foe2.Hp < h2, "METEOR must deal AoE damage to both foes.");
+            float h1After = foe1.Hp;
+            Assert(world.CastUnitSpecial2(pyro.Id), "Pyromancer IGNITE should cast.");
+            Assert(foe1.Hp < h1After, "IGNITE must blast nearby enemy.");
+        }
+
+        private static void TestArbalestArmorPiercingOutdamagesHeavyArmor()
+        {
+            var world = new SimulationWorld(1605);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var tankA = world.SpawnUnit(FactionId.Enemy, UnitType.KnightRider, keep.Center + new Vec2(180f, -80f));
+            var tankB = world.SpawnUnit(FactionId.Enemy, UnitType.KnightRider, keep.Center + new Vec2(180f, 80f));
+            tankA.Armor = 14f; tankA.MaxHp = 500f; tankA.Hp = 500f;
+            tankB.Armor = 14f; tankB.MaxHp = 500f; tankB.Hp = 500f;
+
+            var archer = world.SpawnUnit(FactionId.Player, UnitType.Archer, keep.Center + new Vec2(80f, -80f));
+            var arbalest = world.SpawnUnit(FactionId.Player, UnitType.Crossbowman, keep.Center + new Vec2(80f, 80f));
+            world.IssueUnitAttackUnit(archer.Id, tankA.Id);
+            world.IssueUnitAttackUnit(arbalest.Id, tankB.Id);
+            StepSeconds(world, 3.0f);
+
+            float dmgArcher = 500f - tankA.Hp;
+            float dmgArbalest = 500f - tankB.Hp;
+            Assert(dmgArbalest > dmgArcher * 1.4f, $"Arbalest ({dmgArbalest:F1}) must significantly outdamage Archer ({dmgArcher:F1}) vs 14 armor.");
         }
 
         private static void TestSkirmishSoak()

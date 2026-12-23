@@ -80,7 +80,12 @@ namespace ForsakenLords.Core
         HorseArcher = 9,
         PaladinRider = 10,
         Ballista = 11,
-        Dragon = 12
+        Dragon = 12,
+        Berserker = 13,
+        Crossbowman = 14,
+        Warlock = 15,
+        Catapult = 16,
+        GryphonRider = 17
     }
 
     public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
@@ -166,7 +171,8 @@ namespace ForsakenLords.Core
         Blacksmith = 7,
         AltarOfLords = 8,
         Stables = 9,
-        DragonRoost = 10
+        DragonRoost = 10,
+        SiegeWorkshop = 11
     }
 
     public enum UnitState
@@ -176,7 +182,7 @@ namespace ForsakenLords.Core
         Combat = 7, Retreating = 8, Dead = 9
     }
 
-    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4, SiegeBolt = 5, DragonFire = 6, SunfireOrb = 7 }
+    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4, SiegeBolt = 5, DragonFire = 6, SunfireOrb = 7, Boulder = 8, ChainLightning = 9 }
     public enum MatchStatus { Playing = 0, Victory = 1, Defeat = 2 }
     public enum WeatherKind { Clear = 0, Misty = 1, Rain = 2, Storm = 3 }
 
@@ -418,6 +424,60 @@ namespace ForsakenLords.Core
             TrainedAt = BuildingType.DragonRoost, EvolvesFrom = null
         };
 
+        // Forge-Specialized Tier 2 Units (Blacksmith)
+        public static readonly UnitSpec Berserker = new()
+        {
+            Type = UnitType.Berserker, Name = "Ironbreaker", Tier = 2,
+            MaxHp = 255f, AttackDamage = 30f, Armor = 4f, AttackRange = 30f, AttackCooldown = 0.88f,
+            MoveSpeed = 116f, Radius = 13f, VisionTiles = 9f,
+            TrainCostOre = 65, TrainCostTimber = 20, TrainTime = 5.5f,
+            Style = CombatStyle.Melee, SplashRadius = 44f,
+            TrainedAt = BuildingType.Blacksmith, EvolvesFrom = UnitType.Footman
+        };
+
+        public static readonly UnitSpec Crossbowman = new()
+        {
+            Type = UnitType.Crossbowman, Name = "Arbalest", Tier = 2,
+            MaxHp = 145f, AttackDamage = 28f, Armor = 2f, AttackRange = 205f, AttackCooldown = 1.35f,
+            MoveSpeed = 108f, Radius = 11f, VisionTiles = 11f,
+            TrainCostOre = 60, TrainCostTimber = 35, TrainTime = 5.5f,
+            IsRanged = true, Style = CombatStyle.Ranged,
+            TrainedAt = BuildingType.Blacksmith, EvolvesFrom = UnitType.Archer
+        };
+
+        public static readonly UnitSpec Warlock = new()
+        {
+            Type = UnitType.Warlock, Name = "Pyromancer", Tier = 2,
+            MaxHp = 135f, AttackDamage = 24f, Armor = 1f, AttackRange = 185f, AttackCooldown = 1.25f,
+            MoveSpeed = 104f, Radius = 11f, VisionTiles = 10f,
+            TrainCostOre = 70, TrainCostTimber = 35, TrainTime = 6.0f,
+            IsRanged = true, Style = CombatStyle.Ranged, SplashRadius = 46f,
+            TrainedAt = BuildingType.Blacksmith, EvolvesFrom = UnitType.Acolyte
+        };
+
+        // Heavy Siege Artillery (Siege Foundry)
+        public static readonly UnitSpec Catapult = new()
+        {
+            Type = UnitType.Catapult, Name = "Brimstone Trebuchet", Tier = 3,
+            MaxHp = 260f, AttackDamage = 52f, Armor = 3f, AttackRange = 315f, AttackCooldown = 3.10f,
+            MoveSpeed = 58f, Radius = 16f, VisionTiles = 11.5f,
+            TrainCostOre = 125, TrainCostTimber = 115, TrainTime = 11.0f,
+            IsSiege = true, IsRanged = true, Style = CombatStyle.Ranged,
+            BuildingDamageMult = 3.20f, SplashRadius = 74f,
+            TrainedAt = BuildingType.SiegeWorkshop, EvolvesFrom = null
+        };
+
+        // Storm-Lance Airborne Knight (Stables + Stronghold)
+        public static readonly UnitSpec GryphonRider = new()
+        {
+            Type = UnitType.GryphonRider, Name = "Skyclaw Griffin", Tier = 3,
+            MaxHp = 310f, AttackDamage = 30f, Armor = 4f, AttackRange = 168f, AttackCooldown = 1.15f,
+            MoveSpeed = 148f, Radius = 14f, VisionTiles = 12.5f,
+            TrainCostOre = 115, TrainCostTimber = 95, TrainTime = 9.5f,
+            IsFlying = true, IsRanged = true, Style = CombatStyle.Ranged, SelfRegen = 2.5f,
+            TrainedAt = BuildingType.Stables, EvolvesFrom = null
+        };
+
         public static readonly BuildingSpec Keep = new()
         {
             Type = BuildingType.Keep, Name = "Keep", ShortName = "Keep",
@@ -496,6 +556,13 @@ namespace ForsakenLords.Core
             CostTimber = 135, CostOre = 125, BuildTime = 12.5f, VisionTiles = 10f
         };
 
+        public static readonly BuildingSpec SiegeWorkshop = new()
+        {
+            Type = BuildingType.SiegeWorkshop, Name = "Siege Foundry", ShortName = "Foundry",
+            WidthTiles = 3, HeightTiles = 2, MaxHp = 520f,
+            CostTimber = 115, CostOre = 90, BuildTime = 10.5f, VisionTiles = 8f
+        };
+
         public static UnitSpec GetUnit(UnitType type) => type switch
         {
             UnitType.Peasant => Peasant,
@@ -511,6 +578,11 @@ namespace ForsakenLords.Core
             UnitType.PaladinRider => PaladinRider,
             UnitType.Ballista => Ballista,
             UnitType.Dragon => Dragon,
+            UnitType.Berserker => Berserker,
+            UnitType.Crossbowman => Crossbowman,
+            UnitType.Warlock => Warlock,
+            UnitType.Catapult => Catapult,
+            UnitType.GryphonRider => GryphonRider,
             _ => Peasant
         };
 
@@ -527,14 +599,15 @@ namespace ForsakenLords.Core
             BuildingType.AltarOfLords => AltarOfLords,
             BuildingType.Stables => Stables,
             BuildingType.DragonRoost => DragonRoost,
+            BuildingType.SiegeWorkshop => SiegeWorkshop,
             _ => Hovel
         };
 
         public static HeroLineage LineageForUnit(UnitType type) => type switch
         {
-            UnitType.Footman or UnitType.Templar or UnitType.Champion or UnitType.KnightRider or UnitType.PaladinRider => HeroLineage.Warlord,
-            UnitType.Archer or UnitType.Warden or UnitType.HorseArcher => HeroLineage.Shadowstalker,
-            UnitType.Acolyte or UnitType.Spellbow => HeroLineage.Archmage,
+            UnitType.Footman or UnitType.Templar or UnitType.Champion or UnitType.KnightRider or UnitType.PaladinRider or UnitType.Berserker => HeroLineage.Warlord,
+            UnitType.Archer or UnitType.Warden or UnitType.HorseArcher or UnitType.Crossbowman => HeroLineage.Shadowstalker,
+            UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock => HeroLineage.Archmage,
             _ => HeroLineage.FolkSovereign
         };
 
@@ -557,10 +630,10 @@ namespace ForsakenLords.Core
         };
 
         public static bool HasSpecialSkill1(UnitEntity u) =>
-            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Templar);
+            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Templar or UnitType.Warlock);
 
         public static bool HasSpecialSkill2(UnitEntity u) =>
-            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte);
+            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Warlock);
 
         public static string GetSpecialSkill1Name(UnitEntity u)
         {
@@ -570,6 +643,7 @@ namespace ForsakenLords.Core
                 UnitType.Champion => "SLAM",
                 UnitType.Acolyte => "SUNFIRE",
                 UnitType.Templar => "SMITE",
+                UnitType.Warlock => "METEOR",
                 _ => "SKILL"
             };
         }
@@ -581,6 +655,7 @@ namespace ForsakenLords.Core
             {
                 UnitType.Champion => "STORM",
                 UnitType.Acolyte => "WARD",
+                UnitType.Warlock => "IGNITE",
                 _ => "SKILL"
             };
         }
@@ -593,6 +668,7 @@ namespace ForsakenLords.Core
                 UnitType.Champion => "Archon Slam (11s CD): 120px seismic AoE shockwave + 2.5s slow.",
                 UnitType.Acolyte => "Sunfire (9.5s CD): Blazing solar orb that splashes enemies & scorches ground.",
                 UnitType.Templar => "Holy Smite (11s CD): Radiant AoE burst + heals nearby allies.",
+                UnitType.Warlock => "Meteor (12s CD): Calls a blazing meteor strike dealing 55 AoE damage (85px) + scorch.",
                 _ => ""
             };
         }
@@ -604,6 +680,7 @@ namespace ForsakenLords.Core
             {
                 UnitType.Champion => "Astral Storm (18s CD): Fires 5 homing FrostBolts, heals self +65 HP & grants 55 Shield.",
                 UnitType.Acolyte => "Aegis Ward (14s CD): Shields up to 4 allies (+48 Shield, 8.5s) & heals +18 HP.",
+                UnitType.Warlock => "Ignite (14s CD): Explosive 130px fire ring dealing 38 AoE damage around self.",
                 _ => ""
             };
         }
@@ -645,9 +722,9 @@ namespace ForsakenLords.Core
 
         public static TrainingDiscipline GetDefaultDisciplines(UnitType type) => type switch
         {
-            UnitType.Footman or UnitType.KnightRider => TrainingDiscipline.Combat,
-            UnitType.Archer or UnitType.HorseArcher => TrainingDiscipline.Archery,
-            UnitType.Acolyte => TrainingDiscipline.Arcane,
+            UnitType.Footman or UnitType.KnightRider or UnitType.Berserker => TrainingDiscipline.Combat,
+            UnitType.Archer or UnitType.HorseArcher or UnitType.Crossbowman => TrainingDiscipline.Archery,
+            UnitType.Acolyte or UnitType.Warlock => TrainingDiscipline.Arcane,
             UnitType.Warden => TrainingDiscipline.Combat | TrainingDiscipline.Archery,
             UnitType.Templar or UnitType.PaladinRider => TrainingDiscipline.Combat | TrainingDiscipline.Arcane,
             UnitType.Spellbow => TrainingDiscipline.Archery | TrainingDiscipline.Arcane,
@@ -662,6 +739,18 @@ namespace ForsakenLords.Core
             UnitType.Acolyte or UnitType.Templar => UnitType.PaladinRider,
             _ => null
         };
+
+        public static UnitType? ResolveForgeSpecialist(UnitType baseType) => baseType switch
+        {
+            UnitType.Footman => UnitType.Berserker,
+            UnitType.Archer => UnitType.Crossbowman,
+            UnitType.Acolyte => UnitType.Warlock,
+            _ => null
+        };
+
+        public static bool CanForgeSpecialize(UnitEntity u) =>
+            u.IsAlive && !u.IsHero && !u.IsSummoned && !u.Spec.IsMounted && !u.Spec.IsFlying && !u.Spec.IsSiege
+            && ResolveForgeSpecialist(u.Type).HasValue;
 
         public static bool CanMountAtStables(UnitEntity u) =>
             u.IsAlive && !u.IsHero && !u.IsSummoned && !u.Spec.IsMounted && !u.Spec.IsFlying && !u.Spec.IsSiege
@@ -843,6 +932,11 @@ namespace ForsakenLords.Core
             if (u.IsCommander) return "Warhorn/Banner";
             if (u.Type == UnitType.Dragon) return "Fire Breath";
             if (u.Type == UnitType.Ballista) return "Siege 2.75×";
+            if (u.Type == UnitType.Catapult) return "Siege 3.2×";
+            if (u.Type == UnitType.GryphonRider) return "Chain Bolt";
+            if (u.Type == UnitType.Berserker) return "Bloodlust";
+            if (u.Type == UnitType.Crossbowman) return "60% Pierce";
+            if (u.Type == UnitType.Warlock) return "Meteor/Ignite";
             if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer) return "Slam/Storm";
             if (u.LtArchetype == LieutenantArchetype.StormriderCaptain) return "Charge Aura";
             if (u.LtArchetype == LieutenantArchetype.VanguardCaptain) return "Haste Aura";
@@ -878,6 +972,7 @@ namespace ForsakenLords.Core
             BuildingType.Stables => (1, BuildingType.Barracks),
             BuildingType.AltarOfLords => (2, BuildingType.Barracks),
             BuildingType.DragonRoost => (2, BuildingType.AltarOfLords),
+            BuildingType.SiegeWorkshop => (2, BuildingType.Blacksmith),
             _ => (1, null)
         };
 
@@ -987,7 +1082,8 @@ namespace ForsakenLords.Core
             BuildingType.Blacksmith,
             BuildingType.AltarOfLords,
             BuildingType.Stables,
-            BuildingType.DragonRoost
+            BuildingType.DragonRoost,
+            BuildingType.SiegeWorkshop
         };
     }
 }

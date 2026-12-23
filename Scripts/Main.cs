@@ -633,6 +633,22 @@ namespace ForsakenLords
                     _hud.ShowToast(hasStables ? "Need eligible soldier & resources" : "Build Warhorse Stables first!", new Color(1f, 0.46f, 0.36f));
                 }
             };
+            _hud.OnOrderForgeSpecialist += ut =>
+            {
+                if (_world == null) return;
+                if (_world.OrderForgeSpecialist(FactionId.Player, ut, _selectedUnitId, out var du, out var fg) && du != null && fg != null)
+                {
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(new Vector2(du.Position.X, du.Position.Y), new Color(1f, 0.62f, 0.26f));
+                    _renderer.SpawnCommandPing(new Vector2(fg.Center.X, fg.Center.Y), new Color(1f, 0.62f, 0.26f));
+                    _hud.ShowToast($"{du.Spec.Name} → Blacksmith ({GameCatalog.GetUnit(ut).Name})", new Color(1f, 0.72f, 0.32f));
+                }
+                else
+                {
+                    bool hasForge = _world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true) != null;
+                    _hud.ShowToast(hasForge ? "Need eligible Tier-1 unit & resources" : "Build Blacksmith first!", new Color(1f, 0.46f, 0.36f));
+                }
+            };
             _hud.OnQueueBallista += () =>
             {
                 if (_world == null) return;
@@ -643,9 +659,39 @@ namespace ForsakenLords
                 }
                 else
                 {
-                    bool hasForge = _world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true) != null;
-                    if (hasForge && _world.Player.PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
-                    _hud.ShowToast(hasForge ? "Need 85T • 95O & free Pop" : "Build Blacksmith first!", new Color(1f, 0.46f, 0.36f));
+                    bool hasFoundry = _world.GetBuildingOfType(FactionId.Player, BuildingType.SiegeWorkshop, true) != null || _world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true) != null;
+                    if (hasFoundry && _world.Player.PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
+                    _hud.ShowToast(hasFoundry ? "Need 85T • 95O & free Pop" : "Build Siege Foundry or Blacksmith!", new Color(1f, 0.46f, 0.36f));
+                }
+            };
+            _hud.OnQueueCatapult += () =>
+            {
+                if (_world == null) return;
+                if (_world.QueueCatapult(FactionId.Player))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast("Constructing Brimstone Trebuchet!", new Color(1f, 0.54f, 0.24f));
+                }
+                else
+                {
+                    bool hasFoundry = _world.GetBuildingOfType(FactionId.Player, BuildingType.SiegeWorkshop, true) != null;
+                    if (hasFoundry && _world.Player.PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
+                    _hud.ShowToast(hasFoundry ? "Need 115T • 125O & free Pop" : "Build Siege Foundry first!", new Color(1f, 0.46f, 0.36f));
+                }
+            };
+            _hud.OnQueueGryphon += () =>
+            {
+                if (_world == null) return;
+                if (_world.QueueGryphon(FactionId.Player))
+                {
+                    _audio.PlayOrderHorn();
+                    _hud.ShowToast("Summoning Skyclaw Griffin!", new Color(0.46f, 0.88f, 1f));
+                }
+                else
+                {
+                    bool hasStables = _world.GetBuildingOfType(FactionId.Player, BuildingType.Stables, true) != null;
+                    if (hasStables && _world.Player.KeepTier >= 2 && _world.Player.PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
+                    _hud.ShowToast(!hasStables ? "Build Warhorse Stables first!" : (_world.Player.KeepTier < 2 ? "Upgrade Keep to Stronghold!" : "Need 95T • 115O & free Pop"), new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnQueueDragon += () =>

@@ -29,6 +29,11 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitDragon { get; private set; }
         public static Texture2D? UnitDragonFlyDown { get; private set; }
         public static Texture2D? UnitDragonBreath { get; private set; }
+        public static Texture2D? UnitBerserker { get; private set; }
+        public static Texture2D? UnitCrossbowman { get; private set; }
+        public static Texture2D? UnitWarlock { get; private set; }
+        public static Texture2D? UnitCatapult { get; private set; }
+        public static Texture2D? UnitGryphonRider { get; private set; }
         public static Texture2D? UnitLieutenant { get; private set; }
         public static Texture2D? UnitCommander { get; private set; }
         public static Texture2D? UnitLtVanguard { get; private set; }
@@ -97,6 +102,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? BldAltar { get; private set; }
         public static Texture2D? BldStables { get; private set; }
         public static Texture2D? BldDragonRoost { get; private set; }
+        public static Texture2D? BldSiegeWorkshop { get; private set; }
 
         // Props & Environment Flora / Terrain
         public static Texture2D? PropPineCluster { get; private set; }
@@ -181,6 +187,11 @@ namespace ForsakenLords.Rendering
             UnitDragon = LoadTex("res://Assets/Sprites/units/unit_dragon.png");
             UnitDragonFlyDown = LoadTex("res://Assets/Sprites/units/unit_dragon_fly_down.png");
             UnitDragonBreath = LoadTex("res://Assets/Sprites/units/unit_dragon_breath.png");
+            UnitBerserker = LoadTex("res://Assets/Sprites/units/unit_ironbreaker.png");
+            UnitCrossbowman = LoadTex("res://Assets/Sprites/units/unit_arbalest.png");
+            UnitWarlock = LoadTex("res://Assets/Sprites/units/unit_pyromancer.png");
+            UnitCatapult = LoadTex("res://Assets/Sprites/units/unit_trebuchet.png");
+            UnitGryphonRider = LoadTex("res://Assets/Sprites/units/unit_griffin.png");
             UnitLieutenant = LoadTex("res://Assets/Sprites/units/unit_lieutenant.png");
             UnitCommander = LoadTex("res://Assets/Sprites/units/unit_commander.png");
             UnitLtVanguard = LoadTex("res://Assets/Sprites/units/unit_lt_vanguard.png");
@@ -246,6 +257,7 @@ namespace ForsakenLords.Rendering
             BldAltar = LoadTex("res://Assets/Sprites/buildings/bld_altar.png");
             BldStables = LoadTex("res://Assets/Sprites/buildings/bld_stables.png");
             BldDragonRoost = LoadTex("res://Assets/Sprites/buildings/bld_wyrmspire.png");
+            BldSiegeWorkshop = LoadTex("res://Assets/Sprites/buildings/bld_siege_foundry.png");
 
             PropPineCluster = LoadTex("res://Assets/Sprites/props/prop_pine_cluster.png");
             PropOakTree = LoadTex("res://Assets/Sprites/props/prop_oak_tree.png");
@@ -357,6 +369,11 @@ namespace ForsakenLords.Rendering
             UnitType.PaladinRider => UnitPaladinRider ?? UnitTemplar ?? UnitLieutenant,
             UnitType.Ballista => UnitBallista ?? UnitArcher,
             UnitType.Dragon => UnitDragon ?? HeroDreadlord ?? UnitCommander,
+            UnitType.Berserker => UnitBerserker ?? UnitFootman,
+            UnitType.Crossbowman => UnitCrossbowman ?? UnitArcher,
+            UnitType.Warlock => UnitWarlock ?? UnitAcolyte,
+            UnitType.Catapult => UnitCatapult ?? UnitBallista,
+            UnitType.GryphonRider => UnitGryphonRider ?? UnitDragon,
             _ => UnitPeasant
         };
 
@@ -503,6 +520,11 @@ namespace ForsakenLords.Rendering
                         UnitType.PaladinRider => UnitPaladinRider,
                         UnitType.Ballista => UnitBallista,
                         UnitType.Dragon => UnitDragon,
+                        UnitType.Berserker => UnitBerserker ?? UnitFootmanAttack,
+                        UnitType.Crossbowman => UnitCrossbowman ?? UnitArcherAttack,
+                        UnitType.Warlock => UnitWarlock ?? UnitAcolyteCast,
+                        UnitType.Catapult => UnitCatapult ?? UnitBallista,
+                        UnitType.GryphonRider => UnitGryphonRider ?? UnitDragon,
                         _ => null
                     };
                 }
@@ -551,6 +573,11 @@ namespace ForsakenLords.Rendering
                     UnitType.PaladinRider => UnitPaladinRider ?? UnitTemplarBack,
                     UnitType.Ballista => UnitBallista ?? UnitArcherBack,
                     UnitType.Dragon => UnitDragon ?? UnitCommanderBack,
+                    UnitType.Berserker => UnitBerserker ?? UnitFootmanBack,
+                    UnitType.Crossbowman => UnitCrossbowman ?? UnitArcherBack,
+                    UnitType.Warlock => UnitWarlock ?? UnitAcolyteBack,
+                    UnitType.Catapult => UnitCatapult ?? UnitBallista,
+                    UnitType.GryphonRider => UnitGryphonRider ?? UnitDragon,
                     _ => UnitPeasantBack
                 };
                 if (ub != null) return ub;
@@ -591,6 +618,7 @@ namespace ForsakenLords.Rendering
                 BuildingType.AltarOfLords => BldAltar ?? BldArcaneSanctum,
                 BuildingType.Stables => BldStables ?? BldHovel,
                 BuildingType.DragonRoost => BldDragonRoost ?? BldAltar,
+                BuildingType.SiegeWorkshop => BldSiegeWorkshop ?? BldBlacksmith,
                 _ => BldHovel
             };
         }

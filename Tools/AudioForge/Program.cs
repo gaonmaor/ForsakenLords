@@ -42,7 +42,7 @@ internal static class Program
         RenderMusic(sf, Path.Combine(musicDir, "music_night_raw.wav"), ComposeNightTheme(), 82f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_battle_raw.wav"), ComposeBattleTheme(), 126f, 32);
 
-        Console.WriteLine("=== Rendering 42 Orchestral + Foley SFX (22.05kHz mono) ===");
+        Console.WriteLine("=== Rendering 44 Orchestral + Foley SFX (22.05kHz mono) ===");
         RenderAllSfx(sf, sfxDir);
 
         Console.WriteLine("AudioForge complete!");
@@ -775,6 +775,12 @@ internal static class Program
         SaveSfx(sfxDir, "sfx_champion_slam.wav", Mix(
             Mix(LowBoom(0.82f, 145f, 26f, 0.98f), MetallicClang(0.48f, 640f, 0.85f, rng)),
             BandNoise(0.55f, 0.72f, 1200f, 1.2f, rng, decay: 5.0f)));
+        SaveSfx(sfxDir, "sfx_trebuchet_fire.wav", Mix(
+            Mix(WoodThwack(0.38f, 92f, rng), LowBoom(0.68f, 118f, 36f, 0.92f)),
+            BandNoise(0.52f, 0.78f, 520f, 0.85f, rng, decay: 3.4f)));
+        SaveSfx(sfxDir, "sfx_lightning_bolt.wav", Mix(
+            Mix(ChirpSweep(0.24f, 2400f, 320f, 0.58f), MetallicClang(0.28f, 1980f, 0.42f, rng)),
+            BandNoise(0.44f, 0.85f, 3600f, 1.1f, rng, decay: 6.8f)));
 
         // Economy & Buildings
         SaveSfx(sfxDir, "sfx_chop_wood.wav", Mix(

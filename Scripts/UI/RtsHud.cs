@@ -161,7 +161,10 @@ namespace ForsakenLords.UI
         public event Action<BuildingType>? OnEvolveByBuildingType;
         public event Action<UnitType>? OnCrossTrainUnit;
         public event Action<UnitType>? OnOrderMountCavalry;
+        public event Action<UnitType>? OnOrderForgeSpecialist;
         public event Action? OnQueueBallista;
+        public event Action? OnQueueCatapult;
+        public event Action? OnQueueGryphon;
         public event Action? OnQueueDragon;
         public event Action<int, BuildingType>? OnSendUnitToBuilding;
         public event Action<UpgradeKind>? OnResearchUpgrade;
@@ -561,7 +564,7 @@ namespace ForsakenLords.UI
                 if (!hasReq)
                 {
                     string shortReq = GameCatalog.GetBuildingRequirementText(card.Type);
-                    card.CostLabel.Text = shortReq.Length > 14 ? shortReq.Replace("Stronghold", "Tier2") : shortReq;
+                    card.CostLabel.Text = shortReq.Length > 14 ? shortReq.Replace("Need Stronghold", "T2") : shortReq;
                     card.CostLabel.AddThemeColorOverride("font_color", new Color(0.86f, 0.62f, 0.48f));
                     card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} T • {spec.CostOre} O";
                     if (!isActive) card.Button.Modulate = new Color(0.52f, 0.50f, 0.56f);
@@ -981,15 +984,24 @@ namespace ForsakenLords.UI
                         }
                         if (b.Type == BuildingType.Blacksmith)
                         {
-                            AddCmdTile($"Ballista\n{GameCatalog.Ballista.TrainCostTimber}T • {GameCatalog.Ballista.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Ballista));
+                            AddCmdTile($"Ironbreak\n{GameCatalog.Berserker.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.GetUnitTooltip(UnitType.Berserker));
+                            AddCmdTile($"Arbalest\n{GameCatalog.Crossbowman.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.GetUnitTooltip(UnitType.Crossbowman));
+                            AddCmdTile($"Pyromancr\n{GameCatalog.Warlock.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.GetUnitTooltip(UnitType.Warlock));
                             AddUpgradeCmdTile(UpgradeKind.Weapons);
                             AddUpgradeCmdTile(UpgradeKind.Armor);
+                        }
+                        else if (b.Type == BuildingType.SiegeWorkshop)
+                        {
+                            AddCmdTile($"Ballista\n{GameCatalog.Ballista.TrainCostTimber}T • {GameCatalog.Ballista.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Ballista));
+                            AddCmdTile($"Trebuchet\n{GameCatalog.Catapult.TrainCostTimber}T • {GameCatalog.Catapult.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Catapult));
+                            AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);
                         }
                         else if (b.Type == BuildingType.Stables)
                         {
                             AddCmdTile($"Sunlance\n{GameCatalog.KnightRider.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.GetUnitTooltip(UnitType.KnightRider));
                             AddCmdTile($"Windstrider\n{GameCatalog.HorseArcher.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.GetUnitTooltip(UnitType.HorseArcher));
                             AddCmdTile($"Dawnstrider\n{GameCatalog.PaladinRider.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.GetUnitTooltip(UnitType.PaladinRider));
+                            AddCmdTile($"Griffin\n{GameCatalog.GryphonRider.TrainCostTimber}T • {GameCatalog.GryphonRider.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.GryphonRider));
                         }
                         else if (b.Type == BuildingType.DragonRoost)
                         {
@@ -1277,6 +1289,18 @@ namespace ForsakenLords.UI
                     () => OnSendUnitToBuilding?.Invoke(uid, capturedBt),
                     $"Send to {b.Spec.Name} → {GameCatalog.GetUnit(nextType).Name}");
             }
+            if (GameCatalog.CanForgeSpecialize(u))
+            {
+                var forge = _world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, requireConstructed: true);
+                var specType = GameCatalog.ResolveForgeSpecialist(u.Type);
+                if (forge != null && specType.HasValue)
+                {
+                    int uid = u.Id;
+                    AddCmdTile($"→ {GameCatalog.GetUnit(specType.Value).Name}", SpriteVault.ForUnitType(specType.Value), new Color(0.88f, 0.52f, 0.28f),
+                        () => OnSendUnitToBuilding?.Invoke(uid, BuildingType.Blacksmith),
+                        $"Forge-train at Blacksmith → {GameCatalog.GetUnit(specType.Value).Name}");
+                }
+            }
             if (GameCatalog.CanMountAtStables(u))
             {
                 var stables = _world.GetBuildingOfType(FactionId.Player, BuildingType.Stables, requireConstructed: true);
@@ -1301,7 +1325,7 @@ namespace ForsakenLords.UI
                 _buildingProgBar.Value = b.BuildRatio * 100f;
                 return;
             }
-            if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.DragonRoost && b.TrainQueue.Count > 0)
+            if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost && b.TrainQueue.Count > 0)
             {
                 string qn = b.TrainQueue[0] == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(b.TrainQueue[0]).Name.ToUpperInvariant();
                 _buildingProgRow.Visible = true;
@@ -1547,8 +1571,8 @@ namespace ForsakenLords.UI
             _tabTechBtn = MakeTabBtn(tabRow, "TECH", 3, SpriteVault.IconUpgWeapon);
             _tabDutiesBtn = MakeTabBtn(tabRow, "DUTY", 4, SpriteVault.IconTimber);
 
-            // Illustrated Build Tab (5×2 hand-painted sprite cards — 10 buildings!)
-            var buildGrid = new GridContainer { Columns = 5 };
+            // Illustrated Build Tab (6×2 hand-painted sprite cards — 11 buildings!)
+            var buildGrid = new GridContainer { Columns = 6 };
             buildGrid.AddThemeConstantOverride("h_separation", 4); buildGrid.AddThemeConstantOverride("v_separation", 4);
             foreach (var bt in GameCatalog.BuildableList)
             {
@@ -1593,32 +1617,48 @@ namespace ForsakenLords.UI
             trainVBox.AddChild(t2);
             _tabTrain = trainVBox; dBox.AddChild(_tabTrain);
 
-            // Elite Tab: Warhorse Stables Cavalry + Blacksmith Siege + Wyrmspire Dragon
-            var eliteVBox = new VBoxContainer(); eliteVBox.AddThemeConstantOverride("separation", 6);
-            var eTipPanel = new PanelContainer();
-            eTipPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.92f), new Color(0.62f, 0.50f, 0.24f, 0.72f), 1, 7, 3));
-            var eTipLbl = new Label { Text = "Stables: Mount Soldiers  •  Forge: Ballista  •  Wyrmspire: Dragon", HorizontalAlignment = HorizontalAlignment.Center };
-            eTipLbl.AddThemeFontOverride("font", _fontBold);
-            eTipLbl.AddThemeFontSizeOverride("font_size", 11);
-            eTipLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.84f, 0.50f));
-            eTipPanel.AddChild(eTipLbl);
-            eliteVBox.AddChild(eTipPanel);
-
-            var cavRow = new HBoxContainer(); cavRow.AddThemeConstantOverride("separation", 5);
+            // Elite Tab: Forge Specialists, Cavalry, Siege Foundry & Airborne Beasts
+            var eliteVBox = new VBoxContainer(); eliteVBox.AddThemeConstantOverride("separation", 5);
+            var cavRow = new HBoxContainer(); cavRow.AddThemeConstantOverride("separation", 4);
             AddMountBtn(cavRow, "Sunlance", UnitType.KnightRider, new Color(0.46f, 0.68f, 0.94f));
             AddMountBtn(cavRow, "Windstrider", UnitType.HorseArcher, new Color(0.46f, 0.78f, 0.56f));
             AddMountBtn(cavRow, "Dawnstrider", UnitType.PaladinRider, new Color(0.88f, 0.74f, 0.38f));
             eliteVBox.AddChild(cavRow);
 
-            var legRow = new HBoxContainer(); legRow.AddThemeConstantOverride("separation", 6);
-            var bTpl = "Ballista{C} [SIEGE]\n85 T • 95 O (Forge)";
-            var ballBtn = MakePortraitButton(bTpl.Replace("{C}", ""), UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 54, 11, bTpl);
+            var forgeRow = new HBoxContainer(); forgeRow.AddThemeConstantOverride("separation", 4);
+            foreach (var (lbl, ft, col) in new[] { ("Ironbrk", UnitType.Berserker, new Color(0.84f, 0.44f, 0.34f)), ("Arbalest", UnitType.Crossbowman, new Color(0.46f, 0.72f, 0.52f)), ("Pyro", UnitType.Warlock, new Color(0.92f, 0.54f, 0.24f)) })
+            {
+                var sp = GameCatalog.GetUnit(ft);
+                string fTpl = $"{lbl}{{C}}\n{sp.TrainCostOre}O•{sp.TrainCostTimber}T";
+                var fBtn = MakePortraitButton(fTpl.Replace("{C}", ""), ft, col, 44, 10, fTpl);
+                fBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                UnitType capFt = ft;
+                fBtn.Pressed += () => OnOrderForgeSpecialist?.Invoke(capFt);
+                forgeRow.AddChild(fBtn);
+            }
+            eliteVBox.AddChild(forgeRow);
+
+            var legRow = new HBoxContainer(); legRow.AddThemeConstantOverride("separation", 4);
+            var bTpl = "Ballista{C}\n85T•95O";
+            var ballBtn = MakePortraitButton(bTpl.Replace("{C}", ""), UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 46, 10, bTpl);
             ballBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             ballBtn.Pressed += () => OnQueueBallista?.Invoke();
             legRow.AddChild(ballBtn);
 
-            var dTpl = "Emberwyrm{C} [FLY]\n110 T • 145 O (Spire)";
-            var drgBtn = MakePortraitButton(dTpl.Replace("{C}", ""), UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 54, 11, dTpl);
+            var tTpl = "Trebuchet{C}\n115T•125O";
+            var trebBtn = MakePortraitButton(tTpl.Replace("{C}", ""), UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 46, 10, tTpl);
+            trebBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            trebBtn.Pressed += () => OnQueueCatapult?.Invoke();
+            legRow.AddChild(trebBtn);
+
+            var gTpl = "Griffin{C}\n95T•115O";
+            var grifBtn = MakePortraitButton(gTpl.Replace("{C}", ""), UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 46, 10, gTpl);
+            grifBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            grifBtn.Pressed += () => OnQueueGryphon?.Invoke();
+            legRow.AddChild(grifBtn);
+
+            var dTpl = "Dragon{C}\n110T•145O";
+            var drgBtn = MakePortraitButton(dTpl.Replace("{C}", ""), UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 46, 10, dTpl);
             drgBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             drgBtn.Pressed += () => OnQueueDragon?.Invoke();
             legRow.AddChild(drgBtn);
@@ -1719,7 +1759,7 @@ namespace ForsakenLords.UI
             var spec = GameCatalog.GetBuilding(bt);
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(88, 74),
+                CustomMinimumSize = new Vector2(76, 74),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 FocusMode = Control.FocusModeEnum.None,
                 ClipContents = true
