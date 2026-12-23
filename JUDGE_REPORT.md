@@ -1,18 +1,18 @@
-# Forsaken Lords — Autonomous RTS Judge Report (`v0.18.0`)
+# Forsaken Lords — Autonomous RTS Judge Report (`v0.19.0`)
 
-> **Generated:** `2026-12-24 01:19:01` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `1.2 ms` | **Sim Elapsed:** `93.6s` | **Wall Runtime:** `16s`
+> **Generated:** `2026-12-24 01:38:12` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `1.3 ms` | **Sim Elapsed:** `93.5s` | **Wall Runtime:** `15.9s`
 
 ## Live Telemetry Summary
 
 | Metric | Value |
 | :--- | :--- |
-| Frame Pacing | Avg `10.86 ms` (`92.1 FPS`), P95 `17.81 ms`, P99 `24.27 ms` |
+| Frame Pacing | Avg `9.11 ms` (`109.8 FPS`), P95 `12.68 ms`, P99 `19.38 ms` |
 | HUD Audit | `35` buttons, Min Height `44 px`, Overlap `False`, Build Icons Valid `True` |
-| Economy & Base | Peak `1090 T / 954 O`, `10` placed, Max Pop `36`, Enemy Bldgs `17`, Enemy Hero `False` |
-| Living World & Weather | Decor Props `394`, Stumps `2`, Weather Particles `59194` |
-| Combat & Heroes | Kills `25`, Losses `0`, Max Hero `Lv.8`, Skills `24`, Ults `5` |
-| Action Animations | Action Pose Frames `3866`, Slash Arcs `227`, Heal Beams `107`, Tree Shakes `76`, Corpses `25` |
-| Orchestral Audio | Loaded `4` Music / `54` SFX; Played `3` Themes / `40` SFX |
+| Economy & Base | Peak `1090 T / 934 O`, `10` placed, Max Pop `36`, Enemy Bldgs `17`, Enemy Hero `False` |
+| Living World & Weather | Decor Props `394`, Stumps `2`, Weather Particles `72504` |
+| Combat & Heroes | Kills `25`, Losses `0`, Max Hero `Lv.8`, Skills `22`, Ults `4` |
+| Action Animations | Action Pose Frames `4068`, Slash Arcs `227`, Heal Beams `200`, Tree Shakes `70`, Corpses `25` |
+| Orchestral Audio | Loaded `5` Music / `54` SFX; Played `3` Themes / `39` SFX |
 | Compact Phone HUD | Overlap Detected: `False` |
 
 ## Comparative RTS Scorecard (`100 / 100` — S-Tier (Genre Benchmark))
@@ -26,7 +26,7 @@ _Benchmarked against Warcraft III, Battle Realms, and StarCraft (Mobile/Tablet-F
 | Economy & Tech Depth | `15` | 15 | 11 Iron Crown + 6 Xeno structures, 10 upgrades, Keep/Overhive tiers |
 | Combat & Faction Asymmetry | `15` | 15 | Iron Crown vs Xeno Hive, Heroes/Relics/Officers, 5-mission campaign |
 | Touch & Desktop HUD | `15` | 15 | Zero overlap (Full + Compact phone mode), >=44px touch targets |
-| Frame Pacing & Stability | `10` | 10 | Avg 92.1 FPS, P99 24.27 ms, Boot 1.2 ms |
+| Frame Pacing & Stability | `10` | 10 | Avg 109.8 FPS, P99 19.38 ms, Boot 1.3 ms |
 
 ### Next Polish Opportunities
 - Complete the 44 deferred medieval TTS voice lines once Gemini Free Tier daily quota resets.

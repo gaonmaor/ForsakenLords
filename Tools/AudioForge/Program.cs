@@ -36,11 +36,21 @@ internal static class Program
         Console.WriteLine($"Loading SoundFont: {sf2Path}");
         var sf = new SoundFont(sf2Path);
 
-        Console.WriteLine("=== Rendering 4 Seamless Orchestral Themes (44.1kHz stereo) ===");
+        bool xenoOnly = args.Length >= 3 && args[2] == "--xeno-only";
+        if (xenoOnly)
+        {
+            Console.WriteLine("=== Rendering Xeno Hive Theme (44.1kHz stereo) ===");
+            RenderMusic(sf, Path.Combine(musicDir, "music_xeno_raw.wav"), ComposeXenoTheme(), 96f, 24);
+            Console.WriteLine("AudioForge (xeno-only) complete!");
+            return 0;
+        }
+
+        Console.WriteLine("=== Rendering 5 Seamless Orchestral/Sci-Fi Themes (44.1kHz stereo) ===");
         RenderMusic(sf, Path.Combine(musicDir, "music_title_raw.wav"), ComposeTitleTheme(), 84f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_peacetime_raw.wav"), ComposePeacetimeTheme(), 102f, 32);
         RenderMusic(sf, Path.Combine(musicDir, "music_night_raw.wav"), ComposeNightTheme(), 82f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_battle_raw.wav"), ComposeBattleTheme(), 126f, 32);
+        RenderMusic(sf, Path.Combine(musicDir, "music_xeno_raw.wav"), ComposeXenoTheme(), 96f, 24);
 
         Console.WriteLine("=== Rendering 44 Orchestral + Foley SFX (22.05kHz mono) ===");
         RenderAllSfx(sf, sfxDir);
@@ -683,6 +693,84 @@ internal static class Program
         s.Note(ChHorn, 69, 120, 2.0, 120); s.Note(ChHorn, 65, 122, 2.0, 114);
         s.Note(ChHorn, 64, 124, 3.6, 118);
         s.Note(ChCounter, 76, 124, 3.6, 108);
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Xeno Hive Sci-Fi / Bio-Horror Theme (96 BPM, 24 bars, D Phrygian / Locust)
+    // -------------------------------------------------------------------------
+    private static Score ComposeXenoTheme()
+    {
+        var s = new Score(24);
+        const int ChSub = 0, ChPad = 1, ChLead = 2, ChPulse = 3, ChChime = 4, ChHorn = 5;
+        s.Program(ChSub, 38, 64, 114, 52, 26);    // Synth Bass 1 (deep hive pulse)
+        s.Program(ChPad, 95, 58, 86, 108, 48);    // Sweep Pad (alien atmosphere)
+        s.Program(ChLead, 81, 70, 82, 86, 36);    // Saw Lead (muted eerie melody)
+        s.Program(ChPulse, 45, 42, 92, 62, 18);   // Pizzicato Strings (chittering ostinato)
+        s.Program(ChChime, 98, 92, 74, 112, 42);  // Crystal (bioluminescent shimmer)
+        s.Program(ChHorn, 42, 64, 96, 86, 22);    // Cello (dark organic swell)
+
+        int[][] roots =
+        {
+            new[] { 38, 45, 49, 53 }, // Dm/addb9 vibe
+            new[] { 39, 46, 51, 55 }, // Eb (Phrygian tension!)
+            new[] { 36, 43, 48, 51 }, // Cm
+            new[] { 37, 44, 49, 52 }  // Db
+        };
+
+        for (int bar = 0; bar < 24; bar++)
+        {
+            double b = bar * 4.0;
+            int[] ch = roots[(bar / 2) % roots.Length];
+            int root = ch[0];
+
+            // Deep pulsing alien hive heartbeat
+            for (int k = 0; k < 8; k++)
+                s.Note(ChSub, k % 4 == 0 ? root - 12 : (k % 2 == 0 ? root : root + 1), b + k * 0.5, 0.36, k % 4 == 0 ? 116 : 86);
+
+            // Chittering rhythmic pizzicato ostinato
+            s.Arp(ChPulse, new[] { ch[1] + 12, ch[2] + 12, ch[3] + 12, ch[1] + 24 }, b, 8, 0.5, 74, 16);
+
+            // Creepy sweeping bio-pad
+            if (bar % 2 == 0)
+                s.Chord(ChPad, new[] { ch[1], ch[2], ch[3] }, b, 7.8, 72, 0.22);
+
+            // Organic cello growl on alternating bars
+            if (bar >= 4 && bar % 2 == 0)
+            {
+                s.Note(ChHorn, root + 12, b, 3.8, 92);
+                s.Note(ChHorn, root + 13, b + 4.0, 3.8, 86);
+            }
+
+            // Alien tribal/chitin percussion
+            s.Drum(35, b, 108);
+            s.Drum(43, b + 1.5, 78);
+            s.Drum(41, b + 2.0, 92);
+            s.Drum(45, b + 3.0, 82);
+            if (bar >= 8)
+            {
+                s.Drum(44, b + 0.5, 62);
+                s.Drum(42, b + 2.5, 68);
+                s.Drum(37, b + 3.5, 74);
+            }
+
+            // Bioluminescent crystal pings
+            if (bar % 4 == 0 || bar % 4 == 3)
+            {
+                s.Note(ChChime, ch[3] + 24, b + 1.0, 2.2, 72);
+                s.Note(ChChime, ch[2] + 36, b + 2.5, 1.8, 66);
+            }
+        }
+
+        // Haunting Phrygian Cerebrate motif (bars 8-22)
+        int[] motif = { 62, 63, 62, 57, 62, 67, 65, 63, 62, 61, 62, 69 };
+        double[] times = { 32, 34, 35.5, 36, 40, 42, 43.5, 44, 48, 50, 51.5, 52 };
+        for (int i = 0; i < motif.Length; i++)
+        {
+            s.Note(ChLead, motif[i], times[i], 1.65, 92);
+            s.Note(ChHorn, motif[i] - 12, times[i], 1.85, 84);
+            s.Note(ChLead, motif[i] + 12, times[i] + 32.0, 1.55, 88);
+        }
         return s;
     }
 

@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.18.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.19.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -77,6 +77,10 @@ namespace ForsakenLords.Tests
             Run("LAN NetProtocol command JSON round-trip (AOT-safe)", TestNetProtocolCommandRoundTrip);
             Run("LAN NetProtocol snapshot sync Host -> Client", TestNetProtocolSnapshotSyncHostToClient);
             Run("LAN NetProtocol executes remote Client commands on Host", TestNetProtocolRemoteClientCommandExecution);
+            Run("Xeno Hive ascends Ravager & Cerebrate heroes at Lair/Overhive", TestXenoHeroAscensionAtOverhive);
+            Run("Xeno Hive revives fallen Hero at Overhive keeping level & Relics", TestXenoHeroRevivalAtOverhive);
+            Run("Xeno Hive Hero picks up Relics for stat boosts", TestXenoHeroRelicPickup);
+            Run("All 24 units & 19 buildings have valid GameCatalog specs", TestCatalogIntegritySprint7);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -1304,6 +1308,62 @@ namespace ForsakenLords.Tests
             var unit = host.Units.First(u => u.Faction == FactionId.Enemy && u.IsAlive);
             var mCmd = new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = unit.Id, X = unit.Position.X - 60f, Y = unit.Position.Y + 40f };
             Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, mCmd), "Remote Client MoveUnit should execute on Host.");
+        }
+
+        private static void TestXenoHeroAscensionAtOverhive()
+        {
+            var world = new SimulationWorld(3101, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            var hive = world.GetKeep(FactionId.Player)!;
+            var rav = world.SpawnUnit(FactionId.Player, UnitType.Ravager, hive.Center + new Vec2(90f, 0f));
+            world.Player.Ore = 300;
+            Assert(!world.AscendToHero(rav.Id), "Xeno Hero must require Lair (KeepTier 2) on Overhive.");
+            world.Player.KeepTier = 2;
+            Assert(world.AscendToHero(rav.Id), "Xeno Ravager must ascend at Lair-tier Overhive.");
+            Assert(rav.IsHero && rav.Name == "Apex Behemoth", $"Unexpected Xeno Hero name: {rav.Name}");
+        }
+
+        private static void TestXenoHeroRevivalAtOverhive()
+        {
+            var world = new SimulationWorld(3102, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            var hive = world.GetKeep(FactionId.Player)!;
+            world.Player.KeepTier = 2;
+            world.Player.Ore = 500;
+            var cer = world.SpawnUnit(FactionId.Player, UnitType.Cerebrate, hive.Center + new Vec2(90f, 0f));
+            Assert(world.AscendToHero(cer.Id), "Cerebrate ascends at Overhive.");
+            cer.HeroLevel = 4;
+            cer.Relics.Add(RelicKind.CrownOfValor);
+            var rec = new FallenHeroRecord { Name = cer.Name, BaseType = cer.Type, Lineage = cer.HeroLineage, Level = cer.HeroLevel, Xp = cer.HeroXp };
+            rec.Relics.AddRange(cer.Relics);
+            world.Player.FallenHeroes.Add(rec);
+            Assert(world.ReviveFallenHero(FactionId.Player, 0), "Fallen Xeno Hero must revive at Overhive.");
+            var revived = world.GetActiveHeroes(FactionId.Player).FirstOrDefault(h => h.Name == "Elder Cerebrate" && h.HeroLevel == 4);
+            Assert(revived != null && revived.HasRelic(RelicKind.CrownOfValor), "Revived Xeno Hero keeps level & Relic.");
+        }
+
+        private static void TestXenoHeroRelicPickup()
+        {
+            var world = new SimulationWorld(3103, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            var hive = world.GetKeep(FactionId.Player)!;
+            world.Player.KeepTier = 2; world.Player.Ore = 300;
+            var mut = world.SpawnUnit(FactionId.Player, UnitType.Mutalisk, hive.Center + new Vec2(120f, 0f));
+            Assert(world.AscendToHero(mut.Id), "Mutalisk ascends to Brood Sovereign.");
+            world.RelicDrops.Add(new RelicDropEntity { Id = 88001, Kind = RelicKind.VampiricFang, Position = mut.Position + new Vec2(8f, 0f) });
+            StepSeconds(world, 1.0f);
+            Assert(mut.HasRelic(RelicKind.VampiricFang), "Xeno Hero must collect RelicDropEntity.");
+        }
+
+        private static void TestCatalogIntegritySprint7()
+        {
+            foreach (UnitType ut in Enum.GetValues(typeof(UnitType)))
+            {
+                var s = GameCatalog.GetUnit(ut);
+                Assert(!string.IsNullOrWhiteSpace(s.Name) && s.MaxHp > 0f, $"Invalid UnitSpec for {ut}");
+            }
+            foreach (BuildingType bt in Enum.GetValues(typeof(BuildingType)))
+            {
+                var s = GameCatalog.GetBuilding(bt);
+                Assert(!string.IsNullOrWhiteSpace(s.Name) && s.MaxHp > 0f, $"Invalid BuildingSpec for {bt}");
+            }
         }
 
         private static void TestSkirmishSoak()

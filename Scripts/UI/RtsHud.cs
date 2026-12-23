@@ -1133,6 +1133,11 @@ namespace ForsakenLords.UI
                             AddCmdTile($"Drone\n{GameCatalog.Drone.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.GetUnitTooltip(UnitType.Drone));
                             AddCmdTile($"Cerebrate\n{GameCatalog.Cerebrate.TrainCostTimber}T • {GameCatalog.Cerebrate.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.GetUnitTooltip(UnitType.Cerebrate));
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
+                            if (pf.FallenHeroes.Count > 0)
+                            {
+                                var fh = pf.FallenHeroes[0];
+                                AddCmdTile($"Revive\n{fh.ReviveCostOre} O", SpriteVault.IconCmdCrown, new Color(0.86f, 0.42f, 0.94f), () => OnReviveHero?.Invoke(0), $"Revive {fh.Name} (Lv.{fh.Level})");
+                            }
                         }
                         else if (b.Type == BuildingType.SpawningPool)
                         {

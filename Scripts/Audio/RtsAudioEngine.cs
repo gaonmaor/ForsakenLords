@@ -96,7 +96,8 @@ namespace ForsakenLords.Audio
             "music_title",
             "music_peacetime",
             "music_night",
-            "music_battle"
+            "music_battle",
+            "music_xeno"
         };
 
         private static readonly string[] SfxFiles =
@@ -326,13 +327,13 @@ namespace ForsakenLords.Audio
             }
         }
 
-        public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f)
+        public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f, bool xenoActive = false)
         {
             if (_suspended) return;
             float heat = Math.Max(_combatHeat, externalHeat);
             string desiredId = !inMatch
                 ? "music_title"
-                : (heat > 0.25f ? "music_battle" : (nightFactor > 0.55f ? "music_night" : "music_peacetime"));
+                : (heat > 0.25f ? "music_battle" : (xenoActive ? "music_xeno" : (nightFactor > 0.55f ? "music_night" : "music_peacetime")));
 
             if (IsWeb)
             {

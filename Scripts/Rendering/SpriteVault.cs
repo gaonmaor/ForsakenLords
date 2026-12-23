@@ -40,6 +40,14 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoRavager { get; private set; }
         public static Texture2D? UnitXenoMutalisk { get; private set; }
         public static Texture2D? UnitXenoCerebrate { get; private set; }
+        public static Texture2D? UnitXenoDroneGather { get; private set; }
+        public static Texture2D? UnitXenoScythelingAttack { get; private set; }
+        public static Texture2D? UnitXenoSpitterAttack { get; private set; }
+        public static Texture2D? UnitXenoRavagerAttack { get; private set; }
+        public static Texture2D? UnitXenoMutaliskDown { get; private set; }
+        public static Texture2D? UnitXenoCerebrateCast { get; private set; }
+        public static Texture2D? UnitGryphonFlyDown { get; private set; }
+        public static Texture2D? UnitCatapultFired { get; private set; }
         public static Texture2D? UnitLieutenant { get; private set; }
         public static Texture2D? UnitCommander { get; private set; }
         public static Texture2D? UnitLtVanguard { get; private set; }
@@ -211,6 +219,14 @@ namespace ForsakenLords.Rendering
             UnitXenoRavager = LoadTex("res://Assets/Sprites/units/unit_xeno_ravager.png");
             UnitXenoMutalisk = LoadTex("res://Assets/Sprites/units/unit_xeno_mutalisk.png");
             UnitXenoCerebrate = LoadTex("res://Assets/Sprites/units/unit_xeno_cerebrate.png");
+            UnitXenoDroneGather = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_gather.png");
+            UnitXenoScythelingAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_scytheling_attack.png");
+            UnitXenoSpitterAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_spitter_attack.png");
+            UnitXenoRavagerAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_ravager_attack.png");
+            UnitXenoMutaliskDown = LoadTex("res://Assets/Sprites/units/unit_xeno_mutalisk_down.png");
+            UnitXenoCerebrateCast = LoadTex("res://Assets/Sprites/units/unit_xeno_cerebrate_cast.png");
+            UnitGryphonFlyDown = LoadTex("res://Assets/Sprites/units/unit_griffin_fly_down.png");
+            UnitCatapultFired = LoadTex("res://Assets/Sprites/units/unit_trebuchet_fired.png");
             UnitLieutenant = LoadTex("res://Assets/Sprites/units/unit_lieutenant.png");
             UnitCommander = LoadTex("res://Assets/Sprites/units/unit_commander.png");
             UnitLtVanguard = LoadTex("res://Assets/Sprites/units/unit_lt_vanguard.png");
@@ -368,6 +384,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? ForUnit(UnitEntity u)
         {
             EnsureLoaded();
+            if (u.Spec.IsXeno)
+                return ForUnitType(u.Type);
             if (u.IsHero && u.Faction == FactionId.Enemy && HeroDreadlord != null)
                 return HeroDreadlord;
             if (!u.IsHero && u.IsLieutenant && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
@@ -466,12 +484,38 @@ namespace ForsakenLords.Rendering
                 return UnitDragon;
             }
 
-            // Ironbolt Ballista: sprung post-fire recoil/reloading pose vs loaded ironbolt pose
+            // Ironbolt Ballista & Brimstone Trebuchet: sprung post-fire recoil/reloading pose
             if (u.Type == UnitType.Ballista && !u.IsHero)
             {
                 if (u.AttackAnimTimer > 0.02f || u.AttackCooldownTimer > u.Spec.AttackCooldown * 0.45f)
                     return UnitBallistaFired ?? UnitBallista;
                 return UnitBallista;
+            }
+            if (u.Type == UnitType.Catapult && !u.IsHero)
+            {
+                if (u.AttackAnimTimer > 0.02f || u.AttackCooldownTimer > u.Spec.AttackCooldown * 0.50f)
+                    return UnitCatapultFired ?? UnitCatapult;
+                return UnitCatapult;
+            }
+            // Skyclaw Griffin & Brood Mutalisk: alternating wingbeat downstroke/upstroke keyframes
+            if (u.Type == UnitType.GryphonRider && !u.IsHero)
+                return inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider;
+            if (u.Type == UnitType.Mutalisk)
+                return inWindupPose ? (UnitXenoMutaliskDown ?? UnitXenoMutalisk) : UnitXenoMutalisk;
+            // Xeno Hive action/gather/cast keyframes
+            if (u.Spec.IsXeno)
+            {
+                if (u.Type == UnitType.Drone && (inActionPose || inWindupPose))
+                    return UnitXenoDroneGather ?? UnitXenoDrone;
+                if (u.Type == UnitType.Scytheling && inActionPose)
+                    return UnitXenoScythelingAttack ?? UnitXenoScytheling;
+                if (u.Type == UnitType.AcidSpitter && (inActionPose || u.CastAnimTimer > 0.04f))
+                    return UnitXenoSpitterAttack ?? UnitXenoSpitter;
+                if (u.Type == UnitType.Ravager && inActionPose)
+                    return UnitXenoRavagerAttack ?? UnitXenoRavager;
+                if (u.Type == UnitType.Cerebrate && (inActionPose || u.CastAnimTimer > 0.04f))
+                    return UnitXenoCerebrateCast ?? UnitXenoCerebrate;
+                return ForUnitType(u.Type);
             }
 
             // Peasant carrying timber/ore shoulder pack

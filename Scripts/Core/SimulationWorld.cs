@@ -1106,10 +1106,13 @@ namespace ForsakenLords.Core
         {
             var u = GetUnit(unitId);
             if (u == null || !u.CanAscendToHero) return false;
-            if (GetBuildingOfType(u.Faction, BuildingType.AltarOfLords, requireConstructed: true) == null) return false;
+            FactionState fs = GetFaction(u.Faction);
+            bool hasAltar = fs.Race == RaceId.XenoHive
+                ? (GetBuildingOfType(u.Faction, BuildingType.Overhive, requireConstructed: true) != null && fs.KeepTier >= 2)
+                : GetBuildingOfType(u.Faction, BuildingType.AltarOfLords, requireConstructed: true) != null;
+            if (!hasAltar) return false;
             if (CountTotalHeroes(u.Faction) >= GameCatalog.MaxHeroesPerPlayer) return false;
 
-            FactionState fs = GetFaction(u.Faction);
             if (fs.Ore < GameCatalog.HeroAscendCostOre) return false;
             fs.Ore -= GameCatalog.HeroAscendCostOre;
 
@@ -1120,7 +1123,19 @@ namespace ForsakenLords.Core
             u.HeroXpNext = 100;
             u.HeroSkillCooldown = 0f;
             u.HeroUltCooldown = 0f;
-            if (string.IsNullOrEmpty(u.Name)) u.Name = NextOfficerName();
+            if (string.IsNullOrEmpty(u.Name))
+            {
+                u.Name = fs.Race == RaceId.XenoHive
+                    ? (u.Type switch
+                    {
+                        UnitType.Ravager => "Apex Behemoth",
+                        UnitType.AcidSpitter => "Venom Matriarch",
+                        UnitType.Mutalisk => "Brood Sovereign",
+                        UnitType.Cerebrate => "Elder Cerebrate",
+                        _ => "Hive Alpha"
+                    })
+                    : NextOfficerName();
+            }
 
             float sovBonus = u.Type == UnitType.Champion ? 1.10f : 1.0f;
             u.MaxHp = MathF.Round(u.MaxHp * 2.05f * sovBonus);
@@ -1134,9 +1149,11 @@ namespace ForsakenLords.Core
 
         public bool ReviveFallenHero(FactionId faction, int fallenIndex)
         {
-            var altar = GetBuildingOfType(faction, BuildingType.AltarOfLords, requireConstructed: true);
-            if (altar == null) return false;
             FactionState fs = GetFaction(faction);
+            var altar = fs.Race == RaceId.XenoHive
+                ? GetBuildingOfType(faction, BuildingType.Overhive, requireConstructed: true)
+                : GetBuildingOfType(faction, BuildingType.AltarOfLords, requireConstructed: true);
+            if (altar == null) return false;
             if (fallenIndex < 0 || fallenIndex >= fs.FallenHeroes.Count) return false;
             var rec = fs.FallenHeroes[fallenIndex];
             if (fs.Ore < rec.ReviveCostOre) return false;

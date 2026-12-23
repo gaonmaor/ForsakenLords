@@ -940,7 +940,8 @@ namespace ForsakenLords
 
         public override void _Process(double delta)
         {
-            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f);
+            bool xenoMusic = _world != null && (_world.Player.Race == RaceId.XenoHive || (_world.Enemy.Race == RaceId.XenoHive && _world.GetBuildingOfType(FactionId.Enemy, BuildingType.Overhive, false) != null));
+            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic);
 #if DEBUG
             if (_trailer != null && _trailer.Active)
             {

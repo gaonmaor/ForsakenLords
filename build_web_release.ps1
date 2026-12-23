@@ -40,7 +40,7 @@ Write-Host "====================================================================
 Copy-Item "$ProjectDir\Assets\Sprites\ui\wonky_wolf_logo.png" "$ProjectDir\ForsakenLords.web\wwwroot\wonky_wolf_splash.png" -Force
 Copy-Item "$ProjectDir\icon.png" "$ProjectDir\ForsakenLords.web\wwwroot\favicon.png" -Force
 
-Write-Host "[0/2] Staging browser-native Web Audio assets (52+ WAV SFX + 4 MP3 music + 163 MP3 voices)..." -ForegroundColor Yellow
+Write-Host "[0/2] Staging browser-native Web Audio assets (52+ WAV SFX + 5 MP3 music + 163 MP3 voices)..." -ForegroundColor Yellow
 $webAudioRoot  = "$ProjectDir\ForsakenLords.web\wwwroot\audio"
 $webSfxDir     = "$webAudioRoot\sfx"
 $webMusicDir   = "$webAudioRoot\music"
@@ -143,14 +143,14 @@ with zipfile.ZipFile(out_zip, 'r') as zf:
     names = zf.namelist()
     assert not any('\\' in n for n in names), 'Backslashes found in ZIP!'
     assert 'index.html' in names and '_framework/dotnet.js' in names and 'godot.pck' in names
-    for m in ('music_title', 'music_peacetime', 'music_night', 'music_battle'):
+    for m in ('music_title', 'music_peacetime', 'music_night', 'music_battle', 'music_xeno'):
         assert f'audio/music/{m}.mp3' in names, f'Missing audio/music/{m}.mp3 in ZIP!'
     assert 'audio/sfx/sfx_sword_hit_1.wav' in names and 'audio/sfx/sfx_select_unit.wav' in names, 'Missing core SFX wavs in ZIP!'
     sfx_count = sum(1 for n in names if n.startswith('audio/sfx/') and n.endswith('.wav'))
     assert sfx_count >= 52, f'Expected >= 52 SFX wavs in ZIP, found {sfx_count}'
     voice_count = sum(1 for n in names if n.startswith('audio/voices/') and n.endswith('.mp3'))
     assert voice_count >= 160, f'Expected >= 160 voice mp3s in ZIP, found {voice_count}'
-    print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + 4 music mp3s + {voice_count} voice mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
+    print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + 5 music mp3s + {voice_count} voice mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
 "@
 & $py -c $pyScript
 if ($LASTEXITCODE -ne 0) { throw "POSIX ZIP packaging failed!" }
