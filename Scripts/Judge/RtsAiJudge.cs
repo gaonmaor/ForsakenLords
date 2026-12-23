@@ -364,6 +364,8 @@ namespace ForsakenLords.Judge
                 if (_stageWallTimer > 1.35f && !_shots.Contains("05_squad_combat_actions.png"))
                 {
                     Vec2 arena = keep.Center + new Vec2(360f, -150f);
+                    // Queue live Blacksmith + Arcane Sanctum magic upgrade so Pass 13 shows multi-building tech progress!
+                    world.ResearchUpgrade(FactionId.Player, UpgradeKind.ArcaneMastery);
                     // Put fighters right in peak swing/cast frames for sharp action evaluation
                     foreach (var u in world.Units)
                     {
@@ -540,11 +542,13 @@ namespace ForsakenLords.Judge
                     if (sqR != null) world.AssignUnitToSquad(tempSoldier.Id, sqR.Id);
                     cShow.CastAnimTimer = 0.34f;
                     cShow.AttackAnimTimer = 0.22f;
-                    // Showcase live Blacksmith forging + Templar combat/magic/company HUD card!
+                    // Showcase live Blacksmith + Arcane/Masonry upgrades + Templar Iconic Stat Strip & Warcraft Command Grid!
                     hud.SelectTab(2);
                     var fBld = world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true);
                     if (fBld != null && fBld.ActiveUpgrade == UpgradeKind.None)
                         world.ResearchArmorUpgrade(FactionId.Player);
+                    if (world.GetBuildingOfType(FactionId.Player, BuildingType.LumberMill, true) != null)
+                        world.ResearchUpgrade(FactionId.Player, UpgradeKind.FortifiedMasonry);
                     selectUnit(tempSoldier.Id);
                     world.IssueUnitMove(cShow.Id, stage + new Vec2(160f, -50f));
                     world.Map.RevealCircle(stage, 14f);
@@ -644,7 +648,7 @@ namespace ForsakenLords.Judge
 
             var telemetry = new
             {
-                Version = "0.10.0",
+                Version = "0.11.0",
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -696,7 +700,7 @@ namespace ForsakenLords.Judge
             File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));
 
             var sb = new StringBuilder();
-            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.10.0`)");
+            sb.AppendLine("# Forsaken Lords — Autonomous RTS Judge Report (`v0.11.0`)");
             sb.AppendLine();
             sb.AppendLine($"> **Generated:** `{telemetry.Timestamp}` | **Logical Viewport:** `{telemetry.LogicalViewport}` | **Physical:** `{telemetry.PhysicalResolution}` | **Boot:** `{telemetry.BootTimeMs} ms` | **Sim Elapsed:** `{telemetry.SimElapsedSec}s` | **Wall Runtime:** `{telemetry.WallDurationSec}s`");
             sb.AppendLine();

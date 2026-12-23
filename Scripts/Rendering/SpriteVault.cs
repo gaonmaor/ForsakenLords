@@ -133,6 +133,18 @@ namespace ForsakenLords.Rendering
         public static Texture2D? IconRelicCrown { get; private set; }
         public static Texture2D? IconRelicFrost { get; private set; }
         public static Texture2D? IconRelicChalice { get; private set; }
+        public static Texture2D? IconStatHp { get; private set; }
+        public static Texture2D? IconStatMelee { get; private set; }
+        public static Texture2D? IconStatRanged { get; private set; }
+        public static Texture2D? IconStatHybrid { get; private set; }
+        public static Texture2D? IconStatArmor { get; private set; }
+        public static Texture2D? IconStatMagic { get; private set; }
+        public static Texture2D? IconUpgArcane { get; private set; }
+        public static Texture2D? IconUpgSanctuary { get; private set; }
+        public static Texture2D? IconUpgMasonry { get; private set; }
+        public static Texture2D? IconCmdAssign { get; private set; }
+        public static Texture2D? IconCmdLeave { get; private set; }
+        public static Texture2D? IconCmdEvolve { get; private set; }
 
         public static Shader? FantasySpriteShader { get; private set; }
         public static Shader? FantasyTerrainShader { get; private set; }
@@ -257,6 +269,20 @@ namespace ForsakenLords.Rendering
             IconRelicFrost = LoadTex("res://Assets/Sprites/ui/icon_relic_frost.png");
             IconRelicChalice = LoadTex("res://Assets/Sprites/ui/icon_relic_chalice.png");
 
+            // Dedicated v0.11.0 icons with graceful fallback to existing glossy Nano Banana icons
+            IconStatHp = LoadTex("res://Assets/Sprites/ui/icon_stat_hp.png") ?? IconRelicChalice;
+            IconStatMelee = LoadTex("res://Assets/Sprites/ui/icon_stat_melee.png") ?? IconUpgWeapon;
+            IconStatRanged = LoadTex("res://Assets/Sprites/ui/icon_stat_ranged.png") ?? IconCmdHunt;
+            IconStatHybrid = LoadTex("res://Assets/Sprites/ui/icon_stat_hybrid.png") ?? IconCmdAttack;
+            IconStatArmor = LoadTex("res://Assets/Sprites/ui/icon_stat_armor.png") ?? IconUpgArmor;
+            IconStatMagic = LoadTex("res://Assets/Sprites/ui/icon_stat_magic.png") ?? IconRelicFrost;
+            IconUpgArcane = LoadTex("res://Assets/Sprites/ui/icon_upg_arcane.png") ?? IconRelicFrost;
+            IconUpgSanctuary = LoadTex("res://Assets/Sprites/ui/icon_upg_sanctuary.png") ?? IconRelicChalice;
+            IconUpgMasonry = LoadTex("res://Assets/Sprites/ui/icon_upg_masonry.png") ?? IconDutyBuild;
+            IconCmdAssign = LoadTex("res://Assets/Sprites/ui/icon_cmd_assign.png") ?? IconCmdRally;
+            IconCmdLeave = LoadTex("res://Assets/Sprites/ui/icon_cmd_leave.png") ?? IconCmdHold;
+            IconCmdEvolve = LoadTex("res://Assets/Sprites/ui/icon_cmd_evolve.png") ?? IconRelicCrown;
+
             FantasySpriteShader = ResourceLoader.Exists("res://Shaders/fantasy_sprite.gdshader")
                 ? GD.Load<Shader>("res://Shaders/fantasy_sprite.gdshader")
                 : null;
@@ -324,6 +350,20 @@ namespace ForsakenLords.Rendering
                 RelicKind.CrownOfValor or RelicKind.BannerOfHaste => IconRelicCrown,
                 RelicKind.FrostbiteOrb or RelicKind.AegisShard => IconRelicFrost,
                 _ => IconRelicCrown
+            };
+        }
+
+        public static Texture2D? ForUpgrade(UpgradeKind kind)
+        {
+            EnsureLoaded();
+            return kind switch
+            {
+                UpgradeKind.Weapons => IconUpgWeapon,
+                UpgradeKind.Armor => IconUpgArmor,
+                UpgradeKind.ArcaneMastery => IconUpgArcane ?? IconRelicFrost,
+                UpgradeKind.SacredVigor => IconUpgSanctuary ?? IconRelicChalice,
+                UpgradeKind.FortifiedMasonry => IconUpgMasonry ?? IconDutyBuild,
+                _ => IconUpgWeapon
             };
         }
 

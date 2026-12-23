@@ -1,4 +1,4 @@
-# Forsaken Lords `v0.10.0` — *Touch-First Autonomous Fantasy RTS*
+# Forsaken Lords `v0.11.0` — *Touch-First Autonomous Fantasy RTS*
 
 By **Wonky Wolf Games** — built in **Godot 4.7.2 (.NET 8 / C#)** for **Tablets, Phones (Landscape), PC (Win64), and Web (WebAssembly HTML5)**.
 
@@ -6,7 +6,23 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 
 ---
 
-## What's New in `v0.10.0` — *Company Clarity, Veteran Heroes, Combat Cards & FIFO Dojo Balance*
+## What's New in `v0.11.0` — *Warcraft III Icon-First Command HUD, Pop/Farm Clarity, Building Magic Upgrades & 3×2 Tech Tree*
+
+- **Clear Population, Farm & Supply Tracking:**
+  - Top-bar Pop well now shows **`{Used}/{Cap} (+{Free})`** (turning coral-red **`FULL`** at 0 free slots and amber at `+1`) with full hover breakdown (`Alive`, `Queued`, `Cap`, `Hovels`, `Free Recruit Slots`).
+  - `TRAIN` tab features a live **Supply & Farm Strip** (`Alive: 23 • Cap: 31 • +8 Free (5 Hovels)`) and live army counts (`Footman ×4 [M]`, `Archer ×3 [R]`, `Acolyte ×1 [H]`, `Warden ×2 [HYB]`, `Templar ×2 [H]`, `Spellbow ×2 [FRS]`, `Champ ×1 [3A]`).
+- **Warcraft III Icon-First Command Grid & Iconic Unit Stat Chips:**
+  - Replaced text walls with crisp **Iconic Stat Chips** (`HP`, `DMG` w/ melee/ranged/hybrid icon, `ARM`, `Magic`), compact Company roster/aura chips, and uniform **`72×58` Command Tiles** (`Move`, `Guard`, `Hold`, `Hunt`, `Attack`, `Assign`, `Recruit`, `Auto`, `Leave`, `Rally`, `Cmdr`, `Hero`, `3rd Art`) with spaced costs (`50 O`, `80 O`, `100 O`, `40 O`) and full tooltips.
+  - Consolidated top-bar speed controls into **`||`** + **1 cycling speed pill** (`1×` → `1.5×` → `.35×`).
+- **3 New Building Magic / Realm Upgrades + Organized 3×2 Tech Tree:**
+  - **Arcane Mastery** (*Arcane Sanctum*, 0–2): `+25%/lv` magic healing & spell damage, `+0.8s/lv` Frost slow duration.
+  - **Sacred Vigor** (*Altar of Lords*, 0–2): `-15%/lv` Hero skill/ult cooldowns, `+2 HP/s/lv` regen (Heroes/Templars/Champions), `+15%/lv` Hero XP.
+  - **Fortified Masonry** (*Lumber Mill*, 0–2): `+25%/lv` building Max HP, `+20%/lv` Watchtower damage & `+15%/lv` range, **`+2` Pop Cap per Hovel** at Lv.2!
+  - `TECH` tab is now a balanced **3×2 grid** (`Weapons`, `Armor`, `Masonry` / `Arcane`, `Vigor`, `Heroes/Revive`) with inline progress bars and prerequisite badges (`Need Mill`). Each building's dock also exposes its own upgrades directly.
+- **Layer-Order Fix & Verification:** Dedicated `DrawBuildingProgressPills` pass draws house progress bars **above** unit Company Crests and skips clipped edge stubs. **`31/31` Core Tests**, **`0 Warning(s) / 0 Error(s)`**, **`SMOKE_EXIT=0` (zero leaks!)**, **Judge Pass 13 `96.6 / 100`** (`RTS Depth: 10.0 / 10`, **`61.2 FPS`**, **`P99: 23.12 ms`**, **`Boot: 0.7 ms`** at `2560×1440`).
+- **Note on Bespoke Icons:** `gemini-nano-banana-3` experienced a transient HTTP 503 capacity outage during `v0.11.0`; `SpriteVault.cs` wires all 12 dedicated icon paths with clean fallbacks to existing glossy Nano Banana icons until capacity returns.
+
+## Earlier Highlights (`v0.10.0` — *Company Clarity, Veteran Heroes, Combat Cards & FIFO Dojo Balance*)
 
 - **Effortless Company Command & On-Field Identity:**
   - Compact color-coded top-bar buttons **`C1`–`C4`** (fitting alongside `CMD`, `ZONE`, `!ALT`, `MENU` with zero overflow at `1280×720`).
@@ -126,13 +142,13 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 ## Quick Start & Multi-Platform Builds
 
 - **Play on Windows (Dev):** Run [`run.bat`](run.bat) (or `run.bat editor` to open in Godot 4.7.2).
-- **Run Pure C# Core Tests (27 tests incl. single-unit FIFO dojo, veteran-only Hero gate, company assign/transfer/leave, Move, Rally & 180s soak):**
+- **Run Pure C# Core Tests (31 tests incl. pop/farm tracking, Arcane/Vigor/Masonry upgrades, FIFO dojo, veteran-only Hero gate & 180s soak):**
   ```powershell
   & "$env:LOCALAPPDATA\dotnet-sdk-build\dotnet.exe" run --project Tests/ForsakenLords.Tests.csproj
   ```
-- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.10.0_Win64.zip`.
-- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.10.0.apk`.
-- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.10.0_Web_HTML5.zip`.
+- **Build Standalone Windows Release ZIP:** Run [`build_windows_release.bat`](build_windows_release.bat) → `dist\ForsakenLords_v0.11.0_Win64.zip`.
+- **Build Android Release APK (ARM64):** Run [`build_android_apk.bat`](build_android_apk.bat) → `dist\ForsakenLords_v0.11.0.apk`.
+- **Build WebAssembly HTML5 ZIP:** Run [`build_web_release.bat`](build_web_release.bat) → `dist\ForsakenLords_v0.11.0_Web_HTML5.zip`.
 - **Run Autonomous Real-Player Judge:** Run [`run_judge.bat`](run_judge.bat) → `JUDGE_REPORT.md` & `judge_output\shots\`.
 - **Build All Platforms (+ Google Drive Upload):** Run [`build_all_releases.bat`](build_all_releases.bat) (pass `--release` to sync all artifacts to `Games/ForsakenLords` on Google Drive).
 - **Push to GitHub:** Run [`push_to_github.bat`](push_to_github.bat) → `https://github.com/gaonmaor/ForsakenLords`.

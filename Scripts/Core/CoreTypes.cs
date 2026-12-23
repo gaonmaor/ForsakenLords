@@ -80,7 +80,15 @@ namespace ForsakenLords.Core
 
     public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
     public enum CombatStyle : byte { Melee = 0, Ranged = 1, Hybrid = 2 }
-    public enum UpgradeKind : byte { None = 0, Weapons = 1, Armor = 2 }
+    public enum UpgradeKind : byte
+    {
+        None = 0,
+        Weapons = 1,
+        Armor = 2,
+        ArcaneMastery = 3,
+        SacredVigor = 4,
+        FortifiedMasonry = 5
+    }
 
     [Flags]
     public enum TrainingDiscipline : byte
@@ -255,6 +263,7 @@ namespace ForsakenLords.Core
         public const int DefaultAutoTrainTarget = 8;
         public const float DayCycleLength = 150f;
         public const int MaxUpgradeLevel = 3;
+        public const int MaxBuildingMagicLevel = 2;
 
         public static readonly UnitSpec Peasant = new()
         {
@@ -646,21 +655,81 @@ namespace ForsakenLords.Core
             return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostOre} O • {s.TrainCostTimber} T\n{role}";
         }
 
-        public static (int timber, int ore) GetUpgradeCost(int currentLevel) => currentLevel switch
+        public static string GetUnitMagicShortTag(UnitEntity u)
         {
-            0 => (40, 70),
-            1 => (70, 110),
-            2 => (100, 160),
-            _ => (9999, 9999)
+            if (u.IsHero) return $"{GetHeroSkillName(u.HeroLineage)}/{GetHeroUltName(u.HeroLineage)}";
+            if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer) return "Siege+Frost";
+            if (u.LtArchetype == LieutenantArchetype.VanguardCaptain) return "Haste Aura";
+            if (u.LtArchetype == LieutenantArchetype.RunebladeMarshal) return "Heal+Wave";
+            if (u.LtArchetype == LieutenantArchetype.AstralRanger) return "Twin Frost";
+            if (u.Type == UnitType.Templar) return "Holy Mend";
+            if (u.Type == UnitType.Acolyte) return $"Heal +{(int)u.Spec.HealAmount}";
+            if (u.Type == UnitType.Spellbow) return "Frost Slow";
+            return "";
+        }
+
+        public static int GetMaxUpgradeLevel(UpgradeKind kind) => kind switch
+        {
+            UpgradeKind.Weapons or UpgradeKind.Armor => MaxUpgradeLevel,
+            UpgradeKind.ArcaneMastery or UpgradeKind.SacredVigor or UpgradeKind.FortifiedMasonry => MaxBuildingMagicLevel,
+            _ => 0
         };
 
-        public static float GetUpgradeTime(int currentLevel) => currentLevel switch
+        public static BuildingType GetUpgradeRequiredBuilding(UpgradeKind kind) => kind switch
         {
-            0 => 7.0f,
-            1 => 9.5f,
-            2 => 12.0f,
-            _ => 12.0f
+            UpgradeKind.ArcaneMastery => BuildingType.ArcaneSanctum,
+            UpgradeKind.SacredVigor => BuildingType.AltarOfLords,
+            UpgradeKind.FortifiedMasonry => BuildingType.LumberMill,
+            _ => BuildingType.Blacksmith
         };
+
+        public static string GetUpgradeShortName(UpgradeKind kind) => kind switch
+        {
+            UpgradeKind.Weapons => "Weapons",
+            UpgradeKind.Armor => "Armor",
+            UpgradeKind.ArcaneMastery => "Arcane",
+            UpgradeKind.SacredVigor => "Vigor",
+            UpgradeKind.FortifiedMasonry => "Masonry",
+            _ => "Upgrade"
+        };
+
+        public static (int timber, int ore) GetUpgradeCost(int currentLevel) => GetUpgradeCost(UpgradeKind.Weapons, currentLevel);
+
+        public static (int timber, int ore) GetUpgradeCost(UpgradeKind kind, int currentLevel) => kind switch
+        {
+            UpgradeKind.ArcaneMastery => currentLevel switch { 0 => (55, 80), 1 => (90, 130), _ => (9999, 9999) },
+            UpgradeKind.SacredVigor => currentLevel switch { 0 => (60, 90), 1 => (100, 140), _ => (9999, 9999) },
+            UpgradeKind.FortifiedMasonry => currentLevel switch { 0 => (75, 65), 1 => (120, 105), _ => (9999, 9999) },
+            _ => currentLevel switch { 0 => (40, 70), 1 => (70, 110), 2 => (100, 160), _ => (9999, 9999) }
+        };
+
+        public static float GetUpgradeTime(int currentLevel) => GetUpgradeTime(UpgradeKind.Weapons, currentLevel);
+
+        public static float GetUpgradeTime(UpgradeKind kind, int currentLevel) => kind switch
+        {
+            UpgradeKind.ArcaneMastery => currentLevel == 0 ? 8.0f : 11.0f,
+            UpgradeKind.SacredVigor => currentLevel == 0 ? 8.5f : 11.5f,
+            UpgradeKind.FortifiedMasonry => currentLevel == 0 ? 8.0f : 11.0f,
+            _ => currentLevel switch { 0 => 7.0f, 1 => 9.5f, 2 => 12.0f, _ => 12.0f }
+        };
+
+        public static string GetUpgradeTooltip(UpgradeKind kind, int currentLevel)
+        {
+            string bName = GetBuilding(GetUpgradeRequiredBuilding(kind)).Name;
+            int max = GetMaxUpgradeLevel(kind);
+            var (t, o) = GetUpgradeCost(kind, currentLevel);
+            string cost = currentLevel >= max ? "MAX LEVEL" : $"Cost: {t} T • {o} O ({GetUpgradeTime(kind, currentLevel):F0}s at {bName})";
+            string effect = kind switch
+            {
+                UpgradeKind.Weapons => "+18% attack damage for all friendly units per level.",
+                UpgradeKind.Armor => "+2 armor for all friendly units per level.",
+                UpgradeKind.ArcaneMastery => "+25% magic healing & spell damage, +0.8s Frost slow per level.",
+                UpgradeKind.SacredVigor => "-15% Hero skill/ult cooldown, +2 HP/s regen (Heroes/Templars/Champions), +15% Hero XP per level.",
+                UpgradeKind.FortifiedMasonry => "+25% building Max HP, +20% Tower damage & +15% range per level. Lv.2 adds +2 Pop Cap per Hovel!",
+                _ => ""
+            };
+            return $"{GetUpgradeShortName(kind)} ({currentLevel}/{max}) — {bName}\n{cost}\n{effect}";
+        }
 
         public static readonly BuildingType[] BuildableList =
         {

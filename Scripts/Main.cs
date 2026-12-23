@@ -287,8 +287,11 @@ namespace ForsakenLords
                     _renderer.SpawnFloatingText(new Vector2(u.Position.X, u.Position.Y), "Need dojo / resources", new Color(1f, 0.44f, 0.36f), 0.9f);
                 }
             };
-            _hud.OnResearchWeapon += () => _world?.ResearchWeaponUpgrade(FactionId.Player);
-            _hud.OnResearchArmor += () => _world?.ResearchArmorUpgrade(FactionId.Player);
+            _hud.OnResearchUpgrade += kind =>
+            {
+                if (_world != null && _world.ResearchUpgrade(FactionId.Player, kind))
+                    _audio.PlayUiClick();
+            };
             _hud.OnReviveHero += idx => _world?.ReviveFallenHero(FactionId.Player, idx);
             _hud.OnAdjustDuty += (duty, delta) => _world?.AdjustDutyTarget(FactionId.Player, duty, delta);
             _hud.OnBeginSquadOrder += (sqId, order) =>

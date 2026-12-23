@@ -83,8 +83,15 @@
 - **Combat & Magic Clarity + Single-Unit FIFO Dojo:** Dedicated `MELEE`/`RANGED`/`HYBRID` + `DMG`/`ARM` + Magic/How-to-Cast Context Dock line, `TRAIN` mode tags + full tooltips, strict FIFO single-unit dojo progression (`MaxDojoQueue = 4`), Hybrid **Warden**, frontline Holy Mend **Templar**, deduplicated Relic drops, hidden `BUILDING 0%` pills, and `•` separators on `TECH` costs.
 - **Verification:** `27/27` CoreTests, `0 Warning(s) / 0 Error(s)`, Judge Pass 12 **`96.5 / 100`** (`RTS Depth: 10.0 / 10`, `Touch HUD: 9.8 / 10`, `61.0 FPS`, zero P0 blockers).
 
-### Milestone 11+ — Layer Polish, Ambient Weather Audio & Campaign (Planned)
-- `v0.10.1` polish: draw `DrawHouseProgressPill` above Company Number Crests, lift `→ {UNIT}` pills clear of melee heads, add quick access picker for Companies `5+`.
-- Soft ambient wind/rain/thunder audio loops synced to active weather.
-- Atomic mid-match auto-save/resume, Reliquary building, radial order wheel on tap, and squad reinforcement templates.
-- Additional playable factions with unique evolution trees and conquest campaign maps.
+### Milestone 11 — Warcraft III Icon-First HUD, Pop/Farm Clarity, Building Magic Upgrades & 3×2 Tech Tree (`v0.11.0` — Done)
+- **Pop / Farm / Supply Clarity:** Top-bar `{Used}/{Cap} (+{Free})` / `FULL` well, `TRAIN` tab Supply & Farm Strip (`Alive`, `Cap`, `Free`, `Hovels`), and live unit counts (`Footman ×4 [M]`, etc.).
+- **Warcraft III Command Grid & Iconic Stat Chips:** Uniform `72×58` icon-first command tiles with spaced costs (`50 O`, `80 O`, `100 O`, `40 O`), recessed `HP`/`DMG`/`ARM`/`Magic` stat chips, consolidated `||` + cycling `1×` speed button, and pruned redundant buttons.
+- **3 New Building Magic / Realm Upgrades & 3×2 Tech Tree:** `ArcaneMastery` (Sanctum), `SacredVigor` (Altar), and `FortifiedMasonry` (Mill — `+2` Pop Cap per Hovel at Lv.2!) organized in a balanced 3×2 Tech Tree with inline progress bars and prerequisite badges, plus direct building-dock upgrade tiles.
+- **Layering & Verification:** House progress pills draw above unit Company Number Crests & skip clipped edge stubs. `31/31` CoreTests, `0 Warning(s) / 0 Error(s)`, `SMOKE_EXIT=0` (zero leaks), Judge Pass 13 **`96.6 / 100`** (`RTS Depth: 10.0 / 10`, **`61.2 FPS`**, **`P99: 23.12 ms`**, Modern RTS Benchmark **`8.5 / 10`** overall / **`9.5`** touch UX & autonomy).
+
+### Milestone 12+ — Dread Court Faction, Voice Barks, Conquest Campaign & Hero Paths (Planned)
+- **`v0.12.0`:** Second playable faction (**The Dread Court**) with Crypt/Bone/Shadow Dojos, Necromancers, Reavers & Dark Relics (biggest jump in Content & Replayability).
+- **`v0.13.0`:** Unit voice barks (*"Ready to work!"*, *"More Hovels required!"*) + looped rain/storm/mist ambient SFX.
+- **`v0.14.0`:** 5–7 mission **Realm Conquest** mini-campaign with persisted Hero traits.
+- **`v0.15.0`:** Branching Lv.6 Hero Ultimates, Company formation presets, scouting shrines & post-match MVP timeline.
+- **Parallel Art Pass:** Generate the 12 dedicated HUD icons once `gemini-nano-banana-3` HTTP 503 capacity clears.

@@ -2286,6 +2286,10 @@ namespace ForsakenLords.Rendering
             // 12. Dynamic weather overlay (sunlit motes, Night fireflies, mist ribbons, rain streaks, ripples & lightning)
             DrawWeatherOverlay(ci);
 
+            // 12a. Dedicated top-layer building progress pills (drawn ABOVE unit Company Crests!)
+            if (!IsTitleDiorama && _world != null && _fontBold != null)
+                DrawBuildingProgressPills(ci);
+
             // 12b. Squad zone labels drawn above all decor grass/props with Y-stagger anti-overlap pills
             if (!IsTitleDiorama && _fontBold != null && _world != null)
             {
@@ -2654,56 +2658,29 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // Keep Recruiting progress bar & pill + queue pips
-            if (b.Type == BuildingType.Keep && b.Faction == FactionId.Player && b.TrainQueue.Count > 0)
-            {
-                float kpct = b.KeepTrainRatio;
-                string klbl = $"PEASANT {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
-                DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(118f, rect.Size.X), kpct, klbl, new Color(0.32f, 0.92f, 0.50f), new Color(0.95f, 0.80f, 0.34f));
-                for (int q = 0; q < b.TrainQueue.Count; q++)
-                {
-                    Vector2 qp = new(c.X - (b.TrainQueue.Count - 1) * 8f + q * 16f, tl.Y - 38f);
-                    ci.DrawCircle(qp, 5.5f, new Color(0.08f, 0.08f, 0.1f, 0.85f));
-                    ci.DrawCircle(qp, 3.8f, q == 0 ? new Color(1f, 0.88f, 0.32f) : new Color(0.62f, 0.66f, 0.74f));
-                }
-            }
-
-            // Active Dojo training progress bar, golden ring & incoming pill
+            // Active Dojo golden training ring
             if (b.ActiveTraineeIds.Count > 0 && _world != null)
             {
                 float pulseT = 0.65f + 0.35f * MathF.Sin(_animTime * 4.5f + b.Id);
                 ci.DrawArc(c, MathF.Max(rect.Size.X, rect.Size.Y) * 0.50f + 6f, _animTime * 1.4f, _animTime * 1.4f + Mathf.Tau, 32, new Color(1f, 0.84f, 0.28f, 0.48f * pulseT), 2.8f);
-                var tr = _world.GetUnit(b.ActiveTraineeIds[0]);
-                if (tr != null && tr.TrainingTargetType.HasValue)
-                {
-                    string tName = GameCatalog.GetUnit(tr.TrainingTargetType.Value).Name.ToUpperInvariant();
-                    if (tName.Length > 10) tName = tName.Substring(0, 10);
-                    if (tr.State == UnitState.TrainingInside && tr.TrainingTotalTime > 0f)
-                    {
-                        float pct = 1f - Math.Clamp(tr.TrainingTimer / tr.TrainingTotalTime, 0f, 1f);
-                        string qTag = b.ActiveTraineeIds.Count > 1 ? $" [Q:{b.ActiveTraineeIds.Count}]" : "";
-                        string lbl = $"{tName} {(int)(pct * 100)}% • {tr.TrainingTimer:F1}s{qTag}";
-                        DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(116f, rect.Size.X), pct, lbl, new Color(0.36f, 0.78f, 1.0f), new Color(1f, 0.84f, 0.32f));
-                    }
-                    else if (tr.State == UnitState.EnteringTraining)
-                    {
-                        string qTag = b.ActiveTraineeIds.Count > 1 ? $" [Q:{b.ActiveTraineeIds.Count}]" : "";
-                        DrawHouseProgressPill(ci, c.X, tl.Y - 28f, 88f, 0f, $"→ {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
-                    }
-                }
             }
 
-            // Blacksmith Forging upgrade progress bar & molten glow!
-            if (b.Type == BuildingType.Blacksmith && b.ActiveUpgrade != UpgradeKind.None && b.IsConstructed)
+            // Elemental aura glow for ANY building currently researching an upgrade (Blacksmith, Sanctum, Altar, Mill)
+            if (b.ActiveUpgrade != UpgradeKind.None && b.IsConstructed)
             {
-                float fp = b.UpgradeRatio;
-                string uname = b.ActiveUpgrade == UpgradeKind.Weapons ? "WEAPONS" : "ARMOR";
-                Color barCol = b.ActiveUpgrade == UpgradeKind.Weapons ? new Color(1f, 0.46f, 0.22f) : new Color(0.46f, 0.78f, 1f);
-                VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -10), 46f + MathF.Sin(_animTime * 8f) * 6f, new Color(barCol.R, barCol.G, barCol.B, 0.30f));
-                DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(124f, rect.Size.X + 18f), fp, $"FORGING {uname} {(int)(fp * 100)}% • {b.UpgradeTimer:F1}s", barCol, new Color(1f, 0.80f, 0.30f));
+                Color glowCol = b.ActiveUpgrade switch
+                {
+                    UpgradeKind.Weapons => new Color(1f, 0.46f, 0.22f),
+                    UpgradeKind.Armor => new Color(0.46f, 0.78f, 1f),
+                    UpgradeKind.ArcaneMastery => new Color(0.76f, 0.46f, 1f),
+                    UpgradeKind.SacredVigor => new Color(1f, 0.84f, 0.30f),
+                    UpgradeKind.FortifiedMasonry => new Color(0.92f, 0.70f, 0.38f),
+                    _ => new Color(1f, 0.80f, 0.30f)
+                };
+                VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -10), 48f + MathF.Sin(_animTime * 8f) * 6f, new Color(glowCol.R, glowCol.G, glowCol.B, 0.32f));
             }
 
-            // HP / Build bar + percentage pill while constructing
+            // HP / Build bar while constructing or damaged (text pills rendered above units in DrawBuildingProgressPills!)
             if (!b.IsConstructed || b.HpRatio < 0.99f || b.Id == SelectedBuildingId)
             {
                 float ratio = b.IsConstructed ? b.HpRatio : b.BuildRatio;
@@ -2711,14 +2688,6 @@ namespace ForsakenLords.Rendering
                 Rect2 bar = new(tl.X, rect.End.Y + 4, rect.Size.X, 6);
                 ci.DrawRect(bar, new Color(0.08f, 0.08f, 0.10f, 0.88f));
                 ci.DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * ratio, 6)), fill);
-                if (!b.IsConstructed && b.BuildProgress > 0.01f && _fontBold != null)
-                {
-                    string bp = $"BUILDING {(int)(b.BuildRatio * 100)}%";
-                    Rect2 pill = new(c.X - 46f, tl.Y - 22f, 92f, 17f);
-                    ci.DrawRect(pill, new Color(0.06f, 0.07f, 0.10f, 0.86f));
-                    ci.DrawRect(pill, new Color(0.95f, 0.76f, 0.28f, 0.82f), false, 1.1f);
-                    ci.DrawString(_fontBold, new Vector2(pill.Position.X + 7f, pill.Position.Y + 12.5f), bp, HorizontalAlignment.Left, -1, 11, new Color(1f, 0.90f, 0.52f));
-                }
             }
 
             // Animated rally point banner (Keep, Barracks, Archery, Sanctum, Altar)
@@ -2737,6 +2706,92 @@ namespace ForsakenLords.Rendering
                 ci.DrawLine(rp, rp + new Vector2(0, -26), new Color(0.94f, 0.82f, 0.46f), 2.5f);
                 float fl = MathF.Sin(_animTime * 7f) * 2.5f;
                 ci.DrawColoredPolygon(new[] { rp + new Vector2(0, -26), rp + new Vector2(18, -20 + fl), rp + new Vector2(0, -13) }, new Color(0.32f, 0.72f, 1f, 0.95f));
+            }
+        }
+
+        private void DrawBuildingProgressPills(CanvasItem ci)
+        {
+            if (_world == null || _fontBold == null) return;
+            var cam = GetViewport().GetCamera2D();
+            Vector2 camPos = cam?.Position ?? new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f);
+            Vector2 zoom = cam?.Zoom ?? Vector2.One;
+            float halfW = GetViewport().GetVisibleRect().Size.X * 0.5f / Math.Max(0.25f, zoom.X);
+            float camLeft = camPos.X - halfW + 52f;
+            float camRight = camPos.X + halfW - 52f;
+
+            for (int i = 0; i < _world.Buildings.Count; i++)
+            {
+                var b = _world.Buildings[i];
+                if (!b.IsAlive) continue;
+                if (b.Faction != FactionId.Player && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
+                Vector2 c = new(b.Center.X, b.Center.Y);
+                if (c.X < camLeft || c.X > camRight) continue; // Skip half-clipped edge pills
+
+                float w = b.WidthTiles * WorldMap.TileSize;
+                float h = b.HeightTiles * WorldMap.TileSize;
+                Vector2 tl = new(b.TileOrigin.X * WorldMap.TileSize + 3, b.TileOrigin.Y * WorldMap.TileSize + 3);
+                Rect2 rect = new(tl, new Vector2(w - 6, h - 6));
+
+                if (!b.IsConstructed && b.BuildProgress > 0.01f)
+                {
+                    DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(92f, rect.Size.X * 0.72f), b.BuildRatio,
+                        $"BUILDING {(int)(b.BuildRatio * 100)}%", new Color(0.95f, 0.74f, 0.26f), new Color(0.95f, 0.76f, 0.28f));
+                    continue;
+                }
+
+                float pillTopY = tl.Y - 28f;
+                if (b.Type == BuildingType.Keep && b.Faction == FactionId.Player && b.TrainQueue.Count > 0)
+                {
+                    float kpct = b.KeepTrainRatio;
+                    string klbl = $"PEASANT {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(118f, rect.Size.X), kpct, klbl, new Color(0.32f, 0.92f, 0.50f), new Color(0.95f, 0.80f, 0.34f));
+                    for (int q = 0; q < b.TrainQueue.Count; q++)
+                    {
+                        Vector2 qp = new(c.X - (b.TrainQueue.Count - 1) * 8f + q * 16f, pillTopY - 12f);
+                        ci.DrawCircle(qp, 5.5f, new Color(0.08f, 0.08f, 0.1f, 0.88f));
+                        ci.DrawCircle(qp, 3.8f, q == 0 ? new Color(1f, 0.88f, 0.32f) : new Color(0.62f, 0.66f, 0.74f));
+                    }
+                    pillTopY -= 30f;
+                }
+
+                if (b.ActiveUpgrade != UpgradeKind.None && b.IsConstructed)
+                {
+                    float fp = b.UpgradeRatio;
+                    string uname = GameCatalog.GetUpgradeShortName(b.ActiveUpgrade).ToUpperInvariant();
+                    Color barCol = b.ActiveUpgrade switch
+                    {
+                        UpgradeKind.Weapons => new Color(1f, 0.46f, 0.22f),
+                        UpgradeKind.Armor => new Color(0.46f, 0.78f, 1f),
+                        UpgradeKind.ArcaneMastery => new Color(0.76f, 0.46f, 1f),
+                        UpgradeKind.SacredVigor => new Color(1f, 0.86f, 0.30f),
+                        UpgradeKind.FortifiedMasonry => new Color(0.92f, 0.70f, 0.38f),
+                        _ => new Color(1f, 0.80f, 0.30f)
+                    };
+                    string prefix = (b.ActiveUpgrade == UpgradeKind.Weapons || b.ActiveUpgrade == UpgradeKind.Armor) ? "FORGING" : "TECH";
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(124f, rect.Size.X + 12f), fp, $"{prefix} {uname} {(int)(fp * 100)}% • {b.UpgradeTimer:F1}s", barCol, new Color(1f, 0.82f, 0.34f));
+                    pillTopY -= 28f;
+                }
+
+                if (b.ActiveTraineeIds.Count > 0)
+                {
+                    var tr = _world.GetUnit(b.ActiveTraineeIds[0]);
+                    if (tr != null && tr.TrainingTargetType.HasValue)
+                    {
+                        string tName = GameCatalog.GetUnit(tr.TrainingTargetType.Value).Name.ToUpperInvariant();
+                        if (tName.Length > 10) tName = tName.Substring(0, 10);
+                        string qTag = b.ActiveTraineeIds.Count > 1 ? $" [Q:{b.ActiveTraineeIds.Count}]" : "";
+                        if (tr.State == UnitState.TrainingInside && tr.TrainingTotalTime > 0f)
+                        {
+                            float pct = 1f - Math.Clamp(tr.TrainingTimer / tr.TrainingTotalTime, 0f, 1f);
+                            DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(116f, rect.Size.X), pct, $"{tName} {(int)(pct * 100)}% • {tr.TrainingTimer:F1}s{qTag}", new Color(0.36f, 0.78f, 1.0f), new Color(1f, 0.84f, 0.32f));
+                        }
+                        else if (tr.State == UnitState.EnteringTraining)
+                        {
+                            // Lift incoming badge clear of melee heads in crowded brawls!
+                            DrawHouseProgressPill(ci, c.X, pillTopY - 10f, 88f, 0f, $"→ {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
+                        }
+                    }
+                }
             }
         }
 

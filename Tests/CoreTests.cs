@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.10.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.11.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -39,6 +39,10 @@ namespace ForsakenLords.Tests
             Run("Dojo trains queued units strictly sequentially (FIFO)", TestDojoTrainsSequentiallyFifo);
             Run("Hero ascension requires fully trained Tier 2+ soldier", TestHeroAscensionRequiresFullyTrainedUnit);
             Run("Company assign, transfer, leave & balanced AutoRecruit", TestCompanyAssignTransferLeaveAndBalancedAutoRecruit);
+            Run("Population tracks alive, queued, hovels & free farm slots", TestPopulationAliveQueuedAndFreeFarmSlots);
+            Run("Arcane Sanctum magic upgrade boosts heals, spells & slow", TestArcaneSanctumMagicUpgradeBoostsHealsAndSpells);
+            Run("Altar Sacred Vigor reduces Hero CDs & boosts regen/XP", TestAltarSacredVigorReducesCooldownsAndBoostsRegen);
+            Run("Lumber Mill Fortified Masonry boosts HP, Towers & Hovels", TestLumberMillFortifiedMasonryBoostsHpTowersAndHovels);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -564,6 +568,68 @@ namespace ForsakenLords.Tests
             var newbie = world.SpawnUnit(FactionId.Player, UnitType.Archer, keep.Center + new Vec2(140, -120));
             StepSeconds(world, 0.5f);
             Assert(newbie.SquadId == sq2.Id, "Balanced AutoRecruit should reinforce the smaller company first.");
+        }
+
+        private static void TestPopulationAliveQueuedAndFreeFarmSlots()
+        {
+            var world = new SimulationWorld(1101);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.RefreshPopulation();
+            Assert(world.Player.ConstructedHovels == 1 && world.Player.PopCap == 11, $"Expected 1 Hovel and PopCap=11 (got {world.Player.ConstructedHovels}/{world.Player.PopCap}).");
+            Assert(world.Player.AliveUnits == 8 && world.Player.QueuedUnits == 0 && world.Player.PopFree == 3, "Expected 8 alive, 0 queued, 3 free.");
+            Assert(world.QueuePeasant(keep.Id), "QueuePeasant should succeed.");
+            Assert(world.Player.AliveUnits == 8 && world.Player.QueuedUnits == 1 && world.Player.PopFree == 2, "Expected 8 alive, 1 queued, 2 free.");
+            world.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.RefreshPopulation();
+            Assert(world.Player.ConstructedHovels == 2 && world.Player.PopCap == 16 && world.Player.PopFree == 7, "Second Hovel should add +5 PopCap.");
+        }
+
+        private static void TestArcaneSanctumMagicUpgradeBoostsHealsAndSpells()
+        {
+            var world = new SimulationWorld(1102);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var sanctum = world.SpawnBuilding(FactionId.Player, BuildingType.ArcaneSanctum, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 3), true);
+            world.Player.Timber = 400; world.Player.Ore = 400;
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.ArcaneMastery), "ArcaneMastery Lv.1 should start at Sanctum.");
+            Assert(sanctum.ActiveUpgrade == UpgradeKind.ArcaneMastery, "Sanctum should track active upgrade.");
+            StepSeconds(world, 8.6f);
+            Assert(world.Player.ArcaneUpgradeLevel == 1 && sanctum.ActiveUpgrade == UpgradeKind.None, "ArcaneMastery Lv.1 should complete.");
+            var wounded = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(120, -140));
+            wounded.Hp = 20f;
+            world.SpawnUnit(FactionId.Player, UnitType.Acolyte, keep.Center + new Vec2(100, -140));
+            StepSeconds(world, 1.5f);
+            Assert(wounded.Hp > 46f, $"Arcane-boosted Acolyte heal should exceed base +22 (got {wounded.Hp:F1}).");
+        }
+
+        private static void TestAltarSacredVigorReducesCooldownsAndBoostsRegen()
+        {
+            var world = new SimulationWorld(1103);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var altar = world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            world.Player.Timber = 400; world.Player.Ore = 500;
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.SacredVigor), "SacredVigor Lv.1 should start at Altar.");
+            StepSeconds(world, 9.0f);
+            Assert(world.Player.SanctuaryUpgradeLevel == 1 && altar.ActiveUpgrade == UpgradeKind.None, "SacredVigor Lv.1 should complete.");
+            var hero = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(100, -130));
+            Assert(world.AscendToHero(hero.Id), "Templar should ascend to Hero.");
+            Assert(world.CastHeroSkill(hero.Id), "Warlord Cleave should cast.");
+            Assert(hero.HeroSkillCooldown < 7.5f, $"SacredVigor should reduce 8.5s Cleave CD (got {hero.HeroSkillCooldown:F2}s).");
+        }
+
+        private static void TestLumberMillFortifiedMasonryBoostsHpTowersAndHovels()
+        {
+            var world = new SimulationWorld(1104);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var mill = world.SpawnBuilding(FactionId.Player, BuildingType.LumberMill, new Int2(keep.TileOrigin.X - 4, keep.TileOrigin.Y), true);
+            float baseKeepHp = keep.MaxHp;
+            world.Player.Timber = 500; world.Player.Ore = 500;
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.FortifiedMasonry), "Masonry Lv.1 should start at Lumber Mill.");
+            StepSeconds(world, 8.6f);
+            Assert(world.Player.MasonryUpgradeLevel == 1 && keep.MaxHp > baseKeepHp * 1.20f, "Masonry Lv.1 should boost Keep MaxHp by 25%.");
+            Assert(world.ResearchUpgrade(FactionId.Player, UpgradeKind.FortifiedMasonry), "Masonry Lv.2 should start.");
+            StepSeconds(world, 11.6f);
+            Assert(world.Player.MasonryUpgradeLevel == 2 && mill.ActiveUpgrade == UpgradeKind.None, "Masonry Lv.2 should complete.");
+            Assert(world.Player.PopCap == 13, $"Masonry Lv.2 should add +2 PopCap per constructed Hovel (expected 13, got {world.Player.PopCap}).");
         }
 
         private static void TestSkirmishSoak()

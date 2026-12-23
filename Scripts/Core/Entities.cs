@@ -244,10 +244,27 @@ namespace ForsakenLords.Core
         public int Ore { get; set; }
         public int PopUsed { get; set; }
         public int PopCap { get; set; }
+        public int AliveUnits { get; set; }
+        public int QueuedUnits { get; set; }
+        public int ConstructedHovels { get; set; }
+        public int PopFree => Math.Max(0, PopCap - PopUsed);
 
-        // Blacksmith upgrades (0..3)
+        // Building Upgrades (Blacksmith 0..3; Sanctum/Altar/Mill 0..2)
         public int WeaponUpgradeLevel { get; set; }
         public int ArmorUpgradeLevel { get; set; }
+        public int ArcaneUpgradeLevel { get; set; }
+        public int SanctuaryUpgradeLevel { get; set; }
+        public int MasonryUpgradeLevel { get; set; }
+
+        public int GetUpgradeLevel(UpgradeKind kind) => kind switch
+        {
+            UpgradeKind.Weapons => WeaponUpgradeLevel,
+            UpgradeKind.Armor => ArmorUpgradeLevel,
+            UpgradeKind.ArcaneMastery => ArcaneUpgradeLevel,
+            UpgradeKind.SacredVigor => SanctuaryUpgradeLevel,
+            UpgradeKind.FortifiedMasonry => MasonryUpgradeLevel,
+            _ => 0
+        };
 
         // Fallen heroes awaiting revival at the Altar of Lords
         public List<FallenHeroRecord> FallenHeroes { get; } = new();

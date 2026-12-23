@@ -180,6 +180,17 @@ namespace ForsakenLords.Core
         public int CountTotalHeroes(FactionId faction) =>
             GetActiveHeroes(faction).Count + GetFaction(faction).FallenHeroes.Count;
 
+        public int CountAliveUnitsOfType(FactionId faction, UnitType type)
+        {
+            int count = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && !u.IsSummoned && u.Faction == faction && u.Type == type) count++;
+            }
+            return count;
+        }
+
         public int CountWorkersByDuty(FactionId faction, WorkerDuty duty)
         {
             int count = 0;
@@ -301,6 +312,9 @@ namespace ForsakenLords.Core
             float rallyOffsetY = faction == FactionId.Player ? -spec.HeightTiles * 0.5f * WorldMap.TileSize - 52f : spec.HeightTiles * 0.5f * WorldMap.TileSize + 52f;
             float rallyOffsetX = faction == FactionId.Player ? spec.WidthTiles * 0.5f * WorldMap.TileSize + 36f : -spec.WidthTiles * 0.5f * WorldMap.TileSize - 36f;
 
+            FactionState bFs = GetFaction(faction);
+            float hpMult = 1f + bFs.MasonryUpgradeLevel * 0.25f;
+            float maxHp = MathF.Round(spec.MaxHp * hpMult);
             var b = new BuildingEntity
             {
                 Id = _nextId++,
@@ -310,8 +324,8 @@ namespace ForsakenLords.Core
                 WidthTiles = spec.WidthTiles,
                 HeightTiles = spec.HeightTiles,
                 Center = center,
-                MaxHp = spec.MaxHp,
-                Hp = constructed ? spec.MaxHp : Math.Max(40f, spec.MaxHp * 0.2f),
+                MaxHp = maxHp,
+                Hp = constructed ? maxHp : Math.Max(40f, maxHp * 0.2f),
                 IsConstructed = constructed,
                 BuildProgress = constructed ? spec.BuildTime : 0f,
                 RallyPoint = new Vec2(
@@ -326,23 +340,50 @@ namespace ForsakenLords.Core
 
         public void RefreshPopulation()
         {
-            int pUsed = 0, pCap = 0, eUsed = 0, eCap = 0;
+            int pAlive = 0, pQueued = 0, pHovels = 0, pCap = 0;
+            int eAlive = 0, eQueued = 0, eHovels = 0, eCap = 0;
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.IsSummoned) continue;
-                if (u.Faction == FactionId.Player) pUsed++;
-                else if (u.Faction == FactionId.Enemy) eUsed++;
+                if (u.Faction == FactionId.Player) pAlive++;
+                else if (u.Faction == FactionId.Enemy) eAlive++;
             }
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var b = Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction == FactionId.Player) { pUsed += b.TrainQueue.Count; if (b.IsConstructed) pCap += b.Spec.PopBonus; }
-                else if (b.Faction == FactionId.Enemy) { eUsed += b.TrainQueue.Count; if (b.IsConstructed) eCap += b.Spec.PopBonus; }
+                if (b.Faction == FactionId.Player)
+                {
+                    pQueued += b.TrainQueue.Count;
+                    if (b.IsConstructed)
+                    {
+                        pCap += b.Spec.PopBonus;
+                        if (b.Type == BuildingType.Hovel)
+                        {
+                            pHovels++;
+                            if (Player.MasonryUpgradeLevel >= 2) pCap += 2;
+                        }
+                    }
+                }
+                else if (b.Faction == FactionId.Enemy)
+                {
+                    eQueued += b.TrainQueue.Count;
+                    if (b.IsConstructed)
+                    {
+                        eCap += b.Spec.PopBonus;
+                        if (b.Type == BuildingType.Hovel)
+                        {
+                            eHovels++;
+                            if (Enemy.MasonryUpgradeLevel >= 2) eCap += 2;
+                        }
+                    }
+                }
             }
-            Player.PopUsed = pUsed; Player.PopCap = Math.Max(6, pCap);
-            Enemy.PopUsed = eUsed; Enemy.PopCap = Math.Max(10, eCap);
+            Player.AliveUnits = pAlive; Player.QueuedUnits = pQueued; Player.ConstructedHovels = pHovels;
+            Player.PopUsed = pAlive + pQueued; Player.PopCap = Math.Max(6, pCap);
+            Enemy.AliveUnits = eAlive; Enemy.QueuedUnits = eQueued; Enemy.ConstructedHovels = eHovels;
+            Enemy.PopUsed = eAlive + eQueued; Enemy.PopCap = Math.Max(10, eCap);
         }
 
         // ---- PLAYER COMMAND API ----
@@ -813,11 +854,13 @@ namespace ForsakenLords.Core
             var h = GetUnit(heroId);
             if (h == null || !h.IsAlive || !h.IsHero || h.HeroSkillCooldown > 0f) return false;
             float dmgScale = 1f + (h.HeroLevel - 1) * 0.14f;
+            float vigorCdMult = 1f - GetFaction(h.Faction).SanctuaryUpgradeLevel * 0.15f;
+            float arcaneMult = 1f + GetFaction(h.Faction).ArcaneUpgradeLevel * 0.25f;
 
             switch (h.HeroLineage)
             {
                 case HeroLineage.Warlord: // Whirlwind Cleave (115px AoE)
-                    h.HeroSkillCooldown = 8.5f;
+                    h.HeroSkillCooldown = 8.5f * vigorCdMult;
                     h.AttackAnimTimer = 0.35f;
                     h.CastAnimTimer = 0.48f;
                     DamageEnemiesInRadius(h.Faction, h.Position, 115f, 44f * dmgScale, applySlow: false);
@@ -825,7 +868,7 @@ namespace ForsakenLords.Core
                     return true;
 
                 case HeroLineage.Shadowstalker: // Volley of Thorns (up to 4 targets)
-                    h.HeroSkillCooldown = 8.0f;
+                    h.HeroSkillCooldown = 8.0f * vigorCdMult;
                     var targets = FindHostilesInRadius(h.Faction, h.Position, 240f, 4);
                     if (targets.Count == 0) return false;
                     h.AttackAnimTimer = 0.32f;
@@ -836,16 +879,16 @@ namespace ForsakenLords.Core
                     return true;
 
                 case HeroLineage.Archmage: // Arcane Nova (145px AoE + slow)
-                    h.HeroSkillCooldown = 9.5f;
+                    h.HeroSkillCooldown = 9.5f * vigorCdMult;
                     h.CastAnimTimer = 0.50f;
-                    DamageEnemiesInRadius(h.Faction, h.Position, 145f, 38f * dmgScale, applySlow: true);
+                    DamageEnemiesInRadius(h.Faction, h.Position, 145f, 38f * dmgScale * arcaneMult, applySlow: true);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 145f, "NOVA!"));
                     return true;
 
                 case HeroLineage.FolkSovereign: // Rally the Levy (180px ally heal + buff)
-                    h.HeroSkillCooldown = 10.5f;
+                    h.HeroSkillCooldown = 10.5f * vigorCdMult;
                     h.CastAnimTimer = 0.50f;
-                    HealAndBuffAllies(h.Faction, h.Position, 180f, 42f * dmgScale, 8f);
+                    HealAndBuffAllies(h.Faction, h.Position, 180f, 42f * dmgScale * arcaneMult, 8f);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 180f, "RALLY!"));
                     return true;
             }
@@ -857,11 +900,13 @@ namespace ForsakenLords.Core
             var h = GetUnit(heroId);
             if (h == null || !h.IsAlive || !h.IsHero || h.HeroLevel < 6 || h.HeroUltCooldown > 0f) return false;
             float dmgScale = 1f + (h.HeroLevel - 1) * 0.16f;
+            float vigorCdMult = 1f - GetFaction(h.Faction).SanctuaryUpgradeLevel * 0.15f;
+            float arcaneMult = 1f + GetFaction(h.Faction).ArcaneUpgradeLevel * 0.25f;
 
             switch (h.HeroLineage)
             {
                 case HeroLineage.Warlord: // Avatar of War
-                    h.HeroUltCooldown = 28f;
+                    h.HeroUltCooldown = 28f * vigorCdMult;
                     h.BuffTimer = 12f;
                     h.Hp = Math.Min(h.MaxHp, h.Hp + h.MaxHp * 0.45f);
                     h.HealFlashTimer = 0.8f;
@@ -870,7 +915,7 @@ namespace ForsakenLords.Core
                     return true;
 
                 case HeroLineage.Shadowstalker: // Phantom Barrage (7 arrows)
-                    h.HeroUltCooldown = 24f;
+                    h.HeroUltCooldown = 24f * vigorCdMult;
                     var targets = FindHostilesInRadius(h.Faction, h.Position, 300f, 7);
                     if (targets.Count == 0) return false;
                     h.AttackAnimTimer = 0.36f;
@@ -884,15 +929,15 @@ namespace ForsakenLords.Core
                     return true;
 
                 case HeroLineage.Archmage: // Starfall Tempest (210px AoE + ally heal)
-                    h.HeroUltCooldown = 26f;
+                    h.HeroUltCooldown = 26f * vigorCdMult;
                     h.CastAnimTimer = 0.65f;
-                    DamageEnemiesInRadius(h.Faction, h.Position, 210f, 78f * dmgScale, applySlow: true);
-                    HealAndBuffAllies(h.Faction, h.Position, 210f, 60f, 5f);
+                    DamageEnemiesInRadius(h.Faction, h.Position, 210f, 78f * dmgScale * arcaneMult, applySlow: true);
+                    HealAndBuffAllies(h.Faction, h.Position, 210f, 60f * arcaneMult, 5f);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 210f, "STARFALL! [ULT]"));
                     return true;
 
                 case HeroLineage.FolkSovereign: // Call the Banner (3 spectral Footmen for 28s)
-                    h.HeroUltCooldown = 30f;
+                    h.HeroUltCooldown = 30f * vigorCdMult;
                     h.CastAnimTimer = 0.62f;
                     for (int i = 0; i < 3; i++)
                     {
@@ -962,10 +1007,11 @@ namespace ForsakenLords.Core
 
         public BuildingEntity? GetActiveUpgradeBuilding(FactionId faction, UpgradeKind kind)
         {
+            if (kind == UpgradeKind.None) return null;
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var b = Buildings[i];
-                if (b.IsAlive && b.IsConstructed && b.Faction == faction && b.Type == BuildingType.Blacksmith && b.ActiveUpgrade == kind)
+                if (b.IsAlive && b.IsConstructed && b.Faction == faction && b.ActiveUpgrade == kind)
                     return b;
             }
             return null;
@@ -973,55 +1019,37 @@ namespace ForsakenLords.Core
 
         public bool HasUpgradeInProgress(FactionId faction, UpgradeKind kind) => GetActiveUpgradeBuilding(faction, kind) != null;
 
-        public bool ResearchWeaponUpgrade(FactionId faction)
+        public bool ResearchUpgrade(FactionId faction, UpgradeKind kind)
         {
-            BuildingEntity? forge = null;
+            if (kind == UpgradeKind.None) return false;
+            BuildingType reqType = GameCatalog.GetUpgradeRequiredBuilding(kind);
+            BuildingEntity? host = null;
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var b = Buildings[i];
-                if (b.IsAlive && b.IsConstructed && b.Faction == faction && b.Type == BuildingType.Blacksmith && b.ActiveUpgrade == UpgradeKind.None)
-                { forge = b; break; }
+                if (b.IsAlive && b.IsConstructed && b.Faction == faction && b.Type == reqType && b.ActiveUpgrade == UpgradeKind.None)
+                { host = b; break; }
             }
-            if (forge == null) return false;
-            if (HasUpgradeInProgress(faction, UpgradeKind.Weapons)) return false;
+            if (host == null) return false;
+            if (HasUpgradeInProgress(faction, kind)) return false;
+
             FactionState fs = GetFaction(faction);
-            if (fs.WeaponUpgradeLevel >= GameCatalog.MaxUpgradeLevel) return false;
-            var (t, o) = GameCatalog.GetUpgradeCost(fs.WeaponUpgradeLevel);
+            int curLv = fs.GetUpgradeLevel(kind);
+            if (curLv >= GameCatalog.GetMaxUpgradeLevel(kind)) return false;
+            var (t, o) = GameCatalog.GetUpgradeCost(kind, curLv);
             if (fs.Timber < t || fs.Ore < o) return false;
 
             fs.Timber -= t; fs.Ore -= o;
-            forge.ActiveUpgrade = UpgradeKind.Weapons;
-            forge.UpgradeTotalTime = GameCatalog.GetUpgradeTime(fs.WeaponUpgradeLevel);
-            forge.UpgradeTimer = forge.UpgradeTotalTime;
-            forge.WorkPulseTimer = 0.5f;
-            Events.Add(new SimEvent(SimEventKind.OrderIssued, forge.Center, faction, 0f, $"Forging Weapons Lv.{fs.WeaponUpgradeLevel + 1}..."));
+            host.ActiveUpgrade = kind;
+            host.UpgradeTotalTime = GameCatalog.GetUpgradeTime(kind, curLv);
+            host.UpgradeTimer = host.UpgradeTotalTime;
+            host.WorkPulseTimer = 0.5f;
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, host.Center, faction, 0f, $"Researching {GameCatalog.GetUpgradeShortName(kind)} Lv.{curLv + 1}..."));
             return true;
         }
 
-        public bool ResearchArmorUpgrade(FactionId faction)
-        {
-            BuildingEntity? forge = null;
-            for (int i = 0; i < Buildings.Count; i++)
-            {
-                var b = Buildings[i];
-                if (b.IsAlive && b.IsConstructed && b.Faction == faction && b.Type == BuildingType.Blacksmith && b.ActiveUpgrade == UpgradeKind.None)
-                { forge = b; break; }
-            }
-            if (forge == null) return false;
-            if (HasUpgradeInProgress(faction, UpgradeKind.Armor)) return false;
-            FactionState fs = GetFaction(faction);
-            if (fs.ArmorUpgradeLevel >= GameCatalog.MaxUpgradeLevel) return false;
-            var (t, o) = GameCatalog.GetUpgradeCost(fs.ArmorUpgradeLevel);
-            if (fs.Timber < t || fs.Ore < o) return false;
-
-            fs.Timber -= t; fs.Ore -= o;
-            forge.ActiveUpgrade = UpgradeKind.Armor;
-            forge.UpgradeTotalTime = GameCatalog.GetUpgradeTime(fs.ArmorUpgradeLevel);
-            forge.UpgradeTimer = forge.UpgradeTotalTime;
-            forge.WorkPulseTimer = 0.5f;
-            Events.Add(new SimEvent(SimEventKind.OrderIssued, forge.Center, faction, 0f, $"Forging Armor Lv.{fs.ArmorUpgradeLevel + 1}..."));
-            return true;
-        }
+        public bool ResearchWeaponUpgrade(FactionId faction) => ResearchUpgrade(faction, UpgradeKind.Weapons);
+        public bool ResearchArmorUpgrade(FactionId faction) => ResearchUpgrade(faction, UpgradeKind.Armor);
 
         public bool IssueSquadOrder(int squadId, SquadOrderType order, Vec2 zoneCenter, float zoneRadius = 220f, bool manualOverride = true)
         {
@@ -1336,7 +1364,7 @@ namespace ForsakenLords.Core
                 if (!u.IsAlive || !u.IsHero || u.Faction != attackerFaction || u.HeroLevel >= 10) continue;
                 if (Vec2.Distance(u.Position, pos) <= 440f)
                 {
-                    float mult = 1f + u.CountRelic(RelicKind.CrownOfValor) * 0.25f;
+                    float mult = 1f + u.CountRelic(RelicKind.CrownOfValor) * 0.25f + GetFaction(attackerFaction).SanctuaryUpgradeLevel * 0.15f;
                     u.HeroXp += (int)(xp * mult);
                     while (u.HeroXp >= u.HeroXpNext && u.HeroLevel < 10)
                     {
@@ -1428,7 +1456,7 @@ namespace ForsakenLords.Core
                     }
                 }
 
-                if (b.Type == BuildingType.Blacksmith && b.ActiveUpgrade != UpgradeKind.None)
+                if (b.ActiveUpgrade != UpgradeKind.None)
                 {
                     b.UpgradeTimer -= dt;
                     b.WorkPulseTimer = 0.25f;
@@ -1455,6 +1483,31 @@ namespace ForsakenLords.Core
                                     Units[ui].Armor += 2f;
                             Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.ArmorUpgradeLevel, $"Armor Lv.{fs.ArmorUpgradeLevel}!"));
                         }
+                        else if (doneKind == UpgradeKind.ArcaneMastery)
+                        {
+                            fs.ArcaneUpgradeLevel++;
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.ArcaneUpgradeLevel, $"Arcane Magic Lv.{fs.ArcaneUpgradeLevel}!"));
+                        }
+                        else if (doneKind == UpgradeKind.SacredVigor)
+                        {
+                            fs.SanctuaryUpgradeLevel++;
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.SanctuaryUpgradeLevel, $"Sacred Vigor Lv.{fs.SanctuaryUpgradeLevel}!"));
+                        }
+                        else if (doneKind == UpgradeKind.FortifiedMasonry)
+                        {
+                            fs.MasonryUpgradeLevel++;
+                            for (int bi = 0; bi < Buildings.Count; bi++)
+                            {
+                                var fb = Buildings[bi];
+                                if (!fb.IsAlive || fb.Faction != b.Faction) continue;
+                                float boost = fb.MaxHp * 0.25f;
+                                fb.MaxHp = MathF.Round(fb.MaxHp + boost);
+                                fb.Hp = Math.Min(fb.MaxHp, fb.Hp + boost);
+                            }
+                            RefreshPopulation();
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.MasonryUpgradeLevel,
+                                fs.MasonryUpgradeLevel >= 2 ? "Masonry Lv.2! (+2 Pop/Hovel)" : "Masonry Lv.1!"));
+                        }
                     }
                 }
 
@@ -1463,12 +1516,15 @@ namespace ForsakenLords.Core
                     b.AttackCooldownTimer = Math.Max(0f, b.AttackCooldownTimer - dt);
                     if (b.AttackCooldownTimer <= 0f)
                     {
-                        var target = FindNearestHostileUnit(b.Faction, b.Center, b.Spec.AttackRange);
+                        FactionState tFs = GetFaction(b.Faction);
+                        float tRange = b.Spec.AttackRange * (1f + tFs.MasonryUpgradeLevel * 0.15f);
+                        float tDmg = b.Spec.AttackDamage * (1f + tFs.MasonryUpgradeLevel * 0.20f);
+                        var target = FindNearestHostileUnit(b.Faction, b.Center, tRange);
                         if (target != null)
                         {
                             b.AttackCooldownTimer = b.Spec.AttackCooldown;
                             b.FireAnimTimer = 0.35f;
-                            SpawnProjectile(ProjectileKind.TowerBolt, b.Faction, b.Center + new Vec2(0f, -24f), target.Id, -1, target.Position, 420f, b.Spec.AttackDamage);
+                            SpawnProjectile(ProjectileKind.TowerBolt, b.Faction, b.Center + new Vec2(0f, -24f), target.Id, -1, target.Position, 420f, tDmg);
                             Events.Add(new SimEvent(SimEventKind.TowerFired, b.Center + new Vec2(0f, -24f), b.Faction));
                         }
                     }
@@ -1582,9 +1638,11 @@ namespace ForsakenLords.Core
                 if (u.RepathTimer > 0f) u.RepathTimer = Math.Max(0f, u.RepathTimer - dt);
                 if (u.FleeTimer > 0f) u.FleeTimer = Math.Max(0f, u.FleeTimer - dt);
 
-                // Passive regeneration (Keep proximity, Templar/Champion innate, Chalice relic, Runeblade/Champion aura)
+                // Passive regeneration (Keep proximity, Templar/Champion innate, Chalice relic, Runeblade/Champion aura, Sacred Vigor)
                 var homeKeep = GetKeep(u.Faction);
                 float regen = u.Spec.SelfRegen + u.CountRelic(RelicKind.ChaliceOfRenewal) * 5.0f;
+                if (u.IsHero || u.Type == UnitType.Templar || u.Type == UnitType.Champion)
+                    regen += GetFaction(u.Faction).SanctuaryUpgradeLevel * 2.0f;
                 if (u.ActiveSquadAura == LieutenantArchetype.RunebladeMarshal || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)
                     regen += 2.5f;
                 if (homeKeep != null && Vec2.DistanceSquared(u.Position, homeKeep.Center) <= 220f * 220f)
@@ -1939,7 +1997,8 @@ namespace ForsakenLords.Core
             healer.Velocity = Vec2.Zero;
             healer.CastAnimTimer = 0.42f;
             healer.LastHealTargetId = mostWounded.Id;
-            SpawnProjectile(ProjectileKind.HealOrb, healer.Faction, healer.Position, mostWounded.Id, -1, mostWounded.Position, 310f, healer.Spec.HealAmount);
+            float healAmt = healer.Spec.HealAmount * (1f + GetFaction(healer.Faction).ArcaneUpgradeLevel * 0.25f);
+            SpawnProjectile(ProjectileKind.HealOrb, healer.Faction, healer.Position, mostWounded.Id, -1, mostWounded.Position, 310f, healAmt);
             Events.Add(new SimEvent(SimEventKind.AttackMagic, healer.Position, healer.Faction, 0f, "HEAL"));
             return true;
         }
@@ -2153,7 +2212,8 @@ namespace ForsakenLords.Core
             float dmg = Math.Max(2f, rawDamage - mitigation);
             target.Hp -= dmg;
             target.HitFlashTimer = 0.14f;
-            if (applySlow) target.SlowTimer = Math.Max(target.SlowTimer, 2.8f);
+            if (applySlow)
+                target.SlowTimer = Math.Max(target.SlowTimer, 2.8f + GetFaction(attackerFaction).ArcaneUpgradeLevel * 0.8f);
 
             // Lifesteal from Vampiric Fang relic + directional hit-flinch recoil vector
             if (attackerUnitId >= 0)
@@ -2238,11 +2298,14 @@ namespace ForsakenLords.Core
         private void SpawnProjectile(ProjectileKind kind, FactionId faction, Vec2 pos, int targetUnitId, int targetBuildingId,
             Vec2 fallback, float speed, float amount, bool appliesSlow = false, int shooterUnitId = -1)
         {
+            float amt = amount;
+            if (kind == ProjectileKind.ArcaneBolt || kind == ProjectileKind.FrostBolt)
+                amt *= 1f + GetFaction(faction).ArcaneUpgradeLevel * 0.25f;
             Projectiles.Add(new ProjectileEntity
             {
                 Id = _nextId++, Kind = kind, Faction = faction, StartPos = pos, Position = pos,
                 TargetUnitId = targetUnitId, TargetBuildingId = targetBuildingId,
-                FallbackTarget = fallback, Speed = speed, Amount = amount,
+                FallbackTarget = fallback, Speed = speed, Amount = amt,
                 AppliesSlow = appliesSlow, ShooterUnitId = shooterUnitId
             });
         }
