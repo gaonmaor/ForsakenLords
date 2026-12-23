@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.22.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.23.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -88,6 +88,8 @@ namespace ForsakenLords.Tests
             Run("Match stats track trained units, slain enemies & S/A/B rating", TestMatchStatsAndRating);
             Run("Idle worker detection finds idle Peasants & Drones", TestIdleWorkerDetection);
             Run("Multi-unit group move orders all units in formation", TestMultiUnitGroupMoveFormation);
+            Run("Obsidian Caldera map preset is deterministic & A* walkable", TestObsidianCalderaWalkableAndDeterministic);
+            Run("240-second Iron Crown vs Xeno Hive balance soak test", Test240SecondIronCrownVsXenoHiveBalanceSoak);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -1467,6 +1469,30 @@ namespace ForsakenLords.Tests
             int count = world.IssueGroupMove(new[] { u1.Id, u2.Id, u3.Id }, kp + new Vec2(280f, -60f));
             Assert(count == 3, $"Group move must dispatch all 3 units, got {count}.");
             Assert(u1.ManualMoveTarget.HasValue && u2.ManualMoveTarget.HasValue && u1.ManualMoveTarget.Value != u2.ManualMoveTarget.Value, "Formation slots must be offset so units don't stack.");
+        }
+
+        private static void TestObsidianCalderaWalkableAndDeterministic()
+        {
+            var a = new WorldMap(); a.GenerateSkirmishMap(4242, MapPreset.ObsidianCaldera);
+            var b = new WorldMap(); b.GenerateSkirmishMap(4242, MapPreset.ObsidianCaldera);
+            for (int i = 0; i < a.Tiles.Length; i++) Assert(a.Tiles[i] == b.Tiles[i], $"ObsidianCaldera mismatch at {i}");
+            Vec2 start = a.TileToWorldCenter(a.PlayerKeepTile.X + 3, a.PlayerKeepTile.Y);
+            Vec2 end = a.TileToWorldCenter(a.EnemyKeepTile.X - 1, a.EnemyKeepTile.Y + 2);
+            var path = a.FindPath(start, end);
+            Assert(path.Count >= 10, "ObsidianCaldera must provide a valid A* path between Keeps.");
+        }
+
+        private static void Test240SecondIronCrownVsXenoHiveBalanceSoak()
+        {
+            var world = new SimulationWorld(9002, MapPreset.ObsidianCaldera, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.ToggleAutoTrain(keep.Id);
+            world.Player.Timber = 600; world.Player.Ore = 600;
+            world.Enemy.Timber = 600; world.Enemy.Ore = 600;
+            StepSeconds(world, 240.0f);
+            Assert(world.ElapsedTime >= 239f || world.Status != MatchStatus.Playing, "240s soak did not advance.");
+            foreach (var u in world.Units)
+                Assert(!float.IsNaN(u.Position.X) && !float.IsInfinity(u.Position.X) && !float.IsNaN(u.Hp), $"Invalid state on unit {u.Id}");
         }
 
         private static void TestSkirmishSoak()

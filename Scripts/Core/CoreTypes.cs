@@ -164,7 +164,7 @@ namespace ForsakenLords.Core
     }
 
     public enum SkirmishDifficulty { Squire = 0, Lord = 1, Forsaken = 2 }
-    public enum MapPreset { TwinFords = 0, ShatteredHighland = 1, CrownBasin = 2 }
+    public enum MapPreset { TwinFords = 0, ShatteredHighland = 1, CrownBasin = 2, ObsidianCaldera = 3 }
 
     public enum BuildingType
     {

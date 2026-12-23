@@ -2315,6 +2315,7 @@ namespace ForsakenLords.UI
             AddMapBtn(mapRow, "TWIN FORDS", MapPreset.TwinFords);
             AddMapBtn(mapRow, "HIGHLAND", MapPreset.ShatteredHighland);
             AddMapBtn(mapRow, "CROWN BASIN", MapPreset.CrownBasin);
+            AddMapBtn(mapRow, "CALDERA", MapPreset.ObsidianCaldera);
             box.AddChild(mapRow);
 
             var diffLbl = new Label { Text = "DIFFICULTY", HorizontalAlignment = HorizontalAlignment.Center };
@@ -2367,8 +2368,8 @@ namespace ForsakenLords.UI
 
         private void AddMapBtn(HBoxContainer row, string label, MapPreset preset)
         {
-            var b = MakeButton(label, new Color(0.20f, 0.28f, 0.36f), 36, 13);
-            b.CustomMinimumSize = new Vector2(126, 36);
+            var b = MakeButton(label, new Color(0.20f, 0.28f, 0.36f), 36, 12);
+            b.CustomMinimumSize = new Vector2(108, 36);
             b.Pressed += () => OnSelectMapPreset?.Invoke(preset);
             _mapBtns[preset] = b; row.AddChild(b);
         }

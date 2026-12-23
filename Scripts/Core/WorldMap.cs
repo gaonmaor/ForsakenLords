@@ -282,6 +282,23 @@ namespace ForsakenLords.Core
                 CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 1), new Int2(46, 30), 2);
                 CarveRoad(new Int2(46, 30), new Int2(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 3), 2);
             }
+            else if (preset == MapPreset.ObsidianCaldera)
+            {
+                // Twin volcanic stone caldera ridges surrounding a rich central Ore plateau
+                int cx = 31, cy = 22;
+                PaintEllipse(20, 14, 5.2f, 3.2f, TileKind.Stone, 0, 0.92f, rng);
+                PaintEllipse(42, 30, 5.2f, 3.2f, TileKind.Stone, 0, 0.92f, rng);
+                PaintEllipse(cx, cy, 4.8f, 3.8f, TileKind.Dirt, 0, 0.95f, rng);
+                CarveClearing(cx, cy, 7.2f);
+                PaintOreVein(cx - 2, cy, 3);
+                PaintOreVein(cx + 2, cy - 1, 3);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(cx, cy), 2);
+                CarveRoad(new Int2(cx, cy), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 2, PlayerKeepTile.Y - 2), new Int2(16, 8), 2);
+                CarveRoad(new Int2(16, 8), new Int2(EnemyKeepTile.X - 2, EnemyKeepTile.Y + 1), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(46, 36), 2);
+                CarveRoad(new Int2(46, 36), new Int2(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 4), 2);
+            }
             else // CrownBasin
             {
                 // Ring moat surrounding a sacred central island clearing

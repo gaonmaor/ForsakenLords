@@ -157,7 +157,7 @@ namespace ForsakenLords
 
         private void InitTitleDiorama()
         {
-            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 2);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 3);
             _world = new SimulationWorld(seed: 1337, preset: preset, difficulty: SkirmishDifficulty.Lord);
             _world.SimSpeed = 0.6f;
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
@@ -532,7 +532,7 @@ namespace ForsakenLords
             _hud.OnHostLanMatch += port =>
             {
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
-                var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 2);
+                var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 3);
                 _lan.HostMatch(port, pRace, preset);
             };
             _hud.OnJoinLanMatch += (ip, port) =>
@@ -935,7 +935,7 @@ namespace ForsakenLords
         private void StartNewMatch()
         {
             _localFaction = FactionId.Player;
-            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 2);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 3);
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
