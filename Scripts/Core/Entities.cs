@@ -47,6 +47,7 @@ namespace ForsakenLords.Core
 
         public UnitState State { get; set; } = UnitState.Idle;
         public WorkerDuty AssignedDuty { get; set; } = WorkerDuty.Auto;
+        public bool ManualDutyOverride { get; set; }
         public int SquadId { get; set; } = -1;
         public int TargetUnitId { get; set; } = -1;
         public int TargetBuildingId { get; set; } = -1;

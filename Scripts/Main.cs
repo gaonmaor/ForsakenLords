@@ -40,6 +40,15 @@ namespace ForsakenLords
         private int _pendingRallyBuildingId = -1;
         private int _pendingAssignSquadId = -1;
 
+        // Short selection-recall snapshot so touch double-tap on empty/resource/enemy remembers the unit deselected on tap 1
+        private int _prevSelUnitId = -1;
+        private int _prevSelBuildingId = -1;
+        private int _prevSelSquadId = -1;
+        private double _prevSelTimeSec = -10.0;
+        private int _lastSquadKeyIdx = -1;
+        private double _lastSquadKeyTimeSec = -10.0;
+        private int _peasantCycleIdx;
+
         public override void _Ready()
         {
             _profile = new PlayerProfileStore();
@@ -48,7 +57,9 @@ namespace ForsakenLords
             _camera = new CameraTouchController { Name = "Camera" };
             AddChild(_camera);
             _camera.OnWorldTap += HandleWorldTap;
-            _camera.OnWorldRightClick += HandleWorldRightClick;
+            _camera.OnWorldDoubleTap += pos => HandleSmartCommand(pos, fromTouchDoubleTap: true);
+            _camera.OnWorldDoubleClick += HandleWorldDoubleClick;
+            _camera.OnWorldRightClick += pos => HandleSmartCommand(pos, fromTouchDoubleTap: false);
 
             _renderer = new WorldRenderer { Name = "WorldRenderer" };
             AddChild(_renderer);
@@ -137,11 +148,283 @@ namespace ForsakenLords
         public override void _UnhandledInput(InputEvent @event)
         {
             if (_splash.IsPlaying) return;
-            if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Escape)
+            if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
+
+            if (key.Keycode == Key.Escape)
             {
                 HandleBackOrMenuAction();
                 GetViewport().SetInputAsHandled();
+                return;
             }
+            if (!_inMatch || _world == null || _world.Status != MatchStatus.Playing) return;
+
+            // Never bind W/A/S/D — reserved for camera panning!
+            double now = Time.GetTicksMsec() * 0.001;
+            switch (key.Keycode)
+            {
+                case Key.Key1:
+                case Key.Key2:
+                case Key.Key3:
+                case Key.Key4:
+                    {
+                        int idx = (int)key.Keycode - (int)Key.Key1;
+                        var sqs = _world.GetFactionSquads(FactionId.Player);
+                        if (idx >= 0 && idx < sqs.Count)
+                        {
+                            var sq = sqs[idx];
+                            bool snap = key.ShiftPressed || (_lastSquadKeyIdx == idx && (now - _lastSquadKeyTimeSec) <= 0.5);
+                            _lastSquadKeyIdx = idx;
+                            _lastSquadKeyTimeSec = now;
+                            SelectSquad(sq.Id);
+                            _audio.PlaySelectUnit();
+                            if (snap)
+                            {
+                                var lt = _world.GetUnit(sq.LieutenantUnitId);
+                                var pos = lt != null && lt.IsAlive ? lt.Position : sq.ZoneCenter;
+                                _camera.FocusWorldPosition(new Vector2(pos.X, pos.Y));
+                            }
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.Key5:
+                case Key.Key0:
+                    {
+                        var cmdr = _world.GetCommander(FactionId.Player);
+                        var cu = cmdr != null ? _world.GetUnit(cmdr.CommanderUnitId) : null;
+                        if (cu != null && cu.IsAlive)
+                        {
+                            _camera.FocusWorldPosition(new Vector2(cu.Position.X, cu.Position.Y));
+                            if (cu.SquadId >= 0) SelectSquad(cu.SquadId);
+                            else SelectUnit(cu.Id);
+                            _audio.PlaySelectUnit();
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.F1:
+                case Key.F2:
+                case Key.F3:
+                    {
+                        int hIdx = (int)key.Keycode - (int)Key.F1;
+                        var heroes = _world.GetActiveHeroes(FactionId.Player);
+                        if (hIdx >= 0 && hIdx < heroes.Count)
+                        {
+                            var h = heroes[hIdx];
+                            _camera.FocusWorldPosition(new Vector2(h.Position.X, h.Position.Y));
+                            SelectUnit(h.Id);
+                            _audio.PlaySelectUnit();
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.H:
+                    {
+                        var k = _world.GetKeep(FactionId.Player);
+                        if (k != null && k.IsAlive)
+                        {
+                            _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y));
+                            SelectBuilding(k.Id);
+                            _audio.PlaySelectBuilding();
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.Space:
+                    {
+                        if (_world.AlertTimer > 0f && _world.LastAlertPosition.LengthSquared() > 1f)
+                            _camera.FocusWorldPosition(new Vector2(_world.LastAlertPosition.X, _world.LastAlertPosition.Y));
+                        else
+                        {
+                            var k = _world.GetKeep(FactionId.Player);
+                            if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y));
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.Tab:
+                    {
+                        var workers = new System.Collections.Generic.List<UnitEntity>();
+                        for (int i = 0; i < _world.Units.Count; i++)
+                        {
+                            var u = _world.Units[i];
+                            if (u.IsAlive && !u.IsHiddenInside && u.Faction == FactionId.Player && u.IsWorker)
+                                workers.Add(u);
+                        }
+                        if (workers.Count > 0)
+                        {
+                            // Prefer idle/auto workers first when cycling
+                            workers.Sort((a, b) =>
+                            {
+                                int sa = (a.State == UnitState.Idle || a.AssignedDuty == WorkerDuty.Auto) ? 0 : 1;
+                                int sb = (b.State == UnitState.Idle || b.AssignedDuty == WorkerDuty.Auto) ? 0 : 1;
+                                return sa != sb ? sa.CompareTo(sb) : a.Id.CompareTo(b.Id);
+                            });
+                            var pick = workers[_peasantCycleIdx % workers.Count];
+                            _peasantCycleIdx = (_peasantCycleIdx + 1) % workers.Count;
+                            _camera.FocusWorldPosition(new Vector2(pick.Position.X, pick.Position.Y));
+                            SelectUnit(pick.Id);
+                            _audio.PlaySelectUnit();
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.Z:
+                    _renderer.ShowAllZones = !_renderer.ShowAllZones;
+                    _audio.PlayUiClick();
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.M:
+                    if (_selectedUnitId >= 0)
+                    {
+                        var u = _world.GetUnit(_selectedUnitId);
+                        if (u != null && u.IsAlive)
+                        {
+                            CancelPendingModes();
+                            _pendingMoveUnitId = u.Id;
+                            _renderer.PendingMoveMode = true;
+                            _audio.PlayUiClick();
+                            _hud.SetModeBanner($"Tap map to move {u.DisplayName}");
+                        }
+                    }
+                    else if (_selectedSquadId >= 0)
+                    {
+                        var sq = _world.GetSquad(_selectedSquadId);
+                        if (sq != null)
+                        {
+                            CancelPendingModes();
+                            _pendingMoveSquadId = sq.Id;
+                            _renderer.PendingMoveMode = true;
+                            _audio.PlayUiClick();
+                            _hud.SetModeBanner($"Tap map to move {sq.Name}");
+                        }
+                    }
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.G:
+                    if (_selectedSquadId >= 0)
+                    {
+                        _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.GuardCamp, _world.GetKeep(FactionId.Player)?.Center ?? Vec2.Zero);
+                        _audio.PlayOrderMove();
+                        CancelPendingModes();
+                    }
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.X:
+                    if (_selectedSquadId >= 0)
+                    {
+                        CancelPendingModes();
+                        _pendingOrderSquadId = _selectedSquadId;
+                        _pendingOrderType = SquadOrderType.HoldZone;
+                        _renderer.PendingZoneOrder = SquadOrderType.HoldZone;
+                        _audio.PlayUiClick();
+                        _hud.SetModeBanner("Tap map to set HoldZone");
+                    }
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.F:
+                    if (_selectedSquadId >= 0)
+                    {
+                        CancelPendingModes();
+                        _pendingOrderSquadId = _selectedSquadId;
+                        _pendingOrderType = SquadOrderType.HuntArea;
+                        _renderer.PendingZoneOrder = SquadOrderType.HuntArea;
+                        _audio.PlayUiClick();
+                        _hud.SetModeBanner("Tap map to set HuntArea");
+                    }
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.R:
+                    if (_selectedBuildingId >= 0)
+                    {
+                        var b = _world.GetBuilding(_selectedBuildingId);
+                        if (b != null && b.IsAlive && b.Faction == FactionId.Player && b.SupportsRallyPoint && b.IsConstructed)
+                        {
+                            CancelPendingModes();
+                            _pendingRallyBuildingId = b.Id;
+                            _renderer.PendingRallyBuildingId = b.Id;
+                            _audio.PlayUiClick();
+                            _hud.SetModeBanner($"Tap map to set {b.Spec.Name} Rally Point");
+                        }
+                    }
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.Q:
+                    {
+                        var hero = GetActiveHotkeyHero();
+                        if (hero != null && _world.CastHeroSkill(hero.Id)) _audio.PlayOrderAttack();
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.E:
+                    {
+                        var hero = GetActiveHotkeyHero();
+                        if (hero != null && _world.CastHeroUltimate(hero.Id)) _audio.PlayOrderAttack();
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.P:
+                    if (_world.QueuePeasantAtAnyKeep(FactionId.Player))
+                    {
+                        _audio.PlayUiClick();
+                        _hud.ShowToast("Peasant queued at Keep", new Color(0.55f, 0.94f, 0.48f));
+                    }
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.B: _hud.SelectTab(0); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
+                case Key.T: _hud.SelectTab(1); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
+                case Key.Y: _hud.SelectTab(2); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
+                case Key.U: _hud.SelectTab(3); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
+                case Key.J: _hud.SelectTab(4); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
+                case Key.Quoteleft:
+                case Key.Pause:
+                    if (!_pauseMenuOpen)
+                    {
+                        if (_world.SimSpeed > 0.01f) { _prePauseSpeed = _world.SimSpeed; _world.SimSpeed = 0f; _hud.ShowToast("Paused", new Color(1f, 0.86f, 0.36f)); }
+                        else { _world.SimSpeed = _prePauseSpeed > 0.01f ? _prePauseSpeed : 1.0f; _hud.ShowToast($"Resumed ({_world.SimSpeed:0.#}×)", new Color(0.54f, 0.92f, 0.62f)); }
+                        _audio.PlayUiClick();
+                    }
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.Bracketleft:
+                    {
+                        float next = _world.SimSpeed >= 1.9f ? 1.5f : 1.0f;
+                        _world.SimSpeed = next; _prePauseSpeed = next;
+                        _hud.ShowToast($"Speed {next:0.#}×", new Color(0.82f, 0.90f, 1f));
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.Bracketright:
+                    {
+                        float next = _world.SimSpeed < 1.25f ? 1.5f : 2.0f;
+                        _world.SimSpeed = next; _prePauseSpeed = next;
+                        _hud.ShowToast($"Speed {next:0.#}×", new Color(0.82f, 0.90f, 1f));
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.Equal:
+                case Key.KpAdd:
+                    _camera.AdjustZoom(1.15f);
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.Minus:
+                case Key.KpSubtract:
+                    _camera.AdjustZoom(0.87f);
+                    GetViewport().SetInputAsHandled();
+                    break;
+            }
+        }
+
+        private UnitEntity? GetActiveHotkeyHero()
+        {
+            if (_world == null) return null;
+            if (_selectedUnitId >= 0)
+            {
+                var u = _world.GetUnit(_selectedUnitId);
+                if (u != null && u.IsAlive && u.IsHero && u.Faction == FactionId.Player) return u;
+            }
+            var heroes = _world.GetActiveHeroes(FactionId.Player);
+            return heroes.Count > 0 ? heroes[0] : null;
         }
 
         public override void _Notification(int what)
@@ -163,6 +446,7 @@ namespace ForsakenLords
         {
             if (!_inMatch || _world == null || _world.Status != MatchStatus.Playing) return;
             if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0 || _pendingAssignSquadId >= 0) { CancelPendingModes(); return; }
+            if (_hud.IsHowToPlayVisible) { _hud.SetHowToPlayVisible(false); return; }
             SetPauseMenuOpen(!_pauseMenuOpen);
         }
 
@@ -222,6 +506,7 @@ namespace ForsakenLords
                 var u = _world?.GetUnit(uid);
                 if (u == null || !u.IsAlive || !u.IsWorker) return;
                 u.AssignedDuty = duty;
+                u.ManualDutyOverride = duty != WorkerDuty.Auto;
                 u.TargetTile = null;
                 u.TargetBuildingId = -1;
                 u.State = UnitState.Idle;
@@ -652,56 +937,222 @@ namespace ForsakenLords
                 return;
             }
 
-            Vec2 tap = new(worldPos.X, worldPos.Y);
-            UnitEntity? bestUnit = null; float bestDist = 38f;
-            for (int i = 0; i < _world.Units.Count; i++)
+            // 1. Friendly unit click (or Sunpriest/Acolyte smart heal when clicking a wounded ally)
+            UnitEntity? friendly = FindUnitAt(worldPos, FactionId.Player, 38f);
+            if (friendly != null)
             {
-                var u = _world.Units[i];
-                if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Player) continue;
-                float d = Vec2.Distance(tap, u.Position);
-                if (d < bestDist) { bestDist = d; bestUnit = u; }
-            }
-            if (bestUnit != null)
-            {
+                if (_selectedUnitId >= 0 && _selectedUnitId != friendly.Id)
+                {
+                    var selU = _world.GetUnit(_selectedUnitId);
+                    if (selU != null && selU.IsAlive && selU.CanHeal && friendly.HpRatio < 0.98f)
+                    {
+                        _world.IssueUnitMove(selU.Id, friendly.Position);
+                        _audio.PlayOrderMove();
+                        _renderer.SpawnCommandPing(new Vector2(friendly.Position.X, friendly.Position.Y), new Color(0.36f, 1f, 0.72f));
+                        _hud.ShowToast($"Healing {friendly.DisplayName}", new Color(0.42f, 1f, 0.74f));
+                        return;
+                    }
+                }
                 _audio.PlaySelectUnit();
-                if (bestUnit.IsLieutenant && bestUnit.SquadId >= 0) SelectSquad(bestUnit.SquadId);
-                else SelectUnit(bestUnit.Id);
+                if (friendly.IsLieutenant && friendly.SquadId >= 0) SelectSquad(friendly.SquadId);
+                else SelectUnit(friendly.Id);
                 return;
             }
 
-            for (int i = 0; i < _world.Buildings.Count; i++)
+            // 2. Hostile unit click (context smart attack for selected combat unit or company)
+            if (_selectedSquadId >= 0 || _selectedUnitId >= 0)
             {
-                var b = _world.Buildings[i];
-                if (!b.IsAlive) continue;
-                if (new Rect2(b.TileOrigin.X * WorldMap.TileSize, b.TileOrigin.Y * WorldMap.TileSize,
-                    b.WidthTiles * WorldMap.TileSize, b.HeightTiles * WorldMap.TileSize).HasPoint(worldPos))
+                UnitEntity? enemy = FindHostileUnitAt(worldPos, 40f);
+                if (enemy != null)
                 {
-                    // If a trainable friendly unit (or 2-discipline Lieutenant) is selected and taps a dojo, send them directly!
-                    int directUid = _selectedUnitId >= 0 ? _selectedUnitId
-                        : (_selectedSquadId >= 0 ? (_world.GetSquad(_selectedSquadId)?.LieutenantUnitId ?? -1) : -1);
-                    if (directUid >= 0 && b.Faction == FactionId.Player && _world.CanSendUnitToBuilding(directUid, b.Id, out UnitType resulting))
+                    if (_selectedSquadId >= 0)
                     {
-                        var u = _world.GetUnit(directUid)!;
-                        if (_world.SendUnitToBuilding(directUid, b.Id))
+                        _world.IssueSquadAttackTarget(_selectedSquadId, enemy.Position, targetUnitId: enemy.Id);
+                        _audio.PlayOrderAttack();
+                        _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                        _hud.ShowToast($"Company attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                        return;
+                    }
+                    var selU = _world.GetUnit(_selectedUnitId);
+                    if (selU != null && selU.IsAlive && selU.IsCombatUnit)
+                    {
+                        if (!SimulationWorld.CanAttackUnit(selU, enemy))
                         {
-                            _audio.PlayOrderMove();
-                            _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
-                            _hud.ShowToast($"{u.Spec.Name} → {b.Spec.ShortName} ({GameCatalog.GetUnit(resulting).Name})", new Color(1f, 0.86f, 0.38f));
+                            _hud.ShowToast("Melee units cannot hit flying Dragons", new Color(1f, 0.56f, 0.34f));
+                            return;
+                        }
+                        if (_world.IssueUnitAttackUnit(selU.Id, enemy.Id))
+                        {
+                            _audio.PlayOrderAttack();
+                            _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                            _hud.ShowToast($"{selU.DisplayName} attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
                             return;
                         }
                     }
-                    _audio.PlaySelectBuilding(); SelectBuilding(b.Id); return;
                 }
             }
-            ClearSelection();
+
+            // 3. Building click (smart build/repair, dojo/stables training, resource drop-off, enemy siege, or select)
+            BuildingEntity? bld = FindBuildingAt(worldPos);
+            if (bld != null)
+            {
+                if (bld.Faction != FactionId.Player)
+                {
+                    if (_selectedSquadId >= 0)
+                    {
+                        _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
+                        _audio.PlayOrderAttack();
+                        _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                        _hud.ShowToast($"Company sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                        return;
+                    }
+                    if (_selectedUnitId >= 0)
+                    {
+                        var selU = _world.GetUnit(_selectedUnitId);
+                        if (selU != null && selU.IsAlive && selU.IsCombatUnit && _world.IssueUnitAttackBuilding(selU.Id, bld.Id))
+                        {
+                            _audio.PlayOrderAttack();
+                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                            _hud.ShowToast($"{selU.DisplayName} sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                            return;
+                        }
+                    }
+                }
+                else
+                {
+                    if (_selectedUnitId >= 0)
+                    {
+                        var selU = _world.GetUnit(_selectedUnitId);
+                        if (selU != null && selU.IsAlive && selU.IsWorker && (!bld.IsConstructed || bld.Hp < bld.MaxHp))
+                        {
+                            if (_world.OrderWorkerToBuildOrRepair(selU.Id, bld.Id))
+                            {
+                                _audio.PlayBuildClick();
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                _hud.ShowToast($"Peasant → {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                                return;
+                            }
+                        }
+                    }
+
+                    int directUid = _selectedUnitId >= 0 ? _selectedUnitId
+                        : (_selectedSquadId >= 0 ? (_world.GetSquad(_selectedSquadId)?.LieutenantUnitId ?? -1) : -1);
+                    if (directUid >= 0 && TrySmartTrainAtBuilding(directUid, bld))
+                        return;
+
+                    if (_selectedUnitId >= 0)
+                    {
+                        var selU = _world.GetUnit(_selectedUnitId);
+                        if (selU != null && selU.IsAlive && selU.IsWorker && selU.CarriedAmount > 0
+                            && (bld.Type == BuildingType.Keep || (bld.Type == BuildingType.LumberMill && selU.CarriedResourceKind == TileKind.Forest)))
+                        {
+                            if (_world.OrderWorkerReturnResources(selU.Id))
+                            {
+                                _audio.PlayOrderMove();
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
+                                _hud.ShowToast("Returning resources", new Color(0.55f, 0.94f, 0.48f));
+                                return;
+                            }
+                        }
+                    }
+                }
+                _audio.PlaySelectBuilding(); SelectBuilding(bld.Id); return;
+            }
+
+            // 4. Resource tile click (selected Peasant gathers ore or chops timber)
+            if (_selectedUnitId >= 0)
+            {
+                var selU = _world.GetUnit(_selectedUnitId);
+                if (selU != null && selU.IsAlive && selU.IsWorker && TryFindResourceTileNear(worldPos, out Int2 resTile, out TileKind resKind))
+                {
+                    if (_world.OrderWorkerToGatherTile(selU.Id, resTile))
+                    {
+                        _audio.PlayOrderMove();
+                        Color col = resKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
+                        _renderer.SpawnCommandPing(worldPos, col);
+                        _hud.ShowToast($"{selU.DisplayName} → {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
+                        return;
+                    }
+                }
+                // 5. Relic drop click (selected Hero collects Relic)
+                if (selU != null && selU.IsAlive && selU.IsHero)
+                {
+                    Vec2 hTap = new(worldPos.X, worldPos.Y);
+                    for (int i = 0; i < _world.RelicDrops.Count; i++)
+                    {
+                        var rd = _world.RelicDrops[i];
+                        if (!rd.Collected && Vec2.Distance(hTap, rd.Position) <= 40f)
+                        {
+                            _world.IssueUnitMove(selU.Id, rd.Position);
+                            _audio.PlayOrderMove();
+                            _renderer.SpawnCommandPing(new Vector2(rd.Position.X, rd.Position.Y), new Color(1f, 0.86f, 0.32f));
+                            _hud.ShowToast("Collecting Relic", new Color(1f, 0.86f, 0.34f));
+                            return;
+                        }
+                    }
+                }
+            }
+
+            ClearSelection(rememberPrevious: true);
         }
 
-        private void HandleWorldRightClick(Vector2 worldPos)
+        private void HandleWorldDoubleClick(Vector2 worldPos)
+        {
+            if (!_inMatch || _pauseMenuOpen || _world == null) return;
+            UnitEntity? u = FindUnitAt(worldPos, FactionId.Player, 40f);
+            if (u != null)
+            {
+                _camera.FocusWorldPosition(new Vector2(u.Position.X, u.Position.Y));
+                if (u.SquadId >= 0 && u.IsCombatUnit)
+                {
+                    SelectSquad(u.SquadId);
+                    var sq = _world.GetSquad(u.SquadId);
+                    if (sq != null) _hud.ShowToast($"Selected {sq.Name}", WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length]);
+                }
+                else SelectUnit(u.Id);
+                _audio.PlaySelectUnit();
+                return;
+            }
+            BuildingEntity? b = FindBuildingAt(worldPos);
+            if (b != null)
+            {
+                _camera.FocusWorldPosition(new Vector2(b.Center.X, b.Center.Y));
+                SelectBuilding(b.Id);
+                _audio.PlaySelectBuilding();
+            }
+        }
+
+        private void HandleSmartCommand(Vector2 worldPos, bool fromTouchDoubleTap)
         {
             if (!_inMatch || _pauseMenuOpen || _world == null) return;
             if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0 || _pendingAssignSquadId >= 0) { CancelPendingModes(); return; }
 
-            // Right-clicking with a production building selected sets its Rally Point!
+            double now = Time.GetTicksMsec() * 0.001;
+            // On touch double-tap, tap 1 on empty ground/resource/enemy may have just cleared selection — restore it cleanly!
+            if (fromTouchDoubleTap && _selectedUnitId < 0 && _selectedBuildingId < 0 && _selectedSquadId < 0 && (now - _prevSelTimeSec) <= 0.48)
+            {
+                _selectedUnitId = _prevSelUnitId;
+                _selectedBuildingId = _prevSelBuildingId;
+                _selectedSquadId = _prevSelSquadId;
+                SyncSelectionToViews();
+            }
+
+            // Touch double-tap on an already-selected friendly combat soldier selects its entire Company!
+            if (fromTouchDoubleTap)
+            {
+                UnitEntity? tappedSelf = FindUnitAt(worldPos, FactionId.Player, 40f);
+                if (tappedSelf != null && tappedSelf.IsCombatUnit && tappedSelf.SquadId >= 0
+                    && (_selectedUnitId == tappedSelf.Id || _selectedSquadId == tappedSelf.SquadId))
+                {
+                    SelectSquad(tappedSelf.SquadId);
+                    var sq = _world.GetSquad(tappedSelf.SquadId);
+                    if (sq != null) _hud.ShowToast($"Selected {sq.Name}", WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length]);
+                    _audio.PlaySelectUnit();
+                    return;
+                }
+            }
+
+            // 1. Production building Rally Point
             if (_selectedBuildingId >= 0)
             {
                 var sb = _world.GetBuilding(_selectedBuildingId);
@@ -717,62 +1168,241 @@ namespace ForsakenLords
                 }
             }
 
-            // Right-clicking a friendly dojo sends the selected Peasant / T1 / T2 / 2-discipline Lieutenant directly to train!
-            int directUid = _selectedUnitId >= 0 ? _selectedUnitId
-                : (_selectedSquadId >= 0 ? (_world.GetSquad(_selectedSquadId)?.LieutenantUnitId ?? -1) : -1);
-            if (directUid >= 0)
-            {
-                for (int i = 0; i < _world.Buildings.Count; i++)
-                {
-                    var b = _world.Buildings[i];
-                    if (!b.IsAlive || b.Faction != FactionId.Player) continue;
-                    if (new Rect2(b.TileOrigin.X * WorldMap.TileSize, b.TileOrigin.Y * WorldMap.TileSize,
-                        b.WidthTiles * WorldMap.TileSize, b.HeightTiles * WorldMap.TileSize).HasPoint(worldPos))
-                    {
-                        if (_world.CanSendUnitToBuilding(directUid, b.Id, out UnitType res) && _world.SendUnitToBuilding(directUid, b.Id))
-                        {
-                            var u = _world.GetUnit(directUid)!;
-                            _audio.PlayOrderMove();
-                            _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
-                            _hud.ShowToast($"{u.Spec.Name} → {b.Spec.ShortName} ({GameCatalog.GetUnit(res).Name})", new Color(1f, 0.86f, 0.38f));
-                            return;
-                        }
-                    }
-                }
-            }
+            BuildingEntity? bld = FindBuildingAt(worldPos);
+            UnitEntity? hostileU = FindHostileUnitAt(worldPos, 42f);
 
+            // 2. Selected Squad smart order
             if (_selectedSquadId >= 0)
             {
-                _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.HuntArea, new Vec2(worldPos.X, worldPos.Y));
-                _audio.PlayOrderAttack();
-                _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.72f, 0.25f));
-                return;
-            }
-            if (_selectedUnitId >= 0)
-            {
-                var selU = _world.GetUnit(_selectedUnitId);
-                var tile = _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y));
-                TileKind tk = _world.Map.GetTile(tile.X, tile.Y);
-                if (selU != null && selU.IsWorker && (tk == TileKind.Forest || tk == TileKind.OreVein))
+                var ltId = _world.GetSquad(_selectedSquadId)?.LieutenantUnitId ?? -1;
+                if (bld != null && bld.Faction == FactionId.Player && ltId >= 0 && TrySmartTrainAtBuilding(ltId, bld)) return;
+                if (hostileU != null)
                 {
-                    _world.AssignWorkersToResourceTile(FactionId.Player, tile);
-                    _renderer.SpawnCommandPing(worldPos, new Color(0.55f, 0.94f, 0.48f));
+                    _world.IssueSquadAttackTarget(_selectedSquadId, hostileU.Position, targetUnitId: hostileU.Id);
+                    _audio.PlayOrderAttack();
+                    _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f));
+                    _hud.ShowToast($"Company attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                    return;
                 }
-                else if (selU != null && _world.IssueUnitMove(_selectedUnitId, new Vec2(worldPos.X, worldPos.Y)))
+                if (bld != null && bld.Faction != FactionId.Player)
+                {
+                    _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
+                    _audio.PlayOrderAttack();
+                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                    _hud.ShowToast($"Company sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                    return;
+                }
+                if (_world.IssueSquadMove(_selectedSquadId, new Vec2(worldPos.X, worldPos.Y)))
                 {
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
                 }
                 return;
             }
-            _world.AssignWorkersToResourceTile(FactionId.Player, _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y)));
-            _renderer.SpawnCommandPing(worldPos, new Color(0.55f, 0.94f, 0.48f));
+
+            // 3. Selected Individual Unit smart order
+            if (_selectedUnitId >= 0)
+            {
+                var selU = _world.GetUnit(_selectedUnitId);
+                if (selU != null && selU.IsAlive)
+                {
+                    if (selU.IsWorker)
+                    {
+                        if (bld != null && bld.Faction == FactionId.Player)
+                        {
+                            if ((!bld.IsConstructed || bld.Hp < bld.MaxHp) && _world.OrderWorkerToBuildOrRepair(selU.Id, bld.Id))
+                            {
+                                _audio.PlayBuildClick();
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                _hud.ShowToast($"Peasant → {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                                return;
+                            }
+                            if (TrySmartTrainAtBuilding(selU.Id, bld)) return;
+                            if (selU.CarriedAmount > 0 && (bld.Type == BuildingType.Keep || (bld.Type == BuildingType.LumberMill && selU.CarriedResourceKind == TileKind.Forest))
+                                && _world.OrderWorkerReturnResources(selU.Id))
+                            {
+                                _audio.PlayOrderMove();
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
+                                _hud.ShowToast("Returning resources", new Color(0.55f, 0.94f, 0.48f));
+                                return;
+                            }
+                        }
+                        if (TryFindResourceTileNear(worldPos, out Int2 resTile, out TileKind resKind) && _world.OrderWorkerToGatherTile(selU.Id, resTile))
+                        {
+                            _audio.PlayOrderMove();
+                            Color col = resKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
+                            _renderer.SpawnCommandPing(worldPos, col);
+                            _hud.ShowToast($"{selU.DisplayName} → {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        if (bld != null && bld.Faction == FactionId.Player && TrySmartTrainAtBuilding(selU.Id, bld)) return;
+                        if (hostileU != null)
+                        {
+                            if (!SimulationWorld.CanAttackUnit(selU, hostileU))
+                            {
+                                _hud.ShowToast("Melee units cannot hit flying Dragons", new Color(1f, 0.56f, 0.34f));
+                                return;
+                            }
+                            if (_world.IssueUnitAttackUnit(selU.Id, hostileU.Id))
+                            {
+                                _audio.PlayOrderAttack();
+                                _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                _hud.ShowToast($"{selU.DisplayName} attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                                return;
+                            }
+                        }
+                        if (bld != null && bld.Faction != FactionId.Player && _world.IssueUnitAttackBuilding(selU.Id, bld.Id))
+                        {
+                            _audio.PlayOrderAttack();
+                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                            _hud.ShowToast($"{selU.DisplayName} sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                            return;
+                        }
+                        if (selU.CanHeal)
+                        {
+                            UnitEntity? ally = FindUnitAt(worldPos, FactionId.Player, 40f);
+                            if (ally != null && ally.Id != selU.Id && ally.HpRatio < 0.98f)
+                            {
+                                _world.IssueUnitMove(selU.Id, ally.Position);
+                                _audio.PlayOrderMove();
+                                _renderer.SpawnCommandPing(new Vector2(ally.Position.X, ally.Position.Y), new Color(0.36f, 1f, 0.72f));
+                                _hud.ShowToast($"Healing {ally.DisplayName}", new Color(0.42f, 1f, 0.74f));
+                                return;
+                            }
+                        }
+                    }
+
+                    if (_world.IssueUnitMove(selU.Id, new Vec2(worldPos.X, worldPos.Y)))
+                    {
+                        _audio.PlayOrderMove();
+                        _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
+                    }
+                }
+                return;
+            }
+
+            // 4. Nothing selected -> tapping Ore/Forest assigns nearest available workers
+            if (TryFindResourceTileNear(worldPos, out Int2 rTile, out TileKind rKind))
+            {
+                _world.AssignWorkersToResourceTile(FactionId.Player, rTile);
+                Color col = rKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
+                _audio.PlayOrderMove();
+                _renderer.SpawnCommandPing(worldPos, col);
+                _hud.ShowToast($"Workers → {(rKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
+            }
+        }
+
+        private bool TrySmartTrainAtBuilding(int unitId, BuildingEntity b)
+        {
+            if (_world == null) return false;
+            if (!_world.CanSendUnitToBuilding(unitId, b.Id, out UnitType resulting)) return false;
+            var u = _world.GetUnit(unitId)!;
+            var resSpec = GameCatalog.GetUnit(resulting);
+            if (_world.SendUnitToBuilding(unitId, b.Id))
+            {
+                _audio.PlayOrderMove();
+                _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
+                _hud.ShowToast($"{u.Spec.Name} → {b.Spec.ShortName} ({resSpec.Name})", new Color(1f, 0.86f, 0.38f));
+                return true;
+            }
+            _hud.ShowToast($"Need {resSpec.TrainCostTimber}T • {resSpec.TrainCostOre}O for {resSpec.Name}", new Color(1f, 0.46f, 0.36f));
+            return true;
+        }
+
+        private bool TryFindResourceTileNear(Vector2 worldPos, out Int2 tile, out TileKind kind)
+        {
+            tile = default;
+            kind = TileKind.Grass;
+            if (_world == null) return false;
+            Int2 center = _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y));
+            TileKind ck = _world.Map.GetTile(center.X, center.Y);
+            if ((ck == TileKind.Forest || ck == TileKind.OreVein) && _world.Map.GetResource(center.X, center.Y) > 0)
+            {
+                tile = center; kind = ck; return true;
+            }
+            Vec2 wp = new(worldPos.X, worldPos.Y);
+            int[] dx = { 0, 1, -1, 0 };
+            int[] dy = { 1, 0, 0, -1 };
+            float bestD = 38f;
+            bool found = false;
+            for (int i = 0; i < 4; i++)
+            {
+                Int2 nt = new(center.X + dx[i], center.Y + dy[i]);
+                TileKind nk = _world.Map.GetTile(nt.X, nt.Y);
+                if ((nk != TileKind.Forest && nk != TileKind.OreVein) || _world.Map.GetResource(nt.X, nt.Y) <= 0) continue;
+                float d = Vec2.Distance(wp, _world.Map.TileToWorldCenter(nt.X, nt.Y));
+                if (d < bestD) { bestD = d; tile = nt; kind = nk; found = true; }
+            }
+            return found;
+        }
+
+        private UnitEntity? FindUnitAt(Vector2 worldPos, FactionId faction, float maxDist = 38f)
+        {
+            if (_world == null) return null;
+            Vec2 tap = new(worldPos.X, worldPos.Y);
+            UnitEntity? best = null;
+            float bestDist = maxDist;
+            for (int i = 0; i < _world.Units.Count; i++)
+            {
+                var u = _world.Units[i];
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction) continue;
+                float d = Vec2.Distance(tap, u.Position);
+                if (d < bestDist) { bestDist = d; best = u; }
+            }
+            return best;
+        }
+
+        private UnitEntity? FindHostileUnitAt(Vector2 worldPos, float maxDist = 40f)
+        {
+            if (_world == null) return null;
+            Vec2 tap = new(worldPos.X, worldPos.Y);
+            UnitEntity? best = null;
+            float bestDist = maxDist;
+            for (int i = 0; i < _world.Units.Count; i++)
+            {
+                var u = _world.Units[i];
+                if (!u.IsAlive || u.IsHiddenInside || !SimulationWorld.AreHostile(FactionId.Player, u.Faction)) continue;
+                Int2 t = _world.Map.WorldToTile(u.Position);
+                if (_world.Map.GetFog(t.X, t.Y) != FogState.Visible) continue;
+                float d = Vec2.Distance(tap, u.Position);
+                if (d < bestDist) { bestDist = d; best = u; }
+            }
+            return best;
+        }
+
+        private BuildingEntity? FindBuildingAt(Vector2 worldPos)
+        {
+            if (_world == null) return null;
+            for (int i = 0; i < _world.Buildings.Count; i++)
+            {
+                var b = _world.Buildings[i];
+                if (!b.IsAlive) continue;
+                if (b.Faction != FactionId.Player && _world.Map.GetFog(b.TileOrigin.X + 1, b.TileOrigin.Y + 1) == FogState.Unexplored) continue;
+                if (new Rect2(b.TileOrigin.X * WorldMap.TileSize, b.TileOrigin.Y * WorldMap.TileSize,
+                    b.WidthTiles * WorldMap.TileSize, b.HeightTiles * WorldMap.TileSize).HasPoint(worldPos))
+                    return b;
+            }
+            return null;
         }
 
         private void SelectUnit(int id) { _selectedUnitId = id; _selectedBuildingId = -1; _selectedSquadId = -1; SyncSelectionToViews(); }
         private void SelectBuilding(int id) { _selectedUnitId = -1; _selectedBuildingId = id; _selectedSquadId = -1; SyncSelectionToViews(); }
         private void SelectSquad(int id) { _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = id; SyncSelectionToViews(); }
-        private void ClearSelection() { _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = -1; SyncSelectionToViews(); }
+        private void ClearSelection(bool rememberPrevious = false)
+        {
+            if (rememberPrevious && (_selectedUnitId >= 0 || _selectedBuildingId >= 0 || _selectedSquadId >= 0))
+            {
+                _prevSelUnitId = _selectedUnitId;
+                _prevSelBuildingId = _selectedBuildingId;
+                _prevSelSquadId = _selectedSquadId;
+                _prevSelTimeSec = Time.GetTicksMsec() * 0.001;
+            }
+            _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = -1;
+            SyncSelectionToViews();
+        }
 
         private void SyncSelectionToViews()
         {

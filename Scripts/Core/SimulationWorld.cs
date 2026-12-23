@@ -1265,6 +1265,141 @@ namespace ForsakenLords.Core
             RebalanceWorkerDuties(faction);
         }
 
+        public bool OrderWorkerToGatherTile(int unitId, Int2 tile)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive || !u.IsWorker) return false;
+            if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
+            TileKind kind = Map.GetTile(tile.X, tile.Y);
+            if (kind != TileKind.Forest && kind != TileKind.OreVein) return false;
+            if (Map.GetResource(tile.X, tile.Y) <= 0) return false;
+
+            u.AssignedDuty = kind == TileKind.Forest ? WorkerDuty.GatherTimber : WorkerDuty.MineOre;
+            u.ManualDutyOverride = true;
+            u.ManualMoveTarget = null;
+            u.TargetBuildingId = -1;
+            u.TargetUnitId = -1;
+            u.TargetTile = tile;
+            u.State = UnitState.Gathering;
+            AssignPath(u, NearestAdjacentWalkable(tile));
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, Map.TileToWorldCenter(tile.X, tile.Y), u.Faction, 0f,
+                $"{u.DisplayName}: {(kind == TileKind.Forest ? "Chop Timber" : "Mine Ore")}"));
+            return true;
+        }
+
+        public bool OrderWorkerToBuildOrRepair(int unitId, int buildingId)
+        {
+            var u = GetUnit(unitId);
+            var b = GetBuilding(buildingId);
+            if (u == null || !u.IsAlive || !u.IsWorker) return false;
+            if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
+            if (b == null || !b.IsAlive || b.Faction != u.Faction) return false;
+            if (b.IsConstructed && b.Hp >= b.MaxHp) return false;
+
+            u.AssignedDuty = WorkerDuty.BuildAndRepair;
+            u.ManualDutyOverride = true;
+            u.ManualMoveTarget = null;
+            u.TargetTile = null;
+            u.TargetUnitId = -1;
+            u.TargetBuildingId = b.Id;
+            u.State = UnitState.Building;
+            AssignPath(u, NearestPointAroundBuilding(b, u.Position));
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, b.Center, u.Faction, 0f,
+                $"{u.DisplayName}: {(b.IsConstructed ? "Repair" : "Build")} {b.Spec.ShortName}"));
+            return true;
+        }
+
+        public bool OrderWorkerReturnResources(int unitId)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive || !u.IsWorker || u.CarriedAmount <= 0) return false;
+            if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
+            var dropOff = FindNearestDropOff(u.Faction, u.Position);
+            if (dropOff == null) return false;
+
+            u.ManualMoveTarget = null;
+            u.TargetUnitId = -1;
+            u.TargetBuildingId = -1;
+            u.State = UnitState.ReturningResource;
+            AssignPath(u, NearestPointAroundBuilding(dropOff, u.Position));
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, dropOff.Center, u.Faction, 0f, $"{u.DisplayName}: Return Cargo"));
+            return true;
+        }
+
+        public bool IssueUnitAttackUnit(int unitId, int targetUnitId)
+        {
+            var u = GetUnit(unitId);
+            var target = GetUnit(targetUnitId);
+            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit) return false;
+            if (target == null || !target.IsAlive || target.IsHiddenInside || !AreHostile(u.Faction, target.Faction)) return false;
+            if (!CanAttackUnit(u, target)) return false;
+
+            u.ManualMoveTarget = null;
+            u.HoldManualPosition = false;
+            u.TargetBuildingId = -1;
+            u.TargetTile = null;
+            u.TargetUnitId = targetUnitId;
+            u.State = UnitState.Combat;
+            AssignPath(u, target.Position);
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, target.Position, u.Faction, 0f, $"{u.DisplayName}: Attack {target.DisplayName}"));
+            return true;
+        }
+
+        public bool IssueUnitAttackBuilding(int unitId, int targetBuildingId)
+        {
+            var u = GetUnit(unitId);
+            var target = GetBuilding(targetBuildingId);
+            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit) return false;
+            if (target == null || !target.IsAlive || !AreHostile(u.Faction, target.Faction)) return false;
+
+            u.ManualMoveTarget = null;
+            u.HoldManualPosition = false;
+            u.TargetUnitId = -1;
+            u.TargetTile = null;
+            u.TargetBuildingId = targetBuildingId;
+            u.State = UnitState.Combat;
+            AssignPath(u, NearestPointAroundBuilding(target, u.Position));
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, target.Center, u.Faction, 0f, $"{u.DisplayName}: Siege {target.Spec.ShortName}"));
+            return true;
+        }
+
+        public bool IssueSquadAttackTarget(int squadId, Vec2 worldPos, int targetUnitId = -1, int targetBuildingId = -1)
+        {
+            var sq = GetSquad(squadId);
+            if (sq == null) return false;
+            IssueSquadOrder(squadId, SquadOrderType.AttackTarget, worldPos, manualOverride: true);
+
+            void ApplyFocus(UnitEntity? m)
+            {
+                if (m == null || !m.IsAlive || m.IsHiddenInside || !m.IsCombatUnit) return;
+                m.ManualMoveTarget = null;
+                m.HoldManualPosition = false;
+                if (targetUnitId >= 0)
+                {
+                    var tu = GetUnit(targetUnitId);
+                    if (tu != null && tu.IsAlive && AreHostile(m.Faction, tu.Faction) && CanAttackUnit(m, tu))
+                    {
+                        m.TargetUnitId = targetUnitId;
+                        m.TargetBuildingId = -1;
+                    }
+                }
+                else if (targetBuildingId >= 0)
+                {
+                    var tb = GetBuilding(targetBuildingId);
+                    if (tb != null && tb.IsAlive && AreHostile(m.Faction, tb.Faction))
+                    {
+                        m.TargetBuildingId = targetBuildingId;
+                        m.TargetUnitId = -1;
+                    }
+                }
+            }
+
+            ApplyFocus(GetUnit(sq.LieutenantUnitId));
+            for (int i = 0; i < sq.MemberIds.Count; i++)
+                ApplyFocus(GetUnit(sq.MemberIds[i]));
+            return true;
+        }
+
         public void AssignWorkersToResourceTile(FactionId faction, Int2 tile)
         {
             TileKind kind = Map.GetTile(tile.X, tile.Y);
@@ -1778,6 +1913,28 @@ namespace ForsakenLords.Core
                 else { u.State = UnitState.Moving; MoveAlongPath(u, u.ManualMoveTarget.Value, dt); return; }
             }
 
+            // Player-focused hostile target override (Unit or Building)
+            if (u.TargetUnitId >= 0)
+            {
+                var focusU = GetUnit(u.TargetUnitId);
+                if (focusU != null && focusU.IsAlive && !focusU.IsHiddenInside && AreHostile(u.Faction, focusU.Faction) && CanAttackUnit(u, focusU))
+                {
+                    ExecuteCombatAgainstUnit(u, focusU, dt);
+                    return;
+                }
+                u.TargetUnitId = -1;
+            }
+            if (u.TargetBuildingId >= 0 && u.State != UnitState.EnteringTraining)
+            {
+                var focusB = GetBuilding(u.TargetBuildingId);
+                if (focusB != null && focusB.IsAlive && AreHostile(u.Faction, focusB.Faction))
+                {
+                    ExecuteCombatAgainstBuilding(u, focusB, dt);
+                    return;
+                }
+                u.TargetBuildingId = -1;
+            }
+
             if (u.FleeTimer > 0f)
             {
                 var keep = GetKeep(u.Faction);
@@ -1980,6 +2137,28 @@ namespace ForsakenLords.Core
                 if (Vec2.Distance(u.Position, u.ManualMoveTarget.Value) <= 22f)
                 { u.ManualMoveTarget = null; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
                 else { u.State = UnitState.Moving; MoveAlongPath(u, u.ManualMoveTarget.Value, dt); return; }
+            }
+
+            // Player-focused hostile target override (Unit or Building)
+            if (u.TargetUnitId >= 0)
+            {
+                var focusU = GetUnit(u.TargetUnitId);
+                if (focusU != null && focusU.IsAlive && !focusU.IsHiddenInside && AreHostile(u.Faction, focusU.Faction) && CanAttackUnit(u, focusU))
+                {
+                    ExecuteCombatAgainstUnit(u, focusU, dt);
+                    return;
+                }
+                u.TargetUnitId = -1;
+            }
+            if (u.TargetBuildingId >= 0 && u.State != UnitState.EnteringTraining)
+            {
+                var focusB = GetBuilding(u.TargetBuildingId);
+                if (focusB != null && focusB.IsAlive && AreHostile(u.Faction, focusB.Faction))
+                {
+                    ExecuteCombatAgainstBuilding(u, focusB, dt);
+                    return;
+                }
+                u.TargetBuildingId = -1;
             }
 
             SquadEntity? squad = u.SquadId >= 0 ? GetSquad(u.SquadId) : null;
@@ -2647,6 +2826,8 @@ namespace ForsakenLords.Core
             int tCur = 0, oCur = 0, bCur = 0;
             foreach (var u in pool)
             {
+                if (u.AssignedDuty == WorkerDuty.BuildAndRepair && !anyBuildWork && u.ManualDutyOverride)
+                    u.ManualDutyOverride = false;
                 if (u.AssignedDuty == WorkerDuty.GatherTimber) tCur++;
                 else if (u.AssignedDuty == WorkerDuty.MineOre) oCur++;
                 else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && anyBuildWork) bCur++;
@@ -2663,6 +2844,7 @@ namespace ForsakenLords.Core
             for (int i = pool.Count - 1; i >= 0; i--)
             {
                 var u = pool[i];
+                if (u.ManualDutyOverride) continue;
                 if (u.AssignedDuty == WorkerDuty.GatherTimber && tCur > tTgt && oCur < oTgt) { u.AssignedDuty = WorkerDuty.MineOre; u.TargetTile = null; tCur--; oCur++; }
                 else if (u.AssignedDuty == WorkerDuty.MineOre && oCur > oTgt && tCur < tTgt) { u.AssignedDuty = WorkerDuty.GatherTimber; u.TargetTile = null; oCur--; tCur++; }
                 else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && bCur > bTgt) { u.AssignedDuty = tCur <= oCur ? WorkerDuty.GatherTimber : WorkerDuty.MineOre; u.TargetTile = null; bCur--; }

@@ -13,6 +13,8 @@ namespace ForsakenLords.Input
     public partial class CameraTouchController : Camera2D
     {
         public event Action<Vector2>? OnWorldTap;
+        public event Action<Vector2>? OnWorldDoubleTap;
+        public event Action<Vector2>? OnWorldDoubleClick;
         public event Action<Vector2>? OnWorldRightClick;
 
         public float MinZoom { get; set; } = 0.52f;
@@ -30,6 +32,10 @@ namespace ForsakenLords.Input
         private Vector2 _mouseDownPos;
         private bool _mouseLeftDown;
         private bool _mouseLeftDragged;
+        private double _lastTouchTapTimeSec = -10.0;
+        private Vector2 _lastTouchTapScreenPos;
+        private double _lastMouseLeftClickTimeSec = -10.0;
+        private Vector2 _lastMouseLeftClickPos;
 
         private Vector2 _inertia;
         private Vector2 _targetZoom = new(0.95f, 0.95f);
@@ -55,6 +61,12 @@ namespace ForsakenLords.Input
         {
             _inertia = Vector2.Zero;
             Position = ClampToBounds(worldPos);
+        }
+
+        public void AdjustZoom(float factor)
+        {
+            float z = Math.Clamp(_targetZoom.X * factor, MinZoom, MaxZoom);
+            _targetZoom = new Vector2(z, z);
         }
 
         public override void _Process(double delta)
@@ -157,7 +169,18 @@ namespace ForsakenLords.Input
                 if (wasTap)
                 {
                     Vector2 world = ScreenToWorld(st.Position);
-                    OnWorldTap?.Invoke(world);
+                    double now = Time.GetTicksMsec() * 0.001;
+                    if ((now - _lastTouchTapTimeSec) <= 0.38 && st.Position.DistanceTo(_lastTouchTapScreenPos) <= 48f)
+                    {
+                        _lastTouchTapTimeSec = -10.0;
+                        OnWorldDoubleTap?.Invoke(world);
+                    }
+                    else
+                    {
+                        _lastTouchTapTimeSec = now;
+                        _lastTouchTapScreenPos = st.Position;
+                        OnWorldTap?.Invoke(world);
+                    }
                 }
 
                 if (_activeTouches.Count < 2)
@@ -238,7 +261,21 @@ namespace ForsakenLords.Input
                 {
                     _mouseLeftDown = false;
                     if (!_mouseLeftDragged)
-                        OnWorldTap?.Invoke(ScreenToWorld(mb.Position));
+                    {
+                        Vector2 world = ScreenToWorld(mb.Position);
+                        double now = Time.GetTicksMsec() * 0.001;
+                        if ((now - _lastMouseLeftClickTimeSec) <= 0.36 && mb.Position.DistanceTo(_lastMouseLeftClickPos) <= 24f)
+                        {
+                            _lastMouseLeftClickTimeSec = -10.0;
+                            OnWorldDoubleClick?.Invoke(world);
+                        }
+                        else
+                        {
+                            _lastMouseLeftClickTimeSec = now;
+                            _lastMouseLeftClickPos = mb.Position;
+                            OnWorldTap?.Invoke(world);
+                        }
+                    }
                 }
             }
         }

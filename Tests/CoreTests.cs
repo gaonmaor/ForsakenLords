@@ -47,6 +47,9 @@ namespace ForsakenLords.Tests
             Run("Ironbolt Ballista crafts at Forge, outranges Towers & wrecks structures", TestBallistaSiegeDestroysBuildingsAndPrioritizesStructures);
             Run("Warhorse Stables mounts Cavalry & promotes Stormrider Captain", TestWarhorseStablesMountsCavalryAndPromotesStormrider);
             Run("Wyrmspire hatches Emberwyrm & tracks queued population", TestDragonRoostHatchesEmberwyrmAndUpdatesPop);
+            Run("Smart gather locks ManualDutyOverride across rebalance", TestOrderWorkerToGatherLocksDuty);
+            Run("Smart build orders Peasant to construct incomplete building", TestOrderWorkerToBuildOrRepair);
+            Run("Smart attack focuses hostile unit and hostile building", TestIssueUnitAttackUnitAndBuilding);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
@@ -739,6 +742,54 @@ namespace ForsakenLords.Tests
             StepSeconds(world, 12.6f);
             var dragon = world.Units.FirstOrDefault(u => u.Faction == FactionId.Player && u.Type == UnitType.Dragon);
             Assert(dragon != null && dragon.Spec.IsFlying, "Emberwyrm should hatch from Wyrmspire.");
+        }
+
+        private static void TestOrderWorkerToGatherLocksDuty()
+        {
+            var world = new SimulationWorld(1301);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var worker = world.Units.First(u => u.Faction == FactionId.Player && u.IsWorker);
+            var oreTile = world.Map.FindNearestResourceTile(keep.Center, TileKind.OreVein)!.Value;
+            Assert(world.OrderWorkerToGatherTile(worker.Id, oreTile), "OrderWorkerToGatherTile should succeed on valid Ore vein.");
+            Assert(worker.ManualDutyOverride && worker.AssignedDuty == WorkerDuty.MineOre && worker.TargetTile == oreTile, "ManualDutyOverride and MineOre duty must be locked.");
+            world.Player.DesiredOreWorkers = 0;
+            world.Player.DesiredTimberWorkers = 10;
+            StepSeconds(world, 2.0f);
+            Assert(worker.AssignedDuty == WorkerDuty.MineOre && worker.ManualDutyOverride, "RebalanceWorkerDuties must not override manual gather order.");
+        }
+
+        private static void TestOrderWorkerToBuildOrRepair()
+        {
+            var world = new SimulationWorld(1302);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var worker = world.Units.First(u => u.Faction == FactionId.Player && u.IsWorker);
+            var hovel = world.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 1), false);
+            Assert(world.OrderWorkerToBuildOrRepair(worker.Id, hovel.Id), "OrderWorkerToBuildOrRepair should succeed on incomplete Hovel.");
+            Assert(worker.AssignedDuty == WorkerDuty.BuildAndRepair && worker.ManualDutyOverride && worker.TargetBuildingId == hovel.Id, "Worker must target Hovel for build.");
+            StepSeconds(world, 18.0f);
+            Assert(hovel.IsConstructed, "Peasant should finish constructing the assigned Hovel.");
+        }
+
+        private static void TestIssueUnitAttackUnitAndBuilding()
+        {
+            var world = new SimulationWorld(1303);
+            var keep = world.GetKeep(FactionId.Player)!;
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            var footman = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(120f, 0f));
+            var enemyA = world.SpawnUnit(FactionId.Enemy, UnitType.Archer, keep.Center + new Vec2(180f, 0f));
+            var enemyB = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, keep.Center + new Vec2(150f, 0f));
+            Assert(world.IssueUnitAttackUnit(footman.Id, enemyA.Id), "IssueUnitAttackUnit should accept hostile archer.");
+            Assert(footman.TargetUnitId == enemyA.Id, "Footman must focus exact target enemyA.");
+            StepSeconds(world, 1.6f);
+            Assert(footman.TargetUnitId == enemyA.Id && (enemyA.Hp < enemyA.MaxHp || !enemyA.IsAlive), "Footman should actively strike focused enemyA over closer enemyB.");
+            _ = enemyB;
+
+            var attacker = world.SpawnUnit(FactionId.Player, UnitType.Ballista, eKeep.Center + new Vec2(-220f, 0f));
+            Assert(world.IssueUnitAttackBuilding(attacker.Id, eKeep.Id), "IssueUnitAttackBuilding should accept enemy Keep.");
+            Assert(attacker.TargetBuildingId == eKeep.Id, "Ballista must focus exact enemy Keep.");
+            float hp0 = eKeep.Hp;
+            StepSeconds(world, 4.0f);
+            Assert(eKeep.Hp < hp0, "Ballista should damage the focused enemy Keep.");
         }
 
         private static void TestSkirmishSoak()

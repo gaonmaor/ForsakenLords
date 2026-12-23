@@ -467,6 +467,7 @@ namespace ForsakenLords.UI
         public void ShowGameplayHud() { _titleOverlay.Visible = false; _hudLayer.Visible = true; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; }
         public void SetPauseMenuVisible(bool visible) { _pauseModal.Visible = visible; if (!visible) _howToPlayModal.Visible = false; }
         public void SetHowToPlayVisible(bool visible) => _howToPlayModal.Visible = visible;
+        public bool IsHowToPlayVisible => _howToPlayModal != null && _howToPlayModal.Visible;
 
         public void ShowEndModal(MatchStatus status, float elapsedSeconds)
         {
@@ -2057,24 +2058,24 @@ namespace ForsakenLords.UI
             _root.AddChild(_howToPlayModal);
 
             var center = new CenterContainer(); _howToPlayModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(604, 434) };
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(656, 486) };
             card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 28, 22));
             center.AddChild(card);
 
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            box.AddThemeConstantOverride("separation", 10); card.AddChild(box);
+            box.AddThemeConstantOverride("separation", 9); card.AddChild(box);
             var title = new Label { Text = "HOW TO COMMAND", HorizontalAlignment = HorizontalAlignment.Center };
             title.AddThemeFontOverride("font", _fontTitle); title.AddThemeFontSizeOverride("font_size", 28);
             title.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.42f)); box.AddChild(title);
 
             string[] tips =
             {
+                "•  SMART TAP & DOUBLE-TAP: Select a unit, then tap or right-click Ore, Trees, Dojos, Stables, or Enemies for instant smart actions! Double-tap on touch acts like Right-Click (Move / Rally / Smart Order).",
+                "•  KEYBOARD SHORTCUTS: WASD/Arrows pan · 1–4 Companies · 5/0 Cmdr · F1–F3 Heroes · H Keep · Tab Peasants · Space Alert · M/G/X/F/R Orders · Q/E Hero Skills · P Peasant · B/T/Y/U/J Tabs · ` Pause · [ ] Speed · +/- Zoom.",
                 "•  SUPPLY & FARMS: Top bar shows Alive+Queued / Cap (+Free). Build Hovels (+5 Pop; +7 w/ Masonry Lv.2) when FULL!",
                 "•  3×2 TECH TREE: Forge (Weapons/Armor), Mill (Masonry), Sanctum (Arcane Magic), and Altar (Sacred Vigor / Revive).",
-                "•  ICONIC UNIT CARDS: Tiles & chips show HP, DMG (Melee/Ranged/Hybrid), ARM, Magic & live TRAIN army counts (×4).",
-                "•  COMPANIES (C1–C4): Colored rings & number crests mark each soldier; tap Assign or → Co. to group effortlessly.",
-                "•  SINGLE-UNIT DOJO & VETERANS: Dojos train 1 unit at a time (FIFO). 2+ Arts unlock Officers & Altar Heroes!",
-                "•  TOUCH, MOVE & RALLY: Tap || to pause, tap 1× to cycle speed, Move on units, Rally on Keep/Dojo/Altar."
+                "•  COMPANIES (C1–C4): Colored rings & crests mark each soldier; double-click a soldier to select its whole Company.",
+                "•  SINGLE-UNIT DOJO & VETERANS: Dojos train 1 unit at a time (FIFO). 2+ Arts unlock Officers & Altar Heroes!"
             };
             foreach (var tip in tips)
             {
