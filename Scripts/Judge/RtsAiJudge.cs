@@ -897,6 +897,25 @@ namespace ForsakenLords.Judge
                     if (!_menuZOrderVerified) GD.PrintErr($"[RtsAiJudge] Z-Order FAIL: restoredPause={restoredPause}, loreOk={loreOk}, top={hud.GetTopVisibleModalName()}");
                     hud.CloseLoreCodex();
                     setPauseMenu(false);
+                    hud.ShowCutsceneLine("COMMANDER ALDRIC", "Vanguard of the Iron Crown", UnitType.Champion, FactionId.Player,
+                        "Every banner of Valenreach stands beside us atop the Caldera. Strike for the Shattered Crown!", 9.0f);
+                    _stage = 24;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 24: In-Engine Voiced Campaign Cinematic Letterbox Cutscene -> Shot 24 -> Finalize
+            if (_stage == 24)
+            {
+                if (_stageWallTimer > 1.8f && !_shots.Contains("24_campaign_cinematic_cutscene.png"))
+                {
+                    QueueShot("24_campaign_cinematic_cutscene.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("24_campaign_cinematic_cutscene.png") && _stageWallTimer > 2.2f)
+                {
+                    hud.HideCutscene();
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
             }
@@ -995,7 +1014,7 @@ namespace ForsakenLords.Judge
             // Phase 5 Comparative RTS Scorecard (0-100 vs Genre-Leading Classic RTS Benchmarks)
             int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 6 : 3) + (totWeather >= 10000 ? 5 : 2) + (_hudBuildIconsValid ? 4 : 0), 0, 15);
             int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 20 ? 2 : 1), 0, 15);
-            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 11 ? 4 : (audio.LoadedMusicCount >= 5 ? 3 : 2)) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 263 ? 4 : (audio.LoadedVoiceCount >= 251 ? 3 : 2)) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
+            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 11 ? 4 : (audio.LoadedMusicCount >= 5 ? 3 : 2)) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 279 ? 4 : (audio.LoadedVoiceCount >= 263 ? 3 : 2)) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 4 : 2) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 3 : 2), 0, 15);
             int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 3 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (CampaignCatalog.Missions.Length >= 12 ? 3 : 2) + (_xenoPlayerVerified ? 4 : 0), 0, 15);
             int sHud = Math.Clamp((!_hudHasOverlap ? 5 : 0) + (_hudMinBtnHeight >= 44f ? 3 : 2) + (!_hudCompactOverlap ? 3 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0), 0, 15);

@@ -440,6 +440,7 @@ namespace ForsakenLords
                     }
                 case Key.Space:
                     {
+                        if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); break; }
                         if (_world.AlertTimer > 0f && _world.LastAlertPosition.LengthSquared() > 1f)
                             _camera.FocusWorldPosition(new Vector2(_world.LastAlertPosition.X, _world.LastAlertPosition.Y));
                         else
@@ -1627,7 +1628,7 @@ namespace ForsakenLords
                     }
                 }
             }
-            bool dramaActive = !_inMatch && _hud.IsLoreCodexVisible;
+            bool dramaActive = (!_inMatch && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
             _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive);
 #if DEBUG
             if (_trailer != null && _trailer.Active)
@@ -1738,6 +1739,22 @@ namespace ForsakenLords
                     for (int i = 0; i < events.Count; i++)
                     {
                         var ev = events[i];
+                        if (ev.Kind == SimEventKind.CinematicLine)
+                        {
+                            var parts = ev.Text.Split('|');
+                            if (parts.Length >= 5)
+                            {
+                                var portrait = (UnitType)Math.Clamp((int)MathF.Round(ev.Value), 0, 27);
+                                _hud.ShowCutsceneLine(parts[0], parts[1], portrait, ev.Faction, parts[4]);
+                                _audio.PlayCinematicVoice(parts[2]);
+                                if (parts[3] == "1" && _judge?.Active != true)
+                                {
+                                    _world.Map.RevealCircle(ev.Position, 7f);
+                                    _camera.FocusWorldPosition(new Vector2(ev.Position.X, ev.Position.Y));
+                                }
+                            }
+                            continue;
+                        }
                         if (ev.Kind == SimEventKind.UnderAttack)
                         {
                             var cat = (AlertCategory)Math.Clamp((int)MathF.Round(ev.Value), 0, 5);

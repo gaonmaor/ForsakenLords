@@ -290,6 +290,23 @@
     { "id": "hivemind_expansion_attack", "voice": "Algenib", "dsp": "hivemind", "style": "sinister urgent alien hive warning", "text": "A distant nest is threatened! Swarm to its defense!" },
     { "id": "hivemind_workers_attack", "voice": "Algenib", "dsp": "hivemind", "style": "cold furious alien overmind growl", "text": "Our drones are being slaughtered! Protect the harvest!" },
     { "id": "hivemind_hero_danger", "voice": "Algenib", "dsp": "hivemind", "style": "terrifying echoing cosmic dread and urgency", "text": "Our Apex Champion falters! Do not let it fall!" },
-    { "id": "hivemind_army_attack", "voice": "Algenib", "dsp": "hivemind", "style": "ruthless predatory alien battle command", "text": "Our warriors engage the prey! Tear them apart!" }
+    { "id": "hivemind_army_attack", "voice": "Algenib", "dsp": "hivemind", "style": "ruthless predatory alien battle command", "text": "Our warriors engage the prey! Tear them apart!" },
+
+    { "id": "cine_aldric_m1_intro", "voice": "Fenrir", "dsp": "field", "style": "noble determined medieval commander rallying vanguard troops", "text": "River crossings ahead! Rally the militia and break Kael's traitors at Twin Fords!" },
+    { "id": "cine_kael_m1_taunt", "voice": "Charon", "dsp": "dreadlord", "style": "cold arrogant dark knight taunt", "text": "Brave little marshal... cling to your crumbling crown while you still breathe." },
+    { "id": "cine_aldric_m2_hold", "voice": "Fenrir", "dsp": "field", "style": "urgent inspiring battlefield commander", "text": "Hold the Iron Pass! Raise Watchtowers and wheel out our new Stables and Forges!" },
+    { "id": "cine_lyra_m3_contact", "voice": "Kore", "dsp": "shimmer", "style": "awe-struck alarmed archmage warning", "text": "By the Sun-Seal... that fallen star is alive! Summon the Arcane Sanctum at once!" },
+    { "id": "cine_lyra_m4_seal", "voice": "Kore", "dsp": "shimmer", "style": "urgent mystic determination", "text": "The Sunforged Relics are humming in resonance. Recover all three before the Hive claims them!" },
+    { "id": "cine_kael_m4_twist", "voice": "Charon", "dsp": "dreadlord", "style": "triumphant sinister villain betrayal revelation", "text": "Fools! I shattered the Sixth Seal atop the Caldera! The stars answered my call!" },
+    { "id": "cine_bram_m5_siege", "voice": "Fenrir", "dsp": "helm", "style": "boisterous tough veteran siege marshal", "text": "Let those acid nests spit all they like. Roll out the Siege Foundry and crack their shells!" },
+    { "id": "cine_bram_m5_charge", "voice": "Fenrir", "dsp": "helm", "style": "alarmed fierce war marshal shout", "text": "Watch the flank! A Brood Matriarch crawls from the mire — load heavy boulders!" },
+    { "id": "cine_aldric_m6_wings", "voice": "Fenrir", "dsp": "field", "style": "epic soaring sky-battle rally", "text": "The sky darkens with alien wings! Unchain Wyrmspire — let dragonfire cleanse the clouds!" },
+    { "id": "cine_aldric_m7_finale", "voice": "Fenrir", "dsp": "epic", "style": "grand emotional climax speech before final battle", "text": "Every banner of Valenreach stands beside us atop the Caldera. Strike for the Shattered Crown!" },
+    { "id": "cine_kael_m7_corrupted", "voice": "Charon", "dsp": "dreadlord", "style": "corrupted demonic overlord booming threat", "text": "Steel failed me... now the Overhive grants eternity! Kneel before the Abyss!" },
+    { "id": "cine_kraxthul_x1_awake", "voice": "Sadaltager", "dsp": "hivemind", "style": "ancient menacing alien elder cerebrate command", "text": "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." },
+    { "id": "cine_vexara_x2_ambush", "voice": "Algenib", "dsp": "hivemind", "style": "cunning predatory alien brood matriarch whisper-roar", "text": "Armored prey approaches the Spawning Grounds. Burrow the Lurkers... let them bleed." },
+    { "id": "cine_kraxthul_x3_relics", "voice": "Sadaltager", "dsp": "hivemind", "style": "cold cosmic fascination and malice", "text": "Their star-relics sing with ancient power. Absorb them into the Overhive genome." },
+    { "id": "cine_vexara_x4_towers", "voice": "Algenib", "dsp": "hivemind", "style": "wrathful booming alien invasion command", "text": "Stone towers guard the volcanic road. Unleash Bile Bombers and darken the sky with Mutalisks!" },
+    { "id": "cine_kraxthul_x5_dominion", "voice": "Sadaltager", "dsp": "hivemind", "style": "apocalyptic triumphant alien overmind finale", "text": "All biomass converges on the Caldera Citadel. Awaken the Leviathans — consume this world!" }
   ]
 }

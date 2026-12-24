@@ -10,6 +10,31 @@ namespace ForsakenLords.Core
         DestroyStructures = 3
     }
 
+    public sealed class CampaignHeroSpawn
+    {
+        public CampaignHeroId HeroId { get; init; }
+        public FactionId Faction { get; init; }
+        public UnitType BaseType { get; init; }
+        public string Name { get; init; } = "";
+        public int Level { get; init; } = 1;
+        public float OffsetX { get; init; }
+        public float OffsetY { get; init; }
+    }
+
+    public sealed class CampaignCutsceneBeat
+    {
+        public float TriggerTimeSec { get; init; }
+        public string SpeakerName { get; init; } = "";
+        public string SpeakerTitle { get; init; } = "";
+        public UnitType PortraitUnit { get; init; }
+        public FactionId SpeakerFaction { get; init; }
+        public string Dialogue { get; init; } = "";
+        public string VoiceId { get; init; } = "";
+        public bool FocusEnemyBase { get; init; }
+        public bool FocusMidMap { get; init; }
+        public string SpawnAction { get; init; } = "";
+    }
+
     public sealed class MissionSpec
     {
         public int Id { get; init; }
@@ -43,15 +68,61 @@ namespace ForsakenLords.Core
         public bool BonusFullTechEndgame { get; init; }
         public bool BonusXenoOutpost { get; init; }
         public int Seed { get; init; }
+
+        // Progressive campaign tech gating, iconic heroes & in-engine cutscene beats
+        public ulong AllowedBuildingsMask { get; init; } = ulong.MaxValue;
+        public int MaxKeepTierAllowed { get; init; } = 3;
+        public string UnlockCallout { get; init; } = "";
+        public CampaignHeroSpawn[] HeroSpawns { get; init; } = Array.Empty<CampaignHeroSpawn>();
+        public CampaignCutsceneBeat[] CutsceneBeats { get; init; } = Array.Empty<CampaignCutsceneBeat>();
     }
 
     /// <summary>
     /// Twelve handcrafted campaign missions across two playable story arcs:
-    /// Iron Crown (M1–M7) and Xeno Hive (X1–X5), featuring multi-objective victory rules,
-    /// narrative prologues, victory epilogues, and voiced chronicle briefings.
+    /// Iron Crown (M1–M7) and Xeno Hive (X1–X5), featuring progressive tech unlocking,
+    /// 6 iconic named campaign heroes, multi-objective victory rules, plot twists,
+    /// and voiced in-engine cinematic cutscene beats.
     /// </summary>
     public static class CampaignCatalog
     {
+        public static ulong MaskOf(params BuildingType[] types)
+        {
+            ulong m = 0UL;
+            for (int i = 0; i < types.Length; i++) m |= 1UL << (int)types[i];
+            return m;
+        }
+
+        private static readonly ulong CrownM1Mask = MaskOf(
+            BuildingType.Keep, BuildingType.Hovel, BuildingType.LumberMill,
+            BuildingType.Barracks, BuildingType.ArcheryRange, BuildingType.Watchtower);
+
+        private static readonly ulong CrownM2Mask = CrownM1Mask | MaskOf(
+            BuildingType.Blacksmith, BuildingType.Stables);
+
+        private static readonly ulong CrownM3Mask = CrownM2Mask | MaskOf(
+            BuildingType.ArcaneSanctum);
+
+        private static readonly ulong CrownM4Mask = CrownM3Mask | MaskOf(
+            BuildingType.AltarOfLords);
+
+        private static readonly ulong CrownM5Mask = CrownM4Mask | MaskOf(
+            BuildingType.SiegeWorkshop);
+
+        private static readonly ulong CrownM6Mask = CrownM5Mask | MaskOf(
+            BuildingType.DragonRoost);
+
+        private static readonly ulong XenoX1Mask = MaskOf(
+            BuildingType.Overhive, BuildingType.BroodPit, BuildingType.SpawningPool, BuildingType.SpineCrawler);
+
+        private static readonly ulong XenoX2Mask = XenoX1Mask | MaskOf(
+            BuildingType.SporeNest);
+
+        private static readonly ulong XenoX3Mask = XenoX2Mask | MaskOf(
+            BuildingType.EvoChamber);
+
+        private static readonly ulong XenoX4Mask = XenoX3Mask | MaskOf(
+            BuildingType.BioSpire, BuildingType.SporeCannon);
+
         public static readonly MissionSpec[] Missions =
         {
             // ---- IRON CROWN CAMPAIGN ARC (7 Missions: IDs 1..7) ----
@@ -69,7 +140,18 @@ namespace ForsakenLords.Core
                 GoalKind = MissionGoalKind.DestroyStronghold,
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Squire,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
-                StartTimber = 280, StartOre = 300, Seed = 2101
+                StartTimber = 280, StartOre = 300, Seed = 2101,
+                AllowedBuildingsMask = CrownM1Mask, MaxKeepTierAllowed = 1,
+                UnlockCallout = "UNLOCKED: Barracks (Shieldguard), Archery (Longbow), Watchtower",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Templar, Name = "Cmdr. Aldric", Level = 1, OffsetX = 115f, OffsetY = -35f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Vanguard of the Iron Crown", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m1_intro", Dialogue = "River crossings ahead! Rally the militia and break Kael's traitors at Twin Fords!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 38.0f, SpeakerName = "DREADLORD KAEL", SpeakerTitle = "Usurper of the Crimson Banner", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_m1_taunt", FocusEnemyBase = true, Dialogue = "Brave little marshal... cling to your crumbling crown while you still breathe." }
+                }
             },
             new()
             {
@@ -86,7 +168,19 @@ namespace ForsakenLords.Core
                 Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
                 StartTimber = 380, StartOre = 400, StartKeepTier = 2,
-                BonusForgeAndCavalry = true, Seed = 2202
+                BonusForgeAndCavalry = true, Seed = 2202,
+                AllowedBuildingsMask = CrownM2Mask, MaxKeepTierAllowed = 2,
+                UnlockCallout = "NEW UNLOCKS: Stables (Cavalry), Blacksmith (Ballista), Stronghold T2",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Templar, Name = "Cmdr. Aldric", Level = 2, OffsetX = 115f, OffsetY = -35f },
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Bram, Faction = FactionId.Player, BaseType = UnitType.KnightRider, Name = "Marshal Bram", Level = 2, OffsetX = 140f, OffsetY = 25f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Vanguard of the Iron Crown", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m2_hold", Dialogue = "Hold the Iron Pass! Raise Watchtowers and wheel out our new Stables and Forges!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 70.0f, SpeakerName = "DREADLORD KAEL", SpeakerTitle = "Usurper of the Crimson Banner", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_m1_taunt", FocusEnemyBase = true, Dialogue = "Brave little marshal... cling to your crumbling crown while you still breathe." }
+                }
             },
             new()
             {
@@ -103,7 +197,19 @@ namespace ForsakenLords.Core
                 Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 360, StartOre = 380, StartKeepTier = 2,
-                BonusForgeAndCavalry = true, EnemyBonusOre = 120, Seed = 2303
+                BonusForgeAndCavalry = true, EnemyBonusOre = 120, Seed = 2303,
+                AllowedBuildingsMask = CrownM3Mask, MaxKeepTierAllowed = 2,
+                UnlockCallout = "NEW UNLOCKS: Arcane Sanctum (Sunpriests, Dawnblades & Spellbows)",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Templar, Name = "Cmdr. Aldric", Level = 3, OffsetX = 115f, OffsetY = -35f },
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Lyra, Faction = FactionId.Player, BaseType = UnitType.Spellbow, Name = "Archmage Lyra", Level = 2, OffsetX = 135f, OffsetY = 25f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Keeper of the Sun-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Player, VoiceId = "cine_lyra_m3_contact", Dialogue = "By the Sun-Seal... that fallen star is alive! Summon the Arcane Sanctum at once!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 45.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Cerebrate of the Overhive", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kraxthul_x1_awake", FocusEnemyBase = true, SpawnAction = "M3_FLANK_SWARM", Dialogue = "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." }
+                }
             },
             new()
             {
@@ -111,7 +217,7 @@ namespace ForsakenLords.Core
                 Title = "Relics of the Ancients", CampaignArc = "IronCrown",
                 StoryPrologue = "Three of the six Sunforged Relics rest in ruined highland shrines. Should the Xeno Overmind absorb their resonance, it will awaken broods across every province.",
                 Briefing = "Three sacred relics lie guarded in the highlands. Ascend a Champion Hero and claim all three before the Hive consumes them.",
-                VictoryEpilogue = "The recovered Relics blaze in royal silver once more. Their light reveals hidden Spore Nests choking the valleys below.",
+                VictoryEpilogue = "The recovered Relics blaze in royal silver once more. Their light reveals Dreadlord Kael's betrayal—the Sixth Seal was broken by a human hand.",
                 Objective = "Collect 3 Ancient Relics",
                 StartTransmission = "Archmage Lyra: Ascend a Hero and recover the three lost Relics!",
                 NarratorVoiceId = "lore_chronicle_intro",
@@ -120,7 +226,18 @@ namespace ForsakenLords.Core
                 Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 400, StartOre = 480, StartKeepTier = 2,
-                BonusRelicSquad = true, Seed = 2404
+                BonusRelicSquad = true, Seed = 2404,
+                AllowedBuildingsMask = CrownM4Mask, MaxKeepTierAllowed = 2,
+                UnlockCallout = "NEW UNLOCKS: Altar of Lords (Hero Ascension & Revival)",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Lyra, Faction = FactionId.Player, BaseType = UnitType.Spellbow, Name = "Archmage Lyra", Level = 3, OffsetX = 125f, OffsetY = -20f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Keeper of the Sun-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Player, VoiceId = "cine_lyra_m4_seal", Dialogue = "The Sunforged Relics are humming in resonance. Recover all three before the Hive claims them!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 42.0f, SpeakerName = "DREADLORD KAEL", SpeakerTitle = "Breaker of the Sixth Seal", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_m4_twist", FocusMidMap = true, Dialogue = "Fools! I shattered the Sixth Seal atop the Caldera! The stars answered my call!" }
+                }
             },
             new()
             {
@@ -137,7 +254,18 @@ namespace ForsakenLords.Core
                 Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 420, StartOre = 460, StartKeepTier = 2,
-                BonusForgeAndCavalry = true, Seed = 2505
+                BonusForgeAndCavalry = true, Seed = 2505,
+                AllowedBuildingsMask = CrownM5Mask, MaxKeepTierAllowed = 2,
+                UnlockCallout = "NEW UNLOCKS: Siege Foundry (Trebuchets & Heavy Artillery)",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Bram, Faction = FactionId.Player, BaseType = UnitType.KnightRider, Name = "Marshal Bram", Level = 4, OffsetX = 125f, OffsetY = -18f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_siege", Dialogue = "Let those acid nests spit all they like. Roll out the Siege Foundry and crack their shells!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 50.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_charge", FocusEnemyBase = true, SpawnAction = "M5_VEXARA_AMBUSH", Dialogue = "Watch the flank! A Brood Matriarch crawls from the mire — load heavy boulders!" }
+                }
             },
             new()
             {
@@ -155,13 +283,24 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 440, StartOre = 480, StartKeepTier = 2,
                 EnemyBonusTimber = 180, EnemyBonusOre = 200,
-                BonusAirArmada = true, Seed = 2606
+                BonusAirArmada = true, Seed = 2606,
+                AllowedBuildingsMask = CrownM6Mask, MaxKeepTierAllowed = 3,
+                UnlockCallout = "NEW UNLOCKS: Wyrmspire (Emberwyrm Dragons & Skyclaw Griffins), Citadel T3",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Templar, Name = "Cmdr. Aldric", Level = 5, OffsetX = 115f, OffsetY = -30f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Vanguard of the Iron Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_wings", Dialogue = "The sky darkens with alien wings! Unchain Wyrmspire — let dragonfire cleanse the clouds!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 50.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Sky Reinforcements", PortraitUnit = UnitType.GryphonRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_wings", SpawnAction = "M6_GRIFFINS", Dialogue = "Skyclaw Griffins swoop from Dragonspire! Press the attack!" }
+                }
             },
             new()
             {
                 Id = 7, Code = "M7", ActLabel = "FINALE  •  ASHES OF VALENREACH",
                 Title = "Obsidian Caldera Finale", CampaignArc = "IronCrown",
-                StoryPrologue = "Beneath storm-torn volcanic skies, the Apex Overhive coils around the sunken crater of the Shattered Crown. Every knight, mage, dragon, and siege engine marches for the fate of Valenreach.",
+                StoryPrologue = "Beneath storm-torn volcanic skies, the Apex Overhive coils around the sunken crater of the Shattered Crown. Infested Dreadlord Kael stands at the Overmind's right hand as Valenreach gathers for its final reckoning.",
                 Briefing = "Volcanic ash chokes the caldera rim! Marshaling Dragons, Trebuchets & Heroes, purge the Apex Overhive forever.",
                 VictoryEpilogue = "The Apex Overhive shatters into silence. Beneath cooled magma, the Iron Crown is forged anew—scarred by starfire, yet unbroken for another age.",
                 Objective = "Purge the Apex Overhive",
@@ -173,7 +312,21 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 540, StartOre = 580, StartKeepTier = 2,
                 EnemyBonusTimber = 260, EnemyBonusOre = 300,
-                BonusFullTechEndgame = true, Seed = 2707
+                BonusFullTechEndgame = true, Seed = 2707,
+                AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
+                UnlockCallout = "FULL IRON CROWN ARSENAL UNLOCKED (All Tiers, Dragons & Siege)",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Champion, Name = "Cmdr. Aldric", Level = 6, OffsetX = 115f, OffsetY = -42f },
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Lyra, Faction = FactionId.Player, BaseType = UnitType.Spellbow, Name = "Archmage Lyra", Level = 5, OffsetX = 135f, OffsetY = 0f },
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Bram, Faction = FactionId.Player, BaseType = UnitType.KnightRider, Name = "Marshal Bram", Level = 5, OffsetX = 115f, OffsetY = 42f },
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Kael, Faction = FactionId.Enemy, BaseType = UnitType.Ravager, Name = "Infested Kael", Level = 6, OffsetX = -110f, OffsetY = 65f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "High Marshal of Valenreach", PortraitUnit = UnitType.Champion, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m7_finale", Dialogue = "Every banner of Valenreach stands beside us atop the Caldera. Strike for the Shattered Crown!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 60.0f, SpeakerName = "INFESTED KAEL", SpeakerTitle = "Herald of the Abyss", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_m7_corrupted", FocusEnemyBase = true, SpawnAction = "M7_KRAXTHUL_FINALE", Dialogue = "Steel failed me... now the Overhive grants eternity! Kneel before the Abyss!" }
+                }
             },
 
             // ---- XENO HIVE CAMPAIGN ARC (5 Missions: IDs 8..12) ----
@@ -191,7 +344,18 @@ namespace ForsakenLords.Core
                 GoalKind = MissionGoalKind.DestroyStronghold,
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
-                StartTimber = 340, StartOre = 360, BonusXenoOutpost = true, Seed = 2808
+                StartTimber = 340, StartOre = 360, BonusXenoOutpost = true, Seed = 2808,
+                AllowedBuildingsMask = XenoX1Mask, MaxKeepTierAllowed = 1,
+                UnlockCallout = "UNLOCKED: Spawning Pool (Scytheling & Bile Bomber), Spine Crawler",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 2, OffsetX = 115f, OffsetY = -30f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Overmind", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x1_awake", Dialogue = "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 42.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Iron Crown Defender", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_m1_intro", FocusEnemyBase = true, Dialogue = "River crossings ahead! Rally the militia and push back the alien blight!" }
+                }
             },
             new()
             {
@@ -208,7 +372,18 @@ namespace ForsakenLords.Core
                 Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 400, StartOre = 420, StartKeepTier = 2,
-                BonusXenoOutpost = true, Seed = 2909
+                BonusXenoOutpost = true, Seed = 2909,
+                AllowedBuildingsMask = XenoX2Mask, MaxKeepTierAllowed = 2,
+                UnlockCallout = "NEW UNLOCKS: Spore Nest (Acid Spitter & Burrowing Lurker), Hive Lair T2",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 2, OffsetX = 120f, OffsetY = -20f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x2_ambush", Dialogue = "Armored prey approaches the Spawning Grounds. Burrow the Lurkers... let them bleed." },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 65.0f, SpeakerName = "DREADLORD KAEL", SpeakerTitle = "Secret Ally of the Rift", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_m4_twist", FocusMidMap = true, Dialogue = "Fools! I shattered the Sixth Seal atop the Caldera! The stars answered my call!" }
+                }
             },
             new()
             {
@@ -225,7 +400,18 @@ namespace ForsakenLords.Core
                 Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 420, StartOre = 520, StartKeepTier = 2,
-                BonusXenoOutpost = true, Seed = 3010
+                BonusXenoOutpost = true, Seed = 3010,
+                AllowedBuildingsMask = XenoX3Mask, MaxKeepTierAllowed = 2,
+                UnlockCallout = "NEW UNLOCKS: Evolution Chamber, Cerebrates & Xeno Hero Ascension",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 3, OffsetX = 120f, OffsetY = -20f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Overmind", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x3_relics", Dialogue = "Their star-relics sing with ancient power. Absorb them into the Overhive genome." },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Keeper of the Sun-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_lyra_m4_seal", FocusMidMap = true, Dialogue = "The Sunforged Relics are humming in resonance. Stop the Hive before they claim them!" }
+                }
             },
             new()
             {
@@ -242,7 +428,18 @@ namespace ForsakenLords.Core
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 450, StartOre = 490, StartKeepTier = 2,
-                BonusXenoOutpost = true, Seed = 3111
+                BonusXenoOutpost = true, Seed = 3111,
+                AllowedBuildingsMask = XenoX4Mask, MaxKeepTierAllowed = 2,
+                UnlockCallout = "NEW UNLOCKS: Bio-Spire (Mutalisks) & Spore Cannon (Anti-Air)",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 4, OffsetX = 120f, OffsetY = -18f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_towers", Dialogue = "Stone towers guard the volcanic road. Unleash Bile Bombers and darken the sky with Mutalisks!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Assault Brood Drop", PortraitUnit = UnitType.BileBomber, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_towers", SpawnAction = "X4_BILE_DROP", Dialogue = "Fresh Bile Bombers burst from the subterranean tunnels! Shatter their parapets!" }
+                }
             },
             new()
             {
@@ -260,7 +457,19 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 520, StartOre = 580, StartKeepTier = 2,
                 EnemyBonusTimber = 240, EnemyBonusOre = 260,
-                BonusXenoOutpost = true, Seed = 3212
+                BonusXenoOutpost = true, Seed = 3212,
+                AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
+                UnlockCallout = "FULL XENO HIVE UNLOCKED: Abyssal Den (Brood Queens & Hive Leviathans)",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 6, OffsetX = 115f, OffsetY = -32f },
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 5, OffsetX = 135f, OffsetY = 24f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Overmind", PortraitUnit = UnitType.HiveLeviathan, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x5_dominion", Dialogue = "All biomass converges on the Caldera Citadel. Awaken the Leviathans — consume this world!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 60.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Last Stand of the Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_m7_finale", FocusEnemyBase = true, SpawnAction = "X5_DRAGONS", Dialogue = "Every banner of Valenreach stands beside us atop the Caldera. Loose the Dragons!" }
+                }
             }
         };
 

@@ -180,6 +180,7 @@ namespace ForsakenLords.UI
         public event Action<int>? OnCastUnitSpecial1;
         public event Action<int>? OnCastUnitSpecial2;
         public event Action<int>? OnToggleBurrow;
+        public event Action? OnSkipCutscene;
         public event Action? OnSnapAlert;
         public event Action? OnToggleZones;
         public event Action<BuildingType?>? OnSelectPlaceBuilding;
@@ -323,7 +324,16 @@ namespace ForsakenLords.UI
         private Label _briefMetaLbl = null!;
         private Label _briefPrologueLbl = null!;
         private Label _briefBodyLbl = null!;
+        private Label _briefUnlockLbl = null!;
         private Label _briefObjLbl = null!;
+        private Control _cutsceneOverlay = null!;
+        private PanelContainer _cinePortFrame = null!;
+        private TextureRect _cinePortrait = null!;
+        private Label _cineSpeakerLbl = null!;
+        private Label _cineDialogueLbl = null!;
+        private float _cineTimer;
+        private float _cineTypeProgress;
+        private int _cineFullLen;
         private int _pendingMissionId = 1;
         private PanelContainer _lanModal = null!;
         private Label _lanStatusLbl = null!;
@@ -539,6 +549,7 @@ namespace ForsakenLords.UI
             AddChild(_root);
 
             BuildHudLayer();
+            BuildCutsceneOverlay();
             BuildTitleOverlay();
             BuildPauseModal();
             BuildHowToPlayModal();
@@ -617,6 +628,15 @@ namespace ForsakenLords.UI
                     _titleBgArt.Scale = new Vector2(s, s);
                 }
                 _titleAtmos?.Step((float)delta);
+            }
+            if (_cutsceneOverlay != null && _cutsceneOverlay.Visible)
+            {
+                float cdt = (float)delta;
+                _cineTimer -= cdt;
+                _cineTypeProgress += cdt * 52f;
+                int vis = Math.Min(_cineFullLen, (int)_cineTypeProgress);
+                _cineDialogueLbl.VisibleCharacters = vis;
+                if (_cineTimer <= 0f) HideCutscene();
             }
             // Subtle animated bob on active build menu card icon & context portrait
             for (int i = 0; i < _buildCards.Count; i++)
@@ -876,8 +896,38 @@ namespace ForsakenLords.UI
             return "None";
         }
 
+        public bool IsCutsceneVisible => _cutsceneOverlay != null && _cutsceneOverlay.Visible;
+
+        public void ShowCutsceneLine(string speaker, string title, UnitType portrait, FactionId faction, string dialogue, float durationSec = 7.8f)
+        {
+            if (_cutsceneOverlay == null) return;
+            _cineSpeakerLbl.Text = string.IsNullOrWhiteSpace(title) ? speaker : $"{speaker}  •  {title}";
+            bool isXeno = GameCatalog.GetUnit(portrait).IsXeno;
+            Color accent = isXeno ? new Color(0.76f, 0.48f, 0.98f)
+                : (faction == FactionId.Enemy ? new Color(0.98f, 0.38f, 0.34f) : new Color(0.98f, 0.86f, 0.40f));
+            _cineSpeakerLbl.AddThemeColorOverride("font_color", accent);
+            _cinePortFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.98f), accent, 2, 6, 6));
+            _cinePortrait.Texture = SpriteVault.ForUnitType(portrait);
+            _cineDialogueLbl.Text = dialogue;
+            _cineFullLen = dialogue.Length;
+            _cineTypeProgress = 0f;
+            _cineDialogueLbl.VisibleCharacters = 0;
+            _cineTimer = Math.Max(3.5f, durationSec);
+            if (_hudLayer != null) _hudLayer.Visible = false;
+            _cutsceneOverlay.MoveToFront();
+            _cutsceneOverlay.Visible = true;
+        }
+
+        public void HideCutscene()
+        {
+            if (_cutsceneOverlay != null) _cutsceneOverlay.Visible = false;
+            _cineTimer = 0f;
+            if (_hudLayer != null && (_titleOverlay == null || !_titleOverlay.Visible)) _hudLayer.Visible = true;
+        }
+
         public void HideAll()
         {
+            HideCutscene();
             _activeTopModal = null;
             _restorePauseOnModalClose = false;
             _titleOverlay.Visible = false;
@@ -1102,6 +1152,11 @@ namespace ForsakenLords.UI
             _briefMetaLbl.Text = $"{pTag}  vs  {eTag}   •   {m.Difficulty.ToString().ToUpperInvariant()}";
             _briefPrologueLbl.Text = $"\"{m.StoryPrologue}\"";
             _briefBodyLbl.Text = m.Briefing;
+            if (_briefUnlockLbl != null)
+            {
+                _briefUnlockLbl.Visible = !string.IsNullOrEmpty(m.UnlockCallout);
+                _briefUnlockLbl.Text = m.UnlockCallout;
+            }
             _briefObjLbl.Text = $"OBJECTIVE: {m.Objective}";
             OpenTopModal(_briefingModal, preservePauseReturn: false);
             if (!string.IsNullOrEmpty(m.NarratorVoiceId))
@@ -1473,11 +1528,12 @@ namespace ForsakenLords.UI
                 bool isActive = _activePlacingType.HasValue && _activePlacingType.Value == card.Type;
                 if (!hasReq)
                 {
-                    string shortReq = GameCatalog.GetBuildingRequirementText(card.Type);
+                    bool laterMission = reqMsg.Contains("later campaign", StringComparison.OrdinalIgnoreCase);
+                    string shortReq = laterMission ? "LATER MISS." : GameCatalog.GetBuildingRequirementText(card.Type);
                     card.CostLabel.Text = shortReq.Length > 14 ? shortReq.Replace("Need Stronghold", "T2") : shortReq;
-                    card.CostLabel.AddThemeColorOverride("font_color", new Color(0.86f, 0.62f, 0.48f));
+                    card.CostLabel.AddThemeColorOverride("font_color", laterMission ? new Color(0.78f, 0.56f, 0.40f) : new Color(0.86f, 0.62f, 0.48f));
                     card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} T • {spec.CostOre} O";
-                    if (!isActive) card.Button.Modulate = new Color(0.52f, 0.50f, 0.56f);
+                    if (!isActive) card.Button.Modulate = new Color(0.50f, 0.48f, 0.54f);
                 }
                 else
                 {
@@ -3453,6 +3509,58 @@ namespace ForsakenLords.UI
             }
         }
 
+        private void BuildCutsceneOverlay()
+        {
+            _cutsceneOverlay = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _cutsceneOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _root.AddChild(_cutsceneOverlay);
+
+            // Top letterbox bar
+            var topBar = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            topBar.AnchorLeft = 0f; topBar.AnchorRight = 1f; topBar.AnchorTop = 0f; topBar.AnchorBottom = 0f;
+            topBar.OffsetTop = 0; topBar.OffsetBottom = 46;
+            topBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.01f, 0.012f, 0.022f, 0.96f), new Color(0.84f, 0.68f, 0.30f, 0.52f), 1, 0, 0));
+            _cutsceneOverlay.AddChild(topBar);
+
+            // Bottom cinematic dialogue bar
+            var botPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+            botPanel.AnchorLeft = 0f; botPanel.AnchorRight = 1f; botPanel.AnchorTop = 1f; botPanel.AnchorBottom = 1f;
+            botPanel.OffsetLeft = 80; botPanel.OffsetRight = -80;
+            botPanel.OffsetTop = -126; botPanel.OffsetBottom = -12;
+            botPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.88f, 0.84f, 0.98f), 40, 18, 12));
+            _cutsceneOverlay.AddChild(botPanel);
+
+            var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            row.AddThemeConstantOverride("separation", 14);
+            botPanel.AddChild(row);
+
+            _cinePortFrame = new PanelContainer { CustomMinimumSize = new Vector2(82, 82), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            _cinePortFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.98f), new Color(0.98f, 0.86f, 0.40f), 2, 6, 6));
+            _cinePortrait = new TextureRect { CustomMinimumSize = new Vector2(68, 68), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+            _cinePortFrame.AddChild(_cinePortrait);
+            row.AddChild(_cinePortFrame);
+
+            var textCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+            textCol.AddThemeConstantOverride("separation", 4);
+            _cineSpeakerLbl = new Label { Text = "COMMANDER ALDRIC" };
+            _cineSpeakerLbl.AddThemeFontOverride("font", _fontTitle);
+            _cineSpeakerLbl.AddThemeFontSizeOverride("font_size", 16);
+            _cineSpeakerLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.40f));
+            _cineDialogueLbl = new Label { Text = "", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(360, 44) };
+            _cineDialogueLbl.AddThemeFontOverride("font", _fontSemi);
+            _cineDialogueLbl.AddThemeFontSizeOverride("font_size", 16);
+            _cineDialogueLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.94f, 0.90f));
+            textCol.AddChild(_cineSpeakerLbl);
+            textCol.AddChild(_cineDialogueLbl);
+            row.AddChild(textCol);
+
+            var skipBtn = MakeButton("SKIP\n[SPACE]", new Color(0.32f, 0.34f, 0.42f), 50, 11);
+            skipBtn.CustomMinimumSize = new Vector2(88, 50);
+            skipBtn.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            skipBtn.Pressed += () => { HideCutscene(); OnSkipCutscene?.Invoke(); };
+            row.AddChild(skipBtn);
+        }
+
         private void BuildTitleOverlay()
         {
             _titleOverlay = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
@@ -4212,6 +4320,9 @@ namespace ForsakenLords.UI
             _briefBodyLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             _briefBodyLbl.AddThemeFontOverride("font", _fontSemi); _briefBodyLbl.AddThemeFontSizeOverride("font_size", 14);
             _briefBodyLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.90f, 0.86f)); bBox.AddChild(_briefBodyLbl);
+            _briefUnlockLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            _briefUnlockLbl.AddThemeFontOverride("font", _fontBold); _briefUnlockLbl.AddThemeFontSizeOverride("font_size", 12);
+            _briefUnlockLbl.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.36f)); bBox.AddChild(_briefUnlockLbl);
             _briefObjLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
             _briefObjLbl.AddThemeFontOverride("font", _fontBold); _briefObjLbl.AddThemeFontSizeOverride("font_size", 14);
             _briefObjLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.62f)); bBox.AddChild(_briefObjLbl);

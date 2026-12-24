@@ -71,6 +71,16 @@ namespace ForsakenLords.Core
         public int ActiveMissionId { get; private set; }
         public string ActiveMissionTitle { get; private set; } = "";
         public string ActiveMissionObjective { get; private set; } = "";
+        public ulong ActiveAllowedBuildingsMask { get; private set; } = ulong.MaxValue;
+        public int ActiveMaxKeepTier { get; private set; } = 3;
+        public string ActiveMissionUnlockCallout { get; private set; } = "";
+
+        internal void RestoreCampaignTech(ulong allowedMask, int maxKeepTier, string unlockCallout)
+        {
+            ActiveAllowedBuildingsMask = allowedMask;
+            ActiveMaxKeepTier = Math.Clamp(maxKeepTier, 1, 3);
+            ActiveMissionUnlockCallout = unlockCallout ?? "";
+        }
         public MissionGoalKind ActiveMissionGoalKind { get; private set; } = MissionGoalKind.DestroyStronghold;
         public float MissionGoalTimer { get; private set; }
         public int MissionGoalTargetCount { get; private set; }
@@ -322,6 +332,10 @@ namespace ForsakenLords.Core
             ActiveMissionId = spec.Id;
             ActiveMissionTitle = $"{spec.Code}: {spec.Title}";
             ActiveMissionObjective = spec.Objective;
+            ActiveAllowedBuildingsMask = spec.AllowedBuildingsMask;
+            ActiveMaxKeepTier = Math.Clamp(spec.MaxKeepTierAllowed, 1, 3);
+            ActiveMissionUnlockCallout = spec.UnlockCallout;
+            _campaignEventStage = 0;
             ActiveMissionGoalKind = spec.GoalKind;
             MissionGoalTimer = spec.GoalTimerSeconds;
             MissionGoalTargetCount = spec.GoalTargetCount;
@@ -353,9 +367,11 @@ namespace ForsakenLords.Core
             if (pKeep != null && spec.BonusXenoOutpost)
             {
                 SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
-                SpawnBuilding(FactionId.Player, BuildingType.SporeNest, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
+                if ((ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SporeNest)) != 0)
+                    SpawnBuilding(FactionId.Player, BuildingType.SporeNest, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
                 SpawnUnit(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(165f, -35f));
-                SpawnUnit(FactionId.Player, UnitType.AcidSpitter, pKeep.Center + new Vec2(140f, 32f));
+                if ((ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SporeNest)) != 0)
+                    SpawnUnit(FactionId.Player, UnitType.AcidSpitter, pKeep.Center + new Vec2(140f, 32f));
             }
             if (pKeep != null && spec.BonusRelicSquad)
             {
@@ -438,6 +454,30 @@ namespace ForsakenLords.Core
                     MissionGoalTargetCount = Math.Max(1, already);
                 }
             }
+
+            // Spawn Iconic Named Campaign Heroes with free campaign ascension & level scaling
+            var eKeepForHero = GetKeep(FactionId.Enemy);
+            for (int hi = 0; hi < spec.HeroSpawns.Length; hi++)
+            {
+                var hs = spec.HeroSpawns[hi];
+                var anchor = hs.Faction == FactionId.Player ? pKeep : eKeepForHero;
+                if (anchor == null) continue;
+                var hu = SpawnUnit(hs.Faction, hs.BaseType, anchor.Center + new Vec2(hs.OffsetX, hs.OffsetY));
+                hu.IsHero = true;
+                hu.CampaignHeroId = hs.HeroId;
+                hu.Name = hs.Name;
+                hu.HeroLineage = GameCatalog.LineageForUnit(hs.BaseType);
+                hu.HeroLevel = Math.Clamp(hs.Level, 1, 10);
+                hu.HeroXp = 0;
+                hu.HeroXpNext = 100 + (hu.HeroLevel - 1) * 85;
+                float lvScale = 1f + (hu.HeroLevel - 1) * 0.12f;
+                hu.MaxHp = MathF.Round(hu.MaxHp * 2.0f * lvScale);
+                hu.Hp = hu.MaxHp;
+                hu.AttackDamage = MathF.Round(hu.AttackDamage * 1.38f * lvScale);
+                hu.Armor += 1.5f;
+                if (hs.Faction == FactionId.Player && hu.SquadId < 0) TryAutoJoinSquad(hu);
+            }
+
             RefreshPopulation();
         }
 
@@ -987,6 +1027,11 @@ namespace ForsakenLords.Core
 
         public bool HasBuildingRequirement(FactionId faction, BuildingType type, out string missingReason)
         {
+            if (faction == FactionId.Player && ActiveMissionId > 0 && ((ActiveAllowedBuildingsMask & (1UL << (int)type)) == 0))
+            {
+                missingReason = "Unlocks in a later campaign mission";
+                return false;
+            }
             var (minKeepTier, reqBldg) = GameCatalog.GetBuildingRequirement(type);
             var fs = GetFaction(faction);
             if (fs.KeepTier < minKeepTier)
@@ -2381,6 +2426,8 @@ namespace ForsakenLords.Core
         {
             if (kind == UpgradeKind.None) return false;
             FactionState fs = GetFaction(faction);
+            if (kind == UpgradeKind.KeepTierUpgrade && faction == FactionId.Player && ActiveMissionId > 0 && fs.KeepTier >= ActiveMaxKeepTier)
+                return false;
             BuildingType reqType = GameCatalog.GetUpgradeRequiredBuilding(kind, fs.Race);
             BuildingEntity? host = null;
             for (int i = 0; i < Buildings.Count; i++)
@@ -3061,18 +3108,28 @@ namespace ForsakenLords.Core
                     }
                 }
             }
-            // Lv.6 Hero Talent: Warcaller Aura boosts nearby allies within 210px
+            // Lv.6 Hero Talent: Warcaller Aura boosts nearby allies within 210px & Iconic Campaign Hero Auras
             const float wcR2 = 210f * 210f;
+            const float campAuraR2 = 270f * 270f;
             for (int i = 0; i < Units.Count; i++)
             {
                 var h = Units[i];
-                if (!h.IsAlive || !h.IsHero || h.TalentTier2 != HeroTalent.WarcallerAura) continue;
+                if (!h.IsAlive || !h.IsHero) continue;
+                bool warcaller = h.TalentTier2 == HeroTalent.WarcallerAura;
+                bool isAldric = h.CampaignHeroId == CampaignHeroId.Aldric;
+                bool isKrax = h.CampaignHeroId == CampaignHeroId.Kraxthul;
+                if (!warcaller && !isAldric && !isKrax) continue;
                 for (int j = 0; j < Units.Count; j++)
                 {
                     var a = Units[j];
                     if (!a.IsAlive || a.IsHiddenInside || a.Faction != h.Faction) continue;
-                    if (Vec2.DistanceSquared(h.Position, a.Position) <= wcR2)
+                    float d2 = Vec2.DistanceSquared(h.Position, a.Position);
+                    if (warcaller && d2 <= wcR2)
                         a.BuffTimer = Math.Max(a.BuffTimer, 0.35f);
+                    if (isAldric && d2 <= campAuraR2)
+                        a.BuffTimer = Math.Max(a.BuffTimer, 0.30f);
+                    if (isKrax && d2 <= campAuraR2 && a.Spec.IsXeno && a.Hp < a.MaxHp)
+                        a.Hp = Math.Min(a.MaxHp, a.Hp + 0.08f);
                 }
             }
         }
@@ -3463,7 +3520,11 @@ namespace ForsakenLords.Core
                 if (u.CastAnimTimer > 0f) u.CastAnimTimer = Math.Max(0f, u.CastAnimTimer - dt);
                 if (u.SlowTimer > 0f) u.SlowTimer = Math.Max(0f, u.SlowTimer - dt);
                 if (u.BuffTimer > 0f) u.BuffTimer = Math.Max(0f, u.BuffTimer - dt);
-                if (u.HeroSkillCooldown > 0f) u.HeroSkillCooldown = Math.Max(0f, u.HeroSkillCooldown - dt);
+                if (u.HeroSkillCooldown > 0f)
+            {
+                float cdMult = u.CampaignHeroId == CampaignHeroId.Lyra ? 1.25f : 1f;
+                u.HeroSkillCooldown = Math.Max(0f, u.HeroSkillCooldown - dt * cdMult);
+            }
                 if (u.HeroUltCooldown > 0f) u.HeroUltCooldown = Math.Max(0f, u.HeroUltCooldown - dt);
                 if (u.SpecialSkill1Cooldown > 0f) u.SpecialSkill1Cooldown = Math.Max(0f, u.SpecialSkill1Cooldown - dt);
                 if (u.SpecialSkill2Cooldown > 0f) u.SpecialSkill2Cooldown = Math.Max(0f, u.SpecialSkill2Cooldown - dt);
@@ -4418,6 +4479,10 @@ namespace ForsakenLords.Core
                     if (d.LengthSquared() > 0.01f) target.LastHitFromDir = d;
                     if (atk.IsAlive && atk.HasRelic(RelicKind.VampiricFang))
                         atk.Hp = Math.Min(atk.MaxHp, atk.Hp + dmg * 0.25f * atk.CountRelic(RelicKind.VampiricFang));
+                    if (atk.IsAlive && atk.CampaignHeroId == CampaignHeroId.Kael)
+                        atk.Hp = Math.Min(atk.MaxHp, atk.Hp + dmg * 0.15f);
+                    if (atk.CampaignHeroId == CampaignHeroId.Vexara)
+                        target.SlowTimer = Math.Max(target.SlowTimer, 2.0f);
                     if (atk.HasVenomOrb)
                     {
                         target.SlowTimer = Math.Max(target.SlowTimer, 3.0f);
@@ -4466,7 +4531,13 @@ namespace ForsakenLords.Core
                     AwardHeroXp(target.Position, FactionId.Enemy, xp);
                 }
                 if (target.Faction == FactionId.Enemy && attackerFaction == FactionId.Player) EnemiesSlainCount++;
-                if (attackerUnitId >= 0) AwardKillVeterancy(GetUnit(attackerUnitId));
+                if (attackerUnitId >= 0)
+                {
+                    var killer = GetUnit(attackerUnitId);
+                    if (killer != null && killer.IsAlive && killer.CampaignHeroId == CampaignHeroId.Vexara)
+                        killer.Hp = Math.Min(killer.MaxHp, killer.Hp + 20f);
+                    AwardKillVeterancy(killer);
+                }
                 Events.Add(new SimEvent(SimEventKind.UnitDied, target.Position, target.Faction, target.Id,
                     $"{(int)target.Type}|{(int)target.Rank}|{(int)target.HeroLineage}|{target.FacingAngle:F2}"));
             }
@@ -5793,14 +5864,20 @@ namespace ForsakenLords.Core
 
         private void UpdateCampaignEvents()
         {
-            if (ActiveMissionId <= 0 || _campaignEventStage > 0) return;
+            if (ActiveMissionId <= 0) return;
+            var spec = CampaignCatalog.GetMission(ActiveMissionId);
+            if (spec == null || _campaignEventStage >= spec.CutsceneBeats.Length) return;
             var pKeep = GetKeep(FactionId.Player);
             var eKeep = GetKeep(FactionId.Enemy);
             if (pKeep == null || eKeep == null) return;
 
-            if (ActiveMissionId == 3 && ElapsedTime >= 45f)
+            var beat = spec.CutsceneBeats[_campaignEventStage];
+            if (ElapsedTime < beat.TriggerTimeSec) return;
+            _campaignEventStage++;
+
+            // Execute scripted mid-mission twist/reinforcement actions
+            if (beat.SpawnAction == "M3_FLANK_SWARM")
             {
-                _campaignEventStage = 1;
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "HIVE MIND: Flanking Scytheling swarm inbound!"));
                 for (int i = 0; i < 4; i++)
                 {
@@ -5808,19 +5885,28 @@ namespace ForsakenLords.Core
                     AssignPath(u, pKeep.Center);
                 }
             }
-            else if (ActiveMissionId == 6 && ElapsedTime >= 50f)
+            else if (beat.SpawnAction == "M5_VEXARA_AMBUSH")
             {
-                _campaignEventStage = 1;
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Brood Matriarch Vex'ara emerges!"));
+                var vx = SpawnUnit(FactionId.Enemy, UnitType.Ravager, eKeep.Center + new Vec2(-115f, 110f));
+                vx.IsHero = true; vx.CampaignHeroId = CampaignHeroId.Vexara; vx.Name = "Vex'ara";
+                vx.HeroLineage = GameCatalog.LineageForUnit(UnitType.Ravager); vx.HeroLevel = 4;
+                vx.MaxHp = MathF.Round(vx.MaxHp * 2.2f); vx.Hp = vx.MaxHp; vx.AttackDamage = MathF.Round(vx.AttackDamage * 1.45f);
+                AssignPath(vx, pKeep.Center);
+            }
+            else if (beat.SpawnAction == "M6_GRIFFINS")
+            {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "REINFORCEMENTS: 2 Skyclaw Griffins arrived!"));
                 SpawnUnit(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(120f, -70f));
                 SpawnUnit(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(155f, -50f));
             }
-            else if (ActiveMissionId == 7 && ElapsedTime >= 65f)
+            else if (beat.SpawnAction == "M7_KRAXTHUL_FINALE")
             {
-                _campaignEventStage = 1;
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Elder Cerebrate & Mutalisk brood awakening!"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Elder Krax'thul & Mutalisk brood awakening!"));
                 var cer = SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-80f, 100f));
-                cer.Name = "Apex Overmind";
+                cer.IsHero = true; cer.CampaignHeroId = CampaignHeroId.Kraxthul; cer.Name = "Elder Krax'thul";
+                cer.HeroLineage = GameCatalog.LineageForUnit(UnitType.Cerebrate); cer.HeroLevel = 6;
+                cer.MaxHp = MathF.Round(cer.MaxHp * 2.4f); cer.Hp = cer.MaxHp;
                 AssignPath(cer, pKeep.Center);
                 for (int i = 0; i < 2; i++)
                 {
@@ -5828,16 +5914,14 @@ namespace ForsakenLords.Core
                     AssignPath(m, pKeep.Center);
                 }
             }
-            else if (ActiveMissionId == 11 && ElapsedTime >= 55f)
+            else if (beat.SpawnAction == "X4_BILE_DROP")
             {
-                _campaignEventStage = 1;
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "HIVE MIND: Bile Bomber assault brood reinforced!"));
                 for (int i = 0; i < 2; i++)
                     SpawnUnit(FactionId.Player, UnitType.BileBomber, pKeep.Center + new Vec2(120f + i * 24f, 65f));
             }
-            else if (ActiveMissionId == 12 && ElapsedTime >= 60f)
+            else if (beat.SpawnAction == "X5_DRAGONS")
             {
-                _campaignEventStage = 1;
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON CROWN: Dragonspire air sortie inbound!"));
                 var dr = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-95f, 90f));
                 AssignPath(dr, pKeep.Center);
@@ -5847,6 +5931,12 @@ namespace ForsakenLords.Core
                     AssignPath(gr, pKeep.Center);
                 }
             }
+
+            Vec2 focusPos = beat.FocusEnemyBase ? eKeep.Center
+                : (beat.FocusMidMap ? new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f) : pKeep.Center);
+            int panFlag = (beat.FocusEnemyBase || beat.FocusMidMap) ? 1 : 0;
+            Events.Add(new SimEvent(SimEventKind.CinematicLine, focusPos, beat.SpeakerFaction, (float)beat.PortraitUnit,
+                $"{beat.SpeakerName}|{beat.SpeakerTitle}|{beat.VoiceId}|{panFlag}|{beat.Dialogue}"));
         }
 
         private void CheckVictoryDefeat()

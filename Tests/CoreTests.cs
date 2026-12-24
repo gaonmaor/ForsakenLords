@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.42.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.43.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -130,6 +130,10 @@ namespace ForsakenLords.Tests
             Run("Strategic AI dynamically counter-picks Air, Turrets & Swarm", TestStrategicAiCounterPicking);
             Run("Strategic AI upgrades Keep/Towers & scouts expansions", TestStrategicAiExpansionAndTowerUpgrades);
             Run("Strategic AI Hero grabs relics, retreats when low & Xeno ascends Hero", TestStrategicAiHeroCreepingRelicsAndRetreat);
+            Run("Campaign progressive tech gating across M1, M2, M7, X1 & X5", TestCampaignProgressiveTechGating);
+            Run("Campaign spawns iconic named heroes (Aldric, Lyra, Bram, Krax'thul, Vex'ara)", TestCampaignIconicHeroesSpawnWithPassives);
+            Run("Campaign multi-beat cinematic dialogue lines fire in sequence", TestCampaignCinematicBeatsFireInOrder);
+            Run("WorldSaveCodec v2 preserves campaign tech mask & iconic hero ID", TestWorldSaveCodecV2PreservesCampaignTechAndHeroId);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2301,6 +2305,76 @@ namespace ForsakenLords.Tests
             StepSeconds(xWorld, 8.0f);
             Assert(xWorld.GetActiveHeroes(FactionId.Enemy).Count >= 1 && cer.IsHero,
                 $"Xeno Enemy AI must ascend its own Hero (Elder Krax'thul / Apex Stalker). Alive={cer.IsAlive} CanAsc={cer.CanAscendToHero} IsHero={cer.IsHero} Tier={xWorld.Enemy.KeepTier} T={xWorld.Enemy.Timber} O={xWorld.Enemy.Ore} t={xWorld.ElapsedTime:F1} Blds={string.Join(",", xWorld.Buildings.Where(b => b.Faction == FactionId.Enemy).Select(b => $"{b.Type}:{(b.IsConstructed ? "OK" : "WIP")}"))}");
+        }
+
+        private static void TestCampaignProgressiveTechGating()
+        {
+            var m1 = SimulationWorld.CreateCampaignWorld(1);
+            Assert(m1.HasBuildingRequirement(FactionId.Player, BuildingType.Barracks, out _), "M1 must unlock Barracks.");
+            Assert(!m1.HasBuildingRequirement(FactionId.Player, BuildingType.Stables, out string r1) && r1.Contains("later campaign"), "M1 must lock Stables.");
+            Assert(!m1.HasBuildingRequirement(FactionId.Player, BuildingType.DragonRoost, out _), "M1 must lock Wyrmspire.");
+            Assert(m1.ActiveMaxKeepTier == 1, "M1 must cap Keep at Tier 1.");
+
+            var m2 = SimulationWorld.CreateCampaignWorld(2);
+            Assert(m2.HasBuildingRequirement(FactionId.Player, BuildingType.Stables, out _), "M2 must unlock Stables.");
+            Assert(m2.HasBuildingRequirement(FactionId.Player, BuildingType.Blacksmith, out _), "M2 must unlock Blacksmith.");
+            Assert(!m2.HasBuildingRequirement(FactionId.Player, BuildingType.ArcaneSanctum, out _), "M2 must lock Arcane Sanctum.");
+            Assert(m2.ActiveMaxKeepTier == 2, "M2 must allow Keep Tier 2.");
+
+            var m7 = SimulationWorld.CreateCampaignWorld(7);
+            Assert(m7.ActiveAllowedBuildingsMask == ulong.MaxValue && m7.ActiveMaxKeepTier == 3, "M7 must unlock full Iron Crown tech tree.");
+
+            var x1 = SimulationWorld.CreateCampaignWorld(8);
+            Assert(x1.HasBuildingRequirement(FactionId.Player, BuildingType.SpawningPool, out _), "X1 must unlock Spawning Pool.");
+            Assert(!x1.HasBuildingRequirement(FactionId.Player, BuildingType.SporeNest, out _), "X1 must lock Spore Nest until X2.");
+            Assert(!x1.HasBuildingRequirement(FactionId.Player, BuildingType.AbyssalDen, out _), "X1 must lock Abyssal Den until X5.");
+            Assert(x1.ActiveMaxKeepTier == 1, "X1 must cap Overhive at Tier 1.");
+
+            var x5 = SimulationWorld.CreateCampaignWorld(12);
+            Assert(x5.ActiveAllowedBuildingsMask == ulong.MaxValue && x5.ActiveMaxKeepTier == 3, "X5 must unlock full Xeno Hive tech tree.");
+        }
+
+        private static void TestCampaignIconicHeroesSpawnWithPassives()
+        {
+            var m1 = SimulationWorld.CreateCampaignWorld(1);
+            Assert(m1.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Aldric && u.Name == "Cmdr. Aldric"), "M1 must spawn Cmdr. Aldric.");
+
+            var m4 = SimulationWorld.CreateCampaignWorld(4);
+            Assert(m4.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Lyra && u.Name == "Archmage Lyra"), "M4 must spawn Archmage Lyra.");
+
+            var m5 = SimulationWorld.CreateCampaignWorld(5);
+            Assert(m5.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Bram && u.Name == "Marshal Bram"), "M5 must spawn Marshal Bram.");
+
+            var x1 = SimulationWorld.CreateCampaignWorld(8);
+            Assert(x1.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Kraxthul && u.Name == "Elder Krax'thul"), "X1 must spawn Elder Krax'thul.");
+
+            var x2 = SimulationWorld.CreateCampaignWorld(9);
+            Assert(x2.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Vexara && u.Name == "Vex'ara"), "X2 must spawn Vex'ara.");
+        }
+
+        private static void TestCampaignCinematicBeatsFireInOrder()
+        {
+            var m1 = SimulationWorld.CreateCampaignWorld(1);
+            m1.DisableEnemyAi = true;
+            m1.DrainEvents();
+            StepSeconds(m1, 3.0f);
+            var lines1 = m1.DrainEvents().Where(e => e.Kind == SimEventKind.CinematicLine).ToList();
+            Assert(lines1.Count == 1 && lines1[0].Text.Contains("COMMANDER ALDRIC") && lines1[0].Text.Contains("cine_aldric_m1_intro"), "M1 opening cinematic beat must emit.");
+
+            StepSeconds(m1, 37.0f);
+            var lines2 = m1.DrainEvents().Where(e => e.Kind == SimEventKind.CinematicLine).ToList();
+            Assert(lines2.Count == 1 && lines2[0].Text.Contains("DREADLORD KAEL") && lines2[0].Text.Contains("cine_kael_m1_taunt"), "M1 mid-mission cinematic taunt must emit.");
+        }
+
+        private static void TestWorldSaveCodecV2PreservesCampaignTechAndHeroId()
+        {
+            var m1 = SimulationWorld.CreateCampaignWorld(1);
+            var meta = WorldSaveCodec.BuildMeta(m1, 2, "0.43.0", "M1 Campaign");
+            string json = WorldSaveCodec.Serialize(m1, meta);
+            var restored = WorldSaveCodec.Deserialize(json);
+            Assert(restored != null, "SaveCodec v2 must deserialize cleanly.");
+            Assert(restored!.ActiveMaxKeepTier == 1 && restored.ActiveAllowedBuildingsMask == m1.ActiveAllowedBuildingsMask, "Campaign tech gate must round-trip.");
+            Assert(restored.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Aldric), "Iconic CampaignHeroId must round-trip.");
         }
     }
 }

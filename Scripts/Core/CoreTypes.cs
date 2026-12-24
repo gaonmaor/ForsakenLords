@@ -225,6 +225,7 @@ namespace ForsakenLords.Core
     public enum AlertCategory : byte { BaseBuilding = 0, Keep = 1, Expansion = 2, Workers = 3, Hero = 4, Army = 5 }
     public enum AiStrategyStyle : byte { Balanced = 0, Rush = 1, EcoExpand = 2, TechAirSiege = 3 }
     public enum AiCounterFocus : byte { None = 0, AntiAir = 1, AntiSwarm = 2, AntiArmor = 3, AntiTurret = 4 }
+    public enum CampaignHeroId : byte { None = 0, Aldric = 1, Lyra = 2, Bram = 3, Kael = 4, Kraxthul = 5, Vexara = 6 }
 
     public enum SimEventKind
     {
@@ -235,7 +236,8 @@ namespace ForsakenLords.Core
         RelicCollected = 14, CommanderOrder = 15, UpgradeComplete = 16,
         AttackMelee = 17, AttackRanged = 18, AttackMagic = 19,
         GatherChop = 20, GatherMine = 21, BuildHammer = 22,
-        BuildingDestroyed = 23, TowerFired = 24, OrderIssued = 25
+        BuildingDestroyed = 23, TowerFired = 24, OrderIssued = 25,
+        CinematicLine = 26
     }
 
     public readonly struct SimEvent

@@ -130,7 +130,7 @@ namespace ForsakenLords.Audio
             "sfx_hivemind_under_attack", "sfx_hivemind_evo_done", "sfx_hivemind_victory"
         };
 
-        // Exact 263 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
+        // Exact 279 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
         private static readonly string[] VoiceIds =
         {
             "acolyte_attack", "acolyte_attack_2", "acolyte_cast_sunfire", "acolyte_cast_ward",
@@ -155,6 +155,12 @@ namespace ForsakenLords.Audio
             "champion_cast_slam", "champion_cast_storm", "champion_move", "champion_move_2",
             "champion_poked_1", "champion_poked_2", "champion_poked_3", "champion_ready",
             "champion_select_1", "champion_select_2", "champion_select_3",
+            "cine_aldric_m1_intro", "cine_aldric_m2_hold", "cine_aldric_m6_wings", "cine_aldric_m7_finale",
+            "cine_bram_m5_charge", "cine_bram_m5_siege",
+            "cine_kael_m1_taunt", "cine_kael_m4_twist", "cine_kael_m7_corrupted",
+            "cine_kraxthul_x1_awake", "cine_kraxthul_x3_relics", "cine_kraxthul_x5_dominion",
+            "cine_lyra_m3_contact", "cine_lyra_m4_seal",
+            "cine_vexara_x2_ambush", "cine_vexara_x4_towers",
             "dragon_attack_1", "dragon_attack_2", "dragon_attack_3", "dragon_move", "dragon_move_2",
             "dragon_poked_1", "dragon_poked_2", "dragon_poked_3", "dragon_ready",
             "dragon_select_1", "dragon_select_2", "dragon_select_3", "dragon_siege",
@@ -948,6 +954,12 @@ namespace ForsakenLords.Audio
         {
             if (string.IsNullOrWhiteSpace(voiceId)) return;
             PlayVoiceId(voiceId, 0f);
+        }
+
+        public void PlayCinematicVoice(string voiceId)
+        {
+            if (string.IsNullOrWhiteSpace(voiceId)) return;
+            PlayVoiceId(voiceId, 0.5f);
         }
 
         public void PlayDreadlordTaunt() => PlayVoiceId(PickVoice("dreadlord_spawn", "dreadlord_spawn_1"), 0f);

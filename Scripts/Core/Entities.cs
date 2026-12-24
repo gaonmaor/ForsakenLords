@@ -81,6 +81,7 @@ namespace ForsakenLords.Core
         public bool HoldManualPosition { get; set; }
 
         // Hero Talents (Lv.3 & Lv.6) & permanent Merchant Orb of Venom
+        public CampaignHeroId CampaignHeroId { get; set; } = CampaignHeroId.None;
         public HeroTalent TalentTier1 { get; set; } = HeroTalent.None;
         public HeroTalent TalentTier2 { get; set; } = HeroTalent.None;
         public bool HasVenomOrb { get; set; }

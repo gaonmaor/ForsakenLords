@@ -29,7 +29,7 @@ namespace ForsakenLords.Core
     /// </summary>
     public static class WorldSaveCodec
     {
-        public const int FormatVersion = 1;
+        public const int FormatVersion = 2;
 
         public static string DetectModeTag(SimulationWorld world)
         {
@@ -117,6 +117,9 @@ namespace ForsakenLords.Core
                 w.WriteBoolean("tEv", st.TutEvolved);
                 w.WriteBoolean("tUT", st.TutUpgradedTower);
                 w.WriteNumber("mId", world.ActiveMissionId);
+                w.WriteNumber("mMask", world.ActiveAllowedBuildingsMask);
+                w.WriteNumber("mMaxT", world.ActiveMaxKeepTier);
+                w.WriteString("mUnl", world.ActiveMissionUnlockCallout ?? "");
                 w.WriteString("mTitle", world.ActiveMissionTitle ?? "");
                 w.WriteString("mObj", world.ActiveMissionObjective ?? "");
                 w.WriteNumber("mGoal", (int)world.ActiveMissionGoalKind);
@@ -273,6 +276,7 @@ namespace ForsakenLords.Core
                     w.WriteBoolean("sum", u.IsSummoned);
                     w.WriteNumber("slr", u.SummonLifeRemaining);
                     w.WriteBoolean("h", u.IsHero);
+                    w.WriteNumber("chid", (int)u.CampaignHeroId);
                     w.WriteNumber("hl", (int)u.HeroLineage);
                     w.WriteNumber("hlv", u.HeroLevel);
                     w.WriteNumber("hxp", u.HeroXp);
@@ -517,6 +521,10 @@ namespace ForsakenLords.Core
                     SimSpeed = (float)we.GetProperty("speed").GetDouble(),
                     DisableEnemyAi = we.GetProperty("noAi").GetBoolean()
                 };
+                ulong mMask = we.TryGetProperty("mMask", out var mMaskEl) ? mMaskEl.GetUInt64() : ulong.MaxValue;
+                int mMaxT = we.TryGetProperty("mMaxT", out var mMaxTEl) ? mMaxTEl.GetInt32() : 3;
+                string mUnl = we.TryGetProperty("mUnl", out var mUnlEl) ? (mUnlEl.GetString() ?? "") : "";
+                world.RestoreCampaignTech(mMask, mMaxT, mUnl);
 
                 world.SetLoadedModes(
                     we.GetProperty("isSurv").GetBoolean(),
@@ -637,6 +645,7 @@ namespace ForsakenLords.Core
                         IsSummoned = ue.GetProperty("sum").GetBoolean(),
                         SummonLifeRemaining = (float)ue.GetProperty("slr").GetDouble(),
                         IsHero = ue.GetProperty("h").GetBoolean(),
+                        CampaignHeroId = ue.TryGetProperty("chid", out var chidEl) ? (CampaignHeroId)chidEl.GetInt32() : CampaignHeroId.None,
                         HeroLineage = (HeroLineage)ue.GetProperty("hl").GetInt32(),
                         HeroLevel = ue.GetProperty("hlv").GetInt32(),
                         HeroXp = ue.GetProperty("hxp").GetInt32(),
