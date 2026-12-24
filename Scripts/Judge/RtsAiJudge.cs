@@ -63,6 +63,8 @@ namespace ForsakenLords.Judge
         private bool _replayTheaterVerified;
         private bool _menuZOrderVerified;
         private int _heroConsumablesUsed;
+        private bool _rallyAutoHarvestVerified;
+        private int _sleepingCreepsObserved;
         private int _savedActionPoseFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles, _savedIdleMarkers;
         private string _hudViewport = "";
 
@@ -147,6 +149,11 @@ namespace ForsakenLords.Judge
             _wallTime += dt;
             _stageWallTimer += dt;
             _decisionTimer -= dt;
+            if (world != null && world.IsNight)
+            {
+                int sc = world.Units.Count(u => u.IsAlive && u.Faction == FactionId.Neutral && u.IsSleeping);
+                if (sc > _sleepingCreepsObserved) _sleepingCreepsObserved = sc;
+            }
 
             // Strict safety ceiling so judge always completes cleanly
             if (_wallTime > 85f && _stage < 99)
@@ -1015,7 +1022,7 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 28: Hero Armory (4 Bespoke Relics + 2 Active Consumables) -> Shot 28 -> Finalize
+            // STAGE 28: Hero Armory (4 Bespoke Relics + 2 Active Consumables) -> Shot 28 -> Stage 29
             if (_stage == 28)
             {
                 if (_stageWallTimer > 0.45f && !_shots.Contains("28_hero_inventory_consumables.png"))
@@ -1028,6 +1035,39 @@ namespace ForsakenLords.Judge
                     var hero = world.GetActiveHeroes(FactionId.Player).FirstOrDefault();
                     if (hero != null && hero.Consumables.Count > 0 && world.UseHeroConsumable(hero.Id, 0))
                         _heroConsumablesUsed++;
+                    var kp = world.GetKeep(FactionId.Player);
+                    if (kp != null)
+                    {
+                        Int2 oreTile = new(-1, -1);
+                        for (int r = 2; r <= 12 && oreTile.X < 0; r++)
+                            for (int dy = -r; dy <= r && oreTile.X < 0; dy++)
+                                for (int dx = -r; dx <= r && oreTile.X < 0; dx++)
+                                    if (world.Map.GetTile(kp.TileOrigin.X + dx, kp.TileOrigin.Y + dy) == TileKind.OreVein)
+                                        oreTile = new(kp.TileOrigin.X + dx, kp.TileOrigin.Y + dy);
+                        if (oreTile.X >= 0)
+                        {
+                            _rallyAutoHarvestVerified = world.SetBuildingRallyPoint(kp.Id, world.Map.TileToWorldCenter(oreTile.X, oreTile.Y)) && kp.RallyResourceTile.HasValue;
+                            selectBuilding(kp.Id);
+                            camera.Position = new Vector2(kp.Center.X + 40f, kp.Center.Y + 40f);
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                        }
+                    }
+                    _stage = 29;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 29: Keep Resource-Rally Flag & Highland Elevation -> Shot 29 -> Finalize
+            if (_stage == 29)
+            {
+                if (_stageWallTimer > 0.50f && !_shots.Contains("29_tactical_rally_and_highground.png"))
+                {
+                    QueueShot("29_tactical_rally_and_highground.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("29_tactical_rally_and_highground.png") && _stageWallTimer > 0.90f)
+                {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
             }
@@ -1154,6 +1194,9 @@ namespace ForsakenLords.Judge
                 MenuZOrderVerified = _menuZOrderVerified,
                 HeroConsumablesUsed = _heroConsumablesUsed,
                 UniqueRelicIconsCount = Enum.GetValues<RelicKind>().Select(rk => SpriteVault.ForRelic(rk)).Where(t => t != null).Distinct().Count(),
+                RallyAutoHarvestVerified = _rallyAutoHarvestVerified,
+                SleepingCreepsObserved = _sleepingCreepsObserved,
+                HighGroundTilesCount = world?.Map.Elevation.Count(e => e >= 2) ?? 0,
                 MapDimensions = world != null ? $"{world.Map.Width}x{world.Map.Height}" : "0x0",
                 LandmarksCount = world?.Map.Landmarks.Count ?? 0,
                 EnemyAiStrategy = world?.EnemyStrategy.ToString() ?? "Balanced",

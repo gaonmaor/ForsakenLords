@@ -182,6 +182,7 @@ namespace ForsakenLords.Core
                 for (int i = 0; i < fogBytes.Length; i++) fogBytes[i] = (byte)map.FogOfWar[i];
                 w.WriteBase64String("tiles", tileBytes);
                 w.WriteBase64String("fog", fogBytes);
+                w.WriteBase64String("elev", map.Elevation);
                 // Sparse non-zero resource tiles for compact size
                 w.WriteStartArray("res");
                 for (int i = 0; i < map.TileResource.Length; i++)
@@ -242,6 +243,11 @@ namespace ForsakenLords.Core
                     w.WriteNumber("att", b.AutoTrainTarget);
                     w.WriteNumber("rx", b.RallyPoint.X);
                     w.WriteNumber("ry", b.RallyPoint.Y);
+                    if (b.RallyResourceTile.HasValue)
+                    {
+                        w.WriteNumber("rrx", b.RallyResourceTile.Value.X);
+                        w.WriteNumber("rry", b.RallyResourceTile.Value.Y);
+                    }
                     w.WriteNumber("au", (int)b.ActiveUpgrade);
                     w.WriteNumber("ut", b.UpgradeTimer);
                     w.WriteNumber("utot", b.UpgradeTotalTime);
@@ -512,6 +518,11 @@ namespace ForsakenLords.Core
                 byte[] fogBytes = me.GetProperty("fog").GetBytesFromBase64();
                 for (int i = 0; i < Math.Min(tileBytes.Length, map.Tiles.Length); i++) map.Tiles[i] = (TileKind)tileBytes[i];
                 for (int i = 0; i < Math.Min(fogBytes.Length, map.FogOfWar.Length); i++) map.FogOfWar[i] = (FogState)fogBytes[i];
+                if (me.TryGetProperty("elev", out var elevEl))
+                {
+                    byte[] elevBytes = elevEl.GetBytesFromBase64();
+                    for (int i = 0; i < Math.Min(elevBytes.Length, map.Elevation.Length); i++) map.Elevation[i] = elevBytes[i];
+                }
                 var resArr = me.GetProperty("res");
                 int resCount = resArr.GetArrayLength();
                 for (int i = 0; i + 1 < resCount; i += 2)
@@ -630,6 +641,7 @@ namespace ForsakenLords.Core
                         AutoTrainPeasants = be.GetProperty("atp").GetBoolean(),
                         AutoTrainTarget = be.GetProperty("att").GetInt32(),
                         RallyPoint = new Vec2((float)be.GetProperty("rx").GetDouble(), (float)be.GetProperty("ry").GetDouble()),
+                        RallyResourceTile = be.TryGetProperty("rrx", out var rrxEl) ? new Int2(rrxEl.GetInt32(), be.GetProperty("rry").GetInt32()) : null,
                         ActiveUpgrade = (UpgradeKind)be.GetProperty("au").GetInt32(),
                         UpgradeTimer = (float)be.GetProperty("ut").GetDouble(),
                         UpgradeTotalTime = (float)be.GetProperty("utot").GetDouble(),

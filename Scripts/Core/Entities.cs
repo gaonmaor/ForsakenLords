@@ -48,6 +48,8 @@ namespace ForsakenLords.Core
         public float ShieldHp { get; set; }
         public float ShieldTimer { get; set; }
         public float LastChargeFxTimer { get; set; }
+        public bool IsSleeping { get; set; }
+        public float SleepProvokeTimer { get; set; }
         public List<RelicKind> Relics { get; } = new();
         public List<HeroConsumableKind> Consumables { get; } = new();
 
@@ -187,6 +189,7 @@ namespace ForsakenLords.Core
 
         // Rally point for newly trained or evolved units
         public Vec2 RallyPoint { get; set; }
+        public Int2? RallyResourceTile { get; set; }
 
         // Timed Blacksmith / building upgrade progression
         public UpgradeKind ActiveUpgrade { get; set; } = UpgradeKind.None;

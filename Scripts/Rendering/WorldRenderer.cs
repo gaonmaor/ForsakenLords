@@ -3199,6 +3199,16 @@ namespace ForsakenLords.Rendering
                 for (int tx = minTx; tx <= maxTx; tx++)
                 {
                     TileKind kind = map.GetTile(tx, ty);
+                    // Subtle warm highland plateau rim contour so elevation reads cleanly at a glance
+                    if (map.GetElevation(tx, ty) >= 2 && (kind is TileKind.Grass or TileKind.Dirt))
+                    {
+                        float rx0 = tx * ts, ry0 = ty * ts, rx1 = (tx + 1) * ts, ry1 = (ty + 1) * ts;
+                        Color rim = new(0.86f, 0.78f, 0.56f, 0.28f);
+                        if (map.GetElevation(tx, ty - 1) < 2) DrawLine(new Vector2(rx0, ry0 + 1), new Vector2(rx1, ry0 + 1), rim, 2.0f);
+                        if (map.GetElevation(tx, ty + 1) < 2) DrawLine(new Vector2(rx0, ry1 - 1), new Vector2(rx1, ry1 - 1), new Color(0.08f, 0.07f, 0.05f, 0.34f), 3.0f);
+                        if (map.GetElevation(tx - 1, ty) < 2) DrawLine(new Vector2(rx0 + 1, ry0), new Vector2(rx0 + 1, ry1), rim, 1.8f);
+                        if (map.GetElevation(tx + 1, ty) < 2) DrawLine(new Vector2(rx1 - 1, ry0), new Vector2(rx1 - 1, ry1), new Color(0.10f, 0.08f, 0.06f, 0.28f), 2.2f);
+                    }
                     if (kind == TileKind.Grass || kind == TileKind.Dirt || kind == TileKind.Stone) continue;
                     Vector2 c = new((tx + 0.5f) * ts, (ty + 0.5f) * ts);
                     if (kind == TileKind.Forest && hasPineTex)
@@ -3743,22 +3753,28 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // Animated rally point banner (Keep, Barracks, Archery, Sanctum, Altar)
+            // Animated rally point banner (Keep/Overhive rally turns gold/emerald on Ore/Timber!)
             if ((b.Id == SelectedBuildingId || b.Id == PendingRallyBuildingId) && b.Faction == FactionId.Player && b.SupportsRallyPoint && b.IsConstructed)
             {
                 Vector2 rp = new(b.RallyPoint.X, b.RallyPoint.Y);
+                bool isResRally = b.RallyResourceTile.HasValue && _world != null;
+                bool isOre = isResRally && _world!.Map.GetTile(b.RallyResourceTile!.Value.X, b.RallyResourceTile.Value.Y) == TileKind.OreVein;
+                Color lineCol = isResRally ? (isOre ? new Color(1f, 0.84f, 0.24f, 0.88f) : new Color(0.38f, 0.92f, 0.44f, 0.88f)) : new Color(1f, 0.86f, 0.34f, 0.70f);
+                Color flagCol = isResRally ? (isOre ? new Color(1f, 0.78f, 0.16f, 0.96f) : new Color(0.28f, 0.86f, 0.38f, 0.96f)) : new Color(0.32f, 0.72f, 1f, 0.95f);
                 Vector2 delta = rp - c;
                 float total = delta.Length();
                 if (total > 16f)
                 {
                     Vector2 dir = delta / total;
                     for (float d = 16f; d < total - 10f; d += 18f)
-                        ci.DrawLine(c + dir * d, c + dir * MathF.Min(d + 9f, total - 10f), new Color(1f, 0.86f, 0.34f, 0.70f), 2.2f);
+                        ci.DrawLine(c + dir * d, c + dir * MathF.Min(d + 9f, total - 10f), lineCol, isResRally ? 2.8f : 2.2f);
                 }
-                ci.DrawCircle(rp, 5f, new Color(0.32f, 0.78f, 1f, 0.45f));
-                ci.DrawLine(rp, rp + new Vector2(0, -26), new Color(0.94f, 0.82f, 0.46f), 2.5f);
+                ci.DrawCircle(rp, isResRally ? 7f : 5f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.45f));
+                ci.DrawLine(rp, rp + new Vector2(0, -28), new Color(0.94f, 0.82f, 0.46f), 2.5f);
                 float fl = MathF.Sin(_animTime * 7f) * 2.5f;
-                ci.DrawColoredPolygon(new[] { rp + new Vector2(0, -26), rp + new Vector2(18, -20 + fl), rp + new Vector2(0, -13) }, new Color(0.32f, 0.72f, 1f, 0.95f));
+                ci.DrawColoredPolygon(new[] { rp + new Vector2(0, -28), rp + new Vector2(20, -21 + fl), rp + new Vector2(0, -14) }, flagCol);
+                if (isResRally && _fontBold != null)
+                    ci.DrawString(_fontBold, rp + new Vector2(-18f, -34f), isOre ? "ORE" : "TIMBER", HorizontalAlignment.Left, -1, 10, flagCol.Lightened(0.25f));
             }
         }
 
@@ -4050,6 +4066,13 @@ namespace ForsakenLords.Rendering
         {
             Vector2 p = new(u.Position.X, u.Position.Y);
             float r = u.Spec.Radius;
+
+            if (u.IsSleeping && _fontBold != null)
+            {
+                float zOff = (_animTime * 12f + u.Id * 7f) % 18f;
+                float za = 0.88f - (zOff / 18f) * 0.55f;
+                ci.DrawString(_fontBold, p + new Vector2(r * 0.5f, -r - 12f - zOff), "Zzz", HorizontalAlignment.Left, -1, 11, new Color(0.72f, 0.88f, 1f, za));
+            }
 
             // Burrowed Spore Lurker ambush mound: dark cracked earth + 5 glowing violet-bone spines + stealth ring
             if (u.IsBurrowed)

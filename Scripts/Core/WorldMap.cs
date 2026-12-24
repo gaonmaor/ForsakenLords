@@ -18,6 +18,7 @@ namespace ForsakenLords.Core
         public float WorldHeight => Height * TileSize;
 
         public TileKind[] Tiles { get; }
+        public byte[] Elevation { get; }
         public int[] TileResource { get; }
         public int[] BuildingOccupancy { get; }
         public FogState[] FogOfWar { get; }
@@ -51,6 +52,8 @@ namespace ForsakenLords.Core
             Height = height;
             int total = width * height;
             Tiles = new TileKind[total];
+            Elevation = new byte[total];
+            Array.Fill(Elevation, (byte)1);
             TileResource = new int[total];
             BuildingOccupancy = new int[total];
             FogOfWar = new FogState[total];
@@ -66,6 +69,8 @@ namespace ForsakenLords.Core
         public int Index(int tx, int ty) => ty * Width + tx;
 
         public TileKind GetTile(int tx, int ty) => InBounds(tx, ty) ? Tiles[Index(tx, ty)] : TileKind.Stone;
+        public byte GetElevation(int tx, int ty) => InBounds(tx, ty) ? Elevation[Index(tx, ty)] : (byte)1;
+        public byte GetElevationAt(Vec2 worldPos) { var t = WorldToTile(worldPos); return GetElevation(t.X, t.Y); }
         public int GetResource(int tx, int ty) => InBounds(tx, ty) ? TileResource[Index(tx, ty)] : 0;
         public FogState GetFog(int tx, int ty) => InBounds(tx, ty) ? FogOfWar[Index(tx, ty)] : FogState.Unexplored;
 
@@ -405,10 +410,62 @@ namespace ForsakenLords.Core
 
             CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 6.0f);
             CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 6.0f);
+            BuildElevationMap();
 
             FullTerrainRebuildNeeded = true;
             TerrainDirty = true;
             FogDirty = true;
+        }
+
+        private void BuildElevationMap()
+        {
+            Array.Fill(Elevation, (byte)1);
+            // Mark lowlands around Water and Lava basins
+            for (int ty = 0; ty < Height; ty++)
+                for (int tx = 0; tx < Width; tx++)
+                {
+                    TileKind k = Tiles[Index(tx, ty)];
+                    if (k is TileKind.Water or TileKind.Lava)
+                    {
+                        for (int dy = -2; dy <= 2; dy++)
+                            for (int dx = -2; dx <= 2; dx++)
+                            {
+                                int nx = tx + dx, ny = ty + dy;
+                                if (!InBounds(nx, ny)) continue;
+                                TileKind nk = Tiles[Index(nx, ny)];
+                                if (nk != TileKind.Cliff) Elevation[Index(nx, ny)] = 0;
+                            }
+                    }
+                }
+            // Symmetric Highland ridges flanking key corridors & central overlooks
+            int midX = Width / 2, midY = Height / 2;
+            void PaintHigh(int cx, int cy, float rx, float ry)
+            {
+                int x0 = Math.Max(2, (int)(cx - rx)), x1 = Math.Min(Width - 3, (int)(cx + rx));
+                int y0 = Math.Max(2, (int)(cy - ry)), y1 = Math.Min(Height - 3, (int)(cy + ry));
+                for (int y = y0; y <= y1; y++)
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        float d = ((x - cx) / rx) * ((x - cx) / rx) + ((y - cy) / ry) * ((y - cy) / ry);
+                        if (d <= 1.0f && Tiles[Index(x, y)] is not TileKind.Water and not TileKind.Lava)
+                            Elevation[Index(x, y)] = 2;
+                    }
+            }
+            if (Preset == MapPreset.ShatteredHighland || Preset == MapPreset.ObsidianCaldera)
+            {
+                PaintHigh((int)(Width * 0.28f), (int)(Height * 0.28f), 8.5f, 6.0f);
+                PaintHigh((int)(Width * 0.72f), (int)(Height * 0.72f), 8.5f, 6.0f);
+                PaintHigh(midX, midY, 7.5f, 5.5f);
+            }
+            else
+            {
+                PaintHigh((int)(Width * 0.26f), (int)(Height * 0.24f), 6.5f, 5.0f);
+                PaintHigh((int)(Width * 0.74f), (int)(Height * 0.76f), 6.5f, 5.0f);
+                PaintHigh((int)(Width * 0.66f), (int)(Height * 0.22f), 5.5f, 4.5f);
+                PaintHigh((int)(Width * 0.34f), (int)(Height * 0.78f), 5.5f, 4.5f);
+            }
+            for (int i = 0; i < Tiles.Length; i++)
+                if (Tiles[i] == TileKind.Cliff) Elevation[i] = 2;
         }
 
         private void CarveBridge(int cx, int cy, int radius)

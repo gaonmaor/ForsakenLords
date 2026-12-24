@@ -2495,13 +2495,24 @@ namespace ForsakenLords.Core
             return IssueSquadOrder(squadId, SquadOrderType.HoldZone, worldPos, manualOverride: true);
         }
 
-        // Set building Rally Point (Keep, Barracks, Archery Range, Arcane Sanctum, Altar of Lords)
+        // Set building Rally Point (Keep/Overhive can rally directly onto Timber/Ore for auto-harvest!)
         public bool SetBuildingRallyPoint(int buildingId, Vec2 worldPos)
         {
             var b = GetBuilding(buildingId);
             if (b == null || !b.IsAlive || !b.IsConstructed || !b.SupportsRallyPoint) return false;
             Vec2 clamped = new(Math.Clamp(worldPos.X, 96f, Map.WorldWidth - 96f), Math.Clamp(worldPos.Y, 96f, Map.WorldHeight - 96f));
-            Int2 tile = Map.WorldToTile(clamped);
+            Int2 rawTile = Map.WorldToTile(clamped);
+            TileKind rawKind = Map.GetTile(rawTile.X, rawTile.Y);
+            if ((b.Type is BuildingType.Keep or BuildingType.Overhive) && (rawKind is TileKind.Forest or TileKind.OreVein))
+            {
+                b.RallyResourceTile = rawTile;
+                b.RallyPoint = Map.TileToWorldCenter(rawTile.X, rawTile.Y);
+                string tag = rawKind == TileKind.OreVein ? "Ore" : "Timber";
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, b.RallyPoint, b.Faction, 0f, $"{b.Spec.ShortName} Rally -> {tag}"));
+                return true;
+            }
+            b.RallyResourceTile = null;
+            Int2 tile = rawTile;
             if (!Map.IsWalkable(tile.X, tile.Y))
                 tile = Map.FindNearestWalkableTile(tile.X, tile.Y, 6);
             b.RallyPoint = Map.TileToWorldCenter(tile.X, tile.Y);
@@ -3337,12 +3348,26 @@ namespace ForsakenLords.Core
                             doorPt = Map.TileToWorldCenter(dtile.X, dtile.Y);
                         }
                         var u = SpawnUnit(b.Faction, trained, doorPt);
-                        if (u.IsWorker) u.AssignedDuty = WorkerDuty.Auto;
-                        if (Vec2.Distance(doorPt, b.RallyPoint) > 64f)
+                        if (u.IsWorker && b.RallyResourceTile.HasValue)
                         {
-                            u.ManualMoveTarget = b.RallyPoint;
-                            u.State = UnitState.Moving;
-                            AssignPath(u, b.RallyPoint);
+                            var rt = b.RallyResourceTile.Value;
+                            if (Map.GetTile(rt.X, rt.Y) is TileKind.Forest or TileKind.OreVein)
+                                OrderWorkerToGatherTile(u.Id, rt);
+                            else
+                            {
+                                b.RallyResourceTile = null;
+                                u.AssignedDuty = WorkerDuty.Auto;
+                            }
+                        }
+                        else
+                        {
+                            if (u.IsWorker) u.AssignedDuty = WorkerDuty.Auto;
+                            if (Vec2.Distance(doorPt, b.RallyPoint) > 64f)
+                            {
+                                u.ManualMoveTarget = b.RallyPoint;
+                                u.State = UnitState.Moving;
+                                AssignPath(u, b.RallyPoint);
+                            }
                         }
                         if (b.Faction == FactionId.Player) UnitsTrainedCount++;
                         else if (b.Faction == FactionId.Enemy && !u.IsWorker) EnemyArmyProducedCount++;
@@ -4017,13 +4042,25 @@ namespace ForsakenLords.Core
 
             SquadEntity? squad = u.SquadId >= 0 ? GetSquad(u.SquadId) : null;
 
-            // Neutral camp defenders leash tightly and sleep further at Night
+            // Neutral camp defenders leash tightly and sleep at Night until approached closely or hit
             if (u.Faction == FactionId.Neutral)
             {
-                float nAggro = IsNight ? 135f : 210f;
+                if (u.SleepProvokeTimer > 0f) u.SleepProvokeTimer = Math.Max(0f, u.SleepProvokeTimer - dt);
+                bool provoked = u.SleepProvokeTimer > 0f || u.TargetUnitId >= 0;
+                float nAggro = (IsNight && !provoked) ? 88f : 210f;
                 var enemy = FindNearestHostileUnit(u.Faction, u.Position, nAggro, u);
-                if (enemy != null) ExecuteCombatAgainstUnit(u, enemy, dt);
-                else { u.State = UnitState.Idle; u.Velocity = Vec2.Zero; }
+                if (enemy != null)
+                {
+                    u.IsSleeping = false;
+                    u.SleepProvokeTimer = 7.0f;
+                    ExecuteCombatAgainstUnit(u, enemy, dt);
+                }
+                else
+                {
+                    u.IsSleeping = IsNight && !provoked;
+                    u.State = UnitState.Idle;
+                    u.Velocity = Vec2.Zero;
+                }
                 return;
             }
 
@@ -4584,6 +4621,13 @@ namespace ForsakenLords.Core
                 var atkUnit = GetUnit(attackerUnitId);
                 if (atkUnit != null)
                 {
+                    rawDamage *= GameCatalog.GetDamageArmorMultiplier(GameCatalog.GetUnitDamageType(atkUnit), GameCatalog.GetUnitArmorType(target));
+                    int atkElev = atkUnit.Spec.IsFlying ? 2 : Map.GetElevationAt(atkUnit.Position);
+                    int tgtElev = target.Spec.IsFlying ? 2 : Map.GetElevationAt(target.Position);
+                    if (atkElev > tgtElev) rawDamage *= 1.15f;
+                    else if (atkElev < tgtElev && atkUnit.Spec.IsRanged) rawDamage *= 0.82f;
+                    if (IsNight && (target.IsSleeping || atkUnit.HeroLineage == HeroLineage.Shadowstalker || (atkUnit.Type == UnitType.SporeLurker && atkUnit.IsBurrowed) || atkUnit.HasRelic(RelicKind.CloakOfShadows)))
+                        rawDamage *= 1.20f;
                     if (atkUnit.Type == UnitType.Crossbowman) armorPierce = 0.40f; // Ignores 60% of armor!
                     else if (atkUnit.Type == UnitType.SporeLurker) armorPierce = 0.50f; // Ignores 50% of armor!
                     if (target.Spec.IsFlying)
@@ -4592,6 +4636,11 @@ namespace ForsakenLords.Core
                         else if (atkUnit.Type is UnitType.AcidSpitter or UnitType.BroodQueen) rawDamage *= 1.35f;
                     }
                 }
+            }
+            if (target.Faction == FactionId.Neutral)
+            {
+                target.IsSleeping = false;
+                target.SleepProvokeTimer = 7.0f;
             }
             float mitigation = (target.Armor + (target.BuffTimer > 0f ? 3f : 0f)) * armorMult * 0.55f * armorPierce;
             float dmg = Math.Max(2f, rawDamage - mitigation);
@@ -6141,7 +6190,8 @@ namespace ForsakenLords.Core
                 if (u.IsAlive && !u.IsHiddenInside && u.Faction == FactionId.Player)
                 {
                     float vs = (u.Type == UnitType.Archer || u.Type == UnitType.Spellbow || u.HeroLineage == HeroLineage.Shadowstalker) ? 0.96f : nightScale;
-                    Map.RevealCircle(u.Position, u.Spec.VisionTiles * vs + (u.HasRelic(RelicKind.CloakOfShadows) ? 3f : 0f));
+                    float elevBonus = (!u.Spec.IsFlying && Map.GetElevationAt(u.Position) >= 2) ? 1.5f : 0f;
+                    Map.RevealCircle(u.Position, u.Spec.VisionTiles * vs + elevBonus + (u.HasRelic(RelicKind.CloakOfShadows) ? 3f : 0f));
                 }
             }
         }

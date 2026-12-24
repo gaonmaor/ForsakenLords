@@ -2177,9 +2177,12 @@ namespace ForsakenLords.UI
                 CombatStyle.Ranged => SpriteVault.IconStatRanged,
                 _ => SpriteVault.IconStatMelee
             };
+            string dTypeName = GameCatalog.GetDamageTypeName(GameCatalog.GetUnitDamageType(u));
+            string aTypeName = GameCatalog.GetArmorTypeName(GameCatalog.GetUnitArmorType(u));
             _unitStatsRow.AddChild(MakeStatChip(atkIcon, $"{(int)u.AttackDamage}", new Color(1f, 0.88f, 0.52f),
-                $"Attack Damage: {(int)u.AttackDamage} • {GameCatalog.GetCombatStyleLabel(u)} • CD {u.Spec.AttackCooldown:F2}s"));
-            _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatArmor, $"{(int)u.Armor}", new Color(0.76f, 0.88f, 1f), "Armor Mitigation"));
+                $"Attack Damage: {(int)u.AttackDamage} ({dTypeName}) • {GameCatalog.GetCombatStyleLabel(u)} • CD {u.Spec.AttackCooldown:F2}s"));
+            _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatArmor, $"{(int)u.Armor}", new Color(0.76f, 0.88f, 1f),
+                $"Armor: {(int)u.Armor} ({aTypeName} armor)"));
             if (u.Spec.IsFlying)
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdEvolve, "FLY", new Color(1f, 0.66f, 0.26f), "Flying: crosses water/forests & immune to ground melee!"));
             else if (u.Spec.IsSiege)
@@ -4271,7 +4274,9 @@ namespace ForsakenLords.UI
                     var cost = new Label { Text = isBoss ? "BOSS" : $"{spec.TrainCostOre}O {spec.TrainCostTimber}T" };
                     cost.AddThemeFontOverride("font", _fontBold); cost.AddThemeFontSizeOverride("font_size", 10); cost.AddThemeColorOverride("font_color", new Color(0.96f, 0.86f, 0.48f));
                     head.AddChild(nm); head.AddChild(cost);
-                    var rt = new Label { Text = info.RoleTag };
+                    string dtTag = GameCatalog.GetDamageTypeName(GameCatalog.GetUnitSpecDamageType(spec));
+                    string atTag = GameCatalog.GetArmorTypeName(GameCatalog.GetUnitSpecArmorType(spec));
+                    var rt = new Label { Text = $"{info.RoleTag}  •  {dtTag} / {atTag}" };
                     rt.AddThemeFontOverride("font", _fontBold); rt.AddThemeFontSizeOverride("font_size", 9); rt.AddThemeColorOverride("font_color", new Color(0.68f, 0.82f, 0.96f));
                     var bars = new GridContainer { Columns = 2 };
                     bars.AddThemeConstantOverride("h_separation", 8); bars.AddThemeConstantOverride("v_separation", 1);

@@ -122,6 +122,8 @@ namespace ForsakenLords.Core
 
     public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
     public enum CombatStyle : byte { Melee = 0, Ranged = 1, Hybrid = 2 }
+    public enum DamageType : byte { Normal = 0, Pierce = 1, Magic = 2, Siege = 3, Chaos = 4 }
+    public enum ArmorType : byte { Unarmored = 0, Light = 1, Heavy = 2, Fortified = 3, Hero = 4 }
     public enum UpgradeKind : byte
     {
         None = 0,
@@ -1651,5 +1653,101 @@ namespace ForsakenLords.Core
 
         public static BuildingType[] GetBuildableList(RaceId race) =>
             race == RaceId.XenoHive ? XenoBuildableList : BuildableList;
+
+        public static DamageType GetUnitDamageType(UnitEntity u)
+        {
+            if (u.IsHero || u.Faction == FactionId.Neutral) return DamageType.Chaos;
+            if (u.Spec.IsSiege || u.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan) return DamageType.Siege;
+            if (u.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen) return DamageType.Magic;
+            if (u.Spec.IsRanged) return DamageType.Pierce;
+            return DamageType.Normal;
+        }
+
+        public static ArmorType GetUnitArmorType(UnitEntity u)
+        {
+            if (u.IsHero) return ArmorType.Hero;
+            if (u.Spec.IsSiege) return ArmorType.Fortified;
+            if (u.Spec.Armor >= 5f || u.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus) return ArmorType.Heavy;
+            if (u.Spec.Armor >= 1f || u.Spec.IsFlying) return ArmorType.Light;
+            return ArmorType.Unarmored;
+        }
+
+        public static DamageType GetUnitSpecDamageType(UnitSpec spec)
+        {
+            if (spec.IsSiege || spec.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan) return DamageType.Siege;
+            if (spec.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen) return DamageType.Magic;
+            if (spec.IsRanged) return DamageType.Pierce;
+            return DamageType.Normal;
+        }
+
+        public static ArmorType GetUnitSpecArmorType(UnitSpec spec)
+        {
+            if (spec.IsSiege) return ArmorType.Fortified;
+            if (spec.Armor >= 5f || spec.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus) return ArmorType.Heavy;
+            if (spec.Armor >= 1f || spec.IsFlying) return ArmorType.Light;
+            return ArmorType.Unarmored;
+        }
+
+        public static float GetDamageArmorMultiplier(DamageType dmg, ArmorType armor) => dmg switch
+        {
+            DamageType.Chaos => 1.00f,
+            DamageType.Normal => armor switch
+            {
+                ArmorType.Unarmored => 1.10f,
+                ArmorType.Light => 1.15f,
+                ArmorType.Heavy => 1.00f,
+                ArmorType.Fortified => 0.80f,
+                ArmorType.Hero => 1.00f,
+                _ => 1.00f
+            },
+            DamageType.Pierce => armor switch
+            {
+                ArmorType.Unarmored => 1.20f,
+                ArmorType.Light => 1.25f,
+                ArmorType.Heavy => 0.85f,
+                ArmorType.Fortified => 0.75f,
+                ArmorType.Hero => 1.00f,
+                _ => 1.00f
+            },
+            DamageType.Magic => armor switch
+            {
+                ArmorType.Unarmored => 1.10f,
+                ArmorType.Light => 0.95f,
+                ArmorType.Heavy => 1.25f,
+                ArmorType.Fortified => 0.80f,
+                ArmorType.Hero => 0.90f,
+                _ => 1.00f
+            },
+            DamageType.Siege => armor switch
+            {
+                ArmorType.Unarmored => 1.15f,
+                ArmorType.Light => 0.95f,
+                ArmorType.Heavy => 0.95f,
+                ArmorType.Fortified => 1.35f,
+                ArmorType.Hero => 0.85f,
+                _ => 1.00f
+            },
+            _ => 1.00f
+        };
+
+        public static string GetDamageTypeName(DamageType d) => d switch
+        {
+            DamageType.Normal => "Normal",
+            DamageType.Pierce => "Pierce",
+            DamageType.Magic => "Magic",
+            DamageType.Siege => "Siege",
+            DamageType.Chaos => "Chaos",
+            _ => "Normal"
+        };
+
+        public static string GetArmorTypeName(ArmorType a) => a switch
+        {
+            ArmorType.Unarmored => "Unarmored",
+            ArmorType.Light => "Light",
+            ArmorType.Heavy => "Heavy",
+            ArmorType.Fortified => "Fortified",
+            ArmorType.Hero => "Hero",
+            _ => "Light"
+        };
     }
 }

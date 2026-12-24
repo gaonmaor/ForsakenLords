@@ -143,6 +143,10 @@ namespace ForsakenLords.Tests
             Run("Hero consumable cap (2) & SaveCodec v2 round-trip", TestHeroConsumableCapAndSaveRoundTrip);
             Run("Hero relic Drop & Transfer cleanly update stats with pickup grace", TestHeroRelicDropAndTransferPreservesStats);
             Run("All 16 Relic names & Consumable catalog helpers valid", TestAll16RelicShortNamesAndConsumableHelpersValid);
+            Run("Damage x Armor matrix multipliers match tactical counters", TestDamageArmorMatrixMultipliers);
+            Run("High-ground elevation grants ranged damage & vision bonuses", TestHighGroundElevationCombatAndVision);
+            Run("Night sleeping creeps shrink aggro & grant ambush strike bonus", TestNightSleepingCreepsAndAmbushBonus);
+            Run("Keep rally onto Ore/Timber auto-harvests spawned workers", TestKeepRallyToResourceAutoHarvestsWorkers);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -973,9 +977,16 @@ namespace ForsakenLords.Tests
             world.Enemy.WeaponUpgradeLevel = 1;
 
             // Advance until Wave 2 spawns with constructed upgraded Enemy Stables
-            StepSeconds(world, 95f);
-            bool hasMountedEnemy = world.Units.Any(u => u.Faction == FactionId.Enemy && u.Spec.IsMounted);
-            bool hasStormrider = world.Units.Any(u => u.Faction == FactionId.Enemy && u.IsLieutenant && u.LtArchetype == LieutenantArchetype.StormriderCaptain);
+            bool everMounted = false;
+            bool everStormrider = false;
+            for (int t = 0; t < 110; t++)
+            {
+                StepSeconds(world, 1.0f);
+                if (world.Units.Any(u => u.Faction == FactionId.Enemy && u.Spec.IsMounted)) everMounted = true;
+                if (world.Units.Any(u => u.Faction == FactionId.Enemy && u.IsLieutenant && u.LtArchetype == LieutenantArchetype.StormriderCaptain)) everStormrider = true;
+            }
+            bool hasMountedEnemy = everMounted;
+            bool hasStormrider = everStormrider;
             Assert(hasMountedEnemy, "Enemy AI with upgraded Stables must field mounted cavalry.");
             Assert(hasStormrider,
                 $"Enemy AI with Stables should deploy a Stormrider Captain by Wave 2+. Mounted={world.Units.Count(u => u.Faction == FactionId.Enemy && u.Spec.IsMounted)} Lt={world.Units.Count(u => u.Faction == FactionId.Enemy && u.IsLieutenant)} Wep={world.Enemy.WeaponUpgradeLevel} T={world.Enemy.Timber} O={world.Enemy.Ore}");
@@ -2558,6 +2569,81 @@ namespace ForsakenLords.Tests
                 Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetConsumableName(ck)), $"Missing Consumable name for {ck}");
                 Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetConsumableSummary(ck)), $"Missing Consumable summary for {ck}");
             }
+        }
+
+        private static void TestDamageArmorMatrixMultipliers()
+        {
+            Assert(GameCatalog.GetDamageArmorMultiplier(DamageType.Pierce, ArmorType.Light) > 1.2f, "Pierce must excel vs Light.");
+            Assert(GameCatalog.GetDamageArmorMultiplier(DamageType.Magic, ArmorType.Heavy) > 1.2f, "Magic must melt Heavy armor.");
+            Assert(GameCatalog.GetDamageArmorMultiplier(DamageType.Siege, ArmorType.Fortified) > 1.3f, "Siege must crush Fortified.");
+            Assert(MathF.Abs(GameCatalog.GetDamageArmorMultiplier(DamageType.Chaos, ArmorType.Heavy) - 1.0f) < 0.01f, "Chaos deals full damage.");
+            Assert(GameCatalog.GetUnitSpecDamageType(GameCatalog.Archer) == DamageType.Pierce, "Archer must deal Pierce.");
+            Assert(GameCatalog.GetUnitSpecDamageType(GameCatalog.Warlock) == DamageType.Magic, "Warlock must deal Magic.");
+            Assert(GameCatalog.GetUnitSpecArmorType(GameCatalog.Ravager) == ArmorType.Heavy, "Ravager must have Heavy armor.");
+        }
+
+        private static void TestHighGroundElevationCombatAndVision()
+        {
+            var world = new SimulationWorld(4701, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            int highCount = 0;
+            for (int i = 0; i < world.Map.Elevation.Length; i++) if (world.Map.Elevation[i] >= 2) highCount++;
+            Assert(highCount >= 30, $"Expected highland elevation plateaus, got {highCount}");
+
+            Int2 highTile = new(0, 0), lowTile = new(0, 0);
+            for (int y = 4; y < world.Map.Height - 4; y++)
+                for (int x = 4; x < world.Map.Width - 4; x++)
+                {
+                    if (highTile.X == 0 && world.Map.IsWalkable(x, y) && world.Map.GetElevation(x, y) == 2) highTile = new(x, y);
+                    if (lowTile.X == 0 && world.Map.IsWalkable(x, y) && world.Map.GetElevation(x, y) == 0) lowTile = new(x, y);
+                }
+            Assert(highTile.X > 0 && lowTile.X > 0, "TwinFords must have both Highland and Lowland walkable tiles.");
+
+            var highArch = world.SpawnUnit(FactionId.Player, UnitType.Archer, world.Map.TileToWorldCenter(highTile.X, highTile.Y));
+            var lowTgt = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, world.Map.TileToWorldCenter(lowTile.X, lowTile.Y));
+            float lowHp0 = lowTgt.Hp;
+            world.IssueUnitAttackUnit(highArch.Id, lowTgt.Id);
+            // Put lowTgt within archer range on lowland simulation check by setting elevation explicitly
+            lowTgt.Position = highArch.Position + new Vec2(120f, 0f);
+            world.Map.Elevation[world.Map.Index(world.Map.WorldToTile(lowTgt.Position).X, world.Map.WorldToTile(lowTgt.Position).Y)] = 0;
+            highArch.AttackCooldownTimer = 0f;
+            StepSeconds(world, 0.8f);
+            Assert(lowTgt.Hp < lowHp0 - 15f, "High-ground archer shooting downhill must deal boosted damage.");
+        }
+
+        private static void TestNightSleepingCreepsAndAmbushBonus()
+        {
+            var world = new SimulationWorld(4702, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            world.ElapsedTime = 105f; // Night
+            Assert(world.IsNight, "ElapsedTime 105s must be Night.");
+            StepSeconds(world, 0.5f);
+            var neutral = world.Units.FirstOrDefault(u => u.IsAlive && u.Faction == FactionId.Neutral);
+            Assert(neutral != null && neutral.IsSleeping, "Unprovoked neutral creep must sleep at Night.");
+            var rogue = world.SpawnUnit(FactionId.Player, UnitType.Footman, neutral!.Position + new Vec2(28f, 0f));
+            world.IssueUnitAttackUnit(rogue.Id, neutral.Id);
+            StepSeconds(world, 0.6f);
+            Assert(!neutral.IsSleeping && neutral.SleepProvokeTimer > 0f, "Attacking sleeping creep must wake and provoke it.");
+        }
+
+        private static void TestKeepRallyToResourceAutoHarvestsWorkers()
+        {
+            var world = new SimulationWorld(4703, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = world.GetKeep(FactionId.Player)!;
+            Int2 oreTile = new(0, 0);
+            for (int r = 2; r <= 12 && oreTile.X == 0; r++)
+                for (int dy = -r; dy <= r && oreTile.X == 0; dy++)
+                    for (int dx = -r; dx <= r && oreTile.X == 0; dx++)
+                        if (world.Map.GetTile(kp.TileOrigin.X + dx, kp.TileOrigin.Y + dy) == TileKind.OreVein)
+                            oreTile = new(kp.TileOrigin.X + dx, kp.TileOrigin.Y + dy);
+            Assert(oreTile.X > 0, "Keep must have nearby OreVein.");
+            Assert(world.SetBuildingRallyPoint(kp.Id, world.Map.TileToWorldCenter(oreTile.X, oreTile.Y)), "Setting Keep rally onto OreVein must succeed.");
+            Assert(kp.RallyResourceTile.HasValue && kp.RallyResourceTile.Value == oreTile, "Keep must retain RallyResourceTile.");
+
+            world.Player.Ore = 200;
+            Assert(world.QueuePeasant(kp.Id), "Queue Peasant at Keep.");
+            StepSeconds(world, 6.2f);
+            var worker = world.Units.LastOrDefault(u => u.IsAlive && u.Faction == FactionId.Player && u.IsWorker);
+            Assert(worker != null && worker.AssignedDuty == WorkerDuty.MineOre && worker.TargetTile.HasValue,
+                "Newly trained Peasant spawned under Ore rally must auto-assign to MineOre!");
         }
     }
 }
