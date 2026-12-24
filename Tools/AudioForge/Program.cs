@@ -45,6 +45,15 @@ internal static class Program
             return 0;
         }
 
+        bool sprint16Only = args.Length >= 3 && args[2] == "--sprint16-sfx";
+        if (sprint16Only)
+        {
+            Console.WriteLine("=== Rendering 6 Sprint 16 Alien Bio-SFX & Hive Mind Cues (22.05kHz mono) ===");
+            RenderSprint16Sfx(sfxDir);
+            Console.WriteLine("AudioForge (sprint16-sfx) complete!");
+            return 0;
+        }
+
         Console.WriteLine("=== Rendering 5 Seamless Orchestral/Sci-Fi Themes (44.1kHz stereo) ===");
         RenderMusic(sf, Path.Combine(musicDir, "music_title_raw.wav"), ComposeTitleTheme(), 84f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_peacetime_raw.wav"), ComposePeacetimeTheme(), 102f, 32);
@@ -1228,6 +1237,111 @@ internal static class Program
             b[i] = v * amp * MathF.Exp(-(i / (float)n) * 3.0f);
         }
         return b;
+    }
+
+    private static void RenderSprint16Sfx(string dir)
+    {
+        // 1. sfx_bile_explode.wav — wet pressurized acid detonation + low sub-pop
+        {
+            int n = (int)(SfxRate * 0.65f);
+            var b = new float[n];
+            var rng = new Random(1601);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float env = MathF.Exp(-t * 5.2f);
+                float sub = MathF.Sin(MathF.Tau * (115f * MathF.Exp(-t * 4.5f) + 38f) * t) * MathF.Exp(-t * 7.5f);
+                float fizz = ((float)rng.NextDouble() * 2f - 1f) * (0.4f + 0.6f * MathF.Sin(t * 95f)) * MathF.Exp(-t * 3.8f);
+                float squelch = MathF.Sin(MathF.Tau * (340f + 220f * MathF.Sin(t * 42f)) * t) * MathF.Exp(-t * 6.5f) * 0.4f;
+                b[i] = (sub * 0.9f + fizz * 0.55f + squelch) * env;
+            }
+            SaveSfx(dir, "sfx_bile_explode.wav", b);
+        }
+        // 2. sfx_lurker_burrow.wav — crunching dirt churn + chitin scrape descending pitch
+        {
+            int n = (int)(SfxRate * 0.52f);
+            var b = new float[n];
+            var rng = new Random(1602);
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float env = MathF.Sin(MathF.PI * Math.Min(1f, t / 0.52f));
+                float nse = (float)rng.NextDouble() * 2f - 1f;
+                lp = lp * 0.80f + nse * 0.20f;
+                float rumble = MathF.Sin(MathF.Tau * (85f - t * 48f) * t) * 0.55f;
+                float scrape = MathF.Sin(MathF.Tau * (520f - t * 380f) * t) * 0.18f * (0.5f + 0.5f * MathF.Sin(t * 58f));
+                b[i] = (lp * 0.85f + rumble + scrape) * env;
+            }
+            SaveSfx(dir, "sfx_lurker_burrow.wav", b);
+        }
+        // 3. sfx_hivemind_need_brood.wav — brooding pulsing warning tone
+        {
+            int n = (int)(SfxRate * 0.95f);
+            var b = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float p1 = MathF.Exp(-MathF.Pow((t - 0.18f) * 6.5f, 2f));
+                float p2 = MathF.Exp(-MathF.Pow((t - 0.56f) * 5.8f, 2f));
+                float freq = 146.8f * (1f + 0.04f * MathF.Sin(t * 28f));
+                float w = MathF.Sin(MathF.Tau * freq * t) + 0.45f * MathF.Sin(MathF.Tau * freq * 1.498f * t) + 0.22f * MathF.Sin(MathF.Tau * freq * 3f * t);
+                b[i] = w * (p1 + p2 * 0.85f) * 0.42f;
+            }
+            SaveSfx(dir, "sfx_hivemind_need_brood.wav", b);
+        }
+        // 4. sfx_hivemind_under_attack.wav — urgent alien psychic shriek alarm
+        {
+            int n = (int)(SfxRate * 1.05f);
+            var b = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float env = MathF.Exp(-t * 2.1f) * (0.4f + 0.6f * MathF.Abs(MathF.Sin(t * 16f)));
+                float f = 220f + 130f * MathF.Sin(t * 18f) + 80f * MathF.Exp(-t * 4f);
+                b[i] = (MathF.Sin(MathF.Tau * f * t) * 0.6f + MathF.Sin(MathF.Tau * f * 1.414f * t) * 0.35f + MathF.Sin(MathF.Tau * f * 0.5f * t) * 0.4f) * env * 0.5f;
+            }
+            SaveSfx(dir, "sfx_hivemind_under_attack.wav", b);
+        }
+        // 5. sfx_hivemind_evo_done.wav — ascending crystalline bio-chord chime
+        {
+            int n = (int)(SfxRate * 1.05f);
+            var b = new float[n];
+            float[] notes = { 146.83f, 220f, 293.66f, 349.23f };
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float s = 0f;
+                for (int k = 0; k < notes.Length; k++)
+                {
+                    float st = k * 0.12f;
+                    if (t >= st)
+                    {
+                        float dt = t - st;
+                        s += (MathF.Sin(MathF.Tau * notes[k] * dt) + 0.3f * MathF.Sin(MathF.Tau * notes[k] * 2f * dt)) * MathF.Exp(-dt * 3.1f) * 0.32f;
+                    }
+                }
+                b[i] = s;
+            }
+            SaveSfx(dir, "sfx_hivemind_evo_done.wav", b);
+        }
+        // 6. sfx_hivemind_victory.wav — resonant triumphant alien hive resonance
+        {
+            int n = (int)(SfxRate * 1.65f);
+            var b = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float env = MathF.Min(1f, t / 0.15f) * MathF.Exp(-Math.Max(0f, t - 0.35f) * 1.85f);
+                float c = MathF.Sin(MathF.Tau * 73.42f * t) * 0.55f
+                        + MathF.Sin(MathF.Tau * 146.83f * t) * 0.40f
+                        + MathF.Sin(MathF.Tau * 220f * t) * 0.35f
+                        + MathF.Sin(MathF.Tau * 293.66f * t) * 0.25f
+                        + MathF.Sin(MathF.Tau * 329.63f * t) * 0.18f;
+                b[i] = c * (0.85f + 0.15f * MathF.Sin(t * 24f)) * env * 0.55f;
+            }
+            SaveSfx(dir, "sfx_hivemind_victory.wav", b);
+        }
     }
 
     private static void SaveSfx(string dir, string file, float[] mono)

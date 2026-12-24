@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.26.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.28.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -86,6 +86,10 @@ namespace ForsakenLords.Tests
             Run("Spore Lurker requires Tier 2 & fires splashing siege spines", TestSporeLurkerSiegeAndTier2Gate);
             Run("Xeno Hive uses faction-specific upgrade names & buildings", TestXenoFactionUpgradeNames);
             Run("Training queue cancel refunds 100% resources & shifts timer", TestCancelTrainQueueRefundAndShift);
+            Run("Xeno Bio-Creep buffs movement speed & regeneration", TestXenoBioCreepSpeedAndRegenBuff);
+            Run("Spore Lurker Burrow grants stealth, regen, range & damage", TestSporeLurkerBurrowAmbushAndStealth);
+            Run("Xeno Heroes get alien lineages, skills & Swarm Call", TestXenoHeroBespokeLineagesAndSwarmCall);
+            Run("Overhive Larva charges cut Xeno hatch time in half", TestOverhiveLarvaChargeFasterHatch);
             Run("LAN 2-machine simulation loop: Client commands + 10Hz snapshot sync", TestLanTwoMachineFullLoop);
             Run("LAN Client building placement & unit move forward properly", TestLanClientBuildAndMove);
             Run("LAN Match Victory/Defeat status replicates to Client", TestLanVictoryReplication);
@@ -1567,6 +1571,61 @@ namespace ForsakenLords.Tests
             Assert(world.CancelTrainQueueItem(keep.Id, 0), "Cancel active queued Peasant.");
             Assert(keep.TrainQueue.Count == 0 && keep.CurrentTrainTimer == 0f, "Queue empty & timer reset.");
             Assert(world.Player.Ore == ore0 && world.Player.Timber == tim0, "100% Ore & Timber must be refunded.");
+        }
+
+        private static void TestXenoBioCreepSpeedAndRegenBuff()
+        {
+            var world = new SimulationWorld(3601, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = world.GetKeep(FactionId.Player)!;
+            var sc = world.SpawnUnit(FactionId.Player, UnitType.Scytheling, ov.Center + new Vec2(90f, 0f));
+            sc.Hp = sc.MaxHp * 0.5f;
+            float hpBefore = sc.Hp;
+            Assert(world.IsOnFriendlyCreep(FactionId.Player, sc.Position), "Unit near Overhive must be on friendly Bio-Creep.");
+            StepSeconds(world, 2.0f);
+            Assert(sc.OnCreep && sc.Hp > hpBefore + 10f, $"Creep regen buff must heal rapidly (delta={sc.Hp - hpBefore:F1}).");
+        }
+
+        private static void TestSporeLurkerBurrowAmbushAndStealth()
+        {
+            var world = new SimulationWorld(3602, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = world.GetKeep(FactionId.Player)!;
+            var sl = world.SpawnUnit(FactionId.Player, UnitType.SporeLurker, ov.Center + new Vec2(320f, 0f));
+            sl.Hp = sl.MaxHp * 0.5f;
+            Assert(world.ToggleBurrow(sl.Id) && sl.IsBurrowed, "Spore Lurker must burrow.");
+            float x0 = sl.Position.X, y0 = sl.Position.Y, hp0 = sl.Hp;
+            world.IssueUnitMove(sl.Id, sl.Position + new Vec2(200f, 0f));
+            StepSeconds(world, 1.5f);
+            Assert(MathF.Abs(sl.Position.X - x0) < 1f && MathF.Abs(sl.Position.Y - y0) < 1f, "Burrowed Spore Lurker must stay immobile.");
+            Assert(sl.Hp > hp0 + 6f, "Burrowed Spore Lurker must gain bonus regen.");
+            Assert(world.ToggleBurrow(sl.Id) && !sl.IsBurrowed, "Spore Lurker must unburrow.");
+        }
+
+        private static void TestXenoHeroBespokeLineagesAndSwarmCall()
+        {
+            var world = new SimulationWorld(3603, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = world.GetKeep(FactionId.Player)!;
+            world.Player.KeepTier = 2; world.Player.Ore = 600;
+            var cer = world.SpawnUnit(FactionId.Player, UnitType.Cerebrate, ov.Center + new Vec2(120f, 0f));
+            Assert(world.AscendToHero(cer.Id), "Cerebrate ascends to Hero.");
+            Assert(cer.HeroLineage == HeroLineage.ElderCerebrate, $"Expected ElderCerebrate lineage, got {cer.HeroLineage}");
+            cer.HeroLevel = 6;
+            int beforeBile = world.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player && u.Type == UnitType.BileBomber);
+            int beforeScythe = world.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player && u.Type == UnitType.Scytheling);
+            Assert(world.CastHeroUltimate(cer.Id), "Swarm Call ultimate must cast.");
+            Assert(world.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player && u.Type == UnitType.Scytheling) >= beforeScythe + 4, "Swarm Call must summon 4 Scythelings.");
+            Assert(world.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player && u.Type == UnitType.BileBomber) >= beforeBile + 1, "Swarm Call must summon 1 Bile Bomber.");
+        }
+
+        private static void TestOverhiveLarvaChargeFasterHatch()
+        {
+            var world = new SimulationWorld(3604, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = world.GetKeep(FactionId.Player)!;
+            world.Player.Ore = 400; world.Player.Timber = 400;
+            int c0 = ov.LarvaCharges;
+            Assert(c0 > 0, "Overhive starts with Larva charges.");
+            Assert(world.QueueBuildingUnit(ov.Id, UnitType.Drone), "Queue Drone using Larva charge.");
+            Assert(ov.LarvaCharges == c0 - 1, "Larva charge must be consumed.");
+            Assert(ov.CurrentTrainTotal < GameCatalog.Drone.TrainTime * 0.6f, $"Larva charge must halve train time (got {ov.CurrentTrainTotal:F2}s).");
         }
 
         private static void Test240SecondIronCrownVsXenoHiveBalanceSoak()

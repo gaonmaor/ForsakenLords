@@ -2081,8 +2081,8 @@ namespace ForsakenLords.Rendering
                     um.SetShaderParameter("u_heal_flash", u.HealFlashTimer > 0f ? Math.Clamp(u.HealFlashTimer / 0.45f, 0f, 1f) : 0f);
                     um.SetShaderParameter("u_build_pct", 1.0f);
                     um.SetShaderParameter("u_dissolve", 0f);
-                    bool emissive = isDragon || u.Type == UnitType.Acolyte || u.IsHero || u.BuffTimer > 0f || u.CastAnimTimer > 0f;
-                    Color eCol = isDragon ? new Color(1f, 0.48f, 0.10f) : (u.IsHero ? new Color(1f, 0.86f, 0.34f) : new Color(0.45f, 0.96f, 0.88f));
+                    bool emissive = isDragon || u.Type == UnitType.Acolyte || u.IsHero || u.BuffTimer > 0f || u.CastAnimTimer > 0f || u.OnCreep;
+                    Color eCol = isDragon ? new Color(1f, 0.48f, 0.10f) : (u.IsHero ? (u.Spec.IsXeno ? new Color(0.84f, 0.36f, 0.98f) : new Color(1f, 0.86f, 0.34f)) : (u.OnCreep ? new Color(0.46f, 0.96f, 0.34f) : new Color(0.45f, 0.96f, 0.88f)));
                     ApplyFactionShaderParams(um, u.Faction, emissive, eCol);
                     if (isDragon)
                         um.SetShaderParameter("u_emissive_boost", u.CastAnimTimer > 0f ? 1.85f : 0.52f);
@@ -3367,8 +3367,10 @@ namespace ForsakenLords.Rendering
                     UnitType qType = b.TrainQueue[0];
                     string qName = qType == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(qType).Name.ToUpperInvariant();
                     Color qCol = qType == UnitType.Dragon ? new Color(1f, 0.50f, 0.18f) : (qType is UnitType.Ballista or UnitType.Catapult ? new Color(0.95f, 0.76f, 0.34f) : (qType == UnitType.GryphonRider ? new Color(0.42f, 0.86f, 1f) : new Color(0.32f, 0.92f, 0.50f)));
-                    string klbl = $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
-                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(118f, rect.Size.X), kpct, klbl, qCol, new Color(0.95f, 0.80f, 0.34f));
+                    string klbl = b.Type == BuildingType.Overhive
+                        ? $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s [Q:{b.TrainQueue.Count}] [L:{b.LarvaCharges}/3]"
+                        : $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(128f, rect.Size.X), kpct, klbl, qCol, new Color(0.95f, 0.80f, 0.34f));
                     for (int q = 0; q < b.TrainQueue.Count; q++)
                     {
                         Vector2 qp = new(c.X - (b.TrainQueue.Count - 1) * 8f + q * 16f, pillTopY - 12f);
@@ -3580,6 +3582,21 @@ namespace ForsakenLords.Rendering
         {
             Vector2 p = new(u.Position.X, u.Position.Y);
             float r = u.Spec.Radius;
+
+            // Burrowed Spore Lurker ambush mound: dark cracked earth + 5 glowing violet-bone spines + stealth ring
+            if (u.IsBurrowed)
+            {
+                float bp = 0.5f + 0.5f * MathF.Sin(_animTime * 3.8f + u.Id);
+                ci.DrawArc(p + new Vector2(0, 2), r + 14f, 0, Mathf.Tau, 24, new Color(0.76f, 0.32f, 0.98f, 0.32f + 0.16f * bp), 1.8f);
+                ci.DrawCircle(p + new Vector2(0, 2), r + 4f, new Color(0.14f, 0.09f, 0.13f, 0.85f));
+                for (int si = -2; si <= 2; si++)
+                {
+                    Vector2 sb = p + new Vector2(si * 5.8f, 3f + MathF.Abs(si) * 1.4f);
+                    Vector2 st = sb + new Vector2(si * 1.6f, -(14f - MathF.Abs(si) * 2.5f) - bp * 2.2f);
+                    ci.DrawLine(sb, st, new Color(0.84f, 0.38f, 0.98f, 0.94f), 2.8f);
+                    ci.DrawCircle(st, 1.8f, new Color(0.56f, 1f, 0.34f, 0.90f));
+                }
+            }
 
             // Animated spinning wheel-spoke overlays aligned flush inside the Ironbolt Ballista's painted iron rims
             if (u.Type == UnitType.Ballista && !u.IsHero)

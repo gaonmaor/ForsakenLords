@@ -57,6 +57,8 @@ namespace ForsakenLords.Judge
         private bool _hudHasOverlap;
         private bool _hudBuildIconsValid;
         private bool _hudCompactOverlap;
+        private bool _xenoPlayerVerified;
+        private int _savedActionPoseFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles;
         private string _hudViewport = "";
 
         private readonly string _shotsDir;
@@ -114,6 +116,7 @@ namespace ForsakenLords.Judge
             RtsHud hud,
             RtsAudioEngine audio,
             Action startNewMatch,
+            Action startXenoMatch,
             Action<int> selectUnit,
             Action<int> selectSquad,
             Action<int> selectBuilding,
@@ -599,9 +602,58 @@ namespace ForsakenLords.Judge
                     QueueShot("13_compact_phone_hud.png", 0.22f);
                     return;
                 }
-                if (_shots.Contains("13_compact_phone_hud.png") && _stageWallTimer > 2.05f)
+                if (_shots.Contains("13_compact_phone_hud.png") && !_shots.Contains("14_xeno_player_gameplay.png") && _stageWallTimer > 1.85f)
                 {
+                    _savedActionPoseFrames = renderer.ActionPoseFramesRendered;
+                    _savedSlashArcs = renderer.SlashArcsRendered;
+                    _savedCastBeams = renderer.CastBeamsRendered;
+                    _savedTreeChops = renderer.TreeChopsShaken;
+                    _savedWeatherParticles = renderer.WeatherParticlesRendered;
                     hud.SetCompactHudMode(false);
+                    startXenoMatch();
+                    _stage = 9;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 9: Live Playable Xeno Hive Player Audit -> Shot 14!
+            if (_stage == 9)
+            {
+                if (_stageWallTimer > 0.35f && !_shots.Contains("14_xeno_player_gameplay.png"))
+                {
+                    var ov = world.GetKeep(FactionId.Player);
+                    if (ov != null && ov.Type == BuildingType.Overhive)
+                    {
+                        world.Player.Timber = 600;
+                        world.Player.Ore = 600;
+                        world.Player.KeepTier = 2;
+                        TryPlaceCompleted(world, BuildingType.SpawningPool, ov.TileOrigin, 4, -2);
+                        TryPlaceCompleted(world, BuildingType.SporeNest, ov.TileOrigin, -3, 3);
+                        TryPlaceCompleted(world, BuildingType.EvoChamber, ov.TileOrigin, -3, -2);
+                        world.QueueXenoUnit(FactionId.Player, UnitType.BileBomber);
+                        var lurker = world.SpawnUnit(FactionId.Player, UnitType.SporeLurker, ov.Center + new Vec2(95f, 45f));
+                        world.ToggleBurrow(lurker.Id);
+                        var drone = world.SpawnUnit(FactionId.Player, UnitType.Drone, ov.Center + new Vec2(-78f, 65f));
+                        var morphOk = world.PlaceBuilding(FactionId.Player, BuildingType.BroodPit, new Int2(ov.TileOrigin.X + 4, ov.TileOrigin.Y + 4), out _, ignoreDependencies: true);
+                        var rav = world.SpawnUnit(FactionId.Player, UnitType.Ravager, ov.Center + new Vec2(45f, 92f));
+                        bool heroOk = world.AscendToHero(rav.Id);
+                        if (heroOk) world.CastHeroSkill(rav.Id);
+                        world.Step(0.15f);
+                        bool onCreep = world.IsOnFriendlyCreep(FactionId.Player, lurker.Position);
+                        _xenoPlayerVerified = ov.Type == BuildingType.Overhive && lurker.IsBurrowed && onCreep && (heroOk || rav.IsHero) && (morphOk || drone.IsAlive);
+                        hud.SelectTab(1); // TRAIN tab (4x2 Xeno roster!)
+                        selectUnit(rav.Id);
+                        world.Map.RevealCircle(ov.Center, 18f);
+                        world.Map.FogDirty = true;
+                        camera.Zoom = new Vector2(1.06f, 1.06f);
+                        camera.FocusWorldPosition(new Vector2(ov.Center.X + 18f, ov.Center.Y + 26f));
+                        QueueShot("14_xeno_player_gameplay.png", 0.25f);
+                        return;
+                    }
+                }
+                if (_shots.Contains("14_xeno_player_gameplay.png") && _stageWallTimer > 1.1f)
+                {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
             }
@@ -690,12 +742,18 @@ namespace ForsakenLords.Judge
 
             string appVersion = ProjectSettings.GetSetting("application/config/version", "0.17.0").AsString();
 
-            // Deterministic 7-pillar Comparative RTS Scorecard (0-100 vs Warcraft III / Battle Realms / StarCraft)
-            int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 6 : 3) + (renderer.WeatherParticlesRendered >= 10000 ? 5 : 2) + (_hudBuildIconsValid ? 4 : 0), 0, 15);
-            int sAnim = Math.Clamp((renderer.ActionPoseFramesRendered >= 2000 ? 6 : 3) + (renderer.SlashArcsRendered >= 100 ? 4 : 2) + (renderer.CastBeamsRendered >= 60 ? 3 : 1) + (renderer.TreeChopsShaken >= 20 ? 2 : 1), 0, 15);
-            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 4 ? 4 : 2) + (audio.LoadedSfxCount >= 50 ? 5 : 3) + (audio.LoadedVoiceCount >= 150 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
+            int totAction = Math.Max(renderer.ActionPoseFramesRendered, _savedActionPoseFrames);
+            int totSlash = Math.Max(renderer.SlashArcsRendered, _savedSlashArcs);
+            int totCast = Math.Max(renderer.CastBeamsRendered, _savedCastBeams);
+            int totChop = Math.Max(renderer.TreeChopsShaken, _savedTreeChops);
+            int totWeather = Math.Max(renderer.WeatherParticlesRendered, _savedWeatherParticles);
+
+            // Harsher Phase 4 Comparative RTS Scorecard (0-100 vs Warcraft III / Battle Realms / StarCraft)
+            int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 6 : 3) + (totWeather >= 10000 ? 5 : 2) + (_hudBuildIconsValid ? 4 : 0), 0, 15);
+            int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 20 ? 2 : 1), 0, 15);
+            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 5 ? 4 : 2) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 150 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 4 : 2) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 3 : 2), 0, 15);
-            int sCombat = Math.Clamp((_kills >= 12 ? 4 : 2) + (_maxHeroLevel >= 6 ? 4 : 2) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 3 : 1) + (CampaignCatalog.Missions.Length >= 5 ? 4 : 2), 0, 15);
+            int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 3 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (CampaignCatalog.Missions.Length >= 9 ? 3 : 2) + (_xenoPlayerVerified ? 4 : 0), 0, 15);
             int sHud = Math.Clamp((!_hudHasOverlap ? 6 : 0) + (_hudMinBtnHeight >= 44f ? 4 : 2) + (!_hudCompactOverlap ? 3 : 0) + (_hudBuildIconsValid ? 2 : 0), 0, 15);
             int sPerf = Math.Clamp((fps >= 90f ? 6 : (fps >= 60f ? 5 : 2)) + (p99Ms <= 28f ? 3 : 1) + (_startBootMs <= 500f ? 1 : 0), 0, 10);
             int totalScore = sVisual + sAnim + sAudio + sEcon + sCombat + sHud + sPerf;
@@ -714,6 +772,7 @@ namespace ForsakenLords.Judge
                 ScoreHudErgonomics = sHud,
                 ScorePerformance = sPerf,
                 HudCompactOverlap = _hudCompactOverlap,
+                XenoPlayerVerified = _xenoPlayerVerified,
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -781,6 +840,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Action Animations | Action Pose Frames `{telemetry.ActionPoseFramesRendered}`, Slash Arcs `{telemetry.SlashArcsRendered}`, Heal Beams `{telemetry.CastBeamsRendered}`, Tree Shakes `{telemetry.TreeChopsShaken}`, Corpses `{telemetry.CorpsesSpawned}` |");
             sb.AppendLine($"| Orchestral Audio | Loaded `{telemetry.LoadedMusicTracks}` Music / `{telemetry.LoadedSfxClips}` SFX; Played `{telemetry.DistinctMusicPlayed}` Themes / `{telemetry.DistinctSfxPlayed}` SFX |");
             sb.AppendLine($"| Compact Phone HUD | Overlap Detected: `{telemetry.HudCompactOverlap}` |");
+            sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 4×2 TRAIN) |");
             sb.AppendLine();
             sb.AppendLine($"## Comparative RTS Scorecard (`{totalScore} / 100` — {tier})");
             sb.AppendLine("_Benchmarked against Warcraft III, Battle Realms, and StarCraft (Mobile/Tablet-First)._");

@@ -171,6 +171,7 @@ namespace ForsakenLords.UI
         public event Action<int>? OnCastHeroUlt;
         public event Action<int>? OnCastUnitSpecial1;
         public event Action<int>? OnCastUnitSpecial2;
+        public event Action<int>? OnToggleBurrow;
         public event Action? OnSnapAlert;
         public event Action? OnToggleZones;
         public event Action<BuildingType?>? OnSelectPlaceBuilding;
@@ -1033,9 +1034,11 @@ namespace ForsakenLords.UI
                     else _relicSocketRow.Visible = false;
                     _buildingProgRow.Visible = false;
                     ClearActions();
-                    if (u.Faction == FactionId.Player)
+                    if (u.Faction == LocalFaction)
                     {
                         AddCmdTile("Move", SpriteVault.IconCmdMove, new Color(0.32f, 0.80f, 0.68f), () => OnBeginMoveUnit?.Invoke(u.Id), "Move unit directly");
+                        if (u.Type == UnitType.SporeLurker)
+                            AddCmdTile(u.IsBurrowed ? "Unburrow" : "Burrow", SpriteVault.IconCmdHold, u.IsBurrowed ? new Color(0.84f, 0.36f, 0.96f) : new Color(0.46f, 0.86f, 0.28f), () => OnToggleBurrow?.Invoke(u.Id), "Burrow [B]: stealth, +30% range, +35% dmg, +3 HP/s regen (immobile).");
                         if (u.IsWorker)
                         {
                             AddCmdTile("Timber", SpriteVault.IconTimber, u.AssignedDuty == WorkerDuty.GatherTimber ? new Color(0.50f, 0.86f, 0.52f) : new Color(0.46f, 0.62f, 0.48f), () => OnSetWorkerDuty?.Invoke(u.Id, WorkerDuty.GatherTimber), "Gather Timber");

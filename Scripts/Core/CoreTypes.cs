@@ -152,7 +152,11 @@ namespace ForsakenLords.Core
         Warlord = 1,
         Shadowstalker = 2,
         Archmage = 3,
-        FolkSovereign = 4
+        FolkSovereign = 4,
+        ApexBehemoth = 5,
+        VenomMatriarch = 6,
+        BroodSovereign = 7,
+        ElderCerebrate = 8
     }
 
     public enum RelicKind
@@ -781,6 +785,10 @@ namespace ForsakenLords.Core
             UnitType.Footman or UnitType.Templar or UnitType.Champion or UnitType.KnightRider or UnitType.PaladinRider or UnitType.Berserker => HeroLineage.Warlord,
             UnitType.Archer or UnitType.Warden or UnitType.HorseArcher or UnitType.Crossbowman => HeroLineage.Shadowstalker,
             UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock => HeroLineage.Archmage,
+            UnitType.Ravager => HeroLineage.ApexBehemoth,
+            UnitType.AcidSpitter or UnitType.SporeLurker => HeroLineage.VenomMatriarch,
+            UnitType.Mutalisk => HeroLineage.BroodSovereign,
+            UnitType.Cerebrate => HeroLineage.ElderCerebrate,
             _ => HeroLineage.FolkSovereign
         };
 
@@ -790,6 +798,10 @@ namespace ForsakenLords.Core
             HeroLineage.Shadowstalker => "VOLLEY",
             HeroLineage.Archmage => "NOVA",
             HeroLineage.FolkSovereign => "RALLY",
+            HeroLineage.ApexBehemoth => "CHITIN SLAM",
+            HeroLineage.VenomMatriarch => "ACID VOLLEY",
+            HeroLineage.BroodSovereign => "GLAIVE STORM",
+            HeroLineage.ElderCerebrate => "PSIONIC BILE",
             _ => "SKILL"
         };
 
@@ -799,14 +811,18 @@ namespace ForsakenLords.Core
             HeroLineage.Shadowstalker => "BARRAGE",
             HeroLineage.Archmage => "STARFALL",
             HeroLineage.FolkSovereign => "MILITIA",
+            HeroLineage.ApexBehemoth => "APEX FRENZY",
+            HeroLineage.VenomMatriarch => "PLAGUE CLOUD",
+            HeroLineage.BroodSovereign => "BROOD SURGE",
+            HeroLineage.ElderCerebrate => "SWARM CALL",
             _ => "ULT"
         };
 
         public static bool HasSpecialSkill1(UnitEntity u) =>
-            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Templar or UnitType.Warlock);
+            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Templar or UnitType.Warlock or UnitType.Cerebrate);
 
         public static bool HasSpecialSkill2(UnitEntity u) =>
-            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Warlock);
+            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Warlock or UnitType.Cerebrate);
 
         public static string GetSpecialSkill1Name(UnitEntity u)
         {
@@ -817,6 +833,7 @@ namespace ForsakenLords.Core
                 UnitType.Acolyte => "SUNFIRE",
                 UnitType.Templar => "SMITE",
                 UnitType.Warlock => "METEOR",
+                UnitType.Cerebrate => "BILE NOVA",
                 _ => "SKILL"
             };
         }
@@ -829,6 +846,7 @@ namespace ForsakenLords.Core
                 UnitType.Champion => "STORM",
                 UnitType.Acolyte => "WARD",
                 UnitType.Warlock => "IGNITE",
+                UnitType.Cerebrate => "BROODLINGS",
                 _ => "SKILL"
             };
         }

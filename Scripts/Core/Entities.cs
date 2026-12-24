@@ -82,6 +82,8 @@ namespace ForsakenLords.Core
         public float StuckTimer { get; set; }
         public Vec2 LastProgressPos { get; set; }
         public float FleeTimer { get; set; }
+        public bool OnCreep { get; set; }
+        public bool IsBurrowed { get; set; }
         public bool IsHiddenInside => State == UnitState.TrainingInside;
 
         // Aura cache refreshed each tick
@@ -114,7 +116,14 @@ namespace ForsakenLords.Core
             get
             {
                 if (IsHero)
-                    return string.IsNullOrEmpty(Name) ? $"{HeroLineage} Lv.{HeroLevel}" : $"{Name} ({HeroLineage})";
+                {
+                    if (string.IsNullOrEmpty(Name)) return $"{HeroLineage} Lv.{HeroLevel}";
+                    string lin = HeroLineage.ToString();
+                    string compactName = Name.Replace(" ", "");
+                    return string.Equals(compactName, lin, StringComparison.OrdinalIgnoreCase)
+                        ? Name
+                        : $"{Name} ({HeroLineage})";
+                }
                 string title = Rank switch
                 {
                     OfficerRank.Lieutenant => LtArchetype switch
@@ -149,6 +158,8 @@ namespace ForsakenLords.Core
         public bool IsConstructed { get; set; }
         public bool IsMorphing { get; set; }
         public float BleedFxTimer { get; set; }
+        public int LarvaCharges { get; set; } = 2;
+        public float LarvaTimer { get; set; } = 14f;
         public float BuildProgress { get; set; }
         public float HitFlashTimer { get; set; }
         public float AttackCooldownTimer { get; set; }

@@ -80,6 +80,7 @@ namespace ForsakenLords.Audio
         private bool _activeIsA = true;
         private string _activeMusicId = "";
         private string _webMusicId = "";
+        private bool _xenoMode;
         private float _lastWebMusicGain = -1f;
         private float _crossfade = 1.0f;
         private float _combatHeat;
@@ -114,7 +115,9 @@ namespace ForsakenLords.Audio
             "sfx_mage_fireball", "sfx_mage_shield", "sfx_commander_horn", "sfx_champion_slam",
             "sfx_trebuchet_fire", "sfx_lightning_bolt",
             "sfx_xeno_chitter", "sfx_xeno_screech", "sfx_xeno_acid_spit", "sfx_xeno_morph",
-            "sfx_xeno_hive_thrum", "sfx_xeno_bleed", "sfx_hivemind_pulse", "sfx_cerebrate_call"
+            "sfx_xeno_hive_thrum", "sfx_xeno_bleed", "sfx_hivemind_pulse", "sfx_cerebrate_call",
+            "sfx_bile_explode", "sfx_lurker_burrow", "sfx_hivemind_need_brood",
+            "sfx_hivemind_under_attack", "sfx_hivemind_evo_done", "sfx_hivemind_victory"
         };
 
         // Exact 163 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
@@ -330,6 +333,7 @@ namespace ForsakenLords.Audio
         public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f, bool xenoActive = false)
         {
             if (_suspended) return;
+            _xenoMode = xenoActive;
             float heat = Math.Max(_combatHeat, externalHeat);
             string desiredId = !inMatch
                 ? "music_title"
@@ -429,9 +433,9 @@ namespace ForsakenLords.Audio
                         }
                         else if (ev.Text == "BILE_BURST")
                         {
-                            _combatHeat = Math.Min(1f, _combatHeat + 0.20f);
-                            PlayThrottled("sfx_xeno_acid_spit", -4.5f, 0.10f, 0.08f);
-                            PlayThrottled("sfx_ballista_impact", -7.0f, 0.12f, 0.09f);
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.22f);
+                            PlayThrottled("sfx_bile_explode", -4.5f, 0.10f, 0.08f);
+                            PlayThrottled("sfx_xeno_acid_spit", -8.0f, 0.14f, 0.10f);
                         }
                         else if (ev.Text == "CEREBRATE")
                         {
@@ -532,9 +536,17 @@ namespace ForsakenLords.Audio
                         if (ev.Faction == FactionId.Player)
                             PlayVoiceId(ev.Text.Contains("Commander") || ev.Text.Contains("Cmdr") ? "officer_ready_cmdr" : "officer_ready_lt", -1f);
                         break;
+                    case SimEventKind.OrderIssued:
+                        if (ev.Text is "XENO_BURROW" or "XENO_UNBURROW")
+                            PlayThrottled("sfx_lurker_burrow", -5.5f, 0.18f, 0.06f);
+                        break;
                     case SimEventKind.UpgradeComplete:
                         Play("sfx_upgrade_complete", -5f);
-                        if (ev.Faction == FactionId.Player) PlayHeraldVoice("upgrade_done");
+                        if (ev.Faction == FactionId.Player)
+                        {
+                            if (_xenoMode) Play("sfx_hivemind_evo_done", -5.5f);
+                            else PlayHeraldVoice("upgrade_done");
+                        }
                         break;
                     case SimEventKind.HeroAscended:
                         Play("sfx_hero_ascend", -4f);
@@ -598,7 +610,8 @@ namespace ForsakenLords.Audio
                         if (_clock - _lastHeraldAttackTime > 14f)
                         {
                             _lastHeraldAttackTime = _clock;
-                            PlayHeraldVoice("under_attack");
+                            if (_xenoMode) Play("sfx_hivemind_under_attack", -5.0f);
+                            else PlayHeraldVoice("under_attack");
                         }
                         break;
                     case SimEventKind.UnitDied:
@@ -606,8 +619,13 @@ namespace ForsakenLords.Audio
                         PlayThrottled("sfx_unit_die", -10f, 0.16f, 0.10f);
                         break;
                     case SimEventKind.MatchEnded:
-                        Play(ev.Faction == FactionId.Player ? "sfx_victory" : "sfx_defeat", -4f);
-                        PlayHeraldVoice(ev.Faction == FactionId.Player ? "victory" : "defeat");
+                        if (ev.Faction == FactionId.Player && _xenoMode)
+                            Play("sfx_hivemind_victory", -3.5f);
+                        else
+                        {
+                            Play(ev.Faction == FactionId.Player ? "sfx_victory" : "sfx_defeat", -4f);
+                            PlayHeraldVoice(ev.Faction == FactionId.Player ? "victory" : "defeat");
+                        }
                         break;
                 }
             }

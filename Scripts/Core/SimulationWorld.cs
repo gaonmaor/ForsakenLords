@@ -630,13 +630,48 @@ namespace ForsakenLords.Core
             if (fs.Ore < spec.TrainCostOre || fs.Timber < spec.TrainCostTimber) return false;
             fs.Ore -= spec.TrainCostOre;
             fs.Timber -= spec.TrainCostTimber;
+            float trainTime = spec.TrainTime;
+            if (spec.IsXeno)
+            {
+                var ov = GetBuildingOfType(b.Faction, BuildingType.Overhive, requireConstructed: true);
+                if (ov != null && ov.LarvaCharges > 0)
+                {
+                    ov.LarvaCharges--;
+                    trainTime *= 0.50f; // Larva hatch charge cuts Xeno spawn time in half!
+                }
+            }
             b.TrainQueue.Add(unitType);
             if (b.TrainQueue.Count == 1)
             {
-                b.CurrentTrainTotal = spec.TrainTime;
-                b.CurrentTrainTimer = spec.TrainTime;
+                b.CurrentTrainTotal = trainTime;
+                b.CurrentTrainTimer = trainTime;
             }
             RefreshPopulation();
+            return true;
+        }
+
+        public bool IsOnFriendlyCreep(FactionId faction, Vec2 pos)
+        {
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (!b.IsAlive || !b.IsConstructed || b.Faction != faction || !b.Spec.IsOrganic) continue;
+                float r = b.Type == BuildingType.Overhive ? 225f : 145f;
+                if (Vec2.DistanceSquared(pos, b.Center) <= r * r) return true;
+            }
+            return false;
+        }
+
+        public bool ToggleBurrow(int unitId)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive || u.IsHiddenInside || u.Type != UnitType.SporeLurker) return false;
+            u.IsBurrowed = !u.IsBurrowed;
+            u.Path.Clear();
+            u.ManualMoveTarget = null;
+            u.Velocity = Vec2.Zero;
+            if (u.IsBurrowed) u.State = UnitState.Idle;
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, u.IsBurrowed ? "XENO_BURROW" : "XENO_UNBURROW"));
             return true;
         }
 
@@ -1289,6 +1324,43 @@ namespace ForsakenLords.Core
                     HealAndBuffAllies(h.Faction, h.Position, 180f, 42f * dmgScale * arcaneMult, 8f);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 180f, "RALLY!"));
                     return true;
+
+                case HeroLineage.ApexBehemoth: // Chitin Slam (130px heavy bio-quake + slow)
+                    h.HeroSkillCooldown = 8.5f * vigorCdMult;
+                    h.AttackAnimTimer = 0.36f;
+                    h.CastAnimTimer = 0.50f;
+                    DamageEnemiesInRadius(h.Faction, h.Position, 130f, 52f * dmgScale, applySlow: true, hitsAir: false);
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 130f, "CHITIN_SLAM!"));
+                    Events.Add(new SimEvent(SimEventKind.AttackMagic, h.Position, h.Faction, 1.3f, "BILE_BURST"));
+                    return true;
+
+                case HeroLineage.VenomMatriarch: // Acid Volley (5 corrosive slow globs)
+                    h.HeroSkillCooldown = 8.0f * vigorCdMult;
+                    var vTargets = FindHostilesInRadius(h.Faction, h.Position, 260f, 5);
+                    if (vTargets.Count == 0) return false;
+                    h.CastAnimTimer = 0.48f;
+                    foreach (var vt in vTargets)
+                        SpawnProjectile(ProjectileKind.AcidGlob, h.Faction, h.Position, vt.Id, -1, vt.Position, 400f, 42f * dmgScale, true, h.Id, 46f, 1.25f);
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 150f, "ACID_VOLLEY!"));
+                    return true;
+
+                case HeroLineage.BroodSovereign: // Glaive Storm (bouncing Bio-Glaive barrage)
+                    h.HeroSkillCooldown = 8.5f * vigorCdMult;
+                    var gTargets = FindHostilesInRadius(h.Faction, h.Position, 270f, 4);
+                    if (gTargets.Count == 0) return false;
+                    h.CastAnimTimer = 0.46f;
+                    foreach (var gt in gTargets)
+                        SpawnProjectile(ProjectileKind.BioGlaive, h.Faction, h.Position + new Vec2(0, -14f), gt.Id, -1, gt.Position, 450f, 40f * dmgScale, false, h.Id, 120f, 1.0f);
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 155f, "GLAIVE_STORM!"));
+                    return true;
+
+                case HeroLineage.ElderCerebrate: // Psionic Bile (160px corrosive psychic shockwave + slow)
+                    h.HeroSkillCooldown = 9.0f * vigorCdMult;
+                    h.CastAnimTimer = 0.56f;
+                    DamageEnemiesInRadius(h.Faction, h.Position, 160f, 48f * dmgScale * arcaneMult, applySlow: true, hitsAir: true);
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 160f, "PSIONIC_BILE!"));
+                    Events.Add(new SimEvent(SimEventKind.AttackMagic, h.Position, h.Faction, 1.4f, "CEREBRATE"));
+                    return true;
             }
             return false;
         }
@@ -1345,6 +1417,57 @@ namespace ForsakenLords.Core
                         s.Name = "Oathguard";
                     }
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 140f, "CALL BANNER! [ULT]"));
+                    return true;
+
+                case HeroLineage.ApexBehemoth: // Apex Frenzy (huge heal + carapace shield + haste buff)
+                    h.HeroUltCooldown = 26f * vigorCdMult;
+                    h.BuffTimer = 14f;
+                    h.ShieldHp = Math.Max(h.ShieldHp, 120f);
+                    h.ShieldTimer = 14f;
+                    h.Hp = Math.Min(h.MaxHp, h.Hp + h.MaxHp * 0.50f);
+                    h.CastAnimTimer = 0.62f;
+                    HealAndBuffAllies(h.Faction, h.Position, 180f, 35f, 8f);
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 160f, "APEX FRENZY! [ULT]"));
+                    return true;
+
+                case HeroLineage.VenomMatriarch: // Plague Cloud (200px deadly corrosive AoE + slow)
+                    h.HeroUltCooldown = 25f * vigorCdMult;
+                    h.CastAnimTimer = 0.62f;
+                    DamageEnemiesInRadius(h.Faction, h.Position, 200f, 88f * dmgScale * arcaneMult, applySlow: true, hitsAir: true);
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 200f, "PLAGUE CLOUD! [ULT]"));
+                    Events.Add(new SimEvent(SimEventKind.AttackMagic, h.Position, h.Faction, 2.0f, "BILE_BURST"));
+                    return true;
+
+                case HeroLineage.BroodSovereign: // Brood Surge (7 bouncing Bio-Glaives + ally regen/buff)
+                    h.HeroUltCooldown = 24f * vigorCdMult;
+                    var bsTargets = FindHostilesInRadius(h.Faction, h.Position, 310f, 7);
+                    if (bsTargets.Count == 0) return false;
+                    h.CastAnimTimer = 0.60f;
+                    for (int i = 0; i < 7; i++)
+                    {
+                        var t = bsTargets[i % bsTargets.Count];
+                        SpawnProjectile(ProjectileKind.BioGlaive, h.Faction, h.Position + new Vec2(0, -14f), t.Id, -1, t.Position, 490f, 50f * dmgScale, false, h.Id, 130f, 1.0f);
+                    }
+                    HealAndBuffAllies(h.Faction, h.Position, 160f, 40f, 6f);
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 190f, "BROOD SURGE! [ULT]"));
+                    return true;
+
+                case HeroLineage.ElderCerebrate: // Swarm Call (4 Scythelings + 1 Bile Bomber — NEVER medieval Footmen!)
+                    h.HeroUltCooldown = 28f * vigorCdMult;
+                    h.CastAnimTimer = 0.64f;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var sc = SpawnUnit(h.Faction, UnitType.Scytheling, h.Position + new Vec2((i - 1.5f) * 28f, 22f));
+                        sc.IsSummoned = true;
+                        sc.SummonLifeRemaining = 26f;
+                        sc.Name = "Apex Broodling";
+                    }
+                    var bb = SpawnUnit(h.Faction, UnitType.BileBomber, h.Position + new Vec2(0f, -24f));
+                    bb.IsSummoned = true;
+                    bb.SummonLifeRemaining = 22f;
+                    bb.Name = "Hive Bomber";
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 180f, "SWARM CALL! [ULT]"));
+                    Events.Add(new SimEvent(SimEventKind.AttackMagic, h.Position, h.Faction, 1.5f, "CEREBRATE"));
                     return true;
             }
             return false;
@@ -2224,6 +2347,15 @@ namespace ForsakenLords.Core
                 }
 
                 // Living Xeno bio-buildings slowly self-heal & bleed ichor when wounded
+                if (b.Type == BuildingType.Overhive && b.LarvaCharges < 3)
+                {
+                    b.LarvaTimer -= dt;
+                    if (b.LarvaTimer <= 0f)
+                    {
+                        b.LarvaCharges++;
+                        b.LarvaTimer = 14f;
+                    }
+                }
                 if (b.Spec.IsOrganic && b.Hp < b.MaxHp)
                 {
                     b.Hp = Math.Min(b.MaxHp, b.Hp + b.Spec.SelfRegen * dt);
@@ -2520,9 +2652,12 @@ namespace ForsakenLords.Core
                 if (u.RepathTimer > 0f) u.RepathTimer = Math.Max(0f, u.RepathTimer - dt);
                 if (u.FleeTimer > 0f) u.FleeTimer = Math.Max(0f, u.FleeTimer - dt);
 
-                // Passive regeneration (Keep proximity, Templar/Champion innate, Chalice relic, Runeblade/Champion aura, Sacred Vigor)
+                // Passive regeneration (Keep proximity, Bio-Creep, Burrow, Templar/Champion innate, Chalice relic, Sacred Vigor)
                 var homeKeep = GetKeep(u.Faction);
+                u.OnCreep = u.Spec.IsXeno && IsOnFriendlyCreep(u.Faction, u.Position);
                 float regen = u.Spec.SelfRegen + u.CountRelic(RelicKind.ChaliceOfRenewal) * 5.0f;
+                if (u.OnCreep) regen += 2.0f;
+                if (u.IsBurrowed) regen += 3.0f;
                 if (u.IsHero || u.Type == UnitType.Templar || u.Type == UnitType.Champion)
                     regen += GetFaction(u.Faction).SanctuaryUpgradeLevel * 2.0f;
                 if (u.ActiveSquadAura == LieutenantArchetype.RunebladeMarshal || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)
@@ -3041,7 +3176,7 @@ namespace ForsakenLords.Core
             }
 
             var atkFs = GetFaction(u.Faction);
-            float siegeRangeMult = u.Spec.IsSiege ? (1f + atkFs.SiegeEngineeringLevel * 0.22f) : 1f;
+            float siegeRangeMult = (u.Spec.IsSiege ? (1f + atkFs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
             float auraRangeBonus = (u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)) ? 28f : 0f;
             float effectiveRange = u.Spec.AttackRange * siegeRangeMult + auraRangeBonus;
             if (dist <= effectiveRange + target.Spec.Radius)
@@ -3057,7 +3192,7 @@ namespace ForsakenLords.Core
                     bool auraFrost = u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer);
                     bool frost = u.Spec.AppliesSlow || u.HasRelic(RelicKind.FrostbiteOrb) || auraFrost;
                     float chargeDmgMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.15f : 1f;
-                    float dmg = u.AttackDamage * chargeDmgMult * (u.BuffTimer > 0f ? 1.35f : 1f);
+                    float dmg = u.AttackDamage * chargeDmgMult * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f);
 
                     if (u.Type == UnitType.Dragon)
                     {
@@ -3242,7 +3377,7 @@ namespace ForsakenLords.Core
             float dist = Vec2.Distance(u.Position, target.Center);
             u.FacingAngle = MathF.Atan2(target.Center.Y - u.Position.Y, target.Center.X - u.Position.X);
             var bAtkFs = GetFaction(u.Faction);
-            float bSiegeRangeMult = u.Spec.IsSiege ? (1f + bAtkFs.SiegeEngineeringLevel * 0.22f) : 1f;
+            float bSiegeRangeMult = (u.Spec.IsSiege ? (1f + bAtkFs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
             float bSiegeDmgMult = u.Spec.IsSiege ? (1f + bAtkFs.SiegeEngineeringLevel * 0.30f) : 1f;
             if (dist <= u.Spec.AttackRange * bSiegeRangeMult + bRadius + 10f)
             {
@@ -3253,7 +3388,7 @@ namespace ForsakenLords.Core
                     u.AttackAnimTimer = 0.28f;
                     u.AttackSwingParity ^= 1;
                     float chargeDmgMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.15f : 1f;
-                    float dmg = u.AttackDamage * chargeDmgMult * u.Spec.BuildingDamageMult * bSiegeDmgMult * (u.BuffTimer > 0f ? 1.35f : 1f);
+                    float dmg = u.AttackDamage * chargeDmgMult * (u.IsBurrowed ? 1.35f : 1f) * u.Spec.BuildingDamageMult * bSiegeDmgMult * (u.BuffTimer > 0f ? 1.35f : 1f);
                     if (u.Type == UnitType.Dragon)
                     {
                         u.AttackAnimTimer = 0.38f;
@@ -3654,15 +3789,18 @@ namespace ForsakenLords.Core
 
         private void MoveDirect(UnitEntity u, Vec2 target, float dt)
         {
+            if (u.IsBurrowed) { u.Velocity = Vec2.Zero; return; }
             Vec2 diff = target - u.Position;
             float dist = diff.Length();
             if (dist < 1f) { u.Velocity = Vec2.Zero; return; }
             float stormMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.16f : 1f;
             float bardingMult = u.Spec.IsMounted ? (1f + GetFaction(u.Faction).WarBardingLevel * 0.15f) : 1f;
             float bloodlustSpd = (u.Type == UnitType.Berserker && u.HpRatio < 0.55f) ? 1.18f : 1f;
+            float creepMult = u.OnCreep ? 1.18f : 1f;
             float speed = u.Spec.MoveSpeed
                 * bardingMult
                 * bloodlustSpd
+                * creepMult
                 * ((u.ActiveSquadAura == LieutenantArchetype.VanguardCaptain || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer || u.HasLieutenantAura) ? GameCatalog.LieutenantAuraSpeedMult : 1f)
                 * stormMult
                 * (1f + u.CountRelic(RelicKind.BannerOfHaste) * 0.18f)
@@ -4370,8 +4508,10 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count && list.Count < max; i++)
             {
                 var u = Units[i];
-                if (u.IsAlive && !u.IsHiddenInside && AreHostile(myFaction, u.Faction) && Vec2.DistanceSquared(origin, u.Position) <= r2)
-                    list.Add(u);
+                if (!u.IsAlive || u.IsHiddenInside || !AreHostile(myFaction, u.Faction)) continue;
+                float d2 = Vec2.DistanceSquared(origin, u.Position);
+                if (u.IsBurrowed && d2 > 95f * 95f) continue;
+                if (d2 <= r2) list.Add(u);
             }
             return list;
         }
@@ -4385,6 +4525,7 @@ namespace ForsakenLords.Core
                 if (!u.IsAlive || u.IsHiddenInside || !AreHostile(myFaction, u.Faction)) continue;
                 if (attacker != null && !CanAttackUnit(attacker, u)) continue;
                 float d2 = Vec2.DistanceSquared(origin, u.Position);
+                if (u.IsBurrowed && d2 > 95f * 95f) continue;
                 if (d2 < bestD2) { bestD2 = d2; best = u; }
             }
             return best;

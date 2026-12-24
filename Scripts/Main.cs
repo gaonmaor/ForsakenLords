@@ -510,7 +510,22 @@ namespace ForsakenLords
                     }
                     GetViewport().SetInputAsHandled();
                     break;
-                case Key.B: _hud.SelectTab(0); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
+                case Key.B:
+                    if (_selectedUnitId >= 0 && _world.GetUnit(_selectedUnitId) is { IsAlive: true, Type: UnitType.SporeLurker } lurk)
+                    {
+                        if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = lurk.Id });
+                        else
+                            _world.ToggleBurrow(lurk.Id);
+                        _audio.PlayUiClick();
+                    }
+                    else
+                    {
+                        _hud.SelectTab(0);
+                        _audio.PlayUiClick();
+                    }
+                    GetViewport().SetInputAsHandled();
+                    break;
                 case Key.T: _hud.SelectTab(1); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
                 case Key.Y: _hud.SelectTab(2); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
                 case Key.U: _hud.SelectTab(3); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
@@ -920,6 +935,15 @@ namespace ForsakenLords
                 _audio.PlayUiClick();
                 _hud.SetModeBanner($"Tap map to move {sq.Name}");
             };
+            _hud.OnToggleBurrow += uid =>
+            {
+                if (_world == null) return;
+                if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = uid });
+                else
+                    _world.ToggleBurrow(uid);
+                _audio.PlayUiClick();
+            };
             _hud.OnCancelQueue += bid =>
             {
                 if (_world == null) return;
@@ -1083,6 +1107,15 @@ namespace ForsakenLords
                     _hud,
                     _audio,
                     StartNewMatch,
+                    () =>
+                    {
+                        int prevP = _profile.Data.LastPlayerRace, prevE = _profile.Data.LastEnemyRace;
+                        _profile.Data.LastPlayerRace = (int)RaceId.XenoHive;
+                        _profile.Data.LastEnemyRace = (int)RaceId.IronCrown;
+                        StartNewMatch();
+                        _profile.Data.LastPlayerRace = prevP;
+                        _profile.Data.LastEnemyRace = prevE;
+                    },
                     SelectUnit,
                     SelectSquad,
                     SelectBuilding,

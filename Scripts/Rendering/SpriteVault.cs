@@ -485,7 +485,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? ForUnitDirectional(UnitEntity u, bool facingNorth, bool inActionPose, TileKind? gatherTileKind = null, bool inWindupPose = false, bool isCarrying = false)
         {
             EnsureLoaded();
-            if (u.IsHero && u.Faction == FactionId.Enemy && HeroDreadlord != null)
+            if (u.IsHero && u.Faction == FactionId.Enemy && !u.Spec.IsXeno && HeroDreadlord != null)
                 return HeroDreadlord;
 
             // Emberwyrm Dragon: upstroke / downstroke flight cycle + roaring fire-breath pose
@@ -710,6 +710,8 @@ namespace ForsakenLords.Rendering
         private static Texture2D? ForUnitArchetype(UnitType type, OfficerRank rank, HeroLineage lineage)
         {
             EnsureLoaded();
+            if (GameCatalog.GetUnit(type).IsXeno)
+                return ForUnitType(type);
             if (lineage != HeroLineage.None)
             {
                 Texture2D? h = ForHeroLineage(lineage);

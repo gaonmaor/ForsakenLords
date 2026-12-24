@@ -17,7 +17,8 @@ namespace ForsakenLords.Core
         SquadOrder = 6,
         ResearchUpgrade = 7,
         CastSkill = 8,
-        CancelQueue = 9
+        CancelQueue = 9,
+        ToggleBurrow = 10
     }
 
     public sealed class NetCommandMsg
@@ -446,6 +447,11 @@ namespace ForsakenLords.Core
                         var b = w.GetBuilding(cmd.EntityId);
                         if (b == null || b.Faction != senderFaction) return false;
                         return w.CancelTrainQueueItem(b.Id, cmd.IntArg);
+                    }
+                case NetCmdKind.ToggleBurrow:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.ToggleBurrow(u.Id);
                     }
                 default:
                     return false;
