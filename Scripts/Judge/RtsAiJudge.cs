@@ -824,9 +824,27 @@ namespace ForsakenLords.Judge
                         return;
                     }
                 }
-                if (_shots.Contains("20_radial_wheel_and_tutorial.png") && _stageWallTimer > 0.80f)
+                if (_shots.Contains("20_radial_wheel_and_tutorial.png") && _stageWallTimer > 0.70f && !_shots.Contains("21_lore_codex_and_story.png"))
                 {
                     hud.HideRadialWheel();
+                    hud.ShowLoreCodex(0);
+                    _stage = 21;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 21: Lore & Chronicles Codex Modal -> Shot 21 -> Finalize
+            if (_stage == 21)
+            {
+                if (_stageWallTimer > 0.30f && !_shots.Contains("21_lore_codex_and_story.png"))
+                {
+                    QueueShot("21_lore_codex_and_story.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("21_lore_codex_and_story.png") && _stageWallTimer > 0.70f)
+                {
+                    hud.CloseLoreCodex();
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
             }
@@ -925,7 +943,7 @@ namespace ForsakenLords.Judge
             // Phase 5 Comparative RTS Scorecard (0-100 vs Warcraft III / Battle Realms / StarCraft)
             int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 6 : 3) + (totWeather >= 10000 ? 5 : 2) + (_hudBuildIconsValid ? 4 : 0), 0, 15);
             int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 20 ? 2 : 1), 0, 15);
-            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 5 ? 4 : 2) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 245 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
+            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 5 ? 4 : 2) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 251 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 4 : 2) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 3 : 2), 0, 15);
             int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 3 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (CampaignCatalog.Missions.Length >= 12 ? 3 : 2) + (_xenoPlayerVerified ? 4 : 0), 0, 15);
             int sHud = Math.Clamp((!_hudHasOverlap ? 5 : 0) + (_hudMinBtnHeight >= 44f ? 3 : 2) + (!_hudCompactOverlap ? 3 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0), 0, 15);

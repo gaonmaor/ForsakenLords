@@ -177,6 +177,7 @@ namespace ForsakenLords.Rendering
         public static Texture2D? TileLava { get; private set; }
 
         // Ornate Medieval 9-Slice UI Frames & Glossy HUD Icons
+        public static Texture2D? TitleKeyArt { get; private set; }
         public static Texture2D? UiPanelStone { get; private set; }
         public static Texture2D? UiBtnBevel { get; private set; }
         public static Texture2D? IconTimber { get; private set; }
@@ -378,6 +379,7 @@ namespace ForsakenLords.Rendering
             TileVolcanicRock = LoadTex("res://Assets/Sprites/tiles/tile_volcanic_rock.png");
             TileLava = LoadTex("res://Assets/Sprites/tiles/tile_lava.png");
 
+            TitleKeyArt = LoadTex("res://Assets/Sprites/ui/title_key_art_16x9.jpg");
             UiPanelStone = LoadTex("res://Assets/Sprites/ui/ui_panel_stone.png");
             UiBtnBevel = LoadTex("res://Assets/Sprites/ui/ui_btn_bevel.png");
             IconTimber = LoadTex("res://Assets/Sprites/ui/icon_timber.png");

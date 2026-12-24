@@ -122,6 +122,8 @@ namespace ForsakenLords.Tests
             Run("LAN NetCmdKind.AttackMove round-trips & executes on Host", TestLanAttackMoveRoundTrip);
             Run("Group Attack-Move dispatches multi-unit lasso selections", TestGroupAttackMoveFormation);
             Run("Shrine, Merchant, Talent & Doctrine catalog helpers return valid text", TestV38CatalogHelpersValid);
+            Run("LoreCatalog has 4 chapters, 2 factions, 12+ bestiary & all 6 relics", TestLoreCatalogComplete);
+            Run("All 12 campaign missions carry Act, Story Prologue, Epilogue & Voice", TestCampaignMissionsHaveStoryFields);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2075,6 +2077,36 @@ namespace ForsakenLords.Tests
                     Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetTalentName(tal)) && !string.IsNullOrWhiteSpace(GameCatalog.GetTalentTooltip(tal)), $"Invalid talent {tal}");
             foreach (CommanderDoctrine doc in Enum.GetValues<CommanderDoctrine>())
                 Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetDoctrineName(doc)) && !string.IsNullOrWhiteSpace(GameCatalog.GetDoctrineTooltip(doc)), $"Invalid doctrine {doc}");
+        }
+
+        private static void TestLoreCatalogComplete()
+        {
+            Assert(LoreCatalog.Chapters.Length == 4, $"Expected 4 lore chapters, got {LoreCatalog.Chapters.Length}");
+            foreach (var ch in LoreCatalog.Chapters)
+                Assert(!string.IsNullOrWhiteSpace(ch.Title) && !string.IsNullOrWhiteSpace(ch.Body) && !string.IsNullOrWhiteSpace(ch.VoiceId), $"Incomplete lore chapter {ch.Number}");
+            Assert(LoreCatalog.Factions.Length == 2, "Expected 2 faction lore profiles.");
+            Assert(LoreCatalog.Bestiary.Length >= 12, $"Expected >=12 bestiary entries, got {LoreCatalog.Bestiary.Length}");
+            foreach (RelicKind rk in Enum.GetValues<RelicKind>())
+            {
+                bool found = false;
+                for (int i = 0; i < LoreCatalog.Relics.Length; i++)
+                    if (LoreCatalog.Relics[i].Kind == rk && !string.IsNullOrWhiteSpace(LoreCatalog.Relics[i].OriginLore)) { found = true; break; }
+                Assert(found, $"Missing RelicLoreEntry for {rk}");
+            }
+            foreach (CommanderDoctrine doc in Enum.GetValues<CommanderDoctrine>())
+                Assert(!string.IsNullOrWhiteSpace(LoreCatalog.GetDoctrineLore(doc)), $"Missing doctrine lore for {doc}");
+        }
+
+        private static void TestCampaignMissionsHaveStoryFields()
+        {
+            Assert(CampaignCatalog.Missions.Length == 12, "Expected 12 campaign missions.");
+            foreach (var m in CampaignCatalog.Missions)
+            {
+                Assert(!string.IsNullOrWhiteSpace(m.ActLabel), $"Mission {m.Code} missing ActLabel");
+                Assert(!string.IsNullOrWhiteSpace(m.StoryPrologue), $"Mission {m.Code} missing StoryPrologue");
+                Assert(!string.IsNullOrWhiteSpace(m.VictoryEpilogue), $"Mission {m.Code} missing VictoryEpilogue");
+                Assert(!string.IsNullOrWhiteSpace(m.NarratorVoiceId), $"Mission {m.Code} missing NarratorVoiceId");
+            }
         }
     }
 }

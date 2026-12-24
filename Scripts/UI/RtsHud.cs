@@ -240,6 +240,7 @@ namespace ForsakenLords.UI
         public event Action<string>? OnLanSendChat;
         public event Action? OnStartSurvival;
         public event Action? OnStartTutorial;
+        public event Action<string>? OnPlayLoreVoice;
         public event Action<CommanderDoctrine>? OnSelectDoctrine;
         public event Action<int>? OnBeginAttackMoveUnit;
         public event Action<bool>? OnToggleLassoMode;
@@ -279,9 +280,23 @@ namespace ForsakenLords.UI
         private Control _root = null!;
         private Control _hudLayer = null!;
         private Control _titleOverlay = null!;
+        private TextureRect? _titleBgArt;
+        private TitleAtmosphereCanvas? _titleAtmos;
+        private PanelContainer _battleSetupModal = null!;
+        private PanelContainer _workshopModal = null!;
+        private PanelContainer _loreCodexModal = null!;
+        private VBoxContainer _loreContentBox = null!;
+        private ScrollContainer _loreScroll = null!;
+        private readonly Button[] _loreTabBtns = new Button[4];
+        private int _activeLoreTab;
+        private string _activeLoreVoiceId = "lore_chronicle_intro";
+        private Button? _loreListenBtn;
+        private Label? _docDescLbl;
+        private Button? _quickTutPill;
         private Control _pauseModal = null!;
         private Control _howToPlayModal = null!;
         private Control _endModal = null!;
+        private Label? _endEpilogueLbl;
         private PanelContainer _campaignModal = null!;
         private VBoxContainer _campaignListBox = null!;
         private string _campaignArc = "IronCrown";
@@ -289,8 +304,11 @@ namespace ForsakenLords.UI
         private Button _campArcCrownBtn = null!;
         private Button _campArcXenoBtn = null!;
         private PanelContainer _briefingModal = null!;
+        private Label _briefActLbl = null!;
+        private TextureRect _briefPortrait = null!;
         private Label _briefTitleLbl = null!;
         private Label _briefMetaLbl = null!;
+        private Label _briefPrologueLbl = null!;
         private Label _briefBodyLbl = null!;
         private Label _briefObjLbl = null!;
         private int _pendingMissionId = 1;
@@ -577,6 +595,16 @@ namespace ForsakenLords.UI
         public override void _Process(double delta)
         {
             _uiAnimTime += (float)delta;
+            if (_titleOverlay != null && _titleOverlay.Visible)
+            {
+                if (_titleBgArt != null)
+                {
+                    float s = 1.022f + MathF.Sin(_uiAnimTime * 0.22f) * 0.022f;
+                    _titleBgArt.PivotOffset = _titleBgArt.Size * 0.5f;
+                    _titleBgArt.Scale = new Vector2(s, s);
+                }
+                _titleAtmos?.Step((float)delta);
+            }
             // Subtle animated bob on active build menu card icon & context portrait
             for (int i = 0; i < _buildCards.Count; i++)
             {
@@ -713,14 +741,26 @@ namespace ForsakenLords.UI
                     kv.Value.Visible = show;
                     if (show) ApplyToggleStyle(kv.Value, new Color(0.56f, 0.42f, 0.22f), (int)kv.Key == profile.LastDoctrine);
                 }
+                if (_docDescLbl != null)
+                {
+                    var curDoc = (CommanderDoctrine)Math.Clamp(profile.LastDoctrine, 0, 4);
+                    _docDescLbl.Text = LoreCatalog.GetDoctrineLore(curDoc);
+                }
+            }
+            if (_quickTutPill != null)
+            {
+                bool done = profile.TutorialCompleted;
+                _quickTutPill.Text = done ? "TUTORIAL" : "★ TUTORIAL";
+                ApplyToggleStyle(_quickTutPill, done ? new Color(0.24f, 0.34f, 0.32f) : new Color(0.68f, 0.50f, 0.16f), !done);
             }
             if (_survivalTitleBtn != null)
             {
                 string bestW = profile.BestSurvivalWave > 0 ? $" (W{profile.BestSurvivalWave})" : "";
                 SetButtonLabelText(_survivalTitleBtn, $"SURVIVAL{bestW}");
             }
+            string appVer = ProjectSettings.GetSetting("application/config/version", "0.39.0").AsString();
             string best = profile.BestWinSeconds > 0f ? $"{(int)(profile.BestWinSeconds / 60f):00}:{(int)(profile.BestWinSeconds % 60f):00}" : "—";
-            _profileStatsLbl.Text = $"Wins: {profile.Wins}/{profile.MatchesPlayed}   •   Best Win: {best}   •   Heroes: {profile.TotalHeroesAscended}   •   Survival: W{profile.BestSurvivalWave}";
+            _profileStatsLbl.Text = $"v{appVer}  •  Wins: {profile.Wins}/{profile.MatchesPlayed}  •  Best: {best}  •  Survival: W{profile.BestSurvivalWave}";
             _musicToggleBtn.Text = profile.MusicMuted ? "MUSIC: OFF" : "MUSIC: ON";
             _sfxToggleBtn.Text = profile.SfxMuted ? "SFX: OFF" : "SFX: ON";
             _syncingSliders = true;
@@ -731,7 +771,20 @@ namespace ForsakenLords.UI
             _syncingSliders = false;
         }
 
-        public void HideAll() { _titleOverlay.Visible = false; _hudLayer.Visible = false; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; if (_campaignModal != null) _campaignModal.Visible = false; if (_lanModal != null) _lanModal.Visible = false; }
+        public void HideAll()
+        {
+            _titleOverlay.Visible = false;
+            _hudLayer.Visible = false;
+            _pauseModal.Visible = false;
+            _howToPlayModal.Visible = false;
+            _endModal.Visible = false;
+            if (_campaignModal != null) _campaignModal.Visible = false;
+            if (_briefingModal != null) _briefingModal.Visible = false;
+            if (_lanModal != null) _lanModal.Visible = false;
+            if (_battleSetupModal != null) _battleSetupModal.Visible = false;
+            if (_workshopModal != null) _workshopModal.Visible = false;
+            if (_loreCodexModal != null) _loreCodexModal.Visible = false;
+        }
 
         public void ShowLanModal(string status = "Host or join a LAN / Direct-IP rival.")
         {
@@ -932,17 +985,59 @@ namespace ForsakenLords.UI
             var m = CampaignCatalog.GetMission(missionId);
             if (m == null || _briefingModal == null) { OnStartCampaignMission?.Invoke(missionId); return; }
             _pendingMissionId = m.Id;
+            _briefActLbl.Text = m.ActLabel;
+            _briefPortrait.Texture = SpriteVault.ForUnitType(m.PortraitUnit);
             _briefTitleLbl.Text = $"{m.Code}: {m.Title}";
             string pTag = m.PlayerRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
             string eTag = m.EnemyRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
             _briefMetaLbl.Text = $"{pTag}  vs  {eTag}   •   {m.Difficulty.ToString().ToUpperInvariant()}";
+            _briefPrologueLbl.Text = $"\"{m.StoryPrologue}\"";
             _briefBodyLbl.Text = m.Briefing;
             _briefObjLbl.Text = $"OBJECTIVE: {m.Objective}";
             _briefingModal.Visible = true;
+            if (!string.IsNullOrEmpty(m.NarratorVoiceId))
+                OnPlayLoreVoice?.Invoke(m.NarratorVoiceId);
         }
-        public void ShowTitleScreen() { _titleOverlay.Visible = true; _hudLayer.Visible = false; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; }
-        public void ShowGameplayHud() { _titleOverlay.Visible = false; _hudLayer.Visible = true; _pauseModal.Visible = false; _howToPlayModal.Visible = false; _endModal.Visible = false; }
-        public void SetPauseMenuVisible(bool visible) { _pauseModal.Visible = visible; if (!visible) _howToPlayModal.Visible = false; }
+
+        public void ShowLoreCodex(int tabIndex = 0)
+        {
+            if (_loreCodexModal == null) return;
+            _activeLoreTab = Math.Clamp(tabIndex, 0, 3);
+            PopulateLoreCodex();
+            _loreCodexModal.Visible = true;
+        }
+
+        public void CloseLoreCodex()
+        {
+            if (_loreCodexModal != null) _loreCodexModal.Visible = false;
+        }
+
+        public void ShowTitleScreen()
+        {
+            _titleOverlay.Visible = true;
+            _hudLayer.Visible = false;
+            _pauseModal.Visible = false;
+            _howToPlayModal.Visible = false;
+            _endModal.Visible = false;
+            if (_battleSetupModal != null) _battleSetupModal.Visible = false;
+            if (_workshopModal != null) _workshopModal.Visible = false;
+            if (_loreCodexModal != null) _loreCodexModal.Visible = false;
+            if (_campaignModal != null) _campaignModal.Visible = false;
+            if (_briefingModal != null) _briefingModal.Visible = false;
+            if (_lanModal != null) _lanModal.Visible = false;
+        }
+        public void ShowGameplayHud()
+        {
+            _titleOverlay.Visible = false;
+            _hudLayer.Visible = true;
+            _pauseModal.Visible = false;
+            _howToPlayModal.Visible = false;
+            _endModal.Visible = false;
+            if (_battleSetupModal != null) _battleSetupModal.Visible = false;
+            if (_workshopModal != null) _workshopModal.Visible = false;
+            if (_loreCodexModal != null) _loreCodexModal.Visible = false;
+        }
+        public void SetPauseMenuVisible(bool visible) { _pauseModal.Visible = visible; if (!visible) { _howToPlayModal.Visible = false; if (_loreCodexModal != null) _loreCodexModal.Visible = false; } }
         public void SetHowToPlayVisible(bool visible) => _howToPlayModal.Visible = visible;
         public bool IsHowToPlayVisible => _howToPlayModal != null && _howToPlayModal.Visible;
 
@@ -963,6 +1058,20 @@ namespace ForsakenLords.UI
                 summary += $"\nRank: [{rank}]   •   Trained: {world.UnitsTrainedCount}   •   Slain: {world.EnemiesSlainCount}   •   Razed: {world.BuildingsRazedCount}";
             }
             _endStats.Text = summary;
+            if (_endEpilogueLbl != null)
+            {
+                var ms = activeMissionId > 0 ? CampaignCatalog.GetMission(activeMissionId) : null;
+                if (won && ms != null && !string.IsNullOrEmpty(ms.VictoryEpilogue))
+                {
+                    _endEpilogueLbl.Text = $"\"{ms.VictoryEpilogue}\"";
+                    _endEpilogueLbl.Visible = true;
+                    OnPlayLoreVoice?.Invoke("lore_victory_chronicler");
+                }
+                else
+                {
+                    _endEpilogueLbl.Visible = false;
+                }
+            }
             if (_nextMissionBtn != null)
             {
                 bool hasNext = activeMissionId > 0 && activeMissionId != 7 && activeMissionId < CampaignCatalog.Missions.Length;
@@ -3010,72 +3119,273 @@ namespace ForsakenLords.UI
             slider.AddThemeStyleboxOverride("grabber_area_highlight", MakePanelStyle(new Color(1f, 0.80f, 0.34f, 1f), Colors.Transparent, 0, 4, 4));
         }
 
-        private void BuildTitleOverlay()
+        private sealed partial class TitleAtmosphereCanvas : Control
         {
-            _titleOverlay = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
-            _titleOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            // Semi-transparent vignette over live panning diorama camp!
-            _titleOverlay.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.03f, 0.038f, 0.062f, 0.68f), Colors.Transparent, 0));
-            _root.AddChild(_titleOverlay);
+            private struct Mote { public float X, Y, Vx, Vy, R, Phase; public bool Bio; }
+            private readonly Mote[] _motes = new Mote[34];
+            private float _t;
 
-            var center = new CenterContainer(); _titleOverlay.AddChild(center);
-            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            box.AddThemeConstantOverride("separation", 12); center.AddChild(box);
-
-            if (_studioLogo != null)
+            public TitleAtmosphereCanvas()
             {
-                box.AddChild(new TextureRect
+                MouseFilter = MouseFilterEnum.Ignore;
+                var rng = new Random(3901);
+                for (int i = 0; i < _motes.Length; i++)
                 {
-                    Texture = _studioLogo, CustomMinimumSize = new Vector2(72, 72),
-                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                    SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter
-                });
+                    bool bio = i >= 18;
+                    _motes[i] = new Mote
+                    {
+                        X = bio ? 0.56f + (float)rng.NextDouble() * 0.44f : (float)rng.NextDouble() * 0.68f,
+                        Y = (float)rng.NextDouble(),
+                        Vx = (float)(rng.NextDouble() - 0.5) * 0.016f,
+                        Vy = -0.022f - (float)rng.NextDouble() * 0.032f,
+                        R = 1.6f + (float)rng.NextDouble() * 2.8f,
+                        Phase = (float)rng.NextDouble() * MathF.Tau,
+                        Bio = bio
+                    };
+                }
             }
 
-            var tag = new Label { Text = "WONKY WOLF GAMES PRESENTS", HorizontalAlignment = HorizontalAlignment.Center };
-            tag.AddThemeFontOverride("font", _fontBold); tag.AddThemeFontSizeOverride("font_size", 14);
-            tag.AddThemeColorOverride("font_color", new Color(0.52f, 0.88f, 1f)); box.AddChild(tag);
+            public void Step(float dt)
+            {
+                _t += dt;
+                for (int i = 0; i < _motes.Length; i++)
+                {
+                    _motes[i].X += _motes[i].Vx * dt;
+                    _motes[i].Y += _motes[i].Vy * dt;
+                    if (_motes[i].Y < -0.04f) _motes[i].Y = 1.04f;
+                    if (_motes[i].X < -0.04f) _motes[i].X = 1.04f;
+                    if (_motes[i].X > 1.04f) _motes[i].X = -0.04f;
+                }
+                QueueRedraw();
+            }
 
-            var title = new Label { Text = "FORSAKEN LORDS", HorizontalAlignment = HorizontalAlignment.Center };
-            title.AddThemeFontOverride("font", _fontTitle); title.AddThemeFontSizeOverride("font_size", 56);
-            title.AddThemeColorOverride("font_color", new Color(0.96f, 0.82f, 0.40f)); box.AddChild(title);
+            public override void _Draw()
+            {
+                Vector2 sz = Size;
+                if (sz.X < 4 || sz.Y < 4) return;
+                // Silky-smooth GPU-interpolated left twilight scrim (zero vertical band seams!)
+                float maxW = sz.X * 0.56f;
+                var dark = new Color(0.024f, 0.030f, 0.058f, 0.90f);
+                var mid = new Color(0.024f, 0.030f, 0.058f, 0.48f);
+                var clear = new Color(0.024f, 0.030f, 0.058f, 0f);
+                DrawPolygon(
+                    new[] { new Vector2(0, 0), new Vector2(maxW * 0.46f, 0), new Vector2(maxW * 0.46f, sz.Y), new Vector2(0, sz.Y) },
+                    new[] { dark, mid, mid, dark });
+                DrawPolygon(
+                    new[] { new Vector2(maxW * 0.46f, 0), new Vector2(maxW, 0), new Vector2(maxW, sz.Y), new Vector2(maxW * 0.46f, sz.Y) },
+                    new[] { mid, clear, clear, mid });
+                // Subtle bottom fade for the compact status pill
+                var botTop = new Color(0.02f, 0.024f, 0.045f, 0f);
+                var botBot = new Color(0.02f, 0.024f, 0.045f, 0.46f);
+                DrawPolygon(
+                    new[] { new Vector2(0, sz.Y - 72f), new Vector2(sz.X, sz.Y - 72f), new Vector2(sz.X, sz.Y), new Vector2(0, sz.Y) },
+                    new[] { botTop, botTop, botBot, botBot });
+                // Drifting golden embers (left/center) & emerald/violet Xeno spores (right)
+                for (int i = 0; i < _motes.Length; i++)
+                {
+                    var m = _motes[i];
+                    float pulse = 0.38f + 0.38f * MathF.Sin(_t * 2.4f + m.Phase);
+                    Color c = m.Bio
+                        ? new Color(0.46f, 0.96f, 0.52f, pulse * 0.65f)
+                        : new Color(1f, 0.78f, 0.30f, pulse * 0.75f);
+                    DrawCircle(new Vector2(m.X * sz.X, m.Y * sz.Y), m.R, c);
+                }
+            }
+        }
 
-            string appVer = ProjectSettings.GetSetting("application/config/version", "0.15.0").AsString();
-            var sub = new Label { Text = $"Iron Crown vs Xeno Hive  •  v{appVer}", HorizontalAlignment = HorizontalAlignment.Center };
-            sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 19);
-            sub.AddThemeColorOverride("font_color", new Color(0.76f, 0.82f, 0.90f)); box.AddChild(sub);
+        private void BuildTitleOverlay()
+        {
+            _titleOverlay = new Control { MouseFilter = Control.MouseFilterEnum.Stop };
+            _titleOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _root.AddChild(_titleOverlay);
 
-            _profileStatsLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
-            _profileStatsLbl.AddThemeFontOverride("font", _fontSemi); _profileStatsLbl.AddThemeFontSizeOverride("font_size", 15);
-            _profileStatsLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.84f, 0.54f)); box.AddChild(_profileStatsLbl);
+            // Dark backing behind covered key art
+            var bgFill = new ColorRect { Color = new Color(0.024f, 0.030f, 0.055f, 1f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            bgFill.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _titleOverlay.AddChild(bgFill);
 
-            var setupCard = new PanelContainer();
-            setupCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.78f), new Color(0.76f, 0.62f, 0.30f, 0.72f), 1, 18, 12));
-            var setupBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            setupBox.AddThemeConstantOverride("separation", 8);
-            setupCard.AddChild(setupBox);
+            // Full-bleed painted 16:9 Dragon vs Xeno Hive key art with slow Ken Burns breathing motion
+            if (SpriteVault.TitleKeyArt != null)
+            {
+                _titleBgArt = new TextureRect
+                {
+                    Texture = SpriteVault.TitleKeyArt,
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                };
+                _titleBgArt.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+                _titleOverlay.AddChild(_titleBgArt);
+            }
+
+            // Left twilight gradient + ambient drifting embers & bio-spores
+            _titleAtmos = new TitleAtmosphereCanvas();
+            _titleAtmos.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _titleOverlay.AddChild(_titleAtmos);
+
+            // Left-aligned Hero Command Column (only 5 clean primary choices!)
+            var menuHost = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            menuHost.AnchorLeft = 0f; menuHost.AnchorRight = 0f;
+            menuHost.AnchorTop = 0f; menuHost.AnchorBottom = 1f;
+            menuHost.OffsetLeft = 52; menuHost.OffsetRight = 408;
+            menuHost.OffsetTop = 24; menuHost.OffsetBottom = -36;
+            menuHost.AddThemeConstantOverride("separation", 10);
+            _titleOverlay.AddChild(menuHost);
+
+            var studioRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            studioRow.AddThemeConstantOverride("separation", 10);
+            if (_studioLogo != null)
+            {
+                studioRow.AddChild(new TextureRect
+                {
+                    Texture = _studioLogo,
+                    CustomMinimumSize = new Vector2(40, 40),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                });
+            }
+            var tag = new Label { Text = "WONKY WOLF GAMES", VerticalAlignment = VerticalAlignment.Center };
+            tag.AddThemeFontOverride("font", _fontBold);
+            tag.AddThemeFontSizeOverride("font_size", 13);
+            tag.AddThemeColorOverride("font_color", new Color(0.56f, 0.90f, 1f));
+            tag.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.9f));
+            tag.AddThemeConstantOverride("shadow_offset_y", 1);
+            studioRow.AddChild(tag);
+            menuHost.AddChild(studioRow);
+
+            var title = new Label { Text = "FORSAKEN\nLORDS" };
+            title.AddThemeFontOverride("font", _fontTitle);
+            title.AddThemeFontSizeOverride("font_size", 52);
+            title.AddThemeConstantOverride("line_spacing", -10);
+            title.AddThemeColorOverride("font_color", new Color(0.98f, 0.85f, 0.42f));
+            title.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.94f));
+            title.AddThemeConstantOverride("shadow_offset_y", 3);
+            menuHost.AddChild(title);
+
+            menuHost.AddChild(new ColorRect { CustomMinimumSize = new Vector2(260, 2), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Color = new Color(0.94f, 0.76f, 0.32f, 0.85f), MouseFilter = Control.MouseFilterEnum.Ignore });
+
+            var sub = new Label { Text = LoreCatalog.ChronicleSubtitle };
+            sub.AddThemeFontOverride("font", _fontBold);
+            sub.AddThemeFontSizeOverride("font_size", 13);
+            sub.AddThemeColorOverride("font_color", new Color(0.94f, 0.90f, 0.80f));
+            sub.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.9f));
+            sub.AddThemeConstantOverride("shadow_offset_y", 1);
+            menuHost.AddChild(sub);
+
+            var hook = new Label { Text = "Medieval steel & dragons vs. the alien Xeno Hive." };
+            hook.AddThemeFontOverride("font", _fontSemi);
+            hook.AddThemeFontSizeOverride("font_size", 14);
+            hook.AddThemeColorOverride("font_color", new Color(0.76f, 0.84f, 0.94f));
+            hook.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.9f));
+            hook.AddThemeConstantOverride("shadow_offset_y", 1);
+            menuHost.AddChild(hook);
+
+            menuHost.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6), MouseFilter = Control.MouseFilterEnum.Ignore });
+
+            var btnCol = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            btnCol.AddThemeConstantOverride("separation", 9);
+
+            var campBtn = MakeButton("CAMPAIGN", new Color(0.88f, 0.64f, 0.22f), 52, 17, SpriteVault.IconCmdCrown, 20);
+            campBtn.CustomMinimumSize = new Vector2(292, 52);
+            campBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            campBtn.Pressed += () => { if (_onOpenCampaign != null) _onOpenCampaign(); };
+            btnCol.AddChild(campBtn);
+
+            var playBattleBtn = MakeButton("PLAY BATTLE", new Color(0.92f, 0.36f, 0.28f), 52, 17, SpriteVault.IconCmdAttack, 20);
+            playBattleBtn.CustomMinimumSize = new Vector2(292, 52);
+            playBattleBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            playBattleBtn.Pressed += () => { if (_battleSetupModal != null) _battleSetupModal.Visible = true; };
+            btnCol.AddChild(playBattleBtn);
+
+            var loreBtn = MakeButton("LORE & CODEX", new Color(0.54f, 0.36f, 0.78f), 50, 16, SpriteVault.IconStatMagic, 19);
+            loreBtn.CustomMinimumSize = new Vector2(292, 50);
+            loreBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            loreBtn.Pressed += () => ShowLoreCodex(0);
+            btnCol.AddChild(loreBtn);
+
+            var extraBtn = MakeButton("WORKSHOP & EXTRAS", new Color(0.26f, 0.48f, 0.56f), 48, 15, SpriteVault.IconDutyBuild, 18);
+            extraBtn.CustomMinimumSize = new Vector2(292, 48);
+            extraBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+            extraBtn.Pressed += () => { if (_workshopModal != null) _workshopModal.Visible = true; };
+            btnCol.AddChild(extraBtn);
+
+            if (!IsWeb)
+            {
+                var exitBtn = MakeButton("EXIT GAME", new Color(0.50f, 0.22f, 0.22f), 44, 14);
+                exitBtn.CustomMinimumSize = new Vector2(292, 44);
+                exitBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+                exitBtn.Pressed += () => OnExitGame?.Invoke();
+                btnCol.AddChild(exitBtn);
+            }
+            menuHost.AddChild(btnCol);
+
+            // Subtle bottom-right status pill + 1-tap Tutorial shortcut
+            var brBar = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End, MouseFilter = Control.MouseFilterEnum.Ignore };
+            brBar.AnchorLeft = 0f; brBar.AnchorRight = 1f;
+            brBar.AnchorTop = 1f; brBar.AnchorBottom = 1f;
+            brBar.OffsetLeft = 420; brBar.OffsetRight = -24;
+            brBar.OffsetTop = -54; brBar.OffsetBottom = -12;
+            brBar.AddThemeConstantOverride("separation", 10);
+
+            var statsPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            statsPill.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.09f, 0.76f), new Color(0.72f, 0.58f, 0.28f, 0.56f), 1, 14, 6));
+            _profileStatsLbl = new Label { Text = "", VerticalAlignment = VerticalAlignment.Center };
+            _profileStatsLbl.AddThemeFontOverride("font", _fontSemi);
+            _profileStatsLbl.AddThemeFontSizeOverride("font_size", 13);
+            _profileStatsLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.86f, 0.62f));
+            statsPill.AddChild(_profileStatsLbl);
+            brBar.AddChild(statsPill);
+
+            _quickTutPill = MakeButton("★ TUTORIAL", new Color(0.68f, 0.50f, 0.16f), 36, 12);
+            _quickTutPill.CustomMinimumSize = new Vector2(118, 36);
+            _quickTutPill.Pressed += () => OnStartTutorial?.Invoke();
+            brBar.AddChild(_quickTutPill);
+            _titleOverlay.AddChild(brBar);
+
+            // Build Sub-Modals moved cleanly off the first page
+            BuildBattleSetupModal();
+            BuildWorkshopModal();
+            BuildLoreCodexModal();
+        }
+
+        private void BuildBattleSetupModal()
+        {
+            _battleSetupModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _battleSetupModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _battleSetupModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.84f), Colors.Transparent, 0));
+            _root.AddChild(_battleSetupModal);
+
+            var center = new CenterContainer(); _battleSetupModal.AddChild(center);
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(690, 490) };
+            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 28, 22));
+            center.AddChild(card);
+
+            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            box.AddThemeConstantOverride("separation", 10);
+            card.AddChild(box);
+            AddModalHeader(box, "BATTLE SETUP", "Configure skirmish, endless survival or LAN multiplayer", new Color(0.98f, 0.84f, 0.42f));
 
             var mapLbl = new Label { Text = "BATTLEFIELD", HorizontalAlignment = HorizontalAlignment.Center };
             mapLbl.AddThemeFontOverride("font", _fontBold); mapLbl.AddThemeFontSizeOverride("font_size", 11);
-            mapLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.76f, 0.56f)); setupBox.AddChild(mapLbl);
+            mapLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.76f, 0.56f)); box.AddChild(mapLbl);
             var mapRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; mapRow.AddThemeConstantOverride("separation", 8);
             AddMapBtn(mapRow, "TWIN FORDS", MapPreset.TwinFords);
             AddMapBtn(mapRow, "HIGHLAND", MapPreset.ShatteredHighland);
             AddMapBtn(mapRow, "CROWN BASIN", MapPreset.CrownBasin);
             AddMapBtn(mapRow, "CALDERA", MapPreset.ObsidianCaldera);
-            setupBox.AddChild(mapRow);
+            box.AddChild(mapRow);
 
             var diffLbl = new Label { Text = "DIFFICULTY", HorizontalAlignment = HorizontalAlignment.Center };
             diffLbl.AddThemeFontOverride("font", _fontBold); diffLbl.AddThemeFontSizeOverride("font_size", 11);
-            diffLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.76f, 0.56f)); setupBox.AddChild(diffLbl);
+            diffLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.76f, 0.56f)); box.AddChild(diffLbl);
             var diffRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; diffRow.AddThemeConstantOverride("separation", 8);
             AddDiffBtn(diffRow, "SQUIRE", SkirmishDifficulty.Squire);
             AddDiffBtn(diffRow, "LORD", SkirmishDifficulty.Lord);
             AddDiffBtn(diffRow, "FORSAKEN", SkirmishDifficulty.Forsaken);
-            setupBox.AddChild(diffRow);
+            box.AddChild(diffRow);
 
-            setupBox.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.84f, 0.70f, 0.34f, 0.35f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+            box.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.84f, 0.70f, 0.34f, 0.35f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
 
             var raceRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; raceRow.AddThemeConstantOverride("separation", 6);
             var yLbl = new Label { Text = "YOU:", VerticalAlignment = VerticalAlignment.Center };
@@ -3088,7 +3398,7 @@ namespace ForsakenLords.UI
             rLbl.AddThemeColorOverride("font_color", new Color(1f, 0.62f, 0.84f)); raceRow.AddChild(rLbl);
             AddRaceBtn(raceRow, "IRON CROWN", RaceId.IronCrown, false);
             AddRaceBtn(raceRow, "XENO HIVE", RaceId.XenoHive, false);
-            setupBox.AddChild(raceRow);
+            box.AddChild(raceRow);
 
             _docRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; _docRow.AddThemeConstantOverride("separation", 6);
             var dLbl = new Label { Text = "DOCTRINE:", VerticalAlignment = VerticalAlignment.Center };
@@ -3096,50 +3406,259 @@ namespace ForsakenLords.UI
             dLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.46f)); _docRow.AddChild(dLbl);
             foreach (CommanderDoctrine doc in Enum.GetValues<CommanderDoctrine>())
             {
-                var db = MakeButton(GameCatalog.GetDoctrineName(doc).ToUpperInvariant(), new Color(0.36f, 0.30f, 0.22f), 34, 11);
-                db.CustomMinimumSize = new Vector2(104, 34);
+                var db = MakeButton(GameCatalog.GetDoctrineName(doc).ToUpperInvariant(), new Color(0.36f, 0.30f, 0.22f), 36, 11);
+                db.CustomMinimumSize = new Vector2(118, 36);
                 db.TooltipText = GameCatalog.GetDoctrineTooltip(doc);
                 CommanderDoctrine capDoc = doc;
                 db.Pressed += () => OnSelectDoctrine?.Invoke(capDoc);
                 _docBtns[doc] = db;
                 _docRow.AddChild(db);
             }
-            setupBox.AddChild(_docRow);
-            box.AddChild(setupCard);
+            box.AddChild(_docRow);
 
-            var playRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; playRow.AddThemeConstantOverride("separation", 8);
-            var playBtn = MakeButton("PLAY SKIRMISH", new Color(0.96f, 0.42f, 0.36f), 54, 17, SpriteVault.IconCmdAttack, 18);
-            playBtn.CustomMinimumSize = new Vector2(188, 54);
-            playBtn.Pressed += () => OnStartMatch?.Invoke();
-            var campBtn = MakeButton("CAMPAIGN", new Color(0.86f, 0.64f, 0.24f), 54, 16, SpriteVault.IconCmdCrown, 18);
-            campBtn.CustomMinimumSize = new Vector2(150, 54);
-            campBtn.Pressed += () => { if (_onOpenCampaign != null) _onOpenCampaign(); };
-            _survivalTitleBtn = MakeButton("SURVIVAL", new Color(0.68f, 0.28f, 0.78f), 54, 15, SpriteVault.IconStatMagic, 18);
-            _survivalTitleBtn.CustomMinimumSize = new Vector2(152, 54);
-            _survivalTitleBtn.Pressed += () => OnStartSurvival?.Invoke();
-            var lanBtn = MakeButton("MULTIPLAYER", new Color(0.32f, 0.54f, 0.82f), 54, 15, SpriteVault.IconCmdRally, 17);
-            lanBtn.CustomMinimumSize = new Vector2(156, 54);
-            lanBtn.Pressed += () => ShowLanModal();
-            playRow.AddChild(playBtn); playRow.AddChild(campBtn); playRow.AddChild(_survivalTitleBtn); playRow.AddChild(lanBtn);
-            box.AddChild(playRow);
+            _docDescLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            _docDescLbl.AddThemeFontOverride("font", _fontSemi);
+            _docDescLbl.AddThemeFontSizeOverride("font_size", 12);
+            _docDescLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.90f, 0.98f));
+            box.AddChild(_docDescLbl);
 
-            var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; footer.AddThemeConstantOverride("separation", 8);
-            var tutBtn = MakeButton("TUTORIAL", new Color(0.34f, 0.66f, 0.40f), 44, 13);
-            tutBtn.CustomMinimumSize = new Vector2(114, 44); tutBtn.Pressed += () => OnStartTutorial?.Invoke(); footer.AddChild(tutBtn);
-            var edBtn = MakeButton("MAP EDITOR", new Color(0.36f, 0.62f, 0.56f), 44, 13);
-            edBtn.CustomMinimumSize = new Vector2(126, 44); edBtn.Pressed += () => OnOpenMapEditor?.Invoke(); footer.AddChild(edBtn);
-            var rpBtn = MakeButton("REPLAY", new Color(0.56f, 0.42f, 0.72f), 44, 13);
-            rpBtn.CustomMinimumSize = new Vector2(106, 44); rpBtn.Pressed += () => OnOpenReplay?.Invoke(); footer.AddChild(rpBtn);
-            var howBtn = MakeButton("HOW TO PLAY", new Color(0.46f, 0.74f, 0.60f), 44, 13);
-            howBtn.CustomMinimumSize = new Vector2(132, 44); howBtn.Pressed += () => SetHowToPlayVisible(true); footer.AddChild(howBtn);
-            var replayBtn = MakeButton("REPLAY INTRO", new Color(0.48f, 0.62f, 0.80f), 44, 13);
-            replayBtn.CustomMinimumSize = new Vector2(136, 44); replayBtn.Pressed += () => OnReplayIntro?.Invoke(); footer.AddChild(replayBtn);
-            if (!IsWeb)
+            var launchRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; launchRow.AddThemeConstantOverride("separation", 10);
+            var playBtn = MakeButton("LAUNCH SKIRMISH", new Color(0.94f, 0.38f, 0.30f), 50, 15, SpriteVault.IconCmdAttack, 18);
+            playBtn.CustomMinimumSize = new Vector2(196, 50);
+            playBtn.Pressed += () => { _battleSetupModal.Visible = false; OnStartMatch?.Invoke(); };
+            _survivalTitleBtn = MakeButton("SURVIVAL", new Color(0.66f, 0.28f, 0.78f), 50, 15, SpriteVault.IconStatMagic, 18);
+            _survivalTitleBtn.CustomMinimumSize = new Vector2(174, 50);
+            _survivalTitleBtn.Pressed += () => { _battleSetupModal.Visible = false; OnStartSurvival?.Invoke(); };
+            var lanBtn = MakeButton("MULTIPLAYER", new Color(0.30f, 0.52f, 0.84f), 50, 15, SpriteVault.IconCmdRally, 17);
+            lanBtn.CustomMinimumSize = new Vector2(168, 50);
+            lanBtn.Pressed += () => { _battleSetupModal.Visible = false; ShowLanModal(); };
+            launchRow.AddChild(playBtn); launchRow.AddChild(_survivalTitleBtn); launchRow.AddChild(lanBtn);
+            box.AddChild(launchRow);
+
+            var backBtn = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 44, 14);
+            backBtn.CustomMinimumSize = new Vector2(140, 44);
+            backBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            backBtn.Pressed += () => _battleSetupModal.Visible = false;
+            box.AddChild(backBtn);
+        }
+
+        private void BuildWorkshopModal()
+        {
+            _workshopModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _workshopModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _workshopModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.84f), Colors.Transparent, 0));
+            _root.AddChild(_workshopModal);
+
+            var center = new CenterContainer(); _workshopModal.AddChild(center);
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(460, 430) };
+            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 28, 22));
+            center.AddChild(card);
+
+            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            box.AddThemeConstantOverride("separation", 10);
+            card.AddChild(box);
+            AddModalHeader(box, "WORKSHOP & EXTRAS", "Training, map creation, replays & guides", new Color(0.60f, 0.88f, 0.96f));
+
+            var tutBtn = MakeButton("TUTORIAL: MISSION 0", new Color(0.30f, 0.62f, 0.36f), 46, 15);
+            tutBtn.Pressed += () => { _workshopModal.Visible = false; OnStartTutorial?.Invoke(); }; box.AddChild(tutBtn);
+            var edBtn = MakeButton("CUSTOM MAP EDITOR", new Color(0.32f, 0.58f, 0.54f), 46, 15);
+            edBtn.Pressed += () => { _workshopModal.Visible = false; OnOpenMapEditor?.Invoke(); }; box.AddChild(edBtn);
+            var rpBtn = MakeButton("REPLAY THEATER", new Color(0.54f, 0.38f, 0.72f), 46, 15);
+            rpBtn.Pressed += () => { _workshopModal.Visible = false; OnOpenReplay?.Invoke(); }; box.AddChild(rpBtn);
+            var howBtn = MakeButton("HOW TO PLAY", new Color(0.42f, 0.66f, 0.54f), 46, 15);
+            howBtn.Pressed += () => { _workshopModal.Visible = false; SetHowToPlayVisible(true); }; box.AddChild(howBtn);
+            var introBtn = MakeButton("REPLAY STUDIO INTRO", new Color(0.40f, 0.54f, 0.74f), 46, 15);
+            introBtn.Pressed += () => { _workshopModal.Visible = false; OnReplayIntro?.Invoke(); }; box.AddChild(introBtn);
+            var backBtn = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 44, 14);
+            backBtn.CustomMinimumSize = new Vector2(140, 44);
+            backBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            backBtn.Pressed += () => _workshopModal.Visible = false; box.AddChild(backBtn);
+        }
+
+        private void BuildLoreCodexModal()
+        {
+            _loreCodexModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _loreCodexModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _loreCodexModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.86f), Colors.Transparent, 0));
+            _root.AddChild(_loreCodexModal);
+
+            var center = new CenterContainer(); _loreCodexModal.AddChild(center);
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(840, 566) };
+            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 50, 26, 20));
+            center.AddChild(card);
+
+            var box = new VBoxContainer();
+            box.AddThemeConstantOverride("separation", 10);
+            card.AddChild(box);
+            AddModalHeader(box, "CHRONICLES & LORE CODEX", LoreCatalog.ChronicleSubtitle + "  •  World of " + LoreCatalog.WorldName, new Color(0.98f, 0.84f, 0.40f));
+
+            var tabRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            tabRow.AddThemeConstantOverride("separation", 8);
+            string[] tabLabels = { "CHRONICLE", "FACTIONS", "BESTIARY", "RELICS" };
+            for (int i = 0; i < 4; i++)
             {
-                var exitBtn = MakeButton("EXIT GAME", new Color(0.72f, 0.42f, 0.40f), 44, 13);
-                exitBtn.CustomMinimumSize = new Vector2(122, 44); exitBtn.Pressed += () => OnExitGame?.Invoke(); footer.AddChild(exitBtn);
+                int ti = i;
+                var tb = MakeButton(tabLabels[i], new Color(0.30f, 0.34f, 0.48f), 44, 13);
+                tb.CustomMinimumSize = new Vector2(160, 44);
+                tb.Pressed += () => { _activeLoreTab = ti; PopulateLoreCodex(); };
+                _loreTabBtns[i] = tb;
+                tabRow.AddChild(tb);
             }
-            box.AddChild(footer);
+            box.AddChild(tabRow);
+
+            var frame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(780, 360) };
+            frame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.085f, 0.92f), new Color(0.76f, 0.62f, 0.30f, 0.62f), 1, 14, 12));
+            _loreScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            _loreContentBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _loreContentBox.AddThemeConstantOverride("separation", 10);
+            _loreScroll.AddChild(_loreContentBox);
+            frame.AddChild(_loreScroll);
+            box.AddChild(frame);
+
+            var footRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            footRow.AddThemeConstantOverride("separation", 14);
+            _loreListenBtn = MakeButton("LISTEN TO CHRONICLE", new Color(0.58f, 0.38f, 0.80f), 44, 14, SpriteVault.IconStatMagic, 18);
+            _loreListenBtn.CustomMinimumSize = new Vector2(236, 44);
+            _loreListenBtn.Pressed += () => OnPlayLoreVoice?.Invoke(_activeLoreVoiceId);
+            var closeBtn = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 14);
+            closeBtn.CustomMinimumSize = new Vector2(150, 44);
+            closeBtn.Pressed += () => CloseLoreCodex();
+            footRow.AddChild(_loreListenBtn);
+            footRow.AddChild(closeBtn);
+            box.AddChild(footRow);
+        }
+
+        private void PopulateLoreCodex()
+        {
+            if (_loreContentBox == null) return;
+            foreach (Node ch in _loreContentBox.GetChildren()) ch.QueueFree();
+            for (int i = 0; i < 4; i++)
+                if (_loreTabBtns[i] != null)
+                    ApplyToggleStyle(_loreTabBtns[i], i == 1 ? new Color(0.46f, 0.24f, 0.56f) : new Color(0.28f, 0.38f, 0.56f), i == _activeLoreTab);
+
+            if (_activeLoreTab == 0)
+            {
+                _activeLoreVoiceId = "lore_chronicle_intro";
+                foreach (var ch in LoreCatalog.Chapters)
+                {
+                    var card = new PanelContainer();
+                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.07f, 0.08f, 0.13f, 0.90f), new Color(0.84f, 0.68f, 0.32f, 0.52f), 1, 16, 12));
+                    var cb = new VBoxContainer(); cb.AddThemeConstantOverride("separation", 4);
+                    var headRow = new HBoxContainer();
+                    var titleCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    var era = new Label { Text = ch.EraTag };
+                    era.AddThemeFontOverride("font", _fontBold); era.AddThemeFontSizeOverride("font_size", 11);
+                    era.AddThemeColorOverride("font_color", new Color(0.58f, 0.88f, 1f));
+                    var ttl = new Label { Text = ch.Title };
+                    ttl.AddThemeFontOverride("font", _fontTitle); ttl.AddThemeFontSizeOverride("font_size", 20);
+                    ttl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
+                    titleCol.AddChild(era); titleCol.AddChild(ttl);
+                    headRow.AddChild(titleCol);
+                    string vId = ch.VoiceId;
+                    var hear = MakeButton("LISTEN", new Color(0.52f, 0.36f, 0.72f), 34, 11);
+                    hear.CustomMinimumSize = new Vector2(88, 34);
+                    hear.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+                    hear.Pressed += () => OnPlayLoreVoice?.Invoke(vId);
+                    headRow.AddChild(hear);
+                    cb.AddChild(headRow);
+                    var body = new Label { Text = ch.Body, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    body.AddThemeFontOverride("font", _fontSemi); body.AddThemeFontSizeOverride("font_size", 14);
+                    body.AddThemeColorOverride("font_color", new Color(0.90f, 0.90f, 0.86f));
+                    cb.AddChild(body);
+                    card.AddChild(cb);
+                    _loreContentBox.AddChild(card);
+                }
+            }
+            else if (_activeLoreTab == 1)
+            {
+                _activeLoreVoiceId = "lore_iron_crown_prologue";
+                foreach (var fac in LoreCatalog.Factions)
+                {
+                    bool xeno = fac.Race == RaceId.XenoHive;
+                    Color acc = xeno ? new Color(0.76f, 0.46f, 0.96f) : new Color(0.98f, 0.82f, 0.36f);
+                    var card = new PanelContainer();
+                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(xeno ? new Color(0.08f, 0.045f, 0.11f, 0.92f) : new Color(0.055f, 0.075f, 0.13f, 0.92f), new Color(acc.R, acc.G, acc.B, 0.64f), 1, 16, 14));
+                    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14);
+                    Texture2D? emblem = xeno ? SpriteVault.BldXenoOverhiveT3 ?? SpriteVault.BldXenoOverhive : SpriteVault.BldKeepT3 ?? SpriteVault.BldKeep;
+                    if (emblem != null)
+                        row.AddChild(new TextureRect { Texture = emblem, CustomMinimumSize = new Vector2(88, 88), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+                    var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 4);
+                    var al = new Label { Text = fac.AlignmentTag };
+                    al.AddThemeFontOverride("font", _fontBold); al.AddThemeFontSizeOverride("font_size", 11); al.AddThemeColorOverride("font_color", xeno ? new Color(0.54f, 0.96f, 0.56f) : new Color(0.58f, 0.88f, 1f));
+                    var nm = new Label { Text = fac.Name };
+                    nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 22); nm.AddThemeColorOverride("font_color", acc);
+                    var sub = new Label { Text = fac.Subtitle };
+                    sub.AddThemeFontOverride("font", _fontBold); sub.AddThemeFontSizeOverride("font_size", 13); sub.AddThemeColorOverride("font_color", new Color(0.92f, 0.88f, 0.78f));
+                    var sum = new Label { Text = fac.Summary, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    sum.AddThemeFontOverride("font", _fontSemi); sum.AddThemeFontSizeOverride("font_size", 13); sum.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.94f));
+                    var kf = new Label { Text = $"Key Figures: {fac.KeyFigures}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    kf.AddThemeFontOverride("font", _fontBold); kf.AddThemeFontSizeOverride("font_size", 12); kf.AddThemeColorOverride("font_color", acc.Lightened(0.15f));
+                    col.AddChild(al); col.AddChild(nm); col.AddChild(sub); col.AddChild(sum); col.AddChild(kf);
+                    string vId = fac.VoiceId;
+                    var hear = MakeButton("HEAR VOICE", xeno ? new Color(0.52f, 0.24f, 0.68f) : new Color(0.28f, 0.44f, 0.68f), 34, 11);
+                    hear.CustomMinimumSize = new Vector2(128, 34); hear.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+                    hear.Pressed += () => OnPlayLoreVoice?.Invoke(vId);
+                    col.AddChild(hear);
+                    row.AddChild(col); card.AddChild(row);
+                    _loreContentBox.AddChild(card);
+                }
+            }
+            else if (_activeLoreTab == 2)
+            {
+                _activeLoreVoiceId = "lore_caldera_finale";
+                var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8);
+                foreach (var entry in LoreCatalog.Bestiary)
+                {
+                    Color acc = entry.Race == RaceId.XenoHive ? new Color(0.76f, 0.48f, 0.96f) : (entry.Race == RaceId.IronCrown ? new Color(0.96f, 0.82f, 0.40f) : new Color(0.56f, 0.92f, 0.72f));
+                    var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.075f, 0.12f, 0.92f), new Color(acc.R, acc.G, acc.B, 0.48f), 1, 10, 8));
+                    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
+                    Texture2D? icon = entry.UnitIcon.HasValue ? SpriteVault.ForUnitType(entry.UnitIcon.Value) : (entry.BuildingIcon.HasValue ? SpriteVault.ForBuilding(entry.BuildingIcon.Value) : SpriteVault.IconStatMagic);
+                    if (icon != null)
+                        row.AddChild(new TextureRect { Texture = icon, CustomMinimumSize = new Vector2(54, 54), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+                    var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 2);
+                    var rt = new Label { Text = entry.RoleTag };
+                    rt.AddThemeFontOverride("font", _fontBold); rt.AddThemeFontSizeOverride("font_size", 10); rt.AddThemeColorOverride("font_color", acc);
+                    var tt = new Label { Text = entry.Title };
+                    tt.AddThemeFontOverride("font", _fontTitle); tt.AddThemeFontSizeOverride("font_size", 15); tt.AddThemeColorOverride("font_color", new Color(0.98f, 0.94f, 0.86f));
+                    var lr = new Label { Text = entry.Lore, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    lr.AddThemeFontOverride("font", _fontSemi); lr.AddThemeFontSizeOverride("font_size", 11); lr.AddThemeColorOverride("font_color", new Color(0.86f, 0.88f, 0.92f));
+                    var tp = new Label { Text = $"Tip: {entry.Tip}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    tp.AddThemeFontOverride("font", _fontBold); tp.AddThemeFontSizeOverride("font_size", 10); tp.AddThemeColorOverride("font_color", new Color(0.58f, 0.94f, 0.66f));
+                    col.AddChild(rt); col.AddChild(tt); col.AddChild(lr); col.AddChild(tp);
+                    row.AddChild(col); card.AddChild(row);
+                    grid.AddChild(card);
+                }
+                _loreContentBox.AddChild(grid);
+            }
+            else
+            {
+                _activeLoreVoiceId = "lore_chronicle_intro";
+                var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8);
+                foreach (var r in LoreCatalog.Relics)
+                {
+                    var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.065f, 0.045f, 0.92f), new Color(0.96f, 0.80f, 0.30f, 0.62f), 1, 12, 10));
+                    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
+                    Texture2D? rTex = SpriteVault.ForRelic(r.Kind) ?? SpriteVault.IconRelicCrown;
+                    if (rTex != null)
+                        row.AddChild(new TextureRect { Texture = rTex, CustomMinimumSize = new Vector2(44, 44), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+                    var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 2);
+                    var nm = new Label { Text = r.Name };
+                    nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 16); nm.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.36f));
+                    var ol = new Label { Text = r.OriginLore, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    ol.AddThemeFontOverride("font", _fontSemi); ol.AddThemeFontSizeOverride("font_size", 12); ol.AddThemeColorOverride("font_color", new Color(0.90f, 0.88f, 0.84f));
+                    var ef = new Label { Text = r.EffectSummary, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    ef.AddThemeFontOverride("font", _fontBold); ef.AddThemeFontSizeOverride("font_size", 11); ef.AddThemeColorOverride("font_color", new Color(0.58f, 0.96f, 0.68f));
+                    col.AddChild(nm); col.AddChild(ol); col.AddChild(ef);
+                    row.AddChild(col); card.AddChild(row);
+                    grid.AddChild(card);
+                }
+                _loreContentBox.AddChild(grid);
+            }
+            if (_loreScroll != null) _loreScroll.ScrollVertical = 0;
         }
 
         private void AddMapBtn(HBoxContainer row, string label, MapPreset preset)
@@ -3215,6 +3734,7 @@ namespace ForsakenLords.UI
             _compactHudBtn = MakeButton("HUD: FULL (DESKTOP)", new Color(0.32f, 0.42f, 0.56f), 44, 14);
             _compactHudBtn.Pressed += () => { SetCompactHudMode(!_compactHudMode); OnToggleCompactHud?.Invoke(_compactHudMode); };
             box.AddChild(_compactHudBtn);
+            var lorePauseBtn = MakeButton("LORE & CODEX", new Color(0.46f, 0.32f, 0.66f), 44, 15); lorePauseBtn.Pressed += () => ShowLoreCodex(0); box.AddChild(lorePauseBtn);
             var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 44, 15); howBtn.Pressed += () => SetHowToPlayVisible(true); box.AddChild(howBtn);
             var restart = MakeButton("RESTART SKIRMISH", new Color(0.32f, 0.44f, 0.64f), 44, 15); restart.Pressed += () => OnStartMatch?.Invoke(); box.AddChild(restart);
             var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 44, 15); menu.Pressed += () => OnReturnToTitle?.Invoke(); box.AddChild(menu);
@@ -3278,17 +3798,20 @@ namespace ForsakenLords.UI
             _root.AddChild(_endModal);
 
             var center = new CenterContainer(); _endModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(504, 334) };
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(540, 380) };
             card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.88f, 0.80f, 0.99f), 50, 28, 22));
             center.AddChild(card);
 
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            box.AddThemeConstantOverride("separation", 18); card.AddChild(box);
+            box.AddThemeConstantOverride("separation", 14); card.AddChild(box);
             _endTitle = new Label { Text = "VICTORY", HorizontalAlignment = HorizontalAlignment.Center };
             _endTitle.AddThemeFontOverride("font", _fontTitle); _endTitle.AddThemeFontSizeOverride("font_size", 44); box.AddChild(_endTitle);
             box.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.96f, 0.84f, 0.36f, 0.45f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
             _endStats = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
-            _endStats.AddThemeFontOverride("font", _fontSemi); _endStats.AddThemeFontSizeOverride("font_size", 19); box.AddChild(_endStats);
+            _endStats.AddThemeFontOverride("font", _fontSemi); _endStats.AddThemeFontSizeOverride("font_size", 18); box.AddChild(_endStats);
+            _endEpilogueLbl = new Label { Text = "", Visible = false, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            _endEpilogueLbl.AddThemeFontOverride("font", _fontSemi); _endEpilogueLbl.AddThemeFontSizeOverride("font_size", 14);
+            _endEpilogueLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.88f, 0.62f)); box.AddChild(_endEpilogueLbl);
 
             var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; btnRow.AddThemeConstantOverride("separation", 12);
             _nextMissionBtn = MakeButton("NEXT MISSION", new Color(0.86f, 0.64f, 0.24f), 50, 17);
@@ -3342,25 +3865,45 @@ namespace ForsakenLords.UI
             cClose.CustomMinimumSize = new Vector2(140, 44); cClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
             cClose.Pressed += () => _campaignModal.Visible = false; cBox.AddChild(cClose);
 
-            // Pre-Mission Briefing Modal
+            // Pre-Mission Story Briefing Modal
             _briefingModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _briefingModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             _briefingModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.86f), Colors.Transparent, 0));
             _root.AddChild(_briefingModal);
             var bCenter = new CenterContainer(); _briefingModal.AddChild(bCenter);
-            var bCard = new PanelContainer { CustomMinimumSize = new Vector2(540, 320) };
+            var bCard = new PanelContainer { CustomMinimumSize = new Vector2(610, 420) };
             bCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 50, 28, 22));
             bCenter.AddChild(bCard);
-            var bBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bBox.AddThemeConstantOverride("separation", 12); bCard.AddChild(bBox);
+            var bBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bBox.AddThemeConstantOverride("separation", 10); bCard.AddChild(bBox);
+            _briefActLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
+            _briefActLbl.AddThemeFontOverride("font", _fontBold); _briefActLbl.AddThemeFontSizeOverride("font_size", 11);
+            _briefActLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.88f, 1f)); bBox.AddChild(_briefActLbl);
+            var bHeadRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bHeadRow.AddThemeConstantOverride("separation", 14);
+            var bPortFrame = new PanelContainer { CustomMinimumSize = new Vector2(72, 72) };
+            bPortFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.98f, 0.86f, 0.56f, 1f), 18, 6, 6));
+            _briefPortrait = new TextureRect { CustomMinimumSize = new Vector2(56, 56), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+            bPortFrame.AddChild(_briefPortrait);
+            bHeadRow.AddChild(bPortFrame);
+            var bHeadCol = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            _briefTitleLbl = new Label { Text = "" };
+            _briefTitleLbl.AddThemeFontOverride("font", _fontTitle); _briefTitleLbl.AddThemeFontSizeOverride("font_size", 24);
+            _briefTitleLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
+            _briefMetaLbl = new Label { Text = "" };
+            _briefMetaLbl.AddThemeFontOverride("font", _fontBold); _briefMetaLbl.AddThemeFontSizeOverride("font_size", 12);
+            _briefMetaLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.90f, 1f));
+            bHeadCol.AddChild(_briefTitleLbl); bHeadCol.AddChild(_briefMetaLbl);
+            bHeadRow.AddChild(bHeadCol);
+            bBox.AddChild(bHeadRow);
             bBox.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.98f, 0.86f, 0.42f, 0.35f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
-            _briefTitleLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
-            _briefTitleLbl.AddThemeFontOverride("font", _fontTitle); _briefTitleLbl.AddThemeFontSizeOverride("font_size", 26);
-            _briefTitleLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f)); bBox.AddChild(_briefTitleLbl);
-            _briefMetaLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
-            _briefMetaLbl.AddThemeFontOverride("font", _fontBold); _briefMetaLbl.AddThemeFontSizeOverride("font_size", 13);
-            _briefMetaLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.90f, 1f)); bBox.AddChild(_briefMetaLbl);
+            var storyCard = new PanelContainer();
+            storyCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.86f), new Color(0.84f, 0.68f, 0.34f, 0.52f), 1, 14, 10));
+            _briefPrologueLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            _briefPrologueLbl.AddThemeFontOverride("font", _fontSemi); _briefPrologueLbl.AddThemeFontSizeOverride("font_size", 13);
+            _briefPrologueLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.88f, 0.64f));
+            storyCard.AddChild(_briefPrologueLbl);
+            bBox.AddChild(storyCard);
             _briefBodyLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            _briefBodyLbl.AddThemeFontOverride("font", _fontSemi); _briefBodyLbl.AddThemeFontSizeOverride("font_size", 15);
+            _briefBodyLbl.AddThemeFontOverride("font", _fontSemi); _briefBodyLbl.AddThemeFontSizeOverride("font_size", 14);
             _briefBodyLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.90f, 0.86f)); bBox.AddChild(_briefBodyLbl);
             _briefObjLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
             _briefObjLbl.AddThemeFontOverride("font", _fontBold); _briefObjLbl.AddThemeFontSizeOverride("font_size", 14);

@@ -120,7 +120,7 @@ namespace ForsakenLords.Audio
             "sfx_hivemind_under_attack", "sfx_hivemind_evo_done", "sfx_hivemind_victory"
         };
 
-        // Exact 245 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
+        // Exact 251 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
         private static readonly string[] VoiceIds =
         {
             "acolyte_attack", "acolyte_attack_2", "acolyte_cast_sunfire", "acolyte_cast_ward",
@@ -168,6 +168,8 @@ namespace ForsakenLords.Audio
             "hivemind_leviathan", "hivemind_pop_full", "hivemind_tier_up", "hivemind_under_attack",
             "hivemind_victory",
             "ironbreaker_attack", "ironbreaker_move", "ironbreaker_ready", "ironbreaker_select_1",
+            "lore_caldera_finale", "lore_chronicle_intro", "lore_iron_crown_prologue",
+            "lore_survival_chronicle", "lore_victory_chronicler", "lore_xeno_hive_prologue",
             "officer_cast_banner", "officer_cast_warcry",
             "officer_order_assault", "officer_order_hold", "officer_order_hunt",
             "officer_order_move", "officer_order_retreat",
@@ -872,6 +874,12 @@ namespace ForsakenLords.Audio
                 if (HasVoiceClip(hiveId)) { PlayVoiceId(hiveId, -0.5f); return; }
             }
             PlayVoiceId($"herald_{lineId}", -0.5f);
+        }
+
+        public void PlayLoreVoice(string voiceId)
+        {
+            if (string.IsNullOrWhiteSpace(voiceId)) return;
+            PlayVoiceId(voiceId, 0f);
         }
 
         public void PlayDreadlordTaunt() => PlayVoiceId(PickVoice("dreadlord_spawn", "dreadlord_spawn_1"), 0f);

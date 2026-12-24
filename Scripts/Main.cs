@@ -751,6 +751,7 @@ namespace ForsakenLords
             _hud.OnOpenMapEditor += OpenMapEditor;
             _hud.OnStartSurvival += StartSurvivalMatch;
             _hud.OnStartTutorial += StartTutorialMatch;
+            _hud.OnPlayLoreVoice += id => _audio.PlayLoreVoice(id);
             _hud.OnSelectDoctrine += doc =>
             {
                 _profile.Data.LastDoctrine = (int)doc;
@@ -1360,6 +1361,7 @@ namespace ForsakenLords
             var doc = (CommanderDoctrine)Math.Clamp(_profile.Data.LastDoctrine, 0, 4);
             _world = SimulationWorld.CreateSurvivalWorld(pRace, doc, 5501 + (int)(_profile.Data.MatchesPlayed * 17));
             ActivateMatchWorld();
+            _audio.PlayLoreVoice("lore_survival_chronicle");
             _hud.ShowToast("ENDLESS SURVIVAL — Hold the Keep!", new Color(0.84f, 0.42f, 1f));
         }
 

@@ -269,6 +269,13 @@
     { "id": "herald_survival_wave", "voice": "Gacrux", "dsp": "broadcast", "style": "tense dramatic war herald alert", "text": "Enemy wave inbound! Hold the bastion!" },
     { "id": "herald_survival_boss", "voice": "Gacrux", "dsp": "broadcast", "style": "terrifying urgent epic boss announcement", "text": "Warning! A dread titan leads this assault!" },
     { "id": "herald_shrine_captured", "voice": "Gacrux", "dsp": "broadcast", "style": "warm uplifting mythic fanfare", "text": "Sacred shrine blessings restored!" },
-    { "id": "herald_tutorial_welcome", "voice": "Gacrux", "dsp": "broadcast", "style": "clear encouraging Warcraft commander mentor", "text": "Welcome, Commander. Follow your objectives to master the battlefield." }
+    { "id": "herald_tutorial_welcome", "voice": "Gacrux", "dsp": "broadcast", "style": "clear encouraging Warcraft commander mentor", "text": "Welcome, Commander. Follow your objectives to master the battlefield." },
+
+    { "id": "lore_chronicle_intro", "voice": "Charon", "dsp": "epic", "style": "dramatic dark-fantasy chronicler narration, deep solemn gravitas", "text": "Three centuries the Iron Crown stood unbroken, bound by the six Sunforged Relics. <short pause> Then the high throne shattered, lords turned on lords, and a living violet star tore open the sky. <short pause> Now medieval steel and dragonfire face the creeping Xeno Hive." },
+    { "id": "lore_iron_crown_prologue", "voice": "Fenrir", "dsp": "field", "style": "weathered noble commander rallying besieged knights", "text": "The realm bleeds from civil war, and now alien spires erupt from Crown Basin. Rally the peasants, forge our blades, and reclaim the Shattered Crown before darkness takes Valenreach!" },
+    { "id": "lore_xeno_hive_prologue", "voice": "Charon", "dsp": "hivemind", "style": "menacing ancient alien overmind telepathy, cold inevitable conquest", "text": "We have crossed the cold void to claim the star-beacons of this world. Spread the living creep. Assimilate their keeps. Their steel shall feed the Overhive." },
+    { "id": "lore_caldera_finale", "voice": "Charon", "dsp": "epic", "style": "apocalyptic climactic fantasy narrator, rising intensity", "text": "Ash chokes the Obsidian Caldera. Above the magma rim, every blade, dragon, and brood-beast gathers for the final reckoning of Valenreach." },
+    { "id": "lore_survival_chronicle", "voice": "Charon", "dsp": "epic", "style": "urgent heroic last-stand chronicle narration", "text": "The outer garrisons have fallen. Endless waves converge on the last bastion. Hold the line, claim the sacred shrines, and endure the storm!" },
+    { "id": "lore_victory_chronicler", "voice": "Charon", "dsp": "reverb", "style": "solemn triumphant historian closing a tome", "text": "Another chapter is carved in iron and flame. The chronicle of the Forsaken Lords marches on." }
   ]
 }
