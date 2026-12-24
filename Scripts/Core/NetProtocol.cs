@@ -16,7 +16,8 @@ namespace ForsakenLords.Core
         GatherTile = 5,
         SquadOrder = 6,
         ResearchUpgrade = 7,
-        CastSkill = 8
+        CastSkill = 8,
+        CancelQueue = 9
     }
 
     public sealed class NetCommandMsg
@@ -439,6 +440,12 @@ namespace ForsakenLords.Core
                         var u = w.GetUnit(cmd.EntityId);
                         if (u == null || u.Faction != senderFaction) return false;
                         return cmd.IntArg == 1 ? w.CastUnitSpecial2(u.Id) : w.CastUnitSpecial1(u.Id);
+                    }
+                case NetCmdKind.CancelQueue:
+                    {
+                        var b = w.GetBuilding(cmd.EntityId);
+                        if (b == null || b.Faction != senderFaction) return false;
+                        return w.CancelTrainQueueItem(b.Id, cmd.IntArg);
                     }
                 default:
                     return false;

@@ -85,6 +85,7 @@ namespace ForsakenLords.Tests
             Run("Bile Bomber detonates in toxic splash with 3x building damage", TestBileBomberDetonationAndBuildingDamage);
             Run("Spore Lurker requires Tier 2 & fires splashing siege spines", TestSporeLurkerSiegeAndTier2Gate);
             Run("Xeno Hive uses faction-specific upgrade names & buildings", TestXenoFactionUpgradeNames);
+            Run("Training queue cancel refunds 100% resources & shifts timer", TestCancelTrainQueueRefundAndShift);
             Run("LAN 2-machine simulation loop: Client commands + 10Hz snapshot sync", TestLanTwoMachineFullLoop);
             Run("LAN Client building placement & unit move forward properly", TestLanClientBuildAndMove);
             Run("LAN Match Victory/Defeat status replicates to Client", TestLanVictoryReplication);
@@ -1526,6 +1527,22 @@ namespace ForsakenLords.Tests
             Assert(GameCatalog.GetUpgradeShortName(UpgradeKind.KeepTierUpgrade, RaceId.XenoHive) == "Hive Tier", "Xeno KeepTier should be Hive Tier.");
             Assert(GameCatalog.GetUpgradeRequiredBuilding(UpgradeKind.Weapons, RaceId.XenoHive) == BuildingType.EvoChamber, "Xeno Weapons requires EvoChamber.");
             Assert(GameCatalog.GetUpgradeShortName(UpgradeKind.Weapons, RaceId.IronCrown) == "Weapons", "Iron Crown Weapons stays Weapons.");
+        }
+
+        private static void TestCancelTrainQueueRefundAndShift()
+        {
+            var world = new SimulationWorld(3501, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.Player.Ore = 300; world.Player.Timber = 300;
+            int ore0 = world.Player.Ore, tim0 = world.Player.Timber;
+            Assert(world.QueuePeasant(keep.Id), "Queue Peasant #1.");
+            Assert(world.QueuePeasant(keep.Id), "Queue Peasant #2.");
+            Assert(keep.TrainQueue.Count == 2, "Queue must hold 2 Peasants.");
+            Assert(world.CancelTrainQueueItem(keep.Id, -1), "Cancel last queued Peasant.");
+            Assert(keep.TrainQueue.Count == 1, "Queue must now hold 1 Peasant.");
+            Assert(world.CancelTrainQueueItem(keep.Id, 0), "Cancel active queued Peasant.");
+            Assert(keep.TrainQueue.Count == 0 && keep.CurrentTrainTimer == 0f, "Queue empty & timer reset.");
+            Assert(world.Player.Ore == ore0 && world.Player.Timber == tim0, "100% Ore & Timber must be refunded.");
         }
 
         private static void Test240SecondIronCrownVsXenoHiveBalanceSoak()

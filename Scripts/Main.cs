@@ -52,6 +52,7 @@ namespace ForsakenLords
         private double _prevSelTimeSec = -10.0;
         private int _lastSquadKeyIdx = -1;
         private double _lastSquadKeyTimeSec = -10.0;
+        private readonly (int unitId, int bldgId, int squadId)[] _controlGroups = { (-1, -1, -1), (-1, -1, -1), (-1, -1, -1), (-1, -1, -1) };
         private int _peasantCycleIdx;
         private int _lastVoiceUnitId = -1;
         private int _sameUnitClickCount;
@@ -205,13 +206,87 @@ namespace ForsakenLords
                 case Key.Key4:
                     {
                         int idx = (int)key.Keycode - (int)Key.Key1;
-                        var sqs = _world.GetFactionSquads(FactionId.Player);
+                        if (key.CtrlPressed)
+                        {
+                            string boundLabel = "";
+                            if (_selectedUnitId >= 0)
+                            {
+                                var bu = _world.GetUnit(_selectedUnitId);
+                                if (bu != null && bu.IsAlive) { _controlGroups[idx] = (bu.Id, -1, -1); boundLabel = bu.DisplayName; }
+                            }
+                            else if (_selectedBuildingId >= 0)
+                            {
+                                var bb = _world.GetBuilding(_selectedBuildingId);
+                                if (bb != null && bb.IsAlive) { _controlGroups[idx] = (-1, bb.Id, -1); boundLabel = bb.Spec.Name; }
+                            }
+                            else if (_selectedSquadId >= 0)
+                            {
+                                var bsq = _world.GetSquad(_selectedSquadId);
+                                if (bsq != null) { _controlGroups[idx] = (-1, -1, bsq.Id); boundLabel = bsq.Name; }
+                            }
+                            if (!string.IsNullOrEmpty(boundLabel))
+                            {
+                                _hud.ShowToast($"Group {idx + 1} bound: {boundLabel}", new Color(0.95f, 0.86f, 0.42f));
+                                _audio.PlayUiClick();
+                            }
+                            GetViewport().SetInputAsHandled();
+                            break;
+                        }
+
+                        bool snap = key.ShiftPressed || (_lastSquadKeyIdx == idx && (now - _lastSquadKeyTimeSec) <= 0.45);
+                        _lastSquadKeyIdx = idx;
+                        _lastSquadKeyTimeSec = now;
+
+                        var cg = _controlGroups[idx];
+                        if (cg.unitId >= 0)
+                        {
+                            var u = _world.GetUnit(cg.unitId);
+                            if (u != null && u.IsAlive)
+                            {
+                                SelectUnit(u.Id);
+                                _audio.PlaySelectUnit();
+                                if (snap) _camera.FocusWorldPosition(new Vector2(u.Position.X, u.Position.Y));
+                                GetViewport().SetInputAsHandled();
+                                break;
+                            }
+                            _controlGroups[idx] = (-1, -1, -1);
+                        }
+                        else if (cg.bldgId >= 0)
+                        {
+                            var b = _world.GetBuilding(cg.bldgId);
+                            if (b != null && b.IsAlive)
+                            {
+                                SelectBuilding(b.Id);
+                                _audio.PlaySelectUnit();
+                                if (snap) _camera.FocusWorldPosition(new Vector2(b.Center.X, b.Center.Y));
+                                GetViewport().SetInputAsHandled();
+                                break;
+                            }
+                            _controlGroups[idx] = (-1, -1, -1);
+                        }
+                        else if (cg.squadId >= 0)
+                        {
+                            var sq = _world.GetSquad(cg.squadId);
+                            if (sq != null)
+                            {
+                                SelectSquad(sq.Id);
+                                _audio.PlaySelectUnit();
+                                if (snap)
+                                {
+                                    var lt = _world.GetUnit(sq.LieutenantUnitId);
+                                    var pos = lt != null && lt.IsAlive ? lt.Position : sq.ZoneCenter;
+                                    _camera.FocusWorldPosition(new Vector2(pos.X, pos.Y));
+                                }
+                                GetViewport().SetInputAsHandled();
+                                break;
+                            }
+                            _controlGroups[idx] = (-1, -1, -1);
+                        }
+
+                        var sqs = _world.GetFactionSquads(_localFaction);
                         if (idx >= 0 && idx < sqs.Count)
                         {
                             var sq = sqs[idx];
-                            bool snap = key.ShiftPressed || (_lastSquadKeyIdx == idx && (now - _lastSquadKeyTimeSec) <= 0.5);
-                            _lastSquadKeyIdx = idx;
-                            _lastSquadKeyTimeSec = now;
                             SelectSquad(sq.Id);
                             _audio.PlaySelectUnit();
                             if (snap)
@@ -844,6 +919,21 @@ namespace ForsakenLords
                 _renderer.PendingMoveMode = true;
                 _audio.PlayUiClick();
                 _hud.SetModeBanner($"Tap map to move {sq.Name}");
+            };
+            _hud.OnCancelQueue += bid =>
+            {
+                if (_world == null) return;
+                if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CancelQueue, EntityId = bid, IntArg = -1 });
+                    _audio.PlayUiClick();
+                    return;
+                }
+                if (_world.CancelTrainQueueItem(bid, -1))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast("Queue canceled (100% refunded)", new Color(0.95f, 0.84f, 0.42f));
+                }
             };
             _hud.OnBeginSetRally += bid =>
             {

@@ -175,6 +175,7 @@ namespace ForsakenLords.UI
         public event Action? OnToggleZones;
         public event Action<BuildingType?>? OnSelectPlaceBuilding;
         public event Action? OnQueuePeasant;
+        public event Action<int>? OnCancelQueue;
         public event Action? OnToggleAutoTrain;
         public event Action<BuildingType>? OnEvolveByBuildingType;
         public event Action<UnitType>? OnCrossTrainUnit;
@@ -1224,6 +1225,8 @@ namespace ForsakenLords.UI
                                 AddCmdTile($"Revive\n{fh.ReviveCostOre} O", SpriteVault.IconCmdCrown, new Color(0.92f, 0.70f, 0.34f), () => OnReviveHero?.Invoke(0), $"Revive {fh.Name} (Lv.{fh.Level})");
                             }
                         }
+                        if (b.TrainQueue.Count > 0)
+                            AddCmdTile($"✕ Cancel\n({b.TrainQueue.Count} Q)", SpriteVault.IconCmdLeave, new Color(0.88f, 0.34f, 0.30f), () => OnCancelQueue?.Invoke(b.Id), "Cancel last queued unit (100% resource refund)");
                         if (b.SupportsRallyPoint)
                             AddCmdTile("Rally", SpriteVault.IconCmdRally, new Color(0.38f, 0.68f, 0.94f), () => OnBeginSetRally?.Invoke(b.Id), "Set building rally point");
                     }

@@ -636,6 +636,19 @@ namespace ForsakenLords.Rendering
                     case SimEventKind.TowerFired:
                         SpawnBurst(p, new Color(1f, 0.78f, 0.28f), 7, 74f, 3.2f, 0.30f);
                         break;
+                    case SimEventKind.OrderIssued:
+                        {
+                            string oTxt = ev.Text ?? "";
+                            Color oCol = oTxt.Contains("ATTACK", StringComparison.OrdinalIgnoreCase)
+                                ? new Color(1f, 0.30f, 0.28f)
+                                : (oTxt.Contains("GATHER", StringComparison.OrdinalIgnoreCase) || oTxt.Contains("RALLY", StringComparison.OrdinalIgnoreCase) || oTxt.Contains("CANCEL", StringComparison.OrdinalIgnoreCase)
+                                    ? new Color(1f, 0.84f, 0.30f)
+                                    : (oTxt.Contains("XENO", StringComparison.OrdinalIgnoreCase)
+                                        ? new Color(0.84f, 0.36f, 0.98f)
+                                        : new Color(0.38f, 0.98f, 0.52f)));
+                            SpawnCommandPing(p, oCol);
+                            break;
+                        }
                     case SimEventKind.ResourceDeposit:
                         {
                             bool isTimber = ev.Text.EndsWith('T');

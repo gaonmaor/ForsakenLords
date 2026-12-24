@@ -640,6 +640,39 @@ namespace ForsakenLords.Core
             return true;
         }
 
+        public bool CancelTrainQueueItem(int buildingId, int queueIndex = -1)
+        {
+            var b = GetBuilding(buildingId);
+            if (b == null || !b.IsAlive || b.TrainQueue.Count == 0) return false;
+            int idx = queueIndex < 0 ? b.TrainQueue.Count - 1 : queueIndex;
+            if (idx < 0 || idx >= b.TrainQueue.Count) return false;
+
+            UnitType removed = b.TrainQueue[idx];
+            b.TrainQueue.RemoveAt(idx);
+            FactionState fs = GetFaction(b.Faction);
+            UnitSpec spec = GameCatalog.GetUnit(removed);
+            fs.Ore += spec.TrainCostOre;
+            fs.Timber += spec.TrainCostTimber;
+
+            if (idx == 0)
+            {
+                if (b.TrainQueue.Count > 0)
+                {
+                    var nextSpec = GameCatalog.GetUnit(b.TrainQueue[0]);
+                    b.CurrentTrainTotal = nextSpec.TrainTime;
+                    b.CurrentTrainTimer = nextSpec.TrainTime;
+                }
+                else
+                {
+                    b.CurrentTrainTotal = 0f;
+                    b.CurrentTrainTimer = 0f;
+                }
+            }
+            RefreshPopulation();
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, b.Center, b.Faction, 0f, "CANCEL_QUEUE"));
+            return true;
+        }
+
         public bool QueueBallista(FactionId faction)
         {
             var foundry = GetLeastBusyQueueBuilding(faction, BuildingType.SiegeWorkshop);
