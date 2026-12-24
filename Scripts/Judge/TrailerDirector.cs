@@ -152,13 +152,13 @@ namespace ForsakenLords.Judge
             title.AddThemeConstantOverride("shadow_offset_y", 4);
             vb.AddChild(title);
 
-            var tag = new Label { Text = "WINGS  •  WARSTEEDS  •  SIEGECRAFT", HorizontalAlignment = HorizontalAlignment.Center };
+            var tag = new Label { Text = "IRON CROWN  •  XENO HIVE  •  12-MISSION CAMPAIGN  •  LAN PVP", HorizontalAlignment = HorizontalAlignment.Center };
             tag.AddThemeFontOverride("font", boldFont);
-            tag.AddThemeFontSizeOverride("font_size", 26);
+            tag.AddThemeFontSizeOverride("font_size", 24);
             tag.AddThemeColorOverride("font_color", new Color(1.0f, 0.56f, 0.24f));
             vb.AddChild(tag);
 
-            var cta = new Label { Text = "Touch-First Autonomous Fantasy RTS  •  Play Free on Web, Android & Windows", HorizontalAlignment = HorizontalAlignment.Center };
+            var cta = new Label { Text = "v0.32.0  •  Touch-First Autonomous RTS  •  Web, Android & Windows", HorizontalAlignment = HorizontalAlignment.Center };
             cta.AddThemeFontOverride("font", semiFont);
             cta.AddThemeFontSizeOverride("font_size", 24);
             cta.AddThemeColorOverride("font_color", new Color(0.88f, 0.92f, 0.98f));
@@ -239,37 +239,36 @@ namespace ForsakenLords.Judge
             }
             else if (_beat == 0 && _time >= 4.6f)
             {
-                // Beat 2: Warhorse Stables Cavalry Clash
+                // Beat 2: Asymmetric Xeno Hive Invasion (Bio-Creep, Bile Bombers, Burrowed Lurkers & Mutalisks!)
                 _beat = 1; _beatStart = 4.6f; _beatEnd = 10.2f;
-                SetCaption("EVOLVE SOLDIERS  •  MOUNT WARSTEEDS");
-                _arena = keep.Center + new Vec2(360f, -130f);
+                SetCaption("IRON CROWN  VS  ASYMMETRIC XENO HIVE");
+                _arena = keep.Center + new Vec2(380f, -110f);
+                Int2 xTile = world.Map.WorldToTile(_arena + new Vec2(80f, -10f));
+                var xHive = SpawnForced(world, FactionId.Enemy, BuildingType.Overhive, xTile);
+                SpawnForced(world, FactionId.Enemy, BuildingType.SpawningPool, new Int2(xTile.X - 4, xTile.Y + 1));
+                SpawnForced(world, FactionId.Enemy, BuildingType.SporeNest, new Int2(xTile.X + 4, xTile.Y + 1));
+                SpawnForced(world, FactionId.Enemy, BuildingType.BioSpire, new Int2(xTile.X + 1, xTile.Y - 3));
+                world.SpawnUnit(FactionId.Enemy, UnitType.Ravager, xHive.Center + new Vec2(-65f, 80f));
+                world.SpawnUnit(FactionId.Enemy, UnitType.BileBomber, xHive.Center + new Vec2(-95f, 60f));
+                var lurk = world.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, xHive.Center + new Vec2(-120f, 90f));
+                world.ToggleBurrow(lurk.Id);
+                world.SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, xHive.Center + new Vec2(30f, -20f));
+                world.SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, xHive.Center + new Vec2(-40f, -10f));
                 var s1 = world.SpawnUnit(FactionId.Player, UnitType.KnightRider, _arena + new Vec2(-130f, -20f));
-                var s2 = world.SpawnUnit(FactionId.Player, UnitType.KnightRider, _arena + new Vec2(-115f, 22f));
-                var d1 = world.SpawnUnit(FactionId.Player, UnitType.PaladinRider, _arena + new Vec2(-145f, 0f));
-                var w1 = world.SpawnUnit(FactionId.Player, UnitType.HorseArcher, _arena + new Vec2(-175f, -28f));
-                world.PromoteToLieutenant(s1.Id, out var sqCav);
-                if (sqCav != null)
-                {
-                    world.AssignUnitToSquad(s2.Id, sqCav.Id);
-                    world.AssignUnitToSquad(d1.Id, sqCav.Id);
-                    world.AssignUnitToSquad(w1.Id, sqCav.Id);
-                    world.IssueSquadOrder(sqCav.Id, SquadOrderType.HuntArea, _arena + new Vec2(40f, 0f), 260f);
-                }
-                for (int i = 0; i < 6; i++)
-                {
-                    var e = world.SpawnUnit(FactionId.Enemy, i < 4 ? UnitType.Footman : UnitType.Archer, _arena + new Vec2(75f + (i % 3) * 32f, -38f + (i / 3) * 52f));
-                    e.MoveGoal = _arena;
-                }
+                var s2 = world.SpawnUnit(FactionId.Player, UnitType.PaladinRider, _arena + new Vec2(-145f, 18f));
+                var g1 = world.SpawnUnit(FactionId.Player, UnitType.GryphonRider, _arena + new Vec2(-120f, -55f));
+                _ = s1; _ = s2; _ = g1;
+                world.Map.RevealCircle(_arena, 26f); world.Map.FogDirty = true;
                 world.SetWeather(WeatherKind.Clear, 0f);
-                _camFrom = new Vector2(_arena.X - 65f, _arena.Y + 18f);
-                _camTo = new Vector2(_arena.X + 45f, _arena.Y - 12f);
-                _zoomFrom = 1.42f; _zoomTo = 1.54f;
+                _camFrom = new Vector2(_arena.X - 30f, _arena.Y + 14f);
+                _camTo = new Vector2(_arena.X + 85f, _arena.Y - 12f);
+                _zoomFrom = 1.24f; _zoomTo = 1.38f;
             }
             else if (_beat == 1 && _time >= 10.2f)
             {
                 // Beat 3: Ironbolt Ballista Siege Demolition
                 _beat = 2; _beatStart = 10.2f; _beatEnd = 15.6f;
-                SetCaption("CRUSH FORTRESSES WITH IRONBOLT SIEGE");
+                SetCaption("TREBUCHETS, BALLISTAS & BILE SIEGE");
                 _siegeArena = keep.Center + new Vec2(560f, -260f);
                 Int2 eOrigin = world.Map.WorldToTile(_siegeArena + new Vec2(120f, -20f));
                 var t1 = SpawnForced(world, FactionId.Enemy, BuildingType.Watchtower, eOrigin);
@@ -277,7 +276,7 @@ namespace ForsakenLords.Judge
                 t1.Hp = 190f; // Shatters cleanly during Beat 3!
                 _ = b1;
                 var bal1 = world.SpawnUnit(FactionId.Player, UnitType.Ballista, _siegeArena + new Vec2(-130f, -25f));
-                var bal2 = world.SpawnUnit(FactionId.Player, UnitType.Ballista, _siegeArena + new Vec2(-120f, 35f));
+                var bal2 = world.SpawnUnit(FactionId.Player, UnitType.Catapult, _siegeArena + new Vec2(-120f, 35f));
                 world.SpawnUnit(FactionId.Player, UnitType.KnightRider, _siegeArena + new Vec2(-45f, 10f));
                 bal1.HoldManualPosition = false; bal2.HoldManualPosition = false;
                 bal1.AttackCooldownTimer = 0.05f; bal2.AttackCooldownTimer = 0.35f;
@@ -311,7 +310,7 @@ namespace ForsakenLords.Judge
             {
                 // Beat 5: Heroes, Relics, Grand Archon & Ultimates vs Dreadlord Kael (Night Rain!)
                 _beat = 4; _beatStart = 21.4f; _beatEnd = 27.6f;
-                SetCaption("ASCEND HEROES  •  WIELD RELICS & ULTIMATES");
+                SetCaption("12-MISSION CAMPAIGN  •  LAN PVP  •  HEROES");
                 _heroArena = keep.Center + new Vec2(290f, -150f);
                 var hWar = world.SpawnUnit(FactionId.Player, UnitType.Templar, _heroArena + new Vec2(-36f, -8f));
                 var hArc = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, _heroArena + new Vec2(-92f, 22f));
