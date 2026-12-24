@@ -227,6 +227,7 @@ namespace ForsakenLords.Rendering
 
         // Action animation & living-world telemetry counters (read by RtsAiJudge)
         public int ActionPoseFramesRendered { get; private set; }
+        public int IdleMarkersRendered { get; private set; }
         public int SlashArcsRendered { get; private set; }
         public int CastBeamsRendered { get; private set; }
         public int CorpsesSpawned { get; private set; }
@@ -370,6 +371,7 @@ namespace ForsakenLords.Rendering
             _dragonBreaths.Clear();
             _scorchPatches.Clear();
             ActionPoseFramesRendered = 0;
+            IdleMarkersRendered = 0;
             SlashArcsRendered = 0;
             CastBeamsRendered = 0;
             CorpsesSpawned = 0;
@@ -3828,6 +3830,41 @@ namespace ForsakenLords.Rendering
                     ci.DrawRect(pill, new Color(0.06f, 0.07f, 0.11f, 0.92f));
                     ci.DrawRect(pill, new Color(0.95f, 0.78f, 0.30f, 0.90f), false, 1.3f);
                     ci.DrawString(_fontBold, new Vector2(pill.Position.X + 6f, pill.Position.Y + 13.5f), badge, HorizontalAlignment.Left, -1, 12, new Color(1f, 0.92f, 0.48f, 0.98f));
+                }
+            }
+
+            // Unmistakable pulsing golden-amber "LAZY / IDLE" marker on idle Peasants & Drones!
+            if (!IsTitleDiorama && u.Faction == LocalFaction && u.IsWorker && u.State == UnitState.Idle && !u.IsHiddenInside)
+            {
+                IdleMarkersRendered++;
+                float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.8f + u.Id * 1.1f);
+                float bob = MathF.Sin(_animTime * 3.4f + u.Id) * 2.8f;
+                Color accent = u.Spec.IsXeno ? new Color(0.74f, 0.98f, 0.28f) : new Color(1f, 0.84f, 0.22f);
+
+                // Expanding pulsing ground halo around worker feet
+                float ringR = r + 7f + pulse * 6f;
+                ci.DrawArc(p + new Vector2(0, 4), ringR, 0, Mathf.Tau, 24, new Color(accent.R, accent.G, accent.B, 0.45f + 0.45f * pulse), 2.2f);
+                ci.DrawArc(p + new Vector2(0, 4), r + 3.5f, 0, Mathf.Tau, 20, new Color(accent.R, accent.G, accent.B, 0.82f), 1.6f);
+
+                if (_fontBold != null)
+                {
+                    // Gently bobbing floating "! Zzz" pill badge above the lazy worker
+                    string txt = "! Zzz";
+                    float pw = 46f;
+                    Rect2 pill = new(p.X - pw * 0.5f, p.Y - r - 40f + bob, pw, 18f);
+                    ci.DrawRect(pill, new Color(0.07f, 0.06f, 0.10f, 0.94f));
+                    ci.DrawRect(pill, new Color(accent.R, accent.G, accent.B, 0.86f + 0.14f * pulse), false, 1.5f);
+                    ci.DrawString(_fontBold, new Vector2(pill.Position.X + 7f, pill.Position.Y + 13.5f), txt, HorizontalAlignment.Left, -1, 12, accent.Lightened(0.18f));
+
+                    // Two small rising animated "z" glyphs drifting softly upward
+                    for (int zi = 0; zi < 2; zi++)
+                    {
+                        float phase = ((_animTime * 0.85f + zi * 0.5f + u.Id * 0.17f) % 1f);
+                        float zx = pill.Position.X + pw + 3f + phase * 10f;
+                        float zy = pill.Position.Y + 6f - phase * 16f;
+                        float za = (1f - phase) * 0.88f;
+                        ci.DrawString(_fontBold, new Vector2(zx, zy), zi == 0 ? "z" : "Z", HorizontalAlignment.Left, -1, 10 + zi * 2, new Color(accent.R, accent.G, accent.B, za));
+                    }
                 }
             }
         }

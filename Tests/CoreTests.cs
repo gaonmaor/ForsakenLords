@@ -97,6 +97,7 @@ namespace ForsakenLords.Tests
             Run("LAN NetProtocol executes ToggleBurrow & ChatPing commands", TestNetProtocolBurrowAndChatPingCommands);
             Run("Match stats track trained units, slain enemies & S/A/B rating", TestMatchStatsAndRating);
             Run("Idle worker detection finds idle Peasants & Drones", TestIdleWorkerDetection);
+            Run("Manual move parks worker as Idle & AssignAll wakes it", TestManualMoveAndIdleBuilderMarkedIdle);
             Run("Multi-unit group move orders all units in formation", TestMultiUnitGroupMoveFormation);
             Run("Obsidian Caldera map preset is deterministic & A* walkable", TestObsidianCalderaWalkableAndDeterministic);
             Run("240-second Iron Crown vs Xeno Hive balance soak test", Test240SecondIronCrownVsXenoHiveBalanceSoak);
@@ -1543,6 +1544,24 @@ namespace ForsakenLords.Tests
             d.State = UnitState.Idle;
             var idles = world.GetIdleWorkers(FactionId.Player);
             Assert(idles.Any(w => w.Id == d.Id), "Idle Xeno Drone must be detected by GetIdleWorkers.");
+        }
+
+        private static void TestManualMoveAndIdleBuilderMarkedIdle()
+        {
+            var world = new SimulationWorld(3305, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var kp = world.GetKeep(FactionId.Player)!.Center;
+            var p = world.SpawnUnit(FactionId.Player, UnitType.Peasant, kp + new Vec2(80f, 20f));
+            Vec2 dest = kp + new Vec2(160f, 80f);
+            Assert(world.IssueUnitMove(p.Id, dest), "IssueUnitMove must succeed for Peasant.");
+            Assert(p.HoldManualPosition, "Moved Peasant must hold manual position upon arrival.");
+            StepSeconds(world, 3.0f);
+            Assert(p.State == UnitState.Idle && world.GetIdleWorkers(FactionId.Player).Any(w => w.Id == p.Id),
+                $"Manually moved Peasant should stay Idle and appear in GetIdleWorkers (state={p.State}).");
+            int woken = world.AssignAllIdleWorkersToAuto(FactionId.Player);
+            Assert(woken >= 1 && !p.HoldManualPosition && p.AssignedDuty == WorkerDuty.Auto,
+                "AssignAllIdleWorkersToAuto must wake parked workers back to Auto duty.");
+            StepSeconds(world, 0.5f);
+            Assert(p.State != UnitState.Idle, "Woken Peasant must resume autonomous gathering/building.");
         }
 
         private static void TestMultiUnitGroupMoveFormation()

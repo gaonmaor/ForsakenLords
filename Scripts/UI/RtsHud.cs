@@ -88,8 +88,8 @@ namespace ForsakenLords.UI
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != FactionId.Player && map.GetFog(b.TileOrigin.X + 1, b.TileOrigin.Y + 1) == FogState.Unexplored) continue;
-                Color c = b.Faction == FactionId.Player ? new Color(0.32f, 0.72f, 1f) : new Color(0.95f, 0.30f, 0.28f);
+                if (b.Faction != LocalFaction && map.GetFog(b.TileOrigin.X + 1, b.TileOrigin.Y + 1) == FogState.Unexplored) continue;
+                Color c = b.Faction == LocalFaction ? new Color(0.32f, 0.72f, 1f) : new Color(0.95f, 0.30f, 0.28f);
                 DrawRect(new Rect2(b.TileOrigin.X * sx, b.TileOrigin.Y * sy, Math.Max(3f, b.WidthTiles * sx), Math.Max(3f, b.HeightTiles * sy)), c);
             }
 
@@ -102,16 +102,23 @@ namespace ForsakenLords.UI
                 DrawCircle(new Vector2(rt.X * sx, rt.Y * sy), 3f, new Color(1f, 0.90f, 0.25f));
             }
 
+            float idlePulse = (float)(Time.GetTicksMsec() % 1400UL) / 1400f;
             for (int i = 0; i < _world.Units.Count; i++)
             {
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 Int2 t = map.WorldToTile(u.Position);
-                if (u.Faction != FactionId.Player && map.GetFog(t.X, t.Y) != FogState.Visible) continue;
-                Color c = u.Faction == FactionId.Player
-                    ? (u.IsHero ? new Color(1f, 0.92f, 0.24f) : (u.IsLieutenant ? new Color(1f, 0.76f, 0.32f) : new Color(0.55f, 0.88f, 1f)))
+                if (u.Faction != LocalFaction && map.GetFog(t.X, t.Y) != FogState.Visible) continue;
+                Color c = u.Faction == LocalFaction
+                    ? (u.IsHero ? new Color(1f, 0.92f, 0.24f) : (u.IsLieutenant ? new Color(1f, 0.76f, 0.32f) : (u.IsWorker && u.State == UnitState.Idle ? new Color(1f, 0.88f, 0.20f) : new Color(0.55f, 0.88f, 1f))))
                     : (u.Faction == FactionId.Enemy ? new Color(1f, 0.34f, 0.30f) : new Color(0.90f, 0.66f, 0.30f));
-                DrawCircle(new Vector2(t.X * sx, t.Y * sy), u.IsHero ? 3.8f : (u.IsLieutenant ? 3.0f : 1.9f), c);
+                Vector2 up = new(t.X * sx, t.Y * sy);
+                DrawCircle(up, u.IsHero ? 3.8f : (u.IsLieutenant ? 3.0f : (u.IsWorker && u.State == UnitState.Idle && u.Faction == LocalFaction ? 3.2f : 1.9f)), c);
+                if (u.Faction == LocalFaction && u.IsWorker && u.State == UnitState.Idle)
+                {
+                    Color beacon = u.Spec.IsXeno ? new Color(0.74f, 0.98f, 0.28f, (1f - idlePulse) * 0.95f) : new Color(1f, 0.84f, 0.22f, (1f - idlePulse) * 0.95f);
+                    DrawArc(up, 3f + idlePulse * 11f, 0, Mathf.Tau, 16, beacon, 1.8f);
+                }
             }
 
             // Pulsing red battle pings on UnderAttack
@@ -210,6 +217,7 @@ namespace ForsakenLords.UI
         public event Action<Vector2>? OnMinimapJump;
         public event Action<Vector2>? OnMinimapOrder;
         public event Action? OnCycleIdleWorker;
+        public event Action? OnAssignAllIdleToWork;
         public event Action? OnCancelModes;
 
         private sealed class BuildCardRefs
@@ -336,6 +344,15 @@ namespace ForsakenLords.UI
         private Label _timberDutyLbl = null!;
         private Label _oreDutyLbl = null!;
         private Label _buildDutyLbl = null!;
+        private Label _dutyIdleLbl = null!;
+        private Button _dutyFindIdleBtn = null!;
+        private Button _dutyWorkAllBtn = null!;
+        private Control _tabXenoElite = null!;
+        private Label _xenoSupplyLbl = null!;
+        private Label _xenoHiveStatusLbl = null!;
+        private TextureRect? _idleBtnIcon;
+        private Label? _idleBtnLabel;
+        private Label _campProgressLbl = null!;
 
         private PanelContainer _drawerPanel = null!;
         private Button _drawerToggleBtn = null!;
@@ -372,7 +389,7 @@ namespace ForsakenLords.UI
             Rect2 cRect = _contextPanel.GetGlobalRect();
             bool overlap = (_drawerPanel.Visible && _contextPanel.Visible && dRect.Intersects(cRect))
                 || (_drawerToggleBtn != null && _drawerToggleBtn.Visible && _contextPanel.Visible && _drawerToggleBtn.GetGlobalRect().Intersects(cRect));
-            bool iconsValid = _buildCards.Count == GameCatalog.BuildableList.Length;
+            bool iconsValid = _buildCards.Count == GameCatalog.GetBuildableList(_builtRace).Length;
             for (int i = 0; i < _buildCards.Count; i++)
             {
                 var c = _buildCards[i];
@@ -396,6 +413,8 @@ namespace ForsakenLords.UI
             for (int i = 0; i < node.GetChildCount(); i++) ScanButtons(node.GetChild(i), ref count, ref minH);
         }
 
+        public bool IsIdleWorkerBadgeVisible => _idleBtn != null && _idleBtn.Visible;
+        public void CloseCampaignModal() { if (_campaignModal != null) _campaignModal.Visible = false; if (_briefingModal != null) _briefingModal.Visible = false; }
         public void SelectTab(int tabIdx) => SwitchDrawerTab(tabIdx);
 
         private readonly Dictionary<float, Button> _speedBtns = new();
@@ -496,6 +515,11 @@ namespace ForsakenLords.UI
                 float s = 1f + MathF.Sin(_uiAnimTime * 3.0f) * 0.03f;
                 _contextPortrait.Scale = new Vector2(s, s);
             }
+            if (_idleBtn != null && _idleBtn.Visible)
+            {
+                float ip = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 6.0f);
+                _idleBtn.Modulate = new Color(1f + ip * 0.14f, 0.90f + ip * 0.12f, 0.55f + ip * 0.20f);
+            }
             float dt = (float)delta;
             for (int i = _toasts.Count - 1; i >= 0; i--)
             {
@@ -545,13 +569,13 @@ namespace ForsakenLords.UI
         public void SyncTitleConfig(PlayerProfileData profile)
         {
             foreach (var kv in _mapBtns)
-                kv.Value.Modulate = (int)kv.Key == profile.LastMapPreset ? new Color(1f, 0.90f, 0.42f) : Colors.White;
+                ApplyToggleStyle(kv.Value, new Color(0.20f, 0.30f, 0.40f), (int)kv.Key == profile.LastMapPreset);
             foreach (var kv in _diffBtns)
-                kv.Value.Modulate = (int)kv.Key == profile.LastDifficulty ? new Color(1f, 0.90f, 0.42f) : Colors.White;
+                ApplyToggleStyle(kv.Value, new Color(0.28f, 0.24f, 0.36f), (int)kv.Key == profile.LastDifficulty);
             foreach (var kv in _pRaceBtns)
-                kv.Value.Modulate = (int)kv.Key == profile.LastPlayerRace ? new Color(0.54f, 1f, 0.68f) : Colors.White;
+                ApplyToggleStyle(kv.Value, kv.Key == RaceId.XenoHive ? new Color(0.42f, 0.18f, 0.48f) : new Color(0.22f, 0.36f, 0.54f), (int)kv.Key == profile.LastPlayerRace);
             foreach (var kv in _eRaceBtns)
-                kv.Value.Modulate = (int)kv.Key == profile.LastEnemyRace ? new Color(1f, 0.56f, 0.86f) : Colors.White;
+                ApplyToggleStyle(kv.Value, kv.Key == RaceId.XenoHive ? new Color(0.48f, 0.18f, 0.42f) : new Color(0.32f, 0.28f, 0.44f), (int)kv.Key == profile.LastEnemyRace);
             string best = profile.BestWinSeconds > 0f ? $"{(int)(profile.BestWinSeconds / 60f):00}:{(int)(profile.BestWinSeconds % 60f):00}" : "—";
             _profileStatsLbl.Text = $"Wins: {profile.Wins}/{profile.MatchesPlayed}   •   Best Win: {best}   •   Heroes Ascended: {profile.TotalHeroesAscended}";
             _musicToggleBtn.Text = profile.MusicMuted ? "MUSIC: OFF" : "MUSIC: ON";
@@ -614,14 +638,19 @@ namespace ForsakenLords.UI
             foreach (Node ch in _campaignListBox.GetChildren()) ch.QueueFree();
             int crownUnlocked = Math.Max(1, profile.HighestCampaignMissionUnlocked);
             int xenoUnlocked = Math.Max(8, profile.HighestXenoCampaignUnlocked);
-            if (_campArcCrownBtn != null) _campArcCrownBtn.Modulate = _campaignArc == "IronCrown" ? new Color(1.18f, 1.08f, 0.85f) : new Color(0.68f, 0.68f, 0.74f);
-            if (_campArcXenoBtn != null) _campArcXenoBtn.Modulate = _campaignArc == "XenoHive" ? new Color(1.18f, 0.92f, 1.24f) : new Color(0.68f, 0.68f, 0.74f);
+            int clearedTotal = 0;
+            foreach (var cm in CampaignCatalog.Missions)
+                if ((profile.CompletedMissionMask & (1 << (cm.Id - 1))) != 0) clearedTotal++;
+            if (_campProgressLbl != null)
+                _campProgressLbl.Text = $"{clearedTotal} / {CampaignCatalog.Missions.Length} Missions Cleared  •  Dual-Arc Storyline";
+            if (_campArcCrownBtn != null) ApplyToggleStyle(_campArcCrownBtn, new Color(0.24f, 0.36f, 0.56f), _campaignArc == "IronCrown");
+            if (_campArcXenoBtn != null) ApplyToggleStyle(_campArcXenoBtn, new Color(0.46f, 0.18f, 0.54f), _campaignArc == "XenoHive");
             foreach (var m in CampaignCatalog.Missions)
             {
                 if (m.CampaignArc != _campaignArc) continue;
                 bool isUnlocked = _campaignArc == "XenoHive" ? m.Id <= xenoUnlocked : m.Id <= crownUnlocked;
                 bool isDone = (profile.CompletedMissionMask & (1 << (m.Id - 1))) != 0;
-                string badge = isDone ? " [CLEARED]" : (isUnlocked ? "" : " [LOCKED]");
+                string badge = isDone ? " [CLEARED]" : (isUnlocked ? " [PLAY]" : " [LOCKED]");
                 string goalTag = m.GoalKind switch
                 {
                     MissionGoalKind.SurviveTimer => $"DEFEND {(int)(m.GoalTimerSeconds / 60f)}:00",
@@ -727,11 +756,43 @@ namespace ForsakenLords.UI
             };
             _dayNightLbl.AddThemeColorOverride("font_color", dnc);
             _timerLabel.Text = $"{(int)(_world.ElapsedTime / 60f):00}:{(int)(_world.ElapsedTime % 60f):00}";
+            var idleList = _world.GetIdleWorkers(LocalFaction);
+            int idleCnt = idleList.Count;
             if (_idleBtn != null)
             {
-                int idleCnt = _world.GetIdleWorkers(LocalFaction).Count;
                 _idleBtn.Visible = idleCnt > 0;
-                if (idleCnt > 0) _idleBtn.Text = $"IDLE:{idleCnt}";
+                if (idleCnt > 0)
+                {
+                    if (_idleBtnLabel != null) _idleBtnLabel.Text = $"IDLE ×{idleCnt}";
+                    else _idleBtn.Text = $"IDLE ×{idleCnt}";
+                    if (_idleBtnIcon != null) _idleBtnIcon.Texture = p.Race == RaceId.XenoHive ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconTimber) : (SpriteVault.UnitPeasant ?? SpriteVault.IconTimber);
+                }
+            }
+            if (_dutyIdleLbl != null)
+            {
+                _dutyIdleLbl.Text = idleCnt > 0 ? $"Lazy / Idle Workers: {idleCnt}" : "All workers are busy!";
+                _dutyIdleLbl.AddThemeColorOverride("font_color", idleCnt > 0 ? new Color(1f, 0.86f, 0.28f) : new Color(0.58f, 0.94f, 0.68f));
+                _dutyFindIdleBtn.Disabled = idleCnt == 0;
+                _dutyWorkAllBtn.Disabled = idleCnt == 0;
+                _dutyFindIdleBtn.Modulate = idleCnt > 0 ? Colors.White : new Color(0.55f, 0.55f, 0.60f);
+                _dutyWorkAllBtn.Modulate = idleCnt > 0 ? Colors.White : new Color(0.55f, 0.55f, 0.60f);
+            }
+            if (_xenoSupplyLbl != null && p.Race == RaceId.XenoHive)
+            {
+                var ovKeep = _world.GetKeep(LocalFaction);
+                int larva = ovKeep != null ? ovKeep.LarvaCharges : 0;
+                _xenoSupplyLbl.Text = p.PopFree > 0
+                    ? $"Brood: {p.PopUsed}/{p.PopCap} (+{p.PopFree})  •  Larva: {larva}/3 (2× Hatch)"
+                    : $"BROOD FULL ({p.PopUsed}/{p.PopCap}) — Morph Brood Pit!  •  Larva: {larva}/3";
+                _xenoSupplyLbl.AddThemeColorOverride("font_color", p.PopFree == 0 ? new Color(1f, 0.42f, 0.36f) : new Color(0.76f, 0.98f, 0.54f));
+            }
+            if (_xenoHiveStatusLbl != null && p.Race == RaceId.XenoHive)
+            {
+                var ovKeep = _world.GetKeep(LocalFaction);
+                int larva = ovKeep != null ? ovKeep.LarvaCharges : 0;
+                float lt = ovKeep != null ? ovKeep.LarvaTimer : 0f;
+                string tierName = GameCatalog.GetKeepTierName(p.KeepTier, RaceId.XenoHive);
+                _xenoHiveStatusLbl.Text = $"{tierName}  •  Larva: {larva}/3 ({lt:F0}s)  •  Bio-Creep: +18% Spd, +2 HP/s";
             }
             if (_missionPill != null)
             {
@@ -750,8 +811,8 @@ namespace ForsakenLords.UI
             _cycleSpeedBtn.Text = shownSpd < 0.6f ? ".35×" : (shownSpd > 1.25f ? "1.5×" : "1×");
             _cycleSpeedBtn.Modulate = Math.Abs(shownSpd - 1f) > 0.1f ? new Color(0.68f, 0.94f, 1f) : Colors.White;
 
-            _cmdBtn.Visible = _world.GetCommander(FactionId.Player) != null;
-            var squads = _world.GetFactionSquads(FactionId.Player);
+            _cmdBtn.Visible = _world.GetCommander(LocalFaction) != null;
+            var squads = _world.GetFactionSquads(LocalFaction);
             for (int ci = 0; ci < _coBtns.Length; ci++)
             {
                 bool vis = ci < squads.Count;
@@ -768,7 +829,7 @@ namespace ForsakenLords.UI
             {
                 var card = _buildCards[i];
                 var spec = GameCatalog.GetBuilding(card.Type);
-                bool hasReq = _world.HasBuildingRequirement(FactionId.Player, card.Type, out string reqMsg);
+                bool hasReq = _world.HasBuildingRequirement(LocalFaction, card.Type, out string reqMsg);
                 bool canAfford = p.Timber >= spec.CostTimber && p.Ore >= spec.CostOre;
                 bool isActive = _activePlacingType.HasValue && _activePlacingType.Value == card.Type;
                 if (!hasReq)
@@ -807,14 +868,14 @@ namespace ForsakenLords.UI
                     tb.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
                     if (!string.IsNullOrEmpty(tb.BaseTag))
                     {
-                        int aliveCnt = _world.CountAliveUnitsOfType(FactionId.Player, tb.UnitType);
+                        int aliveCnt = _world.CountAliveUnitsOfType(LocalFaction, tb.UnitType);
                         string cBadge = aliveCnt > 0 ? $" ×{aliveCnt}" : "";
                         tb.Button.Text = tb.BaseTag.Replace("{C}", cBadge);
                     }
                 }
             }
 
-            var keep = _world.GetKeep(FactionId.Player);
+            var keep = _world.GetKeep(LocalFaction);
             if (keep != null)
             {
                 _autoTrainBtn.Text = keep.AutoTrainPeasants ? "AUTO: ON" : "AUTO: OFF";
@@ -908,9 +969,9 @@ namespace ForsakenLords.UI
                     : "Ascend Tier 2+ veteran soldiers into Heroes at the Altar of Lords (max 3).";
             }
 
-            _timberDutyLbl.Text = $"{_world.CountWorkersByDuty(FactionId.Player, WorkerDuty.GatherTimber)}/{p.DesiredTimberWorkers}";
-            _oreDutyLbl.Text = $"{_world.CountWorkersByDuty(FactionId.Player, WorkerDuty.MineOre)}/{p.DesiredOreWorkers}";
-            _buildDutyLbl.Text = $"{_world.CountWorkersByDuty(FactionId.Player, WorkerDuty.BuildAndRepair)}/{p.DesiredBuilderWorkers}";
+            _timberDutyLbl.Text = $"{_world.CountWorkersByDuty(LocalFaction, WorkerDuty.GatherTimber)}/{p.DesiredTimberWorkers}";
+            _oreDutyLbl.Text = $"{_world.CountWorkersByDuty(LocalFaction, WorkerDuty.MineOre)}/{p.DesiredOreWorkers}";
+            _buildDutyLbl.Text = $"{_world.CountWorkersByDuty(LocalFaction, WorkerDuty.BuildAndRepair)}/{p.DesiredBuilderWorkers}";
 
             RefreshHeroStrip();
             RefreshContextDock(force: false);
@@ -919,7 +980,7 @@ namespace ForsakenLords.UI
         private void RefreshHeroStrip()
         {
             if (_world == null) return;
-            var heroes = _world.GetActiveHeroes(FactionId.Player);
+            var heroes = _world.GetActiveHeroes(LocalFaction);
             string hKey = "";
             for (int i = 0; i < heroes.Count; i++)
                 hKey += $"{heroes[i].Id}_{heroes[i].HeroLevel}_{(int)heroes[i].Hp}_{(int)heroes[i].HeroSkillCooldown}_{(int)heroes[i].HeroUltCooldown}_{heroes[i].Relics.Count}|";
@@ -975,9 +1036,10 @@ namespace ForsakenLords.UI
         private void RefreshContextDock(bool force)
         {
             if (_world == null) return;
-            var altar = _world.GetBuildingOfType(FactionId.Player, BuildingType.AltarOfLords, true);
-            bool canAscendMore = altar != null && _world.CountTotalHeroes(FactionId.Player) < GameCatalog.MaxHeroesPerPlayer;
-            var cmdr = _world.GetCommander(FactionId.Player);
+            BuildingType ascBt = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
+            var altar = _world.GetBuildingOfType(LocalFaction, ascBt, true);
+            bool canAscendMore = altar != null && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
+            var cmdr = _world.GetCommander(LocalFaction);
 
             string key = $"u{_selectedUnitId}_b{_selectedBuildingId}_s{_selectedSquadId}_c{canAscendMore}";
             if (_selectedSquadId >= 0)
@@ -1141,7 +1203,7 @@ namespace ForsakenLords.UI
                             }
                             else
                             {
-                                var pSquads = _world.GetFactionSquads(FactionId.Player);
+                                var pSquads = _world.GetFactionSquads(LocalFaction);
                                 int addedAssign = 0;
                                 for (int si = 0; si < pSquads.Count && addedAssign < 2; si++)
                                 {
@@ -1168,24 +1230,24 @@ namespace ForsakenLords.UI
                 var b = _world.GetBuilding(_selectedBuildingId);
                 if (b != null && b.IsAlive)
                 {
-                    var pf = _world.Player;
+                    var pf = _world.GetFaction(LocalFaction);
                     key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{(int)(b.CurrentTrainTimer * 4)}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{(int)(b.UpgradeTimer * 4)}_{b.ActiveTraineeIds.Count}_{(int)b.Hp}_{pf.PopCap}_{pf.KeepTier}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
                     _contextPanel.Visible = true;
                     _contextPortrait.Texture = SpriteVault.ForBuilding(b.Type);
-                    _contextTitle.Text = b.Type == BuildingType.Keep
-                        ? GameCatalog.GetKeepTierName(_world.GetFaction(b.Faction).KeepTier).ToUpperInvariant()
+                    _contextTitle.Text = b.Type == BuildingType.Keep || b.Type == BuildingType.Overhive
+                        ? GameCatalog.GetKeepTierName(_world.GetFaction(b.Faction).KeepTier, _world.GetFaction(b.Faction).Race).ToUpperInvariant()
                         : b.Spec.Name.ToUpperInvariant();
-                    _contextSub.Text = b.IsConstructed ? "" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
+                    _contextSub.Text = b.IsConstructed ? "" : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%");
                     RebuildBuildingStatChips(b);
                     _heroXpBar.Visible = false;
                     _heroXpLabel.Visible = false;
                     _relicSocketRow.Visible = false;
                     RefreshBuildingProgressBar(b);
                     ClearActions();
-                    if (b.Faction == FactionId.Player && b.IsConstructed)
+                    if (b.Faction == LocalFaction && b.IsConstructed)
                     {
                         if (b.Type == BuildingType.Keep)
                         {
@@ -1289,7 +1351,7 @@ namespace ForsakenLords.UI
             int max = GameCatalog.GetMaxUpgradeLevel(kind);
             if (lv >= max) return;
             var (t, o) = GameCatalog.GetUpgradeCost(kind, lv);
-            bool active = _world.HasUpgradeInProgress(FactionId.Player, kind);
+            bool active = _world.HasUpgradeInProgress(LocalFaction, kind);
             Color col = kind switch
             {
                 UpgradeKind.Weapons => new Color(0.84f, 0.50f, 0.42f),
@@ -1390,16 +1452,18 @@ namespace ForsakenLords.UI
             ClearStatChips();
             _unitStatsRow.Visible = true;
             _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatHp, $"{(int)b.Hp}/{(int)b.MaxHp}", new Color(1f, 0.68f, 0.62f), "Structure HP"));
-            if (b.Type == BuildingType.Hovel || b.Type == BuildingType.Keep)
+            if (b.Type == BuildingType.Hovel || b.Type == BuildingType.Keep || b.Type == BuildingType.Overhive || b.Type == BuildingType.BroodPit)
             {
-                var pf = _world.Player;
+                var pf = _world.GetFaction(b.Faction);
                 int bonus = b.Spec.PopBonus + (b.Type == BuildingType.Hovel && pf.MasonryUpgradeLevel >= 2 ? 2 : 0);
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconPop, $"+{bonus} Pop (Free: {pf.PopFree})", pf.PopFree == 0 ? new Color(1f, 0.42f, 0.36f) : new Color(0.72f, 0.96f, 0.78f),
                     $"Alive: {pf.AliveUnits} • Queued: {pf.QueuedUnits} • Cap: {pf.PopCap}"));
+                if (b.Type == BuildingType.Overhive)
+                    _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdEvolve, $"Larva {b.LarvaCharges}/3", new Color(0.78f, 0.98f, 0.44f), "Each Larva charge halves Xeno hatch time (+1 every 14s)."));
             }
             else if (b.Spec.AttackDamage > 0f)
             {
-                var pf = _world.Player;
+                var pf = _world.GetFaction(b.Faction);
                 int dmg = (int)(b.Spec.AttackDamage * (1f + pf.MasonryUpgradeLevel * 0.20f));
                 int rng = (int)(b.Spec.AttackRange * (1f + pf.MasonryUpgradeLevel * 0.15f));
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatRanged, $"{dmg} ({rng})", new Color(1f, 0.88f, 0.52f), "Watchtower Bolt Damage & Range"));
@@ -1459,7 +1523,7 @@ namespace ForsakenLords.UI
         private string FormatCompanyBadge(int squadId)
         {
             if (_world == null || squadId < 0) return "";
-            var sqs = _world.GetFactionSquads(FactionId.Player);
+            var sqs = _world.GetFactionSquads(LocalFaction);
             for (int i = 0; i < sqs.Count; i++)
                 if (sqs[i].Id == squadId) return $"CO. {i + 1}";
             return "CO.";
@@ -1530,7 +1594,7 @@ namespace ForsakenLords.UI
             foreach (var (bt, disc, tint, icon) in dojos)
             {
                 if ((u.Disciplines & disc) != 0) continue;
-                var b = _world.GetBuildingOfType(FactionId.Player, bt, requireConstructed: true);
+                var b = _world.GetBuildingOfType(LocalFaction, bt, requireConstructed: true);
                 if (b == null) continue;
                 UnitType nextType = GameCatalog.ResolveUnitTypeForDisciplines(u.Disciplines | disc);
                 string label = nextType == UnitType.Champion
@@ -1544,7 +1608,7 @@ namespace ForsakenLords.UI
             }
             if (GameCatalog.CanForgeSpecialize(u))
             {
-                var forge = _world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, requireConstructed: true);
+                var forge = _world.GetBuildingOfType(LocalFaction, BuildingType.Blacksmith, requireConstructed: true);
                 var specType = GameCatalog.ResolveForgeSpecialist(u.Type);
                 if (forge != null && specType.HasValue)
                 {
@@ -1556,7 +1620,7 @@ namespace ForsakenLords.UI
             }
             if (GameCatalog.CanMountAtStables(u))
             {
-                var stables = _world.GetBuildingOfType(FactionId.Player, BuildingType.Stables, requireConstructed: true);
+                var stables = _world.GetBuildingOfType(LocalFaction, BuildingType.Stables, requireConstructed: true);
                 var mounted = GameCatalog.ResolveMountedType(u.Type);
                 if (stables != null && mounted.HasValue)
                 {
@@ -1774,10 +1838,19 @@ namespace ForsakenLords.UI
             _alertBtn.CustomMinimumSize = new Vector2(44, 44);
             _alertBtn.TooltipText = "Jump to latest Alert";
             _alertBtn.Pressed += () => OnSnapAlert?.Invoke(); topRow.AddChild(_alertBtn);
-            _idleBtn = MakeButton("IDLE:0", new Color(0.94f, 0.72f, 0.24f), 44, 11); _idleBtn.Visible = false;
-            _idleBtn.CustomMinimumSize = new Vector2(56, 44);
-            _idleBtn.TooltipText = "Cycle idle Peasants/Drones";
-            _idleBtn.Pressed += () => OnCycleIdleWorker?.Invoke(); topRow.AddChild(_idleBtn);
+            _idleBtn = MakeButton("IDLE ×0", new Color(0.96f, 0.70f, 0.16f), 44, 11, SpriteVault.UnitPeasant ?? SpriteVault.IconTimber, 18);
+            _idleBtn.Visible = false;
+            _idleBtn.CustomMinimumSize = new Vector2(88, 44);
+            _idleBtn.TooltipText = "Lazy Peasants/Drones — Click or press [.] / [Tab] to find";
+            _idleBtn.Pressed += () => OnCycleIdleWorker?.Invoke();
+            var icCenter = _idleBtn.GetChildCount() > 0 ? _idleBtn.GetChild(0) : null;
+            if (icCenter != null && icCenter.GetChildCount() > 0)
+            {
+                var icRow = icCenter.GetChild(0);
+                if (icRow.GetChildCount() > 0) _idleBtnIcon = icRow.GetChild(0) as TextureRect;
+                _idleBtnLabel = icRow.GetNodeOrNull<Label>("BtnLabel");
+            }
+            topRow.AddChild(_idleBtn);
             var menuBtn = MakeButton("MENU", new Color(0.72f, 0.52f, 0.50f), 44, 11);
             menuBtn.CustomMinimumSize = new Vector2(48, 44);
             menuBtn.Pressed += () => OnTogglePauseMenu?.Invoke(); topRow.AddChild(menuBtn);
@@ -1830,7 +1903,7 @@ namespace ForsakenLords.UI
             _drawerPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
             _drawerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.84f, 0.88f, 0.98f), 44, 16, 15));
             _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 0; _drawerPanel.AnchorTop = 1; _drawerPanel.AnchorBottom = 1;
-            _drawerPanel.OffsetLeft = 8; _drawerPanel.OffsetRight = 520; _drawerPanel.OffsetTop = -258; _drawerPanel.OffsetBottom = -8;
+            _drawerPanel.OffsetLeft = 8; _drawerPanel.OffsetRight = 520; _drawerPanel.OffsetTop = -282; _drawerPanel.OffsetBottom = -8;
             _hudLayer.AddChild(_drawerPanel);
 
             // Compact Phone Mode collapsible Command Drawer toggle (48px thumb target)
@@ -1893,7 +1966,18 @@ namespace ForsakenLords.UI
             _tabTrain = trainVBox; dBox.AddChild(_tabTrain);
 
             // Xeno Hive 1-Tap Spawn Panel (shown automatically on TRAIN tab when playing as Xeno Hive)
-            var xenoGrid = new GridContainer { Columns = 4, Visible = false };
+            var xenoVBox = new VBoxContainer { Visible = false };
+            xenoVBox.AddThemeConstantOverride("separation", 4);
+            var xSupPanel = new PanelContainer();
+            xSupPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.11f, 0.94f), new Color(0.68f, 0.34f, 0.88f, 0.80f), 1, 7, 3));
+            _xenoSupplyLbl = new Label { Text = "Brood: 8/12 (+4)  •  Larva: 2/3 (2× Hatch)", HorizontalAlignment = HorizontalAlignment.Center };
+            _xenoSupplyLbl.AddThemeFontOverride("font", _fontBold);
+            _xenoSupplyLbl.AddThemeFontSizeOverride("font_size", 11);
+            _xenoSupplyLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.98f, 0.54f));
+            xSupPanel.AddChild(_xenoSupplyLbl);
+            xenoVBox.AddChild(xSupPanel);
+
+            var xenoGrid = new GridContainer { Columns = 4 };
             xenoGrid.AddThemeConstantOverride("h_separation", 4);
             xenoGrid.AddThemeConstantOverride("v_separation", 4);
             (string lbl, UnitType ut, Color col)[] xRoster =
@@ -1910,14 +1994,15 @@ namespace ForsakenLords.UI
             foreach (var (lbl, ut, col) in xRoster)
             {
                 var sp = GameCatalog.GetUnit(ut);
-                string xTpl = $"{lbl}{{C}}\n{sp.TrainCostOre}O•{sp.TrainCostTimber}T";
-                var xb = MakePortraitButton(xTpl.Replace("{C}", ""), ut, col, 68, 11, xTpl);
+                string xTpl = $"{lbl}{{C}}\n{sp.TrainCostOre} O • {sp.TrainCostTimber} T";
+                var xb = MakePortraitButton(xTpl.Replace("{C}", ""), ut, col, 60, 10, xTpl);
                 xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 xb.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
                 xenoGrid.AddChild(xb);
             }
-            _tabXenoTrain = xenoGrid; dBox.AddChild(_tabXenoTrain);
+            xenoVBox.AddChild(xenoGrid);
+            _tabXenoTrain = xenoVBox; dBox.AddChild(_tabXenoTrain);
 
             // Elite Tab: Forge Specialists, Cavalry, Siege Foundry & Airborne Beasts
             var eliteVBox = new VBoxContainer(); eliteVBox.AddThemeConstantOverride("separation", 5);
@@ -1968,6 +2053,41 @@ namespace ForsakenLords.UI
 
             _tabElite = eliteVBox; dBox.AddChild(_tabElite);
 
+            // Xeno Hive "HIVE" sub-menu (replaces Iron Crown ELITE tab when playing Xeno Hive)
+            var xEliteVBox = new VBoxContainer { Visible = false };
+            xEliteVBox.AddThemeConstantOverride("separation", 6);
+            var xStatusPanel = new PanelContainer();
+            xStatusPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.12f, 0.94f), new Color(0.72f, 0.38f, 0.92f, 0.80f), 1, 8, 5));
+            _xenoHiveStatusLbl = new Label { Text = "Hatchery  •  Larva: 2/3  •  Bio-Creep: +18% Spd, +2 HP/s", HorizontalAlignment = HorizontalAlignment.Center };
+            _xenoHiveStatusLbl.AddThemeFontOverride("font", _fontBold);
+            _xenoHiveStatusLbl.AddThemeFontSizeOverride("font_size", 11);
+            _xenoHiveStatusLbl.AddThemeColorOverride("font_color", new Color(0.82f, 0.98f, 0.56f));
+            xStatusPanel.AddChild(_xenoHiveStatusLbl);
+            xEliteVBox.AddChild(xStatusPanel);
+
+            var xApexRow = new GridContainer { Columns = 2 };
+            xApexRow.AddThemeConstantOverride("h_separation", 6);
+            xApexRow.AddThemeConstantOverride("v_separation", 6);
+            (string lbl, UnitType ut, Color col)[] xApex =
+            {
+                ("Bile Bomber [SIEGE]", UnitType.BileBomber, new Color(0.56f, 0.90f, 0.22f)),
+                ("Spore Lurker [BURROW]", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
+                ("Mutalisk [FLY]", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
+                ("Cerebrate [PSIONIC]", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
+            };
+            foreach (var (lbl, ut, col) in xApex)
+            {
+                var sp = GameCatalog.GetUnit(ut);
+                string aTpl = $"{lbl}{{C}}\n{sp.TrainCostOre} O • {sp.TrainCostTimber} T";
+                var ab = MakePortraitButton(aTpl.Replace("{C}", ""), ut, col, 58, 11, aTpl);
+                ab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                UnitType capUt = ut;
+                ab.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
+                xApexRow.AddChild(ab);
+            }
+            xEliteVBox.AddChild(xApexRow);
+            _tabXenoElite = xEliteVBox; dBox.AddChild(_tabXenoElite);
+
             // Organized 4×3 Technology Tree (Keep Tier + 10 Classic RTS Upgrades + Hero Revive)
             var techGrid = new GridContainer { Columns = 4 };
             techGrid.AddThemeConstantOverride("h_separation", 4);
@@ -1986,8 +2106,24 @@ namespace ForsakenLords.UI
             techGrid.AddChild(MakeHeroReviveCard());
             _tabTech = techGrid; dBox.AddChild(_tabTech);
 
-            // Duties Tab (with hand-painted Timber / Ore / Build icons)
-            var dutyVBox = new VBoxContainer(); dutyVBox.AddThemeConstantOverride("separation", 6);
+            // Duties Tab (with hand-painted Timber / Ore / Build icons + Lazy/Idle Workers bar!)
+            var dutyVBox = new VBoxContainer(); dutyVBox.AddThemeConstantOverride("separation", 3);
+            var idleCard = new PanelContainer();
+            idleCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.06f, 0.04f, 0.92f), new Color(0.92f, 0.72f, 0.22f, 0.80f), 1, 8, 2));
+            var idleRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            idleRow.AddThemeConstantOverride("separation", 6);
+            _dutyIdleLbl = MakeStatLabel("All workers are busy!", new Color(0.58f, 0.94f, 0.68f));
+            _dutyIdleLbl.AddThemeFontSizeOverride("font_size", 12);
+            _dutyIdleLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _dutyFindIdleBtn = MakeButton("FIND [.]", new Color(0.92f, 0.68f, 0.18f), 44, 11);
+            _dutyFindIdleBtn.CustomMinimumSize = new Vector2(82, 44);
+            _dutyFindIdleBtn.Pressed += () => OnCycleIdleWorker?.Invoke();
+            _dutyWorkAllBtn = MakeButton("WORK ALL", new Color(0.32f, 0.68f, 0.36f), 44, 11);
+            _dutyWorkAllBtn.CustomMinimumSize = new Vector2(92, 44);
+            _dutyWorkAllBtn.Pressed += () => OnAssignAllIdleToWork?.Invoke();
+            idleRow.AddChild(_dutyIdleLbl); idleRow.AddChild(_dutyFindIdleBtn); idleRow.AddChild(_dutyWorkAllBtn);
+            idleCard.AddChild(idleRow);
+            dutyVBox.AddChild(idleCard);
             _timberDutyLbl = AddDutyRow(dutyVBox, "Timber", WorkerDuty.GatherTimber, new Color(0.58f, 0.92f, 0.52f), SpriteVault.IconTimber);
             _oreDutyLbl = AddDutyRow(dutyVBox, "Ore", WorkerDuty.MineOre, new Color(1f, 0.84f, 0.34f), SpriteVault.IconOre);
             _buildDutyLbl = AddDutyRow(dutyVBox, "Build / Repair", WorkerDuty.BuildAndRepair, new Color(0.76f, 0.86f, 0.98f), SpriteVault.IconDutyBuild);
@@ -2317,12 +2453,63 @@ namespace ForsakenLords.UI
             _tabBuild.Visible = tab == 0;
             _tabTrain.Visible = tab == 1 && !isXeno;
             _tabXenoTrain.Visible = tab == 1 && isXeno;
-            _tabElite.Visible = tab == 2; _tabTech.Visible = tab == 3; _tabDuties.Visible = tab == 4;
-            _tabBuildBtn.Modulate = tab == 0 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
-            _tabTrainBtn.Modulate = tab == 1 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
-            _tabEliteBtn.Modulate = tab == 2 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
-            _tabTechBtn.Modulate = tab == 3 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
-            _tabDutiesBtn.Modulate = tab == 4 ? new Color(1f, 0.88f, 0.44f) : Colors.White;
+            _tabElite.Visible = tab == 2 && !isXeno;
+            if (_tabXenoElite != null) _tabXenoElite.Visible = tab == 2 && isXeno;
+            _tabTech.Visible = tab == 3;
+            _tabDuties.Visible = tab == 4;
+
+            var elLbl = _tabEliteBtn.GetChildCount() > 0 && _tabEliteBtn.GetChild(0).GetChildCount() > 0
+                ? _tabEliteBtn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel") : null;
+            if (elLbl != null) elLbl.Text = isXeno ? "HIVE" : "ELITE";
+
+            ApplyTabStyle(_tabBuildBtn, tab == 0);
+            ApplyTabStyle(_tabTrainBtn, tab == 1);
+            ApplyTabStyle(_tabEliteBtn, tab == 2);
+            ApplyTabStyle(_tabTechBtn, tab == 3);
+            ApplyTabStyle(_tabDutiesBtn, tab == 4);
+        }
+
+        private static void ApplyTabStyle(Button btn, bool active)
+        {
+            Color bg = active ? new Color(0.86f, 0.68f, 0.28f) : new Color(0.28f, 0.32f, 0.42f);
+            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(bg, active, false, 6, 4));
+            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(bg, true, false, 6, 4));
+            btn.Modulate = active ? new Color(1.06f, 1.0f, 0.88f) : new Color(0.82f, 0.84f, 0.90f);
+        }
+
+        private static void ApplyToggleStyle(Button btn, Color baseTint, bool selected)
+        {
+            Color bg = selected ? baseTint.Lightened(0.18f) : baseTint.Darkened(0.46f);
+            Color border = selected ? new Color(1f, 0.86f, 0.36f, 1f) : new Color(0.46f, 0.48f, 0.56f, 0.65f);
+            btn.AddThemeStyleboxOverride("normal", MakePanelStyle(bg, border, selected ? 2 : 1, 10, 4));
+            btn.AddThemeStyleboxOverride("hover", MakePanelStyle(bg.Lightened(0.10f), border.Lightened(0.12f), 2, 10, 4));
+            btn.AddThemeStyleboxOverride("pressed", MakePanelStyle(bg.Darkened(0.12f), border, 2, 10, 4));
+            btn.Modulate = Colors.White;
+        }
+
+        private void AddModalHeader(VBoxContainer box, string title, string subtitle, Color accent)
+        {
+            var t = new Label { Text = title, HorizontalAlignment = HorizontalAlignment.Center };
+            t.AddThemeFontOverride("font", _fontTitle);
+            t.AddThemeFontSizeOverride("font_size", 28);
+            t.AddThemeColorOverride("font_color", accent);
+            box.AddChild(t);
+            if (!string.IsNullOrEmpty(subtitle))
+            {
+                var s = new Label { Text = subtitle, HorizontalAlignment = HorizontalAlignment.Center };
+                s.AddThemeFontOverride("font", _fontSemi);
+                s.AddThemeFontSizeOverride("font_size", 13);
+                s.AddThemeColorOverride("font_color", new Color(0.76f, 0.82f, 0.90f));
+                box.AddChild(s);
+            }
+            box.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(accent.R, accent.G, accent.B, 0.42f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        }
+
+        private static void StyleGoldSlider(HSlider slider)
+        {
+            slider.AddThemeStyleboxOverride("slider", MakePanelStyle(new Color(0.08f, 0.09f, 0.14f, 0.95f), new Color(0.56f, 0.48f, 0.28f, 0.70f), 1, 4, 4));
+            slider.AddThemeStyleboxOverride("grabber_area", MakePanelStyle(new Color(0.86f, 0.66f, 0.24f, 0.95f), Colors.Transparent, 0, 4, 4));
+            slider.AddThemeStyleboxOverride("grabber_area_highlight", MakePanelStyle(new Color(1f, 0.80f, 0.34f, 1f), Colors.Transparent, 0, 4, 4));
         }
 
         private void BuildTitleOverlay()
@@ -2365,24 +2552,32 @@ namespace ForsakenLords.UI
             _profileStatsLbl.AddThemeFontOverride("font", _fontSemi); _profileStatsLbl.AddThemeFontSizeOverride("font_size", 15);
             _profileStatsLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.84f, 0.54f)); box.AddChild(_profileStatsLbl);
 
-            var mapLbl = new Label { Text = "MAP", HorizontalAlignment = HorizontalAlignment.Center };
-            mapLbl.AddThemeFontOverride("font", _fontBold); mapLbl.AddThemeFontSizeOverride("font_size", 12);
-            mapLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.80f, 0.88f)); box.AddChild(mapLbl);
+            var setupCard = new PanelContainer();
+            setupCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.78f), new Color(0.76f, 0.62f, 0.30f, 0.72f), 1, 18, 12));
+            var setupBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            setupBox.AddThemeConstantOverride("separation", 8);
+            setupCard.AddChild(setupBox);
+
+            var mapLbl = new Label { Text = "BATTLEFIELD", HorizontalAlignment = HorizontalAlignment.Center };
+            mapLbl.AddThemeFontOverride("font", _fontBold); mapLbl.AddThemeFontSizeOverride("font_size", 11);
+            mapLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.76f, 0.56f)); setupBox.AddChild(mapLbl);
             var mapRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; mapRow.AddThemeConstantOverride("separation", 8);
             AddMapBtn(mapRow, "TWIN FORDS", MapPreset.TwinFords);
             AddMapBtn(mapRow, "HIGHLAND", MapPreset.ShatteredHighland);
             AddMapBtn(mapRow, "CROWN BASIN", MapPreset.CrownBasin);
             AddMapBtn(mapRow, "CALDERA", MapPreset.ObsidianCaldera);
-            box.AddChild(mapRow);
+            setupBox.AddChild(mapRow);
 
             var diffLbl = new Label { Text = "DIFFICULTY", HorizontalAlignment = HorizontalAlignment.Center };
-            diffLbl.AddThemeFontOverride("font", _fontBold); diffLbl.AddThemeFontSizeOverride("font_size", 12);
-            diffLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.80f, 0.88f)); box.AddChild(diffLbl);
+            diffLbl.AddThemeFontOverride("font", _fontBold); diffLbl.AddThemeFontSizeOverride("font_size", 11);
+            diffLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.76f, 0.56f)); setupBox.AddChild(diffLbl);
             var diffRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; diffRow.AddThemeConstantOverride("separation", 8);
             AddDiffBtn(diffRow, "SQUIRE", SkirmishDifficulty.Squire);
             AddDiffBtn(diffRow, "LORD", SkirmishDifficulty.Lord);
             AddDiffBtn(diffRow, "FORSAKEN", SkirmishDifficulty.Forsaken);
-            box.AddChild(diffRow);
+            setupBox.AddChild(diffRow);
+
+            setupBox.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.84f, 0.70f, 0.34f, 0.35f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
 
             var raceRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; raceRow.AddThemeConstantOverride("separation", 6);
             var yLbl = new Label { Text = "YOU:", VerticalAlignment = VerticalAlignment.Center };
@@ -2395,7 +2590,8 @@ namespace ForsakenLords.UI
             rLbl.AddThemeColorOverride("font_color", new Color(1f, 0.62f, 0.84f)); raceRow.AddChild(rLbl);
             AddRaceBtn(raceRow, "IRON CROWN", RaceId.IronCrown, false);
             AddRaceBtn(raceRow, "XENO HIVE", RaceId.XenoHive, false);
-            box.AddChild(raceRow);
+            setupBox.AddChild(raceRow);
+            box.AddChild(setupCard);
 
             var playRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; playRow.AddThemeConstantOverride("separation", 10);
             var playBtn = MakeButton("PLAY SKIRMISH", new Color(0.96f, 0.42f, 0.36f), 56, 19, SpriteVault.IconCmdAttack, 20);
@@ -2463,29 +2659,35 @@ namespace ForsakenLords.UI
 
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 9); card.AddChild(box);
-            var title = new Label { Text = "PAUSED", HorizontalAlignment = HorizontalAlignment.Center };
-            title.AddThemeFontOverride("font", _fontTitle); title.AddThemeFontSizeOverride("font_size", 32);
-            title.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.42f)); box.AddChild(title);
+            AddModalHeader(box, "PAUSED", "Match halted — adjust audio, HUD or options", new Color(0.96f, 0.84f, 0.42f));
 
             var resume = MakeButton("RESUME", new Color(0.28f, 0.56f, 0.32f), 46, 17); resume.Pressed += () => OnResumeMatch?.Invoke(); box.AddChild(resume);
+
+            var audioPanel = new PanelContainer();
+            audioPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.86f), new Color(0.62f, 0.52f, 0.28f, 0.70f), 1, 12, 10));
+            var audioBox = new VBoxContainer(); audioBox.AddThemeConstantOverride("separation", 8);
+            audioPanel.AddChild(audioBox);
 
             var musicRow = new HBoxContainer(); musicRow.AddThemeConstantOverride("separation", 8);
             _musicToggleBtn = MakeButton("MUSIC: ON", new Color(0.26f, 0.38f, 0.52f), 44, 13);
             _musicToggleBtn.CustomMinimumSize = new Vector2(118, 44);
             _musicToggleBtn.Pressed += () => OnToggleMusic?.Invoke();
             _musicSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 85, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 32) };
+            StyleGoldSlider(_musicSlider);
             _musicSlider.ValueChanged += v => { if (_syncingSliders) return; _musicVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnMusicVolumeChanged?.Invoke((float)v / 100f); };
             _musicVolLbl = MakeStatLabel("85%", new Color(0.90f, 0.88f, 0.78f)); _musicVolLbl.CustomMinimumSize = new Vector2(44, 0); _musicVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
-            musicRow.AddChild(_musicToggleBtn); musicRow.AddChild(_musicSlider); musicRow.AddChild(_musicVolLbl); box.AddChild(musicRow);
+            musicRow.AddChild(_musicToggleBtn); musicRow.AddChild(_musicSlider); musicRow.AddChild(_musicVolLbl); audioBox.AddChild(musicRow);
 
             var sfxRow = new HBoxContainer(); sfxRow.AddThemeConstantOverride("separation", 8);
             _sfxToggleBtn = MakeButton("SFX: ON", new Color(0.26f, 0.38f, 0.52f), 44, 13);
             _sfxToggleBtn.CustomMinimumSize = new Vector2(118, 44);
             _sfxToggleBtn.Pressed += () => OnToggleSfx?.Invoke();
             _sfxSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 90, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 32) };
+            StyleGoldSlider(_sfxSlider);
             _sfxSlider.ValueChanged += v => { if (_syncingSliders) return; _sfxVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnSfxVolumeChanged?.Invoke((float)v / 100f); };
             _sfxVolLbl = MakeStatLabel("90%", new Color(0.90f, 0.88f, 0.78f)); _sfxVolLbl.CustomMinimumSize = new Vector2(44, 0); _sfxVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
-            sfxRow.AddChild(_sfxToggleBtn); sfxRow.AddChild(_sfxSlider); sfxRow.AddChild(_sfxVolLbl); box.AddChild(sfxRow);
+            sfxRow.AddChild(_sfxToggleBtn); sfxRow.AddChild(_sfxSlider); sfxRow.AddChild(_sfxVolLbl); audioBox.AddChild(sfxRow);
+            box.AddChild(audioPanel);
 
             _compactHudBtn = MakeButton("HUD: FULL (DESKTOP)", new Color(0.32f, 0.42f, 0.56f), 44, 14);
             _compactHudBtn.Pressed += () => { SetCompactHudMode(!_compactHudMode); OnToggleCompactHud?.Invoke(_compactHudMode); };
@@ -2509,27 +2711,33 @@ namespace ForsakenLords.UI
             center.AddChild(card);
 
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            box.AddThemeConstantOverride("separation", 9); card.AddChild(box);
-            var title = new Label { Text = "HOW TO COMMAND", HorizontalAlignment = HorizontalAlignment.Center };
-            title.AddThemeFontOverride("font", _fontTitle); title.AddThemeFontSizeOverride("font_size", 28);
-            title.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.42f)); box.AddChild(title);
+            box.AddThemeConstantOverride("separation", 10); card.AddChild(box);
+            AddModalHeader(box, "HOW TO COMMAND", "Touch-first RTS controls • Warcraft III × Battle Realms × StarCraft", new Color(0.96f, 0.84f, 0.42f));
 
-            string[] tips =
+            (string head, string body, Color accent)[] sections =
             {
-                "•  SMART TAP & DOUBLE-TAP: Select a unit, then tap or right-click Ore, Trees, Dojos, Stables, or Enemies for instant smart actions! Double-tap on touch acts like Right-Click (Move / Rally / Smart Order).",
-                "•  KEYBOARD SHORTCUTS: WASD/Arrows pan · 1–4 Companies · 5/0 Cmdr · F1–F3 Heroes · H Keep · Tab Peasants · Space Alert · M/G/X/F/R Orders · Q/E Hero Skills · P Peasant · B/T/Y/U/J Tabs · ` Pause · [ ] Speed · +/- Zoom.",
-                "•  SUPPLY & FARMS: Top bar shows Alive+Queued / Cap (+Free). Build Hovels (+5 Pop; +7 w/ Masonry Lv.2) when FULL!",
-                "•  3×2 TECH TREE: Forge (Weapons/Armor), Mill (Masonry), Sanctum (Arcane Magic), and Altar (Sacred Vigor / Revive).",
-                "•  COMPANIES (C1–C4): Colored rings & crests mark each soldier; double-click a soldier to select its whole Company.",
-                "•  SINGLE-UNIT DOJO & VETERANS: Dojos train 1 unit at a time (FIFO). 2+ Arts unlock Officers & Altar Heroes!"
+                ("TOUCH & SMART COMMANDS",
+                 "Select any unit, then tap or right-click Ore, Trees, Dojos, Stables, or Enemies for instant smart actions. Double-tap on touch acts like Right-Click (Move / Rally / Smart Order). Drag to box-select squads, and switch to Compact Phone HUD from PAUSE.",
+                 new Color(0.56f, 0.90f, 0.64f)),
+                ("HOTKEYS & LAZY WORKERS",
+                 "WASD/Arrows pan · 1–4 & Ctrl+1–4 Control Groups · 5/0 Commander · F1–F3 Heroes · H Keep · [.] or Tab find idle \"! Zzz\" Peasants/Drones · Space Alert · B Burrow (Lurker) · F4 LAN Ping · Q/E Hero Skills · P Train · B/T/Y/U/J Tabs · ` Pause.",
+                 new Color(1f, 0.84f, 0.34f)),
+                ("FACTIONS, 4×3 TECH & CAMPAIGN",
+                 "Iron Crown evolves Peasants across Barracks, Archery, Sanctum, Stables & Wyrmspire into Combo Officers and Heroes. Xeno Hive morphs Drones directly into living buildings with Bio-Creep buffs & Overhive Larva (2× hatch). Includes 12-Mission Dual Campaign & LAN PvP.",
+                 new Color(0.76f, 0.62f, 0.98f))
             };
-            foreach (var tip in tips)
+            foreach (var (head, body, accent) in sections)
             {
-                var l = new Label { Text = tip, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                l.AddThemeFontOverride("font", _fontSemi);
-                l.AddThemeFontSizeOverride("font_size", 15);
-                l.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.94f));
-                box.AddChild(l);
+                var sec = new PanelContainer();
+                sec.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.88f), new Color(accent.R, accent.G, accent.B, 0.56f), 1, 14, 10));
+                var sb = new VBoxContainer(); sb.AddThemeConstantOverride("separation", 3);
+                var hl = new Label { Text = head };
+                hl.AddThemeFontOverride("font", _fontBold); hl.AddThemeFontSizeOverride("font_size", 13);
+                hl.AddThemeColorOverride("font_color", accent);
+                var bl = new Label { Text = body, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                bl.AddThemeFontOverride("font", _fontSemi); bl.AddThemeFontSizeOverride("font_size", 14);
+                bl.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.94f));
+                sb.AddChild(hl); sb.AddChild(bl); sec.AddChild(sb); box.AddChild(sec);
             }
 
             var close = MakeButton("GOT IT", new Color(0.28f, 0.56f, 0.32f), 46, 17);
@@ -2555,6 +2763,7 @@ namespace ForsakenLords.UI
             box.AddThemeConstantOverride("separation", 18); card.AddChild(box);
             _endTitle = new Label { Text = "VICTORY", HorizontalAlignment = HorizontalAlignment.Center };
             _endTitle.AddThemeFontOverride("font", _fontTitle); _endTitle.AddThemeFontSizeOverride("font_size", 44); box.AddChild(_endTitle);
+            box.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.96f, 0.84f, 0.36f, 0.45f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
             _endStats = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
             _endStats.AddThemeFontOverride("font", _fontSemi); _endStats.AddThemeFontSizeOverride("font_size", 19); box.AddChild(_endStats);
 
@@ -2579,9 +2788,10 @@ namespace ForsakenLords.UI
             cCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 26, 20));
             cCenter.AddChild(cCard);
             var cBox = new VBoxContainer(); cBox.AddThemeConstantOverride("separation", 10); cCard.AddChild(cBox);
-            var cTitle = new Label { Text = "CAMPAIGN", HorizontalAlignment = HorizontalAlignment.Center };
-            cTitle.AddThemeFontOverride("font", _fontTitle); cTitle.AddThemeFontSizeOverride("font_size", 30);
-            cTitle.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.42f)); cBox.AddChild(cTitle);
+            AddModalHeader(cBox, "CAMPAIGN", "Select an arc and mission to launch", new Color(0.96f, 0.84f, 0.42f));
+            _campProgressLbl = new Label { Text = "0 / 12 Missions Cleared", HorizontalAlignment = HorizontalAlignment.Center };
+            _campProgressLbl.AddThemeFontOverride("font", _fontBold); _campProgressLbl.AddThemeFontSizeOverride("font_size", 12);
+            _campProgressLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.92f, 0.72f)); cBox.AddChild(_campProgressLbl);
             var arcRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             arcRow.AddThemeConstantOverride("separation", 10);
             _campArcCrownBtn = MakeButton("IRON CROWN (7)", new Color(0.24f, 0.36f, 0.56f), 44, 14);
@@ -2616,6 +2826,7 @@ namespace ForsakenLords.UI
             bCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 50, 28, 22));
             bCenter.AddChild(bCard);
             var bBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bBox.AddThemeConstantOverride("separation", 12); bCard.AddChild(bBox);
+            bBox.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.98f, 0.86f, 0.42f, 0.35f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
             _briefTitleLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
             _briefTitleLbl.AddThemeFontOverride("font", _fontTitle); _briefTitleLbl.AddThemeFontSizeOverride("font_size", 26);
             _briefTitleLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f)); bBox.AddChild(_briefTitleLbl);
@@ -2647,15 +2858,17 @@ namespace ForsakenLords.UI
             lCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.90f, 0.94f, 0.99f), 50, 26, 20));
             lCenter.AddChild(lCard);
             var lBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; lBox.AddThemeConstantOverride("separation", 10); lCard.AddChild(lBox);
-            var lTitle = new Label { Text = "LAN / IP MULTIPLAYER", HorizontalAlignment = HorizontalAlignment.Center };
-            lTitle.AddThemeFontOverride("font", _fontTitle); lTitle.AddThemeFontSizeOverride("font_size", 26);
-            lTitle.AddThemeColorOverride("font_color", new Color(0.56f, 0.86f, 1f)); lBox.AddChild(lTitle);
+            AddModalHeader(lBox, "LAN / IP MULTIPLAYER", "Host or join a local rival via UDP discovery or Direct IP", new Color(0.56f, 0.86f, 1f));
             _lanStatusLbl = new Label { Text = "Host or join a LAN / Direct-IP rival.", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             _lanStatusLbl.AddThemeFontOverride("font", _fontSemi); _lanStatusLbl.AddThemeFontSizeOverride("font_size", 13);
             _lanStatusLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.88f, 0.56f)); lBox.AddChild(_lanStatusLbl);
             var fieldRow = new HBoxContainer(); fieldRow.AddThemeConstantOverride("separation", 8);
             _lanIpEdit = new LineEdit { Text = "127.0.0.1", PlaceholderText = "Host IP (e.g. 192.168.1.25)", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 42) };
+            _lanIpEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.46f, 0.56f, 0.72f, 0.80f), 1, 10, 6));
+            _lanIpEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 10, 6));
             _lanPortEdit = new LineEdit { Text = "24810", PlaceholderText = "Port", CustomMinimumSize = new Vector2(96, 42) };
+            _lanPortEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.46f, 0.56f, 0.72f, 0.80f), 1, 10, 6));
+            _lanPortEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 10, 6));
             fieldRow.AddChild(_lanIpEdit); fieldRow.AddChild(_lanPortEdit); lBox.AddChild(fieldRow);
             var actRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; actRow.AddThemeConstantOverride("separation", 10);
             var hostBtn = MakeButton("HOST MATCH", new Color(0.28f, 0.58f, 0.36f), 46, 15);
@@ -2665,6 +2878,9 @@ namespace ForsakenLords.UI
             joinBtn.CustomMinimumSize = new Vector2(160, 46);
             joinBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnJoinLanMatch?.Invoke(_lanIpEdit.Text, p); };
             actRow.AddChild(hostBtn); actRow.AddChild(joinBtn); lBox.AddChild(actRow);
+            var lanListLbl = new Label { Text = "LOCAL NETWORK GAMES", HorizontalAlignment = HorizontalAlignment.Center };
+            lanListLbl.AddThemeFontOverride("font", _fontBold); lanListLbl.AddThemeFontSizeOverride("font_size", 11);
+            lanListLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.82f, 0.92f)); lBox.AddChild(lanListLbl);
             _lanDiscoveredBox = new VBoxContainer();
             _lanDiscoveredBox.AddThemeConstantOverride("separation", 4);
             lBox.AddChild(_lanDiscoveredBox);

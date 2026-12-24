@@ -1789,6 +1789,31 @@ namespace ForsakenLords.Core
             return pts >= 90 ? "S" : (pts >= 50 ? "A" : "B");
         }
 
+        public int AssignAllIdleWorkersToAuto(FactionId faction)
+        {
+            int count = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.Faction != faction || !u.IsWorker || u.IsHiddenInside) continue;
+                if (u.State != UnitState.Idle && !u.HoldManualPosition) continue;
+                u.HoldManualPosition = false;
+                u.ManualDutyOverride = false;
+                u.ManualMoveTarget = null;
+                u.AssignedDuty = WorkerDuty.Auto;
+                u.TargetTile = null;
+                u.TargetBuildingId = -1;
+                count++;
+            }
+            if (count > 0)
+            {
+                var kp = GetKeep(faction);
+                if (kp != null)
+                    Events.Add(new SimEvent(SimEventKind.OrderIssued, kp.Center, faction, count, $"{count} idle worker(s) sent to work"));
+            }
+            return count;
+        }
+
         public bool IssueUnitMove(int unitId, Vec2 worldPos)
         {
             var u = GetUnit(unitId);
@@ -1810,9 +1835,9 @@ namespace ForsakenLords.Core
             u.TargetTile = null;
             u.TargetUnitId = -1;
             u.TargetBuildingId = -1;
-            // A manual Move command on an individual soldier detaches them from passive squad auto-follow so they hold at the destination!
+            // A manual Move command detaches soldiers from passive squad auto-follow and parks workers as visibly Idle at destination!
             if (!u.IsLieutenant && u.SquadId >= 0) RemoveUnitFromSquad(u);
-            if (!u.IsWorker) u.HoldManualPosition = true;
+            u.HoldManualPosition = true;
             u.ManualMoveTarget = goal;
             u.State = UnitState.Moving;
             AssignPath(u, goal);
@@ -2011,6 +2036,7 @@ namespace ForsakenLords.Core
 
             u.AssignedDuty = kind == TileKind.Forest ? WorkerDuty.GatherTimber : WorkerDuty.MineOre;
             u.ManualDutyOverride = true;
+            u.HoldManualPosition = false;
             u.ManualMoveTarget = null;
             u.TargetBuildingId = -1;
             u.TargetUnitId = -1;
@@ -2033,6 +2059,7 @@ namespace ForsakenLords.Core
 
             u.AssignedDuty = WorkerDuty.BuildAndRepair;
             u.ManualDutyOverride = true;
+            u.HoldManualPosition = false;
             u.ManualMoveTarget = null;
             u.TargetTile = null;
             u.TargetUnitId = -1;
@@ -2052,6 +2079,7 @@ namespace ForsakenLords.Core
             var dropOff = FindNearestDropOff(u.Faction, u.Position);
             if (dropOff == null) return false;
 
+            u.HoldManualPosition = false;
             u.ManualMoveTarget = null;
             u.TargetUnitId = -1;
             u.TargetBuildingId = -1;
@@ -2785,6 +2813,13 @@ namespace ForsakenLords.Core
                 return;
             }
 
+            if (u.HoldManualPosition && !u.ManualMoveTarget.HasValue)
+            {
+                u.State = UnitState.Idle;
+                u.Velocity = Vec2.Zero;
+                return;
+            }
+
             if (u.State == UnitState.ReturningResource && u.CarriedAmount > 0)
             {
                 var dropOff = FindNearestDropOff(u.Faction, u.Position);
@@ -2813,6 +2848,12 @@ namespace ForsakenLords.Core
                 {
                     buildTarget = FindBuildingNeedingWork(u.Faction, u.Position);
                     u.TargetBuildingId = buildTarget?.Id ?? -1;
+                }
+                if (buildTarget == null && u.AssignedDuty == WorkerDuty.BuildAndRepair && u.ManualDutyOverride)
+                {
+                    u.State = UnitState.Idle;
+                    u.Velocity = Vec2.Zero;
+                    return;
                 }
                 if (buildTarget != null)
                 {

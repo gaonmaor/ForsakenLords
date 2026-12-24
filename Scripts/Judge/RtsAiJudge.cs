@@ -58,7 +58,8 @@ namespace ForsakenLords.Judge
         private bool _hudBuildIconsValid;
         private bool _hudCompactOverlap;
         private bool _xenoPlayerVerified;
-        private int _savedActionPoseFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles;
+        private bool _idleWorkerVerified;
+        private int _savedActionPoseFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles, _savedIdleMarkers;
         private string _hudViewport = "";
 
         private readonly string _shotsDir;
@@ -80,7 +81,7 @@ namespace ForsakenLords.Judge
             _startBootMs = bootMs;
             Directory.CreateDirectory(_shotsDir);
             _lastTicksUsec = Time.GetTicksUsec();
-            GD.Print("[RtsAiJudge] Active — capturing 10 live RTS playtest screenshots & telemetry...");
+            GD.Print("[RtsAiJudge] Active — capturing 16 live RTS playtest screenshots & telemetry...");
         }
 
         public void ObserveEvents(List<SimEvent> events)
@@ -602,13 +603,56 @@ namespace ForsakenLords.Judge
                     QueueShot("13_compact_phone_hud.png", 0.22f);
                     return;
                 }
-                if (_shots.Contains("13_compact_phone_hud.png") && !_shots.Contains("14_xeno_player_gameplay.png") && _stageWallTimer > 1.85f)
+                if (_shots.Contains("13_compact_phone_hud.png") && !_shots.Contains("15_campaign_modal.png") && _stageWallTimer > 1.85f)
                 {
+                    hud.SetCompactHudMode(false);
+                    var demoProf = new ForsakenLords.Persistence.PlayerProfileData
+                    {
+                        HighestCampaignMissionUnlocked = 4,
+                        HighestXenoCampaignUnlocked = 10,
+                        CompletedMissionMask = 0b11 | (1 << 7)
+                    };
+                    hud.ShowCampaignModal(demoProf);
+                    QueueShot("15_campaign_modal.png", 0.20f);
+                    return;
+                }
+                if (_shots.Contains("15_campaign_modal.png") && !_shots.Contains("16_idle_workers_and_duty_tab.png") && _stageWallTimer > 2.20f)
+                {
+                    hud.CloseCampaignModal();
+                    var idleTargets = world.Units.Where(u => u.IsAlive && u.Faction == FactionId.Player && u.IsWorker && !u.IsHiddenInside).Take(2).ToList();
+                    if (idleTargets.Count < 2)
+                    {
+                        idleTargets.Add(world.SpawnUnit(FactionId.Player, UnitType.Peasant, keep.Center + new Vec2(-85f, 88f)));
+                        idleTargets.Add(world.SpawnUnit(FactionId.Player, UnitType.Peasant, keep.Center + new Vec2(-25f, 98f)));
+                    }
+                    for (int ii = 0; ii < idleTargets.Count; ii++)
+                    {
+                        var w = idleTargets[ii];
+                        w.HoldManualPosition = true;
+                        w.ManualMoveTarget = null;
+                        w.TargetTile = null;
+                        w.TargetBuildingId = -1;
+                        w.Velocity = Vec2.Zero;
+                        w.State = UnitState.Idle;
+                        w.Position = keep.Center + new Vec2(-78f + ii * 64f, 84f);
+                    }
+                    hud.SelectTab(4); // DUTY tab showing Lazy/Idle Workers bar!
+                    camera.Zoom = new Vector2(1.18f, 1.18f);
+                    camera.FocusWorldPosition(new Vector2(keep.Center.X - 40f, keep.Center.Y + 62f));
+                    QueueShot("16_idle_workers_and_duty_tab.png", 0.30f);
+                    return;
+                }
+                if (_shots.Contains("16_idle_workers_and_duty_tab.png") && !_shots.Contains("14_xeno_player_gameplay.png") && _stageWallTimer > 2.65f)
+                {
+                    _idleWorkerVerified = world.GetIdleWorkers(FactionId.Player).Count >= 1
+                        && hud.IsIdleWorkerBadgeVisible
+                        && renderer.IdleMarkersRendered > 0;
                     _savedActionPoseFrames = renderer.ActionPoseFramesRendered;
                     _savedSlashArcs = renderer.SlashArcsRendered;
                     _savedCastBeams = renderer.CastBeamsRendered;
                     _savedTreeChops = renderer.TreeChopsShaken;
                     _savedWeatherParticles = renderer.WeatherParticlesRendered;
+                    _savedIdleMarkers = renderer.IdleMarkersRendered;
                     hud.SetCompactHudMode(false);
                     startXenoMatch();
                     _stage = 9;
@@ -747,14 +791,15 @@ namespace ForsakenLords.Judge
             int totCast = Math.Max(renderer.CastBeamsRendered, _savedCastBeams);
             int totChop = Math.Max(renderer.TreeChopsShaken, _savedTreeChops);
             int totWeather = Math.Max(renderer.WeatherParticlesRendered, _savedWeatherParticles);
+            int totIdleMarkers = Math.Max(renderer.IdleMarkersRendered, _savedIdleMarkers);
 
-            // Harsher Phase 4 Comparative RTS Scorecard (0-100 vs Warcraft III / Battle Realms / StarCraft)
+            // Phase 5 Comparative RTS Scorecard (0-100 vs Warcraft III / Battle Realms / StarCraft)
             int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 6 : 3) + (totWeather >= 10000 ? 5 : 2) + (_hudBuildIconsValid ? 4 : 0), 0, 15);
             int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 20 ? 2 : 1), 0, 15);
-            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 5 ? 4 : 2) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 150 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
+            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 5 ? 4 : 2) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 215 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 4 : 2) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 3 : 2), 0, 15);
-            int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 3 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (CampaignCatalog.Missions.Length >= 9 ? 3 : 2) + (_xenoPlayerVerified ? 4 : 0), 0, 15);
-            int sHud = Math.Clamp((!_hudHasOverlap ? 6 : 0) + (_hudMinBtnHeight >= 44f ? 4 : 2) + (!_hudCompactOverlap ? 3 : 0) + (_hudBuildIconsValid ? 2 : 0), 0, 15);
+            int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 3 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (CampaignCatalog.Missions.Length >= 12 ? 3 : 2) + (_xenoPlayerVerified ? 4 : 0), 0, 15);
+            int sHud = Math.Clamp((!_hudHasOverlap ? 5 : 0) + (_hudMinBtnHeight >= 44f ? 3 : 2) + (!_hudCompactOverlap ? 3 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0), 0, 15);
             int sPerf = Math.Clamp((fps >= 90f ? 6 : (fps >= 60f ? 5 : 2)) + (p99Ms <= 28f ? 3 : 1) + (_startBootMs <= 500f ? 1 : 0), 0, 10);
             int totalScore = sVisual + sAnim + sAudio + sEcon + sCombat + sHud + sPerf;
             string tier = totalScore >= 92 ? "S-Tier (Genre Benchmark)" : (totalScore >= 84 ? "A-Tier (Classic RTS Quality)" : (totalScore >= 72 ? "B-Tier (Strong Indie RTS)" : "C-Tier (Early Access)"));
@@ -773,6 +818,8 @@ namespace ForsakenLords.Judge
                 ScorePerformance = sPerf,
                 HudCompactOverlap = _hudCompactOverlap,
                 XenoPlayerVerified = _xenoPlayerVerified,
+                IdleWorkerMarkerVerified = _idleWorkerVerified,
+                IdleMarkersRendered = totIdleMarkers,
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
                 WallDurationSec = MathF.Round(_wallTime, 1),
@@ -815,6 +862,7 @@ namespace ForsakenLords.Judge
                 BuildingFxPulses = renderer.BuildingFxPulses,
                 LoadedMusicTracks = audio.LoadedMusicCount,
                 LoadedSfxClips = audio.LoadedSfxCount,
+                LoadedVoiceClips = audio.LoadedVoiceCount,
                 DistinctMusicPlayed = audio.DistinctMusicPlayedCount,
                 DistinctSfxPlayed = audio.DistinctSfxPlayedCount,
                 ActiveMusicIdAtExit = audio.ActiveMusicId,
@@ -838,9 +886,10 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Living World & Weather | Decor Props `{telemetry.DecorPropsPlaced}`, Stumps `{telemetry.StumpsCreated}`, Weather Particles `{telemetry.WeatherParticlesRendered}` |");
             sb.AppendLine($"| Combat & Heroes | Kills `{telemetry.EnemyKills}`, Losses `{telemetry.FriendlyLosses}`, Max Hero `Lv.{telemetry.MaxHeroLevel}`, Skills `{telemetry.HeroSkillsCast}`, Ults `{telemetry.HeroUltimatesCast}` |");
             sb.AppendLine($"| Action Animations | Action Pose Frames `{telemetry.ActionPoseFramesRendered}`, Slash Arcs `{telemetry.SlashArcsRendered}`, Heal Beams `{telemetry.CastBeamsRendered}`, Tree Shakes `{telemetry.TreeChopsShaken}`, Corpses `{telemetry.CorpsesSpawned}` |");
-            sb.AppendLine($"| Orchestral Audio | Loaded `{telemetry.LoadedMusicTracks}` Music / `{telemetry.LoadedSfxClips}` SFX; Played `{telemetry.DistinctMusicPlayed}` Themes / `{telemetry.DistinctSfxPlayed}` SFX |");
+            sb.AppendLine($"| Orchestral Audio | Loaded `{telemetry.LoadedMusicTracks}` Music / `{telemetry.LoadedSfxClips}` SFX / `{telemetry.LoadedVoiceClips}` Voices; Played `{telemetry.DistinctMusicPlayed}` Themes / `{telemetry.DistinctSfxPlayed}` SFX |");
             sb.AppendLine($"| Compact Phone HUD | Overlap Detected: `{telemetry.HudCompactOverlap}` |");
             sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 4×2 TRAIN) |");
+            sb.AppendLine($"| Idle Worker Marker Audit | Verified: `{telemetry.IdleWorkerMarkerVerified}` (Markers Rendered: `{telemetry.IdleMarkersRendered}`) |");
             sb.AppendLine();
             sb.AppendLine($"## Comparative RTS Scorecard (`{totalScore} / 100` — {tier})");
             sb.AppendLine("_Benchmarked against Warcraft III, Battle Realms, and StarCraft (Mobile/Tablet-First)._");
@@ -851,14 +900,27 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Animation Choreography | `{sAnim}` | 15 | Directional poses, windups, Dragon flight, wheeled siege, slash/cast FX |");
             sb.AppendLine($"| Orchestral Audio & Voices | `{sAudio}` | 15 | 5 SF2/Sci-Fi themes (incl. Xeno), {audio.LoadedSfxCount} SFX, {audio.LoadedVoiceCount} TTS voices |");
             sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 11 Iron Crown + 6 Xeno structures, 10 upgrades, 4 maps |");
-            sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | Iron Crown vs Xeno Hive, 7-mission campaign, LAN PvP |");
-            sb.AppendLine($"| Touch & Desktop HUD | `{sHud}` | 15 | Zero overlap (Full + Compact phone mode), >=44px touch targets |");
+            sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | Iron Crown vs Xeno Hive, 12-mission dual-arc campaign, LAN PvP |");
+            sb.AppendLine($"| Touch & Desktop HUD | `{sHud}` | 15 | Zero overlap (Full + Compact phone mode), >=44px targets, idle markers |");
             sb.AppendLine($"| Frame Pacing & Stability | `{sPerf}` | 10 | Avg {telemetry.AvgFps} FPS, P99 {telemetry.P99FrameMs} ms, Boot {telemetry.BootTimeMs} ms |");
             sb.AppendLine();
             sb.AppendLine("### Next Polish Opportunities");
-            sb.AppendLine("- Complete the 44 deferred medieval TTS voice lines once Gemini Free Tier daily quota resets.");
-            sb.AppendLine("- Add Windows & Android ARM64 native store exports matching v0.23.0 HTML5 release.");
-            sb.AppendLine("- Expand LAN PvP with spectator mode and lobby chat.");
+            if (totalScore >= 100)
+            {
+                sb.AppendLine("- Add skirmish Replay Theater & match timeline scrub.");
+                sb.AppendLine("- Expand LAN PvP with spectator mode & in-match lobby chat.");
+                sb.AppendLine("- Add custom Map Editor / seed sharing for community skirmishes.");
+            }
+            else
+            {
+                if (sVisual < 15) sb.AppendLine($"- Raise Visual Craft ({sVisual}/15): expand props, weather particles, and build card icons.");
+                if (sAnim < 15) sb.AppendLine($"- Raise Animation Choreography ({sAnim}/15): enrich action poses, slash arcs, and cast beams.");
+                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 5 themes, 58+ SFX, and 219 TTS clips load & fire.");
+                if (sEcon < 15) sb.AppendLine($"- Raise Economy & Tech ({sEcon}/15): verify building progression and upgrade depth.");
+                if (sCombat < 15) sb.AppendLine($"- Raise Combat & Asymmetry ({sCombat}/15): verify Xeno Hive playable audit and 12-mission campaign.");
+                if (sHud < 15) sb.AppendLine($"- Raise Touch & Desktop HUD ({sHud}/15): resolve overlap, target sizes, or idle worker marker visibility.");
+                if (sPerf < 10) sb.AppendLine($"- Raise Frame Pacing ({sPerf}/10): tighten P99 spikes or boot latency.");
+            }
             sb.AppendLine();
             sb.AppendLine();
             sb.AppendLine("## Captured Screenshots (`judge_output/shots/`)");

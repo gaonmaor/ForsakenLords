@@ -370,29 +370,35 @@ namespace ForsakenLords
                         GetViewport().SetInputAsHandled();
                         break;
                     }
+                case Key.Period:
+                    CycleIdleWorkerWithFeedback();
+                    GetViewport().SetInputAsHandled();
+                    break;
                 case Key.Tab:
                     {
                         var workers = new System.Collections.Generic.List<UnitEntity>();
                         for (int i = 0; i < _world.Units.Count; i++)
                         {
                             var u = _world.Units[i];
-                            if (u.IsAlive && !u.IsHiddenInside && u.Faction == FactionId.Player && u.IsWorker)
+                            if (u.IsAlive && !u.IsHiddenInside && u.Faction == _localFaction && u.IsWorker)
                                 workers.Add(u);
                         }
                         if (workers.Count > 0)
                         {
-                            // Prefer idle/auto workers first when cycling
+                            // Strictly prefer Idle workers first, then Auto, then busy
                             workers.Sort((a, b) =>
                             {
-                                int sa = (a.State == UnitState.Idle || a.AssignedDuty == WorkerDuty.Auto) ? 0 : 1;
-                                int sb = (b.State == UnitState.Idle || b.AssignedDuty == WorkerDuty.Auto) ? 0 : 1;
+                                int sa = a.State == UnitState.Idle ? 0 : (a.AssignedDuty == WorkerDuty.Auto ? 1 : 2);
+                                int sb = b.State == UnitState.Idle ? 0 : (b.AssignedDuty == WorkerDuty.Auto ? 1 : 2);
                                 return sa != sb ? sa.CompareTo(sb) : a.Id.CompareTo(b.Id);
                             });
                             var pick = workers[_peasantCycleIdx % workers.Count];
                             _peasantCycleIdx = (_peasantCycleIdx + 1) % workers.Count;
                             _camera.FocusWorldPosition(new Vector2(pick.Position.X, pick.Position.Y));
                             SelectUnit(pick.Id);
-                            _audio.PlaySelectUnit();
+                            _audio.PlayUnitSelectVoice(pick, 1);
+                            if (pick.State == UnitState.Idle)
+                                _hud.ShowToast($"Lazy {pick.Spec.Name} — Ready for work!", new Color(1f, 0.84f, 0.28f));
                         }
                         GetViewport().SetInputAsHandled();
                         break;
@@ -697,6 +703,8 @@ namespace ForsakenLords
                 if (u == null || !u.IsAlive || !u.IsWorker) return;
                 u.AssignedDuty = duty;
                 u.ManualDutyOverride = duty != WorkerDuty.Auto;
+                u.HoldManualPosition = false;
+                u.ManualMoveTarget = null;
                 u.TargetTile = null;
                 u.TargetBuildingId = -1;
                 u.State = UnitState.Idle;
@@ -1047,19 +1055,40 @@ namespace ForsakenLords
             _hud.OnJoinNearestSquad += uid => _world?.JoinNearestSquad(uid);
             _hud.OnMinimapJump += pos => _camera.FocusWorldPosition(pos);
             _hud.OnMinimapOrder += pos => HandleSmartCommand(pos, fromTouchDoubleTap: false);
-            _hud.OnCycleIdleWorker += () =>
+            _hud.OnCycleIdleWorker += CycleIdleWorkerWithFeedback;
+            _hud.OnAssignAllIdleToWork += () =>
             {
                 if (_world == null) return;
-                var idles = _world.GetIdleWorkers(_localFaction);
-                if (idles.Count == 0) return;
-                var w = idles[_idleCycleIdx % idles.Count];
-                _idleCycleIdx++;
-                SelectUnit(w.Id);
-                _camera.FocusWorldPosition(new Vector2(w.Position.X, w.Position.Y));
-                _audio.PlaySelectUnit();
-                _hud.ShowToast($"Idle {w.Spec.Name}", new Color(1f, 0.84f, 0.36f));
+                int woken = _world.AssignAllIdleWorkersToAuto(_localFaction);
+                if (woken > 0)
+                {
+                    _audio.PlayOrderMove();
+                    _hud.ShowToast($"Sent {woken} idle worker{(woken == 1 ? "" : "s")} back to work!", new Color(0.54f, 0.94f, 0.52f));
+                }
+                else
+                {
+                    _hud.ShowToast("All workers are busy!", new Color(0.76f, 0.92f, 0.72f));
+                }
             };
             _hud.OnCancelModes += CancelPendingModes;
+        }
+
+        private void CycleIdleWorkerWithFeedback()
+        {
+            if (_world == null) return;
+            var idles = _world.GetIdleWorkers(_localFaction);
+            if (idles.Count == 0)
+            {
+                _hud.ShowToast("All workers are busy!", new Color(0.76f, 0.92f, 0.72f));
+                return;
+            }
+            int idx = _idleCycleIdx % idles.Count;
+            var w = idles[idx];
+            _idleCycleIdx++;
+            SelectUnit(w.Id);
+            _camera.FocusWorldPosition(new Vector2(w.Position.X, w.Position.Y));
+            _audio.PlayUnitSelectVoice(w, 1);
+            _hud.ShowToast($"Lazy {w.Spec.Name} ({idx + 1}/{idles.Count}) — Ready for work!", new Color(1f, 0.84f, 0.28f));
         }
 
         private void StartNewMatch()
@@ -1194,8 +1223,13 @@ namespace ForsakenLords
                         }
                         else if (ev.Kind == SimEventKind.Promoted || ev.Kind == SimEventKind.CommanderOrder)
                             _hud.ShowToast(ev.Text, new Color(0.96f, 0.82f, 0.38f));
-                        else if (ev.Kind == SimEventKind.UpgradeComplete || ev.Kind == SimEventKind.RelicCollected || ev.Kind == SimEventKind.BuildingComplete)
-                            _hud.ShowToast(ev.Text, new Color(0.48f, 0.92f, 0.68f));
+                        else if (ev.Kind == SimEventKind.RelicCollected && ev.Faction == _localFaction)
+                            _hud.ShowToast(ev.Text, new Color(0.98f, 0.86f, 0.38f));
+                        else if ((ev.Kind == SimEventKind.UpgradeComplete || ev.Kind == SimEventKind.BuildingComplete) && ev.Faction == _localFaction)
+                        {
+                            string cleanTxt = ev.Text == "XENO_HIVE_READY" ? "Hive Structure Morphed!" : ev.Text;
+                            _hud.ShowToast(cleanTxt, new Color(0.48f, 0.92f, 0.68f));
+                        }
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.Contains(':'))
                             _hud.ShowToast(ev.Text, ev.Text.StartsWith("HIVE") || ev.Text.StartsWith("Elder") ? new Color(0.86f, 0.42f, 1f) : new Color(0.96f, 0.86f, 0.42f));
                     }
