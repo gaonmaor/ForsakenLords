@@ -92,7 +92,9 @@ namespace ForsakenLords.Core
         AcidSpitter = 20,
         Ravager = 21,
         Mutalisk = 22,
-        Cerebrate = 23
+        Cerebrate = 23,
+        BileBomber = 24,
+        SporeLurker = 25
     }
 
     public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
@@ -556,6 +558,26 @@ namespace ForsakenLords.Core
             Style = CombatStyle.Ranged, TrainedAt = BuildingType.Overhive
         };
 
+        public static readonly UnitSpec BileBomber = new()
+        {
+            Type = UnitType.BileBomber, Name = "Bile Bomber", Tier = 1,
+            MaxHp = 60f, AttackDamage = 68f, Armor = 0f, AttackRange = 24f, AttackCooldown = 0.5f,
+            MoveSpeed = 168f, Radius = 9.5f, VisionTiles = 8.5f,
+            TrainCostOre = 45, TrainCostTimber = 25, TrainTime = 3.8f,
+            SplashRadius = 78f, BuildingDamageMult = 3.0f, SelfRegen = 1.0f, IsXeno = true,
+            Style = CombatStyle.Melee, TrainedAt = BuildingType.SpawningPool
+        };
+
+        public static readonly UnitSpec SporeLurker = new()
+        {
+            Type = UnitType.SporeLurker, Name = "Spore Lurker", Tier = 2,
+            MaxHp = 265f, AttackDamage = 34f, Armor = 5f, AttackRange = 195f, AttackCooldown = 1.45f,
+            MoveSpeed = 104f, Radius = 14f, VisionTiles = 10.5f,
+            TrainCostOre = 95, TrainCostTimber = 55, TrainTime = 6.8f,
+            IsRanged = true, IsSiege = true, AppliesSlow = true, SplashRadius = 60f, BuildingDamageMult = 1.95f,
+            SelfRegen = 2.6f, IsXeno = true, Style = CombatStyle.Ranged, TrainedAt = BuildingType.SporeNest
+        };
+
         public static readonly BuildingSpec Keep = new()
         {
             Type = BuildingType.Keep, Name = "Keep", ShortName = "Keep",
@@ -725,6 +747,8 @@ namespace ForsakenLords.Core
             UnitType.Ravager => Ravager,
             UnitType.Mutalisk => Mutalisk,
             UnitType.Cerebrate => Cerebrate,
+            UnitType.BileBomber => BileBomber,
+            UnitType.SporeLurker => SporeLurker,
             _ => Peasant
         };
 
@@ -1070,6 +1094,14 @@ namespace ForsakenLords.Core
                 UnitType.PaladinRider => "Mounted Holy Paladin (Warhorse Stables): fast healer + heavy lance. Promotes to Stormrider Captain!",
                 UnitType.Ballista => "Heavy Siege Engine (Blacksmith): 2.75× building damage, outranges Watchtowers (268 > 235), splashes foes.",
                 UnitType.Dragon => "Flying Dragon (Wyrmspire): crosses rivers/forests, immune to melee, splash Dragonfire & 1.65× siege!",
+                UnitType.BileBomber => "Volatile acid crawler (Spawning Pool): sprints in and self-detonates in wide toxic splash (3× vs buildings!).",
+                UnitType.SporeLurker => "Armored spine-siege beast (Spore Nest, Tier 2): pierces foes with slow splash spines (1.95× vs buildings!).",
+                UnitType.Drone => "Living Xeno worker: harvests Timber/Ore and morphs directly into Hive bio-structures.",
+                UnitType.Scytheling => "Fast swarm raptor (Spawning Pool): swift flanking melee rusher with self-regen.",
+                UnitType.AcidSpitter => "Ranged hydra spitter (Spore Nest): splashes corrosive acid that slows enemies.",
+                UnitType.Ravager => "Colossal chitin tank (Spawning Pool, Tier 2): massive HP/armor, cleaves ground foes, 1.55× siege.",
+                UnitType.Mutalisk => "Flying Hive striker (Bio-Spire): bounces Bio-Glaives across clustered targets!",
+                UnitType.Cerebrate => "Floating Hive lord (Overhive, Tier 2): psychic acid bolts, Bile Nova & Spawn Broodlings!",
                 _ => s.Name
             };
             return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostOre} O • {s.TrainCostTimber} T\n{role}";
@@ -1087,6 +1119,8 @@ namespace ForsakenLords.Core
             if (u.Type == UnitType.Crossbowman) return "60% Pierce";
             if (u.Type == UnitType.Warlock) return "Meteor/Ignite";
             if (u.Type == UnitType.Cerebrate) return "Bile/Brood";
+            if (u.Type == UnitType.BileBomber) return "Acid Blast";
+            if (u.Type == UnitType.SporeLurker) return "Spine Siege";
             if (u.Type == UnitType.Mutalisk) return "Bio-Glaive";
             if (u.Type == UnitType.AcidSpitter) return "Acid Slow";
             if (u.Type == UnitType.Ravager) return "Bio-Cleave";
@@ -1171,21 +1205,42 @@ namespace ForsakenLords.Core
             };
         }
 
-        public static string GetUpgradeShortName(UpgradeKind kind) => kind switch
+        public static string GetUpgradeShortName(UpgradeKind kind) => GetUpgradeShortName(kind, RaceId.IronCrown);
+
+        public static string GetUpgradeShortName(UpgradeKind kind, RaceId race)
         {
-            UpgradeKind.Weapons => "Weapons",
-            UpgradeKind.Armor => "Armor",
-            UpgradeKind.ArcaneMastery => "Arcane",
-            UpgradeKind.SacredVigor => "Vigor",
-            UpgradeKind.FortifiedMasonry => "Masonry",
-            UpgradeKind.TimberAxes => "Keen Axes",
-            UpgradeKind.WarBarding => "Barding",
-            UpgradeKind.DragonfireScale => "Scales",
-            UpgradeKind.SiegeEngineering => "Torsion",
-            UpgradeKind.BattleTactics => "War Drums",
-            UpgradeKind.KeepTierUpgrade => "Keep Tier",
-            _ => "Upgrade"
-        };
+            if (race == RaceId.XenoHive)
+            {
+                return kind switch
+                {
+                    UpgradeKind.Weapons => "Claws",
+                    UpgradeKind.Armor => "Carapace",
+                    UpgradeKind.ArcaneMastery => "Acid Glands",
+                    UpgradeKind.BattleTactics => "Adrenal",
+                    UpgradeKind.KeepTierUpgrade => "Hive Tier",
+                    UpgradeKind.FortifiedMasonry => "Bio-Walls",
+                    UpgradeKind.TimberAxes => "Harvesting",
+                    UpgradeKind.SacredVigor => "Hive Regen",
+                    UpgradeKind.SiegeEngineering => "Spore Sacs",
+                    _ => GetUpgradeShortName(kind, RaceId.IronCrown)
+                };
+            }
+            return kind switch
+            {
+                UpgradeKind.Weapons => "Weapons",
+                UpgradeKind.Armor => "Armor",
+                UpgradeKind.ArcaneMastery => "Arcane",
+                UpgradeKind.SacredVigor => "Vigor",
+                UpgradeKind.FortifiedMasonry => "Masonry",
+                UpgradeKind.TimberAxes => "Keen Axes",
+                UpgradeKind.WarBarding => "Barding",
+                UpgradeKind.DragonfireScale => "Scales",
+                UpgradeKind.SiegeEngineering => "Torsion",
+                UpgradeKind.BattleTactics => "War Drums",
+                UpgradeKind.KeepTierUpgrade => "Keep Tier",
+                _ => "Upgrade"
+            };
+        }
 
         public static (int timber, int ore) GetUpgradeCost(int currentLevel) => GetUpgradeCost(UpgradeKind.Weapons, currentLevel);
 
@@ -1219,28 +1274,30 @@ namespace ForsakenLords.Core
             _ => currentLevel switch { 0 => 7.0f, 1 => 9.5f, 2 => 12.0f, _ => 12.0f }
         };
 
-        public static string GetUpgradeTooltip(UpgradeKind kind, int currentLevel)
+        public static string GetUpgradeTooltip(UpgradeKind kind, int currentLevel) => GetUpgradeTooltip(kind, currentLevel, RaceId.IronCrown);
+
+        public static string GetUpgradeTooltip(UpgradeKind kind, int currentLevel, RaceId race)
         {
-            string bName = GetBuilding(GetUpgradeRequiredBuilding(kind)).Name;
+            string bName = GetBuilding(GetUpgradeRequiredBuilding(kind, race)).Name;
             int max = GetMaxUpgradeLevel(kind);
             var (t, o) = GetUpgradeCost(kind, currentLevel);
             string cost = currentLevel >= max ? "MAX LEVEL" : $"Cost: {t} T • {o} O ({GetUpgradeTime(kind, currentLevel):F0}s at {bName})";
             string effect = kind switch
             {
-                UpgradeKind.Weapons => "+18% attack damage for all friendly units per level.",
-                UpgradeKind.Armor => "+2 armor for all friendly units per level.",
-                UpgradeKind.ArcaneMastery => "+25% magic healing & spell damage, +0.8s Frost slow per level.",
-                UpgradeKind.SacredVigor => "-15% Hero skill/ult cooldown, +2 HP/s regen (Heroes/Templars/Champions), +15% Hero XP per level.",
-                UpgradeKind.FortifiedMasonry => "+25% building Max HP, +20% Tower damage & +15% range per level. Lv.2 adds +2 Pop Cap per Hovel!",
-                UpgradeKind.TimberAxes => "+35% Peasant gather speed & +4 Timber/Ore carry capacity per level.",
+                UpgradeKind.Weapons => race == RaceId.XenoHive ? "+18% claw, acid & spine damage for all Hive organisms per level." : "+18% attack damage for all friendly units per level.",
+                UpgradeKind.Armor => race == RaceId.XenoHive ? "+2 chitin carapace armor for all Hive organisms per level." : "+2 armor for all friendly units per level.",
+                UpgradeKind.ArcaneMastery => race == RaceId.XenoHive ? "+25% corrosive bile & acid potency, +0.8s slow per level." : "+25% magic healing & spell damage, +0.8s Frost slow per level.",
+                UpgradeKind.SacredVigor => "-15% Hero skill/ult cooldown, +2 HP/s regen, +15% Hero XP per level.",
+                UpgradeKind.FortifiedMasonry => "+25% building Max HP, +20% Tower damage & +15% range per level. Lv.2 adds +2 Pop Cap per housing!",
+                UpgradeKind.TimberAxes => race == RaceId.XenoHive ? "+35% Drone harvest speed & +4 Timber/Ore carry per level." : "+35% Peasant gather speed & +4 Timber/Ore carry capacity per level.",
                 UpgradeKind.WarBarding => "+15% Cavalry move speed & +3 Armor for mounted units per level.",
                 UpgradeKind.DragonfireScale => "+25% Dragon splash radius & +60 Max HP for flying Dragons per level.",
                 UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
-                UpgradeKind.BattleTactics => "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
-                UpgradeKind.KeepTierUpgrade => "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",
+                UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Cerebrate/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
+                UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Overhive -> Lair -> Apex Hive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Cerebrate & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",
                 _ => ""
             };
-            return $"{GetUpgradeShortName(kind)} ({currentLevel}/{max}) — {bName}\n{cost}\n{effect}";
+            return $"{GetUpgradeShortName(kind, race)} ({currentLevel}/{max}) — {bName}\n{cost}\n{effect}";
         }
 
         public static readonly BuildingType[] BuildableList =

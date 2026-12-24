@@ -618,8 +618,8 @@ namespace ForsakenLords.Core
                 || (b.Type == BuildingType.Stables && unitType == UnitType.GryphonRider && GetFaction(b.Faction).KeepTier >= 2)
                 || (b.Type == BuildingType.DragonRoost && unitType == UnitType.Dragon)
                 || (b.Type == BuildingType.Overhive && (unitType == UnitType.Drone || (unitType == UnitType.Cerebrate && GetFaction(b.Faction).KeepTier >= 2)))
-                || (b.Type == BuildingType.SpawningPool && (unitType == UnitType.Scytheling || (unitType == UnitType.Ravager && GetFaction(b.Faction).KeepTier >= 2)))
-                || (b.Type == BuildingType.SporeNest && unitType == UnitType.AcidSpitter)
+                || (b.Type == BuildingType.SpawningPool && (unitType == UnitType.Scytheling || unitType == UnitType.BileBomber || (unitType == UnitType.Ravager && GetFaction(b.Faction).KeepTier >= 2)))
+                || (b.Type == BuildingType.SporeNest && (unitType == UnitType.AcidSpitter || (unitType == UnitType.SporeLurker && GetFaction(b.Faction).KeepTier >= 2)))
                 || (b.Type == BuildingType.BioSpire && unitType == UnitType.Mutalisk);
             if (!validPair) return false;
 
@@ -3052,11 +3052,33 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "SUNFIRE"));
                         SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -8f), target.Id, -1, target.Position, 360f, dmg, false, u.Id, u.Spec.SplashRadius, 1.25f);
                     }
-                    else if (u.Type is UnitType.AcidSpitter or UnitType.Cerebrate)
+                    else if (u.Type == UnitType.BileBomber)
+                    {
+                        // Explosive Xeno suicide baneling detonation!
+                        Vec2 blastPos = target.Position;
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, blastPos, u.Faction, 1.8f, "BILE_BURST"));
+                        DamageEnemiesInRadius(u.Faction, blastPos, u.Spec.SplashRadius, dmg, true, hitsAir: false);
+                        float bldgBlastDmg = dmg * u.Spec.BuildingDamageMult;
+                        for (int bi = 0; bi < Buildings.Count; bi++)
+                        {
+                            var bd = Buildings[bi];
+                            if (!bd.IsAlive || !AreHostile(u.Faction, bd.Faction)) continue;
+                            float bRad = Math.Max(bd.WidthTiles, bd.HeightTiles) * WorldMap.TileSize * 0.5f;
+                            if (Vec2.Distance(blastPos, bd.Center) <= u.Spec.SplashRadius + bRad)
+                                ApplyDamageToBuilding(bd, bldgBlastDmg, u.Faction);
+                        }
+                        u.Hp = 0f;
+                        u.State = UnitState.Dead;
+                        Events.Add(new SimEvent(SimEventKind.UnitDied, u.Position, u.Faction, 0f, u.DisplayName));
+                        RefreshPopulation();
+                        return;
+                    }
+                    else if (u.Type is UnitType.AcidSpitter or UnitType.Cerebrate or UnitType.SporeLurker)
                     {
                         u.CastAnimTimer = 0.34f;
-                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, u.Type == UnitType.Cerebrate ? "CEREBRATE" : "ACID"));
-                        SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), target.Id, -1, target.Position, 340f, dmg, true, u.Id, u.Spec.SplashRadius, 1.0f);
+                        float siegeBldg = u.Type == UnitType.SporeLurker ? u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f) : 1.0f;
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, u.Type == UnitType.SporeLurker ? 1.3f : 1.0f, u.Type == UnitType.Cerebrate ? "CEREBRATE" : "ACID"));
+                        SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), target.Id, -1, target.Position, u.Type == UnitType.SporeLurker ? 385f : 340f, dmg, true, u.Id, u.Spec.SplashRadius, siegeBldg);
                     }
                     else if (u.Type == UnitType.Mutalisk)
                     {
@@ -3224,11 +3246,30 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "SUNFIRE"));
                         SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -8f), -1, target.Id, target.Center, 360f, dmg, false, u.Id, u.Spec.SplashRadius, 1.0f);
                     }
-                    else if (u.Type is UnitType.AcidSpitter or UnitType.Cerebrate)
+                    else if (u.Type == UnitType.BileBomber)
+                    {
+                        Vec2 blastPos = u.Position;
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, blastPos, u.Faction, 1.8f, "BILE_BURST"));
+                        DamageEnemiesInRadius(u.Faction, blastPos, u.Spec.SplashRadius, dmg / Math.Max(1f, u.Spec.BuildingDamageMult), true, hitsAir: false);
+                        for (int bi = 0; bi < Buildings.Count; bi++)
+                        {
+                            var bd = Buildings[bi];
+                            if (!bd.IsAlive || !AreHostile(u.Faction, bd.Faction)) continue;
+                            float bRad = Math.Max(bd.WidthTiles, bd.HeightTiles) * WorldMap.TileSize * 0.5f;
+                            if (Vec2.Distance(blastPos, bd.Center) <= u.Spec.SplashRadius + bRad)
+                                ApplyDamageToBuilding(bd, dmg, u.Faction);
+                        }
+                        u.Hp = 0f;
+                        u.State = UnitState.Dead;
+                        Events.Add(new SimEvent(SimEventKind.UnitDied, u.Position, u.Faction, 0f, u.DisplayName));
+                        RefreshPopulation();
+                        return;
+                    }
+                    else if (u.Type is UnitType.AcidSpitter or UnitType.Cerebrate or UnitType.SporeLurker)
                     {
                         u.CastAnimTimer = 0.34f;
-                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, u.Type == UnitType.Cerebrate ? "CEREBRATE" : "ACID"));
-                        SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), -1, target.Id, target.Center, 340f, dmg, false, u.Id, u.Spec.SplashRadius, 1.0f);
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, u.Type == UnitType.SporeLurker ? 1.3f : 1.0f, u.Type == UnitType.Cerebrate ? "CEREBRATE" : "ACID"));
+                        SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), -1, target.Id, target.Center, u.Type == UnitType.SporeLurker ? 385f : 340f, dmg, false, u.Id, u.Spec.SplashRadius, 1.0f);
                     }
                     else if (u.Type == UnitType.Mutalisk)
                     {
@@ -3962,6 +4003,13 @@ namespace ForsakenLords.Core
                     {
                         var rav = SpawnUnit(FactionId.Enemy, UnitType.Ravager, xSpawn + new Vec2(-22f, 16f));
                         AssignPath(rav, pKeep.Center);
+                        var bb = SpawnUnit(FactionId.Enemy, UnitType.BileBomber, xSpawn + new Vec2(18f, 22f));
+                        AssignPath(bb, pKeep.Center);
+                    }
+                    if (_enemyWaveIndex >= 3 && GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)
+                    {
+                        var sl = SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, xSpawn + new Vec2(-16f, 34f));
+                        AssignPath(sl, pKeep.Center);
                     }
                     if (_enemyWaveIndex >= 3 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null)
                     {

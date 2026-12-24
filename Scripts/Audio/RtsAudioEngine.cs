@@ -427,6 +427,12 @@ namespace ForsakenLords.Audio
                             _combatHeat = Math.Min(1f, _combatHeat + 0.12f);
                             PlayThrottled("sfx_xeno_acid_spit", -7.0f, 0.16f, 0.10f);
                         }
+                        else if (ev.Text == "BILE_BURST")
+                        {
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.20f);
+                            PlayThrottled("sfx_xeno_acid_spit", -4.5f, 0.10f, 0.08f);
+                            PlayThrottled("sfx_ballista_impact", -7.0f, 0.12f, 0.09f);
+                        }
                         else if (ev.Text == "CEREBRATE")
                         {
                             _combatHeat = Math.Min(1f, _combatHeat + 0.18f);

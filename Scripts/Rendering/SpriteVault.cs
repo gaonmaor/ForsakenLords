@@ -40,6 +40,12 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoRavager { get; private set; }
         public static Texture2D? UnitXenoMutalisk { get; private set; }
         public static Texture2D? UnitXenoCerebrate { get; private set; }
+        public static Texture2D? UnitXenoBileBomber { get; private set; }
+        public static Texture2D? UnitXenoSporeLurker { get; private set; }
+        public static Texture2D? UnitXenoDroneBack { get; private set; }
+        public static Texture2D? UnitXenoScythelingBack { get; private set; }
+        public static Texture2D? UnitXenoSpitterBack { get; private set; }
+        public static Texture2D? UnitXenoRavagerBack { get; private set; }
         public static Texture2D? UnitXenoDroneGather { get; private set; }
         public static Texture2D? UnitXenoScythelingAttack { get; private set; }
         public static Texture2D? UnitXenoSpitterAttack { get; private set; }
@@ -219,6 +225,12 @@ namespace ForsakenLords.Rendering
             UnitXenoRavager = LoadTex("res://Assets/Sprites/units/unit_xeno_ravager.png");
             UnitXenoMutalisk = LoadTex("res://Assets/Sprites/units/unit_xeno_mutalisk.png");
             UnitXenoCerebrate = LoadTex("res://Assets/Sprites/units/unit_xeno_cerebrate.png");
+            UnitXenoBileBomber = LoadTex("res://Assets/Sprites/units/unit_xeno_bile_bomber.png");
+            UnitXenoSporeLurker = LoadTex("res://Assets/Sprites/units/unit_xeno_spore_lurker.png");
+            UnitXenoDroneBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_back.png");
+            UnitXenoScythelingBack = LoadTex("res://Assets/Sprites/units/unit_xeno_scytheling_back.png");
+            UnitXenoSpitterBack = LoadTex("res://Assets/Sprites/units/unit_xeno_spitter_back.png");
+            UnitXenoRavagerBack = LoadTex("res://Assets/Sprites/units/unit_xeno_ravager_back.png");
             UnitXenoDroneGather = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_gather.png");
             UnitXenoScythelingAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_scytheling_attack.png");
             UnitXenoSpitterAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_spitter_attack.png");
@@ -424,6 +436,8 @@ namespace ForsakenLords.Rendering
             UnitType.Ravager => UnitXenoRavager ?? UnitChampion,
             UnitType.Mutalisk => UnitXenoMutalisk ?? UnitDragon,
             UnitType.Cerebrate => UnitXenoCerebrate ?? UnitAcolyte,
+            UnitType.BileBomber => UnitXenoBileBomber ?? UnitXenoScytheling ?? UnitFootman,
+            UnitType.SporeLurker => UnitXenoSporeLurker ?? UnitXenoRavager ?? UnitChampion,
             _ => UnitPeasant
         };
 
@@ -502,7 +516,7 @@ namespace ForsakenLords.Rendering
                 return inWindupPose ? (UnitGryphonFlyDown ?? UnitGryphonRider) : UnitGryphonRider;
             if (u.Type == UnitType.Mutalisk)
                 return inWindupPose ? (UnitXenoMutaliskDown ?? UnitXenoMutalisk) : UnitXenoMutalisk;
-            // Xeno Hive action/gather/cast keyframes
+            // Xeno Hive action/gather/cast keyframes (prioritized over back-3/4 idle)
             if (u.Spec.IsXeno)
             {
                 if (u.Type == UnitType.Drone && (inActionPose || inWindupPose))
@@ -515,6 +529,18 @@ namespace ForsakenLords.Rendering
                     return UnitXenoRavagerAttack ?? UnitXenoRavager;
                 if (u.Type == UnitType.Cerebrate && (inActionPose || u.CastAnimTimer > 0.04f))
                     return UnitXenoCerebrateCast ?? UnitXenoCerebrate;
+                if (facingNorth)
+                {
+                    Texture2D? xb = u.Type switch
+                    {
+                        UnitType.Drone => UnitXenoDroneBack,
+                        UnitType.Scytheling => UnitXenoScythelingBack,
+                        UnitType.AcidSpitter => UnitXenoSpitterBack,
+                        UnitType.Ravager => UnitXenoRavagerBack,
+                        _ => null
+                    };
+                    if (xb != null) return xb;
+                }
                 return ForUnitType(u.Type);
             }
 
@@ -607,6 +633,8 @@ namespace ForsakenLords.Rendering
                         UnitType.Ravager => UnitXenoRavager,
                         UnitType.Mutalisk => UnitXenoMutalisk,
                         UnitType.Cerebrate => UnitXenoCerebrate,
+                        UnitType.BileBomber => UnitXenoBileBomber,
+                        UnitType.SporeLurker => UnitXenoSporeLurker,
                         _ => null
                     };
                 }
@@ -660,12 +688,14 @@ namespace ForsakenLords.Rendering
                     UnitType.Warlock => UnitWarlock ?? UnitAcolyteBack,
                     UnitType.Catapult => UnitCatapult ?? UnitBallista,
                     UnitType.GryphonRider => UnitGryphonRider ?? UnitDragon,
-                    UnitType.Drone => UnitXenoDrone,
-                    UnitType.Scytheling => UnitXenoScytheling,
-                    UnitType.AcidSpitter => UnitXenoSpitter,
-                    UnitType.Ravager => UnitXenoRavager,
+                    UnitType.Drone => UnitXenoDroneBack ?? UnitXenoDrone,
+                    UnitType.Scytheling => UnitXenoScythelingBack ?? UnitXenoScytheling,
+                    UnitType.AcidSpitter => UnitXenoSpitterBack ?? UnitXenoSpitter,
+                    UnitType.Ravager => UnitXenoRavagerBack ?? UnitXenoRavager,
                     UnitType.Mutalisk => UnitXenoMutalisk,
                     UnitType.Cerebrate => UnitXenoCerebrate,
+                    UnitType.BileBomber => UnitXenoBileBomber,
+                    UnitType.SporeLurker => UnitXenoSporeLurker,
                     _ => UnitPeasantBack
                 };
                 if (ub != null) return ub;

@@ -581,6 +581,12 @@ namespace ForsakenLords.Rendering
                         {
                             SpawnBurst(p + new Vector2(0, -8f), new Color(0.42f, 0.98f, 0.28f), 8, 68f, 3.2f, 0.42f);
                         }
+                        else if (ev.Text == "BILE_BURST")
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 96f, Color = new Color(0.46f, 1f, 0.22f), Life = 0.52f, MaxLife = 0.52f });
+                            SpawnBurst(p + new Vector2(0, -10f), new Color(0.50f, 1f, 0.20f), 18, 128f, 4.4f, 0.58f);
+                            SpawnBurst(p + new Vector2(0, -6f), new Color(0.42f, 0.16f, 0.56f, 0.90f), 10, 86f, 3.8f, 0.65f, rise: true);
+                        }
                         else if (ev.Text == "CEREBRATE")
                         {
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 92f, Color = new Color(0.84f, 0.32f, 0.96f), Life = 0.50f, MaxLife = 0.50f });
@@ -2013,6 +2019,8 @@ namespace ForsakenLords.Rendering
                     UnitType.GryphonRider or UnitType.Mutalisk => 84f,
                     UnitType.Cerebrate => 86f,
                     UnitType.Ravager => 78f,
+                    UnitType.SporeLurker => 74f,
+                    UnitType.BileBomber => 54f,
                     UnitType.AcidSpitter => 64f,
                     UnitType.Scytheling => 54f,
                     UnitType.Drone => 56f,

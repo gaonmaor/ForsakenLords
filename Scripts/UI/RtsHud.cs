@@ -790,22 +790,23 @@ namespace ForsakenLords.UI
                 }
             }
 
-            // Organized 3×2 Building Tech Tree (Weapons, Armor, Masonry, Arcane, Vigor, Hero Revive)
+            // Organized 3×2 Building Tech Tree (Faction-aware names & prerequisites!)
             for (int ti = 0; ti < _techCards.Count; ti++)
             {
                 var tc = _techCards[ti];
                 int curLv = p.GetUpgradeLevel(tc.Kind);
                 int maxLv = GameCatalog.GetMaxUpgradeLevel(tc.Kind);
-                BuildingType reqBt = GameCatalog.GetUpgradeRequiredBuilding(tc.Kind);
-                bool hasBldg = _world.GetBuildingOfType(FactionId.Player, reqBt, true) != null;
-                var activeB = _world.GetActiveUpgradeBuilding(FactionId.Player, tc.Kind);
+                BuildingType reqBt = GameCatalog.GetUpgradeRequiredBuilding(tc.Kind, p.Race);
+                bool hasBldg = _world.GetBuildingOfType(LocalFaction, reqBt, true) != null;
+                var activeB = _world.GetActiveUpgradeBuilding(LocalFaction, tc.Kind);
                 var (ut, uo) = GameCatalog.GetUpgradeCost(tc.Kind, curLv);
-                tc.Button.TooltipText = GameCatalog.GetUpgradeTooltip(tc.Kind, curLv);
+                string upgName = GameCatalog.GetUpgradeShortName(tc.Kind, p.Race);
+                tc.Button.TooltipText = GameCatalog.GetUpgradeTooltip(tc.Kind, curLv, p.Race);
 
                 if (activeB != null)
                 {
                     int pct = (int)MathF.Round(activeB.UpgradeRatio * 100f);
-                    tc.TitleLabel.Text = $"{GameCatalog.GetUpgradeShortName(tc.Kind)} {curLv + 1}/{maxLv}";
+                    tc.TitleLabel.Text = $"{upgName} {curLv + 1}/{maxLv}";
                     tc.SubLabel.Text = $"{pct}% • {activeB.UpgradeTimer:F1}s";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.44f));
                     tc.Button.Modulate = new Color(1.06f, 0.96f, 0.78f);
@@ -814,7 +815,7 @@ namespace ForsakenLords.UI
                 }
                 else if (curLv >= maxLv)
                 {
-                    tc.TitleLabel.Text = $"{GameCatalog.GetUpgradeShortName(tc.Kind)} MAX";
+                    tc.TitleLabel.Text = $"{upgName} MAX";
                     tc.SubLabel.Text = $"Lv.{maxLv}/{maxLv}";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.68f));
                     tc.Button.Modulate = new Color(0.86f, 0.94f, 0.86f);
@@ -822,7 +823,7 @@ namespace ForsakenLords.UI
                 }
                 else if (!hasBldg)
                 {
-                    tc.TitleLabel.Text = $"{GameCatalog.GetUpgradeShortName(tc.Kind)} {curLv}/{maxLv}";
+                    tc.TitleLabel.Text = $"{upgName} {curLv}/{maxLv}";
                     tc.SubLabel.Text = $"Need {GameCatalog.GetBuilding(reqBt).ShortName}";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(0.82f, 0.56f, 0.48f));
                     tc.Button.Modulate = new Color(0.58f, 0.56f, 0.62f);
@@ -831,7 +832,7 @@ namespace ForsakenLords.UI
                 else
                 {
                     bool afford = p.Timber >= ut && p.Ore >= uo;
-                    tc.TitleLabel.Text = $"{GameCatalog.GetUpgradeShortName(tc.Kind)} {curLv}/{maxLv}";
+                    tc.TitleLabel.Text = $"{upgName} {curLv}/{maxLv}";
                     tc.SubLabel.Text = $"{ut} T • {uo} O";
                     tc.SubLabel.AddThemeColorOverride("font_color", afford ? new Color(0.95f, 0.88f, 0.52f) : new Color(1f, 0.44f, 0.38f));
                     tc.Button.Modulate = afford ? Colors.White : new Color(0.68f, 0.64f, 0.64f);
@@ -839,12 +840,14 @@ namespace ForsakenLords.UI
                 }
             }
 
-            // 6th Tech Card: Hero Revive / Altar Hero Cap Status
-            int activeH = _world.GetActiveHeroes(FactionId.Player).Count;
+            // 6th Tech Card: Hero Revive / Altar (or Lair Overhive for Xeno Hive) Hero Cap Status
+            int activeH = _world.GetActiveHeroes(LocalFaction).Count;
+            BuildingType heroAltarBt = p.Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
+            bool hasAltar = _world.GetBuildingOfType(LocalFaction, heroAltarBt, true) != null && (p.Race != RaceId.XenoHive || p.KeepTier >= 2);
             if (p.FallenHeroes.Count > 0)
             {
                 var fh = p.FallenHeroes[0];
-                bool canRev = _world.GetBuildingOfType(FactionId.Player, BuildingType.AltarOfLords, true) != null && p.Ore >= fh.ReviveCostOre;
+                bool canRev = hasAltar && p.Ore >= fh.ReviveCostOre;
                 _reviveCardTitle.Text = $"Revive {fh.Name}";
                 _reviveCardSub.Text = $"{fh.ReviveCostOre} O • L{fh.Level}";
                 _reviveCardSub.AddThemeColorOverride("font_color", canRev ? new Color(1f, 0.88f, 0.42f) : new Color(1f, 0.46f, 0.40f));
@@ -853,12 +856,13 @@ namespace ForsakenLords.UI
             }
             else
             {
-                bool hasAltar = _world.GetBuildingOfType(FactionId.Player, BuildingType.AltarOfLords, true) != null;
                 _reviveCardTitle.Text = $"Heroes {activeH}/{GameCatalog.MaxHeroesPerPlayer}";
-                _reviveCardSub.Text = hasAltar ? "Altar Ready" : "Need Altar";
+                _reviveCardSub.Text = hasAltar ? (p.Race == RaceId.XenoHive ? "Hive Ready" : "Altar Ready") : (p.Race == RaceId.XenoHive ? "Need Lair" : "Need Altar");
                 _reviveCardSub.AddThemeColorOverride("font_color", hasAltar ? new Color(0.62f, 0.90f, 1f) : new Color(0.76f, 0.62f, 0.54f));
                 _reviveCardBtn.Modulate = hasAltar ? Colors.White : new Color(0.60f, 0.58f, 0.64f);
-                _reviveCardBtn.TooltipText = "Ascend Tier 2+ veteran soldiers into Heroes at the Altar of Lords (max 3).";
+                _reviveCardBtn.TooltipText = p.Race == RaceId.XenoHive
+                    ? "Ascend Tier 2+ Xeno champions into Apex Heroes at a Lair-tier Overhive (max 3)."
+                    : "Ascend Tier 2+ veteran soldiers into Heroes at the Altar of Lords (max 3).";
             }
 
             _timberDutyLbl.Text = $"{_world.CountWorkersByDuty(FactionId.Player, WorkerDuty.GatherTimber)}/{p.DesiredTimberWorkers}";
@@ -1188,12 +1192,14 @@ namespace ForsakenLords.UI
                         else if (b.Type == BuildingType.SpawningPool)
                         {
                             AddCmdTile($"Scytheling\n{GameCatalog.Scytheling.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), GameCatalog.GetUnitTooltip(UnitType.Scytheling));
+                            AddCmdTile($"Bile Bomb\n{GameCatalog.BileBomber.TrainCostTimber}T • {GameCatalog.BileBomber.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), GameCatalog.GetUnitTooltip(UnitType.BileBomber));
                             AddCmdTile($"Ravager\n{GameCatalog.Ravager.TrainCostTimber}T • {GameCatalog.Ravager.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.GetUnitTooltip(UnitType.Ravager));
                             AddUpgradeCmdTile(UpgradeKind.BattleTactics);
                         }
                         else if (b.Type == BuildingType.SporeNest)
                         {
                             AddCmdTile($"Spitter\n{GameCatalog.AcidSpitter.TrainCostTimber}T • {GameCatalog.AcidSpitter.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.GetUnitTooltip(UnitType.AcidSpitter));
+                            AddCmdTile($"Lurker\n{GameCatalog.SporeLurker.TrainCostTimber}T • {GameCatalog.SporeLurker.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), GameCatalog.GetUnitTooltip(UnitType.SporeLurker));
                         }
                         else if (b.Type == BuildingType.BioSpire)
                         {
@@ -1246,8 +1252,10 @@ namespace ForsakenLords.UI
                 UpgradeKind.FortifiedMasonry => new Color(0.76f, 0.64f, 0.44f),
                 _ => new Color(0.6f, 0.6f, 0.7f)
             };
-            AddCmdTile(active ? $"{GameCatalog.GetUpgradeShortName(kind)}..." : $"{GameCatalog.GetUpgradeShortName(kind)}\n{t}T • {o}O",
-                SpriteVault.ForUpgrade(kind), col, () => OnResearchUpgrade?.Invoke(kind), GameCatalog.GetUpgradeTooltip(kind, lv));
+            RaceId uRace = _world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown;
+            string uName = GameCatalog.GetUpgradeShortName(kind, uRace);
+            AddCmdTile(active ? $"{uName}..." : $"{uName}\n{t}T • {o}O",
+                SpriteVault.ForUpgrade(kind), col, () => OnResearchUpgrade?.Invoke(kind), GameCatalog.GetUpgradeTooltip(kind, lv, uRace));
         }
 
         private PanelContainer MakeStatChip(Texture2D? icon, string text, Color textColor, string tooltip = "")
@@ -1838,15 +1846,17 @@ namespace ForsakenLords.UI
             _tabTrain = trainVBox; dBox.AddChild(_tabTrain);
 
             // Xeno Hive 1-Tap Spawn Panel (shown automatically on TRAIN tab when playing as Xeno Hive)
-            var xenoGrid = new GridContainer { Columns = 3, Visible = false };
+            var xenoGrid = new GridContainer { Columns = 4, Visible = false };
             xenoGrid.AddThemeConstantOverride("h_separation", 4);
             xenoGrid.AddThemeConstantOverride("v_separation", 4);
             (string lbl, UnitType ut, Color col)[] xRoster =
             {
                 ("Drone", UnitType.Drone, new Color(0.42f, 0.80f, 0.54f)),
                 ("Scytheling", UnitType.Scytheling, new Color(0.68f, 0.38f, 0.84f)),
+                ("Bile Bomb", UnitType.BileBomber, new Color(0.56f, 0.94f, 0.22f)),
                 ("Spitter", UnitType.AcidSpitter, new Color(0.46f, 0.86f, 0.28f)),
                 ("Ravager", UnitType.Ravager, new Color(0.84f, 0.32f, 0.42f)),
+                ("Lurker", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
                 ("Mutalisk", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
                 ("Cerebrate", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
             };

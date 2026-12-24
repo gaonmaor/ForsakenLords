@@ -81,7 +81,10 @@ namespace ForsakenLords.Tests
             Run("Xeno Hive ascends Ravager & Cerebrate heroes at Lair/Overhive", TestXenoHeroAscensionAtOverhive);
             Run("Xeno Hive revives fallen Hero at Overhive keeping level & Relics", TestXenoHeroRevivalAtOverhive);
             Run("Xeno Hive Hero picks up Relics for stat boosts", TestXenoHeroRelicPickup);
-            Run("All 24 units & 19 buildings have valid GameCatalog specs", TestCatalogIntegritySprint7);
+            Run("All 26 units & 19 buildings have valid GameCatalog specs", TestCatalogIntegritySprint7);
+            Run("Bile Bomber detonates in toxic splash with 3x building damage", TestBileBomberDetonationAndBuildingDamage);
+            Run("Spore Lurker requires Tier 2 & fires splashing siege spines", TestSporeLurkerSiegeAndTier2Gate);
+            Run("Xeno Hive uses faction-specific upgrade names & buildings", TestXenoFactionUpgradeNames);
             Run("LAN 2-machine simulation loop: Client commands + 10Hz snapshot sync", TestLanTwoMachineFullLoop);
             Run("LAN Client building placement & unit move forward properly", TestLanClientBuildAndMove);
             Run("LAN Match Victory/Defeat status replicates to Client", TestLanVictoryReplication);
@@ -1480,6 +1483,49 @@ namespace ForsakenLords.Tests
             Vec2 end = a.TileToWorldCenter(a.EnemyKeepTile.X - 1, a.EnemyKeepTile.Y + 2);
             var path = a.FindPath(start, end);
             Assert(path.Count >= 10, "ObsidianCaldera must provide a valid A* path between Keeps.");
+        }
+
+        private static void TestBileBomberDetonationAndBuildingDamage()
+        {
+            var world = new SimulationWorld(3401, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var hive = world.GetKeep(FactionId.Player)!;
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            world.Player.Ore = 400; world.Player.Timber = 400;
+            world.SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(hive.TileOrigin.X + 5, hive.TileOrigin.Y + 2), true);
+            Assert(world.QueueXenoUnit(FactionId.Player, UnitType.BileBomber), "Spawning Pool must queue Bile Bomber.");
+            var bomber = world.SpawnUnit(FactionId.Player, UnitType.BileBomber, eKeep.Center + new Vec2(-68f, 0f));
+            var guard = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-68f, 20f));
+            Assert(!bomber.CanAscendToHero && !bomber.CanPromoteToLieutenant, "Suicide Bile Bomber must not ascend to Hero/Officer.");
+            float keepHpBefore = eKeep.Hp;
+            float guardHpBefore = guard.Hp;
+            world.IssueUnitAttackBuilding(bomber.Id, eKeep.Id);
+            StepSeconds(world, 2.0f);
+            Assert(!bomber.IsAlive, "Bile Bomber must self-detonate on impact.");
+            Assert(eKeep.Hp < keepHpBefore - 120f, $"Bile Bomber must deal heavy 3x siege blast to building (delta {keepHpBefore - eKeep.Hp:F1}).");
+            Assert(guard.Hp < guardHpBefore, "Bile Bomber blast must splash nearby enemy units.");
+        }
+
+        private static void TestSporeLurkerSiegeAndTier2Gate()
+        {
+            var world = new SimulationWorld(3402, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var hive = world.GetKeep(FactionId.Player)!;
+            world.Player.Ore = 500; world.Player.Timber = 500;
+            world.SpawnBuilding(FactionId.Player, BuildingType.SporeNest, new Int2(hive.TileOrigin.X + 5, hive.TileOrigin.Y + 2), true);
+            world.Player.KeepTier = 1;
+            Assert(!world.QueueXenoUnit(FactionId.Player, UnitType.SporeLurker), "Spore Lurker must require Lair (KeepTier 2).");
+            world.Player.KeepTier = 2;
+            Assert(world.QueueXenoUnit(FactionId.Player, UnitType.SporeLurker), "Spore Lurker must queue at Spore Nest once KeepTier >= 2.");
+            var sl = world.SpawnUnit(FactionId.Player, UnitType.SporeLurker, hive.Center + new Vec2(90f, 0f));
+            Assert(sl.Spec.IsSiege && sl.Spec.BuildingDamageMult >= 1.9f && sl.Spec.SplashRadius >= 50f, "Spore Lurker must have siege splash stats.");
+        }
+
+        private static void TestXenoFactionUpgradeNames()
+        {
+            Assert(GameCatalog.GetUpgradeShortName(UpgradeKind.Weapons, RaceId.XenoHive) == "Claws", "Xeno Weapons upgrade should be Claws.");
+            Assert(GameCatalog.GetUpgradeShortName(UpgradeKind.Armor, RaceId.XenoHive) == "Carapace", "Xeno Armor upgrade should be Carapace.");
+            Assert(GameCatalog.GetUpgradeShortName(UpgradeKind.KeepTierUpgrade, RaceId.XenoHive) == "Hive Tier", "Xeno KeepTier should be Hive Tier.");
+            Assert(GameCatalog.GetUpgradeRequiredBuilding(UpgradeKind.Weapons, RaceId.XenoHive) == BuildingType.EvoChamber, "Xeno Weapons requires EvoChamber.");
+            Assert(GameCatalog.GetUpgradeShortName(UpgradeKind.Weapons, RaceId.IronCrown) == "Weapons", "Iron Crown Weapons stays Weapons.");
         }
 
         private static void Test240SecondIronCrownVsXenoHiveBalanceSoak()
