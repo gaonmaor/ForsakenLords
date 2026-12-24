@@ -148,7 +148,7 @@ namespace ForsakenLords.Judge
             _decisionTimer -= dt;
 
             // Strict safety ceiling so judge always completes cleanly
-            if (_wallTime > 72f && _stage < 99)
+            if (_wallTime > 85f && _stage < 99)
             {
                 FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 return;
@@ -937,7 +937,7 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 25: Living 88x60 World (Neutral Boss, Landmarks, Bridges, Critters) -> Shot 25 -> Finalize
+            // STAGE 25: Living 88x60 World (Neutral Boss, Landmarks, Bridges, Critters) -> Shot 25 -> Stage 26
             if (_stage == 25)
             {
                 if (_stageWallTimer > 0.70f && !_shots.Contains("25_living_world_boss_and_landmarks.png"))
@@ -947,6 +947,41 @@ namespace ForsakenLords.Judge
                 }
                 if (_shots.Contains("25_living_world_boss_and_landmarks.png") && _stageWallTimer > 1.1f)
                 {
+                    hud.ShowLoreCodex(1); // Iron Crown interactive DAG Tech Tree
+                    _stage = 26;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 26: Field Manual Interactive Tech Tree -> Shot 26 -> Stage 27
+            if (_stage == 26)
+            {
+                if (_stageWallTimer > 0.45f && !_shots.Contains("26_field_manual_tech_tree.png"))
+                {
+                    QueueShot("26_field_manual_tech_tree.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("26_field_manual_tech_tree.png") && _stageWallTimer > 0.90f)
+                {
+                    hud.ShowLoreCodex(3); // 32-Unit Filterable Bestiary with stat bars & counters
+                    _stage = 27;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 27: Field Manual 32-Unit Bestiary -> Shot 27 -> Finalize
+            if (_stage == 27)
+            {
+                if (_stageWallTimer > 0.45f && !_shots.Contains("27_field_manual_bestiary.png"))
+                {
+                    QueueShot("27_field_manual_bestiary.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("27_field_manual_bestiary.png") && _stageWallTimer > 0.90f)
+                {
+                    hud.CloseLoreCodex();
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
             }

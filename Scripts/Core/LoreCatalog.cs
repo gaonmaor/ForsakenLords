@@ -41,6 +41,32 @@ namespace ForsakenLords.Core
         public string EffectSummary { get; init; } = "";
     }
 
+    public readonly struct UnitTacticalInfo
+    {
+        public readonly string RoleTag;
+        public readonly string StrongVs;
+        public readonly string WeakVs;
+        public readonly string AbilityNote;
+
+        public UnitTacticalInfo(string roleTag, string strongVs, string weakVs, string abilityNote)
+        {
+            RoleTag = roleTag;
+            StrongVs = strongVs;
+            WeakVs = weakVs;
+            AbilityNote = abilityNote;
+        }
+    }
+
+    public sealed class ManualGuideCard
+    {
+        public string Title { get; init; } = "";
+        public string Badge { get; init; } = "";
+        public string Summary { get; init; } = "";
+        public string Controls { get; init; } = "";
+        public UnitType? UnitIcon { get; init; }
+        public BuildingType? BuildingIcon { get; init; }
+    }
+
     /// <summary>
     /// Pure-C# Story, World Chronicle, Faction History, Bestiary &amp; Relic Codex
     /// for Forsaken Lords: Chronicles of the Shattered Crown.
@@ -354,6 +380,95 @@ namespace ForsakenLords.Core
             CommanderDoctrine.SwarmSurge => "Overmind frenzy protocol: cheaper, swifter brood hatch speed & swarm rush.",
             CommanderDoctrine.ApexBrood => "Deep-carapace evolution: stronger Xeno Hive beasts, bosses & tougher chitin.",
             _ => "Balanced command doctrine — adaptable economy, army & hero leadership."
+        };
+
+        public static readonly ManualGuideCard[] HowToPlayCards =
+        {
+            new()
+            {
+                Title = "Touch & Mouse Controls",
+                Badge = "GESTURES & SHORTCUTS",
+                Summary = "Tap a unit or building to select it. Tap ground to smart-move or double-tap to interact (collect Ore, enter a Dojo, attack foes). Long-press ground for the radial wheel.",
+                Controls = "Drag-box [BOX] • Attack-Move [A] • Hold [H] • Stop [S] • Idle Worker [Tab/.] • Esc closes modals",
+                UnitIcon = UnitType.Footman
+            },
+            new()
+            {
+                Title = "Economy & Living Structures",
+                Badge = "TIMBER • ORE • POP",
+                Summary = "Iron Crown Peasants gather Timber and Ore and construct stone halls; Hovels raise population cap. Xeno Drones sacrifice their carapace to morph into living self-healing buildings atop Bio-Creep.",
+                Controls = "Keep/Overhive Rally sets spawn path • Toggle AUTO to keep workers saturated • Upgrades live on structures",
+                BuildingIcon = BuildingType.Keep
+            },
+            new()
+            {
+                Title = "Dojo Cross-Training & Evolution",
+                Badge = "TIER 1 → TIER 2 → ARCHON",
+                Summary = "Every Peasant is a blank slate. Send one to Barracks (Combat), Archery (Ranged), or Sanctum (Arcane). Combining 2 arts creates hybrid elites; mastering all 3 forges a Tri-Master Grand Archon.",
+                Controls = "Barracks+Archery → Bladewarden • Barracks+Sanctum → Dawnblade • Archery+Sanctum → Starweaver • Stables → Cavalry",
+                BuildingIcon = BuildingType.Barracks
+            },
+            new()
+            {
+                Title = "Squads & Command Hierarchy",
+                Badge = "OFFICERS • COMMANDERS",
+                Summary = "Promote experienced soldiers into Lieutenants to lead 6-unit Companies with armor/speed auras. Promote a Lieutenant to Commander to dispatch global Directives across multiple squads.",
+                Controls = "C1–C4 quick-select Companies • ZONE shows squad radii • Guard, Hold Zone, Hunt Area & Attack Target",
+                UnitIcon = UnitType.Champion
+            },
+            new()
+            {
+                Title = "Heroes, Talents & Relics",
+                Badge = "LEVEL 1–10 • MAX 3 HEROES",
+                Summary = "Ascend up to 3 fully trained units into Heroes at the Altar or Overhive. Earn XP from battles, pick Lv.3 & Lv.6 Talents, cast Skills & Ultimates, and equip up to 4 Relics each. Fallen Heroes revive keeping gear.",
+                Controls = "Hero strip on left edge • Q/W Skills • E/R Ultimate • Instant Tomes & Scrolls apply on pickup",
+                UnitIcon = UnitType.Templar
+            },
+            new()
+            {
+                Title = "Bosses, Shrines & Hazards",
+                Badge = "LIVING 88×60 & 96×64 MAPS",
+                Summary = "Six neutral camps hold fierce Boss Monsters guarding world Relics, Tomes, and Scrolls. Claim Healing Fountains (+9 HP/s), Wayfarer Merchants, and Shrines of Fury while fighting across Bridges, Cliffs, and Lava.",
+                Controls = "F1 snaps to Keep • Space skips cutscenes • Spore Lurker [B] burrows for ambush stealth & bonus range",
+                UnitIcon = UnitType.ForestGolem
+            }
+        };
+
+        public static UnitTacticalInfo GetUnitTacticalInfo(UnitType type) => type switch
+        {
+            UnitType.Peasant => new("WORKER • IRON CROWN", "Gathering & Building", "All Combat Units", "Auto-harvests Timber/Ore; enters Dojos to evolve."),
+            UnitType.Footman => new("T1 MELEE • SHIELDWALL", "Ranged & Cavalry", "Air & Magic Splash", "Sturdy frontliner; cross-trains into Bladewarden/Dawnblade."),
+            UnitType.Archer => new("T1 RANGED • ANTI-AIR", "Flying & Casters", "Cavalry & Armored", "Long-range volley fire; hits both ground and air."),
+            UnitType.Acolyte => new("T1 SUPPORT • HEALER", "Sustained Fights", "Burst Assassins", "Sunfire AoE blast & autonomous Aegis Ward healing."),
+            UnitType.Warden => new("T2 HYBRID • SKIRMISHER", "Light & Air Units", "Heavy Siege & Armor", "Balanced blade + bow combo trained in 2 arts."),
+            UnitType.Templar => new("T2 MELEE • PALADIN", "Swarms & Sustained Push", "Kiting & Anti-Armor", "Holy Smite AoE strike, ally heal & self-regeneration."),
+            UnitType.Spellbow => new("T2 RANGED • FROST", "Melee & Fast Cavalry", "High-HP Bosses", "Enchanted arrows chill and slow hostile movement."),
+            UnitType.Champion => new("T3 TRI-MASTER • ARCHON", "Armies & Structures", "Focused Anti-Air", "Master of all 3 arts: Archon Slam, Astral Storm & FrostBolt."),
+            UnitType.KnightRider => new("T2 CAVALRY • CHARGE", "Archers & Siege", "Spears & Pikes", "Heavy armored lance rider with swift flanking speed."),
+            UnitType.HorseArcher => new("T2 CAVALRY • KITER", "Slow Infantry & Air", "Focused Ranged", "High-speed mounted bowman firing from long range."),
+            UnitType.PaladinRider => new("T2 CAVALRY • CLERIC", "Undead & Prolonged Sieges", "Burst Magic", "Mounted healer combining speed, armor & renewal."),
+            UnitType.Ballista => new("T2 SIEGE • ANTI-BLDG", "Towers & Keeps (2.75×)", "Fast Cavalry & Air", "Long-range bolt thrower; splashes defenders & walls."),
+            UnitType.Dragon => new("T3 AIR • HEAVY FIRE", "Ground Armies & Bases", "Spore Cannons & Archers", "Flies over rivers/cliffs; splashes scorching DragonFire."),
+            UnitType.Berserker => new("T2 MELEE • BRAWLER", "Swarms & Light Armor", "Chilling Slow & Air", "Frenzied twin-axe damage dealer from the Blacksmith."),
+            UnitType.Crossbowman => new("T2 RANGED • PIERCER", "Heavy Armor & Bosses", "Fast Melee Rush", "High-velocity armor-piercing bolts shatter chitin/plate."),
+            UnitType.Warlock => new("T2 RANGED • PYRO", "Clustered Infantry", "Fast Flankers", "Casts Meteor AoE & Ignite blasts from afar."),
+            UnitType.Catapult => new("T3 SIEGE • TREBUCHET", "Walls & Clusters", "Air & Cavalry", "Extreme range high-arc Boulders demolish fortifications."),
+            UnitType.GryphonRider => new("T3 AIR • LIGHTNING", "Armored Columns & Air", "Spore Cannons", "Swift winged lancer unleashing bouncing Chain Lightning."),
+            UnitType.Drone => new("WORKER • XENO HIVE", "Morphs Into Structures", "All Combat Units", "Gathers resources or morphs permanently into Hive buildings."),
+            UnitType.Scytheling => new("T1 MELEE • SWARMER", "Ranged & Siege", "AoE Splash & Fire", "Fast cheap ambush unit thriving atop Bio-Creep."),
+            UnitType.AcidSpitter => new("T1 RANGED • CORROSIVE", "Air & Armored Lines", "Fast Cavalry", "Spits corrosive acid globs against ground & air."),
+            UnitType.Ravager => new("T2 MELEE • JUGGERNAUT", "Frontlines & Heroes", "Chilling Kiting", "Massive armored bio-beast that regenerates fast."),
+            UnitType.Mutalisk => new("T2 AIR • SKIRMISHER", "Clustered Ranged & Workers", "Spore Cannons & Frost", "Aerial predator firing bouncing Bio-Glaives."),
+            UnitType.Cerebrate => new("T3 CASTER • COMMAND", "Slow Infantry", "Focused Snipers", "Casts Bile Nova & spawns swarming Broodlings."),
+            UnitType.BileBomber => new("T1 SIEGE • DETONATOR", "Buildings (3×) & Groups", "Early Ranged Focus", "Volatile kamikaze beast; explodes in corrosive acid."),
+            UnitType.SporeLurker => new("T2 SIEGE • AMBUSH", "Clumped Armies", "Aerial Hunters", "Press [B] to burrow: stealth, regen & long-range spines."),
+            UnitType.BroodQueen => new("T3 SUPPORT • MATRIARCH", "Siege Sustain & Macro", "Burst Assassins", "Transfuse heals allies & Inject Larva boosts Overhive."),
+            UnitType.HiveLeviathan => new("T3 APEX • SIEGE TITAN", "Fortresses & Lines", "Frost & Air Focus", "Twin bone-scythe colossus casting Tectonic Gore AoE."),
+            UnitType.ForestGolem => new("NEUTRAL BOSS • EARTH", "Melees & Clusters", "Ranged Fire & Air", "Ancient stone sentinel guarding northern relic camps."),
+            UnitType.EmberDrake => new("NEUTRAL BOSS • SKY", "Ground Packs", "Massed Archers/Spire", "Flying magma drake unleashing splashing fire breath."),
+            UnitType.VoidStalker => new("NEUTRAL BOSS • VOID", "Single Targets", "Heavy Armor & Heal", "Phase-shifted chitin hunter defending outer ruins."),
+            UnitType.BoneColossus => new("NEUTRAL BOSS • TITAN", "All Ground Forces", "Frost & Kiting", "Towering bone giant guarding the richest Vault relics."),
+            _ => new("COMBATANT", "Balanced", "Focused Fire", "Adaptable battlefield unit.")
         };
     }
 }

@@ -299,10 +299,14 @@ namespace ForsakenLords.UI
         private PanelContainer _loreCodexModal = null!;
         private VBoxContainer _loreContentBox = null!;
         private ScrollContainer _loreScroll = null!;
-        private readonly Button[] _loreTabBtns = new Button[4];
+        private readonly Button[] _loreTabBtns = new Button[6];
         private int _activeLoreTab;
+        private int _manualBestiaryFilter;
         private string _activeLoreVoiceId = "lore_chronicle_intro";
         private Button? _loreListenBtn;
+        private Button? _manualBtn;
+        private string _ironTechSelectedDetail = "Tap any building node above to inspect its role, prerequisites & unlocked units.";
+        private string _xenoTechSelectedDetail = "Tap any bio-structure node above to inspect its morph cost, creep bonus & evolutions.";
         private Label? _docDescLbl;
         private Button? _quickTutPill;
         private Button? _quickLoadPill;
@@ -1169,7 +1173,7 @@ namespace ForsakenLords.UI
         public void ShowLoreCodex(int tabIndex = 0)
         {
             if (_loreCodexModal == null) return;
-            _activeLoreTab = Math.Clamp(tabIndex, 0, 3);
+            _activeLoreTab = Math.Clamp(tabIndex, 0, 5);
             PopulateLoreCodex();
             OpenTopModal(_loreCodexModal);
         }
@@ -2616,6 +2620,11 @@ namespace ForsakenLords.UI
             _lassoBtn.TooltipText = "Toggle Drag-Box Multi-Unit Lasso Selection";
             _lassoBtn.Pressed += () => OnToggleLassoMode?.Invoke(true);
             topRow.AddChild(_lassoBtn);
+            _manualBtn = MakeButton("?", new Color(0.52f, 0.40f, 0.74f), 44, 15);
+            _manualBtn.CustomMinimumSize = new Vector2(44, 44);
+            _manualBtn.TooltipText = "Field Manual, Tech Trees & Bestiary";
+            _manualBtn.Pressed += () => ShowLoreCodex(0);
+            topRow.AddChild(_manualBtn);
             var menuBtn = MakeButton("MENU", new Color(0.72f, 0.52f, 0.50f), 44, 11);
             menuBtn.CustomMinimumSize = new Vector2(48, 44);
             menuBtn.Pressed += () => OnTogglePauseMenu?.Invoke(); topRow.AddChild(menuBtn);
@@ -3673,7 +3682,7 @@ namespace ForsakenLords.UI
             playBattleBtn.Pressed += () => { if (_battleSetupModal != null) OpenTopModal(_battleSetupModal); };
             btnCol.AddChild(playBattleBtn);
 
-            var loreBtn = MakeButton("LORE & CODEX", new Color(0.54f, 0.36f, 0.78f), 50, 16, SpriteVault.IconStatMagic, 19);
+            var loreBtn = MakeButton("MANUAL & LORE", new Color(0.54f, 0.36f, 0.78f), 50, 16, SpriteVault.IconStatMagic, 19);
             loreBtn.CustomMinimumSize = new Vector2(292, 50);
             loreBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
             loreBtn.Pressed += () => ShowLoreCodex(0);
@@ -3849,7 +3858,7 @@ namespace ForsakenLords.UI
             var rpBtn = MakeButton("REPLAY THEATER", new Color(0.54f, 0.38f, 0.72f), 46, 15);
             rpBtn.Pressed += () => { CloseTopModal(_workshopModal); OnOpenReplay?.Invoke(); }; box.AddChild(rpBtn);
             var howBtn = MakeButton("HOW TO PLAY", new Color(0.42f, 0.66f, 0.54f), 46, 15);
-            howBtn.Pressed += () => { SetHowToPlayVisible(true); }; box.AddChild(howBtn);
+            howBtn.Pressed += () => { ShowLoreCodex(0); }; box.AddChild(howBtn);
             var introBtn = MakeButton("REPLAY STUDIO INTRO", new Color(0.40f, 0.54f, 0.74f), 46, 15);
             introBtn.Pressed += () => { CloseTopModal(_workshopModal); OnReplayIntro?.Invoke(); }; box.AddChild(introBtn);
             var backBtn = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 44, 14);
@@ -3858,52 +3867,165 @@ namespace ForsakenLords.UI
             backBtn.Pressed += () => CloseTopModal(_workshopModal); box.AddChild(backBtn);
         }
 
+        private sealed class TechNode
+        {
+            public string Label = "";
+            public string SubLabel = "";
+            public string CostText = "";
+            public Vector2 Pos; // center in logical canvas coordinates
+            public Texture2D? Icon;
+            public Color Accent;
+            public string Detail = "";
+        }
+
+        private sealed partial class TechTreeCanvas : Control
+        {
+            public List<TechNode> Nodes { get; } = new();
+            public List<(int From, int To)> Edges { get; } = new();
+            public string[] TierLabels { get; set; } = { "TIER 0", "TIER 1", "TIER 2", "TIER 3" };
+            public int SelectedIndex { get; set; }
+            public Font? FontBold { get; set; }
+            public Font? FontSemi { get; set; }
+            public Color BgColor { get; set; } = new(0.035f, 0.045f, 0.075f, 0.96f);
+            public event Action<string>? OnSelectDetail;
+
+            private const float NodeW = 148f;
+            private const float NodeH = 60f;
+
+            public override void _Ready()
+            {
+                MouseFilter = MouseFilterEnum.Stop;
+            }
+
+            public override void _GuiInput(InputEvent @event)
+            {
+                Vector2? hit = null;
+                if (@event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+                    hit = mb.Position;
+                else if (@event is InputEventScreenTouch st && st.Pressed)
+                    hit = st.Position;
+                if (!hit.HasValue) return;
+                for (int i = 0; i < Nodes.Count; i++)
+                {
+                    Rect2 nr = new(Nodes[i].Pos - new Vector2(NodeW * 0.5f, NodeH * 0.5f), new Vector2(NodeW, NodeH));
+                    if (nr.HasPoint(hit.Value))
+                    {
+                        SelectedIndex = i;
+                        OnSelectDetail?.Invoke(Nodes[i].Detail);
+                        QueueRedraw();
+                        AcceptEvent();
+                        return;
+                    }
+                }
+            }
+
+            public override void _Draw()
+            {
+                DrawRect(new Rect2(Vector2.Zero, Size), BgColor);
+                float colW = Size.X / Math.Max(1, TierLabels.Length);
+                for (int t = 0; t < TierLabels.Length; t++)
+                {
+                    Color band = (t & 1) == 0 ? new Color(1f, 1f, 1f, 0.025f) : new Color(0f, 0f, 0f, 0.14f);
+                    DrawRect(new Rect2(t * colW, 0, colW, Size.Y), band);
+                    DrawRect(new Rect2(t * colW, 0, colW, 24f), new Color(0.10f, 0.12f, 0.18f, 0.85f));
+                    if (FontBold != null)
+                        DrawString(FontBold, new Vector2(t * colW + 10f, 16f), TierLabels[t], HorizontalAlignment.Left, colW - 20f, 11, new Color(0.92f, 0.82f, 0.48f));
+                }
+
+                // Orthogonal routed dependency arrows with arrowheads
+                for (int e = 0; e < Edges.Count; e++)
+                {
+                    var (fi, ti) = Edges[e];
+                    if (fi < 0 || fi >= Nodes.Count || ti < 0 || ti >= Nodes.Count) continue;
+                    Vector2 a = Nodes[fi].Pos + new Vector2(NodeW * 0.5f, 0f);
+                    Vector2 b = Nodes[ti].Pos - new Vector2(NodeW * 0.5f, 0f);
+                    bool hi = fi == SelectedIndex || ti == SelectedIndex;
+                    Color lc = hi ? new Color(1f, 0.86f, 0.34f, 0.95f) : new Color(0.56f, 0.64f, 0.78f, 0.52f);
+                    float lw = hi ? 2.6f : 1.7f;
+                    float midX = (a.X + b.X) * 0.5f;
+                    if (MathF.Abs(a.Y - b.Y) < 2f)
+                        DrawLine(a, b, lc, lw);
+                    else
+                    {
+                        DrawLine(a, new Vector2(midX, a.Y), lc, lw);
+                        DrawLine(new Vector2(midX, a.Y), new Vector2(midX, b.Y), lc, lw);
+                        DrawLine(new Vector2(midX, b.Y), b, lc, lw);
+                    }
+                    DrawColoredPolygon(new[] { b, b + new Vector2(-7f, -4.5f), b + new Vector2(-7f, 4.5f) }, lc);
+                }
+
+                // Interactive beveled tech cards with real sprites
+                for (int i = 0; i < Nodes.Count; i++)
+                {
+                    var n = Nodes[i];
+                    bool sel = i == SelectedIndex;
+                    Rect2 r = new(n.Pos - new Vector2(NodeW * 0.5f, NodeH * 0.5f), new Vector2(NodeW, NodeH));
+                    DrawRect(new Rect2(r.Position + new Vector2(2f, 3f), r.Size), new Color(0f, 0f, 0f, 0.45f));
+                    DrawRect(r, sel ? new Color(0.14f, 0.16f, 0.26f, 0.98f) : new Color(0.075f, 0.09f, 0.14f, 0.96f));
+                    DrawRect(new Rect2(r.Position, new Vector2(4f, r.Size.Y)), n.Accent);
+                    DrawRect(r, sel ? new Color(1f, 0.88f, 0.36f) : new Color(n.Accent.R, n.Accent.G, n.Accent.B, 0.58f), false, sel ? 2.4f : 1.3f);
+                    if (n.Icon != null)
+                        DrawTextureRect(n.Icon, new Rect2(r.Position + new Vector2(8f, 8f), new Vector2(44f, 44f)), false);
+                    float tx = r.Position.X + 56f;
+                    float tw = NodeW - 60f;
+                    if (FontBold != null)
+                        DrawString(FontBold, new Vector2(tx, r.Position.Y + 19f), n.Label, HorizontalAlignment.Left, tw, 11, sel ? new Color(1f, 0.92f, 0.50f) : new Color(0.96f, 0.95f, 0.92f));
+                    if (FontSemi != null)
+                    {
+                        DrawString(FontSemi, new Vector2(tx, r.Position.Y + 35f), n.SubLabel, HorizontalAlignment.Left, tw, 9, new Color(0.76f, 0.84f, 0.94f));
+                        DrawString(FontSemi, new Vector2(tx, r.Position.Y + 50f), n.CostText, HorizontalAlignment.Left, tw, 9, new Color(0.96f, 0.82f, 0.36f));
+                    }
+                }
+                DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.76f, 0.62f, 0.30f, 0.52f), false, 1.5f);
+            }
+        }
+
         private void BuildLoreCodexModal()
         {
             _loreCodexModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _loreCodexModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            _loreCodexModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.86f), Colors.Transparent, 0));
+            _loreCodexModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.88f), Colors.Transparent, 0));
             _root.AddChild(_loreCodexModal);
 
             var center = new CenterContainer(); _loreCodexModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(840, 566) };
-            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 50, 26, 20));
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(960, 620) };
+            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 46, 22, 18));
             center.AddChild(card);
 
             var box = new VBoxContainer();
-            box.AddThemeConstantOverride("separation", 10);
+            box.AddThemeConstantOverride("separation", 8);
             card.AddChild(box);
-            AddModalHeader(box, "CHRONICLES & LORE CODEX", LoreCatalog.ChronicleSubtitle + "  •  World of " + LoreCatalog.WorldName, new Color(0.98f, 0.84f, 0.40f));
+            AddModalHeader(box, "FIELD MANUAL & LORE CODEX", "Illustrated Guides • Interactive Tech Trees • 32-Unit Bestiary • " + LoreCatalog.WorldName, new Color(0.98f, 0.84f, 0.40f));
 
             var tabRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            tabRow.AddThemeConstantOverride("separation", 8);
-            string[] tabLabels = { "CHRONICLE", "FACTIONS", "BESTIARY", "RELICS" };
-            for (int i = 0; i < 4; i++)
+            tabRow.AddThemeConstantOverride("separation", 6);
+            string[] tabLabels = { "HOW TO PLAY", "IRON CROWN", "XENO HIVE", "BESTIARY", "ITEMS & SHRINES", "CHRONICLES" };
+            for (int i = 0; i < 6; i++)
             {
                 int ti = i;
-                var tb = MakeButton(tabLabels[i], new Color(0.30f, 0.34f, 0.48f), 44, 13);
-                tb.CustomMinimumSize = new Vector2(160, 44);
+                var tb = MakeButton(tabLabels[i], new Color(0.28f, 0.34f, 0.48f), 44, 11);
+                tb.CustomMinimumSize = new Vector2(142, 44);
                 tb.Pressed += () => { _activeLoreTab = ti; PopulateLoreCodex(); };
                 _loreTabBtns[i] = tb;
                 tabRow.AddChild(tb);
             }
             box.AddChild(tabRow);
 
-            var frame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(780, 360) };
-            frame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.085f, 0.92f), new Color(0.76f, 0.62f, 0.30f, 0.62f), 1, 14, 12));
+            var frame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(900, 412) };
+            frame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.085f, 0.92f), new Color(0.76f, 0.62f, 0.30f, 0.62f), 1, 12, 10));
             _loreScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             _loreContentBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            _loreContentBox.AddThemeConstantOverride("separation", 10);
+            _loreContentBox.AddThemeConstantOverride("separation", 8);
             _loreScroll.AddChild(_loreContentBox);
             frame.AddChild(_loreScroll);
             box.AddChild(frame);
 
             var footRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             footRow.AddThemeConstantOverride("separation", 14);
-            _loreListenBtn = MakeButton("LISTEN TO CHRONICLE", new Color(0.58f, 0.38f, 0.80f), 44, 14, SpriteVault.IconStatMagic, 18);
-            _loreListenBtn.CustomMinimumSize = new Vector2(236, 44);
+            _loreListenBtn = MakeButton("LISTEN TO CHRONICLE", new Color(0.58f, 0.38f, 0.80f), 44, 13, SpriteVault.IconStatMagic, 18);
+            _loreListenBtn.CustomMinimumSize = new Vector2(226, 44);
             _loreListenBtn.Pressed += () => OnPlayLoreVoice?.Invoke(_activeLoreVoiceId);
-            var closeBtn = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 14);
+            var closeBtn = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 13);
             closeBtn.CustomMinimumSize = new Vector2(150, 44);
             closeBtn.Pressed += () => CloseLoreCodex();
             footRow.AddChild(_loreListenBtn);
@@ -3911,21 +4033,296 @@ namespace ForsakenLords.UI
             box.AddChild(footRow);
         }
 
+        private PanelContainer MakeManualMiniBar(string label, float value, float maxVal, Color barColor, string valText)
+        {
+            var pc = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            pc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.04f, 0.0f), Colors.Transparent, 0, 0, 0));
+            var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 4);
+            var kl = new Label { Text = label, CustomMinimumSize = new Vector2(28, 0) };
+            kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 9); kl.AddThemeColorOverride("font_color", new Color(0.76f, 0.80f, 0.88f));
+            var bar = new ProgressBar { MinValue = 0, MaxValue = maxVal, Value = Math.Clamp(value, 0f, maxVal), ShowPercentage = false, CustomMinimumSize = new Vector2(68, 8), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var bg = new StyleBoxFlat { BgColor = new Color(0.10f, 0.12f, 0.18f), CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 };
+            var fg = new StyleBoxFlat { BgColor = barColor, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 };
+            bar.AddThemeStyleboxOverride("background", bg); bar.AddThemeStyleboxOverride("fill", fg);
+            var vl = new Label { Text = valText, CustomMinimumSize = new Vector2(30, 0), HorizontalAlignment = HorizontalAlignment.Right };
+            vl.AddThemeFontOverride("font", _fontBold); vl.AddThemeFontSizeOverride("font_size", 9); vl.AddThemeColorOverride("font_color", barColor.Lightened(0.28f));
+            row.AddChild(kl); row.AddChild(bar); row.AddChild(vl);
+            pc.AddChild(row);
+            return pc;
+        }
+
         private void PopulateLoreCodex()
         {
             if (_loreContentBox == null) return;
             foreach (Node ch in _loreContentBox.GetChildren()) ch.QueueFree();
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 6; i++)
                 if (_loreTabBtns[i] != null)
-                    ApplyToggleStyle(_loreTabBtns[i], i == 1 ? new Color(0.46f, 0.24f, 0.56f) : new Color(0.28f, 0.38f, 0.56f), i == _activeLoreTab);
+                    ApplyToggleStyle(_loreTabBtns[i], i == 2 ? new Color(0.46f, 0.24f, 0.56f) : (i == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.28f, 0.38f, 0.56f)), i == _activeLoreTab);
 
-            if (_activeLoreTab == 0)
+            if (_activeLoreTab == 0) // HOW TO PLAY
+            {
+                _activeLoreVoiceId = "lore_chronicle_intro";
+                var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                grid.AddThemeConstantOverride("h_separation", 10); grid.AddThemeConstantOverride("v_separation", 8);
+                foreach (var g in LoreCatalog.HowToPlayCards)
+                {
+                    var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.08f, 0.13f, 0.94f), new Color(0.84f, 0.68f, 0.32f, 0.52f), 1, 12, 10));
+                    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
+                    Texture2D? icon = g.UnitIcon.HasValue ? SpriteVault.ForUnitType(g.UnitIcon.Value) : (g.BuildingIcon.HasValue ? SpriteVault.ForBuilding(g.BuildingIcon.Value) : SpriteVault.IconStatMagic);
+                    if (icon != null)
+                        row.AddChild(new TextureRect { Texture = icon, CustomMinimumSize = new Vector2(58, 58), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+                    var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 3);
+                    var bgLbl = new Label { Text = g.Badge };
+                    bgLbl.AddThemeFontOverride("font", _fontBold); bgLbl.AddThemeFontSizeOverride("font_size", 10); bgLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.88f, 1f));
+                    var tt = new Label { Text = g.Title };
+                    tt.AddThemeFontOverride("font", _fontTitle); tt.AddThemeFontSizeOverride("font_size", 16); tt.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
+                    var sm = new Label { Text = g.Summary, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    sm.AddThemeFontOverride("font", _fontSemi); sm.AddThemeFontSizeOverride("font_size", 11); sm.AddThemeColorOverride("font_color", new Color(0.90f, 0.90f, 0.88f));
+                    var ct = new Label { Text = g.Controls, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    ct.AddThemeFontOverride("font", _fontBold); ct.AddThemeFontSizeOverride("font_size", 10); ct.AddThemeColorOverride("font_color", new Color(0.58f, 0.94f, 0.66f));
+                    col.AddChild(bgLbl); col.AddChild(tt); col.AddChild(sm); col.AddChild(ct);
+                    row.AddChild(col); card.AddChild(row);
+                    grid.AddChild(card);
+                }
+                _loreContentBox.AddChild(grid);
+
+                var keysCard = new PanelContainer();
+                keysCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.95f), new Color(0.62f, 0.72f, 0.88f, 0.48f), 1, 12, 8));
+                var kl = new Label { Text = "QUICK SHORTCUTS:  [Q/W] Hero Skill   [E/R] Ultimate   [A] Attack-Move   [S] Stop   [H] Hold   [B] Burrow (Lurker)   [Tab/.] Next Idle Worker   [F1] Snap Keep   [Space] Skip Cutscene   [Esc] Close Modal / Pause", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 11); kl.AddThemeColorOverride("font_color", new Color(0.94f, 0.86f, 0.56f));
+                keysCard.AddChild(kl);
+                _loreContentBox.AddChild(keysCard);
+            }
+            else if (_activeLoreTab == 1) // IRON CROWN INTERACTIVE DAG TECH TREE
+            {
+                _activeLoreVoiceId = "lore_iron_crown_prologue";
+                var tree = new TechTreeCanvas
+                {
+                    CustomMinimumSize = new Vector2(868, 376),
+                    FontBold = _fontBold,
+                    FontSemi = _fontSemi,
+                    TierLabels = new[] { "TIER 0 • BASE", "TIER 1 • DOJOS", "TIER 2 • SPECIALISTS", "TIER 3 • APEX" },
+                    BgColor = new Color(0.032f, 0.044f, 0.078f, 0.98f)
+                };
+                Color gold = new(0.96f, 0.82f, 0.36f), steel = new(0.48f, 0.74f, 0.96f), arc = new(0.62f, 0.56f, 1f), fire = new(1f, 0.52f, 0.22f);
+                tree.Nodes.Add(new TechNode { Label = "KEEP (T1→T3)", SubLabel = "Peasant • Rally", CostText = "Base / 120T 140O", Pos = new(108, 200), Icon = SpriteVault.BldKeepT2 ?? SpriteVault.BldKeep, Accent = gold, Detail = "Keep (T1) -> Stronghold (T2) -> Grand Citadel (T3). Trains Peasants, accepts resources, and unlocks Tier 2 & 3 buildings." });
+                tree.Nodes.Add(new TechNode { Label = "HOVEL", SubLabel = "+6 Pop Cap", CostText = "45T • 20O", Pos = new(324, 64), Icon = SpriteVault.BldHovel, Accent = gold, Detail = "Hovel — Provides +6 population slots and benefits from Fortified Masonry HP upgrades." });
+                tree.Nodes.Add(new TechNode { Label = "LUMBER MILL", SubLabel = "Timber • Masonry", CostText = "65T • 35O", Pos = new(324, 132), Icon = SpriteVault.BldLumberMill, Accent = gold, Detail = "Lumber Mill — Timber drop-off; unlocks Arcane Sanctum, Keen Axes, and Fortified Masonry upgrades." });
+                tree.Nodes.Add(new TechNode { Label = "BARRACKS", SubLabel = "Shieldguard", CostText = "90T • 60O", Pos = new(324, 200), Icon = SpriteVault.BldBarracks, Accent = steel, Detail = "Barracks — Combat Dojo. Evolves Peasants into Shieldguards and teaches the Combat art for T2 hybrids." });
+                tree.Nodes.Add(new TechNode { Label = "ARCHERY", SubLabel = "Longbowman", CostText = "100T • 55O", Pos = new(324, 268), Icon = SpriteVault.BldArcheryRange, Accent = steel, Detail = "Archery Range — Ranged Dojo. Evolves Peasants into Longbowmen (anti-air) and teaches the Archery art." });
+                tree.Nodes.Add(new TechNode { Label = "SANCTUM", SubLabel = "Sunpriest", CostText = "105T • 80O", Pos = new(324, 336), Icon = SpriteVault.BldArcaneSanctum, Accent = arc, Detail = "Arcane Sanctum — Trains Sunpriests (heal + Sunfire), teaches Arcane art, and researches Arcane Mastery." });
+                tree.Nodes.Add(new TechNode { Label = "WATCHTOWER", SubLabel = "Frost / Cannon", CostText = "55T • 45O", Pos = new(540, 74), Icon = SpriteVault.BldWatchtower, Accent = steel, Detail = "Watchtower — Upgrades into Arcane Frost Spire (AoE slow) or Heavy Cannon Bastion (high armor-piercing damage)." });
+                tree.Nodes.Add(new TechNode { Label = "STABLES", SubLabel = "Mounted Cavalry", CostText = "120T • 85O", Pos = new(540, 152), Icon = SpriteVault.BldStables, Accent = gold, Detail = "Warhorse Stables — Mounts Shieldguard→Sunlance, Longbowman→Windstrider, Sunpriest→Dawnstrider & Stormrider Captain." });
+                tree.Nodes.Add(new TechNode { Label = "BLACKSMITH", SubLabel = "Ballista • Arms", CostText = "110T • 90O", Pos = new(540, 232), Icon = SpriteVault.BldBlacksmith, Accent = fire, Detail = "Blacksmith — Researches Weapons/Armor, crafts Ironbolt Ballistas, and trains Ironbreaker, Arbalest & Pyromancer." });
+                tree.Nodes.Add(new TechNode { Label = "ALTAR", SubLabel = "3 Heroes • Vigor", CostText = "130T • 110O", Pos = new(540, 310), Icon = SpriteVault.BldAltar, Accent = arc, Detail = "Altar of Lords — Ascends up to 3 Heroes, revives fallen Heroes keeping Relics, and researches Sacred Vigor." });
+                tree.Nodes.Add(new TechNode { Label = "FOUNDRY", SubLabel = "Trebuchet (T3)", CostText = "140T • 125O", Pos = new(756, 134), Icon = SpriteVault.BldSiegeWorkshop, Accent = fire, Detail = "Siege Foundry (Requires Keep T2 + Blacksmith) — Constructs extreme-range Brimstone Trebuchets & Torsion Guild." });
+                tree.Nodes.Add(new TechNode { Label = "WYRMSPIRE", SubLabel = "Dragon • Griffin", CostText = "160T • 140O", Pos = new(756, 252), Icon = SpriteVault.BldDragonRoost, Accent = fire, Detail = "Wyrmspire (Requires Keep T2 + Altar) — Hatches flying Emberwyrm Dragons, Skyclaw Griffins & Volcanic Scales." });
+
+                tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(0,6),(3,7),(3,8),(3,9),(8,10),(9,11) });
+                var detailLbl = new Label { Text = _ironTechSelectedDetail, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                detailLbl.AddThemeFontOverride("font", _fontBold); detailLbl.AddThemeFontSizeOverride("font_size", 12); detailLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.88f, 0.48f));
+                tree.OnSelectDetail += msg => { _ironTechSelectedDetail = msg; detailLbl.Text = msg; };
+                _loreContentBox.AddChild(tree);
+
+                var detailBar = new PanelContainer();
+                detailBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.10f, 0.16f, 0.94f), new Color(0.96f, 0.82f, 0.36f, 0.52f), 1, 10, 6));
+                detailBar.AddChild(detailLbl);
+                _loreContentBox.AddChild(detailBar);
+
+                // Visual 3x2 Dojo Cross-Training & Stables Matrix
+                var matTitle = new Label { Text = "DOJO CROSS-TRAINING & CAVALRY COMBINATIONS" };
+                matTitle.AddThemeFontOverride("font", _fontBold); matTitle.AddThemeFontSizeOverride("font_size", 11); matTitle.AddThemeColorOverride("font_color", new Color(0.60f, 0.88f, 1f));
+                _loreContentBox.AddChild(matTitle);
+                var mGrid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                mGrid.AddThemeConstantOverride("h_separation", 6); mGrid.AddThemeConstantOverride("v_separation", 6);
+                (string formula, string result, UnitType ut)[] combos =
+                {
+                    ("Combat + Archery", "Bladewarden (Hybrid)", UnitType.Warden),
+                    ("Combat + Arcane", "Dawnblade (Paladin)", UnitType.Templar),
+                    ("Archery + Arcane", "Starweaver (Frost)", UnitType.Spellbow),
+                    ("All 3 Arts", "Grand Archon (T3)", UnitType.Champion),
+                    ("Stables + Shieldguard", "Sunlance (Cavalry)", UnitType.KnightRider),
+                    ("Stables + Longbow/Priest", "Windstrider / Dawnstrider", UnitType.HorseArcher)
+                };
+                foreach (var (fm, rs, ut) in combos)
+                {
+                    var cc = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    cc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.08f, 0.14f, 0.92f), new Color(0.68f, 0.76f, 0.94f, 0.44f), 1, 8, 5));
+                    var rr = new HBoxContainer(); rr.AddThemeConstantOverride("separation", 6);
+                    var ic = SpriteVault.ForUnitType(ut);
+                    if (ic != null) rr.AddChild(new TextureRect { Texture = ic, CustomMinimumSize = new Vector2(36, 36), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
+                    var vc = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    var fl = new Label { Text = fm }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.76f, 0.84f, 0.96f));
+                    var rl = new Label { Text = rs }; rl.AddThemeFontOverride("font", _fontBold); rl.AddThemeFontSizeOverride("font_size", 11); rl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
+                    vc.AddChild(fl); vc.AddChild(rl); rr.AddChild(vc); cc.AddChild(rr); mGrid.AddChild(cc);
+                }
+                _loreContentBox.AddChild(mGrid);
+            }
+            else if (_activeLoreTab == 2) // XENO HIVE INTERACTIVE DAG TECH TREE
+            {
+                _activeLoreVoiceId = "lore_xeno_hive_prologue";
+                var tree = new TechTreeCanvas
+                {
+                    CustomMinimumSize = new Vector2(868, 356),
+                    FontBold = _fontBold,
+                    FontSemi = _fontSemi,
+                    TierLabels = new[] { "TIER 0 • HIVE", "TIER 1 • BROOD", "TIER 2 • LAIR", "TIER 3 • APEX" },
+                    BgColor = new Color(0.055f, 0.025f, 0.078f, 0.98f)
+                };
+                Color bio = new(0.76f, 0.44f, 0.98f), acid = new(0.46f, 0.96f, 0.48f), apex = new(1f, 0.40f, 0.56f);
+                tree.Nodes.Add(new TechNode { Label = "OVERHIVE", SubLabel = "Drone • Larva ×2", CostText = "Base / Lair → Apex", Pos = new(108, 178), Icon = SpriteVault.BldXenoOverhiveT2 ?? SpriteVault.BldXenoOverhive, Accent = bio, Detail = "Overhive (T1) -> Lair (T2) -> Apex Overhive (T3). Spawns Drones with Larva speed boost, spreads Bio-Creep & ascends Xeno Heroes." });
+                tree.Nodes.Add(new TechNode { Label = "BROOD PIT", SubLabel = "+6 Pop • Creep", CostText = "40T • 20O", Pos = new(324, 68), Icon = SpriteVault.BldXenoBroodPit, Accent = bio, Detail = "Brood Pit — Drone morphs permanently into a living sac adding +6 Population cap and pulsing Bio-Creep." });
+                tree.Nodes.Add(new TechNode { Label = "SPAWNING POOL", SubLabel = "Scythe • Bomber", CostText = "85T • 55O", Pos = new(324, 152), Icon = SpriteVault.BldXenoSpawningPool, Accent = acid, Detail = "Spawning Pool — Hatches swift melee Scythelings and volatile Bile Bombers (3× structure detonation)." });
+                tree.Nodes.Add(new TechNode { Label = "SPORE NEST", SubLabel = "Spitter • Lurker", CostText = "95T • 60O", Pos = new(324, 238), Icon = SpriteVault.BldXenoSporeNest, Accent = acid, Detail = "Spore Nest — Hatches anti-air Acid Spitters and Tier 2 ambushing Spore Lurkers ([B] Burrow)." });
+                tree.Nodes.Add(new TechNode { Label = "EVO CHAMBER", SubLabel = "Bio-Upgrades", CostText = "95T • 75O", Pos = new(324, 318), Icon = SpriteVault.BldXenoEvoChamber, Accent = bio, Detail = "Evolution Chamber — Researches sharp Chitin/Claw weapons, Carapace armor, and Hive brood upgrades." });
+                tree.Nodes.Add(new TechNode { Label = "SPINE CRAWLER", SubLabel = "Venom Upgrade", CostText = "55T • 45O", Pos = new(540, 102), Icon = SpriteVault.BldXenoSpineCrawler, Accent = acid, Detail = "Spine Crawler — Living ground defense tentacle. Upgrades into dripping Venom Acid Crown against heavy armor." });
+                tree.Nodes.Add(new TechNode { Label = "SPORE CANNON", SubLabel = "Anti-Air Plasma", CostText = "65T • 50O", Pos = new(540, 198), Icon = SpriteVault.BldXenoSporeCannon, Accent = acid, Detail = "Spore Cannon — Priority anti-air spire (1.6× Air bonus). Upgrades into Bio-Plasma Spire (1.85× vs Dragons/Griffins)." });
+                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Mutalisk • Cereb", CostText = "135T • 115O", Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Lair T2) — Hatches flying Mutalisks (bouncing Bio-Glaive) & Cerebrate casters (Bile Nova)." });
+                tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Leviathan", CostText = "155T • 135O", Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Lair T2) — Hatches Brood Queens (Transfuse/Inject Larva) & colossal Hive Leviathans (Tectonic Gore)." });
+
+                tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(3,6),(2,7),(3,8) });
+                var detailLbl = new Label { Text = _xenoTechSelectedDetail, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                detailLbl.AddThemeFontOverride("font", _fontBold); detailLbl.AddThemeFontSizeOverride("font_size", 12); detailLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.96f, 0.60f));
+                tree.OnSelectDetail += msg => { _xenoTechSelectedDetail = msg; detailLbl.Text = msg; };
+                _loreContentBox.AddChild(tree);
+
+                var detailBar = new PanelContainer();
+                detailBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.10f, 0.05f, 0.14f, 0.94f), new Color(0.76f, 0.44f, 0.98f, 0.56f), 1, 10, 6));
+                detailBar.AddChild(detailLbl);
+                _loreContentBox.AddChild(detailBar);
+
+                var ruleCard = new PanelContainer();
+                ruleCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.11f, 0.94f), new Color(0.46f, 0.96f, 0.48f, 0.48f), 1, 12, 8));
+                var rl = new Label { Text = "XENO ASYMMETRY:   • Drone Morphs Permanently into Living Buildings   • All Hive Structures Slowly Self-Heal   • Bio-Creep Grants +Speed & HP Regen   • Overhive Larva Charges Cut Hatch Time in Half   • Spore Lurker [B] Burrows for Stealth & Range", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                rl.AddThemeFontOverride("font", _fontBold); rl.AddThemeFontSizeOverride("font_size", 11); rl.AddThemeColorOverride("font_color", new Color(0.76f, 0.98f, 0.66f));
+                ruleCard.AddChild(rl);
+                _loreContentBox.AddChild(ruleCard);
+            }
+            else if (_activeLoreTab == 3) // 32-UNIT FILTERABLE BESTIARY WITH STAT BARS & COUNTERS
+            {
+                _activeLoreVoiceId = "lore_caldera_finale";
+                var filterRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                filterRow.AddThemeConstantOverride("separation", 8);
+                string[] fNames = { "ALL (32)", "IRON CROWN (18)", "XENO HIVE (10)", "BOSSES (4)" };
+                for (int fi = 0; fi < 4; fi++)
+                {
+                    int idx = fi;
+                    var fb = MakeButton(fNames[fi], fi == 2 ? new Color(0.46f, 0.24f, 0.56f) : (fi == 3 ? new Color(0.62f, 0.28f, 0.24f) : new Color(0.28f, 0.40f, 0.58f)), 36, 11);
+                    fb.CustomMinimumSize = new Vector2(146, 36);
+                    ApplyToggleStyle(fb, fi == 2 ? new Color(0.46f, 0.24f, 0.56f) : (fi == 3 ? new Color(0.62f, 0.28f, 0.24f) : new Color(0.28f, 0.40f, 0.58f)), _manualBestiaryFilter == fi);
+                    fb.Pressed += () => { _manualBestiaryFilter = idx; PopulateLoreCodex(); };
+                    filterRow.AddChild(fb);
+                }
+                _loreContentBox.AddChild(filterRow);
+
+                var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8);
+                foreach (UnitType ut in Enum.GetValues<UnitType>())
+                {
+                    bool isBoss = ut is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus;
+                    var spec = GameCatalog.GetUnit(ut);
+                    bool isXeno = spec.IsXeno;
+                    if (_manualBestiaryFilter == 1 && (isXeno || isBoss)) continue;
+                    if (_manualBestiaryFilter == 2 && !isXeno) continue;
+                    if (_manualBestiaryFilter == 3 && !isBoss) continue;
+
+                    var info = LoreCatalog.GetUnitTacticalInfo(ut);
+                    Color acc = isBoss ? new Color(1f, 0.46f, 0.34f) : (isXeno ? new Color(0.76f, 0.46f, 0.96f) : new Color(0.96f, 0.82f, 0.40f));
+                    var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.055f, 0.068f, 0.115f, 0.94f), new Color(acc.R, acc.G, acc.B, 0.52f), 1, 10, 8));
+                    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
+                    var icon = SpriteVault.ForUnitType(ut);
+                    if (icon != null)
+                        row.AddChild(new TextureRect { Texture = icon, CustomMinimumSize = new Vector2(62, 62), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+                    var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 2);
+                    var head = new HBoxContainer();
+                    var nm = new Label { Text = spec.Name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 14); nm.AddThemeColorOverride("font_color", acc.Lightened(0.12f));
+                    var cost = new Label { Text = isBoss ? "BOSS" : $"{spec.TrainCostOre}O {spec.TrainCostTimber}T" };
+                    cost.AddThemeFontOverride("font", _fontBold); cost.AddThemeFontSizeOverride("font_size", 10); cost.AddThemeColorOverride("font_color", new Color(0.96f, 0.86f, 0.48f));
+                    head.AddChild(nm); head.AddChild(cost);
+                    var rt = new Label { Text = info.RoleTag };
+                    rt.AddThemeFontOverride("font", _fontBold); rt.AddThemeFontSizeOverride("font_size", 9); rt.AddThemeColorOverride("font_color", new Color(0.68f, 0.82f, 0.96f));
+                    var bars = new GridContainer { Columns = 2 };
+                    bars.AddThemeConstantOverride("h_separation", 8); bars.AddThemeConstantOverride("v_separation", 1);
+                    bars.AddChild(MakeManualMiniBar("HP", spec.MaxHp, 1000f, new Color(0.32f, 0.88f, 0.46f), $"{(int)spec.MaxHp}"));
+                    bars.AddChild(MakeManualMiniBar("DMG", spec.AttackDamage, 70f, new Color(0.96f, 0.44f, 0.34f), $"{(int)spec.AttackDamage}"));
+                    bars.AddChild(MakeManualMiniBar("ARM", spec.Armor, 12f, new Color(0.46f, 0.74f, 0.98f), $"{(int)spec.Armor}"));
+                    bars.AddChild(MakeManualMiniBar("RNG", spec.AttackRange, 320f, new Color(0.96f, 0.80f, 0.32f), $"{(int)spec.AttackRange}"));
+                    var counters = new Label { Text = $"✓ {info.StrongVs}   •   ✕ {info.WeakVs}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    counters.AddThemeFontOverride("font", _fontBold); counters.AddThemeFontSizeOverride("font_size", 9); counters.AddThemeColorOverride("font_color", new Color(0.62f, 0.96f, 0.68f));
+                    var note = new Label { Text = info.AbilityNote, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    note.AddThemeFontOverride("font", _fontSemi); note.AddThemeFontSizeOverride("font_size", 9); note.AddThemeColorOverride("font_color", new Color(0.84f, 0.86f, 0.92f));
+                    col.AddChild(head); col.AddChild(rt); col.AddChild(bars); col.AddChild(counters); col.AddChild(note);
+                    row.AddChild(col); card.AddChild(row);
+                    grid.AddChild(card);
+                }
+                _loreContentBox.AddChild(grid);
+            }
+            else if (_activeLoreTab == 4) // ITEMS (16) & SHRINES (3)
+            {
+                _activeLoreVoiceId = "lore_chronicle_intro";
+                var shTitle = new Label { Text = "NEUTRAL SHRINES & WAYFARER MERCHANT" };
+                shTitle.AddThemeFontOverride("font", _fontBold); shTitle.AddThemeFontSizeOverride("font_size", 11); shTitle.AddThemeColorOverride("font_color", new Color(0.56f, 0.92f, 1f));
+                _loreContentBox.AddChild(shTitle);
+                var shRow = new HBoxContainer(); shRow.AddThemeConstantOverride("separation", 8);
+                (string name, string desc, Color sc)[] shrines =
+                {
+                    ("Healing Fountain", "Gentle silver spring restoring +9 HP/s to any friendly or rival unit standing inside its ring.", new Color(0.32f, 0.86f, 1f)),
+                    ("Wayfarer Merchant", "Sells 3 instant wares: Healing Salve (heal burst), Town Portal (return to Keep) & Orb of Venom (poison splash).", new Color(1f, 0.82f, 0.30f)),
+                    ("Shrine of Fury", "Crimson-gold war brazier empowering nearby units with boosted combat fury & ferocious strike cadence.", new Color(1f, 0.40f, 0.20f))
+                };
+                foreach (var (sn, sd, sc) in shrines)
+                {
+                    var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.075f, 0.12f, 0.94f), new Color(sc.R, sc.G, sc.B, 0.62f), 1, 10, 8));
+                    var vc = new VBoxContainer(); vc.AddThemeConstantOverride("separation", 3);
+                    var nl = new Label { Text = sn }; nl.AddThemeFontOverride("font", _fontTitle); nl.AddThemeFontSizeOverride("font_size", 14); nl.AddThemeColorOverride("font_color", sc);
+                    var dl = new Label { Text = sd, AutowrapMode = TextServer.AutowrapMode.WordSmart }; dl.AddThemeFontOverride("font", _fontSemi); dl.AddThemeFontSizeOverride("font_size", 11); dl.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.92f));
+                    vc.AddChild(nl); vc.AddChild(dl); card.AddChild(vc); shRow.AddChild(card);
+                }
+                _loreContentBox.AddChild(shRow);
+
+                var itTitle = new Label { Text = "ALL 16 WORLD RELICS, TOMES & SCROLLS" };
+                itTitle.AddThemeFontOverride("font", _fontBold); itTitle.AddThemeFontSizeOverride("font_size", 11); itTitle.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.40f));
+                _loreContentBox.AddChild(itTitle);
+                var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8);
+                foreach (var r in LoreCatalog.Relics)
+                {
+                    bool instant = GameCatalog.IsInstantConsumableRelic(r.Kind);
+                    Color badgeCol = instant ? new Color(0.36f, 0.90f, 1f) : new Color(1f, 0.84f, 0.34f);
+                    var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(instant ? new Color(0.05f, 0.08f, 0.11f, 0.94f) : new Color(0.08f, 0.065f, 0.045f, 0.94f), new Color(badgeCol.R, badgeCol.G, badgeCol.B, 0.62f), 1, 10, 8));
+                    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
+                    Texture2D? rTex = SpriteVault.ForRelic(r.Kind) ?? SpriteVault.IconRelicCrown;
+                    if (rTex != null)
+                        row.AddChild(new TextureRect { Texture = rTex, CustomMinimumSize = new Vector2(44, 44), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+                    var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 2);
+                    var hd = new HBoxContainer();
+                    var nm = new Label { Text = r.Name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 14); nm.AddThemeColorOverride("font_color", badgeCol);
+                    var bg = new Label { Text = instant ? "INSTANT" : "RELIC" };
+                    bg.AddThemeFontOverride("font", _fontBold); bg.AddThemeFontSizeOverride("font_size", 9); bg.AddThemeColorOverride("font_color", badgeCol.Lightened(0.25f));
+                    hd.AddChild(nm); hd.AddChild(bg);
+                    var ol = new Label { Text = r.OriginLore, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    ol.AddThemeFontOverride("font", _fontSemi); ol.AddThemeFontSizeOverride("font_size", 10); ol.AddThemeColorOverride("font_color", new Color(0.88f, 0.88f, 0.86f));
+                    var ef = new Label { Text = r.EffectSummary, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    ef.AddThemeFontOverride("font", _fontBold); ef.AddThemeFontSizeOverride("font_size", 10); ef.AddThemeColorOverride("font_color", new Color(0.58f, 0.96f, 0.68f));
+                    col.AddChild(hd); col.AddChild(ol); col.AddChild(ef);
+                    row.AddChild(col); card.AddChild(row);
+                    grid.AddChild(card);
+                }
+                _loreContentBox.AddChild(grid);
+            }
+            else // 5: CHRONICLES & FACTIONS
             {
                 _activeLoreVoiceId = "lore_chronicle_intro";
                 foreach (var ch in LoreCatalog.Chapters)
                 {
                     var card = new PanelContainer();
-                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.07f, 0.08f, 0.13f, 0.90f), new Color(0.84f, 0.68f, 0.32f, 0.52f), 1, 16, 12));
+                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.07f, 0.08f, 0.13f, 0.90f), new Color(0.84f, 0.68f, 0.32f, 0.52f), 1, 14, 10));
                     var cb = new VBoxContainer(); cb.AddThemeConstantOverride("separation", 4);
                     var headRow = new HBoxContainer();
                     var titleCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -3933,7 +4330,7 @@ namespace ForsakenLords.UI
                     era.AddThemeFontOverride("font", _fontBold); era.AddThemeFontSizeOverride("font_size", 11);
                     era.AddThemeColorOverride("font_color", new Color(0.58f, 0.88f, 1f));
                     var ttl = new Label { Text = ch.Title };
-                    ttl.AddThemeFontOverride("font", _fontTitle); ttl.AddThemeFontSizeOverride("font_size", 20);
+                    ttl.AddThemeFontOverride("font", _fontTitle); ttl.AddThemeFontSizeOverride("font_size", 18);
                     ttl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
                     titleCol.AddChild(era); titleCol.AddChild(ttl);
                     headRow.AddChild(titleCol);
@@ -3945,101 +4342,38 @@ namespace ForsakenLords.UI
                     headRow.AddChild(hear);
                     cb.AddChild(headRow);
                     var body = new Label { Text = ch.Body, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    body.AddThemeFontOverride("font", _fontSemi); body.AddThemeFontSizeOverride("font_size", 14);
+                    body.AddThemeFontOverride("font", _fontSemi); body.AddThemeFontSizeOverride("font_size", 12);
                     body.AddThemeColorOverride("font_color", new Color(0.90f, 0.90f, 0.86f));
                     cb.AddChild(body);
                     card.AddChild(cb);
                     _loreContentBox.AddChild(card);
                 }
-            }
-            else if (_activeLoreTab == 1)
-            {
-                _activeLoreVoiceId = "lore_iron_crown_prologue";
                 foreach (var fac in LoreCatalog.Factions)
                 {
                     bool xeno = fac.Race == RaceId.XenoHive;
                     Color acc = xeno ? new Color(0.76f, 0.46f, 0.96f) : new Color(0.98f, 0.82f, 0.36f);
                     var card = new PanelContainer();
-                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(xeno ? new Color(0.08f, 0.045f, 0.11f, 0.92f) : new Color(0.055f, 0.075f, 0.13f, 0.92f), new Color(acc.R, acc.G, acc.B, 0.64f), 1, 16, 14));
-                    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14);
+                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(xeno ? new Color(0.08f, 0.045f, 0.11f, 0.92f) : new Color(0.055f, 0.075f, 0.13f, 0.92f), new Color(acc.R, acc.G, acc.B, 0.64f), 1, 14, 12));
+                    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
                     Texture2D? emblem = xeno ? SpriteVault.BldXenoOverhiveT3 ?? SpriteVault.BldXenoOverhive : SpriteVault.BldKeepT3 ?? SpriteVault.BldKeep;
                     if (emblem != null)
-                        row.AddChild(new TextureRect { Texture = emblem, CustomMinimumSize = new Vector2(88, 88), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
-                    var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 4);
-                    var al = new Label { Text = fac.AlignmentTag };
-                    al.AddThemeFontOverride("font", _fontBold); al.AddThemeFontSizeOverride("font_size", 11); al.AddThemeColorOverride("font_color", xeno ? new Color(0.54f, 0.96f, 0.56f) : new Color(0.58f, 0.88f, 1f));
-                    var nm = new Label { Text = fac.Name };
-                    nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 22); nm.AddThemeColorOverride("font_color", acc);
-                    var sub = new Label { Text = fac.Subtitle };
-                    sub.AddThemeFontOverride("font", _fontBold); sub.AddThemeFontSizeOverride("font_size", 13); sub.AddThemeColorOverride("font_color", new Color(0.92f, 0.88f, 0.78f));
+                        row.AddChild(new TextureRect { Texture = emblem, CustomMinimumSize = new Vector2(76, 76), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+                    var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 3);
+                    var nm = new Label { Text = fac.Name + "  —  " + fac.Subtitle };
+                    nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 18); nm.AddThemeColorOverride("font_color", acc);
                     var sum = new Label { Text = fac.Summary, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    sum.AddThemeFontOverride("font", _fontSemi); sum.AddThemeFontSizeOverride("font_size", 13); sum.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.94f));
+                    sum.AddThemeFontOverride("font", _fontSemi); sum.AddThemeFontSizeOverride("font_size", 12); sum.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.94f));
                     var kf = new Label { Text = $"Key Figures: {fac.KeyFigures}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    kf.AddThemeFontOverride("font", _fontBold); kf.AddThemeFontSizeOverride("font_size", 12); kf.AddThemeColorOverride("font_color", acc.Lightened(0.15f));
-                    col.AddChild(al); col.AddChild(nm); col.AddChild(sub); col.AddChild(sum); col.AddChild(kf);
+                    kf.AddThemeFontOverride("font", _fontBold); kf.AddThemeFontSizeOverride("font_size", 11); kf.AddThemeColorOverride("font_color", acc.Lightened(0.15f));
+                    col.AddChild(nm); col.AddChild(sum); col.AddChild(kf);
                     string vId = fac.VoiceId;
                     var hear = MakeButton("HEAR VOICE", xeno ? new Color(0.52f, 0.24f, 0.68f) : new Color(0.28f, 0.44f, 0.68f), 34, 11);
-                    hear.CustomMinimumSize = new Vector2(128, 34); hear.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+                    hear.CustomMinimumSize = new Vector2(120, 34); hear.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
                     hear.Pressed += () => OnPlayLoreVoice?.Invoke(vId);
                     col.AddChild(hear);
                     row.AddChild(col); card.AddChild(row);
                     _loreContentBox.AddChild(card);
                 }
-            }
-            else if (_activeLoreTab == 2)
-            {
-                _activeLoreVoiceId = "lore_caldera_finale";
-                var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8);
-                foreach (var entry in LoreCatalog.Bestiary)
-                {
-                    Color acc = entry.Race == RaceId.XenoHive ? new Color(0.76f, 0.48f, 0.96f) : (entry.Race == RaceId.IronCrown ? new Color(0.96f, 0.82f, 0.40f) : new Color(0.56f, 0.92f, 0.72f));
-                    var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.075f, 0.12f, 0.92f), new Color(acc.R, acc.G, acc.B, 0.48f), 1, 10, 8));
-                    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
-                    Texture2D? icon = entry.UnitIcon.HasValue ? SpriteVault.ForUnitType(entry.UnitIcon.Value) : (entry.BuildingIcon.HasValue ? SpriteVault.ForBuilding(entry.BuildingIcon.Value) : SpriteVault.IconStatMagic);
-                    if (icon != null)
-                        row.AddChild(new TextureRect { Texture = icon, CustomMinimumSize = new Vector2(54, 54), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
-                    var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 2);
-                    var rt = new Label { Text = entry.RoleTag };
-                    rt.AddThemeFontOverride("font", _fontBold); rt.AddThemeFontSizeOverride("font_size", 10); rt.AddThemeColorOverride("font_color", acc);
-                    var tt = new Label { Text = entry.Title };
-                    tt.AddThemeFontOverride("font", _fontTitle); tt.AddThemeFontSizeOverride("font_size", 15); tt.AddThemeColorOverride("font_color", new Color(0.98f, 0.94f, 0.86f));
-                    var lr = new Label { Text = entry.Lore, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    lr.AddThemeFontOverride("font", _fontSemi); lr.AddThemeFontSizeOverride("font_size", 11); lr.AddThemeColorOverride("font_color", new Color(0.86f, 0.88f, 0.92f));
-                    var tp = new Label { Text = $"Tip: {entry.Tip}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    tp.AddThemeFontOverride("font", _fontBold); tp.AddThemeFontSizeOverride("font_size", 10); tp.AddThemeColorOverride("font_color", new Color(0.58f, 0.94f, 0.66f));
-                    col.AddChild(rt); col.AddChild(tt); col.AddChild(lr); col.AddChild(tp);
-                    row.AddChild(col); card.AddChild(row);
-                    grid.AddChild(card);
-                }
-                _loreContentBox.AddChild(grid);
-            }
-            else
-            {
-                _activeLoreVoiceId = "lore_chronicle_intro";
-                var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", 8);
-                foreach (var r in LoreCatalog.Relics)
-                {
-                    var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                    card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.065f, 0.045f, 0.92f), new Color(0.96f, 0.80f, 0.30f, 0.62f), 1, 12, 10));
-                    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 10);
-                    Texture2D? rTex = SpriteVault.ForRelic(r.Kind) ?? SpriteVault.IconRelicCrown;
-                    if (rTex != null)
-                        row.AddChild(new TextureRect { Texture = rTex, CustomMinimumSize = new Vector2(44, 44), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
-                    var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 2);
-                    var nm = new Label { Text = r.Name };
-                    nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 16); nm.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.36f));
-                    var ol = new Label { Text = r.OriginLore, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    ol.AddThemeFontOverride("font", _fontSemi); ol.AddThemeFontSizeOverride("font_size", 12); ol.AddThemeColorOverride("font_color", new Color(0.90f, 0.88f, 0.84f));
-                    var ef = new Label { Text = r.EffectSummary, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    ef.AddThemeFontOverride("font", _fontBold); ef.AddThemeFontSizeOverride("font_size", 11); ef.AddThemeColorOverride("font_color", new Color(0.58f, 0.96f, 0.68f));
-                    col.AddChild(nm); col.AddChild(ol); col.AddChild(ef);
-                    row.AddChild(col); card.AddChild(row);
-                    grid.AddChild(card);
-                }
-                _loreContentBox.AddChild(grid);
             }
             if (_loreScroll != null) _loreScroll.ScrollVertical = 0;
         }
@@ -4152,8 +4486,8 @@ namespace ForsakenLords.UI
             _compactHudBtn.Pressed += () => { SetCompactHudMode(!_compactHudMode); OnToggleCompactHud?.Invoke(_compactHudMode); };
             box.AddChild(_compactHudBtn);
             var saveLoadPauseBtn = MakeButton("SAVE / LOAD GAME", new Color(0.26f, 0.50f, 0.74f), 44, 15); saveLoadPauseBtn.Pressed += () => OnOpenSaveLoad?.Invoke(true); box.AddChild(saveLoadPauseBtn);
-            var lorePauseBtn = MakeButton("LORE & CODEX", new Color(0.46f, 0.32f, 0.66f), 44, 15); lorePauseBtn.Pressed += () => ShowLoreCodex(0); box.AddChild(lorePauseBtn);
-            var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 44, 15); howBtn.Pressed += () => SetHowToPlayVisible(true); box.AddChild(howBtn);
+            var lorePauseBtn = MakeButton("MANUAL & LORE", new Color(0.46f, 0.32f, 0.66f), 44, 15); lorePauseBtn.Pressed += () => ShowLoreCodex(5); box.AddChild(lorePauseBtn);
+            var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 44, 15); howBtn.Pressed += () => ShowLoreCodex(0); box.AddChild(howBtn);
             var restart = MakeButton("RESTART SKIRMISH", new Color(0.32f, 0.44f, 0.64f), 44, 15); restart.Pressed += () => OnStartMatch?.Invoke(); box.AddChild(restart);
             var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 44, 15); menu.Pressed += () => OnReturnToTitle?.Invoke(); box.AddChild(menu);
             if (!IsWeb) { var exit = MakeButton("EXIT GAME", new Color(0.56f, 0.20f, 0.20f), 44, 15); exit.Pressed += () => OnExitGame?.Invoke(); box.AddChild(exit); }

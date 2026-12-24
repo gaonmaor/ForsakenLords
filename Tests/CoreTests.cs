@@ -138,6 +138,8 @@ namespace ForsakenLords.Tests
             Run("Neutral boss monsters spawn & guard all 6 expanded camps", TestNeutralBossMonstersSpawnAndGuardCamps);
             Run("Ten new world items, instant tomes, Scroll of Protection & Shrine of Fury", TestTenNewWorldItemsTomesAndShrineOfFury);
             Run("Larger 88x60 & 96x64 maps round-trip cleanly through SaveCodec v2", TestLargerMapSaveLoadRoundTrip);
+            Run("Field Manual tactical info covers all 32 units with zero third-party names", TestManualUnitTacticalInfoCoversAll32Units);
+            Run("Field Manual How-To-Play guide cards & 16 relics integrity check", TestManualHowToPlayCardsAndRelicCoverage);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2453,6 +2455,42 @@ namespace ForsakenLords.Tests
             Assert(restored != null, "96x64 Caldera save must deserialize.");
             Assert(restored!.Map.Width == 96 && restored.Map.Height == 64, "Restored Caldera dimensions must remain 96x64.");
             Assert(restored.Map.Landmarks.Count == oc.Map.Landmarks.Count, "Restored landmarks count must match.");
+        }
+
+        private static bool HasBannedThirdPartyGameName(string text)
+        {
+            string[] banned = { "warcraft", "starcraft", "battle realms", "zerg", "command & conquer" };
+            string low = text.ToLowerInvariant();
+            for (int i = 0; i < banned.Length; i++)
+                if (low.Contains(banned[i])) return true;
+            return false;
+        }
+
+        private static void TestManualUnitTacticalInfoCoversAll32Units()
+        {
+            var all = Enum.GetValues<UnitType>();
+            Assert(all.Length == 32, $"Expected 32 UnitTypes, got {all.Length}");
+            foreach (var ut in all)
+            {
+                var info = LoreCatalog.GetUnitTacticalInfo(ut);
+                Assert(!string.IsNullOrWhiteSpace(info.RoleTag) && !string.IsNullOrWhiteSpace(info.StrongVs) && !string.IsNullOrWhiteSpace(info.WeakVs) && !string.IsNullOrWhiteSpace(info.AbilityNote),
+                    $"Missing tactical manual info for {ut}");
+                Assert(!HasBannedThirdPartyGameName(info.RoleTag + " " + info.StrongVs + " " + info.WeakVs + " " + info.AbilityNote),
+                    $"Third-party game reference found in manual entry for {ut}");
+            }
+        }
+
+        private static void TestManualHowToPlayCardsAndRelicCoverage()
+        {
+            Assert(LoreCatalog.HowToPlayCards.Length >= 6, $"Expected >=6 HowToPlayCards, got {LoreCatalog.HowToPlayCards.Length}");
+            foreach (var c in LoreCatalog.HowToPlayCards)
+            {
+                Assert(!string.IsNullOrWhiteSpace(c.Title) && !string.IsNullOrWhiteSpace(c.Summary) && !string.IsNullOrWhiteSpace(c.Controls), $"Incomplete guide card: {c.Title}");
+                Assert(!HasBannedThirdPartyGameName(c.Title + " " + c.Badge + " " + c.Summary + " " + c.Controls), $"Third-party game name found in guide card: {c.Title}");
+            }
+            Assert(LoreCatalog.Relics.Length == 16, $"Expected 16 Relic lore entries, got {LoreCatalog.Relics.Length}");
+            foreach (var r in LoreCatalog.Relics)
+                Assert(!HasBannedThirdPartyGameName(r.Name + " " + r.OriginLore + " " + r.EffectSummary), $"Third-party game name found in relic: {r.Name}");
         }
     }
 }
