@@ -255,6 +255,9 @@ namespace ForsakenLords.UI
         public event Action<bool>? OnToggleLassoMode;
         public event Action<int, HeroTalent>? OnChooseHeroTalent;
         public event Action<int, MerchantItemKind>? OnBuyMerchantItem;
+        public event Action<int, int>? OnUseHeroConsumable;
+        public event Action<int, int>? OnDropHeroRelic;
+        public event Action<int, int, int>? OnTransferHeroRelic;
         public event Action<string, Vector2>? OnRadialCommand; // ("amove"|"move"|"hold"|"rally"|"skill", worldPos)
 
         private sealed class BuildCardRefs
@@ -1871,10 +1874,21 @@ namespace ForsakenLords.UI
                             }
                             if (_world.IsHeroNearMerchant(u))
                             {
-                                AddCmdTile("Salve\n45 O", SpriteVault.IconRelicChalice, new Color(0.34f, 0.84f, 0.46f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.HealingSalve), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.HealingSalve));
-                                AddCmdTile("Portal\n65 O", SpriteVault.IconCmdRally, new Color(0.42f, 0.72f, 0.96f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.TownPortal), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.TownPortal));
+                                AddCmdTile("Salve\n45 O", SpriteVault.IconItemSalve ?? SpriteVault.IconRelicChalice, new Color(0.34f, 0.84f, 0.46f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.HealingSalve), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.HealingSalve));
+                                AddCmdTile("Portal\n65 O", SpriteVault.IconItemPortal ?? SpriteVault.IconCmdRally, new Color(0.42f, 0.72f, 0.96f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.TownPortal), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.TownPortal));
                                 if (!u.HasVenomOrb)
                                     AddCmdTile("Venom\n80 O", SpriteVault.IconRelicFang, new Color(0.56f, 0.90f, 0.26f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.OrbOfVenom), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.OrbOfVenom));
+                            }
+                            for (int ci = 0; ci < u.Consumables.Count && ci < GameCatalog.MaxConsumablesPerHero; ci++)
+                            {
+                                int slot = ci;
+                                var ck = u.Consumables[ci];
+                                string keyTag = ci == 0 ? "[C]" : "[N]";
+                                Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.24f, 0.86f, 0.48f)
+                                    : (ck == HeroConsumableKind.TownPortal ? new Color(0.34f, 0.72f, 0.98f) : new Color(0.96f, 0.78f, 0.30f));
+                                AddCmdTile($"{GameCatalog.GetConsumableShort(ck)}\n{keyTag}", SpriteVault.ForConsumable(ck), cCol,
+                                    () => OnUseHeroConsumable?.Invoke(u.Id, slot),
+                                    $"{GameCatalog.GetConsumableName(ck)} {keyTag}: {GameCatalog.GetConsumableSummary(ck)}");
                             }
                         }
                         else
@@ -2456,35 +2470,40 @@ namespace ForsakenLords.UI
             for (int i = 0; i < GameCatalog.MaxRelicsPerHero; i++)
             {
                 bool filled = i < hero.Relics.Count;
-                string badgeTxt = filled ? FormatRelicShort(hero.Relics[i]) : "EMPTY";
-                Color borderCol = filled ? new Color(1f, 0.84f, 0.30f, 0.96f) : new Color(0.42f, 0.38f, 0.30f, 0.55f);
-                Color bgCol = filled ? new Color(0.20f, 0.14f, 0.06f, 0.96f) : new Color(0.06f, 0.07f, 0.10f, 0.86f);
-                var sock = new PanelContainer { CustomMinimumSize = new Vector2(filled ? 86 : 64, 28) };
-                sock.AddThemeStyleboxOverride("panel", MakePanelStyle(bgCol, borderCol, 1, 5, 2));
-                var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-                row.AddThemeConstantOverride("separation", 4);
-                if (filled)
+                if (!filled)
                 {
-                    Texture2D? rTex = SpriteVault.ForRelic(hero.Relics[i]);
-                    if (rTex != null)
-                    {
-                        row.AddChild(new TextureRect
-                        {
-                            Texture = rTex,
-                            CustomMinimumSize = new Vector2(20, 20),
-                            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                            MouseFilter = Control.MouseFilterEnum.Ignore
-                        });
-                    }
+                    var emptySock = new PanelContainer { CustomMinimumSize = new Vector2(60, 28) };
+                    emptySock.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.07f, 0.10f, 0.86f), new Color(0.42f, 0.38f, 0.30f, 0.55f), 1, 5, 2));
+                    var eLbl = new Label { Text = "EMPTY", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    eLbl.AddThemeFontOverride("font", _fontBold); eLbl.AddThemeFontSizeOverride("font_size", 10); eLbl.AddThemeColorOverride("font_color", new Color(0.48f, 0.50f, 0.56f));
+                    emptySock.AddChild(eLbl);
+                    _relicSocketRow.AddChild(emptySock);
+                    continue;
                 }
-                var lbl = new Label { Text = badgeTxt, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                lbl.AddThemeFontOverride("font", _fontBold);
-                lbl.AddThemeFontSizeOverride("font_size", 10);
-                lbl.AddThemeColorOverride("font_color", filled ? new Color(1f, 0.90f, 0.48f) : new Color(0.48f, 0.50f, 0.56f));
-                row.AddChild(lbl);
-                sock.AddChild(row);
-                _relicSocketRow.AddChild(sock);
+                int slotIdx = i;
+                var rk = hero.Relics[i];
+                string badgeTxt = FormatRelicShort(rk);
+                string tipText = $"{GameCatalog.GetRelicName(rk)}\n{GameCatalog.GetRelicBonusSummary(rk)}\nClick: Pass to allied Hero (or Drop if full/solo)";
+                var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), 28, 10, SpriteVault.ForRelic(rk), 18);
+                sockBtn.CustomMinimumSize = new Vector2(88, 28);
+                sockBtn.TooltipText = tipText;
+                sockBtn.Pressed += () =>
+                {
+                    if (_world == null) return;
+                    UnitEntity? allyTarget = null;
+                    float bestD = float.MaxValue;
+                    var allies = _world.GetActiveHeroes(hero.Faction);
+                    for (int ai = 0; ai < allies.Count; ai++)
+                    {
+                        var a = allies[ai];
+                        if (a.Id == hero.Id || a.Relics.Count >= GameCatalog.MaxRelicsPerHero) continue;
+                        float d = Vec2.DistanceSquared(hero.Position, a.Position);
+                        if (d < bestD) { bestD = d; allyTarget = a; }
+                    }
+                    if (allyTarget != null) OnTransferHeroRelic?.Invoke(hero.Id, slotIdx, allyTarget.Id);
+                    else OnDropHeroRelic?.Invoke(hero.Id, slotIdx);
+                };
+                _relicSocketRow.AddChild(sockBtn);
             }
         }
 
@@ -2496,7 +2515,17 @@ namespace ForsakenLords.UI
             RelicKind.FrostbiteOrb => "FROST",
             RelicKind.CrownOfValor => "CROWN",
             RelicKind.ChaliceOfRenewal => "CHALICE",
-            _ => "RELIC"
+            RelicKind.TomeOfStrength => "STR",
+            RelicKind.TomeOfWisdom => "WIS",
+            RelicKind.TomeOfFortitude => "FORT",
+            RelicKind.BootsOfSwiftness => "BOOTS",
+            RelicKind.CloakOfShadows => "CLOAK",
+            RelicKind.RunebladeOfDawn => "BLADE",
+            RelicKind.VoidSymbioteCore => "VOID",
+            RelicKind.CrystalOfMana => "MANA",
+            RelicKind.HornOfTheAncients => "HORN",
+            RelicKind.ScrollOfProtection => "WARD",
+            _ => "ITEM"
         };
 
         private void AddActionBtn(string text, Color tint, Action onPress, Texture2D? icon = null)

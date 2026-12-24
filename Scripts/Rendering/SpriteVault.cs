@@ -208,6 +208,18 @@ namespace ForsakenLords.Rendering
         public static Texture2D? IconRelicCrown { get; private set; }
         public static Texture2D? IconRelicFrost { get; private set; }
         public static Texture2D? IconRelicChalice { get; private set; }
+        public static Texture2D? IconRelicTomeStrength { get; private set; }
+        public static Texture2D? IconRelicTomeWisdom { get; private set; }
+        public static Texture2D? IconRelicTomeFortitude { get; private set; }
+        public static Texture2D? IconRelicBootsSwift { get; private set; }
+        public static Texture2D? IconRelicCloakShadows { get; private set; }
+        public static Texture2D? IconRelicRuneblade { get; private set; }
+        public static Texture2D? IconRelicVoidCore { get; private set; }
+        public static Texture2D? IconRelicManaCrystal { get; private set; }
+        public static Texture2D? IconRelicWarhorn { get; private set; }
+        public static Texture2D? IconRelicScrollProt { get; private set; }
+        public static Texture2D? IconItemSalve { get; private set; }
+        public static Texture2D? IconItemPortal { get; private set; }
         public static Texture2D? IconStatHp { get; private set; }
         public static Texture2D? IconStatMelee { get; private set; }
         public static Texture2D? IconStatRanged { get; private set; }
@@ -418,6 +430,18 @@ namespace ForsakenLords.Rendering
             IconRelicCrown = LoadTex("res://Assets/Sprites/ui/icon_relic_crown.png");
             IconRelicFrost = LoadTex("res://Assets/Sprites/ui/icon_relic_frost.png");
             IconRelicChalice = LoadTex("res://Assets/Sprites/ui/icon_relic_chalice.png");
+            IconRelicTomeStrength = LoadTex("res://Assets/Sprites/ui/icon_relic_tome_strength.png");
+            IconRelicTomeWisdom = LoadTex("res://Assets/Sprites/ui/icon_relic_tome_wisdom.png");
+            IconRelicTomeFortitude = LoadTex("res://Assets/Sprites/ui/icon_relic_tome_fortitude.png");
+            IconRelicBootsSwift = LoadTex("res://Assets/Sprites/ui/icon_relic_boots_swift.png");
+            IconRelicCloakShadows = LoadTex("res://Assets/Sprites/ui/icon_relic_cloak_shadows.png");
+            IconRelicRuneblade = LoadTex("res://Assets/Sprites/ui/icon_relic_runeblade.png");
+            IconRelicVoidCore = LoadTex("res://Assets/Sprites/ui/icon_relic_void_core.png");
+            IconRelicManaCrystal = LoadTex("res://Assets/Sprites/ui/icon_relic_mana_crystal.png");
+            IconRelicWarhorn = LoadTex("res://Assets/Sprites/ui/icon_relic_warhorn.png");
+            IconRelicScrollProt = LoadTex("res://Assets/Sprites/ui/icon_relic_scroll_prot.png");
+            IconItemSalve = LoadTex("res://Assets/Sprites/ui/icon_item_salve.png");
+            IconItemPortal = LoadTex("res://Assets/Sprites/ui/icon_item_portal.png");
 
             // Dedicated v0.11.0 icons with graceful fallback to existing glossy Nano Banana icons
             IconStatHp = LoadTex("res://Assets/Sprites/ui/icon_stat_hp.png") ?? IconRelicChalice;
@@ -537,10 +561,34 @@ namespace ForsakenLords.Rendering
             return kind switch
             {
                 RelicKind.VampiricFang => IconRelicFang,
+                RelicKind.BannerOfHaste => IconCmdRally ?? IconRelicCrown,
+                RelicKind.AegisShard => IconUpgArmor ?? IconRelicFrost,
+                RelicKind.FrostbiteOrb => IconRelicFrost,
+                RelicKind.CrownOfValor => IconRelicCrown,
                 RelicKind.ChaliceOfRenewal => IconRelicChalice ?? IconRelicCrown,
-                RelicKind.CrownOfValor or RelicKind.BannerOfHaste => IconRelicCrown,
-                RelicKind.FrostbiteOrb or RelicKind.AegisShard => IconRelicFrost,
+                RelicKind.TomeOfStrength => IconRelicTomeStrength ?? IconUpgWeapon,
+                RelicKind.TomeOfWisdom => IconRelicTomeWisdom ?? IconRelicFrost,
+                RelicKind.TomeOfFortitude => IconRelicTomeFortitude ?? IconUpgArmor,
+                RelicKind.BootsOfSwiftness => IconRelicBootsSwift ?? IconCmdMove,
+                RelicKind.CloakOfShadows => IconRelicCloakShadows ?? IconCmdHold,
+                RelicKind.RunebladeOfDawn => IconRelicRuneblade ?? IconUpgWeapon,
+                RelicKind.VoidSymbioteCore => IconRelicVoidCore ?? IconRelicFang,
+                RelicKind.CrystalOfMana => IconRelicManaCrystal ?? IconRelicFrost,
+                RelicKind.HornOfTheAncients => IconRelicWarhorn ?? IconRelicCrown,
+                RelicKind.ScrollOfProtection => IconRelicScrollProt ?? IconUpgMasonry,
                 _ => IconRelicCrown
+            };
+        }
+
+        public static Texture2D? ForConsumable(HeroConsumableKind kind)
+        {
+            EnsureLoaded();
+            return kind switch
+            {
+                HeroConsumableKind.HealingSalve => IconItemSalve ?? IconRelicChalice,
+                HeroConsumableKind.TownPortal => IconItemPortal ?? IconRelicFrost,
+                HeroConsumableKind.ScrollOfProtection => IconRelicScrollProt ?? IconUpgMasonry,
+                _ => null
             };
         }
 

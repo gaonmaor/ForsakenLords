@@ -49,6 +49,7 @@ namespace ForsakenLords.Core
         public float ShieldTimer { get; set; }
         public float LastChargeFxTimer { get; set; }
         public List<RelicKind> Relics { get; } = new();
+        public List<HeroConsumableKind> Consumables { get; } = new();
 
         public UnitState State { get; set; } = UnitState.Idle;
         public WorkerDuty AssignedDuty { get; set; } = WorkerDuty.Auto;
@@ -245,6 +246,8 @@ namespace ForsakenLords.Core
         public RelicKind Kind { get; init; }
         public Vec2 Position { get; init; }
         public bool Collected { get; set; }
+        public int DroppedByUnitId { get; set; } = -1;
+        public float DropIgnoreTimer { get; set; }
     }
 
     public sealed class MapShrineEntity

@@ -62,6 +62,7 @@ namespace ForsakenLords.Judge
         private bool _mapEditorVerified;
         private bool _replayTheaterVerified;
         private bool _menuZOrderVerified;
+        private int _heroConsumablesUsed;
         private int _savedActionPoseFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles, _savedIdleMarkers;
         private string _hudViewport = "";
 
@@ -971,7 +972,7 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 27: Field Manual 32-Unit Bestiary -> Shot 27 -> Finalize
+            // STAGE 27: Field Manual 32-Unit Bestiary -> Shot 27 -> Stage 28
             if (_stage == 27)
             {
                 if (_stageWallTimer > 0.45f && !_shots.Contains("27_field_manual_bestiary.png"))
@@ -982,6 +983,51 @@ namespace ForsakenLords.Judge
                 if (_shots.Contains("27_field_manual_bestiary.png") && _stageWallTimer > 0.90f)
                 {
                     hud.CloseLoreCodex();
+                    var hero = world.GetActiveHeroes(FactionId.Player).FirstOrDefault();
+                    if (hero == null)
+                    {
+                        var kp = world.GetKeep(FactionId.Player);
+                        if (kp != null)
+                        {
+                            if (world.GetBuildingOfType(FactionId.Player, BuildingType.AltarOfLords, true) == null)
+                                TryPlaceCompleted(world, BuildingType.AltarOfLords, kp.TileOrigin, 4, -4);
+                            world.Player.Ore = Math.Max(world.Player.Ore, 300);
+                            var cand = world.SpawnUnit(FactionId.Player, UnitType.Templar, kp.Center + new Vec2(88f, 44f));
+                            if (world.AscendToHero(cand.Id)) hero = cand;
+                        }
+                    }
+                    if (hero != null)
+                    {
+                        hero.Relics.Clear();
+                        hero.Relics.Add(RelicKind.RunebladeOfDawn);
+                        hero.Relics.Add(RelicKind.BootsOfSwiftness);
+                        hero.Relics.Add(RelicKind.VoidSymbioteCore);
+                        hero.Relics.Add(RelicKind.HornOfTheAncients);
+                        hero.Consumables.Clear();
+                        hero.Consumables.Add(HeroConsumableKind.HealingSalve);
+                        hero.Consumables.Add(HeroConsumableKind.TownPortal);
+                        selectUnit(hero.Id);
+                        hud.SetCompactHudMode(false);
+                    }
+                    _stage = 28;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 28: Hero Armory (4 Bespoke Relics + 2 Active Consumables) -> Shot 28 -> Finalize
+            if (_stage == 28)
+            {
+                if (_stageWallTimer > 0.45f && !_shots.Contains("28_hero_inventory_consumables.png"))
+                {
+                    QueueShot("28_hero_inventory_consumables.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("28_hero_inventory_consumables.png") && _stageWallTimer > 0.90f)
+                {
+                    var hero = world.GetActiveHeroes(FactionId.Player).FirstOrDefault();
+                    if (hero != null && hero.Consumables.Count > 0 && world.UseHeroConsumable(hero.Id, 0))
+                        _heroConsumablesUsed++;
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
             }
@@ -1106,6 +1152,8 @@ namespace ForsakenLords.Judge
                 MapEditorVerified = _mapEditorVerified,
                 ReplayTheaterVerified = _replayTheaterVerified,
                 MenuZOrderVerified = _menuZOrderVerified,
+                HeroConsumablesUsed = _heroConsumablesUsed,
+                UniqueRelicIconsCount = Enum.GetValues<RelicKind>().Select(rk => SpriteVault.ForRelic(rk)).Where(t => t != null).Distinct().Count(),
                 MapDimensions = world != null ? $"{world.Map.Width}x{world.Map.Height}" : "0x0",
                 LandmarksCount = world?.Map.Landmarks.Count ?? 0,
                 EnemyAiStrategy = world?.EnemyStrategy.ToString() ?? "Balanced",

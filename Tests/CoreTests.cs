@@ -140,6 +140,9 @@ namespace ForsakenLords.Tests
             Run("Larger 88x60 & 96x64 maps round-trip cleanly through SaveCodec v2", TestLargerMapSaveLoadRoundTrip);
             Run("Field Manual tactical info covers all 32 units with zero third-party names", TestManualUnitTacticalInfoCoversAll32Units);
             Run("Field Manual How-To-Play guide cards & 16 relics integrity check", TestManualHowToPlayCardsAndRelicCoverage);
+            Run("Hero consumable cap (2) & SaveCodec v2 round-trip", TestHeroConsumableCapAndSaveRoundTrip);
+            Run("Hero relic Drop & Transfer cleanly update stats with pickup grace", TestHeroRelicDropAndTransferPreservesStats);
+            Run("All 16 Relic names & Consumable catalog helpers valid", TestAll16RelicShortNamesAndConsumableHelpersValid);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1990,14 +1993,18 @@ namespace ForsakenLords.Tests
             Assert(world.AscendToHero(h.Id) || h.IsHero, "Ascend Hero near Merchant Camp.");
             h.Hp = h.MaxHp * 0.3f;
             float before = h.Hp;
-            Assert(world.BuyMerchantItem(h.Id, MerchantItemKind.HealingSalve), "Buy Healing Salve.");
-            Assert(h.Hp > before + 100f, "Healing Salve must heal Hero.");
+            Assert(world.BuyMerchantItem(h.Id, MerchantItemKind.HealingSalve), "Buy Healing Salve into slot.");
+            Assert(h.Consumables.Count == 1 && h.Consumables[0] == HeroConsumableKind.HealingSalve, "Healing Salve must store in Hero consumable slot.");
+            Assert(world.UseHeroConsumable(h.Id, 0), "Use Healing Salve from slot.");
+            Assert(h.Hp > before + 100f && h.Consumables.Count == 0, "Healing Salve must heal Hero and consume slot.");
             float dmg0 = h.AttackDamage;
             Assert(world.BuyMerchantItem(h.Id, MerchantItemKind.OrbOfVenom), "Buy Orb of Venom.");
             Assert(h.HasVenomOrb && h.AttackDamage >= dmg0 + 8f, "Orb of Venom must grant permanent +8 DMG.");
             Assert(!world.BuyMerchantItem(h.Id, MerchantItemKind.OrbOfVenom), "Cannot buy duplicate Orb of Venom.");
-            Assert(world.BuyMerchantItem(h.Id, MerchantItemKind.TownPortal), "Buy Town Portal.");
-            Assert(Vec2.Distance(h.Position, keep.Center) < 160f, "Town Portal must teleport Hero back to Keep.");
+            Assert(world.BuyMerchantItem(h.Id, MerchantItemKind.TownPortal), "Buy Town Portal into slot.");
+            Assert(Vec2.Distance(h.Position, shop.Position) < 120f, "Buying Town Portal must NOT warp Hero immediately at the shop.");
+            Assert(world.UseHeroConsumable(h.Id, 0), "Use Town Portal from slot.");
+            Assert(Vec2.Distance(h.Position, keep.Center) < 160f, "Using Town Portal must teleport Hero back to Keep.");
         }
 
         private static void TestHeroTalentsLv3AndLv6()
@@ -2436,7 +2443,8 @@ namespace ForsakenLords.Tests
             StepSeconds(world, 0.6f);
             Assert(hero.AttackDamage > dmg0 + 10f, "Tome of Strength + Runeblade of Dawn must raise hero damage.");
             Assert(hero.MaxHp >= hp0 + 44f, "Tome of Fortitude must increase MaxHp.");
-            Assert(hero.ShieldHp > 0f, "Scroll of Protection must grant ally shield.");
+            Assert(hero.Consumables.Contains(HeroConsumableKind.ScrollOfProtection), "Scroll of Protection must store in Hero consumable slot when free.");
+            Assert(world.UseHeroConsumable(hero.Id, 0) && hero.ShieldHp > 0f, "Using Scroll of Protection must grant ally shield.");
             Assert(hero.HasRelic(RelicKind.RunebladeOfDawn), "Runeblade of Dawn must equip into Relic slot.");
 
             var fury = world.Shrines.FirstOrDefault(s => s.Kind == ShrineKind.ShrineOfFury);
@@ -2491,6 +2499,65 @@ namespace ForsakenLords.Tests
             Assert(LoreCatalog.Relics.Length == 16, $"Expected 16 Relic lore entries, got {LoreCatalog.Relics.Length}");
             foreach (var r in LoreCatalog.Relics)
                 Assert(!HasBannedThirdPartyGameName(r.Name + " " + r.OriginLore + " " + r.EffectSummary), $"Third-party game name found in relic: {r.Name}");
+        }
+
+        private static void TestHeroConsumableCapAndSaveRoundTrip()
+        {
+            var world = new SimulationWorld(4601, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var shop = world.Shrines.First(s => s.Kind == ShrineKind.MerchantCamp);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            world.Player.Ore = 500;
+            var h = world.SpawnUnit(FactionId.Player, UnitType.Templar, shop.Position + new Vec2(30f, 0f));
+            Assert(world.AscendToHero(h.Id), "Hero ascension must succeed.");
+            Assert(world.BuyMerchantItem(h.Id, MerchantItemKind.HealingSalve), "Slot 0 fill.");
+            Assert(world.BuyMerchantItem(h.Id, MerchantItemKind.TownPortal), "Slot 1 fill.");
+            Assert(!world.BuyMerchantItem(h.Id, MerchantItemKind.HealingSalve), "3rd consumable must be rejected (cap=2).");
+
+            var meta = WorldSaveCodec.BuildMeta(world, 1, "0.46.0", "Consumables");
+            var restored = WorldSaveCodec.Deserialize(WorldSaveCodec.Serialize(world, meta));
+            var rh = restored?.Units.FirstOrDefault(u => u.Id == h.Id);
+            Assert(rh != null && rh.Consumables.Count == 2 && rh.Consumables[0] == HeroConsumableKind.HealingSalve && rh.Consumables[1] == HeroConsumableKind.TownPortal,
+                "Hero consumables must round-trip through SaveCodec.");
+        }
+
+        private static void TestHeroRelicDropAndTransferPreservesStats()
+        {
+            var world = new SimulationWorld(4602, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            world.Player.Ore = 600;
+            var h1 = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(90f, 0f));
+            var h2 = world.SpawnUnit(FactionId.Player, UnitType.Warden, keep.Center + new Vec2(160f, 0f));
+            Assert(world.AscendToHero(h1.Id) && world.AscendToHero(h2.Id), "Both Heroes must ascend.");
+            float h1BaseDmg = h1.AttackDamage;
+            float h2BaseDmg = h2.AttackDamage;
+            world.RelicDrops.Add(new RelicDropEntity { Id = 9971, Kind = RelicKind.RunebladeOfDawn, Position = h1.Position });
+            StepSeconds(world, 0.4f);
+            Assert(h1.HasRelic(RelicKind.RunebladeOfDawn) && h1.AttackDamage >= h1BaseDmg + 12f, "h1 must pick up Runeblade (+12 DMG).");
+
+            Assert(world.TransferHeroRelic(h1.Id, 0, h2.Id), "Transfer h1 -> h2 must succeed.");
+            Assert(!h1.HasRelic(RelicKind.RunebladeOfDawn) && MathF.Abs(h1.AttackDamage - h1BaseDmg) < 0.2f, "h1 DMG must revert cleanly.");
+            Assert(h2.HasRelic(RelicKind.RunebladeOfDawn) && h2.AttackDamage >= h2BaseDmg + 12f, "h2 must receive relic & +12 DMG.");
+
+            Assert(world.DropHeroRelic(h2.Id, 0), "Drop relic from h2 must succeed.");
+            Assert(!h2.HasRelic(RelicKind.RunebladeOfDawn) && MathF.Abs(h2.AttackDamage - h2BaseDmg) < 0.2f, "h2 DMG must revert cleanly after drop.");
+            StepSeconds(world, 0.5f);
+            Assert(!h2.HasRelic(RelicKind.RunebladeOfDawn), "Drop grace timer must prevent h2 from instantly re-grabbing.");
+        }
+
+        private static void TestAll16RelicShortNamesAndConsumableHelpersValid()
+        {
+            foreach (RelicKind rk in Enum.GetValues<RelicKind>())
+            {
+                Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetRelicName(rk)), $"Missing Relic name for {rk}");
+                Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetRelicBonusSummary(rk)), $"Missing Relic summary for {rk}");
+            }
+            foreach (HeroConsumableKind ck in new[] { HeroConsumableKind.HealingSalve, HeroConsumableKind.TownPortal, HeroConsumableKind.ScrollOfProtection })
+            {
+                Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetConsumableName(ck)), $"Missing Consumable name for {ck}");
+                Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetConsumableSummary(ck)), $"Missing Consumable summary for {ck}");
+            }
         }
     }
 }

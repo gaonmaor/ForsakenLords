@@ -206,6 +206,7 @@ namespace ForsakenLords.Core
     public enum MapPreset { TwinFords = 0, ShatteredHighland = 1, CrownBasin = 2, ObsidianCaldera = 3 }
     public enum ShrineKind : byte { HealingFountain = 0, MerchantCamp = 1, ShrineOfFury = 2 }
     public enum MerchantItemKind : byte { HealingSalve = 0, TownPortal = 1, OrbOfVenom = 2 }
+    public enum HeroConsumableKind : byte { None = 0, HealingSalve = 1, TownPortal = 2, ScrollOfProtection = 3 }
     public enum HeroTalent : byte { None = 0, VanguardMight = 1, ArcaneSwiftness = 2, TitanResilience = 3, WarcallerAura = 4 }
     public enum CommanderDoctrine : byte { Default = 0, IronVanguard = 1, SkyAndSiege = 2, SwarmSurge = 3, ApexBrood = 4 }
 
@@ -341,6 +342,7 @@ namespace ForsakenLords.Core
         public const int HeroAscendCostOre = 100;
         public const int MaxHeroesPerPlayer = 3;
         public const int MaxRelicsPerHero = 4;
+        public const int MaxConsumablesPerHero = 2;
         public const float LieutenantHpMult = 1.35f;
         public const float LieutenantDamageMult = 1.20f;
         public const float CommanderHpMult = 1.45f;
@@ -1577,9 +1579,33 @@ namespace ForsakenLords.Core
 
         public static string GetMerchantItemTooltip(MerchantItemKind item) => item switch
         {
-            MerchantItemKind.HealingSalve => "Healing Salve (45 O): Restores +180 HP to Hero & nearby allies (145px).",
-            MerchantItemKind.TownPortal => "Scroll of Town Portal (65 O): Teleports Hero & nearby army (185px) straight back to your Keep/Overhive.",
+            MerchantItemKind.HealingSalve => "Healing Salve (45 O): Carry in Hero slot [C]/[N]; restores +180 HP to Hero & nearby allies (165px).",
+            MerchantItemKind.TownPortal => "Scroll of Town Portal (65 O): Carry in Hero slot [C]/[N]; teleports Hero & army (195px) to your Keep/Overhive.",
             MerchantItemKind.OrbOfVenom => "Orb of Venom (80 O): Permanent +8 DMG, toxic slow & 44px splash on every attack!",
+            _ => ""
+        };
+
+        public static string GetConsumableName(HeroConsumableKind kind) => kind switch
+        {
+            HeroConsumableKind.HealingSalve => "Healing Salve",
+            HeroConsumableKind.TownPortal => "Town Portal",
+            HeroConsumableKind.ScrollOfProtection => "Ward Scroll",
+            _ => ""
+        };
+
+        public static string GetConsumableShort(HeroConsumableKind kind) => kind switch
+        {
+            HeroConsumableKind.HealingSalve => "SALVE",
+            HeroConsumableKind.TownPortal => "PORTAL",
+            HeroConsumableKind.ScrollOfProtection => "WARD",
+            _ => ""
+        };
+
+        public static string GetConsumableSummary(HeroConsumableKind kind) => kind switch
+        {
+            HeroConsumableKind.HealingSalve => "Restores +180 HP to Hero & nearby allies (165px).",
+            HeroConsumableKind.TownPortal => "Teleports Hero & nearby army (195px) straight home to Keep/Overhive.",
+            HeroConsumableKind.ScrollOfProtection => "Grants +120 Shield (14s) to Hero & nearby allies (260px).",
             _ => ""
         };
 

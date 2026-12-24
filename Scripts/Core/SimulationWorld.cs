@@ -602,33 +602,15 @@ namespace ForsakenLords.Core
 
             if (item == MerchantItemKind.HealingSalve)
             {
-                float r2 = 145f * 145f;
-                for (int i = 0; i < Units.Count; i++)
-                {
-                    var u = Units[i];
-                    if (u.IsAlive && u.Faction == FactionId.Player && Vec2.DistanceSquared(h.Position, u.Position) <= r2)
-                    { u.Hp = Math.Min(u.MaxHp, u.Hp + 180f); u.HealFlashTimer = 0.65f; }
-                }
-                Events.Add(new SimEvent(SimEventKind.Heal, h.Position, FactionId.Player, 180f, "+180 SALVE"));
+                if (h.Consumables.Count >= GameCatalog.MaxConsumablesPerHero) return false;
+                h.Consumables.Add(HeroConsumableKind.HealingSalve);
+                Events.Add(new SimEvent(SimEventKind.RelicCollected, h.Position, FactionId.Player, 0f, "Healing Salve"));
             }
             else if (item == MerchantItemKind.TownPortal)
             {
-                var kp = GetKeep(FactionId.Player);
-                if (kp == null) return false;
-                Vec2 dest = kp.Center + new Vec2(72f, 52f);
-                float r2 = 185f * 185f;
-                for (int i = 0; i < Units.Count; i++)
-                {
-                    var u = Units[i];
-                    if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Player) continue;
-                    if (u.Id == h.Id || Vec2.DistanceSquared(h.Position, u.Position) <= r2)
-                    {
-                        u.Position = dest + new Vec2((float)(_rng.NextDouble() - 0.5) * 64f, (float)(_rng.NextDouble() - 0.5) * 64f);
-                        u.Path.Clear(); u.ManualMoveTarget = null; u.AttackMoveTarget = null;
-                        u.HealFlashTimer = 0.65f;
-                    }
-                }
-                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, FactionId.Player, 130f, "TOWN_PORTAL!"));
+                if (h.Consumables.Count >= GameCatalog.MaxConsumablesPerHero) return false;
+                h.Consumables.Add(HeroConsumableKind.TownPortal);
+                Events.Add(new SimEvent(SimEventKind.RelicCollected, h.Position, FactionId.Player, 0f, "Town Portal"));
             }
             else if (item == MerchantItemKind.OrbOfVenom)
             {
@@ -636,6 +618,111 @@ namespace ForsakenLords.Core
                 h.AttackDamage += 8f;
                 Events.Add(new SimEvent(SimEventKind.RelicCollected, h.Position, FactionId.Player, 0f, "Orb of Venom"));
             }
+            return true;
+        }
+
+        public bool UseHeroConsumable(int heroUnitId, int slotIdx)
+        {
+            var h = GetUnit(heroUnitId);
+            if (h == null || !h.IsAlive || !h.IsHero || slotIdx < 0 || slotIdx >= h.Consumables.Count) return false;
+            var item = h.Consumables[slotIdx];
+            h.Consumables.RemoveAt(slotIdx);
+
+            if (item == HeroConsumableKind.HealingSalve)
+            {
+                float r2 = 165f * 165f;
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var u = Units[i];
+                    if (u.IsAlive && u.Faction == h.Faction && Vec2.DistanceSquared(h.Position, u.Position) <= r2)
+                    { u.Hp = Math.Min(u.MaxHp, u.Hp + 180f); u.HealFlashTimer = 0.65f; }
+                }
+                Events.Add(new SimEvent(SimEventKind.Heal, h.Position, h.Faction, 180f, "+180 SALVE"));
+                return true;
+            }
+            if (item == HeroConsumableKind.TownPortal)
+            {
+                var kp = GetKeep(h.Faction);
+                if (kp == null) return false;
+                Vec2 dest = kp.Center + new Vec2(h.Faction == FactionId.Player ? 72f : -72f, 52f);
+                float r2 = 195f * 195f;
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var u = Units[i];
+                    if (!u.IsAlive || u.IsHiddenInside || u.Faction != h.Faction) continue;
+                    if (u.Id == h.Id || Vec2.DistanceSquared(h.Position, u.Position) <= r2)
+                    {
+                        u.Position = dest + new Vec2((float)(_rng.NextDouble() - 0.5) * 64f, (float)(_rng.NextDouble() - 0.5) * 64f);
+                        u.Path.Clear(); u.ManualMoveTarget = null; u.AttackMoveTarget = null;
+                        u.HealFlashTimer = 0.65f;
+                    }
+                }
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, h.Faction, 130f, "TOWN_PORTAL!"));
+                return true;
+            }
+            if (item == HeroConsumableKind.ScrollOfProtection)
+            {
+                float sr2 = 260f * 260f;
+                for (int k = 0; k < Units.Count; k++)
+                {
+                    var ally = Units[k];
+                    if (ally.IsAlive && !ally.IsHiddenInside && ally.Faction == h.Faction && Vec2.DistanceSquared(ally.Position, h.Position) <= sr2)
+                    { ally.ShieldHp = Math.Max(ally.ShieldHp, 120f); ally.ShieldTimer = Math.Max(ally.ShieldTimer, 14f); }
+                }
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 120f, "WARD_SCROLL!"));
+                return true;
+            }
+            return false;
+        }
+
+        private static void ApplyRelicFlatStats(UnitEntity hero, RelicKind relic, int sign)
+        {
+            if (relic == RelicKind.AegisShard)
+            {
+                hero.MaxHp = Math.Max(50f, hero.MaxHp + 45f * sign);
+                hero.Hp = sign > 0 ? hero.Hp + 45f : Math.Min(hero.Hp, hero.MaxHp);
+                hero.Armor = Math.Max(0f, hero.Armor + 2.5f * sign);
+            }
+            else if (relic == RelicKind.CrownOfValor)
+                hero.AttackDamage = Math.Max(1f, hero.AttackDamage + 6f * sign);
+            else if (relic == RelicKind.RunebladeOfDawn)
+                hero.AttackDamage = Math.Max(1f, hero.AttackDamage + 12f * sign);
+        }
+
+        public bool DropHeroRelic(int heroUnitId, int slotIdx)
+        {
+            var h = GetUnit(heroUnitId);
+            if (h == null || !h.IsAlive || !h.IsHero || slotIdx < 0 || slotIdx >= h.Relics.Count) return false;
+            var relic = h.Relics[slotIdx];
+            h.Relics.RemoveAt(slotIdx);
+            ApplyRelicFlatStats(h, relic, -1);
+            Vec2 dropPos = h.Position + new Vec2(44f, 0f);
+            RelicDrops.Add(new RelicDropEntity
+            {
+                Id = _nextId++,
+                Kind = relic,
+                Position = dropPos,
+                DroppedByUnitId = heroUnitId,
+                DropIgnoreTimer = 2.5f
+            });
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, dropPos, h.Faction, 0f, "RELIC_DROPPED"));
+            return true;
+        }
+
+        public bool TransferHeroRelic(int fromHeroId, int slotIdx, int toHeroId)
+        {
+            if (fromHeroId == toHeroId) return false;
+            var src = GetUnit(fromHeroId);
+            var dst = GetUnit(toHeroId);
+            if (src == null || !src.IsAlive || !src.IsHero || dst == null || !dst.IsAlive || !dst.IsHero) return false;
+            if (src.Faction != dst.Faction || slotIdx < 0 || slotIdx >= src.Relics.Count) return false;
+            if (dst.Relics.Count >= GameCatalog.MaxRelicsPerHero) return false;
+            var relic = src.Relics[slotIdx];
+            src.Relics.RemoveAt(slotIdx);
+            ApplyRelicFlatStats(src, relic, -1);
+            dst.Relics.Add(relic);
+            ApplyRelicFlatStats(dst, relic, +1);
+            Events.Add(new SimEvent(SimEventKind.RelicCollected, dst.Position, dst.Faction, 0f, $"{GameCatalog.GetRelicName(relic)} -> {dst.Name}"));
             return true;
         }
 
@@ -2802,7 +2889,7 @@ namespace ForsakenLords.Core
             UpdateUnits(dt);
             ApplySoftSeparation(dt);
             UpdateProjectiles(dt);
-            UpdateRelicPickups();
+            UpdateRelicPickups(dt);
             UpdateShrines(dt);
             CheckNeutralCampsCleared();
             UpdateWeather(dt);
@@ -2935,18 +3022,20 @@ namespace ForsakenLords.Core
             }
         }
 
-        private void UpdateRelicPickups()
+        private void UpdateRelicPickups(float dt)
         {
             for (int r = 0; r < RelicDrops.Count; r++)
             {
                 var drop = RelicDrops[r];
                 if (drop.Collected) continue;
+                if (drop.DropIgnoreTimer > 0f) drop.DropIgnoreTimer = Math.Max(0f, drop.DropIgnoreTimer - dt);
                 bool instant = GameCatalog.IsInstantConsumableRelic(drop.Kind);
                 for (int u = 0; u < Units.Count; u++)
                 {
                     var hero = Units[u];
                     if (!hero.IsAlive || !hero.IsHero || (hero.Faction != FactionId.Player && hero.Faction != FactionId.Enemy))
                         continue;
+                    if (hero.Id == drop.DroppedByUnitId && drop.DropIgnoreTimer > 0f) continue;
                     if (!instant && hero.Relics.Count >= GameCatalog.MaxRelicsPerHero) continue;
                     if (Vec2.Distance(hero.Position, drop.Position) <= 58f)
                     {
@@ -2959,21 +3048,24 @@ namespace ForsakenLords.Core
                             else if (drop.Kind == RelicKind.TomeOfFortitude) { hero.Armor += 2f; hero.MaxHp += 65f; hero.Hp += 65f; }
                             else if (drop.Kind == RelicKind.ScrollOfProtection)
                             {
-                                float sr2 = 260f * 260f;
-                                for (int k = 0; k < Units.Count; k++)
+                                if (hero.Consumables.Count < GameCatalog.MaxConsumablesPerHero)
+                                    hero.Consumables.Add(HeroConsumableKind.ScrollOfProtection);
+                                else
                                 {
-                                    var ally = Units[k];
-                                    if (ally.IsAlive && !ally.IsHiddenInside && ally.Faction == hero.Faction && Vec2.DistanceSquared(ally.Position, hero.Position) <= sr2)
-                                    { ally.ShieldHp = Math.Max(ally.ShieldHp, 120f); ally.ShieldTimer = Math.Max(ally.ShieldTimer, 14f); }
+                                    float sr2 = 260f * 260f;
+                                    for (int k = 0; k < Units.Count; k++)
+                                    {
+                                        var ally = Units[k];
+                                        if (ally.IsAlive && !ally.IsHiddenInside && ally.Faction == hero.Faction && Vec2.DistanceSquared(ally.Position, hero.Position) <= sr2)
+                                        { ally.ShieldHp = Math.Max(ally.ShieldHp, 120f); ally.ShieldTimer = Math.Max(ally.ShieldTimer, 14f); }
+                                    }
                                 }
                             }
                         }
                         else
                         {
                             hero.Relics.Add(drop.Kind);
-                            if (drop.Kind == RelicKind.AegisShard) { hero.MaxHp += 45f; hero.Hp += 45f; hero.Armor += 2.5f; }
-                            else if (drop.Kind == RelicKind.CrownOfValor) hero.AttackDamage += 6f;
-                            else if (drop.Kind == RelicKind.RunebladeOfDawn) hero.AttackDamage += 12f;
+                            ApplyRelicFlatStats(hero, drop.Kind, +1);
                         }
                         Events.Add(new SimEvent(SimEventKind.RelicCollected, hero.Position, hero.Faction, 0f, GameCatalog.GetRelicName(drop.Kind)));
                         break;

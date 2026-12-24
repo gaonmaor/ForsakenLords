@@ -301,6 +301,12 @@ namespace ForsakenLords.Core
                     w.WriteStartArray("rel");
                     for (int r = 0; r < u.Relics.Count; r++) w.WriteNumberValue((int)u.Relics[r]);
                     w.WriteEndArray();
+                    if (u.Consumables.Count > 0)
+                    {
+                        w.WriteStartArray("cons");
+                        for (int ci = 0; ci < u.Consumables.Count; ci++) w.WriteNumberValue((int)u.Consumables[ci]);
+                        w.WriteEndArray();
+                    }
                     w.WriteNumber("st", (int)u.State);
                     w.WriteNumber("du", (int)u.AssignedDuty);
                     w.WriteBoolean("mdo", u.ManualDutyOverride);
@@ -698,6 +704,8 @@ namespace ForsakenLords.Core
                         VeterancyRank = ue.GetProperty("vr").GetInt32()
                     };
                     foreach (var re in ue.GetProperty("rel").EnumerateArray()) u.Relics.Add((RelicKind)re.GetInt32());
+                    if (ue.TryGetProperty("cons", out var consArr))
+                        foreach (var ce in consArr.EnumerateArray()) u.Consumables.Add((HeroConsumableKind)ce.GetInt32());
                     if (ue.TryGetProperty("ttx", out var ttx) && ue.TryGetProperty("tty", out var tty))
                         u.TargetTile = new Int2(ttx.GetInt32(), tty.GetInt32());
                     if (ue.TryGetProperty("trt", out var trt))

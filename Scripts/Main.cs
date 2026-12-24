@@ -629,6 +629,23 @@ namespace ForsakenLords
                     }
                     GetViewport().SetInputAsHandled();
                     break;
+                case Key.C:
+                case Key.N:
+                    {
+                        int slot = key.Keycode == Key.C ? 0 : 1;
+                        var hero = GetActiveHotkeyHero();
+                        if (hero != null && slot < hero.Consumables.Count)
+                        {
+                            var ck = hero.Consumables[slot];
+                            if (_world.UseHeroConsumable(hero.Id, slot))
+                            {
+                                _audio.PlayUiClick();
+                                _hud.ShowToast($"Used {GameCatalog.GetConsumableName(ck)}!", new Color(0.46f, 0.96f, 0.62f));
+                            }
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
                 case Key.T: _hud.SelectTab(1); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
                 case Key.Y: _hud.SelectTab(2); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
                 case Key.U: _hud.SelectTab(3); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
@@ -826,10 +843,38 @@ namespace ForsakenLords
                 if (_world != null && _world.BuyMerchantItem(hid, item))
                 {
                     _audio.PlayUiClick();
-                    _hud.ShowToast($"Bought {GameCatalog.GetMerchantItemName(item)}!", new Color(0.46f, 0.94f, 0.56f));
+                    string extra = item == MerchantItemKind.OrbOfVenom ? " (equipped)" : " [C/N to use]";
+                    _hud.ShowToast($"Bought {GameCatalog.GetMerchantItemName(item)}{extra}!", new Color(0.46f, 0.94f, 0.56f));
                 }
                 else
-                    _hud.ShowToast("Move Hero near Merchant Camp & check Ore!", new Color(1f, 0.44f, 0.36f));
+                    _hud.ShowToast("Need Merchant proximity, Ore & free Hero slot!", new Color(1f, 0.44f, 0.36f));
+            };
+            _hud.OnUseHeroConsumable += (hid, slot) =>
+            {
+                var h = _world?.GetUnit(hid);
+                string nm = (h != null && slot >= 0 && slot < h.Consumables.Count) ? GameCatalog.GetConsumableName(h.Consumables[slot]) : "Item";
+                if (_world != null && _world.UseHeroConsumable(hid, slot))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Used {nm}!", new Color(0.48f, 0.96f, 0.62f));
+                }
+            };
+            _hud.OnDropHeroRelic += (hid, slot) =>
+            {
+                if (_world != null && _world.DropHeroRelic(hid, slot))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast("Dropped relic on the ground", new Color(0.98f, 0.84f, 0.36f));
+                }
+            };
+            _hud.OnTransferHeroRelic += (fromId, slot, toId) =>
+            {
+                var dst = _world?.GetUnit(toId);
+                if (_world != null && _world.TransferHeroRelic(fromId, slot, toId))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Passed relic -> {dst?.Name ?? "ally Hero"}!", new Color(1f, 0.88f, 0.34f));
+                }
             };
             _hud.OnRadialCommand += (cmd, wp) =>
             {
