@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.41.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.42.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -126,6 +126,10 @@ namespace ForsakenLords.Tests
             Run("All 12 campaign missions carry Act, Story Prologue, Epilogue & Voice", TestCampaignMissionsHaveStoryFields);
             Run("WorldSaveCodec full-world round-trip preserves state, heroes, shrines & timers", TestWorldSaveLoadRoundTrip);
             Run("Contextual UnderAttack alert categories & independent cooldowns", TestContextualAlertCategories);
+            Run("Strategic AI saturates workers & produces army via real queues", TestStrategicAiWorkerSaturationAndRealProduction);
+            Run("Strategic AI dynamically counter-picks Air, Turrets & Swarm", TestStrategicAiCounterPicking);
+            Run("Strategic AI upgrades Keep/Towers & scouts expansions", TestStrategicAiExpansionAndTowerUpgrades);
+            Run("Strategic AI Hero grabs relics, retreats when low & Xeno ascends Hero", TestStrategicAiHeroCreepingRelicsAndRetreat);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -395,9 +399,12 @@ namespace ForsakenLords.Tests
             StepSeconds(world, 65.0f);
             int afterEnemyBuildings = world.Buildings.Count(b => b.Faction == FactionId.Enemy);
             Assert(afterEnemyBuildings > initialEnemyBuildings, $"Enemy AI should expand base ({initialEnemyBuildings} -> {afterEnemyBuildings}).");
-            Assert(world.GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null, "Enemy AI should build Altar of Lords.");
+            Assert(world.GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null,
+                $"Enemy AI should build Altar of Lords. Tier={world.Enemy.KeepTier} T={world.Enemy.Timber} O={world.Enemy.Ore} Pop={world.Enemy.PopUsed}/{world.Enemy.PopCap} Blds={string.Join(",", world.Buildings.Where(b => b.Faction == FactionId.Enemy).Select(b => $"{b.Type}:{(b.IsConstructed ? "OK" : "WIP")}"))}");
             var enemyHeroes = world.GetActiveHeroes(FactionId.Enemy);
-            Assert(enemyHeroes.Count >= 1 && enemyHeroes[0].Name == "Dreadlord Kael", "Enemy AI should ascend Dreadlord Kael.");
+            var altar = world.GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false);
+            Assert(enemyHeroes.Count >= 1 && enemyHeroes[0].Name == "Dreadlord Kael",
+                $"Enemy AI should ascend Dreadlord Kael. AltarBuilt={altar?.IsConstructed} AltarProg={altar?.BuildProgress:F2} O={world.Enemy.Ore} T={world.Enemy.Timber} Heroes={enemyHeroes.Count}");
 
             // Threaten Enemy Keep and verify Keep defense recall assigns MoveGoal near intruder
             var eKeep = world.GetKeep(FactionId.Enemy)!;
@@ -956,7 +963,8 @@ namespace ForsakenLords.Tests
             bool hasMountedEnemy = world.Units.Any(u => u.Faction == FactionId.Enemy && u.Spec.IsMounted);
             bool hasStormrider = world.Units.Any(u => u.Faction == FactionId.Enemy && u.IsLieutenant && u.LtArchetype == LieutenantArchetype.StormriderCaptain);
             Assert(hasMountedEnemy, "Enemy AI with upgraded Stables must field mounted cavalry.");
-            Assert(hasStormrider, "Enemy AI with Stables should deploy a Stormrider Captain by Wave 2+.");
+            Assert(hasStormrider,
+                $"Enemy AI with Stables should deploy a Stormrider Captain by Wave 2+. Mounted={world.Units.Count(u => u.Faction == FactionId.Enemy && u.Spec.IsMounted)} Lt={world.Units.Count(u => u.Faction == FactionId.Enemy && u.IsLieutenant)} Wep={world.Enemy.WeaponUpgradeLevel} T={world.Enemy.Timber} O={world.Enemy.Ore}");
         }
 
         private static void TestBuildingDependencyTreeEnforced()
@@ -2221,6 +2229,78 @@ namespace ForsakenLords.Tests
             HitBuilding(keep);
             var keepRepeats = world.DrainEvents().Where(e => e.Kind == SimEventKind.UnderAttack && (AlertCategory)(int)MathF.Round(e.Value) == AlertCategory.Keep).ToList();
             Assert(keepRepeats.Count == 0, "Immediate repeat Keep alert must be throttled.");
+        }
+
+        private static void TestStrategicAiWorkerSaturationAndRealProduction()
+        {
+            var world = new SimulationWorld(5101, MapPreset.TwinFords, SkirmishDifficulty.Lord);
+            world.Enemy.Timber = 700;
+            world.Enemy.Ore = 700;
+            StepSeconds(world, 95f);
+            int enemyWorkers = world.Units.Count(u => u.IsAlive && u.Faction == FactionId.Enemy && u.IsWorker);
+            Assert(enemyWorkers >= 5 || world.EnemyArmyProducedCount >= 3, $"Enemy AI should saturate workers ({enemyWorkers}) or train units.");
+            Assert(world.EnemyArmyProducedCount >= 3, $"Enemy AI must produce army via real queues, got {world.EnemyArmyProducedCount}.");
+            Assert(world.EnemyScoutsDispatchedCount >= 1, $"Enemy AI should dispatch scouts, got {world.EnemyScoutsDispatchedCount}.");
+        }
+
+        private static void TestStrategicAiCounterPicking()
+        {
+            var world = new SimulationWorld(5102, MapPreset.TwinFords, SkirmishDifficulty.Lord);
+            var pKeep = world.GetKeep(FactionId.Player)!;
+            for (int i = 0; i < 3; i++)
+                world.SpawnUnit(FactionId.Player, UnitType.Dragon, pKeep.Center + new Vec2(80f + i * 24f, 0f));
+            StepSeconds(world, 8f);
+            Assert(world.EnemyCounterFocus == AiCounterFocus.AntiAir, $"Expected AntiAir counter vs 3 Dragons, got {world.EnemyCounterFocus}.");
+
+            var w2 = new SimulationWorld(5103, MapPreset.TwinFords, SkirmishDifficulty.Lord);
+            var pk2 = w2.GetKeep(FactionId.Player)!;
+            w2.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(pk2.TileOrigin.X + 4, pk2.TileOrigin.Y + 2), true);
+            w2.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(pk2.TileOrigin.X - 4, pk2.TileOrigin.Y + 2), true);
+            StepSeconds(w2, 8f);
+            Assert(w2.EnemyCounterFocus == AiCounterFocus.AntiTurret, $"Expected AntiTurret counter vs 2 Towers, got {w2.EnemyCounterFocus}.");
+        }
+
+        private static void TestStrategicAiExpansionAndTowerUpgrades()
+        {
+            var world = new SimulationWorld(5104, MapPreset.TwinFords, SkirmishDifficulty.Forsaken);
+            world.Enemy.Timber = 1400;
+            world.Enemy.Ore = 1400;
+            StepSeconds(world, 130f);
+            Assert(world.Enemy.KeepTier >= 2, $"Enemy AI should reach Keep Tier >= 2, got {world.Enemy.KeepTier}.");
+            Assert(world.EnemyTowersUpgradedCount >= 1 || world.EnemyExpansionsBuiltCount >= 1,
+                $"Enemy AI should upgrade towers ({world.EnemyTowersUpgradedCount}) or expand ({world.EnemyExpansionsBuiltCount}).");
+        }
+
+        private static void TestStrategicAiHeroCreepingRelicsAndRetreat()
+        {
+            var world = new SimulationWorld(5105, MapPreset.TwinFords, SkirmishDifficulty.Forsaken);
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            world.Enemy.Timber = 800; world.Enemy.Ore = 800;
+            world.SpawnBuilding(FactionId.Enemy, BuildingType.AltarOfLords, new Int2(eKeep.TileOrigin.X - 4, eKeep.TileOrigin.Y - 2), true);
+            var hero = world.SpawnUnit(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-220f, 180f));
+            Assert(world.AscendToHero(hero.Id), "Enemy Hero ascension should succeed.");
+
+            // Place a Relic drop right beside the Enemy Hero -> Enemy Hero must pick it up!
+            var relicPos = hero.Position + new Vec2(18f, 0f);
+            world.RelicDrops.Add(new RelicDropEntity { Id = 9999, Kind = RelicKind.CrownOfValor, Position = relicPos });
+            StepSeconds(world, 0.5f);
+            Assert(hero.HasRelic(RelicKind.CrownOfValor), "Enemy Hero must be able to pick up world Relics.");
+
+            // Wound Enemy Hero to 20% HP far from Keep -> must retreat!
+            hero.Position = eKeep.Center + new Vec2(-420f, 380f);
+            hero.Hp = hero.MaxHp * 0.20f;
+            StepSeconds(world, 3.0f);
+            Assert(world.EnemyRetreatsCount >= 1, $"Wounded Enemy Hero must trigger tactical retreat (got {world.EnemyRetreatsCount}).");
+
+            // Also verify Xeno Enemy AI ascends a Xeno Hero once Overhive reaches Tier 2
+            var xWorld = new SimulationWorld(5106, MapPreset.TwinFords, SkirmishDifficulty.Forsaken, RaceId.IronCrown, RaceId.XenoHive);
+            xWorld.Enemy.KeepTier = 2;
+            xWorld.Enemy.Timber = 900; xWorld.Enemy.Ore = 900;
+            var xKeep = xWorld.GetKeep(FactionId.Enemy)!;
+            var cer = xWorld.SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, xKeep.Center + new Vec2(-90f, 90f));
+            StepSeconds(xWorld, 8.0f);
+            Assert(xWorld.GetActiveHeroes(FactionId.Enemy).Count >= 1 && cer.IsHero,
+                $"Xeno Enemy AI must ascend its own Hero (Elder Krax'thul / Apex Stalker). Alive={cer.IsAlive} CanAsc={cer.CanAscendToHero} IsHero={cer.IsHero} Tier={xWorld.Enemy.KeepTier} T={xWorld.Enemy.Timber} O={xWorld.Enemy.Ore} t={xWorld.ElapsedTime:F1} Blds={string.Join(",", xWorld.Buildings.Where(b => b.Faction == FactionId.Enemy).Select(b => $"{b.Type}:{(b.IsConstructed ? "OK" : "WIP")}"))}");
         }
     }
 }

@@ -1785,7 +1785,8 @@ namespace ForsakenLords
                         }
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == _localFaction)
                             _hud.ShowToast("Builder finished & is now idle [.]", new Color(1f, 0.84f, 0.28f));
-                        else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.Contains(':'))
+                        else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.Contains(':') &&
+                            (ev.Faction == _localFaction || ev.Text.StartsWith("HIVE MIND:") || ev.Text.StartsWith("ALERT:") || ev.Text.StartsWith("IRON CROWN:") || ev.Text.StartsWith("REINFORCEMENTS:")))
                             _hud.ShowToast(ev.Text, ev.Text.StartsWith("HIVE") || ev.Text.StartsWith("Elder") ? new Color(0.86f, 0.42f, 1f) : new Color(0.96f, 0.86f, 0.42f));
                     }
                 }

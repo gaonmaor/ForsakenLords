@@ -1021,6 +1021,12 @@ namespace ForsakenLords.Judge
                 MapEditorVerified = _mapEditorVerified,
                 ReplayTheaterVerified = _replayTheaterVerified,
                 MenuZOrderVerified = _menuZOrderVerified,
+                EnemyAiStrategy = world?.EnemyStrategy.ToString() ?? "Balanced",
+                EnemyAiCounterFocus = world?.EnemyCounterFocus.ToString() ?? "None",
+                EnemyArmyProduced = world?.EnemyArmyProducedCount ?? 0,
+                EnemyTowersUpgraded = world?.EnemyTowersUpgradedCount ?? 0,
+                EnemyExpansionsBuilt = world?.EnemyExpansionsBuiltCount ?? 0,
+                EnemyScoutsDispatched = world?.EnemyScoutsDispatchedCount ?? 0,
                 IdleMarkersRendered = totIdleMarkers,
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
@@ -1093,6 +1099,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 5×2 TRAIN) |");
             sb.AppendLine($"| Idle Worker Marker Audit | Verified: `{telemetry.IdleWorkerMarkerVerified}` (Markers Rendered: `{telemetry.IdleMarkersRendered}`) |");
             sb.AppendLine($"| Map Editor & Replay | Map Editor: `{telemetry.MapEditorVerified}` • Replay Theater: `{telemetry.ReplayTheaterVerified}` • Menu Z-Order: `{telemetry.MenuZOrderVerified}` |");
+            sb.AppendLine($"| Strategic Rival AI | Style `{telemetry.EnemyAiStrategy}`, Counter `{telemetry.EnemyAiCounterFocus}`, Real Produced `{telemetry.EnemyArmyProduced}`, Towers Up `{telemetry.EnemyTowersUpgraded}`, Scouts `{telemetry.EnemyScoutsDispatched}` |");
             sb.AppendLine();
             sb.AppendLine($"## Comparative RTS Scorecard (`{totalScore} / 100` — {tier})");
             sb.AppendLine("_Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobile/Tablet-First)._");

@@ -104,6 +104,17 @@ namespace ForsakenLords.Core
             };
         }
 
+        // Strategic AI telemetry & state
+        public AiStrategyStyle EnemyStrategy { get; private set; }
+        public AiCounterFocus EnemyCounterFocus { get; private set; }
+        public int EnemyArmyProducedCount { get; private set; }
+        public int EnemyExpansionsBuiltCount { get; private set; }
+        public int EnemyTowersUpgradedCount { get; private set; }
+        public int EnemyCreepRunsCount { get; private set; }
+        public int EnemyHarassRunsCount { get; private set; }
+        public int EnemyRetreatsCount { get; private set; }
+        public int EnemyScoutsDispatchedCount { get; private set; }
+
         // Timers
         private float _enemyWaveTimer = 48f;
         private int _enemyWaveIndex;
@@ -112,6 +123,15 @@ namespace ForsakenLords.Core
         private int _enemyBuildStage;
         private bool _enemyHeroAscended;
         private float _enemyRecallCooldown;
+        private float _enemyMacroTimer = 2.0f;
+        private float _enemyScoutTimer = 18f;
+        private float _enemyCounterTimer = 5f;
+        private float _enemyTacticsTimer = 2.2f;
+        private float _enemyHarassTimer = 52f;
+        private float _enemyCreepTimer = 26f;
+        private float _enemyWorkerRebalanceTimer = 3.5f;
+        private Vec2 _enemyRallyPos;
+        private int _enemyAttackWaveCount;
         private float _fogUpdateTimer;
         private float _dutyRebalanceTimer;
         private float _commanderTimer = 1.5f;
@@ -147,6 +167,14 @@ namespace ForsakenLords.Core
                 Map.GenerateSkirmishMap(seed, preset);
             }
             SetupInitialMatch();
+            EnemyStrategy = difficulty == SkirmishDifficulty.Squire ? AiStrategyStyle.Balanced : (AiStrategyStyle)(Math.Abs(seed) % 4);
+            var ekInit = GetKeep(FactionId.Enemy);
+            if (ekInit != null)
+            {
+                Vec2 toCenter = new(Map.WorldWidth * 0.5f - ekInit.Center.X, Map.WorldHeight * 0.5f - ekInit.Center.Y);
+                float len = toCenter.Length();
+                _enemyRallyPos = len > 10f ? ekInit.Center + toCenter * (260f / len) : ekInit.Center + new Vec2(-200f, 160f);
+            }
             RefreshPopulation();
             UpdateFogOfWar();
         }
@@ -2717,7 +2745,7 @@ namespace ForsakenLords.Core
             UpdateShrines(dt);
             CheckNeutralCampsCleared();
             UpdateWeather(dt);
-            UpdateEnemyWaves(dt);
+            UpdateEnemyStrategicAi(dt);
             if (IsSurvivalMode) UpdateSurvivalWaves(dt);
             if (IsTutorialMode) UpdateTutorialProgress();
             UpdateCampaignEvents();
@@ -2855,12 +2883,12 @@ namespace ForsakenLords.Core
                 for (int u = 0; u < Units.Count; u++)
                 {
                     var hero = Units[u];
-                    if (!hero.IsAlive || !hero.IsHero || hero.Faction != FactionId.Player || hero.Relics.Count >= GameCatalog.MaxRelicsPerHero)
+                    if (!hero.IsAlive || !hero.IsHero || (hero.Faction != FactionId.Player && hero.Faction != FactionId.Enemy) || hero.Relics.Count >= GameCatalog.MaxRelicsPerHero)
                         continue;
                     if (Vec2.Distance(hero.Position, drop.Position) <= 58f)
                     {
                         drop.Collected = true;
-                        MissionRelicsCollectedCount++;
+                        if (hero.Faction == FactionId.Player) MissionRelicsCollectedCount++;
                         hero.Relics.Add(drop.Kind);
                         if (drop.Kind == RelicKind.AegisShard) { hero.MaxHp += 45f; hero.Hp += 45f; hero.Armor += 2.5f; }
                         else if (drop.Kind == RelicKind.CrownOfValor) hero.AttackDamage += 6f;
@@ -3125,6 +3153,7 @@ namespace ForsakenLords.Core
                             AssignPath(u, b.RallyPoint);
                         }
                         if (b.Faction == FactionId.Player) UnitsTrainedCount++;
+                        else if (b.Faction == FactionId.Enemy && !u.IsWorker) EnemyArmyProducedCount++;
                         string readyMsg = trained == UnitType.Dragon ? "Emberwyrm Hatched!" : $"{u.Spec.Name} ready";
                         if (u.Spec.IsXeno)
                         {
@@ -3734,6 +3763,7 @@ namespace ForsakenLords.Core
                             ? "Tri-Master: Grand Archon!"
                             : (u.IsLieutenant ? $"{GameCatalog.GetLieutenantArchetypeName(u.LtArchetype)} Ready!" : $"Evolved: {spec.Name}"));
                     Events.Add(new SimEvent(SimEventKind.UnitEvolved, u.Position, u.Faction, 0f, evoMsg));
+                    if (u.Faction == FactionId.Enemy && u.IsCombatUnit) EnemyArmyProducedCount++;
                     if (u.Faction == FactionId.Player && u.SquadId < 0) TryAutoJoinSquad(u);
                 }
                 return true;
@@ -4838,6 +4868,211 @@ namespace ForsakenLords.Core
             }
         }
 
+        private void UpdateEnemyStrategicAi(float dt)
+        {
+            if (DisableEnemyAi) return;
+            var eKeep = GetKeep(FactionId.Enemy);
+            var pKeep = GetKeep(FactionId.Player);
+            if (eKeep == null || pKeep == null) return;
+
+            // Fair macro gather-rate assist (no invisible free-unit wave spawning!)
+            _enemyIncomeTimer += dt;
+            float incPeriod = Difficulty switch { SkirmishDifficulty.Squire => 6.0f, SkirmishDifficulty.Forsaken => 4.0f, _ => 5.0f };
+            if (_enemyIncomeTimer >= incPeriod)
+            {
+                _enemyIncomeTimer = 0f;
+                int inc = Difficulty switch { SkirmishDifficulty.Squire => 12, SkirmishDifficulty.Forsaken => 30, _ => 20 };
+                Enemy.Ore += inc; Enemy.Timber += inc;
+            }
+
+            // Rebalance enemy workers regularly so gathering scales with expansions
+            _enemyWorkerRebalanceTimer -= dt;
+            if (_enemyWorkerRebalanceTimer <= 0f)
+            {
+                _enemyWorkerRebalanceTimer = 4.0f;
+                RebalanceWorkerDuties(FactionId.Enemy);
+            }
+
+            // Dynamic army composition counter-picking
+            _enemyCounterTimer -= dt;
+            if (_enemyCounterTimer <= 0f)
+            {
+                _enemyCounterTimer = Difficulty == SkirmishDifficulty.Squire ? 12f : 6f;
+                UpdateEnemyCounterAnalysis();
+            }
+
+            // Scouting & map awareness
+            _enemyScoutTimer -= dt;
+            if (_enemyScoutTimer <= 0f)
+            {
+                _enemyScoutTimer = 42f;
+                DispatchEnemyScout(eKeep, pKeep);
+            }
+
+            // Real base building, expansions, T2/T3 tech, tower upgrades & Hero ascension
+            _enemyAiTimer -= dt;
+            if (_enemyAiTimer <= 0f)
+            {
+                _enemyAiTimer = Difficulty == SkirmishDifficulty.Forsaken ? 3.0f : 4.2f;
+                UpdateEnemyAiLogic(eKeep);
+            }
+
+            // Real worker saturation & paid army production queues (smart saving for key tech/Hero timings!)
+            _enemyMacroTimer -= dt;
+            if (_enemyMacroTimer <= 0f)
+            {
+                _enemyMacroTimer = Difficulty == SkirmishDifficulty.Forsaken ? 2.0f : 2.8f;
+                bool saveForCrownAltar = Enemy.Race == RaceId.IronCrown && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null;
+                bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && Enemy.KeepTier >= 2 && !_enemyHeroAscended;
+                bool saveForCrownHero = Enemy.Race == RaceId.IronCrown && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null && !_enemyHeroAscended;
+                int oreReserve = (saveForCrownAltar || saveForXenoHero || saveForCrownHero) ? 140 : 0;
+
+                int enemyKeeps = CountEnemyKeeps();
+                int baseWorkers = Difficulty switch { SkirmishDifficulty.Squire => 6, SkirmishDifficulty.Forsaken => 10, _ => 8 };
+                int workerTarget = Math.Min(14, baseWorkers + Math.Max(0, enemyKeeps - 1) * 4);
+                int curWorkers = CountWorkers(FactionId.Enemy);
+                if (curWorkers < workerTarget && Enemy.Ore >= oreReserve + 45)
+                {
+                    for (int i = 0; i < Buildings.Count; i++)
+                    {
+                        var kb = Buildings[i];
+                        if (kb.IsAlive && kb.IsConstructed && kb.Faction == FactionId.Enemy && kb.Type is BuildingType.Keep or BuildingType.Overhive)
+                        {
+                            if (kb.TrainQueue.Count < 2) QueuePeasant(kb.Id);
+                        }
+                    }
+                }
+                if (Enemy.Race == RaceId.XenoHive) UpdateEnemyXenoProduction(eKeep, oreReserve);
+                else UpdateEnemyCrownProduction(eKeep, workerTarget, oreReserve);
+            }
+
+            // Defense recall, tactical retreat, Hero creeping/relics, harassment & cohesive assaults
+            if (_enemyRecallCooldown > 0f) _enemyRecallCooldown -= dt;
+            _enemyCreepTimer = Math.Max(0f, _enemyCreepTimer - dt);
+            _enemyHarassTimer = Math.Max(0f, _enemyHarassTimer - dt);
+            _enemyTacticsTimer -= dt;
+            if (_enemyTacticsTimer <= 0f)
+            {
+                _enemyTacticsTimer = 2.0f;
+                UpdateEnemyTactics(eKeep, pKeep);
+            }
+        }
+
+        private int CountEnemyKeeps()
+        {
+            int c = 0;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.IsAlive && b.Faction == FactionId.Enemy && b.Type is BuildingType.Keep or BuildingType.Overhive) c++;
+            }
+            return c;
+        }
+
+        private void UpdateEnemyCounterAnalysis()
+        {
+            int pAir = 0, pSwarm = 0, pHeavy = 0, pTowers = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.Faction != FactionId.Player || u.IsWorker) continue;
+                if (u.Spec.IsFlying) pAir++;
+                if (u.Armor >= 4f || u.MaxHp >= 220f) pHeavy++;
+                else if (u.MaxHp <= 145f && u.Armor <= 2.5f) pSwarm++;
+            }
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.IsAlive && b.Faction == FactionId.Player && b.Type is BuildingType.Watchtower or BuildingType.SpineCrawler or BuildingType.SporeCannon)
+                    pTowers++;
+            }
+            if (pAir >= 2) EnemyCounterFocus = AiCounterFocus.AntiAir;
+            else if (pTowers >= 2) EnemyCounterFocus = AiCounterFocus.AntiTurret;
+            else if (pHeavy >= 3) EnemyCounterFocus = AiCounterFocus.AntiArmor;
+            else if (pSwarm >= 6) EnemyCounterFocus = AiCounterFocus.AntiSwarm;
+            else EnemyCounterFocus = AiCounterFocus.None;
+        }
+
+        private void DispatchEnemyScout(BuildingEntity eKeep, BuildingEntity pKeep)
+        {
+            UnitEntity? scout = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.Faction != FactionId.Enemy || u.IsHero || u.IsHiddenInside || u.State == UnitState.Combat) continue;
+                if (u.Spec.IsSiege || u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
+                float score = u.IsWorker ? 500f : (u.Spec.IsMounted || u.Spec.IsFlying || u.Type == UnitType.Scytheling ? -200f : 0f);
+                score += Vec2.Distance(u.Position, eKeep.Center) * 0.25f;
+                if (score < bestScore) { bestScore = score; scout = u; }
+            }
+            if (scout == null) return;
+            Vec2 target = Map.ExpansionOreTiles.Count > 0
+                ? Map.TileToWorldCenter(Map.ExpansionOreTiles[EnemyScoutsDispatchedCount % Map.ExpansionOreTiles.Count].X, Map.ExpansionOreTiles[EnemyScoutsDispatchedCount % Map.ExpansionOreTiles.Count].Y)
+                : new Vec2((eKeep.Center.X + pKeep.Center.X) * 0.5f, (eKeep.Center.Y + pKeep.Center.Y) * 0.5f);
+            IssueUnitAttackMove(scout.Id, target);
+            EnemyScoutsDispatchedCount++;
+        }
+
+        private bool TryBuildEnemyExpansion(BuildingEntity eKeep)
+        {
+            float expTime = EnemyStrategy == AiStrategyStyle.EcoExpand ? 58f : 95f;
+            if (ElapsedTime < expTime || Map.ExpansionOreTiles.Count == 0 || CountEnemyKeeps() >= 2) return false;
+            var hallType = Enemy.Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.Keep;
+            var spec = GameCatalog.GetBuilding(hallType);
+            if (Enemy.Timber < spec.CostTimber + 40 || Enemy.Ore < spec.CostOre + 40) return false;
+
+            Int2 bestTile = default;
+            float bestDist = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < Map.ExpansionOreTiles.Count; i++)
+            {
+                var ot = Map.ExpansionOreTiles[i];
+                var wp = Map.TileToWorldCenter(ot.X, ot.Y);
+                if (Vec2.Distance(wp, eKeep.Center) < 340f) continue;
+                bool contested = false;
+                for (int b = 0; b < Buildings.Count; b++)
+                {
+                    if (Buildings[b].IsAlive && Buildings[b].Faction == FactionId.Player && Vec2.Distance(Buildings[b].Center, wp) < 360f)
+                    { contested = true; break; }
+                }
+                if (contested) continue;
+                float d = Vec2.Distance(wp, eKeep.Center);
+                if (d < bestDist) { bestDist = d; bestTile = ot; found = true; }
+            }
+            if (!found) return false;
+            for (int r = 1; r <= 7; r++)
+            {
+                for (int ox = -r; ox <= r; ox++)
+                    for (int oy = -r; oy <= r; oy++)
+                    {
+                        if (PlaceBuilding(FactionId.Enemy, hallType, new Int2(bestTile.X + ox, bestTile.Y + oy), out _))
+                        {
+                            EnemyExpansionsBuiltCount++;
+                            return true;
+                        }
+                    }
+            }
+            return false;
+        }
+
+        private bool TryStartEnemyBuilding(BuildingType type, Int2 origin, int dx, int dy)
+        {
+            var spec = GameCatalog.GetBuilding(type);
+            if (Enemy.Timber < spec.CostTimber || Enemy.Ore < spec.CostOre) return false;
+            if (!HasBuildingRequirement(FactionId.Enemy, type, out _)) return false;
+            for (int r = 0; r <= 7; r++)
+            {
+                for (int ox = -r; ox <= r; ox++)
+                    for (int oy = -r; oy <= r; oy++)
+                    {
+                        if (PlaceBuilding(FactionId.Enemy, type, new Int2(origin.X + dx + ox, origin.Y + dy + oy), out _))
+                            return true;
+                    }
+            }
+            return false;
+        }
+
         private void UpdateEnemyAiLogic(BuildingEntity eKeep)
         {
             if (Enemy.Race == RaceId.XenoHive)
@@ -4845,7 +5080,7 @@ namespace ForsakenLords.Core
                 UpdateEnemyXenoAiLogic(eKeep);
                 return;
             }
-            // Keep at least one enemy worker busy on any unfinished or damaged structure
+            // Keep workers building/repairing unfinished or damaged enemy structures
             var unfinished = FindBuildingNeedingWork(FactionId.Enemy, eKeep.Center);
             if (unfinished != null)
             {
@@ -4858,108 +5093,7 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // Ensure Enemy has enough Hovels as army grows (max 1 under construction, max 4 total)
-            RefreshPopulation();
-            int enemyHovels = 0;
-            bool enemyHovelInProgress = false;
-            for (int i = 0; i < Buildings.Count; i++)
-            {
-                var eb = Buildings[i];
-                if (eb.IsAlive && eb.Faction == FactionId.Enemy && eb.Type == BuildingType.Hovel)
-                {
-                    enemyHovels++;
-                    if (!eb.IsConstructed) enemyHovelInProgress = true;
-                }
-            }
-            if (!enemyHovelInProgress && enemyHovels < 4 && Enemy.PopUsed >= Enemy.PopCap - 2 && Enemy.Timber >= 45 && Enemy.Ore >= 20)
-            {
-                TryPlaceEnemyBuilding(BuildingType.Hovel, eKeep.TileOrigin, -2, -3);
-            }
-
-            // Staged base expansion (respects 1-tile Ore buffer via Map.CanPlaceBuilding)
-            float minTimeForStage = Difficulty switch { SkirmishDifficulty.Squire => 24f, SkirmishDifficulty.Forsaken => 4f, _ => 10f };
-            if (ElapsedTime >= minTimeForStage)
-            {
-                if (_enemyBuildStage == 0 && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcheryRange, false) == null)
-                {
-                    var spec = GameCatalog.GetBuilding(BuildingType.ArcheryRange);
-                    if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
-                    {
-                        TryPlaceEnemyBuilding(BuildingType.ArcheryRange, eKeep.TileOrigin, -7, 1);
-                        _enemyBuildStage = 1;
-                    }
-                }
-                else if (_enemyBuildStage == 1 && GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, false) == null)
-                {
-                    var spec = GameCatalog.GetBuilding(BuildingType.Stables);
-                    if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
-                    {
-                        TryPlaceEnemyBuilding(BuildingType.Stables, eKeep.TileOrigin, -3, 5);
-                        _enemyBuildStage = 2;
-                    }
-                }
-                else if (_enemyBuildStage == 2 && Enemy.KeepTier < 2)
-                {
-                    if (!HasUpgradeInProgress(FactionId.Enemy, UpgradeKind.KeepTierUpgrade))
-                        ResearchUpgrade(FactionId.Enemy, UpgradeKind.KeepTierUpgrade);
-                }
-                else if (_enemyBuildStage == 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null)
-                {
-                    var spec = GameCatalog.GetBuilding(BuildingType.AltarOfLords);
-                    if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
-                    {
-                        TryPlaceEnemyBuilding(BuildingType.AltarOfLords, eKeep.TileOrigin, -4, -3);
-                        _enemyBuildStage = 3;
-                    }
-                }
-                else if (_enemyBuildStage == 3 && GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, false) == null)
-                {
-                    var spec = GameCatalog.GetBuilding(BuildingType.Blacksmith);
-                    if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
-                    {
-                        TryPlaceEnemyBuilding(BuildingType.Blacksmith, eKeep.TileOrigin, 3, 3);
-                        _enemyBuildStage = 4;
-                    }
-                }
-                else if (_enemyBuildStage == 4)
-                {
-                    var spec = GameCatalog.GetBuilding(BuildingType.Watchtower);
-                    if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
-                    {
-                        TryPlaceEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, -6, 6);
-                        _enemyBuildStage = 5;
-                    }
-                }
-                else if (_enemyBuildStage == 5 && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, false) == null)
-                {
-                    var spec = GameCatalog.GetBuilding(BuildingType.ArcaneSanctum);
-                    if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
-                    {
-                        TryPlaceEnemyBuilding(BuildingType.ArcaneSanctum, eKeep.TileOrigin, 4, -2);
-                        _enemyBuildStage = 6;
-                    }
-                }
-                else if (_enemyBuildStage == 6 && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SiegeWorkshop, false) == null)
-                {
-                    var spec = GameCatalog.GetBuilding(BuildingType.SiegeWorkshop);
-                    if (Enemy.Timber >= spec.CostTimber && Enemy.Ore >= spec.CostOre)
-                    {
-                        TryPlaceEnemyBuilding(BuildingType.SiegeWorkshop, eKeep.TileOrigin, 2, 5);
-                        _enemyBuildStage = 7;
-                    }
-                }
-            }
-
-            // Real-time Enemy Stables mounting: periodically send foot soldiers to mount warhorses!
-            var enemyStables = GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, requireConstructed: true);
-            if (enemyStables != null && enemyStables.ActiveTraineeIds.Count < 2 && Enemy.Ore >= 75 && Enemy.Timber >= 55)
-            {
-                if (!OrderMountCavalry(FactionId.Enemy, UnitType.KnightRider, -1, out _, out _))
-                    if (!OrderMountCavalry(FactionId.Enemy, UnitType.HorseArcher, -1, out _, out _))
-                        OrderMountCavalry(FactionId.Enemy, UnitType.PaladinRider, -1, out _, out _);
-            }
-
-            // Ascend Rival Enemy Warlord Hero ("Dreadlord Kael") once Altar of Lords completes
+            // Ascend Rival Enemy Warlord Hero ("Dreadlord Kael") immediately once Altar completes!
             var altar = GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, requireConstructed: true);
             if (altar != null)
             {
@@ -4989,18 +5123,501 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // Upgrade enemy Weapons/Armor/Arcane on Lord & Forsaken once Forge/Sanctum are built
-            if (Difficulty != SkirmishDifficulty.Squire && GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, true) != null)
+            // Proactive supply (Hovels up to 6)
+            RefreshPopulation();
+            int enemyHovels = 0;
+            bool enemyHovelInProgress = false;
+            for (int i = 0; i < Buildings.Count; i++)
             {
-                if (Enemy.WeaponUpgradeLevel < 2) ResearchWeaponUpgrade(FactionId.Enemy);
-                else if (Enemy.ArmorUpgradeLevel < 2) ResearchArmorUpgrade(FactionId.Enemy);
+                var eb = Buildings[i];
+                if (eb.IsAlive && eb.Faction == FactionId.Enemy && eb.Type == BuildingType.Hovel)
+                {
+                    enemyHovels++;
+                    if (!eb.IsConstructed) enemyHovelInProgress = true;
+                }
             }
-            if (Difficulty != SkirmishDifficulty.Squire && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, true) != null)
+            if (!enemyHovelInProgress && enemyHovels < 6 && Enemy.PopUsed >= Enemy.PopCap - 3)
+                TryStartEnemyBuilding(BuildingType.Hovel, eKeep.TileOrigin, -2, -3);
+
+            // Adaptive base construction & Keep T2/T3 progression (smart budget order: tech -> Stronghold -> Altar -> expansion!)
+            float minTimeForStage = Difficulty switch { SkirmishDifficulty.Squire => 20f, SkirmishDifficulty.Forsaken => 3f, _ => 8f };
+            if (ElapsedTime >= minTimeForStage)
             {
-                if (Enemy.ArcaneUpgradeLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);
+                bool hasBarracks = GetBuildingOfType(FactionId.Enemy, BuildingType.Barracks, false) != null;
+                bool hasLumber = GetBuildingOfType(FactionId.Enemy, BuildingType.LumberMill, false) != null;
+                bool hasArchery = GetBuildingOfType(FactionId.Enemy, BuildingType.ArcheryRange, false) != null;
+                bool hasAltar = GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null;
+                bool savingForAltar = Enemy.KeepTier >= 2 && !hasAltar;
+
+                if (!hasBarracks)
+                    TryStartEnemyBuilding(BuildingType.Barracks, eKeep.TileOrigin, 3, -1);
+                if (!hasLumber && (Enemy.KeepTier >= 2 || Enemy.Timber >= 260))
+                    TryStartEnemyBuilding(BuildingType.LumberMill, eKeep.TileOrigin, 4, -4);
+                if (!hasArchery)
+                {
+                    if (TryStartEnemyBuilding(BuildingType.ArcheryRange, eKeep.TileOrigin, -7, 1))
+                        _enemyBuildStage = Math.Max(_enemyBuildStage, 1);
+                }
+                if (Enemy.KeepTier < 2 && hasArchery)
+                {
+                    if (!HasUpgradeInProgress(FactionId.Enemy, UpgradeKind.KeepTierUpgrade))
+                        ResearchUpgrade(FactionId.Enemy, UpgradeKind.KeepTierUpgrade);
+                }
+                if (savingForAltar)
+                {
+                    if (TryStartEnemyBuilding(BuildingType.AltarOfLords, eKeep.TileOrigin, -4, -3))
+                        _enemyBuildStage = Math.Max(_enemyBuildStage, 3);
+                }
+
+                // Wait to build secondary T1/T2 structures until Altar is placed (so AI hits Heroes on time!)
+                if (hasAltar || (Enemy.KeepTier < 2 && ElapsedTime < 22f && Enemy.Ore >= 420 && Enemy.Timber >= 420))
+                {
+                    if (GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, false) == null)
+                    {
+                        if (TryStartEnemyBuilding(BuildingType.Stables, eKeep.TileOrigin, -3, 5))
+                            _enemyBuildStage = Math.Max(_enemyBuildStage, 2);
+                    }
+                    if (GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, false) == null &&
+                        (hasAltar || EnemyCounterFocus == AiCounterFocus.AntiArmor))
+                        TryStartEnemyBuilding(BuildingType.Blacksmith, eKeep.TileOrigin, 3, 3);
+                    if (hasAltar && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, false) == null)
+                        TryStartEnemyBuilding(BuildingType.ArcaneSanctum, eKeep.TileOrigin, 4, -2);
+                }
+                if (hasAltar && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) < 2 && ElapsedTime >= 22f)
+                    TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, -6, 5);
+                if (hasAltar && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SiegeWorkshop, false) == null &&
+                    (EnemyCounterFocus == AiCounterFocus.AntiTurret || EnemyStrategy == AiStrategyStyle.TechAirSiege || ElapsedTime >= 60f))
+                    TryStartEnemyBuilding(BuildingType.SiegeWorkshop, eKeep.TileOrigin, 2, 5);
+                if (Enemy.KeepTier == 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, true) != null && ElapsedTime >= 75f)
+                {
+                    if (!HasUpgradeInProgress(FactionId.Enemy, UpgradeKind.KeepTierUpgrade))
+                        ResearchUpgrade(FactionId.Enemy, UpgradeKind.KeepTierUpgrade);
+                }
+                if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, true) != null &&
+                    GetBuildingOfType(FactionId.Enemy, BuildingType.DragonRoost, false) == null &&
+                    (EnemyStrategy == AiStrategyStyle.TechAirSiege || EnemyCounterFocus == AiCounterFocus.AntiAir || ElapsedTime >= 95f))
+                    TryStartEnemyBuilding(BuildingType.DragonRoost, eKeep.TileOrigin, -6, -5);
+
+                if (hasAltar) TryBuildEnemyExpansion(eKeep);
             }
-            if (Difficulty != SkirmishDifficulty.Squire && enemyStables != null && Enemy.WarBardingLevel < 1)
-                ResearchUpgrade(FactionId.Enemy, UpgradeKind.WarBarding);
+
+            // Upgrade constructed Watchtowers into ArcaneFrost / HeavyCannon (after Hero ascends so Altar isn't starved!)
+            if (_enemyHeroAscended || ElapsedTime >= 68f)
+            {
+                for (int i = 0; i < Buildings.Count; i++)
+                {
+                    var tw = Buildings[i];
+                    if (!tw.IsAlive || !tw.IsConstructed || tw.Faction != FactionId.Enemy || tw.Type != BuildingType.Watchtower) continue;
+                    if (tw.TowerMode != TowerUpgradeMode.None || tw.PendingTowerUpgrade != TowerUpgradeMode.None) continue;
+                    var mode = EnemyCounterFocus == AiCounterFocus.AntiSwarm ? TowerUpgradeMode.HeavyCannon
+                        : (EnemyCounterFocus == AiCounterFocus.AntiAir ? TowerUpgradeMode.ArcaneFrost
+                        : (EnemyTowersUpgradedCount % 2 == 0 ? TowerUpgradeMode.ArcaneFrost : TowerUpgradeMode.HeavyCannon));
+                    if (StartTowerUpgrade(tw.Id, mode, FactionId.Enemy)) EnemyTowersUpgradedCount++;
+                }
+            }
+
+            // Save resources for Hero ascension before optional tech upgrades
+            if (Difficulty != SkirmishDifficulty.Squire && (_enemyHeroAscended || ElapsedTime >= 68f))
+            {
+                if (GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, true) != null)
+                {
+                    if (Enemy.WeaponUpgradeLevel < 2) ResearchWeaponUpgrade(FactionId.Enemy);
+                    else if (Enemy.ArmorUpgradeLevel < 2) ResearchArmorUpgrade(FactionId.Enemy);
+                    else if (Enemy.SiegeEngineeringLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.SiegeEngineering);
+                }
+                if (GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, true) != null && Enemy.ArcaneUpgradeLevel < 2)
+                    ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);
+                if (GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, true) != null && Enemy.WarBardingLevel < 1)
+                    ResearchUpgrade(FactionId.Enemy, UpgradeKind.WarBarding);
+                if (GetBuildingOfType(FactionId.Enemy, BuildingType.LumberMill, true) != null)
+                {
+                    if (Enemy.TimberAxesLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.TimberAxes);
+                    else if (Enemy.MasonryUpgradeLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.FortifiedMasonry);
+                }
+                if (altar != null)
+                {
+                    if (Enemy.SanctuaryUpgradeLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.SacredVigor);
+                    else if (Enemy.BattleTacticsLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.BattleTactics);
+                }
+            }
+        }
+
+        private int CountBuildingsOfType(FactionId faction, BuildingType type)
+        {
+            int c = 0;
+            for (int i = 0; i < Buildings.Count; i++)
+                if (Buildings[i].IsAlive && Buildings[i].Faction == faction && Buildings[i].Type == type) c++;
+            return c;
+        }
+
+        private void UpdateEnemyCrownProduction(BuildingEntity eKeep, int workerTarget, int oreReserve)
+        {
+            RefreshPopulation();
+            int curWorkers = CountWorkers(FactionId.Enemy);
+
+            // Mount cavalry FIRST whenever Stables are constructed & promote Stormrider Captain!
+            var stables = GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, true);
+            if (stables != null && stables.ActiveTraineeIds.Count < 2 && Enemy.Ore >= oreReserve + 55 && Enemy.Timber >= 40)
+            {
+                UnitType mountPick = EnemyCounterFocus == AiCounterFocus.AntiAir ? UnitType.HorseArcher : UnitType.KnightRider;
+                if (!OrderMountCavalry(FactionId.Enemy, mountPick, -1, out _, out _))
+                    if (!OrderMountCavalry(FactionId.Enemy, UnitType.PaladinRider, -1, out _, out _))
+                        OrderMountCavalry(FactionId.Enemy, UnitType.HorseArcher, -1, out _, out _);
+            }
+            // Stormrider Captain promotion is handled dynamically every 2s in UpdateEnemyTactics
+
+            // Reserve Ore when saving for Altar / Hero ascension!
+            if (Enemy.Ore < oreReserve + 40) return;
+
+            // Keep at least 4 workers gathering; send spare Peasants into Dojos!
+            if (curWorkers >= 5 && Enemy.PopUsed <= Enemy.PopCap)
+            {
+                bool wantAir = EnemyCounterFocus == AiCounterFocus.AntiAir;
+                bool wantSwarm = EnemyCounterFocus == AiCounterFocus.AntiSwarm;
+                if (wantAir && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcheryRange, true) != null)
+                    OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.ArcheryRange);
+                else if (wantSwarm && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, true) != null)
+                    OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.ArcaneSanctum);
+                else
+                {
+                    int roll = _enemyAttackWaveCount % 3;
+                    var dojo = roll == 0 ? BuildingType.Barracks : (roll == 1 ? BuildingType.ArcheryRange : BuildingType.ArcaneSanctum);
+                    if (GetBuildingOfType(FactionId.Enemy, dojo, true) != null) OrderEvolveByBuildingType(FactionId.Enemy, dojo);
+                    else if (GetBuildingOfType(FactionId.Enemy, BuildingType.Barracks, true) != null) OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.Barracks);
+                    else if (GetBuildingOfType(FactionId.Enemy, BuildingType.ArcheryRange, true) != null) OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.ArcheryRange);
+                }
+            }
+
+            // Cross-train T2 hybrids & T3 Champions (keep reserve if saving for Altar/Hero)
+            bool holdForHero = GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null || (!_enemyHeroAscended && Enemy.KeepTier >= 2);
+            if (!holdForHero && Enemy.Ore >= Math.Max(140, oreReserve + 90) && Enemy.Timber >= 80)
+            {
+                UnitType hybrid = EnemyCounterFocus == AiCounterFocus.AntiAir ? UnitType.Spellbow
+                    : (EnemyCounterFocus == AiCounterFocus.AntiArmor ? UnitType.Templar
+                    : (_rng.Next(3) == 0 ? UnitType.Warden : (_rng.Next(2) == 0 ? UnitType.Templar : UnitType.Spellbow)));
+                if (!OrderCrossTrain(FactionId.Enemy, UnitType.Champion))
+                    OrderCrossTrain(FactionId.Enemy, hybrid);
+            }
+
+            // Forge specialists & siege/air units using real paid queues
+            var forge = GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, true);
+            if (forge != null && Enemy.Ore >= 95 && Enemy.Timber >= 55)
+            {
+                UnitType specUnit = EnemyCounterFocus == AiCounterFocus.AntiArmor ? UnitType.Crossbowman
+                    : (EnemyCounterFocus == AiCounterFocus.AntiSwarm ? UnitType.Warlock : UnitType.Berserker);
+                OrderForgeSpecialist(FactionId.Enemy, specUnit, -1, out _, out _);
+            }
+            if (EnemyCounterFocus == AiCounterFocus.AntiTurret || ElapsedTime >= 75f)
+            {
+                if (GetBuildingOfType(FactionId.Enemy, BuildingType.SiegeWorkshop, true) != null)
+                {
+                    if (!QueueCatapult(FactionId.Enemy)) QueueBallista(FactionId.Enemy);
+                }
+                else if (forge != null) QueueBallista(FactionId.Enemy);
+            }
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.DragonRoost, true) != null && Enemy.Ore >= 140 && Enemy.Timber >= 110)
+            {
+                if (EnemyCounterFocus == AiCounterFocus.AntiAir) QueueGryphon(FactionId.Enemy);
+                else if (!QueueDragon(FactionId.Enemy)) QueueGryphon(FactionId.Enemy);
+            }
+            else if (stables != null && Enemy.KeepTier >= 2 && EnemyCounterFocus == AiCounterFocus.AntiAir)
+            {
+                QueueGryphon(FactionId.Enemy);
+            }
+            _ = workerTarget;
+        }
+
+        private void UpdateEnemyXenoProduction(BuildingEntity eKeep, int oreReserve)
+        {
+            RefreshPopulation();
+            if (Enemy.PopUsed >= Enemy.PopCap || Enemy.Ore < oreReserve + 35) return;
+            if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null)
+            {
+                if (!QueueXenoUnit(FactionId.Enemy, UnitType.BroodQueen))
+                    QueueXenoUnit(FactionId.Enemy, UnitType.HiveLeviathan);
+            }
+            if (EnemyCounterFocus == AiCounterFocus.AntiAir && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null)
+                QueueXenoUnit(FactionId.Enemy, UnitType.Mutalisk);
+            if (EnemyCounterFocus == AiCounterFocus.AntiTurret && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
+                QueueXenoUnit(FactionId.Enemy, UnitType.BileBomber);
+            if (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Cerebrate) < 2)
+                QueueXenoUnit(FactionId.Enemy, UnitType.Cerebrate);
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)
+            {
+                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0) QueueXenoUnit(FactionId.Enemy, UnitType.SporeLurker);
+                else QueueXenoUnit(FactionId.Enemy, UnitType.AcidSpitter);
+            }
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
+            {
+                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0) QueueXenoUnit(FactionId.Enemy, UnitType.Ravager);
+                else QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
+            }
+            // Brood Queen autonomous macro: Inject Larva & Transfuse
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.Faction != FactionId.Enemy || u.Type != UnitType.BroodQueen) continue;
+                if (u.SpecialSkill2Cooldown <= 0f && eKeep.LarvaCharges < 4 && Vec2.Distance(u.Position, eKeep.Center) <= 320f)
+                    CastUnitSpecial2(u.Id);
+                else if (u.SpecialSkill1Cooldown <= 0f)
+                {
+                    UnitEntity? hurt = null;
+                    for (int j = 0; j < Units.Count; j++)
+                    {
+                        var al = Units[j];
+                        if (al.IsAlive && !al.IsHiddenInside && al.Faction == FactionId.Enemy && al.Id != u.Id && al.HpRatio < 0.65f && Vec2.Distance(al.Position, u.Position) <= 200f)
+                        { hurt = al; break; }
+                    }
+                    if (hurt != null) CastUnitSpecial1(u.Id);
+                }
+            }
+        }
+
+        private int CountUnitType(FactionId faction, UnitType type)
+        {
+            int c = 0;
+            for (int i = 0; i < Units.Count; i++)
+                if (Units[i].IsAlive && Units[i].Faction == faction && Units[i].Type == type) c++;
+            return c;
+        }
+
+        private void UpdateEnemyTactics(BuildingEntity eKeep, BuildingEntity pKeep)
+        {
+            // Ensure Enemy Stables always maintains a Stormrider Captain commanding its mounted wing
+            if (Enemy.Race == RaceId.IronCrown && GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, true) != null)
+            {
+                bool hasStormrider = false;
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var u = Units[i];
+                    if (u.IsAlive && u.Faction == FactionId.Enemy && u.IsLieutenant && u.LtArchetype == LieutenantArchetype.StormriderCaptain)
+                    { hasStormrider = true; break; }
+                }
+                if (!hasStormrider)
+                {
+                    UnitEntity? pick = null;
+                    for (int i = 0; i < Units.Count; i++)
+                    {
+                        var u = Units[i];
+                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.Spec.IsMounted || u.IsLieutenant) continue;
+                        if (!u.IsHero) { pick = u; break; }
+                        pick ??= u;
+                    }
+                    if (pick != null)
+                    {
+                        pick.Rank = OfficerRank.Lieutenant;
+                        pick.LtArchetype = LieutenantArchetype.StormriderCaptain;
+                        if (!pick.IsHero)
+                        {
+                            pick.MaxHp *= GameCatalog.LieutenantHpMult;
+                            pick.Hp = pick.MaxHp;
+                            pick.AttackDamage *= GameCatalog.LieutenantDamageMult;
+                            pick.Name = "Crimson Outrider";
+                        }
+                    }
+                }
+            }
+
+            // 1. Keep & Expansion defense recall
+            if (_enemyRecallCooldown <= 0f)
+            {
+                Vec2? threatPos = null;
+                for (int b = 0; b < Buildings.Count; b++)
+                {
+                    var kb = Buildings[b];
+                    if (!kb.IsAlive || kb.Faction != FactionId.Enemy || kb.Type is not (BuildingType.Keep or BuildingType.Overhive)) continue;
+                    var thr = FindNearestHostileUnit(FactionId.Enemy, kb.Center, 380f);
+                    if (thr != null) { threatPos = thr.Position; break; }
+                }
+                if (threatPos.HasValue)
+                {
+                    _enemyRecallCooldown = 2.5f;
+                    int recalled = 0;
+                    for (int i = 0; i < Units.Count && recalled < 10; i++)
+                    {
+                        var u = Units[i];
+                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit) continue;
+                        if (Vec2.Distance(u.Position, threatPos.Value) <= 1050f)
+                        {
+                            AssignPath(u, threatPos.Value);
+                            recalled++;
+                        }
+                    }
+                    return;
+                }
+            }
+
+            // 2. Tactical Retreat for wounded Heroes & badly outnumbered skirmish groups
+            UnitEntity? enemyHero = null;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside) continue;
+                if (u.IsHero)
+                {
+                    enemyHero = u;
+                    if (u.Hp < u.MaxHp * 0.28f && Vec2.Distance(u.Position, eKeep.Center) > 220f)
+                    {
+                        Vec2 safeTarget = eKeep.Center;
+                        for (int s = 0; s < Shrines.Count; s++)
+                        {
+                            if (Shrines[s].Kind == ShrineKind.HealingFountain && Vec2.Distance(Shrines[s].Position, u.Position) < Vec2.Distance(safeTarget, u.Position))
+                                safeTarget = Shrines[s].Position;
+                        }
+                        u.ManualMoveTarget = safeTarget;
+                        u.AttackMoveTarget = null;
+                        u.State = UnitState.Retreating;
+                        AssignPath(u, safeTarget);
+                        EnemyRetreatsCount++;
+                        continue;
+                    }
+                }
+                else if (Vec2.Distance(u.Position, eKeep.Center) > 360f && u.State == UnitState.Combat)
+                {
+                    int nearAllies = 0, nearFoes = 0;
+                    for (int j = 0; j < Units.Count; j++)
+                    {
+                        var o = Units[j];
+                        if (!o.IsAlive || o.IsHiddenInside || !o.IsCombatUnit) continue;
+                        if (Vec2.Distance(u.Position, o.Position) <= 240f)
+                        {
+                            if (o.Faction == FactionId.Enemy) nearAllies++;
+                            else if (o.Faction == FactionId.Player) nearFoes++;
+                        }
+                    }
+                    if (nearAllies <= 3 && nearFoes >= 6)
+                    {
+                        u.ManualMoveTarget = _enemyRallyPos;
+                        u.AttackMoveTarget = null;
+                        u.State = UnitState.Retreating;
+                        AssignPath(u, _enemyRallyPos);
+                        EnemyRetreatsCount++;
+                    }
+                }
+            }
+
+            // 3. Hero Creeping neutral camps & grabbing nearby Relics
+            if (enemyHero != null && enemyHero.Hp > enemyHero.MaxHp * 0.65f && _enemyCreepTimer <= 0f)
+            {
+                Vec2? relicTarget = null;
+                float bestRD = 950f;
+                for (int r = 0; r < RelicDrops.Count; r++)
+                {
+                    var rd = RelicDrops[r];
+                    if (rd.Collected) continue;
+                    float d = Vec2.Distance(enemyHero.Position, rd.Position);
+                    if (d < bestRD) { bestRD = d; relicTarget = rd.Position; }
+                }
+                if (relicTarget.HasValue)
+                {
+                    _enemyCreepTimer = 14f;
+                    IssueUnitAttackMove(enemyHero.Id, relicTarget.Value);
+                    EnemyCreepRunsCount++;
+                }
+                else
+                {
+                    Vec2? campTarget = null;
+                    float bestCD = float.MaxValue;
+                    for (int c = 0; c < _campStates.Count; c++)
+                    {
+                        if (_campStates[c].Rewarded) continue;
+                        float d = Vec2.Distance(enemyHero.Position, _campStates[c].Center);
+                        if (d < bestCD) { bestCD = d; campTarget = _campStates[c].Center; }
+                    }
+                    if (campTarget.HasValue)
+                    {
+                        _enemyCreepTimer = 26f;
+                        IssueUnitAttackMove(enemyHero.Id, campTarget.Value);
+                        int escorts = 0;
+                        for (int i = 0; i < Units.Count && escorts < 3; i++)
+                        {
+                            var u = Units[i];
+                            if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.Spec.IsSiege) continue;
+                            if (u.State == UnitState.Idle && Vec2.Distance(u.Position, _enemyRallyPos) <= 360f)
+                            {
+                                IssueUnitAttackMove(u.Id, campTarget.Value);
+                                escorts++;
+                            }
+                        }
+                        EnemyCreepRunsCount++;
+                    }
+                }
+            }
+
+            // 4. Flanking worker-harassment pack (Lord & Forsaken)
+            if (Difficulty != SkirmishDifficulty.Squire && ElapsedTime >= 65f && _enemyHarassTimer <= 0f)
+            {
+                var pWorker = FindAnyPlayerWorker();
+                if (pWorker != null)
+                {
+                    int sent = 0;
+                    for (int i = 0; i < Units.Count && sent < 3; i++)
+                    {
+                        var u = Units[i];
+                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero) continue;
+                        bool fast = u.Spec.IsMounted || u.Spec.IsFlying || u.Type == UnitType.Scytheling;
+                        if (!fast || Vec2.Distance(u.Position, _enemyRallyPos) > 400f) continue;
+                        IssueUnitAttackMove(u.Id, pWorker.Position);
+                        sent++;
+                    }
+                    if (sent >= 2)
+                    {
+                        _enemyHarassTimer = 55f;
+                        EnemyHarassRunsCount++;
+                    }
+                }
+            }
+
+            // 5. Rally Staging & Cohesive Main Army Assault
+            int stagedCount = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside) continue;
+                if (u.State == UnitState.Retreating) continue;
+                float dRally = Vec2.Distance(u.Position, _enemyRallyPos);
+                if (u.State == UnitState.Idle && dRally > 220f && Vec2.Distance(u.Position, eKeep.Center) <= 520f)
+                    IssueUnitAttackMove(u.Id, _enemyRallyPos);
+                if (dRally <= 360f && u.State is UnitState.Idle or UnitState.Moving)
+                    stagedCount++;
+            }
+
+            int baseMin = EnemyStrategy == AiStrategyStyle.Rush ? 4
+                : (Difficulty switch { SkirmishDifficulty.Squire => 5, SkirmishDifficulty.Forsaken => 7, _ => 6 });
+            int minAttackSize = Math.Min(12, baseMin + Math.Min(4, _enemyAttackWaveCount));
+            if (stagedCount >= minAttackSize)
+            {
+                _enemyAttackWaveCount++;
+                Vec2 attackTarget = pKeep.Center;
+                float bestTD = Vec2.Distance(eKeep.Center, pKeep.Center);
+                for (int b = 0; b < Buildings.Count; b++)
+                {
+                    var pb = Buildings[b];
+                    if (pb.IsAlive && pb.Faction == FactionId.Player && pb.Type is BuildingType.Keep or BuildingType.Overhive)
+                    {
+                        float d = Vec2.Distance(eKeep.Center, pb.Center);
+                        if (d < bestTD) { bestTD = d; attackTarget = pb.Center; }
+                    }
+                }
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var u = Units[i];
+                    if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside) continue;
+                    if (u.State == UnitState.Retreating) continue;
+                    if (Vec2.Distance(u.Position, _enemyRallyPos) <= 420f)
+                        IssueUnitAttackMove(u.Id, attackTarget);
+                }
+            }
+        }
+
+        private UnitEntity? FindAnyPlayerWorker()
+        {
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == FactionId.Player && u.IsWorker && !u.IsHiddenInside) return u;
+            }
+            return null;
         }
 
         private void UpdateWeather(float dt)
@@ -5041,168 +5658,46 @@ namespace ForsakenLords.Core
             WindStrength += (targetWind - WindStrength) * Math.Clamp(dt * 0.65f, 0f, 1f);
         }
 
-        private void UpdateEnemyWaves(float dt)
-        {
-            if (DisableEnemyAi) return;
-            _enemyIncomeTimer += dt;
-            if (_enemyIncomeTimer >= 4f)
-            {
-                _enemyIncomeTimer = 0f;
-                int inc = Difficulty switch { SkirmishDifficulty.Squire => 16, SkirmishDifficulty.Forsaken => 32, _ => 24 };
-                Enemy.Ore += inc; Enemy.Timber += inc;
-            }
-            var eKeep = GetKeep(FactionId.Enemy);
-            var pKeep = GetKeep(FactionId.Player);
-            if (eKeep == null || pKeep == null) return;
-
-            // Keep defense recall: pull nearby defenders back when Keep is threatened
-            if (_enemyRecallCooldown > 0f) _enemyRecallCooldown -= dt;
-            if (_enemyRecallCooldown <= 0f)
-            {
-                var threat = FindNearestHostileUnit(FactionId.Enemy, eKeep.Center, 380f);
-                if (threat != null)
-                {
-                    _enemyRecallCooldown = 3.0f;
-                    int recalled = 0;
-                    for (int i = 0; i < Units.Count && recalled < 6; i++)
-                    {
-                        var u = Units[i];
-                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit) continue;
-                        if (Vec2.Distance(u.Position, eKeep.Center) <= 950f)
-                        {
-                            AssignPath(u, threat.Position);
-                            recalled++;
-                        }
-                    }
-                }
-            }
-
-            // Base building, Hero ascension & upgrades
-            _enemyAiTimer -= dt;
-            if (_enemyAiTimer <= 0f)
-            {
-                _enemyAiTimer = 4.5f;
-                UpdateEnemyAiLogic(eKeep);
-            }
-
-            _enemyWaveTimer -= dt;
-            if (_enemyWaveTimer <= 0f)
-            {
-                _enemyWaveIndex++;
-                float baseCd = Difficulty switch { SkirmishDifficulty.Squire => 62f, SkirmishDifficulty.Forsaken => 36f, _ => 48f };
-                _enemyWaveTimer = Math.Max(28f, baseCd - _enemyWaveIndex * 2.2f);
-                if (Enemy.Race == RaceId.XenoHive)
-                {
-                    var pool = GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true);
-                    Vec2 xSpawn = pool != null ? pool.RallyPoint : eKeep.Center + new Vec2(-120f, 120f);
-                    int lings = 3 + Math.Min(4, _enemyWaveIndex);
-                    for (int i = 0; i < lings; i++)
-                    {
-                        var u = SpawnUnit(FactionId.Enemy, UnitType.Scytheling, xSpawn + new Vec2((i - 1) * 18f, 0f));
-                        AssignPath(u, pKeep.Center);
-                    }
-                    if (GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)
-                    {
-                        for (int i = 0; i < 2; i++)
-                        {
-                            var sp = SpawnUnit(FactionId.Enemy, UnitType.AcidSpitter, xSpawn + new Vec2(i * 22f, 28f));
-                            AssignPath(sp, pKeep.Center);
-                        }
-                    }
-                    if (_enemyWaveIndex >= 2)
-                    {
-                        var rav = SpawnUnit(FactionId.Enemy, UnitType.Ravager, xSpawn + new Vec2(-22f, 16f));
-                        AssignPath(rav, pKeep.Center);
-                        var bb = SpawnUnit(FactionId.Enemy, UnitType.BileBomber, xSpawn + new Vec2(18f, 22f));
-                        AssignPath(bb, pKeep.Center);
-                    }
-                    if (_enemyWaveIndex >= 3 && GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)
-                    {
-                        var sl = SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, xSpawn + new Vec2(-16f, 34f));
-                        AssignPath(sl, pKeep.Center);
-                    }
-                    if (_enemyWaveIndex >= 3 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null)
-                    {
-                        var mut = SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, xSpawn + new Vec2(12f, -24f));
-                        AssignPath(mut, pKeep.Center);
-                    }
-                    if (_enemyWaveIndex >= 3 && Enemy.KeepTier >= 2)
-                    {
-                        var cer = SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, xSpawn + new Vec2(0f, -12f));
-                        AssignPath(cer, pKeep.Center);
-                    }
-                    if (_enemyWaveIndex >= 3 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null)
-                    {
-                        var qn = SpawnUnit(FactionId.Enemy, UnitType.BroodQueen, xSpawn + new Vec2(28f, -10f));
-                        AssignPath(qn, pKeep.Center);
-                        if (_enemyWaveIndex >= 4)
-                        {
-                            var lev = SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, xSpawn + new Vec2(-34f, 18f));
-                            AssignPath(lev, pKeep.Center);
-                        }
-                    }
-                    return;
-                }
-                var barracks = GetBuildingOfType(FactionId.Enemy, BuildingType.Barracks, true);
-                Vec2 spawn = barracks != null ? barracks.RallyPoint : eKeep.Center + new Vec2(-130f, 130f);
-
-                int foot = 2 + Math.Min(3, _enemyWaveIndex / 2);
-                int arch = Math.Min(3, (_enemyWaveIndex + 1) / 2);
-                bool hasStables = GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, true) != null;
-                bool upgradedStables = hasStables && (Enemy.WeaponUpgradeLevel >= 1 || Enemy.ArmorUpgradeLevel >= 1);
-
-                for (int i = 0; i < foot; i++)
-                {
-                    UnitType ut = UnitType.Footman;
-                    if (upgradedStables && i == 0) ut = UnitType.PaladinRider;
-                    else if (hasStables && i <= (upgradedStables ? 2 : 1)) ut = UnitType.KnightRider;
-                    else if (Difficulty == SkirmishDifficulty.Forsaken && _enemyWaveIndex >= 2 && i == 0) ut = UnitType.Templar;
-                    else if (Difficulty == SkirmishDifficulty.Forsaken && _enemyWaveIndex >= 3 && i == 1) ut = UnitType.Champion;
-                    else if (Difficulty == SkirmishDifficulty.Lord && _enemyWaveIndex >= 3 && i == 0) ut = UnitType.Templar;
-                    var u = SpawnUnit(FactionId.Enemy, ut, spawn + new Vec2(i * 22f - 20f, 0f));
-                    AssignPath(u, pKeep.Center);
-                }
-                for (int i = 0; i < arch; i++)
-                {
-                    UnitType ut = (hasStables && (i == 0 || (upgradedStables && i == 1))) ? UnitType.HorseArcher
-                        : (Difficulty == SkirmishDifficulty.Forsaken && _enemyWaveIndex >= 3 && i == 0) ? UnitType.Spellbow
-                        : ((Difficulty == SkirmishDifficulty.Lord && _enemyWaveIndex >= 4 && i == 0) ? UnitType.Warden : UnitType.Archer);
-                    var u = SpawnUnit(FactionId.Enemy, ut, spawn + new Vec2(i * 22f - 10f, 34f));
-                    AssignPath(u, pKeep.Center);
-                }
-                if (Difficulty != SkirmishDifficulty.Squire && _enemyWaveIndex >= 2)
-                {
-                    UnitType sup = hasStables ? UnitType.PaladinRider : UnitType.Acolyte;
-                    var ac = SpawnUnit(FactionId.Enemy, sup, spawn + new Vec2(0f, 56f));
-                    AssignPath(ac, pKeep.Center);
-                }
-                // Mounted Crimson Stormrider Captain leading cavalry raiding wing from Wave 2+ with Stables
-                if (hasStables && _enemyWaveIndex >= 2)
-                {
-                    var capt = SpawnUnit(FactionId.Enemy, UnitType.KnightRider, spawn + new Vec2(-34f, -12f));
-                    capt.Rank = OfficerRank.Lieutenant;
-                    capt.LtArchetype = LieutenantArchetype.StormriderCaptain;
-                    capt.MaxHp *= GameCatalog.LieutenantHpMult;
-                    capt.Hp = capt.MaxHp;
-                    capt.AttackDamage *= GameCatalog.LieutenantDamageMult;
-                    capt.Name = "Crimson Outrider";
-                    AssignPath(capt, pKeep.Center);
-                }
-                if (Difficulty != SkirmishDifficulty.Squire && ElapsedTime >= 95f && _enemyWaveIndex % 2 == 0)
-                {
-                    bool hasFoundry = GetBuildingOfType(FactionId.Enemy, BuildingType.SiegeWorkshop, true) != null;
-                    UnitType special = (Difficulty == SkirmishDifficulty.Forsaken && _enemyWaveIndex >= 4)
-                        ? (_enemyWaveIndex % 4 == 0 ? UnitType.GryphonRider : UnitType.Dragon)
-                        : (hasFoundry ? UnitType.Catapult : UnitType.Ballista);
-                    var sp = SpawnUnit(FactionId.Enemy, special, spawn + new Vec2(-24f, 44f));
-                    AssignPath(sp, pKeep.Center);
-                }
-            }
-        }
-
         private void UpdateEnemyXenoAiLogic(BuildingEntity eKeep)
         {
             RefreshPopulation();
+
+            // Xeno AI Hero Ascension (prioritize highest-tier Cerebrate/Leviathan > Ravager/Mutalisk > AcidSpitter!)
+            if (Enemy.KeepTier >= 2)
+            {
+                if (!_enemyHeroAscended && Enemy.Ore >= GameCatalog.HeroAscendCostOre)
+                {
+                    UnitEntity? candidate = null;
+                    int bestRank = -1;
+                    for (int i = 0; i < Units.Count; i++)
+                    {
+                        var u = Units[i];
+                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.CanAscendToHero) continue;
+                        int rank = u.Type switch
+                        {
+                            UnitType.Cerebrate => 5,
+                            UnitType.HiveLeviathan => 5,
+                            UnitType.Ravager => 4,
+                            UnitType.Mutalisk => 3,
+                            _ => 1
+                        };
+                        if (rank > bestRank) { bestRank = rank; candidate = u; }
+                    }
+                    if (candidate != null && AscendToHero(candidate.Id))
+                    {
+                        candidate.Name = candidate.Type == UnitType.Cerebrate ? "Elder Krax'thul" : "Apex Stalker Vex";
+                        candidate.HeroLevel = Difficulty switch { SkirmishDifficulty.Forsaken => 3, SkirmishDifficulty.Lord => 2, _ => 1 };
+                        candidate.HeroXpNext = 100 + (candidate.HeroLevel - 1) * 85;
+                        _enemyHeroAscended = true;
+                        Events.Add(new SimEvent(SimEventKind.HeroAscended, candidate.Position, FactionId.Enemy, 0f, $"{candidate.Name} AWAKENS!"));
+                    }
+                }
+                else if (Enemy.FallenHeroes.Count > 0 && Enemy.Ore >= Enemy.FallenHeroes[0].ReviveCostOre)
+                {
+                    ReviveFallenHero(FactionId.Enemy, 0);
+                }
+            }
+
             int broodPits = 0;
             bool pitMorphing = false;
             for (int i = 0; i < Buildings.Count; i++)
@@ -5214,8 +5709,8 @@ namespace ForsakenLords.Core
                     if (!eb.IsConstructed) pitMorphing = true;
                 }
             }
-            if (!pitMorphing && broodPits < 4 && Enemy.PopUsed >= Enemy.PopCap - 2 && Enemy.Timber >= 40 && Enemy.Ore >= 25)
-                TryPlaceEnemyBuilding(BuildingType.BroodPit, eKeep.TileOrigin, -2, -3);
+            if (!pitMorphing && broodPits < 6 && Enemy.PopUsed >= Enemy.PopCap - 3)
+                TryStartEnemyBuilding(BuildingType.BroodPit, eKeep.TileOrigin, -2, -3);
 
             for (int i = 0; i < Buildings.Count; i++)
             {
@@ -5227,52 +5722,67 @@ namespace ForsakenLords.Core
                 }
             }
 
-            float minTime = Difficulty switch { SkirmishDifficulty.Squire => 20f, SkirmishDifficulty.Forsaken => 4f, _ => 9f };
+            float minTime = Difficulty switch { SkirmishDifficulty.Squire => 18f, SkirmishDifficulty.Forsaken => 3f, _ => 8f };
             if (ElapsedTime >= minTime)
             {
-                if (_enemyBuildStage == 0 && GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, false) == null)
-                {
-                    var sp = GameCatalog.GetBuilding(BuildingType.SporeNest);
-                    if (Enemy.Timber >= sp.CostTimber && Enemy.Ore >= sp.CostOre) { TryPlaceEnemyBuilding(BuildingType.SporeNest, eKeep.TileOrigin, -7, 1); _enemyBuildStage = 1; }
-                }
-                else if (_enemyBuildStage == 1 && GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, false) == null)
-                {
-                    var sp = GameCatalog.GetBuilding(BuildingType.EvoChamber);
-                    if (Enemy.Timber >= sp.CostTimber && Enemy.Ore >= sp.CostOre) { TryPlaceEnemyBuilding(BuildingType.EvoChamber, eKeep.TileOrigin, 3, 3); _enemyBuildStage = 2; }
-                }
-                else if (_enemyBuildStage == 2 && Enemy.KeepTier < 2)
+                int placedThisTick = 0;
+                if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, false) == null)
+                    if (TryStartEnemyBuilding(BuildingType.SpawningPool, eKeep.TileOrigin, 3, -1)) placedThisTick++;
+                if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, false) == null)
+                    if (TryStartEnemyBuilding(BuildingType.SporeNest, eKeep.TileOrigin, -7, 1)) placedThisTick++;
+                if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, false) == null)
+                    if (TryStartEnemyBuilding(BuildingType.EvoChamber, eKeep.TileOrigin, 3, 3)) placedThisTick++;
+                if (Enemy.KeepTier < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
                 {
                     if (!HasUpgradeInProgress(FactionId.Enemy, UpgradeKind.KeepTierUpgrade))
                         ResearchUpgrade(FactionId.Enemy, UpgradeKind.KeepTierUpgrade);
                 }
-                else if (_enemyBuildStage == 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, false) == null)
+                if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, false) == null &&
+                    (Enemy.KeepTier >= 2 || EnemyCounterFocus == AiCounterFocus.AntiAir || EnemyStrategy == AiStrategyStyle.TechAirSiege))
+                    if (TryStartEnemyBuilding(BuildingType.BioSpire, eKeep.TileOrigin, -4, -3)) placedThisTick++;
+                if (placedThisTick < 2 && CountBuildingsOfType(FactionId.Enemy, BuildingType.SpineCrawler) < 1)
+                    if (TryStartEnemyBuilding(BuildingType.SpineCrawler, eKeep.TileOrigin, -6, 6)) placedThisTick++;
+                if (placedThisTick < 2 && CountBuildingsOfType(FactionId.Enemy, BuildingType.SporeCannon) < 1)
+                    if (TryStartEnemyBuilding(BuildingType.SporeCannon, eKeep.TileOrigin, 4, 5)) placedThisTick++;
+                if (Enemy.KeepTier == 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null && ElapsedTime >= 75f)
                 {
-                    var sp = GameCatalog.GetBuilding(BuildingType.BioSpire);
-                    if (Enemy.Timber >= sp.CostTimber && Enemy.Ore >= sp.CostOre) { TryPlaceEnemyBuilding(BuildingType.BioSpire, eKeep.TileOrigin, -4, -3); _enemyBuildStage = 3; }
+                    if (!HasUpgradeInProgress(FactionId.Enemy, UpgradeKind.KeepTierUpgrade))
+                        ResearchUpgrade(FactionId.Enemy, UpgradeKind.KeepTierUpgrade);
                 }
-                else if (_enemyBuildStage == 3)
+                if (placedThisTick < 2 && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, false) == null)
+                    TryStartEnemyBuilding(BuildingType.AbyssalDen, eKeep.TileOrigin, -6, -4);
+
+                TryBuildEnemyExpansion(eKeep);
+            }
+
+            // Upgrade SpineCrawler -> VenomAcid & SporeCannon -> BioPlasma (after Hero ascends so Ore isn't starved!)
+            if (_enemyHeroAscended || ElapsedTime >= 45f)
+            {
+                for (int i = 0; i < Buildings.Count; i++)
                 {
-                    var sp = GameCatalog.GetBuilding(BuildingType.SpineCrawler);
-                    if (Enemy.Timber >= sp.CostTimber && Enemy.Ore >= sp.CostOre) { TryPlaceEnemyBuilding(BuildingType.SpineCrawler, eKeep.TileOrigin, -6, 6); _enemyBuildStage = 4; }
-                }
-                else if (_enemyBuildStage == 4 && GetBuildingOfType(FactionId.Enemy, BuildingType.SporeCannon, false) == null)
-                {
-                    var sp = GameCatalog.GetBuilding(BuildingType.SporeCannon);
-                    if (Enemy.Timber >= sp.CostTimber && Enemy.Ore >= sp.CostOre) { TryPlaceEnemyBuilding(BuildingType.SporeCannon, eKeep.TileOrigin, 4, 5); _enemyBuildStage = 5; }
-                }
-                else if (_enemyBuildStage == 5 && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, false) == null)
-                {
-                    var sp = GameCatalog.GetBuilding(BuildingType.AbyssalDen);
-                    if (Enemy.Timber >= sp.CostTimber && Enemy.Ore >= sp.CostOre) { TryPlaceEnemyBuilding(BuildingType.AbyssalDen, eKeep.TileOrigin, -6, -4); _enemyBuildStage = 6; }
+                    var tw = Buildings[i];
+                    if (!tw.IsAlive || !tw.IsConstructed || tw.Faction != FactionId.Enemy) continue;
+                    if (tw.TowerMode != TowerUpgradeMode.None || tw.PendingTowerUpgrade != TowerUpgradeMode.None) continue;
+                    if (tw.Type == BuildingType.SpineCrawler)
+                    {
+                        if (StartTowerUpgrade(tw.Id, TowerUpgradeMode.VenomAcid, FactionId.Enemy)) EnemyTowersUpgradedCount++;
+                    }
+                    else if (tw.Type == BuildingType.SporeCannon)
+                    {
+                        if (StartTowerUpgrade(tw.Id, TowerUpgradeMode.BioPlasma, FactionId.Enemy)) EnemyTowersUpgradedCount++;
+                    }
                 }
             }
 
-            if (Enemy.WeaponUpgradeLevel < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, true) != null)
-                ResearchUpgrade(FactionId.Enemy, UpgradeKind.Weapons);
-            if (Enemy.ArmorUpgradeLevel < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, true) != null)
-                ResearchUpgrade(FactionId.Enemy, UpgradeKind.Armor);
-            if (CountWorkers(FactionId.Enemy) < 4)
-                QueuePeasant(eKeep.Id);
+            // Xeno Evo Chamber / Spire Upgrades
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, true) != null)
+            {
+                if (Enemy.WeaponUpgradeLevel < 2) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Weapons);
+                else if (Enemy.ArmorUpgradeLevel < 2) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Armor);
+                else if (Enemy.TimberAxesLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.TimberAxes);
+            }
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null && Enemy.ArcaneUpgradeLevel < 1)
+                ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);
         }
 
         private void CleanupDeadEntities()
