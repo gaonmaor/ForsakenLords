@@ -226,18 +226,24 @@
     { "id": "herald_victory", "voice": "Gacrux", "dsp": "broadcast", "style": "epic glorious victory proclamation", "text": "Victory! The realm stands triumphant!" },
     { "id": "herald_defeat", "voice": "Gacrux", "dsp": "broadcast", "style": "somber solemn tragedy", "text": "Our Keep has fallen. <short pause> Darkness claims the field." },
 
-    { "id": "hivemind_pop_full", "voice": "Charon", "dsp": "hivemind", "style": "deep eerie alien overmind command", "text": "Spawn more Brood Pits!" },
-    { "id": "hivemind_under_attack", "voice": "Charon", "dsp": "hivemind", "style": "urgent resonant alien warning", "text": "The Hive is under attack!" },
-    { "id": "hivemind_evo_done", "voice": "Charon", "dsp": "hivemind", "style": "calm menacing alien satisfaction", "text": "Evolution complete." },
-    { "id": "hivemind_hero_ascended", "voice": "Charon", "dsp": "hivemind", "style": "dark echoing triumph", "text": "An Apex organism awakens." },
-    { "id": "hivemind_victory", "voice": "Charon", "dsp": "hivemind", "style": "grand chilling alien conquest", "text": "Victory. All biomass belongs to the Swarm." },
-    { "id": "hivemind_defeat", "voice": "Charon", "dsp": "hivemind", "style": "somber decaying psychic whisper", "text": "The Overhive is severed. The brood scatters." },
+    { "id": "hivemind_pop_full", "voice": "Algenib", "dsp": "hivemind", "style": "deep sinister guttural alien overmind roar, slow ancient malice", "text": "Spawn more Brood Pits!" },
+    { "id": "hivemind_under_attack", "voice": "Algenib", "dsp": "hivemind", "style": "wrathful thunderous alien telepathic alarm, chilling menace", "text": "The Hive is under attack!" },
+    { "id": "hivemind_evo_done", "voice": "Algenib", "dsp": "hivemind", "style": "cold predatory alien satisfaction, deep echoing rumble", "text": "Evolution complete." },
+    { "id": "hivemind_hero_ascended", "voice": "Algenib", "dsp": "hivemind", "style": "terrifying ancient cosmic triumph, resonant dread", "text": "An Apex organism awakens." },
+    { "id": "hivemind_victory", "voice": "Algenib", "dsp": "hivemind", "style": "grand ruthless alien conquest, booming dread", "text": "Victory. All biomass belongs to the Swarm." },
+    { "id": "hivemind_defeat", "voice": "Algenib", "dsp": "hivemind", "style": "dying guttural psychic hiss fading into abyss", "text": "The Overhive is severed. The brood scatters." },
+    { "id": "hivemind_tier_up", "voice": "Algenib", "dsp": "hivemind", "style": "cataclysmic menacing alien overmind ascension, ominous glee", "text": "The Hive ascends... tremble, fragile flesh." },
+    { "id": "hivemind_leviathan", "voice": "Algenib", "dsp": "hivemind", "style": "booming apocalyptic dread, monster awakening", "text": "An Abyssal Behemoth awakens from the deep!" },
+    { "id": "hivemind_brood_queen", "voice": "Algenib", "dsp": "hivemind", "style": "sinister regal hive matriarch proclamation", "text": "A Brood Matriarch rises to feed the swarm." },
 
-    { "id": "cerebrate_ready", "voice": "Sadaltager", "dsp": "hivemind", "style": "telepathic alien node awakening", "text": "Cerebrate online. The Swarm awaits." },
-    { "id": "cerebrate_select_1", "voice": "Sadaltager", "dsp": "hivemind", "style": "low echoing alien telepathy", "text": "Speak through the Hive Mind." },
-    { "id": "cerebrate_select_2", "voice": "Sadaltager", "dsp": "hivemind", "style": "quiet ominous psychic link", "text": "We feel your will." },
-    { "id": "cerebrate_move", "voice": "Sadaltager", "dsp": "hivemind", "style": "measured resonant command", "text": "The brood shifts." },
-    { "id": "cerebrate_attack", "voice": "Sadaltager", "dsp": "hivemind", "style": "ruthless telepathic order", "text": "Assimilate them!" },
-    { "id": "cerebrate_poked_1", "voice": "Sadaltager", "dsp": "hivemind", "style": "eerie dry alien humor", "text": "Stop prodding my psychic cortex. <short pause> That tickles across twelve star systems." }
+    { "id": "cerebrate_ready", "voice": "Sadaltager", "dsp": "hivemind", "style": "cold sinister telepathic alien node awakening, slow echo", "text": "Cerebrate online. The Swarm hungers." },
+    { "id": "cerebrate_select_1", "voice": "Sadaltager", "dsp": "hivemind", "style": "low venomous echoing alien telepathy", "text": "Speak through the Hive Mind." },
+    { "id": "cerebrate_select_2", "voice": "Sadaltager", "dsp": "hivemind", "style": "chilling ominous psychic link inside your skull", "text": "We taste your fear." },
+    { "id": "cerebrate_move", "voice": "Sadaltager", "dsp": "hivemind", "style": "predatory measured alien command", "text": "The brood crawls forward." },
+    { "id": "cerebrate_attack", "voice": "Sadaltager", "dsp": "hivemind", "style": "ferocious ruthless telepathic execution order", "text": "Assimilate their flesh!" },
+    { "id": "cerebrate_cast_nova", "voice": "Sadaltager", "dsp": "hivemind", "style": "sadistic echoing alien spell cast", "text": "Drown in corrosive bile!" },
+    { "id": "cerebrate_cast_swarm", "voice": "Sadaltager", "dsp": "hivemind", "style": "commanding ancient hive summoning shriek-whisper", "text": "Arise, my endless brood... devour them!" },
+    { "id": "cerebrate_poked_1", "voice": "Sadaltager", "dsp": "hivemind", "style": "eerie sinister alien dry menace", "text": "Stop prodding my psychic cortex. <short pause> That tickles across twelve star systems." },
+    { "id": "cerebrate_poked_2", "voice": "Sadaltager", "dsp": "hivemind", "style": "cold terrifying whispered threat", "text": "Touch my carapace again... and your mind will liquefy." }
   ]
 }

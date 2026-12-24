@@ -704,7 +704,8 @@ namespace ForsakenLords.Core
                 || (b.Type == BuildingType.Overhive && (unitType == UnitType.Drone || (unitType == UnitType.Cerebrate && GetFaction(b.Faction).KeepTier >= 2)))
                 || (b.Type == BuildingType.SpawningPool && (unitType == UnitType.Scytheling || unitType == UnitType.BileBomber || (unitType == UnitType.Ravager && GetFaction(b.Faction).KeepTier >= 2)))
                 || (b.Type == BuildingType.SporeNest && (unitType == UnitType.AcidSpitter || (unitType == UnitType.SporeLurker && GetFaction(b.Faction).KeepTier >= 2)))
-                || (b.Type == BuildingType.BioSpire && unitType == UnitType.Mutalisk);
+                || (b.Type == BuildingType.BioSpire && unitType == UnitType.Mutalisk)
+                || (b.Type == BuildingType.AbyssalDen && (unitType == UnitType.BroodQueen || unitType == UnitType.HiveLeviathan));
             if (!validPair) return false;
 
             RefreshPopulation();
@@ -1657,6 +1658,69 @@ namespace ForsakenLords.Core
                 return true;
             }
 
+            if (u.Type == UnitType.BroodQueen)
+            {
+                // TRANSFUSE: heal lowest-HP-ratio friendly unit or organic Hive building within 240px (+85 HP)
+                UnitEntity? bestU = null;
+                BuildingEntity? bestB = null;
+                float lowestRatio = 0.96f;
+                float r2 = 240f * 240f;
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var a = Units[i];
+                    if (!a.IsAlive || a.IsHiddenInside || a.Faction != u.Faction) continue;
+                    if (a.HpRatio < lowestRatio && Vec2.DistanceSquared(u.Position, a.Position) <= r2)
+                    { lowestRatio = a.HpRatio; bestU = a; bestB = null; }
+                }
+                for (int i = 0; i < Buildings.Count; i++)
+                {
+                    var b = Buildings[i];
+                    if (!b.IsAlive || !b.Spec.IsOrganic || b.Faction != u.Faction) continue;
+                    if (b.HpRatio < lowestRatio && Vec2.DistanceSquared(u.Position, b.Center) <= r2)
+                    { lowestRatio = b.HpRatio; bestB = b; bestU = null; }
+                }
+                if (bestU == null && bestB == null) return false;
+                float healAmt = 85f * arcaneMult;
+                u.SpecialSkill1Cooldown = 10f * cdMult;
+                u.CastAnimTimer = 0.50f;
+                if (bestU != null)
+                {
+                    bestU.Hp = Math.Min(bestU.MaxHp, bestU.Hp + healAmt);
+                    bestU.HealFlashTimer = 0.65f;
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, bestU.Position, u.Faction, 64f, "TRANSFUSE!"));
+                    Events.Add(new SimEvent(SimEventKind.Heal, bestU.Position, u.Faction, healAmt, $"+{(int)healAmt}"));
+                }
+                else if (bestB != null)
+                {
+                    bestB.Hp = Math.Min(bestB.MaxHp, bestB.Hp + healAmt);
+                    bestB.WorkPulseTimer = 0.65f;
+                    Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, bestB.Center, u.Faction, 80f, "TRANSFUSE!"));
+                    Events.Add(new SimEvent(SimEventKind.Heal, bestB.Center, u.Faction, healAmt, $"+{(int)healAmt}"));
+                }
+                return true;
+            }
+
+            if (u.Type == UnitType.HiveLeviathan)
+            {
+                // TECTONIC_GORE: brutal 120px scythe slam damaging ground foes & nearby buildings
+                u.SpecialSkill1Cooldown = 12f * cdMult;
+                u.AttackAnimTimer = 0.42f;
+                u.CastAnimTimer = 0.55f;
+                float unitDmg = 62f * arcaneMult;
+                DamageEnemiesInRadius(u.Faction, u.Position, 120f, unitDmg, applySlow: true, hitsAir: false);
+                float bldgDmg = 85f * arcaneMult;
+                for (int bi = 0; bi < Buildings.Count; bi++)
+                {
+                    var bd = Buildings[bi];
+                    if (!bd.IsAlive || !AreHostile(u.Faction, bd.Faction)) continue;
+                    float bRad = Math.Max(bd.WidthTiles, bd.HeightTiles) * WorldMap.TileSize * 0.5f;
+                    if (Vec2.Distance(u.Position, bd.Center) <= 120f + bRad)
+                        ApplyDamageToBuilding(bd, bldgDmg, u.Faction);
+                }
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 120f, "TECTONIC_GORE!"));
+                return true;
+            }
+
             return false;
         }
 
@@ -1762,6 +1826,19 @@ namespace ForsakenLords.Core
                 }
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 96f, "BROODLINGS!"));
                 Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.2f, "CEREBRATE"));
+                return true;
+            }
+
+            if (u.Type == UnitType.BroodQueen)
+            {
+                // INJECT_LARVA: grants +2 Larva charges to Overhive (capped at 4)
+                var ov = GetBuildingOfType(u.Faction, BuildingType.Overhive, requireConstructed: true);
+                if (ov == null || ov.LarvaCharges >= 4) return false;
+                u.SpecialSkill2Cooldown = 18f * cdMult2;
+                u.CastAnimTimer = 0.52f;
+                ov.LarvaCharges = Math.Min(4, ov.LarvaCharges + 2);
+                ov.WorkPulseTimer = 0.85f;
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, ov.Center, u.Faction, 108f, "INJECT_LARVA!"));
                 return true;
             }
 
@@ -1931,6 +2008,33 @@ namespace ForsakenLords.Core
 
         public bool ResearchWeaponUpgrade(FactionId faction) => ResearchUpgrade(faction, UpgradeKind.Weapons);
         public bool ResearchArmorUpgrade(FactionId faction) => ResearchUpgrade(faction, UpgradeKind.Armor);
+
+        public bool StartTowerUpgrade(int buildingId, TowerUpgradeMode mode, FactionId? requester = null)
+        {
+            if (mode == TowerUpgradeMode.None) return false;
+            var b = GetBuilding(buildingId);
+            if (b == null || !b.IsAlive || !b.IsConstructed) return false;
+            if (requester.HasValue && b.Faction != requester.Value) return false;
+            if (b.TowerMode != TowerUpgradeMode.None || b.PendingTowerUpgrade != TowerUpgradeMode.None) return false;
+            var allowed = GameCatalog.GetTowerUpgradeModes(b.Type);
+            bool valid = false;
+            for (int i = 0; i < allowed.Length; i++)
+                if (allowed[i] == mode) { valid = true; break; }
+            if (!valid) return false;
+
+            FactionState fs = GetFaction(b.Faction);
+            var (t, o) = GameCatalog.GetTowerUpgradeCost(mode);
+            if (fs.Timber < t || fs.Ore < o) return false;
+
+            fs.Timber -= t;
+            fs.Ore -= o;
+            b.PendingTowerUpgrade = mode;
+            b.TowerUpgradeTotalTime = GameCatalog.GetTowerUpgradeTime(mode);
+            b.TowerUpgradeTimer = b.TowerUpgradeTotalTime;
+            b.WorkPulseTimer = 0.6f;
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, b.Center, b.Faction, 0f, $"Upgrading to {GameCatalog.GetTowerUpgradeName(mode)}..."));
+            return true;
+        }
 
         public bool IssueSquadOrder(int squadId, SquadOrderType order, Vec2 zoneCenter, float zoneRadius = 220f, bool manualOverride = true)
         {
@@ -2347,6 +2451,18 @@ namespace ForsakenLords.Core
                     RelicKind rk = pool.Count > 0 ? pool[_rng.Next(0, pool.Count)] : (RelicKind)((i + _rng.Next(0, 6)) % 6);
                     RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk, Position = center });
                     Player.Ore += 30;
+                    // Neutral Camp Triumph Surge: heal friendly units near cleared camp by +25% MaxHp
+                    float surgeR2 = 280f * 280f;
+                    for (int u = 0; u < Units.Count; u++)
+                    {
+                        var fu = Units[u];
+                        if (!fu.IsAlive || fu.IsHiddenInside || fu.Faction != FactionId.Player) continue;
+                        if (Vec2.DistanceSquared(fu.Position, center) <= surgeR2)
+                        {
+                            fu.Hp = Math.Min(fu.MaxHp, fu.Hp + fu.MaxHp * 0.25f);
+                            fu.HealFlashTimer = 0.6f;
+                        }
+                    }
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, center, FactionId.Player, 30, "+30O CAMP"));
                 }
             }
@@ -2483,7 +2599,7 @@ namespace ForsakenLords.Core
                     }
                 }
 
-                if (b.TrainQueue.Count > 0 && b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire)
+                if (b.TrainQueue.Count > 0 && b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen)
                 {
                     b.CurrentTrainTimer -= dt;
                     if (b.CurrentTrainTimer <= 0f)
@@ -2508,7 +2624,16 @@ namespace ForsakenLords.Core
                         if (b.Faction == FactionId.Player) UnitsTrainedCount++;
                         string readyMsg = trained == UnitType.Dragon ? "Emberwyrm Hatched!" : $"{u.Spec.Name} ready";
                         if (u.Spec.IsXeno)
-                            Events.Add(new SimEvent(SimEventKind.UnitTrained, u.Position, b.Faction, 0f, trained == UnitType.Cerebrate ? "XENO_CEREBRATE" : "XENO_SPAWN"));
+                        {
+                            string xTag = trained switch
+                            {
+                                UnitType.Cerebrate => "XENO_CEREBRATE",
+                                UnitType.BroodQueen => "XENO_BROOD_QUEEN",
+                                UnitType.HiveLeviathan => "XENO_LEVIATHAN",
+                                _ => "XENO_SPAWN"
+                            };
+                            Events.Add(new SimEvent(SimEventKind.UnitTrained, u.Position, b.Faction, 0f, xTag));
+                        }
                         else
                             Events.Add(new SimEvent(SimEventKind.UnitTrained, u.Position, b.Faction, 0f, readyMsg));
                         if (b.Faction == FactionId.Player && u.IsCombatUnit && !u.Spec.IsSiege && !u.Spec.IsFlying && u.SquadId < 0)
@@ -2629,6 +2754,31 @@ namespace ForsakenLords.Core
                     }
                 }
 
+                if (b.PendingTowerUpgrade != TowerUpgradeMode.None)
+                {
+                    b.TowerUpgradeTimer -= dt;
+                    b.WorkPulseTimer = 0.25f;
+                    if (b.TowerUpgradeTimer <= 0f)
+                    {
+                        TowerUpgradeMode doneMode = b.PendingTowerUpgrade;
+                        b.PendingTowerUpgrade = TowerUpgradeMode.None;
+                        b.TowerUpgradeTimer = 0f;
+                        b.TowerUpgradeTotalTime = 0f;
+                        b.TowerMode = doneMode;
+                        float hpBoost = doneMode switch
+                        {
+                            TowerUpgradeMode.ArcaneFrost => 160f,
+                            TowerUpgradeMode.HeavyCannon => 240f,
+                            TowerUpgradeMode.VenomAcid => 180f,
+                            TowerUpgradeMode.BioPlasma => 190f,
+                            _ => 0f
+                        };
+                        b.MaxHp += hpBoost;
+                        b.Hp = Math.Min(b.MaxHp, b.Hp + hpBoost);
+                        Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, (float)doneMode, $"{GameCatalog.GetTowerUpgradeName(doneMode)} Complete!"));
+                    }
+                }
+
                 if (b.Spec.AttackDamage > 0f)
                 {
                     b.AttackCooldownTimer = Math.Max(0f, b.AttackCooldownTimer - dt);
@@ -2637,14 +2787,43 @@ namespace ForsakenLords.Core
                         FactionState tFs = GetFaction(b.Faction);
                         float tRange = b.Spec.AttackRange * (1f + tFs.MasonryUpgradeLevel * 0.15f);
                         float tDmg = b.Spec.AttackDamage * (1f + tFs.MasonryUpgradeLevel * 0.20f);
-                        var target = FindNearestHostileUnit(b.Faction, b.Center, tRange);
+                        float tCd = b.Spec.AttackCooldown;
+                        bool isCrawler = b.Type == BuildingType.SpineCrawler;
+                        bool isSporeAa = b.Type == BuildingType.SporeCannon;
+                        ProjectileKind pk = isCrawler ? ProjectileKind.AcidGlob : (isSporeAa ? ProjectileKind.BioPlasma : ProjectileKind.TowerBolt);
+                        bool tSlow = isCrawler;
+                        float tSplash = isCrawler ? 28f : (isSporeAa ? 34f : 0f);
+                        float airMult = isSporeAa ? 1.60f : 1.0f;
+
+                        if (b.TowerMode == TowerUpgradeMode.ArcaneFrost)
+                        { tRange *= 1.25f; tDmg *= 1.35f; pk = ProjectileKind.FrostBolt; tSlow = true; }
+                        else if (b.TowerMode == TowerUpgradeMode.HeavyCannon)
+                        { tDmg *= 1.65f; tCd *= 1.18f; pk = ProjectileKind.CannonBall; tSplash = 58f; }
+                        else if (b.TowerMode == TowerUpgradeMode.VenomAcid)
+                        { tDmg *= 1.50f; pk = ProjectileKind.AcidGlob; tSlow = true; tSplash = 52f; }
+                        else if (b.TowerMode == TowerUpgradeMode.BioPlasma)
+                        { tDmg *= 1.45f; tCd *= 0.85f; pk = ProjectileKind.BioPlasma; tSplash = 42f; airMult = 1.85f; }
+
+                        UnitEntity? target = null;
+                        if (isSporeAa)
+                        {
+                            float bestD2 = tRange * tRange;
+                            for (int ui = 0; ui < Units.Count; ui++)
+                            {
+                                var cand = Units[ui];
+                                if (!cand.IsAlive || cand.IsHiddenInside || !cand.Spec.IsFlying || !AreHostile(b.Faction, cand.Faction)) continue;
+                                float d2 = Vec2.DistanceSquared(b.Center, cand.Position);
+                                if (d2 <= bestD2) { bestD2 = d2; target = cand; }
+                            }
+                        }
+                        if (target == null) target = FindNearestHostileUnit(b.Faction, b.Center, tRange);
                         if (target != null)
                         {
-                            b.AttackCooldownTimer = b.Spec.AttackCooldown;
+                            b.AttackCooldownTimer = tCd;
                             b.FireAnimTimer = 0.35f;
-                            bool isCrawler = b.Type == BuildingType.SpineCrawler;
-                            SpawnProjectile(isCrawler ? ProjectileKind.AcidGlob : ProjectileKind.TowerBolt, b.Faction, b.Center + new Vec2(0f, -24f), target.Id, -1, target.Position, 420f, tDmg, isCrawler, -1, isCrawler ? 28f : 0f);
-                            Events.Add(new SimEvent(SimEventKind.TowerFired, b.Center + new Vec2(0f, -24f), b.Faction));
+                            float finalDmg = target.Spec.IsFlying ? tDmg * airMult : tDmg;
+                            SpawnProjectile(pk, b.Faction, b.Center + new Vec2(0f, -24f), target.Id, -1, target.Position, pk == ProjectileKind.BioPlasma ? 480f : (pk == ProjectileKind.CannonBall ? 360f : 420f), finalDmg, tSlow, -1, tSplash);
+                            Events.Add(new SimEvent(SimEventKind.TowerFired, b.Center + new Vec2(0f, -24f), b.Faction, 0f, pk == ProjectileKind.CannonBall ? "CANNON" : (pk == ProjectileKind.BioPlasma ? "PLASMA" : "")));
                         }
                     }
                 }
@@ -3228,6 +3407,15 @@ namespace ForsakenLords.Core
                         if (u.SpecialSkill2Cooldown <= 0f && hDist <= 220f) CastUnitSpecial2(u.Id);
                         else if (u.SpecialSkill1Cooldown <= 0f && hDist <= 125f) CastUnitSpecial1(u.Id);
                     }
+                    else if (u.Type == UnitType.BroodQueen)
+                    {
+                        if (u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
+                        else if (u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);
+                    }
+                    else if (u.Type == UnitType.HiveLeviathan && hDist <= 130f && u.SpecialSkill1Cooldown <= 0f)
+                    {
+                        CastUnitSpecial1(u.Id);
+                    }
                 }
                 ExecuteCombatAgainstUnit(u, hostile, dt);
                 return;
@@ -3636,7 +3824,16 @@ namespace ForsakenLords.Core
             if (attackerUnitId >= 0)
             {
                 var atkUnit = GetUnit(attackerUnitId);
-                if (atkUnit != null && atkUnit.Type == UnitType.Crossbowman) armorPierce = 0.40f; // Ignores 60% of armor!
+                if (atkUnit != null)
+                {
+                    if (atkUnit.Type == UnitType.Crossbowman) armorPierce = 0.40f; // Ignores 60% of armor!
+                    else if (atkUnit.Type == UnitType.SporeLurker) armorPierce = 0.50f; // Ignores 50% of armor!
+                    if (target.Spec.IsFlying)
+                    {
+                        if (atkUnit.Type is UnitType.Archer or UnitType.Crossbowman) rawDamage *= 1.25f;
+                        else if (atkUnit.Type is UnitType.AcidSpitter or UnitType.BroodQueen) rawDamage *= 1.35f;
+                    }
+                }
             }
             float mitigation = (target.Armor + (target.BuffTimer > 0f ? 3f : 0f)) * armorMult * 0.55f * armorPierce;
             float dmg = Math.Max(2f, rawDamage - mitigation);
@@ -3701,8 +3898,26 @@ namespace ForsakenLords.Core
                     AwardHeroXp(target.Position, FactionId.Enemy, xp);
                 }
                 if (target.Faction == FactionId.Enemy && attackerFaction == FactionId.Player) EnemiesSlainCount++;
+                if (attackerUnitId >= 0) AwardKillVeterancy(GetUnit(attackerUnitId));
                 Events.Add(new SimEvent(SimEventKind.UnitDied, target.Position, target.Faction, target.Id,
                     $"{(int)target.Type}|{(int)target.Rank}|{(int)target.HeroLineage}|{target.FacingAngle:F2}"));
+            }
+        }
+
+        private void AwardKillVeterancy(UnitEntity? atk)
+        {
+            if (atk == null || !atk.IsAlive || atk.IsHero || atk.IsSummoned) return;
+            atk.KillCount++;
+            int targetRank = atk.KillCount >= 10 ? 3 : (atk.KillCount >= 5 ? 2 : (atk.KillCount >= 2 ? 1 : 0));
+            if (targetRank > atk.VeterancyRank)
+            {
+                atk.VeterancyRank = targetRank;
+                atk.MaxHp = MathF.Round(atk.MaxHp * 1.08f);
+                atk.Hp = Math.Min(atk.MaxHp, atk.Hp + atk.MaxHp * 0.15f);
+                atk.AttackDamage = MathF.Round(atk.AttackDamage * 1.10f);
+                atk.Armor += 1f;
+                atk.HealFlashTimer = 0.55f;
+                Events.Add(new SimEvent(SimEventKind.Promoted, atk.Position, atk.Faction, targetRank, $"VETERAN {new string('★', targetRank)}"));
             }
         }
 
@@ -3833,6 +4048,19 @@ namespace ForsakenLords.Core
                         {
                             if (p.SplashRadius > 1f)
                                 DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.50f, applySlow: true, hitsAir: true, excludeUnitId: tu?.Id ?? -1);
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, p.SplashRadius, "ACID_HIT"));
+                        }
+                        else if (p.Kind == ProjectileKind.CannonBall)
+                        {
+                            if (p.SplashRadius > 1f)
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.58f, applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1);
+                            Events.Add(new SimEvent(SimEventKind.AttackRanged, dest, p.Faction, 2.0f, "BOULDER_HIT"));
+                            Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, "SUNFIRE_HIT"));
+                        }
+                        else if (p.Kind == ProjectileKind.BioPlasma)
+                        {
+                            if (p.SplashRadius > 1f)
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.52f, applySlow: false, hitsAir: true, excludeUnitId: tu?.Id ?? -1);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, p.SplashRadius, "ACID_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.BioGlaive)
@@ -4326,6 +4554,16 @@ namespace ForsakenLords.Core
                         var cer = SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, xSpawn + new Vec2(0f, -12f));
                         AssignPath(cer, pKeep.Center);
                     }
+                    if (_enemyWaveIndex >= 3 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null)
+                    {
+                        var qn = SpawnUnit(FactionId.Enemy, UnitType.BroodQueen, xSpawn + new Vec2(28f, -10f));
+                        AssignPath(qn, pKeep.Center);
+                        if (_enemyWaveIndex >= 4)
+                        {
+                            var lev = SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, xSpawn + new Vec2(-34f, 18f));
+                            AssignPath(lev, pKeep.Center);
+                        }
+                    }
                     return;
                 }
                 var barracks = GetBuildingOfType(FactionId.Enemy, BuildingType.Barracks, true);
@@ -4439,6 +4677,16 @@ namespace ForsakenLords.Core
                 {
                     var sp = GameCatalog.GetBuilding(BuildingType.SpineCrawler);
                     if (Enemy.Timber >= sp.CostTimber && Enemy.Ore >= sp.CostOre) { TryPlaceEnemyBuilding(BuildingType.SpineCrawler, eKeep.TileOrigin, -6, 6); _enemyBuildStage = 4; }
+                }
+                else if (_enemyBuildStage == 4 && GetBuildingOfType(FactionId.Enemy, BuildingType.SporeCannon, false) == null)
+                {
+                    var sp = GameCatalog.GetBuilding(BuildingType.SporeCannon);
+                    if (Enemy.Timber >= sp.CostTimber && Enemy.Ore >= sp.CostOre) { TryPlaceEnemyBuilding(BuildingType.SporeCannon, eKeep.TileOrigin, 4, 5); _enemyBuildStage = 5; }
+                }
+                else if (_enemyBuildStage == 5 && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, false) == null)
+                {
+                    var sp = GameCatalog.GetBuilding(BuildingType.AbyssalDen);
+                    if (Enemy.Timber >= sp.CostTimber && Enemy.Ore >= sp.CostOre) { TryPlaceEnemyBuilding(BuildingType.AbyssalDen, eKeep.TileOrigin, -6, -4); _enemyBuildStage = 6; }
                 }
             }
 

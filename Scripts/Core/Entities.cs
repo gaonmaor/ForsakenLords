@@ -89,12 +89,16 @@ namespace ForsakenLords.Core
         // Aura cache refreshed each tick
         public bool HasLieutenantAura { get; set; }
 
+        // Combat veterancy (Battle Realms / C&C-inspired kill chevron ranks)
+        public int KillCount { get; set; }
+        public int VeterancyRank { get; set; }
+
         public bool IsAlive => State != UnitState.Dead && Hp > 0f;
         public bool IsWorker => (Type == UnitType.Peasant || Type == UnitType.Drone) && !IsHero;
         public bool IsCombatUnit => (Type != UnitType.Peasant && Type != UnitType.Drone) || IsHero;
         public bool IsLieutenant => Rank == OfficerRank.Lieutenant || Rank == OfficerRank.Commander;
         public bool IsCommander => Rank == OfficerRank.Commander;
-        public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && !IsSummoned && !Spec.IsSiege && Type != UnitType.BileBomber && (!Spec.IsFlying || Type == UnitType.Cerebrate) && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Type is UnitType.Ravager or UnitType.Cerebrate);
+        public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && !IsSummoned && !Spec.IsSiege && Type != UnitType.BileBomber && (!Spec.IsFlying || Type == UnitType.Cerebrate) && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Type is UnitType.Ravager or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.HiveLeviathan);
         public bool CanAscendToHero => IsAlive && !IsHero && !IsSummoned && !IsWorker && !Spec.IsSiege && Type != UnitType.BileBomber && (!Spec.IsFlying || Type is UnitType.Mutalisk or UnitType.Cerebrate) && Spec.Tier >= 2 && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Spec.IsXeno);
         public bool CanHeal => GameCatalog.GetUnit(Type).CanHeal;
         public bool IsShielded => ShieldHp > 0.5f && ShieldTimer > 0f;
@@ -176,10 +180,16 @@ namespace ForsakenLords.Core
         // Rally point for newly trained or evolved units
         public Vec2 RallyPoint { get; set; }
 
-        // Timed Blacksmith upgrade progression
+        // Timed Blacksmith / building upgrade progression
         public UpgradeKind ActiveUpgrade { get; set; } = UpgradeKind.None;
         public float UpgradeTimer { get; set; }
         public float UpgradeTotalTime { get; set; }
+
+        // Guard tower specialization progression
+        public TowerUpgradeMode TowerMode { get; set; } = TowerUpgradeMode.None;
+        public TowerUpgradeMode PendingTowerUpgrade { get; set; } = TowerUpgradeMode.None;
+        public float TowerUpgradeTimer { get; set; }
+        public float TowerUpgradeTotalTime { get; set; }
 
         // Battle Realms active trainee IDs currently entering/inside
         public List<int> ActiveTraineeIds { get; } = new();
@@ -189,7 +199,8 @@ namespace ForsakenLords.Core
         public float BuildRatio => IsConstructed ? 1f : Math.Clamp(BuildProgress / Math.Max(0.1f, Spec.BuildTime), 0f, 1f);
         public float KeepTrainRatio => (TrainQueue.Count > 0 && CurrentTrainTotal > 0.01f) ? Math.Clamp(1f - CurrentTrainTimer / CurrentTrainTotal, 0f, 1f) : 0f;
         public float UpgradeRatio => (ActiveUpgrade != UpgradeKind.None && UpgradeTotalTime > 0.01f) ? Math.Clamp(1f - UpgradeTimer / UpgradeTotalTime, 0f, 1f) : 0f;
-        public bool SupportsRallyPoint => Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Blacksmith or BuildingType.AltarOfLords or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.SiegeWorkshop or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.EvoChamber;
+        public float TowerUpgradeRatio => (PendingTowerUpgrade != TowerUpgradeMode.None && TowerUpgradeTotalTime > 0.01f) ? Math.Clamp(1f - TowerUpgradeTimer / TowerUpgradeTotalTime, 0f, 1f) : 0f;
+        public bool SupportsRallyPoint => Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Blacksmith or BuildingType.AltarOfLords or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.SiegeWorkshop or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.EvoChamber or BuildingType.AbyssalDen;
         public BuildingSpec Spec => GameCatalog.GetBuilding(Type);
     }
 

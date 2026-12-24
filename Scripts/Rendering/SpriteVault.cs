@@ -42,6 +42,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoCerebrate { get; private set; }
         public static Texture2D? UnitXenoBileBomber { get; private set; }
         public static Texture2D? UnitXenoSporeLurker { get; private set; }
+        public static Texture2D? UnitXenoBroodQueen { get; private set; }
+        public static Texture2D? UnitXenoHiveLeviathan { get; private set; }
         public static Texture2D? UnitXenoDroneBack { get; private set; }
         public static Texture2D? UnitXenoScythelingBack { get; private set; }
         public static Texture2D? UnitXenoSpitterBack { get; private set; }
@@ -136,6 +138,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? BldXenoSpineCrawler { get; private set; }
         public static Texture2D? BldXenoBioSpire { get; private set; }
         public static Texture2D? BldXenoEvoChamber { get; private set; }
+        public static Texture2D? BldXenoSporeCannon { get; private set; }
+        public static Texture2D? BldXenoAbyssalDen { get; private set; }
 
         // Props & Environment Flora / Terrain
         public static Texture2D? PropPineCluster { get; private set; }
@@ -235,6 +239,8 @@ namespace ForsakenLords.Rendering
             UnitXenoCerebrate = LoadTex("res://Assets/Sprites/units/unit_xeno_cerebrate.png");
             UnitXenoBileBomber = LoadTex("res://Assets/Sprites/units/unit_xeno_bile_bomber.png");
             UnitXenoSporeLurker = LoadTex("res://Assets/Sprites/units/unit_xeno_spore_lurker.png");
+            UnitXenoBroodQueen = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen.png");
+            UnitXenoHiveLeviathan = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan.png");
             UnitXenoDroneBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_back.png");
             UnitXenoScythelingBack = LoadTex("res://Assets/Sprites/units/unit_xeno_scytheling_back.png");
             UnitXenoSpitterBack = LoadTex("res://Assets/Sprites/units/unit_xeno_spitter_back.png");
@@ -326,6 +332,8 @@ namespace ForsakenLords.Rendering
             BldXenoSpineCrawler = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spine_crawler.png");
             BldXenoBioSpire = LoadTex("res://Assets/Sprites/buildings/bld_xeno_bio_spire.png");
             BldXenoEvoChamber = LoadTex("res://Assets/Sprites/buildings/bld_xeno_evo_chamber.png");
+            BldXenoSporeCannon = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spore_cannon.png");
+            BldXenoAbyssalDen = LoadTex("res://Assets/Sprites/buildings/bld_xeno_abyssal_den.png");
 
             PropPineCluster = LoadTex("res://Assets/Sprites/props/prop_pine_cluster.png");
             PropOakTree = LoadTex("res://Assets/Sprites/props/prop_oak_tree.png");
@@ -454,6 +462,8 @@ namespace ForsakenLords.Rendering
             UnitType.Cerebrate => UnitXenoCerebrate ?? UnitAcolyte,
             UnitType.BileBomber => UnitXenoBileBomber ?? UnitXenoScytheling ?? UnitFootman,
             UnitType.SporeLurker => UnitXenoSporeLurker ?? UnitXenoRavager ?? UnitChampion,
+            UnitType.BroodQueen => UnitXenoBroodQueen ?? UnitXenoSpitter ?? UnitAcolyte,
+            UnitType.HiveLeviathan => UnitXenoHiveLeviathan ?? UnitXenoRavager ?? UnitChampion,
             _ => UnitPeasant
         };
 
@@ -715,6 +725,8 @@ namespace ForsakenLords.Rendering
                     UnitType.Cerebrate => UnitXenoCerebrate,
                     UnitType.BileBomber => UnitXenoBileBomber,
                     UnitType.SporeLurker => UnitXenoSporeLurker,
+                    UnitType.BroodQueen => UnitXenoBroodQueen,
+                    UnitType.HiveLeviathan => UnitXenoHiveLeviathan,
                     _ => UnitPeasantBack
                 };
                 if (ub != null) return ub;
@@ -765,6 +777,8 @@ namespace ForsakenLords.Rendering
                 BuildingType.SpineCrawler => BldXenoSpineCrawler ?? BldWatchtower,
                 BuildingType.BioSpire => BldXenoBioSpire ?? BldDragonRoost,
                 BuildingType.EvoChamber => BldXenoEvoChamber ?? BldBlacksmith,
+                BuildingType.SporeCannon => BldXenoSporeCannon ?? BldXenoSpineCrawler ?? BldWatchtower,
+                BuildingType.AbyssalDen => BldXenoAbyssalDen ?? BldXenoSpawningPool ?? BldDragonRoost,
                 _ => BldHovel
             };
         }

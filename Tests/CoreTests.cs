@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.31.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.37.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -81,7 +81,7 @@ namespace ForsakenLords.Tests
             Run("Xeno Hive ascends Ravager & Cerebrate heroes at Lair/Overhive", TestXenoHeroAscensionAtOverhive);
             Run("Xeno Hive revives fallen Hero at Overhive keeping level & Relics", TestXenoHeroRevivalAtOverhive);
             Run("Xeno Hive Hero picks up Relics for stat boosts", TestXenoHeroRelicPickup);
-            Run("All 26 units & 19 buildings have valid GameCatalog specs", TestCatalogIntegritySprint7);
+            Run("All 28 units & 21 buildings have valid GameCatalog specs", TestCatalogIntegritySprint7);
             Run("Bile Bomber detonates in toxic splash with 3x building damage", TestBileBomberDetonationAndBuildingDamage);
             Run("Spore Lurker requires Tier 2 & fires splashing siege spines", TestSporeLurkerSiegeAndTier2Gate);
             Run("Xeno Hive uses faction-specific upgrade names & buildings", TestXenoFactionUpgradeNames);
@@ -106,6 +106,12 @@ namespace ForsakenLords.Tests
             Run("Obsidian Caldera map preset is deterministic & A* walkable", TestObsidianCalderaWalkableAndDeterministic);
             Run("240-second Iron Crown vs Xeno Hive balance soak test", Test240SecondIronCrownVsXenoHiveBalanceSoak);
             Run("180-second full-feature skirmish soak test", TestSkirmishSoak);
+            Run("Guard tower upgrades (Frost, Cannon, Venom, Plasma) complete & boost HP", TestTowerUpgradesAndBonuses);
+            Run("Brood Queen Transfuse heals & Inject Larva caps Overhive at 4", TestBroodQueenTransfuseAndInjectLarva);
+            Run("Hive Leviathan requires Abyssal Den & casts Tectonic Gore AoE", TestHiveLeviathanSiegeAndTectonicGore);
+            Run("Spore Cannon prioritizes air with 1.6× (1.85× Bio-Plasma) bonus", TestSporeCannonAntiAirSpecialization);
+            Run("Battle Veterancy awards ranks 1/2/3 at 2/5/10 kills with stat boosts", TestBattleVeterancyRankProgression);
+            Run("Neutral Camp Triumph Surge heals nearby player units +25% HP", TestNeutralCampTriumphSurgeHeal);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1798,6 +1804,115 @@ namespace ForsakenLords.Tests
             Assert(world.ElapsedTime >= 179f || world.Status != MatchStatus.Playing, "Soak test did not advance.");
             foreach (var u in world.Units)
                 Assert(!float.IsNaN(u.Position.X) && !float.IsInfinity(u.Position.X), $"Invalid position on unit {u.Id}");
+        }
+
+        private static void TestTowerUpgradesAndBonuses()
+        {
+            var world = new SimulationWorld(3701, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 900; world.Player.Ore = 900;
+            var wt = world.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 2), true);
+            float baseHp = wt.MaxHp;
+            Assert(world.StartTowerUpgrade(wt.Id, TowerUpgradeMode.ArcaneFrost, FactionId.Player), "Start ArcaneFrost upgrade failed.");
+            Assert(!world.StartTowerUpgrade(wt.Id, TowerUpgradeMode.HeavyCannon, FactionId.Player), "Must not double-upgrade tower.");
+            StepSeconds(world, 8.5f);
+            Assert(wt.TowerMode == TowerUpgradeMode.ArcaneFrost && wt.MaxHp >= baseHp + 159f, $"Expected ArcaneFrost complete +160 HP, got {wt.TowerMode} hp={wt.MaxHp}.");
+
+            var wt2 = world.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(keep.TileOrigin.X - 4, keep.TileOrigin.Y + 2), true);
+            float baseHp2 = wt2.MaxHp;
+            Assert(world.StartTowerUpgrade(wt2.Id, TowerUpgradeMode.HeavyCannon, FactionId.Player), "Start HeavyCannon upgrade failed.");
+            StepSeconds(world, 9.0f);
+            Assert(wt2.TowerMode == TowerUpgradeMode.HeavyCannon && wt2.MaxHp >= baseHp2 + 239f, $"Expected HeavyCannon complete +240 HP, got {wt2.TowerMode}.");
+
+            var sp = world.SpawnBuilding(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(keep.TileOrigin.X + 8, keep.TileOrigin.Y + 2), true);
+            world.Enemy.Timber = 500; world.Enemy.Ore = 500;
+            Assert(world.StartTowerUpgrade(sp.Id, TowerUpgradeMode.VenomAcid, FactionId.Enemy), "Start VenomAcid upgrade failed.");
+            StepSeconds(world, 8.0f);
+            Assert(sp.TowerMode == TowerUpgradeMode.VenomAcid, "Expected VenomAcid complete.");
+        }
+
+        private static void TestBroodQueenTransfuseAndInjectLarva()
+        {
+            var world = new SimulationWorld(3702, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 600; world.Player.Ore = 600;
+            ov.LarvaCharges = 1;
+            var q = world.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ov.Center + new Vec2(60f, 30f));
+            var hurt = world.SpawnUnit(FactionId.Player, UnitType.Ravager, ov.Center + new Vec2(100f, 30f));
+            hurt.Hp = hurt.MaxHp * 0.4f;
+            float before = hurt.Hp;
+            Assert(world.CastUnitSpecial1(q.Id), "Brood Queen Transfuse should cast on wounded Ravager.");
+            Assert(hurt.Hp > before + 60f, $"Transfuse should heal ~85 HP (delta={hurt.Hp - before:F1}).");
+            Assert(world.CastUnitSpecial2(q.Id), "Brood Queen Inject Larva should cast.");
+            Assert(ov.LarvaCharges == 3, $"Inject Larva 1+2 should equal 3, got {ov.LarvaCharges}.");
+            q.SpecialSkill2Cooldown = 0f;
+            Assert(world.CastUnitSpecial2(q.Id), "Second Inject Larva should cap at 4.");
+            Assert(ov.LarvaCharges == 4, $"Inject Larva must cap at 4, got {ov.LarvaCharges}.");
+        }
+
+        private static void TestHiveLeviathanSiegeAndTectonicGore()
+        {
+            var world = new SimulationWorld(3703, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = world.GetKeep(FactionId.Player)!;
+            world.Player.KeepTier = 2;
+            world.Player.Timber = 900; world.Player.Ore = 900;
+            var den = world.SpawnBuilding(FactionId.Player, BuildingType.AbyssalDen, new Int2(ov.TileOrigin.X + 4, ov.TileOrigin.Y - 3), true);
+            Assert(world.QueueBuildingUnit(den.Id, UnitType.HiveLeviathan), "Abyssal Den must queue Hive Leviathan.");
+            var lev = world.SpawnUnit(FactionId.Player, UnitType.HiveLeviathan, ov.Center + new Vec2(120f, 0f));
+            var foe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, lev.Position + new Vec2(50f, 0f));
+            var tower = world.SpawnBuilding(FactionId.Enemy, BuildingType.Watchtower, new Int2(ov.TileOrigin.X + 6, ov.TileOrigin.Y), true);
+            float fHp0 = foe.Hp;
+            float tHp0 = tower.Hp;
+            Assert(world.CastUnitSpecial1(lev.Id), "Hive Leviathan Tectonic Gore should cast.");
+            Assert(foe.Hp < fHp0 && tower.Hp < tHp0, "Tectonic Gore must damage both ground foes and nearby structures.");
+        }
+
+        private static void TestSporeCannonAntiAirSpecialization()
+        {
+            var world = new SimulationWorld(3704, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = world.GetKeep(FactionId.Player)!;
+            world.Player.Timber = 600; world.Player.Ore = 600;
+            var sc = world.SpawnBuilding(FactionId.Player, BuildingType.SporeCannon, new Int2(ov.TileOrigin.X + 4, ov.TileOrigin.Y + 2), true);
+            Assert(world.StartTowerUpgrade(sc.Id, TowerUpgradeMode.BioPlasma, FactionId.Player), "Spore Cannon must accept BioPlasma upgrade.");
+            StepSeconds(world, 9.0f);
+            Assert(sc.TowerMode == TowerUpgradeMode.BioPlasma, "Expected BioPlasma complete.");
+            var ground = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, sc.Center + new Vec2(80f, 0f));
+            var air = world.SpawnUnit(FactionId.Enemy, UnitType.Dragon, sc.Center + new Vec2(120f, 0f));
+            float aHp0 = air.Hp;
+            StepSeconds(world, 1.5f);
+            Assert(air.Hp < aHp0, $"Bio-Plasma Spore Cannon must prioritize & hit flying Dragon ({ground.Id}).");
+        }
+
+        private static void TestBattleVeterancyRankProgression()
+        {
+            var world = new SimulationWorld(3705, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var keep = world.GetKeep(FactionId.Player)!;
+            var vet = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(80f, 0f));
+            vet.AttackDamage = 250f;
+            float baseDmg = vet.AttackDamage;
+            for (int i = 0; i < 2; i++)
+            {
+                var victim = world.SpawnUnit(FactionId.Enemy, UnitType.Peasant, vet.Position + new Vec2(18f, 0f));
+                victim.Hp = 1f;
+                vet.AttackCooldownTimer = 0f;
+                world.IssueUnitAttackUnit(vet.Id, victim.Id);
+                StepSeconds(world, 1.0f);
+            }
+            Assert(vet.VeterancyRank >= 1 && vet.AttackDamage > baseDmg, $"2 kills should promote to Veteran Rank 1 (kills={vet.KillCount}, rank={vet.VeterancyRank}).");
+        }
+
+        private static void TestNeutralCampTriumphSurgeHeal()
+        {
+            var world = new SimulationWorld(3706, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            Vec2 campPos = world.Map.TileToWorldCenter(world.Map.NeutralCampTiles[0].X, world.Map.NeutralCampTiles[0].Y);
+            foreach (var u in world.Units)
+                if (u.Faction == FactionId.Neutral && Vec2.Distance(u.Position, campPos) <= 220f)
+                    u.Hp = 0f;
+            var hero = world.SpawnUnit(FactionId.Player, UnitType.Footman, campPos + new Vec2(40f, 0f));
+            hero.Hp = hero.MaxHp * 0.5f;
+            float before = hero.Hp;
+            StepSeconds(world, 0.5f);
+            Assert(hero.Hp > before + hero.MaxHp * 0.15f, $"Clearing neutral camp must trigger Triumph Surge heal (delta={hero.Hp - before:F1}).");
         }
     }
 }

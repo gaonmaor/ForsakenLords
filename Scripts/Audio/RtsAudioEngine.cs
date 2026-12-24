@@ -120,7 +120,7 @@ namespace ForsakenLords.Audio
             "sfx_hivemind_under_attack", "sfx_hivemind_evo_done", "sfx_hivemind_victory"
         };
 
-        // Exact 219 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
+        // Exact 225 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
         private static readonly string[] VoiceIds =
         {
             "acolyte_attack", "acolyte_attack_2", "acolyte_cast_sunfire", "acolyte_cast_ward",
@@ -137,7 +137,8 @@ namespace ForsakenLords.Audio
             "cavalry_attack_1", "cavalry_attack_2", "cavalry_attack_3", "cavalry_move", "cavalry_move_2",
             "cavalry_poked_1", "cavalry_poked_2", "cavalry_ready",
             "cavalry_select_1", "cavalry_select_2", "cavalry_select_3",
-            "cerebrate_attack", "cerebrate_move", "cerebrate_poked_1", "cerebrate_ready",
+            "cerebrate_attack", "cerebrate_cast_nova", "cerebrate_cast_swarm", "cerebrate_move",
+            "cerebrate_poked_1", "cerebrate_poked_2", "cerebrate_ready",
             "cerebrate_select_1", "cerebrate_select_2",
             "champion_attack_1", "champion_attack_2", "champion_attack_3",
             "champion_cast_slam", "champion_cast_storm", "champion_move", "champion_move_2",
@@ -160,8 +161,9 @@ namespace ForsakenLords.Audio
             "hero_shadowstalker_skill", "hero_shadowstalker_ult",
             "hero_warlord_move", "hero_warlord_poked_1", "hero_warlord_poked_2", "hero_warlord_ready",
             "hero_warlord_select_1", "hero_warlord_select_2", "hero_warlord_skill", "hero_warlord_ult",
-            "hivemind_defeat", "hivemind_evo_done", "hivemind_hero_ascended",
-            "hivemind_pop_full", "hivemind_under_attack", "hivemind_victory",
+            "hivemind_brood_queen", "hivemind_defeat", "hivemind_evo_done", "hivemind_hero_ascended",
+            "hivemind_leviathan", "hivemind_pop_full", "hivemind_tier_up", "hivemind_under_attack",
+            "hivemind_victory",
             "officer_cast_banner", "officer_cast_warcry",
             "officer_order_assault", "officer_order_hold", "officer_order_hunt",
             "officer_order_move", "officer_order_retreat",
@@ -251,6 +253,7 @@ namespace ForsakenLords.Audio
             ["hero_archmage_select"] = new[] { "hero_archmage_select_1", "hero_archmage_select_2" },
             ["hero_archmage_poked"] = new[] { "hero_archmage_poked_1", "hero_archmage_poked_2" },
             ["cerebrate_select"] = new[] { "cerebrate_select_1", "cerebrate_select_2" },
+            ["cerebrate_poked"] = new[] { "cerebrate_poked_1", "cerebrate_poked_2" },
             ["dreadlord_spawn"] = new[] { "dreadlord_spawn_1", "dreadlord_spawn_2", "dreadlord_spawn_3" },
         };
 
@@ -509,7 +512,9 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.TowerFired:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.12f);
-                        PlayThrottled("sfx_tower_fire", -10f, 0.18f, 0.08f);
+                        if (ev.Text == "CANNON") PlayThrottled("sfx_ballista_fire", -8.5f, 0.25f, 0.06f);
+                        else if (ev.Text == "PLASMA") PlayThrottled("sfx_frost_cast", -9.5f, 0.22f, 0.08f);
+                        else PlayThrottled("sfx_tower_fire", -10f, 0.18f, 0.08f);
                         break;
                     case SimEventKind.GatherChop:
                         PlayThrottled("sfx_chop_wood", -14f, 0.22f, 0.10f);
@@ -543,6 +548,10 @@ namespace ForsakenLords.Audio
                     case SimEventKind.UnitEvolved:
                         if (ev.Text == "XENO_CEREBRATE")
                             Play("sfx_cerebrate_call", -4.5f);
+                        else if (ev.Text == "XENO_BROOD_QUEEN")
+                            Play("sfx_xeno_screech", -4.5f);
+                        else if (ev.Text == "XENO_LEVIATHAN")
+                            Play("sfx_cerebrate_call", -3.5f);
                         else if (ev.Text == "XENO_SPAWN")
                             PlayThrottled("sfx_xeno_screech", -8.0f, 0.35f, 0.10f);
                         else
@@ -551,6 +560,8 @@ namespace ForsakenLords.Audio
                         {
                             _lastReadyVoiceTime = _clock;
                             string readyVoice = ev.Text == "XENO_CEREBRATE" ? "cerebrate_ready"
+                                : ev.Text == "XENO_BROOD_QUEEN" ? "hivemind_brood_queen"
+                                : ev.Text == "XENO_LEVIATHAN" ? "hivemind_leviathan"
                                 : ev.Text.Contains("Emberwyrm") ? "dragon_ready"
                                 : ev.Text.Contains("Ballista") || ev.Text.Contains("Trebuchet") ? "ballista_ready"
                                 : ev.Text.Contains("Peasant") ? "peasant_ready"
@@ -582,8 +593,13 @@ namespace ForsakenLords.Audio
                         Play("sfx_upgrade_complete", -5f);
                         if (ev.Faction == FactionId.Player)
                         {
-                            if (_xenoMode) Play("sfx_hivemind_evo_done", -8.0f);
-                            PlayHeraldVoice("upgrade_done");
+                            if (_xenoMode)
+                            {
+                                Play("sfx_hivemind_evo_done", -8.0f);
+                                bool isTier = ev.Text.Contains("Lair") || ev.Text.Contains("Apex");
+                                PlayVoiceId(isTier ? "hivemind_tier_up" : "hivemind_evo_done", -0.5f);
+                            }
+                            else PlayHeraldVoice("upgrade_done");
                         }
                         break;
                     case SimEventKind.HeroAscended:
@@ -606,6 +622,10 @@ namespace ForsakenLords.Audio
                             Play("sfx_frost_cast", -5.0f, 0.92f);
                         else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("BROODLINGS"))
                             Play("sfx_cerebrate_call", -4.5f, Jitter(0.05f));
+                        else if (ev.Text.Contains("TECTONIC_GORE"))
+                            Play("sfx_champion_slam", -3.5f, 0.78f);
+                        else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA"))
+                            Play("sfx_hivemind_pulse", -5.5f, Jitter(0.05f));
                         else if (ev.Text.Contains("METEOR") || ev.Text.Contains("IGNITE"))
                             Play("sfx_mage_fireball", -4.5f, 0.85f);
                         else if (ev.Text.Contains("FIREBREATH"))
@@ -626,6 +646,8 @@ namespace ForsakenLords.Audio
                             else if (ev.Text.Contains("WARHORN")) PlayVoiceId("officer_cast_warcry", -0.5f);
                             else if (ev.Text.Contains("WAR_BANNER")) PlayVoiceId("officer_cast_banner", -0.5f);
                             else if (ev.Text.Contains("HOLY_SMITE")) PlayVoiceId("templar_cast_smite", -0.5f);
+                            else if (ev.Text.Contains("BILE_NOVA")) PlayVoiceId("cerebrate_cast_nova", -0.5f);
+                            else if (ev.Text.Contains("BROODLINGS")) PlayVoiceId("cerebrate_cast_swarm", -0.5f);
                         }
                         break;
                     case SimEventKind.HeroLevelUp:
@@ -726,7 +748,9 @@ namespace ForsakenLords.Audio
                 if (u.Type == UnitType.Cerebrate || u.IsHero)
                 {
                     PlayThrottled("sfx_cerebrate_call", -9.5f, 0.45f, 0.06f);
-                    string id = consecutiveClicks >= 4 ? "cerebrate_poked_1" : PickVoice("cerebrate_select", "cerebrate_select_1");
+                    string id = consecutiveClicks >= 4
+                        ? PickVoice("cerebrate_poked", "cerebrate_poked_1")
+                        : PickVoice("cerebrate_select", "cerebrate_select_1");
                     PlayVoiceId(id, -1.0f);
                 }
                 else

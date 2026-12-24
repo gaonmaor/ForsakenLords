@@ -94,7 +94,18 @@ namespace ForsakenLords.Core
         Mutalisk = 22,
         Cerebrate = 23,
         BileBomber = 24,
-        SporeLurker = 25
+        SporeLurker = 25,
+        BroodQueen = 26,
+        HiveLeviathan = 27
+    }
+
+    public enum TowerUpgradeMode : byte
+    {
+        None = 0,
+        ArcaneFrost = 1,
+        HeavyCannon = 2,
+        VenomAcid = 3,
+        BioPlasma = 4
     }
 
     public enum OfficerRank { Soldier = 0, Lieutenant = 1, Commander = 2 }
@@ -192,7 +203,9 @@ namespace ForsakenLords.Core
         SporeNest = 15,
         SpineCrawler = 16,
         BioSpire = 17,
-        EvoChamber = 18
+        EvoChamber = 18,
+        SporeCannon = 19,
+        AbyssalDen = 20
     }
 
     public enum UnitState
@@ -202,7 +215,7 @@ namespace ForsakenLords.Core
         Combat = 7, Retreating = 8, Dead = 9
     }
 
-    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4, SiegeBolt = 5, DragonFire = 6, SunfireOrb = 7, Boulder = 8, ChainLightning = 9, AcidGlob = 10, BioGlaive = 11 }
+    public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4, SiegeBolt = 5, DragonFire = 6, SunfireOrb = 7, Boulder = 8, ChainLightning = 9, AcidGlob = 10, BioGlaive = 11, CannonBall = 12, BioPlasma = 13 }
     public enum MatchStatus { Playing = 0, Victory = 1, Defeat = 2 }
     public enum WeatherKind { Clear = 0, Misty = 1, Rain = 2, Storm = 3 }
 
@@ -317,8 +330,8 @@ namespace ForsakenLords.Core
             Type = UnitType.Peasant, Name = "Peasant", Tier = 0,
             MaxHp = 65f, AttackDamage = 6f, Armor = 0f, AttackRange = 24f, AttackCooldown = 1.15f,
             MoveSpeed = 92f, Radius = 10f, VisionTiles = 7f,
-            TrainCostOre = 50, TrainCostTimber = 0, TrainTime = 5.5f,
-            TimberCarry = 12, OreCarry = 10
+            TrainCostOre = 45, TrainCostTimber = 0, TrainTime = 5.0f,
+            TimberCarry = 12, OreCarry = 11
         };
 
         public static readonly UnitSpec Footman = new()
@@ -355,7 +368,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Warden = new()
         {
             Type = UnitType.Warden, Name = "Bladewarden", Tier = 2,
-            MaxHp = 215f, AttackDamage = 22f, Armor = 4f, AttackRange = 135f, AttackCooldown = 1.05f,
+            MaxHp = 230f, AttackDamage = 24f, Armor = 4f, AttackRange = 135f, AttackCooldown = 1.05f,
             MoveSpeed = 114f, Radius = 12f, VisionTiles = 10f,
             TrainCostOre = 55, TrainCostTimber = 30, TrainTime = 5.5f,
             IsRanged = true, Style = CombatStyle.Hybrid,
@@ -494,7 +507,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec GryphonRider = new()
         {
             Type = UnitType.GryphonRider, Name = "Skyclaw Griffin", Tier = 3,
-            MaxHp = 310f, AttackDamage = 30f, Armor = 4f, AttackRange = 168f, AttackCooldown = 1.15f,
+            MaxHp = 300f, AttackDamage = 28f, Armor = 4f, AttackRange = 168f, AttackCooldown = 1.15f,
             MoveSpeed = 148f, Radius = 14f, VisionTiles = 12.5f,
             TrainCostOre = 115, TrainCostTimber = 95, TrainTime = 9.5f,
             IsFlying = true, IsRanged = true, Style = CombatStyle.Ranged, SelfRegen = 2.5f,
@@ -515,9 +528,9 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Scytheling = new()
         {
             Type = UnitType.Scytheling, Name = "Scytheling", Tier = 1,
-            MaxHp = 90f, AttackDamage = 15f, Armor = 1f, AttackRange = 24f, AttackCooldown = 0.68f,
+            MaxHp = 85f, AttackDamage = 14f, Armor = 1f, AttackRange = 24f, AttackCooldown = 0.68f,
             MoveSpeed = 156f, Radius = 9f, VisionTiles = 8.5f,
-            TrainCostOre = 35, TrainCostTimber = 10, TrainTime = 3.2f,
+            TrainCostOre = 30, TrainCostTimber = 10, TrainTime = 3.2f,
             SelfRegen = 1.6f, IsXeno = true, Style = CombatStyle.Melee,
             TrainedAt = BuildingType.SpawningPool
         };
@@ -545,7 +558,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Mutalisk = new()
         {
             Type = UnitType.Mutalisk, Name = "Brood Mutalisk", Tier = 3,
-            MaxHp = 235f, AttackDamage = 26f, Armor = 3f, AttackRange = 165f, AttackCooldown = 1.05f,
+            MaxHp = 245f, AttackDamage = 25f, Armor = 3f, AttackRange = 165f, AttackCooldown = 1.05f,
             MoveSpeed = 162f, Radius = 13f, VisionTiles = 12f,
             TrainCostOre = 105, TrainCostTimber = 85, TrainTime = 8.0f,
             IsFlying = true, IsRanged = true, SelfRegen = 2.4f, IsXeno = true,
@@ -565,7 +578,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec BileBomber = new()
         {
             Type = UnitType.BileBomber, Name = "Bile Bomber", Tier = 1,
-            MaxHp = 60f, AttackDamage = 68f, Armor = 0f, AttackRange = 24f, AttackCooldown = 0.5f,
+            MaxHp = 65f, AttackDamage = 64f, Armor = 0f, AttackRange = 24f, AttackCooldown = 0.5f,
             MoveSpeed = 168f, Radius = 9.5f, VisionTiles = 8.5f,
             TrainCostOre = 45, TrainCostTimber = 25, TrainTime = 3.8f,
             SplashRadius = 78f, BuildingDamageMult = 3.0f, SelfRegen = 1.0f, IsXeno = true,
@@ -580,6 +593,27 @@ namespace ForsakenLords.Core
             TrainCostOre = 95, TrainCostTimber = 55, TrainTime = 6.8f,
             IsRanged = true, IsSiege = true, AppliesSlow = true, SplashRadius = 60f, BuildingDamageMult = 1.95f,
             SelfRegen = 2.6f, IsXeno = true, Style = CombatStyle.Ranged, TrainedAt = BuildingType.SporeNest
+        };
+
+        public static readonly UnitSpec BroodQueen = new()
+        {
+            Type = UnitType.BroodQueen, Name = "Brood Queen", Tier = 2,
+            MaxHp = 240f, AttackDamage = 20f, Armor = 3f, AttackRange = 190f, AttackCooldown = 1.25f,
+            MoveSpeed = 112f, Radius = 14f, VisionTiles = 11f,
+            TrainCostOre = 105, TrainCostTimber = 60, TrainTime = 7.5f,
+            IsRanged = true, AppliesSlow = true, CanHeal = true,
+            HealAmount = 32f, HealRange = 175f, HealCooldown = 3.0f,
+            SelfRegen = 2.8f, IsXeno = true, Style = CombatStyle.Ranged, TrainedAt = BuildingType.AbyssalDen
+        };
+
+        public static readonly UnitSpec HiveLeviathan = new()
+        {
+            Type = UnitType.HiveLeviathan, Name = "Hive Leviathan", Tier = 3,
+            MaxHp = 560f, AttackDamage = 48f, Armor = 8f, AttackRange = 36f, AttackCooldown = 1.20f,
+            MoveSpeed = 106f, Radius = 17f, VisionTiles = 10f,
+            TrainCostOre = 165, TrainCostTimber = 120, TrainTime = 11.5f,
+            IsSiege = true, SplashRadius = 64f, BuildingDamageMult = 2.40f,
+            SelfRegen = 4.2f, IsXeno = true, Style = CombatStyle.Melee, TrainedAt = BuildingType.AbyssalDen
         };
 
         public static readonly BuildingSpec Keep = new()
@@ -725,6 +759,23 @@ namespace ForsakenLords.Core
             IsOrganic = true, SelfRegen = 1.7f
         };
 
+        public static readonly BuildingSpec SporeCannon = new()
+        {
+            Type = BuildingType.SporeCannon, Name = "Spore Cannon", ShortName = "SporeAA",
+            WidthTiles = 2, HeightTiles = 2, MaxHp = 430f,
+            CostTimber = 65, CostOre = 65, BuildTime = 8.0f, VisionTiles = 12f,
+            AttackDamage = 24f, AttackRange = 255f, AttackCooldown = 1.05f,
+            IsOrganic = true, SelfRegen = 2.0f
+        };
+
+        public static readonly BuildingSpec AbyssalDen = new()
+        {
+            Type = BuildingType.AbyssalDen, Name = "Abyssal Den", ShortName = "AbyssDen",
+            WidthTiles = 3, HeightTiles = 3, MaxHp = 640f,
+            CostTimber = 125, CostOre = 115, BuildTime = 11.5f, VisionTiles = 10f,
+            IsOrganic = true, SelfRegen = 2.2f
+        };
+
         public static UnitSpec GetUnit(UnitType type) => type switch
         {
             UnitType.Peasant => Peasant,
@@ -753,6 +804,8 @@ namespace ForsakenLords.Core
             UnitType.Cerebrate => Cerebrate,
             UnitType.BileBomber => BileBomber,
             UnitType.SporeLurker => SporeLurker,
+            UnitType.BroodQueen => BroodQueen,
+            UnitType.HiveLeviathan => HiveLeviathan,
             _ => Peasant
         };
 
@@ -777,6 +830,8 @@ namespace ForsakenLords.Core
             BuildingType.SpineCrawler => SpineCrawler,
             BuildingType.BioSpire => BioSpire,
             BuildingType.EvoChamber => EvoChamber,
+            BuildingType.SporeCannon => SporeCannon,
+            BuildingType.AbyssalDen => AbyssalDen,
             _ => Hovel
         };
 
@@ -785,8 +840,8 @@ namespace ForsakenLords.Core
             UnitType.Footman or UnitType.Templar or UnitType.Champion or UnitType.KnightRider or UnitType.PaladinRider or UnitType.Berserker => HeroLineage.Warlord,
             UnitType.Archer or UnitType.Warden or UnitType.HorseArcher or UnitType.Crossbowman => HeroLineage.Shadowstalker,
             UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock => HeroLineage.Archmage,
-            UnitType.Ravager => HeroLineage.ApexBehemoth,
-            UnitType.AcidSpitter or UnitType.SporeLurker => HeroLineage.VenomMatriarch,
+            UnitType.Ravager or UnitType.HiveLeviathan => HeroLineage.ApexBehemoth,
+            UnitType.AcidSpitter or UnitType.SporeLurker or UnitType.BroodQueen => HeroLineage.VenomMatriarch,
             UnitType.Mutalisk => HeroLineage.BroodSovereign,
             UnitType.Cerebrate => HeroLineage.ElderCerebrate,
             _ => HeroLineage.FolkSovereign
@@ -819,10 +874,10 @@ namespace ForsakenLords.Core
         };
 
         public static bool HasSpecialSkill1(UnitEntity u) =>
-            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Templar or UnitType.Warlock or UnitType.Cerebrate);
+            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Templar or UnitType.Warlock or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.HiveLeviathan);
 
         public static bool HasSpecialSkill2(UnitEntity u) =>
-            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Warlock or UnitType.Cerebrate);
+            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Warlock or UnitType.Cerebrate or UnitType.BroodQueen);
 
         public static string GetSpecialSkill1Name(UnitEntity u)
         {
@@ -834,6 +889,8 @@ namespace ForsakenLords.Core
                 UnitType.Templar => "SMITE",
                 UnitType.Warlock => "METEOR",
                 UnitType.Cerebrate => "BILE NOVA",
+                UnitType.BroodQueen => "TRANSFUSE",
+                UnitType.HiveLeviathan => "GORE",
                 _ => "SKILL"
             };
         }
@@ -847,6 +904,7 @@ namespace ForsakenLords.Core
                 UnitType.Acolyte => "WARD",
                 UnitType.Warlock => "IGNITE",
                 UnitType.Cerebrate => "BROODLINGS",
+                UnitType.BroodQueen => "LARVA",
                 _ => "SKILL"
             };
         }
@@ -860,6 +918,9 @@ namespace ForsakenLords.Core
                 UnitType.Acolyte => "Sunfire (9.5s CD): Blazing solar orb that splashes enemies & scorches ground.",
                 UnitType.Templar => "Holy Smite (11s CD): Radiant AoE burst + heals nearby allies.",
                 UnitType.Warlock => "Meteor (12s CD): Calls a blazing meteor strike dealing 55 AoE damage (85px) + scorch.",
+                UnitType.Cerebrate => "Bile Nova (11s CD): 115px corrosive psychic shockwave + slow.",
+                UnitType.BroodQueen => "Transfuse (10s CD): Rapidly heals the lowest-HP friendly unit or living Hive building (+85 HP).",
+                UnitType.HiveLeviathan => "Tectonic Gore (12s CD): Brutal 120px scythe slam damaging ground foes & buildings.",
                 _ => ""
             };
         }
@@ -872,6 +933,8 @@ namespace ForsakenLords.Core
                 UnitType.Champion => "Astral Storm (18s CD): Fires 5 homing FrostBolts, heals self +65 HP & grants 55 Shield.",
                 UnitType.Acolyte => "Aegis Ward (14s CD): Shields up to 4 allies (+48 Shield, 8.5s) & heals +18 HP.",
                 UnitType.Warlock => "Ignite (14s CD): Explosive 130px fire ring dealing 38 AoE damage around self.",
+                UnitType.Cerebrate => "Spawn Broodlings (16s CD): Summons 2 rapid Scytheling broodlings (22s).",
+                UnitType.BroodQueen => "Inject Larva (18s CD): Restores +2 Larva charges to your Overhive (max 4).",
                 _ => ""
             };
         }
@@ -1120,6 +1183,8 @@ namespace ForsakenLords.Core
                 UnitType.Ravager => "Colossal chitin tank (Spawning Pool, Tier 2): massive HP/armor, cleaves ground foes, 1.55× siege.",
                 UnitType.Mutalisk => "Flying Hive striker (Bio-Spire): bounces Bio-Glaives across clustered targets!",
                 UnitType.Cerebrate => "Floating Hive lord (Overhive, Tier 2): psychic acid bolts, Bile Nova & Spawn Broodlings!",
+                UnitType.BroodQueen => "Hive matriarch (Abyssal Den): anti-air acid spines, Transfuse (+85 HP) & Inject Larva!",
+                UnitType.HiveLeviathan => "Colossal siege behemoth (Abyssal Den): 560 HP armored titan, Tectonic Gore & 2.4× siege!",
                 _ => s.Name
             };
             return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostOre} O • {s.TrainCostTimber} T\n{role}";
@@ -1137,6 +1202,8 @@ namespace ForsakenLords.Core
             if (u.Type == UnitType.Crossbowman) return "60% Pierce";
             if (u.Type == UnitType.Warlock) return "Meteor/Ignite";
             if (u.Type == UnitType.Cerebrate) return "Bile/Brood";
+            if (u.Type == UnitType.BroodQueen) return "Transfuse/Larva";
+            if (u.Type == UnitType.HiveLeviathan) return "Tectonic Gore";
             if (u.Type == UnitType.BileBomber) return "Acid Blast";
             if (u.Type == UnitType.SporeLurker) return "Spine Siege";
             if (u.Type == UnitType.Mutalisk) return "Bio-Glaive";
@@ -1181,8 +1248,10 @@ namespace ForsakenLords.Core
             BuildingType.DragonRoost => (2, BuildingType.AltarOfLords),
             BuildingType.SiegeWorkshop => (2, BuildingType.Blacksmith),
             BuildingType.SporeNest => (1, BuildingType.SpawningPool),
+            BuildingType.SporeCannon => (1, BuildingType.SporeNest),
             BuildingType.EvoChamber => (1, BuildingType.SpawningPool),
             BuildingType.BioSpire => (2, BuildingType.SpawningPool),
+            BuildingType.AbyssalDen => (2, BuildingType.SpawningPool),
             _ => (1, null)
         };
 
@@ -1339,8 +1408,54 @@ namespace ForsakenLords.Core
             BuildingType.SpawningPool,
             BuildingType.SporeNest,
             BuildingType.SpineCrawler,
+            BuildingType.SporeCannon,
             BuildingType.EvoChamber,
-            BuildingType.BioSpire
+            BuildingType.BioSpire,
+            BuildingType.AbyssalDen
+        };
+
+        public static TowerUpgradeMode[] GetTowerUpgradeModes(BuildingType bt) => bt switch
+        {
+            BuildingType.Watchtower => new[] { TowerUpgradeMode.ArcaneFrost, TowerUpgradeMode.HeavyCannon },
+            BuildingType.SpineCrawler => new[] { TowerUpgradeMode.VenomAcid },
+            BuildingType.SporeCannon => new[] { TowerUpgradeMode.BioPlasma },
+            _ => Array.Empty<TowerUpgradeMode>()
+        };
+
+        public static string GetTowerUpgradeName(TowerUpgradeMode mode) => mode switch
+        {
+            TowerUpgradeMode.ArcaneFrost => "Arcane Frost Spire",
+            TowerUpgradeMode.HeavyCannon => "Iron Cannon Bastion",
+            TowerUpgradeMode.VenomAcid => "Venom Spine Crown",
+            TowerUpgradeMode.BioPlasma => "Bio-Plasma Spire",
+            _ => "Base Tower"
+        };
+
+        public static (int timber, int ore) GetTowerUpgradeCost(TowerUpgradeMode mode) => mode switch
+        {
+            TowerUpgradeMode.ArcaneFrost => (65, 85),
+            TowerUpgradeMode.HeavyCannon => (80, 95),
+            TowerUpgradeMode.VenomAcid => (65, 75),
+            TowerUpgradeMode.BioPlasma => (80, 95),
+            _ => (0, 0)
+        };
+
+        public static float GetTowerUpgradeTime(TowerUpgradeMode mode) => mode switch
+        {
+            TowerUpgradeMode.ArcaneFrost => 7.5f,
+            TowerUpgradeMode.HeavyCannon => 8.0f,
+            TowerUpgradeMode.VenomAcid => 7.0f,
+            TowerUpgradeMode.BioPlasma => 8.0f,
+            _ => 0f
+        };
+
+        public static string GetTowerUpgradeTooltip(TowerUpgradeMode mode) => mode switch
+        {
+            TowerUpgradeMode.ArcaneFrost => "Arcane Frost Spire: Slows foes on hit, +25% range, +35% dmg & +160 HP.",
+            TowerUpgradeMode.HeavyCannon => "Iron Cannon Bastion: Heavy AoE splash cannonballs, +65% dmg & +240 HP.",
+            TowerUpgradeMode.VenomAcid => "Venom Spine Crown: Corrosive wider acid splash, +50% dmg & +180 HP.",
+            TowerUpgradeMode.BioPlasma => "Bio-Plasma Spire: Rapid anti-air plasma bolts (1.85× vs Flying), +45% dmg & +190 HP.",
+            _ => ""
         };
 
         public static BuildingType[] GetBuildableList(RaceId race) =>

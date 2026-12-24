@@ -45,8 +45,8 @@ DSP_CHAINS = {
     "dragon": "DRAGON_COMPLEX",
     # Dark Dreadlord: pitch down ~2 semitones (0.89x) + dark ominous echo
     "dreadlord": "asetrate=24000*0.89,aresample=24000,atempo=1.12,highpass=f=55,equalizer=f=130:t=q:w=1.0:g=4.5,aecho=0.8:0.84:38|80:0.26|0.16,acompressor=threshold=-20dB:ratio=3.5:attack=8:release=140",
-    # Alien Hive Mind & Cerebrate: deep resonant psychic chorus echo
-    "hivemind": "asetrate=24000*0.84,aresample=24000,atempo=1.18,highpass=f=45,equalizer=f=110:t=q:w=1.0:g=5.0,aecho=0.8:0.86:42|88:0.32|0.20,acompressor=threshold=-20dB:ratio=3.5:attack=8:release=140",
+    # Alien Hive Mind & Cerebrate: 3-layer Overmind psychic chorus handled via filter_complex in master_to_ogg()
+    "hivemind": "HIVEMIND_COMPLEX",
 }
 
 RETRY_RE = re.compile(r"retry in\s+(\d+(?:\.\d+)?)\s*s", re.IGNORECASE)
@@ -383,6 +383,28 @@ def master_to_ogg(ffmpeg_exe: str, wav_bytes: bytes, out_path: Path, dsp_name: s
                 "equalizer=f=1550:t=q:w=1.4:g=4.5,lowpass=f=4400,"
                 "aecho=0.8:0.88:52|108|170:0.32|0.22|0.14,"
                 "acompressor=threshold=-20dB:ratio=4.5:attack=5:release=160,"
+                "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
+            )
+            cmd = [
+                ffmpeg_exe, "-y", "-loglevel", "error",
+                "-i", str(tmp_wav),
+                "-filter_complex", fc,
+                "-map", "[out]",
+                "-ar", "22050", "-ac", "1",
+                "-c:a", "libvorbis", "-b:a", "48k",
+                str(out_path),
+            ]
+        elif dsp_name == "hivemind":
+            fc = (
+                f"[0:a]{trim},asplit=3[a][b][c];"
+                "[a]asetrate=24000*0.72,aresample=24000,atempo=1.28,tremolo=f=26:d=0.32,asoftclip=type=tanh:threshold=0.78[main];"
+                "[b]asetrate=24000*0.52,aresample=24000,atempo=1.68,lowpass=f=420,volume=0.68[sub];"
+                "[c]asetrate=24000*0.93,aresample=24000,atempo=1.07,bandpass=f=1900:w=900,adelay=24|24,aphaser=in_gain=0.4:out_gain=0.74:delay=3.0:decay=0.4:speed=0.5,volume=0.34[whisper];"
+                "[main][sub][whisper]amix=inputs=3:normalize=0,"
+                "highpass=f=36,equalizer=f=88:t=q:w=0.9:g=6.5,equalizer=f=280:t=q:w=1.2:g=2.5,"
+                "equalizer=f=2100:t=q:w=1.5:g=3.2,lowpass=f=5600,"
+                "aecho=0.82:0.88:44|96|158:0.34|0.24|0.14,"
+                "acompressor=threshold=-20dB:ratio=4.2:attack=5:release=150,"
                 "loudnorm=I=-16:TP=-1.5:LRA=11[out]"
             )
             cmd = [

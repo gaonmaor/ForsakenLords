@@ -535,11 +535,16 @@ namespace ForsakenLords.Judge
                     setPauseMenu(false);
                     hud.SetHowToPlayVisible(false);
                     world.SetWeather(WeatherKind.Clear, 0f);
-                    world.Player.Timber = Math.Max(world.Player.Timber, 900);
-                    world.Player.Ore = Math.Max(world.Player.Ore, 900);
+                    world.Player.Timber = Math.Max(world.Player.Timber, 1200);
+                    world.Player.Ore = Math.Max(world.Player.Ore, 1200);
+                    world.Player.KeepTier = 3;
                     TryPlaceCompleted(world, BuildingType.Stables, keep.TileOrigin, -5, 4);
                     TryPlaceCompleted(world, BuildingType.DragonRoost, keep.TileOrigin, 5, -5);
                     TryPlaceCompleted(world, BuildingType.SiegeWorkshop, keep.TileOrigin, -5, -4);
+                    var frostTower = world.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 3), true);
+                    frostTower.TowerMode = TowerUpgradeMode.ArcaneFrost;
+                    var cannonTower = world.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(keep.TileOrigin.X - 3, keep.TileOrigin.Y + 3), true);
+                    cannonTower.TowerMode = TowerUpgradeMode.HeavyCannon;
                     Vec2 stage = keep.Center + new Vec2(280f, -210f);
                     var sunlance = world.SpawnUnit(FactionId.Player, UnitType.KnightRider, stage + new Vec2(-84f, 4f));
                     var windstrider = world.SpawnUnit(FactionId.Player, UnitType.HorseArcher, stage + new Vec2(-34f, 22f));
@@ -552,6 +557,7 @@ namespace ForsakenLords.Judge
                     var grif = world.SpawnUnit(FactionId.Player, UnitType.GryphonRider, stage + new Vec2(118f, -44f));
                     var dragon = world.SpawnUnit(FactionId.Player, UnitType.Dragon, stage + new Vec2(64f, -18f));
                     var cShow = world.SpawnUnit(FactionId.Player, UnitType.Champion, stage + new Vec2(114f, 12f));
+                    cShow.VeterancyRank = 3; cShow.KillCount = 12;
                     world.PromoteToLieutenant(sunlance.Id, out var sqSt);
                     if (sqSt != null) { world.AssignUnitToSquad(windstrider.Id, sqSt.Id); world.AssignUnitToSquad(dawnstrider.Id, sqSt.Id); }
                     dragon.CastAnimTimer = 0.34f;
@@ -674,12 +680,19 @@ namespace ForsakenLords.Judge
                     var ov = world.GetKeep(FactionId.Player);
                     if (ov != null && ov.Type == BuildingType.Overhive)
                     {
-                        world.Player.Timber = 600;
-                        world.Player.Ore = 600;
-                        world.Player.KeepTier = 2;
+                        world.Player.Timber = 1200;
+                        world.Player.Ore = 1200;
+                        world.Player.KeepTier = 3;
                         TryPlaceCompleted(world, BuildingType.SpawningPool, ov.TileOrigin, 4, -2);
                         TryPlaceCompleted(world, BuildingType.SporeNest, ov.TileOrigin, -3, 3);
                         TryPlaceCompleted(world, BuildingType.EvoChamber, ov.TileOrigin, -3, -2);
+                        TryPlaceCompleted(world, BuildingType.AbyssalDen, ov.TileOrigin, -4, -5);
+                        var spCan = world.SpawnBuilding(FactionId.Player, BuildingType.SporeCannon, new Int2(ov.TileOrigin.X + 4, ov.TileOrigin.Y + 2), true);
+                        spCan.TowerMode = TowerUpgradeMode.BioPlasma;
+                        var bQueen = world.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ov.Center + new Vec2(-32f, 96f));
+                        var levi = world.SpawnUnit(FactionId.Player, UnitType.HiveLeviathan, ov.Center + new Vec2(128f, -18f));
+                        levi.VeterancyRank = 2; levi.KillCount = 6;
+                        _ = bQueen;
                         world.QueueXenoUnit(FactionId.Player, UnitType.BileBomber);
                         var lurker = world.SpawnUnit(FactionId.Player, UnitType.SporeLurker, ov.Center + new Vec2(95f, 45f));
                         world.ToggleBurrow(lurker.Id);
@@ -845,7 +858,7 @@ namespace ForsakenLords.Judge
             // Phase 5 Comparative RTS Scorecard (0-100 vs Warcraft III / Battle Realms / StarCraft)
             int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 6 : 3) + (totWeather >= 10000 ? 5 : 2) + (_hudBuildIconsValid ? 4 : 0), 0, 15);
             int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 20 ? 2 : 1), 0, 15);
-            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 5 ? 4 : 2) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 215 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
+            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 5 ? 4 : 2) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 225 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 4 : 2) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 3 : 2), 0, 15);
             int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 3 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (CampaignCatalog.Missions.Length >= 12 ? 3 : 2) + (_xenoPlayerVerified ? 4 : 0), 0, 15);
             int sHud = Math.Clamp((!_hudHasOverlap ? 5 : 0) + (_hudMinBtnHeight >= 44f ? 3 : 2) + (!_hudCompactOverlap ? 3 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0), 0, 15);
@@ -902,7 +915,7 @@ namespace ForsakenLords.Judge
                 EnemyKills = _kills,
                 FriendlyLosses = _losses,
                 TotalSimEvents = _totalEvents,
-                ActionPoseFramesRendered = renderer.ActionPoseFramesRendered,
+                ActionPoseFramesRendered = totAction,
                 SlashArcsRendered = renderer.SlashArcsRendered,
                 CastBeamsRendered = renderer.CastBeamsRendered,
                 CorpsesSpawned = renderer.CorpsesSpawned,
@@ -939,7 +952,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Action Animations | Action Pose Frames `{telemetry.ActionPoseFramesRendered}`, Slash Arcs `{telemetry.SlashArcsRendered}`, Heal Beams `{telemetry.CastBeamsRendered}`, Tree Shakes `{telemetry.TreeChopsShaken}`, Corpses `{telemetry.CorpsesSpawned}` |");
             sb.AppendLine($"| Orchestral Audio | Loaded `{telemetry.LoadedMusicTracks}` Music / `{telemetry.LoadedSfxClips}` SFX / `{telemetry.LoadedVoiceClips}` Voices; Played `{telemetry.DistinctMusicPlayed}` Themes / `{telemetry.DistinctSfxPlayed}` SFX |");
             sb.AppendLine($"| Compact Phone HUD | Overlap Detected: `{telemetry.HudCompactOverlap}` |");
-            sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 4×2 TRAIN) |");
+            sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 5×2 TRAIN) |");
             sb.AppendLine($"| Idle Worker Marker Audit | Verified: `{telemetry.IdleWorkerMarkerVerified}` (Markers Rendered: `{telemetry.IdleMarkersRendered}`) |");
             sb.AppendLine($"| Map Editor & Replay | Map Editor: `{telemetry.MapEditorVerified}` • Replay Theater: `{telemetry.ReplayTheaterVerified}` |");
             sb.AppendLine();
@@ -967,7 +980,7 @@ namespace ForsakenLords.Judge
             {
                 if (sVisual < 15) sb.AppendLine($"- Raise Visual Craft ({sVisual}/15): expand props, weather particles, and build card icons.");
                 if (sAnim < 15) sb.AppendLine($"- Raise Animation Choreography ({sAnim}/15): enrich action poses, slash arcs, and cast beams.");
-                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 5 themes, 58+ SFX, and 219 TTS clips load & fire.");
+                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 5 themes, 58+ SFX, and 225 TTS clips load & fire.");
                 if (sEcon < 15) sb.AppendLine($"- Raise Economy & Tech ({sEcon}/15): verify building progression and upgrade depth.");
                 if (sCombat < 15) sb.AppendLine($"- Raise Combat & Asymmetry ({sCombat}/15): verify Xeno Hive playable audit and 12-mission campaign.");
                 if (sHud < 15) sb.AppendLine($"- Raise Touch & Desktop HUD ({sHud}/15): resolve overlap, target sizes, or idle worker marker visibility.");

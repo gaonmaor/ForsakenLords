@@ -195,6 +195,7 @@ namespace ForsakenLords.UI
         public event Action? OnQueueDragon;
         public event Action<int, BuildingType>? OnSendUnitToBuilding;
         public event Action<UpgradeKind>? OnResearchUpgrade;
+        public event Action<int, TowerUpgradeMode>? OnUpgradeTower;
         public event Action<int>? OnReviveHero;
         public event Action<WorkerDuty, int>? OnAdjustDuty;
         public event Action<int, SquadOrderType>? OnBeginSquadOrder;
@@ -972,8 +973,8 @@ namespace ForsakenLords.UI
                 var ovKeep = _world.GetKeep(LocalFaction);
                 int larva = ovKeep != null ? ovKeep.LarvaCharges : 0;
                 _xenoSupplyLbl.Text = p.PopFree > 0
-                    ? $"Brood: {p.PopUsed}/{p.PopCap} (+{p.PopFree})  •  Larva: {larva}/3 (2× Hatch)"
-                    : $"BROOD FULL ({p.PopUsed}/{p.PopCap}) — Morph Brood Pit!  •  Larva: {larva}/3";
+                    ? $"Brood: {p.PopUsed}/{p.PopCap} (+{p.PopFree})  •  Larva: {larva}/{(larva > 3 ? 4 : 3)} (2× Hatch)"
+                    : $"BROOD FULL ({p.PopUsed}/{p.PopCap}) — Morph Brood Pit!  •  Larva: {larva}/{(larva > 3 ? 4 : 3)}";
                 _xenoSupplyLbl.AddThemeColorOverride("font_color", p.PopFree == 0 ? new Color(1f, 0.42f, 0.36f) : new Color(0.76f, 0.98f, 0.54f));
             }
             if (_xenoHiveStatusLbl != null && p.Race == RaceId.XenoHive)
@@ -982,7 +983,7 @@ namespace ForsakenLords.UI
                 int larva = ovKeep != null ? ovKeep.LarvaCharges : 0;
                 float lt = ovKeep != null ? ovKeep.LarvaTimer : 0f;
                 string tierName = GameCatalog.GetKeepTierName(p.KeepTier, RaceId.XenoHive);
-                _xenoHiveStatusLbl.Text = $"{tierName}  •  Larva: {larva}/3 ({lt:F0}s)  •  Bio-Creep: +18% Spd, +2 HP/s";
+                _xenoHiveStatusLbl.Text = $"{tierName}  •  Larva: {larva}/{(larva > 3 ? 4 : 3)} ({lt:F0}s)  •  Bio-Creep: +18% Spd, +2 HP/s";
             }
             if (_missionPill != null)
             {
@@ -1421,7 +1422,7 @@ namespace ForsakenLords.UI
                 if (b != null && b.IsAlive)
                 {
                     var pf = _world.GetFaction(LocalFaction);
-                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{(int)(b.CurrentTrainTimer * 4)}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{(int)(b.UpgradeTimer * 4)}_{b.ActiveTraineeIds.Count}_{(int)b.Hp}_{pf.PopCap}_{pf.KeepTier}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
+                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{(int)(b.CurrentTrainTimer * 4)}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{(int)(b.UpgradeTimer * 4)}_{b.TowerMode}_{b.PendingTowerUpgrade}_{(int)(b.TowerUpgradeTimer * 4)}_{b.ActiveTraineeIds.Count}_{(int)b.Hp}_{pf.PopCap}_{pf.KeepTier}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -1429,7 +1430,7 @@ namespace ForsakenLords.UI
                     _contextPortrait.Texture = SpriteVault.ForBuilding(b.Type);
                     _contextTitle.Text = b.Type == BuildingType.Keep || b.Type == BuildingType.Overhive
                         ? GameCatalog.GetKeepTierName(_world.GetFaction(b.Faction).KeepTier, _world.GetFaction(b.Faction).Race).ToUpperInvariant()
-                        : b.Spec.Name.ToUpperInvariant();
+                        : (b.TowerMode != TowerUpgradeMode.None ? GameCatalog.GetTowerUpgradeName(b.TowerMode).ToUpperInvariant() : b.Spec.Name.ToUpperInvariant());
                     _contextSub.Text = b.IsConstructed ? "" : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%");
                     RebuildBuildingStatChips(b);
                     _heroXpBar.Visible = false;
@@ -1501,6 +1502,39 @@ namespace ForsakenLords.UI
                         else if (b.Type == BuildingType.BioSpire)
                         {
                             AddCmdTile($"Mutalisk\n{GameCatalog.Mutalisk.TrainCostTimber}T • {GameCatalog.Mutalisk.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
+                        }
+                        else if (b.Type == BuildingType.AbyssalDen)
+                        {
+                            AddCmdTile($"Queen\n{GameCatalog.BroodQueen.TrainCostTimber}T • {GameCatalog.BroodQueen.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), GameCatalog.GetUnitTooltip(UnitType.BroodQueen));
+                            AddCmdTile($"Leviathan\n{GameCatalog.HiveLeviathan.TrainCostTimber}T • {GameCatalog.HiveLeviathan.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan));
+                        }
+                        if (b.TowerMode == TowerUpgradeMode.None && b.PendingTowerUpgrade == TowerUpgradeMode.None)
+                        {
+                            var tModes = GameCatalog.GetTowerUpgradeModes(b.Type);
+                            for (int ti = 0; ti < tModes.Length; ti++)
+                            {
+                                var mode = tModes[ti];
+                                var (tt, to) = GameCatalog.GetTowerUpgradeCost(mode);
+                                string mLbl = mode switch
+                                {
+                                    TowerUpgradeMode.ArcaneFrost => $"Frost\n{tt}T {to}O",
+                                    TowerUpgradeMode.HeavyCannon => $"Cannon\n{tt}T {to}O",
+                                    TowerUpgradeMode.VenomAcid => $"Venom\n{tt}T {to}O",
+                                    TowerUpgradeMode.BioPlasma => $"Plasma\n{tt}T {to}O",
+                                    _ => mode.ToString()
+                                };
+                                Color mCol = mode switch
+                                {
+                                    TowerUpgradeMode.ArcaneFrost => new Color(0.32f, 0.72f, 0.96f),
+                                    TowerUpgradeMode.HeavyCannon => new Color(0.86f, 0.56f, 0.24f),
+                                    TowerUpgradeMode.VenomAcid => new Color(0.42f, 0.88f, 0.26f),
+                                    TowerUpgradeMode.BioPlasma => new Color(0.34f, 0.92f, 0.62f),
+                                    _ => new Color(0.56f, 0.62f, 0.72f)
+                                };
+                                int bIdCap = b.Id;
+                                TowerUpgradeMode mCap = mode;
+                                AddCmdTile(mLbl, mode == TowerUpgradeMode.HeavyCannon ? SpriteVault.IconUpgWeapon : SpriteVault.IconUpgArcane, mCol, () => OnUpgradeTower?.Invoke(bIdCap, mCap), GameCatalog.GetTowerUpgradeTooltip(mode));
+                            }
                         }
                         else if (b.Type == BuildingType.EvoChamber)
                         {
@@ -1605,9 +1639,11 @@ namespace ForsakenLords.UI
             if (u.Spec.IsFlying)
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdEvolve, "FLY", new Color(1f, 0.66f, 0.26f), "Flying: crosses water/forests & immune to ground melee!"));
             else if (u.Spec.IsSiege)
-                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconUpgWeapon, "SIEGE 2.75×", new Color(1f, 0.80f, 0.36f), "Siege: prioritizes buildings & outranges Watchtowers!"));
+                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconUpgWeapon, $"SIEGE {u.Spec.BuildingDamageMult:F1}×", new Color(1f, 0.80f, 0.36f), "Siege: bonus damage vs buildings!"));
             else if (u.Spec.IsMounted)
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdMove, "MOUNTED", new Color(0.54f, 0.90f, 1f), "Warsteed Cavalry: fast speed & promotes to Stormrider Captain!"));
+            if (!u.IsHero && u.VeterancyRank > 0)
+                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconRelicCrown, new string('★', u.VeterancyRank), new Color(1f, 0.88f, 0.26f), $"Veteran Rank {u.VeterancyRank} ({u.KillCount} kills): +HP, +DMG, +Armor"));
             string mTag = GameCatalog.GetUnitMagicShortTag(u);
             if (!string.IsNullOrEmpty(mTag))
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatMagic, mTag, new Color(0.72f, 0.92f, 1f), GameCatalog.GetUnitMagicSummary(u)));
@@ -1832,12 +1868,20 @@ namespace ForsakenLords.UI
                 _buildingProgBar.Value = b.BuildRatio * 100f;
                 return;
             }
-            if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire && b.TrainQueue.Count > 0)
+            if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen && b.TrainQueue.Count > 0)
             {
                 string qn = b.TrainQueue[0] == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(b.TrainQueue[0]).Name.ToUpperInvariant();
                 _buildingProgRow.Visible = true;
                 _buildingProgLbl.Text = $"{qn} {(int)(b.KeepTrainRatio * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
                 _buildingProgBar.Value = b.KeepTrainRatio * 100f;
+                return;
+            }
+            if (b.PendingTowerUpgrade != TowerUpgradeMode.None)
+            {
+                string tn = GameCatalog.GetTowerUpgradeName(b.PendingTowerUpgrade).ToUpperInvariant();
+                _buildingProgRow.Visible = true;
+                _buildingProgLbl.Text = $"{tn} {(int)(b.TowerUpgradeRatio * 100)}% • {b.TowerUpgradeTimer:F1}s";
+                _buildingProgBar.Value = b.TowerUpgradeRatio * 100f;
                 return;
             }
             if (b.ActiveUpgrade != UpgradeKind.None)
@@ -2285,19 +2329,21 @@ namespace ForsakenLords.UI
             xSupPanel.AddChild(_xenoSupplyLbl);
             xenoVBox.AddChild(xSupPanel);
 
-            var xenoGrid = new GridContainer { Columns = 4 };
+            var xenoGrid = new GridContainer { Columns = 5 };
             xenoGrid.AddThemeConstantOverride("h_separation", 4);
             xenoGrid.AddThemeConstantOverride("v_separation", 4);
             (string lbl, UnitType ut, Color col)[] xRoster =
             {
                 ("Drone", UnitType.Drone, new Color(0.42f, 0.80f, 0.54f)),
-                ("Scytheling", UnitType.Scytheling, new Color(0.68f, 0.38f, 0.84f)),
-                ("Bile Bomb", UnitType.BileBomber, new Color(0.56f, 0.94f, 0.22f)),
+                ("Scythe", UnitType.Scytheling, new Color(0.68f, 0.38f, 0.84f)),
+                ("Bile", UnitType.BileBomber, new Color(0.56f, 0.94f, 0.22f)),
                 ("Spitter", UnitType.AcidSpitter, new Color(0.46f, 0.86f, 0.28f)),
                 ("Ravager", UnitType.Ravager, new Color(0.84f, 0.32f, 0.42f)),
                 ("Lurker", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
                 ("Mutalisk", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
                 ("Cerebrate", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
+                ("Queen", UnitType.BroodQueen, new Color(0.42f, 0.88f, 0.44f)),
+                ("Leviathan", UnitType.HiveLeviathan, new Color(0.86f, 0.34f, 0.28f)),
             };
             foreach (var (lbl, ut, col) in xRoster)
             {

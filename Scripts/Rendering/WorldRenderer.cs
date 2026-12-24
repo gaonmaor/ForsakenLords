@@ -761,6 +761,17 @@ namespace ForsakenLords.Rendering
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(96f, ev.Value), Color = new Color(0.46f, 0.96f, 0.28f), Life = 0.60f, MaxLife = 0.60f });
                             SpawnBurst(p, new Color(0.68f, 0.32f, 0.94f), 18, 120f, 4.0f, 0.58f);
                         }
+                        else if (ev.Text.Contains("TECTONIC_GORE"))
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(0.92f, 0.38f, 0.16f), Life = 0.62f, MaxLife = 0.62f });
+                            _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = 58f, Life = 2.8f, MaxLife = 2.8f });
+                            SpawnBurst(p, new Color(0.86f, 0.94f, 0.26f), 22, 138f, 4.4f, 0.58f);
+                        }
+                        else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA"))
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(78f, ev.Value), Color = new Color(0.36f, 1f, 0.52f), Life = 0.58f, MaxLife = 0.58f });
+                            SpawnBurst(p, new Color(0.46f, 1f, 0.42f), 16, 86f, 3.6f, 0.64f, rise: true);
+                        }
                         else if (ev.Text.Contains("IGNITE"))
                         {
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(1f, 0.38f, 0.08f), Life = 0.62f, MaxLife = 0.62f });
@@ -1663,6 +1674,7 @@ namespace ForsakenLords.Rendering
                     BuildingType.Keep or BuildingType.Overhive => 200f,
                     BuildingType.AltarOfLords => 194f,
                     BuildingType.DragonRoost => 196f,
+                    BuildingType.AbyssalDen => 196f,
                     BuildingType.Barracks or BuildingType.SpawningPool or BuildingType.SporeNest => 180f,
                     BuildingType.Stables => 180f,
                     BuildingType.ArcheryRange => 176f,
@@ -1670,9 +1682,10 @@ namespace ForsakenLords.Rendering
                     BuildingType.Blacksmith or BuildingType.EvoChamber => 142f,
                     BuildingType.SiegeWorkshop => 186f,
                     BuildingType.BioSpire => 170f,
+                    BuildingType.SporeCannon => 142f,
                     _ => 132f
                 };
-                float recoilY = b.Type == BuildingType.Watchtower && b.FireAnimTimer > 0f
+                float recoilY = b.Type is BuildingType.Watchtower or BuildingType.SporeCannon or BuildingType.SpineCrawler && b.FireAnimTimer > 0f
                     ? MathF.Sin((b.FireAnimTimer / 0.35f) * MathF.PI) * 3.5f : 0f;
                 float workSquash = b.WorkPulseTimer > 0f ? MathF.Sin((b.WorkPulseTimer / 0.50f) * MathF.PI) * 0.032f : 0f;
                 float baseScale = targetW / Math.Max(1, tex.GetWidth());
@@ -2033,6 +2046,8 @@ namespace ForsakenLords.Rendering
                     UnitType.Dragon => 104f,
                     UnitType.GryphonRider or UnitType.Mutalisk => 84f,
                     UnitType.Cerebrate => 86f,
+                    UnitType.HiveLeviathan => 102f,
+                    UnitType.BroodQueen => 82f,
                     UnitType.Ravager => 78f,
                     UnitType.SporeLurker => 74f,
                     UnitType.BileBomber => 54f,
@@ -3222,19 +3237,132 @@ namespace ForsakenLords.Rendering
                             ci.DrawLine(pos - new Vector2(8, -2), pos + new Vector2(8, 2), new Color(1f, 0.92f, 0.62f, 0.9f), 2.2f);
                         }
                         break;
+                    case BuildingType.Overhive:
+                        {
+                            int kTier = _world?.GetFaction(b.Faction).KeepTier ?? 1;
+                            // Orbiting living Larva eggs around the Overhive (1..4)
+                            for (int li = 0; li < b.LarvaCharges; li++)
+                            {
+                                float ang = _animTime * 0.9f + li * (MathF.Tau / Math.Max(1, b.LarvaCharges));
+                                Vector2 lp = c + new Vector2(MathF.Cos(ang) * 58f, MathF.Sin(ang) * 28f + 16f);
+                                VisualCraft.DrawSoftGlow(ci, lp, 14f, new Color(0.56f, 1f, 0.28f, 0.45f));
+                                ci.DrawCircle(lp, 4.8f, new Color(0.46f, 0.98f, 0.26f, 0.96f));
+                                ci.DrawCircle(lp + new Vector2(-1.4f, -1.4f), 2.0f, new Color(0.88f, 1f, 0.72f));
+                            }
+                            if (kTier >= 2)
+                            {
+                                // Lair tier: twin pulsing violet psychic spires
+                                float p = 0.7f + 0.3f * MathF.Sin(_animTime * 4.5f + b.Id);
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(-46f, -38f), 22f * p, new Color(0.76f, 0.28f, 1f, 0.50f));
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(46f, -38f), 22f * p, new Color(0.76f, 0.28f, 1f, 0.50f));
+                                ci.DrawColoredPolygon(new[] { c + new Vector2(-52, -26), c + new Vector2(-46, -54), c + new Vector2(-40, -26) }, new Color(0.68f, 0.26f, 0.92f));
+                                ci.DrawColoredPolygon(new[] { c + new Vector2(40, -26), c + new Vector2(46, -54), c + new Vector2(52, -26) }, new Color(0.68f, 0.26f, 0.92f));
+                            }
+                            if (kTier >= 3)
+                            {
+                                // Apex Overhive: glowing emerald Overmind Eye-Core crown & psychic aura ring
+                                float p = 0.72f + 0.28f * MathF.Sin(_animTime * 3.8f + b.Id);
+                                ci.DrawArc(c + new Vector2(0, 2f), 78f, 0, Mathf.Tau, 40, new Color(0.56f, 1f, 0.30f, 0.44f * p), 2.6f);
+                                Vector2 eye = c + new Vector2(0, -68f);
+                                VisualCraft.DrawSoftGlow(ci, eye, 28f * p, new Color(0.50f, 1f, 0.28f, 0.65f));
+                                ci.DrawCircle(eye, 9.5f, new Color(0.18f, 0.06f, 0.26f));
+                                ci.DrawCircle(eye, 6.2f, new Color(0.52f, 1f, 0.24f));
+                                ci.DrawCircle(eye, 2.8f, Colors.Black);
+                            }
+                            break;
+                        }
                     case BuildingType.Watchtower:
+                        if (b.TowerMode == TowerUpgradeMode.ArcaneFrost)
+                        {
+                            float p = 0.75f + 0.25f * MathF.Sin(_animTime * 5.2f + b.Id);
+                            Vector2 apex = c + new Vector2(0, -48f);
+                            VisualCraft.DrawSoftGlow(ci, apex, 30f * p, new Color(0.38f, 0.88f, 1f, 0.68f));
+                            ci.DrawColoredPolygon(new[] { apex + new Vector2(0, -14), apex + new Vector2(8, 0), apex + new Vector2(0, 12), apex + new Vector2(-8, 0) }, new Color(0.56f, 0.94f, 1f));
+                            ci.DrawArc(c + new Vector2(0, -18f), 34f, _animTime * 1.4f, _animTime * 1.4f + 2.1f, 14, new Color(0.42f, 0.92f, 1f, 0.72f), 2.4f);
+                            ci.DrawArc(c + new Vector2(0, -18f), 34f, _animTime * 1.4f + MathF.PI, _animTime * 1.4f + MathF.PI + 2.1f, 14, new Color(0.42f, 0.92f, 1f, 0.72f), 2.4f);
+                        }
+                        else if (b.TowerMode == TowerUpgradeMode.HeavyCannon)
+                        {
+                            Vector2 deck = c + new Vector2(0, -28f);
+                            ci.DrawRect(new Rect2(deck - new Vector2(18, 6), new Vector2(36, 12)), new Color(0.24f, 0.26f, 0.30f, 0.95f));
+                            ci.DrawRect(new Rect2(deck - new Vector2(18, 6), new Vector2(36, 12)), new Color(0.95f, 0.76f, 0.28f, 0.90f), false, 1.5f);
+                            ci.DrawRect(new Rect2(deck + new Vector2(4, -3), new Vector2(22, 6)), new Color(0.46f, 0.42f, 0.36f));
+                            ci.DrawCircle(deck + new Vector2(26, 0), 3.6f, new Color(1f, 0.78f, 0.24f));
+                        }
                         if (b.FireAnimTimer > 0f)
                         {
                             float mt = b.FireAnimTimer / 0.35f;
-                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -36), 36f * mt + 10f, new Color(1f, 0.80f, 0.30f, mt * 0.85f));
+                            Color mc = b.TowerMode == TowerUpgradeMode.ArcaneFrost ? new Color(0.44f, 0.92f, 1f, mt * 0.85f) : new Color(1f, 0.74f, 0.24f, mt * 0.88f);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -36), (b.TowerMode == TowerUpgradeMode.HeavyCannon ? 48f : 36f) * mt + 10f, mc);
                         }
                         break;
+                    case BuildingType.SpineCrawler:
+                        if (b.TowerMode == TowerUpgradeMode.VenomAcid)
+                        {
+                            float p = 0.72f + 0.28f * MathF.Sin(_animTime * 5.0f + b.Id);
+                            ci.DrawArc(c + new Vector2(0, -10f), 32f, 0, Mathf.Tau, 24, new Color(0.48f, 1f, 0.24f, 0.56f * p), 2.8f);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -32f), 26f * p, new Color(0.46f, 1f, 0.22f, 0.52f));
+                        }
+                        if (b.FireAnimTimer > 0f)
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -32f), 28f * (b.FireAnimTimer / 0.35f) + 8f, new Color(0.46f, 1f, 0.28f, 0.70f));
+                        break;
+                    case BuildingType.SporeCannon:
+                        {
+                            int orbs = b.TowerMode == TowerUpgradeMode.BioPlasma ? 3 : 1;
+                            for (int oi = 0; oi < orbs; oi++)
+                            {
+                                float ang = _animTime * 2.4f + oi * (MathF.Tau / orbs) + b.Id;
+                                Vector2 op = c + new Vector2(MathF.Cos(ang) * 28f, -24f + MathF.Sin(ang) * 14f);
+                                VisualCraft.DrawSoftGlow(ci, op, 16f, new Color(0.36f, 1f, 0.56f, 0.58f));
+                                ci.DrawCircle(op, 4.2f, new Color(0.54f, 1f, 0.44f));
+                            }
+                            if (b.FireAnimTimer > 0f)
+                                VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -34f), 36f * (b.FireAnimTimer / 0.35f) + 10f, new Color(0.42f, 1f, 0.62f, 0.85f));
+                            break;
+                        }
+                    case BuildingType.AbyssalDen:
+                        {
+                            float p = 0.68f + 0.32f * MathF.Sin(_animTime * 3.8f + b.Id);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 6f), 42f * p, new Color(1f, 0.52f, 0.14f, 0.34f * p));
+                            if (b.TrainQueue.Count > 0)
+                                ci.DrawArc(c, 58f, _animTime * 2.0f, _animTime * 2.0f + 2.4f, 20, new Color(0.54f, 1f, 0.28f, 0.78f), 3.0f);
+                            break;
+                        }
                     case BuildingType.AltarOfLords:
                         {
                             float p = 0.7f + 0.3f * MathF.Sin(_animTime * 4.5f);
                             ci.DrawArc(c + new Vector2(0, -6), 42f, _animTime * 0.8f, _animTime * 0.8f + Mathf.Tau, 28, new Color(1f, 0.86f, 0.32f, 0.38f * p), 2.2f);
                             break;
                         }
+                }
+                // Upgraded Blacksmith / Sanctum / Mill / Stables / Roost visual mastery pips & glow
+                if (b.Faction == LocalFaction && _world != null)
+                {
+                    var bFs = _world.GetFaction(b.Faction);
+                    int bUpLv = b.Type switch
+                    {
+                        BuildingType.Blacksmith => Math.Max(bFs.WeaponUpgradeLevel, bFs.ArmorUpgradeLevel),
+                        BuildingType.ArcaneSanctum => bFs.ArcaneUpgradeLevel,
+                        BuildingType.LumberMill => Math.Max(bFs.MasonryUpgradeLevel, bFs.TimberAxesLevel),
+                        BuildingType.Stables => bFs.WarBardingLevel,
+                        BuildingType.DragonRoost => bFs.DragonScaleLevel,
+                        BuildingType.SiegeWorkshop => bFs.SiegeEngineeringLevel,
+                        BuildingType.AltarOfLords => bFs.SanctuaryUpgradeLevel,
+                        BuildingType.EvoChamber => Math.Max(bFs.WeaponUpgradeLevel, Math.Max(bFs.ArmorUpgradeLevel, bFs.ArcaneUpgradeLevel)),
+                        _ => 0
+                    };
+                    if (bUpLv > 0)
+                    {
+                        Color uCol = b.Spec.IsOrganic ? new Color(0.54f, 1f, 0.34f) : new Color(1f, 0.86f, 0.32f);
+                        float p = 0.65f + 0.35f * MathF.Sin(_animTime * 3.5f + b.Id);
+                        VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -14f), 28f + bUpLv * 8f, new Color(uCol.R, uCol.G, uCol.B, 0.14f * bUpLv * p));
+                        for (int pi = 0; pi < bUpLv; pi++)
+                        {
+                            Vector2 pip = new(rect.End.X - 10f - pi * 11f, tl.Y + 10f);
+                            ci.DrawCircle(pip, 4.4f, new Color(0.08f, 0.08f, 0.10f, 0.90f));
+                            ci.DrawCircle(pip, 3.0f, uCol);
+                        }
+                    }
                 }
             }
 
@@ -3368,7 +3496,7 @@ namespace ForsakenLords.Rendering
                 }
 
                 float pillTopY = tl.Y - 28f;
-                if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire && b.Faction == LocalFaction && b.TrainQueue.Count > 0)
+                if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen && b.Faction == LocalFaction && b.TrainQueue.Count > 0)
                 {
                     float kpct = b.KeepTrainRatio;
                     UnitType qType = b.TrainQueue[0];
@@ -3385,6 +3513,13 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(qp, 3.8f, q == 0 ? new Color(1f, 0.88f, 0.32f) : new Color(0.62f, 0.66f, 0.74f));
                     }
                     pillTopY -= 30f;
+                }
+
+                if (b.PendingTowerUpgrade != TowerUpgradeMode.None && b.IsConstructed)
+                {
+                    string tName = GameCatalog.GetTowerUpgradeName(b.PendingTowerUpgrade).ToUpperInvariant();
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(126f, rect.Size.X + 16f), b.TowerUpgradeRatio, $"EVOLVE {tName} {(int)(b.TowerUpgradeRatio * 100)}%", new Color(0.42f, 0.92f, 1f), new Color(1f, 0.84f, 0.34f));
+                    pillTopY -= 28f;
                 }
 
                 if (b.ActiveUpgrade != UpgradeKind.None && b.IsConstructed)
@@ -3818,6 +3953,13 @@ namespace ForsakenLords.Rendering
                 ci.DrawRect(new Rect2(bar.Position, new Vector2(bw * u.HpRatio, 4.5f)), hpCol);
             }
 
+            // Golden Battle Veterancy Stars (1..3 kills thresholds: 2 / 5 / 10 kills)
+            if (!IsTitleDiorama && !u.IsHero && u.VeterancyRank > 0 && _fontBold != null)
+            {
+                string stars = new string('★', u.VeterancyRank);
+                ci.DrawString(_fontBold, new Vector2(p.X - u.VeterancyRank * 4.5f, p.Y - r - (u.IsLieutenant ? 30f : 22f)), stars, HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.26f));
+            }
+
             // Crisp dark-slate gold dojo march badge drawn above ALL sprites & scaffolding!
             if (u.State == UnitState.EnteringTraining && u.TrainingBuildingId >= 0 && _world != null && _fontBold != null && !IsTitleDiorama)
             {
@@ -4134,6 +4276,23 @@ namespace ForsakenLords.Rendering
                         ci.DrawCircle(pos, 3.2f, Colors.White);
                         break;
                     }
+                case ProjectileKind.CannonBall:
+                    {
+                        ci.DrawLine(pos - d * 20f, pos, new Color(1f, 0.58f, 0.16f, 0.58f), 5.6f);
+                        VisualCraft.DrawSoftGlow(ci, pos, 20f, new Color(1f, 0.48f, 0.10f, 0.65f));
+                        ci.DrawCircle(pos, 6.4f, new Color(0.18f, 0.18f, 0.22f));
+                        ci.DrawCircle(pos + new Vector2(-1.8f, -1.8f), 2.6f, new Color(1f, 0.80f, 0.30f));
+                        break;
+                    }
+                case ProjectileKind.BioPlasma:
+                    {
+                        float ps = 0.88f + 0.16f * MathF.Sin(animTime * 22f + p.Id);
+                        ci.DrawLine(pos - d * 24f, pos, new Color(0.32f, 1f, 0.62f, 0.60f), 5.5f);
+                        VisualCraft.DrawSoftGlow(ci, pos, 24f * ps, new Color(0.36f, 1f, 0.56f, 0.82f));
+                        ci.DrawCircle(pos, 5.4f * ps, new Color(0.76f, 1f, 0.58f));
+                        ci.DrawCircle(pos, 2.6f * ps, Colors.White);
+                        break;
+                    }
             }
         }
 
@@ -4166,7 +4325,7 @@ namespace ForsakenLords.Rendering
             Texture2D? tex = SpriteVault.ForBuilding(type);
             if (tex != null)
             {
-                float targetW = type switch { BuildingType.Keep or BuildingType.Overhive => 200f, BuildingType.AltarOfLords => 194f, BuildingType.DragonRoost => 196f, BuildingType.SiegeWorkshop => 186f, BuildingType.Barracks or BuildingType.SpawningPool or BuildingType.SporeNest => 180f, BuildingType.Stables => 180f, BuildingType.ArcheryRange => 176f, BuildingType.ArcaneSanctum => 176f, BuildingType.Blacksmith or BuildingType.EvoChamber => 142f, BuildingType.BioSpire => 170f, _ => 132f };
+                float targetW = type switch { BuildingType.Keep or BuildingType.Overhive => 200f, BuildingType.AltarOfLords => 194f, BuildingType.DragonRoost or BuildingType.AbyssalDen => 196f, BuildingType.SiegeWorkshop => 186f, BuildingType.Barracks or BuildingType.SpawningPool or BuildingType.SporeNest => 180f, BuildingType.Stables => 180f, BuildingType.ArcheryRange => 176f, BuildingType.ArcaneSanctum => 176f, BuildingType.Blacksmith or BuildingType.EvoChamber or BuildingType.SporeCannon => 142f, BuildingType.BioSpire => 170f, _ => 132f };
                 float bob = MathF.Sin(_animTime * 4.5f) * 3f;
                 Vector2 center = rect.GetCenter() + new Vector2(0, -10f + bob);
                 float h = targetW * (tex.GetHeight() / (float)Math.Max(1, tex.GetWidth()));

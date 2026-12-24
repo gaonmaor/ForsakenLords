@@ -19,7 +19,8 @@ namespace ForsakenLords.Core
         CastSkill = 8,
         CancelQueue = 9,
         ToggleBurrow = 10,
-        ChatPing = 11
+        ChatPing = 11,
+        UpgradeTower = 12
     }
 
     public sealed class NetCommandMsg
@@ -70,6 +71,7 @@ namespace ForsakenLords.Core
         public bool IsConstructed { get; set; }
         public float BuildProgress { get; set; }
         public bool IsMorphing { get; set; }
+        public int TowerMode { get; set; }
     }
 
     public sealed class NetSnapshotMsg
@@ -191,6 +193,7 @@ namespace ForsakenLords.Core
                     w.WriteBoolean("c", b.IsConstructed);
                     w.WriteNumber("bp", MathF.Round(b.BuildProgress, 2));
                     w.WriteBoolean("m", b.IsMorphing);
+                    w.WriteNumber("tm", b.TowerMode);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -266,7 +269,8 @@ namespace ForsakenLords.Core
                     MaxHp = (float)eb.GetProperty("mhp").GetDouble(),
                     IsConstructed = eb.GetProperty("c").GetBoolean(),
                     BuildProgress = (float)eb.GetProperty("bp").GetDouble(),
-                    IsMorphing = eb.GetProperty("m").GetBoolean()
+                    IsMorphing = eb.GetProperty("m").GetBoolean(),
+                    TowerMode = eb.TryGetProperty("tm", out var tmp) ? tmp.GetInt32() : 0
                 });
             }
             if (r.TryGetProperty("p", out var pa))
@@ -340,7 +344,8 @@ namespace ForsakenLords.Core
                     MaxHp = b.MaxHp,
                     IsConstructed = b.IsConstructed,
                     BuildProgress = b.BuildProgress,
-                    IsMorphing = b.IsMorphing
+                    IsMorphing = b.IsMorphing,
+                    TowerMode = (int)b.TowerMode
                 });
             }
             for (int i = 0; i < w.Projectiles.Count; i++)
@@ -431,6 +436,7 @@ namespace ForsakenLords.Core
                     existing.IsConstructed = sb.IsConstructed;
                     existing.BuildProgress = sb.BuildProgress;
                     existing.IsMorphing = sb.IsMorphing;
+                    existing.TowerMode = (TowerUpgradeMode)sb.TowerMode;
                 }
                 else
                 {
@@ -448,7 +454,8 @@ namespace ForsakenLords.Core
                         MaxHp = sb.MaxHp,
                         IsConstructed = sb.IsConstructed,
                         BuildProgress = sb.BuildProgress,
-                        IsMorphing = sb.IsMorphing
+                        IsMorphing = sb.IsMorphing,
+                        TowerMode = (TowerUpgradeMode)sb.TowerMode
                     });
                 }
             }
@@ -534,6 +541,8 @@ namespace ForsakenLords.Core
                         w.Events.Add(new SimEvent(SimEventKind.OrderIssued, new Vec2(cmd.X, cmd.Y), senderFaction, 0f, $"LAN_PING|{msg}"));
                         return true;
                     }
+                case NetCmdKind.UpgradeTower:
+                    return w.StartTowerUpgrade(cmd.EntityId, (TowerUpgradeMode)cmd.IntArg, senderFaction);
                 default:
                     return false;
             }

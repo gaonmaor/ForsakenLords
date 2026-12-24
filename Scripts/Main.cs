@@ -1050,6 +1050,25 @@ namespace ForsakenLords
                 if (_world != null && _world.ResearchUpgrade(FactionId.Player, kind))
                     _audio.PlayUiClick();
             };
+            _hud.OnUpgradeTower += (buildingId, mode) =>
+            {
+                if (_world == null) return;
+                if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.UpgradeTower, EntityId = buildingId, IntArg = (int)mode });
+                    _audio.PlayUiClick();
+                    return;
+                }
+                if (_world.StartTowerUpgrade(buildingId, mode, FactionId.Player))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Upgrading → {GameCatalog.GetTowerUpgradeName(mode)}", new Color(0.52f, 0.94f, 1f));
+                }
+                else
+                {
+                    _hud.ShowToast("Need more resources!", new Color(1f, 0.44f, 0.36f));
+                }
+            };
             _hud.OnReviveHero += idx => _world?.ReviveFallenHero(FactionId.Player, idx);
             _hud.OnAdjustDuty += (duty, delta) => _world?.AdjustDutyTarget(FactionId.Player, duty, delta);
             _hud.OnBeginSquadOrder += (sqId, order) =>
@@ -1372,7 +1391,15 @@ namespace ForsakenLords
                     _renderer,
                     _hud,
                     _audio,
-                    StartNewMatch,
+                    () =>
+                    {
+                        int prevP = _profile.Data.LastPlayerRace, prevE = _profile.Data.LastEnemyRace;
+                        _profile.Data.LastPlayerRace = (int)RaceId.IronCrown;
+                        _profile.Data.LastEnemyRace = (int)RaceId.XenoHive;
+                        StartNewMatch();
+                        _profile.Data.LastPlayerRace = prevP;
+                        _profile.Data.LastEnemyRace = prevE;
+                    },
                     () =>
                     {
                         int prevP = _profile.Data.LastPlayerRace, prevE = _profile.Data.LastEnemyRace;
@@ -1459,7 +1486,7 @@ namespace ForsakenLords
                                 : $"HERO: {clean}",
                                 ev.Faction == FactionId.Enemy ? new Color(1f, 0.30f, 0.26f) : new Color(1f, 0.86f, 0.32f));
                         }
-                        else if (ev.Kind == SimEventKind.Promoted || ev.Kind == SimEventKind.CommanderOrder)
+                        else if ((ev.Kind == SimEventKind.Promoted || ev.Kind == SimEventKind.CommanderOrder) && ev.Faction == _localFaction)
                             _hud.ShowToast(ev.Text, new Color(0.96f, 0.82f, 0.38f));
                         else if (ev.Kind == SimEventKind.RelicCollected && ev.Faction == _localFaction)
                             _hud.ShowToast(ev.Text, new Color(0.98f, 0.86f, 0.38f));
