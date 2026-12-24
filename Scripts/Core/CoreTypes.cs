@@ -162,6 +162,7 @@ namespace ForsakenLords.Core
 
     public enum WorkerDuty { Auto = 0, GatherTimber = 1, MineOre = 2, BuildAndRepair = 3 }
     public enum SquadOrderType { GuardCamp = 0, HoldZone = 1, HuntArea = 2, AttackTarget = 3 }
+    public enum FormationKind : byte { Line = 0, Wedge = 1, Box = 2 }
 
     public enum CommanderDirective
     {
@@ -1748,6 +1749,20 @@ namespace ForsakenLords.Core
             ArmorType.Fortified => "Fortified",
             ArmorType.Hero => "Hero",
             _ => "Light"
+        };
+
+        public static string GetFormationName(FormationKind f) => f switch
+        {
+            FormationKind.Wedge => "Wedge",
+            FormationKind.Box => "Box",
+            _ => "Line"
+        };
+
+        public static string GetFormationTooltip(FormationKind f) => f switch
+        {
+            FormationKind.Wedge => "Wedge Formation [O]: Spearhead charge with vanguard tip & flanking wings.",
+            FormationKind.Box => "Box Formation [O]: Melee shield-ring protects archers, healers & siege inside.",
+            _ => "Line Formation [O]: Melee screens front row, ranged mid, healers & siege in back."
         };
     }
 }

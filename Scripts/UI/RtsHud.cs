@@ -253,6 +253,8 @@ namespace ForsakenLords.UI
         public event Action<CommanderDoctrine>? OnSelectDoctrine;
         public event Action<int>? OnBeginAttackMoveUnit;
         public event Action<bool>? OnToggleLassoMode;
+        public event Action<int, bool>? OnTapControlGroupPin;
+        public event Action<int>? OnCycleSquadFormation;
         public event Action<int, HeroTalent>? OnChooseHeroTalent;
         public event Action<int, MerchantItemKind>? OnBuyMerchantItem;
         public event Action<int, int>? OnUseHeroConsumable;
@@ -308,6 +310,8 @@ namespace ForsakenLords.UI
         private string _activeLoreVoiceId = "lore_chronicle_intro";
         private Button? _loreListenBtn;
         private Button? _manualBtn;
+        private HBoxContainer? _pinStrip;
+        private readonly Button[] _pinBtns = new Button[4];
         private string _ironTechSelectedDetail = "Tap any building node above to inspect its role, prerequisites & unlocked units.";
         private string _xenoTechSelectedDetail = "Tap any bio-structure node above to inspect its morph cost, creep bonus & evolutions.";
         private Label? _docDescLbl;
@@ -591,12 +595,14 @@ namespace ForsakenLords.UI
             {
                 _drawerPanel.Visible = false;
                 _contextPanel.Visible = false;
+                if (_pinStrip != null) _pinStrip.Visible = false;
                 if (_drawerToggleBtn != null) _drawerToggleBtn.Visible = false;
                 if (_compactIdleBtn != null) _compactIdleBtn.Visible = false;
                 if (_minimap != null)
                     _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : new Vector2(200, 140);
                 return;
             }
+            if (_pinStrip != null) _pinStrip.Visible = true;
             if (_drawerToggleBtn != null)
             {
                 _drawerToggleBtn.Visible = phoneMode;
@@ -713,6 +719,19 @@ namespace ForsakenLords.UI
             _lastContextKey = "";
             _lastHeroKey = "";
             _lastTrainCountKey = "";
+        }
+
+        public void UpdateControlGroupPins(string[] labels, bool[] filled)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                var btn = _pinBtns[i];
+                if (btn == null) continue;
+                string txt = i < labels.Length ? labels[i] : $"{i + 1}";
+                bool isFilled = i < filled.Length && filled[i];
+                btn.Text = txt;
+                ApplyToggleStyle(btn, isFilled ? new Color(0.40f, 0.62f, 0.86f) : new Color(0.20f, 0.24f, 0.34f), isFilled);
+            }
         }
 
         public void AddMinimapPing(Vec2 worldPos, AlertCategory category = AlertCategory.BaseBuilding)
@@ -1754,7 +1773,7 @@ namespace ForsakenLords.UI
                 else
                 {
                     var lt = _world.GetUnit(sq.LieutenantUnitId);
-                    key += $"_{sq.Order}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}";
+                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -1777,6 +1796,7 @@ namespace ForsakenLords.UI
                     ClearActions();
 
                     AddCmdTile("Move", SpriteVault.IconCmdMove, new Color(0.32f, 0.80f, 0.68f), () => OnBeginMoveSquad?.Invoke(sq.Id), "Move company to location");
+                    AddCmdTile($"Form:\n{GameCatalog.GetFormationName(sq.Formation)}", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnCycleSquadFormation?.Invoke(sq.Id), GameCatalog.GetFormationTooltip(sq.Formation));
                     if (lt?.IsCommander == true)
                     {
                         bool s1Ready = lt.SpecialSkill1Cooldown <= 0.1f;
@@ -2676,6 +2696,28 @@ namespace ForsakenLords.UI
             _minimap.OnJumpWorld += pos => OnMinimapJump?.Invoke(pos);
             _minimap.OnOrderWorld += pos => OnMinimapOrder?.Invoke(pos);
             minimapFrame.AddChild(_minimap);
+
+            // Sleek 4-slot Touch+Desktop Army Pin strip tucked cleanly beneath the Minimap
+            _pinStrip = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+            _pinStrip.AddThemeConstantOverride("separation", 4);
+            _pinStrip.AnchorLeft = 1; _pinStrip.AnchorRight = 1; _pinStrip.AnchorTop = 0; _pinStrip.AnchorBottom = 0;
+            _pinStrip.OffsetLeft = -212; _pinStrip.OffsetRight = -8; _pinStrip.OffsetTop = 166; _pinStrip.OffsetBottom = 210;
+            for (int pi = 0; pi < 4; pi++)
+            {
+                int slotIdx = pi;
+                var pinBtn = MakeButton($"{pi + 1}", new Color(0.20f, 0.24f, 0.34f), 44, 11);
+                pinBtn.CustomMinimumSize = new Vector2(48, 44);
+                pinBtn.TooltipText = $"Army Pin {pi + 1} (Ctrl+{pi + 1} or Shift+Tap to bind; Double-tap to snap)";
+                pinBtn.Pressed += () => OnTapControlGroupPin?.Invoke(slotIdx, Godot.Input.IsKeyPressed(Key.Shift));
+                pinBtn.GuiInput += ev =>
+                {
+                    if (ev is InputEventMouseButton rmb && rmb.Pressed && rmb.ButtonIndex == MouseButton.Right)
+                    { OnTapControlGroupPin?.Invoke(slotIdx, true); pinBtn.AcceptEvent(); }
+                };
+                _pinBtns[pi] = pinBtn;
+                _pinStrip.AddChild(pinBtn);
+            }
+            _hudLayer.AddChild(_pinStrip);
 
             _bannerPanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _bannerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.96f, 0.84f, 0.62f, 0.98f), 22, 16, 8));

@@ -224,6 +224,7 @@ namespace ForsakenLords.Core
         public List<int> MemberIds { get; } = new();
 
         public SquadOrderType Order { get; set; } = SquadOrderType.GuardCamp;
+        public FormationKind Formation { get; set; } = FormationKind.Line;
         public Vec2 ZoneCenter { get; set; }
         public float ZoneRadius { get; set; } = 220f;
         public bool AutoRecruit { get; set; } = true;

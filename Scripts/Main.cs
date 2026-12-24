@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ForsakenLords.Audio;
 using ForsakenLords.Core;
 using ForsakenLords.Input;
@@ -63,7 +64,15 @@ namespace ForsakenLords
         private double _prevSelTimeSec = -10.0;
         private int _lastSquadKeyIdx = -1;
         private double _lastSquadKeyTimeSec = -10.0;
-        private readonly (int unitId, int bldgId, int squadId)[] _controlGroups = { (-1, -1, -1), (-1, -1, -1), (-1, -1, -1), (-1, -1, -1) };
+        private sealed class ControlGroupSlot
+        {
+            public readonly List<int> UnitIds = new();
+            public int BuildingId = -1;
+            public int SquadId = -1;
+            public void Clear() { UnitIds.Clear(); BuildingId = -1; SquadId = -1; }
+            public bool IsEmpty => UnitIds.Count == 0 && BuildingId < 0 && SquadId < 0;
+        }
+        private readonly ControlGroupSlot[] _controlGroups = { new(), new(), new(), new() };
         private int _peasantCycleIdx;
         private int _lastVoiceUnitId = -1;
         private int _sameUnitClickCount;
@@ -281,67 +290,19 @@ namespace ForsakenLords
                         int idx = (int)key.Keycode - (int)Key.Key1;
                         if (key.CtrlPressed)
                         {
-                            string boundLabel = "";
-                            if (_selectedUnitId >= 0)
-                            {
-                                var bu = _world.GetUnit(_selectedUnitId);
-                                if (bu != null && bu.IsAlive) { _controlGroups[idx] = (bu.Id, -1, -1); boundLabel = bu.DisplayName; }
-                            }
-                            else if (_selectedBuildingId >= 0)
-                            {
-                                var bb = _world.GetBuilding(_selectedBuildingId);
-                                if (bb != null && bb.IsAlive) { _controlGroups[idx] = (-1, bb.Id, -1); boundLabel = bb.Spec.Name; }
-                            }
-                            else if (_selectedSquadId >= 0)
-                            {
-                                var bsq = _world.GetSquad(_selectedSquadId);
-                                if (bsq != null) { _controlGroups[idx] = (-1, -1, bsq.Id); boundLabel = bsq.Name; }
-                            }
-                            if (!string.IsNullOrEmpty(boundLabel))
-                            {
-                                _hud.ShowToast($"Group {idx + 1} bound: {boundLabel}", new Color(0.95f, 0.86f, 0.42f));
-                                _audio.PlayUiClick();
-                            }
+                            BindControlGroup(idx);
                             GetViewport().SetInputAsHandled();
                             break;
                         }
-
                         bool snap = key.ShiftPressed || (_lastSquadKeyIdx == idx && (now - _lastSquadKeyTimeSec) <= 0.45);
                         _lastSquadKeyIdx = idx;
                         _lastSquadKeyTimeSec = now;
-
-                        var cg = _controlGroups[idx];
-                        if (cg.unitId >= 0)
+                        if (!RecallControlGroup(idx, snap, allowSquadFallback: true))
                         {
-                            var u = _world.GetUnit(cg.unitId);
-                            if (u != null && u.IsAlive)
+                            var sqs = _world.GetFactionSquads(_localFaction);
+                            if (idx >= 0 && idx < sqs.Count)
                             {
-                                SelectUnit(u.Id);
-                                _audio.PlaySelectUnit();
-                                if (snap) _camera.FocusWorldPosition(new Vector2(u.Position.X, u.Position.Y));
-                                GetViewport().SetInputAsHandled();
-                                break;
-                            }
-                            _controlGroups[idx] = (-1, -1, -1);
-                        }
-                        else if (cg.bldgId >= 0)
-                        {
-                            var b = _world.GetBuilding(cg.bldgId);
-                            if (b != null && b.IsAlive)
-                            {
-                                SelectBuilding(b.Id);
-                                _audio.PlaySelectUnit();
-                                if (snap) _camera.FocusWorldPosition(new Vector2(b.Center.X, b.Center.Y));
-                                GetViewport().SetInputAsHandled();
-                                break;
-                            }
-                            _controlGroups[idx] = (-1, -1, -1);
-                        }
-                        else if (cg.squadId >= 0)
-                        {
-                            var sq = _world.GetSquad(cg.squadId);
-                            if (sq != null)
-                            {
+                                var sq = sqs[idx];
                                 SelectSquad(sq.Id);
                                 _audio.PlaySelectUnit();
                                 if (snap)
@@ -350,28 +311,20 @@ namespace ForsakenLords
                                     var pos = lt != null && lt.IsAlive ? lt.Position : sq.ZoneCenter;
                                     _camera.FocusWorldPosition(new Vector2(pos.X, pos.Y));
                                 }
-                                GetViewport().SetInputAsHandled();
-                                break;
-                            }
-                            _controlGroups[idx] = (-1, -1, -1);
-                        }
-
-                        var sqs = _world.GetFactionSquads(_localFaction);
-                        if (idx >= 0 && idx < sqs.Count)
-                        {
-                            var sq = sqs[idx];
-                            SelectSquad(sq.Id);
-                            _audio.PlaySelectUnit();
-                            if (snap)
-                            {
-                                var lt = _world.GetUnit(sq.LieutenantUnitId);
-                                var pos = lt != null && lt.IsAlive ? lt.Position : sq.ZoneCenter;
-                                _camera.FocusWorldPosition(new Vector2(pos.X, pos.Y));
                             }
                         }
                         GetViewport().SetInputAsHandled();
                         break;
                     }
+                case Key.O:
+                    if (_selectedSquadId >= 0 && _world.CycleSquadFormation(_selectedSquadId))
+                    {
+                        var fsq = _world.GetSquad(_selectedSquadId);
+                        _audio.PlayUiClick();
+                        _hud.ShowToast($"Formation: {GameCatalog.GetFormationName(fsq?.Formation ?? FormationKind.Line)}", new Color(0.56f, 0.92f, 1f));
+                    }
+                    GetViewport().SetInputAsHandled();
+                    break;
                 case Key.Key5:
                 case Key.Key0:
                     {
@@ -837,6 +790,29 @@ namespace ForsakenLords
                     _audio.PlayUiClick();
                     _hud.ShowToast($"Talent: {GameCatalog.GetTalentName(tal)}!", new Color(1f, 0.86f, 0.34f));
                 }
+            };
+            _hud.OnCycleSquadFormation += sqId =>
+            {
+                if (_world != null && _world.CycleSquadFormation(sqId))
+                {
+                    var sq = _world.GetSquad(sqId);
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Formation: {GameCatalog.GetFormationName(sq?.Formation ?? FormationKind.Line)}", new Color(0.56f, 0.92f, 1f));
+                }
+            };
+            _hud.OnTapControlGroupPin += (idx, forceBind) =>
+            {
+                if (_world == null) return;
+                double tnow = Time.GetTicksMsec() * 0.001;
+                if (forceBind || (_controlGroups[idx].IsEmpty && (_selectedUnitIds.Count > 0 || _selectedUnitId >= 0 || _selectedBuildingId >= 0 || _selectedSquadId >= 0)))
+                {
+                    BindControlGroup(idx);
+                    return;
+                }
+                bool snap = _lastSquadKeyIdx == idx && (tnow - _lastSquadKeyTimeSec) <= 0.45;
+                _lastSquadKeyIdx = idx;
+                _lastSquadKeyTimeSec = tnow;
+                RecallControlGroup(idx, snap, allowSquadFallback: false);
             };
             _hud.OnBuyMerchantItem += (hid, item) =>
             {
@@ -1718,7 +1694,8 @@ namespace ForsakenLords
                     () => OpenReplayTheater(_replayRecorder.CurrentData),
                     ExitMapEditorToTitle,
                     StartSurvivalMatch,
-                    StartTutorialMatch);
+                    StartTutorialMatch,
+                    idx => BindControlGroup(idx));
             }
             if (_inReplayMode && _replayPlayer != null && _world != null)
             {
@@ -2528,6 +2505,128 @@ namespace ForsakenLords
         private void SelectUnit(int id) { _selectedUnitId = id; _selectedBuildingId = -1; _selectedSquadId = -1; SyncSelectionToViews(); }
         private void SelectBuilding(int id) { _selectedUnitId = -1; _selectedBuildingId = id; _selectedSquadId = -1; SyncSelectionToViews(); }
         private void SelectSquad(int id) { _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = id; SyncSelectionToViews(); }
+
+        public bool BindControlGroup(int idx)
+        {
+            if (_world == null || idx < 0 || idx >= _controlGroups.Length) return false;
+            var slot = _controlGroups[idx];
+            string boundLabel = "";
+            if (_selectedUnitIds.Count > 1)
+            {
+                slot.Clear();
+                for (int i = 0; i < _selectedUnitIds.Count; i++)
+                {
+                    var u = _world.GetUnit(_selectedUnitIds[i]);
+                    if (u != null && u.IsAlive) slot.UnitIds.Add(u.Id);
+                }
+                if (slot.UnitIds.Count > 0) boundLabel = $"{slot.UnitIds.Count} units";
+            }
+            else if (_selectedUnitId >= 0)
+            {
+                var bu = _world.GetUnit(_selectedUnitId);
+                if (bu != null && bu.IsAlive) { slot.Clear(); slot.UnitIds.Add(bu.Id); boundLabel = bu.DisplayName; }
+            }
+            else if (_selectedBuildingId >= 0)
+            {
+                var bb = _world.GetBuilding(_selectedBuildingId);
+                if (bb != null && bb.IsAlive) { slot.Clear(); slot.BuildingId = bb.Id; boundLabel = bb.Spec.Name; }
+            }
+            else if (_selectedSquadId >= 0)
+            {
+                var bsq = _world.GetSquad(_selectedSquadId);
+                if (bsq != null) { slot.Clear(); slot.SquadId = bsq.Id; boundLabel = bsq.Name; }
+            }
+            if (string.IsNullOrEmpty(boundLabel)) return false;
+            SyncControlGroupPinsToHud();
+            _hud.ShowToast($"Pin {idx + 1} bound: {boundLabel}", new Color(0.95f, 0.86f, 0.42f));
+            _audio.PlayUiClick();
+            return true;
+        }
+
+        public bool RecallControlGroup(int idx, bool snap, bool allowSquadFallback)
+        {
+            if (_world == null || idx < 0 || idx >= _controlGroups.Length) return false;
+            var cg = _controlGroups[idx];
+            cg.UnitIds.RemoveAll(id => { var u = _world.GetUnit(id); return u == null || !u.IsAlive; });
+            if (cg.UnitIds.Count > 1)
+            {
+                _selectedUnitIds.Clear();
+                _selectedUnitIds.AddRange(cg.UnitIds);
+                _selectedUnitId = cg.UnitIds[0];
+                _selectedBuildingId = -1;
+                _selectedSquadId = -1;
+                SyncSelectionToViews();
+                _audio.PlaySelectUnit();
+                if (snap)
+                {
+                    Vec2 sum = Vec2.Zero;
+                    int cnt = 0;
+                    for (int i = 0; i < cg.UnitIds.Count; i++) { var u = _world.GetUnit(cg.UnitIds[i]); if (u != null) { sum += u.Position; cnt++; } }
+                    if (cnt > 0) _camera.FocusWorldPosition(new Vector2(sum.X / cnt, sum.Y / cnt));
+                }
+                return true;
+            }
+            if (cg.UnitIds.Count == 1)
+            {
+                var u = _world.GetUnit(cg.UnitIds[0]);
+                if (u != null && u.IsAlive)
+                {
+                    SelectUnit(u.Id);
+                    _audio.PlaySelectUnit();
+                    if (snap) _camera.FocusWorldPosition(new Vector2(u.Position.X, u.Position.Y));
+                    return true;
+                }
+                cg.Clear();
+            }
+            if (cg.BuildingId >= 0)
+            {
+                var b = _world.GetBuilding(cg.BuildingId);
+                if (b != null && b.IsAlive)
+                {
+                    SelectBuilding(b.Id);
+                    _audio.PlaySelectUnit();
+                    if (snap) _camera.FocusWorldPosition(new Vector2(b.Center.X, b.Center.Y));
+                    return true;
+                }
+                cg.Clear();
+            }
+            if (cg.SquadId >= 0)
+            {
+                var sq = _world.GetSquad(cg.SquadId);
+                if (sq != null)
+                {
+                    SelectSquad(sq.Id);
+                    _audio.PlaySelectUnit();
+                    if (snap)
+                    {
+                        var lt = _world.GetUnit(sq.LieutenantUnitId);
+                        var pos = lt != null && lt.IsAlive ? lt.Position : sq.ZoneCenter;
+                        _camera.FocusWorldPosition(new Vector2(pos.X, pos.Y));
+                    }
+                    return true;
+                }
+                cg.Clear();
+            }
+            SyncControlGroupPinsToHud();
+            return false;
+        }
+
+        private void SyncControlGroupPinsToHud()
+        {
+            string[] labels = new string[4];
+            bool[] filled = new bool[4];
+            for (int i = 0; i < 4; i++)
+            {
+                var cg = _controlGroups[i];
+                if (_world != null) cg.UnitIds.RemoveAll(id => { var u = _world.GetUnit(id); return u == null || !u.IsAlive; });
+                if (cg.UnitIds.Count > 1) { labels[i] = $"{i + 1}:×{cg.UnitIds.Count}"; filled[i] = true; }
+                else if (cg.UnitIds.Count == 1) { var u = _world?.GetUnit(cg.UnitIds[0]); labels[i] = u != null && u.IsHero ? $"{i + 1}:H" : $"{i + 1}:U"; filled[i] = true; }
+                else if (cg.BuildingId >= 0) { var b = _world?.GetBuilding(cg.BuildingId); labels[i] = b?.Type is BuildingType.Keep or BuildingType.Overhive ? $"{i + 1}:KP" : $"{i + 1}:B"; filled[i] = true; }
+                else if (cg.SquadId >= 0) { labels[i] = $"{i + 1}:SQ"; filled[i] = true; }
+                else { labels[i] = $"{i + 1}"; filled[i] = false; }
+            }
+            _hud.UpdateControlGroupPins(labels, filled);
+        }
         private void ClearSelection(bool rememberPrevious = false)
         {
             if (rememberPrevious && (_selectedUnitId >= 0 || _selectedBuildingId >= 0 || _selectedSquadId >= 0))

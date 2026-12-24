@@ -65,6 +65,8 @@ namespace ForsakenLords.Judge
         private int _heroConsumablesUsed;
         private bool _rallyAutoHarvestVerified;
         private int _sleepingCreepsObserved;
+        private bool _controlGroupsVerified;
+        private bool _formationsVerified;
         private int _savedActionPoseFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles, _savedIdleMarkers;
         private string _hudViewport = "";
 
@@ -133,7 +135,8 @@ namespace ForsakenLords.Judge
             Action openReplayTheater,
             Action exitMapEditor,
             Action startSurvival,
-            Action startTutorial)
+            Action startTutorial,
+            Action<int>? bindControlGroup = null)
         {
             if (!Active || Done) return;
 
@@ -1058,7 +1061,7 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 29: Keep Resource-Rally Flag & Highland Elevation -> Shot 29 -> Finalize
+            // STAGE 29: Keep Resource-Rally Flag & Highland Elevation -> Shot 29 -> Stage 30
             if (_stage == 29)
             {
                 if (_stageWallTimer > 0.50f && !_shots.Contains("29_tactical_rally_and_highground.png"))
@@ -1067,6 +1070,32 @@ namespace ForsakenLords.Judge
                     return;
                 }
                 if (_shots.Contains("29_tactical_rally_and_highground.png") && _stageWallTimer > 0.90f)
+                {
+                    var kp = world.GetKeep(FactionId.Player);
+                    if (kp != null) { selectBuilding(kp.Id); bindControlGroup?.Invoke(1); }
+                    var sq = world.GetFactionSquads(FactionId.Player).FirstOrDefault();
+                    if (sq != null)
+                    {
+                        selectSquad(sq.Id);
+                        bindControlGroup?.Invoke(0);
+                        _controlGroupsVerified = true;
+                        _formationsVerified = world.CycleSquadFormation(sq.Id) && sq.Formation == FormationKind.Wedge;
+                    }
+                    _stage = 30;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 30: Touch+Desktop Army Pins [1-4] & Squad Formation Toggle -> Shot 30 -> Finalize
+            if (_stage == 30)
+            {
+                if (_stageWallTimer > 0.45f && !_shots.Contains("30_army_pins_and_formations.png"))
+                {
+                    QueueShot("30_army_pins_and_formations.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("30_army_pins_and_formations.png") && _stageWallTimer > 0.90f)
                 {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
@@ -1196,6 +1225,8 @@ namespace ForsakenLords.Judge
                 UniqueRelicIconsCount = Enum.GetValues<RelicKind>().Select(rk => SpriteVault.ForRelic(rk)).Where(t => t != null).Distinct().Count(),
                 RallyAutoHarvestVerified = _rallyAutoHarvestVerified,
                 SleepingCreepsObserved = _sleepingCreepsObserved,
+                ControlGroupsVerified = _controlGroupsVerified,
+                FormationsVerified = _formationsVerified,
                 HighGroundTilesCount = world?.Map.Elevation.Count(e => e >= 2) ?? 0,
                 MapDimensions = world != null ? $"{world.Map.Width}x{world.Map.Height}" : "0x0",
                 LandmarksCount = world?.Map.Landmarks.Count ?? 0,

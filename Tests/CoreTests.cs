@@ -147,6 +147,9 @@ namespace ForsakenLords.Tests
             Run("High-ground elevation grants ranged damage & vision bonuses", TestHighGroundElevationCombatAndVision);
             Run("Night sleeping creeps shrink aggro & grant ambush strike bonus", TestNightSleepingCreepsAndAmbushBonus);
             Run("Keep rally onto Ore/Timber auto-harvests spawned workers", TestKeepRallyToResourceAutoHarvestsWorkers);
+            Run("Formation offsets place Melee front, Ranged mid & Healers rear", TestFormationOffsetsSortMeleeFrontAndRangedRear);
+            Run("Squad formation cycle (Line->Wedge->Box) round-trips in SaveCodec", TestSquadFormationCycleAndSaveRoundTrip);
+            Run("Group Move & Attack-Move dispatch units in tactical formation", TestGroupMoveAndAttackMoveRespectFormation);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2644,6 +2647,50 @@ namespace ForsakenLords.Tests
             var worker = world.Units.LastOrDefault(u => u.IsAlive && u.Faction == FactionId.Player && u.IsWorker);
             Assert(worker != null && worker.AssignedDuty == WorkerDuty.MineOre && worker.TargetTile.HasValue,
                 "Newly trained Peasant spawned under Ore rally must auto-assign to MineOre!");
+        }
+
+        private static void TestFormationOffsetsSortMeleeFrontAndRangedRear()
+        {
+            Vec2 fwd = new(1f, 0f);
+            Vec2 melee = SimulationWorld.ComputeFormationOffset(FormationKind.Line, 0, 3, fwd, 0);
+            Vec2 ranged = SimulationWorld.ComputeFormationOffset(FormationKind.Line, 1, 3, fwd, 1);
+            Vec2 healer = SimulationWorld.ComputeFormationOffset(FormationKind.Line, 2, 3, fwd, 2);
+            Assert(melee.X > ranged.X && ranged.X > healer.X, "Line formation must place melee ahead of ranged and ranged ahead of healers.");
+
+            Vec2 wTip = SimulationWorld.ComputeFormationOffset(FormationKind.Wedge, 0, 4, fwd, 0);
+            Vec2 wWing = SimulationWorld.ComputeFormationOffset(FormationKind.Wedge, 1, 4, fwd, 1);
+            Assert(wTip.X > wWing.X && MathF.Abs(wWing.Y) > 10f, "Wedge formation must place tip ahead of flanking wings.");
+
+            Vec2 bOut = SimulationWorld.ComputeFormationOffset(FormationKind.Box, 0, 4, fwd, 0);
+            Vec2 bIn = SimulationWorld.ComputeFormationOffset(FormationKind.Box, 1, 4, fwd, 1);
+            Assert(bOut.Length() > bIn.Length() * 1.8f, "Box formation must shield ranged/healers inside melee ring.");
+        }
+
+        private static void TestSquadFormationCycleAndSaveRoundTrip()
+        {
+            var world = new SimulationWorld(4801, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var sq = world.GetFactionSquads(FactionId.Player).First();
+            Assert(sq.Formation == FormationKind.Line, "Default formation must be Line.");
+            Assert(world.CycleSquadFormation(sq.Id) && sq.Formation == FormationKind.Wedge, "First cycle must switch to Wedge.");
+            var meta = WorldSaveCodec.BuildMeta(world, 1, "0.48.0", "Formations");
+            var restored = WorldSaveCodec.Deserialize(WorldSaveCodec.Serialize(world, meta));
+            var rSq = restored?.GetSquad(sq.Id);
+            Assert(rSq != null && rSq.Formation == FormationKind.Wedge, "Squad formation must round-trip through SaveCodec.");
+        }
+
+        private static void TestGroupMoveAndAttackMoveRespectFormation()
+        {
+            var world = new SimulationWorld(4802, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = world.GetKeep(FactionId.Player)!;
+            var uFm = world.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(80f, 0f));
+            var uAr = world.SpawnUnit(FactionId.Player, UnitType.Archer, kp.Center + new Vec2(80f, 20f));
+            var uHe = world.SpawnUnit(FactionId.Player, UnitType.Acolyte, kp.Center + new Vec2(80f, 40f));
+            Vec2 dest = kp.Center + new Vec2(360f, 0f);
+            Assert(world.IssueGroupMove(new[] { uHe.Id, uAr.Id, uFm.Id }, dest, FormationKind.Line) == 3, "Group move must dispatch all 3 units.");
+            Assert(uFm.ManualMoveTarget.HasValue && uAr.ManualMoveTarget.HasValue && uHe.ManualMoveTarget.HasValue, "All units must receive formation goals.");
+            Assert(uFm.ManualMoveTarget!.Value.X > uAr.ManualMoveTarget!.Value.X && uAr.ManualMoveTarget.Value.X > uHe.ManualMoveTarget.Value.X,
+                "Footman must lead ahead of Archer, Archer ahead of Acolyte in Line formation move.");
+            Assert(world.IssueGroupAttackMove(new[] { uFm.Id, uAr.Id }, dest + new Vec2(120f, 0f), FormationKind.Wedge) == 2, "Group Attack-Move must work with Wedge.");
         }
     }
 }

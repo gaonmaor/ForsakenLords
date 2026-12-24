@@ -2366,16 +2366,76 @@ namespace ForsakenLords.Core
             return list;
         }
 
-        public int IssueGroupMove(IReadOnlyList<int> unitIds, Vec2 worldPos)
+        private static int GetUnitFormationRoleTier(UnitEntity u) =>
+            (u.CanHeal || u.Spec.IsSiege) ? 2 : (u.Spec.IsRanged ? 1 : 0);
+
+        public static Vec2 ComputeFormationOffset(FormationKind formation, int index, int count, Vec2 forwardDir, int roleTier)
+        {
+            Vec2 fwd = forwardDir.LengthSquared() > 0.001f ? forwardDir.Normalized() : new Vec2(1f, 0f);
+            Vec2 right = new(-fwd.Y, fwd.X);
+            if (formation == FormationKind.Wedge)
+            {
+                if (index == 0) return fwd * 44f;
+                float side = (index % 2 == 1) ? -1f : 1f;
+                int rank = (index + 1) / 2;
+                return fwd * (44f - rank * 34f) + right * (side * rank * 38f);
+            }
+            if (formation == FormationKind.Box)
+            {
+                float radius = roleTier == 0 ? 58f : 24f;
+                float ang = (index / Math.Max(1f, count)) * MathF.Tau;
+                return new Vec2(MathF.Cos(ang) * radius, MathF.Sin(ang) * radius);
+            }
+            // Line: Melee front (+28), Ranged mid (-20), Healer/Siege rear (-68)
+            float depth = roleTier == 0 ? 28f : (roleTier == 1 ? -20f : -68f);
+            int cols = Math.Max(1, Math.Min(4, count));
+            float lateral = ((index % cols) - (cols - 1) * 0.5f) * 44f;
+            float rowWrap = (index / cols) * -28f;
+            return fwd * (depth + rowWrap) + right * lateral;
+        }
+
+        public bool SetSquadFormation(int squadId, FormationKind formation)
+        {
+            var sq = GetSquad(squadId);
+            if (sq == null) return false;
+            sq.Formation = formation;
+            var lt = GetUnit(sq.LieutenantUnitId);
+            Vec2 anchor = (lt != null && lt.IsAlive) ? lt.Position : sq.ZoneCenter;
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, anchor, sq.Faction, 0f, $"{sq.Name}: {GameCatalog.GetFormationName(formation)} Formation"));
+            return true;
+        }
+
+        public bool CycleSquadFormation(int squadId)
+        {
+            var sq = GetSquad(squadId);
+            if (sq == null) return false;
+            var next = (FormationKind)(((int)sq.Formation + 1) % 3);
+            return SetSquadFormation(squadId, next);
+        }
+
+        private List<UnitEntity> SortUnitsForFormation(IReadOnlyList<int> unitIds, out Vec2 centroid)
+        {
+            var list = new List<UnitEntity>(Math.Min(12, unitIds.Count));
+            Vec2 sum = Vec2.Zero;
+            for (int i = 0; i < unitIds.Count && list.Count < 12; i++)
+            {
+                var u = GetUnit(unitIds[i]);
+                if (u != null && u.IsAlive && !u.IsHiddenInside) { list.Add(u); sum += u.Position; }
+            }
+            centroid = list.Count > 0 ? sum / list.Count : Vec2.Zero;
+            list.Sort((a, b) => GetUnitFormationRoleTier(a).CompareTo(GetUnitFormationRoleTier(b)));
+            return list;
+        }
+
+        public int IssueGroupMove(IReadOnlyList<int> unitIds, Vec2 worldPos, FormationKind formation = FormationKind.Line)
         {
             int issued = 0;
-            int n = Math.Min(12, unitIds.Count);
-            int cols = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(n)));
-            for (int i = 0; i < n; i++)
+            var sorted = SortUnitsForFormation(unitIds, out Vec2 centroid);
+            Vec2 fwd = (worldPos - centroid).LengthSquared() > 4f ? (worldPos - centroid).Normalized() : new Vec2(1f, 0f);
+            for (int i = 0; i < sorted.Count; i++)
             {
-                int r = i / cols, c = i % cols;
-                Vec2 offset = new((c - (cols - 1) * 0.5f) * 48f, (r - (n / cols) * 0.5f) * 48f);
-                if (IssueUnitMove(unitIds[i], worldPos + offset)) issued++;
+                Vec2 offset = ComputeFormationOffset(formation, i, sorted.Count, fwd, GetUnitFormationRoleTier(sorted[i]));
+                if (IssueUnitMove(sorted[i].Id, worldPos + offset)) issued++;
             }
             return issued;
         }
@@ -2400,16 +2460,15 @@ namespace ForsakenLords.Core
             return true;
         }
 
-        public int IssueGroupAttackMove(IReadOnlyList<int> unitIds, Vec2 worldPos)
+        public int IssueGroupAttackMove(IReadOnlyList<int> unitIds, Vec2 worldPos, FormationKind formation = FormationKind.Line)
         {
             int issued = 0;
-            int n = Math.Min(12, unitIds.Count);
-            int cols = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(n)));
-            for (int i = 0; i < n; i++)
+            var sorted = SortUnitsForFormation(unitIds, out Vec2 centroid);
+            Vec2 fwd = (worldPos - centroid).LengthSquared() > 4f ? (worldPos - centroid).Normalized() : new Vec2(1f, 0f);
+            for (int i = 0; i < sorted.Count; i++)
             {
-                int r = i / cols, c = i % cols;
-                Vec2 offset = new((c - (cols - 1) * 0.5f) * 48f, (r - (n / cols) * 0.5f) * 48f);
-                if (IssueUnitAttackMove(unitIds[i], worldPos + offset)) issued++;
+                Vec2 offset = ComputeFormationOffset(formation, i, sorted.Count, fwd, GetUnitFormationRoleTier(sorted[i]));
+                if (IssueUnitAttackMove(sorted[i].Id, worldPos + offset)) issued++;
             }
             return issued;
         }

@@ -375,6 +375,7 @@ namespace ForsakenLords.Core
                     w.WriteBoolean("ret", s.IsRetreating);
                     w.WriteNumber("pa", s.PatrolAngle);
                     w.WriteNumber("ci", s.ColorIndex);
+                    w.WriteNumber("frm", (int)s.Formation);
                     w.WriteStartArray("m");
                     for (int m = 0; m < s.MemberIds.Count; m++) w.WriteNumberValue(s.MemberIds[m]);
                     w.WriteEndArray();
@@ -745,7 +746,8 @@ namespace ForsakenLords.Core
                         AttachedToCommander = se.GetProperty("atc").GetBoolean(),
                         IsRetreating = se.GetProperty("ret").GetBoolean(),
                         PatrolAngle = (float)se.GetProperty("pa").GetDouble(),
-                        ColorIndex = se.GetProperty("ci").GetInt32()
+                        ColorIndex = se.GetProperty("ci").GetInt32(),
+                        Formation = se.TryGetProperty("frm", out var frmEl) ? (FormationKind)frmEl.GetInt32() : FormationKind.Line
                     };
                     foreach (var meId in se.GetProperty("m").EnumerateArray()) s.MemberIds.Add(meId.GetInt32());
                     world.Squads.Add(s);
