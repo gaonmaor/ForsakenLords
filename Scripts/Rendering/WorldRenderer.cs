@@ -2294,22 +2294,27 @@ namespace ForsakenLords.Rendering
                     };
                     AddChild(_terrainSprite);
                 }
+                bool isCaldera = map.Preset == MapPreset.ObsidianCaldera;
+                Texture2D grassTex = (isCaldera && SpriteVault.TileVolcanicRock != null) ? SpriteVault.TileVolcanicRock : SpriteVault.TileGrass;
+                Texture2D dirtTex = (isCaldera && SpriteVault.TileVolcanicRock != null) ? SpriteVault.TileVolcanicRock : SpriteVault.TileDirt;
+                Texture2D waterTex = (isCaldera && SpriteVault.TileLava != null) ? SpriteVault.TileLava : SpriteVault.TileWater;
                 _terrainMat = new ShaderMaterial { Shader = SpriteVault.FantasyTerrainShader };
                 _terrainMat.SetShaderParameter("u_splat_tex", _splatTex);
-                _terrainMat.SetShaderParameter("u_grass_tex", SpriteVault.TileGrass);
-                _terrainMat.SetShaderParameter("u_dirt_tex", SpriteVault.TileDirt);
-                _terrainMat.SetShaderParameter("u_water_tex", SpriteVault.TileWater);
+                _terrainMat.SetShaderParameter("u_grass_tex", grassTex);
+                _terrainMat.SetShaderParameter("u_dirt_tex", dirtTex);
+                _terrainMat.SetShaderParameter("u_water_tex", waterTex);
                 _terrainMat.SetShaderParameter("u_stone_tex", SpriteVault.TileStone);
                 _terrainMat.SetShaderParameter("u_map_tiles", new Vector2(map.Width, map.Height));
                 Vector3 biomeTint = map.Preset switch
                 {
+                    MapPreset.ObsidianCaldera => new Vector3(1.06f, 0.88f, 0.82f),
                     MapPreset.ShatteredHighland => new Vector3(0.95f, 0.92f, 0.88f),
                     MapPreset.CrownBasin => new Vector3(0.94f, 1.04f, 1.00f),
                     _ => new Vector3(1.02f, 1.02f, 0.96f)
                 };
                 _terrainMat.SetShaderParameter("u_biome_tint", biomeTint);
-                _terrainSprite.Texture = SpriteVault.TileGrass;
-                _terrainSprite.Scale = new Vector2(map.WorldWidth / SpriteVault.TileGrass.GetWidth(), map.WorldHeight / SpriteVault.TileGrass.GetHeight());
+                _terrainSprite.Texture = grassTex;
+                _terrainSprite.Scale = new Vector2(map.WorldWidth / grassTex.GetWidth(), map.WorldHeight / grassTex.GetHeight());
                 _terrainSprite.Material = _terrainMat;
                 _terrainSprite.Visible = true;
                 return;

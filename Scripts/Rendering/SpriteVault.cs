@@ -46,6 +46,12 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoScythelingBack { get; private set; }
         public static Texture2D? UnitXenoSpitterBack { get; private set; }
         public static Texture2D? UnitXenoRavagerBack { get; private set; }
+        public static Texture2D? UnitXenoSporeLurkerBurrowed { get; private set; }
+        public static Texture2D? UnitXenoBileBomberBack { get; private set; }
+        public static Texture2D? UnitSunlanceAttack { get; private set; }
+        public static Texture2D? UnitIronbreakerAttack { get; private set; }
+        public static Texture2D? UnitArbalestAttack { get; private set; }
+        public static Texture2D? UnitPyromancerCast { get; private set; }
         public static Texture2D? UnitXenoDroneGather { get; private set; }
         public static Texture2D? UnitXenoScythelingAttack { get; private set; }
         public static Texture2D? UnitXenoSpitterAttack { get; private set; }
@@ -153,6 +159,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? TileDirt { get; private set; }
         public static Texture2D? TileWater { get; private set; }
         public static Texture2D? TileStone { get; private set; }
+        public static Texture2D? TileVolcanicRock { get; private set; }
+        public static Texture2D? TileLava { get; private set; }
 
         // Ornate Medieval 9-Slice UI Frames & Glossy HUD Icons
         public static Texture2D? UiPanelStone { get; private set; }
@@ -231,6 +239,12 @@ namespace ForsakenLords.Rendering
             UnitXenoScythelingBack = LoadTex("res://Assets/Sprites/units/unit_xeno_scytheling_back.png");
             UnitXenoSpitterBack = LoadTex("res://Assets/Sprites/units/unit_xeno_spitter_back.png");
             UnitXenoRavagerBack = LoadTex("res://Assets/Sprites/units/unit_xeno_ravager_back.png");
+            UnitXenoSporeLurkerBurrowed = LoadTex("res://Assets/Sprites/units/unit_xeno_spore_lurker_burrowed.png");
+            UnitXenoBileBomberBack = LoadTex("res://Assets/Sprites/units/unit_xeno_bile_bomber_back.png");
+            UnitSunlanceAttack = LoadTex("res://Assets/Sprites/units/unit_sunlance_attack.png");
+            UnitIronbreakerAttack = LoadTex("res://Assets/Sprites/units/unit_ironbreaker_attack.png");
+            UnitArbalestAttack = LoadTex("res://Assets/Sprites/units/unit_arbalest_attack.png");
+            UnitPyromancerCast = LoadTex("res://Assets/Sprites/units/unit_pyromancer_cast.png");
             UnitXenoDroneGather = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_gather.png");
             UnitXenoScythelingAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_scytheling_attack.png");
             UnitXenoSpitterAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_spitter_attack.png");
@@ -333,6 +347,8 @@ namespace ForsakenLords.Rendering
             TileDirt = LoadTex("res://Assets/Sprites/tiles/tile_dirt.png");
             TileWater = LoadTex("res://Assets/Sprites/tiles/tile_water.png");
             TileStone = LoadTex("res://Assets/Sprites/tiles/tile_stone.png");
+            TileVolcanicRock = LoadTex("res://Assets/Sprites/tiles/tile_volcanic_rock.png");
+            TileLava = LoadTex("res://Assets/Sprites/tiles/tile_lava.png");
 
             UiPanelStone = LoadTex("res://Assets/Sprites/ui/ui_panel_stone.png");
             UiBtnBevel = LoadTex("res://Assets/Sprites/ui/ui_btn_bevel.png");
@@ -519,6 +535,8 @@ namespace ForsakenLords.Rendering
             // Xeno Hive action/gather/cast keyframes (prioritized over back-3/4 idle)
             if (u.Spec.IsXeno)
             {
+                if (u.Type == UnitType.SporeLurker && u.IsBurrowed)
+                    return UnitXenoSporeLurkerBurrowed ?? UnitXenoSporeLurker;
                 if (u.Type == UnitType.Drone && (inActionPose || inWindupPose))
                     return UnitXenoDroneGather ?? UnitXenoDrone;
                 if (u.Type == UnitType.Scytheling && inActionPose)
@@ -537,6 +555,7 @@ namespace ForsakenLords.Rendering
                         UnitType.Scytheling => UnitXenoScythelingBack,
                         UnitType.AcidSpitter => UnitXenoSpitterBack,
                         UnitType.Ravager => UnitXenoRavagerBack,
+                        UnitType.BileBomber => UnitXenoBileBomberBack,
                         _ => null
                     };
                     if (xb != null) return xb;
@@ -617,14 +636,14 @@ namespace ForsakenLords.Rendering
                         UnitType.Templar => UnitTemplarAttack ?? UnitLieutenantAttack,
                         UnitType.Spellbow => UnitSpellbowAttack ?? UnitArcherAttack,
                         UnitType.Champion => UnitChampionAttack ?? UnitCommanderAttack,
-                        UnitType.KnightRider => UnitKnightRider,
+                        UnitType.KnightRider => UnitSunlanceAttack ?? UnitKnightRider,
                         UnitType.HorseArcher => UnitHorseArcher,
                         UnitType.PaladinRider => UnitPaladinRider,
                         UnitType.Ballista => UnitBallista,
                         UnitType.Dragon => UnitDragon,
-                        UnitType.Berserker => UnitBerserker ?? UnitFootmanAttack,
-                        UnitType.Crossbowman => UnitCrossbowman ?? UnitArcherAttack,
-                        UnitType.Warlock => UnitWarlock ?? UnitAcolyteCast,
+                        UnitType.Berserker => UnitIronbreakerAttack ?? UnitBerserker ?? UnitFootmanAttack,
+                        UnitType.Crossbowman => UnitArbalestAttack ?? UnitCrossbowman ?? UnitArcherAttack,
+                        UnitType.Warlock => UnitPyromancerCast ?? UnitWarlock ?? UnitAcolyteCast,
                         UnitType.Catapult => UnitCatapult ?? UnitBallista,
                         UnitType.GryphonRider => UnitGryphonRider ?? UnitDragon,
                         UnitType.Drone => UnitXenoDrone,
