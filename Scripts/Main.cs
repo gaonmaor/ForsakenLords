@@ -1180,6 +1180,8 @@ namespace ForsakenLords
                             _hud.ShowToast(ev.Text, new Color(0.96f, 0.82f, 0.38f));
                         else if (ev.Kind == SimEventKind.UpgradeComplete || ev.Kind == SimEventKind.RelicCollected || ev.Kind == SimEventKind.BuildingComplete)
                             _hud.ShowToast(ev.Text, new Color(0.48f, 0.92f, 0.68f));
+                        else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.Contains(':'))
+                            _hud.ShowToast(ev.Text, ev.Text.StartsWith("HIVE") || ev.Text.StartsWith("Elder") ? new Color(0.86f, 0.42f, 1f) : new Color(0.96f, 0.86f, 0.42f));
                     }
                 }
             }
@@ -1198,8 +1200,10 @@ namespace ForsakenLords
                     if (_world.ActiveMissionId > 0)
                     {
                         _profile.Data.CompletedMissionMask |= 1 << (_world.ActiveMissionId - 1);
-                        if (_world.ActiveMissionId >= _profile.Data.HighestCampaignMissionUnlocked)
-                            _profile.Data.HighestCampaignMissionUnlocked = Math.Min(CampaignCatalog.Missions.Length, _world.ActiveMissionId + 1);
+                        if (_world.ActiveMissionId <= 7 && _world.ActiveMissionId >= _profile.Data.HighestCampaignMissionUnlocked)
+                            _profile.Data.HighestCampaignMissionUnlocked = Math.Min(7, _world.ActiveMissionId + 1);
+                        else if (_world.ActiveMissionId >= 8 && _world.ActiveMissionId >= _profile.Data.HighestXenoCampaignUnlocked)
+                            _profile.Data.HighestXenoCampaignUnlocked = Math.Min(12, _world.ActiveMissionId + 1);
                     }
                 }
                 _profile.Save();

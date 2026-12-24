@@ -2,6 +2,14 @@ using System;
 
 namespace ForsakenLords.Core
 {
+    public enum MissionGoalKind : byte
+    {
+        DestroyStronghold = 0,
+        SurviveTimer = 1,
+        CollectRelics = 2,
+        DestroyStructures = 3
+    }
+
     public sealed class MissionSpec
     {
         public int Id { get; init; }
@@ -9,6 +17,12 @@ namespace ForsakenLords.Core
         public string Title { get; init; } = "";
         public string Briefing { get; init; } = "";
         public string Objective { get; init; } = "";
+        public string CampaignArc { get; init; } = "IronCrown"; // "IronCrown" or "XenoHive"
+        public string StartTransmission { get; init; } = "";
+        public MissionGoalKind GoalKind { get; init; } = MissionGoalKind.DestroyStronghold;
+        public float GoalTimerSeconds { get; init; }
+        public int GoalTargetCount { get; init; }
+        public BuildingType GoalTargetBuilding { get; init; } = BuildingType.SporeNest;
         public MapPreset Preset { get; init; }
         public SkirmishDifficulty Difficulty { get; init; }
         public RaceId PlayerRace { get; init; }
@@ -27,37 +41,45 @@ namespace ForsakenLords.Core
     }
 
     /// <summary>
-    /// Seven handcrafted single-player campaign missions spanning Iron Crown
-    /// and asymmetric Xeno Hive factions (pure C#, zero Godot imports).
+    /// Twelve handcrafted campaign missions across two playable arcs:
+    /// Iron Crown (M1–M7) and Xeno Hive (X1–X5), featuring multi-objective victory rules
+    /// (Destroy Stronghold, Survive Timer, Collect Relics, Destroy Structures).
     /// </summary>
     public static class CampaignCatalog
     {
         public static readonly MissionSpec[] Missions =
         {
+            // ---- IRON CROWN CAMPAIGN ARC (7 Missions: IDs 1..7) ----
             new()
             {
-                Id = 1, Code = "M1", Title = "Twin Fords Vanguard",
+                Id = 1, Code = "M1", Title = "Twin Fords Vanguard", CampaignArc = "IronCrown",
                 Briefing = "Hold the river crossings and rally your Peasant militia against rival raiders threatening the borderland Keep.",
                 Objective = "Destroy the Enemy Keep",
+                StartTransmission = "Cmdr. Aldric: Secure the fords and crush the traitor's Keep!",
+                GoalKind = MissionGoalKind.DestroyStronghold,
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Squire,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
                 StartTimber = 280, StartOre = 300, Seed = 2101
             },
             new()
             {
-                Id = 2, Code = "M2", Title = "Siege of Iron Pass",
-                Briefing = "A fortified rival citadel blocks the mountain pass. Forge siege engines and smash its watchtowers.",
-                Objective = "Raze the Highland Citadel",
+                Id = 2, Code = "M2", Title = "Hold the Iron Pass", CampaignArc = "IronCrown",
+                Briefing = "A siege army marches on the highland pass! Fortify your Keep with Watchtowers and hold out until royal reinforcements arrive.",
+                Objective = "Survive for 3:00",
+                StartTransmission = "Cmdr. Aldric: Man the Watchtowers! Hold the line for three minutes!",
+                GoalKind = MissionGoalKind.SurviveTimer, GoalTimerSeconds = 180f,
                 Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
-                StartTimber = 340, StartOre = 360, StartKeepTier = 2,
+                StartTimber = 380, StartOre = 400, StartKeepTier = 2,
                 BonusForgeAndCavalry = true, Seed = 2202
             },
             new()
             {
-                Id = 3, Code = "M3", Title = "First Contact — The Overhive",
+                Id = 3, Code = "M3", Title = "First Contact — The Overhive", CampaignArc = "IronCrown",
                 Briefing = "An alien bio-meteor has taken root in Crown Basin. Purge the living Overhive before its swarm overwhelms the realm.",
                 Objective = "Destroy the Xeno Overhive",
+                StartTransmission = "Herald: My lord, strange violet spires burst from the basin!",
+                GoalKind = MissionGoalKind.DestroyStronghold,
                 Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 360, StartOre = 380, StartKeepTier = 2,
@@ -65,28 +87,35 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 4, Code = "M4", Title = "Brood Awakening",
-                Briefing = "Command the Xeno Hive! Morph Drones into living bio-structures and assimilate the Iron Crown garrison.",
-                Objective = "Assimilate the Iron Crown Keep",
-                Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Lord,
-                PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
-                StartTimber = 320, StartOre = 340, BonusXenoOutpost = true, Seed = 2404
-            },
-            new()
-            {
-                Id = 5, Code = "M5", Title = "Relics of the Ancients",
-                Briefing = "Ancient crowns and frost shards lie guarded in the highlands. Ascend a Champion Hero and reclaim them before the Hive arrives.",
-                Objective = "Ascend & Crush the Enemy Base",
+                Id = 4, Code = "M4", Title = "Relics of the Ancients", CampaignArc = "IronCrown",
+                Briefing = "Three sacred relics lie guarded in the highlands. Ascend a Champion Hero and claim all three before the Hive consumes them.",
+                Objective = "Collect 3 Ancient Relics",
+                StartTransmission = "Archmage Lyra: Ascend a Hero and recover the three lost Relics!",
+                GoalKind = MissionGoalKind.CollectRelics, GoalTargetCount = 3,
                 Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
-                StartTimber = 380, StartOre = 460, StartKeepTier = 2,
-                BonusRelicSquad = true, Seed = 2505
+                StartTimber = 400, StartOre = 480, StartKeepTier = 2,
+                BonusRelicSquad = true, Seed = 2404
             },
             new()
             {
-                Id = 6, Code = "M6", Title = "Wings Over Dragonspire",
+                Id = 5, Code = "M5", Title = "Purge the Spore Nests", CampaignArc = "IronCrown",
+                Briefing = "Corrosive acid rains from three entrenched Xeno Spore Nests. Lead your cavalry and siege engines to raze every nest!",
+                Objective = "Destroy 3 Xeno Spore Nests",
+                StartTransmission = "Marshal Bram: Bring down those three Spore Nests before they drown us in acid!",
+                GoalKind = MissionGoalKind.DestroyStructures, GoalTargetCount = 3, GoalTargetBuilding = BuildingType.SporeNest,
+                Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Lord,
+                PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
+                StartTimber = 420, StartOre = 460, StartKeepTier = 2,
+                BonusForgeAndCavalry = true, Seed = 2505
+            },
+            new()
+            {
+                Id = 6, Code = "M6", Title = "Wings Over Dragonspire", CampaignArc = "IronCrown",
                 Briefing = "The skies burn above the twin rivers! Deploy Emberwyrm Dragons and Skyclaw Griffins against swarming Brood Mutalisks.",
-                Objective = "Win the Air War & Destroy Hive",
+                Objective = "Destroy the Xeno Overhive",
+                StartTransmission = "Wyrmrider: The skies belong to the Iron Crown! Loose the Dragons!",
+                GoalKind = MissionGoalKind.DestroyStronghold,
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Forsaken,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 440, StartOre = 480, StartKeepTier = 2,
@@ -95,36 +124,78 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 7, Code = "M7", Title = "Fall of the Apex Overhive",
-                Briefing = "All-out finale across Crown Basin: Dragons, Trebuchets & Heroes clash against the full Apex Overhive and Elder Cerebrate.",
+                Id = 7, Code = "M7", Title = "Obsidian Caldera Finale", CampaignArc = "IronCrown",
+                Briefing = "Volcanic ash chokes the caldera rim! Marshaling Dragons, Trebuchets & Heroes, purge the Apex Overhive forever.",
                 Objective = "Purge the Apex Overhive",
-                Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Forsaken,
+                StartTransmission = "Cmdr. Aldric: One final strike atop the caldera! For the Iron Crown!",
+                GoalKind = MissionGoalKind.DestroyStronghold,
+                Preset = MapPreset.ObsidianCaldera, Difficulty = SkirmishDifficulty.Forsaken,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
-                StartTimber = 520, StartOre = 560, StartKeepTier = 2,
+                StartTimber = 540, StartOre = 580, StartKeepTier = 2,
                 EnemyBonusTimber = 260, EnemyBonusOre = 300,
                 BonusFullTechEndgame = true, Seed = 2707
             },
+
+            // ---- XENO HIVE CAMPAIGN ARC (5 Missions: IDs 8..12) ----
             new()
             {
-                Id = 8, Code = "M8", Title = "Obsidian Caldera Siege",
-                Briefing = "Volcanic ash chokes the caldera rim! Seize the central ore plateau and purge the entrenched Overhive before Bile Bombers breach your lines.",
-                Objective = "Crush the Caldera Overhive",
-                Preset = MapPreset.ObsidianCaldera, Difficulty = SkirmishDifficulty.Forsaken,
-                PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
-                StartTimber = 460, StartOre = 520, StartKeepTier = 2,
-                EnemyBonusTimber = 220, EnemyBonusOre = 240,
-                BonusForgeAndCavalry = true, Seed = 2808
+                Id = 8, Code = "X1", Title = "Brood Awakening", CampaignArc = "XenoHive",
+                Briefing = "Awaken the Overhive! Morph Drones into living bio-structures, use Larva charges, and assimilate the Iron Crown garrison.",
+                Objective = "Assimilate the Iron Crown Keep",
+                StartTransmission = "HIVE MIND: Spread the Bio-Creep. Devour the armored insects.",
+                GoalKind = MissionGoalKind.DestroyStronghold,
+                Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Lord,
+                PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
+                StartTimber = 340, StartOre = 360, BonusXenoOutpost = true, Seed = 2808
             },
             new()
             {
-                Id = 9, Code = "M9", Title = "Apex Swarm: Caldera",
-                Briefing = "Lead the full Xeno Hive—including Bile Bombers and Spore Lurkers—to devour the fortified Iron Crown Grand Citadel atop Obsidian Caldera.",
+                Id = 9, Code = "X2", Title = "Defend the Spawning Grounds", CampaignArc = "XenoHive",
+                Briefing = "Human crusaders descend on our brooding pool! Burrow Spore Lurkers along the creep edge and survive until the swarm matures.",
+                Objective = "Survive for 3:00",
+                StartTransmission = "HIVE MIND: Protect the Overhive! Hold the creep for three minutes.",
+                GoalKind = MissionGoalKind.SurviveTimer, GoalTimerSeconds = 180f,
+                Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Lord,
+                PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
+                StartTimber = 400, StartOre = 420, StartKeepTier = 2,
+                BonusXenoOutpost = true, Seed = 2909
+            },
+            new()
+            {
+                Id = 10, Code = "X3", Title = "Harvest of Relics", CampaignArc = "XenoHive",
+                Briefing = "Strange crystalline artifacts pulse with primal energy. Ascend an Apex Behemoth Hero and absorb all three Relics!",
+                Objective = "Absorb 3 Ancient Relics",
+                StartTransmission = "Elder Cerebrate: Claim the three crystals to evolve the swarm!",
+                GoalKind = MissionGoalKind.CollectRelics, GoalTargetCount = 3,
+                Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Lord,
+                PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
+                StartTimber = 420, StartOre = 520, StartKeepTier = 2,
+                BonusXenoOutpost = true, Seed = 3010
+            },
+            new()
+            {
+                Id = 11, Code = "X4", Title = "Shatter the Watchtowers", CampaignArc = "XenoHive",
+                Briefing = "Four fortified Iron Crown Watchtowers block our advance. Detonate Bile Bombers and bombard them with burrowed Spore Lurkers!",
+                Objective = "Raze 4 Enemy Watchtowers",
+                StartTransmission = "HIVE MIND: Unleash the Bile Bombers. Shatter their stone towers.",
+                GoalKind = MissionGoalKind.DestroyStructures, GoalTargetCount = 4, GoalTargetBuilding = BuildingType.Watchtower,
+                Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Lord,
+                PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
+                StartTimber = 450, StartOre = 490, StartKeepTier = 2,
+                BonusXenoOutpost = true, Seed = 3111
+            },
+            new()
+            {
+                Id = 12, Code = "X5", Title = "Apex Dominion: Caldera", CampaignArc = "XenoHive",
+                Briefing = "Command the full Xeno Hive—including Bile Bombers, Spore Lurkers & Mutalisks—to consume the Iron Crown Citadel atop Obsidian Caldera.",
                 Objective = "Devour the Caldera Citadel",
+                StartTransmission = "HIVE MIND: All biomass converges here. Leave only ash and creep.",
+                GoalKind = MissionGoalKind.DestroyStronghold,
                 Preset = MapPreset.ObsidianCaldera, Difficulty = SkirmishDifficulty.Forsaken,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
-                StartTimber = 480, StartOre = 540, StartKeepTier = 2,
+                StartTimber = 520, StartOre = 580, StartKeepTier = 2,
                 EnemyBonusTimber = 240, EnemyBonusOre = 260,
-                BonusXenoOutpost = true, Seed = 2909
+                BonusXenoOutpost = true, Seed = 3212
             }
         };
 

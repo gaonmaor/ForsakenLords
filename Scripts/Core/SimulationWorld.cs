@@ -57,6 +57,12 @@ namespace ForsakenLords.Core
         public int ActiveMissionId { get; private set; }
         public string ActiveMissionTitle { get; private set; } = "";
         public string ActiveMissionObjective { get; private set; } = "";
+        public MissionGoalKind ActiveMissionGoalKind { get; private set; } = MissionGoalKind.DestroyStronghold;
+        public float MissionGoalTimer { get; private set; }
+        public int MissionGoalTargetCount { get; private set; }
+        public BuildingType MissionGoalTargetBuilding { get; private set; } = BuildingType.SporeNest;
+        public int MissionRelicsCollectedCount { get; private set; }
+        public int MissionTargetsDestroyedCount { get; private set; }
         public int UnitsTrainedCount { get; private set; }
         public int EnemiesSlainCount { get; private set; }
         public int BuildingsRazedCount { get; private set; }
@@ -135,6 +141,14 @@ namespace ForsakenLords.Core
             ActiveMissionId = spec.Id;
             ActiveMissionTitle = $"{spec.Code}: {spec.Title}";
             ActiveMissionObjective = spec.Objective;
+            ActiveMissionGoalKind = spec.GoalKind;
+            MissionGoalTimer = spec.GoalTimerSeconds;
+            MissionGoalTargetCount = spec.GoalTargetCount;
+            MissionGoalTargetBuilding = spec.GoalTargetBuilding;
+            MissionRelicsCollectedCount = 0;
+            MissionTargetsDestroyedCount = 0;
+            if (!string.IsNullOrEmpty(spec.StartTransmission))
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, GetKeep(FactionId.Player)?.Center ?? Vec2.Zero, FactionId.Player, 0f, spec.StartTransmission));
             Player.Timber = spec.StartTimber;
             Player.Ore = spec.StartOre;
             Player.KeepTier = Math.Max(Player.KeepTier, spec.StartKeepTier);
@@ -197,7 +211,65 @@ namespace ForsakenLords.Core
                     SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-50f, 120f));
                 }
             }
+
+            // Bespoke Multi-Objective Mission Targets
+            if (spec.GoalKind == MissionGoalKind.SurviveTimer)
+            {
+                _enemyWaveTimer = 20f;
+            }
+            else if (spec.GoalKind == MissionGoalKind.CollectRelics && pKeep != null)
+            {
+                RelicKind[] rk = { RelicKind.CrownOfValor, RelicKind.AegisShard, RelicKind.FrostbiteOrb };
+                Vec2 mid = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                Vec2[] spots =
+                {
+                    pKeep.Center + new Vec2(210f, -110f),
+                    mid + new Vec2(-90f, 40f),
+                    mid + new Vec2(120f, -80f)
+                };
+                int need = Math.Max(1, spec.GoalTargetCount);
+                for (int i = 0; i < need; i++)
+                {
+                    Vec2 sp = spots[i % spots.Length];
+                    Int2 tile = Map.FindNearestWalkableTile(Map.WorldToTile(sp).X, Map.WorldToTile(sp).Y, 6);
+                    Vec2 wPos = Map.TileToWorldCenter(tile.X, tile.Y);
+                    RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk[i % rk.Length], Position = wPos });
+                }
+            }
+            else if (spec.GoalKind == MissionGoalKind.DestroyStructures)
+            {
+                var eKeep = GetKeep(FactionId.Enemy);
+                if (eKeep != null)
+                {
+                    int[][] offsets = { new[] { -6, 2 }, new[] { -2, 6 }, new[] { 4, 2 }, new[] { -5, -4 } };
+                    int already = 0;
+                    for (int bi = 0; bi < Buildings.Count; bi++)
+                        if (Buildings[bi].IsAlive && Buildings[bi].Faction == FactionId.Enemy && Buildings[bi].Type == spec.GoalTargetBuilding) already++;
+                    for (int i = 0; i < offsets.Length && already < spec.GoalTargetCount; i++)
+                    {
+                        Int2 t = new(eKeep.TileOrigin.X + offsets[i][0], eKeep.TileOrigin.Y + offsets[i][1]);
+                        if (Map.CanPlaceBuilding(spec.GoalTargetBuilding, t.X, t.Y))
+                        {
+                            SpawnBuilding(FactionId.Enemy, spec.GoalTargetBuilding, t, true);
+                            already++;
+                        }
+                    }
+                    MissionGoalTargetCount = Math.Max(1, already);
+                }
+            }
             RefreshPopulation();
+        }
+
+        public string GetMissionProgressText()
+        {
+            if (ActiveMissionId <= 0) return "";
+            return ActiveMissionGoalKind switch
+            {
+                MissionGoalKind.SurviveTimer => $"SURVIVE {Math.Max(0, (int)(MissionGoalTimer - ElapsedTime)) / 60:00}:{Math.Max(0, (int)(MissionGoalTimer - ElapsedTime)) % 60:00}",
+                MissionGoalKind.CollectRelics => $"RELICS {MissionRelicsCollectedCount}/{MissionGoalTargetCount}",
+                MissionGoalKind.DestroyStructures => $"{GameCatalog.GetBuilding(MissionGoalTargetBuilding).ShortName.ToUpperInvariant()} {MissionTargetsDestroyedCount}/{MissionGoalTargetCount}",
+                _ => ActiveMissionObjective
+            };
         }
 
         public List<SimEvent> DrainEvents()
@@ -2254,6 +2326,7 @@ namespace ForsakenLords.Core
                     if (Vec2.Distance(hero.Position, drop.Position) <= 58f)
                     {
                         drop.Collected = true;
+                        MissionRelicsCollectedCount++;
                         hero.Relics.Add(drop.Kind);
                         if (drop.Kind == RelicKind.AegisShard) { hero.MaxHp += 45f; hero.Hp += 45f; hero.Armor += 2.5f; }
                         else if (drop.Kind == RelicKind.CrownOfValor) hero.AttackDamage += 6f;
@@ -3594,6 +3667,8 @@ namespace ForsakenLords.Core
                 if (attackerFaction == FactionId.Player && target.Faction == FactionId.Enemy)
                 {
                     BuildingsRazedCount++;
+                    if (ActiveMissionId > 0 && ActiveMissionGoalKind == MissionGoalKind.DestroyStructures && target.Type == MissionGoalTargetBuilding)
+                        MissionTargetsDestroyedCount++;
                     Player.Ore += 55;
                     AwardHeroXp(target.Center, FactionId.Player, 80);
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, target.Center, FactionId.Player, 55, "+55O"));
@@ -4359,22 +4434,14 @@ namespace ForsakenLords.Core
                     AssignPath(m, pKeep.Center);
                 }
             }
-            else if (ActiveMissionId == 8 && ElapsedTime >= 55f)
+            else if (ActiveMissionId == 11 && ElapsedTime >= 55f)
             {
                 _campaignEventStage = 1;
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "HIVE MIND: Caldera Bile Bomber breach wave!"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "HIVE MIND: Bile Bomber assault brood reinforced!"));
                 for (int i = 0; i < 2; i++)
-                {
-                    var bb = SpawnUnit(FactionId.Enemy, UnitType.BileBomber, eKeep.Center + new Vec2(-120f + i * 24f, 95f));
-                    AssignPath(bb, pKeep.Center);
-                }
-                for (int i = 0; i < 3; i++)
-                {
-                    var s = SpawnUnit(FactionId.Enemy, UnitType.Scytheling, eKeep.Center + new Vec2(-135f + i * 20f, 120f));
-                    AssignPath(s, pKeep.Center);
-                }
+                    SpawnUnit(FactionId.Player, UnitType.BileBomber, pKeep.Center + new Vec2(120f + i * 24f, 65f));
             }
-            else if (ActiveMissionId == 9 && ElapsedTime >= 60f)
+            else if (ActiveMissionId == 12 && ElapsedTime >= 60f)
             {
                 _campaignEventStage = 1;
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON CROWN: Dragonspire air sortie inbound!"));
@@ -4390,15 +4457,45 @@ namespace ForsakenLords.Core
 
         private void CheckVictoryDefeat()
         {
+            if (GetKeep(FactionId.Player) == null)
+            {
+                Status = MatchStatus.Defeat;
+                Events.Add(new SimEvent(SimEventKind.MatchEnded, Map.TileToWorldCenter(Map.PlayerKeepTile.X, Map.PlayerKeepTile.Y), FactionId.Enemy, 0f, "DEFEAT"));
+                return;
+            }
+
+            if (ActiveMissionId > 0)
+            {
+                if (ActiveMissionGoalKind == MissionGoalKind.SurviveTimer && ElapsedTime >= MissionGoalTimer)
+                {
+                    Status = MatchStatus.Victory;
+                    Events.Add(new SimEvent(SimEventKind.MatchEnded, GetKeep(FactionId.Player)!.Center, FactionId.Player, 1f, "VICTORY"));
+                    return;
+                }
+                if (ActiveMissionGoalKind == MissionGoalKind.CollectRelics && MissionRelicsCollectedCount >= MissionGoalTargetCount)
+                {
+                    Status = MatchStatus.Victory;
+                    Events.Add(new SimEvent(SimEventKind.MatchEnded, GetKeep(FactionId.Player)!.Center, FactionId.Player, 1f, "VICTORY"));
+                    return;
+                }
+                if (ActiveMissionGoalKind == MissionGoalKind.DestroyStructures)
+                {
+                    int remaining = 0;
+                    for (int i = 0; i < Buildings.Count; i++)
+                        if (Buildings[i].IsAlive && Buildings[i].Faction == FactionId.Enemy && Buildings[i].Type == MissionGoalTargetBuilding) remaining++;
+                    if (MissionTargetsDestroyedCount >= MissionGoalTargetCount || remaining == 0)
+                    {
+                        Status = MatchStatus.Victory;
+                        Events.Add(new SimEvent(SimEventKind.MatchEnded, Map.TileToWorldCenter(Map.EnemyKeepTile.X, Map.EnemyKeepTile.Y), FactionId.Player, 1f, "VICTORY"));
+                        return;
+                    }
+                }
+            }
+
             if (GetKeep(FactionId.Enemy) == null)
             {
                 Status = MatchStatus.Victory;
                 Events.Add(new SimEvent(SimEventKind.MatchEnded, Map.TileToWorldCenter(Map.EnemyKeepTile.X, Map.EnemyKeepTile.Y), FactionId.Player, 1f, "VICTORY"));
-            }
-            else if (GetKeep(FactionId.Player) == null)
-            {
-                Status = MatchStatus.Defeat;
-                Events.Add(new SimEvent(SimEventKind.MatchEnded, Map.TileToWorldCenter(Map.PlayerKeepTile.X, Map.PlayerKeepTile.Y), FactionId.Enemy, 0f, "DEFEAT"));
             }
         }
 

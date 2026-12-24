@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.28.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.29.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -71,10 +71,10 @@ namespace ForsakenLords.Tests
             Run("Xeno Acid Spitter & Mutalisk bouncing Bio-Glaive", TestXenoAcidAndBouncingBioGlaive);
             Run("Xeno Cerebrate casts Bile Nova & spawns Broodlings", TestXenoCerebrateSkills);
             Run("Xeno Rival AI expands Hive & sends alien swarm waves", TestXenoRivalAiExpandsAndAttacks);
-            Run("Campaign catalog has 9 valid sequential missions", TestCampaignCatalogValid);
+            Run("Campaign catalog has 12 missions (7 Iron Crown + 5 Xeno Hive)", TestCampaignCatalogValid);
             Run("Campaign M3 spawns Iron Crown vs Xeno Overhive", TestCampaignMission3FirstContact);
-            Run("Campaign M4, M5, M6, M7, M8 & M9 spawn distinct setups", TestCampaignMission4And5Setup);
-            Run("Campaign M6, M8 & M9 scripted events fire cleanly", TestCampaignScriptedEventTrigger);
+            Run("Campaign arcs M4, M6, M7, X1 & X5 spawn distinct setups", TestCampaignMission4And5Setup);
+            Run("Campaign multi-objective wins (Survive, Relics, Destroy) & events", TestCampaignScriptedEventTrigger);
             Run("LAN NetProtocol command JSON round-trip (AOT-safe)", TestNetProtocolCommandRoundTrip);
             Run("LAN NetProtocol snapshot sync Host -> Client", TestNetProtocolSnapshotSyncHostToClient);
             Run("LAN NetProtocol executes remote Client commands on Host", TestNetProtocolRemoteClientCommandExecution);
@@ -1260,14 +1260,17 @@ namespace ForsakenLords.Tests
 
         private static void TestCampaignCatalogValid()
         {
-            Assert(CampaignCatalog.Missions.Length == 9, "Campaign must have 9 missions.");
-            for (int i = 0; i < 9; i++)
+            Assert(CampaignCatalog.Missions.Length == 12, $"Campaign must have 12 missions, got {CampaignCatalog.Missions.Length}.");
+            int crown = CampaignCatalog.Missions.Count(m => m.CampaignArc == "IronCrown");
+            int xeno = CampaignCatalog.Missions.Count(m => m.CampaignArc == "XenoHive");
+            Assert(crown == 7 && xeno == 5, $"Expected 7 Iron Crown + 5 Xeno Hive missions, got {crown}+{xeno}.");
+            for (int i = 0; i < 12; i++)
             {
                 var m = CampaignCatalog.Missions[i];
-                Assert(m.Id == i + 1 && !string.IsNullOrWhiteSpace(m.Title) && !string.IsNullOrWhiteSpace(m.Objective), $"Mission {i + 1} invalid.");
+                Assert(m.Id == i + 1 && !string.IsNullOrWhiteSpace(m.Title) && !string.IsNullOrWhiteSpace(m.Objective) && !string.IsNullOrWhiteSpace(m.StartTransmission), $"Mission {i + 1} invalid.");
             }
-            Assert(CampaignCatalog.GetMission(8)!.Preset == MapPreset.ObsidianCaldera, "M8 must use ObsidianCaldera.");
-            Assert(CampaignCatalog.GetMission(9)!.Preset == MapPreset.ObsidianCaldera, "M9 must use ObsidianCaldera.");
+            Assert(CampaignCatalog.GetMission(7)!.Preset == MapPreset.ObsidianCaldera, "M7 must use ObsidianCaldera.");
+            Assert(CampaignCatalog.GetMission(12)!.Preset == MapPreset.ObsidianCaldera, "X5 must use ObsidianCaldera.");
         }
 
         private static void TestCampaignMission3FirstContact()
@@ -1281,50 +1284,71 @@ namespace ForsakenLords.Tests
         private static void TestCampaignMission4And5Setup()
         {
             var m4 = SimulationWorld.CreateCampaignWorld(4);
-            Assert(m4.Player.Race == RaceId.XenoHive && m4.Enemy.Race == RaceId.IronCrown, "M4 must be playable Xeno Hive vs Iron Crown.");
-            Assert(m4.GetBuildingOfType(FactionId.Player, BuildingType.SpawningPool, true) != null, "M4 starts with SpawningPool.");
-
-            var m5 = SimulationWorld.CreateCampaignWorld(5);
-            Assert(m5.CountAliveUnitsOfType(FactionId.Player, UnitType.Champion) >= 1 && m5.RelicDrops.Count >= 1, "M5 starts with Champion & Relic.");
+            Assert(m4.ActiveMissionGoalKind == MissionGoalKind.CollectRelics && m4.RelicDrops.Count >= 3, "M4 must be CollectRelics with >=3 relics.");
 
             var m6 = SimulationWorld.CreateCampaignWorld(6);
             Assert(m6.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider) >= 2 && m6.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1, "M6 starts with Air Armada.");
 
             var m7 = SimulationWorld.CreateCampaignWorld(7);
             Assert(m7.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1 && m7.CountAliveUnitsOfType(FactionId.Player, UnitType.Catapult) >= 1, "M7 must start with Dragon & Trebuchet.");
-            Assert(m7.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Mutalisk) >= 1, "M7 enemy starts with Mutalisk.");
+            Assert(m7.Map.Preset == MapPreset.ObsidianCaldera, "M7 map must be ObsidianCaldera.");
 
-            var m8 = SimulationWorld.CreateCampaignWorld(8);
-            Assert(m8.ActiveMissionId == 8 && m8.Player.Race == RaceId.IronCrown && m8.Enemy.Race == RaceId.XenoHive, "M8 must be Iron Crown vs Xeno Hive on Caldera.");
-            Assert(m8.Map.Preset == MapPreset.ObsidianCaldera, "M8 map must be ObsidianCaldera.");
+            var x1 = SimulationWorld.CreateCampaignWorld(8);
+            Assert(x1.Player.Race == RaceId.XenoHive && x1.Enemy.Race == RaceId.IronCrown, "X1 must be playable Xeno Hive vs Iron Crown.");
+            Assert(x1.GetBuildingOfType(FactionId.Player, BuildingType.SpawningPool, true) != null, "X1 starts with SpawningPool.");
 
-            var m9 = SimulationWorld.CreateCampaignWorld(9);
-            Assert(m9.ActiveMissionId == 9 && m9.Player.Race == RaceId.XenoHive && m9.Enemy.Race == RaceId.IronCrown, "M9 must be Xeno Hive vs Iron Crown on Caldera.");
-            Assert(m9.Map.Preset == MapPreset.ObsidianCaldera, "M9 map must be ObsidianCaldera.");
+            var x5 = SimulationWorld.CreateCampaignWorld(12);
+            Assert(x5.Player.Race == RaceId.XenoHive && x5.Map.Preset == MapPreset.ObsidianCaldera, "X5 must be Xeno Hive on ObsidianCaldera.");
         }
 
         private static void TestCampaignScriptedEventTrigger()
         {
+            // SurviveTimer victory test (M2: 180s)
+            var m2 = SimulationWorld.CreateCampaignWorld(2);
+            Assert(m2.ActiveMissionGoalKind == MissionGoalKind.SurviveTimer, "M2 must be SurviveTimer.");
+            Assert(m2.GetMissionProgressText().StartsWith("SURVIVE"), "M2 progress text must show SURVIVE countdown.");
+            m2.ElapsedTime = 181f;
+            StepSeconds(m2, 0.2f);
+            Assert(m2.Status == MatchStatus.Victory, "Surviving timer must win M2.");
+
+            // CollectRelics victory test (M4: 3 Relics)
+            var m4 = SimulationWorld.CreateCampaignWorld(4);
+            var champ = m4.Units.First(u => u.Faction == FactionId.Player && u.Type == UnitType.Champion);
+            m4.Player.Ore = 500;
+            Assert(m4.AscendToHero(champ.Id), "Champion ascends to Hero for M4.");
+            for (int r = 0; r < 3; r++)
+            {
+                champ.Position = m4.RelicDrops[r].Position;
+                StepSeconds(m4, 0.2f);
+            }
+            Assert(m4.Status == MatchStatus.Victory, "Collecting 3 Relics must win M4.");
+
+            // DestroyStructures victory test (M5: 3 SporeNests)
+            var m5 = SimulationWorld.CreateCampaignWorld(5);
+            Assert(m5.ActiveMissionGoalKind == MissionGoalKind.DestroyStructures, "M5 must be DestroyStructures.");
+            foreach (var b in m5.Buildings.Where(b => b.Faction == FactionId.Enemy && b.Type == BuildingType.SporeNest).ToList())
+                b.Hp = 0f;
+            StepSeconds(m5, 0.2f);
+            Assert(m5.Status == MatchStatus.Victory, "Destroying all Spore Nests must win M5.");
+
+            // Scripted event trigger (M6 +2 Griffins, X4 +2 Bile Bombers, X5 +1 Dragon)
             var m6 = SimulationWorld.CreateCampaignWorld(6);
             int g0 = m6.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider);
             m6.ElapsedTime = 50.5f;
             StepSeconds(m6, 0.2f);
-            int g1 = m6.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider);
-            Assert(g1 >= g0 + 2, $"M6 scripted event must spawn +2 Skyclaw Griffins (before={g0}, after={g1}).");
+            Assert(m6.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider) >= g0 + 2, "M6 scripted event must spawn +2 Skyclaw Griffins.");
 
-            var m8 = SimulationWorld.CreateCampaignWorld(8);
-            int bb0 = m8.CountAliveUnitsOfType(FactionId.Enemy, UnitType.BileBomber);
-            m8.ElapsedTime = 55.5f;
-            StepSeconds(m8, 0.2f);
-            int bb1 = m8.CountAliveUnitsOfType(FactionId.Enemy, UnitType.BileBomber);
-            Assert(bb1 >= bb0 + 2, $"M8 scripted event must spawn +2 Bile Bombers (before={bb0}, after={bb1}).");
+            var x4 = SimulationWorld.CreateCampaignWorld(11);
+            int bb0 = x4.CountAliveUnitsOfType(FactionId.Player, UnitType.BileBomber);
+            x4.ElapsedTime = 55.5f;
+            StepSeconds(x4, 0.2f);
+            Assert(x4.CountAliveUnitsOfType(FactionId.Player, UnitType.BileBomber) >= bb0 + 2, "X4 scripted event must spawn +2 Bile Bombers.");
 
-            var m9 = SimulationWorld.CreateCampaignWorld(9);
-            int dr0 = m9.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Dragon);
-            m9.ElapsedTime = 60.5f;
-            StepSeconds(m9, 0.2f);
-            int dr1 = m9.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Dragon);
-            Assert(dr1 >= dr0 + 1, $"M9 scripted event must spawn +1 Dragon air sortie (before={dr0}, after={dr1}).");
+            var x5 = SimulationWorld.CreateCampaignWorld(12);
+            int dr0 = x5.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Dragon);
+            x5.ElapsedTime = 60.5f;
+            StepSeconds(x5, 0.2f);
+            Assert(x5.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Dragon) >= dr0 + 1, "X5 scripted event must spawn +1 Dragon air sortie.");
         }
 
         private static void TestNetProtocolCommandRoundTrip()

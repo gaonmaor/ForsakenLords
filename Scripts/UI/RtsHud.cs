@@ -249,6 +249,10 @@ namespace ForsakenLords.UI
         private Control _endModal = null!;
         private PanelContainer _campaignModal = null!;
         private VBoxContainer _campaignListBox = null!;
+        private string _campaignArc = "IronCrown";
+        private PlayerProfileData? _lastCampaignProfile;
+        private Button _campArcCrownBtn = null!;
+        private Button _campArcXenoBtn = null!;
         private PanelContainer _briefingModal = null!;
         private Label _briefTitleLbl = null!;
         private Label _briefMetaLbl = null!;
@@ -581,17 +585,35 @@ namespace ForsakenLords.UI
         public void ShowCampaignModal(PlayerProfileData profile)
         {
             if (_campaignModal == null) return;
+            _lastCampaignProfile = profile;
+            PopulateCampaignList();
+            _campaignModal.Visible = true;
+        }
+
+        private void PopulateCampaignList()
+        {
+            var profile = _lastCampaignProfile;
+            if (profile == null) return;
             foreach (Node ch in _campaignListBox.GetChildren()) ch.QueueFree();
-            int unlocked = Math.Max(1, profile.HighestCampaignMissionUnlocked);
+            int crownUnlocked = Math.Max(1, profile.HighestCampaignMissionUnlocked);
+            int xenoUnlocked = Math.Max(8, profile.HighestXenoCampaignUnlocked);
+            if (_campArcCrownBtn != null) _campArcCrownBtn.Modulate = _campaignArc == "IronCrown" ? new Color(1.18f, 1.08f, 0.85f) : new Color(0.68f, 0.68f, 0.74f);
+            if (_campArcXenoBtn != null) _campArcXenoBtn.Modulate = _campaignArc == "XenoHive" ? new Color(1.18f, 0.92f, 1.24f) : new Color(0.68f, 0.68f, 0.74f);
             foreach (var m in CampaignCatalog.Missions)
             {
-                bool isUnlocked = m.Id <= unlocked;
+                if (m.CampaignArc != _campaignArc) continue;
+                bool isUnlocked = _campaignArc == "XenoHive" ? m.Id <= xenoUnlocked : m.Id <= crownUnlocked;
                 bool isDone = (profile.CompletedMissionMask & (1 << (m.Id - 1))) != 0;
                 string badge = isDone ? " [CLEARED]" : (isUnlocked ? "" : " [LOCKED]");
-                string raceTag = m.PlayerRace == RaceId.XenoHive ? "XENO" : "CROWN";
-                string foeTag = m.EnemyRace == RaceId.XenoHive ? "XENO" : "CROWN";
+                string goalTag = m.GoalKind switch
+                {
+                    MissionGoalKind.SurviveTimer => $"DEFEND {(int)(m.GoalTimerSeconds / 60f)}:00",
+                    MissionGoalKind.CollectRelics => $"RELICS ×{m.GoalTargetCount}",
+                    MissionGoalKind.DestroyStructures => $"RAZE ×{m.GoalTargetCount}",
+                    _ => "SIEGE"
+                };
                 Color btnCol = isDone ? new Color(0.22f, 0.44f, 0.28f) : (isUnlocked ? (m.PlayerRace == RaceId.XenoHive ? new Color(0.42f, 0.18f, 0.48f) : new Color(0.24f, 0.34f, 0.50f)) : new Color(0.18f, 0.18f, 0.22f));
-                var b = MakeButton($"{m.Code}: {m.Title}{badge}\n{raceTag} vs {foeTag} • {m.Objective}", btnCol, 56, 13);
+                var b = MakeButton($"{m.Code}: {m.Title}{badge}\n[{goalTag}] • {m.Objective}", btnCol, 56, 13);
                 b.Disabled = !isUnlocked;
                 b.Alignment = HorizontalAlignment.Left;
                 b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -600,7 +622,6 @@ namespace ForsakenLords.UI
                 b.Pressed += () => { _campaignModal.Visible = false; ShowBriefingModal(mid); };
                 _campaignListBox.AddChild(b);
             }
-            _campaignModal.Visible = true;
         }
 
         private void ShowBriefingModal(int missionId)
@@ -640,7 +661,10 @@ namespace ForsakenLords.UI
             }
             _endStats.Text = summary;
             if (_nextMissionBtn != null)
-                _nextMissionBtn.Visible = won && activeMissionId > 0 && activeMissionId < CampaignCatalog.Missions.Length;
+            {
+                bool hasNext = activeMissionId > 0 && activeMissionId != 7 && activeMissionId < CampaignCatalog.Missions.Length;
+                _nextMissionBtn.Visible = won && hasNext;
+            }
         }
 
         public void SetModeBanner(string? text)
@@ -696,7 +720,7 @@ namespace ForsakenLords.UI
             {
                 bool inCamp = _world.ActiveMissionId > 0;
                 _missionPill.Visible = inCamp;
-                if (inCamp) _missionPillLbl.Text = $"{_world.ActiveMissionTitle}  •  {_world.ActiveMissionObjective}";
+                if (inCamp) _missionPillLbl.Text = $"{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
             }
             _alertBtn.Visible = _world.AlertTimer > 0.1f;
             _zonesBtn.Text = showZones ? "ZONE" : "ZONE✕";
@@ -2541,6 +2565,16 @@ namespace ForsakenLords.UI
             var cTitle = new Label { Text = "CAMPAIGN", HorizontalAlignment = HorizontalAlignment.Center };
             cTitle.AddThemeFontOverride("font", _fontTitle); cTitle.AddThemeFontSizeOverride("font_size", 30);
             cTitle.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.42f)); cBox.AddChild(cTitle);
+            var arcRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            arcRow.AddThemeConstantOverride("separation", 10);
+            _campArcCrownBtn = MakeButton("IRON CROWN (7)", new Color(0.24f, 0.36f, 0.56f), 44, 14);
+            _campArcCrownBtn.CustomMinimumSize = new Vector2(185, 44);
+            _campArcCrownBtn.Pressed += () => { _campaignArc = "IronCrown"; PopulateCampaignList(); };
+            _campArcXenoBtn = MakeButton("XENO HIVE (5)", new Color(0.46f, 0.18f, 0.54f), 44, 14);
+            _campArcXenoBtn.CustomMinimumSize = new Vector2(185, 44);
+            _campArcXenoBtn.Pressed += () => { _campaignArc = "XenoHive"; PopulateCampaignList(); };
+            arcRow.AddChild(_campArcCrownBtn); arcRow.AddChild(_campArcXenoBtn);
+            cBox.AddChild(arcRow);
             var cScroll = new ScrollContainer
             {
                 CustomMinimumSize = new Vector2(520, 330),
