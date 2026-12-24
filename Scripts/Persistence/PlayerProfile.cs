@@ -25,6 +25,10 @@ namespace ForsakenLords.Persistence
         public int CompletedMissionMask { get; set; }
         public bool CompactHudMode { get; set; }
         public string CustomMapCode { get; set; } = "";
+        public int LastDoctrine { get; set; }
+        public int BestSurvivalWave { get; set; }
+        public int BestSurvivalScore { get; set; }
+        public bool TutorialCompleted { get; set; }
     }
 
     /// <summary>

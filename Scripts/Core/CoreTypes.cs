@@ -182,6 +182,10 @@ namespace ForsakenLords.Core
 
     public enum SkirmishDifficulty { Squire = 0, Lord = 1, Forsaken = 2 }
     public enum MapPreset { TwinFords = 0, ShatteredHighland = 1, CrownBasin = 2, ObsidianCaldera = 3 }
+    public enum ShrineKind : byte { HealingFountain = 0, MerchantCamp = 1 }
+    public enum MerchantItemKind : byte { HealingSalve = 0, TownPortal = 1, OrbOfVenom = 2 }
+    public enum HeroTalent : byte { None = 0, VanguardMight = 1, ArcaneSwiftness = 2, TitanResilience = 3, WarcallerAura = 4 }
+    public enum CommanderDoctrine : byte { Default = 0, IronVanguard = 1, SkyAndSiege = 2, SwarmSurge = 3, ApexBrood = 4 }
 
     public enum BuildingType
     {
@@ -1456,6 +1460,70 @@ namespace ForsakenLords.Core
             TowerUpgradeMode.VenomAcid => "Venom Spine Crown: Corrosive wider acid splash, +50% dmg & +180 HP.",
             TowerUpgradeMode.BioPlasma => "Bio-Plasma Spire: Rapid anti-air plasma bolts (1.85× vs Flying), +45% dmg & +190 HP.",
             _ => ""
+        };
+
+        public static int GetMerchantItemCost(MerchantItemKind item) => item switch
+        {
+            MerchantItemKind.HealingSalve => 45,
+            MerchantItemKind.TownPortal => 65,
+            MerchantItemKind.OrbOfVenom => 80,
+            _ => 50
+        };
+
+        public static string GetMerchantItemName(MerchantItemKind item) => item switch
+        {
+            MerchantItemKind.HealingSalve => "Salve",
+            MerchantItemKind.TownPortal => "Portal",
+            MerchantItemKind.OrbOfVenom => "Venom Orb",
+            _ => "Item"
+        };
+
+        public static string GetMerchantItemTooltip(MerchantItemKind item) => item switch
+        {
+            MerchantItemKind.HealingSalve => "Healing Salve (45 O): Restores +180 HP to Hero & nearby allies (145px).",
+            MerchantItemKind.TownPortal => "Scroll of Town Portal (65 O): Teleports Hero & nearby army (185px) straight back to your Keep/Overhive.",
+            MerchantItemKind.OrbOfVenom => "Orb of Venom (80 O): Permanent +8 DMG, toxic slow & 44px splash on every attack!",
+            _ => ""
+        };
+
+        public static string GetTalentName(HeroTalent talent) => talent switch
+        {
+            HeroTalent.VanguardMight => "Might",
+            HeroTalent.ArcaneSwiftness => "Swift",
+            HeroTalent.TitanResilience => "Titan",
+            HeroTalent.WarcallerAura => "Warcall",
+            _ => ""
+        };
+
+        public static string GetTalentTooltip(HeroTalent talent) => talent switch
+        {
+            HeroTalent.VanguardMight => "Lv.3 Talent — Vanguard Might: Permanent +18% Attack DMG & +2 Armor.",
+            HeroTalent.ArcaneSwiftness => "Lv.3 Talent — Arcane Swiftness: -22% Skill/Ult cooldown & +15% Move Speed.",
+            HeroTalent.TitanResilience => "Lv.6 Talent — Titan Resilience: Permanent +160 Max HP & +4 HP/s regen.",
+            HeroTalent.WarcallerAura => "Lv.6 Talent — Warcaller Aura: Nearby allies (210px) gain +14% DMG & +10% Move Speed.",
+            _ => ""
+        };
+
+        public static CommanderDoctrine[] GetDoctrinesForRace(RaceId race) => race == RaceId.XenoHive
+            ? new[] { CommanderDoctrine.Default, CommanderDoctrine.SwarmSurge, CommanderDoctrine.ApexBrood }
+            : new[] { CommanderDoctrine.Default, CommanderDoctrine.IronVanguard, CommanderDoctrine.SkyAndSiege };
+
+        public static string GetDoctrineName(CommanderDoctrine doc) => doc switch
+        {
+            CommanderDoctrine.IronVanguard => "Vanguard",
+            CommanderDoctrine.SkyAndSiege => "Sky & Siege",
+            CommanderDoctrine.SwarmSurge => "Swarm Rush",
+            CommanderDoctrine.ApexBrood => "Apex Brood",
+            _ => "Balanced"
+        };
+
+        public static string GetDoctrineTooltip(CommanderDoctrine doc) => doc switch
+        {
+            CommanderDoctrine.IronVanguard => "Iron Vanguard: +15% infantry HP & +12% melee damage.",
+            CommanderDoctrine.SkyAndSiege => "Sky & Siege: -15% Siege/Dragon/Griffin train time & +20% building damage.",
+            CommanderDoctrine.SwarmSurge => "Swarm Rush: +12% Scytheling/Bile Bomber speed & +1 starting Overhive Larva.",
+            CommanderDoctrine.ApexBrood => "Apex Brood: +16% HP on Ravager, Queen, Leviathan & Cerebrate + extra Bio-Regen.",
+            _ => "Balanced: Standard faction training & stats."
         };
 
         public static BuildingType[] GetBuildableList(RaceId race) =>

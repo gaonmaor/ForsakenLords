@@ -44,6 +44,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoSporeLurker { get; private set; }
         public static Texture2D? UnitXenoBroodQueen { get; private set; }
         public static Texture2D? UnitXenoHiveLeviathan { get; private set; }
+        public static Texture2D? UnitXenoBroodQueenCast { get; private set; }
+        public static Texture2D? UnitXenoLeviathanAttack { get; private set; }
         public static Texture2D? UnitXenoDroneBack { get; private set; }
         public static Texture2D? UnitXenoScythelingBack { get; private set; }
         public static Texture2D? UnitXenoSpitterBack { get; private set; }
@@ -140,6 +142,14 @@ namespace ForsakenLords.Rendering
         public static Texture2D? BldXenoEvoChamber { get; private set; }
         public static Texture2D? BldXenoSporeCannon { get; private set; }
         public static Texture2D? BldXenoAbyssalDen { get; private set; }
+        public static Texture2D? BldKeepT2 { get; private set; }
+        public static Texture2D? BldKeepT3 { get; private set; }
+        public static Texture2D? BldXenoOverhiveT2 { get; private set; }
+        public static Texture2D? BldXenoOverhiveT3 { get; private set; }
+        public static Texture2D? BldWatchtowerFrost { get; private set; }
+        public static Texture2D? BldWatchtowerCannon { get; private set; }
+        public static Texture2D? BldXenoSpineVenom { get; private set; }
+        public static Texture2D? BldXenoSporePlasma { get; private set; }
 
         // Props & Environment Flora / Terrain
         public static Texture2D? PropPineCluster { get; private set; }
@@ -241,6 +251,8 @@ namespace ForsakenLords.Rendering
             UnitXenoSporeLurker = LoadTex("res://Assets/Sprites/units/unit_xeno_spore_lurker.png");
             UnitXenoBroodQueen = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen.png");
             UnitXenoHiveLeviathan = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan.png");
+            UnitXenoBroodQueenCast = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_cast.png");
+            UnitXenoLeviathanAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan_attack.png");
             UnitXenoDroneBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_back.png");
             UnitXenoScythelingBack = LoadTex("res://Assets/Sprites/units/unit_xeno_scytheling_back.png");
             UnitXenoSpitterBack = LoadTex("res://Assets/Sprites/units/unit_xeno_spitter_back.png");
@@ -334,6 +346,14 @@ namespace ForsakenLords.Rendering
             BldXenoEvoChamber = LoadTex("res://Assets/Sprites/buildings/bld_xeno_evo_chamber.png");
             BldXenoSporeCannon = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spore_cannon.png");
             BldXenoAbyssalDen = LoadTex("res://Assets/Sprites/buildings/bld_xeno_abyssal_den.png");
+            BldKeepT2 = LoadTex("res://Assets/Sprites/buildings/bld_keep_t2.png");
+            BldKeepT3 = LoadTex("res://Assets/Sprites/buildings/bld_keep_t3.png");
+            BldXenoOverhiveT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_overhive_t2.png");
+            BldXenoOverhiveT3 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_overhive_t3.png");
+            BldWatchtowerFrost = LoadTex("res://Assets/Sprites/buildings/bld_watchtower_frost.png");
+            BldWatchtowerCannon = LoadTex("res://Assets/Sprites/buildings/bld_watchtower_cannon.png");
+            BldXenoSpineVenom = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spine_venom.png");
+            BldXenoSporePlasma = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spore_plasma.png");
 
             PropPineCluster = LoadTex("res://Assets/Sprites/props/prop_pine_cluster.png");
             PropOakTree = LoadTex("res://Assets/Sprites/props/prop_oak_tree.png");
@@ -557,6 +577,10 @@ namespace ForsakenLords.Rendering
                     return UnitXenoRavagerAttack ?? UnitXenoRavager;
                 if (u.Type == UnitType.Cerebrate && (inActionPose || u.CastAnimTimer > 0.04f))
                     return UnitXenoCerebrateCast ?? UnitXenoCerebrate;
+                if (u.Type == UnitType.BroodQueen && (inActionPose || u.CastAnimTimer > 0.04f))
+                    return UnitXenoBroodQueenCast ?? UnitXenoBroodQueen;
+                if (u.Type == UnitType.HiveLeviathan && (inActionPose || u.AttackAnimTimer > 0.04f))
+                    return UnitXenoLeviathanAttack ?? UnitXenoHiveLeviathan;
                 if (facingNorth)
                 {
                     Texture2D? xb = u.Type switch
@@ -751,6 +775,31 @@ namespace ForsakenLords.Rendering
             if (rank == OfficerRank.Commander && UnitCommander != null) return UnitCommander;
             if (rank == OfficerRank.Lieutenant && UnitLieutenant != null) return UnitLieutenant;
             return ForUnitType(type);
+        }
+
+        public static Texture2D? ForBuilding(BuildingEntity b, int keepTier)
+        {
+            EnsureLoaded();
+            if (b.Type == BuildingType.Keep)
+            {
+                if (keepTier >= 3 && BldKeepT3 != null) return BldKeepT3;
+                if (keepTier >= 2 && BldKeepT2 != null) return BldKeepT2;
+            }
+            else if (b.Type == BuildingType.Overhive)
+            {
+                if (keepTier >= 3 && BldXenoOverhiveT3 != null) return BldXenoOverhiveT3;
+                if (keepTier >= 2 && BldXenoOverhiveT2 != null) return BldXenoOverhiveT2;
+            }
+            else if (b.Type == BuildingType.Watchtower)
+            {
+                if (b.TowerMode == TowerUpgradeMode.ArcaneFrost && BldWatchtowerFrost != null) return BldWatchtowerFrost;
+                if (b.TowerMode == TowerUpgradeMode.HeavyCannon && BldWatchtowerCannon != null) return BldWatchtowerCannon;
+            }
+            else if (b.Type == BuildingType.SpineCrawler && b.TowerMode == TowerUpgradeMode.VenomAcid && BldXenoSpineVenom != null)
+                return BldXenoSpineVenom;
+            else if (b.Type == BuildingType.SporeCannon && b.TowerMode == TowerUpgradeMode.BioPlasma && BldXenoSporePlasma != null)
+                return BldXenoSporePlasma;
+            return ForBuilding(b.Type);
         }
 
         public static Texture2D? ForBuilding(BuildingType type)

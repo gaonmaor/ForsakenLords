@@ -120,13 +120,14 @@ namespace ForsakenLords.Audio
             "sfx_hivemind_under_attack", "sfx_hivemind_evo_done", "sfx_hivemind_victory"
         };
 
-        // Exact 225 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
+        // Exact 245 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
         private static readonly string[] VoiceIds =
         {
             "acolyte_attack", "acolyte_attack_2", "acolyte_cast_sunfire", "acolyte_cast_ward",
             "acolyte_heal", "acolyte_heal_2", "acolyte_mount", "acolyte_move", "acolyte_move_2",
             "acolyte_poked_1", "acolyte_poked_2", "acolyte_poked_3", "acolyte_ready",
             "acolyte_select_1", "acolyte_select_2", "acolyte_select_3",
+            "arbalest_attack", "arbalest_move", "arbalest_ready", "arbalest_select_1",
             "archer_attack_1", "archer_attack_2", "archer_attack_3", "archer_mount",
             "archer_move_1", "archer_move_2", "archer_move_3",
             "archer_poked_1", "archer_poked_2", "archer_poked_3", "archer_ready",
@@ -152,8 +153,10 @@ namespace ForsakenLords.Audio
             "footman_move_1", "footman_move_2", "footman_move_3",
             "footman_poked_1", "footman_poked_2", "footman_poked_3", "footman_ready",
             "footman_select_1", "footman_select_2", "footman_select_3", "footman_siege",
-            "herald_defeat", "herald_hero_ascended", "herald_pop_full", "herald_under_attack",
-            "herald_upgrade_done", "herald_victory",
+            "griffin_attack", "griffin_move", "griffin_ready", "griffin_select_1",
+            "herald_defeat", "herald_hero_ascended", "herald_pop_full", "herald_shrine_captured",
+            "herald_survival_boss", "herald_survival_wave", "herald_tutorial_welcome",
+            "herald_under_attack", "herald_upgrade_done", "herald_victory",
             "hero_archmage_move", "hero_archmage_poked_1", "hero_archmage_poked_2", "hero_archmage_ready",
             "hero_archmage_select_1", "hero_archmage_select_2", "hero_archmage_skill", "hero_archmage_ult",
             "hero_shadowstalker_move", "hero_shadowstalker_poked_1", "hero_shadowstalker_poked_2",
@@ -164,6 +167,7 @@ namespace ForsakenLords.Audio
             "hivemind_brood_queen", "hivemind_defeat", "hivemind_evo_done", "hivemind_hero_ascended",
             "hivemind_leviathan", "hivemind_pop_full", "hivemind_tier_up", "hivemind_under_attack",
             "hivemind_victory",
+            "ironbreaker_attack", "ironbreaker_move", "ironbreaker_ready", "ironbreaker_select_1",
             "officer_cast_banner", "officer_cast_warcry",
             "officer_order_assault", "officer_order_hold", "officer_order_hunt",
             "officer_order_move", "officer_order_retreat",
@@ -176,6 +180,7 @@ namespace ForsakenLords.Audio
             "peasant_order_train", "peasant_order_train_2",
             "peasant_poked_1", "peasant_poked_2", "peasant_poked_3", "peasant_poked_4",
             "peasant_ready", "peasant_select_1", "peasant_select_2", "peasant_select_3", "peasant_select_4",
+            "pyromancer_attack", "pyromancer_move", "pyromancer_ready", "pyromancer_select_1",
             "spellbow_attack_1", "spellbow_attack_2", "spellbow_mount", "spellbow_move", "spellbow_move_2",
             "spellbow_poked_1", "spellbow_poked_2",
             "spellbow_ready", "spellbow_select_1", "spellbow_select_2", "spellbow_select_3",
@@ -565,15 +570,19 @@ namespace ForsakenLords.Audio
                                 : ev.Text.Contains("Emberwyrm") ? "dragon_ready"
                                 : ev.Text.Contains("Ballista") || ev.Text.Contains("Trebuchet") ? "ballista_ready"
                                 : ev.Text.Contains("Peasant") ? "peasant_ready"
-                                : ev.Text.Contains("Shieldguard") || ev.Text.Contains("Ironbreaker") ? "footman_ready"
-                                : ev.Text.Contains("Longbow") || ev.Text.Contains("Arbalest") ? "archer_ready"
-                                : ev.Text.Contains("Sunpriest") || ev.Text.Contains("Pyromancer") ? "acolyte_ready"
+                                : ev.Text.Contains("Shieldguard") ? "footman_ready"
+                                : ev.Text.Contains("Ironbreaker") ? "ironbreaker_ready"
+                                : ev.Text.Contains("Longbow") ? "archer_ready"
+                                : ev.Text.Contains("Arbalest") ? "arbalest_ready"
+                                : ev.Text.Contains("Sunpriest") ? "acolyte_ready"
+                                : ev.Text.Contains("Pyromancer") ? "pyromancer_ready"
                                 : ev.Text.Contains("Bladewarden") ? "warden_ready"
                                 : ev.Text.Contains("Dawnblade") ? "templar_ready"
                                 : ev.Text.Contains("Starweaver") ? "spellbow_ready"
                                 : ev.Text.Contains("Archon") ? "champion_ready"
                                 : ev.Text.Contains("Sunlance") || ev.Text.Contains("Dawnstrider") ? "cavalry_ready"
-                                : ev.Text.Contains("Windstrider") || ev.Text.Contains("Skyclaw") ? "windstrider_ready"
+                                : ev.Text.Contains("Windstrider") ? "windstrider_ready"
+                                : ev.Text.Contains("Skyclaw") ? "griffin_ready"
                                 : "";
                             if (!string.IsNullOrEmpty(readyVoice)) PlayVoiceId(readyVoice, -1.5f);
                         }
@@ -588,6 +597,12 @@ namespace ForsakenLords.Audio
                             PlayThrottled("sfx_lurker_burrow", -5.5f, 0.18f, 0.06f);
                         else if (ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == FactionId.Player)
                             PlayThrottled("sfx_select_unit", -7.0f, 3.0f, 0.0f);
+                        else if (ev.Text.StartsWith("SURVIVAL_BOSS"))
+                            PlayVoiceId("herald_survival_boss", 0f);
+                        else if (ev.Text.StartsWith("SURVIVAL_WAVE"))
+                            PlayVoiceId("herald_survival_wave", -0.5f);
+                        else if (ev.Text == "TUTORIAL_WELCOME")
+                            PlayVoiceId("herald_tutorial_welcome", -0.5f);
                         break;
                     case SimEventKind.UpgradeComplete:
                         Play("sfx_upgrade_complete", -5f);
@@ -730,11 +745,11 @@ namespace ForsakenLords.Audio
                 UnitType.HorseArcher => "windstrider",
                 UnitType.Ballista => "ballista",
                 UnitType.Dragon => "dragon",
-                UnitType.Berserker => "footman",
-                UnitType.Crossbowman => "archer",
-                UnitType.Warlock => "acolyte",
+                UnitType.Berserker => "ironbreaker",
+                UnitType.Crossbowman => "arbalest",
+                UnitType.Warlock => "pyromancer",
+                UnitType.GryphonRider => "griffin",
                 UnitType.Catapult => "ballista",
-                UnitType.GryphonRider => "windstrider",
                 _ => "footman"
             };
         }

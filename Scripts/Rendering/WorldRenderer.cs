@@ -251,6 +251,7 @@ namespace ForsakenLords.Rendering
 
         // UI state reflected in world space
         public int SelectedUnitId { get; set; } = -1;
+        public List<int> SelectedUnitIds { get; } = new();
         public int SelectedBuildingId { get; set; } = -1;
         public int SelectedSquadId { get; set; } = -1;
         public bool ShowAllZones { get; set; } = true;
@@ -771,6 +772,12 @@ namespace ForsakenLords.Rendering
                         {
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(78f, ev.Value), Color = new Color(0.36f, 1f, 0.52f), Life = 0.58f, MaxLife = 0.58f });
                             SpawnBurst(p, new Color(0.46f, 1f, 0.42f), 16, 86f, 3.6f, 0.64f, rise: true);
+                        }
+                        else if (ev.Text.Contains("TOWN_PORTAL"))
+                        {
+                            _skyBeams.Add(new SkyBeamFx { Pos = p, Color = new Color(0.42f, 0.88f, 1f), Delay = 0f, Life = 0.65f, MaxLife = 0.65f });
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(1f, 0.88f, 0.34f), Life = 0.68f, MaxLife = 0.68f });
+                            SpawnBurst(p, new Color(0.58f, 0.94f, 1f), 20, 108f, 3.6f, 0.68f, rise: true);
                         }
                         else if (ev.Text.Contains("IGNITE"))
                         {
@@ -1646,7 +1653,8 @@ namespace ForsakenLords.Rendering
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                Texture2D? tex = SpriteVault.ForBuilding(b.Type);
+                int bKeepTier = _world.GetFaction(b.Faction).KeepTier;
+                Texture2D? tex = SpriteVault.ForBuilding(b, bKeepTier);
                 if (tex == null) continue;
 
                 if (!_buildingSprites.TryGetValue(b.Id, out var sp))
@@ -1663,6 +1671,10 @@ namespace ForsakenLords.Rendering
                     _spriteLayer.AddChild(sp);
                     _buildingSprites[b.Id] = sp;
                     _buildingMats[b.Id] = mat;
+                }
+                else if (sp.Texture != tex)
+                {
+                    sp.Texture = tex;
                 }
 
                 bool visible = IsTitleDiorama || b.Faction == LocalFaction || IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1);
@@ -2639,6 +2651,37 @@ namespace ForsakenLords.Rendering
                 VisualCraft.DrawSoftGlow(ci, rp, 34f, new Color(1f, 0.84f, 0.28f, 0.48f + 0.10f * MathF.Sin(_animTime * 4.5f + rd.Id)));
                 if (chestTex != null) ci.DrawTextureRect(chestTex, new Rect2(rp - new Vector2(19f, 19f), new Vector2(38f, 38f)), false);
                 else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(1f, 0.84f, 0.30f), false, 2.5f); }
+            }
+
+            // 4b. Neutral Map Shrines (Healing Fountain & Merchant Camp)
+            for (int i = 0; i < _world.Shrines.Count; i++)
+            {
+                var sh = _world.Shrines[i];
+                Vector2 sp = new(sh.Position.X, sh.Position.Y);
+                float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 2.8f + sh.Id);
+                if (sh.Kind == ShrineKind.HealingFountain)
+                {
+                    VisualCraft.DrawSoftGlow(ci, sp, 66f + pulse * 14f, new Color(0.28f, 0.86f, 1f, 0.24f + pulse * 0.10f));
+                    ci.DrawCircle(sp, 34f, new Color(0.46f, 0.50f, 0.56f));
+                    ci.DrawCircle(sp, 27f, new Color(0.14f, 0.58f, 0.88f));
+                    ci.DrawArc(sp, 10f + pulse * 15f, 0, Mathf.Tau, 24, new Color(0.76f, 0.96f, 1f, 0.72f * (1f - pulse * 0.5f)), 2.2f);
+                    ci.DrawCircle(sp, 6f, new Color(0.84f, 0.98f, 1f));
+                    ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(0.32f, 0.88f, 1f, 0.18f), 1.5f);
+                    if (_fontBold != null)
+                        ci.DrawString(_fontBold, sp + new Vector2(-30f, -40f), "FOUNTAIN", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.94f, 1f));
+                }
+                else
+                {
+                    VisualCraft.DrawSoftGlow(ci, sp, 58f + pulse * 10f, new Color(1f, 0.78f, 0.26f, 0.26f));
+                    Rect2 tent = new(sp - new Vector2(28f, 22f), new Vector2(56f, 44f));
+                    ci.DrawRect(tent, new Color(0.48f, 0.18f, 0.14f));
+                    ci.DrawRect(tent, new Color(0.95f, 0.78f, 0.28f), false, 2.5f);
+                    ci.DrawColoredPolygon(new[] { sp + new Vector2(-32, -16), sp + new Vector2(0, -40), sp + new Vector2(32, -16) }, new Color(0.78f, 0.24f, 0.18f));
+                    ci.DrawCircle(sp + new Vector2(20, 14), 5f, new Color(1f, 0.90f, 0.36f));
+                    ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(1f, 0.84f, 0.30f, 0.16f), 1.5f);
+                    if (_fontBold != null)
+                        ci.DrawString(_fontBold, sp + new Vector2(-30f, -44f), "MERCHANT", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.42f));
+                }
             }
 
             // 5. Building collapse rubble animations
@@ -3942,7 +3985,7 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            bool isSelected = u.Id == SelectedUnitId || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
+            bool isSelected = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
             if (!IsTitleDiorama && (u.HpRatio < 0.98f || isSelected || u.IsLieutenant))
             {
                 float bw = u.IsLieutenant ? 32f : 24f;

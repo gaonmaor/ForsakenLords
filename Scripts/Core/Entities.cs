@@ -77,7 +77,13 @@ namespace ForsakenLords.Core
         public int PathIndex { get; set; }
         public Vec2 MoveGoal { get; set; }
         public Vec2? ManualMoveTarget { get; set; }
+        public Vec2? AttackMoveTarget { get; set; }
         public bool HoldManualPosition { get; set; }
+
+        // Hero Talents (Lv.3 & Lv.6) & permanent Merchant Orb of Venom
+        public HeroTalent TalentTier1 { get; set; } = HeroTalent.None;
+        public HeroTalent TalentTier2 { get; set; } = HeroTalent.None;
+        public bool HasVenomOrb { get; set; }
         public float RepathTimer { get; set; }
         public float StuckTimer { get; set; }
         public Vec2 LastProgressPos { get; set; }
@@ -240,6 +246,15 @@ namespace ForsakenLords.Core
         public bool Collected { get; set; }
     }
 
+    public sealed class MapShrineEntity
+    {
+        public int Id { get; init; }
+        public ShrineKind Kind { get; init; }
+        public Vec2 Position { get; init; }
+        public float Radius { get; init; } = 145f;
+        public float PulseTimer { get; set; }
+    }
+
     public sealed class FallenHeroRecord
     {
         public string Name { get; init; } = "";
@@ -275,6 +290,7 @@ namespace ForsakenLords.Core
     {
         public FactionId Id { get; init; }
         public RaceId Race { get; set; } = RaceId.IronCrown;
+        public CommanderDoctrine Doctrine { get; set; } = CommanderDoctrine.Default;
         public int Timber { get; set; }
         public int Ore { get; set; }
         public int PopUsed { get; set; }

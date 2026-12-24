@@ -244,6 +244,31 @@
     { "id": "cerebrate_cast_nova", "voice": "Sadaltager", "dsp": "hivemind", "style": "sadistic echoing alien spell cast", "text": "Drown in corrosive bile!" },
     { "id": "cerebrate_cast_swarm", "voice": "Sadaltager", "dsp": "hivemind", "style": "commanding ancient hive summoning shriek-whisper", "text": "Arise, my endless brood... devour them!" },
     { "id": "cerebrate_poked_1", "voice": "Sadaltager", "dsp": "hivemind", "style": "eerie sinister alien dry menace", "text": "Stop prodding my psychic cortex. <short pause> That tickles across twelve star systems." },
-    { "id": "cerebrate_poked_2", "voice": "Sadaltager", "dsp": "hivemind", "style": "cold terrifying whispered threat", "text": "Touch my carapace again... and your mind will liquefy." }
+    { "id": "cerebrate_poked_2", "voice": "Sadaltager", "dsp": "hivemind", "style": "cold terrifying whispered threat", "text": "Touch my carapace again... and your mind will liquefy." },
+
+    { "id": "ironbreaker_ready", "voice": "Fenrir", "dsp": "helm", "style": "fierce gruff dwarven-style berserker battle roar", "text": "Ironbreaker forged and ready to cleave!" },
+    { "id": "ironbreaker_select_1", "voice": "Fenrir", "dsp": "helm", "style": "impatient battle-hungry warrior grunt", "text": "Point me at the biggest skull!" },
+    { "id": "ironbreaker_move", "voice": "Fenrir", "dsp": "helm", "style": "thundering eager war march", "text": "Charging straight through!" },
+    { "id": "ironbreaker_attack", "voice": "Fenrir", "dsp": "helm", "style": "wild ferocious berserker scream", "text": "Steel and fury! <grunt> Break them!" },
+
+    { "id": "arbalest_ready", "voice": "Charon", "dsp": "dry", "style": "crisp disciplined veteran crossbowman", "text": "Heavy arbalest loaded. Sightlines clear." },
+    { "id": "arbalest_select_1", "voice": "Charon", "dsp": "dry", "style": "cool steady marksman", "text": "Give me a target. Armor means nothing." },
+    { "id": "arbalest_move", "voice": "Charon", "dsp": "dry", "style": "brisk tactical acknowledgement", "text": "Taking firing position." },
+    { "id": "arbalest_attack", "voice": "Charon", "dsp": "dry", "style": "cold decisive sniping order", "text": "Piercing straight through!" },
+
+    { "id": "pyromancer_ready", "voice": "Puck", "dsp": "shimmer", "style": "gleeful cackling arcane fire mage", "text": "<chuckle> Someone order a storm of embers?" },
+    { "id": "pyromancer_select_1", "voice": "Puck", "dsp": "shimmer", "style": "mischievous fiery excitement", "text": "Careful, my sleeves are still smoldering." },
+    { "id": "pyromancer_move", "voice": "Puck", "dsp": "shimmer", "style": "lively eager mage stride", "text": "Bringing the heat!" },
+    { "id": "pyromancer_attack", "voice": "Puck", "dsp": "shimmer", "style": "manic roaring fire spellcast", "text": "Ashes to ashes! Burn!" },
+
+    { "id": "griffin_ready", "voice": "Kore", "dsp": "field", "style": "noble soaring sky-knight command", "text": "Skyclaw aloft! The heavens answer!" },
+    { "id": "griffin_select_1", "voice": "Kore", "dsp": "field", "style": "proud heroic aerial scout", "text": "Clouds beneath us, lightning ahead." },
+    { "id": "griffin_move", "voice": "Kore", "dsp": "field", "style": "swift wind-riding determination", "text": "Riding the storm!" },
+    { "id": "griffin_attack", "voice": "Kore", "dsp": "field", "style": "fierce righteous thunder dive", "text": "Strike from the skies!" },
+
+    { "id": "herald_survival_wave", "voice": "Gacrux", "dsp": "broadcast", "style": "tense dramatic war herald alert", "text": "Enemy wave inbound! Hold the bastion!" },
+    { "id": "herald_survival_boss", "voice": "Gacrux", "dsp": "broadcast", "style": "terrifying urgent epic boss announcement", "text": "Warning! A dread titan leads this assault!" },
+    { "id": "herald_shrine_captured", "voice": "Gacrux", "dsp": "broadcast", "style": "warm uplifting mythic fanfare", "text": "Sacred shrine blessings restored!" },
+    { "id": "herald_tutorial_welcome", "voice": "Gacrux", "dsp": "broadcast", "style": "clear encouraging Warcraft commander mentor", "text": "Welcome, Commander. Follow your objectives to master the battlefield." }
   ]
 }

@@ -238,6 +238,14 @@ namespace ForsakenLords.UI
         public event Action? OnLanToggleReady;
         public event Action? OnLanHostLaunch;
         public event Action<string>? OnLanSendChat;
+        public event Action? OnStartSurvival;
+        public event Action? OnStartTutorial;
+        public event Action<CommanderDoctrine>? OnSelectDoctrine;
+        public event Action<int>? OnBeginAttackMoveUnit;
+        public event Action<bool>? OnToggleLassoMode;
+        public event Action<int, HeroTalent>? OnChooseHeroTalent;
+        public event Action<int, MerchantItemKind>? OnBuyMerchantItem;
+        public event Action<string, Vector2>? OnRadialCommand; // ("amove"|"move"|"hold"|"rally"|"skill", worldPos)
 
         private sealed class BuildCardRefs
         {
@@ -402,6 +410,15 @@ namespace ForsakenLords.UI
         private bool _replayModeActive;
         private bool _editorModeActive;
         private bool _spectatorModeActive;
+        private Button? _lassoBtn;
+        private Control? _radialOverlay;
+        private Control? _radialMenuHost;
+        private Vector2 _radialWorldPos;
+        private Button? _radialSkillBtn;
+        private ColorRect? _lassoVisual;
+        private Button? _survivalTitleBtn;
+        private readonly Dictionary<CommanderDoctrine, Button> _docBtns = new();
+        private HBoxContainer? _docRow;
         private int _lastIdleCount;
         private Button _compactHudBtn = null!;
         private bool _compactHudMode;
@@ -630,6 +647,52 @@ namespace ForsakenLords.UI
         public void AddMinimapPing(Vec2 worldPos) => _minimap.AddBattlePing(new Vector2(worldPos.X, worldPos.Y));
         public void SetActivePlacingBuilding(BuildingType? bt) => _activePlacingType = bt;
 
+        public void SetLassoRect(Rect2? screenRect)
+        {
+            if (_lassoVisual == null) return;
+            if (!screenRect.HasValue) { _lassoVisual.Visible = false; return; }
+            var r = screenRect.Value;
+            _lassoVisual.Visible = true;
+            _lassoVisual.Position = r.Position;
+            _lassoVisual.Size = r.Size;
+        }
+
+        public void SetLassoActive(bool active)
+        {
+            if (_lassoBtn != null)
+            {
+                _lassoBtn.Text = active ? "BOX✓" : "BOX";
+                _lassoBtn.Modulate = active ? new Color(0.56f, 0.98f, 0.68f) : Colors.White;
+            }
+        }
+
+        public void ShowRadialWheel(Vector2 screenPos, Vector2 worldPos, bool hasUnit, bool hasSkill)
+        {
+            if (_radialOverlay == null || _radialMenuHost == null) return;
+            _radialWorldPos = worldPos;
+            Vector2 vp = GetViewport().GetVisibleRect().Size;
+            float cx = Math.Clamp(screenPos.X, 118f, Math.Max(118f, vp.X - 118f));
+            float cy = Math.Clamp(screenPos.Y, 118f, Math.Max(118f, vp.Y - 140f));
+            _radialMenuHost.Position = new Vector2(cx, cy);
+            if (_radialSkillBtn != null) _radialSkillBtn.Disabled = !(hasUnit && hasSkill);
+            _radialOverlay.Visible = true;
+        }
+
+        public void HideRadialWheel()
+        {
+            if (_radialOverlay != null) _radialOverlay.Visible = false;
+        }
+
+        private static void SetButtonLabelText(Button btn, string text)
+        {
+            if (btn.GetChildCount() > 0 && btn.GetChild(0).GetChildCount() > 0)
+            {
+                var lbl = btn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel");
+                if (lbl != null) { lbl.Text = text; return; }
+            }
+            btn.Text = text;
+        }
+
         public void SyncTitleConfig(PlayerProfileData profile)
         {
             foreach (var kv in _mapBtns)
@@ -640,8 +703,24 @@ namespace ForsakenLords.UI
                 ApplyToggleStyle(kv.Value, kv.Key == RaceId.XenoHive ? new Color(0.42f, 0.18f, 0.48f) : new Color(0.22f, 0.36f, 0.54f), (int)kv.Key == profile.LastPlayerRace);
             foreach (var kv in _eRaceBtns)
                 ApplyToggleStyle(kv.Value, kv.Key == RaceId.XenoHive ? new Color(0.48f, 0.18f, 0.42f) : new Color(0.32f, 0.28f, 0.44f), (int)kv.Key == profile.LastEnemyRace);
+            if (_docRow != null)
+            {
+                RaceId pr = (RaceId)Math.Clamp(profile.LastPlayerRace, 0, 1);
+                var validDocs = GameCatalog.GetDoctrinesForRace(pr);
+                foreach (var kv in _docBtns)
+                {
+                    bool show = Array.IndexOf(validDocs, kv.Key) >= 0;
+                    kv.Value.Visible = show;
+                    if (show) ApplyToggleStyle(kv.Value, new Color(0.56f, 0.42f, 0.22f), (int)kv.Key == profile.LastDoctrine);
+                }
+            }
+            if (_survivalTitleBtn != null)
+            {
+                string bestW = profile.BestSurvivalWave > 0 ? $" (W{profile.BestSurvivalWave})" : "";
+                SetButtonLabelText(_survivalTitleBtn, $"SURVIVAL{bestW}");
+            }
             string best = profile.BestWinSeconds > 0f ? $"{(int)(profile.BestWinSeconds / 60f):00}:{(int)(profile.BestWinSeconds % 60f):00}" : "—";
-            _profileStatsLbl.Text = $"Wins: {profile.Wins}/{profile.MatchesPlayed}   •   Best Win: {best}   •   Heroes Ascended: {profile.TotalHeroesAscended}";
+            _profileStatsLbl.Text = $"Wins: {profile.Wins}/{profile.MatchesPlayed}   •   Best Win: {best}   •   Heroes: {profile.TotalHeroesAscended}   •   Survival: W{profile.BestSurvivalWave}";
             _musicToggleBtn.Text = profile.MusicMuted ? "MUSIC: OFF" : "MUSIC: ON";
             _sfxToggleBtn.Text = profile.SfxMuted ? "SFX: OFF" : "SFX: ON";
             _syncingSliders = true;
@@ -987,9 +1066,9 @@ namespace ForsakenLords.UI
             }
             if (_missionPill != null)
             {
-                bool inCamp = _world.ActiveMissionId > 0;
-                _missionPill.Visible = inCamp;
-                if (inCamp) _missionPillLbl.Text = $"{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
+                bool showPill = _world.ActiveMissionId > 0 || _world.IsSurvivalMode || _world.IsTutorialMode;
+                _missionPill.Visible = showPill;
+                if (showPill) _missionPillLbl.Text = $"{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
             }
             _alertBtn.Visible = _world.AlertTimer > 0.1f;
             _zonesBtn.Text = showZones ? "ZONE" : "ZONE✕";
@@ -1331,6 +1410,8 @@ namespace ForsakenLords.UI
                     if (u.Faction == LocalFaction)
                     {
                         AddCmdTile("Move", SpriteVault.IconCmdMove, new Color(0.32f, 0.80f, 0.68f), () => OnBeginMoveUnit?.Invoke(u.Id), "Move unit directly");
+                        if (u.IsCombatUnit)
+                            AddCmdTile("A-Move", SpriteVault.IconCmdAttack, new Color(0.92f, 0.44f, 0.32f), () => OnBeginAttackMoveUnit?.Invoke(u.Id), "Attack-Move [V]: engage hostiles along the path.");
                         if (u.Type == UnitType.SporeLurker)
                             AddCmdTile(u.IsBurrowed ? "Unburrow" : "Burrow", SpriteVault.IconCmdHold, u.IsBurrowed ? new Color(0.84f, 0.36f, 0.96f) : new Color(0.46f, 0.86f, 0.28f), () => OnToggleBurrow?.Invoke(u.Id), "Burrow [B]: stealth, +30% range, +35% dmg, +3 HP/s regen (immobile).");
                         if (u.IsWorker)
@@ -1346,6 +1427,23 @@ namespace ForsakenLords.UI
                             AddCmdTile(GameCatalog.GetHeroSkillName(u.HeroLineage), SpriteVault.IconStatMagic, new Color(0.44f, 0.74f, 0.98f), () => OnCastHeroSkill?.Invoke(u.Id), GameCatalog.GetUnitMagicSummary(u));
                             if (u.HeroLevel >= 6)
                                 AddCmdTile(GameCatalog.GetHeroUltName(u.HeroLineage), SpriteVault.IconRelicCrown, new Color(0.98f, 0.68f, 0.28f), () => OnCastHeroUlt?.Invoke(u.Id), $"Ultimate — {GameCatalog.GetUnitMagicSummary(u)}");
+                            if (u.HeroLevel >= 3 && u.TalentTier1 == HeroTalent.None)
+                            {
+                                AddCmdTile("Lv3:Might", SpriteVault.IconUpgWeapon, new Color(0.86f, 0.46f, 0.24f), () => OnChooseHeroTalent?.Invoke(u.Id, HeroTalent.VanguardMight), GameCatalog.GetTalentTooltip(HeroTalent.VanguardMight));
+                                AddCmdTile("Lv3:Swift", SpriteVault.IconCmdMove, new Color(0.34f, 0.78f, 0.94f), () => OnChooseHeroTalent?.Invoke(u.Id, HeroTalent.ArcaneSwiftness), GameCatalog.GetTalentTooltip(HeroTalent.ArcaneSwiftness));
+                            }
+                            if (u.HeroLevel >= 6 && u.TalentTier2 == HeroTalent.None)
+                            {
+                                AddCmdTile("Lv6:Titan", SpriteVault.IconStatArmor, new Color(0.46f, 0.78f, 0.42f), () => OnChooseHeroTalent?.Invoke(u.Id, HeroTalent.TitanResilience), GameCatalog.GetTalentTooltip(HeroTalent.TitanResilience));
+                                AddCmdTile("Lv6:Aura", SpriteVault.IconCmdCrown, new Color(0.96f, 0.74f, 0.26f), () => OnChooseHeroTalent?.Invoke(u.Id, HeroTalent.WarcallerAura), GameCatalog.GetTalentTooltip(HeroTalent.WarcallerAura));
+                            }
+                            if (_world.IsHeroNearMerchant(u))
+                            {
+                                AddCmdTile("Salve\n45 O", SpriteVault.IconRelicChalice, new Color(0.34f, 0.84f, 0.46f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.HealingSalve), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.HealingSalve));
+                                AddCmdTile("Portal\n65 O", SpriteVault.IconCmdRally, new Color(0.42f, 0.72f, 0.96f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.TownPortal), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.TownPortal));
+                                if (!u.HasVenomOrb)
+                                    AddCmdTile("Venom\n80 O", SpriteVault.IconRelicFang, new Color(0.56f, 0.90f, 0.26f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.OrbOfVenom), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.OrbOfVenom));
+                            }
                         }
                         else
                         {
@@ -1700,7 +1798,7 @@ namespace ForsakenLords.UI
         {
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(72, 58),
+                CustomMinimumSize = new Vector2(64, 46),
                 FocusMode = Control.FocusModeEnum.None,
                 TooltipText = tooltip,
                 ClipContents = true
@@ -2085,6 +2183,11 @@ namespace ForsakenLords.UI
                 _idleBtnLabel = icRow.GetNodeOrNull<Label>("BtnLabel");
             }
             topRow.AddChild(_idleBtn);
+            _lassoBtn = MakeButton("BOX", new Color(0.42f, 0.64f, 0.74f), 44, 11);
+            _lassoBtn.CustomMinimumSize = new Vector2(46, 44);
+            _lassoBtn.TooltipText = "Toggle Drag-Box Multi-Unit Lasso Selection";
+            _lassoBtn.Pressed += () => OnToggleLassoMode?.Invoke(true);
+            topRow.AddChild(_lassoBtn);
             var menuBtn = MakeButton("MENU", new Color(0.72f, 0.52f, 0.50f), 44, 11);
             menuBtn.CustomMinimumSize = new Vector2(48, 44);
             menuBtn.Pressed += () => OnTogglePauseMenu?.Invoke(); topRow.AddChild(menuBtn);
@@ -2125,13 +2228,54 @@ namespace ForsakenLords.UI
             _missionPill = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
             _missionPill.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.84f, 0.72f, 0.34f, 0.94f), 10, 12, 3));
             _missionPill.AnchorLeft = 0.5f; _missionPill.AnchorRight = 0.5f; _missionPill.AnchorTop = 0; _missionPill.AnchorBottom = 0;
-            _missionPill.OffsetLeft = -220; _missionPill.OffsetRight = 220; _missionPill.OffsetTop = 52; _missionPill.OffsetBottom = 74;
+            _missionPill.OffsetLeft = -270; _missionPill.OffsetRight = 270; _missionPill.OffsetTop = 52; _missionPill.OffsetBottom = 76;
             _missionPillLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
             _missionPillLbl.AddThemeFontOverride("font", _fontBold);
             _missionPillLbl.AddThemeFontSizeOverride("font_size", 11);
             _missionPillLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.90f, 0.48f));
             _missionPill.AddChild(_missionPillLbl);
             _hudLayer.AddChild(_missionPill);
+
+            // Live Drag-Box Lasso visual marquee
+            _lassoVisual = new ColorRect { Visible = false, Color = new Color(0.32f, 0.96f, 0.56f, 0.16f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            var lBorder = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
+            lBorder.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            lBorder.AddThemeStyleboxOverride("panel", MakePanelStyle(Colors.Transparent, new Color(0.42f, 1f, 0.62f, 0.92f), 2, 0, 0));
+            _lassoVisual.AddChild(lBorder);
+            _hudLayer.AddChild(_lassoVisual);
+
+            // Warcraft/Mobile-First Radial Thumb Command Wheel (opens on Long-Press)
+            _radialOverlay = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _radialOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            var rDismiss = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Modulate = new Color(1, 1, 1, 0) };
+            rDismiss.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            rDismiss.Pressed += HideRadialWheel;
+            _radialOverlay.AddChild(rDismiss);
+            _radialMenuHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+            _radialOverlay.AddChild(_radialMenuHost);
+            var rRing = new Panel { Position = new Vector2(-84, -84), Size = new Vector2(168, 168), MouseFilter = Control.MouseFilterEnum.Ignore };
+            var rStyle = new StyleBoxFlat { BgColor = new Color(0.04f, 0.05f, 0.09f, 0.56f), BorderColor = new Color(0.95f, 0.78f, 0.30f, 0.88f), BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2, CornerRadiusTopLeft = 84, CornerRadiusTopRight = 84, CornerRadiusBottomLeft = 84, CornerRadiusBottomRight = 84 };
+            rRing.AddThemeStyleboxOverride("panel", rStyle);
+            _radialMenuHost.AddChild(rRing);
+            (string cmd, string lbl, Color col, Vector2 off)[] rItems =
+            {
+                ("amove", "A-MOVE", new Color(0.92f, 0.40f, 0.30f), new Vector2(-38, -104)),
+                ("move",  "MOVE",   new Color(0.28f, 0.82f, 0.66f), new Vector2(46, -24)),
+                ("hold",  "HOLD",   new Color(0.46f, 0.62f, 0.86f), new Vector2(-38, 56)),
+                ("rally", "RALLY",  new Color(0.92f, 0.72f, 0.28f), new Vector2(-122, -24)),
+                ("skill", "SKILL",  new Color(0.66f, 0.42f, 0.96f), new Vector2(-38, -24))
+            };
+            foreach (var (cmd, lbl, col, off) in rItems)
+            {
+                var rb = MakeButton(lbl, col, 48, 11);
+                rb.CustomMinimumSize = new Vector2(76, 48);
+                rb.Position = off;
+                string capCmd = cmd;
+                rb.Pressed += () => { Vector2 wp = _radialWorldPos; HideRadialWheel(); OnRadialCommand?.Invoke(capCmd, wp); };
+                if (cmd == "skill") _radialSkillBtn = rb;
+                _radialMenuHost.AddChild(rb);
+            }
+            _hudLayer.AddChild(_radialOverlay);
 
             // Bottom-Left Command Drawer (ornate carved stone & gold 9-slice frame)
             _drawerPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
@@ -2945,22 +3089,43 @@ namespace ForsakenLords.UI
             AddRaceBtn(raceRow, "IRON CROWN", RaceId.IronCrown, false);
             AddRaceBtn(raceRow, "XENO HIVE", RaceId.XenoHive, false);
             setupBox.AddChild(raceRow);
+
+            _docRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; _docRow.AddThemeConstantOverride("separation", 6);
+            var dLbl = new Label { Text = "DOCTRINE:", VerticalAlignment = VerticalAlignment.Center };
+            dLbl.AddThemeFontOverride("font", _fontBold); dLbl.AddThemeFontSizeOverride("font_size", 11);
+            dLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.46f)); _docRow.AddChild(dLbl);
+            foreach (CommanderDoctrine doc in Enum.GetValues<CommanderDoctrine>())
+            {
+                var db = MakeButton(GameCatalog.GetDoctrineName(doc).ToUpperInvariant(), new Color(0.36f, 0.30f, 0.22f), 34, 11);
+                db.CustomMinimumSize = new Vector2(104, 34);
+                db.TooltipText = GameCatalog.GetDoctrineTooltip(doc);
+                CommanderDoctrine capDoc = doc;
+                db.Pressed += () => OnSelectDoctrine?.Invoke(capDoc);
+                _docBtns[doc] = db;
+                _docRow.AddChild(db);
+            }
+            setupBox.AddChild(_docRow);
             box.AddChild(setupCard);
 
-            var playRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; playRow.AddThemeConstantOverride("separation", 10);
-            var playBtn = MakeButton("PLAY SKIRMISH", new Color(0.96f, 0.42f, 0.36f), 56, 19, SpriteVault.IconCmdAttack, 20);
-            playBtn.CustomMinimumSize = new Vector2(214, 56);
+            var playRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; playRow.AddThemeConstantOverride("separation", 8);
+            var playBtn = MakeButton("PLAY SKIRMISH", new Color(0.96f, 0.42f, 0.36f), 54, 17, SpriteVault.IconCmdAttack, 18);
+            playBtn.CustomMinimumSize = new Vector2(188, 54);
             playBtn.Pressed += () => OnStartMatch?.Invoke();
-            var campBtn = MakeButton("CAMPAIGN", new Color(0.86f, 0.64f, 0.24f), 56, 18, SpriteVault.IconCmdCrown, 20);
-            campBtn.CustomMinimumSize = new Vector2(174, 56);
+            var campBtn = MakeButton("CAMPAIGN", new Color(0.86f, 0.64f, 0.24f), 54, 16, SpriteVault.IconCmdCrown, 18);
+            campBtn.CustomMinimumSize = new Vector2(150, 54);
             campBtn.Pressed += () => { if (_onOpenCampaign != null) _onOpenCampaign(); };
-            var lanBtn = MakeButton("MULTIPLAYER", new Color(0.32f, 0.54f, 0.82f), 56, 16, SpriteVault.IconCmdRally, 18);
-            lanBtn.CustomMinimumSize = new Vector2(174, 56);
+            _survivalTitleBtn = MakeButton("SURVIVAL", new Color(0.68f, 0.28f, 0.78f), 54, 15, SpriteVault.IconStatMagic, 18);
+            _survivalTitleBtn.CustomMinimumSize = new Vector2(152, 54);
+            _survivalTitleBtn.Pressed += () => OnStartSurvival?.Invoke();
+            var lanBtn = MakeButton("MULTIPLAYER", new Color(0.32f, 0.54f, 0.82f), 54, 15, SpriteVault.IconCmdRally, 17);
+            lanBtn.CustomMinimumSize = new Vector2(156, 54);
             lanBtn.Pressed += () => ShowLanModal();
-            playRow.AddChild(playBtn); playRow.AddChild(campBtn); playRow.AddChild(lanBtn);
+            playRow.AddChild(playBtn); playRow.AddChild(campBtn); playRow.AddChild(_survivalTitleBtn); playRow.AddChild(lanBtn);
             box.AddChild(playRow);
 
             var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; footer.AddThemeConstantOverride("separation", 8);
+            var tutBtn = MakeButton("TUTORIAL", new Color(0.34f, 0.66f, 0.40f), 44, 13);
+            tutBtn.CustomMinimumSize = new Vector2(114, 44); tutBtn.Pressed += () => OnStartTutorial?.Invoke(); footer.AddChild(tutBtn);
             var edBtn = MakeButton("MAP EDITOR", new Color(0.36f, 0.62f, 0.56f), 44, 13);
             edBtn.CustomMinimumSize = new Vector2(126, 44); edBtn.Pressed += () => OnOpenMapEditor?.Invoke(); footer.AddChild(edBtn);
             var rpBtn = MakeButton("REPLAY", new Color(0.56f, 0.42f, 0.72f), 44, 13);

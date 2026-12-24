@@ -48,6 +48,9 @@ namespace ForsakenLords
         private int _pendingOrderSquadId = -1;
         private SquadOrderType? _pendingOrderType;
         private int _pendingMoveUnitId = -1;
+        private int _pendingAttackMoveUnitId = -1;
+        private bool _lassoModeEnabled;
+        private readonly System.Collections.Generic.List<int> _selectedUnitIds = new();
         private int _pendingMoveSquadId = -1;
         private int _pendingRallyBuildingId = -1;
         private int _pendingAssignSquadId = -1;
@@ -73,6 +76,20 @@ namespace ForsakenLords
             _camera = new CameraTouchController { Name = "Camera" };
             AddChild(_camera);
             _camera.OnWorldTap += HandleWorldTap;
+            _camera.OnWorldLongPress += (screenPos, worldPos) =>
+            {
+                if (!_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen || _world == null || _lan.IsSpectator) return;
+                bool hasUnit = _selectedUnitId >= 0 || _selectedUnitIds.Count > 0;
+                bool hasSkill = false;
+                if (_selectedUnitId >= 0)
+                {
+                    var su = _world.GetUnit(_selectedUnitId);
+                    hasSkill = su != null && (su.IsHero || GameCatalog.HasSpecialSkill1(su));
+                }
+                _hud.ShowRadialWheel(screenPos, worldPos, hasUnit, hasSkill);
+            };
+            _camera.OnLassoUpdate += r => _hud.SetLassoRect(r);
+            _camera.OnLassoCommit += HandleLassoCommit;
             _camera.OnWorldDoubleTap += pos => HandleSmartCommand(pos, fromTouchDoubleTap: true);
             _camera.OnWorldDoubleClick += HandleWorldDoubleClick;
             _camera.OnWorldRightClick += pos => HandleSmartCommand(pos, fromTouchDoubleTap: false);
@@ -244,6 +261,17 @@ namespace ForsakenLords
             double now = Time.GetTicksMsec() * 0.001;
             switch (key.Keycode)
             {
+                case Key.V:
+                    if (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0)
+                    {
+                        CancelPendingModes();
+                        _pendingAttackMoveUnitId = _selectedUnitId >= 0 ? _selectedUnitId : _selectedUnitIds[0];
+                        _renderer.PendingMoveMode = true;
+                        _audio.PlayUiClick();
+                        _hud.SetModeBanner("Tap map to Attack-Move [V]");
+                        GetViewport().SetInputAsHandled();
+                    }
+                    break;
                 case Key.Key1:
                 case Key.Key2:
                 case Key.Key3:
@@ -721,6 +749,88 @@ namespace ForsakenLords
             };
             _hud.OnExitReplay += ExitReplayToTitle;
             _hud.OnOpenMapEditor += OpenMapEditor;
+            _hud.OnStartSurvival += StartSurvivalMatch;
+            _hud.OnStartTutorial += StartTutorialMatch;
+            _hud.OnSelectDoctrine += doc =>
+            {
+                _profile.Data.LastDoctrine = (int)doc;
+                _profile.Save();
+                _hud.SyncTitleConfig(_profile.Data);
+            };
+            _hud.OnToggleLassoMode += _ =>
+            {
+                _lassoModeEnabled = !_lassoModeEnabled;
+                _camera.LassoModeEnabled = _lassoModeEnabled;
+                _hud.SetLassoActive(_lassoModeEnabled);
+                _hud.ShowToast(_lassoModeEnabled ? "Drag-Box Selection ON" : "Drag-Box Selection OFF", new Color(0.56f, 0.94f, 0.68f));
+            };
+            _hud.OnBeginAttackMoveUnit += uid =>
+            {
+                if (_world == null) return;
+                CancelPendingModes();
+                _pendingAttackMoveUnitId = uid;
+                _renderer.PendingMoveMode = true;
+                _audio.PlayUiClick();
+                _hud.SetModeBanner("Tap map to Attack-Move [V]");
+            };
+            _hud.OnChooseHeroTalent += (hid, tal) =>
+            {
+                if (_world != null && _world.ChooseHeroTalent(hid, tal))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Talent: {GameCatalog.GetTalentName(tal)}!", new Color(1f, 0.86f, 0.34f));
+                }
+            };
+            _hud.OnBuyMerchantItem += (hid, item) =>
+            {
+                if (_world != null && _world.BuyMerchantItem(hid, item))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Bought {GameCatalog.GetMerchantItemName(item)}!", new Color(0.46f, 0.94f, 0.56f));
+                }
+                else
+                    _hud.ShowToast("Move Hero near Merchant Camp & check Ore!", new Color(1f, 0.44f, 0.36f));
+            };
+            _hud.OnRadialCommand += (cmd, wp) =>
+            {
+                if (_world == null) return;
+                Vec2 dest = new(wp.X, wp.Y);
+                if (cmd == "amove")
+                {
+                    if (_selectedUnitIds.Count > 1) _world.IssueGroupAttackMove(_selectedUnitIds, dest);
+                    else if (_selectedUnitId >= 0) _world.IssueUnitAttackMove(_selectedUnitId, dest);
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(wp, new Color(1f, 0.42f, 0.30f));
+                }
+                else if (cmd == "move")
+                {
+                    if (_selectedUnitIds.Count > 1) _world.IssueGroupMove(_selectedUnitIds, dest);
+                    else if (_selectedUnitId >= 0) _world.IssueUnitMove(_selectedUnitId, dest);
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(wp, new Color(0.28f, 0.96f, 0.80f));
+                }
+                else if (cmd == "hold" && _selectedSquadId >= 0)
+                {
+                    _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.HoldZone, dest);
+                    _audio.PlayOrderMove();
+                }
+                else if (cmd == "rally")
+                {
+                    var kp = _selectedBuildingId >= 0 ? _world.GetBuilding(_selectedBuildingId) : _world.GetKeep(_localFaction);
+                    if (kp != null) _world.SetBuildingRallyPoint(kp.Id, dest);
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(wp, new Color(1f, 0.86f, 0.34f));
+                }
+                else if (cmd == "skill" && _selectedUnitId >= 0)
+                {
+                    var su = _world.GetUnit(_selectedUnitId);
+                    if (su != null)
+                    {
+                        if (su.IsHero) _world.CastHeroSkill(su.Id);
+                        else _world.CastUnitSpecial1(su.Id);
+                    }
+                }
+            };
             _hud.OnMapEditorBrushChanged += (kind, rad) => { _editorBrush = kind; _editorBrushRadius = rad; };
             _hud.OnMapEditorPresetCycle += () =>
             {
@@ -1238,8 +1348,53 @@ namespace ForsakenLords
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
-            _world = new SimulationWorld(seed: 1337 + (int)(_profile.Data.MatchesPlayed * 13), preset: preset, difficulty: diff, playerRace: pRace, enemyRace: eRace);
+            var doc = (CommanderDoctrine)Math.Clamp(_profile.Data.LastDoctrine, 0, 4);
+            _world = new SimulationWorld(seed: 1337 + (int)(_profile.Data.MatchesPlayed * 13), preset: preset, difficulty: diff, playerRace: pRace, enemyRace: eRace, playerDoctrine: doc);
             ActivateMatchWorld();
+        }
+
+        private void StartSurvivalMatch()
+        {
+            _localFaction = FactionId.Player;
+            var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+            var doc = (CommanderDoctrine)Math.Clamp(_profile.Data.LastDoctrine, 0, 4);
+            _world = SimulationWorld.CreateSurvivalWorld(pRace, doc, 5501 + (int)(_profile.Data.MatchesPlayed * 17));
+            ActivateMatchWorld();
+            _hud.ShowToast("ENDLESS SURVIVAL — Hold the Keep!", new Color(0.84f, 0.42f, 1f));
+        }
+
+        private void StartTutorialMatch()
+        {
+            _localFaction = FactionId.Player;
+            _world = SimulationWorld.CreateTutorialWorld(4401);
+            ActivateMatchWorld();
+            _hud.ShowToast("TUTORIAL — Follow objectives at top!", new Color(0.46f, 0.94f, 0.56f));
+        }
+
+        private void HandleLassoCommit(Rect2 worldRect)
+        {
+            if (_world == null || !_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen) return;
+            _selectedUnitIds.Clear();
+            for (int i = 0; i < _world.Units.Count; i++)
+            {
+                var u = _world.Units[i];
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != _localFaction) continue;
+                if (worldRect.HasPoint(new Vector2(u.Position.X, u.Position.Y)))
+                    _selectedUnitIds.Add(u.Id);
+            }
+            if (_selectedUnitIds.Count > 0)
+            {
+                _selectedUnitId = _selectedUnitIds[0];
+                _selectedBuildingId = -1; _selectedSquadId = -1;
+                SyncSelectionToViews();
+                _hud.ShowToast($"Selected {_selectedUnitIds.Count} unit(s)", new Color(0.52f, 0.96f, 0.68f));
+            }
+            if (_lassoModeEnabled)
+            {
+                _lassoModeEnabled = false;
+                _camera.LassoModeEnabled = false;
+                _hud.SetLassoActive(false);
+            }
         }
 
         private void StartCustomMatch(string mapCode)
@@ -1416,7 +1571,9 @@ namespace ForsakenLords
                     bt => { _placingBuilding = bt; _renderer.PlacingBuildingType = bt; },
                     OpenMapEditor,
                     () => OpenReplayTheater(_replayRecorder.CurrentData),
-                    ExitMapEditorToTitle);
+                    ExitMapEditorToTitle,
+                    StartSurvivalMatch,
+                    StartTutorialMatch);
             }
             if (_inReplayMode && _replayPlayer != null && _world != null)
             {
@@ -1524,6 +1681,13 @@ namespace ForsakenLords
                             _profile.Data.HighestXenoCampaignUnlocked = Math.Min(12, _world.ActiveMissionId + 1);
                     }
                 }
+                if (_world.IsSurvivalMode)
+                {
+                    if (_world.SurvivalWave > _profile.Data.BestSurvivalWave) _profile.Data.BestSurvivalWave = _world.SurvivalWave;
+                    if (_world.SurvivalScore > _profile.Data.BestSurvivalScore) _profile.Data.BestSurvivalScore = _world.SurvivalScore;
+                }
+                if (_world.IsTutorialMode && _world.Status == MatchStatus.Victory)
+                    _profile.Data.TutorialCompleted = true;
                 _profile.Save();
                 _hud.ShowEndModal(_world.Status, _world.ElapsedTime, _world.ActiveMissionId, _world);
             }
@@ -1576,6 +1740,20 @@ namespace ForsakenLords
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
                 }
+                CancelPendingModes();
+                return;
+            }
+
+            if (_pendingAttackMoveUnitId >= 0)
+            {
+                if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackMove, EntityId = _pendingAttackMoveUnitId, X = worldPos.X, Y = worldPos.Y });
+                else if (_selectedUnitIds.Count > 1)
+                    _world.IssueGroupAttackMove(_selectedUnitIds, new Vec2(worldPos.X, worldPos.Y));
+                else
+                    _world.IssueUnitAttackMove(_pendingAttackMoveUnitId, new Vec2(worldPos.X, worldPos.Y));
+                _audio.PlayOrderMove();
+                _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.42f, 0.30f));
                 CancelPendingModes();
                 return;
             }
@@ -2172,6 +2350,8 @@ namespace ForsakenLords
         private void SyncSelectionToViews()
         {
             _renderer.SelectedUnitId = _selectedUnitId;
+            _renderer.SelectedUnitIds.Clear();
+            _renderer.SelectedUnitIds.AddRange(_selectedUnitIds);
             _renderer.SelectedBuildingId = _selectedBuildingId;
             _renderer.SelectedSquadId = _selectedSquadId;
             _hud.UpdateSelection(_selectedUnitId, _selectedBuildingId, _selectedSquadId);
@@ -2180,10 +2360,10 @@ namespace ForsakenLords
         private void CancelPendingModes()
         {
             _placingBuilding = null; _pendingOrderSquadId = -1; _pendingOrderType = null;
-            _pendingMoveUnitId = -1; _pendingMoveSquadId = -1; _pendingRallyBuildingId = -1; _pendingAssignSquadId = -1;
+            _pendingMoveUnitId = -1; _pendingAttackMoveUnitId = -1; _pendingMoveSquadId = -1; _pendingRallyBuildingId = -1; _pendingAssignSquadId = -1;
             _renderer.PlacingBuildingType = null; _renderer.PendingZoneOrder = null;
             _renderer.PendingMoveMode = false; _renderer.PendingRallyBuildingId = -1; _renderer.PendingAssignSquadId = -1;
-            _hud.SetActivePlacingBuilding(null); _hud.SetModeBanner(null);
+            _hud.SetActivePlacingBuilding(null); _hud.SetModeBanner(null); _hud.HideRadialWheel();
         }
     }
 }

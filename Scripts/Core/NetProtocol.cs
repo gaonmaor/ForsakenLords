@@ -20,7 +20,8 @@ namespace ForsakenLords.Core
         CancelQueue = 9,
         ToggleBurrow = 10,
         ChatPing = 11,
-        UpgradeTower = 12
+        UpgradeTower = 12,
+        AttackMove = 13
     }
 
     public sealed class NetCommandMsg
@@ -543,6 +544,11 @@ namespace ForsakenLords.Core
                     }
                 case NetCmdKind.UpgradeTower:
                     return w.StartTowerUpgrade(cmd.EntityId, (TowerUpgradeMode)cmd.IntArg, senderFaction);
+                case NetCmdKind.AttackMove:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.IssueUnitAttackMove(u.Id, new Vec2(cmd.X, cmd.Y));
+                    }
                 default:
                     return false;
             }

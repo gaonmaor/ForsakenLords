@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.37.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.38.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -112,6 +112,16 @@ namespace ForsakenLords.Tests
             Run("Spore Cannon prioritizes air with 1.6× (1.85× Bio-Plasma) bonus", TestSporeCannonAntiAirSpecialization);
             Run("Battle Veterancy awards ranks 1/2/3 at 2/5/10 kills with stat boosts", TestBattleVeterancyRankProgression);
             Run("Neutral Camp Triumph Surge heals nearby player units +25% HP", TestNeutralCampTriumphSurgeHeal);
+            Run("Attack-Move engages hostiles en route and resumes march", TestAttackMoveEngagesAndResumes);
+            Run("Healing Fountain shrine heals wounded units in range", TestHealingFountainHealsUnits);
+            Run("Merchant Shop: Salve heals, Portal teleports, Venom Orb splashes", TestMerchantShopItems);
+            Run("Hero Lv.3 and Lv.6 Talents apply bonuses and cannot double-pick", TestHeroTalentsLv3AndLv6);
+            Run("Commander Doctrines apply distinct Iron Crown and Xeno buffs", TestCommanderDoctrinesApplyBuffs);
+            Run("Endless Survival spawns escalating waves & Boss Wave at 5", TestSurvivalEscalatingAndBossWave);
+            Run("Tutorial Mission 0 advances through all 5 steps to Victory", TestTutorialMissionFullFlow);
+            Run("LAN NetCmdKind.AttackMove round-trips & executes on Host", TestLanAttackMoveRoundTrip);
+            Run("Group Attack-Move dispatches multi-unit lasso selections", TestGroupAttackMoveFormation);
+            Run("Shrine, Merchant, Talent & Doctrine catalog helpers return valid text", TestV38CatalogHelpersValid);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1913,6 +1923,158 @@ namespace ForsakenLords.Tests
             float before = hero.Hp;
             StepSeconds(world, 0.5f);
             Assert(hero.Hp > before + hero.MaxHp * 0.15f, $"Clearing neutral camp must trigger Triumph Surge heal (delta={hero.Hp - before:F1}).");
+        }
+
+        private static void TestAttackMoveEngagesAndResumes()
+        {
+            var world = new SimulationWorld(3801, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var keep = world.GetKeep(FactionId.Player)!;
+            var u = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(90f, 0f));
+            float startX = u.Position.X;
+            var foe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, u.Position + new Vec2(95f, 0f));
+            foe.Hp = 10f;
+            Int2 destTile = world.Map.FindNearestWalkableTile(world.Map.WorldToTile(u.Position + new Vec2(280f, 0f)).X, world.Map.WorldToTile(u.Position + new Vec2(280f, 0f)).Y, 8);
+            Vec2 farDest = world.Map.TileToWorldCenter(destTile.X, destTile.Y);
+            Assert(world.IssueUnitAttackMove(u.Id, farDest), "IssueUnitAttackMove must succeed.");
+            Assert(u.AttackMoveTarget.HasValue, "AttackMoveTarget must be set.");
+            StepSeconds(world, 12.0f);
+            Assert(!foe.IsAlive, "Attack-Moving unit must engage and defeat en-route hostile.");
+            Assert(Vec2.Distance(u.Position, farDest) < 120f || u.Position.X > startX + 100f, $"Unit should resume marching toward destination (start={startX:F0}, x={u.Position.X:F0}, dest={farDest.X:F0}).");
+        }
+
+        private static void TestHealingFountainHealsUnits()
+        {
+            var world = new SimulationWorld(3802, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var ftn = world.Shrines.First(s => s.Kind == ShrineKind.HealingFountain);
+            foreach (var n in world.Units.Where(x => x.Faction != FactionId.Player)) n.Hp = 0f;
+            var u = world.SpawnUnit(FactionId.Player, UnitType.Footman, ftn.Position + new Vec2(30f, 0f));
+            u.Hp = u.MaxHp * 0.3f;
+            float before = u.Hp;
+            StepSeconds(world, 2.0f);
+            Assert(u.Hp > before + 14f, $"Healing Fountain should restore ~18 HP in 2s (delta={u.Hp - before:F1}).");
+        }
+
+        private static void TestMerchantShopItems()
+        {
+            var world = new SimulationWorld(3803, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var shop = world.Shrines.First(s => s.Kind == ShrineKind.MerchantCamp);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            foreach (var n in world.Units.Where(x => x.Faction != FactionId.Player)) n.Hp = 0f;
+            var h = world.SpawnUnit(FactionId.Player, UnitType.Templar, shop.Position + new Vec2(30f, 0f));
+            world.Player.Ore = 500;
+            world.Player.KeepTier = 2;
+            Assert(world.AscendToHero(h.Id) || h.IsHero, "Ascend Hero near Merchant Camp.");
+            h.Hp = h.MaxHp * 0.3f;
+            float before = h.Hp;
+            Assert(world.BuyMerchantItem(h.Id, MerchantItemKind.HealingSalve), "Buy Healing Salve.");
+            Assert(h.Hp > before + 100f, "Healing Salve must heal Hero.");
+            float dmg0 = h.AttackDamage;
+            Assert(world.BuyMerchantItem(h.Id, MerchantItemKind.OrbOfVenom), "Buy Orb of Venom.");
+            Assert(h.HasVenomOrb && h.AttackDamage >= dmg0 + 8f, "Orb of Venom must grant permanent +8 DMG.");
+            Assert(!world.BuyMerchantItem(h.Id, MerchantItemKind.OrbOfVenom), "Cannot buy duplicate Orb of Venom.");
+            Assert(world.BuyMerchantItem(h.Id, MerchantItemKind.TownPortal), "Buy Town Portal.");
+            Assert(Vec2.Distance(h.Position, keep.Center) < 160f, "Town Portal must teleport Hero back to Keep.");
+        }
+
+        private static void TestHeroTalentsLv3AndLv6()
+        {
+            var world = new SimulationWorld(3804, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            var h = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(80f, 0f));
+            world.Player.Ore = 500; world.Player.KeepTier = 2;
+            Assert(world.AscendToHero(h.Id), "Ascend Hero for talent test.");
+            h.HeroLevel = 2;
+            Assert(!world.ChooseHeroTalent(h.Id, HeroTalent.VanguardMight), "Lv.3 talent must reject Lv.2 Hero.");
+            h.HeroLevel = 3;
+            float d0 = h.AttackDamage;
+            Assert(world.ChooseHeroTalent(h.Id, HeroTalent.VanguardMight), "Lv.3 VanguardMight should apply.");
+            Assert(h.AttackDamage > d0, "VanguardMight must boost damage.");
+            Assert(!world.ChooseHeroTalent(h.Id, HeroTalent.ArcaneSwiftness), "Cannot pick second Lv.3 talent.");
+            h.HeroLevel = 6;
+            float hp0 = h.MaxHp;
+            Assert(world.ChooseHeroTalent(h.Id, HeroTalent.TitanResilience), "Lv.6 TitanResilience should apply.");
+            Assert(h.MaxHp >= hp0 + 159f, "TitanResilience must add +160 MaxHp.");
+        }
+
+        private static void TestCommanderDoctrinesApplyBuffs()
+        {
+            var wV = new SimulationWorld(3805, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive, playerDoctrine: CommanderDoctrine.IronVanguard);
+            var fV = wV.SpawnUnit(FactionId.Player, UnitType.Footman, wV.GetKeep(FactionId.Player)!.Center + new Vec2(80f, 0f));
+            Assert(fV.MaxHp > GameCatalog.Footman.MaxHp, "IronVanguard must boost infantry MaxHp.");
+
+            var wS = new SimulationWorld(3806, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown, playerDoctrine: CommanderDoctrine.SwarmSurge);
+            Assert(wS.GetKeep(FactionId.Player)!.LarvaCharges >= 3, "SwarmSurge must grant +1 starting Overhive Larva.");
+        }
+
+        private static void TestSurvivalEscalatingAndBossWave()
+        {
+            var world = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.IronVanguard, 3807);
+            var pKeep = world.GetKeep(FactionId.Player)!;
+            pKeep.MaxHp = 50000f; pKeep.Hp = 50000f;
+            Assert(world.IsSurvivalMode && world.SurvivalWave == 0, "Survival starts at wave 0.");
+            StepSeconds(world, 210f);
+            Assert(world.SurvivalWave >= 5, $"Expected Survival wave >= 5, got {world.SurvivalWave}.");
+            Assert(world.SurvivalScore >= 1500, $"Expected Survival score >= 1500, got {world.SurvivalScore}.");
+            Assert(world.Units.Any(u => u.Faction == FactionId.Enemy && u.Name.Contains("W5")), "Wave 5 must spawn Boss unit.");
+        }
+
+        private static void TestTutorialMissionFullFlow()
+        {
+            var world = SimulationWorld.CreateTutorialWorld(3808);
+            var pKeep = world.GetKeep(FactionId.Player)!;
+            var u = world.Units.First(x => x.Faction == FactionId.Player && x.IsCombatUnit);
+            world.IssueUnitAttackMove(u.Id, pKeep.Center + new Vec2(120f, 0f));
+            StepSeconds(world, 0.3f);
+            Assert(world.TutorialStep == 1, $"Expected step 1 after move, got {world.TutorialStep}.");
+            world.QueuePeasant(pKeep.Id);
+            StepSeconds(world, 6.0f);
+            Assert(world.TutorialStep >= 2, $"Expected step >= 2 after training peasant, got {world.TutorialStep}.");
+            world.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(100f, 0f));
+            world.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(120f, 0f));
+            StepSeconds(world, 0.3f);
+            Assert(world.TutorialStep >= 3, $"Expected step >= 3 after evolving Footmen, got {world.TutorialStep}.");
+            var wt = world.GetBuildingOfType(FactionId.Player, BuildingType.Watchtower, true)!;
+            world.StartTowerUpgrade(wt.Id, TowerUpgradeMode.ArcaneFrost, FactionId.Player);
+            StepSeconds(world, 0.3f);
+            Assert(world.TutorialStep == 4, $"Expected step 4 with raiders, got {world.TutorialStep}.");
+            foreach (var e in world.Units.Where(x => x.Faction == FactionId.Enemy)) e.Hp = 0f;
+            StepSeconds(world, 0.3f);
+            Assert(world.Status == MatchStatus.Victory && world.TutorialStep == 5, "Clearing raiders must complete Tutorial.");
+        }
+
+        private static void TestLanAttackMoveRoundTrip()
+        {
+            var world = new SimulationWorld(3809, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var u = world.Units.First(x => x.Faction == FactionId.Enemy && x.IsCombatUnit);
+            var cmd = new NetCommandMsg { Kind = NetCmdKind.AttackMove, EntityId = u.Id, X = 600f, Y = 600f };
+            string json = NetProtocol.SerializeCommand(cmd);
+            var decoded = NetProtocol.DeserializeCommand(json)!;
+            Assert(decoded.Kind == NetCmdKind.AttackMove, "AttackMove enum must round-trip.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, decoded), "Host must apply AttackMove.");
+            Assert(u.AttackMoveTarget.HasValue, "Target unit must receive AttackMoveTarget.");
+        }
+
+        private static void TestGroupAttackMoveFormation()
+        {
+            var world = new SimulationWorld(3810, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = world.GetKeep(FactionId.Player)!.Center;
+            var u1 = world.SpawnUnit(FactionId.Player, UnitType.Footman, kp + new Vec2(90f, 0f));
+            var u2 = world.SpawnUnit(FactionId.Player, UnitType.Archer, kp + new Vec2(120f, 0f));
+            int sent = world.IssueGroupAttackMove(new[] { u1.Id, u2.Id }, kp + new Vec2(280f, -80f));
+            Assert(sent == 2 && u1.AttackMoveTarget.HasValue && u2.AttackMoveTarget.HasValue, "Group Attack-Move must dispatch all selected units.");
+        }
+
+        private static void TestV38CatalogHelpersValid()
+        {
+            foreach (MerchantItemKind item in Enum.GetValues<MerchantItemKind>())
+                Assert(GameCatalog.GetMerchantItemCost(item) > 0 && !string.IsNullOrWhiteSpace(GameCatalog.GetMerchantItemTooltip(item)), $"Invalid merchant item {item}");
+            foreach (HeroTalent tal in Enum.GetValues<HeroTalent>())
+                if (tal != HeroTalent.None)
+                    Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetTalentName(tal)) && !string.IsNullOrWhiteSpace(GameCatalog.GetTalentTooltip(tal)), $"Invalid talent {tal}");
+            foreach (CommanderDoctrine doc in Enum.GetValues<CommanderDoctrine>())
+                Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetDoctrineName(doc)) && !string.IsNullOrWhiteSpace(GameCatalog.GetDoctrineTooltip(doc)), $"Invalid doctrine {doc}");
         }
     }
 }

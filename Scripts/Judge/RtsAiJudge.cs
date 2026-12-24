@@ -127,7 +127,9 @@ namespace ForsakenLords.Judge
             Action<BuildingType?> setPlacingBuilding,
             Action openMapEditor,
             Action openReplayTheater,
-            Action exitMapEditor)
+            Action exitMapEditor,
+            Action startSurvival,
+            Action startTutorial)
         {
             if (!Active || Done) return;
 
@@ -758,8 +760,73 @@ namespace ForsakenLords.Judge
                     QueueShot("18_replay_theater_scrubber.png", 0.22f);
                     return;
                 }
-                if (_shots.Contains("18_replay_theater_scrubber.png") && _stageWallTimer > 0.70f)
+                if (_shots.Contains("18_replay_theater_scrubber.png") && _stageWallTimer > 0.65f && !_shots.Contains("19_survival_and_shrines.png"))
                 {
+                    startSurvival();
+                    _stage = 19;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 19: Endless Survival Mode + Healing Fountain & Merchant Shrine + Hero Talents & Shop + Bespoke T3 Citadel/Towers
+            if (_stage == 19)
+            {
+                if (_stageWallTimer > 0.35f && !_shots.Contains("19_survival_and_shrines.png"))
+                {
+                    var kp = world.GetKeep(FactionId.Player);
+                    if (kp != null)
+                    {
+                        world.Player.KeepTier = 3;
+                        world.Player.Ore = 900;
+                        world.Player.Timber = 900;
+                        var ft = world.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y - 4), true);
+                        ft.TowerMode = TowerUpgradeMode.ArcaneFrost;
+                        var ct = world.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(kp.TileOrigin.X - 3, kp.TileOrigin.Y - 2), true);
+                        ct.TowerMode = TowerUpgradeMode.HeavyCannon;
+                        var shop = world.Shrines.FirstOrDefault(s => s.Kind == ShrineKind.MerchantCamp);
+                        var h = world.SpawnUnit(FactionId.Player, UnitType.Templar, shop != null ? shop.Position + new Vec2(28f, 18f) : kp.Center + new Vec2(120f, 0f));
+                        world.AscendToHero(h.Id);
+                        h.HeroLevel = 6;
+                        selectUnit(h.Id);
+                        world.Map.RevealAll();
+                        world.Map.FogDirty = true;
+                        camera.Zoom = new Vector2(1.0f, 1.0f);
+                        camera.FocusWorldPosition(shop != null ? new Vector2(shop.Position.X, shop.Position.Y) : new Vector2(kp.Center.X, kp.Center.Y));
+                        QueueShot("19_survival_and_shrines.png", 0.25f);
+                        return;
+                    }
+                }
+                if (_shots.Contains("19_survival_and_shrines.png") && _stageWallTimer > 0.80f)
+                {
+                    startTutorial();
+                    _stage = 20;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 20: Tutorial Mission 0 + live Radial Thumb Command Wheel
+            if (_stage == 20)
+            {
+                if (_stageWallTimer > 0.35f && !_shots.Contains("20_radial_wheel_and_tutorial.png"))
+                {
+                    var kp = world.GetKeep(FactionId.Player);
+                    var u = world.Units.FirstOrDefault(x => x.Faction == FactionId.Player && x.IsCombatUnit);
+                    if (kp != null && u != null)
+                    {
+                        world.Player.KeepTier = 2;
+                        selectUnit(u.Id);
+                        hud.ShowRadialWheel(new Vector2(640f, 340f), new Vector2(u.Position.X + 80f, u.Position.Y), true, true);
+                        camera.Zoom = new Vector2(1.05f, 1.05f);
+                        camera.FocusWorldPosition(new Vector2(kp.Center.X + 90f, kp.Center.Y - 20f));
+                        QueueShot("20_radial_wheel_and_tutorial.png", 0.25f);
+                        return;
+                    }
+                }
+                if (_shots.Contains("20_radial_wheel_and_tutorial.png") && _stageWallTimer > 0.80f)
+                {
+                    hud.HideRadialWheel();
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
             }
@@ -858,7 +925,7 @@ namespace ForsakenLords.Judge
             // Phase 5 Comparative RTS Scorecard (0-100 vs Warcraft III / Battle Realms / StarCraft)
             int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 6 : 3) + (totWeather >= 10000 ? 5 : 2) + (_hudBuildIconsValid ? 4 : 0), 0, 15);
             int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 20 ? 2 : 1), 0, 15);
-            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 5 ? 4 : 2) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 225 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
+            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 5 ? 4 : 2) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 245 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 4 : 2) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 3 : 2), 0, 15);
             int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 3 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (CampaignCatalog.Missions.Length >= 12 ? 3 : 2) + (_xenoPlayerVerified ? 4 : 0), 0, 15);
             int sHud = Math.Clamp((!_hudHasOverlap ? 5 : 0) + (_hudMinBtnHeight >= 44f ? 3 : 2) + (!_hudCompactOverlap ? 3 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0), 0, 15);
@@ -980,7 +1047,7 @@ namespace ForsakenLords.Judge
             {
                 if (sVisual < 15) sb.AppendLine($"- Raise Visual Craft ({sVisual}/15): expand props, weather particles, and build card icons.");
                 if (sAnim < 15) sb.AppendLine($"- Raise Animation Choreography ({sAnim}/15): enrich action poses, slash arcs, and cast beams.");
-                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 5 themes, 58+ SFX, and 225 TTS clips load & fire.");
+                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 5 themes, 58+ SFX, and 245 TTS clips load & fire.");
                 if (sEcon < 15) sb.AppendLine($"- Raise Economy & Tech ({sEcon}/15): verify building progression and upgrade depth.");
                 if (sCombat < 15) sb.AppendLine($"- Raise Combat & Asymmetry ({sCombat}/15): verify Xeno Hive playable audit and 12-mission campaign.");
                 if (sHud < 15) sb.AppendLine($"- Raise Touch & Desktop HUD ({sHud}/15): resolve overlap, target sizes, or idle worker marker visibility.");

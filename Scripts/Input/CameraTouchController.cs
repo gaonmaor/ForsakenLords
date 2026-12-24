@@ -16,7 +16,11 @@ namespace ForsakenLords.Input
         public event Action<Vector2>? OnWorldDoubleTap;
         public event Action<Vector2>? OnWorldDoubleClick;
         public event Action<Vector2>? OnWorldRightClick;
+        public event Action<Vector2, Vector2>? OnWorldLongPress; // (screenPos, worldPos)
+        public event Action<Rect2?>? OnLassoUpdate;
+        public event Action<Rect2>? OnLassoCommit;
 
+        public bool LassoModeEnabled { get; set; }
         public float MinZoom { get; set; } = 0.52f;
         public float MaxZoom { get; set; } = 1.65f;
         public Vector2 WorldBounds { get; set; } = new(3072f, 2112f);
@@ -26,12 +30,18 @@ namespace ForsakenLords.Input
         private Vector2 _touchStartPos;
         private int _primaryTouchId = -1;
         private bool _touchIsDragging;
+        private bool _touchLongPressFired;
+        private double _touchDownTimeSec = -10.0;
         private float _prevPinchDist;
 
         private bool _mousePanning;
+        private bool _mouseRightLongPressFired;
+        private double _mouseRightDownTimeSec = -10.0;
         private Vector2 _mouseDownPos;
         private bool _mouseLeftDown;
         private bool _mouseLeftDragged;
+        private bool _lassoActive;
+        private Vector2 _lassoStartScreen;
         private double _lastTouchTapTimeSec = -10.0;
         private Vector2 _lastTouchTapScreenPos;
         private double _lastMouseLeftClickTimeSec = -10.0;
@@ -75,6 +85,26 @@ namespace ForsakenLords.Input
 
             // Smooth zoom lerp
             Zoom = Zoom.Lerp(_targetZoom, Math.Clamp(dt * 12f, 0f, 1f));
+
+            // Long-press detection (0.42s hold with minimal movement) for Radial Thumb Wheel
+            if (InputEnabled)
+            {
+                double nowSec = Time.GetTicksMsec() * 0.001;
+                if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchIsDragging && !_touchLongPressFired && !_lassoActive && (nowSec - _touchDownTimeSec) >= 0.42)
+                {
+                    _touchLongPressFired = true;
+                    OnWorldLongPress?.Invoke(_touchStartPos, ScreenToWorld(_touchStartPos));
+                }
+                else if (_mousePanning && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= 0.42)
+                {
+                    Vector2 curMouse = GetViewport().GetMousePosition();
+                    if (curMouse.DistanceTo(_mouseDownPos) < TapThresholdPx)
+                    {
+                        _mouseRightLongPressFired = true;
+                        OnWorldLongPress?.Invoke(_mouseDownPos, ScreenToWorld(_mouseDownPos));
+                    }
+                }
+            }
 
             if (InputEnabled)
             {
@@ -153,17 +183,37 @@ namespace ForsakenLords.Input
                     _primaryTouchId = st.Index;
                     _touchStartPos = st.Position;
                     _touchIsDragging = false;
+                    _touchLongPressFired = false;
+                    _touchDownTimeSec = Time.GetTicksMsec() * 0.001;
                     _inertia = Vector2.Zero;
+                    if (LassoModeEnabled)
+                    {
+                        _lassoActive = true;
+                        _lassoStartScreen = st.Position;
+                        OnLassoUpdate?.Invoke(new Rect2(st.Position, Vector2.Zero));
+                    }
                 }
                 else if (_activeTouches.Count == 2)
                 {
                     _touchIsDragging = true;
+                    if (_lassoActive) { _lassoActive = false; OnLassoUpdate?.Invoke(null); }
                     _prevPinchDist = ComputePinchDistance();
                 }
             }
             else
             {
-                bool wasTap = _activeTouches.Count == 1 && st.Index == _primaryTouchId && !_touchIsDragging;
+                if (_lassoActive && st.Index == _primaryTouchId)
+                {
+                    _lassoActive = false;
+                    Rect2 wr = MakeWorldRect(_lassoStartScreen, st.Position);
+                    OnLassoUpdate?.Invoke(null);
+                    if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
+                    else OnWorldTap?.Invoke(ScreenToWorld(st.Position));
+                    _activeTouches.Remove(st.Index);
+                    _primaryTouchId = -1;
+                    return;
+                }
+                bool wasTap = _activeTouches.Count == 1 && st.Index == _primaryTouchId && !_touchIsDragging && !_touchLongPressFired;
                 _activeTouches.Remove(st.Index);
 
                 if (wasTap)
@@ -199,7 +249,11 @@ namespace ForsakenLords.Input
                 if (!_touchIsDragging && sd.Position.DistanceTo(_touchStartPos) >= TapThresholdPx)
                     _touchIsDragging = true;
 
-                if (_touchIsDragging)
+                if (_lassoActive)
+                {
+                    OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, sd.Position));
+                }
+                else if (_touchIsDragging)
                 {
                     Vector2 worldDelta = -sd.Relative / Zoom;
                     Position = ClampToBounds(Position + worldDelta);
@@ -239,10 +293,12 @@ namespace ForsakenLords.Input
                 {
                     _mousePanning = true;
                     _mouseDownPos = mb.Position;
+                    _mouseRightLongPressFired = false;
+                    _mouseRightDownTimeSec = Time.GetTicksMsec() * 0.001;
                 }
                 else
                 {
-                    bool wasRightClick = mb.ButtonIndex == MouseButton.Right && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
+                    bool wasRightClick = mb.ButtonIndex == MouseButton.Right && !_mouseRightLongPressFired && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
                     _mousePanning = false;
                     if (wasRightClick)
                         OnWorldRightClick?.Invoke(ScreenToWorld(mb.Position));
@@ -256,11 +312,25 @@ namespace ForsakenLords.Input
                     _mouseLeftDown = true;
                     _mouseLeftDragged = false;
                     _mouseDownPos = mb.Position;
+                    if (LassoModeEnabled || Godot.Input.IsKeyPressed(Key.Shift))
+                    {
+                        _lassoActive = true;
+                        _lassoStartScreen = mb.Position;
+                        OnLassoUpdate?.Invoke(new Rect2(mb.Position, Vector2.Zero));
+                    }
                 }
                 else if (_mouseLeftDown)
                 {
                     _mouseLeftDown = false;
-                    if (!_mouseLeftDragged)
+                    if (_lassoActive)
+                    {
+                        _lassoActive = false;
+                        Rect2 wr = MakeWorldRect(_lassoStartScreen, mb.Position);
+                        OnLassoUpdate?.Invoke(null);
+                        if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
+                        else OnWorldTap?.Invoke(ScreenToWorld(mb.Position));
+                    }
+                    else if (!_mouseLeftDragged)
                     {
                         Vector2 world = ScreenToWorld(mb.Position);
                         double now = Time.GetTicksMsec() * 0.001;
@@ -288,11 +358,26 @@ namespace ForsakenLords.Input
             }
             else if (_mouseLeftDown)
             {
+                if (_lassoActive)
+                {
+                    OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));
+                    return;
+                }
                 if (!_mouseLeftDragged && mm.Position.DistanceTo(_mouseDownPos) >= TapThresholdPx)
                     _mouseLeftDragged = true;
                 if (_mouseLeftDragged)
                     Position = ClampToBounds(Position - mm.Relative / Zoom);
             }
+        }
+
+        private static Rect2 MakeScreenRect(Vector2 a, Vector2 b) =>
+            new(new Vector2(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y)), new Vector2(Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y)));
+
+        private Rect2 MakeWorldRect(Vector2 screenA, Vector2 screenB)
+        {
+            Vector2 wa = ScreenToWorld(screenA);
+            Vector2 wb = ScreenToWorld(screenB);
+            return new Rect2(new Vector2(Math.Min(wa.X, wb.X), Math.Min(wa.Y, wb.Y)), new Vector2(Math.Abs(wb.X - wa.X), Math.Abs(wb.Y - wa.Y)));
         }
 
         private float ComputePinchDistance()
