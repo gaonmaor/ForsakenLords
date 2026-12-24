@@ -1,17 +1,17 @@
-# Forsaken Lords — Autonomous RTS Judge Report (`v0.25.0`)
+# Forsaken Lords — Autonomous RTS Judge Report (`v0.26.0`)
 
-> **Generated:** `2026-12-24 02:04:43` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `0.7 ms` | **Sim Elapsed:** `93.6s` | **Wall Runtime:** `16s`
+> **Generated:** `2026-12-24 02:06:11` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `0.7 ms` | **Sim Elapsed:** `93.5s` | **Wall Runtime:** `15.9s`
 
 ## Live Telemetry Summary
 
 | Metric | Value |
 | :--- | :--- |
-| Frame Pacing | Avg `9.21 ms` (`108.6 FPS`), P95 `13.84 ms`, P99 `20.04 ms` |
+| Frame Pacing | Avg `9.1 ms` (`109.9 FPS`), P95 `12.9 ms`, P99 `19.97 ms` |
 | HUD Audit | `36` buttons, Min Height `44 px`, Overlap `False`, Build Icons Valid `True` |
-| Economy & Base | Peak `1090 T / 944 O`, `10` placed, Max Pop `36`, Enemy Bldgs `17`, Enemy Hero `False` |
-| Living World & Weather | Decor Props `394`, Stumps `2`, Weather Particles `71598` |
-| Combat & Heroes | Kills `25`, Losses `0`, Max Hero `Lv.8`, Skills `20`, Ults `4` |
-| Action Animations | Action Pose Frames `4085`, Slash Arcs `264`, Heal Beams `155`, Tree Shakes `71`, Corpses `25` |
+| Economy & Base | Peak `1090 T / 934 O`, `10` placed, Max Pop `36`, Enemy Bldgs `17`, Enemy Hero `False` |
+| Living World & Weather | Decor Props `394`, Stumps `2`, Weather Particles `71938` |
+| Combat & Heroes | Kills `25`, Losses `0`, Max Hero `Lv.8`, Skills `22`, Ults `4` |
+| Action Animations | Action Pose Frames `4051`, Slash Arcs `229`, Heal Beams `198`, Tree Shakes `70`, Corpses `25` |
 | Orchestral Audio | Loaded `5` Music / `54` SFX; Played `3` Themes / `39` SFX |
 | Compact Phone HUD | Overlap Detected: `False` |
 
@@ -26,7 +26,7 @@ _Benchmarked against Warcraft III, Battle Realms, and StarCraft (Mobile/Tablet-F
 | Economy & Tech Depth | `15` | 15 | 11 Iron Crown + 6 Xeno structures, 10 upgrades, 4 maps |
 | Combat & Faction Asymmetry | `15` | 15 | Iron Crown vs Xeno Hive, 7-mission campaign, LAN PvP |
 | Touch & Desktop HUD | `15` | 15 | Zero overlap (Full + Compact phone mode), >=44px touch targets |
-| Frame Pacing & Stability | `10` | 10 | Avg 108.6 FPS, P99 20.04 ms, Boot 0.7 ms |
+| Frame Pacing & Stability | `10` | 10 | Avg 109.9 FPS, P99 19.97 ms, Boot 0.7 ms |
 
 ### Next Polish Opportunities
 - Complete the 44 deferred medieval TTS voice lines once Gemini Free Tier daily quota resets.

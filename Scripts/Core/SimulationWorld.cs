@@ -4221,6 +4221,33 @@ namespace ForsakenLords.Core
                     AssignPath(m, pKeep.Center);
                 }
             }
+            else if (ActiveMissionId == 8 && ElapsedTime >= 55f)
+            {
+                _campaignEventStage = 1;
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "HIVE MIND: Caldera Bile Bomber breach wave!"));
+                for (int i = 0; i < 2; i++)
+                {
+                    var bb = SpawnUnit(FactionId.Enemy, UnitType.BileBomber, eKeep.Center + new Vec2(-120f + i * 24f, 95f));
+                    AssignPath(bb, pKeep.Center);
+                }
+                for (int i = 0; i < 3; i++)
+                {
+                    var s = SpawnUnit(FactionId.Enemy, UnitType.Scytheling, eKeep.Center + new Vec2(-135f + i * 20f, 120f));
+                    AssignPath(s, pKeep.Center);
+                }
+            }
+            else if (ActiveMissionId == 9 && ElapsedTime >= 60f)
+            {
+                _campaignEventStage = 1;
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON CROWN: Dragonspire air sortie inbound!"));
+                var dr = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-95f, 90f));
+                AssignPath(dr, pKeep.Center);
+                for (int i = 0; i < 2; i++)
+                {
+                    var gr = SpawnUnit(FactionId.Enemy, UnitType.GryphonRider, eKeep.Center + new Vec2(-125f + i * 30f, 110f));
+                    AssignPath(gr, pKeep.Center);
+                }
+            }
         }
 
         private void CheckVictoryDefeat()

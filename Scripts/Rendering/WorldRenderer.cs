@@ -3340,6 +3340,20 @@ namespace ForsakenLords.Rendering
                 }
                 if (!b.IsConstructed && b.BuildProgress > 0.01f)
                 {
+                    if (b.Spec.IsOrganic)
+                    {
+                        float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.2f + b.Id);
+                        float rad = b.WidthTiles * 22f * (0.78f + 0.22f * b.BuildRatio);
+                        ci.DrawCircle(c, rad * (0.94f + 0.05f * pulse), new Color(0.42f, 0.14f, 0.52f, 0.28f + 0.10f * pulse));
+                        ci.DrawArc(c, rad, 0, Mathf.Tau, 24, new Color(0.54f, 0.98f, 0.30f, 0.56f + 0.24f * pulse), 2.8f);
+                        for (int m = 0; m < 3; m++)
+                        {
+                            float ang = _animTime * 1.4f + b.Id * 1.3f + m * (Mathf.Tau / 3f);
+                            float lift = ((_animTime * 18f + m * 11f + b.Id * 7f) % 28f);
+                            Vector2 mp = c + new Vector2(MathF.Cos(ang) * rad * 0.72f, MathF.Sin(ang) * rad * 0.42f - lift);
+                            ci.DrawCircle(mp, 3.0f, new Color(0.56f, 1f, 0.28f, 0.85f * (1f - lift / 32f)));
+                        }
+                    }
                     string lbl = b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
                     Color col = b.Spec.IsOrganic ? new Color(0.46f, 0.94f, 0.34f) : new Color(0.95f, 0.74f, 0.26f);
                     DrawHouseProgressPill(ci, c.X, tl.Y - 26f, MathF.Max(92f, rect.Size.X * 0.72f), b.BuildRatio, lbl, col, col);

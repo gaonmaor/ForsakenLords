@@ -2538,7 +2538,16 @@ namespace ForsakenLords.UI
             var cTitle = new Label { Text = "CAMPAIGN", HorizontalAlignment = HorizontalAlignment.Center };
             cTitle.AddThemeFontOverride("font", _fontTitle); cTitle.AddThemeFontSizeOverride("font_size", 30);
             cTitle.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.42f)); cBox.AddChild(cTitle);
-            _campaignListBox = new VBoxContainer(); _campaignListBox.AddThemeConstantOverride("separation", 6); cBox.AddChild(_campaignListBox);
+            var cScroll = new ScrollContainer
+            {
+                CustomMinimumSize = new Vector2(520, 330),
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
+            };
+            cBox.AddChild(cScroll);
+            _campaignListBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _campaignListBox.AddThemeConstantOverride("separation", 6);
+            cScroll.AddChild(_campaignListBox);
             var cClose = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 15);
             cClose.CustomMinimumSize = new Vector2(140, 44); cClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
             cClose.Pressed += () => _campaignModal.Visible = false; cBox.AddChild(cClose);

@@ -103,6 +103,28 @@ namespace ForsakenLords.Core
                 StartTimber = 520, StartOre = 560, StartKeepTier = 2,
                 EnemyBonusTimber = 260, EnemyBonusOre = 300,
                 BonusFullTechEndgame = true, Seed = 2707
+            },
+            new()
+            {
+                Id = 8, Code = "M8", Title = "Obsidian Caldera Siege",
+                Briefing = "Volcanic ash chokes the caldera rim! Seize the central ore plateau and purge the entrenched Overhive before Bile Bombers breach your lines.",
+                Objective = "Crush the Caldera Overhive",
+                Preset = MapPreset.ObsidianCaldera, Difficulty = SkirmishDifficulty.Forsaken,
+                PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
+                StartTimber = 460, StartOre = 520, StartKeepTier = 2,
+                EnemyBonusTimber = 220, EnemyBonusOre = 240,
+                BonusForgeAndCavalry = true, Seed = 2808
+            },
+            new()
+            {
+                Id = 9, Code = "M9", Title = "Apex Swarm: Caldera",
+                Briefing = "Lead the full Xeno Hive—including Bile Bombers and Spore Lurkers—to devour the fortified Iron Crown Grand Citadel atop Obsidian Caldera.",
+                Objective = "Devour the Caldera Citadel",
+                Preset = MapPreset.ObsidianCaldera, Difficulty = SkirmishDifficulty.Forsaken,
+                PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
+                StartTimber = 480, StartOre = 540, StartKeepTier = 2,
+                EnemyBonusTimber = 240, EnemyBonusOre = 260,
+                BonusXenoOutpost = true, Seed = 2909
             }
         };
 
