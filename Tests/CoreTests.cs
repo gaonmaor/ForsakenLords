@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.29.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.31.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -93,6 +93,8 @@ namespace ForsakenLords.Tests
             Run("LAN 2-machine simulation loop: Client commands + 10Hz snapshot sync", TestLanTwoMachineFullLoop);
             Run("LAN Client building placement & unit move forward properly", TestLanClientBuildAndMove);
             Run("LAN Match Victory/Defeat status replicates to Client", TestLanVictoryReplication);
+            Run("LAN NetProtocol projectile sync round-trip (AOT-safe)", TestNetProtocolProjectileSyncRoundTrip);
+            Run("LAN NetProtocol executes ToggleBurrow & ChatPing commands", TestNetProtocolBurrowAndChatPingCommands);
             Run("Match stats track trained units, slain enemies & S/A/B rating", TestMatchStatsAndRating);
             Run("Idle worker detection finds idle Peasants & Drones", TestIdleWorkerDetection);
             Run("Multi-unit group move orders all units in formation", TestMultiUnitGroupMoveFormation);
@@ -1491,6 +1493,34 @@ namespace ForsakenLords.Tests
             var snap = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host)))!;
             NetProtocol.ApplySnapshot(client, snap);
             Assert(client.Status == MatchStatus.Victory, "Client must mirror Victory status.");
+        }
+
+        private static void TestNetProtocolProjectileSyncRoundTrip()
+        {
+            var host = new SimulationWorld(3701, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var client = new SimulationWorld(3701, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            host.Projectiles.Add(new ProjectileEntity
+            {
+                Id = 777, Kind = ProjectileKind.AcidGlob, Faction = FactionId.Enemy,
+                StartPos = new Vec2(100, 100), Position = new Vec2(140, 120), FallbackTarget = new Vec2(220, 180)
+            });
+            string json = NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host));
+            var snap = NetProtocol.DeserializeSnapshot(json)!;
+            Assert(snap.Projectiles.Count == 1 && snap.Projectiles[0].Kind == (int)ProjectileKind.AcidGlob, "Snapshot must preserve projectiles.");
+            NetProtocol.ApplySnapshot(client, snap);
+            Assert(client.Projectiles.Count == 1 && MathF.Abs(client.Projectiles[0].Position.X - 140f) < 0.5f, "Client must mirror projectile positions.");
+        }
+
+        private static void TestNetProtocolBurrowAndChatPingCommands()
+        {
+            var host = new SimulationWorld(3702, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var sl = host.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, new Vec2(600, 600));
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = sl.Id }), "Remote ToggleBurrow must succeed.");
+            Assert(sl.IsBurrowed, "Spore Lurker must be burrowed after remote command.");
+            string pJson = NetProtocol.SerializeCommand(new NetCommandMsg { Kind = NetCmdKind.ChatPing, X = 250f, Y = 300f, Text = "Defend!" });
+            var pBack = NetProtocol.DeserializeCommand(pJson)!;
+            Assert(pBack.Kind == NetCmdKind.ChatPing && pBack.Text == "Defend!", "ChatPing JSON round-trip must preserve text.");
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, pBack), "ChatPing command must execute cleanly.");
         }
 
         private static void TestMatchStatsAndRating()

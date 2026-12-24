@@ -102,6 +102,14 @@ namespace ForsakenLords
             {
                 if (_world != null && _lan.IsClient) NetProtocol.ApplySnapshot(_world, snap);
             };
+            _lan.OnDiscoveredHostsChanged += hosts => _hud.SetDiscoveredLanHosts(hosts);
+            _lan.OnChatPingReceived += (px, py, msg) =>
+            {
+                _renderer.SpawnCommandPing(new Vector2(px, py), new Color(0.28f, 0.94f, 1f));
+                _hud.AddMinimapPing(new Vec2(px, py));
+                _hud.ShowToast($"PING: {msg}", new Color(0.36f, 0.92f, 1f));
+                _audio.PlayUiClick();
+            };
             _lan.OnPeerDisconnected += () =>
             {
                 if (_inMatch)
@@ -330,6 +338,14 @@ namespace ForsakenLords
                         GetViewport().SetInputAsHandled();
                         break;
                     }
+                case Key.F4:
+                    if (_lan != null && _lan.IsConnectedMatch)
+                    {
+                        var cp = _camera.Position;
+                        _lan.SendChatPing(new Vec2(cp.X, cp.Y), "Rally here!");
+                        GetViewport().SetInputAsHandled();
+                    }
+                    break;
                 case Key.H:
                     {
                         var k = _world.GetKeep(FactionId.Player);

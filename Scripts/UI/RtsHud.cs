@@ -261,6 +261,7 @@ namespace ForsakenLords.UI
         private int _pendingMissionId = 1;
         private PanelContainer _lanModal = null!;
         private Label _lanStatusLbl = null!;
+        private VBoxContainer _lanDiscoveredBox = null!;
         private LineEdit _lanIpEdit = null!;
         private LineEdit _lanPortEdit = null!;
         private PanelContainer _missionPill = null!;
@@ -580,6 +581,22 @@ namespace ForsakenLords.UI
         public void CloseLanModal()
         {
             if (_lanModal != null) _lanModal.Visible = false;
+        }
+
+        public void SetDiscoveredLanHosts(System.Collections.Generic.List<ForsakenLords.Net.DiscoveredLanHost> hosts)
+        {
+            if (_lanDiscoveredBox == null) return;
+            foreach (Node ch in _lanDiscoveredBox.GetChildren()) ch.QueueFree();
+            for (int i = 0; i < hosts.Count && i < 4; i++)
+            {
+                var h = hosts[i];
+                string ip = h.Ip;
+                int port = h.Port;
+                var hb = MakeButton($"JOIN {ip} ({h.MapName} • {h.HostRace})", new Color(0.24f, 0.46f, 0.62f), 38, 12);
+                hb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                hb.Pressed += () => OnJoinLanMatch?.Invoke(ip, port);
+                _lanDiscoveredBox.AddChild(hb);
+            }
         }
 
         public void ShowCampaignModal(PlayerProfileData profile)
@@ -2648,6 +2665,9 @@ namespace ForsakenLords.UI
             joinBtn.CustomMinimumSize = new Vector2(160, 46);
             joinBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnJoinLanMatch?.Invoke(_lanIpEdit.Text, p); };
             actRow.AddChild(hostBtn); actRow.AddChild(joinBtn); lBox.AddChild(actRow);
+            _lanDiscoveredBox = new VBoxContainer();
+            _lanDiscoveredBox.AddThemeConstantOverride("separation", 4);
+            lBox.AddChild(_lanDiscoveredBox);
             var lClose = MakeButton("CANCEL", new Color(0.36f, 0.30f, 0.34f), 44, 14);
             lClose.CustomMinimumSize = new Vector2(140, 44); lClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
             lClose.Pressed += () => { _lanModal.Visible = false; OnCancelLanMatch?.Invoke(); }; lBox.AddChild(lClose);

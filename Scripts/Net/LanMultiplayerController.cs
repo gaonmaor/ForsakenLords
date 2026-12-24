@@ -1,16 +1,30 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using ForsakenLords.Core;
 using Godot;
 
 namespace ForsakenLords.Net
 {
+    public sealed class DiscoveredLanHost
+    {
+        public string Ip { get; init; } = "";
+        public int Port { get; init; } = 24810;
+        public string Version { get; init; } = "";
+        public string MapName { get; init; } = "";
+        public string HostRace { get; init; } = "";
+        public double LastSeenSec { get; set; }
+    }
+
     /// <summary>
-    /// Direct-IP / LAN Host &amp; Client controller built on Godot ENetMultiplayerPeer.
+    /// Direct-IP / LAN Host &amp; Client controller built on Godot ENetMultiplayerPeer,
+    /// with UDP broadcast auto-discovery (port 24811) and tactical chat pings.
     /// Gracefully disabled on WebAssembly (browser) exports where raw UDP sockets are unavailable.
     /// </summary>
     public partial class LanMultiplayerController : Node
     {
         public const int DefaultPort = 24810;
+        public const int DiscoveryPort = 24811;
 
         public bool IsHost { get; private set; }
         public bool IsClient { get; private set; }
@@ -22,13 +36,21 @@ namespace ForsakenLords.Net
         public event Action<int, int, int, int>? OnMatchStarted; // seed, preset, hostRace, clientRace
         public event Action<NetCommandMsg>? OnClientCommandReceived;
         public event Action<NetSnapshotMsg>? OnSnapshotReceived;
+        public event Action<float, float, string>? OnChatPingReceived;
+        public event Action<List<DiscoveredLanHost>>? OnDiscoveredHostsChanged;
         public event Action? OnPeerDisconnected;
 
         private RaceId _hostRace = RaceId.IronCrown;
         private RaceId _clientRace = RaceId.XenoHive;
         private MapPreset _hostPreset = MapPreset.TwinFords;
+        private int _matchPort = DefaultPort;
         private int _matchSeed = 4040;
         private ENetMultiplayerPeer? _peer;
+        private PacketPeerUdp? _udpBroadcast;
+        private PacketPeerUdp? _udpListen;
+        private float _broadcastTimer;
+        private float _scanTimer;
+        private readonly Dictionary<string, DiscoveredLanHost> _discovered = new();
 
         public override void _Ready()
         {
@@ -37,6 +59,79 @@ namespace ForsakenLords.Net
             Multiplayer.PeerDisconnected += HandlePeerDisconnected;
             Multiplayer.ConnectedToServer += HandleConnectedToServer;
             Multiplayer.ConnectionFailed += HandleConnectionFailed;
+            _udpListen = new PacketPeerUdp();
+            if (_udpListen.Bind(DiscoveryPort) != Error.Ok) { _udpListen.Close(); _udpListen = null; }
+        }
+
+        public override void _Process(double delta)
+        {
+            if (OperatingSystem.IsBrowser() || OS.HasFeature("web")) return;
+            float dt = (float)delta;
+            if (IsHost && !IsConnectedMatch)
+            {
+                _broadcastTimer -= dt;
+                if (_broadcastTimer <= 0f)
+                {
+                    _broadcastTimer = 1.5f;
+                    try
+                    {
+                        if (_udpBroadcast == null)
+                        {
+                            _udpBroadcast = new PacketPeerUdp();
+                            _udpBroadcast.SetBroadcastEnabled(true);
+                            _udpBroadcast.SetDestAddress("255.255.255.255", DiscoveryPort);
+                        }
+                        string ver = ProjectSettings.GetSetting("application/config/version", "0.31.0").AsString();
+                        string payload = $"FL_LAN|{ver}|{_hostRace}|{_hostPreset}|{_matchPort}";
+                        _udpBroadcast.PutPacket(Encoding.UTF8.GetBytes(payload));
+                    }
+                    catch { /* ignore restricted networks */ }
+                }
+            }
+            if (_udpListen != null && !IsConnectedMatch)
+            {
+                bool changed = false;
+                double now = Time.GetTicksMsec() * 0.001;
+                while (_udpListen.GetAvailablePacketCount() > 0)
+                {
+                    byte[] raw = _udpListen.GetPacket();
+                    string ip = _udpListen.GetPacketIP();
+                    string msg = Encoding.UTF8.GetString(raw);
+                    var parts = msg.Split('|');
+                    if (parts.Length >= 5 && parts[0] == "FL_LAN" && int.TryParse(parts[4], out int port))
+                    {
+                        _discovered[ip] = new DiscoveredLanHost
+                        {
+                            Ip = ip, Version = parts[1], HostRace = parts[2], MapName = parts[3], Port = port, LastSeenSec = now
+                        };
+                        changed = true;
+                    }
+                }
+                _scanTimer -= dt;
+                if (_scanTimer <= 0f)
+                {
+                    _scanTimer = 1.0f;
+                    var stale = new List<string>();
+                    foreach (var kv in _discovered)
+                        if (now - kv.Value.LastSeenSec > 5.0) stale.Add(kv.Key);
+                    foreach (var k in stale) { _discovered.Remove(k); changed = true; }
+                }
+                if (changed) OnDiscoveredHostsChanged?.Invoke(new List<DiscoveredLanHost>(_discovered.Values));
+            }
+        }
+
+        public void SendChatPing(Vec2 pos, string text)
+        {
+            if (!IsConnectedMatch) return;
+            OnChatPingReceived?.Invoke(pos.X, pos.Y, text);
+            if (IsHost && ConnectedPeerId > 0) RpcId(ConnectedPeerId, MethodName.RpcReceiveChatPing, pos.X, pos.Y, text);
+            else if (IsClient) RpcId(1, MethodName.RpcReceiveChatPing, pos.X, pos.Y, text);
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+        public void RpcReceiveChatPing(float x, float y, string text)
+        {
+            OnChatPingReceived?.Invoke(x, y, text);
         }
 
         public bool HostMatch(int port, RaceId hostRace, MapPreset preset)
@@ -49,6 +144,7 @@ namespace ForsakenLords.Net
             Disconnect();
             _hostRace = hostRace;
             _hostPreset = preset;
+            _matchPort = port;
             _matchSeed = (int)(DateTime.UtcNow.Ticks & 0x7FFF);
             _peer = new ENetMultiplayerPeer();
             var err = _peer.CreateServer(port, maxClients: 1);

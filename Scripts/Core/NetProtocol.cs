@@ -18,7 +18,8 @@ namespace ForsakenLords.Core
         ResearchUpgrade = 7,
         CastSkill = 8,
         CancelQueue = 9,
-        ToggleBurrow = 10
+        ToggleBurrow = 10,
+        ChatPing = 11
     }
 
     public sealed class NetCommandMsg
@@ -29,6 +30,17 @@ namespace ForsakenLords.Core
         public int IntArg { get; set; }
         public float X { get; set; }
         public float Y { get; set; }
+        public string Text { get; set; } = "";
+    }
+
+    public sealed class NetProjectileState
+    {
+        public int Kind { get; set; }
+        public int Faction { get; set; }
+        public float X { get; set; }
+        public float Y { get; set; }
+        public float Tx { get; set; }
+        public float Ty { get; set; }
     }
 
     public sealed class NetUnitState
@@ -78,6 +90,7 @@ namespace ForsakenLords.Core
         public int EnemyKeepTier { get; set; } = 1;
         public List<NetUnitState> Units { get; } = new();
         public List<NetBuildingState> Buildings { get; } = new();
+        public List<NetProjectileState> Projectiles { get; } = new();
     }
 
     /// <summary>
@@ -98,6 +111,8 @@ namespace ForsakenLords.Core
                 w.WriteNumber("i", cmd.IntArg);
                 w.WriteNumber("x", MathF.Round(cmd.X, 1));
                 w.WriteNumber("y", MathF.Round(cmd.Y, 1));
+                if (!string.IsNullOrEmpty(cmd.Text))
+                    w.WriteString("m", cmd.Text);
                 w.WriteEndObject();
             }
             return Encoding.UTF8.GetString(ms.ToArray());
@@ -115,7 +130,8 @@ namespace ForsakenLords.Core
                 TargetId = r.GetProperty("t").GetInt32(),
                 IntArg = r.GetProperty("i").GetInt32(),
                 X = (float)r.GetProperty("x").GetDouble(),
-                Y = (float)r.GetProperty("y").GetDouble()
+                Y = (float)r.GetProperty("y").GetDouble(),
+                Text = r.TryGetProperty("m", out var mp) ? (mp.GetString() ?? "") : ""
             };
         }
 
@@ -175,6 +191,21 @@ namespace ForsakenLords.Core
                     w.WriteBoolean("c", b.IsConstructed);
                     w.WriteNumber("bp", MathF.Round(b.BuildProgress, 2));
                     w.WriteBoolean("m", b.IsMorphing);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                w.WriteStartArray("p");
+                for (int i = 0; i < s.Projectiles.Count; i++)
+                {
+                    var p = s.Projectiles[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("k", p.Kind);
+                    w.WriteNumber("f", p.Faction);
+                    w.WriteNumber("x", MathF.Round(p.X, 1));
+                    w.WriteNumber("y", MathF.Round(p.Y, 1));
+                    w.WriteNumber("tx", MathF.Round(p.Tx, 1));
+                    w.WriteNumber("ty", MathF.Round(p.Ty, 1));
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -238,6 +269,21 @@ namespace ForsakenLords.Core
                     IsMorphing = eb.GetProperty("m").GetBoolean()
                 });
             }
+            if (r.TryGetProperty("p", out var pa))
+            {
+                foreach (var ep in pa.EnumerateArray())
+                {
+                    s.Projectiles.Add(new NetProjectileState
+                    {
+                        Kind = ep.GetProperty("k").GetInt32(),
+                        Faction = ep.GetProperty("f").GetInt32(),
+                        X = (float)ep.GetProperty("x").GetDouble(),
+                        Y = (float)ep.GetProperty("y").GetDouble(),
+                        Tx = (float)ep.GetProperty("tx").GetDouble(),
+                        Ty = (float)ep.GetProperty("ty").GetDouble()
+                    });
+                }
+            }
             return s;
         }
 
@@ -295,6 +341,19 @@ namespace ForsakenLords.Core
                     IsConstructed = b.IsConstructed,
                     BuildProgress = b.BuildProgress,
                     IsMorphing = b.IsMorphing
+                });
+            }
+            for (int i = 0; i < w.Projectiles.Count; i++)
+            {
+                var p = w.Projectiles[i];
+                s.Projectiles.Add(new NetProjectileState
+                {
+                    Kind = (int)p.Kind,
+                    Faction = (int)p.Faction,
+                    X = p.Position.X,
+                    Y = p.Position.Y,
+                    Tx = p.FallbackTarget.X,
+                    Ty = p.FallbackTarget.Y
                 });
             }
             return s;
@@ -395,6 +454,22 @@ namespace ForsakenLords.Core
             }
             for (int i = w.Buildings.Count - 1; i >= 0; i--)
                 if (!seenBldgs.Contains(w.Buildings[i].Id)) w.Buildings.RemoveAt(i);
+
+            w.Projectiles.Clear();
+            for (int i = 0; i < s.Projectiles.Count; i++)
+            {
+                var sp = s.Projectiles[i];
+                w.Projectiles.Add(new ProjectileEntity
+                {
+                    Id = 900000 + i,
+                    Kind = (ProjectileKind)sp.Kind,
+                    Faction = (FactionId)sp.Faction,
+                    StartPos = new Vec2(sp.X, sp.Y),
+                    Position = new Vec2(sp.X, sp.Y),
+                    FallbackTarget = new Vec2(sp.Tx, sp.Ty),
+                    LifeRemaining = 0.25f
+                });
+            }
         }
 
         public static bool ApplyCommandToWorld(SimulationWorld w, FactionId senderFaction, NetCommandMsg cmd)
@@ -452,6 +527,12 @@ namespace ForsakenLords.Core
                     {
                         var u = w.GetUnit(cmd.EntityId);
                         return u != null && u.Faction == senderFaction && w.ToggleBurrow(u.Id);
+                    }
+                case NetCmdKind.ChatPing:
+                    {
+                        string msg = string.IsNullOrWhiteSpace(cmd.Text) ? "Ping!" : cmd.Text;
+                        w.Events.Add(new SimEvent(SimEventKind.OrderIssued, new Vec2(cmd.X, cmd.Y), senderFaction, 0f, $"LAN_PING|{msg}"));
+                        return true;
                     }
                 default:
                     return false;
