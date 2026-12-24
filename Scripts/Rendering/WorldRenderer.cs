@@ -4073,6 +4073,18 @@ namespace ForsakenLords.Rendering
                 float za = 0.88f - (zOff / 18f) * 0.55f;
                 ci.DrawString(_fontBold, p + new Vector2(r * 0.5f, -r - 12f - zOff), "Zzz", HorizontalAlignment.Left, -1, 11, new Color(0.72f, 0.88f, 1f, za));
             }
+            // Telegraphed Neutral Boss ground danger ring (dodgeable!)
+            if (u.BossTelegraphTimer > 0f)
+            {
+                Vector2 bp = new(u.BossTelegraphPos.X, u.BossTelegraphPos.Y);
+                float br = Math.Max(60f, u.BossTelegraphRadius);
+                float prog = Math.Clamp(1f - u.BossTelegraphTimer / 1.15f, 0f, 1f);
+                float pulse = 0.65f + 0.35f * MathF.Sin(_animTime * 18f);
+                ci.DrawCircle(bp, br * prog, new Color(1f, 0.22f, 0.12f, 0.24f + prog * 0.22f));
+                ci.DrawArc(bp, br, 0, Mathf.Tau, 40, new Color(1f, 0.36f, 0.14f, 0.88f * pulse), 3.2f);
+                if (_fontBold != null)
+                    ci.DrawString(_fontBold, bp + new Vector2(-5f, 6f), "!", HorizontalAlignment.Left, -1, 22, new Color(1f, 0.90f, 0.32f, 0.96f));
+            }
 
             // Burrowed Spore Lurker ambush mound: dark cracked earth + 5 glowing violet-bone spines + stealth ring
             if (u.IsBurrowed)

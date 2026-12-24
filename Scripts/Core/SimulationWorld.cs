@@ -4104,6 +4104,22 @@ namespace ForsakenLords.Core
             // Neutral camp defenders leash tightly and sleep at Night until approached closely or hit
             if (u.Faction == FactionId.Neutral)
             {
+                if (IsNeutralBoss(u.Type))
+                {
+                    if (u.BossSpecialCooldown > 0f) u.BossSpecialCooldown -= dt;
+                    if (u.BossTelegraphTimer > 0f)
+                    {
+                        u.BossTelegraphTimer -= dt;
+                        u.CastAnimTimer = Math.Max(u.CastAnimTimer, 0.25f);
+                        u.Velocity = Vec2.Zero;
+                        if (u.BossTelegraphTimer <= 0f)
+                        {
+                            u.BossTelegraphTimer = 0f;
+                            ExecuteBossTelegraphedAbility(u);
+                        }
+                        return;
+                    }
+                }
                 if (u.SleepProvokeTimer > 0f) u.SleepProvokeTimer = Math.Max(0f, u.SleepProvokeTimer - dt);
                 bool provoked = u.SleepProvokeTimer > 0f || u.TargetUnitId >= 0;
                 float nAggro = (IsNight && !provoked) ? 88f : 210f;
@@ -4112,6 +4128,16 @@ namespace ForsakenLords.Core
                 {
                     u.IsSleeping = false;
                     u.SleepProvokeTimer = 7.0f;
+                    if (IsNeutralBoss(u.Type) && u.BossSpecialCooldown <= 0f && Vec2.Distance(u.Position, enemy.Position) <= u.Spec.AttackRange + 75f)
+                    {
+                        u.BossTelegraphPos = enemy.Position;
+                        u.BossTelegraphRadius = u.Type == UnitType.VoidStalker ? 85f : 122f;
+                        u.BossTelegraphTimer = 1.15f;
+                        u.BossSpecialCooldown = 9.0f;
+                        u.CastAnimTimer = 0.35f;
+                        u.Velocity = Vec2.Zero;
+                        return;
+                    }
                     ExecuteCombatAgainstUnit(u, enemy, dt);
                 }
                 else
@@ -6233,6 +6259,42 @@ namespace ForsakenLords.Core
             {
                 Status = MatchStatus.Victory;
                 Events.Add(new SimEvent(SimEventKind.MatchEnded, Map.TileToWorldCenter(Map.EnemyKeepTile.X, Map.EnemyKeepTile.Y), FactionId.Player, 1f, "VICTORY"));
+            }
+        }
+
+        public static bool IsNeutralBoss(UnitType t) =>
+            t is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus;
+
+        private void ExecuteBossTelegraphedAbility(UnitEntity u)
+        {
+            Vec2 pos = u.BossTelegraphPos;
+            float rad = Math.Max(72f, u.BossTelegraphRadius);
+            u.AttackAnimTimer = 0.45f;
+            if (u.Type == UnitType.ForestGolem)
+            {
+                DamageEnemiesInRadius(u.Faction, pos, rad, u.AttackDamage * 1.65f, applySlow: true, hitsAir: false, excludeUnitId: u.Id);
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, pos, u.Faction, rad, "QUAKE_SLAM!"));
+            }
+            else if (u.Type == UnitType.EmberDrake)
+            {
+                DamageEnemiesInRadius(u.Faction, pos, rad, u.AttackDamage * 1.55f, applySlow: false, hitsAir: true, excludeUnitId: u.Id);
+                Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", pos.X, pos.Y)));
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, pos, u.Faction, rad, "MAGMA_NOVA!"));
+            }
+            else if (u.Type == UnitType.VoidStalker)
+            {
+                Int2 tile = Map.WorldToTile(pos);
+                if (!Map.IsWalkable(tile.X, tile.Y)) tile = Map.FindNearestWalkableTile(tile.X, tile.Y, 4);
+                u.Position = Map.TileToWorldCenter(tile.X, tile.Y);
+                DamageEnemiesInRadius(u.Faction, pos, rad, u.AttackDamage * 1.90f, applySlow: true, hitsAir: false, excludeUnitId: u.Id);
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, pos, u.Faction, rad, "PHASE_STRIKE!"));
+            }
+            else if (u.Type == UnitType.BoneColossus)
+            {
+                DamageEnemiesInRadius(u.Faction, pos, rad, u.AttackDamage * 1.70f, applySlow: false, hitsAir: false, excludeUnitId: u.Id);
+                u.Hp = Math.Min(u.MaxHp, u.Hp + 55f);
+                u.HealFlashTimer = 0.45f;
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, pos, u.Faction, rad, "SOUL_CLEAVE!"));
             }
         }
 

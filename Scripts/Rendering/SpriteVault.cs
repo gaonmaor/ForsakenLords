@@ -45,9 +45,17 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoBroodQueen { get; private set; }
         public static Texture2D? UnitXenoHiveLeviathan { get; private set; }
         public static Texture2D? UnitNeutralForestGolem { get; private set; }
+        public static Texture2D? UnitNeutralForestGolemAttack { get; private set; }
+        public static Texture2D? UnitNeutralForestGolemWindup { get; private set; }
         public static Texture2D? UnitNeutralEmberDrake { get; private set; }
+        public static Texture2D? UnitNeutralEmberDrakeBreath { get; private set; }
+        public static Texture2D? UnitNeutralEmberDrakeDown { get; private set; }
         public static Texture2D? UnitNeutralVoidStalker { get; private set; }
+        public static Texture2D? UnitNeutralVoidStalkerAttack { get; private set; }
+        public static Texture2D? UnitNeutralVoidStalkerPhase { get; private set; }
         public static Texture2D? UnitNeutralBoneColossus { get; private set; }
+        public static Texture2D? UnitNeutralBoneColossusAttack { get; private set; }
+        public static Texture2D? UnitNeutralBoneColossusWindup { get; private set; }
         public static Texture2D? UnitXenoBroodQueenCast { get; private set; }
         public static Texture2D? UnitXenoLeviathanAttack { get; private set; }
         public static Texture2D? UnitXenoDroneBack { get; private set; }
@@ -273,9 +281,17 @@ namespace ForsakenLords.Rendering
             UnitXenoBroodQueen = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen.png");
             UnitXenoHiveLeviathan = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan.png");
             UnitNeutralForestGolem = LoadTex("res://Assets/Sprites/units/unit_neutral_forest_golem.png");
+            UnitNeutralForestGolemAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_forest_golem_attack.png");
+            UnitNeutralForestGolemWindup = LoadTex("res://Assets/Sprites/units/unit_neutral_forest_golem_windup.png");
             UnitNeutralEmberDrake = LoadTex("res://Assets/Sprites/units/unit_neutral_ember_drake.png");
+            UnitNeutralEmberDrakeBreath = LoadTex("res://Assets/Sprites/units/unit_neutral_ember_drake_breath.png");
+            UnitNeutralEmberDrakeDown = LoadTex("res://Assets/Sprites/units/unit_neutral_ember_drake_down.png");
             UnitNeutralVoidStalker = LoadTex("res://Assets/Sprites/units/unit_neutral_void_stalker.png");
+            UnitNeutralVoidStalkerAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_void_stalker_attack.png");
+            UnitNeutralVoidStalkerPhase = LoadTex("res://Assets/Sprites/units/unit_neutral_void_stalker_phase.png");
             UnitNeutralBoneColossus = LoadTex("res://Assets/Sprites/units/unit_neutral_bone_colossus.png");
+            UnitNeutralBoneColossusAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_bone_colossus_attack.png");
+            UnitNeutralBoneColossusWindup = LoadTex("res://Assets/Sprites/units/unit_neutral_bone_colossus_windup.png");
             UnitXenoBroodQueenCast = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_cast.png");
             UnitXenoLeviathanAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan_attack.png");
             UnitXenoDroneBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_back.png");
@@ -617,6 +633,32 @@ namespace ForsakenLords.Rendering
             EnsureLoaded();
             if (u.IsHero && u.Faction == FactionId.Enemy && !u.Spec.IsXeno && HeroDreadlord != null)
                 return HeroDreadlord;
+
+            // Neutral Boss Monsters: bespoke attack, windup/telegraph, breath & flight downstroke poses
+            if (u.Type == UnitType.ForestGolem)
+            {
+                if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralForestGolemWindup ?? UnitNeutralForestGolem;
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralForestGolemAttack ?? UnitNeutralForestGolem;
+                return UnitNeutralForestGolem;
+            }
+            if (u.Type == UnitType.EmberDrake)
+            {
+                if (u.CastAnimTimer > 0.04f || u.BossTelegraphTimer > 0f || inActionPose) return UnitNeutralEmberDrakeBreath ?? UnitNeutralEmberDrake;
+                if (inWindupPose) return UnitNeutralEmberDrakeDown ?? UnitNeutralEmberDrake;
+                return UnitNeutralEmberDrake;
+            }
+            if (u.Type == UnitType.VoidStalker)
+            {
+                if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralVoidStalkerPhase ?? UnitNeutralVoidStalker;
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralVoidStalkerAttack ?? UnitNeutralVoidStalker;
+                return UnitNeutralVoidStalker;
+            }
+            if (u.Type == UnitType.BoneColossus)
+            {
+                if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralBoneColossusWindup ?? UnitNeutralBoneColossus;
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralBoneColossusAttack ?? UnitNeutralBoneColossus;
+                return UnitNeutralBoneColossus;
+            }
 
             // Emberwyrm Dragon: upstroke / downstroke flight cycle + roaring fire-breath pose
             if (u.Type == UnitType.Dragon && !u.IsHero)

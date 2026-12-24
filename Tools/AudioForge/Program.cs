@@ -59,6 +59,17 @@ internal static class Program
             return 0;
         }
 
+        bool v49MusicOnly = args.Length >= 3 && args[2] == "--v49-music";
+        if (v49MusicOnly)
+        {
+            Console.WriteLine("=== Rendering 3 v0.49.0 Victory, Defeat & Xeno-Night Themes (44.1kHz stereo) ===");
+            RenderMusic(sf, Path.Combine(musicDir, "music_victory_fanfare_raw.wav"), ComposeVictoryFanfareTheme(), 118f, 16);
+            RenderMusic(sf, Path.Combine(musicDir, "music_defeat_elegy_raw.wav"), ComposeDefeatElegyTheme(), 68f, 16);
+            RenderMusic(sf, Path.Combine(musicDir, "music_xeno_night_raw.wav"), ComposeXenoNightTheme(), 66f, 24);
+            Console.WriteLine("AudioForge (v49-music) complete!");
+            return 0;
+        }
+
         bool sprint16Only = args.Length >= 3 && args[2] == "--sprint16-sfx";
         if (sprint16Only)
         {
@@ -1204,6 +1215,141 @@ internal static class Program
         {
             s.Note(ChWind, o.n, o.b, o.d, o.v);
             if (o.b >= 36) s.Note(ChHorn, o.n - 12, o.b, o.d, Math.Max(60, o.v - 18));
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // v0.49.0: Triumphant Royal Victory Fanfare (D Major, 118 BPM, 16 bars)
+    // -------------------------------------------------------------------------
+    private static Score ComposeVictoryFanfareTheme()
+    {
+        var s = new Score(16);
+        const int ChTimp = 8;
+        s.Program(ChHorn, 60, pan: 42, vol: 108, reverb: 96);     // French Horns
+        s.Program(ChBrass, 56, pan: 84, vol: 102, reverb: 92);    // Royal Trumpet
+        s.Program(ChStrings, 48, pan: 64, vol: 92, reverb: 96);   // Lush Strings
+        s.Program(ChChoir, 52, pan: 64, vol: 78, reverb: 108);    // Choir Aahs
+        s.Program(ChTimp, 47, pan: 64, vol: 102, reverb: 78);     // Timpani
+        s.Program(ChBass, 43, pan: 64, vol: 88, reverb: 76);      // Contrabass
+
+        int[][] chords =
+        {
+            new[]{62,66,69}, new[]{59,62,66}, new[]{55,59,62}, new[]{57,61,64},
+            new[]{62,66,69}, new[]{64,67,71}, new[]{55,59,62}, new[]{57,61,64},
+            new[]{62,66,69}, new[]{59,62,66}, new[]{55,59,62}, new[]{57,61,64},
+            new[]{62,66,69}, new[]{55,59,62}, new[]{57,61,64}, new[]{62,66,69}
+        };
+        int[] bass = { 38,35,31,33, 38,40,31,33, 38,35,31,33, 38,31,33,38 };
+
+        for (int b = 0; b < 16; b++)
+        {
+            double t = b * 4.0;
+            var ch = chords[b];
+            s.Note(ChBass, bass[b], t, 3.85, 86);
+            s.Chord(ChStrings, new[] { ch[0], ch[1], ch[2], ch[0] + 12 }, t, 3.9, 82, 0.04);
+            if (b >= 4) s.Chord(ChChoir, new[] { ch[0] + 12, ch[1] + 12 }, t, 3.9, 72, 0.06);
+            if (b % 2 == 0) { s.Note(ChTimp, bass[b] + 12, t, 0.6, 98); s.Note(ChTimp, bass[b] + 12, t + 2.0, 0.5, 76); }
+            else { s.Note(ChTimp, bass[b] + 12, t + 3.0, 0.45, 82); s.Note(ChTimp, bass[b] + 12, t + 3.5, 0.45, 90); }
+        }
+        (int n, double b, double d, int v)[] fanfare =
+        {
+            (62,0,0.5,104),(62,0.5,0.5,100),(66,1,1.0,108),(69,2,2.0,112),
+            (71,4,1.5,108),(69,5.5,0.5,102),(66,6,2.0,104),
+            (67,8,1.0,106),(69,9,1.0,108),(71,10,2.0,112),(69,12,3.6,110),
+            (74,16,1.5,112),(73,17.5,0.5,104),(71,18,2.0,108),
+            (76,20,1.5,114),(74,21.5,0.5,104),(71,22,2.0,106),
+            (74,24,1.0,110),(71,25,1.0,106),(69,26,2.0,110),(73,28,3.8,112),
+            (74,32,0.75,114),(74,32.75,0.25,100),(78,33,1.5,116),(76,34.5,1.5,110),
+            (74,40,1.5,112),(76,41.5,0.5,106),(78,42,2.0,116),(76,44,3.8,114),
+            (74,48,1.5,112),(71,49.5,0.5,102),(69,50,2.0,110),
+            (67,52,1.5,108),(69,53.5,0.5,104),(73,56,4.0,114),
+            (74,60,3.9,118)
+        };
+        foreach (var f in fanfare)
+        {
+            s.Note(ChBrass, f.n, f.b, f.d, f.v);
+            s.Note(ChHorn, f.n - 12, f.b, f.d, Math.Max(70, f.v - 10));
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // v0.49.0: Somber Orchestral Defeat Elegy (D Minor, 68 BPM, 16 bars)
+    // -------------------------------------------------------------------------
+    private static Score ComposeDefeatElegyTheme()
+    {
+        var s = new Score(16);
+        s.Program(ChCello, 42, pan: 72, vol: 98, reverb: 112);    // Solo Cello
+        s.Program(ChStrings, 48, pan: 52, vol: 78, reverb: 116);  // Soft Strings
+        s.Program(ChChoir, 52, pan: 64, vol: 66, reverb: 120);    // Mournful Choir
+        s.Program(ChHorn, 60, pan: 46, vol: 76, reverb: 114);     // Distant Horn
+        s.Program(ChBass, 43, pan: 64, vol: 72, reverb: 96);
+
+        int[][] chords =
+        {
+            new[]{50,53,57}, new[]{46,50,53}, new[]{48,52,55}, new[]{45,48,52},
+            new[]{50,53,57}, new[]{43,46,50}, new[]{46,50,53}, new[]{45,49,52},
+            new[]{50,53,57}, new[]{48,52,55}, new[]{46,50,53}, new[]{43,46,50},
+            new[]{45,48,52}, new[]{46,50,53}, new[]{45,49,52}, new[]{50,53,57}
+        };
+        int[] bass = { 38,34,36,33, 38,31,34,33, 38,36,34,31, 33,34,33,38 };
+
+        for (int b = 0; b < 16; b++)
+        {
+            double t = b * 4.0;
+            var ch = chords[b];
+            s.Note(ChBass, bass[b], t, 3.9, 68);
+            s.Chord(ChStrings, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.95, 58, 0.14);
+            if (b >= 4) s.Chord(ChChoir, new[] { ch[0] + 12, ch[2] + 12 }, t, 3.95, 50, 0.18);
+        }
+        (int n, double b, double d, int v)[] elegy =
+        {
+            (57,0,3.5,86),(58,4,2.5,82),(57,6.5,1.5,76),(55,8,3.8,80),(52,12,3.8,74),
+            (57,16,2.0,88),(60,18,2.0,90),(58,20,3.6,86),(53,24,2.0,78),(55,26,2.0,80),(52,28,3.8,74),
+            (62,32,2.5,92),(60,34.5,1.5,82),(58,36,3.8,84),(57,40,2.5,82),(55,42.5,1.5,76),(53,44,3.8,78),
+            (52,48,2.5,76),(50,50.5,1.5,72),(52,52,2.0,74),(53,54,2.0,78),(52,56,3.8,74),(50,60,3.9,72)
+        };
+        foreach (var e in elegy)
+        {
+            s.Note(ChCello, e.n, e.b, e.d, e.v);
+            if (e.b >= 16 && e.b < 48) s.Note(ChHorn, e.n, e.b, e.d, Math.Max(46, e.v - 22));
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // v0.49.0: Creepy Subterranean Xeno Night Ambient (Phrygian b2, 66 BPM, 24 bars)
+    // -------------------------------------------------------------------------
+    private static Score ComposeXenoNightTheme()
+    {
+        var s = new Score(24);
+        const int ChSub = 0, ChPad = 1, ChTrem = 2, ChGlass = 3, ChTick = 4, ChChoir = 5;
+        s.Program(ChSub, 89, pan: 64, vol: 92, reverb: 118);     // Warm dark sub drone
+        s.Program(ChPad, 95, pan: 36, vol: 66, reverb: 124);     // Sweep alien pad
+        s.Program(ChTrem, 44, pan: 92, vol: 58, reverb: 116);    // Tremolo strings
+        s.Program(ChGlass, 98, pan: 24, vol: 72, reverb: 124);   // Crystal glass ping
+        s.Program(ChTick, 115, pan: 100, vol: 52, reverb: 96);   // Chitin woodblock echo
+        s.Program(ChChoir, 54, pan: 64, vol: 58, reverb: 124);   // Eerie Synth Voice
+
+        int[] root = { 38,38,39,38, 38,44,39,38, 36,38,39,38, 38,39,44,38, 38,38,39,37, 38,39,36,38 };
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            int r = root[b];
+            s.Note(ChSub, r, t, 3.95, 76);
+            s.Note(ChSub, r + 6, t, 3.95, 50); // sinister tritone overtone
+            if (b % 2 == 0)
+                s.Chord(ChPad, new[] { r + 12, r + 13, r + 18 }, t, 7.6, 52, 0.25);
+            if (b % 3 == 1)
+                s.Note(ChTrem, r + 24, t + 1.0, 2.8, 48);
+            if (b >= 6 && b % 4 == 2)
+                s.Chord(ChChoir, new[] { r + 24, r + 25 }, t, 5.2, 46, 0.30);
+            // Echoing subterranean chitin ticks & sonar pings
+            s.Note(ChTick, 74 + (b % 5) * 2, t + 0.5, 0.14, 48);
+            s.Note(ChTick, 78 - (b % 4) * 2, t + 0.72, 0.12, 34);
+            if (b % 2 == 1)
+                s.Note(ChGlass, r + 36 + ((b % 3) == 0 ? 1 : 6), t + 2.25, 2.4, 58);
         }
         return s;
     }

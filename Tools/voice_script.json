@@ -307,6 +307,36 @@
     { "id": "cine_vexara_x2_ambush", "voice": "Algenib", "dsp": "hivemind", "style": "cunning predatory alien brood matriarch whisper-roar", "text": "Armored prey approaches the Spawning Grounds. Burrow the Lurkers... let them bleed." },
     { "id": "cine_kraxthul_x3_relics", "voice": "Sadaltager", "dsp": "hivemind", "style": "cold cosmic fascination and malice", "text": "Their star-relics sing with ancient power. Absorb them into the Overhive genome." },
     { "id": "cine_vexara_x4_towers", "voice": "Algenib", "dsp": "hivemind", "style": "wrathful booming alien invasion command", "text": "Stone towers guard the volcanic road. Unleash Bile Bombers and darken the sky with Mutalisks!" },
-    { "id": "cine_kraxthul_x5_dominion", "voice": "Sadaltager", "dsp": "hivemind", "style": "apocalyptic triumphant alien overmind finale", "text": "All biomass converges on the Caldera Citadel. Awaken the Leviathans — consume this world!" }
+    { "id": "cine_kraxthul_x5_dominion", "voice": "Sadaltager", "dsp": "hivemind", "style": "apocalyptic triumphant alien overmind finale", "text": "All biomass converges on the Caldera Citadel. Awaken the Leviathans — consume this world!" },
+
+    { "id": "hero_camp_aldric_select", "voice": "Fenrir", "dsp": "field", "style": "steadfast royal knight commander", "text": "The Vanguard holds! What are your orders?" },
+    { "id": "hero_camp_aldric_move", "voice": "Fenrir", "dsp": "field", "style": "brisk confident medieval marshal", "text": "Forward, banners high!" },
+    { "id": "hero_camp_aldric_attack", "voice": "Fenrir", "dsp": "field", "style": "heroic booming battle charge", "text": "For Valenreach and the Crown! Strike!" },
+    { "id": "hero_camp_aldric_poked", "voice": "Fenrir", "dsp": "field", "style": "amused exasperated veteran knight humor", "text": "Polishing my shield again? Careful, or you will dent my royal posture." },
+
+    { "id": "hero_camp_lyra_select", "voice": "Kore", "dsp": "shimmer", "style": "serene mystical archmage poise", "text": "The star-seals whisper to me." },
+    { "id": "hero_camp_lyra_move", "voice": "Kore", "dsp": "shimmer", "style": "graceful arcane resolve", "text": "The leylines guide my steps." },
+    { "id": "hero_camp_lyra_attack", "voice": "Kore", "dsp": "shimmer", "style": "commanding radiant spellcast fury", "text": "Starfire, consume them!" },
+    { "id": "hero_camp_lyra_poked", "voice": "Kore", "dsp": "shimmer", "style": "playful dry archmage wit", "text": "Keep poking and I shall turn your stylus into a mildly disappointed frog." },
+
+    { "id": "hero_camp_bram_select", "voice": "Fenrir", "dsp": "helm", "style": "gruff hearty veteran siege marshal", "text": "Ironbolt ready. Point me at a wall!" },
+    { "id": "hero_camp_bram_move", "voice": "Fenrir", "dsp": "helm", "style": "heavy booming march cadence", "text": "Rolling the battery forward!" },
+    { "id": "hero_camp_bram_attack", "voice": "Fenrir", "dsp": "helm", "style": "gleeful thunderous siege command", "text": "Crack their bones and topple their keeps!" },
+    { "id": "hero_camp_bram_poked", "voice": "Fenrir", "dsp": "helm", "style": "chuckling gruff blacksmith humor", "text": "Ha! Tap harder, lad—I lost my hearing beside the third Trebuchet." },
+
+    { "id": "hero_camp_kael_select", "voice": "Charon", "dsp": "dreadlord", "style": "cold menacing dark warlord", "text": "The Shattered Crown belongs to strength." },
+    { "id": "hero_camp_kael_move", "voice": "Charon", "dsp": "dreadlord", "style": "ominous deliberate dark stride", "text": "I move where ruin follows." },
+    { "id": "hero_camp_kael_attack", "voice": "Charon", "dsp": "dreadlord", "style": "savage demonic overlord roar", "text": "Kneel, or turn to ash!" },
+    { "id": "hero_camp_kael_poked", "voice": "Charon", "dsp": "dreadlord", "style": "icy sarcastic villain amusement", "text": "Bold finger. Most courtiers who poke me lose the entire arm." },
+
+    { "id": "hero_camp_kraxthul_select", "voice": "Sadaltager", "dsp": "hivemind", "style": "deep resonant alien elder cerebrate", "text": "The Overmind listens through my mind." },
+    { "id": "hero_camp_kraxthul_move", "voice": "Sadaltager", "dsp": "hivemind", "style": "slow inexorable alien psychic drift", "text": "The brood glides onward." },
+    { "id": "hero_camp_kraxthul_attack", "voice": "Sadaltager", "dsp": "hivemind", "style": "furious resonant alien war decree", "text": "Assimilate their marrow!" },
+    { "id": "hero_camp_kraxthul_poked", "voice": "Sadaltager", "dsp": "hivemind", "style": "eerie deadpan cosmic humor", "text": "Fascinating. A primitive tapping gesture. Shall I absorb your curiosity?" },
+
+    { "id": "hero_camp_vexara_select", "voice": "Algenib", "dsp": "hivemind", "style": "sinister predatory alien brood matriarch", "text": "My children hunger beneath the soil." },
+    { "id": "hero_camp_vexara_move", "voice": "Algenib", "dsp": "hivemind", "style": "swift venomous skittering menace", "text": "We creep unseen." },
+    { "id": "hero_camp_vexara_attack", "voice": "Algenib", "dsp": "hivemind", "style": "piercing wrathful brood matriarch screech", "text": "Tear them open! Feed the nest!" },
+    { "id": "hero_camp_vexara_poked", "voice": "Algenib", "dsp": "hivemind", "style": "hissing dark humorous threat", "text": "Do that once more and the hatchlings get a very noisy snack." }
   ]
 }

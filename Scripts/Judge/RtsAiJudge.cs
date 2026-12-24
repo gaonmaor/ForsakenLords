@@ -1087,7 +1087,7 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 30: Touch+Desktop Army Pins [1-4] & Squad Formation Toggle -> Shot 30 -> Finalize
+            // STAGE 30: Touch+Desktop Army Pins [1-4] & Squad Formation Toggle -> Shot 30 -> Stage 31
             if (_stage == 30)
             {
                 if (_stageWallTimer > 0.45f && !_shots.Contains("30_army_pins_and_formations.png"))
@@ -1096,6 +1096,33 @@ namespace ForsakenLords.Judge
                     return;
                 }
                 if (_shots.Contains("30_army_pins_and_formations.png") && _stageWallTimer > 0.90f)
+                {
+                    var kp = world.GetKeep(FactionId.Player);
+                    if (kp != null)
+                    {
+                        var golem = world.SpawnUnit(FactionId.Neutral, UnitType.ForestGolem, kp.Center + new Vec2(190f, -40f));
+                        golem.BossTelegraphTimer = 0.65f;
+                        golem.BossTelegraphPos = golem.Position + new Vec2(48f, 16f);
+                        golem.BossTelegraphRadius = 118f;
+                        golem.CastAnimTimer = 0.55f;
+                        camera.Position = new Vector2(golem.Position.X, golem.Position.Y + 40f);
+                        camera.Zoom = new Vector2(1.22f, 1.22f);
+                    }
+                    _stage = 31;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 31: Boss Telegraph Ground Warning Ring & Bespoke Pose -> Shot 31 -> Finalize
+            if (_stage == 31)
+            {
+                if (_stageWallTimer > 0.45f && !_shots.Contains("31_boss_telegraph_and_poses.png"))
+                {
+                    QueueShot("31_boss_telegraph_and_poses.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("31_boss_telegraph_and_poses.png") && _stageWallTimer > 0.90f)
                 {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
@@ -1227,6 +1254,10 @@ namespace ForsakenLords.Judge
                 SleepingCreepsObserved = _sleepingCreepsObserved,
                 ControlGroupsVerified = _controlGroupsVerified,
                 FormationsVerified = _formationsVerified,
+                BossPoseSpritesValid = SpriteVault.UnitNeutralForestGolemAttack != null && SpriteVault.UnitNeutralForestGolemWindup != null
+                    && SpriteVault.UnitNeutralEmberDrakeBreath != null && SpriteVault.UnitNeutralEmberDrakeDown != null
+                    && SpriteVault.UnitNeutralVoidStalkerAttack != null && SpriteVault.UnitNeutralVoidStalkerPhase != null
+                    && SpriteVault.UnitNeutralBoneColossusAttack != null && SpriteVault.UnitNeutralBoneColossusWindup != null,
                 HighGroundTilesCount = world?.Map.Elevation.Count(e => e >= 2) ?? 0,
                 MapDimensions = world != null ? $"{world.Map.Width}x{world.Map.Height}" : "0x0",
                 LandmarksCount = world?.Map.Landmarks.Count ?? 0,

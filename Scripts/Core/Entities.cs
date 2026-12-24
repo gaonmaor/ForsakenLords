@@ -50,6 +50,10 @@ namespace ForsakenLords.Core
         public float LastChargeFxTimer { get; set; }
         public bool IsSleeping { get; set; }
         public float SleepProvokeTimer { get; set; }
+        public float BossSpecialCooldown { get; set; } = 6.5f;
+        public float BossTelegraphTimer { get; set; }
+        public Vec2 BossTelegraphPos { get; set; }
+        public float BossTelegraphRadius { get; set; }
         public List<RelicKind> Relics { get; } = new();
         public List<HeroConsumableKind> Consumables { get; } = new();
 

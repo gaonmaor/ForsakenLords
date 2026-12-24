@@ -108,7 +108,10 @@ namespace ForsakenLords.Audio
             "music_xeno_ambient",
             "music_xeno_swarm",
             "music_boss_finale",
-            "music_cutscene_drama"
+            "music_cutscene_drama",
+            "music_victory_fanfare",
+            "music_defeat_elegy",
+            "music_xeno_night"
         };
 
         private static readonly string[] SfxFiles =
@@ -159,6 +162,12 @@ namespace ForsakenLords.Audio
             "cine_bram_m5_charge", "cine_bram_m5_siege",
             "cine_kael_m1_taunt", "cine_kael_m4_twist", "cine_kael_m7_corrupted",
             "cine_kraxthul_x1_awake", "cine_kraxthul_x3_relics", "cine_kraxthul_x5_dominion",
+            "hero_camp_aldric_select", "hero_camp_aldric_move", "hero_camp_aldric_attack", "hero_camp_aldric_poked",
+            "hero_camp_lyra_select", "hero_camp_lyra_move", "hero_camp_lyra_attack", "hero_camp_lyra_poked",
+            "hero_camp_bram_select", "hero_camp_bram_move", "hero_camp_bram_attack", "hero_camp_bram_poked",
+            "hero_camp_kael_select", "hero_camp_kael_move", "hero_camp_kael_attack", "hero_camp_kael_poked",
+            "hero_camp_kraxthul_select", "hero_camp_kraxthul_move", "hero_camp_kraxthul_attack", "hero_camp_kraxthul_poked",
+            "hero_camp_vexara_select", "hero_camp_vexara_move", "hero_camp_vexara_attack", "hero_camp_vexara_poked",
             "cine_lyra_m3_contact", "cine_lyra_m4_seal",
             "cine_vexara_x2_ambush", "cine_vexara_x4_towers",
             "dragon_attack_1", "dragon_attack_2", "dragon_attack_3", "dragon_move", "dragon_move_2",
@@ -400,7 +409,7 @@ namespace ForsakenLords.Audio
             }
         }
 
-        public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f, bool xenoActive = false, bool bossActive = false, bool dramaActive = false)
+        public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f, bool xenoActive = false, bool bossActive = false, bool dramaActive = false, MatchStatus matchStatus = MatchStatus.Playing)
         {
             if (_suspended) return;
             _xenoMode = xenoActive;
@@ -410,6 +419,14 @@ namespace ForsakenLords.Audio
             {
                 desiredId = dramaActive ? "music_cutscene_drama" : "music_title";
             }
+            else if (matchStatus == MatchStatus.Victory)
+            {
+                desiredId = "music_victory_fanfare";
+            }
+            else if (matchStatus == MatchStatus.Defeat)
+            {
+                desiredId = "music_defeat_elegy";
+            }
             else if (bossActive)
             {
                 desiredId = "music_boss_finale";
@@ -418,6 +435,8 @@ namespace ForsakenLords.Audio
             {
                 if (heat > 0.25f)
                     desiredId = (_musicVariantIndex % 2 == 0) ? "music_xeno_swarm" : "music_xeno";
+                else if (nightFactor > 0.55f)
+                    desiredId = "music_xeno_night";
                 else
                     desiredId = (_musicVariantIndex % 2 == 0) ? "music_xeno_ambient" : "music_xeno";
             }
@@ -830,9 +849,26 @@ namespace ForsakenLords.Audio
             };
         }
 
+        private static string GetCampaignHeroVoiceSlug(CampaignHeroId id) => id switch
+        {
+            CampaignHeroId.Aldric => "aldric",
+            CampaignHeroId.Lyra => "lyra",
+            CampaignHeroId.Bram => "bram",
+            CampaignHeroId.Kael => "kael",
+            CampaignHeroId.Kraxthul => "kraxthul",
+            CampaignHeroId.Vexara => "vexara",
+            _ => ""
+        };
+
         public void PlayUnitSelectVoice(UnitEntity u, int consecutiveClicks)
         {
             if (_clock - _lastVoiceTime < 0.22f) return;
+            if (u.CampaignHeroId != CampaignHeroId.None)
+            {
+                string slug = GetCampaignHeroVoiceSlug(u.CampaignHeroId);
+                string vid = consecutiveClicks >= 4 ? $"hero_camp_{slug}_poked" : $"hero_camp_{slug}_select";
+                if (HasVoiceClip(vid)) { _lastVoiceTime = _clock; PlayVoiceId(vid, -0.8f); return; }
+            }
             if (u.Spec.IsXeno)
             {
                 _lastVoiceTime = _clock;
@@ -872,6 +908,12 @@ namespace ForsakenLords.Audio
         {
             if (_clock - _lastOrderVoiceTime < 0.55f) return;
             _lastOrderVoiceTime = _clock;
+            if (u.CampaignHeroId != CampaignHeroId.None)
+            {
+                string slug = GetCampaignHeroVoiceSlug(u.CampaignHeroId);
+                string vid = action is "attack" or "siege" ? $"hero_camp_{slug}_attack" : $"hero_camp_{slug}_move";
+                if (HasVoiceClip(vid)) { PlayVoiceId(vid, -0.8f); return; }
+            }
             if (u.Spec.IsXeno)
             {
                 if (u.Type == UnitType.Cerebrate || u.IsHero)

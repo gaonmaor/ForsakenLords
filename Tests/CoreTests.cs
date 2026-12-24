@@ -150,6 +150,9 @@ namespace ForsakenLords.Tests
             Run("Formation offsets place Melee front, Ranged mid & Healers rear", TestFormationOffsetsSortMeleeFrontAndRangedRear);
             Run("Squad formation cycle (Line->Wedge->Box) round-trips in SaveCodec", TestSquadFormationCycleAndSaveRoundTrip);
             Run("Group Move & Attack-Move dispatch units in tactical formation", TestGroupMoveAndAttackMoveRespectFormation);
+            Run("Neutral Boss telegraphed signature AoE ability fires after windup", TestNeutralBossTelegraphedSignatureAbilitiesFire);
+            Run("Neutral Boss telegraph cancels cleanly if boss dies mid-windup", TestBossTelegraphCancelsCleanlyOnDeath);
+            Run("IsNeutralBoss helper matches all 4 boss monsters", TestIsNeutralBossHelperMatchesAllFourBosses);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2691,6 +2694,46 @@ namespace ForsakenLords.Tests
             Assert(uFm.ManualMoveTarget!.Value.X > uAr.ManualMoveTarget!.Value.X && uAr.ManualMoveTarget.Value.X > uHe.ManualMoveTarget.Value.X,
                 "Footman must lead ahead of Archer, Archer ahead of Acolyte in Line formation move.");
             Assert(world.IssueGroupAttackMove(new[] { uFm.Id, uAr.Id }, dest + new Vec2(120f, 0f), FormationKind.Wedge) == 2, "Group Attack-Move must work with Wedge.");
+        }
+
+        private static void TestNeutralBossTelegraphedSignatureAbilitiesFire()
+        {
+            var world = new SimulationWorld(4901, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = world.GetKeep(FactionId.Player)!;
+            var golem = world.SpawnUnit(FactionId.Neutral, UnitType.ForestGolem, kp.Center + new Vec2(180f, 0f));
+            var victim = world.SpawnUnit(FactionId.Player, UnitType.Footman, golem.Position + new Vec2(32f, 0f));
+            golem.BossSpecialCooldown = 0f;
+            float hp0 = victim.Hp;
+            StepSeconds(world, 0.3f);
+            Assert(golem.BossTelegraphTimer > 0f, "ForestGolem must begin telegraphed Quake Slam windup.");
+            StepSeconds(world, 1.3f);
+            Assert(golem.BossTelegraphTimer <= 0f && golem.BossSpecialCooldown > 5f, "Quake Slam must resolve and enter cooldown.");
+            Assert(victim.Hp < hp0 - 20f, "Quake Slam AoE must damage player target.");
+        }
+
+        private static void TestBossTelegraphCancelsCleanlyOnDeath()
+        {
+            var world = new SimulationWorld(4902, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = world.GetKeep(FactionId.Player)!;
+            var drake = world.SpawnUnit(FactionId.Neutral, UnitType.EmberDrake, kp.Center + new Vec2(180f, 0f));
+            var victim = world.SpawnUnit(FactionId.Player, UnitType.Footman, drake.Position + new Vec2(40f, 0f));
+            drake.BossTelegraphTimer = 0.8f;
+            drake.BossTelegraphPos = victim.Position;
+            drake.BossTelegraphRadius = 122f;
+            drake.Hp = 0f;
+            drake.State = UnitState.Dead;
+            float hp0 = victim.Hp;
+            StepSeconds(world, 1.2f);
+            Assert(victim.Hp >= hp0 - 0.1f, "Dead boss must NOT deal ghost telegraph damage.");
+        }
+
+        private static void TestIsNeutralBossHelperMatchesAllFourBosses()
+        {
+            Assert(SimulationWorld.IsNeutralBoss(UnitType.ForestGolem), "ForestGolem must be boss.");
+            Assert(SimulationWorld.IsNeutralBoss(UnitType.EmberDrake), "EmberDrake must be boss.");
+            Assert(SimulationWorld.IsNeutralBoss(UnitType.VoidStalker), "VoidStalker must be boss.");
+            Assert(SimulationWorld.IsNeutralBoss(UnitType.BoneColossus), "BoneColossus must be boss.");
+            Assert(!SimulationWorld.IsNeutralBoss(UnitType.Peasant), "Peasant is not a boss.");
         }
     }
 }
