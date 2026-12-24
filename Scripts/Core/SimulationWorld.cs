@@ -13,7 +13,9 @@ namespace ForsakenLords.Core
         };
 
         public WorldMap Map { get; }
-        public MapPreset Preset { get; }
+        public MapPreset Preset { get; private set; }
+        public int Seed { get; private set; }
+        public string CustomMapCode { get; private set; } = "";
         public SkirmishDifficulty Difficulty { get; }
 
         public FactionState Player { get; } = new() { Id = FactionId.Player };
@@ -106,9 +108,10 @@ namespace ForsakenLords.Core
         private int _nameCursor;
         private readonly Random _rng;
 
-        public SimulationWorld(int seed = 1337, MapPreset preset = MapPreset.TwinFords, SkirmishDifficulty difficulty = SkirmishDifficulty.Lord, RaceId playerRace = RaceId.IronCrown, RaceId enemyRace = RaceId.IronCrown)
+        public SimulationWorld(int seed = 1337, MapPreset preset = MapPreset.TwinFords, SkirmishDifficulty difficulty = SkirmishDifficulty.Lord, RaceId playerRace = RaceId.IronCrown, RaceId enemyRace = RaceId.IronCrown, string? customMapCode = null)
         {
             _rng = new Random(seed);
+            Seed = seed;
             Preset = preset;
             Difficulty = difficulty;
             Player.Race = playerRace;
@@ -120,7 +123,16 @@ namespace ForsakenLords.Core
                 _ => 48f
             };
             Map = new WorldMap(WorldMap.DefaultWidth, WorldMap.DefaultHeight);
-            Map.GenerateSkirmishMap(seed, preset);
+            if (!string.IsNullOrWhiteSpace(customMapCode) && Map.TryApplyCustomMapCode(customMapCode, out int cSeed, out MapPreset cPreset))
+            {
+                Seed = cSeed;
+                Preset = cPreset;
+                CustomMapCode = customMapCode.Trim();
+            }
+            else
+            {
+                Map.GenerateSkirmishMap(seed, preset);
+            }
             SetupInitialMatch();
             RefreshPopulation();
             UpdateFogOfWar();
@@ -2851,8 +2863,11 @@ namespace ForsakenLords.Core
                 }
                 if (buildTarget == null && u.AssignedDuty == WorkerDuty.BuildAndRepair && u.ManualDutyOverride)
                 {
+                    bool wasWorking = u.State != UnitState.Idle;
                     u.State = UnitState.Idle;
                     u.Velocity = Vec2.Zero;
+                    if (wasWorking)
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, "WORKER_IDLE_BUILDER"));
                     return;
                 }
                 if (buildTarget != null)
@@ -3968,8 +3983,11 @@ namespace ForsakenLords.Core
             int tCur = 0, oCur = 0, bCur = 0;
             foreach (var u in pool)
             {
-                if (u.AssignedDuty == WorkerDuty.BuildAndRepair && !anyBuildWork && u.ManualDutyOverride)
-                    u.ManualDutyOverride = false;
+                if (u.AssignedDuty == WorkerDuty.BuildAndRepair && u.ManualDutyOverride)
+                {
+                    if (anyBuildWork) bCur++;
+                    continue;
+                }
                 if (u.AssignedDuty == WorkerDuty.GatherTimber) tCur++;
                 else if (u.AssignedDuty == WorkerDuty.MineOre) oCur++;
                 else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && anyBuildWork) bCur++;

@@ -27,6 +27,7 @@ namespace ForsakenLords.Core
         public bool FogDirty { get; set; } = true;
 
         public MapPreset Preset { get; private set; } = MapPreset.TwinFords;
+        public int Seed { get; private set; } = 1337;
         public Int2 PlayerKeepTile { get; private set; }
         public Int2 EnemyKeepTile { get; private set; }
         public List<Int2> NeutralCampTiles { get; } = new();
@@ -214,6 +215,7 @@ namespace ForsakenLords.Core
 
         public void GenerateSkirmishMap(int seed = 1337, MapPreset preset = MapPreset.TwinFords)
         {
+            Seed = seed;
             Preset = preset;
             Random rng = new(seed + (int)preset * 97);
             Array.Fill(Tiles, TileKind.Grass);
@@ -534,6 +536,134 @@ namespace ForsakenLords.Core
                 result.Add(TileToWorldCenter(tiles[i].X, tiles[i].Y));
             }
             return result;
+        }
+
+        public void RevealAll()
+        {
+            Array.Fill(FogOfWar, FogState.Visible);
+            FogDirty = true;
+        }
+
+        public bool IsProtectedSpawnTile(int tx, int ty)
+        {
+            if (Math.Abs(tx - PlayerKeepTile.X) <= 3 && Math.Abs(ty - PlayerKeepTile.Y) <= 3) return true;
+            if (Math.Abs(tx - EnemyKeepTile.X) <= 3 && Math.Abs(ty - EnemyKeepTile.Y) <= 3) return true;
+            return false;
+        }
+
+        public bool PaintTileBrush(int cx, int cy, TileKind kind, int radius = 0)
+        {
+            int r = Math.Clamp(radius, 0, 3);
+            int resAmt = kind == TileKind.Forest ? 180 : (kind == TileKind.OreVein ? 320 : 0);
+            bool changed = false;
+            for (int dy = -r; dy <= r; dy++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    int tx = cx + dx, ty = cy + dy;
+                    if (tx <= 1 || ty <= 1 || tx >= Width - 2 || ty >= Height - 2) continue;
+                    if (IsProtectedSpawnTile(tx, ty)) continue;
+                    int idx = Index(tx, ty);
+                    if (Tiles[idx] == kind && TileResource[idx] == resAmt) continue;
+                    Tiles[idx] = kind;
+                    TileResource[idx] = resAmt;
+                    changed = true;
+                }
+            }
+            if (changed)
+            {
+                TerrainDirty = true;
+                FullTerrainRebuildNeeded = true;
+            }
+            return changed;
+        }
+
+        private static char TileToCode(TileKind k) => k switch
+        {
+            TileKind.Grass => 'G',
+            TileKind.Dirt => 'D',
+            TileKind.Forest => 'F',
+            TileKind.OreVein => 'O',
+            TileKind.Water => 'W',
+            TileKind.Stone => 'S',
+            _ => 'G'
+        };
+
+        private static TileKind CodeToTile(char c) => c switch
+        {
+            'D' => TileKind.Dirt,
+            'F' => TileKind.Forest,
+            'O' => TileKind.OreVein,
+            'W' => TileKind.Water,
+            'S' => TileKind.Stone,
+            _ => TileKind.Grass
+        };
+
+        public string EncodeCustomMapCode()
+        {
+            var baseMap = new WorldMap(Width, Height);
+            baseMap.GenerateSkirmishMap(Seed, Preset);
+            var sb = new System.Text.StringBuilder(256);
+            sb.Append($"FLMAP1:{(int)Preset}:{Seed}:");
+            for (int y = 2; y < Height - 2; y++)
+            {
+                for (int x = 2; x < Width - 2; x++)
+                {
+                    int idx = Index(x, y);
+                    if (Tiles[idx] != baseMap.Tiles[idx])
+                    {
+                        sb.Append(x.ToString("X"));
+                        sb.Append(',');
+                        sb.Append(y.ToString("X"));
+                        sb.Append(',');
+                        sb.Append(TileToCode(Tiles[idx]));
+                        sb.Append(';');
+                    }
+                }
+            }
+            return sb.ToString();
+        }
+
+        public bool TryApplyCustomMapCode(string code, out int parsedSeed, out MapPreset parsedPreset)
+        {
+            parsedSeed = Seed;
+            parsedPreset = Preset;
+            if (string.IsNullOrWhiteSpace(code)) return false;
+            string trimmed = code.Trim();
+
+            if (int.TryParse(trimmed, out int rawSeed))
+            {
+                parsedSeed = Math.Clamp(rawSeed, 1, 9999999);
+                GenerateSkirmishMap(parsedSeed, Preset);
+                TerrainDirty = true;
+                FullTerrainRebuildNeeded = true;
+                return true;
+            }
+
+            if (!trimmed.StartsWith("FLMAP1:", StringComparison.Ordinal)) return false;
+            var parts = trimmed.Split(':', 4);
+            if (parts.Length < 4) return false;
+            if (!int.TryParse(parts[1], out int pInt) || pInt < 0 || pInt > 3) return false;
+            if (!int.TryParse(parts[2], out int sInt)) return false;
+            parsedPreset = (MapPreset)pInt;
+            parsedSeed = Math.Clamp(sInt, 1, 9999999);
+            GenerateSkirmishMap(parsedSeed, parsedPreset);
+
+            if (!string.IsNullOrEmpty(parts[3]))
+            {
+                var edits = parts[3].Split(';', StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < edits.Length; i++)
+                {
+                    var tok = edits[i].Split(',');
+                    if (tok.Length != 3 || tok[2].Length != 1) continue;
+                    if (!int.TryParse(tok[0], System.Globalization.NumberStyles.HexNumber, null, out int tx)) continue;
+                    if (!int.TryParse(tok[1], System.Globalization.NumberStyles.HexNumber, null, out int ty)) continue;
+                    PaintTileBrush(tx, ty, CodeToTile(tok[2][0]), 0);
+                }
+            }
+            TerrainDirty = true;
+            FullTerrainRebuildNeeded = true;
+            return true;
         }
 
         private static float Heuristic(int ax, int ay, int bx, int by)

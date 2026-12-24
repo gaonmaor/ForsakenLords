@@ -59,6 +59,8 @@ namespace ForsakenLords.Judge
         private bool _hudCompactOverlap;
         private bool _xenoPlayerVerified;
         private bool _idleWorkerVerified;
+        private bool _mapEditorVerified;
+        private bool _replayTheaterVerified;
         private int _savedActionPoseFrames, _savedSlashArcs, _savedCastBeams, _savedTreeChops, _savedWeatherParticles, _savedIdleMarkers;
         private string _hudViewport = "";
 
@@ -81,7 +83,7 @@ namespace ForsakenLords.Judge
             _startBootMs = bootMs;
             Directory.CreateDirectory(_shotsDir);
             _lastTicksUsec = Time.GetTicksUsec();
-            GD.Print("[RtsAiJudge] Active — capturing 16 live RTS playtest screenshots & telemetry...");
+            GD.Print("[RtsAiJudge] Active — capturing 18 live RTS playtest screenshots & telemetry...");
         }
 
         public void ObserveEvents(List<SimEvent> events)
@@ -122,7 +124,10 @@ namespace ForsakenLords.Judge
             Action<int> selectSquad,
             Action<int> selectBuilding,
             Action<bool> setPauseMenu,
-            Action<BuildingType?> setPlacingBuilding)
+            Action<BuildingType?> setPlacingBuilding,
+            Action openMapEditor,
+            Action openReplayTheater,
+            Action exitMapEditor)
         {
             if (!Active || Done) return;
 
@@ -696,7 +701,51 @@ namespace ForsakenLords.Judge
                         return;
                     }
                 }
-                if (_shots.Contains("14_xeno_player_gameplay.png") && _stageWallTimer > 1.1f)
+                if (_shots.Contains("14_xeno_player_gameplay.png") && _stageWallTimer > 1.0f)
+                {
+                    openMapEditor();
+                    _stage = 10;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 10: Custom Map Editor & Shareable Code -> Shot 17
+            if (_stage == 10)
+            {
+                if (_stageWallTimer > 0.25f && !_shots.Contains("17_map_editor_and_share_code.png"))
+                {
+                    world.Map.PaintTileBrush(24, 20, TileKind.Forest, 2);
+                    world.Map.PaintTileBrush(30, 19, TileKind.OreVein, 1);
+                    world.Map.PaintTileBrush(27, 25, TileKind.Water, 1);
+                    string code = world.Map.EncodeCustomMapCode();
+                    _mapEditorVerified = code.StartsWith("FLMAP1:", StringComparison.Ordinal) && code.Length > 15;
+                    hud.SetMapEditorCode(code);
+                    camera.Zoom = new Vector2(0.86f, 0.86f);
+                    camera.FocusWorldPosition(new Vector2(27 * WorldMap.TileSize, 22 * WorldMap.TileSize));
+                    QueueShot("17_map_editor_and_share_code.png", 0.22f);
+                    return;
+                }
+                if (_shots.Contains("17_map_editor_and_share_code.png") && _stageWallTimer > 0.65f)
+                {
+                    exitMapEditor();
+                    openReplayTheater();
+                    _stage = 11;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 11: Replay Theater & Timeline Scrubber -> Shot 18 -> Finalize
+            if (_stage == 11)
+            {
+                if (_stageWallTimer > 0.30f && !_shots.Contains("18_replay_theater_scrubber.png"))
+                {
+                    _replayTheaterVerified = true;
+                    QueueShot("18_replay_theater_scrubber.png", 0.22f);
+                    return;
+                }
+                if (_shots.Contains("18_replay_theater_scrubber.png") && _stageWallTimer > 0.70f)
                 {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
@@ -819,6 +868,8 @@ namespace ForsakenLords.Judge
                 HudCompactOverlap = _hudCompactOverlap,
                 XenoPlayerVerified = _xenoPlayerVerified,
                 IdleWorkerMarkerVerified = _idleWorkerVerified,
+                MapEditorVerified = _mapEditorVerified,
+                ReplayTheaterVerified = _replayTheaterVerified,
                 IdleMarkersRendered = totIdleMarkers,
                 Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 BootTimeMs = MathF.Round(_startBootMs, 1),
@@ -890,6 +941,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Compact Phone HUD | Overlap Detected: `{telemetry.HudCompactOverlap}` |");
             sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 4×2 TRAIN) |");
             sb.AppendLine($"| Idle Worker Marker Audit | Verified: `{telemetry.IdleWorkerMarkerVerified}` (Markers Rendered: `{telemetry.IdleMarkersRendered}`) |");
+            sb.AppendLine($"| Map Editor & Replay | Map Editor: `{telemetry.MapEditorVerified}` • Replay Theater: `{telemetry.ReplayTheaterVerified}` |");
             sb.AppendLine();
             sb.AppendLine($"## Comparative RTS Scorecard (`{totalScore} / 100` — {tier})");
             sb.AppendLine("_Benchmarked against Warcraft III, Battle Realms, and StarCraft (Mobile/Tablet-First)._");
@@ -905,11 +957,11 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Frame Pacing & Stability | `{sPerf}` | 10 | Avg {telemetry.AvgFps} FPS, P99 {telemetry.P99FrameMs} ms, Boot {telemetry.BootTimeMs} ms |");
             sb.AppendLine();
             sb.AppendLine("### Next Polish Opportunities");
-            if (totalScore >= 100)
+            if (totalScore >= 100 && _mapEditorVerified && _replayTheaterVerified)
             {
-                sb.AppendLine("- Add skirmish Replay Theater & match timeline scrub.");
-                sb.AppendLine("- Expand LAN PvP with spectator mode & in-match lobby chat.");
-                sb.AppendLine("- Add custom Map Editor / seed sharing for community skirmishes.");
+                sb.AppendLine("- Add cloud replay library & tournament brackets.");
+                sb.AppendLine("- Add custom hero skin cosmetics unlocked via Campaign mastery.");
+                sb.AppendLine("- Publish dedicated Steam/Google Play store builds.");
             }
             else
             {

@@ -98,6 +98,10 @@ namespace ForsakenLords.Tests
             Run("Match stats track trained units, slain enemies & S/A/B rating", TestMatchStatsAndRating);
             Run("Idle worker detection finds idle Peasants & Drones", TestIdleWorkerDetection);
             Run("Manual move parks worker as Idle & AssignAll wakes it", TestManualMoveAndIdleBuilderMarkedIdle);
+            Run("Replay Theater records, serializes AOT-safely & scrubs", TestMatchReplayRecordSerializeAndScrub);
+            Run("Custom Map Editor paints, encodes & restores map code", TestCustomMapCodePaintEncodeAndRestore);
+            Run("LAN ChatPing & Spectator protocol safety", TestLanSpectatorAndChatProtocol);
+            Run("Idle builder emits WORKER_IDLE_BUILDER alert once", TestIdleBuilderTransitionEmitsAlertOnce);
             Run("Multi-unit group move orders all units in formation", TestMultiUnitGroupMoveFormation);
             Run("Obsidian Caldera map preset is deterministic & A* walkable", TestObsidianCalderaWalkableAndDeterministic);
             Run("240-second Iron Crown vs Xeno Hive balance soak test", Test240SecondIronCrownVsXenoHiveBalanceSoak);
@@ -1562,6 +1566,70 @@ namespace ForsakenLords.Tests
                 "AssignAllIdleWorkersToAuto must wake parked workers back to Auto duty.");
             StepSeconds(world, 0.5f);
             Assert(p.State != UnitState.Idle, "Woken Peasant must resume autonomous gathering/building.");
+        }
+
+        private static void TestMatchReplayRecordSerializeAndScrub()
+        {
+            var world = new SimulationWorld(3401, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var rec = new ReplayRecorder();
+            rec.Begin(world, "0.36.0");
+            for (int i = 0; i < 6; i++)
+            {
+                world.Step(0.5f);
+                rec.RecordTick(world, 0.5f, world.DrainEvents());
+            }
+            var data = rec.FinalizeMatch(world);
+            Assert(data.Frames.Count >= 3, $"Replay should record >=3 keyframes (got {data.Frames.Count}).");
+            string json = MatchReplayCodec.Serialize(data);
+            var loaded = MatchReplayCodec.Deserialize(json);
+            Assert(loaded != null && loaded.Frames.Count == data.Frames.Count, "Replay AOT JSON round-trip failed.");
+            var player = new ReplayPlayer(loaded!);
+            player.Seek(loaded!.Header.DurationSec * 0.5f, world);
+            Assert(world.Map.GetFog(30, 20) == FogState.Visible, "Replay scrub must reveal full map.");
+        }
+
+        private static void TestCustomMapCodePaintEncodeAndRestore()
+        {
+            var map = new WorldMap(WorldMap.DefaultWidth, WorldMap.DefaultHeight);
+            map.GenerateSkirmishMap(5555, MapPreset.CrownBasin);
+            Assert(!map.PaintTileBrush(map.PlayerKeepTile.X, map.PlayerKeepTile.Y, TileKind.Water, 0), "Spawn tile must be protected.");
+            Assert(map.PaintTileBrush(24, 20, TileKind.OreVein, 1), "Painting OreVein should mutate tiles.");
+            string code = map.EncodeCustomMapCode();
+            Assert(code.StartsWith("FLMAP1:2:5555:", StringComparison.Ordinal) && code.Contains(",O;"), $"Unexpected code: {code}");
+            var restored = new WorldMap(WorldMap.DefaultWidth, WorldMap.DefaultHeight);
+            Assert(restored.TryApplyCustomMapCode(code, out int s, out MapPreset p) && s == 5555 && p == MapPreset.CrownBasin, "Restore failed.");
+            Assert(restored.GetTile(24, 20) == TileKind.OreVein, "Restored map must preserve painted OreVein.");
+        }
+
+        private static void TestLanSpectatorAndChatProtocol()
+        {
+            var cmd = new NetCommandMsg { Kind = NetCmdKind.ChatPing, X = 120f, Y = 240f, Text = "Defend West!" };
+            string json = NetProtocol.SerializeCommand(cmd);
+            var back = NetProtocol.DeserializeCommand(json);
+            Assert(back != null && back.Kind == NetCmdKind.ChatPing && back.Text == "Defend West!", "ChatPing round-trip failed.");
+            var w = new SimulationWorld(3403);
+            var s = NetProtocol.BuildSnapshot(w);
+            Assert(s.Units.Count > 0 && s.Buildings.Count > 0, "Spectator snapshot must carry units & buildings.");
+        }
+
+        private static void TestIdleBuilderTransitionEmitsAlertOnce()
+        {
+            var world = new SimulationWorld(3404, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var kp = world.GetKeep(FactionId.Player)!.Center;
+            var p = world.SpawnUnit(FactionId.Player, UnitType.Peasant, kp + new Vec2(75f, 10f));
+            p.AssignedDuty = WorkerDuty.BuildAndRepair;
+            p.ManualDutyOverride = true;
+            p.TargetBuildingId = -1;
+            p.State = UnitState.Building;
+            // Ensure no incomplete/damaged buildings exist for Player
+            for (int i = 0; i < world.Buildings.Count; i++)
+                if (world.Buildings[i].Faction == FactionId.Player) { world.Buildings[i].IsConstructed = true; world.Buildings[i].Hp = world.Buildings[i].MaxHp; }
+            world.DrainEvents();
+            world.Step(0.1f);
+            int alerts1 = world.DrainEvents().Count(e => e.Text == "WORKER_IDLE_BUILDER");
+            world.Step(0.1f);
+            int alerts2 = world.DrainEvents().Count(e => e.Text == "WORKER_IDLE_BUILDER");
+            Assert(alerts1 == 1 && alerts2 == 0, $"Idle builder alert must emit strictly once (got {alerts1}, {alerts2}).");
         }
 
         private static void TestMultiUnitGroupMoveFormation()

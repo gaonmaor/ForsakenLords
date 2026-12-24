@@ -575,6 +575,8 @@ namespace ForsakenLords.Audio
                     case SimEventKind.OrderIssued:
                         if (ev.Text is "XENO_BURROW" or "XENO_UNBURROW")
                             PlayThrottled("sfx_lurker_burrow", -5.5f, 0.18f, 0.06f);
+                        else if (ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == FactionId.Player)
+                            PlayThrottled("sfx_select_unit", -7.0f, 3.0f, 0.0f);
                         break;
                     case SimEventKind.UpgradeComplete:
                         Play("sfx_upgrade_complete", -5f);

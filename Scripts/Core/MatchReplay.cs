@@ -1,0 +1,307 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+
+namespace ForsakenLords.Core
+{
+    public sealed class ReplayHeader
+    {
+        public string Version { get; set; } = "0.36.0";
+        public string Timestamp { get; set; } = "";
+        public int Seed { get; set; } = 1337;
+        public int MapPreset { get; set; }
+        public string CustomMapCode { get; set; } = "";
+        public int PlayerRace { get; set; }
+        public int EnemyRace { get; set; }
+        public float DurationSec { get; set; }
+        public int WinnerStatus { get; set; }
+    }
+
+    public sealed class ReplayBookmark
+    {
+        public float TimeSec { get; set; }
+        public string Label { get; set; } = "";
+        public float X { get; set; }
+        public float Y { get; set; }
+    }
+
+    public sealed class MatchReplayData
+    {
+        public ReplayHeader Header { get; set; } = new();
+        public List<NetSnapshotMsg> Frames { get; } = new();
+        public List<ReplayBookmark> Bookmarks { get; } = new();
+    }
+
+    /// <summary>
+    /// Compact keyframe recorder for Forsaken Lords Replay Theater.
+    /// Automatically decimates older keyframes if a match exceeds 240 frames so disk/Web storage stays small.
+    /// Pure C#, zero Godot imports.
+    /// </summary>
+    public sealed class ReplayRecorder
+    {
+        private const int MaxFrames = 240;
+        private MatchReplayData _data = new();
+        private float _sampleTimer;
+        private float _sampleInterval = 1.0f;
+        private bool _recording;
+
+        public MatchReplayData CurrentData => _data;
+        public int FrameCount => _data.Frames.Count;
+
+        public void Begin(SimulationWorld world, string version)
+        {
+            _data = new MatchReplayData
+            {
+                Header = new ReplayHeader
+                {
+                    Version = version,
+                    Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                    Seed = world.Seed,
+                    MapPreset = (int)world.Preset,
+                    CustomMapCode = world.CustomMapCode,
+                    PlayerRace = (int)world.Player.Race,
+                    EnemyRace = (int)world.Enemy.Race,
+                    DurationSec = 0f,
+                    WinnerStatus = (int)world.Status
+                }
+            };
+            _sampleInterval = 1.0f;
+            _sampleTimer = 0f;
+            _recording = true;
+            _data.Frames.Add(NetProtocol.BuildSnapshot(world));
+        }
+
+        public void RecordTick(SimulationWorld world, float dt, List<SimEvent> events)
+        {
+            if (!_recording) return;
+            _data.Header.DurationSec = world.ElapsedTime;
+            _data.Header.WinnerStatus = (int)world.Status;
+
+            for (int i = 0; i < events.Count; i++)
+            {
+                var ev = events[i];
+                if (ev.Kind == SimEventKind.HeroAscended || ev.Kind == SimEventKind.BuildingDestroyed || ev.Kind == SimEventKind.MatchEnded)
+                {
+                    if (_data.Bookmarks.Count < 48)
+                    {
+                        _data.Bookmarks.Add(new ReplayBookmark
+                        {
+                            TimeSec = world.ElapsedTime,
+                            Label = string.IsNullOrWhiteSpace(ev.Text) ? ev.Kind.ToString() : ev.Text,
+                            X = ev.Position.X,
+                            Y = ev.Position.Y
+                        });
+                    }
+                }
+            }
+
+            _sampleTimer += dt;
+            if (_sampleTimer >= _sampleInterval)
+            {
+                _sampleTimer = 0f;
+                CaptureFrame(world);
+            }
+        }
+
+        public MatchReplayData FinalizeMatch(SimulationWorld world)
+        {
+            if (_recording)
+            {
+                _data.Header.DurationSec = world.ElapsedTime;
+                _data.Header.WinnerStatus = (int)world.Status;
+                if (_data.Frames.Count == 0 || world.ElapsedTime - _data.Frames[_data.Frames.Count - 1].ElapsedTime >= 0.05f)
+                    CaptureFrame(world);
+                _recording = false;
+            }
+            return _data;
+        }
+
+        private void CaptureFrame(SimulationWorld world)
+        {
+            if (_data.Frames.Count >= MaxFrames)
+            {
+                var decimated = new List<NetSnapshotMsg>(MaxFrames / 2 + 4);
+                for (int i = 0; i < _data.Frames.Count; i += 2)
+                    decimated.Add(_data.Frames[i]);
+                _data.Frames.Clear();
+                _data.Frames.AddRange(decimated);
+                _sampleInterval *= 2.0f;
+            }
+            _data.Frames.Add(NetProtocol.BuildSnapshot(world));
+        }
+    }
+
+    /// <summary>
+    /// 100% AOT-safe manual JSON codec for MatchReplayData (safe under .NET 10 WebAssembly trimming).
+    /// </summary>
+    public static class MatchReplayCodec
+    {
+        public static string Serialize(MatchReplayData data)
+        {
+            using var ms = new MemoryStream(8192);
+            using (var w = new Utf8JsonWriter(ms))
+            {
+                w.WriteStartObject();
+                w.WriteStartObject("h");
+                w.WriteString("v", data.Header.Version);
+                w.WriteString("ts", data.Header.Timestamp);
+                w.WriteNumber("sd", data.Header.Seed);
+                w.WriteNumber("mp", data.Header.MapPreset);
+                w.WriteString("mc", data.Header.CustomMapCode ?? "");
+                w.WriteNumber("pr", data.Header.PlayerRace);
+                w.WriteNumber("er", data.Header.EnemyRace);
+                w.WriteNumber("d", MathF.Round(data.Header.DurationSec, 2));
+                w.WriteNumber("w", data.Header.WinnerStatus);
+                w.WriteEndObject();
+
+                w.WriteStartArray("bm");
+                for (int i = 0; i < data.Bookmarks.Count; i++)
+                {
+                    var b = data.Bookmarks[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("t", MathF.Round(b.TimeSec, 2));
+                    w.WriteString("l", b.Label ?? "");
+                    w.WriteNumber("x", MathF.Round(b.X, 1));
+                    w.WriteNumber("y", MathF.Round(b.Y, 1));
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                w.WriteStartArray("f");
+                for (int i = 0; i < data.Frames.Count; i++)
+                {
+                    string fJson = NetProtocol.SerializeSnapshot(data.Frames[i]);
+                    w.WriteStringValue(fJson);
+                }
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            return Encoding.UTF8.GetString(ms.ToArray());
+        }
+
+        public static MatchReplayData? Deserialize(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            var h = root.GetProperty("h");
+            var data = new MatchReplayData
+            {
+                Header = new ReplayHeader
+                {
+                    Version = h.GetProperty("v").GetString() ?? "",
+                    Timestamp = h.GetProperty("ts").GetString() ?? "",
+                    Seed = h.GetProperty("sd").GetInt32(),
+                    MapPreset = h.GetProperty("mp").GetInt32(),
+                    CustomMapCode = h.TryGetProperty("mc", out var mcp) ? (mcp.GetString() ?? "") : "",
+                    PlayerRace = h.GetProperty("pr").GetInt32(),
+                    EnemyRace = h.GetProperty("er").GetInt32(),
+                    DurationSec = (float)h.GetProperty("d").GetDouble(),
+                    WinnerStatus = h.GetProperty("w").GetInt32()
+                }
+            };
+            foreach (var eb in root.GetProperty("bm").EnumerateArray())
+            {
+                data.Bookmarks.Add(new ReplayBookmark
+                {
+                    TimeSec = (float)eb.GetProperty("t").GetDouble(),
+                    Label = eb.GetProperty("l").GetString() ?? "",
+                    X = (float)eb.GetProperty("x").GetDouble(),
+                    Y = (float)eb.GetProperty("y").GetDouble()
+                });
+            }
+            foreach (var ef in root.GetProperty("f").EnumerateArray())
+            {
+                string? snapJson = ef.GetString();
+                if (snapJson == null) continue;
+                var snap = NetProtocol.DeserializeSnapshot(snapJson);
+                if (snap != null) data.Frames.Add(snap);
+            }
+            return data.Frames.Count > 0 ? data : null;
+        }
+    }
+
+    /// <summary>
+    /// Scrubbing &amp; interpolated playback driver for MatchReplayData.
+    /// </summary>
+    public sealed class ReplayPlayer
+    {
+        public MatchReplayData Data { get; }
+        public bool Playing { get; set; } = true;
+        public float CurrentTime { get; private set; }
+        public float Speed { get; set; } = 1.0f;
+        public float Duration { get; }
+
+        public ReplayPlayer(MatchReplayData data)
+        {
+            Data = data;
+            float lastFrameT = data.Frames.Count > 0 ? data.Frames[data.Frames.Count - 1].ElapsedTime : 0f;
+            Duration = Math.Max(data.Header.DurationSec, lastFrameT);
+        }
+
+        public void Seek(float timeSec, SimulationWorld world)
+        {
+            CurrentTime = Math.Clamp(timeSec, 0f, Math.Max(0f, Duration));
+            if (Data.Frames.Count == 0) return;
+
+            int idx = 0;
+            for (int i = 0; i < Data.Frames.Count - 1; i++)
+            {
+                if (Data.Frames[i + 1].ElapsedTime <= CurrentTime) idx = i + 1;
+                else break;
+            }
+            var a = Data.Frames[idx];
+            NetProtocol.ApplySnapshot(world, a);
+
+            if (idx + 1 < Data.Frames.Count)
+            {
+                var b = Data.Frames[idx + 1];
+                float span = b.ElapsedTime - a.ElapsedTime;
+                if (span > 0.01f)
+                {
+                    float frac = Math.Clamp((CurrentTime - a.ElapsedTime) / span, 0f, 1f);
+                    var nextById = new Dictionary<int, NetUnitState>(b.Units.Count);
+                    for (int j = 0; j < b.Units.Count; j++) nextById[b.Units[j].Id] = b.Units[j];
+                    for (int i = 0; i < world.Units.Count; i++)
+                    {
+                        var u = world.Units[i];
+                        if (nextById.TryGetValue(u.Id, out var nb))
+                        {
+                            float dx = nb.X - u.Position.X;
+                            float dy = nb.Y - u.Position.Y;
+                            u.Position = new Vec2(u.Position.X + dx * frac, u.Position.Y + dy * frac);
+                            if (dx * dx + dy * dy > 1f)
+                                u.FacingAngle = MathF.Atan2(dy, dx);
+                        }
+                    }
+                }
+            }
+
+            world.ElapsedTime = CurrentTime;
+            world.Map.RevealAll();
+        }
+
+        public void Step(float dt, SimulationWorld world)
+        {
+            if (!Playing) return;
+            CurrentTime += dt * Speed;
+            if (CurrentTime >= Duration)
+            {
+                CurrentTime = Duration;
+                Playing = false;
+            }
+            Seek(CurrentTime, world);
+        }
+
+        public ReplayBookmark? NextBookmark()
+        {
+            if (Data.Bookmarks.Count == 0) return null;
+            for (int i = 0; i < Data.Bookmarks.Count; i++)
+                if (Data.Bookmarks[i].TimeSec > CurrentTime + 0.25f)
+                    return Data.Bookmarks[i];
+            return Data.Bookmarks[0];
+        }
+    }
+}

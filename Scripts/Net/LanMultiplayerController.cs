@@ -28,8 +28,13 @@ namespace ForsakenLords.Net
 
         public bool IsHost { get; private set; }
         public bool IsClient { get; private set; }
+        public bool IsSpectator { get; private set; }
+        public bool IsInLobby { get; private set; }
+        public bool LocalReady { get; private set; }
+        public bool RivalReady { get; private set; }
         public bool IsConnectedMatch { get; private set; }
         public int ConnectedPeerId { get; private set; } = -1;
+        public int SpectatorCount => _spectatorPeerIds.Count;
         public string StatusText { get; private set; } = "Offline";
 
         public event Action<string>? OnStatusChanged;
@@ -37,8 +42,12 @@ namespace ForsakenLords.Net
         public event Action<NetCommandMsg>? OnClientCommandReceived;
         public event Action<NetSnapshotMsg>? OnSnapshotReceived;
         public event Action<float, float, string>? OnChatPingReceived;
+        public event Action<string, string>? OnChatMessageReceived;
+        public event Action<string>? OnLobbyStateChanged;
         public event Action<List<DiscoveredLanHost>>? OnDiscoveredHostsChanged;
         public event Action? OnPeerDisconnected;
+
+        private readonly List<int> _spectatorPeerIds = new();
 
         private RaceId _hostRace = RaceId.IronCrown;
         private RaceId _clientRace = RaceId.XenoHive;
@@ -134,6 +143,111 @@ namespace ForsakenLords.Net
             OnChatPingReceived?.Invoke(x, y, text);
         }
 
+        public void SendChatMessage(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            string clean = text.Trim();
+            if (clean.Length > 140) clean = clean.Substring(0, 140);
+            if (!IsHost && !IsClient && !IsSpectator)
+            {
+                OnChatMessageReceived?.Invoke("Local", clean);
+                return;
+            }
+            if (IsHost)
+            {
+                BroadcastChat("Host", clean);
+            }
+            else if (IsClient || IsSpectator)
+            {
+                RpcId(1, MethodName.RpcSubmitChatMessage, clean);
+            }
+        }
+
+        private void BroadcastChat(string sender, string text)
+        {
+            OnChatMessageReceived?.Invoke(sender, text);
+            if (ConnectedPeerId > 0) RpcId(ConnectedPeerId, MethodName.RpcReceiveChatMessage, sender, text);
+            for (int i = 0; i < _spectatorPeerIds.Count; i++)
+                RpcId(_spectatorPeerIds[i], MethodName.RpcReceiveChatMessage, sender, text);
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+        public void RpcSubmitChatMessage(string text)
+        {
+            if (!IsHost) return;
+            int senderId = Multiplayer.GetRemoteSenderId();
+            string tag = _spectatorPeerIds.Contains(senderId) ? "Spectator" : "Rival";
+            string clean = (text ?? "").Trim();
+            if (clean.Length == 0) return;
+            if (clean.Length > 140) clean = clean.Substring(0, 140);
+            BroadcastChat(tag, clean);
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+        public void RpcReceiveChatMessage(string sender, string text)
+        {
+            OnChatMessageReceived?.Invoke(sender, text);
+        }
+
+        public void ToggleReady()
+        {
+            LocalReady = !LocalReady;
+            if (IsHost)
+            {
+                BroadcastLobbyState();
+                if (LocalReady && RivalReady && ConnectedPeerId > 0) HostLaunchMatch();
+            }
+            else if (IsClient)
+            {
+                RpcId(1, MethodName.RpcSetReady, LocalReady);
+            }
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+        public void RpcSetReady(bool ready)
+        {
+            if (!IsHost) return;
+            if (Multiplayer.GetRemoteSenderId() != ConnectedPeerId) return;
+            RivalReady = ready;
+            BroadcastLobbyState();
+            BroadcastChat("Lobby", ready ? "Rival is READY!" : "Rival is not ready.");
+            if (LocalReady && RivalReady && ConnectedPeerId > 0) HostLaunchMatch();
+        }
+
+        public void HostLaunchMatch()
+        {
+            if (!IsHost || ConnectedPeerId <= 0 || IsConnectedMatch) return;
+            IsInLobby = false;
+            IsConnectedMatch = true;
+            SetStatus("Match live! (Host vs Rival)");
+            RpcId(ConnectedPeerId, MethodName.RpcStartMatch, _matchSeed, (int)_hostPreset, (int)_hostRace, (int)_clientRace, false);
+            for (int i = 0; i < _spectatorPeerIds.Count; i++)
+                RpcId(_spectatorPeerIds[i], MethodName.RpcStartMatch, _matchSeed, (int)_hostPreset, (int)_hostRace, (int)_clientRace, true);
+            OnMatchStarted?.Invoke(_matchSeed, (int)_hostPreset, (int)_hostRace, (int)_clientRace);
+        }
+
+        private void BroadcastLobbyState()
+        {
+            string hostTxt = LocalReady ? "READY" : "Waiting";
+            string rivalTxt = ConnectedPeerId > 0 ? (RivalReady ? "READY" : "Waiting") : "Open";
+            string summary = $"Lobby — Host: {hostTxt} • Rival: {rivalTxt} • Spectators: {_spectatorPeerIds.Count}";
+            SetStatus(summary);
+            OnLobbyStateChanged?.Invoke(summary);
+            if (ConnectedPeerId > 0) RpcId(ConnectedPeerId, MethodName.RpcLobbyUpdate, summary, LocalReady, RivalReady);
+            for (int i = 0; i < _spectatorPeerIds.Count; i++)
+                RpcId(_spectatorPeerIds[i], MethodName.RpcLobbyUpdate, summary, LocalReady, RivalReady);
+        }
+
+        [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+        public void RpcLobbyUpdate(string summary, bool hostReady, bool rivalReady)
+        {
+            IsInLobby = true;
+            RivalReady = hostReady;
+            LocalReady = rivalReady;
+            SetStatus(summary);
+            OnLobbyStateChanged?.Invoke(summary);
+        }
+
         public bool HostMatch(int port, RaceId hostRace, MapPreset preset)
         {
             if (OperatingSystem.IsBrowser() || OS.HasFeature("web"))
@@ -147,7 +261,7 @@ namespace ForsakenLords.Net
             _matchPort = port;
             _matchSeed = (int)(DateTime.UtcNow.Ticks & 0x7FFF);
             _peer = new ENetMultiplayerPeer();
-            var err = _peer.CreateServer(port, maxClients: 1);
+            var err = _peer.CreateServer(port, maxClients: 4);
             if (err != Error.Ok)
             {
                 SetStatus($"Host failed on port {port}: {err}");
@@ -157,11 +271,15 @@ namespace ForsakenLords.Net
             Multiplayer.MultiplayerPeer = _peer;
             IsHost = true;
             IsClient = false;
-            SetStatus($"Hosting LAN on port {port}... waiting for rival!");
+            IsSpectator = false;
+            IsInLobby = true;
+            LocalReady = false;
+            RivalReady = false;
+            SetStatus($"Hosting lobby on port {port}... waiting for rival/spectators!");
             return true;
         }
 
-        public bool JoinMatch(string hostIp, int port, RaceId clientRace)
+        public bool JoinMatch(string hostIp, int port, RaceId clientRace, bool asSpectator = false)
         {
             if (OperatingSystem.IsBrowser() || OS.HasFeature("web"))
             {
@@ -170,18 +288,20 @@ namespace ForsakenLords.Net
             }
             Disconnect();
             _clientRace = clientRace;
+            IsSpectator = asSpectator;
             _peer = new ENetMultiplayerPeer();
             var err = _peer.CreateClient(string.IsNullOrWhiteSpace(hostIp) ? "127.0.0.1" : hostIp.Trim(), port);
             if (err != Error.Ok)
             {
                 SetStatus($"Join failed ({hostIp}:{port}): {err}");
                 _peer = null;
+                IsSpectator = false;
                 return false;
             }
             Multiplayer.MultiplayerPeer = _peer;
             IsHost = false;
-            IsClient = true;
-            SetStatus($"Connecting to {hostIp}:{port}...");
+            IsClient = !asSpectator;
+            SetStatus(asSpectator ? $"Spectating {hostIp}:{port}..." : $"Connecting to {hostIp}:{port}...");
             return true;
         }
 
@@ -194,8 +314,13 @@ namespace ForsakenLords.Net
             }
             if (!(OperatingSystem.IsBrowser() || OS.HasFeature("web")))
                 Multiplayer.MultiplayerPeer = null;
+            _spectatorPeerIds.Clear();
             IsHost = false;
             IsClient = false;
+            IsSpectator = false;
+            IsInLobby = false;
+            LocalReady = false;
+            RivalReady = false;
             IsConnectedMatch = false;
             ConnectedPeerId = -1;
             SetStatus("Offline");
@@ -203,14 +328,16 @@ namespace ForsakenLords.Net
 
         public void BroadcastSnapshot(SimulationWorld world)
         {
-            if (!IsHost || !IsConnectedMatch || ConnectedPeerId <= 0) return;
+            if (!IsHost || !IsConnectedMatch) return;
             string json = NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(world));
-            RpcId(ConnectedPeerId, MethodName.RpcReceiveSnapshot, json);
+            if (ConnectedPeerId > 0) RpcId(ConnectedPeerId, MethodName.RpcReceiveSnapshot, json);
+            for (int i = 0; i < _spectatorPeerIds.Count; i++)
+                RpcId(_spectatorPeerIds[i], MethodName.RpcReceiveSnapshot, json);
         }
 
         public void SendCommandToHost(NetCommandMsg cmd)
         {
-            if (!IsClient || !IsConnectedMatch) return;
+            if (!IsClient || IsSpectator || !IsConnectedMatch) return;
             string json = NetProtocol.SerializeCommand(cmd);
             RpcId(1, MethodName.RpcSubmitCommand, json);
         }
@@ -218,22 +345,29 @@ namespace ForsakenLords.Net
         private void HandlePeerConnected(long id)
         {
             if (!IsHost) return;
-            ConnectedPeerId = (int)id;
-            SetStatus($"Rival connected (#{id})! Launching match...");
+            SetStatus($"Peer #{id} joined...");
         }
 
         private void HandlePeerDisconnected(long id)
         {
+            int pid = (int)id;
+            if (_spectatorPeerIds.Remove(pid))
+            {
+                BroadcastChat("Lobby", "Spectator left.");
+                if (IsInLobby) BroadcastLobbyState();
+                return;
+            }
             SetStatus($"Peer #{id} disconnected.");
             IsConnectedMatch = false;
+            IsInLobby = false;
             ConnectedPeerId = -1;
             OnPeerDisconnected?.Invoke();
         }
 
         private void HandleConnectedToServer()
         {
-            SetStatus("Connected! Negotiating match...");
-            RpcId(1, MethodName.RpcClientReady, (int)_clientRace);
+            SetStatus(IsSpectator ? "Joined as Spectator!" : "Connected! Entering lobby...");
+            RpcId(1, MethodName.RpcClientJoin, (int)_clientRace, IsSpectator);
         }
 
         private void HandleConnectionFailed()
@@ -243,23 +377,36 @@ namespace ForsakenLords.Net
         }
 
         [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-        public void RpcClientReady(int clientRaceInt)
+        public void RpcClientJoin(int clientRaceInt, bool asSpectator)
         {
             if (!IsHost) return;
-            _clientRace = (RaceId)Math.Clamp(clientRaceInt, 0, 1);
             int peerId = Multiplayer.GetRemoteSenderId();
+            if (asSpectator || (ConnectedPeerId > 0 && ConnectedPeerId != peerId))
+            {
+                if (!_spectatorPeerIds.Contains(peerId)) _spectatorPeerIds.Add(peerId);
+                BroadcastChat("Lobby", "Spectator joined!");
+                if (IsConnectedMatch)
+                    RpcId(peerId, MethodName.RpcStartMatch, _matchSeed, (int)_hostPreset, (int)_hostRace, (int)_clientRace, true);
+                else
+                    BroadcastLobbyState();
+                return;
+            }
+            _clientRace = (RaceId)Math.Clamp(clientRaceInt, 0, 1);
             ConnectedPeerId = peerId;
-            IsConnectedMatch = true;
-            SetStatus("Match live! (Host vs Client)");
-            RpcId(peerId, MethodName.RpcStartMatch, _matchSeed, (int)_hostPreset, (int)_hostRace, (int)_clientRace);
-            OnMatchStarted?.Invoke(_matchSeed, (int)_hostPreset, (int)_hostRace, (int)_clientRace);
+            IsInLobby = true;
+            RivalReady = false;
+            BroadcastLobbyState();
+            BroadcastChat("Lobby", "Rival joined! Toggle READY or Host can LAUNCH.");
         }
 
         [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-        public void RpcStartMatch(int seed, int preset, int hostRace, int clientRace)
+        public void RpcStartMatch(int seed, int preset, int hostRace, int clientRace, bool asSpectator)
         {
+            IsSpectator = asSpectator;
+            IsClient = !asSpectator;
+            IsInLobby = false;
             IsConnectedMatch = true;
-            SetStatus("Match live! (Connected to Host)");
+            SetStatus(asSpectator ? "Spectating LAN match live!" : "Match live! (Connected to Host)");
             OnMatchStarted?.Invoke(seed, preset, hostRace, clientRace);
         }
 
@@ -267,6 +414,7 @@ namespace ForsakenLords.Net
         public void RpcSubmitCommand(string cmdJson)
         {
             if (!IsHost) return;
+            if (Multiplayer.GetRemoteSenderId() != ConnectedPeerId) return;
             var cmd = NetProtocol.DeserializeCommand(cmdJson);
             if (cmd != null) OnClientCommandReceived?.Invoke(cmd);
         }
@@ -274,7 +422,7 @@ namespace ForsakenLords.Net
         [Rpc(MultiplayerApi.RpcMode.Authority, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered)]
         public void RpcReceiveSnapshot(string snapJson)
         {
-            if (!IsClient) return;
+            if (!IsClient && !IsSpectator) return;
             var snap = NetProtocol.DeserializeSnapshot(snapJson);
             if (snap != null) OnSnapshotReceived?.Invoke(snap);
         }

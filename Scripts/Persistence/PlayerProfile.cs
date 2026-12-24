@@ -24,6 +24,7 @@ namespace ForsakenLords.Persistence
         public int HighestXenoCampaignUnlocked { get; set; } = 8;
         public int CompletedMissionMask { get; set; }
         public bool CompactHudMode { get; set; }
+        public string CustomMapCode { get; set; } = "";
     }
 
     /// <summary>
@@ -70,6 +71,44 @@ namespace ForsakenLords.Persistence
             {
                 Data = new PlayerProfileData();
             }
+        }
+
+        private static string ReplayPath => ProjectSettings.GlobalizePath("user://latest_replay.json");
+
+        public void SaveLatestReplay(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return;
+            try
+            {
+                if (IsWeb)
+                {
+                    if (json.Length > 1_500_000) return;
+                    string escaped = json.Replace("\\", "\\\\").Replace("'", "\\'");
+                    JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('latest_replay','{escaped}');");
+                    return;
+                }
+                if (json.Length > 4 * 1024 * 1024) return;
+                string path = ReplayPath;
+                string? dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                File.WriteAllText(path, json);
+            }
+            catch { /* keep gameplay uninterrupted */ }
+        }
+
+        public string? LoadLatestReplay()
+        {
+            try
+            {
+                if (IsWeb)
+                {
+                    var res = JavaScriptBridge.Eval("window.__flStorageGet?window.__flStorageGet('latest_replay'):'';");
+                    return res.VariantType == Variant.Type.String && !string.IsNullOrWhiteSpace(res.AsString()) ? res.AsString() : null;
+                }
+                string path = ReplayPath;
+                return File.Exists(path) ? File.ReadAllText(path) : null;
+            }
+            catch { return null; }
         }
 
         public void Save()

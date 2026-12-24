@@ -219,6 +219,24 @@ namespace ForsakenLords.UI
         public event Action? OnCycleIdleWorker;
         public event Action? OnAssignAllIdleToWork;
         public event Action? OnCancelModes;
+        public event Action? OnOpenReplay;
+        public event Action? OnReplayPlayPause;
+        public event Action? OnReplayCycleSpeed;
+        public event Action<float>? OnReplaySeek;
+        public event Action? OnReplayNextBookmark;
+        public event Action? OnExitReplay;
+        public event Action? OnOpenMapEditor;
+        public event Action<TileKind, int>? OnMapEditorBrushChanged;
+        public event Action? OnMapEditorPresetCycle;
+        public event Action? OnMapEditorNewSeed;
+        public event Action? OnMapEditorCopyCode;
+        public event Action<string>? OnMapEditorLoadCode;
+        public event Action<string>? OnMapEditorPlay;
+        public event Action? OnMapEditorExit;
+        public event Action<string, int>? OnJoinLanSpectate;
+        public event Action? OnLanToggleReady;
+        public event Action? OnLanHostLaunch;
+        public event Action<string>? OnLanSendChat;
 
         private sealed class BuildCardRefs
         {
@@ -356,6 +374,34 @@ namespace ForsakenLords.UI
 
         private PanelContainer _drawerPanel = null!;
         private Button _drawerToggleBtn = null!;
+        private Button _compactIdleBtn = null!;
+        private Label? _compactIdleBtnLbl;
+        private PanelContainer _replayBar = null!;
+        private Label _replayEconLbl = null!;
+        private Label _replayTimeLbl = null!;
+        private Button _replayPlayBtn = null!;
+        private Button _replaySpeedBtn = null!;
+        private HSlider _replaySlider = null!;
+        private bool _syncingReplaySlider;
+        private Button _replayEventBtn = null!;
+        private PanelContainer _mapEditorBar = null!;
+        private LineEdit _editorCodeEdit = null!;
+        private Button _editorBrushSizeBtn = null!;
+        private readonly Dictionary<TileKind, Button> _editorBrushBtns = new();
+        private TileKind _activeEditorBrush = TileKind.Forest;
+        private int _activeEditorRadius = 1;
+        private PanelContainer _spectatorBanner = null!;
+        private Label _spectatorLbl = null!;
+        private Button _lanReadyBtn = null!;
+        private Button _lanLaunchBtn = null!;
+        private VBoxContainer _lanChatLog = null!;
+        private LineEdit _lanChatInput = null!;
+        private PanelContainer _inMatchChatBar = null!;
+        private LineEdit _inMatchChatInput = null!;
+        private bool _replayModeActive;
+        private bool _editorModeActive;
+        private bool _spectatorModeActive;
+        private int _lastIdleCount;
         private Button _compactHudBtn = null!;
         private bool _compactHudMode;
         private bool _drawerCollapsed;
@@ -471,11 +517,23 @@ namespace ForsakenLords.UI
             bool phoneMode = _compactHudMode || vpW < 1040f;
             float drawerW = Math.Clamp(vpW * (phoneMode ? 0.46f : 0.395f), 410f, 512f);
 
+            if (_replayModeActive || _editorModeActive || _spectatorModeActive)
+            {
+                _drawerPanel.Visible = false;
+                _contextPanel.Visible = false;
+                if (_drawerToggleBtn != null) _drawerToggleBtn.Visible = false;
+                if (_compactIdleBtn != null) _compactIdleBtn.Visible = false;
+                if (_minimap != null)
+                    _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : new Vector2(200, 140);
+                return;
+            }
             if (_drawerToggleBtn != null)
             {
                 _drawerToggleBtn.Visible = phoneMode;
                 _drawerToggleBtn.Text = _drawerCollapsed ? "CMD ▲" : "CMD ▼";
             }
+            if (_compactIdleBtn != null)
+                _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && _lastIdleCount > 0;
 
             if (phoneMode && _drawerCollapsed)
             {
@@ -519,6 +577,11 @@ namespace ForsakenLords.UI
             {
                 float ip = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 6.0f);
                 _idleBtn.Modulate = new Color(1f + ip * 0.14f, 0.90f + ip * 0.12f, 0.55f + ip * 0.20f);
+            }
+            if (_compactIdleBtn != null && _compactIdleBtn.Visible)
+            {
+                float ip = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 6.0f);
+                _compactIdleBtn.Modulate = new Color(1f + ip * 0.16f, 0.90f + ip * 0.12f, 0.52f + ip * 0.20f);
             }
             float dt = (float)delta;
             for (int i = _toasts.Count - 1; i >= 0; i--)
@@ -600,6 +663,120 @@ namespace ForsakenLords.UI
         public void SetLanStatus(string status)
         {
             if (_lanStatusLbl != null) _lanStatusLbl.Text = status;
+        }
+
+        public void SetReplayMode(bool active)
+        {
+            _replayModeActive = active;
+            if (_replayBar != null) _replayBar.Visible = active;
+            if (active) { _editorModeActive = false; if (_mapEditorBar != null) _mapEditorBar.Visible = false; }
+            ApplyResponsiveBottomLayout();
+        }
+
+        public void UpdateReplayBar(float cur, float dur, bool playing, float speed, SimulationWorld world, int bookmarkCount)
+        {
+            if (_replayBar == null || !_replayBar.Visible) return;
+            string pTag = world.Player.Race == RaceId.XenoHive ? "Xeno" : "Crown";
+            string eTag = world.Enemy.Race == RaceId.XenoHive ? "Xeno" : "Crown";
+            _replayEconLbl.Text = $"REPLAY  •  {pTag}: {world.Player.Timber}T/{world.Player.Ore}O ({world.Player.PopUsed}/{world.Player.PopCap})   vs   {eTag}: {world.Enemy.Timber}T/{world.Enemy.Ore}O ({world.Enemy.PopUsed}/{world.Enemy.PopCap})";
+            _replayTimeLbl.Text = $"{(int)(cur / 60f):00}:{(int)(cur % 60f):00} / {(int)(dur / 60f):00}:{(int)(dur % 60f):00}";
+            _replayPlayBtn.Text = playing ? "||" : "▶";
+            _replaySpeedBtn.Text = $"{speed:0.#}×";
+            _replayEventBtn.Text = bookmarkCount > 0 ? $"★ EVENT ({bookmarkCount})" : "★ EVENT";
+            _replayEventBtn.Disabled = bookmarkCount == 0;
+            _syncingReplaySlider = true;
+            _replaySlider.MaxValue = Math.Max(1f, dur);
+            _replaySlider.Value = Math.Clamp(cur, 0f, Math.Max(1f, dur));
+            _syncingReplaySlider = false;
+        }
+
+        public void SetMapEditorMode(bool active)
+        {
+            _editorModeActive = active;
+            if (_mapEditorBar != null) _mapEditorBar.Visible = active;
+            if (active)
+            {
+                _replayModeActive = false;
+                if (_replayBar != null) _replayBar.Visible = false;
+                SetActiveBrush(_activeEditorBrush, _activeEditorRadius);
+            }
+            ApplyResponsiveBottomLayout();
+        }
+
+        public void SetActiveBrush(TileKind kind, int radius)
+        {
+            _activeEditorBrush = kind;
+            _activeEditorRadius = radius;
+            foreach (var kv in _editorBrushBtns)
+                ApplyToggleStyle(kv.Value, kv.Key switch
+                {
+                    TileKind.Forest => new Color(0.22f, 0.48f, 0.24f),
+                    TileKind.OreVein => new Color(0.68f, 0.52f, 0.16f),
+                    TileKind.Water => new Color(0.18f, 0.40f, 0.68f),
+                    TileKind.Stone => new Color(0.32f, 0.34f, 0.40f),
+                    TileKind.Dirt => new Color(0.46f, 0.36f, 0.24f),
+                    _ => new Color(0.28f, 0.46f, 0.28f)
+                }, kv.Key == kind);
+            if (_editorBrushSizeBtn != null)
+                _editorBrushSizeBtn.Text = radius <= 0 ? "1×1" : (radius == 1 ? "3×3" : "5×5");
+        }
+
+        public void SetMapEditorCode(string code)
+        {
+            if (_editorCodeEdit != null && !_editorCodeEdit.HasFocus())
+                _editorCodeEdit.Text = code;
+        }
+
+        public void SetSpectatorMode(bool active)
+        {
+            _spectatorModeActive = active;
+            if (_spectatorBanner != null) _spectatorBanner.Visible = active;
+            ApplyResponsiveBottomLayout();
+        }
+
+        public void ToggleInMatchChatBar()
+        {
+            if (_inMatchChatBar == null) return;
+            _inMatchChatBar.Visible = !_inMatchChatBar.Visible;
+            if (_inMatchChatBar.Visible) _inMatchChatInput.GrabFocus();
+        }
+
+        public bool IsChatInputFocused => (_lanChatInput != null && _lanChatInput.HasFocus())
+            || (_inMatchChatInput != null && _inMatchChatInput.HasFocus())
+            || (_editorCodeEdit != null && _editorCodeEdit.HasFocus());
+
+        public void SetLanLobbyControls(bool inLobby, bool isHost, bool localReady, bool canLaunch)
+        {
+            if (_lanReadyBtn != null)
+            {
+                _lanReadyBtn.Visible = inLobby;
+                _lanReadyBtn.Text = localReady ? "READY ✓" : "READY?";
+                _lanReadyBtn.Modulate = localReady ? new Color(0.58f, 1f, 0.64f) : Colors.White;
+            }
+            if (_lanLaunchBtn != null)
+            {
+                _lanLaunchBtn.Visible = inLobby && isHost;
+                _lanLaunchBtn.Disabled = !canLaunch;
+                _lanLaunchBtn.Modulate = canLaunch ? Colors.White : new Color(0.55f, 0.55f, 0.60f);
+            }
+        }
+
+        public void AppendLanChat(string sender, string text)
+        {
+            if (_lanChatLog == null) return;
+            while (_lanChatLog.GetChildCount() >= 12)
+                _lanChatLog.GetChild(0).QueueFree();
+            var lbl = new Label { Text = $"[{sender}] {text}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            lbl.AddThemeFontOverride("font", _fontSemi);
+            lbl.AddThemeFontSizeOverride("font_size", 11);
+            lbl.AddThemeColorOverride("font_color", sender switch
+            {
+                "Host" => new Color(0.56f, 0.90f, 1f),
+                "Rival" => new Color(1f, 0.62f, 0.56f),
+                "Spectator" => new Color(0.84f, 0.68f, 1f),
+                _ => new Color(0.96f, 0.86f, 0.44f)
+            });
+            _lanChatLog.AddChild(lbl);
         }
 
         public void CloseLanModal()
@@ -758,15 +935,28 @@ namespace ForsakenLords.UI
             _timerLabel.Text = $"{(int)(_world.ElapsedTime / 60f):00}:{(int)(_world.ElapsedTime % 60f):00}";
             var idleList = _world.GetIdleWorkers(LocalFaction);
             int idleCnt = idleList.Count;
+            _lastIdleCount = idleCnt;
             if (_idleBtn != null)
             {
-                _idleBtn.Visible = idleCnt > 0;
+                _idleBtn.Visible = idleCnt > 0 && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
                 if (idleCnt > 0)
                 {
                     if (_idleBtnLabel != null) _idleBtnLabel.Text = $"IDLE ×{idleCnt}";
                     else _idleBtn.Text = $"IDLE ×{idleCnt}";
                     if (_idleBtnIcon != null) _idleBtnIcon.Texture = p.Race == RaceId.XenoHive ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconTimber) : (SpriteVault.UnitPeasant ?? SpriteVault.IconTimber);
                 }
+            }
+            if (_compactIdleBtn != null)
+            {
+                bool phoneMode = _compactHudMode || GetViewport().GetVisibleRect().Size.X < 1040f;
+                _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && idleCnt > 0 && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
+                if (_compactIdleBtnLbl != null) _compactIdleBtnLbl.Text = $"Zzz ×{idleCnt}";
+            }
+            if (_spectatorModeActive && _spectatorLbl != null)
+            {
+                string pt = _world.Player.Race == RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
+                string et = _world.Enemy.Race == RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
+                _spectatorLbl.Text = $"SPECTATING  •  {pt}: {_world.Player.Timber}T/{_world.Player.Ore}O ({_world.Player.PopUsed}/{_world.Player.PopCap})   vs   {et}: {_world.Enemy.Timber}T/{_world.Enemy.Ore}O ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})";
             }
             if (_dutyIdleLbl != null)
             {
@@ -1914,6 +2104,124 @@ namespace ForsakenLords.UI
             _drawerToggleBtn.Pressed += () => { _drawerCollapsed = !_drawerCollapsed; ApplyResponsiveBottomLayout(); };
             _hudLayer.AddChild(_drawerToggleBtn);
 
+            // Compact Phone Mode pulsing Lazy-Worker pill (sits cleanly above CMD ▲ when drawer is collapsed)
+            _compactIdleBtn = MakeButton("Zzz ×0", new Color(0.96f, 0.70f, 0.16f), 48, 12, SpriteVault.UnitPeasant ?? SpriteVault.IconTimber, 18);
+            _compactIdleBtn.Visible = false;
+            _compactIdleBtn.AnchorLeft = 0; _compactIdleBtn.AnchorRight = 0; _compactIdleBtn.AnchorTop = 1; _compactIdleBtn.AnchorBottom = 1;
+            _compactIdleBtn.OffsetLeft = 10; _compactIdleBtn.OffsetRight = 116; _compactIdleBtn.OffsetTop = -112; _compactIdleBtn.OffsetBottom = -64;
+            _compactIdleBtn.TooltipText = "Find lazy Peasant/Drone [.]";
+            _compactIdleBtn.Pressed += () => OnCycleIdleWorker?.Invoke();
+            if (_compactIdleBtn.GetChildCount() > 0 && _compactIdleBtn.GetChild(0).GetChildCount() > 0)
+                _compactIdleBtnLbl = _compactIdleBtn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel");
+            _hudLayer.AddChild(_compactIdleBtn);
+
+            // Spectator Top Banner
+            _spectatorBanner = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _spectatorBanner.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.76f, 0.60f, 0.96f, 0.98f), 20, 14, 6));
+            _spectatorBanner.AnchorLeft = 0.5f; _spectatorBanner.AnchorRight = 0.5f; _spectatorBanner.AnchorTop = 0; _spectatorBanner.AnchorBottom = 0;
+            _spectatorBanner.OffsetLeft = -330; _spectatorBanner.OffsetRight = 330; _spectatorBanner.OffsetTop = 72; _spectatorBanner.OffsetBottom = 128;
+            var spRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; spRow.AddThemeConstantOverride("separation", 10);
+            _spectatorLbl = MakeStatLabel("SPECTATING LAN MATCH", new Color(0.92f, 0.86f, 1f));
+            _spectatorLbl.AddThemeFontSizeOverride("font_size", 12);
+            _spectatorLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            var spChat = MakeButton("CHAT", new Color(0.38f, 0.54f, 0.82f), 44, 11);
+            spChat.CustomMinimumSize = new Vector2(72, 44); spChat.Pressed += ToggleInMatchChatBar;
+            spRow.AddChild(_spectatorLbl); spRow.AddChild(spChat);
+            _spectatorBanner.AddChild(spRow);
+            _hudLayer.AddChild(_spectatorBanner);
+
+            // In-Match LAN Chat Bar (toggle with Enter)
+            _inMatchChatBar = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _inMatchChatBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.94f), new Color(0.56f, 0.82f, 1f, 0.86f), 2, 10, 6));
+            _inMatchChatBar.AnchorLeft = 0.5f; _inMatchChatBar.AnchorRight = 0.5f; _inMatchChatBar.AnchorTop = 0; _inMatchChatBar.AnchorBottom = 0;
+            _inMatchChatBar.OffsetLeft = -240; _inMatchChatBar.OffsetRight = 240; _inMatchChatBar.OffsetTop = 134; _inMatchChatBar.OffsetBottom = 192;
+            var mcRow = new HBoxContainer(); mcRow.AddThemeConstantOverride("separation", 6);
+            _inMatchChatInput = new LineEdit { PlaceholderText = "Send LAN message (Enter)...", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
+            _inMatchChatInput.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.04f, 0.05f, 0.08f), new Color(0.46f, 0.56f, 0.72f), 1, 8, 4));
+            _inMatchChatInput.TextSubmitted += txt => { if (!string.IsNullOrWhiteSpace(txt)) OnLanSendChat?.Invoke(txt); _inMatchChatInput.Text = ""; _inMatchChatBar.Visible = false; };
+            var mcSend = MakeButton("SEND", new Color(0.28f, 0.54f, 0.84f), 44, 12);
+            mcSend.CustomMinimumSize = new Vector2(74, 44);
+            mcSend.Pressed += () => { if (!string.IsNullOrWhiteSpace(_inMatchChatInput.Text)) OnLanSendChat?.Invoke(_inMatchChatInput.Text); _inMatchChatInput.Text = ""; _inMatchChatBar.Visible = false; };
+            mcRow.AddChild(_inMatchChatInput); mcRow.AddChild(mcSend);
+            _inMatchChatBar.AddChild(mcRow);
+            _hudLayer.AddChild(_inMatchChatBar);
+
+            // Replay Theater Bottom Bar
+            _replayBar = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _replayBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.78f, 0.96f, 0.98f), 44, 18, 12));
+            _replayBar.AnchorLeft = 0; _replayBar.AnchorRight = 1; _replayBar.AnchorTop = 1; _replayBar.AnchorBottom = 1;
+            _replayBar.OffsetLeft = 10; _replayBar.OffsetRight = -10; _replayBar.OffsetTop = -114; _replayBar.OffsetBottom = -8;
+            var rpBox = new VBoxContainer(); rpBox.AddThemeConstantOverride("separation", 6);
+            var rpInfo = new HBoxContainer(); rpInfo.AddThemeConstantOverride("separation", 12);
+            _replayEconLbl = MakeStatLabel("REPLAY THEATER", new Color(0.96f, 0.88f, 0.54f));
+            _replayEconLbl.AddThemeFontSizeOverride("font_size", 13);
+            _replayEconLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _replayTimeLbl = MakeStatLabel("00:00 / 00:00", new Color(0.80f, 0.92f, 1f));
+            _replayTimeLbl.AddThemeFontSizeOverride("font_size", 13);
+            rpInfo.AddChild(_replayEconLbl); rpInfo.AddChild(_replayTimeLbl); rpBox.AddChild(rpInfo);
+            var rpCtrls = new HBoxContainer(); rpCtrls.AddThemeConstantOverride("separation", 8);
+            _replayPlayBtn = MakeButton("||", new Color(0.32f, 0.62f, 0.36f), 44, 14); _replayPlayBtn.CustomMinimumSize = new Vector2(56, 44);
+            _replayPlayBtn.Pressed += () => OnReplayPlayPause?.Invoke();
+            _replaySpeedBtn = MakeButton("1×", new Color(0.34f, 0.48f, 0.68f), 44, 13); _replaySpeedBtn.CustomMinimumSize = new Vector2(58, 44);
+            _replaySpeedBtn.Pressed += () => OnReplayCycleSpeed?.Invoke();
+            _replaySlider = new HSlider { MinValue = 0, MaxValue = 10, Step = 0.1, Value = 0, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(200, 32) };
+            StyleGoldSlider(_replaySlider);
+            _replaySlider.ValueChanged += v => { if (!_syncingReplaySlider) OnReplaySeek?.Invoke((float)v); };
+            _replayEventBtn = MakeButton("★ EVENT", new Color(0.86f, 0.64f, 0.24f), 44, 12); _replayEventBtn.CustomMinimumSize = new Vector2(118, 44);
+            _replayEventBtn.Pressed += () => OnReplayNextBookmark?.Invoke();
+            var rpExit = MakeButton("EXIT REPLAY", new Color(0.72f, 0.36f, 0.34f), 44, 12); rpExit.CustomMinimumSize = new Vector2(120, 44);
+            rpExit.Pressed += () => OnExitReplay?.Invoke();
+            rpCtrls.AddChild(_replayPlayBtn); rpCtrls.AddChild(_replaySpeedBtn); rpCtrls.AddChild(_replaySlider); rpCtrls.AddChild(_replayEventBtn); rpCtrls.AddChild(rpExit);
+            rpBox.AddChild(rpCtrls);
+            _replayBar.AddChild(rpBox);
+            _hudLayer.AddChild(_replayBar);
+
+            // Custom Map Editor Bottom Toolbar
+            _mapEditorBar = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _mapEditorBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.84f, 0.90f, 0.86f, 0.98f), 44, 18, 10));
+            _mapEditorBar.AnchorLeft = 0; _mapEditorBar.AnchorRight = 1; _mapEditorBar.AnchorTop = 1; _mapEditorBar.AnchorBottom = 1;
+            _mapEditorBar.OffsetLeft = 10; _mapEditorBar.OffsetRight = -10; _mapEditorBar.OffsetTop = -126; _mapEditorBar.OffsetBottom = -8;
+            var edBox = new VBoxContainer(); edBox.AddThemeConstantOverride("separation", 6);
+            var edRow1 = new HBoxContainer(); edRow1.AddThemeConstantOverride("separation", 6);
+            (string bl, TileKind tk)[] brushes =
+            {
+                ("GRASS", TileKind.Grass), ("DIRT", TileKind.Dirt), ("FOREST", TileKind.Forest),
+                ("ORE", TileKind.OreVein), ("WATER", TileKind.Water), ("STONE", TileKind.Stone)
+            };
+            foreach (var (bl, tk) in brushes)
+            {
+                var bb = MakeButton(bl, new Color(0.28f, 0.40f, 0.36f), 44, 12);
+                bb.CustomMinimumSize = new Vector2(88, 44);
+                TileKind capTk = tk;
+                bb.Pressed += () => { SetActiveBrush(capTk, _activeEditorRadius); OnMapEditorBrushChanged?.Invoke(capTk, _activeEditorRadius); };
+                _editorBrushBtns[tk] = bb;
+                edRow1.AddChild(bb);
+            }
+            _editorBrushSizeBtn = MakeButton("3×3", new Color(0.46f, 0.50f, 0.62f), 44, 12); _editorBrushSizeBtn.CustomMinimumSize = new Vector2(68, 44);
+            _editorBrushSizeBtn.Pressed += () => { int nr = (_activeEditorRadius + 1) % 3; SetActiveBrush(_activeEditorBrush, nr); OnMapEditorBrushChanged?.Invoke(_activeEditorBrush, nr); };
+            var edPreset = MakeButton("PRESET", new Color(0.32f, 0.48f, 0.64f), 44, 12); edPreset.CustomMinimumSize = new Vector2(86, 44);
+            edPreset.Pressed += () => OnMapEditorPresetCycle?.Invoke();
+            var edSeed = MakeButton("NEW SEED", new Color(0.54f, 0.44f, 0.72f), 44, 12); edSeed.CustomMinimumSize = new Vector2(102, 44);
+            edSeed.Pressed += () => OnMapEditorNewSeed?.Invoke();
+            edRow1.AddChild(_editorBrushSizeBtn); edRow1.AddChild(edPreset); edRow1.AddChild(edSeed);
+            edBox.AddChild(edRow1);
+            var edRow2 = new HBoxContainer(); edRow2.AddThemeConstantOverride("separation", 6);
+            _editorCodeEdit = new LineEdit { Text = "", PlaceholderText = "FLMAP1:... or numeric seed", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
+            _editorCodeEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.56f, 0.72f, 0.54f, 0.80f), 1, 10, 6));
+            _editorCodeEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 10, 6));
+            var edCopy = MakeButton("COPY", new Color(0.36f, 0.56f, 0.68f), 44, 12); edCopy.CustomMinimumSize = new Vector2(78, 44);
+            edCopy.Pressed += () => OnMapEditorCopyCode?.Invoke();
+            var edLoad = MakeButton("LOAD", new Color(0.68f, 0.54f, 0.28f), 44, 12); edLoad.CustomMinimumSize = new Vector2(78, 44);
+            edLoad.Pressed += () => OnMapEditorLoadCode?.Invoke(_editorCodeEdit.Text);
+            var edPlay = MakeButton("PLAY MAP", new Color(0.28f, 0.64f, 0.34f), 44, 13); edPlay.CustomMinimumSize = new Vector2(116, 44);
+            edPlay.Pressed += () => OnMapEditorPlay?.Invoke(_editorCodeEdit.Text);
+            var edBack = MakeButton("BACK", new Color(0.62f, 0.34f, 0.32f), 44, 12); edBack.CustomMinimumSize = new Vector2(82, 44);
+            edBack.Pressed += () => OnMapEditorExit?.Invoke();
+            edRow2.AddChild(_editorCodeEdit); edRow2.AddChild(edCopy); edRow2.AddChild(edLoad); edRow2.AddChild(edPlay); edRow2.AddChild(edBack);
+            edBox.AddChild(edRow2);
+            _mapEditorBar.AddChild(edBox);
+            _hudLayer.AddChild(_mapEditorBar);
+
             var dBox = new VBoxContainer(); dBox.AddThemeConstantOverride("separation", 6); _drawerPanel.AddChild(dBox);
             var tabRow = new HBoxContainer(); tabRow.AddThemeConstantOverride("separation", 3); dBox.AddChild(tabRow);
             _tabBuildBtn = MakeTabBtn(tabRow, "BUILD", 0, SpriteVault.IconDutyBuild);
@@ -2606,15 +2914,19 @@ namespace ForsakenLords.UI
             playRow.AddChild(playBtn); playRow.AddChild(campBtn); playRow.AddChild(lanBtn);
             box.AddChild(playRow);
 
-            var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; footer.AddThemeConstantOverride("separation", 10);
-            var howBtn = MakeButton("HOW TO PLAY", new Color(0.46f, 0.74f, 0.60f), 44, 14);
-            howBtn.CustomMinimumSize = new Vector2(154, 44); howBtn.Pressed += () => SetHowToPlayVisible(true); footer.AddChild(howBtn);
-            var replayBtn = MakeButton("REPLAY INTRO", new Color(0.48f, 0.62f, 0.80f), 44, 14);
-            replayBtn.CustomMinimumSize = new Vector2(154, 44); replayBtn.Pressed += () => OnReplayIntro?.Invoke(); footer.AddChild(replayBtn);
+            var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; footer.AddThemeConstantOverride("separation", 8);
+            var edBtn = MakeButton("MAP EDITOR", new Color(0.36f, 0.62f, 0.56f), 44, 13);
+            edBtn.CustomMinimumSize = new Vector2(126, 44); edBtn.Pressed += () => OnOpenMapEditor?.Invoke(); footer.AddChild(edBtn);
+            var rpBtn = MakeButton("REPLAY", new Color(0.56f, 0.42f, 0.72f), 44, 13);
+            rpBtn.CustomMinimumSize = new Vector2(106, 44); rpBtn.Pressed += () => OnOpenReplay?.Invoke(); footer.AddChild(rpBtn);
+            var howBtn = MakeButton("HOW TO PLAY", new Color(0.46f, 0.74f, 0.60f), 44, 13);
+            howBtn.CustomMinimumSize = new Vector2(132, 44); howBtn.Pressed += () => SetHowToPlayVisible(true); footer.AddChild(howBtn);
+            var replayBtn = MakeButton("REPLAY INTRO", new Color(0.48f, 0.62f, 0.80f), 44, 13);
+            replayBtn.CustomMinimumSize = new Vector2(136, 44); replayBtn.Pressed += () => OnReplayIntro?.Invoke(); footer.AddChild(replayBtn);
             if (!IsWeb)
             {
-                var exitBtn = MakeButton("EXIT GAME", new Color(0.72f, 0.42f, 0.40f), 44, 14);
-                exitBtn.CustomMinimumSize = new Vector2(146, 44); exitBtn.Pressed += () => OnExitGame?.Invoke(); footer.AddChild(exitBtn);
+                var exitBtn = MakeButton("EXIT GAME", new Color(0.72f, 0.42f, 0.40f), 44, 13);
+                exitBtn.CustomMinimumSize = new Vector2(122, 44); exitBtn.Pressed += () => OnExitGame?.Invoke(); footer.AddChild(exitBtn);
             }
             box.AddChild(footer);
         }
@@ -2772,9 +3084,12 @@ namespace ForsakenLords.UI
             _nextMissionBtn.CustomMinimumSize = new Vector2(160, 50);
             _nextMissionBtn.Visible = false;
             _nextMissionBtn.Pressed += () => OnNextMission?.Invoke();
-            var replay = MakeButton("PLAY AGAIN", new Color(0.28f, 0.56f, 0.32f), 50, 17); replay.CustomMinimumSize = new Vector2(140, 50); replay.Pressed += () => OnStartMatch?.Invoke();
-            var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 50, 17); menu.CustomMinimumSize = new Vector2(140, 50); menu.Pressed += () => OnReturnToTitle?.Invoke();
-            btnRow.AddChild(_nextMissionBtn); btnRow.AddChild(replay); btnRow.AddChild(menu);
+            var watchReplay = MakeButton("WATCH REPLAY", new Color(0.56f, 0.42f, 0.72f), 50, 15);
+            watchReplay.CustomMinimumSize = new Vector2(154, 50);
+            watchReplay.Pressed += () => { _endModal.Visible = false; OnOpenReplay?.Invoke(); };
+            var replay = MakeButton("PLAY AGAIN", new Color(0.28f, 0.56f, 0.32f), 50, 16); replay.CustomMinimumSize = new Vector2(132, 50); replay.Pressed += () => OnStartMatch?.Invoke();
+            var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 50, 16); menu.CustomMinimumSize = new Vector2(132, 50); menu.Pressed += () => OnReturnToTitle?.Invoke();
+            btnRow.AddChild(_nextMissionBtn); btnRow.AddChild(watchReplay); btnRow.AddChild(replay); btnRow.AddChild(menu);
             if (!IsWeb) { var exit = MakeButton("EXIT", new Color(0.56f, 0.20f, 0.20f), 50, 17); exit.CustomMinimumSize = new Vector2(110, 50); exit.Pressed += () => OnExitGame?.Invoke(); btnRow.AddChild(exit); }
             box.AddChild(btnRow);
 
@@ -2870,20 +3185,45 @@ namespace ForsakenLords.UI
             _lanPortEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.46f, 0.56f, 0.72f, 0.80f), 1, 10, 6));
             _lanPortEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 10, 6));
             fieldRow.AddChild(_lanIpEdit); fieldRow.AddChild(_lanPortEdit); lBox.AddChild(fieldRow);
-            var actRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; actRow.AddThemeConstantOverride("separation", 10);
-            var hostBtn = MakeButton("HOST MATCH", new Color(0.28f, 0.58f, 0.36f), 46, 15);
-            hostBtn.CustomMinimumSize = new Vector2(160, 46);
+            var actRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; actRow.AddThemeConstantOverride("separation", 8);
+            var hostBtn = MakeButton("HOST", new Color(0.28f, 0.58f, 0.36f), 44, 14);
+            hostBtn.CustomMinimumSize = new Vector2(118, 44);
             hostBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnHostLanMatch?.Invoke(p); };
-            var joinBtn = MakeButton("JOIN HOST", new Color(0.30f, 0.52f, 0.84f), 46, 15);
-            joinBtn.CustomMinimumSize = new Vector2(160, 46);
+            var joinBtn = MakeButton("JOIN RIVAL", new Color(0.30f, 0.52f, 0.84f), 44, 14);
+            joinBtn.CustomMinimumSize = new Vector2(132, 44);
             joinBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnJoinLanMatch?.Invoke(_lanIpEdit.Text, p); };
-            actRow.AddChild(hostBtn); actRow.AddChild(joinBtn); lBox.AddChild(actRow);
+            var specBtn = MakeButton("SPECTATE", new Color(0.56f, 0.36f, 0.72f), 44, 14);
+            specBtn.CustomMinimumSize = new Vector2(126, 44);
+            specBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnJoinLanSpectate?.Invoke(_lanIpEdit.Text, p); };
+            actRow.AddChild(hostBtn); actRow.AddChild(joinBtn); actRow.AddChild(specBtn); lBox.AddChild(actRow);
+
+            var lobbyRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; lobbyRow.AddThemeConstantOverride("separation", 8);
+            _lanReadyBtn = MakeButton("READY?", new Color(0.38f, 0.62f, 0.36f), 44, 13); _lanReadyBtn.CustomMinimumSize = new Vector2(140, 44); _lanReadyBtn.Visible = false;
+            _lanReadyBtn.Pressed += () => OnLanToggleReady?.Invoke();
+            _lanLaunchBtn = MakeButton("LAUNCH MATCH", new Color(0.86f, 0.62f, 0.22f), 44, 13); _lanLaunchBtn.CustomMinimumSize = new Vector2(160, 44); _lanLaunchBtn.Visible = false;
+            _lanLaunchBtn.Pressed += () => OnLanHostLaunch?.Invoke();
+            lobbyRow.AddChild(_lanReadyBtn); lobbyRow.AddChild(_lanLaunchBtn); lBox.AddChild(lobbyRow);
+
             var lanListLbl = new Label { Text = "LOCAL NETWORK GAMES", HorizontalAlignment = HorizontalAlignment.Center };
             lanListLbl.AddThemeFontOverride("font", _fontBold); lanListLbl.AddThemeFontSizeOverride("font_size", 11);
             lanListLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.82f, 0.92f)); lBox.AddChild(lanListLbl);
             _lanDiscoveredBox = new VBoxContainer();
             _lanDiscoveredBox.AddThemeConstantOverride("separation", 4);
             lBox.AddChild(_lanDiscoveredBox);
+
+            var chatCard = new PanelContainer { CustomMinimumSize = new Vector2(430, 88) };
+            chatCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.09f, 0.94f), new Color(0.42f, 0.56f, 0.72f, 0.70f), 1, 8, 6));
+            var chatScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 74), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            _lanChatLog = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _lanChatLog.AddThemeConstantOverride("separation", 2);
+            chatScroll.AddChild(_lanChatLog); chatCard.AddChild(chatScroll); lBox.AddChild(chatCard);
+            var chatInputRow = new HBoxContainer(); chatInputRow.AddThemeConstantOverride("separation", 6);
+            _lanChatInput = new LineEdit { PlaceholderText = "Lobby chat message...", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 40) };
+            _lanChatInput.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f), new Color(0.46f, 0.56f, 0.72f), 1, 8, 4));
+            _lanChatInput.TextSubmitted += txt => { if (!string.IsNullOrWhiteSpace(txt)) OnLanSendChat?.Invoke(txt); _lanChatInput.Text = ""; };
+            var sendBtn = MakeButton("SEND", new Color(0.28f, 0.52f, 0.80f), 40, 12); sendBtn.CustomMinimumSize = new Vector2(72, 40);
+            sendBtn.Pressed += () => { if (!string.IsNullOrWhiteSpace(_lanChatInput.Text)) OnLanSendChat?.Invoke(_lanChatInput.Text); _lanChatInput.Text = ""; };
+            chatInputRow.AddChild(_lanChatInput); chatInputRow.AddChild(sendBtn); lBox.AddChild(chatInputRow);
             var lClose = MakeButton("CANCEL", new Color(0.36f, 0.30f, 0.34f), 44, 14);
             lClose.CustomMinimumSize = new Vector2(140, 44); lClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
             lClose.Pressed += () => { _lanModal.Visible = false; OnCancelLanMatch?.Invoke(); }; lBox.AddChild(lClose);

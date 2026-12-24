@@ -26,6 +26,13 @@ namespace ForsakenLords
         private TrailerDirector? _trailer;
 
         private bool _inMatch;
+        private bool _inReplayMode;
+        private bool _inMapEditor;
+        private TileKind _editorBrush = TileKind.Forest;
+        private int _editorBrushRadius = 1;
+        private readonly ReplayRecorder _replayRecorder = new();
+        private ReplayPlayer? _replayPlayer;
+        private MatchReplayData? _lastReplayData;
         private bool _pauseMenuOpen;
         private float _prePauseSpeed = 1.0f;
         private bool _endModalShown;
@@ -88,11 +95,31 @@ namespace ForsakenLords
             _lan.OnMatchStarted += (seed, presetInt, hostRaceInt, clientRaceInt) =>
             {
                 _hud.CloseLanModal();
-                _localFaction = _lan.IsClient ? FactionId.Enemy : FactionId.Player;
+                _hud.SetLanLobbyControls(false, false, false, false);
+                _localFaction = _lan.IsSpectator ? FactionId.Player : (_lan.IsClient ? FactionId.Enemy : FactionId.Player);
                 _world = new SimulationWorld(seed, (MapPreset)presetInt, SkirmishDifficulty.Lord, (RaceId)hostRaceInt, (RaceId)clientRaceInt);
                 _world.DisableEnemyAi = true;
                 ActivateMatchWorld();
-                _hud.ShowToast(_lan.IsHost ? "LAN Match Live — Host!" : "LAN Match Live — Client!", new Color(0.56f, 0.90f, 1f));
+                if (_lan.IsSpectator)
+                {
+                    _world.Map.RevealAll();
+                    _hud.SetSpectatorMode(true);
+                    _hud.ShowToast("Spectating LAN Match Live!", new Color(0.84f, 0.68f, 1f));
+                }
+                else
+                {
+                    _hud.SetSpectatorMode(false);
+                    _hud.ShowToast(_lan.IsHost ? "LAN Match Live — Host!" : "LAN Match Live — Client!", new Color(0.56f, 0.90f, 1f));
+                }
+            };
+            _lan.OnChatMessageReceived += (sender, text) =>
+            {
+                _hud.AppendLanChat(sender, text);
+                if (_inMatch) _hud.ShowToast($"[{sender}] {text}", sender == "Spectator" ? new Color(0.84f, 0.68f, 1f) : new Color(0.56f, 0.90f, 1f));
+            };
+            _lan.OnLobbyStateChanged += _ =>
+            {
+                _hud.SetLanLobbyControls(_lan.IsInLobby, _lan.IsHost, _lan.LocalReady, _lan.IsHost && _lan.ConnectedPeerId > 0);
             };
             _lan.OnClientCommandReceived += cmd =>
             {
@@ -198,11 +225,20 @@ namespace ForsakenLords
 
             if (key.Keycode == Key.Escape)
             {
+                if (_inMapEditor) { ExitMapEditorToTitle(); GetViewport().SetInputAsHandled(); return; }
+                if (_inReplayMode) { ExitReplayToTitle(); GetViewport().SetInputAsHandled(); return; }
                 HandleBackOrMenuAction();
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (!_inMatch || _world == null || _world.Status != MatchStatus.Playing) return;
+            if (_hud.IsChatInputFocused) return;
+            if ((key.Keycode == Key.Enter || key.Keycode == Key.KpEnter) && _inMatch && (_lan.IsHost || _lan.IsClient || _lan.IsSpectator))
+            {
+                _hud.ToggleInMatchChatBar();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (!_inMatch || _inReplayMode || _inMapEditor || _world == null || _world.Status != MatchStatus.Playing) return;
 
             // Never bind W/A/S/D — reserved for camera panning!
             double now = Time.GetTicksMsec() * 0.001;
@@ -650,12 +686,97 @@ namespace ForsakenLords
             _hud.OnJoinLanMatch += (ip, port) =>
             {
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
-                _lan.JoinMatch(ip, port, pRace);
+                _lan.JoinMatch(ip, port, pRace, asSpectator: false);
             };
-            _hud.OnCancelLanMatch += () => _lan.Disconnect();
+            _hud.OnJoinLanSpectate += (ip, port) =>
+            {
+                var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+                _lan.JoinMatch(ip, port, pRace, asSpectator: true);
+            };
+            _hud.OnLanToggleReady += () => _lan.ToggleReady();
+            _hud.OnLanHostLaunch += () => _lan.HostLaunchMatch();
+            _hud.OnLanSendChat += msg => _lan.SendChatMessage(msg);
+            _hud.OnCancelLanMatch += () =>
+            {
+                _lan.Disconnect();
+                _hud.SetLanLobbyControls(false, false, false, false);
+                _hud.SetSpectatorMode(false);
+            };
+            _hud.OnOpenReplay += () => OpenReplayTheater(null);
+            _hud.OnReplayPlayPause += () => { if (_replayPlayer != null) _replayPlayer.Playing = !_replayPlayer.Playing; };
+            _hud.OnReplayCycleSpeed += () =>
+            {
+                if (_replayPlayer == null) return;
+                _replayPlayer.Speed = _replayPlayer.Speed < 1.5f ? 2.0f : (_replayPlayer.Speed < 3.0f ? 4.0f : 1.0f);
+            };
+            _hud.OnReplaySeek += sec => { if (_replayPlayer != null && _world != null) _replayPlayer.Seek(sec, _world); };
+            _hud.OnReplayNextBookmark += () =>
+            {
+                if (_replayPlayer == null || _world == null) return;
+                var bm = _replayPlayer.NextBookmark();
+                if (bm == null) return;
+                _replayPlayer.Seek(bm.TimeSec, _world);
+                _camera.FocusWorldPosition(new Vector2(bm.X, bm.Y));
+                _hud.ShowToast($"★ {bm.Label}", new Color(1f, 0.86f, 0.34f));
+            };
+            _hud.OnExitReplay += ExitReplayToTitle;
+            _hud.OnOpenMapEditor += OpenMapEditor;
+            _hud.OnMapEditorBrushChanged += (kind, rad) => { _editorBrush = kind; _editorBrushRadius = rad; };
+            _hud.OnMapEditorPresetCycle += () =>
+            {
+                if (!_inMapEditor || _world == null) return;
+                var next = (MapPreset)(((int)_world.Map.Preset + 1) % 4);
+                _world.Map.GenerateSkirmishMap(_world.Map.Seed, next);
+                _world.Map.RevealAll();
+                _renderer.BindWorld(_world);
+                _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                _hud.ShowToast($"Preset: {next}", new Color(0.56f, 0.90f, 1f));
+            };
+            _hud.OnMapEditorNewSeed += () =>
+            {
+                if (!_inMapEditor || _world == null) return;
+                int newSeed = (int)(Time.GetTicksMsec() % 899999UL) + 1000;
+                _world.Map.GenerateSkirmishMap(newSeed, _world.Map.Preset);
+                _world.Map.RevealAll();
+                _renderer.BindWorld(_world);
+                _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                _hud.ShowToast($"Seed: {newSeed}", new Color(0.84f, 0.72f, 1f));
+            };
+            _hud.OnMapEditorCopyCode += () =>
+            {
+                if (_world == null) return;
+                string code = _world.Map.EncodeCustomMapCode();
+                DisplayServer.ClipboardSet(code);
+                _hud.SetMapEditorCode(code);
+                _hud.ShowToast("Map code copied to clipboard!", new Color(0.54f, 0.94f, 0.62f));
+            };
+            _hud.OnMapEditorLoadCode += code =>
+            {
+                if (!_inMapEditor || _world == null) return;
+                if (_world.Map.TryApplyCustomMapCode(code, out int s, out MapPreset mp))
+                {
+                    _world.Map.RevealAll();
+                    _renderer.BindWorld(_world);
+                    _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                    _hud.ShowToast($"Loaded {mp} (seed {s})!", new Color(0.54f, 0.94f, 0.62f));
+                }
+                else _hud.ShowToast("Invalid map code or seed.", new Color(1f, 0.44f, 0.38f));
+            };
+            _hud.OnMapEditorPlay += code =>
+            {
+                string finalCode = !string.IsNullOrWhiteSpace(code) ? code.Trim() : (_world?.Map.EncodeCustomMapCode() ?? "");
+                _profile.Data.CustomMapCode = finalCode;
+                _profile.Save();
+                _inMapEditor = false;
+                _hud.SetMapEditorMode(false);
+                StartCustomMatch(finalCode);
+            };
+            _hud.OnMapEditorExit += ExitMapEditorToTitle;
             _hud.OnReturnToTitle += () =>
             {
-                _inMatch = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
+                SaveCurrentReplayIfMeaningful();
+                _inMatch = false; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
+                _hud.SetReplayMode(false); _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
                 CancelPendingModes(); _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
             };
             _hud.OnReplayIntro += () =>
@@ -1102,6 +1223,102 @@ namespace ForsakenLords
             ActivateMatchWorld();
         }
 
+        private void StartCustomMatch(string mapCode)
+        {
+            _localFaction = FactionId.Player;
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 3);
+            var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
+            var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+            var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
+            _world = new SimulationWorld(seed: 1337, preset: preset, difficulty: diff, playerRace: pRace, enemyRace: eRace, customMapCode: mapCode);
+            ActivateMatchWorld();
+            _hud.ShowToast($"Custom Map: {_world.Preset} (seed {_world.Seed})", new Color(0.54f, 0.94f, 0.62f));
+        }
+
+        private void SaveCurrentReplayIfMeaningful()
+        {
+            if (_world == null || _inReplayMode || _inMapEditor || _replayRecorder.FrameCount < 2) return;
+            _lastReplayData = _replayRecorder.FinalizeMatch(_world);
+            _profile.SaveLatestReplay(MatchReplayCodec.Serialize(_lastReplayData));
+        }
+
+        private void OpenReplayTheater(MatchReplayData? overrideData)
+        {
+            MatchReplayData? data = overrideData ?? _lastReplayData;
+            if (data == null)
+            {
+                string? saved = _profile.LoadLatestReplay();
+                if (!string.IsNullOrWhiteSpace(saved))
+                    data = MatchReplayCodec.Deserialize(saved);
+            }
+            if (data == null && _world != null && _replayRecorder.FrameCount >= 1)
+                data = _replayRecorder.FinalizeMatch(_world);
+            if (data == null)
+            {
+                _hud.ShowToast("Play a match first to record a replay!", new Color(1f, 0.72f, 0.36f));
+                return;
+            }
+            _lastReplayData = data;
+            _inMatch = false; _inMapEditor = false; _inReplayMode = true; _pauseMenuOpen = false;
+            _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
+            _world = new SimulationWorld(data.Header.Seed, (MapPreset)data.Header.MapPreset, SkirmishDifficulty.Lord, (RaceId)data.Header.PlayerRace, (RaceId)data.Header.EnemyRace, data.Header.CustomMapCode);
+            _world.DisableEnemyAi = true;
+            _world.Map.RevealAll();
+            _localFaction = FactionId.Player;
+            _renderer.LocalFaction = _localFaction;
+            _hud.LocalFaction = _localFaction;
+            _renderer.IsTitleDiorama = false;
+            _renderer.BindWorld(_world);
+            _hud.BindWorld(_world, _camera);
+            _hud.ShowGameplayHud();
+            _hud.SetReplayMode(true);
+            _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+            _camera.InputEnabled = true;
+            _replayPlayer = new ReplayPlayer(data) { Playing = true, Speed = 1.0f };
+            _replayPlayer.Seek(0f, _world);
+            var kp = _world.GetKeep(FactionId.Player);
+            if (kp != null) _camera.FocusWorldPosition(new Vector2(kp.Center.X + 180f, kp.Center.Y - 80f));
+        }
+
+        private void ExitReplayToTitle()
+        {
+            _inReplayMode = false; _replayPlayer = null;
+            _hud.SetReplayMode(false);
+            _camera.InputEnabled = false;
+            _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
+        }
+
+        private void OpenMapEditor()
+        {
+            _inMatch = false; _inReplayMode = false; _inMapEditor = true; _pauseMenuOpen = false;
+            _hud.SetReplayMode(false); _hud.SetSpectatorMode(false);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 3);
+            var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+            var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
+            _world = new SimulationWorld(1337, preset, SkirmishDifficulty.Lord, pRace, eRace, _profile.Data.CustomMapCode);
+            _world.DisableEnemyAi = true;
+            _world.Map.RevealAll();
+            _renderer.IsTitleDiorama = false;
+            _renderer.BindWorld(_world);
+            _hud.BindWorld(_world, _camera);
+            _hud.ShowGameplayHud();
+            _hud.SetMapEditorMode(true);
+            _hud.SetActiveBrush(_editorBrush, _editorBrushRadius);
+            _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+            _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+            _camera.InputEnabled = true;
+            _camera.Zoom = new Vector2(0.76f, 0.76f);
+            _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
+        }
+
+        private void ExitMapEditorToTitle()
+        {
+            _inMapEditor = false;
+            _hud.SetMapEditorMode(false);
+            _camera.InputEnabled = false;
+            _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
+        }
+
         private void StartCampaignMission(int missionId)
         {
             _localFaction = FactionId.Player;
@@ -1113,7 +1330,11 @@ namespace ForsakenLords
         private void ActivateMatchWorld()
         {
             if (_world == null) return;
-            _inMatch = true; _pauseMenuOpen = false; _prePauseSpeed = 1.0f; _endModalShown = false; _accum = 0f;
+            _inMatch = true; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _prePauseSpeed = 1.0f; _endModalShown = false; _accum = 0f;
+            _hud.SetReplayMode(false); _hud.SetMapEditorMode(false);
+            if (!_lan.IsSpectator) _hud.SetSpectatorMode(false);
+            string appVer = ProjectSettings.GetSetting("application/config/version", "0.36.0").AsString();
+            _replayRecorder.Begin(_world, appVer);
             CancelPendingModes();
 
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
@@ -1165,7 +1386,23 @@ namespace ForsakenLords
                     SelectSquad,
                     SelectBuilding,
                     SetPauseMenuOpen,
-                    bt => { _placingBuilding = bt; _renderer.PlacingBuildingType = bt; });
+                    bt => { _placingBuilding = bt; _renderer.PlacingBuildingType = bt; },
+                    OpenMapEditor,
+                    () => OpenReplayTheater(_replayRecorder.CurrentData),
+                    ExitMapEditorToTitle);
+            }
+            if (_inReplayMode && _replayPlayer != null && _world != null)
+            {
+                _replayPlayer.Step((float)delta, _world);
+                _hud.UpdateReplayBar(_replayPlayer.CurrentTime, _replayPlayer.Duration, _replayPlayer.Playing, _replayPlayer.Speed, _world, _replayPlayer.Data.Bookmarks.Count);
+                _hud.Refresh(0f, false);
+                return;
+            }
+            if (_inMapEditor && _world != null)
+            {
+                _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
+                _hud.Refresh(0f, false);
+                return;
             }
             if (!_inMatch || _world == null)
             {
@@ -1200,6 +1437,7 @@ namespace ForsakenLords
                     if (_netSnapTimer <= 0f) { _netSnapTimer = 0.10f; _lan.BroadcastSnapshot(_world); }
                 }
                 var events = _world.DrainEvents();
+                _replayRecorder.RecordTick(_world, (float)delta, events);
                 if (events.Count > 0)
                 {
                     _judge?.ObserveEvents(events);
@@ -1230,6 +1468,8 @@ namespace ForsakenLords
                             string cleanTxt = ev.Text == "XENO_HIVE_READY" ? "Hive Structure Morphed!" : ev.Text;
                             _hud.ShowToast(cleanTxt, new Color(0.48f, 0.92f, 0.68f));
                         }
+                        else if (ev.Kind == SimEventKind.OrderIssued && ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == _localFaction)
+                            _hud.ShowToast("Builder finished & is now idle [.]", new Color(1f, 0.84f, 0.28f));
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.Contains(':'))
                             _hud.ShowToast(ev.Text, ev.Text.StartsWith("HIVE") || ev.Text.StartsWith("Elder") ? new Color(0.86f, 0.42f, 1f) : new Color(0.96f, 0.86f, 0.42f));
                     }
@@ -1241,6 +1481,7 @@ namespace ForsakenLords
             if (_world.Status != MatchStatus.Playing && !_endModalShown)
             {
                 _endModalShown = true; _pauseMenuOpen = false; _camera.InputEnabled = false;
+                SaveCurrentReplayIfMeaningful();
                 _profile.Data.MatchesPlayed++;
                 if (_world.Status == MatchStatus.Victory)
                 {
@@ -1263,6 +1504,17 @@ namespace ForsakenLords
 
         private void HandleWorldTap(Vector2 worldPos)
         {
+            if (_inMapEditor && _world != null)
+            {
+                Int2 tile = _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y));
+                if (_world.Map.PaintTileBrush(tile.X, tile.Y, _editorBrush, _editorBrushRadius))
+                {
+                    _audio.PlayUiClick();
+                    _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                }
+                return;
+            }
+            if (_inReplayMode || _lan.IsSpectator) return;
             if (!_inMatch || _pauseMenuOpen || _world == null) return;
             _renderer.CursorWorldPos = worldPos;
 
