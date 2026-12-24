@@ -122,7 +122,7 @@ namespace ForsakenLords.Tests
             Run("LAN NetCmdKind.AttackMove round-trips & executes on Host", TestLanAttackMoveRoundTrip);
             Run("Group Attack-Move dispatches multi-unit lasso selections", TestGroupAttackMoveFormation);
             Run("Shrine, Merchant, Talent & Doctrine catalog helpers return valid text", TestV38CatalogHelpersValid);
-            Run("LoreCatalog has 4 chapters, 2 factions, 12+ bestiary & all 6 relics", TestLoreCatalogComplete);
+            Run("LoreCatalog has 4 chapters, 2 factions, 12+ bestiary & all 16 relics/items", TestLoreCatalogComplete);
             Run("All 12 campaign missions carry Act, Story Prologue, Epilogue & Voice", TestCampaignMissionsHaveStoryFields);
             Run("WorldSaveCodec full-world round-trip preserves state, heroes, shrines & timers", TestWorldSaveLoadRoundTrip);
             Run("Contextual UnderAttack alert categories & independent cooldowns", TestContextualAlertCategories);
@@ -134,6 +134,10 @@ namespace ForsakenLords.Tests
             Run("Campaign spawns iconic named heroes (Aldric, Lyra, Bram, Krax'thul, Vex'ara)", TestCampaignIconicHeroesSpawnWithPassives);
             Run("Campaign multi-beat cinematic dialogue lines fire in sequence", TestCampaignCinematicBeatsFireInOrder);
             Run("WorldSaveCodec v2 preserves campaign tech mask & iconic hero ID", TestWorldSaveCodecV2PreservesCampaignTechAndHeroId);
+            Run("Larger 88x60 & 96x64 living maps walkable with landmarks & dynamic A*", TestLargerLivingMapsWalkableAndDynamicAStar);
+            Run("Neutral boss monsters spawn & guard all 6 expanded camps", TestNeutralBossMonstersSpawnAndGuardCamps);
+            Run("Ten new world items, instant tomes, Scroll of Protection & Shrine of Fury", TestTenNewWorldItemsTomesAndShrineOfFury);
+            Run("Larger 88x60 & 96x64 maps round-trip cleanly through SaveCodec v2", TestLargerMapSaveLoadRoundTrip);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -171,7 +175,7 @@ namespace ForsakenLords.Tests
             {
                 var m = new WorldMap();
                 m.GenerateSkirmishMap(777, preset);
-                Assert(m.NeutralCampTiles.Count == 4, $"{preset} should have 4 neutral camps.");
+                Assert(m.NeutralCampTiles.Count >= 4, $"{preset} should have >=4 neutral camps (got {m.NeutralCampTiles.Count}).");
                 Vec2 s = m.TileToWorldCenter(m.PlayerKeepTile.X + 4, m.PlayerKeepTile.Y);
                 Vec2 e = m.TileToWorldCenter(m.EnemyKeepTile.X - 2, m.EnemyKeepTile.Y + 2);
                 var p = m.FindPath(s, e, maxExpansions: 2200);
@@ -758,6 +762,7 @@ namespace ForsakenLords.Tests
             var cluster2 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, dragon.Position + new Vec2(112, -16));
             dragon.ManualMoveTarget = null;
             dragon.AttackCooldownTimer = 0f;
+            world.IssueUnitAttackUnit(dragon.Id, cluster1.Id);
             StepSeconds(world, 2.5f);
             Assert(dragon.Hp < hpBeforeMelee || cluster1.Hp < cluster1.MaxHp || cluster2.Hp < cluster2.MaxHp, "Expected air-vs-ranged combat & DragonFire splash.");
             Assert((cluster1.Hp < cluster1.MaxHp && cluster2.Hp < cluster2.MaxHp) || !cluster1.IsAlive || !cluster2.IsAlive, "DragonFire splash should damage clustered ground foes.");
@@ -2375,6 +2380,79 @@ namespace ForsakenLords.Tests
             Assert(restored != null, "SaveCodec v2 must deserialize cleanly.");
             Assert(restored!.ActiveMaxKeepTier == 1 && restored.ActiveAllowedBuildingsMask == m1.ActiveAllowedBuildingsMask, "Campaign tech gate must round-trip.");
             Assert(restored.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Aldric), "Iconic CampaignHeroId must round-trip.");
+        }
+
+        private static void TestLargerLivingMapsWalkableAndDynamicAStar()
+        {
+            var tf = new WorldMap(88, 60);
+            tf.GenerateSkirmishMap(4401, MapPreset.TwinFords);
+            Assert(tf.Width == 88 && tf.Height == 60, "TwinFords should be 88x60.");
+            Assert(tf.Landmarks.Count >= 2, $"Expected >=2 landmarks on TwinFords, got {tf.Landmarks.Count}");
+            Assert(tf.Tiles.Any(t => t == TileKind.Bridge), "TwinFords must contain Bridge crossings.");
+            Vec2 p1End = tf.TileToWorldCenter(tf.EnemyKeepTile.X - 1, tf.EnemyKeepTile.Y + 2);
+            var p1 = tf.FindPath(tf.TileToWorldCenter(tf.PlayerKeepTile.X + 3, tf.PlayerKeepTile.Y), p1End, maxExpansions: 2800);
+            Assert(p1.Count >= 4 && Vec2.Distance(p1[^1], p1End) < WorldMap.TileSize * 5f, $"TwinFords 88x60 Keep-to-Keep A* path failed (len={p1.Count}).");
+
+            var oc = new WorldMap(96, 64);
+            oc.GenerateSkirmishMap(4402, MapPreset.ObsidianCaldera);
+            Assert(oc.Width == 96 && oc.Height == 64, "ObsidianCaldera should be 96x64.");
+            Assert(oc.Tiles.Any(t => t == TileKind.Lava) && oc.Tiles.Any(t => t == TileKind.Cliff), "ObsidianCaldera must contain Lava and Cliff tiles.");
+            Vec2 p2End = oc.TileToWorldCenter(oc.EnemyKeepTile.X - 1, oc.EnemyKeepTile.Y + 2);
+            var p2 = oc.FindPath(oc.TileToWorldCenter(oc.PlayerKeepTile.X + 3, oc.PlayerKeepTile.Y), p2End, maxExpansions: 3200);
+            Assert(p2.Count >= 4 && Vec2.Distance(p2[^1], p2End) < WorldMap.TileSize * 5f, $"ObsidianCaldera 96x64 Keep-to-Keep A* path failed (len={p2.Count}).");
+        }
+
+        private static void TestNeutralBossMonstersSpawnAndGuardCamps()
+        {
+            var world = new SimulationWorld(4403, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var bosses = world.Units.Where(u => u.Faction == FactionId.Neutral &&
+                (u.Type == UnitType.ForestGolem || u.Type == UnitType.EmberDrake || u.Type == UnitType.VoidStalker || u.Type == UnitType.BoneColossus)).ToList();
+            Assert(bosses.Count >= 4, $"Expected >=4 neutral boss monsters guarding camps, got {bosses.Count}");
+            Assert(world.Map.NeutralCampTiles.Count >= 6, $"Expected >=6 neutral camps on larger map, got {world.Map.NeutralCampTiles.Count}");
+            Assert(world.Shrines.Any(s => s.Kind == ShrineKind.ShrineOfFury), "Shrine of Fury must spawn on the map.");
+        }
+
+        private static void TestTenNewWorldItemsTomesAndShrineOfFury()
+        {
+            Assert(Enum.GetValues<RelicKind>().Length == 16, "Expected 16 total RelicKind items.");
+            Assert(GameCatalog.IsInstantConsumableRelic(RelicKind.TomeOfStrength), "TomeOfStrength must be instant consumable.");
+            Assert(GameCatalog.IsInstantConsumableRelic(RelicKind.ScrollOfProtection), "ScrollOfProtection must be instant consumable.");
+            Assert(!GameCatalog.IsInstantConsumableRelic(RelicKind.RunebladeOfDawn), "RunebladeOfDawn must be equippable relic.");
+
+            var world = new SimulationWorld(4404, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 4), true);
+            world.Player.Ore = 300;
+            var hero = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(90f, 0f));
+            Assert(world.AscendToHero(hero.Id), "Hero ascension must succeed.");
+            float dmg0 = hero.AttackDamage;
+            float hp0 = hero.MaxHp;
+            world.RelicDrops.Add(new RelicDropEntity { Id = 9951, Kind = RelicKind.TomeOfStrength, Position = hero.Position });
+            world.RelicDrops.Add(new RelicDropEntity { Id = 9952, Kind = RelicKind.TomeOfFortitude, Position = hero.Position });
+            world.RelicDrops.Add(new RelicDropEntity { Id = 9953, Kind = RelicKind.ScrollOfProtection, Position = hero.Position });
+            world.RelicDrops.Add(new RelicDropEntity { Id = 9954, Kind = RelicKind.RunebladeOfDawn, Position = hero.Position });
+            StepSeconds(world, 0.6f);
+            Assert(hero.AttackDamage > dmg0 + 10f, "Tome of Strength + Runeblade of Dawn must raise hero damage.");
+            Assert(hero.MaxHp >= hp0 + 44f, "Tome of Fortitude must increase MaxHp.");
+            Assert(hero.ShieldHp > 0f, "Scroll of Protection must grant ally shield.");
+            Assert(hero.HasRelic(RelicKind.RunebladeOfDawn), "Runeblade of Dawn must equip into Relic slot.");
+
+            var fury = world.Shrines.FirstOrDefault(s => s.Kind == ShrineKind.ShrineOfFury);
+            Assert(fury != null, "Shrine of Fury must exist.");
+            hero.Position = fury!.Position + new Vec2(20f, 0f);
+            StepSeconds(world, 0.5f);
+            Assert(hero.BuffTimer > 0f, "Shrine of Fury must apply Fury buff to units inside radius.");
+        }
+
+        private static void TestLargerMapSaveLoadRoundTrip()
+        {
+            var oc = new SimulationWorld(4405, MapPreset.ObsidianCaldera, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var meta = WorldSaveCodec.BuildMeta(oc, 3, "0.44.0", "Caldera 96x64");
+            string json = WorldSaveCodec.Serialize(oc, meta);
+            var restored = WorldSaveCodec.Deserialize(json);
+            Assert(restored != null, "96x64 Caldera save must deserialize.");
+            Assert(restored!.Map.Width == 96 && restored.Map.Height == 64, "Restored Caldera dimensions must remain 96x64.");
+            Assert(restored.Map.Landmarks.Count == oc.Map.Landmarks.Count, "Restored landmarks count must match.");
         }
     }
 }

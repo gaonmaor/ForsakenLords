@@ -165,7 +165,8 @@ namespace ForsakenLords.Core
                 SkirmishDifficulty.Forsaken => 38f,
                 _ => 48f
             };
-            Map = new WorldMap(WorldMap.DefaultWidth, WorldMap.DefaultHeight);
+            var (mapW, mapH) = WorldMap.GetPresetDimensions(preset);
+            Map = new WorldMap(mapW, mapH);
             if (!string.IsNullOrWhiteSpace(customMapCode) && Map.TryApplyCustomMapCode(customMapCode, out int cSeed, out MapPreset cPreset))
             {
                 Seed = cSeed;
@@ -863,21 +864,34 @@ namespace ForsakenLords.Core
                 SpawnUnit(FactionId.Enemy, UnitType.Archer, eKeep.Center + new Vec2(-40f, 125f));
             }
 
-            // 4 Neutral Relic Camps guarding expansion Ore Veins
-            foreach (var campTile in Map.NeutralCampTiles)
+            // 6 Neutral Boss & Relic Camps guarding contested Ore expansions
+            UnitType[] campBosses = { UnitType.ForestGolem, UnitType.VoidStalker, UnitType.BoneColossus, UnitType.EmberDrake, UnitType.ForestGolem, UnitType.VoidStalker };
+            for (int ci = 0; ci < Map.NeutralCampTiles.Count; ci++)
             {
+                var campTile = Map.NeutralCampTiles[ci];
                 Vec2 campPos = Map.TileToWorldCenter(campTile.X, campTile.Y);
                 _campStates.Add((campPos, false));
-                SpawnUnit(FactionId.Neutral, UnitType.Footman, campPos + new Vec2(-22f, 10f));
-                SpawnUnit(FactionId.Neutral, UnitType.Footman, campPos + new Vec2(24f, -12f));
-                SpawnUnit(FactionId.Neutral, UnitType.Archer, campPos + new Vec2(4f, 26f));
+                SpawnUnit(FactionId.Neutral, campBosses[ci % campBosses.Length], campPos + new Vec2(0f, -10f));
+                SpawnUnit(FactionId.Neutral, UnitType.Footman, campPos + new Vec2(-28f, 16f));
+                SpawnUnit(FactionId.Neutral, UnitType.Archer, campPos + new Vec2(28f, 18f));
             }
 
-            // Neutral Map Objectives: 1 Healing Fountain + 1 Merchant Camp
-            Int2 ft = Map.FindNearestWalkableTile(Map.Width / 2 - 5, Map.Height / 2 - 2, 10);
+            // Bonus World Tome & Scroll alcoves rewarding early scouting & Hero exploration
+            if (Map.NeutralCampTiles.Count > 0)
+            {
+                Int2 t1 = Map.FindNearestWalkableTile(Map.Width / 2 - 9, Map.Height / 2 + 8, 8);
+                RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.TomeOfStrength, Position = Map.TileToWorldCenter(t1.X, t1.Y) });
+                Int2 t2 = Map.FindNearestWalkableTile(Map.Width / 2 + 9, Map.Height / 2 - 8, 8);
+                RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.ScrollOfProtection, Position = Map.TileToWorldCenter(t2.X, t2.Y) });
+            }
+
+            // Neutral Map Objectives: Healing Fountain + Merchant Camp + Shrine of Fury
+            Int2 ft = Map.FindNearestWalkableTile(Map.Width / 2 - 6, Map.Height / 2 - 3, 10);
             Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.HealingFountain, Position = Map.TileToWorldCenter(ft.X, ft.Y), Radius = 145f });
-            Int2 mt = Map.FindNearestWalkableTile(Map.Width / 2 + 2, Map.Height / 2 + 5, 10);
+            Int2 mt = Map.FindNearestWalkableTile(Map.Width / 2 + 3, Map.Height / 2 + 6, 10);
             Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.MerchantCamp, Position = Map.TileToWorldCenter(mt.X, mt.Y), Radius = 195f });
+            Int2 st = Map.FindNearestWalkableTile(Map.Width / 2 + 7, Map.Height / 2 - 2, 10);
+            Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.ShrineOfFury, Position = Map.TileToWorldCenter(st.X, st.Y), Radius = 155f });
 
             // Apply Swarm Rush doctrine starting Overhive Larva bonus
             if (Player.Race == RaceId.XenoHive && Player.Doctrine == CommanderDoctrine.SwarmSurge)
@@ -2895,13 +2909,13 @@ namespace ForsakenLords.Core
                         foreach (var rel in fh.Relics) owned.Add(rel);
                     foreach (var dr in RelicDrops)
                         if (!dr.Collected) owned.Add(dr.Kind);
-                    var pool = new List<RelicKind>(6);
-                    for (int rkIdx = 0; rkIdx < 6; rkIdx++)
+                    var pool = new List<RelicKind>(16);
+                    for (int rkIdx = 0; rkIdx < 16; rkIdx++)
                     {
                         var candidate = (RelicKind)rkIdx;
-                        if (!owned.Contains(candidate)) pool.Add(candidate);
+                        if (GameCatalog.IsInstantConsumableRelic(candidate) || !owned.Contains(candidate)) pool.Add(candidate);
                     }
-                    RelicKind rk = pool.Count > 0 ? pool[_rng.Next(0, pool.Count)] : (RelicKind)((i + _rng.Next(0, 6)) % 6);
+                    RelicKind rk = pool.Count > 0 ? pool[_rng.Next(0, pool.Count)] : (RelicKind)((i + _rng.Next(0, 16)) % 16);
                     RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk, Position = center });
                     Player.Ore += 30;
                     // Neutral Camp Triumph Surge: heal friendly units near cleared camp by +25% MaxHp
@@ -2927,18 +2941,40 @@ namespace ForsakenLords.Core
             {
                 var drop = RelicDrops[r];
                 if (drop.Collected) continue;
+                bool instant = GameCatalog.IsInstantConsumableRelic(drop.Kind);
                 for (int u = 0; u < Units.Count; u++)
                 {
                     var hero = Units[u];
-                    if (!hero.IsAlive || !hero.IsHero || (hero.Faction != FactionId.Player && hero.Faction != FactionId.Enemy) || hero.Relics.Count >= GameCatalog.MaxRelicsPerHero)
+                    if (!hero.IsAlive || !hero.IsHero || (hero.Faction != FactionId.Player && hero.Faction != FactionId.Enemy))
                         continue;
+                    if (!instant && hero.Relics.Count >= GameCatalog.MaxRelicsPerHero) continue;
                     if (Vec2.Distance(hero.Position, drop.Position) <= 58f)
                     {
                         drop.Collected = true;
                         if (hero.Faction == FactionId.Player) MissionRelicsCollectedCount++;
-                        hero.Relics.Add(drop.Kind);
-                        if (drop.Kind == RelicKind.AegisShard) { hero.MaxHp += 45f; hero.Hp += 45f; hero.Armor += 2.5f; }
-                        else if (drop.Kind == RelicKind.CrownOfValor) hero.AttackDamage += 6f;
+                        if (instant)
+                        {
+                            if (drop.Kind == RelicKind.TomeOfStrength) { hero.AttackDamage += 6f; hero.MaxHp += 35f; hero.Hp += 35f; }
+                            else if (drop.Kind == RelicKind.TomeOfWisdom) { AwardHeroXp(hero.Position, hero.Faction, 120); hero.HeroSkillCooldown *= 0.85f; }
+                            else if (drop.Kind == RelicKind.TomeOfFortitude) { hero.Armor += 2f; hero.MaxHp += 65f; hero.Hp += 65f; }
+                            else if (drop.Kind == RelicKind.ScrollOfProtection)
+                            {
+                                float sr2 = 260f * 260f;
+                                for (int k = 0; k < Units.Count; k++)
+                                {
+                                    var ally = Units[k];
+                                    if (ally.IsAlive && !ally.IsHiddenInside && ally.Faction == hero.Faction && Vec2.DistanceSquared(ally.Position, hero.Position) <= sr2)
+                                    { ally.ShieldHp = Math.Max(ally.ShieldHp, 120f); ally.ShieldTimer = Math.Max(ally.ShieldTimer, 14f); }
+                                }
+                            }
+                        }
+                        else
+                        {
+                            hero.Relics.Add(drop.Kind);
+                            if (drop.Kind == RelicKind.AegisShard) { hero.MaxHp += 45f; hero.Hp += 45f; hero.Armor += 2.5f; }
+                            else if (drop.Kind == RelicKind.CrownOfValor) hero.AttackDamage += 6f;
+                            else if (drop.Kind == RelicKind.RunebladeOfDawn) hero.AttackDamage += 12f;
+                        }
                         Events.Add(new SimEvent(SimEventKind.RelicCollected, hero.Position, hero.Faction, 0f, GameCatalog.GetRelicName(drop.Kind)));
                         break;
                     }
@@ -2977,16 +3013,23 @@ namespace ForsakenLords.Core
             {
                 var sh = Shrines[i];
                 sh.PulseTimer += dt;
-                if (sh.Kind != ShrineKind.HealingFountain) continue;
+                if (sh.Kind == ShrineKind.MerchantCamp) continue;
                 float r2 = sh.Radius * sh.Radius;
                 for (int u = 0; u < Units.Count; u++)
                 {
                     var unit = Units[u];
-                    if (!unit.IsAlive || unit.IsHiddenInside || unit.Faction == FactionId.Neutral || unit.Hp >= unit.MaxHp) continue;
+                    if (!unit.IsAlive || unit.IsHiddenInside || unit.Faction == FactionId.Neutral) continue;
                     if (Vec2.DistanceSquared(unit.Position, sh.Position) <= r2)
                     {
-                        unit.Hp = Math.Min(unit.MaxHp, unit.Hp + 9f * dt);
-                        unit.HealFlashTimer = Math.Max(unit.HealFlashTimer, 0.25f);
+                        if (sh.Kind == ShrineKind.HealingFountain && unit.Hp < unit.MaxHp)
+                        {
+                            unit.Hp = Math.Min(unit.MaxHp, unit.Hp + 9f * dt);
+                            unit.HealFlashTimer = Math.Max(unit.HealFlashTimer, 0.25f);
+                        }
+                        else if (sh.Kind == ShrineKind.ShrineOfFury)
+                        {
+                            unit.BuffTimer = Math.Max(unit.BuffTimer, 0.5f);
+                        }
                     }
                 }
             }
@@ -3115,7 +3158,7 @@ namespace ForsakenLords.Core
             {
                 var h = Units[i];
                 if (!h.IsAlive || !h.IsHero) continue;
-                bool warcaller = h.TalentTier2 == HeroTalent.WarcallerAura;
+                bool warcaller = h.TalentTier2 == HeroTalent.WarcallerAura || h.HasRelic(RelicKind.HornOfTheAncients);
                 bool isAldric = h.CampaignHeroId == CampaignHeroId.Aldric;
                 bool isKrax = h.CampaignHeroId == CampaignHeroId.Kraxthul;
                 if (!warcaller && !isAldric && !isKrax) continue;
@@ -3521,11 +3564,15 @@ namespace ForsakenLords.Core
                 if (u.SlowTimer > 0f) u.SlowTimer = Math.Max(0f, u.SlowTimer - dt);
                 if (u.BuffTimer > 0f) u.BuffTimer = Math.Max(0f, u.BuffTimer - dt);
                 if (u.HeroSkillCooldown > 0f)
-            {
-                float cdMult = u.CampaignHeroId == CampaignHeroId.Lyra ? 1.25f : 1f;
-                u.HeroSkillCooldown = Math.Max(0f, u.HeroSkillCooldown - dt * cdMult);
-            }
-                if (u.HeroUltCooldown > 0f) u.HeroUltCooldown = Math.Max(0f, u.HeroUltCooldown - dt);
+                {
+                    float cdMult = (u.CampaignHeroId == CampaignHeroId.Lyra ? 1.25f : 1f) * (u.HasRelic(RelicKind.CrystalOfMana) ? 1.33f : 1f);
+                    u.HeroSkillCooldown = Math.Max(0f, u.HeroSkillCooldown - dt * cdMult);
+                }
+                if (u.HeroUltCooldown > 0f)
+                {
+                    float ultMult = u.HasRelic(RelicKind.CrystalOfMana) ? 1.33f : 1f;
+                    u.HeroUltCooldown = Math.Max(0f, u.HeroUltCooldown - dt * ultMult);
+                }
                 if (u.SpecialSkill1Cooldown > 0f) u.SpecialSkill1Cooldown = Math.Max(0f, u.SpecialSkill1Cooldown - dt);
                 if (u.SpecialSkill2Cooldown > 0f) u.SpecialSkill2Cooldown = Math.Max(0f, u.SpecialSkill2Cooldown - dt);
                 if (u.ShieldTimer > 0f)
@@ -3540,7 +3587,7 @@ namespace ForsakenLords.Core
                 // Passive regeneration (Keep proximity, Bio-Creep, Burrow, Templar/Champion innate, Chalice relic, Sacred Vigor)
                 var homeKeep = GetKeep(u.Faction);
                 u.OnCreep = u.Spec.IsXeno && IsOnFriendlyCreep(u.Faction, u.Position);
-                float regen = u.Spec.SelfRegen + u.CountRelic(RelicKind.ChaliceOfRenewal) * 5.0f;
+                float regen = u.Spec.SelfRegen + u.CountRelic(RelicKind.ChaliceOfRenewal) * 5.0f + u.CountRelic(RelicKind.VoidSymbioteCore) * 5.0f;
                 if (u.OnCreep) regen += 2.0f;
                 if (u.IsBurrowed) regen += 3.0f;
                 if (u.IsHero || u.Type == UnitType.Templar || u.Type == UnitType.Champion)
@@ -4129,7 +4176,7 @@ namespace ForsakenLords.Core
                     float chargeDmgMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.15f : 1f;
                     float dmg = u.AttackDamage * chargeDmgMult * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f);
 
-                    if (u.Type == UnitType.Dragon)
+                    if (u.Type is UnitType.Dragon or UnitType.EmberDrake)
                     {
                         u.AttackAnimTimer = 0.38f;
                         u.CastAnimTimer = 0.50f;
@@ -4325,7 +4372,7 @@ namespace ForsakenLords.Core
                     u.AttackSwingParity ^= 1;
                     float chargeDmgMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.15f : 1f;
                     float dmg = u.AttackDamage * chargeDmgMult * (u.IsBurrowed ? 1.35f : 1f) * u.Spec.BuildingDamageMult * bSiegeDmgMult * (u.BuffTimer > 0f ? 1.35f : 1f);
-                    if (u.Type == UnitType.Dragon)
+                    if (u.Type is UnitType.Dragon or UnitType.EmberDrake)
                     {
                         u.AttackAnimTimer = 0.38f;
                         u.CastAnimTimer = 0.50f;
@@ -4456,6 +4503,7 @@ namespace ForsakenLords.Core
             }
             float mitigation = (target.Armor + (target.BuffTimer > 0f ? 3f : 0f)) * armorMult * 0.55f * armorPierce;
             float dmg = Math.Max(2f, rawDamage - mitigation);
+            if (target.HasRelic(RelicKind.CloakOfShadows)) dmg *= 0.80f;
             if (target.ShieldHp > 0f && target.ShieldTimer > 0f)
             {
                 float absorbed = Math.Min(target.ShieldHp, dmg);
@@ -4483,6 +4531,10 @@ namespace ForsakenLords.Core
                         atk.Hp = Math.Min(atk.MaxHp, atk.Hp + dmg * 0.15f);
                     if (atk.CampaignHeroId == CampaignHeroId.Vexara)
                         target.SlowTimer = Math.Max(target.SlowTimer, 2.0f);
+                    if (atk.HasRelic(RelicKind.VoidSymbioteCore))
+                        target.SlowTimer = Math.Max(target.SlowTimer, 2.5f);
+                    if (atk.HasRelic(RelicKind.RunebladeOfDawn))
+                        DamageEnemiesInRadius(attackerFaction, target.Position, 54f, dmg * 0.35f, applySlow: false, hitsAir: false, excludeUnitId: target.Id);
                     if (atk.HasVenomOrb)
                     {
                         target.SlowTimer = Math.Max(target.SlowTimer, 3.0f);
@@ -4840,7 +4892,7 @@ namespace ForsakenLords.Core
                 * creepMult
                 * ((u.ActiveSquadAura == LieutenantArchetype.VanguardCaptain || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer || u.HasLieutenantAura) ? GameCatalog.LieutenantAuraSpeedMult : 1f)
                 * stormMult
-                * (1f + u.CountRelic(RelicKind.BannerOfHaste) * 0.18f)
+                * (1f + u.CountRelic(RelicKind.BannerOfHaste) * 0.18f + (u.HasRelic(RelicKind.BootsOfSwiftness) ? 0.28f : 0f))
                 * (u.BuffTimer > 0f ? 1.18f : 1f)
                 * (u.SlowTimer > 0f ? 0.62f : 1f);
             Vec2 dir = diff / dist;
@@ -5997,7 +6049,7 @@ namespace ForsakenLords.Core
                 if (u.IsAlive && !u.IsHiddenInside && u.Faction == FactionId.Player)
                 {
                     float vs = (u.Type == UnitType.Archer || u.Type == UnitType.Spellbow || u.HeroLineage == HeroLineage.Shadowstalker) ? 0.96f : nightScale;
-                    Map.RevealCircle(u.Position, u.Spec.VisionTiles * vs);
+                    Map.RevealCircle(u.Position, u.Spec.VisionTiles * vs + (u.HasRelic(RelicKind.CloakOfShadows) ? 3f : 0f));
                 }
             }
         }

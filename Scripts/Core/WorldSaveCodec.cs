@@ -195,6 +195,17 @@ namespace ForsakenLords.Core
                 w.WriteEndArray();
                 WriteInt2List(w, "nc", map.NeutralCampTiles);
                 WriteInt2List(w, "eo", map.ExpansionOreTiles);
+                w.WriteStartArray("lm");
+                for (int i = 0; i < map.Landmarks.Count; i++)
+                {
+                    var lm = map.Landmarks[i];
+                    w.WriteStartArray();
+                    w.WriteNumberValue((int)lm.Kind);
+                    w.WriteNumberValue(lm.Position.X);
+                    w.WriteNumberValue(lm.Position.Y);
+                    w.WriteEndArray();
+                }
+                w.WriteEndArray();
                 w.WriteEndObject();
 
                 // Factions
@@ -505,6 +516,12 @@ namespace ForsakenLords.Core
                 }
                 ReadInt2List(me, "nc", map.NeutralCampTiles);
                 ReadInt2List(me, "eo", map.ExpansionOreTiles);
+                map.Landmarks.Clear();
+                if (me.TryGetProperty("lm", out var lmArr))
+                {
+                    foreach (var entry in lmArr.EnumerateArray())
+                        map.Landmarks.Add(new MapLandmark((LandmarkKind)entry[0].GetInt32(), new Vec2((float)entry[1].GetDouble(), (float)entry[2].GetDouble())));
+                }
                 map.TerrainDirty = true;
                 map.FullTerrainRebuildNeeded = true;
                 map.FogDirty = true;

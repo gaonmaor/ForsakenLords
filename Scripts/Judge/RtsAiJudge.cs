@@ -905,7 +905,7 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 24: In-Engine Voiced Campaign Cinematic Letterbox Cutscene -> Shot 24 -> Finalize
+            // STAGE 24: In-Engine Voiced Campaign Cinematic Letterbox Cutscene -> Shot 24 -> Stage 25
             if (_stage == 24)
             {
                 if (_stageWallTimer > 1.8f && !_shots.Contains("24_campaign_cinematic_cutscene.png"))
@@ -916,6 +916,37 @@ namespace ForsakenLords.Judge
                 if (_shots.Contains("24_campaign_cinematic_cutscene.png") && _stageWallTimer > 2.2f)
                 {
                     hud.HideCutscene();
+                    // Position camera directly over a Neutral Boss + Landmark on the living 88x60 map
+                    var focusLandmark = world.Map.Landmarks.Count > 0 ? world.Map.Landmarks[0].Position : world.Map.TileToWorldCenter(world.Map.Width / 2, world.Map.Height / 2);
+                    var existingBoss = world.Units.FirstOrDefault(u => u.IsAlive && u.Faction == FactionId.Neutral &&
+                        (u.Type == UnitType.ForestGolem || u.Type == UnitType.EmberDrake || u.Type == UnitType.VoidStalker || u.Type == UnitType.BoneColossus));
+                    if (existingBoss == null)
+                        existingBoss = world.SpawnUnit(FactionId.Neutral, UnitType.ForestGolem, focusLandmark + new Vec2(96f, 20f));
+                    Vec2 focusPos = existingBoss.Position;
+                    Int2 ft = world.Map.WorldToTile(focusPos);
+                    for (int dy = -12; dy <= 12; dy++)
+                        for (int dx = -14; dx <= 14; dx++)
+                            if (world.Map.InBounds(ft.X + dx, ft.Y + dy))
+                                world.Map.FogOfWar[world.Map.Index(ft.X + dx, ft.Y + dy)] = FogState.Visible;
+                    world.Map.FogDirty = true;
+                    camera.Position = new Vector2(focusPos.X, focusPos.Y + 48f);
+                    camera.Zoom = new Vector2(1.18f, 1.18f);
+                    _stage = 25;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 25: Living 88x60 World (Neutral Boss, Landmarks, Bridges, Critters) -> Shot 25 -> Finalize
+            if (_stage == 25)
+            {
+                if (_stageWallTimer > 0.70f && !_shots.Contains("25_living_world_boss_and_landmarks.png"))
+                {
+                    QueueShot("25_living_world_boss_and_landmarks.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("25_living_world_boss_and_landmarks.png") && _stageWallTimer > 1.1f)
+                {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
             }
@@ -1040,6 +1071,8 @@ namespace ForsakenLords.Judge
                 MapEditorVerified = _mapEditorVerified,
                 ReplayTheaterVerified = _replayTheaterVerified,
                 MenuZOrderVerified = _menuZOrderVerified,
+                MapDimensions = world != null ? $"{world.Map.Width}x{world.Map.Height}" : "0x0",
+                LandmarksCount = world?.Map.Landmarks.Count ?? 0,
                 EnemyAiStrategy = world?.EnemyStrategy.ToString() ?? "Balanced",
                 EnemyAiCounterFocus = world?.EnemyCounterFocus.ToString() ?? "None",
                 EnemyArmyProduced = world?.EnemyArmyProducedCount ?? 0,

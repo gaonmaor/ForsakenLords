@@ -44,6 +44,10 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoSporeLurker { get; private set; }
         public static Texture2D? UnitXenoBroodQueen { get; private set; }
         public static Texture2D? UnitXenoHiveLeviathan { get; private set; }
+        public static Texture2D? UnitNeutralForestGolem { get; private set; }
+        public static Texture2D? UnitNeutralEmberDrake { get; private set; }
+        public static Texture2D? UnitNeutralVoidStalker { get; private set; }
+        public static Texture2D? UnitNeutralBoneColossus { get; private set; }
         public static Texture2D? UnitXenoBroodQueenCast { get; private set; }
         public static Texture2D? UnitXenoLeviathanAttack { get; private set; }
         public static Texture2D? UnitXenoDroneBack { get; private set; }
@@ -167,6 +171,10 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PropCampBanner { get; private set; }
         public static Texture2D? PropFallenLog { get; private set; }
         public static Texture2D? PropShrubBerry { get; private set; }
+        public static Texture2D? PropLandmarkWatermill { get; private set; }
+        public static Texture2D? PropLandmarkRuinedCastle { get; private set; }
+        public static Texture2D? PropLandmarkVarionStatue { get; private set; }
+        public static Texture2D? PropLandmarkCrashedPod { get; private set; }
 
         // Seamless Hand-Painted Terrain Tiles (512x512 opaque)
         public static Texture2D? TileGrass { get; private set; }
@@ -252,6 +260,10 @@ namespace ForsakenLords.Rendering
             UnitXenoSporeLurker = LoadTex("res://Assets/Sprites/units/unit_xeno_spore_lurker.png");
             UnitXenoBroodQueen = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen.png");
             UnitXenoHiveLeviathan = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan.png");
+            UnitNeutralForestGolem = LoadTex("res://Assets/Sprites/units/unit_neutral_forest_golem.png");
+            UnitNeutralEmberDrake = LoadTex("res://Assets/Sprites/units/unit_neutral_ember_drake.png");
+            UnitNeutralVoidStalker = LoadTex("res://Assets/Sprites/units/unit_neutral_void_stalker.png");
+            UnitNeutralBoneColossus = LoadTex("res://Assets/Sprites/units/unit_neutral_bone_colossus.png");
             UnitXenoBroodQueenCast = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_cast.png");
             UnitXenoLeviathanAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan_attack.png");
             UnitXenoDroneBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_back.png");
@@ -371,6 +383,10 @@ namespace ForsakenLords.Rendering
             PropCampBanner = LoadTex("res://Assets/Sprites/props/prop_camp_banner.png");
             PropFallenLog = LoadTex("res://Assets/Sprites/props/prop_fallen_log.png");
             PropShrubBerry = LoadTex("res://Assets/Sprites/props/prop_shrub_berry.png");
+            PropLandmarkWatermill = LoadTex("res://Assets/Sprites/props/prop_landmark_watermill.png");
+            PropLandmarkRuinedCastle = LoadTex("res://Assets/Sprites/props/prop_landmark_ruined_castle.png");
+            PropLandmarkVarionStatue = LoadTex("res://Assets/Sprites/props/prop_landmark_varion_statue.png");
+            PropLandmarkCrashedPod = LoadTex("res://Assets/Sprites/props/prop_landmark_crashed_pod.png");
 
             TileGrass = LoadTex("res://Assets/Sprites/tiles/tile_grass.png");
             TileDirt = LoadTex("res://Assets/Sprites/tiles/tile_dirt.png");
@@ -486,8 +502,26 @@ namespace ForsakenLords.Rendering
             UnitType.SporeLurker => UnitXenoSporeLurker ?? UnitXenoRavager ?? UnitChampion,
             UnitType.BroodQueen => UnitXenoBroodQueen ?? UnitXenoSpitter ?? UnitAcolyte,
             UnitType.HiveLeviathan => UnitXenoHiveLeviathan ?? UnitXenoRavager ?? UnitChampion,
+            UnitType.ForestGolem => UnitNeutralForestGolem ?? UnitBerserker ?? UnitFootman,
+            UnitType.EmberDrake => UnitNeutralEmberDrake ?? UnitDragon,
+            UnitType.VoidStalker => UnitNeutralVoidStalker ?? UnitXenoRavager ?? UnitChampion,
+            UnitType.BoneColossus => UnitNeutralBoneColossus ?? UnitXenoHiveLeviathan ?? UnitChampion,
             _ => UnitPeasant
         };
+
+        public static Texture2D? ForLandmark(LandmarkKind kind)
+        {
+            EnsureLoaded();
+            return kind switch
+            {
+                LandmarkKind.Watermill => PropLandmarkWatermill,
+                LandmarkKind.RuinedCastle => PropLandmarkRuinedCastle,
+                LandmarkKind.VarionStatue => PropLandmarkVarionStatue,
+                LandmarkKind.CrashedPod => PropLandmarkCrashedPod,
+                LandmarkKind.StarwardenObelisk => PropRuinedPillar,
+                _ => null
+            };
+        }
 
         public static Texture2D? ForHeroLineage(HeroLineage lineage) => lineage switch
         {

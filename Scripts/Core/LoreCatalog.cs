@@ -274,6 +274,76 @@ namespace ForsakenLords.Core
                 Name = "Chalice of Renewal",
                 OriginLore = "Filled once at the dawn spring of Crown Basin, its golden mist closes deep wounds between skirmishes.",
                 EffectSummary = "Continuous HP regeneration & +60 Max HP."
+            },
+            new()
+            {
+                Kind = RelicKind.TomeOfStrength,
+                Name = "Tome of Strength",
+                OriginLore = "A battered field manual bound in blackened wyrmhide, annotating crushing strikes perfected by Valenreach's first marshals.",
+                EffectSummary = "Instant: +10% permanent Attack Damage for the collector."
+            },
+            new()
+            {
+                Kind = RelicKind.TomeOfWisdom,
+                Name = "Tome of Wisdom",
+                OriginLore = "Astral star-charts etched onto thin silver plates by the mages of the Fallen Citadel before the sky split open.",
+                EffectSummary = "Instant: +180 XP (advances Hero level immediately)."
+            },
+            new()
+            {
+                Kind = RelicKind.TomeOfFortitude,
+                Name = "Tome of Fortitude",
+                OriginLore = "An oath-ledger chronicling soldiers who held Twin Fords for seven sleepless nights against overwhelming odds.",
+                EffectSummary = "Instant: +45 permanent Max HP and heals +45 HP."
+            },
+            new()
+            {
+                Kind = RelicKind.BootsOfSwiftness,
+                Name = "Boots of Swiftness",
+                OriginLore = "Feather-light greaves woven with highland gale-silk by the messengers of the Shattered Pass.",
+                EffectSummary = "+28% Movement Speed & agile flanking."
+            },
+            new()
+            {
+                Kind = RelicKind.CloakOfShadows,
+                Name = "Cloak of Shadows",
+                OriginLore = "Stitched from twilight canopy mist and spider-silk; worn by scouts who watched Xeno pods descend unseen.",
+                EffectSummary = "-20% incoming damage & +3 Vision tiles."
+            },
+            new()
+            {
+                Kind = RelicKind.RunebladeOfDawn,
+                Name = "Runeblade of Dawn",
+                OriginLore = "A twin-edged greatsword quenched in sunlit springwater whose runes flare bright when surrounded by foes.",
+                EffectSummary = "+12 Damage & cleaving splash strikes."
+            },
+            new()
+            {
+                Kind = RelicKind.VoidSymbioteCore,
+                Name = "Void Symbiote Core",
+                OriginLore = "A harvested Bio-Core pulsing with cold violet ichor; bonds cautiously to its bearer to mend flesh and chill enemies.",
+                EffectSummary = "+5 HP/s Regen & attacks slow foes."
+            },
+            new()
+            {
+                Kind = RelicKind.CrystalOfMana,
+                Name = "Crystal of Mana",
+                OriginLore = "A resonant shard pried from a shattered Starwarden Obelisk, humming with relentless arcane rhythm.",
+                EffectSummary = "-25% Hero ability cooldowns."
+            },
+            new()
+            {
+                Kind = RelicKind.HornOfTheAncients,
+                Name = "Horn of the Ancients",
+                OriginLore = "A gilded warhorn sounded at the founding of the Iron Crown; its call steels every heart within earshot.",
+                EffectSummary = "Aura: +10% Attack Damage to nearby allies."
+            },
+            new()
+            {
+                Kind = RelicKind.ScrollOfProtection,
+                Name = "Scroll of Protection",
+                OriginLore = "A wax-sealed decree inscribed with layered ward-sigils meant to turn the tide of a desperate ambush.",
+                EffectSummary = "Instant AoE: Grants +60 Shield to nearby allies."
             }
         };
 

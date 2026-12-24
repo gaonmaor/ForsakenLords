@@ -64,7 +64,15 @@ namespace ForsakenLords.Core
 
     public enum FactionId { Player = 0, Enemy = 1, Neutral = 2 }
     public enum RaceId : byte { IronCrown = 0, XenoHive = 1 }
-    public enum TileKind : byte { Grass = 0, Dirt = 1, Forest = 2, OreVein = 3, Water = 4, Stone = 5 }
+    public enum TileKind : byte { Grass = 0, Dirt = 1, Forest = 2, OreVein = 3, Water = 4, Stone = 5, Bridge = 6, Cliff = 7, Lava = 8 }
+    public enum LandmarkKind : byte { Watermill = 0, RuinedCastle = 1, VarionStatue = 2, CrashedPod = 3, StarwardenObelisk = 4 }
+
+    public readonly struct MapLandmark
+    {
+        public readonly LandmarkKind Kind;
+        public readonly Vec2 Position;
+        public MapLandmark(LandmarkKind kind, Vec2 position) { Kind = kind; Position = position; }
+    }
     public enum FogState : byte { Unexplored = 0, Explored = 1, Visible = 2 }
 
     public enum UnitType
@@ -96,7 +104,11 @@ namespace ForsakenLords.Core
         BileBomber = 24,
         SporeLurker = 25,
         BroodQueen = 26,
-        HiveLeviathan = 27
+        HiveLeviathan = 27,
+        ForestGolem = 28,
+        EmberDrake = 29,
+        VoidStalker = 30,
+        BoneColossus = 31
     }
 
     public enum TowerUpgradeMode : byte
@@ -177,12 +189,22 @@ namespace ForsakenLords.Core
         AegisShard = 2,
         FrostbiteOrb = 3,
         CrownOfValor = 4,
-        ChaliceOfRenewal = 5
+        ChaliceOfRenewal = 5,
+        TomeOfStrength = 6,
+        TomeOfWisdom = 7,
+        TomeOfFortitude = 8,
+        BootsOfSwiftness = 9,
+        CloakOfShadows = 10,
+        RunebladeOfDawn = 11,
+        VoidSymbioteCore = 12,
+        CrystalOfMana = 13,
+        HornOfTheAncients = 14,
+        ScrollOfProtection = 15
     }
 
     public enum SkirmishDifficulty { Squire = 0, Lord = 1, Forsaken = 2 }
     public enum MapPreset { TwinFords = 0, ShatteredHighland = 1, CrownBasin = 2, ObsidianCaldera = 3 }
-    public enum ShrineKind : byte { HealingFountain = 0, MerchantCamp = 1 }
+    public enum ShrineKind : byte { HealingFountain = 0, MerchantCamp = 1, ShrineOfFury = 2 }
     public enum MerchantItemKind : byte { HealingSalve = 0, TownPortal = 1, OrbOfVenom = 2 }
     public enum HeroTalent : byte { None = 0, VanguardMight = 1, ArcaneSwiftness = 2, TitanResilience = 3, WarcallerAura = 4 }
     public enum CommanderDoctrine : byte { Default = 0, IronVanguard = 1, SkyAndSiege = 2, SwarmSurge = 3, ApexBrood = 4 }
@@ -625,6 +647,38 @@ namespace ForsakenLords.Core
             SelfRegen = 4.2f, IsXeno = true, Style = CombatStyle.Melee, TrainedAt = BuildingType.AbyssalDen
         };
 
+        public static readonly UnitSpec ForestGolem = new()
+        {
+            Type = UnitType.ForestGolem, Name = "Forest Golem", Tier = 3,
+            MaxHp = 520f, AttackDamage = 32f, Armor = 6f, AttackRange = 34f, AttackCooldown = 1.45f,
+            MoveSpeed = 88f, Radius = 18f, VisionTiles = 9f,
+            SplashRadius = 46f, SelfRegen = 2.5f, Style = CombatStyle.Melee
+        };
+
+        public static readonly UnitSpec EmberDrake = new()
+        {
+            Type = UnitType.EmberDrake, Name = "Ember Drake", Tier = 3,
+            MaxHp = 440f, AttackDamage = 28f, Armor = 4f, AttackRange = 175f, AttackCooldown = 1.40f,
+            MoveSpeed = 124f, Radius = 16f, VisionTiles = 11f,
+            IsRanged = true, IsFlying = true, SplashRadius = 56f, Style = CombatStyle.Ranged
+        };
+
+        public static readonly UnitSpec VoidStalker = new()
+        {
+            Type = UnitType.VoidStalker, Name = "Void Stalker", Tier = 3,
+            MaxHp = 380f, AttackDamage = 30f, Armor = 3f, AttackRange = 32f, AttackCooldown = 0.95f,
+            MoveSpeed = 138f, Radius = 15f, VisionTiles = 11f,
+            AppliesSlow = true, SelfRegen = 2.0f, IsXeno = true, Style = CombatStyle.Melee
+        };
+
+        public static readonly UnitSpec BoneColossus = new()
+        {
+            Type = UnitType.BoneColossus, Name = "Bone Colossus", Tier = 3,
+            MaxHp = 600f, AttackDamage = 36f, Armor = 7f, AttackRange = 38f, AttackCooldown = 1.50f,
+            MoveSpeed = 86f, Radius = 19f, VisionTiles = 9f,
+            SplashRadius = 58f, Style = CombatStyle.Melee
+        };
+
         public static readonly BuildingSpec Keep = new()
         {
             Type = BuildingType.Keep, Name = "Keep", ShortName = "Keep",
@@ -815,6 +869,10 @@ namespace ForsakenLords.Core
             UnitType.SporeLurker => SporeLurker,
             UnitType.BroodQueen => BroodQueen,
             UnitType.HiveLeviathan => HiveLeviathan,
+            UnitType.ForestGolem => ForestGolem,
+            UnitType.EmberDrake => EmberDrake,
+            UnitType.VoidStalker => VoidStalker,
+            UnitType.BoneColossus => BoneColossus,
             _ => Peasant
         };
 
@@ -948,6 +1006,9 @@ namespace ForsakenLords.Core
             };
         }
 
+        public static bool IsInstantConsumableRelic(RelicKind kind) =>
+            kind is RelicKind.TomeOfStrength or RelicKind.TomeOfWisdom or RelicKind.TomeOfFortitude or RelicKind.ScrollOfProtection;
+
         public static string GetRelicName(RelicKind kind) => kind switch
         {
             RelicKind.VampiricFang => "Vampiric Fang",
@@ -956,7 +1017,38 @@ namespace ForsakenLords.Core
             RelicKind.FrostbiteOrb => "Frostbite Orb",
             RelicKind.CrownOfValor => "Crown of Valor",
             RelicKind.ChaliceOfRenewal => "Chalice of Renewal",
+            RelicKind.TomeOfStrength => "Tome of Strength",
+            RelicKind.TomeOfWisdom => "Tome of Wisdom",
+            RelicKind.TomeOfFortitude => "Tome of Fortitude",
+            RelicKind.BootsOfSwiftness => "Boots of Swiftness",
+            RelicKind.CloakOfShadows => "Cloak of Shadows",
+            RelicKind.RunebladeOfDawn => "Runeblade of Dawn",
+            RelicKind.VoidSymbioteCore => "Void Symbiote Core",
+            RelicKind.CrystalOfMana => "Crystal of Mana",
+            RelicKind.HornOfTheAncients => "Horn of the Ancients",
+            RelicKind.ScrollOfProtection => "Scroll of Protection",
             _ => "Relic"
+        };
+
+        public static string GetRelicBonusSummary(RelicKind kind) => kind switch
+        {
+            RelicKind.VampiricFang => "Equipped: 25% Lifesteal on Hero attacks",
+            RelicKind.BannerOfHaste => "Equipped: +22% Attack Speed & Haste Aura",
+            RelicKind.AegisShard => "Equipped: +45 Max HP & +2.5 Armor",
+            RelicKind.FrostbiteOrb => "Equipped: Frost-slowing attacks (2.8s)",
+            RelicKind.CrownOfValor => "Equipped: +6 Attack Dmg & +25% XP gain",
+            RelicKind.ChaliceOfRenewal => "Equipped: +6 HP/s passive Hero regeneration",
+            RelicKind.TomeOfStrength => "Instant: +6 Attack Dmg & +35 Max HP",
+            RelicKind.TomeOfWisdom => "Instant: +120 Hero XP & -15% Skill CD",
+            RelicKind.TomeOfFortitude => "Instant: +2 Armor & +65 Max HP",
+            RelicKind.BootsOfSwiftness => "Equipped: +28% Hero Move Speed",
+            RelicKind.CloakOfShadows => "Equipped: -20% Damage Taken & +3 Vision",
+            RelicKind.RunebladeOfDawn => "Equipped: +12 Attack Dmg & 35% Cleave Splash",
+            RelicKind.VoidSymbioteCore => "Equipped: +5 HP/s Regen & Slows targets (2.5s)",
+            RelicKind.CrystalOfMana => "Equipped: +33% faster Hero Skill/Ult CD",
+            RelicKind.HornOfTheAncients => "Equipped: Rally Aura (+DMG/+Speed to nearby allies)",
+            RelicKind.ScrollOfProtection => "Instant: +120 Shield (14s) to Hero & nearby allies",
+            _ => "Ancient artifact"
         };
 
         public static string GetWeatherName(WeatherKind w) => w switch

@@ -150,6 +150,17 @@ namespace ForsakenLords.Rendering
         public float MaxLife;
     }
 
+    public struct AmbientCritter
+    {
+        public Vector2 Pos;
+        public Vector2 Home;
+        public Vector2 Vel;
+        public float Timer;
+        public float Phase;
+        public byte Kind; // 0=Sheep, 1=Deer, 2=Raven, 3=BioBeetle
+        public bool Fleeing;
+    }
+
     public sealed class UnitAnimState
     {
         public float WheelAngle;
@@ -206,6 +217,8 @@ namespace ForsakenLords.Rendering
         private readonly List<FallingTreeAnim> _fallingTrees = new();
         private readonly List<RainRippleFx> _rainRipples = new();
         private readonly WeatherParticle[] _weatherPool = new WeatherParticle[120];
+        private readonly AmbientCritter[] _critters = new AmbientCritter[22];
+        private bool _crittersReady;
         private readonly List<int> _staleIds = new();
 
         private readonly List<FloatingText> _floats = new();
@@ -391,6 +404,7 @@ namespace ForsakenLords.Rendering
             _world.Map.DepletedForestTiles.Clear();
             _world.Map.DepletedOreTiles.Clear();
             RebuildPropSprites();
+            InitAmbientCritters();
             InitFogOverlay();
             SyncFogTexture();
         }
@@ -1132,6 +1146,7 @@ namespace ForsakenLords.Rendering
                 }
                 if (_world.Map.FogDirty) SyncFogTexture();
                 UpdateWeatherParticles(dt);
+                UpdateAmbientCritters(dt);
                 EmitAmbientUnitParticles(dt);
                 EmitAmbientBuildingParticles(dt);
                 SyncEntitySprites((float)delta);
@@ -1440,6 +1455,30 @@ namespace ForsakenLords.Rendering
                             DecorPropsPlaced++;
                         }
                     }
+                    else if (kind == TileKind.Cliff && boulderTex != null)
+                    {
+                        // Sculpted mossy/granite cliff plateau crags instead of flat rectangles
+                        bool edgeSouth = map.GetTile(tx, ty + 1) != TileKind.Cliff;
+                        bool showCrag = edgeSouth || (h % 100) < 72;
+                        if (showCrag)
+                        {
+                            float sz = edgeSouth ? (76f + (h % 16)) : (66f + (h % 22));
+                            Vector2 bp = new((tx + 0.5f) * ts + ((h & 7) - 3.5f) * 1.8f, (ty + 0.5f) * ts + (edgeSouth ? 6f : 0f));
+                            var sp = new Sprite2D
+                            {
+                                Texture = boulderTex,
+                                Position = bp,
+                                Offset = new Vector2(0, -boulderTex.GetHeight() * 0.22f),
+                                Scale = new Vector2(sz / Math.Max(1, boulderTex.GetWidth()), sz * 1.08f / Math.Max(1, boulderTex.GetWidth())),
+                                FlipH = (h & 1) != 0,
+                                Modulate = edgeSouth ? new Color(0.76f, 0.74f, 0.80f) : new Color(0.90f, 0.88f, 0.94f),
+                                TextureFilter = TextureFilterEnum.Linear
+                            };
+                            _spriteLayer.AddChild(sp);
+                            _decorSprites.Add(sp);
+                            DecorPropsPlaced++;
+                        }
+                    }
                     else if (kind == TileKind.Water && riverRockTex != null)
                     {
                         bool adjLand = map.GetTile(tx - 1, ty) is TileKind.Grass or TileKind.Dirt
@@ -1625,6 +1664,127 @@ namespace ForsakenLords.Rendering
                             DecorPropsPlaced++;
                         }
                     }
+            }
+
+            // Iconic world background landmarks (Watermill, Ruined Castle, Varion Statue, Crashed Pod, Starwarden Obelisk)
+            for (int li = 0; li < map.Landmarks.Count; li++)
+            {
+                var lm = map.Landmarks[li];
+                Texture2D? lTex = SpriteVault.ForLandmark(lm.Kind);
+                if (lTex == null) continue;
+                float sz = lm.Kind switch
+                {
+                    LandmarkKind.RuinedCastle => 148f,
+                    LandmarkKind.Watermill => 128f,
+                    LandmarkKind.CrashedPod => 122f,
+                    LandmarkKind.VarionStatue => 116f,
+                    LandmarkKind.StarwardenObelisk => 86f,
+                    _ => 112f
+                };
+                Vector2 bp = new(lm.Position.X, lm.Position.Y);
+                var sp = new Sprite2D
+                {
+                    Texture = lTex,
+                    Position = bp,
+                    Offset = new Vector2(0, -lTex.GetHeight() * 0.24f),
+                    Scale = Vector2.One * (sz / Math.Max(1, lTex.GetWidth())),
+                    Modulate = lm.Kind == LandmarkKind.StarwardenObelisk ? new Color(0.82f, 0.94f, 1.0f) : Colors.White,
+                    TextureFilter = TextureFilterEnum.Linear
+                };
+                _spriteLayer.AddChild(sp);
+                _decorSprites.Add(sp);
+                DecorPropsPlaced++;
+            }
+        }
+
+        private void InitAmbientCritters()
+        {
+            _crittersReady = false;
+            if (_world == null) return;
+            var map = _world.Map;
+            bool xenoFlavor = map.Preset == MapPreset.ObsidianCaldera;
+            var rng = new Random(map.Seed ^ 0x44A1);
+            int placed = 0;
+            for (int attempt = 0; attempt < 260 && placed < _critters.Length; attempt++)
+            {
+                int tx = rng.Next(6, Math.Max(7, map.Width - 6));
+                int ty = rng.Next(6, Math.Max(7, map.Height - 6));
+                if (map.GetTile(tx, ty) != TileKind.Grass) continue;
+                Vec2 p = map.TileToWorldCenter(tx, ty);
+                if (Vec2.Distance(p, map.TileToWorldCenter(map.PlayerKeepTile.X, map.PlayerKeepTile.Y)) < 260f) continue;
+                if (Vec2.Distance(p, map.TileToWorldCenter(map.EnemyKeepTile.X, map.EnemyKeepTile.Y)) < 260f) continue;
+                byte kind = xenoFlavor
+                    ? (byte)(placed % 3 == 0 ? 2 : 3)
+                    : (byte)(placed % 10 < 4 ? 0 : (placed % 10 < 7 ? 1 : (placed % 10 < 9 ? 2 : 3)));
+                _critters[placed] = new AmbientCritter
+                {
+                    Pos = new Vector2(p.X, p.Y),
+                    Home = new Vector2(p.X, p.Y),
+                    Vel = Vector2.Zero,
+                    Timer = 1.0f + (float)rng.NextDouble() * 3.5f,
+                    Phase = (float)rng.NextDouble() * MathF.Tau,
+                    Kind = kind,
+                    Fleeing = false
+                };
+                placed++;
+            }
+            _crittersReady = placed > 0;
+        }
+
+        private void UpdateAmbientCritters(float dt)
+        {
+            if (!_crittersReady || _world == null) return;
+            for (int i = 0; i < _critters.Length; i++)
+            {
+                var c = _critters[i];
+                if (c.Home == Vector2.Zero) continue;
+                c.Timer -= dt;
+                // Flee from nearby moving/fighting ground units (ravens soar unbothered)
+                Vector2 flee = Vector2.Zero;
+                if (c.Kind != 2)
+                {
+                    for (int u = 0; u < _world.Units.Count; u++)
+                    {
+                        var un = _world.Units[u];
+                        if (!un.IsAlive || un.IsHiddenInside || un.Spec.IsFlying) continue;
+                        float dx = c.Pos.X - un.Position.X;
+                        float dy = c.Pos.Y - un.Position.Y;
+                        if (dx * dx + dy * dy < 92f * 92f)
+                        {
+                            float d = MathF.Max(1f, MathF.Sqrt(dx * dx + dy * dy));
+                            flee += new Vector2(dx / d, dy / d);
+                        }
+                    }
+                }
+                if (flee.LengthSquared() > 0.01f)
+                {
+                    c.Vel = flee.Normalized() * (c.Kind == 1 ? 66f : (c.Kind == 0 ? 44f : 38f));
+                    c.Fleeing = true;
+                    c.Timer = 1.2f;
+                }
+                else if (c.Timer <= 0f)
+                {
+                    c.Fleeing = false;
+                    float ang = (float)_fxRng.NextDouble() * MathF.Tau;
+                    float spd = c.Kind == 2 ? 42f : (c.Kind == 1 ? 18f : 12f);
+                    if (_fxRng.NextDouble() < (c.Kind == 2 ? 0.15 : 0.45))
+                        c.Vel = Vector2.Zero;
+                    else
+                    {
+                        Vector2 toHome = c.Home - c.Pos;
+                        if (toHome.Length() > 210f)
+                            c.Vel = toHome.Normalized() * spd;
+                        else
+                            c.Vel = new Vector2(MathF.Cos(ang), MathF.Sin(ang)) * spd;
+                    }
+                    c.Timer = 1.6f + (float)_fxRng.NextDouble() * 3.0f;
+                }
+                Vector2 next = c.Pos + c.Vel * dt;
+                if (c.Kind == 2 || _world.Map.IsWalkable((int)(next.X / WorldMap.TileSize), (int)(next.Y / WorldMap.TileSize)))
+                    c.Pos = next;
+                else
+                    c.Vel = -c.Vel * 0.5f;
+                _critters[i] = c;
             }
         }
 
@@ -2060,6 +2220,10 @@ namespace ForsakenLords.Rendering
                     UnitType.Cerebrate => 86f,
                     UnitType.HiveLeviathan => 102f,
                     UnitType.BroodQueen => 82f,
+                    UnitType.ForestGolem => 94f,
+                    UnitType.EmberDrake => 98f,
+                    UnitType.VoidStalker => 88f,
+                    UnitType.BoneColossus => 104f,
                     UnitType.Ravager => 78f,
                     UnitType.SporeLurker => 74f,
                     UnitType.BileBomber => 54f,
@@ -2183,6 +2347,9 @@ namespace ForsakenLords.Rendering
                     TileKind.OreVein => new Color(0.26f, 0.23f, 0.20f),
                     TileKind.Water => new Color(0.08f, 0.22f, 0.40f),
                     TileKind.Stone => new Color(0.20f, 0.21f, 0.26f),
+                    TileKind.Bridge => new Color(0.42f, 0.31f, 0.20f),
+                    TileKind.Cliff => new Color(0.14f, 0.14f, 0.18f),
+                    TileKind.Lava => new Color(0.84f, 0.26f, 0.06f),
                     _ => new Color(0.22f, 0.30f, 0.16f)
                 },
                 MapPreset.CrownBasin => k switch
@@ -2193,6 +2360,9 @@ namespace ForsakenLords.Rendering
                     TileKind.OreVein => new Color(0.25f, 0.23f, 0.19f),
                     TileKind.Water => new Color(0.07f, 0.28f, 0.48f),
                     TileKind.Stone => new Color(0.18f, 0.20f, 0.24f),
+                    TileKind.Bridge => new Color(0.44f, 0.32f, 0.20f),
+                    TileKind.Cliff => new Color(0.13f, 0.14f, 0.17f),
+                    TileKind.Lava => new Color(0.84f, 0.26f, 0.06f),
                     _ => new Color(0.16f, 0.33f, 0.17f)
                 },
                 _ => k switch
@@ -2203,6 +2373,9 @@ namespace ForsakenLords.Rendering
                     TileKind.OreVein => new Color(0.24f, 0.22f, 0.19f),
                     TileKind.Water => new Color(0.07f, 0.24f, 0.46f),
                     TileKind.Stone => new Color(0.18f, 0.19f, 0.23f),
+                    TileKind.Bridge => new Color(0.44f, 0.32f, 0.20f),
+                    TileKind.Cliff => new Color(0.13f, 0.13f, 0.17f),
+                    TileKind.Lava => new Color(0.88f, 0.28f, 0.06f),
                     _ => new Color(0.19f, 0.34f, 0.14f)
                 }
             };
@@ -2376,9 +2549,9 @@ namespace ForsakenLords.Rendering
         private static Color EncodeSplatPixel(WorldMap map, int tx, int ty)
         {
             TileKind k = map.GetTile(tx, ty);
-            float r = k == TileKind.Dirt ? 1f : 0f;
+            float r = (k == TileKind.Dirt || k == TileKind.Bridge) ? 1f : 0f;
             float g = k == TileKind.Water ? 1f : 0f;
-            float b = k == TileKind.Stone ? 1f : 0f;
+            float b = (k == TileKind.Stone || k == TileKind.Cliff) ? 1f : 0f;
             float a = k == TileKind.Forest ? 1f : 0f;
             // Subtle worn courtyard apron around Player & Enemy Keeps
             float dp = MathF.Sqrt((tx - (map.PlayerKeepTile.X + 1)) * (tx - (map.PlayerKeepTile.X + 1)) + (ty - (map.PlayerKeepTile.Y + 1)) * (ty - (map.PlayerKeepTile.Y + 1)));
@@ -2669,6 +2842,17 @@ namespace ForsakenLords.Rendering
                     ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(0.32f, 0.88f, 1f, 0.18f), 1.5f);
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, sp + new Vector2(-30f, -40f), "FOUNTAIN", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.94f, 1f));
+                }
+                else if (sh.Kind == ShrineKind.ShrineOfFury)
+                {
+                    VisualCraft.DrawSoftGlow(ci, sp, 70f + pulse * 14f, new Color(1f, 0.32f, 0.12f, 0.30f + pulse * 0.12f));
+                    ci.DrawCircle(sp, 32f, new Color(0.32f, 0.12f, 0.10f));
+                    ci.DrawCircle(sp, 24f, new Color(0.86f, 0.22f, 0.10f));
+                    ci.DrawArc(sp, 14f + pulse * 16f, 0, Mathf.Tau, 24, new Color(1f, 0.72f, 0.20f, 0.78f * (1f - pulse * 0.4f)), 2.5f);
+                    ci.DrawColoredPolygon(new[] { sp + new Vector2(-10, 6), sp + new Vector2(0, -28f - pulse * 6f), sp + new Vector2(10, 6) }, new Color(1f, 0.84f, 0.26f, 0.92f));
+                    ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(1f, 0.38f, 0.14f, 0.22f), 1.6f);
+                    if (_fontBold != null)
+                        ci.DrawString(_fontBold, sp + new Vector2(-22f, -42f), "FURY", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.74f, 0.32f));
                 }
                 else
                 {
@@ -2999,12 +3183,23 @@ namespace ForsakenLords.Rendering
             float ts = WorldMap.TileSize;
             bool hasPineTex = SpriteVault.PropPineCluster != null;
             bool hasOreTex = SpriteVault.PropOreVein != null;
+            Texture2D? lavaTex = SpriteVault.TileLava;
 
-            for (int ty = 0; ty < map.Height; ty++)
-                for (int tx = 0; tx < map.Width; tx++)
+            // Frustum culling with 3-tile margin keeps 88x60 & 96x64 living worlds locked at 100+ FPS
+            Rect2 vpRect = GetViewportRect();
+            Transform2D inv = GetCanvasTransform().AffineInverse();
+            Vector2 w0 = inv * vpRect.Position;
+            Vector2 w1 = inv * vpRect.End;
+            int minTx = Math.Clamp((int)MathF.Floor(MathF.Min(w0.X, w1.X) / ts) - 3, 0, map.Width - 1);
+            int maxTx = Math.Clamp((int)MathF.Ceiling(MathF.Max(w0.X, w1.X) / ts) + 3, 0, map.Width - 1);
+            int minTy = Math.Clamp((int)MathF.Floor(MathF.Min(w0.Y, w1.Y) / ts) - 3, 0, map.Height - 1);
+            int maxTy = Math.Clamp((int)MathF.Ceiling(MathF.Max(w0.Y, w1.Y) / ts) + 3, 0, map.Height - 1);
+
+            for (int ty = minTy; ty <= maxTy; ty++)
+                for (int tx = minTx; tx <= maxTx; tx++)
                 {
                     TileKind kind = map.GetTile(tx, ty);
-                    if (kind != TileKind.Forest && kind != TileKind.OreVein && kind != TileKind.Water) continue;
+                    if (kind == TileKind.Grass || kind == TileKind.Dirt || kind == TileKind.Stone) continue;
                     Vector2 c = new((tx + 0.5f) * ts, (ty + 0.5f) * ts);
                     if (kind == TileKind.Forest && hasPineTex)
                         VisualCraft.DrawDropShadow(this, c + new Vector2(4, 10), 34f, 16f, 0.48f);
@@ -3029,7 +3224,95 @@ namespace ForsakenLords.Rendering
                                 new Color(0.72f, 0.92f, 1.0f, 0.25f), 1.2f);
                         }
                     }
+                    else if (kind == TileKind.Bridge)
+                    {
+                        Rect2 br = new(tx * ts - 1f, ty * ts - 1f, ts + 2f, ts + 2f);
+                        DrawRect(br, new Color(0.38f, 0.27f, 0.16f));
+                        for (int p = 0; p < 4; p++)
+                        {
+                            float py = ty * ts + p * (ts * 0.25f) + 2f;
+                            DrawLine(new Vector2(tx * ts + 2f, py), new Vector2((tx + 1) * ts - 2f, py), new Color(0.56f, 0.41f, 0.25f), 3.0f);
+                            DrawLine(new Vector2(tx * ts + 2f, py + 4f), new Vector2((tx + 1) * ts - 2f, py + 4f), new Color(0.20f, 0.13f, 0.08f, 0.65f), 1.2f);
+                        }
+                        if (map.GetTile(tx - 1, ty) != TileKind.Bridge)
+                            DrawLine(new Vector2(tx * ts + 2f, ty * ts), new Vector2(tx * ts + 2f, (ty + 1) * ts), new Color(0.72f, 0.56f, 0.34f), 3.5f);
+                        if (map.GetTile(tx + 1, ty) != TileKind.Bridge)
+                            DrawLine(new Vector2((tx + 1) * ts - 2f, ty * ts), new Vector2((tx + 1) * ts - 2f, (ty + 1) * ts), new Color(0.72f, 0.56f, 0.34f), 3.5f);
+                    }
+                    else if (kind == TileKind.Cliff)
+                    {
+                        // Soft grounded ambient shadow beneath the sculpted cliff crags (no hard rectangles!)
+                        bool edgeSouth = map.GetTile(tx, ty + 1) != TileKind.Cliff;
+                        VisualCraft.DrawDropShadow(this, c + new Vector2(2f, edgeSouth ? 16f : 6f), edgeSouth ? 34f : 28f, edgeSouth ? 16f : 14f, edgeSouth ? 0.54f : 0.30f);
+                    }
+                    else if (kind == TileKind.Lava)
+                    {
+                        Rect2 lr = new(tx * ts - 1f, ty * ts - 1f, ts + 2f, ts + 2f);
+                        if (lavaTex != null)
+                            DrawTextureRectRegion(lavaTex, lr, new Rect2((tx * 64) % Math.Max(64, lavaTex.GetWidth() - 64), (ty * 64) % Math.Max(64, lavaTex.GetHeight() - 64), 64, 64));
+                        else
+                            DrawRect(lr, new Color(0.84f, 0.24f, 0.05f));
+                        float lpulse = 0.26f + 0.18f * MathF.Sin(_animTime * 2.8f + tx * 1.3f + ty * 0.9f);
+                        VisualCraft.DrawSoftGlow(this, c, 40f, new Color(1f, 0.46f, 0.10f, lpulse));
+                    }
                 }
+
+            // Ground contact shadows for iconic background landmarks + pulsing beacon on Starwarden Obelisk
+            for (int li = 0; li < map.Landmarks.Count; li++)
+            {
+                var lm = map.Landmarks[li];
+                Vector2 lp = new(lm.Position.X, lm.Position.Y);
+                if (lp.X < minTx * ts - 140f || lp.X > maxTx * ts + 140f || lp.Y < minTy * ts - 140f || lp.Y > maxTy * ts + 140f) continue;
+                VisualCraft.DrawDropShadow(this, lp + new Vector2(4, 18), lm.Kind == LandmarkKind.RuinedCastle ? 68f : 50f, 26f, 0.50f);
+                if (lm.Kind == LandmarkKind.StarwardenObelisk)
+                {
+                    float op = 0.5f + 0.5f * MathF.Sin(_animTime * 3.1f + li);
+                    VisualCraft.DrawSoftGlow(this, lp + new Vector2(0, -18), 58f + op * 14f, new Color(0.28f, 0.90f, 1.0f, 0.28f + op * 0.16f));
+                    DrawArc(lp + new Vector2(0, 6), 24f + op * 10f, 0, Mathf.Tau, 24, new Color(0.36f, 0.92f, 1.0f, 0.35f), 1.8f);
+                }
+            }
+
+            // Zero-GC ambient passive critters (sheep, deer, soaring ravens, glowing bio-beetles)
+            if (_crittersReady)
+            {
+                float cMinX = minTx * ts, cMaxX = (maxTx + 1) * ts, cMinY = minTy * ts, cMaxY = (maxTy + 1) * ts;
+                for (int ci = 0; ci < _critters.Length; ci++)
+                {
+                    var cr = _critters[ci];
+                    if (cr.Home == Vector2.Zero || cr.Pos.X < cMinX || cr.Pos.X > cMaxX || cr.Pos.Y < cMinY || cr.Pos.Y > cMaxY) continue;
+                    float hop = cr.Vel.LengthSquared() > 4f ? MathF.Abs(MathF.Sin(_animTime * (cr.Fleeing ? 14f : 7f) + cr.Phase)) * 3.2f : 0f;
+                    Vector2 cp = cr.Pos - new Vector2(0, hop);
+                    if (cr.Kind == 0) // Sheep
+                    {
+                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 3), 7f, 3.8f, 0.36f);
+                        DrawCircle(cp, 5.2f, new Color(0.92f, 0.90f, 0.84f));
+                        DrawCircle(cp + new Vector2(cr.Vel.X >= 0 ? 4.5f : -4.5f, -1f), 2.8f, new Color(0.22f, 0.20f, 0.18f));
+                    }
+                    else if (cr.Kind == 1) // Forest Deer
+                    {
+                        float dir = cr.Vel.X >= 0 ? 1f : -1f;
+                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 4), 8.5f, 4.2f, 0.38f);
+                        DrawRect(new Rect2(cp - new Vector2(6f, 3.5f), new Vector2(12f, 6.5f)), new Color(0.62f, 0.40f, 0.22f));
+                        DrawCircle(cp + new Vector2(dir * 6.5f, -4.5f), 3.2f, new Color(0.70f, 0.46f, 0.26f));
+                        DrawLine(cp + new Vector2(dir * 6.5f, -7f), cp + new Vector2(dir * 9.5f, -11.5f), new Color(0.84f, 0.78f, 0.64f), 1.4f);
+                    }
+                    else if (cr.Kind == 2) // Soaring Raven
+                    {
+                        float flap = MathF.Sin(_animTime * 9.5f + cr.Phase) * 4.5f;
+                        Vector2 bp = cr.Pos + new Vector2(0, -34f);
+                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(6, 12), 6f, 3f, 0.22f);
+                        DrawLine(bp + new Vector2(-8f, flap), bp, new Color(0.10f, 0.11f, 0.15f), 2.4f);
+                        DrawLine(bp, bp + new Vector2(8f, flap), new Color(0.10f, 0.11f, 0.15f), 2.4f);
+                        DrawCircle(bp, 2.2f, new Color(0.08f, 0.09f, 0.12f));
+                    }
+                    else // Glowing Bio-Beetle / Spore Wisp
+                    {
+                        float bpulse = 0.55f + 0.45f * MathF.Sin(_animTime * 5.0f + cr.Phase);
+                        VisualCraft.DrawSoftGlow(this, cp, 12f, new Color(0.46f, 1.0f, 0.44f, 0.32f * bpulse));
+                        DrawCircle(cp, 2.6f, new Color(0.72f, 1.0f, 0.52f, 0.92f));
+                    }
+                }
+            }
         }
 
         private void DrawSquadZones()

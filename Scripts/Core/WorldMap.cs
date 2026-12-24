@@ -5,9 +5,12 @@ namespace ForsakenLords.Core
 {
     public sealed class WorldMap
     {
-        public const int DefaultWidth = 64;
-        public const int DefaultHeight = 44;
+        public const int DefaultWidth = 88;
+        public const int DefaultHeight = 60;
         public const float TileSize = 48f;
+
+        public static (int width, int height) GetPresetDimensions(MapPreset preset) =>
+            preset == MapPreset.ObsidianCaldera ? (96, 64) : (DefaultWidth, DefaultHeight);
 
         public int Width { get; }
         public int Height { get; }
@@ -32,6 +35,7 @@ namespace ForsakenLords.Core
         public Int2 EnemyKeepTile { get; private set; }
         public List<Int2> NeutralCampTiles { get; } = new();
         public List<Int2> ExpansionOreTiles { get; } = new();
+        public List<MapLandmark> Landmarks { get; } = new();
 
         internal void RestoreMetadata(MapPreset preset, int seed, Int2 playerKeep, Int2 enemyKeep)
         {
@@ -51,6 +55,11 @@ namespace ForsakenLords.Core
             BuildingOccupancy = new int[total];
             FogOfWar = new FogState[total];
             Array.Fill(BuildingOccupancy, -1);
+            _gScore = new float[total];
+            _cameFrom = new int[total];
+            _stamp = new int[total];
+            _closed = new bool[total];
+            _open = new PriorityQueue<int, float>(256);
         }
 
         public bool InBounds(int tx, int ty) => tx >= 0 && ty >= 0 && tx < Width && ty < Height;
@@ -76,7 +85,7 @@ namespace ForsakenLords.Core
             int idx = Index(tx, ty);
             if (BuildingOccupancy[idx] >= 0) return false;
             TileKind kind = Tiles[idx];
-            return kind == TileKind.Grass || kind == TileKind.Dirt;
+            return kind == TileKind.Grass || kind == TileKind.Dirt || kind == TileKind.Bridge;
         }
 
         public bool IsWalkableIgnoringBuilding(int tx, int ty, int ignoreBuildingId)
@@ -86,7 +95,7 @@ namespace ForsakenLords.Core
             int occ = BuildingOccupancy[idx];
             if (occ >= 0 && occ != ignoreBuildingId) return false;
             TileKind kind = Tiles[idx];
-            return kind == TileKind.Grass || kind == TileKind.Dirt;
+            return kind == TileKind.Grass || kind == TileKind.Dirt || kind == TileKind.Bridge;
         }
 
         public void SetTile(int tx, int ty, TileKind kind, int resource = 0)
@@ -232,6 +241,7 @@ namespace ForsakenLords.Core
             Array.Fill(FogOfWar, FogState.Unexplored);
             NeutralCampTiles.Clear();
             ExpansionOreTiles.Clear();
+            Landmarks.Clear();
             ChangedTiles.Clear();
             DepletedForestTiles.Clear();
             DepletedOreTiles.Clear();
@@ -239,131 +249,179 @@ namespace ForsakenLords.Core
             for (int x = 0; x < Width; x++) { SetTile(x, 0, TileKind.Stone); SetTile(x, Height - 1, TileKind.Stone); }
             for (int y = 0; y < Height; y++) { SetTile(0, y, TileKind.Stone); SetTile(Width - 1, y, TileKind.Stone); }
 
-            // Scatter forest groves
-            int groveCount = preset == MapPreset.ShatteredHighland ? 34 : 42;
+            // Scatter lush forest groves scaled to larger 88x60 / 96x64 maps
+            int groveCount = preset == MapPreset.ShatteredHighland ? 56 : 66;
             for (int i = 0; i < groveCount; i++)
             {
                 int cx = rng.Next(4, Width - 4);
                 int cy = rng.Next(4, Height - 4);
-                PaintEllipse(cx, cy, 2.0f + (float)rng.NextDouble() * 3.0f, 2.0f + (float)rng.NextDouble() * 2.5f, TileKind.Forest, 120, 0.72f, rng);
+                PaintEllipse(cx, cy, 2.2f + (float)rng.NextDouble() * 3.4f, 2.0f + (float)rng.NextDouble() * 2.8f, TileKind.Forest, 120, 0.72f, rng);
             }
 
             // Scatter natural dirt clearings
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < 24; i++)
             {
                 int cx = rng.Next(6, Width - 6);
                 int cy = rng.Next(6, Height - 6);
-                PaintEllipse(cx, cy, 2.5f + (float)rng.NextDouble() * 2.4f, 2.0f + (float)rng.NextDouble() * 2f, TileKind.Dirt, 0, 0.65f, rng);
+                PaintEllipse(cx, cy, 2.5f + (float)rng.NextDouble() * 2.8f, 2.0f + (float)rng.NextDouble() * 2.4f, TileKind.Dirt, 0, 0.65f, rng);
             }
 
-            PlayerKeepTile = new Int2(7, 34);
-            EnemyKeepTile = new Int2(53, 7);
+            PlayerKeepTile = new Int2(8, Height - 11);
+            EnemyKeepTile = new Int2(Width - 12, 8);
+            int midX = Width / 2;
+            int midY = Height / 2;
 
             if (preset == MapPreset.TwinFords)
             {
                 for (int x = 4; x < Width - 4; x++)
                 {
                     float t = (x - 4f) / (Width - 8f);
-                    int cy = (int)MathF.Round(6f + t * (Height - 12f) + MathF.Sin(t * MathF.PI * 2.5f) * 3.2f);
+                    int cy = (int)MathF.Round(7f + t * (Height - 14f) + MathF.Sin(t * MathF.PI * 2.5f) * 4.2f);
                     for (int w = -1; w <= 1; w++)
                         if (cy + w > 2 && cy + w < Height - 3) SetTile(x, cy + w, TileKind.Water);
                 }
-                CarveFord(20, 16, 4);
-                CarveFord(31, 21, 3);
-                CarveFord(42, 27, 4);
-                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(20, 16), 2);
-                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y + 1), new Int2(31, 21), 2);
-                CarveRoad(new Int2(31, 21), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
-                CarveRoad(new Int2(20, 16), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
-                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(42, 27), 1);
-                CarveRoad(new Int2(42, 27), new Int2(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 4), 1);
+                int bx1 = (int)(Width * 0.30f), by1 = (int)(Height * 0.34f);
+                int bx2 = midX, by2 = midY;
+                int bx3 = (int)(Width * 0.70f), by3 = (int)(Height * 0.66f);
+                CarveBridge(bx1, by1, 3);
+                CarveBridge(bx2, by2, 3);
+                CarveBridge(bx3, by3, 3);
+                // Flanking Cliff bluffs creating tactical choke approaches
+                PaintEllipse((int)(Width * 0.22f), (int)(Height * 0.20f), 3.4f, 2.4f, TileKind.Cliff, 0, 0.90f, rng);
+                PaintEllipse((int)(Width * 0.78f), (int)(Height * 0.80f), 3.4f, 2.4f, TileKind.Cliff, 0, 0.90f, rng);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(bx1, by1), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y + 1), new Int2(bx2, by2), 2);
+                CarveRoad(new Int2(bx2, by2), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(bx1, by1), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(bx3, by3), 1);
+                CarveRoad(new Int2(bx3, by3), new Int2(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 4), 1);
+                Landmarks.Add(new MapLandmark(LandmarkKind.Watermill, TileToWorldCenter(bx1 - 4, by1 + 3)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.Watermill, TileToWorldCenter(bx3 + 4, by3 - 3)));
             }
             else if (preset == MapPreset.ShatteredHighland)
             {
-                // Rocky highland ridges with wide flanking canyons and a central quarry
-                PaintEllipse(22, 22, 4.5f, 3.5f, TileKind.Stone, 0, 0.90f, rng);
-                PaintEllipse(41, 21, 4.5f, 3.5f, TileKind.Stone, 0, 0.90f, rng);
-                CarveClearing(31, 22, 6.2f);
-                PaintOreVein(31, 21, 4);
-                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(16, 14), 2);
-                CarveRoad(new Int2(16, 14), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
-                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y + 1), new Int2(31, 22), 2);
-                CarveRoad(new Int2(31, 22), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
-                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 1), new Int2(46, 30), 2);
-                CarveRoad(new Int2(46, 30), new Int2(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 3), 2);
+                // Towering Cliff ridges with wide canyon passes and central Ore plateau
+                PaintEllipse((int)(Width * 0.34f), midY, 5.2f, 4.2f, TileKind.Cliff, 0, 0.92f, rng);
+                PaintEllipse((int)(Width * 0.66f), midY - 1, 5.2f, 4.2f, TileKind.Cliff, 0, 0.92f, rng);
+                CarveClearing(midX, midY, 7.2f);
+                PaintOreVein(midX - 1, midY - 1, 4);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2((int)(Width * 0.24f), (int)(Height * 0.28f)), 2);
+                CarveRoad(new Int2((int)(Width * 0.24f), (int)(Height * 0.28f)), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y + 1), new Int2(midX, midY), 2);
+                CarveRoad(new Int2(midX, midY), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 1), new Int2((int)(Width * 0.76f), (int)(Height * 0.72f)), 2);
+                CarveRoad(new Int2((int)(Width * 0.76f), (int)(Height * 0.72f)), new Int2(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 3), 2);
             }
             else if (preset == MapPreset.ObsidianCaldera)
             {
-                // Twin volcanic stone caldera ridges surrounding a rich central Ore plateau
-                int cx = 31, cy = 22;
-                PaintEllipse(20, 14, 5.2f, 3.2f, TileKind.Stone, 0, 0.92f, rng);
-                PaintEllipse(42, 30, 5.2f, 3.2f, TileKind.Stone, 0, 0.92f, rng);
-                PaintEllipse(cx, cy, 4.8f, 3.8f, TileKind.Dirt, 0, 0.95f, rng);
-                CarveClearing(cx, cy, 7.2f);
-                PaintOreVein(cx - 2, cy, 3);
-                PaintOreVein(cx + 2, cy - 1, 3);
-                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(cx, cy), 2);
-                CarveRoad(new Int2(cx, cy), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
-                CarveRoad(new Int2(PlayerKeepTile.X + 2, PlayerKeepTile.Y - 2), new Int2(16, 8), 2);
-                CarveRoad(new Int2(16, 8), new Int2(EnemyKeepTile.X - 2, EnemyKeepTile.Y + 1), 2);
-                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(46, 36), 2);
-                CarveRoad(new Int2(46, 36), new Int2(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 4), 2);
+                // Glowing Lava moat channels crossed by 3 fortified stone Bridges surrounding volcanic Ore crater!
+                PaintEllipse((int)(Width * 0.30f), (int)(Height * 0.28f), 6.2f, 3.8f, TileKind.Cliff, 0, 0.92f, rng);
+                PaintEllipse((int)(Width * 0.70f), (int)(Height * 0.72f), 6.2f, 3.8f, TileKind.Cliff, 0, 0.92f, rng);
+                for (int y = midY - 15; y <= midY + 15; y++)
+                {
+                    for (int x = midX - 16; x <= midX + 16; x++)
+                    {
+                        float d = MathF.Sqrt((x - midX) * (x - midX) + (y - midY) * (y - midY));
+                        if (d >= 9.0f && d <= 12.2f) SetTile(x, y, TileKind.Lava);
+                    }
+                }
+                CarveClearing(midX, midY, 8.2f);
+                PaintOreVein(midX - 2, midY, 4);
+                PaintOreVein(midX + 2, midY - 1, 3);
+                CarveBridge(midX - 10, midY, 3);
+                CarveBridge(midX + 10, midY, 3);
+                CarveBridge(midX, midY - 10, 3);
+                CarveBridge(midX, midY + 10, 3);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(midX - 10, midY), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(midX, midY + 10), 2);
+                CarveRoad(new Int2(midX - 10, midY), new Int2(midX + 10, midY), 2);
+                CarveRoad(new Int2(midX, midY - 10), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(midX + 10, midY), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 3), 2);
+                Landmarks.Add(new MapLandmark(LandmarkKind.CrashedPod, TileToWorldCenter(midX + 5, midY - 5)));
             }
             else // CrownBasin
             {
-                // Ring moat surrounding a sacred central island clearing
-                int cx = 31, cy = 22;
-                for (int y = 9; y <= 35; y++)
+                // Ring moat surrounding a sacred central island clearing with 4 Bridges
+                for (int y = midY - 14; y <= midY + 14; y++)
                 {
-                    for (int x = 18; x <= 44; x++)
+                    for (int x = midX - 15; x <= midX + 15; x++)
                     {
-                        float d = MathF.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
-                        if (d >= 6.8f && d <= 9.6f) SetTile(x, y, TileKind.Water);
+                        float d = MathF.Sqrt((x - midX) * (x - midX) + (y - midY) * (y - midY));
+                        if (d >= 8.2f && d <= 11.4f) SetTile(x, y, TileKind.Water);
                     }
                 }
-                CarveClearing(cx, cy, 6.5f);
-                PaintOreVein(cx - 1, cy - 1, 4);
-                CarveFord(cx - 8, cy, 3);
-                CarveFord(cx + 8, cy, 3);
-                CarveFord(cx, cy - 8, 3);
-                CarveFord(cx, cy + 8, 3);
-                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(cx - 8, cy), 2);
-                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(cx, cy + 8), 2);
-                CarveRoad(new Int2(cx - 8, cy), new Int2(cx + 8, cy), 2);
-                CarveRoad(new Int2(cx, cy - 8), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
-                CarveRoad(new Int2(cx + 8, cy), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 3), 2);
+                CarveClearing(midX, midY, 7.6f);
+                PaintOreVein(midX - 1, midY - 1, 4);
+                CarveBridge(midX - 9, midY, 3);
+                CarveBridge(midX + 9, midY, 3);
+                CarveBridge(midX, midY - 9, 3);
+                CarveBridge(midX, midY + 9, 3);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(midX - 9, midY), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(midX, midY + 9), 2);
+                CarveRoad(new Int2(midX - 9, midY), new Int2(midX + 9, midY), 2);
+                CarveRoad(new Int2(midX, midY - 9), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(midX + 9, midY), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 3), 2);
+                Landmarks.Add(new MapLandmark(LandmarkKind.Watermill, TileToWorldCenter(midX - 13, midY + 5)));
             }
 
-            // Key base clearings & guaranteed resources
-            CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 9.5f);
-            CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 9.5f);
+            // Key base clearings & guaranteed resources relative to Keep positions
+            CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 10.0f);
+            CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 10.0f);
 
-            PaintCluster(3, 27, 3, 4, TileKind.Forest, 140);
-            PaintCluster(15, 39, 3, 2, TileKind.Forest, 140);
-            PaintOreVein(4, 39, 3);
-            PaintOreVein(13, 31, 2);
+            PaintCluster(PlayerKeepTile.X - 4, PlayerKeepTile.Y - 7, 3, 4, TileKind.Forest, 140);
+            PaintCluster(PlayerKeepTile.X + 8, PlayerKeepTile.Y + 5, 3, 2, TileKind.Forest, 140);
+            PaintOreVein(PlayerKeepTile.X - 3, PlayerKeepTile.Y + 5, 3);
+            PaintOreVein(PlayerKeepTile.X + 6, PlayerKeepTile.Y - 3, 2);
 
-            PaintCluster(57, 14, 3, 4, TileKind.Forest, 140);
-            PaintCluster(45, 3, 3, 2, TileKind.Forest, 140);
-            PaintOreVein(58, 4, 3);
-            PaintOreVein(48, 12, 2);
+            PaintCluster(EnemyKeepTile.X + 5, EnemyKeepTile.Y + 6, 3, 4, TileKind.Forest, 140);
+            PaintCluster(EnemyKeepTile.X - 8, EnemyKeepTile.Y - 4, 3, 2, TileKind.Forest, 140);
+            PaintOreVein(EnemyKeepTile.X + 5, EnemyKeepTile.Y - 3, 3);
+            PaintOreVein(EnemyKeepTile.X - 5, EnemyKeepTile.Y + 5, 2);
 
-            // 4 Neutral Relic Camps guarding contested Ore expansions
-            Int2[] camps = { new(16, 13), new(45, 31), new(31, 22), new(22, 34) };
+            // 6 Neutral Boss & Relic Camps guarding contested Ore expansions
+            Int2[] camps =
+            {
+                new((int)(Width * 0.24f), (int)(Height * 0.26f)),
+                new((int)(Width * 0.74f), (int)(Height * 0.72f)),
+                new(midX, midY),
+                new((int)(Width * 0.34f), (int)(Height * 0.78f)),
+                new((int)(Width * 0.66f), (int)(Height * 0.22f)),
+                new((int)(Width * 0.16f), (int)(Height * 0.50f))
+            };
             foreach (var camp in camps)
             {
-                CarveClearing(camp.X, camp.Y, 4.8f);
+                CarveClearing(camp.X, camp.Y, 5.2f);
                 PaintOreVein(camp.X - 1, camp.Y - 1, 2);
                 NeutralCampTiles.Add(camp);
                 ExpansionOreTiles.Add(camp);
             }
 
-            CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 5.5f);
-            CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 5.5f);
+            // Iconic world Landmarks framing story & sightlines (safe clear of Keeps)
+            Landmarks.Add(new MapLandmark(LandmarkKind.VarionStatue, TileToWorldCenter(PlayerKeepTile.X + 9, PlayerKeepTile.Y - 6)));
+            Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(camps[0].X - 3, camps[0].Y + 4)));
+            Landmarks.Add(new MapLandmark(LandmarkKind.CrashedPod, TileToWorldCenter(camps[1].X + 3, camps[1].Y - 4)));
+            Landmarks.Add(new MapLandmark(LandmarkKind.StarwardenObelisk, TileToWorldCenter(midX + 5, midY + 4)));
+            Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(camps[4].X + 4, camps[4].Y + 3)));
+
+            CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 6.0f);
+            CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 6.0f);
 
             FullTerrainRebuildNeeded = true;
             TerrainDirty = true;
             FogDirty = true;
+        }
+
+        private void CarveBridge(int cx, int cy, int radius)
+        {
+            for (int y = Math.Max(1, cy - radius); y <= Math.Min(Height - 2, cy + radius); y++)
+                for (int x = Math.Max(1, cx - radius); x <= Math.Min(Width - 2, cx + radius); x++)
+                {
+                    if (Math.Abs(x - cx) + Math.Abs(y - cy) <= radius + 2)
+                    {
+                        var cur = GetTile(x, y);
+                        SetTile(x, y, (cur == TileKind.Water || cur == TileKind.Lava) ? TileKind.Bridge : TileKind.Dirt, 0);
+                    }
+                }
         }
 
         private void PaintEllipse(int cx, int cy, float rx, float ry, TileKind kind, int resource, float density, Random rng)
@@ -459,10 +517,11 @@ namespace ForsakenLords.Core
                         FogOfWar[Index(x, y)] = FogState.Visible;
         }
 
-        private readonly float[] _gScore = new float[DefaultWidth * DefaultHeight];
-        private readonly int[] _cameFrom = new int[DefaultWidth * DefaultHeight];
-        private readonly int[] _stamp = new int[DefaultWidth * DefaultHeight];
-        private readonly bool[] _closed = new bool[DefaultWidth * DefaultHeight];
+        private readonly float[] _gScore;
+        private readonly int[] _cameFrom;
+        private readonly int[] _stamp;
+        private readonly bool[] _closed;
+        private readonly PriorityQueue<int, float> _open;
         private int _currentStamp;
 
         private static readonly (int dx, int dy, float cost)[] Dirs =
@@ -471,7 +530,7 @@ namespace ForsakenLords.Core
             (1, 1, 1.414f), (-1, 1, 1.414f), (1, -1, 1.414f), (-1, -1, 1.414f)
         };
 
-        public List<Vec2> FindPath(Vec2 from, Vec2 to, int maxExpansions = 650, int ignoreBuildingId = -1)
+        public List<Vec2> FindPath(Vec2 from, Vec2 to, int maxExpansions = 1400, int ignoreBuildingId = -1)
         {
             List<Vec2> result = new();
             Int2 start = WorldToTile(from);
@@ -489,7 +548,8 @@ namespace ForsakenLords.Core
             _currentStamp++;
             if (_currentStamp >= int.MaxValue - 2) { Array.Clear(_stamp); _currentStamp = 1; }
 
-            PriorityQueue<int, float> open = new();
+            var open = _open;
+            open.Clear();
             int startIdx = Index(start.X, start.Y), goalIdx = Index(goal.X, goal.Y);
             _stamp[startIdx] = _currentStamp; _gScore[startIdx] = 0f; _cameFrom[startIdx] = -1; _closed[startIdx] = false;
             open.Enqueue(startIdx, Heuristic(start.X, start.Y, goal.X, goal.Y));
@@ -594,6 +654,9 @@ namespace ForsakenLords.Core
             TileKind.OreVein => 'O',
             TileKind.Water => 'W',
             TileKind.Stone => 'S',
+            TileKind.Bridge => 'B',
+            TileKind.Cliff => 'C',
+            TileKind.Lava => 'L',
             _ => 'G'
         };
 
@@ -604,6 +667,9 @@ namespace ForsakenLords.Core
             'O' => TileKind.OreVein,
             'W' => TileKind.Water,
             'S' => TileKind.Stone,
+            'B' => TileKind.Bridge,
+            'C' => TileKind.Cliff,
+            'L' => TileKind.Lava,
             _ => TileKind.Grass
         };
 
