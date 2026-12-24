@@ -241,6 +241,10 @@ namespace ForsakenLords.UI
         public event Action? OnStartSurvival;
         public event Action? OnStartTutorial;
         public event Action<string>? OnPlayLoreVoice;
+        public event Action<bool>? OnOpenSaveLoad;
+        public event Action<int>? OnSaveSlot;
+        public event Action<int>? OnLoadSlot;
+        public event Action<int>? OnDeleteSlot;
         public event Action<CommanderDoctrine>? OnSelectDoctrine;
         public event Action<int>? OnBeginAttackMoveUnit;
         public event Action<bool>? OnToggleLassoMode;
@@ -293,6 +297,11 @@ namespace ForsakenLords.UI
         private Button? _loreListenBtn;
         private Label? _docDescLbl;
         private Button? _quickTutPill;
+        private Button? _quickLoadPill;
+        private PanelContainer _saveLoadModal = null!;
+        private VBoxContainer _saveLoadListBox = null!;
+        private Label _saveLoadHintLbl = null!;
+        private bool _saveLoadAllowSave;
         private Control _pauseModal = null!;
         private Control _howToPlayModal = null!;
         private Control _endModal = null!;
@@ -784,6 +793,7 @@ namespace ForsakenLords.UI
             if (_battleSetupModal != null) _battleSetupModal.Visible = false;
             if (_workshopModal != null) _workshopModal.Visible = false;
             if (_loreCodexModal != null) _loreCodexModal.Visible = false;
+            if (_saveLoadModal != null) _saveLoadModal.Visible = false;
         }
 
         public void ShowLanModal(string status = "Host or join a LAN / Direct-IP rival.")
@@ -1012,6 +1022,102 @@ namespace ForsakenLords.UI
             if (_loreCodexModal != null) _loreCodexModal.Visible = false;
         }
 
+        public void ShowSaveLoadModal(SaveSlotMeta?[] metas, bool allowSave)
+        {
+            if (_saveLoadModal == null) return;
+            _saveLoadAllowSave = allowSave;
+            _saveLoadHintLbl.Text = allowSave
+                ? "Save your current match or resume a saved slot  •  Quick Save [F5]  •  Quick Load [F9]"
+                : "Select a saved battle to resume  •  Auto-Save runs every 2 minutes in solo play";
+            PopulateSaveLoadSlots(metas);
+            _saveLoadModal.Visible = true;
+        }
+
+        public void RefreshSaveLoadSlots(SaveSlotMeta?[] metas)
+        {
+            if (_saveLoadModal != null && _saveLoadModal.Visible)
+                PopulateSaveLoadSlots(metas);
+        }
+
+        public void CloseSaveLoadModal()
+        {
+            if (_saveLoadModal != null) _saveLoadModal.Visible = false;
+        }
+
+        private void PopulateSaveLoadSlots(SaveSlotMeta?[] metas)
+        {
+            foreach (Node ch in _saveLoadListBox.GetChildren()) ch.QueueFree();
+            for (int slot = 0; slot < metas.Length; slot++)
+            {
+                var meta = metas[slot];
+                bool isAuto = slot == 0;
+                int capSlot = slot;
+
+                var card = new PanelContainer();
+                Color border = meta != null
+                    ? (isAuto ? new Color(0.46f, 0.80f, 0.96f, 0.78f) : new Color(0.94f, 0.76f, 0.30f, 0.78f))
+                    : new Color(0.42f, 0.44f, 0.50f, 0.48f);
+                card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.075f, 0.12f, 0.94f), border, 1, 14, 10));
+
+                var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                row.AddThemeConstantOverride("separation", 10);
+
+                var info = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                info.AddThemeConstantOverride("separation", 2);
+                string slotTitle = isAuto ? "AUTO-SAVE" : $"SLOT {slot}";
+                var titleLbl = new Label { Text = meta != null ? $"{slotTitle}  •  {meta.ModeTag}{(string.IsNullOrEmpty(meta.MissionCode) ? "" : $" {meta.MissionCode}")}{(meta.SurvivalWave > 0 ? $" W{meta.SurvivalWave}" : "")}" : $"{slotTitle}  •  EMPTY" };
+                titleLbl.AddThemeFontOverride("font", _fontBold);
+                titleLbl.AddThemeFontSizeOverride("font_size", 14);
+                titleLbl.AddThemeColorOverride("font_color", meta != null ? (isAuto ? new Color(0.58f, 0.90f, 1f) : new Color(0.98f, 0.86f, 0.42f)) : new Color(0.62f, 0.64f, 0.70f));
+                info.AddChild(titleLbl);
+
+                string detail;
+                if (meta != null)
+                {
+                    string pR = meta.PlayerRace == (int)RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
+                    string eR = meta.EnemyRace == (int)RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
+                    string mName = ((MapPreset)Math.Clamp(meta.MapPreset, 0, 3)).ToString();
+                    string tStr = $"{(int)(meta.ElapsedSec / 60f):00}:{(int)(meta.ElapsedSec % 60f):00}";
+                    detail = $"{pR} vs {eR}  •  {mName}  •  {tStr}  •  {meta.AliveUnits} units  •  {meta.Timestamp}";
+                }
+                else
+                {
+                    detail = isAuto ? "No auto-save yet — created automatically during solo play." : "Available save slot.";
+                }
+                var subLbl = new Label { Text = detail, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                subLbl.AddThemeFontOverride("font", _fontSemi);
+                subLbl.AddThemeFontSizeOverride("font_size", 12);
+                subLbl.AddThemeColorOverride("font_color", new Color(0.82f, 0.84f, 0.90f));
+                info.AddChild(subLbl);
+                row.AddChild(info);
+
+                if (_saveLoadAllowSave && !isAuto)
+                {
+                    var saveBtn = MakeButton(meta != null ? "OVERWRITE" : "SAVE", new Color(0.30f, 0.60f, 0.36f), 44, 12);
+                    saveBtn.CustomMinimumSize = new Vector2(102, 44);
+                    saveBtn.Pressed += () => OnSaveSlot?.Invoke(capSlot);
+                    row.AddChild(saveBtn);
+                }
+
+                var loadBtn = MakeButton("LOAD", new Color(0.30f, 0.52f, 0.84f), 44, 12);
+                loadBtn.CustomMinimumSize = new Vector2(82, 44);
+                loadBtn.Disabled = meta == null;
+                loadBtn.Pressed += () => OnLoadSlot?.Invoke(capSlot);
+                row.AddChild(loadBtn);
+
+                if (meta != null)
+                {
+                    var delBtn = MakeButton("DEL", new Color(0.60f, 0.24f, 0.24f), 44, 12);
+                    delBtn.CustomMinimumSize = new Vector2(60, 44);
+                    delBtn.Pressed += () => OnDeleteSlot?.Invoke(capSlot);
+                    row.AddChild(delBtn);
+                }
+
+                card.AddChild(row);
+                _saveLoadListBox.AddChild(card);
+            }
+        }
+
         public void ShowTitleScreen()
         {
             _titleOverlay.Visible = true;
@@ -1022,6 +1128,7 @@ namespace ForsakenLords.UI
             if (_battleSetupModal != null) _battleSetupModal.Visible = false;
             if (_workshopModal != null) _workshopModal.Visible = false;
             if (_loreCodexModal != null) _loreCodexModal.Visible = false;
+            if (_saveLoadModal != null) _saveLoadModal.Visible = false;
             if (_campaignModal != null) _campaignModal.Visible = false;
             if (_briefingModal != null) _briefingModal.Visible = false;
             if (_lanModal != null) _lanModal.Visible = false;
@@ -1036,8 +1143,9 @@ namespace ForsakenLords.UI
             if (_battleSetupModal != null) _battleSetupModal.Visible = false;
             if (_workshopModal != null) _workshopModal.Visible = false;
             if (_loreCodexModal != null) _loreCodexModal.Visible = false;
+            if (_saveLoadModal != null) _saveLoadModal.Visible = false;
         }
-        public void SetPauseMenuVisible(bool visible) { _pauseModal.Visible = visible; if (!visible) { _howToPlayModal.Visible = false; if (_loreCodexModal != null) _loreCodexModal.Visible = false; } }
+        public void SetPauseMenuVisible(bool visible) { _pauseModal.Visible = visible; if (!visible) { _howToPlayModal.Visible = false; if (_loreCodexModal != null) _loreCodexModal.Visible = false; if (_saveLoadModal != null) _saveLoadModal.Visible = false; } }
         public void SetHowToPlayVisible(bool visible) => _howToPlayModal.Visible = visible;
         public bool IsHowToPlayVisible => _howToPlayModal != null && _howToPlayModal.Visible;
 
@@ -2353,7 +2461,7 @@ namespace ForsakenLords.UI
             _lassoVisual.AddChild(lBorder);
             _hudLayer.AddChild(_lassoVisual);
 
-            // Warcraft/Mobile-First Radial Thumb Command Wheel (opens on Long-Press)
+            // Radial Thumb Command Wheel (opens on Long-Press)
             _radialOverlay = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _radialOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             var rDismiss = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Modulate = new Color(1, 1, 1, 0) };
@@ -3337,6 +3445,11 @@ namespace ForsakenLords.UI
             statsPill.AddChild(_profileStatsLbl);
             brBar.AddChild(statsPill);
 
+            _quickLoadPill = MakeButton("LOAD", new Color(0.28f, 0.48f, 0.72f), 36, 12);
+            _quickLoadPill.CustomMinimumSize = new Vector2(88, 36);
+            _quickLoadPill.Pressed += () => OnOpenSaveLoad?.Invoke(false);
+            brBar.AddChild(_quickLoadPill);
+
             _quickTutPill = MakeButton("★ TUTORIAL", new Color(0.68f, 0.50f, 0.16f), 36, 12);
             _quickTutPill.CustomMinimumSize = new Vector2(118, 36);
             _quickTutPill.Pressed += () => OnStartTutorial?.Invoke();
@@ -3347,6 +3460,7 @@ namespace ForsakenLords.UI
             BuildBattleSetupModal();
             BuildWorkshopModal();
             BuildLoreCodexModal();
+            BuildSaveLoadModal();
         }
 
         private void BuildBattleSetupModal()
@@ -3461,6 +3575,8 @@ namespace ForsakenLords.UI
 
             var tutBtn = MakeButton("TUTORIAL: MISSION 0", new Color(0.30f, 0.62f, 0.36f), 46, 15);
             tutBtn.Pressed += () => { _workshopModal.Visible = false; OnStartTutorial?.Invoke(); }; box.AddChild(tutBtn);
+            var loadBtn = MakeButton("LOAD SAVED GAME", new Color(0.28f, 0.50f, 0.78f), 46, 15);
+            loadBtn.Pressed += () => { _workshopModal.Visible = false; OnOpenSaveLoad?.Invoke(false); }; box.AddChild(loadBtn);
             var edBtn = MakeButton("CUSTOM MAP EDITOR", new Color(0.32f, 0.58f, 0.54f), 46, 15);
             edBtn.Pressed += () => { _workshopModal.Visible = false; OnOpenMapEditor?.Invoke(); }; box.AddChild(edBtn);
             var rpBtn = MakeButton("REPLAY THEATER", new Color(0.54f, 0.38f, 0.72f), 46, 15);
@@ -3661,6 +3777,40 @@ namespace ForsakenLords.UI
             if (_loreScroll != null) _loreScroll.ScrollVertical = 0;
         }
 
+        private void BuildSaveLoadModal()
+        {
+            _saveLoadModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _saveLoadModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _saveLoadModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.86f), Colors.Transparent, 0));
+            _root.AddChild(_saveLoadModal);
+
+            var center = new CenterContainer(); _saveLoadModal.AddChild(center);
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(690, 490) };
+            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 50, 26, 20));
+            center.AddChild(card);
+
+            var box = new VBoxContainer();
+            box.AddThemeConstantOverride("separation", 10);
+            card.AddChild(box);
+            AddModalHeader(box, "SAVE / LOAD GAME", "Persist your campaign, skirmish or survival progress", new Color(0.98f, 0.84f, 0.40f));
+
+            _saveLoadHintLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
+            _saveLoadHintLbl.AddThemeFontOverride("font", _fontSemi);
+            _saveLoadHintLbl.AddThemeFontSizeOverride("font_size", 12);
+            _saveLoadHintLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.86f, 0.96f));
+            box.AddChild(_saveLoadHintLbl);
+
+            _saveLoadListBox = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            _saveLoadListBox.AddThemeConstantOverride("separation", 8);
+            box.AddChild(_saveLoadListBox);
+
+            var closeBtn = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 14);
+            closeBtn.CustomMinimumSize = new Vector2(150, 44);
+            closeBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            closeBtn.Pressed += () => CloseSaveLoadModal();
+            box.AddChild(closeBtn);
+        }
+
         private void AddMapBtn(HBoxContainer row, string label, MapPreset preset)
         {
             var b = MakeButton(label, new Color(0.20f, 0.28f, 0.36f), 36, 12);
@@ -3734,6 +3884,7 @@ namespace ForsakenLords.UI
             _compactHudBtn = MakeButton("HUD: FULL (DESKTOP)", new Color(0.32f, 0.42f, 0.56f), 44, 14);
             _compactHudBtn.Pressed += () => { SetCompactHudMode(!_compactHudMode); OnToggleCompactHud?.Invoke(_compactHudMode); };
             box.AddChild(_compactHudBtn);
+            var saveLoadPauseBtn = MakeButton("SAVE / LOAD GAME", new Color(0.26f, 0.50f, 0.74f), 44, 15); saveLoadPauseBtn.Pressed += () => OnOpenSaveLoad?.Invoke(true); box.AddChild(saveLoadPauseBtn);
             var lorePauseBtn = MakeButton("LORE & CODEX", new Color(0.46f, 0.32f, 0.66f), 44, 15); lorePauseBtn.Pressed += () => ShowLoreCodex(0); box.AddChild(lorePauseBtn);
             var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 44, 15); howBtn.Pressed += () => SetHowToPlayVisible(true); box.AddChild(howBtn);
             var restart = MakeButton("RESTART SKIRMISH", new Color(0.32f, 0.44f, 0.64f), 44, 15); restart.Pressed += () => OnStartMatch?.Invoke(); box.AddChild(restart);
@@ -3755,15 +3906,15 @@ namespace ForsakenLords.UI
 
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             box.AddThemeConstantOverride("separation", 10); card.AddChild(box);
-            AddModalHeader(box, "HOW TO COMMAND", "Touch-first RTS controls • Warcraft III × Battle Realms × StarCraft", new Color(0.96f, 0.84f, 0.42f));
+            AddModalHeader(box, "HOW TO COMMAND", "Touch-first RTS controls • Classic Command, Hybrid Dojos & Asymmetric Warfare", new Color(0.96f, 0.84f, 0.42f));
 
             (string head, string body, Color accent)[] sections =
             {
                 ("TOUCH & SMART COMMANDS",
                  "Select any unit, then tap or right-click Ore, Trees, Dojos, Stables, or Enemies for instant smart actions. Double-tap on touch acts like Right-Click (Move / Rally / Smart Order). Drag to box-select squads, and switch to Compact Phone HUD from PAUSE.",
                  new Color(0.56f, 0.90f, 0.64f)),
-                ("HOTKEYS & LAZY WORKERS",
-                 "WASD/Arrows pan · 1–4 & Ctrl+1–4 Control Groups · 5/0 Commander · F1–F3 Heroes · H Keep · [.] or Tab find idle \"! Zzz\" Peasants/Drones · Space Alert · B Burrow (Lurker) · F4 LAN Ping · Q/E Hero Skills · P Train · B/T/Y/U/J Tabs · ` Pause.",
+                ("HOTKEYS, SAVES & LAZY WORKERS",
+                 "WASD/Arrows pan · 1–4 & Ctrl+1–4 Control Groups · 5/0 Commander · F1–F3 Heroes · F5 Quick Save · F9 Quick Load · H Keep · [.] or Tab find idle \"! Zzz\" workers · Space Alert · B Burrow · V Attack-Move · ` Pause.",
                  new Color(1f, 0.84f, 0.34f)),
                 ("FACTIONS, 4×3 TECH & CAMPAIGN",
                  "Iron Crown evolves Peasants across Barracks, Archery, Sanctum, Stables & Wyrmspire into Combo Officers and Heroes. Xeno Hive morphs Drones directly into living buildings with Bio-Creep buffs & Overhive Larva (2× hatch). Includes 12-Mission Dual Campaign & LAN PvP.",

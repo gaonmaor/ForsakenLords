@@ -1,6 +1,6 @@
 # Forsaken Lords — Master Design Plan
 
-**Genre:** Touch-First Autonomous Fantasy RTS (Warcraft III × Battle Realms)  
+**Genre:** Touch-First Autonomous Fantasy Sci-Fi RTS  
 **Target Platforms:** Android Tablets & Phones (Landscape-first), Windows Desktop, Web HTML5  
 **Engine:** Godot 4.7.2 (.NET 8 / C#), `gl_compatibility` mobile renderer  
 
@@ -8,8 +8,8 @@
 
 ## Confirmed Design Pillars
 1. **Landscape-First Touch Ergonomics:** No box-selection required. 1-finger pan, 2-finger pinch-zoom, tap-to-select, tap-zone orders, large `>=52px` buttons, and Command Time slow-mo (`0.35×` / pause).
-2. **Dark/High Fantasy Aesthetic:** Classic Warcraft III-inspired faction silhouettes, misty Fog of War, stone keeps, timber forests, and arcane sanctums.
-3. **Queued Peasant Training + Auto-Train Toggle:** Classic Warcraft queued Keep training for Peasants (50 Ore, Pop Cap) with an optional one-tap `AUTO` toggle for hands-free mobile economy.
+2. **Dark/High Fantasy Aesthetic:** Classic high-contrast fantasy faction silhouettes, misty Fog of War, stone keeps, timber forests, and arcane sanctums.
+3. **Queued Peasant Training + Auto-Train Toggle:** Queued Keep training for Peasants (50 Ore, Pop Cap) with an optional one-tap `AUTO` toggle for hands-free mobile economy.
 4. **Organic Officer Promotion:** Any soldier can rise to **Lieutenant** (and later **Commander** or **Hero** at the Altar of Lords).
 
 ---
@@ -20,7 +20,7 @@
 - Project scaffold, studio splash, procedural audio, smooth GPU Fog of War.
 - `64×44` deterministic skirmish map with choppable forests, Ore veins, central river with 2 fords, neutral camps, and enemy raider base.
 - Keep queued Peasant training + `AUTO` toggle; autonomous Timber/Ore/Build&Repair duty pools.
-- Tier 1 Battle Realms evolution: Footman (Barracks), Archer (Archery Range), Acolyte (Arcane Sanctum).
+- Tier 1 Dojo evolution: Footman (Barracks), Archer (Archery Range), Acolyte (Arcane Sanctum).
 - Organic Lieutenant promotion, squad recruitment, `GuardCamp` / `HoldZone` / `HuntArea` / `AttackTarget` orders, formation screening, Acolyte healing, Archer kiting, tactical retreat.
 - Pure C# headless unit tests & 120s skirmish soak test.
 
@@ -36,7 +36,7 @@
 - **14 Pure C# Core Tests** including a 180s full-feature soak test.
 
 ### Milestone 3 — Living Armies & Symphony of Iron (`v0.3.0` — Done)
-- **Warcraft II/III-Grade Orchestral Audio** produced with **MeltySynth** + **GeneralUser GS v1.471.sf2** + **FFmpeg** (`Tools/AudioForge/`): 4 seamless 44.1 kHz stereo Vorbis themes (Title, Peacetime Day, Night, Battle) with 2.0s dual-deck crossfading + 32 mastered Foley+Orchestral WAV SFX across Desktop, Android, and WebAssembly.
+- **Orchestral Audio** produced with **MeltySynth** + **GeneralUser GS v1.471.sf2** + **FFmpeg** (`Tools/AudioForge/`): 4 seamless 44.1 kHz stereo Vorbis themes (Title, Peacetime Day, Night, Battle) with 2.0s dual-deck crossfading + 32 mastered Foley+Orchestral WAV SFX across Desktop, Android, and WebAssembly.
 - **45 Hand-Painted Nano Banana Sprites** (+13 back-3/4 views +7 action/attack/cast pose sprites) with 8-direction `u_bank` perspective yaw, articulated `u_walk_phase` stride, `u_action_swing` torso/weapon swings, directional FX, and `u_dissolve` corpse deaths.
 - **Living Building Animations** for all 9 structures, construction scaffolding & golden scanline, damaged smoke/flames, rubble destruction, and animated sprite placement ghosts.
 - **Illustrated HUD Menus:** 4×2 sprite-card Build Menu, unit portrait Train buttons, Hero Strip portraits, animated Context Dock portrait, live affordability tinting, command ground pings, camera micro-shake, combat damage numbers, and minimap battle pings.
@@ -83,9 +83,9 @@
 - **Combat & Magic Clarity + Single-Unit FIFO Dojo:** Dedicated `MELEE`/`RANGED`/`HYBRID` + `DMG`/`ARM` + Magic/How-to-Cast Context Dock line, `TRAIN` mode tags + full tooltips, strict FIFO single-unit dojo progression (`MaxDojoQueue = 4`), Hybrid **Warden**, frontline Holy Mend **Templar**, deduplicated Relic drops, hidden `BUILDING 0%` pills, and `•` separators on `TECH` costs.
 - **Verification:** `27/27` CoreTests, `0 Warning(s) / 0 Error(s)`, Judge Pass 12 **`96.5 / 100`** (`RTS Depth: 10.0 / 10`, `Touch HUD: 9.8 / 10`, `61.0 FPS`, zero P0 blockers).
 
-### Milestone 11 — Warcraft III Icon-First HUD, Pop/Farm Clarity, Building Magic Upgrades & 3×2 Tech Tree (`v0.11.0` — Done)
+### Milestone 11 — Icon-First HUD, Pop/Farm Clarity, Building Magic Upgrades & 3×2 Tech Tree (`v0.11.0` — Done)
 - **Pop / Farm / Supply Clarity:** Top-bar `{Used}/{Cap} (+{Free})` / `FULL` well, `TRAIN` tab Supply & Farm Strip (`Alive`, `Cap`, `Free`, `Hovels`), and live unit counts (`Footman ×4 [M]`, etc.).
-- **Warcraft III Command Grid & Iconic Stat Chips:** Uniform `72×58` icon-first command tiles with spaced costs (`50 O`, `80 O`, `100 O`, `40 O`), recessed `HP`/`DMG`/`ARM`/`Magic` stat chips, consolidated `||` + cycling `1×` speed button, and pruned redundant buttons.
+- **Icon-First Command Grid & Iconic Stat Chips:** Uniform `72×58` icon-first command tiles with spaced costs (`50 O`, `80 O`, `100 O`, `40 O`), recessed `HP`/`DMG`/`ARM`/`Magic` stat chips, consolidated `||` + cycling `1×` speed button, and pruned redundant buttons.
 - **3 New Building Magic / Realm Upgrades & 3×2 Tech Tree:** `ArcaneMastery` (Sanctum), `SacredVigor` (Altar), and `FortifiedMasonry` (Mill — `+2` Pop Cap per Hovel at Lv.2!) organized in a balanced 3×2 Tech Tree with inline progress bars and prerequisite badges, plus direct building-dock upgrade tiles.
 - **Layering & Verification:** House progress pills draw above unit Company Number Crests & skip clipped edge stubs. `31/31` CoreTests, `0 Warning(s) / 0 Error(s)`, `SMOKE_EXIT=0` (zero leaks), Judge Pass 13 **`96.6 / 100`** (`RTS Depth: 10.0 / 10`, **`61.2 FPS`**, **`P99: 23.12 ms`**, Modern RTS Benchmark **`8.5 / 10`** overall / **`9.5`** touch UX & autonomy).
 
@@ -93,7 +93,7 @@
 - **7 New Bespoke Nano Banana Sprites (`256×256` RGBA):** `unit_dragon.png` (Emberwyrm Dragon), `bld_stables.png` (Warhorse Stables), `bld_wyrmspire.png` (Wyrmspire), `unit_ballista.png` (Ironbolt Ballista), `unit_sunlance.png` (Sunlance Cavalier), `unit_dawnstrider.png` (Dawnstrider Paladin), and `unit_lt_stormrider.png` (Stormrider Captain); `unit_windstrider` falls back cleanly to genuine Nano Banana `Archer`.
 - **Flying & Air-vs-Ground Rules (`Wyrmspire` + `Emberwyrm`):** Direct flight over water/forests/buildings, elevated wing-shadow & flapping lift, `CanAttackUnit` blocks ground melee vs air, splash `DragonFire` (`54px` AoE, `1.65×` siege), live Wyrmspire queue & progress pill.
 - **Siege Warfare (`Ironbolt Ballista` at `Blacksmith`):** Crafted in the Forge queue (`85 T • 95 O`), `2.75×` building damage, outranges Watchtowers (`268 > 235`), prioritizes hostile structures, splash `SiegeBolt`.
-- **Warhorse Stables Mounting (*Battle Realms* Style):** Mount land soldiers (`Footman/Warden` → **Sunlance**, `Archer/Spellbow` → **Windstrider**, `Acolyte/Templar` → **Dawnstrider**), preserving Disciplines; mounted officers become **Stormrider Captains** (*Thunder Charge*: `+16%` speed & `+15%` dmg).
+- **Warhorse Stables Mounting (Hybrid Cavalry):** Mount land soldiers (`Footman/Warden` → **Sunlance**, `Archer/Spellbow` → **Windstrider**, `Acolyte/Templar` → **Dawnstrider**), preserving Disciplines; mounted officers become **Stormrider Captains** (*Thunder Charge*: `+16%` speed & `+15%` dmg).
 - **Fantasy Roster, 5×2 `BUILD` Grid & `ELITE` Tab:** Refreshed fantasy display names/titles (`Shieldguard`, `Longbowman`, `Sunpriest`, `Bladewarden`, `Dawnblade`, `Starweaver`, `Grand Archon`, `High Marshal`, `Dawnblade Lord`, `Starfall Warden`), 10-card `5×2` `BUILD` grid, new `ELITE` tab, `[FLY]`/`[SIEGE 2.75×]`/`[MOUNTED]` chips, Enemy AI late-game Ballista/Dragon waves.
 - **Verification:** `35/35` CoreTests, `0 Warning(s) / 0 Error(s)`, `SMOKE_EXIT=0`, Judge Pass 14 **`97.1 / 100`** (All-Time High! **`61.2 FPS`**, **`P99: 20.32 ms`**, Modern RTS Benchmark **`8.7 / 10`**).
 

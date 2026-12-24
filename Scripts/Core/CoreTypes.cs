@@ -368,7 +368,7 @@ namespace ForsakenLords.Core
             TrainedAt = BuildingType.ArcaneSanctum, EvolvesFrom = UnitType.Peasant
         };
 
-        // Tier 2 Battle Realms Cross-Training Hybrids
+        // Tier 2 Dojo Cross-Training Hybrids
         public static readonly UnitSpec Warden = new()
         {
             Type = UnitType.Warden, Name = "Bladewarden", Tier = 2,

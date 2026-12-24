@@ -21,6 +21,7 @@ namespace ForsakenLords
         private RtsHud _hud = null!;
         private LanMultiplayerController _lan = null!;
         private float _netSnapTimer;
+        private float _autoSaveTimer = 120f;
         private StudioSplashOverlay _splash = null!;
         private RtsAiJudge? _judge;
         private TrailerDirector? _trailer;
@@ -410,6 +411,21 @@ namespace ForsakenLords
                         GetViewport().SetInputAsHandled();
                     }
                     break;
+                case Key.F5:
+                    if (_inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch)
+                    {
+                        SaveGameToSlot(1, silent: false);
+                        GetViewport().SetInputAsHandled();
+                    }
+                    break;
+                case Key.F9:
+                    if (!_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch)
+                    {
+                        int qSlot = !string.IsNullOrWhiteSpace(_profile.LoadMatchSlot(1)) ? 1 : 0;
+                        LoadGameFromSlot(qSlot);
+                        GetViewport().SetInputAsHandled();
+                    }
+                    break;
                 case Key.H:
                     {
                         var k = _world.GetKeep(FactionId.Player);
@@ -752,6 +768,27 @@ namespace ForsakenLords
             _hud.OnStartSurvival += StartSurvivalMatch;
             _hud.OnStartTutorial += StartTutorialMatch;
             _hud.OnPlayLoreVoice += id => _audio.PlayLoreVoice(id);
+            _hud.OnOpenSaveLoad += allowSave =>
+            {
+                bool canSave = allowSave && _inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch && _world != null && _world.Status == MatchStatus.Playing;
+                _hud.ShowSaveLoadModal(_profile.ListSaveSlotMetas(), canSave);
+            };
+            _hud.OnSaveSlot += slot =>
+            {
+                if (SaveGameToSlot(slot, silent: false))
+                    _hud.RefreshSaveLoadSlots(_profile.ListSaveSlotMetas());
+            };
+            _hud.OnLoadSlot += slot =>
+            {
+                if (LoadGameFromSlot(slot))
+                    _hud.CloseSaveLoadModal();
+            };
+            _hud.OnDeleteSlot += slot =>
+            {
+                _profile.DeleteMatchSlot(slot);
+                _hud.RefreshSaveLoadSlots(_profile.ListSaveSlotMetas());
+                _hud.ShowToast(slot == 0 ? "Auto-Save deleted." : $"Slot {slot} deleted.", new Color(0.86f, 0.72f, 0.56f));
+            };
             _hud.OnSelectDoctrine += doc =>
             {
                 _profile.Data.LastDoctrine = (int)doc;
@@ -885,6 +922,8 @@ namespace ForsakenLords
             _hud.OnMapEditorExit += ExitMapEditorToTitle;
             _hud.OnReturnToTitle += () =>
             {
+                if (_inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch && _world != null && _world.Status == MatchStatus.Playing && _world.ElapsedTime >= 5f)
+                    SaveGameToSlot(0, silent: true);
                 SaveCurrentReplayIfMeaningful();
                 _inMatch = false; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
                 _hud.SetReplayMode(false); _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
@@ -1418,6 +1457,48 @@ namespace ForsakenLords
             _profile.SaveLatestReplay(MatchReplayCodec.Serialize(_lastReplayData));
         }
 
+        private bool SaveGameToSlot(int slot, bool silent)
+        {
+            if (_world == null || _inReplayMode || _inMapEditor || _lan.IsConnectedMatch || _world.Status != MatchStatus.Playing)
+            {
+                if (!silent) _hud.ShowToast("Cannot save right now.", new Color(1f, 0.56f, 0.42f));
+                return false;
+            }
+            string appVer = ProjectSettings.GetSetting("application/config/version", "0.40.0").AsString();
+            var meta = WorldSaveCodec.BuildMeta(_world, slot, appVer);
+            string json = WorldSaveCodec.Serialize(_world, meta);
+            bool ok = _profile.SaveMatchSlot(slot, json);
+            if (!silent)
+            {
+                _audio.PlayUiClick();
+                _hud.ShowToast(ok ? (slot == 0 ? "Auto-Saved battle." : $"Saved to Slot {slot}!") : "Save failed (storage limit).", ok ? new Color(0.56f, 0.94f, 0.64f) : new Color(1f, 0.46f, 0.36f));
+            }
+            return ok;
+        }
+
+        private bool LoadGameFromSlot(int slot)
+        {
+            string? json = _profile.LoadMatchSlot(slot);
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                _hud.ShowToast(slot == 0 ? "No Auto-Save found." : $"Slot {slot} is empty.", new Color(1f, 0.72f, 0.36f));
+                return false;
+            }
+            var loaded = WorldSaveCodec.Deserialize(json);
+            if (loaded == null)
+            {
+                _hud.ShowToast("Could not load save file.", new Color(1f, 0.46f, 0.36f));
+                return false;
+            }
+            _localFaction = FactionId.Player;
+            _world = loaded;
+            _autoSaveTimer = 120f;
+            ActivateMatchWorld();
+            _audio.PlayUiClick();
+            _hud.ShowToast(slot == 0 ? "Resumed Auto-Save!" : $"Loaded Slot {slot}!", new Color(0.56f, 0.90f, 1f));
+            return true;
+        }
+
         private void OpenReplayTheater(MatchReplayData? overrideData)
         {
             MatchReplayData? data = overrideData ?? _lastReplayData;
@@ -1621,6 +1702,15 @@ namespace ForsakenLords
                 {
                     _netSnapTimer -= (float)delta;
                     if (_netSnapTimer <= 0f) { _netSnapTimer = 0.10f; _lan.BroadcastSnapshot(_world); }
+                }
+                else if (!_inReplayMode && !_inMapEditor && _world.Status == MatchStatus.Playing)
+                {
+                    _autoSaveTimer -= (float)delta;
+                    if (_autoSaveTimer <= 0f)
+                    {
+                        _autoSaveTimer = 120f;
+                        SaveGameToSlot(0, silent: true);
+                    }
                 }
                 var events = _world.DrainEvents();
                 _replayRecorder.RecordTick(_world, (float)delta, events);

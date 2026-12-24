@@ -157,6 +157,134 @@ namespace ForsakenLords.Core
             return world;
         }
 
+        internal sealed class SavedInternalState
+        {
+            public bool TutMovedOrAttacked, TutTrainedOrBuilt, TutEvolved, TutUpgradedTower;
+            public List<(Vec2 Center, bool Rewarded)> CampStates = new();
+            public int CampaignEventStage;
+            public WeatherKind TargetWeather;
+            public float WeatherTimer;
+            public int WeatherStep;
+            public float EnemyWaveTimer;
+            public int EnemyWaveIndex;
+            public float EnemyIncomeTimer;
+            public float EnemyAiTimer;
+            public int EnemyBuildStage;
+            public bool EnemyHeroAscended;
+            public float EnemyRecallCooldown;
+            public float FogUpdateTimer;
+            public float DutyRebalanceTimer;
+            public float CommanderTimer;
+            public int NextId;
+            public int NextSquadNumber;
+            public int NameCursor;
+            public Vec2 LastAlertPosition;
+            public float AlertTimer;
+        }
+
+        internal SimulationWorld(WorldMap map, int seed, MapPreset preset, SkirmishDifficulty difficulty, string customMapCode)
+        {
+            _rng = new Random(seed ^ 0x5A39);
+            Map = map;
+            Seed = seed;
+            Preset = preset;
+            Difficulty = difficulty;
+            CustomMapCode = customMapCode ?? "";
+        }
+
+        internal void SetLoadedModes(
+            bool isSurvival, int survivalWave, int survivalScore, float survivalWaveTimer,
+            bool isTutorial, int tutorialStep,
+            int missionId, string missionTitle, string missionObjective,
+            MissionGoalKind goalKind, float goalTimer, int goalTargetCount, BuildingType goalTargetBuilding,
+            int relicsCollected, int targetsDestroyed,
+            int trainedCount, int slainCount, int razedCount,
+            WeatherKind curWeather, float weatherIntensity, float windStrength)
+        {
+            IsSurvivalMode = isSurvival;
+            SurvivalWave = survivalWave;
+            SurvivalScore = survivalScore;
+            SurvivalWaveTimer = survivalWaveTimer;
+            IsTutorialMode = isTutorial;
+            TutorialStep = tutorialStep;
+            ActiveMissionId = missionId;
+            ActiveMissionTitle = missionTitle ?? "";
+            ActiveMissionObjective = missionObjective ?? "";
+            ActiveMissionGoalKind = goalKind;
+            MissionGoalTimer = goalTimer;
+            MissionGoalTargetCount = goalTargetCount;
+            MissionGoalTargetBuilding = goalTargetBuilding;
+            MissionRelicsCollectedCount = relicsCollected;
+            MissionTargetsDestroyedCount = targetsDestroyed;
+            UnitsTrainedCount = trainedCount;
+            EnemiesSlainCount = slainCount;
+            BuildingsRazedCount = razedCount;
+            CurrentWeather = curWeather;
+            WeatherIntensity = weatherIntensity;
+            WindStrength = windStrength;
+        }
+
+        internal SavedInternalState ExportInternalState()
+        {
+            var st = new SavedInternalState
+            {
+                TutMovedOrAttacked = _tutMovedOrAttacked,
+                TutTrainedOrBuilt = _tutTrainedOrBuilt,
+                TutEvolved = _tutEvolved,
+                TutUpgradedTower = _tutUpgradedTower,
+                CampaignEventStage = _campaignEventStage,
+                TargetWeather = _targetWeather,
+                WeatherTimer = _weatherTimer,
+                WeatherStep = _weatherStep,
+                EnemyWaveTimer = _enemyWaveTimer,
+                EnemyWaveIndex = _enemyWaveIndex,
+                EnemyIncomeTimer = _enemyIncomeTimer,
+                EnemyAiTimer = _enemyAiTimer,
+                EnemyBuildStage = _enemyBuildStage,
+                EnemyHeroAscended = _enemyHeroAscended,
+                EnemyRecallCooldown = _enemyRecallCooldown,
+                FogUpdateTimer = _fogUpdateTimer,
+                DutyRebalanceTimer = _dutyRebalanceTimer,
+                CommanderTimer = _commanderTimer,
+                NextId = _nextId,
+                NextSquadNumber = _nextSquadNumber,
+                NameCursor = _nameCursor,
+                LastAlertPosition = LastAlertPosition,
+                AlertTimer = AlertTimer
+            };
+            st.CampStates.AddRange(_campStates);
+            return st;
+        }
+
+        internal void ImportInternalState(SavedInternalState st)
+        {
+            _tutMovedOrAttacked = st.TutMovedOrAttacked;
+            _tutTrainedOrBuilt = st.TutTrainedOrBuilt;
+            _tutEvolved = st.TutEvolved;
+            _tutUpgradedTower = st.TutUpgradedTower;
+            _campStates.Clear();
+            _campStates.AddRange(st.CampStates);
+            _campaignEventStage = st.CampaignEventStage;
+            _targetWeather = st.TargetWeather;
+            _weatherTimer = st.WeatherTimer;
+            _weatherStep = st.WeatherStep;
+            _enemyWaveTimer = st.EnemyWaveTimer;
+            _enemyWaveIndex = st.EnemyWaveIndex;
+            _enemyIncomeTimer = st.EnemyIncomeTimer;
+            _enemyAiTimer = st.EnemyAiTimer;
+            _enemyBuildStage = st.EnemyBuildStage;
+            _enemyHeroAscended = st.EnemyHeroAscended;
+            _enemyRecallCooldown = st.EnemyRecallCooldown;
+            _fogUpdateTimer = st.FogUpdateTimer;
+            _dutyRebalanceTimer = st.DutyRebalanceTimer;
+            _commanderTimer = st.CommanderTimer;
+            _nextId = Math.Max(1, st.NextId);
+            _nextSquadNumber = Math.Max(1, st.NextSquadNumber);
+            _nameCursor = st.NameCursor;
+            LastAlertPosition = st.LastAlertPosition;
+            AlertTimer = st.AlertTimer;
+        }
+
         public void ApplyCampaignMission(int missionId)
         {
             var spec = CampaignCatalog.GetMission(missionId);
@@ -1074,7 +1202,7 @@ namespace ForsakenLords.Core
             return best != null && OrderEvolveUnit(best.Id);
         }
 
-        // Direct Battle Realms Dojo Sending (any specific unit -> Barracks / Archery / Sanctum / Stables)
+        // Direct Dojo Sending (any specific unit -> Barracks / Archery / Sanctum / Stables)
         public bool CanSendUnitToBuilding(int unitId, int buildingId, out UnitType resultingType)
         {
             resultingType = UnitType.Peasant;
@@ -1256,7 +1384,7 @@ namespace ForsakenLords.Core
             return best != null && SendUnitToBuilding(unitId, best.Id);
         }
 
-        // Order-Independent Battle Realms Cross-Training (T2 from either parent T1; T3 Champion from any T2 + 3rd dojo)
+        // Order-Independent Dojo Cross-Training (T2 from either parent T1; T3 Champion from any T2 + 3rd dojo)
         public bool OrderCrossTrain(FactionId faction, UnitType targetType, int preferredUnitId = -1) =>
             OrderCrossTrain(faction, targetType, preferredUnitId, out _, out _);
 
@@ -1480,7 +1608,7 @@ namespace ForsakenLords.Core
                 cmdr.AttachedSquadIds.Add(squadId);
         }
 
-        // ---- WARCRAFT III HEROES ----
+        // ---- HEROES & ASCENSION ----
 
         public bool AscendToHero(int unitId)
         {

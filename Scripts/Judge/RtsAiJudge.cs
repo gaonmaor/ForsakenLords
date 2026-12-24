@@ -842,9 +842,29 @@ namespace ForsakenLords.Judge
                     QueueShot("21_lore_codex_and_story.png", 0.25f);
                     return;
                 }
-                if (_shots.Contains("21_lore_codex_and_story.png") && _stageWallTimer > 0.70f)
+                if (_shots.Contains("21_lore_codex_and_story.png") && _stageWallTimer > 0.70f && !_shots.Contains("22_save_load_modal.png"))
                 {
                     hud.CloseLoreCodex();
+                    string appVer = ProjectSettings.GetSetting("application/config/version", "0.40.0").AsString();
+                    var m1 = WorldSaveCodec.BuildMeta(world, 1, appVer);
+                    hud.ShowSaveLoadModal(new SaveSlotMeta?[] { null, m1, null, null }, allowSave: true);
+                    _stage = 22;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 22: Save / Load Modal -> Shot 22 -> Finalize
+            if (_stage == 22)
+            {
+                if (_stageWallTimer > 0.30f && !_shots.Contains("22_save_load_modal.png"))
+                {
+                    QueueShot("22_save_load_modal.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("22_save_load_modal.png") && _stageWallTimer > 0.70f)
+                {
+                    hud.CloseSaveLoadModal();
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
             }
@@ -940,7 +960,7 @@ namespace ForsakenLords.Judge
             int totWeather = Math.Max(renderer.WeatherParticlesRendered, _savedWeatherParticles);
             int totIdleMarkers = Math.Max(renderer.IdleMarkersRendered, _savedIdleMarkers);
 
-            // Phase 5 Comparative RTS Scorecard (0-100 vs Warcraft III / Battle Realms / StarCraft)
+            // Phase 5 Comparative RTS Scorecard (0-100 vs Genre-Leading Classic RTS Benchmarks)
             int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 6 : 3) + (totWeather >= 10000 ? 5 : 2) + (_hudBuildIconsValid ? 4 : 0), 0, 15);
             int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 20 ? 2 : 1), 0, 15);
             int sAudio = Math.Clamp((audio.LoadedMusicCount >= 5 ? 4 : 2) + (audio.LoadedSfxCount >= 58 ? 5 : 3) + (audio.LoadedVoiceCount >= 251 ? 4 : 2) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
@@ -1042,7 +1062,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Map Editor & Replay | Map Editor: `{telemetry.MapEditorVerified}` • Replay Theater: `{telemetry.ReplayTheaterVerified}` |");
             sb.AppendLine();
             sb.AppendLine($"## Comparative RTS Scorecard (`{totalScore} / 100` — {tier})");
-            sb.AppendLine("_Benchmarked against Warcraft III, Battle Realms, and StarCraft (Mobile/Tablet-First)._");
+            sb.AppendLine("_Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobile/Tablet-First)._");
             sb.AppendLine();
             sb.AppendLine("| Pillar | Score | Max | Benchmark Notes |");
             sb.AppendLine("| :--- | :---: | :---: | :--- |");

@@ -7,7 +7,7 @@ namespace AudioForge;
 
 // Offline Orchestral Soundtrack & Mastered Foley SFX Generator for Forsaken Lords v0.3.0.
 // Uses MeltySynth + GeneralUser GS v1.471.sf2 (full GM orchestral SoundFont) combined with
-// physical-modeling DSP foley layers to produce Warcraft II / III caliber music & SFX.
+// physical-modeling DSP foley layers to produce classic fantasy orchestral music & SFX.
 internal static class Program
 {
     private const int MusicRate = 44100;
@@ -368,7 +368,7 @@ internal static class Program
 
     // -------------------------------------------------------------------------
     // THEME 2: "Hearth and Timber" (Peacetime Day — A Dorian, 102 BPM, 32 bars)
-    // Classic Warcraft II Human / medieval village warmth!
+    // Classic medieval village warmth!
     // -------------------------------------------------------------------------
     private static Score ComposePeacetimeTheme()
     {
@@ -472,7 +472,7 @@ internal static class Program
             if (b == 15 || b == 27) s.Note(ChBell, 69, t + 3.0, 2.5, 58);
         }
 
-        // Playful Warcraft II Flute melody
+        // Playful pastoral Flute melody
         int[] mA = { 69,72,74,76, 74,72,71,67, 69,72,69,65, 67,71,74,71, 69,72,76,79, 76,74,71,67, 69,71,74,78, 76,74,71,68 };
         for (int i = 0; i < mA.Length; i++)
         {
@@ -501,7 +501,7 @@ internal static class Program
 
     // -------------------------------------------------------------------------
     // THEME 3: "Shadows Over the Fords" (Night — E Minor/Phrygian, 82 BPM, 24 bars)
-    // Atmospheric Warcraft III night theme
+    // Atmospheric dark-fantasy night theme
     // -------------------------------------------------------------------------
     private static Score ComposeNightTheme()
     {
@@ -581,7 +581,7 @@ internal static class Program
 
     // -------------------------------------------------------------------------
     // THEME 4: "March of the Iron Lords" (Battle — D Minor, 126 BPM, 32 bars)
-    // Epic Warcraft II/III war march!
+    // Epic orchestral war march!
     // -------------------------------------------------------------------------
     private static Score ComposeBattleTheme()
     {
@@ -610,7 +610,7 @@ internal static class Program
             double t = b * 4.0;
             int r = roots[b];
 
-            // Driving Warcraft war percussion (Taiko + Snare + Bass Drum + Cymbal crashes)
+            // Driving orchestral war percussion (Taiko + Snare + Bass Drum + Cymbal crashes)
             s.Note(ChTaiko, r + 12, t + 0.0, 0.3, 114);
             s.Note(ChTaiko, r + 12, t + 2.0, 0.3, 102);
             s.Note(ChTaiko, r + 12, t + 3.5, 0.25, 96);
@@ -659,7 +659,7 @@ internal static class Program
                 s.Chord(ChChoir, new[] { r + 12, r + 19, r + 24 }, t, 3.85, b >= 24 ? 96 : 82, 0.03);
         }
 
-        // Heroic Warcraft II/III Horn Fanfare Theme (bars 4-15)
+        // Heroic Horn Fanfare Theme (bars 4-15)
         (int n, double b, double d, int v)[] fanfare1 =
         {
             (62,16,0.75,112),(62,16.75,0.25,92),(65,17,1.0,110),(69,18,2.0,118),

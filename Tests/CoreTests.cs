@@ -11,14 +11,14 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.38.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.40.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
             Run("Keep queued Peasant training + Auto-Train toggle", TestKeepQueuedAndAutoTrain);
             Run("Autonomous Timber/Ore gathering & Forest depletion", TestGatheringAndDepletion);
-            Run("Battle Realms Tier 1 evolution at Barracks", TestBattleRealmsEvolution);
-            Run("Battle Realms Tier 2 cross-training (Footman -> Templar)", TestTier2CrossTraining);
+            Run("Dojo Tier 1 evolution at Barracks", TestBattleRealmsEvolution);
+            Run("Dojo Tier 2 cross-training (Footman -> Templar)", TestTier2CrossTraining);
             Run("Lieutenant promotion, HoldZone & HuntArea", TestLieutenantAndSquadOrders);
             Run("Commander promotion & directive dispatching", TestCommanderHierarchy);
             Run("Hero ascension (max 3 cap), leveling, skills & Ultimates", TestHeroSystem);
@@ -124,6 +124,7 @@ namespace ForsakenLords.Tests
             Run("Shrine, Merchant, Talent & Doctrine catalog helpers return valid text", TestV38CatalogHelpersValid);
             Run("LoreCatalog has 4 chapters, 2 factions, 12+ bestiary & all 6 relics", TestLoreCatalogComplete);
             Run("All 12 campaign missions carry Act, Story Prologue, Epilogue & Voice", TestCampaignMissionsHaveStoryFields);
+            Run("WorldSaveCodec full-world round-trip preserves state, heroes, shrines & timers", TestWorldSaveLoadRoundTrip);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2107,6 +2108,64 @@ namespace ForsakenLords.Tests
                 Assert(!string.IsNullOrWhiteSpace(m.VictoryEpilogue), $"Mission {m.Code} missing VictoryEpilogue");
                 Assert(!string.IsNullOrWhiteSpace(m.NarratorVoiceId), $"Mission {m.Code} missing NarratorVoiceId");
             }
+        }
+
+        private static void TestWorldSaveLoadRoundTrip()
+        {
+            var world = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.SkyAndSiege, 7707);
+            world.DisableEnemyAi = true;
+            world.Player.Timber = 642;
+            world.Player.Ore = 519;
+            world.Player.KeepTier = 2;
+            world.SetWeather(WeatherKind.Rain, 0.8f);
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.QueuePeasant(keep.Id);
+            world.SetBuildingRallyPoint(keep.Id, keep.Center + new Vec2(160f, -90f));
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X - 4, keep.TileOrigin.Y - 2), true);
+            var hero = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(140f, 30f));
+            Assert(world.AscendToHero(hero.Id), "Hero ascension must succeed for save/load test.");
+            hero.HeroLevel = 6;
+            hero.HeroXp = 75;
+            hero.KillCount = 6;
+            hero.VeterancyRank = 2;
+            hero.Relics.Add(RelicKind.VampiricFang);
+            hero.TalentTier1 = HeroTalent.VanguardMight;
+            hero.TalentTier2 = HeroTalent.WarcallerAura;
+            hero.HasVenomOrb = true;
+            world.IssueUnitAttackMove(hero.Id, keep.Center + new Vec2(320f, -40f));
+            world.Step(0.5f);
+
+            int expTimber = world.Player.Timber;
+            int expOre = world.Player.Ore;
+            int expKeepTier = world.Player.KeepTier;
+            var meta = WorldSaveCodec.BuildMeta(world, 1, "0.40.0", "Unit Test Save");
+            string json = WorldSaveCodec.Serialize(world, meta);
+            Assert(json.Length > 500, "Serialized save JSON should be non-trivial.");
+
+            var parsedMeta = WorldSaveCodec.DeserializeMeta(json);
+            Assert(parsedMeta != null && parsedMeta.Slot == 1 && parsedMeta.ModeTag == "SURVIVAL" && parsedMeta.Label == "Unit Test Save", "Save metadata must round-trip.");
+
+            var restored = WorldSaveCodec.Deserialize(json);
+            Assert(restored != null, "WorldSaveCodec.Deserialize returned null.");
+            Assert(restored!.IsSurvivalMode && restored.Seed == 7707, "Survival mode & seed must round-trip.");
+            Assert(restored.Player.Timber == expTimber && restored.Player.Ore == expOre && restored.Player.KeepTier == expKeepTier && restored.Player.Doctrine == CommanderDoctrine.SkyAndSiege, "Faction economy/tier/doctrine must round-trip.");
+            Assert(restored.CurrentWeather == WeatherKind.Rain, "Weather must round-trip.");
+            Assert(MathF.Abs(restored.ElapsedTime - world.ElapsedTime) < 0.01f, "ElapsedTime must round-trip.");
+
+            var rKeep = restored.GetKeep(FactionId.Player)!;
+            Assert(rKeep.TrainQueue.Count == keep.TrainQueue.Count, "Keep TrainQueue must round-trip.");
+            Assert(Vec2.Distance(rKeep.RallyPoint, keep.RallyPoint) < 0.5f, "Keep RallyPoint must round-trip.");
+
+            var rHero = restored.GetUnit(hero.Id)!;
+            Assert(rHero.IsHero && rHero.HeroLevel == 6 && rHero.HeroXp == 75, "Hero level/XP must round-trip.");
+            Assert(rHero.TalentTier1 == HeroTalent.VanguardMight && rHero.TalentTier2 == HeroTalent.WarcallerAura && rHero.HasVenomOrb, "Hero talents & venom orb must round-trip.");
+            Assert(rHero.HasRelic(RelicKind.VampiricFang) && rHero.KillCount == 6 && rHero.VeterancyRank == 2, "Hero relics & veterancy must round-trip.");
+            Assert(rHero.AttackMoveTarget.HasValue, "Unit AttackMoveTarget must round-trip.");
+
+            Assert(restored.Shrines.Count == world.Shrines.Count, "Shrines must round-trip.");
+            // Ensure simulation continues cleanly after restore!
+            restored.Step(0.5f);
+            Assert(restored.ElapsedTime > world.ElapsedTime, "Restored world must advance cleanly on Step().");
         }
     }
 }

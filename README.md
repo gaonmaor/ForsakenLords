@@ -2,7 +2,7 @@
 
 By **Wonky Wolf Games** — built in **Godot 4.7.2 (.NET 8 / C#)** for **Tablets, Phones (Landscape), PC (Win64), and Web (WebAssembly HTML5)**.
 
-A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engineered from the ground up for touch screens: command by **intent, duties, officers, heroes, and squad zones** rather than 200 APM box-selection.
+A dark-fantasy RTS engineered from the ground up for touch screens: command by **intent, duties, officers, heroes, and squad zones** rather than 200 APM box-selection.
 
 ---
 
@@ -11,11 +11,11 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 - **Flying `Emberwyrm Dragon` & True Air-vs-Ground Combat (`Wyrmspire`):**
   - New **`Wyrmspire` (`DragonRoost`, 3×3)** structure hatches **Emberwyrm Dragons** (`110 T • 145 O`, `12s` live queue + progress pill).
   - Dragons fly **directly over rivers, forests, stone ridges, and buildings** with elevated soaring altitude, flapping animation, and offset winged ground shadows.
-  - True *Warcraft II/III* targeting: pure ground melee units **cannot** attack flying units (`CanAttackUnit`); ranged units, Watchtowers, Arcane/Starfall spells, and other flyers engage them! Breathes splash **`DragonFire`** (`54px` AoE, `1.65×` building damage).
+  - True air-vs-ground targeting: pure ground melee units **cannot** attack flying units (`CanAttackUnit`); ranged units, Watchtowers, Arcane/Starfall spells, and other flyers engage them! Breathes splash **`DragonFire`** (`54px` AoE, `1.65×` building damage).
 - **Heavy Siege Engine (`Ironbolt Ballista` at `Blacksmith`):**
   - Crafted directly in the **Blacksmith** production queue (`85 T • 95 O`, live `BALLISTA % • s` world-space pill).
   - **`2.75×` building damage multiplier**, splash damage vs ground clumps, **prioritizes hostile structures**, and **outranges Watchtowers (`268 > 235`)**.
-- **`Warhorse Stables` Cavalry Mounting (*Battle Realms* Style!):**
+- **`Warhorse Stables` Cavalry Mounting (Hybrid Training):**
   - Send eligible ground soldiers into **`Warhorse Stables` (3×2)** via tap, right-click, `→ Stables` dock button, or the new **`ELITE`** tab to mount warsteeds (**`Sunlance`** armored lancer, **`Windstrider`** swift mounted archer specialist, **`Dawnstrider`** mounted holy healer-paladin).
   - Promoting a mounted veteran forms a **`Stormrider Captain`** with the passive **Thunder Charge** aura (`+16%` move speed & `+15%` attack damage)!
 - **Refreshed High-Fantasy Roster, Captains & 5×2 `BUILD` Grid + `ELITE` Tab:**
@@ -24,12 +24,12 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 - **7 New Bespoke Nano Banana Hand-Painted Sprites:** `unit_dragon.png`, `bld_stables.png`, `bld_wyrmspire.png`, `unit_ballista.png`, `unit_sunlance.png`, `unit_dawnstrider.png`, and `unit_lt_stormrider.png` (`unit_windstrider` cleanly falls back to genuine Nano Banana `Archer` after HTTP 503).
 - **Verification:** **`35/35` Core Tests**, **`0 Warning(s) / 0 Error(s)`**, **`SMOKE_EXIT=0`** (zero leaks!), **Judge Pass 14 `97.1 / 100`** (New All-Time High! **`RTS Depth: 10.0 / 10`**, **`61.2 FPS`**, **`P99: 20.32 ms`**, Modern RTS Benchmark **`8.7 / 10`**!).
 
-## Earlier Highlights (`v0.11.0` — *Warcraft III Icon-First Command HUD, Pop/Farm Clarity, Building Magic Upgrades & 3×2 Tech Tree*)
+## Earlier Highlights (`v0.11.0` — *Icon-First Command HUD, Pop/Farm Clarity, Building Magic Upgrades & 3×2 Tech Tree*)
 
 - **Clear Population, Farm & Supply Tracking:**
   - Top-bar Pop well now shows **`{Used}/{Cap} (+{Free})`** (turning coral-red **`FULL`** at 0 free slots and amber at `+1`) with full hover breakdown (`Alive`, `Queued`, `Cap`, `Hovels`, `Free Recruit Slots`).
   - `TRAIN` tab features a live **Supply & Farm Strip** (`Alive: 23 • Cap: 31 • +8 Free (5 Hovels)`) and live army counts (`Footman ×4 [M]`, `Archer ×3 [R]`, `Acolyte ×1 [H]`, `Warden ×2 [HYB]`, `Templar ×2 [H]`, `Spellbow ×2 [FRS]`, `Champ ×1 [3A]`).
-- **Warcraft III Icon-First Command Grid & Iconic Unit Stat Chips:**
+- **Icon-First Command Grid & Iconic Unit Stat Chips:**
   - Replaced text walls with crisp **Iconic Stat Chips** (`HP`, `DMG` w/ melee/ranged/hybrid icon, `ARM`, `Magic`), compact Company roster/aura chips, and uniform **`72×58` Command Tiles** (`Move`, `Guard`, `Hold`, `Hunt`, `Attack`, `Assign`, `Recruit`, `Auto`, `Leave`, `Rally`, `Cmdr`, `Hero`, `3rd Art`) with spaced costs (`50 O`, `80 O`, `100 O`, `40 O`) and full tooltips.
   - Consolidated top-bar speed controls into **`||`** + **1 cycling speed pill** (`1×` → `1.5×` → `.35×`).
 - **3 New Building Magic / Realm Upgrades + Organized 3×2 Tech Tree:**
@@ -65,7 +65,7 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 - **Live House & HUD Progress Feedback:** Crisp dark-slate, gold-bordered `DrawHouseProgressPill` overlays appear directly above active structures (**Keep Recruiting** `% • s [Q:N]` + queue pips, **Dojo Training** `% • s` / `INCOMING: {UNIT}`, **Blacksmith Forging** `% • s`, **Constructing** `%`), paired with live progress bars in the **`TRAIN`** tab (Keep), **`TECH`** tab (Weapons & Armor), and **Context Selection Dock**.
 - **110/110 Hand-Painted Sprites, `23/23` Core Tests & Judge Pass 11 Verified:** **`96.0 / 100`** (all-time high, **`RTS Depth: 10.0 / 10`**!), **`61.3 FPS`** (`Avg 16.32 ms`, `P95 17.8 ms`, `P99 21.44 ms`, `Boot 0.7 ms` at `2560×1440`), `0 Warning(s), 0 Error(s)`.
 
-## Earlier Highlights (`v0.8.0` — *Disciplines of War: Battle Realms Dojo Training, Combo Lieutenants & Tri-Master Champion*)
+## Earlier Highlights (`v0.8.0` — *Disciplines of War: Hybrid Dojo Training, Combo Lieutenants & Tri-Master Champion*)
 
 - **Direct Dojo Sending & Order-Independent Cross-Training:**
   - Select any **Peasant**, **T1 soldier**, **T2 combo unit**, or **2-discipline Lieutenant** and tap/right-click a constructed `Barracks`, `Archery Range`, or `Arcane Sanctum` — or press its Context Dock button (`→ BARRACKS`, `→ ARCHERY`, `→ SANCTUM`) — to march them directly into training with a golden dashed path & top-layer `→ Dojo` pill badge.
@@ -87,7 +87,7 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
   - **4 Seamless 512×512 Terrain Tiles (`Assets/Sprites/tiles/`):** `tile_grass`, `tile_dirt`, `tile_water`, `tile_stone` blended on-GPU via **`Shaders/fantasy_terrain.gdshader`** (`64×44` RGBA8 splatmap, dual-scale anti-tiling, animated counterflow river currents, wet shoreline foam, and 2.6-tile forest vignette).
   - **4 Multi-Frame Unit Action Keyframes:** `unit_peasant_chop_up`, `unit_peasant_mine_up`, `unit_peasant_carry`, and `unit_footman_windup` paired with crisp worker axe/pickaxe/hammer overlays.
   - **4 New Environment Props:** `prop_bridge_ford`, `prop_camp_banner`, `prop_fallen_log` (3-tile anti-mirror spacing), and `prop_shrub_berry`.
-  - **2 Ornate 9-Slice Carved Stone & Gold UI Frames (`ui_panel_stone`, `ui_btn_bevel`) + 17 Glossy Warcraft III-Style 128×128 HUD Icons:** Timber, Ore, Population Helmet, Sun, Moon, Rain/Storm, Guard, Hold, Hunt, Attack, Crown, Build/Repair, Weapons Upgrade, Armor Upgrade, Vampiric Fang, Crown of Valor, and Frostbite Orb.
+  - **2 Ornate 9-Slice Carved Stone & Gold UI Frames (`ui_panel_stone`, `ui_btn_bevel`) + 17 Glossy Fantasy 128×128 HUD Icons:** Timber, Ore, Population Helmet, Sun, Moon, Rain/Storm, Guard, Hold, Hunt, Attack, Crown, Build/Repair, Weapons Upgrade, Armor Upgrade, Vampiric Fang, Crown of Valor, and Frostbite Orb.
 - **Full Artisanal HUD Overhaul (`Scripts/UI/RtsHud.cs`):**
   - Seamless carved stone-and-gold `StyleBoxTexture` panels (`AxisStretchMode.Stretch` with size-matched `TextureMargin` — zero interior seams) across the Top Bar, ornate Minimap Bezel, Command Drawer, Context Selection Dock, Event Toasts, Banner, Pause, How-To-Play, and End modals.
   - Recessed dark resource stat wells with glossy hand-painted icons (`Timber`, `Ore`, `POP`, dynamic `DAY`/`NIGHT`/`RAIN` weather emblem).
@@ -123,7 +123,7 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 
 ## Earlier Highlights (`v0.3.0` — *Living Armies & Symphony of Iron*)
 
-- **Warcraft II/III-Grade Orchestral Soundtrack & 32 Mastered SFX:** Built offline via [`Tools/AudioForge`](Tools/AudioForge) using **MeltySynth** + **GeneralUser GS v1.471.sf2** orchestral SoundFont2 + **FFmpeg** mastering (`loudnorm`, concert-hall warmth, Vorbis encoding).
+- **Orchestral Soundtrack & 32 Mastered SFX:** Built offline via [`Tools/AudioForge`](Tools/AudioForge) using **MeltySynth** + **GeneralUser GS v1.471.sf2** orchestral SoundFont2 + **FFmpeg** mastering (`loudnorm`, concert-hall warmth, Vorbis encoding).
   - **4 Seamless Orchestral Themes (`Assets/Audio/Music/*.ogg`, 3.69 MB total):** *Crown of the Forsaken* (Title), *Hearth and Timber* (Peacetime Day), *Shadows Over the Fords* (Night), and *March of the Iron Lords* (Battle) with dual-deck **2.0s crossfade** on Desktop, Android, and WebAssembly.
   - **32 Mastered Orchestral + Physical-Modeling Foley SFX (`Assets/Audio/Sfx/*.wav`, 1.05 MB total):** sword clangs, bow twangs, arcane/frost casts, tower bolts, chops, ore strikes, hammers, warhorns, commander directives, promotions, Hero ascensions/ultimates, Relic pickups, victory/defeat fanfares, and UI feedback with throttling & pitch variation.
 - **45 Hand-Painted Nano Banana Sprites & All-Direction / All-Action Animations:**
@@ -138,10 +138,10 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 
 ## Earlier Features (`v0.2.0`)
 
-- **25 Hand-Painted Nano Banana Sprites:** Full Warcraft III-inspired raster sprite cast mounted via `YSortEnabled` `Sprite2D` + `fantasy_sprite.gdshader` (13 units/officers/heroes, 9 buildings, 3 environment/relic props) with feathered shadows, volumetric glows, and crisp alpha cutouts.
-- **Tier 2 Cross-Training (Battle Realms):** Cross-train evolved soldiers across secondary buildings to unlock **Warden**, **Templar**, **Spellbow**, and **Siege Champion**.
+- **25 Hand-Painted Sprites:** Full dark-fantasy raster sprite cast mounted via `YSortEnabled` `Sprite2D` + `fantasy_sprite.gdshader` (13 units/officers/heroes, 9 buildings, 3 environment/relic props) with feathered shadows, volumetric glows, and crisp alpha cutouts.
+- **Tier 2 Cross-Training (Hybrid Dojos):** Cross-train evolved soldiers across secondary buildings to unlock **Warden**, **Templar**, **Spellbow**, and **Siege Champion**.
 - **Commander Hierarchy:** Promote a Lieutenant into an army **Commander** commanding multiple squads with 4 strategic directives: *Defend Realm*, *Creep & Level*, *Expand & Fortify*, and *Grand Assault*.
-- **Warcraft III Heroes & Relics:** Build the **Altar of Lords** to organically ascend any unit into a Hero (cap 3 per player; Warlord, Archmage, or Shadowstalker lineages). Level 1–10 with XP, active skills + Level 6 Ultimates (smart auto-cast + manual clutch **Hero Strip**), Altar revival keeping level & relics, and **6 equippable Relics** dropped by **4 neutral creep camps**.
+- **Heroes & Relics:** Build the **Altar of Lords** to organically ascend any unit into a Hero (cap 3 per player; Warlord, Archmage, or Shadowstalker lineages). Level 1–10 with XP, active skills + Level 6 Ultimates (smart auto-cast + manual clutch **Hero Strip**), Altar revival keeping level & relics, and **6 equippable Relics** dropped by **4 neutral creep camps**.
 - **Blacksmith Upgrades & Day/Night Cycle:** Forged Weapons/Armor upgrades Lv.1–3 plus a dynamic `150s` Day/Night lighting cycle (`CanvasModulate` scoped to world space).
 - **3 Maps × 3 Difficulties & Persistent Profile:** Choose *Twin Fords*, *Shattered Highland*, or *Crown Basin* at *Squire*, *Lord*, or *Forsaken* difficulty. Atomic `PlayerProfile` saves settings, wins, matches, and highest Hero level (`.tmp` + `.bak` on Desktop/Android; `localStorage` on Web).
 - **Adaptive Medieval Music:** Procedural D Dorian harp/cello Title theme and dynamic Battlefield war-drum/brass/string score with Web Audio bridge and independent `MUSIC` / `SFX` toggles in Pause Menu.
@@ -152,7 +152,7 @@ A dark-fantasy RTS inspired by **Warcraft II/III** and **Battle Realms**, engine
 - **Touch-First Landscape Camera & Minimap:** 1-finger pan with gentle inertia, 2-finger pinch-zoom, tap-to-jump interactive minimap, Quick-Snap pills (`CAMP`, `CMD`, `LT 1`, `LT 2`, `ALERT`), and Command Time (`||`, `0.35×`, `1×`, `1.5×`).
 - **Queued Peasant Training + Auto-Train Toggle:** Train Peasants in a Keep queue (up to 5, 50 Ore, respects Pop Cap) or toggle `AUTO` on the Keep for hands-free growth.
 - **Autonomous Worker Duties:** Balance Peasants across **Timber**, **Ore**, and **Build/Repair** pools. Workers chop dynamic forest lanes (`Forest → Dirt`), mine Ore, build blueprints, repair structures, and flee raids briefly.
-- **Battle Realms Unit Evolution:** Dispatch Peasants into Barracks, Archery Range, or Arcane Sanctum to transform into **Footmen**, **Archers**, or **Acolytes**.
+- **Dojo Unit Evolution:** Dispatch Peasants into Barracks, Archery Range, or Arcane Sanctum to transform into **Footmen**, **Archers**, or **Acolytes**.
 - **Organic Lieutenant Squads:** Promote any warrior to a **Lieutenant** (`40 Ore`, aura buff, max 6 members) with `GuardCamp`, `HoldZone`, `HuntArea`, and `AttackTarget` orders, formation screening, Acolyte healing, Archer kiting, and tactical retreat.
 
 ---

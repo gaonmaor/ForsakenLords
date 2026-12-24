@@ -35,7 +35,7 @@ namespace ForsakenLords.Core
         public bool IsSummoned { get; set; }
         public float SummonLifeRemaining { get; set; }
 
-        // Warcraft III Hero progression (up to 3 per player)
+        // Hero progression (up to 3 per player)
         public bool IsHero { get; set; }
         public HeroLineage HeroLineage { get; set; } = HeroLineage.None;
         public int HeroLevel { get; set; } = 1;
@@ -63,7 +63,7 @@ namespace ForsakenLords.Core
         public int CarriedAmount { get; set; }
         public float GatherProgress { get; set; }
 
-        // Battle Realms training inside building
+        // Dojo training inside building
         public TrainingDiscipline Disciplines { get; set; } = TrainingDiscipline.None;
         public LieutenantArchetype LtArchetype { get; set; } = LieutenantArchetype.None;
         public LieutenantArchetype ActiveSquadAura { get; set; } = LieutenantArchetype.None;
@@ -95,7 +95,7 @@ namespace ForsakenLords.Core
         // Aura cache refreshed each tick
         public bool HasLieutenantAura { get; set; }
 
-        // Combat veterancy (Battle Realms / C&C-inspired kill chevron ranks)
+        // Combat veterancy (kill chevron ranks)
         public int KillCount { get; set; }
         public int VeterancyRank { get; set; }
 
@@ -197,7 +197,7 @@ namespace ForsakenLords.Core
         public float TowerUpgradeTimer { get; set; }
         public float TowerUpgradeTotalTime { get; set; }
 
-        // Battle Realms active trainee IDs currently entering/inside
+        // Dojo active trainee IDs currently entering/inside
         public List<int> ActiveTraineeIds { get; } = new();
 
         public bool IsAlive => Hp > 0f;

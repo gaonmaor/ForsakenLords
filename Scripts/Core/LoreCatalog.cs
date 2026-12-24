@@ -89,7 +89,7 @@ namespace ForsakenLords.Core
                 EraTag = "THE RECKONING • PRESENT DAY",
                 Title = "IV. War of Two Worlds",
                 Body =
-                    "Outnumbered and fractured, the Iron Crown turned to the forgotten discipline of the Battle Realms dojos. Peasants no longer march as disposable levies—each soul may train in Steel, Archery, and the Arcane, mastering two arts to become a Combo Officer or all three to ascend as a Tri-Master Grand Archon.\n\n" +
+                    "Outnumbered and fractured, the Iron Crown turned to the forgotten discipline of the Royal War Dojos. Peasants no longer march as disposable levies—each soul may train in Steel, Archery, and the Arcane, mastering two arts to become a Combo Officer or all three to ascend as a Tri-Master Grand Archon.\n\n" +
                     "Now warsteed cavalry, Ironbolt Ballistas, Skyclaw Griffins, and fire-breathing Emberwyrm Dragons soar above the river valleys against burrowed Spore Lurkers, detonating Bile Bombers, Brood Queens, and towering Hive Leviathans. In the Obsidian Caldera, steel meets chitin in the final reckoning.",
                 VoiceId = "lore_caldera_finale"
             }
@@ -101,7 +101,7 @@ namespace ForsakenLords.Core
             {
                 Race = RaceId.IronCrown,
                 Name = "The Iron Crown",
-                Subtitle = "Disciplined Steel, Battle Realms Dojos & Dragonfire",
+                Subtitle = "Disciplined Steel, Hybrid Dojo Mastery & Dragonfire",
                 AlignmentTag = "FEUDAL REALM • ADAPTIVE MASTERY",
                 Summary =
                     "Inheritors of the Shattered Crown, the Iron Crown wins through individual mastery, sturdy stone fortifications, and combined-arms synergy. Every Peasant can be trained across the Barracks, Archery Range, Arcane Sanctum, Warhorse Stables, and Blacksmith—combining arts into hybrid Lieutenants, mounted cavalry, and up to three leveling Heroes crowned with Sunforged Relics.",

@@ -329,7 +329,7 @@ namespace ForsakenLords.Audio
                 }
             }
 
-            // Load Warcraft-style character voice lines (single-channel OGG Vorbis)
+            // Load character voice lines (single-channel OGG Vorbis)
             for (int i = 0; i < VoiceIds.Length; i++)
             {
                 string id = VoiceIds[i];
@@ -717,7 +717,7 @@ namespace ForsakenLords.Audio
         public void PlayHowl() => Play("wolf_howl", -8f);
         public void PlayNosePlop() => Play("nose_plop", -8f);
 
-        // ---- WARCRAFT-STYLE CHARACTER & HERALD VOICE ENGINE ----
+        // ---- CHARACTER & HERALD VOICE ENGINE ----
 
         public static string ResolveVoiceArchetype(UnitEntity u)
         {

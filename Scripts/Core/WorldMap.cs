@@ -33,6 +33,14 @@ namespace ForsakenLords.Core
         public List<Int2> NeutralCampTiles { get; } = new();
         public List<Int2> ExpansionOreTiles { get; } = new();
 
+        internal void RestoreMetadata(MapPreset preset, int seed, Int2 playerKeep, Int2 enemyKeep)
+        {
+            Preset = preset;
+            Seed = seed;
+            PlayerKeepTile = playerKeep;
+            EnemyKeepTile = enemyKeep;
+        }
+
         public WorldMap(int width = DefaultWidth, int height = DefaultHeight)
         {
             Width = width;

@@ -1,0 +1,869 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+
+namespace ForsakenLords.Core
+{
+    public sealed class SaveSlotMeta
+    {
+        public int Slot { get; set; }
+        public string Label { get; set; } = "";
+        public string Timestamp { get; set; } = "";
+        public string Version { get; set; } = "0.40.0";
+        public string ModeTag { get; set; } = "SKIRMISH";
+        public int MapPreset { get; set; }
+        public int PlayerRace { get; set; }
+        public int EnemyRace { get; set; }
+        public float ElapsedSec { get; set; }
+        public int AliveUnits { get; set; }
+        public int SurvivalWave { get; set; }
+        public int MissionId { get; set; }
+        public string MissionCode { get; set; } = "";
+    }
+
+    /// <summary>
+    /// 100% AOT-safe full-world Save/Load codec using Utf8JsonWriter / JsonDocument.
+    /// Zero reflection, zero Godot dependencies, zero LINQ — safe on .NET 10 WebAssembly AOT.
+    /// </summary>
+    public static class WorldSaveCodec
+    {
+        public const int FormatVersion = 1;
+
+        public static string DetectModeTag(SimulationWorld world)
+        {
+            if (world.IsTutorialMode) return "TUTORIAL";
+            if (world.IsSurvivalMode) return "SURVIVAL";
+            if (world.ActiveMissionId > 0) return "CAMPAIGN";
+            return "SKIRMISH";
+        }
+
+        public static SaveSlotMeta BuildMeta(SimulationWorld world, int slot, string version, string? customLabel = null)
+        {
+            int alive = 0;
+            for (int i = 0; i < world.Units.Count; i++)
+                if (world.Units[i].IsAlive) alive++;
+            string mCode = "";
+            if (world.ActiveMissionId > 0)
+            {
+                var ms = CampaignCatalog.GetMission(world.ActiveMissionId);
+                if (ms != null) mCode = ms.Code;
+            }
+            string mode = DetectModeTag(world);
+            string label = !string.IsNullOrWhiteSpace(customLabel) ? customLabel : (slot == 0 ? "Auto-Save" : $"Save Slot {slot}");
+            return new SaveSlotMeta
+            {
+                Slot = slot,
+                Label = label,
+                Timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                Version = version,
+                ModeTag = mode,
+                MapPreset = (int)world.Preset,
+                PlayerRace = (int)world.Player.Race,
+                EnemyRace = (int)world.Enemy.Race,
+                ElapsedSec = world.ElapsedTime,
+                AliveUnits = alive,
+                SurvivalWave = world.SurvivalWave,
+                MissionId = world.ActiveMissionId,
+                MissionCode = mCode
+            };
+        }
+
+        public static string Serialize(SimulationWorld world, SaveSlotMeta meta)
+        {
+            var st = world.ExportInternalState();
+            using var ms = new MemoryStream(32768);
+            using (var w = new Utf8JsonWriter(ms))
+            {
+                w.WriteStartObject();
+                w.WriteNumber("fv", FormatVersion);
+
+                // Metadata header
+                w.WriteStartObject("meta");
+                w.WriteNumber("slot", meta.Slot);
+                w.WriteString("lbl", meta.Label ?? "");
+                w.WriteString("ts", meta.Timestamp ?? "");
+                w.WriteString("ver", meta.Version ?? "");
+                w.WriteString("mode", meta.ModeTag ?? "SKIRMISH");
+                w.WriteNumber("mp", meta.MapPreset);
+                w.WriteNumber("pr", meta.PlayerRace);
+                w.WriteNumber("er", meta.EnemyRace);
+                w.WriteNumber("el", MathF.Round(meta.ElapsedSec, 2));
+                w.WriteNumber("au", meta.AliveUnits);
+                w.WriteNumber("sw", meta.SurvivalWave);
+                w.WriteNumber("mid", meta.MissionId);
+                w.WriteString("mc", meta.MissionCode ?? "");
+                w.WriteEndObject();
+
+                // World header & timers
+                w.WriteStartObject("w");
+                w.WriteNumber("seed", world.Seed);
+                w.WriteNumber("preset", (int)world.Preset);
+                w.WriteNumber("diff", (int)world.Difficulty);
+                w.WriteString("cmc", world.CustomMapCode ?? "");
+                w.WriteNumber("status", (int)world.Status);
+                w.WriteNumber("elapsed", world.ElapsedTime);
+                w.WriteNumber("speed", world.SimSpeed);
+                w.WriteBoolean("noAi", world.DisableEnemyAi);
+                w.WriteBoolean("isSurv", world.IsSurvivalMode);
+                w.WriteNumber("sWave", world.SurvivalWave);
+                w.WriteNumber("sScore", world.SurvivalScore);
+                w.WriteNumber("sTimer", world.SurvivalWaveTimer);
+                w.WriteBoolean("isTut", world.IsTutorialMode);
+                w.WriteNumber("tStep", world.TutorialStep);
+                w.WriteBoolean("tMA", st.TutMovedOrAttacked);
+                w.WriteBoolean("tTB", st.TutTrainedOrBuilt);
+                w.WriteBoolean("tEv", st.TutEvolved);
+                w.WriteBoolean("tUT", st.TutUpgradedTower);
+                w.WriteNumber("mId", world.ActiveMissionId);
+                w.WriteString("mTitle", world.ActiveMissionTitle ?? "");
+                w.WriteString("mObj", world.ActiveMissionObjective ?? "");
+                w.WriteNumber("mGoal", (int)world.ActiveMissionGoalKind);
+                w.WriteNumber("mGT", world.MissionGoalTimer);
+                w.WriteNumber("mGTC", world.MissionGoalTargetCount);
+                w.WriteNumber("mGTB", (int)world.MissionGoalTargetBuilding);
+                w.WriteNumber("mRC", world.MissionRelicsCollectedCount);
+                w.WriteNumber("mTD", world.MissionTargetsDestroyedCount);
+                w.WriteNumber("uTr", world.UnitsTrainedCount);
+                w.WriteNumber("eSl", world.EnemiesSlainCount);
+                w.WriteNumber("bRz", world.BuildingsRazedCount);
+                w.WriteNumber("cEv", st.CampaignEventStage);
+                w.WriteNumber("cw", (int)world.CurrentWeather);
+                w.WriteNumber("wi", world.WeatherIntensity);
+                w.WriteNumber("ws", world.WindStrength);
+                w.WriteNumber("tw", (int)st.TargetWeather);
+                w.WriteNumber("wt", st.WeatherTimer);
+                w.WriteNumber("wst", st.WeatherStep);
+                w.WriteNumber("ewt", st.EnemyWaveTimer);
+                w.WriteNumber("ewi", st.EnemyWaveIndex);
+                w.WriteNumber("eit", st.EnemyIncomeTimer);
+                w.WriteNumber("eat", st.EnemyAiTimer);
+                w.WriteNumber("ebs", st.EnemyBuildStage);
+                w.WriteBoolean("eha", st.EnemyHeroAscended);
+                w.WriteNumber("erc", st.EnemyRecallCooldown);
+                w.WriteNumber("fut", st.FogUpdateTimer);
+                w.WriteNumber("drt", st.DutyRebalanceTimer);
+                w.WriteNumber("cmt", st.CommanderTimer);
+                w.WriteNumber("nid", st.NextId);
+                w.WriteNumber("nsn", st.NextSquadNumber);
+                w.WriteNumber("nc", st.NameCursor);
+                w.WriteNumber("alx", st.LastAlertPosition.X);
+                w.WriteNumber("aly", st.LastAlertPosition.Y);
+                w.WriteNumber("alt", st.AlertTimer);
+
+                w.WriteStartArray("camps");
+                for (int i = 0; i < st.CampStates.Count; i++)
+                {
+                    w.WriteStartArray();
+                    w.WriteNumberValue(st.CampStates[i].Center.X);
+                    w.WriteNumberValue(st.CampStates[i].Center.Y);
+                    w.WriteBooleanValue(st.CampStates[i].Rewarded);
+                    w.WriteEndArray();
+                }
+                w.WriteEndArray();
+                w.WriteEndObject();
+
+                // Map state
+                var map = world.Map;
+                w.WriteStartObject("map");
+                w.WriteNumber("w", map.Width);
+                w.WriteNumber("h", map.Height);
+                w.WriteNumber("pkx", map.PlayerKeepTile.X);
+                w.WriteNumber("pky", map.PlayerKeepTile.Y);
+                w.WriteNumber("ekx", map.EnemyKeepTile.X);
+                w.WriteNumber("eky", map.EnemyKeepTile.Y);
+                byte[] tileBytes = new byte[map.Tiles.Length];
+                byte[] fogBytes = new byte[map.FogOfWar.Length];
+                for (int i = 0; i < tileBytes.Length; i++) tileBytes[i] = (byte)map.Tiles[i];
+                for (int i = 0; i < fogBytes.Length; i++) fogBytes[i] = (byte)map.FogOfWar[i];
+                w.WriteBase64String("tiles", tileBytes);
+                w.WriteBase64String("fog", fogBytes);
+                // Sparse non-zero resource tiles for compact size
+                w.WriteStartArray("res");
+                for (int i = 0; i < map.TileResource.Length; i++)
+                {
+                    if (map.TileResource[i] > 0)
+                    {
+                        w.WriteNumberValue(i);
+                        w.WriteNumberValue(map.TileResource[i]);
+                    }
+                }
+                w.WriteEndArray();
+                WriteInt2List(w, "nc", map.NeutralCampTiles);
+                WriteInt2List(w, "eo", map.ExpansionOreTiles);
+                w.WriteEndObject();
+
+                // Factions
+                w.WritePropertyName("fp"); WriteFaction(w, world.Player);
+                w.WritePropertyName("fe"); WriteFaction(w, world.Enemy);
+
+                // Buildings
+                w.WriteStartArray("bld");
+                for (int i = 0; i < world.Buildings.Count; i++)
+                {
+                    var b = world.Buildings[i];
+                    if (!b.IsAlive) continue;
+                    w.WriteStartObject();
+                    w.WriteNumber("id", b.Id);
+                    w.WriteNumber("f", (int)b.Faction);
+                    w.WriteNumber("t", (int)b.Type);
+                    w.WriteNumber("ox", b.TileOrigin.X);
+                    w.WriteNumber("oy", b.TileOrigin.Y);
+                    w.WriteNumber("wt", b.WidthTiles);
+                    w.WriteNumber("ht", b.HeightTiles);
+                    w.WriteNumber("cx", b.Center.X);
+                    w.WriteNumber("cy", b.Center.Y);
+                    w.WriteNumber("hp", b.Hp);
+                    w.WriteNumber("mhp", b.MaxHp);
+                    w.WriteBoolean("con", b.IsConstructed);
+                    w.WriteBoolean("mrp", b.IsMorphing);
+                    w.WriteNumber("lc", b.LarvaCharges);
+                    w.WriteNumber("lt", b.LarvaTimer);
+                    w.WriteNumber("bp", b.BuildProgress);
+                    w.WriteNumber("acd", b.AttackCooldownTimer);
+                    w.WriteNumber("ctt", b.CurrentTrainTimer);
+                    w.WriteNumber("ctot", b.CurrentTrainTotal);
+                    w.WriteBoolean("atp", b.AutoTrainPeasants);
+                    w.WriteNumber("att", b.AutoTrainTarget);
+                    w.WriteNumber("rx", b.RallyPoint.X);
+                    w.WriteNumber("ry", b.RallyPoint.Y);
+                    w.WriteNumber("au", (int)b.ActiveUpgrade);
+                    w.WriteNumber("ut", b.UpgradeTimer);
+                    w.WriteNumber("utot", b.UpgradeTotalTime);
+                    w.WriteNumber("tm", (int)b.TowerMode);
+                    w.WriteNumber("ptm", (int)b.PendingTowerUpgrade);
+                    w.WriteNumber("tut", b.TowerUpgradeTimer);
+                    w.WriteNumber("tutot", b.TowerUpgradeTotalTime);
+                    w.WriteStartArray("q");
+                    for (int q = 0; q < b.TrainQueue.Count; q++) w.WriteNumberValue((int)b.TrainQueue[q]);
+                    w.WriteEndArray();
+                    w.WriteStartArray("tr");
+                    for (int k = 0; k < b.ActiveTraineeIds.Count; k++) w.WriteNumberValue(b.ActiveTraineeIds[k]);
+                    w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                // Units
+                w.WriteStartArray("u");
+                for (int i = 0; i < world.Units.Count; i++)
+                {
+                    var u = world.Units[i];
+                    if (!u.IsAlive) continue;
+                    w.WriteStartObject();
+                    w.WriteNumber("id", u.Id);
+                    w.WriteNumber("f", (int)u.Faction);
+                    w.WriteNumber("t", (int)u.Type);
+                    w.WriteNumber("rk", (int)u.Rank);
+                    w.WriteString("nm", u.Name ?? "");
+                    w.WriteNumber("x", u.Position.X);
+                    w.WriteNumber("y", u.Position.Y);
+                    w.WriteNumber("vx", u.Velocity.X);
+                    w.WriteNumber("vy", u.Velocity.Y);
+                    w.WriteNumber("fa", u.FacingAngle);
+                    w.WriteNumber("hp", u.Hp);
+                    w.WriteNumber("mhp", u.MaxHp);
+                    w.WriteNumber("arm", u.Armor);
+                    w.WriteNumber("dmg", u.AttackDamage);
+                    w.WriteNumber("acd", u.AttackCooldownTimer);
+                    w.WriteNumber("hcd", u.HealCooldownTimer);
+                    w.WriteNumber("sl", u.SlowTimer);
+                    w.WriteNumber("bf", u.BuffTimer);
+                    w.WriteBoolean("sum", u.IsSummoned);
+                    w.WriteNumber("slr", u.SummonLifeRemaining);
+                    w.WriteBoolean("h", u.IsHero);
+                    w.WriteNumber("hl", (int)u.HeroLineage);
+                    w.WriteNumber("hlv", u.HeroLevel);
+                    w.WriteNumber("hxp", u.HeroXp);
+                    w.WriteNumber("hxn", u.HeroXpNext);
+                    w.WriteNumber("hsc", u.HeroSkillCooldown);
+                    w.WriteNumber("huc", u.HeroUltCooldown);
+                    w.WriteNumber("s1c", u.SpecialSkill1Cooldown);
+                    w.WriteNumber("s2c", u.SpecialSkill2Cooldown);
+                    w.WriteNumber("sh", u.ShieldHp);
+                    w.WriteNumber("sht", u.ShieldTimer);
+                    w.WriteStartArray("rel");
+                    for (int r = 0; r < u.Relics.Count; r++) w.WriteNumberValue((int)u.Relics[r]);
+                    w.WriteEndArray();
+                    w.WriteNumber("st", (int)u.State);
+                    w.WriteNumber("du", (int)u.AssignedDuty);
+                    w.WriteBoolean("mdo", u.ManualDutyOverride);
+                    w.WriteNumber("sq", u.SquadId);
+                    w.WriteNumber("tu", u.TargetUnitId);
+                    w.WriteNumber("tb", u.TargetBuildingId);
+                    if (u.TargetTile.HasValue)
+                    {
+                        w.WriteNumber("ttx", u.TargetTile.Value.X);
+                        w.WriteNumber("tty", u.TargetTile.Value.Y);
+                    }
+                    w.WriteNumber("crk", (int)u.CarriedResourceKind);
+                    w.WriteNumber("cra", u.CarriedAmount);
+                    w.WriteNumber("gp", u.GatherProgress);
+                    w.WriteNumber("disc", (int)u.Disciplines);
+                    w.WriteNumber("lta", (int)u.LtArchetype);
+                    w.WriteNumber("asa", (int)u.ActiveSquadAura);
+                    w.WriteNumber("trb", u.TrainingBuildingId);
+                    if (u.TrainingTargetType.HasValue) w.WriteNumber("trt", (int)u.TrainingTargetType.Value);
+                    w.WriteNumber("trtm", u.TrainingTimer);
+                    w.WriteNumber("trtt", u.TrainingTotalTime);
+                    if (u.ManualMoveTarget.HasValue)
+                    {
+                        w.WriteNumber("mmx", u.ManualMoveTarget.Value.X);
+                        w.WriteNumber("mmy", u.ManualMoveTarget.Value.Y);
+                    }
+                    if (u.AttackMoveTarget.HasValue)
+                    {
+                        w.WriteNumber("amx", u.AttackMoveTarget.Value.X);
+                        w.WriteNumber("amy", u.AttackMoveTarget.Value.Y);
+                    }
+                    w.WriteBoolean("hmp", u.HoldManualPosition);
+                    w.WriteNumber("tal1", (int)u.TalentTier1);
+                    w.WriteNumber("tal2", (int)u.TalentTier2);
+                    w.WriteBoolean("vorb", u.HasVenomOrb);
+                    w.WriteBoolean("oc", u.OnCreep);
+                    w.WriteBoolean("bur", u.IsBurrowed);
+                    w.WriteNumber("kc", u.KillCount);
+                    w.WriteNumber("vr", u.VeterancyRank);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                // Squads
+                w.WriteStartArray("sq");
+                for (int i = 0; i < world.Squads.Count; i++)
+                {
+                    var s = world.Squads[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("id", s.Id);
+                    w.WriteNumber("f", (int)s.Faction);
+                    w.WriteString("nm", s.Name ?? "");
+                    w.WriteNumber("lt", s.LieutenantUnitId);
+                    w.WriteNumber("ord", (int)s.Order);
+                    w.WriteNumber("zx", s.ZoneCenter.X);
+                    w.WriteNumber("zy", s.ZoneCenter.Y);
+                    w.WriteNumber("zr", s.ZoneRadius);
+                    w.WriteBoolean("ar", s.AutoRecruit);
+                    w.WriteBoolean("atc", s.AttachedToCommander);
+                    w.WriteBoolean("ret", s.IsRetreating);
+                    w.WriteNumber("pa", s.PatrolAngle);
+                    w.WriteNumber("ci", s.ColorIndex);
+                    w.WriteStartArray("m");
+                    for (int m = 0; m < s.MemberIds.Count; m++) w.WriteNumberValue(s.MemberIds[m]);
+                    w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                // Commanders
+                w.WriteStartArray("cmd");
+                for (int i = 0; i < world.Commanders.Count; i++)
+                {
+                    var c = world.Commanders[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("id", c.Id);
+                    w.WriteNumber("f", (int)c.Faction);
+                    w.WriteNumber("cu", c.CommanderUnitId);
+                    w.WriteNumber("dir", (int)c.Directive);
+                    w.WriteNumber("tx", c.DirectiveTarget.X);
+                    w.WriteNumber("ty", c.DirectiveTarget.Y);
+                    w.WriteStartArray("sq");
+                    for (int k = 0; k < c.AttachedSquadIds.Count; k++) w.WriteNumberValue(c.AttachedSquadIds[k]);
+                    w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                // Relic drops
+                w.WriteStartArray("rd");
+                for (int i = 0; i < world.RelicDrops.Count; i++)
+                {
+                    var r = world.RelicDrops[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("id", r.Id);
+                    w.WriteNumber("k", (int)r.Kind);
+                    w.WriteNumber("x", r.Position.X);
+                    w.WriteNumber("y", r.Position.Y);
+                    w.WriteBoolean("c", r.Collected);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                // Shrines
+                w.WriteStartArray("sh");
+                for (int i = 0; i < world.Shrines.Count; i++)
+                {
+                    var s = world.Shrines[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("id", s.Id);
+                    w.WriteNumber("k", (int)s.Kind);
+                    w.WriteNumber("x", s.Position.X);
+                    w.WriteNumber("y", s.Position.Y);
+                    w.WriteNumber("r", s.Radius);
+                    w.WriteNumber("p", s.PulseTimer);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                // Projectiles
+                w.WriteStartArray("pr");
+                for (int i = 0; i < world.Projectiles.Count; i++)
+                {
+                    var p = world.Projectiles[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("id", p.Id);
+                    w.WriteNumber("k", (int)p.Kind);
+                    w.WriteNumber("f", (int)p.Faction);
+                    w.WriteNumber("sx", p.StartPos.X);
+                    w.WriteNumber("sy", p.StartPos.Y);
+                    w.WriteNumber("x", p.Position.X);
+                    w.WriteNumber("y", p.Position.Y);
+                    w.WriteNumber("vx", p.Velocity.X);
+                    w.WriteNumber("vy", p.Velocity.Y);
+                    w.WriteNumber("tu", p.TargetUnitId);
+                    w.WriteNumber("tb", p.TargetBuildingId);
+                    w.WriteNumber("fx", p.FallbackTarget.X);
+                    w.WriteNumber("fy", p.FallbackTarget.Y);
+                    w.WriteNumber("sp", p.Speed);
+                    w.WriteNumber("amt", p.Amount);
+                    w.WriteNumber("sr", p.SplashRadius);
+                    w.WriteNumber("bdm", p.BuildingDamageMult);
+                    w.WriteBoolean("sl", p.AppliesSlow);
+                    w.WriteNumber("su", p.ShooterUnitId);
+                    w.WriteNumber("lr", p.LifeRemaining);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                w.WriteEndObject();
+            }
+            return Encoding.UTF8.GetString(ms.ToArray());
+        }
+
+        public static SaveSlotMeta? DeserializeMeta(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var m = doc.RootElement.GetProperty("meta");
+                return new SaveSlotMeta
+                {
+                    Slot = m.GetProperty("slot").GetInt32(),
+                    Label = m.GetProperty("lbl").GetString() ?? "",
+                    Timestamp = m.GetProperty("ts").GetString() ?? "",
+                    Version = m.GetProperty("ver").GetString() ?? "",
+                    ModeTag = m.GetProperty("mode").GetString() ?? "SKIRMISH",
+                    MapPreset = m.GetProperty("mp").GetInt32(),
+                    PlayerRace = m.GetProperty("pr").GetInt32(),
+                    EnemyRace = m.GetProperty("er").GetInt32(),
+                    ElapsedSec = (float)m.GetProperty("el").GetDouble(),
+                    AliveUnits = m.GetProperty("au").GetInt32(),
+                    SurvivalWave = m.GetProperty("sw").GetInt32(),
+                    MissionId = m.GetProperty("mid").GetInt32(),
+                    MissionCode = m.GetProperty("mc").GetString() ?? ""
+                };
+            }
+            catch { return null; }
+        }
+
+        public static SimulationWorld? Deserialize(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                var we = root.GetProperty("w");
+                var me = root.GetProperty("map");
+
+                int mw = me.GetProperty("w").GetInt32();
+                int mh = me.GetProperty("h").GetInt32();
+                var map = new WorldMap(mw, mh);
+                var preset = (MapPreset)we.GetProperty("preset").GetInt32();
+                int seed = we.GetProperty("seed").GetInt32();
+                map.RestoreMetadata(
+                    preset,
+                    seed,
+                    new Int2(me.GetProperty("pkx").GetInt32(), me.GetProperty("pky").GetInt32()),
+                    new Int2(me.GetProperty("ekx").GetInt32(), me.GetProperty("eky").GetInt32()));
+                byte[] tileBytes = me.GetProperty("tiles").GetBytesFromBase64();
+                byte[] fogBytes = me.GetProperty("fog").GetBytesFromBase64();
+                for (int i = 0; i < Math.Min(tileBytes.Length, map.Tiles.Length); i++) map.Tiles[i] = (TileKind)tileBytes[i];
+                for (int i = 0; i < Math.Min(fogBytes.Length, map.FogOfWar.Length); i++) map.FogOfWar[i] = (FogState)fogBytes[i];
+                var resArr = me.GetProperty("res");
+                int resCount = resArr.GetArrayLength();
+                for (int i = 0; i + 1 < resCount; i += 2)
+                {
+                    int idx = resArr[i].GetInt32();
+                    if (idx >= 0 && idx < map.TileResource.Length)
+                        map.TileResource[idx] = resArr[i + 1].GetInt32();
+                }
+                ReadInt2List(me, "nc", map.NeutralCampTiles);
+                ReadInt2List(me, "eo", map.ExpansionOreTiles);
+                map.TerrainDirty = true;
+                map.FullTerrainRebuildNeeded = true;
+                map.FogDirty = true;
+
+                var world = new SimulationWorld(
+                    map,
+                    seed,
+                    preset,
+                    (SkirmishDifficulty)we.GetProperty("diff").GetInt32(),
+                    we.GetProperty("cmc").GetString() ?? "")
+                {
+                    Status = (MatchStatus)we.GetProperty("status").GetInt32(),
+                    ElapsedTime = (float)we.GetProperty("elapsed").GetDouble(),
+                    SimSpeed = (float)we.GetProperty("speed").GetDouble(),
+                    DisableEnemyAi = we.GetProperty("noAi").GetBoolean()
+                };
+
+                world.SetLoadedModes(
+                    we.GetProperty("isSurv").GetBoolean(),
+                    we.GetProperty("sWave").GetInt32(),
+                    we.GetProperty("sScore").GetInt32(),
+                    (float)we.GetProperty("sTimer").GetDouble(),
+                    we.GetProperty("isTut").GetBoolean(),
+                    we.GetProperty("tStep").GetInt32(),
+                    we.GetProperty("mId").GetInt32(),
+                    we.GetProperty("mTitle").GetString() ?? "",
+                    we.GetProperty("mObj").GetString() ?? "",
+                    (MissionGoalKind)we.GetProperty("mGoal").GetInt32(),
+                    (float)we.GetProperty("mGT").GetDouble(),
+                    we.GetProperty("mGTC").GetInt32(),
+                    (BuildingType)we.GetProperty("mGTB").GetInt32(),
+                    we.GetProperty("mRC").GetInt32(),
+                    we.GetProperty("mTD").GetInt32(),
+                    we.GetProperty("uTr").GetInt32(),
+                    we.GetProperty("eSl").GetInt32(),
+                    we.GetProperty("bRz").GetInt32(),
+                    (WeatherKind)we.GetProperty("cw").GetInt32(),
+                    (float)we.GetProperty("wi").GetDouble(),
+                    (float)we.GetProperty("ws").GetDouble());
+
+                var st = new SimulationWorld.SavedInternalState
+                {
+                    TutMovedOrAttacked = we.GetProperty("tMA").GetBoolean(),
+                    TutTrainedOrBuilt = we.GetProperty("tTB").GetBoolean(),
+                    TutEvolved = we.GetProperty("tEv").GetBoolean(),
+                    TutUpgradedTower = we.GetProperty("tUT").GetBoolean(),
+                    CampaignEventStage = we.GetProperty("cEv").GetInt32(),
+                    TargetWeather = (WeatherKind)we.GetProperty("tw").GetInt32(),
+                    WeatherTimer = (float)we.GetProperty("wt").GetDouble(),
+                    WeatherStep = we.GetProperty("wst").GetInt32(),
+                    EnemyWaveTimer = (float)we.GetProperty("ewt").GetDouble(),
+                    EnemyWaveIndex = we.GetProperty("ewi").GetInt32(),
+                    EnemyIncomeTimer = (float)we.GetProperty("eit").GetDouble(),
+                    EnemyAiTimer = (float)we.GetProperty("eat").GetDouble(),
+                    EnemyBuildStage = we.GetProperty("ebs").GetInt32(),
+                    EnemyHeroAscended = we.GetProperty("eha").GetBoolean(),
+                    EnemyRecallCooldown = (float)we.GetProperty("erc").GetDouble(),
+                    FogUpdateTimer = (float)we.GetProperty("fut").GetDouble(),
+                    DutyRebalanceTimer = (float)we.GetProperty("drt").GetDouble(),
+                    CommanderTimer = (float)we.GetProperty("cmt").GetDouble(),
+                    NextId = we.GetProperty("nid").GetInt32(),
+                    NextSquadNumber = we.GetProperty("nsn").GetInt32(),
+                    NameCursor = we.GetProperty("nc").GetInt32(),
+                    LastAlertPosition = new Vec2((float)we.GetProperty("alx").GetDouble(), (float)we.GetProperty("aly").GetDouble()),
+                    AlertTimer = (float)we.GetProperty("alt").GetDouble()
+                };
+                foreach (var ce in we.GetProperty("camps").EnumerateArray())
+                    st.CampStates.Add((new Vec2((float)ce[0].GetDouble(), (float)ce[1].GetDouble()), ce[2].GetBoolean()));
+                world.ImportInternalState(st);
+
+                ReadFaction(root.GetProperty("fp"), world.Player);
+                ReadFaction(root.GetProperty("fe"), world.Enemy);
+
+                // Buildings + occupancy rebuild
+                foreach (var be in root.GetProperty("bld").EnumerateArray())
+                {
+                    var b = new BuildingEntity
+                    {
+                        Id = be.GetProperty("id").GetInt32(),
+                        Faction = (FactionId)be.GetProperty("f").GetInt32(),
+                        Type = (BuildingType)be.GetProperty("t").GetInt32(),
+                        TileOrigin = new Int2(be.GetProperty("ox").GetInt32(), be.GetProperty("oy").GetInt32()),
+                        WidthTiles = be.GetProperty("wt").GetInt32(),
+                        HeightTiles = be.GetProperty("ht").GetInt32(),
+                        Center = new Vec2((float)be.GetProperty("cx").GetDouble(), (float)be.GetProperty("cy").GetDouble()),
+                        Hp = (float)be.GetProperty("hp").GetDouble(),
+                        MaxHp = (float)be.GetProperty("mhp").GetDouble(),
+                        IsConstructed = be.GetProperty("con").GetBoolean(),
+                        IsMorphing = be.GetProperty("mrp").GetBoolean(),
+                        LarvaCharges = be.GetProperty("lc").GetInt32(),
+                        LarvaTimer = (float)be.GetProperty("lt").GetDouble(),
+                        BuildProgress = (float)be.GetProperty("bp").GetDouble(),
+                        AttackCooldownTimer = (float)be.GetProperty("acd").GetDouble(),
+                        CurrentTrainTimer = (float)be.GetProperty("ctt").GetDouble(),
+                        CurrentTrainTotal = (float)be.GetProperty("ctot").GetDouble(),
+                        AutoTrainPeasants = be.GetProperty("atp").GetBoolean(),
+                        AutoTrainTarget = be.GetProperty("att").GetInt32(),
+                        RallyPoint = new Vec2((float)be.GetProperty("rx").GetDouble(), (float)be.GetProperty("ry").GetDouble()),
+                        ActiveUpgrade = (UpgradeKind)be.GetProperty("au").GetInt32(),
+                        UpgradeTimer = (float)be.GetProperty("ut").GetDouble(),
+                        UpgradeTotalTime = (float)be.GetProperty("utot").GetDouble(),
+                        TowerMode = (TowerUpgradeMode)be.GetProperty("tm").GetInt32(),
+                        PendingTowerUpgrade = (TowerUpgradeMode)be.GetProperty("ptm").GetInt32(),
+                        TowerUpgradeTimer = (float)be.GetProperty("tut").GetDouble(),
+                        TowerUpgradeTotalTime = (float)be.GetProperty("tutot").GetDouble()
+                    };
+                    foreach (var qe in be.GetProperty("q").EnumerateArray()) b.TrainQueue.Add((UnitType)qe.GetInt32());
+                    foreach (var te in be.GetProperty("tr").EnumerateArray()) b.ActiveTraineeIds.Add(te.GetInt32());
+                    world.Buildings.Add(b);
+                    map.SetBuildingOccupancy(b.Id, b.TileOrigin.X, b.TileOrigin.Y, b.WidthTiles, b.HeightTiles);
+                }
+
+                // Units
+                foreach (var ue in root.GetProperty("u").EnumerateArray())
+                {
+                    var u = new UnitEntity
+                    {
+                        Id = ue.GetProperty("id").GetInt32(),
+                        Faction = (FactionId)ue.GetProperty("f").GetInt32(),
+                        Type = (UnitType)ue.GetProperty("t").GetInt32(),
+                        Rank = (OfficerRank)ue.GetProperty("rk").GetInt32(),
+                        Name = ue.GetProperty("nm").GetString() ?? "",
+                        Position = new Vec2((float)ue.GetProperty("x").GetDouble(), (float)ue.GetProperty("y").GetDouble()),
+                        Velocity = new Vec2((float)ue.GetProperty("vx").GetDouble(), (float)ue.GetProperty("vy").GetDouble()),
+                        FacingAngle = (float)ue.GetProperty("fa").GetDouble(),
+                        Hp = (float)ue.GetProperty("hp").GetDouble(),
+                        MaxHp = (float)ue.GetProperty("mhp").GetDouble(),
+                        Armor = (float)ue.GetProperty("arm").GetDouble(),
+                        AttackDamage = (float)ue.GetProperty("dmg").GetDouble(),
+                        AttackCooldownTimer = (float)ue.GetProperty("acd").GetDouble(),
+                        HealCooldownTimer = (float)ue.GetProperty("hcd").GetDouble(),
+                        SlowTimer = (float)ue.GetProperty("sl").GetDouble(),
+                        BuffTimer = (float)ue.GetProperty("bf").GetDouble(),
+                        IsSummoned = ue.GetProperty("sum").GetBoolean(),
+                        SummonLifeRemaining = (float)ue.GetProperty("slr").GetDouble(),
+                        IsHero = ue.GetProperty("h").GetBoolean(),
+                        HeroLineage = (HeroLineage)ue.GetProperty("hl").GetInt32(),
+                        HeroLevel = ue.GetProperty("hlv").GetInt32(),
+                        HeroXp = ue.GetProperty("hxp").GetInt32(),
+                        HeroXpNext = ue.GetProperty("hxn").GetInt32(),
+                        HeroSkillCooldown = (float)ue.GetProperty("hsc").GetDouble(),
+                        HeroUltCooldown = (float)ue.GetProperty("huc").GetDouble(),
+                        SpecialSkill1Cooldown = (float)ue.GetProperty("s1c").GetDouble(),
+                        SpecialSkill2Cooldown = (float)ue.GetProperty("s2c").GetDouble(),
+                        ShieldHp = (float)ue.GetProperty("sh").GetDouble(),
+                        ShieldTimer = (float)ue.GetProperty("sht").GetDouble(),
+                        State = (UnitState)ue.GetProperty("st").GetInt32(),
+                        AssignedDuty = (WorkerDuty)ue.GetProperty("du").GetInt32(),
+                        ManualDutyOverride = ue.GetProperty("mdo").GetBoolean(),
+                        SquadId = ue.GetProperty("sq").GetInt32(),
+                        TargetUnitId = ue.GetProperty("tu").GetInt32(),
+                        TargetBuildingId = ue.GetProperty("tb").GetInt32(),
+                        CarriedResourceKind = (TileKind)ue.GetProperty("crk").GetInt32(),
+                        CarriedAmount = ue.GetProperty("cra").GetInt32(),
+                        GatherProgress = (float)ue.GetProperty("gp").GetDouble(),
+                        Disciplines = (TrainingDiscipline)ue.GetProperty("disc").GetInt32(),
+                        LtArchetype = (LieutenantArchetype)ue.GetProperty("lta").GetInt32(),
+                        ActiveSquadAura = (LieutenantArchetype)ue.GetProperty("asa").GetInt32(),
+                        TrainingBuildingId = ue.GetProperty("trb").GetInt32(),
+                        TrainingTimer = (float)ue.GetProperty("trtm").GetDouble(),
+                        TrainingTotalTime = (float)ue.GetProperty("trtt").GetDouble(),
+                        HoldManualPosition = ue.GetProperty("hmp").GetBoolean(),
+                        TalentTier1 = (HeroTalent)ue.GetProperty("tal1").GetInt32(),
+                        TalentTier2 = (HeroTalent)ue.GetProperty("tal2").GetInt32(),
+                        HasVenomOrb = ue.GetProperty("vorb").GetBoolean(),
+                        OnCreep = ue.GetProperty("oc").GetBoolean(),
+                        IsBurrowed = ue.GetProperty("bur").GetBoolean(),
+                        KillCount = ue.GetProperty("kc").GetInt32(),
+                        VeterancyRank = ue.GetProperty("vr").GetInt32()
+                    };
+                    foreach (var re in ue.GetProperty("rel").EnumerateArray()) u.Relics.Add((RelicKind)re.GetInt32());
+                    if (ue.TryGetProperty("ttx", out var ttx) && ue.TryGetProperty("tty", out var tty))
+                        u.TargetTile = new Int2(ttx.GetInt32(), tty.GetInt32());
+                    if (ue.TryGetProperty("trt", out var trt))
+                        u.TrainingTargetType = (UnitType)trt.GetInt32();
+                    if (ue.TryGetProperty("mmx", out var mmx) && ue.TryGetProperty("mmy", out var mmy))
+                        u.ManualMoveTarget = new Vec2((float)mmx.GetDouble(), (float)mmy.GetDouble());
+                    if (ue.TryGetProperty("amx", out var amx) && ue.TryGetProperty("amy", out var amy))
+                        u.AttackMoveTarget = new Vec2((float)amx.GetDouble(), (float)amy.GetDouble());
+                    world.Units.Add(u);
+                }
+
+                // Squads
+                foreach (var se in root.GetProperty("sq").EnumerateArray())
+                {
+                    var s = new SquadEntity
+                    {
+                        Id = se.GetProperty("id").GetInt32(),
+                        Faction = (FactionId)se.GetProperty("f").GetInt32(),
+                        Name = se.GetProperty("nm").GetString() ?? "Squad",
+                        LieutenantUnitId = se.GetProperty("lt").GetInt32(),
+                        Order = (SquadOrderType)se.GetProperty("ord").GetInt32(),
+                        ZoneCenter = new Vec2((float)se.GetProperty("zx").GetDouble(), (float)se.GetProperty("zy").GetDouble()),
+                        ZoneRadius = (float)se.GetProperty("zr").GetDouble(),
+                        AutoRecruit = se.GetProperty("ar").GetBoolean(),
+                        AttachedToCommander = se.GetProperty("atc").GetBoolean(),
+                        IsRetreating = se.GetProperty("ret").GetBoolean(),
+                        PatrolAngle = (float)se.GetProperty("pa").GetDouble(),
+                        ColorIndex = se.GetProperty("ci").GetInt32()
+                    };
+                    foreach (var meId in se.GetProperty("m").EnumerateArray()) s.MemberIds.Add(meId.GetInt32());
+                    world.Squads.Add(s);
+                }
+
+                // Commanders
+                foreach (var ce in root.GetProperty("cmd").EnumerateArray())
+                {
+                    var c = new CommanderEntity
+                    {
+                        Id = ce.GetProperty("id").GetInt32(),
+                        Faction = (FactionId)ce.GetProperty("f").GetInt32(),
+                        CommanderUnitId = ce.GetProperty("cu").GetInt32(),
+                        Directive = (CommanderDirective)ce.GetProperty("dir").GetInt32(),
+                        DirectiveTarget = new Vec2((float)ce.GetProperty("tx").GetDouble(), (float)ce.GetProperty("ty").GetDouble())
+                    };
+                    foreach (var sqId in ce.GetProperty("sq").EnumerateArray()) c.AttachedSquadIds.Add(sqId.GetInt32());
+                    world.Commanders.Add(c);
+                }
+
+                // Relic drops
+                foreach (var re in root.GetProperty("rd").EnumerateArray())
+                {
+                    world.RelicDrops.Add(new RelicDropEntity
+                    {
+                        Id = re.GetProperty("id").GetInt32(),
+                        Kind = (RelicKind)re.GetProperty("k").GetInt32(),
+                        Position = new Vec2((float)re.GetProperty("x").GetDouble(), (float)re.GetProperty("y").GetDouble()),
+                        Collected = re.GetProperty("c").GetBoolean()
+                    });
+                }
+
+                // Shrines
+                foreach (var se in root.GetProperty("sh").EnumerateArray())
+                {
+                    world.Shrines.Add(new MapShrineEntity
+                    {
+                        Id = se.GetProperty("id").GetInt32(),
+                        Kind = (ShrineKind)se.GetProperty("k").GetInt32(),
+                        Position = new Vec2((float)se.GetProperty("x").GetDouble(), (float)se.GetProperty("y").GetDouble()),
+                        Radius = (float)se.GetProperty("r").GetDouble(),
+                        PulseTimer = (float)se.GetProperty("p").GetDouble()
+                    });
+                }
+
+                // Projectiles
+                foreach (var pe in root.GetProperty("pr").EnumerateArray())
+                {
+                    world.Projectiles.Add(new ProjectileEntity
+                    {
+                        Id = pe.GetProperty("id").GetInt32(),
+                        Kind = (ProjectileKind)pe.GetProperty("k").GetInt32(),
+                        Faction = (FactionId)pe.GetProperty("f").GetInt32(),
+                        StartPos = new Vec2((float)pe.GetProperty("sx").GetDouble(), (float)pe.GetProperty("sy").GetDouble()),
+                        Position = new Vec2((float)pe.GetProperty("x").GetDouble(), (float)pe.GetProperty("y").GetDouble()),
+                        Velocity = new Vec2((float)pe.GetProperty("vx").GetDouble(), (float)pe.GetProperty("vy").GetDouble()),
+                        TargetUnitId = pe.GetProperty("tu").GetInt32(),
+                        TargetBuildingId = pe.GetProperty("tb").GetInt32(),
+                        FallbackTarget = new Vec2((float)pe.GetProperty("fx").GetDouble(), (float)pe.GetProperty("fy").GetDouble()),
+                        Speed = (float)pe.GetProperty("sp").GetDouble(),
+                        Amount = (float)pe.GetProperty("amt").GetDouble(),
+                        SplashRadius = (float)pe.GetProperty("sr").GetDouble(),
+                        BuildingDamageMult = (float)pe.GetProperty("bdm").GetDouble(),
+                        AppliesSlow = pe.GetProperty("sl").GetBoolean(),
+                        ShooterUnitId = pe.GetProperty("su").GetInt32(),
+                        LifeRemaining = (float)pe.GetProperty("lr").GetDouble()
+                    });
+                }
+
+                world.RefreshPopulation();
+                return world;
+            }
+            catch { return null; }
+        }
+
+        private static void WriteFaction(Utf8JsonWriter w, FactionState f)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("r", (int)f.Race);
+            w.WriteNumber("d", (int)f.Doctrine);
+            w.WriteNumber("t", f.Timber);
+            w.WriteNumber("o", f.Ore);
+            w.WriteNumber("kt", f.KeepTier);
+            w.WriteNumber("uW", f.WeaponUpgradeLevel);
+            w.WriteNumber("uA", f.ArmorUpgradeLevel);
+            w.WriteNumber("uAr", f.ArcaneUpgradeLevel);
+            w.WriteNumber("uS", f.SanctuaryUpgradeLevel);
+            w.WriteNumber("uM", f.MasonryUpgradeLevel);
+            w.WriteNumber("uTA", f.TimberAxesLevel);
+            w.WriteNumber("uWB", f.WarBardingLevel);
+            w.WriteNumber("uDS", f.DragonScaleLevel);
+            w.WriteNumber("uSE", f.SiegeEngineeringLevel);
+            w.WriteNumber("uBT", f.BattleTacticsLevel);
+            w.WriteNumber("dT", f.DesiredTimberWorkers);
+            w.WriteNumber("dO", f.DesiredOreWorkers);
+            w.WriteNumber("dB", f.DesiredBuilderWorkers);
+            w.WriteStartArray("fh");
+            for (int i = 0; i < f.FallenHeroes.Count; i++)
+            {
+                var fh = f.FallenHeroes[i];
+                w.WriteStartObject();
+                w.WriteString("nm", fh.Name ?? "");
+                w.WriteNumber("bt", (int)fh.BaseType);
+                w.WriteNumber("ln", (int)fh.Lineage);
+                w.WriteNumber("lv", fh.Level);
+                w.WriteNumber("xp", fh.Xp);
+                w.WriteStartArray("rel");
+                for (int r = 0; r < fh.Relics.Count; r++) w.WriteNumberValue((int)fh.Relics[r]);
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+
+        private static void ReadFaction(JsonElement e, FactionState f)
+        {
+            f.Race = (RaceId)e.GetProperty("r").GetInt32();
+            f.Doctrine = (CommanderDoctrine)e.GetProperty("d").GetInt32();
+            f.Timber = e.GetProperty("t").GetInt32();
+            f.Ore = e.GetProperty("o").GetInt32();
+            f.KeepTier = e.GetProperty("kt").GetInt32();
+            f.WeaponUpgradeLevel = e.GetProperty("uW").GetInt32();
+            f.ArmorUpgradeLevel = e.GetProperty("uA").GetInt32();
+            f.ArcaneUpgradeLevel = e.GetProperty("uAr").GetInt32();
+            f.SanctuaryUpgradeLevel = e.GetProperty("uS").GetInt32();
+            f.MasonryUpgradeLevel = e.GetProperty("uM").GetInt32();
+            f.TimberAxesLevel = e.GetProperty("uTA").GetInt32();
+            f.WarBardingLevel = e.GetProperty("uWB").GetInt32();
+            f.DragonScaleLevel = e.GetProperty("uDS").GetInt32();
+            f.SiegeEngineeringLevel = e.GetProperty("uSE").GetInt32();
+            f.BattleTacticsLevel = e.GetProperty("uBT").GetInt32();
+            f.DesiredTimberWorkers = e.GetProperty("dT").GetInt32();
+            f.DesiredOreWorkers = e.GetProperty("dO").GetInt32();
+            f.DesiredBuilderWorkers = e.GetProperty("dB").GetInt32();
+            f.FallenHeroes.Clear();
+            foreach (var fe in e.GetProperty("fh").EnumerateArray())
+            {
+                var fh = new FallenHeroRecord
+                {
+                    Name = fe.GetProperty("nm").GetString() ?? "",
+                    BaseType = (UnitType)fe.GetProperty("bt").GetInt32(),
+                    Lineage = (HeroLineage)fe.GetProperty("ln").GetInt32(),
+                    Level = fe.GetProperty("lv").GetInt32(),
+                    Xp = fe.GetProperty("xp").GetInt32()
+                };
+                foreach (var re in fe.GetProperty("rel").EnumerateArray()) fh.Relics.Add((RelicKind)re.GetInt32());
+                f.FallenHeroes.Add(fh);
+            }
+        }
+
+        private static void WriteInt2List(Utf8JsonWriter w, string name, List<Int2> list)
+        {
+            w.WriteStartArray(name);
+            for (int i = 0; i < list.Count; i++) { w.WriteNumberValue(list[i].X); w.WriteNumberValue(list[i].Y); }
+            w.WriteEndArray();
+        }
+
+        private static void ReadInt2List(JsonElement parent, string name, List<Int2> list)
+        {
+            list.Clear();
+            var arr = parent.GetProperty(name);
+            int n = arr.GetArrayLength();
+            for (int i = 0; i + 1 < n; i += 2) list.Add(new Int2(arr[i].GetInt32(), arr[i + 1].GetInt32()));
+        }
+    }
+}

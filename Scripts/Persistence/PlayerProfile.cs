@@ -115,6 +115,93 @@ namespace ForsakenLords.Persistence
             catch { return null; }
         }
 
+        public const int SaveSlotCount = 4; // 0 = Auto-Save, 1..3 = Manual Slots
+
+        private static string SlotKey(int slot) => $"save_slot_{Math.Clamp(slot, 0, SaveSlotCount - 1)}";
+        private static string SlotPath(int slot) => ProjectSettings.GlobalizePath($"user://save_slot_{Math.Clamp(slot, 0, SaveSlotCount - 1)}.json");
+
+        public bool SaveMatchSlot(int slot, string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return false;
+            slot = Math.Clamp(slot, 0, SaveSlotCount - 1);
+            try
+            {
+                if (IsWeb)
+                {
+                    if (json.Length > 2_000_000) return false;
+                    string escaped = json.Replace("\\", "\\\\").Replace("'", "\\'");
+                    JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SlotKey(slot)}','{escaped}');");
+                    return true;
+                }
+                string path = SlotPath(slot);
+                string? dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                string tmp = path + ".tmp";
+                File.WriteAllText(tmp, json);
+                if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);
+                File.Move(tmp, path, overwrite: true);
+                return true;
+            }
+            catch { return false; }
+        }
+
+        public string? LoadMatchSlot(int slot)
+        {
+            slot = Math.Clamp(slot, 0, SaveSlotCount - 1);
+            try
+            {
+                if (IsWeb)
+                {
+                    var res = JavaScriptBridge.Eval($"window.__flStorageGet?window.__flStorageGet('{SlotKey(slot)}'):'';");
+                    return res.VariantType == Variant.Type.String && !string.IsNullOrWhiteSpace(res.AsString()) ? res.AsString() : null;
+                }
+                string path = SlotPath(slot);
+                if (File.Exists(path)) return File.ReadAllText(path);
+                if (File.Exists(path + ".bak")) return File.ReadAllText(path + ".bak");
+                return null;
+            }
+            catch { return null; }
+        }
+
+        public void DeleteMatchSlot(int slot)
+        {
+            slot = Math.Clamp(slot, 0, SaveSlotCount - 1);
+            try
+            {
+                if (IsWeb)
+                {
+                    JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SlotKey(slot)}','');");
+                    return;
+                }
+                string path = SlotPath(slot);
+                if (File.Exists(path)) File.Delete(path);
+                if (File.Exists(path + ".bak")) File.Delete(path + ".bak");
+            }
+            catch { /* ignore cleanup errors */ }
+        }
+
+        public SaveSlotMeta?[] ListSaveSlotMetas()
+        {
+            var metas = new SaveSlotMeta?[SaveSlotCount];
+            for (int i = 0; i < SaveSlotCount; i++)
+            {
+                string? json = LoadMatchSlot(i);
+                if (!string.IsNullOrWhiteSpace(json))
+                    metas[i] = WorldSaveCodec.DeserializeMeta(json);
+            }
+            return metas;
+        }
+
+        public bool HasAnySaveSlot()
+        {
+            for (int i = 0; i < SaveSlotCount; i++)
+            {
+                string? json = LoadMatchSlot(i);
+                if (!string.IsNullOrWhiteSpace(json)) return true;
+            }
+            return false;
+        }
+
         public void Save()
         {
             try

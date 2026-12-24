@@ -269,7 +269,7 @@
     { "id": "herald_survival_wave", "voice": "Gacrux", "dsp": "broadcast", "style": "tense dramatic war herald alert", "text": "Enemy wave inbound! Hold the bastion!" },
     { "id": "herald_survival_boss", "voice": "Gacrux", "dsp": "broadcast", "style": "terrifying urgent epic boss announcement", "text": "Warning! A dread titan leads this assault!" },
     { "id": "herald_shrine_captured", "voice": "Gacrux", "dsp": "broadcast", "style": "warm uplifting mythic fanfare", "text": "Sacred shrine blessings restored!" },
-    { "id": "herald_tutorial_welcome", "voice": "Gacrux", "dsp": "broadcast", "style": "clear encouraging Warcraft commander mentor", "text": "Welcome, Commander. Follow your objectives to master the battlefield." },
+    { "id": "herald_tutorial_welcome", "voice": "Gacrux", "dsp": "broadcast", "style": "clear encouraging fantasy commander mentor", "text": "Welcome, Commander. Follow your objectives to master the battlefield." },
 
     { "id": "lore_chronicle_intro", "voice": "Charon", "dsp": "epic", "style": "dramatic dark-fantasy chronicler narration, deep solemn gravitas", "text": "Three centuries the Iron Crown stood unbroken, bound by the six Sunforged Relics. <short pause> Then the high throne shattered, lords turned on lords, and a living violet star tore open the sky. <short pause> Now medieval steel and dragonfire face the creeping Xeno Hive." },
     { "id": "lore_iron_crown_prologue", "voice": "Fenrir", "dsp": "field", "style": "weathered noble commander rallying besieged knights", "text": "The realm bleeds from civil war, and now alien spires erupt from Crown Basin. Rally the peasants, forge our blades, and reclaim the Shattered Crown before darkness takes Valenreach!" },
