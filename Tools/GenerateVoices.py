@@ -45,6 +45,8 @@ DSP_CHAINS = {
     "dragon": "DRAGON_COMPLEX",
     # Dark Dreadlord: pitch down ~2 semitones (0.89x) + dark ominous echo
     "dreadlord": "asetrate=24000*0.89,aresample=24000,atempo=1.12,highpass=f=55,equalizer=f=130:t=q:w=1.0:g=4.5,aecho=0.8:0.84:38|80:0.26|0.16,acompressor=threshold=-20dB:ratio=3.5:attack=8:release=140",
+    # Alien Hive Mind & Cerebrate: deep resonant psychic chorus echo
+    "hivemind": "asetrate=24000*0.84,aresample=24000,atempo=1.18,highpass=f=45,equalizer=f=110:t=q:w=1.0:g=5.0,aecho=0.8:0.86:42|88:0.32|0.20,acompressor=threshold=-20dB:ratio=3.5:attack=8:release=140",
 }
 
 RETRY_RE = re.compile(r"retry in\s+(\d+(?:\.\d+)?)\s*s", re.IGNORECASE)

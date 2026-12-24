@@ -11,8 +11,20 @@ if ([string]::IsNullOrWhiteSpace($key)) {
 }
 $env:GEMINI_API_KEY = $key
 
-$py = (Get-ChildItem "$env:USERPROFILE\d10\packs\Microsoft.NET.Runtime.Emscripten.*.Python.win-x64\*\tools\python.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
-if (-not $py) { throw "Bundled Python not found under $env:USERPROFILE\d10\packs." }
+$py = $null
+$candPy = @(
+    "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe",
+    "C:\Program Files\Python312\python.exe"
+)
+foreach ($c in $candPy) { if (Test-Path $c) { $py = $c; break } }
+if (-not $py) {
+    $cmdPy = Get-Command python -ErrorAction SilentlyContinue
+    if ($cmdPy -and $cmdPy.Source -notmatch 'WindowsApps') { $py = $cmdPy.Source }
+}
+if (-not $py) {
+    $py = (Get-ChildItem "$env:USERPROFILE\d10\packs\Microsoft.NET.Runtime.Emscripten.*.Python.win-x64\*\tools\python.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+}
+if (-not $py) { throw "Python not found on system or under $env:USERPROFILE\d10\packs." }
 
 $ff = "$env:LOCALAPPDATA\android-build\ffmpeg\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe"
 if (-not (Test-Path $ff)) {
