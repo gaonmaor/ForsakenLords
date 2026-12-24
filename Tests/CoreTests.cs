@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.40.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.41.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -125,6 +125,7 @@ namespace ForsakenLords.Tests
             Run("LoreCatalog has 4 chapters, 2 factions, 12+ bestiary & all 6 relics", TestLoreCatalogComplete);
             Run("All 12 campaign missions carry Act, Story Prologue, Epilogue & Voice", TestCampaignMissionsHaveStoryFields);
             Run("WorldSaveCodec full-world round-trip preserves state, heroes, shrines & timers", TestWorldSaveLoadRoundTrip);
+            Run("Contextual UnderAttack alert categories & independent cooldowns", TestContextualAlertCategories);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2166,6 +2167,60 @@ namespace ForsakenLords.Tests
             // Ensure simulation continues cleanly after restore!
             restored.Step(0.5f);
             Assert(restored.ElapsedTime > world.ElapsedTime, "Restored world must advance cleanly on Step().");
+        }
+
+        private static void TestContextualAlertCategories()
+        {
+            var world = new SimulationWorld(9410);
+            world.DisableEnemyAi = true;
+            world.Player.Timber = 600;
+            world.Player.Ore = 600;
+            var keep = world.GetKeep(FactionId.Player)!;
+            world.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(keep.TileOrigin.X - 4, keep.TileOrigin.Y - 2), true);
+            var hero = world.SpawnUnit(FactionId.Player, UnitType.Templar, keep.Center + new Vec2(160f, 0f));
+            Assert(world.AscendToHero(hero.Id), "Hero ascension should succeed.");
+            hero.Hp = hero.MaxHp * 0.50f;
+            var worker = world.Units.First(u => u.IsAlive && u.Faction == FactionId.Player && u.IsWorker);
+            var soldier = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(180f, 40f));
+            var baseBld = world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 1), true);
+            var outpostBld = world.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(Math.Min(world.Map.Width - 6, keep.TileOrigin.X + 20), keep.TileOrigin.Y + 4), true);
+
+            // Damage all 6 distinct categories inside the same tick -> every category must emit its own event!
+            world.DrainEvents();
+            var foe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, keep.Center + new Vec2(200f, 0f));
+            void HitBuilding(BuildingEntity b)
+            {
+                var p = new ProjectileEntity { Kind = ProjectileKind.Arrow, Faction = FactionId.Enemy, StartPos = b.Center, Position = b.Center, TargetUnitId = -1, TargetBuildingId = b.Id, Speed = 999f, Amount = 12f, ShooterUnitId = foe.Id };
+                world.Projectiles.Add(p);
+                world.Step(0.05f);
+            }
+            void HitUnit(UnitEntity u)
+            {
+                var p = new ProjectileEntity { Kind = ProjectileKind.Arrow, Faction = FactionId.Enemy, StartPos = u.Position, Position = u.Position, TargetUnitId = u.Id, TargetBuildingId = -1, Speed = 999f, Amount = 12f, ShooterUnitId = foe.Id };
+                world.Projectiles.Add(p);
+                world.Step(0.05f);
+            }
+
+            HitBuilding(keep);
+            HitBuilding(baseBld);
+            HitBuilding(outpostBld);
+            HitUnit(worker);
+            HitUnit(hero);
+            HitUnit(soldier);
+
+            var alerts = world.DrainEvents().Where(e => e.Kind == SimEventKind.UnderAttack).ToList();
+            var cats = alerts.Select(a => (AlertCategory)(int)MathF.Round(a.Value)).ToHashSet();
+            Assert(cats.Contains(AlertCategory.Keep), "Keep alert must emit.");
+            Assert(cats.Contains(AlertCategory.BaseBuilding), "BaseBuilding alert must emit.");
+            Assert(cats.Contains(AlertCategory.Expansion), "Expansion alert must emit.");
+            Assert(cats.Contains(AlertCategory.Workers), "Workers alert must emit.");
+            Assert(cats.Contains(AlertCategory.Hero), "Hero danger alert must emit.");
+            Assert(cats.Contains(AlertCategory.Army), "Army alert must emit.");
+
+            // Immediate second Keep hit should be throttled by its cooldown
+            HitBuilding(keep);
+            var keepRepeats = world.DrainEvents().Where(e => e.Kind == SimEventKind.UnderAttack && (AlertCategory)(int)MathF.Round(e.Value) == AlertCategory.Keep).ToList();
+            Assert(keepRepeats.Count == 0, "Immediate repeat Keep alert must be throttled.");
         }
     }
 }

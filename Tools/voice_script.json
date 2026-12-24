@@ -276,6 +276,20 @@
     { "id": "lore_xeno_hive_prologue", "voice": "Charon", "dsp": "hivemind", "style": "menacing ancient alien overmind telepathy, cold inevitable conquest", "text": "We have crossed the cold void to claim the star-beacons of this world. Spread the living creep. Assimilate their keeps. Their steel shall feed the Overhive." },
     { "id": "lore_caldera_finale", "voice": "Charon", "dsp": "epic", "style": "apocalyptic climactic fantasy narrator, rising intensity", "text": "Ash chokes the Obsidian Caldera. Above the magma rim, every blade, dragon, and brood-beast gathers for the final reckoning of Valenreach." },
     { "id": "lore_survival_chronicle", "voice": "Charon", "dsp": "epic", "style": "urgent heroic last-stand chronicle narration", "text": "The outer garrisons have fallen. Endless waves converge on the last bastion. Hold the line, claim the sacred shrines, and endure the storm!" },
-    { "id": "lore_victory_chronicler", "voice": "Charon", "dsp": "reverb", "style": "solemn triumphant historian closing a tome", "text": "Another chapter is carved in iron and flame. The chronicle of the Forsaken Lords marches on." }
+    { "id": "lore_victory_chronicler", "voice": "Charon", "dsp": "reverb", "style": "solemn triumphant historian closing a tome", "text": "Another chapter is carved in iron and flame. The chronicle of the Forsaken Lords marches on." },
+
+    { "id": "herald_keep_attack", "voice": "Gacrux", "dsp": "broadcast", "style": "frantic desperate war herald alarm, booming urgency", "text": "My Lord! Our Keep is under siege! Defend the citadel!" },
+    { "id": "herald_base_attack", "voice": "Gacrux", "dsp": "broadcast", "style": "urgent crisp war herald warning", "text": "Our settlement is under attack! Sound the alarm!" },
+    { "id": "herald_expansion_attack", "voice": "Gacrux", "dsp": "broadcast", "style": "alert tactical war herald", "text": "Our outpost is under assault! Send reinforcements!" },
+    { "id": "herald_workers_attack", "voice": "Gacrux", "dsp": "broadcast", "style": "alarmed protective herald shout", "text": "Our peasants are under attack! Protect the workers!" },
+    { "id": "herald_hero_danger", "voice": "Gacrux", "dsp": "broadcast", "style": "terrified urgent dramatic warning", "text": "Warning! Our Hero is gravely wounded!" },
+    { "id": "herald_army_attack", "voice": "Gacrux", "dsp": "broadcast", "style": "brisk commanding battlefield report", "text": "Our forces are engaged with the enemy!" },
+
+    { "id": "hivemind_keep_attack", "voice": "Algenib", "dsp": "hivemind", "style": "furious cataclysmic alien overmind roar, venomous panic", "text": "The Overhive bleeds! Crush the intruders at once!" },
+    { "id": "hivemind_base_attack", "voice": "Algenib", "dsp": "hivemind", "style": "menacing wrathful alien telepathic alarm", "text": "Our hive cluster is under attack! Defend the brood!" },
+    { "id": "hivemind_expansion_attack", "voice": "Algenib", "dsp": "hivemind", "style": "sinister urgent alien hive warning", "text": "A distant nest is threatened! Swarm to its defense!" },
+    { "id": "hivemind_workers_attack", "voice": "Algenib", "dsp": "hivemind", "style": "cold furious alien overmind growl", "text": "Our drones are being slaughtered! Protect the harvest!" },
+    { "id": "hivemind_hero_danger", "voice": "Algenib", "dsp": "hivemind", "style": "terrifying echoing cosmic dread and urgency", "text": "Our Apex Champion falters! Do not let it fall!" },
+    { "id": "hivemind_army_attack", "voice": "Algenib", "dsp": "hivemind", "style": "ruthless predatory alien battle command", "text": "Our warriors engage the prey! Tear them apart!" }
   ]
 }

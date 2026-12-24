@@ -45,6 +45,20 @@ internal static class Program
             return 0;
         }
 
+        bool v41MusicOnly = args.Length >= 3 && args[2] == "--v41-music";
+        if (v41MusicOnly)
+        {
+            Console.WriteLine("=== Rendering 6 v0.41.0 Faction & Cinematic Themes (44.1kHz stereo) ===");
+            RenderMusic(sf, Path.Combine(musicDir, "music_crown_march_raw.wav"), ComposeCrownMarchTheme(), 112f, 24);
+            RenderMusic(sf, Path.Combine(musicDir, "music_crown_siege_raw.wav"), ComposeCrownSiegeTheme(), 134f, 28);
+            RenderMusic(sf, Path.Combine(musicDir, "music_xeno_ambient_raw.wav"), ComposeXenoAmbientTheme(), 74f, 24);
+            RenderMusic(sf, Path.Combine(musicDir, "music_xeno_swarm_raw.wav"), ComposeXenoSwarmTheme(), 132f, 28);
+            RenderMusic(sf, Path.Combine(musicDir, "music_boss_finale_raw.wav"), ComposeBossFinaleTheme(), 138f, 24);
+            RenderMusic(sf, Path.Combine(musicDir, "music_cutscene_drama_raw.wav"), ComposeCutsceneDramaTheme(), 80f, 16);
+            Console.WriteLine("AudioForge (v41-music) complete!");
+            return 0;
+        }
+
         bool sprint16Only = args.Length >= 3 && args[2] == "--sprint16-sfx";
         if (sprint16Only)
         {
@@ -779,6 +793,417 @@ internal static class Program
             s.Note(ChLead, motif[i], times[i], 1.65, 92);
             s.Note(ChHorn, motif[i] - 12, times[i], 1.85, 84);
             s.Note(ChLead, motif[i] + 12, times[i] + 32.0, 1.55, 88);
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. "Banners of the Iron Crown" (Crown March — G Dorian, 112 BPM, 24 bars)
+    // Proud medieval garrison march with snare cadence, lute/harp, horns & trumpet
+    // -------------------------------------------------------------------------
+    private static Score ComposeCrownMarchTheme()
+    {
+        var s = new Score(24);
+        s.Program(ChHarp, 46, pan: 36, vol: 90, reverb: 68);
+        s.Program(ChStrings, 48, pan: 52, vol: 92, reverb: 72);
+        s.Program(ChCello, 42, pan: 84, vol: 100, reverb: 60);
+        s.Program(ChBass, 43, pan: 72, vol: 96, reverb: 56);
+        s.Program(ChHorn, 60, pan: 44, vol: 106, reverb: 78);
+        s.Program(ChCounter, 56, pan: 78, vol: 92, reverb: 76); // Trumpet
+        s.Program(ChPluck, 24, pan: 92, vol: 84, reverb: 60);   // Nylon lute
+        s.Program(ChTimpani, 47, pan: 58, vol: 104, reverb: 68);
+
+        // G Dorian progression
+        int[][] chords =
+        {
+            new[]{55,58,62}, new[]{55,58,62}, new[]{53,57,60}, new[]{55,58,62},
+            new[]{51,55,58}, new[]{53,57,60}, new[]{55,58,62}, new[]{57,60,62},
+            new[]{55,58,62}, new[]{58,62,65}, new[]{53,57,60}, new[]{55,58,62},
+            new[]{50,53,57}, new[]{51,55,58}, new[]{53,57,60}, new[]{50,54,57},
+            new[]{55,58,62}, new[]{53,57,60}, new[]{51,55,58}, new[]{55,58,62},
+            new[]{53,57,60}, new[]{55,58,62}, new[]{50,54,57}, new[]{55,58,62}
+        };
+        int[] bass = { 43,43,41,43, 39,41,43,45, 43,46,41,43, 38,39,41,38, 43,41,39,43, 41,43,38,43 };
+
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            var ch = chords[b];
+            int r = bass[b];
+
+            // Proud snare & field drum march cadence
+            s.Drum(36, t + 0.0, 96);
+            s.Drum(36, t + 2.0, 90);
+            s.Drum(38, t + 1.0, 74);
+            s.Drum(38, t + 3.0, 78);
+            s.Drum(38, t + 3.5, 62);
+            if (b % 4 == 3) { s.Drum(38, t + 2.5, 66); s.Drum(38, t + 3.25, 76); s.Drum(38, t + 3.75, 88); }
+            if (b % 2 == 0) s.Note(ChTimpani, r, t, 0.8, 92);
+
+            // Walking cello + bass + lute arpeggio
+            s.Note(ChBass, r, t, 1.85, 88);
+            s.Note(ChBass, r + 7, t + 2.0, 1.85, 82);
+            s.Arp(ChPluck, new[] { ch[0], ch[1], ch[2], ch[1] + 12 }, t, 8, 0.5, 66, 12);
+            s.Arp(ChHarp, new[] { ch[0] + 12, ch[2] + 12, ch[1] + 12, ch[2] + 12 }, t, 4, 1.0, 56, 8);
+            s.Chord(ChStrings, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.8, b >= 12 ? 78 : 62, 0.03);
+            s.Note(ChCello, r + 12, t, 0.9, 82);
+            s.Note(ChCello, r + 12, t + 2.0, 0.9, 76);
+        }
+
+        // Noble horn march theme
+        (int n, double b, double d, int v)[] mel =
+        {
+            (67,8,1.5,104),(69,9.5,0.5,92),(70,10,1.0,106),(74,11,1.0,110),
+            (72,12,1.5,104),(70,13.5,0.5,92),(69,14,2.0,100),
+            (67,16,1.0,104),(65,17,1.0,96),(67,18,1.0,104),(70,19,1.0,108),
+            (69,20,3.2,106),
+            (74,32,1.5,112),(72,33.5,0.5,98),(70,34,1.0,106),(69,35,1.0,100),
+            (67,36,1.5,108),(69,37.5,0.5,96),(70,38,2.0,106),
+            (72,40,1.0,110),(74,41,1.0,112),(75,42,1.0,114),(74,43,1.0,108),
+            (70,44,3.4,110),
+            // Trumpet reprise bars 16-22
+            (67,64,1.5,108),(70,65.5,0.5,98),(74,66,2.0,114),
+            (72,68,1.5,106),(70,69.5,0.5,96),(69,70,2.0,104),
+            (67,72,2.0,110),(69,74,1.0,102),(70,75,1.0,106),
+            (66,76,2.0,104),(62,78,2.0,96),
+            (67,80,3.8,112)
+        };
+        foreach (var m in mel)
+        {
+            s.Note(ChHorn, m.n, m.b, m.d, m.v);
+            if (m.b >= 64) s.Note(ChCounter, m.n + 12, m.b, m.d, Math.Max(68, m.v - 16));
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. "Siege of Ash & Steel" (Crown Siege — C Minor, 134 BPM, 28 bars)
+    // Relentless orchestral battle-siege anthem
+    // -------------------------------------------------------------------------
+    private static Score ComposeCrownSiegeTheme()
+    {
+        var s = new Score(28);
+        s.Program(ChStrings, 48, pan: 50, vol: 100, reverb: 64);
+        s.Program(ChCello, 42, pan: 84, vol: 112, reverb: 52);
+        s.Program(ChBass, 43, pan: 70, vol: 108, reverb: 46);
+        s.Program(ChHorn, 60, pan: 40, vol: 114, reverb: 70);
+        s.Program(ChBrass, 61, pan: 86, vol: 112, reverb: 72);
+        s.Program(ChChoir, 52, pan: 64, vol: 102, reverb: 86, chorus: 30);
+        s.Program(ChTimpani, 47, pan: 56, vol: 118, reverb: 66);
+        s.Program(ChTaiko, 116, pan: 68, vol: 120, reverb: 58);
+        s.Program(ChTrem, 44, pan: 62, vol: 84, reverb: 62);
+        s.Program(ChBell, 14, pan: 30, vol: 86, reverb: 90); // Tubular bells
+
+        int[] roots =
+        {
+            36,36,32,34, 36,36,39,31,
+            36,32,34,36, 41,39,34,31,
+            36,36,32,34, 36,39,41,31,
+            41,39,32,31
+        };
+
+        for (int b = 0; b < 28; b++)
+        {
+            double t = b * 4.0;
+            int r = roots[b];
+
+            // Thunderous double-kick + Taiko + Snare siege groove
+            s.Note(ChTaiko, r + 12, t, 0.25, 118);
+            s.Note(ChTaiko, r + 12, t + 1.5, 0.25, 102);
+            s.Note(ChTaiko, r + 12, t + 2.0, 0.25, 112);
+            s.Note(ChTaiko, r + 12, t + 3.0, 0.25, 108);
+            s.Drum(36, t, 116); s.Drum(36, t + 0.5, 92); s.Drum(36, t + 2.0, 112); s.Drum(36, t + 2.5, 92);
+            s.Drum(38, t + 1.0, 102); s.Drum(38, t + 3.0, 106);
+            if (b % 4 == 0) s.Drum(49, t, 106);
+            if (b % 4 == 0 && b >= 8) s.Note(ChBell, r + 24, t, 2.5, 94);
+            if (b % 2 == 0) s.Note(ChTimpani, r, t, 0.8, 112);
+
+            // Rapid 16th-note tremolo + spiccato gallop
+            for (int k = 0; k < 4; k++)
+            {
+                s.Note(ChCello, r + 12, t + k, 0.34, k == 0 ? 112 : 96);
+                s.Note(ChCello, r + 12, t + k + 0.5, 0.22, 86);
+                s.Note(ChBass, r, t + k, 0.38, k == 0 ? 106 : 88);
+                s.Note(ChTrem, r + 24, t + k, 0.18, 78);
+                s.Note(ChTrem, r + 24, t + k + 0.25, 0.18, 66);
+                s.Note(ChTrem, r + 24, t + k + 0.5, 0.18, 72);
+                s.Note(ChTrem, r + 24, t + k + 0.75, 0.18, 66);
+            }
+
+            s.Chord(ChBrass, new[] { r + 12, r + 19, r + 24 }, t, 0.75, 104);
+            s.Chord(ChBrass, new[] { r + 12, r + 19, r + 24 }, t + 2.0, 0.75, 96);
+            if (b >= 8) s.Chord(ChChoir, new[] { r + 12, r + 15, r + 19, r + 24 }, t, 3.85, b >= 16 ? 104 : 86, 0.02);
+        }
+
+        // Urgent C-minor siege fanfare
+        int[] notes = { 60,63,67,68, 67,63,62,60, 67,70,72,67, 68,67,63,62 };
+        for (int i = 0; i < notes.Length; i++)
+        {
+            double beat = 16.0 + i * 2.0;
+            s.Note(ChHorn, notes[i], beat, 1.75, 118);
+            s.Note(ChStrings, notes[i] + 12, beat, 1.75, 96);
+            s.Note(ChHorn, notes[i], beat + 48.0, 1.75, 122);
+            s.Note(ChBrass, notes[i] + 7, beat + 48.0, 1.75, 106);
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. "Breathing Abyss" (Creepy Alien Bio-Ambient — C# Locrian, 74 BPM, 24 bars)
+    // Slow ominous heartbeat, dissonant tritone/m2 bowed swells, echoing chitin ticks,
+    // eerie bioluminescent crystal droplets, whispered dark choir
+    // -------------------------------------------------------------------------
+    private static Score ComposeXenoAmbientTheme()
+    {
+        var s = new Score(24);
+        const int ChSub = 0, ChPad = 1, ChTrem = 2, ChCello = 3, ChChime = 4, ChChoir = 5, ChBowed = 6, ChTick = 7;
+        s.Program(ChSub, 39, pan: 64, vol: 112, reverb: 86, chorus: 34);     // Synth Bass 2 (deep organic sub-thrum)
+        s.Program(ChPad, 96, pan: 58, vol: 92, reverb: 118, chorus: 56);     // Ice Rain / Ethereal eerie pad
+        s.Program(ChTrem, 44, pan: 34, vol: 74, reverb: 112, chorus: 44);    // Tremolo Strings (unsettling minor 2nd)
+        s.Program(ChCello, 42, pan: 82, vol: 94, reverb: 108, chorus: 24);   // Bowed dark cello growl
+        s.Program(ChChime, 98, pan: 96, vol: 70, reverb: 120, chorus: 48);   // Crystal bio-spores
+        s.Program(ChChoir, 54, pan: 64, vol: 76, reverb: 122, chorus: 52);   // Synth Voice (alien whisper)
+        s.Program(ChBowed, 92, pan: 42, vol: 84, reverb: 118, chorus: 46);   // Bowed Glass (sci-fi horror!)
+        s.Program(ChTick, 115, pan: 76, vol: 68, reverb: 96);                // Woodblock (distant chitin ticks)
+
+        int[][] clusters =
+        {
+            new[]{37,43,44}, // C# + G (tritone!) + D (minor 2nd!)
+            new[]{36,42,43}, // C + F# + G
+            new[]{37,38,43}, // C# + D + G
+            new[]{35,41,42}  // B + F + F#
+        };
+
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            var cl = clusters[(b / 2) % clusters.Length];
+
+            // Slow living alien heartbeat (lub-dub every bar)
+            s.Note(ChSub, cl[0] - 12, t + 0.0, 0.72, 108);
+            s.Note(ChSub, cl[0] - 12, t + 0.65, 0.45, 76);
+            if (b % 2 == 1) s.Note(ChSub, cl[0] - 11, t + 2.5, 0.90, 62);
+
+            // Dissonant slow-breathing alien pad & bowed glass
+            if (b % 2 == 0)
+            {
+                s.Chord(ChPad, new[] { cl[0] + 12, cl[1] + 12, cl[2] + 12 }, t, 7.8, 72, 0.45);
+                s.Note(ChBowed, cl[1] + 24, t + 0.5, 6.8, 66);
+                s.Note(ChBowed, cl[2] + 24, t + 1.5, 5.8, 56);
+            }
+
+            // Creepy minor-second tremolo shimmer swells
+            if (b >= 2)
+            {
+                s.Chord(ChTrem, new[] { cl[0] + 24, cl[0] + 25 }, t, 3.8, b % 4 == 2 ? 62 : 42, 0.25);
+                s.Expr(ChTrem, t, 36);
+                s.Expr(ChTrem, t + 2.0, b >= 12 ? 94 : 74);
+            }
+
+            // Dark cello horror groan
+            if (b % 3 == 0)
+                s.Note(ChCello, cl[0], t, 3.6, 86);
+            else if (b % 3 == 2)
+                s.Note(ChCello, cl[1], t + 1.0, 2.8, 74);
+
+            // Whispered alien choir abyss
+            if (b >= 4 && b % 4 == 0)
+                s.Chord(ChChoir, new[] { cl[0] + 12, cl[1] + 12 }, t, 7.2, 68, 0.6);
+
+            // Unsettling echoing chitin ticks in the dark
+            if (b % 2 == 0)
+            {
+                s.Note(ChTick, 76, t + 1.25, 0.08, 48);
+                s.Note(ChTick, 71, t + 1.50, 0.08, 38);
+                s.Note(ChTick, 67, t + 3.25, 0.08, 52);
+            }
+            else
+            {
+                s.Note(ChTick, 79, t + 0.75, 0.08, 42);
+                s.Note(ChTick, 72, t + 2.75, 0.08, 46);
+                s.Note(ChTick, 72, t + 3.00, 0.08, 32);
+            }
+
+            // Sparse bioluminescent crystal droplets
+            if (b % 3 == 1)
+            {
+                s.Note(ChChime, cl[2] + 36, t + 1.8, 2.8, 64);
+                s.Note(ChChime, cl[1] + 48, t + 3.1, 2.2, 48);
+            }
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. "Tide of Carapace" (Xeno Swarm Combat — D Phrygian Dom, 132 BPM, 28 bars)
+    // Terrifying frantic alien swarm rush
+    // -------------------------------------------------------------------------
+    private static Score ComposeXenoSwarmTheme()
+    {
+        var s = new Score(28);
+        const int ChSub = 0, ChPizz = 1, ChLead = 2, ChPad = 3, ChCello = 4, ChTaiko = 5, ChTrem = 6;
+        s.Program(ChSub, 38, pan: 64, vol: 120, reverb: 48, chorus: 32);
+        s.Program(ChPizz, 45, pan: 36, vol: 100, reverb: 58);
+        s.Program(ChLead, 81, pan: 72, vol: 96, reverb: 84, chorus: 40);
+        s.Program(ChPad, 95, pan: 64, vol: 84, reverb: 96, chorus: 44);
+        s.Program(ChCello, 42, pan: 84, vol: 112, reverb: 54);
+        s.Program(ChTaiko, 116, pan: 52, vol: 120, reverb: 56);
+        s.Program(ChTrem, 44, pan: 48, vol: 86, reverb: 68);
+
+        int[][] phryg =
+        {
+            new[]{38,39,42,45}, // D Phrygian dominant (D Eb F# A)
+            new[]{39,42,45,46},
+            new[]{36,38,42,43},
+            new[]{37,38,43,44}
+        };
+
+        for (int b = 0; b < 28; b++)
+        {
+            double t = b * 4.0;
+            var sc = phryg[(b / 2) % phryg.Length];
+            int r = sc[0];
+
+            // Frantic skittering swarm percussion
+            s.Note(ChTaiko, r + 12, t, 0.22, 118);
+            s.Note(ChTaiko, r + 12, t + 1.0, 0.20, 96);
+            s.Note(ChTaiko, r + 12, t + 1.5, 0.20, 108);
+            s.Note(ChTaiko, r + 12, t + 2.5, 0.20, 104);
+            s.Note(ChTaiko, r + 12, t + 3.5, 0.20, 112);
+            s.Drum(35, t, 118); s.Drum(35, t + 2.0, 114);
+            s.Drum(37, t + 0.5, 84); s.Drum(37, t + 1.5, 92); s.Drum(37, t + 2.5, 86); s.Drum(37, t + 3.25, 96);
+            s.Drum(44, t + 0.25, 68); s.Drum(44, t + 0.75, 72); s.Drum(44, t + 1.75, 76); s.Drum(44, t + 3.75, 82);
+
+            // Aggressive pulsing sub bass
+            for (int k = 0; k < 8; k++)
+                s.Note(ChSub, k % 4 == 3 ? r + 1 : r, t + k * 0.5, 0.30, k % 2 == 0 ? 118 : 96);
+
+            // Skittering 16th pizzicato swarm arpeggio
+            s.Arp(ChPizz, new[] { sc[0] + 24, sc[1] + 24, sc[2] + 24, sc[3] + 24, sc[1] + 36, sc[0] + 24 }, t, 12, 0.333, 86, 16);
+
+            // Saw-teeth cello & tremolo stabs
+            s.Note(ChCello, r + 12, t, 0.45, 110);
+            s.Note(ChCello, r + 13, t + 1.5, 0.45, 104);
+            s.Note(ChCello, r + 18, t + 3.0, 0.65, 112);
+            if (b >= 8)
+                s.Chord(ChTrem, new[] { r + 24, r + 25, r + 30 }, t, 3.8, 80, 0.02);
+            if (b % 4 == 0)
+                s.Chord(ChPad, new[] { r + 12, r + 13, r + 19 }, t, 7.6, 70, 0.12);
+        }
+
+        // Shrieking alien saw-lead combat motif
+        int[] shriek = { 62,63,66,63, 62,69,68,66, 63,62,61,62, 74,73,69,66 };
+        for (int i = 0; i < shriek.Length; i++)
+        {
+            double beat = 16.0 + i * 2.0;
+            s.Note(ChLead, shriek[i], beat, 1.45, 102);
+            s.Note(ChLead, shriek[i] + 12, beat + 48.0, 1.45, 98);
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. "Reckoning of Valenreach" (Boss / Finale — E Phrygian, 138 BPM, 24 bars)
+    // Apocalyptic boss fight theme with tubular bells, war choir, blazing brass
+    // -------------------------------------------------------------------------
+    private static Score ComposeBossFinaleTheme()
+    {
+        var s = new Score(24);
+        s.Program(ChStrings, 48, pan: 48, vol: 102, reverb: 68);
+        s.Program(ChCello, 42, pan: 84, vol: 116, reverb: 52);
+        s.Program(ChBass, 43, pan: 72, vol: 112, reverb: 48);
+        s.Program(ChHorn, 60, pan: 40, vol: 118, reverb: 76);
+        s.Program(ChBrass, 61, pan: 84, vol: 116, reverb: 78);
+        s.Program(ChChoir, 52, pan: 64, vol: 114, reverb: 92, chorus: 36);
+        s.Program(ChTimpani, 47, pan: 56, vol: 122, reverb: 72);
+        s.Program(ChTaiko, 116, pan: 68, vol: 124, reverb: 62);
+        s.Program(ChBell, 14, pan: 32, vol: 98, reverb: 98);
+        s.Program(ChTrem, 44, pan: 60, vol: 88, reverb: 66);
+
+        int[] roots = { 40,41,40,38, 40,41,43,39, 40,36,38,40, 41,43,38,39, 40,41,40,36, 38,41,39,40 };
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            int r = roots[b];
+            if (b % 2 == 0) s.Note(ChBell, r + 24, t, 2.8, 108);
+            s.Note(ChTaiko, r, t, 0.25, 122); s.Note(ChTaiko, r, t + 1.5, 0.25, 110);
+            s.Note(ChTaiko, r, t + 2.0, 0.25, 118); s.Note(ChTaiko, r, t + 3.5, 0.25, 112);
+            s.Drum(36, t, 120); s.Drum(36, t + 0.5, 98); s.Drum(36, t + 2.0, 116); s.Drum(36, t + 2.5, 98);
+            s.Drum(38, t + 1.0, 108); s.Drum(38, t + 3.0, 112);
+            if (b % 4 == 0) s.Drum(49, t, 114);
+            s.Note(ChTimpani, r - 12, t, 0.9, 118);
+            s.Note(ChTimpani, r - 5, t + 3.0, 0.6, 112);
+
+            for (int k = 0; k < 4; k++)
+            {
+                s.Note(ChCello, r, t + k, 0.34, 114);
+                s.Note(ChCello, r, t + k + 0.5, 0.22, 96);
+                s.Note(ChBass, r - 12, t + k, 0.38, 110);
+                s.Note(ChTrem, r + 12, t + k, 0.18, 82);
+                s.Note(ChTrem, r + 12, t + k + 0.5, 0.18, 76);
+            }
+            s.Chord(ChChoir, new[] { r + 12, r + 15, r + 19, r + 24 }, t, 3.85, 110, 0.02);
+            s.Chord(ChBrass, new[] { r + 12, r + 19, r + 24 }, t, 1.4, 112);
+            s.Chord(ChBrass, new[] { r + 12, r + 19, r + 24 }, t + 2.0, 1.2, 106);
+        }
+
+        int[] apex = { 64,65,64,62, 64,67,69,68, 76,75,72,69, 71,69,65,64 };
+        for (int i = 0; i < apex.Length; i++)
+        {
+            double beat = 16.0 + i * 2.0;
+            s.Note(ChHorn, apex[i], beat, 1.8, 122);
+            s.Note(ChBrass, apex[i] + 12, beat, 1.8, 102);
+            s.Note(ChHorn, apex[i], beat + 40.0, 1.8, 124);
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. "Pages of the Fallen" (Cutscene & Lore — A Minor, 80 BPM, 16 bars)
+    // Gentle harp arpeggios, expressive solo cello & oboe, warm strings & horn
+    // -------------------------------------------------------------------------
+    private static Score ComposeCutsceneDramaTheme()
+    {
+        var s = new Score(16);
+        s.Program(ChHarp, 46, pan: 36, vol: 92, reverb: 96);
+        s.Program(ChStrings, 48, pan: 58, vol: 84, reverb: 102);
+        s.Program(ChCello, 42, pan: 78, vol: 100, reverb: 92);
+        s.Program(ChWind, 68, pan: 66, vol: 90, reverb: 98);  // Oboe
+        s.Program(ChHorn, 60, pan: 46, vol: 84, reverb: 104);
+        s.Program(ChBass, 43, pan: 64, vol: 78, reverb: 84);
+
+        int[][] chords =
+        {
+            new[]{57,60,64}, new[]{53,57,60}, new[]{55,59,62}, new[]{52,55,59},
+            new[]{57,60,64}, new[]{50,53,57}, new[]{53,57,60}, new[]{52,56,59},
+            new[]{57,60,64}, new[]{55,59,62}, new[]{53,57,60}, new[]{50,53,57},
+            new[]{52,55,59}, new[]{53,57,60}, new[]{52,56,59}, new[]{57,60,64}
+        };
+        int[] bass = { 45,41,43,40, 45,38,41,40, 45,43,41,38, 40,41,40,45 };
+
+        for (int b = 0; b < 16; b++)
+        {
+            double t = b * 4.0;
+            var ch = chords[b];
+            s.Note(ChBass, bass[b], t, 3.85, 76);
+            s.Arp(ChHarp, new[] { ch[0], ch[1], ch[2], ch[0] + 12, ch[2], ch[1] }, t, 6, 0.666, 66, 10);
+            s.Chord(ChStrings, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.9, b >= 4 ? 68 : 52, 0.08);
+            s.Note(ChCello, ch[0], t, 1.9, 86);
+            s.Note(ChCello, ch[2], t + 2.0, 1.9, 80);
+        }
+
+        (int n, double b, double d, int v)[] oboe =
+        {
+            (69,8,2.0,88),(72,10,1.5,90),(71,11.5,0.5,82),(69,12,2.5,88),(64,14.5,1.5,80),
+            (65,16,2.0,86),(69,18,2.0,92),(67,20,3.2,86),
+            (72,24,2.0,92),(74,26,1.0,90),(76,27,1.0,96),(71,28,3.6,88),
+            (69,36,2.5,90),(71,38.5,1.5,86),(72,40,2.5,92),(69,42.5,1.5,84),
+            (68,48,2.5,86),(64,50.5,1.5,80),(69,56,4.0,88),(69,60,3.8,76)
+        };
+        foreach (var o in oboe)
+        {
+            s.Note(ChWind, o.n, o.b, o.d, o.v);
+            if (o.b >= 36) s.Note(ChHorn, o.n - 12, o.b, o.d, Math.Max(60, o.v - 18));
         }
         return s;
     }

@@ -90,7 +90,11 @@ namespace ForsakenLords.Audio
         private float _lastOrderVoiceTime = -10f;
         private float _lastReadyVoiceTime = -10f;
         private float _lastHeraldAttackTime = -30f;
+        private readonly float[] _lastAlertVoiceAt = { -30f, -30f, -30f, -30f, -30f, -30f };
         private float _lastPopFullTime = -30f;
+        private float _musicTrackAge;
+        private int _musicVariantIndex;
+        private float _musicDuckCurrent = 1.0f;
 
         private static readonly string[] MusicIds =
         {
@@ -98,7 +102,13 @@ namespace ForsakenLords.Audio
             "music_peacetime",
             "music_night",
             "music_battle",
-            "music_xeno"
+            "music_xeno",
+            "music_crown_march",
+            "music_crown_siege",
+            "music_xeno_ambient",
+            "music_xeno_swarm",
+            "music_boss_finale",
+            "music_cutscene_drama"
         };
 
         private static readonly string[] SfxFiles =
@@ -120,7 +130,7 @@ namespace ForsakenLords.Audio
             "sfx_hivemind_under_attack", "sfx_hivemind_evo_done", "sfx_hivemind_victory"
         };
 
-        // Exact 251 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
+        // Exact 263 real Gemini 3.8 TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
         private static readonly string[] VoiceIds =
         {
             "acolyte_attack", "acolyte_attack_2", "acolyte_cast_sunfire", "acolyte_cast_ward",
@@ -154,9 +164,11 @@ namespace ForsakenLords.Audio
             "footman_poked_1", "footman_poked_2", "footman_poked_3", "footman_ready",
             "footman_select_1", "footman_select_2", "footman_select_3", "footman_siege",
             "griffin_attack", "griffin_move", "griffin_ready", "griffin_select_1",
-            "herald_defeat", "herald_hero_ascended", "herald_pop_full", "herald_shrine_captured",
-            "herald_survival_boss", "herald_survival_wave", "herald_tutorial_welcome",
-            "herald_under_attack", "herald_upgrade_done", "herald_victory",
+            "herald_army_attack", "herald_base_attack", "herald_defeat", "herald_expansion_attack",
+            "herald_hero_ascended", "herald_hero_danger", "herald_keep_attack", "herald_pop_full",
+            "herald_shrine_captured", "herald_survival_boss", "herald_survival_wave",
+            "herald_tutorial_welcome", "herald_under_attack", "herald_upgrade_done",
+            "herald_victory", "herald_workers_attack",
             "hero_archmage_move", "hero_archmage_poked_1", "hero_archmage_poked_2", "hero_archmage_ready",
             "hero_archmage_select_1", "hero_archmage_select_2", "hero_archmage_skill", "hero_archmage_ult",
             "hero_shadowstalker_move", "hero_shadowstalker_poked_1", "hero_shadowstalker_poked_2",
@@ -164,9 +176,11 @@ namespace ForsakenLords.Audio
             "hero_shadowstalker_skill", "hero_shadowstalker_ult",
             "hero_warlord_move", "hero_warlord_poked_1", "hero_warlord_poked_2", "hero_warlord_ready",
             "hero_warlord_select_1", "hero_warlord_select_2", "hero_warlord_skill", "hero_warlord_ult",
-            "hivemind_brood_queen", "hivemind_defeat", "hivemind_evo_done", "hivemind_hero_ascended",
-            "hivemind_leviathan", "hivemind_pop_full", "hivemind_tier_up", "hivemind_under_attack",
-            "hivemind_victory",
+            "hivemind_army_attack", "hivemind_base_attack", "hivemind_brood_queen", "hivemind_defeat",
+            "hivemind_evo_done", "hivemind_expansion_attack", "hivemind_hero_ascended",
+            "hivemind_hero_danger", "hivemind_keep_attack", "hivemind_leviathan",
+            "hivemind_pop_full", "hivemind_tier_up", "hivemind_under_attack",
+            "hivemind_victory", "hivemind_workers_attack",
             "ironbreaker_attack", "ironbreaker_move", "ironbreaker_ready", "ironbreaker_select_1",
             "lore_caldera_finale", "lore_chronicle_intro", "lore_iron_crown_prologue",
             "lore_survival_chronicle", "lore_victory_chronicler", "lore_xeno_hive_prologue",
@@ -350,6 +364,11 @@ namespace ForsakenLords.Audio
         {
             float dt = (float)delta;
             _clock += dt;
+            _musicTrackAge += dt;
+            if (_musicTrackAge >= 85f) { _musicTrackAge = 0f; _musicVariantIndex++; }
+            bool voiceSpeaking = !IsWeb && _voicePlayer != null && _voicePlayer.Playing;
+            float duckTarget = voiceSpeaking ? 0.50f : 1.0f; // -6 dB smooth ducking during voice lines
+            _musicDuckCurrent += (duckTarget - _musicDuckCurrent) * Math.Min(1f, dt * 8f);
             if (_combatHeat > 0f) _combatHeat = Math.Max(0f, _combatHeat - dt / 12.0f);
             if (_crossfade < 1f) _crossfade = Math.Min(1f, _crossfade + dt / CrossfadeSeconds);
         }
@@ -375,14 +394,39 @@ namespace ForsakenLords.Audio
             }
         }
 
-        public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f, bool xenoActive = false)
+        public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f, bool xenoActive = false, bool bossActive = false, bool dramaActive = false)
         {
             if (_suspended) return;
             _xenoMode = xenoActive;
             float heat = Math.Max(_combatHeat, externalHeat);
-            string desiredId = !inMatch
-                ? "music_title"
-                : (heat > 0.25f ? "music_battle" : (xenoActive ? "music_xeno" : (nightFactor > 0.55f ? "music_night" : "music_peacetime")));
+            string desiredId;
+            if (!inMatch)
+            {
+                desiredId = dramaActive ? "music_cutscene_drama" : "music_title";
+            }
+            else if (bossActive)
+            {
+                desiredId = "music_boss_finale";
+            }
+            else if (xenoActive)
+            {
+                if (heat > 0.25f)
+                    desiredId = (_musicVariantIndex % 2 == 0) ? "music_xeno_swarm" : "music_xeno";
+                else
+                    desiredId = (_musicVariantIndex % 2 == 0) ? "music_xeno_ambient" : "music_xeno";
+            }
+            else
+            {
+                if (heat > 0.25f)
+                    desiredId = (_musicVariantIndex % 2 == 0) ? "music_battle" : "music_crown_siege";
+                else if (nightFactor > 0.55f)
+                    desiredId = "music_night";
+                else
+                    desiredId = (_musicVariantIndex % 2 == 0) ? "music_peacetime" : "music_crown_march";
+            }
+            // Safe fallback if track wasn't loaded
+            if (!IsWeb && !_musicTracks.ContainsKey(desiredId))
+                desiredId = !inMatch ? "music_title" : (heat > 0.25f ? "music_battle" : (xenoActive ? "music_xeno" : "music_peacetime"));
 
             if (IsWeb)
             {
@@ -396,7 +440,8 @@ namespace ForsakenLords.Audio
                     }
                     return;
                 }
-                float gain = (paused ? 0.14f : (desiredId == "music_battle" ? 0.34f : 0.28f)) * _musicVolume;
+                bool isHeavy = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale";
+                float gain = (paused ? 0.14f : (isHeavy ? 0.34f : 0.28f)) * _musicVolume * _musicDuckCurrent;
                 string gStr = Math.Max(0.0001f, gain).ToString("F3", CultureInfo.InvariantCulture);
                 if (_webMusicId != desiredId)
                 {
@@ -434,8 +479,10 @@ namespace ForsakenLords.Audio
                 _distinctMusicPlayed.Add(desiredId);
             }
 
+            bool heavyTrack = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale";
+            float duckDb = _musicDuckCurrent < 0.99f ? Mathf.LinearToDb(Math.Max(0.25f, _musicDuckCurrent)) : 0f;
             float volDbOffset = _musicVolume <= 0.001f ? -80f : Mathf.LinearToDb(_musicVolume);
-            float targetDb = (paused ? -18f : (desiredId == "music_battle" ? -8.5f : -10.5f)) + volDbOffset;
+            float targetDb = (paused ? -18f : (heavyTrack ? -8.5f : -10.5f)) + volDbOffset + duckDb;
             var active = _activeIsA ? _musicDeckA : _musicDeckB;
             var fading = _activeIsA ? _musicDeckB : _musicDeckA;
 
@@ -449,7 +496,7 @@ namespace ForsakenLords.Audio
             }
         }
 
-        public void ConsumeSimEvents(List<SimEvent> events)
+        public void ConsumeSimEvents(List<SimEvent> events, Vec2? cameraWorldPos = null)
         {
             for (int i = 0; i < events.Count; i++)
             {
@@ -684,11 +731,32 @@ namespace ForsakenLords.Audio
                     case SimEventKind.UnderAttack:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.45f);
                         PlayThrottled("sfx_alert", -5f, 2.2f, 0.0f);
-                        if (_clock - _lastHeraldAttackTime > 14f)
+                        var alertCat = (AlertCategory)Math.Clamp((int)MathF.Round(ev.Value), 0, 5);
+                        if (alertCat == AlertCategory.Army && cameraWorldPos.HasValue && Vec2.Distance(cameraWorldPos.Value, ev.Position) < 420f)
+                            break;
+                        int ci = (int)alertCat;
+                        float catCd = alertCat switch
                         {
+                            AlertCategory.Keep or AlertCategory.Hero => 8f,
+                            AlertCategory.Army => 16f,
+                            _ => 12f
+                        };
+                        bool urgent = alertCat is AlertCategory.Keep or AlertCategory.Hero;
+                        if (_clock - _lastAlertVoiceAt[ci] >= catCd && (urgent || _clock - _lastHeraldAttackTime >= 3.2f))
+                        {
+                            _lastAlertVoiceAt[ci] = _clock;
                             _lastHeraldAttackTime = _clock;
                             if (_xenoMode) Play("sfx_hivemind_under_attack", -8.0f);
-                            PlayHeraldVoice("under_attack");
+                            string voiceKey = alertCat switch
+                            {
+                                AlertCategory.Keep => "keep_attack",
+                                AlertCategory.Expansion => "expansion_attack",
+                                AlertCategory.Workers => "workers_attack",
+                                AlertCategory.Hero => "hero_danger",
+                                AlertCategory.Army => "army_attack",
+                                _ => "base_attack"
+                            };
+                            PlayHeraldVoice(voiceKey);
                         }
                         break;
                     case SimEventKind.UnitDied:

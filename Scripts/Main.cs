@@ -700,6 +700,7 @@ namespace ForsakenLords
 
         private void HandleBackOrMenuAction()
         {
+            if (_hud.TryCloseTopModal()) return;
             if (!_inMatch || _world == null || _world.Status != MatchStatus.Playing) return;
             if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0 || _pendingAssignSquadId >= 0) { CancelPendingModes(); return; }
             if (_hud.IsHowToPlayVisible) { _hud.SetHowToPlayVisible(false); return; }
@@ -1612,7 +1613,22 @@ namespace ForsakenLords
         public override void _Process(double delta)
         {
             bool xenoMusic = _world != null && (_world.Player.Race == RaceId.XenoHive || (_world.Enemy.Race == RaceId.XenoHive && _world.GetBuildingOfType(FactionId.Enemy, BuildingType.Overhive, false) != null));
-            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic);
+            bool bossActive = false;
+            if (_inMatch && _world != null && _world.Status == MatchStatus.Playing)
+            {
+                if (_world.IsSurvivalMode && _world.SurvivalWave > 0 && _world.SurvivalWave % 3 == 0) bossActive = true;
+                else if (_audio.CombatHeat > 0.25f)
+                {
+                    for (int bi = 0; bi < _world.Units.Count; bi++)
+                    {
+                        var bu = _world.Units[bi];
+                        if (bu.IsAlive && bu.Faction == FactionId.Enemy && (bu.IsHero || bu.Type == UnitType.HiveLeviathan))
+                        { bossActive = true; break; }
+                    }
+                }
+            }
+            bool dramaActive = !_inMatch && _hud.IsLoreCodexVisible;
+            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive);
 #if DEBUG
             if (_trailer != null && _trailer.Active)
             {
@@ -1718,11 +1734,34 @@ namespace ForsakenLords
                 {
                     _judge?.ObserveEvents(events);
                     _renderer.ConsumeSimEvents(events);
-                    _audio.ConsumeSimEvents(events);
+                    _audio.ConsumeSimEvents(events, new Vec2(_camera.Position.X, _camera.Position.Y));
                     for (int i = 0; i < events.Count; i++)
                     {
                         var ev = events[i];
-                        if (ev.Kind == SimEventKind.UnderAttack) _hud.AddMinimapPing(ev.Position);
+                        if (ev.Kind == SimEventKind.UnderAttack)
+                        {
+                            var cat = (AlertCategory)Math.Clamp((int)MathF.Round(ev.Value), 0, 5);
+                            _hud.AddMinimapPing(ev.Position, cat);
+                            if (ev.Faction == _localFaction && cat is AlertCategory.Keep or AlertCategory.Workers or AlertCategory.Hero or AlertCategory.Expansion)
+                            {
+                                bool isXenoP = _world.Player.Race == RaceId.XenoHive;
+                                string alertMsg = cat switch
+                                {
+                                    AlertCategory.Keep => isXenoP ? "OVERHIVE UNDER SIEGE!" : "KEEP UNDER SIEGE!",
+                                    AlertCategory.Workers => isXenoP ? "DRONES UNDER ATTACK!" : "PEASANTS UNDER ATTACK!",
+                                    AlertCategory.Hero => "HERO IN DANGER!",
+                                    _ => isXenoP ? "NEST UNDER ATTACK!" : "OUTPOST UNDER ATTACK!"
+                                };
+                                Color alertCol = cat switch
+                                {
+                                    AlertCategory.Keep => new Color(1f, 0.24f, 0.24f),
+                                    AlertCategory.Workers => new Color(1f, 0.80f, 0.22f),
+                                    AlertCategory.Hero => new Color(1f, 0.44f, 0.90f),
+                                    _ => new Color(1f, 0.56f, 0.22f)
+                                };
+                                _hud.ShowToast(alertMsg, alertCol);
+                            }
+                        }
                         else if (ev.Kind == SimEventKind.BuildingDestroyed) _camera.AddShake(9f);
                         else if (ev.Kind == SimEventKind.HeroAbilityCast && ev.Text.Contains("ULT")) _camera.AddShake(7f);
 

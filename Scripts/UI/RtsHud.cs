@@ -16,11 +16,11 @@ namespace ForsakenLords.UI
         private Camera2D? _camera;
         private bool _dragging;
 
-        private struct BattlePing { public Vector2 WorldPos; public float Life; public float MaxLife; }
+        private struct BattlePing { public Vector2 WorldPos; public float Life; public float MaxLife; public Color RingColor; }
         private readonly List<BattlePing> _pings = new();
 
         public void Bind(SimulationWorld world, Camera2D camera) { _world = world; _camera = camera; _pings.Clear(); }
-        public void AddBattlePing(Vector2 worldPos) => _pings.Add(new BattlePing { WorldPos = worldPos, Life = 3.0f, MaxLife = 3.0f });
+        public void AddBattlePing(Vector2 worldPos, Color? ringColor = null) => _pings.Add(new BattlePing { WorldPos = worldPos, Life = 3.2f, MaxLife = 3.2f, RingColor = ringColor ?? new Color(1f, 0.24f, 0.20f) });
 
         public override void _Ready() { MouseFilter = MouseFilterEnum.Stop; CustomMinimumSize = new Vector2(192, 132); }
         public override void _Process(double delta)
@@ -121,15 +121,16 @@ namespace ForsakenLords.UI
                 }
             }
 
-            // Pulsing red battle pings on UnderAttack
+            // Pulsing color-coded battle pings on UnderAttack
             for (int i = 0; i < _pings.Count; i++)
             {
                 var ping = _pings[i];
                 Vector2 pp = new(ping.WorldPos.X / map.WorldWidth * Size.X, ping.WorldPos.Y / map.WorldHeight * Size.Y);
                 float a = Math.Clamp(ping.Life / ping.MaxLife, 0f, 1f);
                 float r = 4f + ((ping.MaxLife - ping.Life) * 2.5f % 1f) * 18f;
-                DrawArc(pp, r, 0, Mathf.Tau, 20, new Color(1f, 0.24f, 0.20f, a * 0.95f), 2.2f);
-                DrawCircle(pp, 3f, new Color(1f, 0.82f, 0.26f, a));
+                Color rc = ping.RingColor;
+                DrawArc(pp, r, 0, Mathf.Tau, 20, new Color(rc.R, rc.G, rc.B, a * 0.95f), 2.2f);
+                DrawCircle(pp, 3f, new Color(1f, 0.90f, 0.34f, a));
             }
 
             if (_camera != null)
@@ -284,6 +285,9 @@ namespace ForsakenLords.UI
         private Control _root = null!;
         private Control _hudLayer = null!;
         private Control _titleOverlay = null!;
+        private Control _titleMenuChrome = null!;
+        private Control? _activeTopModal;
+        private bool _restorePauseOnModalClose;
         private TextureRect? _titleBgArt;
         private TitleAtmosphereCanvas? _titleAtmos;
         private PanelContainer _battleSetupModal = null!;
@@ -681,7 +685,19 @@ namespace ForsakenLords.UI
             _lastTrainCountKey = "";
         }
 
-        public void AddMinimapPing(Vec2 worldPos) => _minimap.AddBattlePing(new Vector2(worldPos.X, worldPos.Y));
+        public void AddMinimapPing(Vec2 worldPos, AlertCategory category = AlertCategory.BaseBuilding)
+        {
+            Color col = category switch
+            {
+                AlertCategory.Keep => new Color(1f, 0.14f, 0.16f),
+                AlertCategory.Workers => new Color(1f, 0.78f, 0.18f),
+                AlertCategory.Hero => new Color(1f, 0.42f, 0.92f),
+                AlertCategory.Expansion => new Color(1f, 0.52f, 0.16f),
+                AlertCategory.Army => new Color(1f, 0.48f, 0.44f),
+                _ => new Color(1f, 0.28f, 0.24f)
+            };
+            _minimap.AddBattlePing(new Vector2(worldPos.X, worldPos.Y), col);
+        }
         public void SetActivePlacingBuilding(BuildingType? bt) => _activePlacingType = bt;
 
         public void SetLassoRect(Rect2? screenRect)
@@ -780,9 +796,92 @@ namespace ForsakenLords.UI
             _syncingSliders = false;
         }
 
+        private void OpenTopModal(Control modal, bool preservePauseReturn = true)
+        {
+            if (_activeTopModal != null && _activeTopModal != modal)
+                _activeTopModal.Visible = false;
+            if (preservePauseReturn && _pauseModal != null && _pauseModal.Visible && modal != _pauseModal)
+            {
+                _restorePauseOnModalClose = true;
+                _pauseModal.Visible = false;
+            }
+            if (_titleOverlay != null && _titleOverlay.Visible && _titleMenuChrome != null)
+                _titleMenuChrome.Visible = false;
+            modal.MoveToFront();
+            modal.Visible = true;
+            _activeTopModal = modal;
+        }
+
+        private void CloseTopModal(Control? modal = null)
+        {
+            var m = modal ?? _activeTopModal;
+            if (m == null) return;
+            m.Visible = false;
+            if (_activeTopModal == m) _activeTopModal = null;
+            if (_activeTopModal == null)
+            {
+                if (_restorePauseOnModalClose)
+                {
+                    _restorePauseOnModalClose = false;
+                    if (_pauseModal != null)
+                    {
+                        _pauseModal.MoveToFront();
+                        _pauseModal.Visible = true;
+                    }
+                }
+                else if (_titleOverlay != null && _titleOverlay.Visible && _titleMenuChrome != null)
+                {
+                    _titleMenuChrome.Visible = true;
+                }
+            }
+        }
+
+        public bool HasOpenSubModal => _activeTopModal != null && _activeTopModal.Visible;
+        public bool IsLoreCodexVisible => _loreCodexModal != null && _loreCodexModal.Visible;
+
+        public bool TryCloseTopModal()
+        {
+            if (!HasOpenSubModal) return false;
+            if (_activeTopModal == _briefingModal && _campaignModal != null)
+            {
+                OpenTopModal(_campaignModal, preservePauseReturn: false);
+                return true;
+            }
+            if (_activeTopModal == _lanModal)
+            {
+                CloseTopModal(_lanModal);
+                OnCancelLanMatch?.Invoke();
+                return true;
+            }
+            CloseTopModal(_activeTopModal);
+            return true;
+        }
+
+        public string GetTopVisibleModalName()
+        {
+            if (_activeTopModal != null && _activeTopModal.Visible)
+            {
+                if (_pauseModal != null && _pauseModal.Visible) return "ERROR_PAUSE_VISIBLE_UNDER_MODAL";
+                if (_activeTopModal == _saveLoadModal) return "SaveLoad";
+                if (_activeTopModal == _loreCodexModal) return "LoreCodex";
+                if (_activeTopModal == _howToPlayModal) return "HowToPlay";
+                if (_activeTopModal == _battleSetupModal) return "BattleSetup";
+                if (_activeTopModal == _workshopModal) return "Workshop";
+                if (_activeTopModal == _campaignModal) return "Campaign";
+                if (_activeTopModal == _briefingModal) return "Briefing";
+                if (_activeTopModal == _lanModal) return "Lan";
+            }
+            if (_pauseModal != null && _pauseModal.Visible) return "Pause";
+            if (_endModal != null && _endModal.Visible) return "End";
+            return "None";
+        }
+
         public void HideAll()
         {
+            _activeTopModal = null;
+            _restorePauseOnModalClose = false;
             _titleOverlay.Visible = false;
+            if (_titleMenuChrome != null) _titleMenuChrome.Visible = true;
             _hudLayer.Visible = false;
             _pauseModal.Visible = false;
             _howToPlayModal.Visible = false;
@@ -800,7 +899,7 @@ namespace ForsakenLords.UI
         {
             if (_lanModal == null) return;
             _lanStatusLbl.Text = status;
-            _lanModal.Visible = true;
+            OpenTopModal(_lanModal);
         }
 
         public void SetLanStatus(string status)
@@ -924,7 +1023,7 @@ namespace ForsakenLords.UI
 
         public void CloseLanModal()
         {
-            if (_lanModal != null) _lanModal.Visible = false;
+            if (_lanModal != null) CloseTopModal(_lanModal);
         }
 
         public void SetDiscoveredLanHosts(System.Collections.Generic.List<ForsakenLords.Net.DiscoveredLanHost> hosts)
@@ -948,7 +1047,7 @@ namespace ForsakenLords.UI
             if (_campaignModal == null) return;
             _lastCampaignProfile = profile;
             PopulateCampaignList();
-            _campaignModal.Visible = true;
+            OpenTopModal(_campaignModal);
         }
 
         private void PopulateCampaignList()
@@ -985,7 +1084,7 @@ namespace ForsakenLords.UI
                 b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 b.TooltipText = m.Briefing;
                 int mid = m.Id;
-                b.Pressed += () => { _campaignModal.Visible = false; ShowBriefingModal(mid); };
+                b.Pressed += () => { ShowBriefingModal(mid); };
                 _campaignListBox.AddChild(b);
             }
         }
@@ -1004,7 +1103,7 @@ namespace ForsakenLords.UI
             _briefPrologueLbl.Text = $"\"{m.StoryPrologue}\"";
             _briefBodyLbl.Text = m.Briefing;
             _briefObjLbl.Text = $"OBJECTIVE: {m.Objective}";
-            _briefingModal.Visible = true;
+            OpenTopModal(_briefingModal, preservePauseReturn: false);
             if (!string.IsNullOrEmpty(m.NarratorVoiceId))
                 OnPlayLoreVoice?.Invoke(m.NarratorVoiceId);
         }
@@ -1014,12 +1113,12 @@ namespace ForsakenLords.UI
             if (_loreCodexModal == null) return;
             _activeLoreTab = Math.Clamp(tabIndex, 0, 3);
             PopulateLoreCodex();
-            _loreCodexModal.Visible = true;
+            OpenTopModal(_loreCodexModal);
         }
 
         public void CloseLoreCodex()
         {
-            if (_loreCodexModal != null) _loreCodexModal.Visible = false;
+            if (_loreCodexModal != null) CloseTopModal(_loreCodexModal);
         }
 
         public void ShowSaveLoadModal(SaveSlotMeta?[] metas, bool allowSave)
@@ -1030,7 +1129,7 @@ namespace ForsakenLords.UI
                 ? "Save your current match or resume a saved slot  •  Quick Save [F5]  •  Quick Load [F9]"
                 : "Select a saved battle to resume  •  Auto-Save runs every 2 minutes in solo play";
             PopulateSaveLoadSlots(metas);
-            _saveLoadModal.Visible = true;
+            OpenTopModal(_saveLoadModal);
         }
 
         public void RefreshSaveLoadSlots(SaveSlotMeta?[] metas)
@@ -1041,7 +1140,7 @@ namespace ForsakenLords.UI
 
         public void CloseSaveLoadModal()
         {
-            if (_saveLoadModal != null) _saveLoadModal.Visible = false;
+            if (_saveLoadModal != null) CloseTopModal(_saveLoadModal);
         }
 
         private void PopulateSaveLoadSlots(SaveSlotMeta?[] metas)
@@ -1120,7 +1219,10 @@ namespace ForsakenLords.UI
 
         public void ShowTitleScreen()
         {
+            _activeTopModal = null;
+            _restorePauseOnModalClose = false;
             _titleOverlay.Visible = true;
+            if (_titleMenuChrome != null) _titleMenuChrome.Visible = true;
             _hudLayer.Visible = false;
             _pauseModal.Visible = false;
             _howToPlayModal.Visible = false;
@@ -1135,7 +1237,10 @@ namespace ForsakenLords.UI
         }
         public void ShowGameplayHud()
         {
+            _activeTopModal = null;
+            _restorePauseOnModalClose = false;
             _titleOverlay.Visible = false;
+            if (_titleMenuChrome != null) _titleMenuChrome.Visible = true;
             _hudLayer.Visible = true;
             _pauseModal.Visible = false;
             _howToPlayModal.Visible = false;
@@ -1144,14 +1249,45 @@ namespace ForsakenLords.UI
             if (_workshopModal != null) _workshopModal.Visible = false;
             if (_loreCodexModal != null) _loreCodexModal.Visible = false;
             if (_saveLoadModal != null) _saveLoadModal.Visible = false;
+            if (_campaignModal != null) _campaignModal.Visible = false;
+            if (_briefingModal != null) _briefingModal.Visible = false;
+            if (_lanModal != null) _lanModal.Visible = false;
         }
-        public void SetPauseMenuVisible(bool visible) { _pauseModal.Visible = visible; if (!visible) { _howToPlayModal.Visible = false; if (_loreCodexModal != null) _loreCodexModal.Visible = false; if (_saveLoadModal != null) _saveLoadModal.Visible = false; } }
-        public void SetHowToPlayVisible(bool visible) => _howToPlayModal.Visible = visible;
+        public void SetPauseMenuVisible(bool visible)
+        {
+            if (visible)
+            {
+                if (_activeTopModal != null) { _activeTopModal.Visible = false; _activeTopModal = null; }
+                _restorePauseOnModalClose = false;
+                _pauseModal.MoveToFront();
+                _pauseModal.Visible = true;
+            }
+            else
+            {
+                _activeTopModal = null;
+                _restorePauseOnModalClose = false;
+                _pauseModal.Visible = false;
+                _howToPlayModal.Visible = false;
+                if (_loreCodexModal != null) _loreCodexModal.Visible = false;
+                if (_saveLoadModal != null) _saveLoadModal.Visible = false;
+                if (_campaignModal != null) _campaignModal.Visible = false;
+                if (_briefingModal != null) _briefingModal.Visible = false;
+                if (_lanModal != null) _lanModal.Visible = false;
+            }
+        }
+        public void SetHowToPlayVisible(bool visible)
+        {
+            if (visible) OpenTopModal(_howToPlayModal);
+            else CloseTopModal(_howToPlayModal);
+        }
         public bool IsHowToPlayVisible => _howToPlayModal != null && _howToPlayModal.Visible;
 
         public void ShowEndModal(MatchStatus status, float elapsedSeconds, int activeMissionId = 0, SimulationWorld? world = null)
         {
+            _activeTopModal = null;
+            _restorePauseOnModalClose = false;
             _pauseModal.Visible = false;
+            _endModal.MoveToFront();
             _endModal.Visible = true;
             bool won = status == MatchStatus.Victory;
             _endTitle.Text = won ? "VICTORY" : "DEFEAT";
@@ -1288,6 +1424,22 @@ namespace ForsakenLords.UI
                 if (showPill) _missionPillLbl.Text = $"{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
             }
             _alertBtn.Visible = _world.AlertTimer > 0.1f;
+            if (_alertBtn.Visible)
+            {
+                var (tag, tip, col) = _world.LastAlertCategory switch
+                {
+                    AlertCategory.Keep => ("!KEEP", _world.Player.Race == RaceId.XenoHive ? "Jump to Overhive under siege" : "Jump to Keep under siege", new Color(1f, 0.20f, 0.22f)),
+                    AlertCategory.Workers => ("!WRK", _world.Player.Race == RaceId.XenoHive ? "Jump to Drones under attack" : "Jump to Peasants under attack", new Color(1f, 0.78f, 0.20f)),
+                    AlertCategory.Hero => ("!HERO", "Jump to wounded Hero in danger", new Color(1f, 0.44f, 0.90f)),
+                    AlertCategory.Expansion => ("!OUTP", "Jump to Outpost under assault", new Color(1f, 0.54f, 0.18f)),
+                    AlertCategory.Army => ("!ARMY", "Jump to engaged Army", new Color(1f, 0.48f, 0.42f)),
+                    _ => ("!BASE", "Jump to Settlement under attack", new Color(0.98f, 0.36f, 0.34f))
+                };
+                _alertBtn.Text = tag;
+                _alertBtn.TooltipText = tip;
+                _alertBtn.Modulate = col;
+                _alertBtn.CustomMinimumSize = new Vector2(54, 44);
+            }
             _zonesBtn.Text = showZones ? "ZONE" : "ZONE✕";
 
             bool isPaused = simSpeed <= 0.01f;
@@ -3331,6 +3483,10 @@ namespace ForsakenLords.UI
             _titleAtmos.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             _titleOverlay.AddChild(_titleAtmos);
 
+            _titleMenuChrome = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+            _titleMenuChrome.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _titleOverlay.AddChild(_titleMenuChrome);
+
             // Left-aligned Hero Command Column (only 5 clean primary choices!)
             var menuHost = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
             menuHost.AnchorLeft = 0f; menuHost.AnchorRight = 0f;
@@ -3338,7 +3494,7 @@ namespace ForsakenLords.UI
             menuHost.OffsetLeft = 52; menuHost.OffsetRight = 408;
             menuHost.OffsetTop = 24; menuHost.OffsetBottom = -36;
             menuHost.AddThemeConstantOverride("separation", 10);
-            _titleOverlay.AddChild(menuHost);
+            _titleMenuChrome.AddChild(menuHost);
 
             var studioRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             studioRow.AddThemeConstantOverride("separation", 10);
@@ -3403,7 +3559,7 @@ namespace ForsakenLords.UI
             var playBattleBtn = MakeButton("PLAY BATTLE", new Color(0.92f, 0.36f, 0.28f), 52, 17, SpriteVault.IconCmdAttack, 20);
             playBattleBtn.CustomMinimumSize = new Vector2(292, 52);
             playBattleBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
-            playBattleBtn.Pressed += () => { if (_battleSetupModal != null) _battleSetupModal.Visible = true; };
+            playBattleBtn.Pressed += () => { if (_battleSetupModal != null) OpenTopModal(_battleSetupModal); };
             btnCol.AddChild(playBattleBtn);
 
             var loreBtn = MakeButton("LORE & CODEX", new Color(0.54f, 0.36f, 0.78f), 50, 16, SpriteVault.IconStatMagic, 19);
@@ -3415,7 +3571,7 @@ namespace ForsakenLords.UI
             var extraBtn = MakeButton("WORKSHOP & EXTRAS", new Color(0.26f, 0.48f, 0.56f), 48, 15, SpriteVault.IconDutyBuild, 18);
             extraBtn.CustomMinimumSize = new Vector2(292, 48);
             extraBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
-            extraBtn.Pressed += () => { if (_workshopModal != null) _workshopModal.Visible = true; };
+            extraBtn.Pressed += () => { if (_workshopModal != null) OpenTopModal(_workshopModal); };
             btnCol.AddChild(extraBtn);
 
             if (!IsWeb)
@@ -3454,7 +3610,7 @@ namespace ForsakenLords.UI
             _quickTutPill.CustomMinimumSize = new Vector2(118, 36);
             _quickTutPill.Pressed += () => OnStartTutorial?.Invoke();
             brBar.AddChild(_quickTutPill);
-            _titleOverlay.AddChild(brBar);
+            _titleMenuChrome.AddChild(brBar);
 
             // Build Sub-Modals moved cleanly off the first page
             BuildBattleSetupModal();
@@ -3539,20 +3695,20 @@ namespace ForsakenLords.UI
             var launchRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; launchRow.AddThemeConstantOverride("separation", 10);
             var playBtn = MakeButton("LAUNCH SKIRMISH", new Color(0.94f, 0.38f, 0.30f), 50, 15, SpriteVault.IconCmdAttack, 18);
             playBtn.CustomMinimumSize = new Vector2(196, 50);
-            playBtn.Pressed += () => { _battleSetupModal.Visible = false; OnStartMatch?.Invoke(); };
+            playBtn.Pressed += () => { CloseTopModal(_battleSetupModal); OnStartMatch?.Invoke(); };
             _survivalTitleBtn = MakeButton("SURVIVAL", new Color(0.66f, 0.28f, 0.78f), 50, 15, SpriteVault.IconStatMagic, 18);
             _survivalTitleBtn.CustomMinimumSize = new Vector2(174, 50);
-            _survivalTitleBtn.Pressed += () => { _battleSetupModal.Visible = false; OnStartSurvival?.Invoke(); };
+            _survivalTitleBtn.Pressed += () => { CloseTopModal(_battleSetupModal); OnStartSurvival?.Invoke(); };
             var lanBtn = MakeButton("MULTIPLAYER", new Color(0.30f, 0.52f, 0.84f), 50, 15, SpriteVault.IconCmdRally, 17);
             lanBtn.CustomMinimumSize = new Vector2(168, 50);
-            lanBtn.Pressed += () => { _battleSetupModal.Visible = false; ShowLanModal(); };
+            lanBtn.Pressed += () => { ShowLanModal(); };
             launchRow.AddChild(playBtn); launchRow.AddChild(_survivalTitleBtn); launchRow.AddChild(lanBtn);
             box.AddChild(launchRow);
 
             var backBtn = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 44, 14);
             backBtn.CustomMinimumSize = new Vector2(140, 44);
             backBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
-            backBtn.Pressed += () => _battleSetupModal.Visible = false;
+            backBtn.Pressed += () => CloseTopModal(_battleSetupModal);
             box.AddChild(backBtn);
         }
 
@@ -3574,21 +3730,21 @@ namespace ForsakenLords.UI
             AddModalHeader(box, "WORKSHOP & EXTRAS", "Training, map creation, replays & guides", new Color(0.60f, 0.88f, 0.96f));
 
             var tutBtn = MakeButton("TUTORIAL: MISSION 0", new Color(0.30f, 0.62f, 0.36f), 46, 15);
-            tutBtn.Pressed += () => { _workshopModal.Visible = false; OnStartTutorial?.Invoke(); }; box.AddChild(tutBtn);
+            tutBtn.Pressed += () => { CloseTopModal(_workshopModal); OnStartTutorial?.Invoke(); }; box.AddChild(tutBtn);
             var loadBtn = MakeButton("LOAD SAVED GAME", new Color(0.28f, 0.50f, 0.78f), 46, 15);
-            loadBtn.Pressed += () => { _workshopModal.Visible = false; OnOpenSaveLoad?.Invoke(false); }; box.AddChild(loadBtn);
+            loadBtn.Pressed += () => { OnOpenSaveLoad?.Invoke(false); }; box.AddChild(loadBtn);
             var edBtn = MakeButton("CUSTOM MAP EDITOR", new Color(0.32f, 0.58f, 0.54f), 46, 15);
-            edBtn.Pressed += () => { _workshopModal.Visible = false; OnOpenMapEditor?.Invoke(); }; box.AddChild(edBtn);
+            edBtn.Pressed += () => { CloseTopModal(_workshopModal); OnOpenMapEditor?.Invoke(); }; box.AddChild(edBtn);
             var rpBtn = MakeButton("REPLAY THEATER", new Color(0.54f, 0.38f, 0.72f), 46, 15);
-            rpBtn.Pressed += () => { _workshopModal.Visible = false; OnOpenReplay?.Invoke(); }; box.AddChild(rpBtn);
+            rpBtn.Pressed += () => { CloseTopModal(_workshopModal); OnOpenReplay?.Invoke(); }; box.AddChild(rpBtn);
             var howBtn = MakeButton("HOW TO PLAY", new Color(0.42f, 0.66f, 0.54f), 46, 15);
-            howBtn.Pressed += () => { _workshopModal.Visible = false; SetHowToPlayVisible(true); }; box.AddChild(howBtn);
+            howBtn.Pressed += () => { SetHowToPlayVisible(true); }; box.AddChild(howBtn);
             var introBtn = MakeButton("REPLAY STUDIO INTRO", new Color(0.40f, 0.54f, 0.74f), 46, 15);
-            introBtn.Pressed += () => { _workshopModal.Visible = false; OnReplayIntro?.Invoke(); }; box.AddChild(introBtn);
+            introBtn.Pressed += () => { CloseTopModal(_workshopModal); OnReplayIntro?.Invoke(); }; box.AddChild(introBtn);
             var backBtn = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 44, 14);
             backBtn.CustomMinimumSize = new Vector2(140, 44);
             backBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
-            backBtn.Pressed += () => _workshopModal.Visible = false; box.AddChild(backBtn);
+            backBtn.Pressed += () => CloseTopModal(_workshopModal); box.AddChild(backBtn);
         }
 
         private void BuildLoreCodexModal()
@@ -4014,7 +4170,7 @@ namespace ForsakenLords.UI
             cScroll.AddChild(_campaignListBox);
             var cClose = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 15);
             cClose.CustomMinimumSize = new Vector2(140, 44); cClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
-            cClose.Pressed += () => _campaignModal.Visible = false; cBox.AddChild(cClose);
+            cClose.Pressed += () => CloseTopModal(_campaignModal); cBox.AddChild(cClose);
 
             // Pre-Mission Story Briefing Modal
             _briefingModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
@@ -4062,10 +4218,10 @@ namespace ForsakenLords.UI
             var bRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bRow.AddThemeConstantOverride("separation", 12);
             var bGo = MakeButton("LAUNCH MISSION", new Color(0.86f, 0.62f, 0.22f), 48, 16);
             bGo.CustomMinimumSize = new Vector2(190, 48);
-            bGo.Pressed += () => { _briefingModal.Visible = false; OnStartCampaignMission?.Invoke(_pendingMissionId); };
+            bGo.Pressed += () => { CloseTopModal(_briefingModal); OnStartCampaignMission?.Invoke(_pendingMissionId); };
             var bBack = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 48, 15);
             bBack.CustomMinimumSize = new Vector2(120, 48);
-            bBack.Pressed += () => { _briefingModal.Visible = false; _campaignModal.Visible = true; };
+            bBack.Pressed += () => { OpenTopModal(_campaignModal, preservePauseReturn: false); };
             bRow.AddChild(bGo); bRow.AddChild(bBack); bBox.AddChild(bRow);
 
             // LAN / Direct-IP Multiplayer Modal
@@ -4131,7 +4287,7 @@ namespace ForsakenLords.UI
             chatInputRow.AddChild(_lanChatInput); chatInputRow.AddChild(sendBtn); lBox.AddChild(chatInputRow);
             var lClose = MakeButton("CANCEL", new Color(0.36f, 0.30f, 0.34f), 44, 14);
             lClose.CustomMinimumSize = new Vector2(140, 44); lClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
-            lClose.Pressed += () => { _lanModal.Visible = false; OnCancelLanMatch?.Invoke(); }; lBox.AddChild(lClose);
+            lClose.Pressed += () => { CloseTopModal(_lanModal); OnCancelLanMatch?.Invoke(); }; lBox.AddChild(lClose);
         }
 
         private Action? _onOpenCampaign;

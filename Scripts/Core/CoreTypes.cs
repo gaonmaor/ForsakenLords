@@ -222,6 +222,7 @@ namespace ForsakenLords.Core
     public enum ProjectileKind { Arrow = 0, ArcaneBolt = 1, HealOrb = 2, TowerBolt = 3, FrostBolt = 4, SiegeBolt = 5, DragonFire = 6, SunfireOrb = 7, Boulder = 8, ChainLightning = 9, AcidGlob = 10, BioGlaive = 11, CannonBall = 12, BioPlasma = 13 }
     public enum MatchStatus { Playing = 0, Victory = 1, Defeat = 2 }
     public enum WeatherKind { Clear = 0, Misty = 1, Rain = 2, Storm = 3 }
+    public enum AlertCategory : byte { BaseBuilding = 0, Keep = 1, Expansion = 2, Workers = 3, Hero = 4, Army = 5 }
 
     public enum SimEventKind
     {
