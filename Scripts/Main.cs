@@ -621,6 +621,7 @@ namespace ForsakenLords
                     {
                         Vector2 pingPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
                         _renderer.SpawnCommandPing(pingPos, new Color(0.28f, 0.96f, 1f));
+                        _hud.AddMinimapPing(new Vec2(pingPos.X, pingPos.Y), AlertCategory.Army);
                         _audio.PlayOrderHorn();
                         _hud.ShowToast("Tactical Ping!", new Color(0.36f, 0.96f, 1f));
                         if (_lan != null && _lan.IsConnectedMatch)
@@ -715,6 +716,7 @@ namespace ForsakenLords
         private void WireHudEvents()
         {
             _hud.OnStartMatch += StartNewMatch;
+            _hud.OnRestartCurrentMode += RestartCurrentMode;
             _hud.SetOpenCampaignHandler(() => _hud.ShowCampaignModal(_profile.Data));
             _hud.OnSelectCampaignDifficulty += diff => { _profile.Data.CampaignDifficulty = (int)diff; _profile.Save(); };
             _hud.OnStartCampaignMission += StartCampaignMission;
@@ -1678,6 +1680,16 @@ namespace ForsakenLords
             _world = SimulationWorld.CreateCampaignWorld(missionId, (SkirmishDifficulty)_profile.Data.CampaignDifficulty, priorMastery);
             ActivateMatchWorld();
             _hud.ShowToast($"{_world.ActiveMissionTitle} — {_world.ActiveMissionObjective}", new Color(1f, 0.88f, 0.42f));
+        }
+
+        private void RestartCurrentMode()
+        {
+            if (_world != null && _world.ActiveMissionId > 0)
+                StartCampaignMission(_world.ActiveMissionId);
+            else if (_world != null && _world.IsSurvivalMode)
+                StartSurvivalMatch();
+            else
+                StartNewMatch();
         }
 
         private void ActivateMatchWorld()

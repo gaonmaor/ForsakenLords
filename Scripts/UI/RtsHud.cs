@@ -87,6 +87,37 @@ namespace ForsakenLords.UI
                     DrawRect(new Rect2(tx * sx, ty * sy, sx + 0.5f, sy + 0.5f), col);
                 }
 
+            // Bio-Creep territory overlay for alive organic Xeno structures (fast O(B) discs)
+            for (int i = 0; i < _world.Buildings.Count; i++)
+            {
+                var b = _world.Buildings[i];
+                if (!b.IsAlive || !b.IsConstructed || !b.Spec.IsOrganic) continue;
+                if (b.Faction != LocalFaction && map.GetFog(b.TileOrigin.X + 1, b.TileOrigin.Y + 1) == FogState.Unexplored) continue;
+                float rWorld = b.Type == BuildingType.Overhive ? 225f : 145f;
+                float rPx = (rWorld / map.WorldWidth) * Size.X;
+                Vector2 cp = new(b.Center.X / map.WorldWidth * Size.X, b.Center.Y / map.WorldHeight * Size.Y);
+                DrawCircle(cp, rPx, new Color(0.46f, 0.16f, 0.54f, 0.34f));
+            }
+
+            // Neutral Shrines & Merchant Camp POI markers
+            for (int i = 0; i < _world.Shrines.Count; i++)
+            {
+                var sh = _world.Shrines[i];
+                Int2 st = map.WorldToTile(sh.Position);
+                bool unexplored = map.GetFog(st.X, st.Y) == FogState.Unexplored;
+                Color sc = sh.Kind switch
+                {
+                    ShrineKind.HealingFountain => new Color(0.28f, 0.94f, 0.80f),
+                    ShrineKind.ShrineOfFury => new Color(1f, 0.42f, 0.22f),
+                    _ => new Color(1f, 0.86f, 0.34f)
+                };
+                if (unexplored) sc = new Color(sc.R, sc.G, sc.B, 0.58f);
+                Vector2 sp = new(sh.Position.X / map.WorldWidth * Size.X, sh.Position.Y / map.WorldHeight * Size.Y);
+                float d = 3.6f;
+                Vector2[] dia = { sp + new Vector2(0, -d), sp + new Vector2(d, 0), sp + new Vector2(0, d), sp + new Vector2(-d, 0) };
+                DrawColoredPolygon(dia, sc);
+            }
+
             for (int i = 0; i < _world.Buildings.Count; i++)
             {
                 var b = _world.Buildings[i];
@@ -111,17 +142,36 @@ namespace ForsakenLords.UI
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 Int2 t = map.WorldToTile(u.Position);
-                if (u.Faction != LocalFaction && map.GetFog(t.X, t.Y) != FogState.Visible) continue;
+                bool isBoss = u.Faction == FactionId.Neutral && SimulationWorld.IsNeutralBoss(u.Type);
+                bool fogOk = u.Faction == LocalFaction || isBoss
+                    || map.GetFog(t.X, t.Y) == FogState.Visible
+                    || (u.Faction == FactionId.Neutral && map.GetFog(t.X, t.Y) == FogState.Explored);
+                if (!fogOk) continue;
+                Vector2 up = new(t.X * sx, t.Y * sy);
+                if (isBoss)
+                {
+                    DrawCircle(up, 4.4f, new Color(0.12f, 0.04f, 0.04f, 0.92f));
+                    DrawCircle(up, 3.3f, new Color(1f, 0.44f, 0.16f));
+                    continue;
+                }
                 Color c = u.Faction == LocalFaction
                     ? (u.IsHero ? new Color(1f, 0.92f, 0.24f) : (u.IsLieutenant ? new Color(1f, 0.76f, 0.32f) : (u.IsWorker && u.State == UnitState.Idle ? new Color(1f, 0.88f, 0.20f) : new Color(0.55f, 0.88f, 1f))))
                     : (u.Faction == FactionId.Enemy ? new Color(1f, 0.34f, 0.30f) : new Color(0.90f, 0.66f, 0.30f));
-                Vector2 up = new(t.X * sx, t.Y * sy);
-                DrawCircle(up, u.IsHero ? 3.8f : (u.IsLieutenant ? 3.0f : (u.IsWorker && u.State == UnitState.Idle && u.Faction == LocalFaction ? 3.2f : 1.9f)), c);
+                DrawCircle(up, u.IsHero ? 3.8f : (u.IsLieutenant ? 3.0f : (u.IsWorker && u.State == UnitState.Idle && u.Faction == LocalFaction ? 3.2f : (u.Faction == FactionId.Neutral ? 2.2f : 1.9f))), c);
                 if (u.Faction == LocalFaction && u.IsWorker && u.State == UnitState.Idle)
                 {
                     Color beacon = u.Spec.IsXeno ? new Color(0.74f, 0.98f, 0.28f, (1f - idlePulse) * 0.95f) : new Color(1f, 0.84f, 0.22f, (1f - idlePulse) * 0.95f);
                     DrawArc(up, 3f + idlePulse * 11f, 0, Mathf.Tau, 16, beacon, 1.8f);
                 }
+            }
+
+            // Pulsing gold marker for active Campaign Side Quest
+            if (_world.SideQuestActive && !_world.SideQuestCompleted && _world.SideQuestTargetPos.LengthSquared() > 1f)
+            {
+                Vector2 qp = new(_world.SideQuestTargetPos.X / map.WorldWidth * Size.X, _world.SideQuestTargetPos.Y / map.WorldHeight * Size.Y);
+                float qa = 0.65f + 0.35f * MathF.Sin(idlePulse * Mathf.Tau);
+                DrawArc(qp, 4.5f + idlePulse * 6.5f, 0, Mathf.Tau, 16, new Color(1f, 0.88f, 0.24f, qa), 1.8f);
+                DrawCircle(qp, 2.8f, new Color(1f, 0.92f, 0.36f, 0.95f));
             }
 
             // Pulsing color-coded battle pings on UnderAttack
@@ -152,6 +202,7 @@ namespace ForsakenLords.UI
         private static bool IsWeb => OperatingSystem.IsBrowser() || OS.HasFeature("web");
 
         public event Action? OnStartMatch;
+        public event Action? OnRestartCurrentMode;
         public event Action<int>? OnStartCampaignMission;
         public event Action<SkirmishDifficulty>? OnSelectCampaignDifficulty;
         public event Action? OnNextMission;
@@ -498,6 +549,7 @@ namespace ForsakenLords.UI
         private HBoxContainer? _docRow;
         private int _lastIdleCount;
         private Button _compactHudBtn = null!;
+        private Button? _pauseRestartBtn;
         private bool _compactHudMode;
         private bool _drawerCollapsed;
         private PanelContainer _contextPanel = null!;
@@ -1383,6 +1435,12 @@ namespace ForsakenLords.UI
             {
                 if (_activeTopModal != null) { _activeTopModal.Visible = false; _activeTopModal = null; }
                 _restorePauseOnModalClose = false;
+                if (_pauseRestartBtn != null && _world != null)
+                {
+                    _pauseRestartBtn.Text = _world.ActiveMissionId > 0
+                        ? "RESTART MISSION"
+                        : (_world.IsSurvivalMode ? "RESTART SURVIVAL" : "RESTART SKIRMISH");
+                }
                 _pauseModal.MoveToFront();
                 _pauseModal.Visible = true;
             }
@@ -4817,7 +4875,9 @@ namespace ForsakenLords.UI
             var saveLoadPauseBtn = MakeButton("SAVE / LOAD GAME", new Color(0.26f, 0.50f, 0.74f), 44, 15); saveLoadPauseBtn.Pressed += () => OnOpenSaveLoad?.Invoke(true); box.AddChild(saveLoadPauseBtn);
             var lorePauseBtn = MakeButton("MANUAL & LORE", new Color(0.46f, 0.32f, 0.66f), 44, 15); lorePauseBtn.Pressed += () => ShowLoreCodex(5); box.AddChild(lorePauseBtn);
             var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 44, 15); howBtn.Pressed += () => ShowLoreCodex(0); box.AddChild(howBtn);
-            var restart = MakeButton("RESTART SKIRMISH", new Color(0.32f, 0.44f, 0.64f), 44, 15); restart.Pressed += () => OnStartMatch?.Invoke(); box.AddChild(restart);
+            _pauseRestartBtn = MakeButton("RESTART SKIRMISH", new Color(0.32f, 0.44f, 0.64f), 44, 15);
+            _pauseRestartBtn.Pressed += () => (OnRestartCurrentMode ?? OnStartMatch)?.Invoke();
+            box.AddChild(_pauseRestartBtn);
             var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 44, 15); menu.Pressed += () => OnReturnToTitle?.Invoke(); box.AddChild(menu);
             if (!IsWeb) { var exit = MakeButton("EXIT GAME", new Color(0.56f, 0.20f, 0.20f), 44, 15); exit.Pressed += () => OnExitGame?.Invoke(); box.AddChild(exit); }
         }
