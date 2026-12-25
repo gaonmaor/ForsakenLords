@@ -7,7 +7,8 @@ namespace ForsakenLords.Core
         DestroyStronghold = 0,
         SurviveTimer = 1,
         CollectRelics = 2,
-        DestroyStructures = 3
+        DestroyStructures = 3,
+        CaptureRelays = 4
     }
 
     public enum SideQuestKind : byte

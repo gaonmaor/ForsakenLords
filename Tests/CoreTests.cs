@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.80.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.81.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -192,6 +192,8 @@ namespace ForsakenLords.Tests
             Run("LAN P2 NetProtocol executes ToggleAutoTrain, ToggleAutoRepair & Siege queue", TestLanP2MacroCommandsAndFieldManualAccuracy);
             Run("Enemy AI rings Militia Bell on Keep raid & burrows Spore Lurker in ambush", TestEnemyAiMilitiaBellAndLurkerBurrow);
             Run("Enemy AI hires Mercenary when near Merchant Camp with surplus Ore", TestEnemyAiHiresMercenaryNearMerchantCamp);
+            Run("Campaign Phase-2 escalations cover M3, M5, M6 & X4 for full 12/12 parity", TestCampaignPhase2CoversRemainingFourMissions);
+            Run("CaptureRelays mission goal counts owned Starwarden Relays", TestCaptureRelaysMissionGoalCountsOwnedRelays);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3473,6 +3475,38 @@ namespace ForsakenLords.Tests
             StepSeconds(w, 4.5f, 0.1f);
             int s1 = w.MercenaryStock[0] + w.MercenaryStock[1] + w.MercenaryStock[2];
             Assert(s1 < s0, $"Enemy AI with surplus Ore near Merchant Camp should hire a mercenary (stock {s0}->{s1}).");
+        }
+
+        private static void TestCampaignPhase2CoversRemainingFourMissions()
+        {
+            (int Id, string Token)[] cases =
+            {
+                (3, "FIRST CONTACT"),
+                (5, "HIVE FURY"),
+                (6, "SKY AMBUSH"),
+                (11, "IRON COUNTERFIRE")
+            };
+            foreach (var (id, token) in cases)
+            {
+                var w = SimulationWorld.CreateCampaignWorld(id, SkirmishDifficulty.Lord, 0);
+                w.DisableEnemyAi = true;
+                w.ElapsedTime = 68f;
+                w.Events.Clear();
+                StepSeconds(w, 0.25f);
+                bool saw = false;
+                for (int i = 0; i < w.Events.Count; i++)
+                    if (w.Events[i].Text.Contains(token, StringComparison.Ordinal)) saw = true;
+                Assert(saw, $"Mission id={id} should trigger Phase-2 event containing '{token}'.");
+            }
+        }
+
+        private static void TestCaptureRelaysMissionGoalCountsOwnedRelays()
+        {
+            var w = new SimulationWorld(8101, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            Assert(w.CountOwnedRelays(FactionId.Player) == 0, "Should start with 0 owned relays.");
+            w.ControlBeacons[0].Owner = FactionId.Player;
+            w.ControlBeacons[1].Owner = FactionId.Player;
+            Assert(w.CountOwnedRelays(FactionId.Player) == 2, "CountOwnedRelays must report 2 owned Starwarden Relays.");
         }
     }
 }

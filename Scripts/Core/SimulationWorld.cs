@@ -719,8 +719,17 @@ namespace ForsakenLords.Core
                 MissionGoalKind.SurviveTimer => $"SURVIVE {Math.Max(0, (int)(MissionGoalTimer - ElapsedTime)) / 60:00}:{Math.Max(0, (int)(MissionGoalTimer - ElapsedTime)) % 60:00}",
                 MissionGoalKind.CollectRelics => $"RELICS {MissionRelicsCollectedCount}/{MissionGoalTargetCount}",
                 MissionGoalKind.DestroyStructures => $"{GameCatalog.GetBuilding(MissionGoalTargetBuilding).ShortName.ToUpperInvariant()} {MissionTargetsDestroyedCount}/{MissionGoalTargetCount}",
+                MissionGoalKind.CaptureRelays => $"RELAYS {CountOwnedRelays(FactionId.Player)}/{MissionGoalTargetCount}",
                 _ => ActiveMissionObjective
             };
+        }
+
+        public int CountOwnedRelays(FactionId faction)
+        {
+            int c = 0;
+            for (int i = 0; i < ControlBeacons.Count; i++)
+                if (ControlBeacons[i].Owner == faction) c++;
+            return c;
         }
 
         public string GetTutorialObjectiveText() => TutorialStep switch
@@ -7475,6 +7484,46 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "MIDPOINT SURGE: Defend the pass! Tome revealed at the ford!"));
                     }
                     break;
+                case "M3":
+                    if (ElapsedTime >= 55f || eKeep.HpRatio < 0.78f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        var bq = SpawnUnit(FactionId.Enemy, UnitType.BroodQueen, eKeep.Center + new Vec2(-85f, 95f));
+                        OrderPlantCreepNode(bq.Id);
+                        for (int i = 0; i < 3; i++)
+                        {
+                            var s = SpawnUnit(FactionId.Enemy, i == 0 ? UnitType.AcidSpitter : UnitType.Scytheling, eKeep.Center + new Vec2(-115f + i * 26f, 110f));
+                            AssignPath(s, pKeep.Center);
+                        }
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "FIRST CONTACT: Brood Queen awakens & spreads Bio-Creep!"));
+                    }
+                    break;
+                case "M5":
+                    if (MissionTargetsDestroyedCount >= 1 || ElapsedTime >= 65f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        var lk = SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, eKeep.Center + new Vec2(-90f, 85f));
+                        AssignPath(lk, mid);
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var bb = SpawnUnit(FactionId.Enemy, UnitType.BileBomber, eKeep.Center + new Vec2(-120f + i * 32f, 100f));
+                            AssignPath(bb, pKeep.Center);
+                        }
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "HIVE FURY: Bile Bombers & Spore Lurker counterattack!"));
+                    }
+                    break;
+                case "M6":
+                    if (ElapsedTime >= 60f || eKeep.HpRatio < 0.75f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        for (int i = 0; i < 3; i++)
+                        {
+                            var fl = SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-90f + i * 34f, 75f));
+                            AssignPath(fl, pKeep.Center);
+                        }
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "SKY AMBUSH: Vesperwing flight sweeps from Dragonspire!"));
+                    }
+                    break;
                 case "M4":
                     if (MissionRelicsCollectedCount >= 1)
                     {
@@ -7539,6 +7588,20 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "IRON CROWN: Skyclaw Griffins intercepting relic bearers!"));
                     }
                     break;
+                case "X4":
+                    if (MissionTargetsDestroyedCount >= 1 || ElapsedTime >= 60f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        var cat = SpawnUnit(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-90f, 85f));
+                        AssignPath(cat, mid);
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var arb = SpawnUnit(FactionId.Enemy, UnitType.Crossbowman, eKeep.Center + new Vec2(-120f + i * 30f, 100f));
+                            AssignPath(arb, pKeep.Center);
+                        }
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON COUNTERFIRE: Trebuchet & Arbalests deploy!"));
+                    }
+                    break;
                 case "X5":
                     if (eKeep.HpRatio < 0.60f)
                     {
@@ -7574,6 +7637,12 @@ namespace ForsakenLords.Core
                     return;
                 }
                 if (ActiveMissionGoalKind == MissionGoalKind.CollectRelics && MissionRelicsCollectedCount >= MissionGoalTargetCount)
+                {
+                    Status = MatchStatus.Victory;
+                    Events.Add(new SimEvent(SimEventKind.MatchEnded, GetKeep(FactionId.Player)!.Center, FactionId.Player, 1f, "VICTORY"));
+                    return;
+                }
+                if (ActiveMissionGoalKind == MissionGoalKind.CaptureRelays && CountOwnedRelays(FactionId.Player) >= Math.Max(1, MissionGoalTargetCount))
                 {
                     Status = MatchStatus.Victory;
                     Events.Add(new SimEvent(SimEventKind.MatchEnded, GetKeep(FactionId.Player)!.Center, FactionId.Player, 1f, "VICTORY"));
