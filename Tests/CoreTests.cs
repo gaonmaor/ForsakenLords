@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.84.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.87.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -200,6 +200,7 @@ namespace ForsakenLords.Tests
             Run("Survival 2.0 rotates themed waves (Swarm/Siege/Sky/Caster/Pincer)", TestSurvivalThemedWaves);
             Run("AutoCastEnabled toggle persists in SaveCodec & controls healer auto-heal", TestAutoCastToggleAndSaveCodec);
             Run("GetDamagedCombatUnits returns only wounded friendly combat units", TestGetDamagedCombatUnits);
+            Run("BossesSlainCount increments when player defeats Neutral World Boss", TestBossesSlainCountIncrementsOnBossKill);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3616,6 +3617,19 @@ namespace ForsakenLords.Tests
             var damaged = w.GetDamagedCombatUnits(FactionId.Player, 0.40f);
             Assert(damaged.Any(u => u.Id == lowFm.Id) && !damaged.Any(u => u.Id == okFm.Id) && !damaged.Any(u => u.Id == lowP.Id),
                 "GetDamagedCombatUnits must include only combat units below threshold.");
+        }
+
+        private static void TestBossesSlainCountIncrementsOnBossKill()
+        {
+            var w = new SimulationWorld(8701, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var boss = w.SpawnUnit(FactionId.Neutral, UnitType.BoneColossus, pk.Center + new Vec2(120f, 0f));
+            boss.Hp = 2f;
+            var champ = w.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(102f, 0f));
+            w.IssueUnitAttackUnit(champ.Id, boss.Id);
+            int b0 = w.BossesSlainCount;
+            StepSeconds(w, 2.0f, 0.05f);
+            Assert(w.BossesSlainCount == b0 + 1, $"Expected BossesSlainCount {b0 + 1}, got {w.BossesSlainCount}.");
         }
     }
 }

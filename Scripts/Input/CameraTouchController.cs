@@ -55,9 +55,13 @@ namespace ForsakenLords.Input
         private const float TapThresholdPx = 15f;
         private const float KeyPanSpeed = 680f;
 
+        public float ShakeScale { get; set; } = 1.0f;
+
         public void AddShake(float intensity)
         {
-            _shakeIntensity = Math.Clamp(Math.Max(_shakeIntensity, intensity), 0f, 12f);
+            float scaled = intensity * Math.Clamp(ShakeScale, 0f, 1.5f);
+            if (scaled <= 0.01f) return;
+            _shakeIntensity = Math.Clamp(Math.Max(_shakeIntensity, scaled), 0f, 12f);
         }
 
         public override void _Ready()

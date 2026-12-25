@@ -49,6 +49,80 @@ namespace ForsakenLords.Persistence
         public int SelectedKeepBanner { get; set; }
         public bool ColorblindMode { get; set; }
         public int HudScalePct { get; set; } = 100;
+        public bool SubtitlesEnabled { get; set; } = true;
+        public int ShakeScalePct { get; set; } = 100;
+        public bool PauseOnUnfocus { get; set; } = true;
+
+        // Lifetime Stats & 16 Commander Medals (Achievements)
+        public int TotalEnemiesSlain { get; set; }
+        public int TotalBossesSlain { get; set; }
+        public int TotalRelicsClaimed { get; set; }
+        public int CrownWins { get; set; }
+        public int XenoWins { get; set; }
+        public int UnlockedAchievementMask { get; set; }
+
+        public static readonly (string Name, string Desc)[] AchievementCatalog =
+        {
+            ("First Blood", "Win your first battle"),
+            ("Veteran Marshal", "Win 5 battles"),
+            ("Grand Conqueror", "Win 15 battles"),
+            ("Iron Crown Champion", "Win a battle as Iron Crown"),
+            ("Apex Will Ascendant", "Win a battle as Xeno Hive"),
+            ("Heroic Ascension", "Ascend 3 Heroes across campaigns"),
+            ("Slayer of Titans", "Defeat 100 enemy units total"),
+            ("Legion Breaker", "Defeat 500 enemy units total"),
+            ("Boss Hunter", "Slay a Neutral World Boss"),
+            ("Relic Seeker", "Claim 10 Sunforged Relics"),
+            ("Campaign Starter", "Clear 3 Campaign missions"),
+            ("Dual-Arc Master", "Clear all 14 Campaign missions"),
+            ("Star Collector", "Earn 18 Campaign mastery stars"),
+            ("Survivalist", "Reach Endless Survival Wave 5"),
+            ("Enduring Bastion", "Reach Endless Survival Wave 10"),
+            ("Swift Victory", "Win a battle in under 8 minutes")
+        };
+
+        public int CountUnlockedAchievements()
+        {
+            int c = 0;
+            for (int i = 0; i < 16; i++)
+                if ((UnlockedAchievementMask & (1 << i)) != 0) c++;
+            return c;
+        }
+
+        public int EvaluateAchievements()
+        {
+            int newly = 0;
+            int cleared = CountArcMasteredMissions("IronCrown") + CountArcMasteredMissions("XenoHive");
+            bool[] conds =
+            {
+                Wins >= 1,
+                Wins >= 5,
+                Wins >= 15,
+                CrownWins >= 1,
+                XenoWins >= 1,
+                TotalHeroesAscended >= 3,
+                TotalEnemiesSlain >= 100,
+                TotalEnemiesSlain >= 500,
+                TotalBossesSlain >= 1,
+                TotalRelicsClaimed >= 10,
+                cleared >= 3,
+                cleared >= 14,
+                CountTotalCampaignStars() >= 18,
+                BestSurvivalWave >= 5,
+                BestSurvivalWave >= 10,
+                BestWinSeconds > 0f && BestWinSeconds <= 480f
+            };
+            for (int i = 0; i < conds.Length; i++)
+            {
+                int bit = 1 << i;
+                if (conds[i] && (UnlockedAchievementMask & bit) == 0)
+                {
+                    UnlockedAchievementMask |= bit;
+                    newly++;
+                }
+            }
+            return newly;
+        }
 
         public int CountTotalCampaignStars()
         {
@@ -132,12 +206,13 @@ namespace ForsakenLords.Persistence
                         parsed.SfxVolume = Math.Clamp(parsed.SfxVolume, 0f, 1f);
                         parsed.AmbienceVolume = Math.Clamp(parsed.AmbienceVolume, 0f, 1f);
                         parsed.VoiceVolume = Math.Clamp(parsed.VoiceVolume, 0f, 1f);
-                        parsed.HudScalePct = parsed.HudScalePct >= 110 ? 115 : 100;
-                        if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 13)
+                        parsed.HudScalePct = parsed.HudScalePct >= 123 ? 130 : (parsed.HudScalePct >= 108 ? 115 : 100);
+                        parsed.ShakeScalePct = parsed.ShakeScalePct <= 10 ? 0 : (parsed.ShakeScalePct <= 75 ? 50 : 100);
+                        if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 15)
                         {
-                            var arr = new int[13];
+                            var arr = new int[15];
                             if (parsed.MissionBestDifficulty != null)
-                                Array.Copy(parsed.MissionBestDifficulty, arr, Math.Min(13, parsed.MissionBestDifficulty.Length));
+                                Array.Copy(parsed.MissionBestDifficulty, arr, Math.Min(15, parsed.MissionBestDifficulty.Length));
                             parsed.MissionBestDifficulty = arr;
                         }
                         Data = parsed;

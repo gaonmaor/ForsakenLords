@@ -1,26 +1,26 @@
-# Forsaken Lords (`v0.68.0`)
+# Forsaken Lords (`v0.88.0`)
 
 **By Wonky Wolf Games** — A touch-first dark-fantasy & sci-fi real-time strategy game built in **Godot 4.7.2 (.NET 8 / C#)** targeting **Windows (Win64)**, **Android (ARM64 APK)**, and **WebAssembly (HTML5)**.
 
 ## Key Features
 
 - **Two Asymmetric Factions (32 Units • 21 Structures • 100% Original Lore):**
-  - **Iron Crown:** Stone fortresses, autonomous Peasant resource economies, **Dojo Cross-Training** (`Shieldguard`, `Longbowman`, `Sunpriest` → `Bladewarden`, `Dawnblade`, `Starweaver` → Tri-Master **Grand Archon**), **Warhorse Stables** (`Sunlance`, `Windstrider`, `Dawnstrider`, `Stormrider Captain`), **Siege Foundry** (`Ironbolt Ballista`, `Brimstone Trebuchet`), **Blacksmith** (`Ironbreaker`, `Arbalest`, `Pyromancer`), and **Wyrmspire** (`Emberwyrm Dragon`, `Skyclaw Griffin`).
-  - **Xeno Hive:** Living organic structures grown by sacrificing Drones on regenerative **Bio-Creep**, `Overhive` Larva 2× hatch charges, burrowing siege **`Spore Lurkers`**, explosive **`Bile Bombers`**, soaring **`Vesperwings`**, **`Synapse Lords`**, **`Brood Queens`**, and titanic **`Hive Leviathans`**.
+  - **Iron Crown:** Stone fortresses with painted construction cranes, Keep **Militia Bell**, **Repair-All / Auto-Repair**, autonomous Peasant resource economies, **Dojo Cross-Training** (`Shieldguard`, `Longbowman`, `Sunpriest` → `Bladewarden`, `Dawnblade`, `Starweaver` → Tri-Master **Grand Archon**), **Warhorse Stables** (`Sunlance`, `Windstrider`, `Dawnstrider`, `Stormrider Captain`), **Siege Foundry** (`Ironbolt Ballista`, `Brimstone Trebuchet`), **Blacksmith** (`Ironbreaker`, `Arbalest`, `Pyromancer`), and **Wyrmspire** (`Emberwyrm Dragon`, `Skyclaw Griffin`).
+  - **Xeno Hive:** Living organic structures grown inside pulsing **Bio-Cocoons** by sacrificing Drones on regenerative **Bio-Creep**, `Overhive` Larva 2× hatch charges, **Brood Queen Bio-Creep Nodes**, burrowing siege **`Spore Lurkers`**, explosive **`Bile Bombers`**, soaring **`Vesperwings`**, **`Synapse Lords`**, and titanic **`Hive Leviathans`**.
 - **Organic Command Hierarchy & Hero System:**
   - Promote veteran soldiers into **Lieutenants** leading 6-unit Companies with tactical formations (**Line / Wedge / Box**) and auras, and elevate a Lieutenant to **Army Commander** with realm-wide directives.
-  - Ascend up to **3 Heroes per player** (`Lv.1–10`) with skills, ultimates, **Lv.3 & Lv.6 Talents**, **4 Relic sockets**, **2-slot quick consumables** (`Healing Salve`, `Town Portal`, `Scroll of Protection`), and Altar/Overhive revival keeping gear & level.
-- **12-Mission Dual-Arc Campaign:**
-  - **7 Iron Crown Missions** + **5 Xeno Hive Missions** featuring **6 iconic named Heroes** (`Aldric`, `Lyra`, `Bram`, `Kael`, `Krax'thul`, `Vex'ara`), bespoke painted portraits, progressive tech gating, **unique voiced cutscene lines**, **3 difficulty tiers** (`Story`, `Veteran`, `Forsaken`), dynamic **Side Quests**, Arc Hero carry-over mastery, and reactive **Phase-2 mid-mission escalations**.
-- **Living Maps & Strategic AI:**
-  - Larger **`88×60` & `96×64`** arenas including **Obsidian Caldera** with High-Ground elevation (`+15%`/`-18%` ranged), night sleeping creeps & ambush strikes (`+20%`), **4 Neutral Bosses** with telegraphed AoE abilities, **Neutral Shrines & Merchant Camps**, **16 World Relics/Tomes**, dynamic weather & day/night cycle, and painted passive critters.
-  - **5 selectable AI personalities** (`Balanced`, `Rush`, `EcoExpand`, `TechAirSiege`, `Turtle` + `Random`) with fast-expand economy, 2-prong flanking, smart focus-fire, Hero spellcasting, and contextual commander taunts.
-- **Touch & Desktop Ergonomics:**
-  - Smart tap / double-tap / right-click commands, **context-aware Touch Radial Wheel** (`A-MOVE`/`WORK`, `MOVE`, `HOLD`/`PING`, `RALLY`, `SKILL`/`BURROW`), multi-unit drag-box lasso selection, double-click same-type screen selection, crimson Attack-Move waypoints, **`[F6]` ARMY** quick-select pill, **`[1–4]` Control Group Pins**, **`[K]` Tactical Ping**, **`[Tab/.]` Idle Worker** finder, compact phone HUD toggle, and **zero-overlap** `≥44px` touch targets.
-- **Rich Modes & Tools:**
-  - **6-Tab Illustrated Field Manual** with interactive DAG tech tree & bestiary, **Post-Match War Timeline Graph**, **Save / Load v2** (persists AI strategy, timeline, side quests, consumables & fog), **Endless Survival**, **Tutorial**, **LAN PvP + Spectator Mode**, **Replay Theater** with scrubber & bookmarks, and **Custom Map Editor** with share codes.
-- **Orchestral Soundtrack, Ambience & Voices:**
-  - **16 seamless orchestral & creepy sci-fi music themes** (`GeneralUser GS` SoundFont2), **4 seamless biome ambient loops**, **64 mastered SFX** with spatial offscreen attenuation, and **345 unique voiced character/hero/cutscene lines** (including full Web Audio API bridge on HTML5!).
+  - Ascend up to **3 Heroes per player** (`Lv.1–10`) with skills, ultimates, **Lv.3 & Lv.6 Talents**, **4 Relic sockets**, **2-slot quick consumables** (`Healing Salve`, `Town Portal`, `Scroll of Protection`), painted bust portraits, and Altar/Overhive revival keeping gear & level.
+- **14-Mission Dual-Arc Campaign (7v7 Parity):**
+  - **7 Iron Crown Missions (`M1–M7`)** + **7 Xeno Hive Missions (`X1–X7`)** featuring **6 named Heroes** (`Aldric`, `Lyra`, `Bram`, `Kael`, `Krax'thul`, `Vex'ara`), progressive tech gating, **voiced cutscene lines**, **3 difficulty tiers** (`Story`, `Veteran`, `Forsaken`) selectable inline on Briefing, dynamic **Side Quests**, **`CaptureRelays`** objectives (`X6`), **Phase-2 mid-mission escalations** across all 14 missions, and Campaign Mastery Armory cosmetics (`42★` total).
+- **Living Maps, Objectives & Strategic AI 2.0:**
+  - Larger **`88×60` & `96×64`** arenas including **Obsidian Caldera** with High-Ground elevation (`+15%`/`-18%` ranged), **3 contested Starwarden Relays**, **Frontier Mercenary Guild**, **4 Neutral Bosses** with telegraphed AoE abilities, **16 World Relics/Tomes**, **9-tap soft Fog-of-War**, volcanic ash/embers, highland snow flurries, storm lightning, painted collapse rubble & craters, and **5 selectable AI personalities** (`Balanced`, `Rush`, `EcoExpand`, `TechAirSiege`, `Turtle` + `Random`).
+- **Combat Polish, Survival 2.0 & Mutators:**
+  - Scaled kill Bounty & Hero XP (`Boss > Hero > T3 > T2 > T1`), O(N) spatial-hash mass-weighted unit separation, ranged/air **overkill prevention**, **Auto-Heal** toggle, **5 Battle Mutators** (`BloodMoon`, `RichVeins`, `FoglessWar`, `HeroicAwakening`, `RapidSiege`), and **Survival 2.0** rotating 5 themed waves (*Swarm Rush*, *Siege Column*, *Sky Raid*, *Caster Coven*, *Dual-Lane Pincer*) with **3-card War Blessings**.
+- **Touch & Desktop Ergonomics + Accessibility:**
+  - Smart tap / double-tap / right-click commands, **6-wedge Touch Radial Wheel** (`A-MOVE`/`WORK`, `MOVE`, `PATROL`, `HOLD`/`PING`, `STOP`, `RALLY` + center `SKILL`/`BURROW`), **Patrol loops (`L`)**, Shift-queued waypoints, **`[I]` Select Wounded (`<40% HP`)**, **`[Alt+B/R/C/M]`** Militia Bell / Repair-All / Creep Node / Mute, **`[F6]` ARMY** quick-select, **Colorblind Palette (`Cyan/Amber`)**, **HUD Text Scale (`100%/115%/130%`)**, **Voice Subtitles**, **Screen Shake %**, and **Compact Phone HUD**.
+- **Rich Modes & Audio:**
+  - **6-Tab Field Manual** w/ DAG tech tree, **Post-Match War Ledger & Timeline Graph**, **16 Commander Medals / Lifetime Stats**, **Save / Load v2**, **LAN PvP + Spectator**, **Replay Theater 2.0** (VS Army bar, Fog perspective, Auto-Follow), **Map Editor 2.0** (`FLMAP2:` drag-brush + 20-step Undo + objective stamps).
+  - **18 SoundFont2 orchestral & creepy sci-fi music themes**, **5 seamless biome ambient loops**, **77 mastered SFX** (with per-species Xeno bio-acoustics & Hero/Boss stingers), and **365 unique TTS voice lines** bridged to Web Audio API on HTML5.
 
 ## Controls & Quick Shortcuts
 
@@ -29,21 +29,18 @@
 | Pan Camera | `WASD` / Arrow Keys / Touch drag |
 | Smart Move / Gather / Attack | Double-tap (Touch) / Right-click (PC) |
 | Context Radial Wheel | Long-press on map (Touch/Mouse) |
-| Attack-Move | `[V]` |
+| Attack-Move / Patrol | `[V]` / `[L]` (`Shift+Click` queues waypoints) |
+| Select All Army / Wounded `<40%` | `[F6]` / `[I]` |
 | Cycle Formation | `[O]` (`Line` / `Wedge` / `Box`) |
-| Select All Combat Army | `[F6]` or `ARMY ×N` pill |
-| Army Pins / Control Groups | `[1–4]` (Double-tap snap) / `[Ctrl+1–4]` Bind |
-| Heroes / Skill / Ultimate | `[F1–F3]` / `[Q]` / `[E]` |
-| Hero Consumables | `[C]` / `[N]` or Hero Strip buttons |
-| Tactical Ping (World + Minimap) | `[K]` (`[F4]` in LAN PvP) |
-| Burrow (Spore Lurker) | `[B]` |
-| Keep / Idle Worker | `[H]` / `[Tab]` or `[.]` |
-| Quick Save / Quick Load | `[F5]` / `[F9]` |
+| Militia Bell / Repair-All / Creep Node / Mute | `[Alt+B]` / `[Alt+R]` / `[Alt+C]` / `[Alt+M]` |
+| Army Pins / Heroes / Skill / Ult | `[1–4]` (`Ctrl+1–4` bind) / `[F1–F3]` / `[Q]` / `[E]` |
+| Hero Consumables / Ping / Burrow | `[C]` / `[N]` / `[K]` (`[F4]` LAN) / `[B]` |
+| Keep / Idle Worker / Save / Load | `[H]` / `[Tab]` or `[.]` / `[F5]` / `[F9]` |
 | Pause / Close Modal | `` ` `` / `Pause` / `Esc` |
 
-## Automated Quality Verification (`v0.68.0`)
+## Automated Quality Verification (`v0.88.0`)
 
-- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` (`160` pure-C# deterministic unit & multi-personality balance soak tests).
+- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` (`187` pure-C# deterministic unit & multi-personality balance soak tests).
 - **Autonomous Real-Player Judge v2:** `run_judge.bat` — captures **35 live `1920×1080` screenshots**, verifies Full & Compact HUD overlap, `SpriteVault` texture completeness, `96×64` Caldera stress FPS, strategic AI gating, and audio telemetry (`100 / 100 S-Tier`).
 
 ## Build & Distribution

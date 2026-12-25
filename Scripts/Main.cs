@@ -48,6 +48,7 @@ namespace ForsakenLords
         private bool IsLanClient => _lan != null && _lan.IsClient && _lan.IsConnectedMatch;
         private int _selectedBuildingId = -1;
         private int _selectedSquadId = -1;
+        private bool _replayAutoFollow = true;
         private int _idleCycleIdx;
         private FactionId _localFaction = FactionId.Player;
         private BattleMutator _selectedMutators = BattleMutator.None;
@@ -185,6 +186,7 @@ namespace ForsakenLords
                     _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _renderer.ColorblindMode = _profile.Data.ColorblindMode;
+            _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
                     _hud.ShowToast("Rival disconnected from LAN match.", new Color(1f, 0.56f, 0.42f));
                 }
@@ -775,7 +777,8 @@ namespace ForsakenLords
             if (what == NotificationApplicationPaused || (!isWeb && what == NotificationWMWindowFocusOut))
             {
                 _audio?.SetMuted(true);
-                if (_inMatch && _world != null && _world.Status == MatchStatus.Playing && !_pauseMenuOpen)
+                if (_profile?.Data.PauseOnUnfocus != false && _inMatch && !_inReplayMode && !_inMapEditor
+                    && (_lan == null || !_lan.IsConnectedMatch) && _world != null && _world.Status == MatchStatus.Playing && !_pauseMenuOpen)
                     SetPauseMenuOpen(true);
             }
             else if (what == NotificationApplicationResumed || what == NotificationWMWindowFocusIn)
@@ -833,11 +836,38 @@ namespace ForsakenLords
             };
             _hud.OnToggleHudScale += () =>
             {
-                _profile.Data.HudScalePct = _profile.Data.HudScalePct >= 110 ? 100 : 115;
+                _profile.Data.HudScalePct = _profile.Data.HudScalePct switch { 100 => 115, 115 => 130, _ => 100 };
                 _profile.Save();
                 _hud.SyncMasteryArmory(_profile.Data);
                 _audio.PlayUiClick();
                 _hud.ShowToast($"HUD Text Scale: {_profile.Data.HudScalePct}%", new Color(0.86f, 0.88f, 1f));
+            };
+            _hud.OnToggleSubtitles += () =>
+            {
+                _profile.Data.SubtitlesEnabled = !_profile.Data.SubtitlesEnabled;
+                _profile.Save();
+                _hud.SyncMasteryArmory(_profile.Data);
+                _hud.ShowToast(_profile.Data.SubtitlesEnabled ? "Voice Subtitles: ON" : "Voice Subtitles: OFF", new Color(0.76f, 0.92f, 1f));
+                _audio.PlayUiClick();
+            };
+            _hud.OnCycleShakeScale += () =>
+            {
+                _profile.Data.ShakeScalePct = _profile.Data.ShakeScalePct switch { 100 => 50, 50 => 0, _ => 100 };
+                _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
+                _profile.Save();
+                _hud.SyncMasteryArmory(_profile.Data);
+                _audio.PlayUiClick();
+            };
+            _hud.OnOpenMedals += () =>
+            {
+                _hud.ShowMedalsSummary(_profile.Data);
+                _audio.PlayUiClick();
+            };
+            _hud.OnReplayToggleFollow += () =>
+            {
+                _replayAutoFollow = !_replayAutoFollow;
+                _hud.SetReplayFollowLabel(_replayAutoFollow);
+                _audio.PlayUiClick();
             };
             _hud.OnSelectCampaignDifficulty += diff => { _profile.Data.CampaignDifficulty = (int)diff; _profile.Save(); };
             _hud.OnCycleHeroAura += () =>
@@ -1983,6 +2013,7 @@ namespace ForsakenLords
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _renderer.ColorblindMode = _profile.Data.ColorblindMode;
+            _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
         }
 
@@ -2017,6 +2048,7 @@ namespace ForsakenLords
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _renderer.ColorblindMode = _profile.Data.ColorblindMode;
+            _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
         }
 
@@ -2248,6 +2280,7 @@ namespace ForsakenLords
                                     _ => new Color(1f, 0.56f, 0.22f)
                                 };
                                 _hud.ShowToast(alertMsg, alertCol);
+                                if (_profile.Data.SubtitlesEnabled) _hud.ShowSubtitle($"[ALERT] {alertMsg}", 3.5f);
                             }
                         }
                         else if (ev.Kind == SimEventKind.BuildingDestroyed) _camera.AddShake(9f);
@@ -2327,7 +2360,18 @@ namespace ForsakenLords
                 }
                 if (_world.IsTutorialMode && _world.Status == MatchStatus.Victory)
                     _profile.Data.TutorialCompleted = true;
+                _profile.Data.TotalEnemiesSlain += _world.EnemiesSlainCount;
+                _profile.Data.TotalBossesSlain += _world.BossesSlainCount;
+                _profile.Data.TotalRelicsClaimed += _world.RelicsCollectedCount;
+                if (_world.Status == MatchStatus.Victory)
+                {
+                    if (_world.Player.Race == RaceId.XenoHive) _profile.Data.XenoWins++;
+                    else _profile.Data.CrownWins++;
+                }
+                int newMedals = _profile.Data.EvaluateAchievements();
                 _profile.Save();
+                if (newMedals > 0)
+                    _hud.ShowToast($"★ {newMedals} New Medal{(newMedals == 1 ? "" : "s")} Unlocked!", new Color(1f, 0.88f, 0.30f));
                 _hud.ShowEndModal(_world.Status, _world.ElapsedTime, _world.ActiveMissionId, _world);
             }
         }

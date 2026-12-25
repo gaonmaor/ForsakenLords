@@ -323,6 +323,10 @@ namespace ForsakenLords.UI
         public event Action<float>? OnReplaySeek;
         public event Action? OnReplayNextBookmark;
         public event Action? OnReplayCycleFog;
+        public event Action? OnReplayToggleFollow;
+        public event Action? OnToggleSubtitles;
+        public event Action? OnCycleShakeScale;
+        public event Action? OnOpenMedals;
         public event Action? OnMapEditorUndo;
         public event Action<byte>? OnMapEditorStampSelect;
         public event Action? OnExitReplay;
@@ -611,6 +615,15 @@ namespace ForsakenLords.UI
         private Button _compactHudBtn = null!;
         private Button? _colorblindBtn;
         private Button? _hudScaleBtn;
+        private Button? _subtitlesBtn;
+        private Button? _shakeScaleBtn;
+        private Button? _replayFollowBtn;
+        private PanelContainer? _subtitlePanel;
+        private Label? _subtitleLbl;
+        private float _subtitleTimer;
+        private PanelContainer? _medalsModal;
+        private Label? _medalsStatsLbl;
+        private GridContainer? _medalsGrid;
         private Button? _pauseRestartBtn;
         private bool _compactHudMode;
         private bool _drawerCollapsed;
@@ -791,6 +804,12 @@ namespace ForsakenLords.UI
                 int vis = Math.Min(_cineFullLen, (int)_cineTypeProgress);
                 _cineDialogueLbl.VisibleCharacters = vis;
                 if (_cineTimer <= 0f) HideCutscene();
+            }
+            if (_subtitlePanel != null && _subtitlePanel.Visible)
+            {
+                _subtitleTimer -= (float)delta;
+                if (_subtitleTimer <= 0f) _subtitlePanel.Visible = false;
+                else _subtitlePanel.Modulate = new Color(1f, 1f, 1f, Math.Clamp(_subtitleTimer * 1.4f, 0f, 1f));
             }
             // Subtle animated bob on active build menu card icon & context portrait
             for (int i = 0; i < _buildCards.Count; i++)
@@ -2265,7 +2284,9 @@ namespace ForsakenLords.UI
                     _lastContextKey = key;
 
                     _contextPanel.Visible = true;
-                    _contextPortrait.Texture = SpriteVault.ForUnit(u);
+                    _contextPortrait.Texture = u.IsHero
+                        ? (SpriteVault.ForCampaignHero(u.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(u.HeroLineage))
+                        : SpriteVault.ForUnit(u);
                     _contextTitle.Text = u.DisplayName.ToUpperInvariant();
                     string coBadge = u.IsCombatUnit ? (u.SquadId >= 0 ? FormatCompanyBadge(u.SquadId) : "FREE") : FormatUnitAction(u);
                     _contextSub.Text = u.IsHero ? $"LV.{u.HeroLevel} • {coBadge}" : coBadge;
@@ -3327,7 +3348,7 @@ namespace ForsakenLords.UI
             _replayVsPlayer = new ColorRect { Color = new Color(0.26f, 0.62f, 0.98f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.5f, CustomMinimumSize = new Vector2(0, 10) };
             _replayVsEnemy = new ColorRect { Color = new Color(0.94f, 0.28f, 0.24f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.5f, CustomMinimumSize = new Vector2(0, 10) };
             _replayVsLabel = new Label { Text = "ARMY POWER  0  vs  0", HorizontalAlignment = HorizontalAlignment.Center };
-            _replayVsLabel.AddThemeFontOverride("font", _fontBold); _replayVsLabel.AddThemeFontSizeOverride("font_size", 10);
+            _replayVsLabel.AddThemeFontOverride("font", _fontBold); _replayVsLabel.AddThemeFontSizeOverride("font_size", 12);
             _replayVsLabel.AddThemeColorOverride("font_color", new Color(0.94f, 0.92f, 0.84f));
             vsWrap.AddChild(_replayVsPlayer); vsWrap.AddChild(_replayVsEnemy);
             rpBox.AddChild(vsWrap); rpBox.AddChild(_replayVsLabel);
@@ -3339,13 +3360,17 @@ namespace ForsakenLords.UI
             _replaySlider = new HSlider { MinValue = 0, MaxValue = 10, Step = 0.1, Value = 0, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(200, 32) };
             StyleGoldSlider(_replaySlider);
             _replaySlider.ValueChanged += v => { if (!_syncingReplaySlider) OnReplaySeek?.Invoke((float)v); };
-            _replayEventBtn = MakeButton("★ EVENT", new Color(0.86f, 0.64f, 0.24f), 44, 12); _replayEventBtn.CustomMinimumSize = new Vector2(118, 44);
+            _replayEventBtn = MakeButton("★ EVENT", new Color(0.86f, 0.64f, 0.24f), 44, 12); _replayEventBtn.CustomMinimumSize = new Vector2(106, 44);
+            _replayEventBtn.TooltipText = "Jump to the next major battle, boss, or capture event bookmark.";
             _replayEventBtn.Pressed += () => OnReplayNextBookmark?.Invoke();
+            _replayFollowBtn = MakeButton("FOLLOW: ON", new Color(0.28f, 0.56f, 0.44f), 44, 12); _replayFollowBtn.CustomMinimumSize = new Vector2(102, 44);
+            _replayFollowBtn.TooltipText = "Auto-pan camera to active combat & bookmark events.";
+            _replayFollowBtn.Pressed += () => OnReplayToggleFollow?.Invoke();
             _replayFogBtn = MakeButton("FOG: ALL", new Color(0.42f, 0.38f, 0.62f), 44, 12); _replayFogBtn.CustomMinimumSize = new Vector2(96, 44);
             _replayFogBtn.Pressed += () => OnReplayCycleFog?.Invoke();
-            var rpExit = MakeButton("EXIT REPLAY", new Color(0.72f, 0.36f, 0.34f), 44, 12); rpExit.CustomMinimumSize = new Vector2(120, 44);
+            var rpExit = MakeButton("EXIT REPLAY", new Color(0.72f, 0.36f, 0.34f), 44, 12); rpExit.CustomMinimumSize = new Vector2(114, 44);
             rpExit.Pressed += () => OnExitReplay?.Invoke();
-            rpCtrls.AddChild(_replayPlayBtn); rpCtrls.AddChild(_replaySpeedBtn); rpCtrls.AddChild(_replaySlider); rpCtrls.AddChild(_replayFogBtn); rpCtrls.AddChild(_replayEventBtn); rpCtrls.AddChild(rpExit);
+            rpCtrls.AddChild(_replayPlayBtn); rpCtrls.AddChild(_replaySpeedBtn); rpCtrls.AddChild(_replaySlider); rpCtrls.AddChild(_replayFollowBtn); rpCtrls.AddChild(_replayFogBtn); rpCtrls.AddChild(_replayEventBtn); rpCtrls.AddChild(rpExit);
             rpBox.AddChild(rpCtrls);
             _replayBar.AddChild(rpBox);
             _hudLayer.AddChild(_replayBar);
@@ -3732,12 +3757,12 @@ namespace ForsakenLords.UI
             vb.AddChild(iconHost);
 
             var nameLbl = new Label { Text = spec.ShortName, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-            nameLbl.AddThemeFontOverride("font", _fontBold); nameLbl.AddThemeFontSizeOverride("font_size", 11);
+            nameLbl.AddThemeFontOverride("font", _fontBold); nameLbl.AddThemeFontSizeOverride("font_size", 12);
             nameLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.94f, 0.88f));
             vb.AddChild(nameLbl);
 
             var costLbl = new Label { Text = $"{spec.CostTimber}T • {spec.CostOre} O", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-            costLbl.AddThemeFontOverride("font", _fontSemi); costLbl.AddThemeFontSizeOverride("font_size", 9);
+            costLbl.AddThemeFontOverride("font", _fontSemi); costLbl.AddThemeFontSizeOverride("font_size", 11);
             costLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.88f, 0.52f));
             vb.AddChild(costLbl);
 
@@ -3780,10 +3805,10 @@ namespace ForsakenLords.UI
             var txtCol = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             txtCol.AddThemeConstantOverride("separation", 0);
             var title = new Label { Text = $"{GameCatalog.GetUpgradeShortName(kind)} 0/{GameCatalog.GetMaxUpgradeLevel(kind)}", MouseFilter = Control.MouseFilterEnum.Ignore };
-            title.AddThemeFontOverride("font", _fontBold); title.AddThemeFontSizeOverride("font_size", 10);
+            title.AddThemeFontOverride("font", _fontBold); title.AddThemeFontSizeOverride("font_size", 11);
             title.AddThemeColorOverride("font_color", new Color(0.98f, 0.96f, 0.90f));
             var sub = new Label { Text = "", MouseFilter = Control.MouseFilterEnum.Ignore };
-            sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 9);
+            sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 10);
             sub.AddThemeColorOverride("font_color", new Color(0.95f, 0.88f, 0.52f));
             txtCol.AddChild(title); txtCol.AddChild(sub);
             row.AddChild(txtCol);
@@ -5122,84 +5147,138 @@ namespace ForsakenLords.UI
 
         private void BuildPauseModal()
         {
+            // Non-blocking Voice Subtitle/Caption pill centered above bottom dock
+            _subtitlePanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _subtitlePanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.03f, 0.04f, 0.07f, 0.86f), new Color(0.88f, 0.74f, 0.34f, 0.65f), 1, 14, 6));
+            _subtitlePanel.AnchorLeft = 0.5f; _subtitlePanel.AnchorRight = 0.5f; _subtitlePanel.AnchorTop = 1f; _subtitlePanel.AnchorBottom = 1f;
+            _subtitlePanel.OffsetLeft = -260f; _subtitlePanel.OffsetRight = 260f; _subtitlePanel.OffsetTop = -256f; _subtitlePanel.OffsetBottom = -222f;
+            _subtitleLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _subtitleLbl.AddThemeFontOverride("font", _fontSemi); _subtitleLbl.AddThemeFontSizeOverride("font_size", 13);
+            _subtitleLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.94f, 0.80f));
+            _subtitlePanel.AddChild(_subtitleLbl);
+            _hudLayer.AddChild(_subtitlePanel);
+
+            // Dedicated Commander Medals & Lifetime Stats Modal
+            _medalsModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _medalsModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _medalsModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.84f), Colors.Transparent, 0));
+            _root.AddChild(_medalsModal);
+            var mCenter = new CenterContainer(); _medalsModal.AddChild(mCenter);
+            var mCard = new PanelContainer { CustomMinimumSize = new Vector2(620, 480) };
+            mCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.88f, 0.78f, 0.99f), 46, 22, 16));
+            mCenter.AddChild(mCard);
+            var mBox = new VBoxContainer(); mBox.AddThemeConstantOverride("separation", 8); mCard.AddChild(mBox);
+            AddModalHeader(mBox, "COMMANDER MEDALS", "Lifetime battle honors & achievements", new Color(1f, 0.86f, 0.34f));
+            _medalsStatsLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
+            _medalsStatsLbl.AddThemeFontOverride("font", _fontBold); _medalsStatsLbl.AddThemeFontSizeOverride("font_size", 12);
+            _medalsStatsLbl.AddThemeColorOverride("font_color", new Color(0.78f, 0.92f, 1f));
+            mBox.AddChild(_medalsStatsLbl);
+            var mScroll = new ScrollContainer { CustomMinimumSize = new Vector2(560, 310), SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            _medalsGrid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _medalsGrid.AddThemeConstantOverride("h_separation", 8); _medalsGrid.AddThemeConstantOverride("v_separation", 6);
+            mScroll.AddChild(_medalsGrid);
+            mBox.AddChild(mScroll);
+            var mClose = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 42, 14);
+            mClose.CustomMinimumSize = new Vector2(140, 42); mClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            mClose.Pressed += () => CloseTopModal(_medalsModal);
+            mBox.AddChild(mClose);
+
             _pauseModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _pauseModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             _pauseModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.03f, 0.03f, 0.05f, 0.72f), Colors.Transparent, 0));
             _root.AddChild(_pauseModal);
 
             var center = new CenterContainer(); _pauseModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(444, 484) };
-            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 28, 22));
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(464, 420) };
+            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 44, 22, 14));
             center.AddChild(card);
 
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            box.AddThemeConstantOverride("separation", 9); card.AddChild(box);
+            box.AddThemeConstantOverride("separation", 6); card.AddChild(box);
             AddModalHeader(box, "PAUSED", "Match halted — adjust audio, HUD or options", new Color(0.96f, 0.84f, 0.42f));
 
-            var resume = MakeButton("RESUME", new Color(0.28f, 0.56f, 0.32f), 46, 17); resume.Pressed += () => OnResumeMatch?.Invoke(); box.AddChild(resume);
+            var resume = MakeButton("RESUME", new Color(0.28f, 0.56f, 0.32f), 42, 16); resume.Pressed += () => OnResumeMatch?.Invoke(); box.AddChild(resume);
 
             var audioPanel = new PanelContainer();
-            audioPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.86f), new Color(0.62f, 0.52f, 0.28f, 0.70f), 1, 12, 10));
-            var audioBox = new VBoxContainer(); audioBox.AddThemeConstantOverride("separation", 8);
+            audioPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.86f), new Color(0.62f, 0.52f, 0.28f, 0.70f), 1, 10, 7));
+            var audioBox = new VBoxContainer(); audioBox.AddThemeConstantOverride("separation", 4);
             audioPanel.AddChild(audioBox);
 
             var musicRow = new HBoxContainer(); musicRow.AddThemeConstantOverride("separation", 8);
-            _musicToggleBtn = MakeButton("MUSIC: ON", new Color(0.26f, 0.38f, 0.52f), 44, 13);
-            _musicToggleBtn.CustomMinimumSize = new Vector2(118, 44);
+            _musicToggleBtn = MakeButton("MUSIC: ON", new Color(0.26f, 0.38f, 0.52f), 34, 12);
+            _musicToggleBtn.CustomMinimumSize = new Vector2(114, 34);
             _musicToggleBtn.Pressed += () => OnToggleMusic?.Invoke();
-            _musicSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 85, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 32) };
+            _musicSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 85, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 26) };
             StyleGoldSlider(_musicSlider);
             _musicSlider.ValueChanged += v => { if (_syncingSliders) return; _musicVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnMusicVolumeChanged?.Invoke((float)v / 100f); };
             _musicVolLbl = MakeStatLabel("85%", new Color(0.90f, 0.88f, 0.78f)); _musicVolLbl.CustomMinimumSize = new Vector2(44, 0); _musicVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             musicRow.AddChild(_musicToggleBtn); musicRow.AddChild(_musicSlider); musicRow.AddChild(_musicVolLbl); audioBox.AddChild(musicRow);
 
             var sfxRow = new HBoxContainer(); sfxRow.AddThemeConstantOverride("separation", 8);
-            _sfxToggleBtn = MakeButton("SFX: ON", new Color(0.26f, 0.38f, 0.52f), 44, 13);
-            _sfxToggleBtn.CustomMinimumSize = new Vector2(118, 44);
+            _sfxToggleBtn = MakeButton("SFX: ON", new Color(0.26f, 0.38f, 0.52f), 34, 12);
+            _sfxToggleBtn.CustomMinimumSize = new Vector2(114, 34);
             _sfxToggleBtn.Pressed += () => OnToggleSfx?.Invoke();
-            _sfxSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 90, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 32) };
+            _sfxSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 90, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 26) };
             StyleGoldSlider(_sfxSlider);
             _sfxSlider.ValueChanged += v => { if (_syncingSliders) return; _sfxVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnSfxVolumeChanged?.Invoke((float)v / 100f); };
             _sfxVolLbl = MakeStatLabel("90%", new Color(0.90f, 0.88f, 0.78f)); _sfxVolLbl.CustomMinimumSize = new Vector2(44, 0); _sfxVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             sfxRow.AddChild(_sfxToggleBtn); sfxRow.AddChild(_sfxSlider); sfxRow.AddChild(_sfxVolLbl); audioBox.AddChild(sfxRow);
 
             var ambRow = new HBoxContainer(); ambRow.AddThemeConstantOverride("separation", 8);
-            var ambTag = MakeStatLabel("AMBIENCE", new Color(0.68f, 0.88f, 0.96f)); ambTag.CustomMinimumSize = new Vector2(118, 30); ambTag.VerticalAlignment = VerticalAlignment.Center;
-            _ambSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 70, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 28) };
+            var ambTag = MakeStatLabel("AMBIENCE", new Color(0.68f, 0.88f, 0.96f)); ambTag.CustomMinimumSize = new Vector2(114, 26); ambTag.VerticalAlignment = VerticalAlignment.Center;
+            _ambSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 70, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 24) };
             StyleGoldSlider(_ambSlider);
             _ambSlider.ValueChanged += v => { if (_syncingSliders) return; _ambVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnAmbienceVolumeChanged?.Invoke((float)v / 100f); };
             _ambVolLbl = MakeStatLabel("70%", new Color(0.90f, 0.88f, 0.78f)); _ambVolLbl.CustomMinimumSize = new Vector2(44, 0); _ambVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             ambRow.AddChild(ambTag); ambRow.AddChild(_ambSlider); ambRow.AddChild(_ambVolLbl); audioBox.AddChild(ambRow);
 
             var vocRow = new HBoxContainer(); vocRow.AddThemeConstantOverride("separation", 8);
-            var vocTag = MakeStatLabel("VOICES", new Color(0.98f, 0.84f, 0.56f)); vocTag.CustomMinimumSize = new Vector2(118, 30); vocTag.VerticalAlignment = VerticalAlignment.Center;
-            _voiceSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 95, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 28) };
+            var vocTag = MakeStatLabel("VOICES", new Color(0.98f, 0.84f, 0.56f)); vocTag.CustomMinimumSize = new Vector2(114, 26); vocTag.VerticalAlignment = VerticalAlignment.Center;
+            _voiceSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 95, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 24) };
             StyleGoldSlider(_voiceSlider);
             _voiceSlider.ValueChanged += v => { if (_syncingSliders) return; _voiceVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnVoiceVolumeChanged?.Invoke((float)v / 100f); };
             _voiceVolLbl = MakeStatLabel("95%", new Color(0.90f, 0.88f, 0.78f)); _voiceVolLbl.CustomMinimumSize = new Vector2(44, 0); _voiceVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             vocRow.AddChild(vocTag); vocRow.AddChild(_voiceSlider); vocRow.AddChild(_voiceVolLbl); audioBox.AddChild(vocRow);
             box.AddChild(audioPanel);
 
-            _compactHudBtn = MakeButton("HUD: FULL (DESKTOP)", new Color(0.32f, 0.42f, 0.56f), 44, 14);
+            _compactHudBtn = MakeButton("HUD: FULL (DESKTOP)", new Color(0.32f, 0.42f, 0.56f), 36, 12);
             _compactHudBtn.Pressed += () => { SetCompactHudMode(!_compactHudMode); OnToggleCompactHud?.Invoke(_compactHudMode); };
             box.AddChild(_compactHudBtn);
-            var a11yRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; a11yRow.AddThemeConstantOverride("separation", 8);
-            _colorblindBtn = MakeButton("PALETTE: STANDARD", new Color(0.28f, 0.38f, 0.54f), 40, 12);
+            var a11yRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; a11yRow.AddThemeConstantOverride("separation", 6);
+            _colorblindBtn = MakeButton("PALETTE: STANDARD", new Color(0.28f, 0.38f, 0.54f), 36, 11);
             _colorblindBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _colorblindBtn.Pressed += () => OnToggleColorblind?.Invoke();
-            _hudScaleBtn = MakeButton("TEXT: 100%", new Color(0.32f, 0.34f, 0.50f), 40, 12);
+            _hudScaleBtn = MakeButton("TEXT: 100%", new Color(0.32f, 0.34f, 0.50f), 36, 11);
             _hudScaleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _hudScaleBtn.Pressed += () => OnToggleHudScale?.Invoke();
             a11yRow.AddChild(_colorblindBtn); a11yRow.AddChild(_hudScaleBtn);
             box.AddChild(a11yRow);
-            var saveLoadPauseBtn = MakeButton("SAVE / LOAD GAME", new Color(0.26f, 0.50f, 0.74f), 44, 15); saveLoadPauseBtn.Pressed += () => OnOpenSaveLoad?.Invoke(true); box.AddChild(saveLoadPauseBtn);
-            var lorePauseBtn = MakeButton("MANUAL & LORE", new Color(0.46f, 0.32f, 0.66f), 44, 15); lorePauseBtn.Pressed += () => ShowLoreCodex(5); box.AddChild(lorePauseBtn);
-            var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 44, 15); howBtn.Pressed += () => ShowLoreCodex(0); box.AddChild(howBtn);
-            _pauseRestartBtn = MakeButton("RESTART SKIRMISH", new Color(0.32f, 0.44f, 0.64f), 44, 15);
+            var a11yRow2 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; a11yRow2.AddThemeConstantOverride("separation", 6);
+            _subtitlesBtn = MakeButton("SUBS: ON", new Color(0.28f, 0.44f, 0.48f), 36, 11);
+            _subtitlesBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _subtitlesBtn.Pressed += () => OnToggleSubtitles?.Invoke();
+            _shakeScaleBtn = MakeButton("SHAKE: 100%", new Color(0.42f, 0.36f, 0.44f), 36, 11);
+            _shakeScaleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _shakeScaleBtn.Pressed += () => OnCycleShakeScale?.Invoke();
+            var medalsBtn = MakeButton("MEDALS", new Color(0.62f, 0.46f, 0.18f), 36, 11);
+            medalsBtn.CustomMinimumSize = new Vector2(96, 36);
+            medalsBtn.Pressed += () => OnOpenMedals?.Invoke();
+            a11yRow2.AddChild(_subtitlesBtn); a11yRow2.AddChild(_shakeScaleBtn); a11yRow2.AddChild(medalsBtn);
+            box.AddChild(a11yRow2);
+            var navRow1 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; navRow1.AddThemeConstantOverride("separation", 6);
+            var saveLoadPauseBtn = MakeButton("SAVE / LOAD", new Color(0.26f, 0.50f, 0.74f), 38, 13); saveLoadPauseBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; saveLoadPauseBtn.Pressed += () => OnOpenSaveLoad?.Invoke(true);
+            var lorePauseBtn = MakeButton("MANUAL & LORE", new Color(0.46f, 0.32f, 0.66f), 38, 13); lorePauseBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; lorePauseBtn.Pressed += () => ShowLoreCodex(5);
+            navRow1.AddChild(saveLoadPauseBtn); navRow1.AddChild(lorePauseBtn); box.AddChild(navRow1);
+            var navRow2 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; navRow2.AddThemeConstantOverride("separation", 6);
+            var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 38, 13); howBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; howBtn.Pressed += () => ShowLoreCodex(0);
+            _pauseRestartBtn = MakeButton("RESTART", new Color(0.32f, 0.44f, 0.64f), 38, 13); _pauseRestartBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _pauseRestartBtn.Pressed += () => (OnRestartCurrentMode ?? OnStartMatch)?.Invoke();
-            box.AddChild(_pauseRestartBtn);
-            var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 44, 15); menu.Pressed += () => OnReturnToTitle?.Invoke(); box.AddChild(menu);
-            if (!IsWeb) { var exit = MakeButton("EXIT GAME", new Color(0.56f, 0.20f, 0.20f), 44, 15); exit.Pressed += () => OnExitGame?.Invoke(); box.AddChild(exit); }
+            navRow2.AddChild(howBtn); navRow2.AddChild(_pauseRestartBtn); box.AddChild(navRow2);
+            var navRow3 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; navRow3.AddThemeConstantOverride("separation", 6);
+            var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 38, 13); menu.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; menu.Pressed += () => OnReturnToTitle?.Invoke();
+            navRow3.AddChild(menu);
+            if (!IsWeb) { var exit = MakeButton("EXIT GAME", new Color(0.56f, 0.20f, 0.20f), 38, 13); exit.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; exit.Pressed += () => OnExitGame?.Invoke(); navRow3.AddChild(exit); }
+            box.AddChild(navRow3);
         }
 
         private void BuildHowToPlayModal()
@@ -5268,6 +5347,53 @@ namespace ForsakenLords.UI
             if (_minimap != null) _minimap.ColorblindMode = profile.ColorblindMode;
             if (_colorblindBtn != null) _colorblindBtn.Text = profile.ColorblindMode ? "PALETTE: COLORBLIND" : "PALETTE: STANDARD";
             if (_hudScaleBtn != null) _hudScaleBtn.Text = $"TEXT: {profile.HudScalePct}%";
+            if (_subtitlesBtn != null) _subtitlesBtn.Text = profile.SubtitlesEnabled ? "SUBS: ON" : "SUBS: OFF";
+            if (_shakeScaleBtn != null) _shakeScaleBtn.Text = profile.ShakeScalePct <= 0 ? "SHAKE: OFF" : $"SHAKE: {profile.ShakeScalePct}%";
+        }
+
+        public void SetReplayFollowLabel(bool on)
+        {
+            if (_replayFollowBtn != null) _replayFollowBtn.Text = on ? "FOLLOW: ON" : "FOLLOW: OFF";
+        }
+
+        public void ShowSubtitle(string text, float duration = 3.8f)
+        {
+            if (_subtitlePanel == null || _subtitleLbl == null || string.IsNullOrWhiteSpace(text)) return;
+            _subtitleLbl.Text = text;
+            _subtitleTimer = duration;
+            _subtitlePanel.Modulate = Colors.White;
+            _subtitlePanel.Visible = true;
+        }
+
+        public void ShowMedalsSummary(PlayerProfileData profile)
+        {
+            if (_medalsModal == null || _medalsStatsLbl == null || _medalsGrid == null)
+            {
+                ShowToast($"MEDALS {profile.CountUnlockedAchievements()}/16", new Color(1f, 0.86f, 0.34f));
+                return;
+            }
+            _medalsStatsLbl.Text = $"{profile.CountUnlockedAchievements()} / 16 Unlocked  •  Wins {profile.Wins} (Crown {profile.CrownWins} / Xeno {profile.XenoWins})  •  Slain {profile.TotalEnemiesSlain}  •  Bosses {profile.TotalBossesSlain}  •  Relics {profile.TotalRelicsClaimed}  •  Best Wave {profile.BestSurvivalWave}";
+            foreach (Node ch in _medalsGrid.GetChildren()) ch.QueueFree();
+            for (int i = 0; i < PlayerProfileData.AchievementCatalog.Length; i++)
+            {
+                bool got = (profile.UnlockedAchievementMask & (1 << i)) != 0;
+                var (name, desc) = PlayerProfileData.AchievementCatalog[i];
+                var card = new PanelContainer();
+                card.AddThemeStyleboxOverride("panel", MakePanelStyle(
+                    got ? new Color(0.14f, 0.12f, 0.06f, 0.94f) : new Color(0.06f, 0.07f, 0.10f, 0.82f),
+                    got ? new Color(1f, 0.82f, 0.28f, 0.88f) : new Color(0.32f, 0.34f, 0.40f, 0.55f),
+                    1, 10, 6));
+                var vb = new VBoxContainer(); vb.AddThemeConstantOverride("separation", 1);
+                var tl = new Label { Text = (got ? "★ " : "○ ") + name };
+                tl.AddThemeFontOverride("font", _fontBold); tl.AddThemeFontSizeOverride("font_size", 12);
+                tl.AddThemeColorOverride("font_color", got ? new Color(1f, 0.88f, 0.36f) : new Color(0.62f, 0.64f, 0.70f));
+                var dl = new Label { Text = desc };
+                dl.AddThemeFontOverride("font", _fontSemi); dl.AddThemeFontSizeOverride("font_size", 11);
+                dl.AddThemeColorOverride("font_color", got ? new Color(0.92f, 0.90f, 0.82f) : new Color(0.46f, 0.48f, 0.54f));
+                vb.AddChild(tl); vb.AddChild(dl); card.AddChild(vb);
+                _medalsGrid.AddChild(card);
+            }
+            OpenTopModal(_medalsModal);
         }
 
         private void BuildEndModal()
@@ -5436,6 +5562,17 @@ namespace ForsakenLords.UI
             _briefObjLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
             _briefObjLbl.AddThemeFontOverride("font", _fontBold); _briefObjLbl.AddThemeFontSizeOverride("font_size", 14);
             _briefObjLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.62f)); bBox.AddChild(_briefObjLbl);
+            var bDiffRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bDiffRow.AddThemeConstantOverride("separation", 8);
+            string[] bdLabels = { "STORY ★", "VETERAN ★★", "FORSAKEN ★★★" };
+            for (int bdi = 0; bdi < 3; bdi++)
+            {
+                SkirmishDifficulty bdv = (SkirmishDifficulty)bdi;
+                var bdb = MakeButton(bdLabels[bdi], bdi == 0 ? new Color(0.24f, 0.46f, 0.34f) : (bdi == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)), 34, 11);
+                bdb.CustomMinimumSize = new Vector2(138, 34);
+                bdb.Pressed += () => { _selectedCampDiff = bdv; OnSelectCampaignDifficulty?.Invoke(bdv); ShowToast($"Difficulty: {bdv}", new Color(0.96f, 0.88f, 0.44f)); };
+                bDiffRow.AddChild(bdb);
+            }
+            bBox.AddChild(bDiffRow);
             var bRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bRow.AddThemeConstantOverride("separation", 12);
             var bGo = MakeButton("LAUNCH MISSION", new Color(0.86f, 0.62f, 0.22f), 48, 16);
             bGo.CustomMinimumSize = new Vector2(190, 48);

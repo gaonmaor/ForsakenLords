@@ -102,6 +102,7 @@ namespace ForsakenLords.Core
         public int MissionTargetsDestroyedCount { get; private set; }
         public int UnitsTrainedCount { get; private set; }
         public int EnemiesSlainCount { get; private set; }
+        public int BossesSlainCount { get; private set; }
         public int BuildingsRazedCount { get; private set; }
         public int TotalTimberHarvested { get; private set; }
         public int TotalOreHarvested { get; private set; }
@@ -5880,6 +5881,7 @@ namespace ForsakenLords.Core
                     AwardHeroXp(target.Position, FactionId.Enemy, xp);
                 }
                 if (target.Faction == FactionId.Enemy && attackerFaction == FactionId.Player) EnemiesSlainCount++;
+                if (IsNeutralBoss(target.Type) && attackerFaction == FactionId.Player) BossesSlainCount++;
                 if (target.Faction == FactionId.Player && !target.IsSummoned)
                 {
                     int li = (int)target.Type;
