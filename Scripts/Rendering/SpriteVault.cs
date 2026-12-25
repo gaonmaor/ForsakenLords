@@ -155,6 +155,14 @@ namespace ForsakenLords.Rendering
         public static Texture2D? BldXenoSporeCannon { get; private set; }
         public static Texture2D? BldXenoAbyssalDen { get; private set; }
         public static Texture2D? BldKeepT2 { get; private set; }
+        public static Texture2D? BldBarracksT2 { get; private set; }
+        public static Texture2D? BldArcheryRangeT2 { get; private set; }
+        public static Texture2D? BldBlacksmithT2 { get; private set; }
+        public static Texture2D? BldStablesT2 { get; private set; }
+        public static Texture2D? BldXenoSpawningPoolT2 { get; private set; }
+        public static Texture2D? BldXenoSporeNestT2 { get; private set; }
+        public static Texture2D? BldXenoEvoChamberT2 { get; private set; }
+        public static Texture2D? BldXenoBioSpireT2 { get; private set; }
         public static Texture2D? BldKeepT3 { get; private set; }
         public static Texture2D? BldXenoOverhiveT2 { get; private set; }
         public static Texture2D? BldXenoOverhiveT3 { get; private set; }
@@ -504,6 +512,14 @@ namespace ForsakenLords.Rendering
             BldXenoSporeCannon = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spore_cannon.png");
             BldXenoAbyssalDen = LoadTex("res://Assets/Sprites/buildings/bld_xeno_abyssal_den.png");
             BldKeepT2 = LoadTex("res://Assets/Sprites/buildings/bld_keep_t2.png");
+            BldBarracksT2 = LoadTex("res://Assets/Sprites/buildings/bld_barracks_t2.png");
+            BldArcheryRangeT2 = LoadTex("res://Assets/Sprites/buildings/bld_archery_range_t2.png");
+            BldBlacksmithT2 = LoadTex("res://Assets/Sprites/buildings/bld_blacksmith_t2.png");
+            BldStablesT2 = LoadTex("res://Assets/Sprites/buildings/bld_stables_t2.png");
+            BldXenoSpawningPoolT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spawning_pool_t2.png");
+            BldXenoSporeNestT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spore_nest_t2.png");
+            BldXenoEvoChamberT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_evo_chamber_t2.png");
+            BldXenoBioSpireT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_bio_spire_t2.png");
             BldKeepT3 = LoadTex("res://Assets/Sprites/buildings/bld_keep_t3.png");
             BldXenoOverhiveT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_overhive_t2.png");
             BldXenoOverhiveT3 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_overhive_t3.png");
@@ -1314,6 +1330,22 @@ namespace ForsakenLords.Rendering
                 return BldXenoSpineVenom;
             else if (b.Type == BuildingType.SporeCannon && b.TowerMode == TowerUpgradeMode.BioPlasma && BldXenoSporePlasma != null)
                 return BldXenoSporePlasma;
+            else if (keepTier >= 2)
+            {
+                Texture2D? t2 = b.Type switch
+                {
+                    BuildingType.Barracks => BldBarracksT2,
+                    BuildingType.ArcheryRange => BldArcheryRangeT2,
+                    BuildingType.Blacksmith => BldBlacksmithT2,
+                    BuildingType.Stables => BldStablesT2,
+                    BuildingType.SpawningPool => BldXenoSpawningPoolT2,
+                    BuildingType.SporeNest => BldXenoSporeNestT2,
+                    BuildingType.EvoChamber => BldXenoEvoChamberT2,
+                    BuildingType.BioSpire => BldXenoBioSpireT2,
+                    _ => null
+                };
+                if (t2 != null) return t2;
+            }
             return ForBuilding(b.Type);
         }
 
