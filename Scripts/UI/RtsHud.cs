@@ -354,6 +354,7 @@ namespace ForsakenLords.UI
         public event Action<CommanderDoctrine>? OnSelectDoctrine;
         public event Action<int>? OnBeginAttackMoveUnit;
         public event Action<int>? OnBeginPatrolUnit;
+        public event Action<int>? OnBeginBombardUnit;
         public event Action? OnSelectAllArmy;
         public event Action? OnGroupAttackMove;
         public event Action? OnGroupCycleFormation;
@@ -930,8 +931,8 @@ namespace ForsakenLords.UI
             if (_radialOverlay == null || _radialMenuHost == null) return;
             _radialWorldPos = worldPos;
             Vector2 vp = GetViewport().GetVisibleRect().Size;
-            float cx = Math.Clamp(screenPos.X, 118f, Math.Max(118f, vp.X - 118f));
-            float cy = Math.Clamp(screenPos.Y, 118f, Math.Max(118f, vp.Y - 140f));
+            float cx = Math.Clamp(screenPos.X, 138f, Math.Max(138f, vp.X - 138f));
+            float cy = Math.Clamp(screenPos.Y, 184f, Math.Max(184f, vp.Y - 148f));
             _radialMenuHost.Position = new Vector2(cx, cy);
             if (_radialSkillBtn != null)
             {
@@ -1704,6 +1705,11 @@ namespace ForsakenLords.UI
             bool show = !string.IsNullOrEmpty(text);
             _bannerPanel.Visible = show;
             if (show) _modeBanner.Text = text!;
+            if (_toastLane != null)
+            {
+                _toastLane.OffsetTop = show ? 138f : 72f;
+                _toastLane.OffsetBottom = show ? 256f : 190f;
+            }
         }
 
         public void UpdateSelection(int unitId, int buildingId, int squadId, IReadOnlyList<int>? multiIds = null)
@@ -2310,6 +2316,8 @@ namespace ForsakenLords.UI
                             AddCmdTile("A-Move", SpriteVault.IconCmdAttack, new Color(0.92f, 0.44f, 0.32f), () => OnBeginAttackMoveUnit?.Invoke(u.Id), "Attack-Move [V]: engage hostiles along the path.");
                             AddCmdTile("Patrol", SpriteVault.IconCmdHunt, new Color(0.36f, 0.78f, 0.98f), () => OnBeginPatrolUnit?.Invoke(u.Id), "Patrol [L]: loop between here and tapped point, engaging hostiles.");
                         }
+                        if (u.CanAttackGround)
+                            AddCmdTile("Bombard", SpriteVault.IconCmdAttack, new Color(1.0f, 0.62f, 0.20f), () => OnBeginBombardUnit?.Invoke(u.Id), "Bombard Ground: shell ground area with splash (hits burrowed units & fog).");
                         if (u.Type == UnitType.SporeLurker)
                             AddCmdTile(u.IsBurrowed ? "Unburrow" : "Burrow", SpriteVault.IconCmdHold, u.IsBurrowed ? new Color(0.84f, 0.36f, 0.96f) : new Color(0.46f, 0.86f, 0.28f), () => OnToggleBurrow?.Invoke(u.Id), "Burrow [B]: stealth, +30% range, +35% dmg, +3 HP/s regen (immobile).");
                         if (u.CanHeal)
@@ -2966,10 +2974,10 @@ namespace ForsakenLords.UI
                 bool filled = i < hero.Relics.Count;
                 if (!filled)
                 {
-                    var emptySock = new PanelContainer { CustomMinimumSize = new Vector2(60, 28) };
+                    var emptySock = new PanelContainer { CustomMinimumSize = new Vector2(68, 38) };
                     emptySock.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.07f, 0.10f, 0.86f), new Color(0.42f, 0.38f, 0.30f, 0.55f), 1, 5, 2));
                     var eLbl = new Label { Text = "EMPTY", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                    eLbl.AddThemeFontOverride("font", _fontBold); eLbl.AddThemeFontSizeOverride("font_size", 10); eLbl.AddThemeColorOverride("font_color", new Color(0.48f, 0.50f, 0.56f));
+                    eLbl.AddThemeFontOverride("font", _fontBold); eLbl.AddThemeFontSizeOverride("font_size", 11); eLbl.AddThemeColorOverride("font_color", new Color(0.48f, 0.50f, 0.56f));
                     emptySock.AddChild(eLbl);
                     _relicSocketRow.AddChild(emptySock);
                     continue;
@@ -2978,8 +2986,8 @@ namespace ForsakenLords.UI
                 var rk = hero.Relics[i];
                 string badgeTxt = FormatRelicShort(rk);
                 string tipText = $"{GameCatalog.GetRelicName(rk)}\n{GameCatalog.GetRelicBonusSummary(rk)}\nClick: Pass to allied Hero (or Drop if full/solo)";
-                var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), 28, 10, SpriteVault.ForRelic(rk), 18);
-                sockBtn.CustomMinimumSize = new Vector2(88, 28);
+                var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), 38, 11, SpriteVault.ForRelic(rk), 22);
+                sockBtn.CustomMinimumSize = new Vector2(96, 38);
                 sockBtn.TooltipText = tipText;
                 sockBtn.Pressed += () =>
                 {

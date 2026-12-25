@@ -206,6 +206,8 @@ namespace ForsakenLords.Tests
             Run("SaveCodec v0.90 persists War Ledger, BossesSlain & WaypointQueue", TestSaveCodecV90WarLedgerAndWaypoints);
             Run("True Sight Watchtower & Hero reveal burrowed SporeLurker", TestTrueSightRevealsBurrowedLurker);
             Run("AI 3.0 retreats low-HP Dragon & prioritizes actively contested Relay", TestAiRetreatsLowHpDragonAndContestsRelay);
+            Run("Veterancy Rank 2 regens HP and Rank 3 attacks 12% faster", TestVeterancyRank2RegenAndRank3AttackSpeed);
+            Run("Siege Attack Ground splashes burrowed enemies", TestSiegeAttackGroundSplashesEnemies);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3704,6 +3706,36 @@ namespace ForsakenLords.Tests
             int r0 = w.EnemyRetreatsCount;
             StepSeconds(w, 2.5f, 0.1f);
             Assert(w.EnemyRetreatsCount > r0 || dr.State == UnitState.Retreating, "AI must retreat low-HP Dragon toward safety.");
+        }
+
+        private static void TestVeterancyRank2RegenAndRank3AttackSpeed()
+        {
+            var w = new SimulationWorld(9301, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, pk.Center + new Vec2(360f, 0f)); // outside Keep aura (220px)
+            fm.VeterancyRank = 2;
+            fm.Hp = fm.MaxHp * 0.5f;
+            float hp0 = fm.Hp;
+            StepSeconds(w, 2.0f, 0.1f);
+            Assert(fm.Hp > hp0 + 3.0f, $"Rank 2 veteran must regenerate HP passively (got {hp0:F1} -> {fm.Hp:F1}).");
+
+            fm.VeterancyRank = 3;
+            fm.AttackCooldownTimer = 1.0f;
+            StepSeconds(w, 0.5f, 0.1f);
+            Assert(fm.AttackCooldownTimer < 0.46f, $"Rank 3 veteran cooldown must tick 12% faster (got {fm.AttackCooldownTimer:F3}).");
+        }
+
+        private static void TestSiegeAttackGroundSplashesEnemies()
+        {
+            var w = new SimulationWorld(9302, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var cat = w.SpawnUnit(FactionId.Player, UnitType.Catapult, pk.Center + new Vec2(80f, 0f));
+            var lurk = w.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, cat.Position + new Vec2(210f, 0f));
+            lurk.IsBurrowed = true;
+            float hp0 = lurk.Hp;
+            Assert(w.IssueUnitAttackGround(cat.Id, lurk.Position), "Catapult must accept Attack Ground order.");
+            StepSeconds(w, 3.0f, 0.1f);
+            Assert(lurk.Hp < hp0, $"Ground boulder splash must damage burrowed enemy ({hp0:F1} -> {lurk.Hp:F1}).");
         }
     }
 }

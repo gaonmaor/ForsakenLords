@@ -49,6 +49,8 @@ namespace ForsakenLords.Input
 
         private Vector2 _inertia;
         private Vector2 _targetZoom = new(0.95f, 0.95f);
+        private Vector2 _zoomAnchorScreen;
+        private bool _hasZoomAnchor;
         private float _shakeIntensity;
         private readonly Random _shakeRng = new(42);
 
@@ -87,8 +89,21 @@ namespace ForsakenLords.Input
         {
             float dt = (float)delta;
 
-            // Smooth zoom lerp
-            Zoom = Zoom.Lerp(_targetZoom, Math.Clamp(dt * 12f, 0f, 1f));
+            // Smooth zoom lerp (keeps pinch midpoint / mouse cursor point anchored when active)
+            if (!Zoom.IsEqualApprox(_targetZoom))
+            {
+                Vector2 worldBefore = _hasZoomAnchor ? ScreenToWorld(_zoomAnchorScreen) : Vector2.Zero;
+                Zoom = Zoom.Lerp(_targetZoom, Math.Clamp(dt * 12f, 0f, 1f));
+                if (_hasZoomAnchor)
+                {
+                    Vector2 worldAfter = ScreenToWorld(_zoomAnchorScreen);
+                    Position = ClampToBounds(Position + (worldBefore - worldAfter));
+                }
+            }
+            else
+            {
+                _hasZoomAnchor = false;
+            }
 
             // Long-press detection (0.42s hold with minimal movement) for Radial Thumb Wheel
             if (InputEnabled)
@@ -200,6 +215,7 @@ namespace ForsakenLords.Input
                 else if (_activeTouches.Count == 2)
                 {
                     _touchIsDragging = true;
+                    _lastTouchTapTimeSec = -10.0;
                     if (_lassoActive) { _lassoActive = false; OnLassoUpdate?.Invoke(null); }
                     _prevPinchDist = ComputePinchDistance();
                 }
@@ -239,7 +255,18 @@ namespace ForsakenLords.Input
 
                 if (_activeTouches.Count < 2)
                     _prevPinchDist = 0f;
-                if (_activeTouches.Count == 0)
+                if (_activeTouches.Count == 1)
+                {
+                    using var e = _activeTouches.GetEnumerator();
+                    if (e.MoveNext())
+                    {
+                        _primaryTouchId = e.Current.Key;
+                        _touchStartPos = e.Current.Value;
+                        _touchIsDragging = true;
+                        _inertia = Vector2.Zero;
+                    }
+                }
+                else if (_activeTouches.Count == 0)
                     _primaryTouchId = -1;
             }
         }
@@ -271,6 +298,8 @@ namespace ForsakenLords.Input
                 {
                     float factor = dist / _prevPinchDist;
                     float z = Math.Clamp(_targetZoom.X * factor, MinZoom, MaxZoom);
+                    _zoomAnchorScreen = ComputePinchMidpoint();
+                    _hasZoomAnchor = true;
                     _targetZoom = new Vector2(z, z);
                 }
                 _prevPinchDist = dist;
@@ -282,12 +311,16 @@ namespace ForsakenLords.Input
             if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed)
             {
                 float z = Math.Clamp(_targetZoom.X * 1.12f, MinZoom, MaxZoom);
+                _zoomAnchorScreen = mb.Position;
+                _hasZoomAnchor = true;
                 _targetZoom = new Vector2(z, z);
                 return;
             }
             if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed)
             {
                 float z = Math.Clamp(_targetZoom.X * 0.89f, MinZoom, MaxZoom);
+                _zoomAnchorScreen = mb.Position;
+                _hasZoomAnchor = true;
                 _targetZoom = new Vector2(z, z);
                 return;
             }
@@ -392,6 +425,16 @@ namespace ForsakenLords.Input
             if (!e.MoveNext()) return 0f;
             Vector2 b = e.Current;
             return a.DistanceTo(b);
+        }
+
+        private Vector2 ComputePinchMidpoint()
+        {
+            using var e = _activeTouches.Values.GetEnumerator();
+            if (!e.MoveNext()) return GetViewportRect().Size * 0.5f;
+            Vector2 a = e.Current;
+            if (!e.MoveNext()) return a;
+            Vector2 b = e.Current;
+            return (a + b) * 0.5f;
         }
 
         public Vector2 ScreenToWorld(Vector2 screenPos)

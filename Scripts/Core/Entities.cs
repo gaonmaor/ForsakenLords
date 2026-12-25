@@ -85,6 +85,7 @@ namespace ForsakenLords.Core
         public Vec2 MoveGoal { get; set; }
         public Vec2? ManualMoveTarget { get; set; }
         public Vec2? AttackMoveTarget { get; set; }
+        public Vec2? AttackGroundTarget { get; set; }
         public bool HoldManualPosition { get; set; }
 
         // Hero Talents (Lv.3 & Lv.6) & permanent Merchant Orb of Venom
@@ -120,6 +121,7 @@ namespace ForsakenLords.Core
         public float PendingIncomingDamage { get; set; }
         public bool IsMilitia => Type == UnitType.Peasant && !IsHero && MilitiaTimer > 0f;
         public bool IsBoss => Type is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus;
+        public bool CanAttackGround => IsAlive && !IsHiddenInside && (Type is UnitType.Catapult or UnitType.Ballista or UnitType.SporeLurker or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.BileBomber);
 
         public bool IsAlive => State != UnitState.Dead && Hp > 0f;
         public bool IsWorker => ((Type == UnitType.Peasant && MilitiaTimer <= 0f) || Type == UnitType.Drone) && !IsHero;

@@ -3082,6 +3082,7 @@ namespace ForsakenLords.Core
             if (!u.IsLieutenant && u.SquadId >= 0) RemoveUnitFromSquad(u);
             u.ManualMoveTarget = null;
             u.AttackMoveTarget = goal;
+            u.AttackGroundTarget = null;
             u.IsPatrolling = false; u.PatrolAnchorA = null; u.PatrolAnchorB = null; u.WaypointQueue.Clear();
             u.HoldManualPosition = true;
             u.State = UnitState.Moving;
@@ -3102,6 +3103,7 @@ namespace ForsakenLords.Core
             u.TargetTile = null; u.TargetUnitId = -1; u.TargetBuildingId = -1;
             if (!u.IsLieutenant && u.SquadId >= 0) RemoveUnitFromSquad(u);
             u.ManualMoveTarget = null;
+            u.AttackGroundTarget = null;
             u.WaypointQueue.Clear();
             u.PatrolAnchorA = u.Position;
             u.PatrolAnchorB = goal;
@@ -3310,6 +3312,7 @@ namespace ForsakenLords.Core
             u.HoldManualPosition = true;
             u.ManualMoveTarget = goal;
             u.AttackMoveTarget = null;
+            u.AttackGroundTarget = null;
             u.IsPatrolling = false; u.PatrolAnchorA = null; u.PatrolAnchorB = null; u.WaypointQueue.Clear();
             u.State = UnitState.Moving;
             AssignPath(u, goal);
@@ -3612,6 +3615,7 @@ namespace ForsakenLords.Core
             if (!CanAttackUnit(u, target)) return false;
 
             u.ManualMoveTarget = null;
+            u.AttackGroundTarget = null;
             u.HoldManualPosition = false;
             u.TargetBuildingId = -1;
             u.TargetTile = null;
@@ -3630,6 +3634,7 @@ namespace ForsakenLords.Core
             if (target == null || !target.IsAlive || !AreHostile(u.Faction, target.Faction)) return false;
 
             u.ManualMoveTarget = null;
+            u.AttackGroundTarget = null;
             u.HoldManualPosition = false;
             u.TargetUnitId = -1;
             u.TargetTile = null;
@@ -3637,6 +3642,29 @@ namespace ForsakenLords.Core
             u.State = UnitState.Combat;
             AssignPath(u, NearestPointAroundBuilding(target, u.Position));
             Events.Add(new SimEvent(SimEventKind.OrderIssued, target.Center, u.Faction, 0f, $"{u.DisplayName}: Siege {target.Spec.ShortName}"));
+            return true;
+        }
+
+        public bool IssueUnitAttackGround(int unitId, Vec2 worldPos)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.CanAttackGround) return false;
+            Vec2 clamped = new(Math.Clamp(worldPos.X, 48f, Map.WorldWidth - 48f), Math.Clamp(worldPos.Y, 48f, Map.WorldHeight - 48f));
+            u.TargetTile = null;
+            u.TargetUnitId = -1;
+            u.TargetBuildingId = -1;
+            u.ManualMoveTarget = null;
+            u.AttackMoveTarget = null;
+            u.IsPatrolling = false;
+            u.PatrolAnchorA = null;
+            u.PatrolAnchorB = null;
+            u.WaypointQueue.Clear();
+            u.HoldManualPosition = true;
+            u.AttackGroundTarget = clamped;
+            u.State = UnitState.Combat;
+            AssignPath(u, clamped);
+            if (u.Faction == FactionId.Player) _tutMovedOrAttacked = true;
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, clamped, u.Faction, 0f, $"{u.DisplayName}: Bombard Ground"));
             return true;
         }
 
@@ -4729,7 +4757,8 @@ namespace ForsakenLords.Core
                 }
 
                 u.AnimPhase += dt * (u.Velocity.Length() > 5f ? 9.5f : 2.5f);
-                if (u.AttackCooldownTimer > 0f) u.AttackCooldownTimer = Math.Max(0f, u.AttackCooldownTimer - dt);
+                if (u.AttackCooldownTimer > 0f)
+                    u.AttackCooldownTimer = Math.Max(0f, u.AttackCooldownTimer - dt * (u.VeterancyRank >= 3 ? 1.12f : 1f));
                 if (u.HealCooldownTimer > 0f) u.HealCooldownTimer = Math.Max(0f, u.HealCooldownTimer - dt);
                 if (u.HitFlashTimer > 0f) u.HitFlashTimer = Math.Max(0f, u.HitFlashTimer - dt);
                 if (u.HealFlashTimer > 0f) u.HealFlashTimer = Math.Max(0f, u.HealFlashTimer - dt);
@@ -4787,6 +4816,8 @@ namespace ForsakenLords.Core
                 if (u.Spec.IsXeno && GetFaction(u.Faction).Doctrine == CommanderDoctrine.ApexBrood) regen += 1.6f;
                 if (u.ActiveSquadAura == LieutenantArchetype.RunebladeMarshal || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)
                     regen += 2.5f;
+                if (u.VeterancyRank >= 2)
+                    regen += 2.0f;
                 if (homeKeep != null && Vec2.DistanceSquared(u.Position, homeKeep.Center) <= 220f * 220f)
                     regen += 4.5f;
                 if (regen > 0f && u.Hp < u.MaxHp)
@@ -4840,6 +4871,67 @@ namespace ForsakenLords.Core
                     if (!AdvanceWaypointOrPatrol(u)) { u.HoldManualPosition = true; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
                 }
                 else { u.State = UnitState.Moving; MoveAlongPath(u, u.AttackMoveTarget.Value, dt); return; }
+            }
+
+            // Splash Siege Ground Bombardment (hits burrowed units & fogged chokepoints!)
+            if (u.AttackGroundTarget.HasValue && u.CanAttackGround)
+            {
+                Vec2 gt = u.AttackGroundTarget.Value;
+                var atkFs = GetFaction(u.Faction);
+                float rangeMult = (u.Spec.IsSiege ? (1f + atkFs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
+                float dist = Vec2.Distance(u.Position, gt);
+                u.FacingAngle = MathF.Atan2(gt.Y - u.Position.Y, gt.X - u.Position.X);
+                if (dist <= u.Spec.AttackRange * rangeMult)
+                {
+                    u.Velocity = Vec2.Zero;
+                    u.State = UnitState.Combat;
+                    if (u.AttackCooldownTimer <= 0f)
+                    {
+                        u.AttackCooldownTimer = u.Spec.AttackCooldown * (u.BuffTimer > 0f ? 0.80f : 1f);
+                        u.AttackAnimTimer = 0.30f;
+                        u.AttackSwingParity ^= 1;
+                        float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f);
+                        if (u.Type == UnitType.Catapult)
+                        {
+                            Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.4f, "TREBUCHET"));
+                            SpawnProjectile(ProjectileKind.Boulder, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 275f, dmg, false, u.Id, Math.Max(48f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                        }
+                        else if (u.Type == UnitType.Ballista)
+                        {
+                            Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.2f, "SIEGE"));
+                            SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(36f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                        }
+                        else if (u.Type == UnitType.SporeLurker)
+                        {
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "ACID_HIT"));
+                            SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), -1, -1, gt, 385f, dmg, true, u.Id, Math.Max(44f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                        }
+                        else if (u.Type == UnitType.Dragon)
+                        {
+                            float drSplash = Math.Max(52f, u.Spec.SplashRadius * (1f + atkFs.DragonScaleLevel * 0.25f));
+                            string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", gt.X, gt.Y);
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
+                            SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), -1, -1, gt, 320f, dmg, false, u.Id, drSplash, u.Spec.BuildingDamageMult);
+                        }
+                        else if (u.Type == UnitType.HiveLeviathan)
+                        {
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.1f, "ACID_HIT"));
+                            SpawnProjectile(ProjectileKind.BioPlasma, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(56f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                        }
+                        else if (u.Type == UnitType.BileBomber)
+                        {
+                            DamageEnemiesInRadius(u.Faction, gt, Math.Max(54f, u.Spec.SplashRadius), dmg, true, hitsAir: false);
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, gt, u.Faction, Math.Max(54f, u.Spec.SplashRadius), "ACID_HIT"));
+                            u.Hp = 0f; u.State = UnitState.Dead;
+                        }
+                    }
+                }
+                else
+                {
+                    u.State = UnitState.Moving;
+                    MoveAlongPath(u, gt, dt);
+                }
+                return;
             }
 
             // Player-focused hostile target override (Unit or Building)
@@ -5139,6 +5231,67 @@ namespace ForsakenLords.Core
                     if (!AdvanceWaypointOrPatrol(u)) { u.HoldManualPosition = true; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
                 }
                 else { u.State = UnitState.Moving; MoveAlongPath(u, u.AttackMoveTarget.Value, dt); return; }
+            }
+
+            // Splash Siege Ground Bombardment (hits burrowed units & fogged chokepoints!)
+            if (u.AttackGroundTarget.HasValue && u.CanAttackGround)
+            {
+                Vec2 gt = u.AttackGroundTarget.Value;
+                var atkFs = GetFaction(u.Faction);
+                float rangeMult = (u.Spec.IsSiege ? (1f + atkFs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
+                float dist = Vec2.Distance(u.Position, gt);
+                u.FacingAngle = MathF.Atan2(gt.Y - u.Position.Y, gt.X - u.Position.X);
+                if (dist <= u.Spec.AttackRange * rangeMult)
+                {
+                    u.Velocity = Vec2.Zero;
+                    u.State = UnitState.Combat;
+                    if (u.AttackCooldownTimer <= 0f)
+                    {
+                        u.AttackCooldownTimer = u.Spec.AttackCooldown * (u.BuffTimer > 0f ? 0.80f : 1f);
+                        u.AttackAnimTimer = 0.30f;
+                        u.AttackSwingParity ^= 1;
+                        float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f);
+                        if (u.Type == UnitType.Catapult)
+                        {
+                            Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.4f, "TREBUCHET"));
+                            SpawnProjectile(ProjectileKind.Boulder, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 275f, dmg, false, u.Id, Math.Max(48f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                        }
+                        else if (u.Type == UnitType.Ballista)
+                        {
+                            Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.2f, "SIEGE"));
+                            SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(36f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                        }
+                        else if (u.Type == UnitType.SporeLurker)
+                        {
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "ACID_HIT"));
+                            SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), -1, -1, gt, 385f, dmg, true, u.Id, Math.Max(44f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                        }
+                        else if (u.Type == UnitType.Dragon)
+                        {
+                            float drSplash = Math.Max(52f, u.Spec.SplashRadius * (1f + atkFs.DragonScaleLevel * 0.25f));
+                            string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", gt.X, gt.Y);
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
+                            SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), -1, -1, gt, 320f, dmg, false, u.Id, drSplash, u.Spec.BuildingDamageMult);
+                        }
+                        else if (u.Type == UnitType.HiveLeviathan)
+                        {
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.1f, "ACID_HIT"));
+                            SpawnProjectile(ProjectileKind.BioPlasma, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(56f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                        }
+                        else if (u.Type == UnitType.BileBomber)
+                        {
+                            DamageEnemiesInRadius(u.Faction, gt, Math.Max(54f, u.Spec.SplashRadius), dmg, true, hitsAir: false);
+                            Events.Add(new SimEvent(SimEventKind.AttackMagic, gt, u.Faction, Math.Max(54f, u.Spec.SplashRadius), "ACID_HIT"));
+                            u.Hp = 0f; u.State = UnitState.Dead;
+                        }
+                    }
+                }
+                else
+                {
+                    u.State = UnitState.Moving;
+                    MoveAlongPath(u, gt, dt);
+                }
+                return;
             }
 
             // Player-focused hostile target override (Unit or Building)
@@ -6147,8 +6300,8 @@ namespace ForsakenLords.Core
                         }
                         else if (p.Kind == ProjectileKind.SiegeBolt)
                         {
-                            if (p.SplashRadius > 1f && tu != null)
-                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.40f, applySlow: false, hitsAir: false, excludeUnitId: tu.Id);
+                            if (p.SplashRadius > 1f)
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * (tu != null ? 0.40f : 0.72f), applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1);
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, dest, p.Faction, tb != null ? 1.5f : 1.0f, "SIEGE_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.AcidGlob)

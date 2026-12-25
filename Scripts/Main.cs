@@ -58,6 +58,7 @@ namespace ForsakenLords
         private int _pendingMoveUnitId = -1;
         private int _pendingAttackMoveUnitId = -1;
         private int _pendingPatrolUnitId = -1;
+        private int _pendingBombardUnitId = -1;
         private bool _lassoModeEnabled;
         private readonly System.Collections.Generic.List<int> _selectedUnitIds = new();
         private FormationKind _groupFormation = FormationKind.Line;
@@ -1018,6 +1019,15 @@ namespace ForsakenLords
                 _renderer.PendingMoveMode = true;
                 _audio.PlayUiClick();
                 _hud.SetModeBanner("Tap map to set Patrol route [L]");
+            };
+            _hud.OnBeginBombardUnit += uid =>
+            {
+                if (_world == null) return;
+                CancelPendingModes();
+                _pendingBombardUnitId = uid;
+                _renderer.PendingMoveMode = true;
+                _audio.PlayUiClick();
+                _hud.SetModeBanner("Tap ground to Bombard with splash");
             };
             _hud.OnSelectAllArmy += SelectAllCombatArmy;
             _hud.OnGroupAttackMove += () =>
@@ -2474,6 +2484,19 @@ namespace ForsakenLords
                 return;
             }
 
+            if (_pendingBombardUnitId >= 0)
+            {
+                bool ok = _world.IssueUnitAttackGround(_pendingBombardUnitId, new Vec2(worldPos.X, worldPos.Y));
+                if (ok)
+                {
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(worldPos, new Color(1.0f, 0.56f, 0.16f));
+                    _hud.ShowToast("Bombardment target locked!", new Color(1.0f, 0.72f, 0.28f));
+                }
+                CancelPendingModes();
+                return;
+            }
+
             if (_pendingMoveSquadId >= 0)
             {
                 if (_world.IssueSquadMove(_pendingMoveSquadId, new Vec2(worldPos.X, worldPos.Y)))
@@ -3322,7 +3345,7 @@ namespace ForsakenLords
         private void CancelPendingModes()
         {
             _placingBuilding = null; _pendingOrderSquadId = -1; _pendingOrderType = null;
-            _pendingMoveUnitId = -1; _pendingAttackMoveUnitId = -1; _pendingPatrolUnitId = -1; _pendingMoveSquadId = -1; _pendingRallyBuildingId = -1; _pendingAssignSquadId = -1;
+            _pendingMoveUnitId = -1; _pendingAttackMoveUnitId = -1; _pendingPatrolUnitId = -1; _pendingBombardUnitId = -1; _pendingMoveSquadId = -1; _pendingRallyBuildingId = -1; _pendingAssignSquadId = -1;
             _renderer.PlacingBuildingType = null; _renderer.PendingZoneOrder = null;
             _renderer.PendingMoveMode = false; _renderer.PendingRallyBuildingId = -1; _renderer.PendingAssignSquadId = -1;
             _hud.SetActivePlacingBuilding(null); _hud.SetModeBanner(null); _hud.HideRadialWheel();
