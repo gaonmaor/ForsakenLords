@@ -4095,30 +4095,29 @@ namespace ForsakenLords.Core
                 _enemyBeaconTimer -= dt;
                 if (_enemyBeaconTimer <= 0f)
                 {
-                    _enemyBeaconTimer = 45f;
+                    _enemyBeaconTimer = 25f;
                     var eKeep = GetKeep(FactionId.Enemy);
                     Vec2 refPos = eKeep != null ? eKeep.Center : new Vec2(Map.WorldWidth, 0f);
-                    ControlBeaconEntity? target = null;
-                    float bestD2 = float.MaxValue;
+                    // Prioritize actively contested relays first, then neutral/enemy relays (up to 2 split targets!)
+                    ControlBeaconEntity? prio1 = null, prio2 = null;
+                    float bestScore1 = float.MaxValue, bestScore2 = float.MaxValue;
                     for (int i = 0; i < ControlBeacons.Count; i++)
                     {
                         var cb = ControlBeacons[i];
-                        if (cb.Owner == FactionId.Enemy) continue;
-                        float d2 = Vec2.DistanceSquared(refPos, cb.Position);
-                        if (d2 < bestD2) { bestD2 = d2; target = cb; }
+                        if (cb.Owner == FactionId.Enemy && cb.CapturingFaction != FactionId.Player) continue;
+                        float score = Vec2.Distance(refPos, cb.Position) - (cb.CapturingFaction == FactionId.Player ? 1200f : 0f);
+                        if (score < bestScore1) { bestScore2 = bestScore1; prio2 = prio1; bestScore1 = score; prio1 = cb; }
+                        else if (score < bestScore2) { bestScore2 = score; prio2 = cb; }
                     }
-                    if (target != null)
+                    int sent1 = 0, sent2 = 0;
+                    for (int i = 0; i < Units.Count && (sent1 < 3 || (prio2 != null && sent2 < 2)); i++)
                     {
-                        int sent = 0;
-                        for (int i = 0; i < Units.Count && sent < 3; i++)
+                        var u = Units[i];
+                        if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.IsLieutenant) continue;
+                        if (u.State == UnitState.Idle && !u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue)
                         {
-                            var u = Units[i];
-                            if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.IsLieutenant) continue;
-                            if (u.State == UnitState.Idle && !u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue)
-                            {
-                                IssueUnitAttackMove(u.Id, target.Position);
-                                sent++;
-                            }
+                            if (prio1 != null && sent1 < 3) { IssueUnitAttackMove(u.Id, prio1.Position); sent1++; }
+                            else if (prio2 != null && sent2 < 2) { IssueUnitAttackMove(u.Id, prio2.Position); sent2++; }
                         }
                     }
                 }
@@ -7134,6 +7133,20 @@ namespace ForsakenLords.Core
                         continue;
                     }
                 }
+                else if (!keepUnderThreat && u.HpRatio < 0.35f && Vec2.Distance(u.Position, eKeep.Center) > 220f
+                    && u.Type is UnitType.Ballista or UnitType.Catapult or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.BroodQueen or UnitType.Acolyte)
+                {
+                    Vec2 safePt = eKeep.Center;
+                    for (int s = 0; s < Shrines.Count; s++)
+                        if (Shrines[s].Kind == ShrineKind.HealingFountain && Vec2.Distance(Shrines[s].Position, u.Position) < Vec2.Distance(safePt, u.Position))
+                            safePt = Shrines[s].Position;
+                    u.ManualMoveTarget = safePt;
+                    u.AttackMoveTarget = null;
+                    u.State = UnitState.Retreating;
+                    AssignPath(u, safePt);
+                    EnemyRetreatsCount++;
+                    continue;
+                }
                 else if (Vec2.Distance(u.Position, eKeep.Center) > 360f && u.State == UnitState.Combat)
                 {
                     int nearAllies = 0, nearFoes = 0;
@@ -7408,7 +7421,7 @@ namespace ForsakenLords.Core
                 if (eb.IsAlive && eb.Faction == FactionId.Enemy && eb.Spec.IsOrganic && !eb.IsConstructed && !eb.IsMorphing)
                 {
                     var d = FindAvailableWorker(FactionId.Enemy, eb.Center, preferBuilders: true);
-                    if (d != null) { d.TargetBuildingId = eb.Id; d.State = UnitState.Building; AssignPath(d, NearestPointAroundBuilding(eb, d.Position)); }
+                    if (d != null && d.State != UnitState.Building) { d.TargetBuildingId = eb.Id; d.State = UnitState.Building; AssignPath(d, NearestPointAroundBuilding(eb, d.Position)); }
                 }
             }
 
@@ -8042,6 +8055,27 @@ namespace ForsakenLords.Core
             return best;
         }
 
+        public bool IsUnitDetected(UnitEntity target, FactionId viewerFaction)
+        {
+            if (!target.IsBurrowed || target.Faction == viewerFaction) return true;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (!b.IsAlive || !b.IsConstructed || b.Faction != viewerFaction) continue;
+                if (b.Type is not (BuildingType.Watchtower or BuildingType.SporeCannon)) continue;
+                float tr = (b.TowerMode is TowerUpgradeMode.ArcaneFrost or TowerUpgradeMode.BioPlasma) ? 265f : 220f;
+                if (Vec2.DistanceSquared(b.Center, target.Position) <= tr * tr) return true;
+            }
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != viewerFaction) continue;
+                float dr = u.IsHero ? 170f : 95f;
+                if (Vec2.DistanceSquared(u.Position, target.Position) <= dr * dr) return true;
+            }
+            return false;
+        }
+
         private List<UnitEntity> FindHostilesInRadius(FactionId myFaction, Vec2 origin, float radius, int max)
         {
             List<UnitEntity> list = new();
@@ -8051,8 +8085,9 @@ namespace ForsakenLords.Core
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || !AreHostile(myFaction, u.Faction)) continue;
                 float d2 = Vec2.DistanceSquared(origin, u.Position);
-                if (u.IsBurrowed && d2 > 95f * 95f) continue;
-                if (d2 <= r2) list.Add(u);
+                if (d2 > r2) continue;
+                if (!IsUnitDetected(u, myFaction)) continue;
+                list.Add(u);
             }
             return list;
         }
@@ -8077,7 +8112,7 @@ namespace ForsakenLords.Core
                 if (attacker != null && !CanAttackUnit(attacker, u)) continue;
                 float d2 = Vec2.DistanceSquared(origin, u.Position);
                 if (d2 > r2) continue;
-                if (u.IsBurrowed && d2 > 95f * 95f) continue;
+                if (!IsUnitDetected(u, myFaction)) continue;
                 float dist = MathF.Sqrt(d2);
                 float bonus = 0f;
                 if (attacker != null && attacker.IsCombatUnit)

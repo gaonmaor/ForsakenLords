@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.90.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.91.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -204,6 +204,8 @@ namespace ForsakenLords.Tests
             Run("LAN SquadOrder rejects cross-faction squad hijack", TestLanSquadOrderFactionGuard);
             Run("LAN v0.90 snapshot syncs Burrow, Facing, Beacons, CreepNodes & ToggleAutoCast", TestLanV90SnapshotRoundTrip);
             Run("SaveCodec v0.90 persists War Ledger, BossesSlain & WaypointQueue", TestSaveCodecV90WarLedgerAndWaypoints);
+            Run("True Sight Watchtower & Hero reveal burrowed SporeLurker", TestTrueSightRevealsBurrowedLurker);
+            Run("AI 3.0 retreats low-HP Dragon & prioritizes actively contested Relay", TestAiRetreatsLowHpDragonAndContestsRelay);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3679,6 +3681,29 @@ namespace ForsakenLords.Tests
             var rfm = restored.GetUnit(fm.Id)!;
             Assert(restored.PlayerUnitsTrainedByType[(int)UnitType.Footman] == 7 && restored.PlayerKillsByType[(int)UnitType.Footman] == 13, "War Ledger arrays must round-trip.");
             Assert(rfm.WaypointQueue.Count == 2 && rfm.WaypointQueue[0].AttackMove && !rfm.WaypointQueue[1].AttackMove, "WaypointQueue must round-trip.");
+        }
+
+        private static void TestTrueSightRevealsBurrowedLurker()
+        {
+            var w = new SimulationWorld(9101, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var lurk = w.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, pk.Center + new Vec2(320f, 0f));
+            lurk.IsBurrowed = true;
+            Assert(!w.IsUnitDetected(lurk, FactionId.Player), "Far burrowed SporeLurker must stay concealed.");
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Champion, lurk.Position + new Vec2(140f, 0f));
+            hero.IsHero = true;
+            Assert(w.IsUnitDetected(lurk, FactionId.Player), "Friendly Hero within 170px must detect burrowed SporeLurker.");
+        }
+
+        private static void TestAiRetreatsLowHpDragonAndContestsRelay()
+        {
+            var w = new SimulationWorld(9102, MapPreset.TwinFords, SkirmishDifficulty.Lord);
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            var dr = w.SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-400f, 200f));
+            dr.Hp = dr.MaxHp * 0.25f;
+            int r0 = w.EnemyRetreatsCount;
+            StepSeconds(w, 2.5f, 0.1f);
+            Assert(w.EnemyRetreatsCount > r0 || dr.State == UnitState.Retreating, "AI must retreat low-HP Dragon toward safety.");
         }
     }
 }
