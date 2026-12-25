@@ -1,18 +1,18 @@
-# Forsaken Lords — Autonomous RTS Judge Report (`v0.99.1`)
+# Forsaken Lords — Autonomous RTS Judge Report (`v0.99.2`)
 
-> **Generated:** `2026-12-25 06:06:53` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `0.7 ms` | **Sim Elapsed:** `14.4s` | **Wall Runtime:** `34.9s`
+> **Generated:** `2026-12-25 06:12:16` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `0.7 ms` | **Sim Elapsed:** `14.4s` | **Wall Runtime:** `35s`
 
 ## Live Telemetry Summary
 
 | Metric | Value |
 | :--- | :--- |
-| Frame Pacing | Avg `9.34 ms` (`107.1 FPS`), P95 `13.97 ms`, P99 `22.26 ms` |
+| Frame Pacing | Avg `9.48 ms` (`105.4 FPS`), P95 `14.03 ms`, P99 `23.4 ms` |
 | HUD Audit | `47` buttons, Min Height `44 px`, Overlap `False`, Build Icons Valid `True` |
-| Economy & Base | Peak `1135 T / 1068 O`, `10` placed, Max Pop `38`, Enemy Bldgs `18`, Enemy Hero `True` |
-| Living World & Weather | Decor Props `687`, Stumps `0`, Weather Particles `77974` |
-| Combat & Heroes | Kills `29`, Losses `0`, Max Hero `Lv.9`, Skills `33`, Ults `5` |
-| Action Animations | Action Pose Frames `3324`, Slash Arcs `298`, Heal Beams `217`, Tree Shakes `70`, Corpses `1` |
-| Orchestral Audio | Loaded `20` Music / `77` SFX / `370` Voices; Played `6` Themes / `49` SFX |
+| Economy & Base | Peak `1135 T / 1092 O`, `10` placed, Max Pop `38`, Enemy Bldgs `18`, Enemy Hero `True` |
+| Living World & Weather | Decor Props `687`, Stumps `0`, Weather Particles `73866` |
+| Combat & Heroes | Kills `29`, Losses `0`, Max Hero `Lv.9`, Skills `43`, Ults `6` |
+| Action Animations | Action Pose Frames `3076`, Slash Arcs `261`, Heal Beams `204`, Tree Shakes `70`, Corpses `1` |
+| Orchestral Audio | Loaded `20` Music / `77` SFX / `370` Voices; Played `6` Themes / `50` SFX |
 | Compact Phone HUD | Overlap Detected: `False` |
 | Playable Xeno Hive Audit | Verified: `True` (Creep, Burrow, Bile Bomber, Hero & 5×2 TRAIN) |
 | Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `44`) |
@@ -30,7 +30,7 @@ _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobil
 | Economy & Tech Depth | `15` | 15 | 11 Iron Crown + 6 Xeno structures, 10 upgrades, 4 maps |
 | Combat & Faction Asymmetry | `15` | 15 | Iron Crown vs Xeno Hive, 14-mission dual-arc campaign, LAN PvP |
 | Touch & Desktop HUD | `15` | 15 | Zero overlap (Full + Compact phone mode), >=44px targets, idle markers |
-| Frame Pacing & Stability | `10` | 10 | Avg 107.1 FPS, P99 22.26 ms, Boot 0.7 ms |
+| Frame Pacing & Stability | `10` | 10 | Avg 105.4 FPS, P99 23.4 ms, Boot 0.7 ms |
 
 ### Next Polish Opportunities
 - Add cloud replay library & tournament brackets.
