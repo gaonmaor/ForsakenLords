@@ -106,7 +106,7 @@ namespace ForsakenLords.Judge
             _startBootMs = bootMs;
             Directory.CreateDirectory(_shotsDir);
             _lastTicksUsec = Time.GetTicksUsec();
-            GD.Print("[RtsAiJudge] Active — capturing 18 live RTS playtest screenshots & telemetry...");
+            GD.Print("[RtsAiJudge] Active — capturing 35 live RTS playtest screenshots & telemetry...");
         }
 
         public void ObserveEvents(List<SimEvent> events)
@@ -1406,7 +1406,7 @@ namespace ForsakenLords.Judge
             _missingTexturesCount = missing.Count;
             _missingTextureNames = missing.Count > 0 ? string.Join(", ", missing.Take(8)) : "";
 
-            string appVersion = ProjectSettings.GetSetting("application/config/version", "0.51.0").AsString();
+            string appVersion = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
 
             int totAction = Math.Max(renderer.ActionPoseFramesRendered, _savedActionPoseFrames);
             int totSlash = Math.Max(renderer.SlashArcsRendered, _savedSlashArcs);
@@ -1419,9 +1419,9 @@ namespace ForsakenLords.Judge
             bool aiGateOk = _skirmishEnemyArmyProduced >= 6 && _skirmishEnemyTowersUpgraded >= 1 && enemyHeroActive;
             int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 5 : 2) + (totWeather >= 10000 ? 4 : 2) + (_hudBuildIconsValid ? 3 : 0) + (_missingTexturesCount == 0 ? 3 : 0), 0, 15);
             int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 20 ? 2 : 1), 0, 15);
-            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 16 ? 4 : (audio.LoadedMusicCount >= 14 ? 3 : 2)) + (audio.LoadedSfxCount >= 64 ? 4 : 3) + (audio.LoadedAmbienceCount >= 4 ? 1 : 0) + (audio.LoadedVoiceCount >= 345 ? 4 : (audio.LoadedVoiceCount >= 331 ? 3 : 2)) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
+            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 20 ? 4 : (audio.LoadedMusicCount >= 16 ? 3 : 2)) + (audio.LoadedSfxCount >= 75 ? 4 : 3) + (audio.LoadedAmbienceCount >= 5 ? 1 : 0) + (audio.LoadedVoiceCount >= 370 ? 4 : (audio.LoadedVoiceCount >= 345 ? 3 : 2)) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 3 : 1) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 2 : 1) + (aiGateOk ? 2 : 0), 0, 15);
-            int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (CampaignCatalog.Missions.Length >= 12 ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0), 0, 15);
+            int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (CampaignCatalog.Missions.Length >= 14 ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0), 0, 15);
             int sHud = Math.Clamp((!_hudHasOverlap ? 5 : 0) + (_hudMinBtnHeight >= 44f ? 3 : 2) + (!_hudCompactOverlap ? 3 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0), 0, 15);
             int sPerf = Math.Clamp((fps >= 90f ? 4 : (fps >= 60f ? 3 : 1)) + (_calderaAvgFps >= 90f ? 3 : (_calderaAvgFps >= 60f ? 2 : 0)) + (p99Ms <= 28f ? 2 : 1) + (_startBootMs <= 500f ? 1 : 0), 0, 10);
             int totalScore = sVisual + sAnim + sAudio + sEcon + sCombat + sHud + sPerf;
@@ -1553,7 +1553,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Visual Craft & Lighting | `{sVisual}` | 15 | Hand-painted sprites, dynamic day/night, rain/mist, Bio-Creep |");
             sb.AppendLine($"| Animation Choreography | `{sAnim}` | 15 | Directional poses, windups, Dragon flight, wheeled siege, slash/cast FX |");
             sb.AppendLine($"| Orchestral Audio & Voices | `{sAudio}` | 15 | {audio.LoadedMusicCount} SF2/Sci-Fi themes (Crown + creepy Xeno), {audio.LoadedSfxCount} SFX, {audio.LoadedVoiceCount} TTS voices |");
-            sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 11 Iron Crown + 6 Xeno structures, 10 upgrades, 4 maps |");
+            sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 4 maps |");
             sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | Iron Crown vs Xeno Hive, 14-mission dual-arc campaign, LAN PvP |");
             sb.AppendLine($"| Touch & Desktop HUD | `{sHud}` | 15 | Zero overlap (Full + Compact phone mode), >=44px targets, idle markers |");
             sb.AppendLine($"| Frame Pacing & Stability | `{sPerf}` | 10 | Avg {telemetry.AvgFps} FPS, P99 {telemetry.P99FrameMs} ms, Boot {telemetry.BootTimeMs} ms |");
@@ -1569,7 +1569,7 @@ namespace ForsakenLords.Judge
             {
                 if (sVisual < 15) sb.AppendLine($"- Raise Visual Craft ({sVisual}/15): expand props, weather particles, and build card icons.");
                 if (sAnim < 15) sb.AppendLine($"- Raise Animation Choreography ({sAnim}/15): enrich action poses, slash arcs, and cast beams.");
-                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 14 themes, 4 ambience loops, 60 SFX, and 331 TTS clips load & fire.");
+                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 20 themes, 5 ambience loops, 75 SFX, and 370 TTS clips load & fire.");
                 if (sEcon < 15) sb.AppendLine($"- Raise Economy & Tech ({sEcon}/15): verify building progression and upgrade depth.");
                 if (sCombat < 15) sb.AppendLine($"- Raise Combat & Asymmetry ({sCombat}/15): verify Xeno Hive playable audit and 14-mission campaign.");
                 if (sHud < 15) sb.AppendLine($"- Raise Touch & Desktop HUD ({sHud}/15): resolve overlap, target sizes, or idle worker marker visibility.");
