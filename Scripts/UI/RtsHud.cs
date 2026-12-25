@@ -171,6 +171,7 @@ namespace ForsakenLords.UI
         public event Action<int, WorkerDuty>? OnSetWorkerDuty;
         public event Action<MapPreset>? OnSelectMapPreset;
         public event Action<SkirmishDifficulty>? OnSelectDifficulty;
+        public event Action<int>? OnSelectAiStrategy;
         public event Action<RaceId>? OnSelectPlayerRace;
         public event Action<RaceId>? OnSelectEnemyRace;
         public event Action<UnitType>? OnQueueXenoUnit;
@@ -375,6 +376,7 @@ namespace ForsakenLords.UI
 
         private readonly Dictionary<MapPreset, Button> _mapBtns = new();
         private readonly Dictionary<SkirmishDifficulty, Button> _diffBtns = new();
+        private readonly Dictionary<int, Button> _aiStyleBtns = new();
         private readonly Dictionary<RaceId, Button> _pRaceBtns = new();
         private readonly Dictionary<RaceId, Button> _eRaceBtns = new();
         private GridContainer _buildGrid = null!;
@@ -722,7 +724,7 @@ namespace ForsakenLords.UI
             if (_tabXenoTrain != null)
                 SwitchDrawerTab(_activeTab);
             _lastContextKey = "";
-            _lastHeroKey = "";
+            _lastHeroKey = "__reset__";
             _lastTrainCountKey = "";
         }
 
@@ -806,6 +808,8 @@ namespace ForsakenLords.UI
                 ApplyToggleStyle(kv.Value, new Color(0.20f, 0.30f, 0.40f), (int)kv.Key == profile.LastMapPreset);
             foreach (var kv in _diffBtns)
                 ApplyToggleStyle(kv.Value, new Color(0.28f, 0.24f, 0.36f), (int)kv.Key == profile.LastDifficulty);
+            foreach (var kv in _aiStyleBtns)
+                ApplyToggleStyle(kv.Value, new Color(0.22f, 0.28f, 0.38f), kv.Key == profile.LastAiStrategy);
             foreach (var kv in _pRaceBtns)
                 ApplyToggleStyle(kv.Value, kv.Key == RaceId.XenoHive ? new Color(0.42f, 0.18f, 0.48f) : new Color(0.22f, 0.36f, 0.54f), (int)kv.Key == profile.LastPlayerRace);
             foreach (var kv in _eRaceBtns)
@@ -1753,7 +1757,7 @@ namespace ForsakenLords.UI
             string hKey = "";
             for (int i = 0; i < heroes.Count; i++)
                 hKey += $"{heroes[i].Id}_{heroes[i].HeroLevel}_{(int)heroes[i].Hp}_{(int)heroes[i].HeroSkillCooldown}_{(int)heroes[i].HeroUltCooldown}_{heroes[i].Relics.Count}|";
-            if (hKey == _lastHeroKey) return;
+            if (hKey == _lastHeroKey && !(heroes.Count == 0 && _heroStrip.GetChildCount() > 0)) return;
             _lastHeroKey = hKey;
 
             foreach (Node ch in _heroStrip.GetChildren()) ch.QueueFree();
@@ -3894,6 +3898,18 @@ namespace ForsakenLords.UI
             AddDiffBtn(diffRow, "FORSAKEN", SkirmishDifficulty.Forsaken);
             box.AddChild(diffRow);
 
+            var aiRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; aiRow.AddThemeConstantOverride("separation", 6);
+            var aiLbl = new Label { Text = "AI STYLE:", VerticalAlignment = VerticalAlignment.Center };
+            aiLbl.AddThemeFontOverride("font", _fontBold); aiLbl.AddThemeFontSizeOverride("font_size", 11);
+            aiLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.76f, 0.56f)); aiRow.AddChild(aiLbl);
+            AddAiStyleBtn(aiRow, "RANDOM", -1);
+            AddAiStyleBtn(aiRow, "BALANCED", (int)AiStrategyStyle.Balanced);
+            AddAiStyleBtn(aiRow, "RUSH", (int)AiStrategyStyle.Rush);
+            AddAiStyleBtn(aiRow, "ECO", (int)AiStrategyStyle.EcoExpand);
+            AddAiStyleBtn(aiRow, "AIR/SIEGE", (int)AiStrategyStyle.TechAirSiege);
+            AddAiStyleBtn(aiRow, "TURTLE", (int)AiStrategyStyle.Turtle);
+            box.AddChild(aiRow);
+
             box.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.84f, 0.70f, 0.34f, 0.35f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
 
             var raceRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; raceRow.AddThemeConstantOverride("separation", 6);
@@ -4539,6 +4555,24 @@ namespace ForsakenLords.UI
             b.CustomMinimumSize = new Vector2(108, 36);
             b.Pressed += () => OnSelectMapPreset?.Invoke(preset);
             _mapBtns[preset] = b; row.AddChild(b);
+        }
+
+        public void HideEndModal()
+        {
+            if (_endModal != null) _endModal.Visible = false;
+        }
+
+        public void ShowBattleSetupModal()
+        {
+            if (_battleSetupModal != null) OpenTopModal(_battleSetupModal);
+        }
+
+        private void AddAiStyleBtn(HBoxContainer row, string label, int styleId)
+        {
+            var b = MakeButton(label, new Color(0.22f, 0.28f, 0.38f), 30, 10);
+            b.CustomMinimumSize = new Vector2(82, 30);
+            b.Pressed += () => OnSelectAiStrategy?.Invoke(styleId);
+            _aiStyleBtns[styleId] = b; row.AddChild(b);
         }
 
         private void AddDiffBtn(HBoxContainer row, string label, SkirmishDifficulty diff)

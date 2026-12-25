@@ -161,6 +161,11 @@ namespace ForsakenLords.Core
         public int EnemyHarassRunsCount { get; private set; }
         public int EnemyRetreatsCount { get; private set; }
         public int EnemyScoutsDispatchedCount { get; private set; }
+        public int EnemyFlankAttacksCount { get; private set; }
+        public int EnemyTauntsCount { get; private set; }
+        private float _enemyTauntCooldown = 12f;
+        private bool _enemyTurtleTauntSent;
+        private bool _enemyExpandTauntSent;
 
         // Timers
         private float _enemyWaveTimer = 48f;
@@ -187,7 +192,7 @@ namespace ForsakenLords.Core
         private int _nameCursor;
         private readonly Random _rng;
 
-        public SimulationWorld(int seed = 1337, MapPreset preset = MapPreset.TwinFords, SkirmishDifficulty difficulty = SkirmishDifficulty.Lord, RaceId playerRace = RaceId.IronCrown, RaceId enemyRace = RaceId.IronCrown, string? customMapCode = null, CommanderDoctrine playerDoctrine = CommanderDoctrine.Default)
+        public SimulationWorld(int seed = 1337, MapPreset preset = MapPreset.TwinFords, SkirmishDifficulty difficulty = SkirmishDifficulty.Lord, RaceId playerRace = RaceId.IronCrown, RaceId enemyRace = RaceId.IronCrown, string? customMapCode = null, CommanderDoctrine playerDoctrine = CommanderDoctrine.Default, AiStrategyStyle? forcedAiStrategy = null)
         {
             _rng = new Random(seed);
             Seed = seed;
@@ -215,7 +220,7 @@ namespace ForsakenLords.Core
                 Map.GenerateSkirmishMap(seed, preset);
             }
             SetupInitialMatch();
-            EnemyStrategy = difficulty == SkirmishDifficulty.Squire ? AiStrategyStyle.Balanced : (AiStrategyStyle)(Math.Abs(seed) % 4);
+            EnemyStrategy = forcedAiStrategy ?? (difficulty == SkirmishDifficulty.Squire ? AiStrategyStyle.Balanced : (AiStrategyStyle)(Math.Abs(seed) % 5));
             var ekInit = GetKeep(FactionId.Enemy);
             if (ekInit != null)
             {
@@ -5441,6 +5446,7 @@ namespace ForsakenLords.Core
 
             // Defense recall, tactical retreat, Hero creeping/relics, harassment & cohesive assaults
             if (_enemyRecallCooldown > 0f) _enemyRecallCooldown -= dt;
+            if (_enemyTauntCooldown > 0f) _enemyTauntCooldown -= dt;
             _enemyCreepTimer = Math.Max(0f, _enemyCreepTimer - dt);
             _enemyHarassTimer = Math.Max(0f, _enemyHarassTimer - dt);
             _enemyTacticsTimer -= dt;
@@ -5542,6 +5548,11 @@ namespace ForsakenLords.Core
                         if (PlaceBuilding(FactionId.Enemy, hallType, new Int2(bestTile.X + ox, bestTile.Y + oy), out _))
                         {
                             EnemyExpansionsBuiltCount++;
+                            if (!_enemyExpandTauntSent)
+                            {
+                                _enemyExpandTauntSent = true;
+                                EmitAiTaunt(eKeep.Center, Enemy.Race == RaceId.XenoHive ? "HIVE MIND: A new brood cluster spreads across your flank." : "RIVAL LORD: Our banner claims a second stronghold. Yield now.");
+                            }
                             return true;
                         }
                     }
@@ -5608,6 +5619,7 @@ namespace ForsakenLords.Core
                         candidate.HeroXpNext = 100 + (candidate.HeroLevel - 1) * 85;
                         _enemyHeroAscended = true;
                         Events.Add(new SimEvent(SimEventKind.HeroAscended, candidate.Position, FactionId.Enemy, 0f, "DREADLORD KAEL RISES!"));
+                        EmitAiTaunt(candidate.Position, "DREADLORD KAEL: Kneel before steel, mortal commander!");
                     }
                 }
                 else if (Enemy.FallenHeroes.Count > 0 && Enemy.Ore >= Enemy.FallenHeroes[0].ReviveCostOre)
@@ -5676,8 +5688,18 @@ namespace ForsakenLords.Core
                     if (hasAltar && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, false) == null)
                         TryStartEnemyBuilding(BuildingType.ArcaneSanctum, eKeep.TileOrigin, 4, -2);
                 }
-                if (hasAltar && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) < 2 && ElapsedTime >= 22f)
+                bool isTurtle = EnemyStrategy == AiStrategyStyle.Turtle;
+                int targetTowers = isTurtle ? 4 : 2;
+                if (isTurtle && hasBarracks && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) < 2)
+                {
                     TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, -6, 5);
+                    TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, 5, -5);
+                }
+                if ((hasAltar || isTurtle) && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) < targetTowers && ElapsedTime >= (isTurtle ? 14f : 22f))
+                {
+                    TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, -6, 5);
+                    if (isTurtle) TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, 5, 3);
+                }
                 if (hasAltar && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SiegeWorkshop, false) == null &&
                     (EnemyCounterFocus == AiCounterFocus.AntiTurret || EnemyStrategy == AiStrategyStyle.TechAirSiege || ElapsedTime >= 60f))
                     TryStartEnemyBuilding(BuildingType.SiegeWorkshop, eKeep.TileOrigin, 2, 5);
@@ -5694,8 +5716,8 @@ namespace ForsakenLords.Core
                 if (hasAltar) TryBuildEnemyExpansion(eKeep);
             }
 
-            // Upgrade constructed Watchtowers into ArcaneFrost / HeavyCannon (after Hero ascends so Altar isn't starved!)
-            if (_enemyHeroAscended || ElapsedTime >= 68f)
+            // Upgrade constructed Watchtowers into ArcaneFrost / HeavyCannon (earlier for Turtle!)
+            if (_enemyHeroAscended || ElapsedTime >= (EnemyStrategy == AiStrategyStyle.Turtle ? 42f : 68f))
             {
                 for (int i = 0; i < Buildings.Count; i++)
                 {
@@ -5705,13 +5727,28 @@ namespace ForsakenLords.Core
                     var mode = EnemyCounterFocus == AiCounterFocus.AntiSwarm ? TowerUpgradeMode.HeavyCannon
                         : (EnemyCounterFocus == AiCounterFocus.AntiAir ? TowerUpgradeMode.ArcaneFrost
                         : (EnemyTowersUpgradedCount % 2 == 0 ? TowerUpgradeMode.ArcaneFrost : TowerUpgradeMode.HeavyCannon));
-                    if (StartTowerUpgrade(tw.Id, mode, FactionId.Enemy)) EnemyTowersUpgradedCount++;
+                    if (StartTowerUpgrade(tw.Id, mode, FactionId.Enemy))
+                    {
+                        EnemyTowersUpgradedCount++;
+                        if (EnemyStrategy == AiStrategyStyle.Turtle && EnemyTowersUpgradedCount >= 2 && !_enemyTurtleTauntSent)
+                        {
+                            _enemyTurtleTauntSent = true;
+                            EmitAiTaunt(tw.Center, "RIVAL LORD: Break your armies against our fortress walls!");
+                        }
+                    }
                 }
             }
 
             // Save resources for Hero ascension before optional tech upgrades
             if (Difficulty != SkirmishDifficulty.Squire && (_enemyHeroAscended || ElapsedTime >= 68f))
             {
+                if (EnemyStrategy == AiStrategyStyle.Turtle)
+                {
+                    if (GetBuildingOfType(FactionId.Enemy, BuildingType.LumberMill, true) != null && Enemy.MasonryUpgradeLevel < 1)
+                        ResearchUpgrade(FactionId.Enemy, UpgradeKind.FortifiedMasonry);
+                    if (GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, true) != null && Enemy.ArmorUpgradeLevel < 2)
+                        ResearchArmorUpgrade(FactionId.Enemy);
+                }
                 if (GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, true) != null)
                 {
                     if (Enemy.WeaponUpgradeLevel < 2) ResearchWeaponUpgrade(FactionId.Enemy);
@@ -5844,6 +5881,8 @@ namespace ForsakenLords.Core
             {
                 if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0) QueueXenoUnit(FactionId.Enemy, UnitType.Ravager);
                 else QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
+                if (Enemy.Ore >= oreReserve + 180 && Enemy.PopUsed < Enemy.PopCap)
+                    QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
             }
             // Brood Queen autonomous macro: Inject Larva & Transfuse
             for (int i = 0; i < Units.Count; i++)
@@ -5949,6 +5988,21 @@ namespace ForsakenLords.Core
                 if (u.IsHero)
                 {
                     enemyHero = u;
+                    // Smart Enemy Hero AoE ability & Ultimate usage when engaged or pressured!
+                    if (u.State == UnitState.Combat && (u.HeroSkillCooldown <= 0f || (u.HeroLevel >= 6 && u.HeroUltCooldown <= 0f)))
+                    {
+                        int closeFoes = 0;
+                        for (int jf = 0; jf < Units.Count; jf++)
+                        {
+                            var foe = Units[jf];
+                            if (foe.IsAlive && !foe.IsHiddenInside && foe.Faction == FactionId.Player && Vec2.Distance(u.Position, foe.Position) <= 165f)
+                                closeFoes++;
+                        }
+                        if (u.HeroLevel >= 6 && u.HeroUltCooldown <= 0f && (closeFoes >= 3 || u.HpRatio < 0.45f))
+                            CastHeroUltimate(u.Id);
+                        else if (u.HeroSkillCooldown <= 0f && (closeFoes >= 2 || u.HpRatio < 0.60f))
+                            CastHeroSkill(u.Id);
+                    }
                     if (u.Hp < u.MaxHp * 0.28f && Vec2.Distance(u.Position, eKeep.Center) > 220f)
                     {
                         Vec2 safeTarget = eKeep.Center;
@@ -6075,8 +6129,12 @@ namespace ForsakenLords.Core
                     stagedCount++;
             }
 
-            int baseMin = EnemyStrategy == AiStrategyStyle.Rush ? 4
-                : (Difficulty switch { SkirmishDifficulty.Squire => 5, SkirmishDifficulty.Forsaken => 7, _ => 6 });
+            int baseMin = EnemyStrategy switch
+            {
+                AiStrategyStyle.Rush => 4,
+                AiStrategyStyle.Turtle => 8,
+                _ => Difficulty switch { SkirmishDifficulty.Squire => 5, SkirmishDifficulty.Forsaken => 7, _ => 6 }
+            };
             int minAttackSize = Math.Min(12, baseMin + Math.Min(4, _enemyAttackWaveCount));
             if (stagedCount >= minAttackSize)
             {
@@ -6092,13 +6150,33 @@ namespace ForsakenLords.Core
                         if (d < bestTD) { bestTD = d; attackTarget = pb.Center; }
                     }
                 }
+                // Coordinated 2-Prong Flank Assault: peel fast cavalry/air/Scythelings toward worker line
+                var flankWorker = FindAnyPlayerWorker();
+                int flankSent = 0;
                 for (int i = 0; i < Units.Count; i++)
                 {
                     var u = Units[i];
                     if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside) continue;
                     if (u.State == UnitState.Retreating) continue;
-                    if (Vec2.Distance(u.Position, _enemyRallyPos) <= 420f)
+                    if (Vec2.Distance(u.Position, _enemyRallyPos) > 420f) continue;
+                    bool fastFlanker = !u.IsHero && (u.Spec.IsMounted || u.Spec.IsFlying || u.Type == UnitType.Scytheling);
+                    if (flankWorker != null && fastFlanker && flankSent < 3 && _enemyAttackWaveCount >= 1)
+                    {
+                        Vec2 flankOffset = new Vec2(flankWorker.Position.X < attackTarget.X ? -90f : 90f, flankWorker.Position.Y < attackTarget.Y ? -70f : 70f);
+                        IssueUnitAttackMove(u.Id, flankWorker.Position + flankOffset * 0.35f);
+                        flankSent++;
+                    }
+                    else
+                    {
                         IssueUnitAttackMove(u.Id, attackTarget);
+                    }
+                }
+                if (flankSent > 0) EnemyFlankAttacksCount++;
+                if (_enemyAttackWaveCount == 1)
+                {
+                    EmitAiTaunt(eKeep.Center, Enemy.Race == RaceId.XenoHive
+                        ? "HIVE MIND: The swarm marches — none survive the carapace tide!"
+                        : "RIVAL LORD: Sound the horns! Forward to crush the usurper!");
                 }
             }
         }
@@ -6233,10 +6311,20 @@ namespace ForsakenLords.Core
                 if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, false) == null &&
                     (Enemy.KeepTier >= 2 || EnemyCounterFocus == AiCounterFocus.AntiAir || EnemyStrategy == AiStrategyStyle.TechAirSiege))
                     if (TryStartEnemyBuilding(BuildingType.BioSpire, eKeep.TileOrigin, -4, -3)) placedThisTick++;
+                bool xenoTurtle = EnemyStrategy == AiStrategyStyle.Turtle;
+                int targetSpines = xenoTurtle ? 2 : 1;
+                int targetSpores = xenoTurtle ? 2 : 1;
                 if (placedThisTick < 2 && CountBuildingsOfType(FactionId.Enemy, BuildingType.SpineCrawler) < 1)
                     if (TryStartEnemyBuilding(BuildingType.SpineCrawler, eKeep.TileOrigin, -6, 6)) placedThisTick++;
                 if (placedThisTick < 2 && CountBuildingsOfType(FactionId.Enemy, BuildingType.SporeCannon) < 1)
                     if (TryStartEnemyBuilding(BuildingType.SporeCannon, eKeep.TileOrigin, 4, 5)) placedThisTick++;
+                if (xenoTurtle && ElapsedTime >= 22f && CountWorkers(FactionId.Enemy) >= 4)
+                {
+                    if (CountBuildingsOfType(FactionId.Enemy, BuildingType.SpineCrawler) < targetSpines)
+                        TryStartEnemyBuilding(BuildingType.SpineCrawler, eKeep.TileOrigin, 5, -4);
+                    if (CountBuildingsOfType(FactionId.Enemy, BuildingType.SporeCannon) < targetSpores)
+                        TryStartEnemyBuilding(BuildingType.SporeCannon, eKeep.TileOrigin, -5, -6);
+                }
                 if (Enemy.KeepTier == 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null && ElapsedTime >= 75f)
                 {
                     if (!HasUpgradeInProgress(FactionId.Enemy, UpgradeKind.KeepTierUpgrade))
@@ -6248,8 +6336,8 @@ namespace ForsakenLords.Core
                 TryBuildEnemyExpansion(eKeep);
             }
 
-            // Upgrade SpineCrawler -> VenomAcid & SporeCannon -> BioPlasma (after Hero ascends so Ore isn't starved!)
-            if (_enemyHeroAscended || ElapsedTime >= 45f)
+            // Upgrade SpineCrawler -> VenomAcid & SporeCannon -> BioPlasma (earlier for Turtle!)
+            if (_enemyHeroAscended || ElapsedTime >= (EnemyStrategy == AiStrategyStyle.Turtle ? 36f : 45f))
             {
                 for (int i = 0; i < Buildings.Count; i++)
                 {
@@ -6265,12 +6353,18 @@ namespace ForsakenLords.Core
                         if (StartTowerUpgrade(tw.Id, TowerUpgradeMode.BioPlasma, FactionId.Enemy)) EnemyTowersUpgradedCount++;
                     }
                 }
+                if (EnemyStrategy == AiStrategyStyle.Turtle && EnemyTowersUpgradedCount >= 2 && !_enemyTurtleTauntSent)
+                {
+                    _enemyTurtleTauntSent = true;
+                    EmitAiTaunt(eKeep.Center, "HIVE MIND: Our living spines await your flesh.");
+                }
             }
 
             // Xeno Evo Chamber / Spire Upgrades
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, true) != null)
             {
-                if (Enemy.WeaponUpgradeLevel < 2) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Weapons);
+                if (EnemyStrategy == AiStrategyStyle.Turtle && Enemy.ArmorUpgradeLevel < 2) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Armor);
+                else if (Enemy.WeaponUpgradeLevel < 2) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Weapons);
                 else if (Enemy.ArmorUpgradeLevel < 2) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Armor);
                 else if (Enemy.TimberAxesLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.TimberAxes);
             }
@@ -6557,17 +6651,39 @@ namespace ForsakenLords.Core
             return list;
         }
 
+        private void EmitAiTaunt(Vec2 pos, string line)
+        {
+            if (_enemyTauntCooldown > 0f || DisableEnemyAi || ActiveMissionId > 0 || IsSurvivalMode || IsTutorialMode) return;
+            _enemyTauntCooldown = 38f;
+            EnemyTauntsCount++;
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, pos, FactionId.Enemy, 0f, line));
+        }
+
         private UnitEntity? FindNearestHostileUnit(FactionId myFaction, Vec2 origin, float radius, UnitEntity? attacker = null)
         {
-            UnitEntity? best = null; float bestD2 = radius * radius;
+            UnitEntity? best = null;
+            float bestScore = float.MaxValue;
+            float r2 = radius * radius;
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || !AreHostile(myFaction, u.Faction)) continue;
                 if (attacker != null && !CanAttackUnit(attacker, u)) continue;
                 float d2 = Vec2.DistanceSquared(origin, u.Position);
+                if (d2 > r2) continue;
                 if (u.IsBurrowed && d2 > 95f * 95f) continue;
-                if (d2 < bestD2) { bestD2 = d2; best = u; }
+                float dist = MathF.Sqrt(d2);
+                float bonus = 0f;
+                if (attacker != null && attacker.IsCombatUnit)
+                {
+                    if (u.HpRatio < 0.45f) bonus += 45f; // Focus-fire wounded enemies!
+                    if (u.Type is UnitType.Acolyte or UnitType.Warlock or UnitType.BroodQueen or UnitType.Cerebrate or UnitType.Spellbow)
+                        bonus += 35f; // Prioritize healers & casters
+                    else if (u.Spec.IsSiege)
+                        bonus += 30f; // Prioritize siege engines
+                }
+                float score = dist - bonus;
+                if (score < bestScore) { bestScore = score; best = u; }
             }
             return best;
         }

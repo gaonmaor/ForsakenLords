@@ -1008,6 +1008,7 @@ namespace ForsakenLords
             };
             _hud.OnSelectMapPreset += mp => { _profile.Data.LastMapPreset = (int)mp; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnSelectDifficulty += d => { _profile.Data.LastDifficulty = (int)d; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
+            _hud.OnSelectAiStrategy += s => { _profile.Data.LastAiStrategy = Math.Clamp(s, -1, 4); _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnSelectPlayerRace += r => { _profile.Data.LastPlayerRace = (int)r; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnSelectEnemyRace += r => { _profile.Data.LastEnemyRace = (int)r; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnQueueXenoUnit += ut =>
@@ -1413,7 +1414,8 @@ namespace ForsakenLords
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
             var doc = (CommanderDoctrine)Math.Clamp(_profile.Data.LastDoctrine, 0, 4);
-            _world = new SimulationWorld(seed: 1337 + (int)(_profile.Data.MatchesPlayed * 13), preset: preset, difficulty: diff, playerRace: pRace, enemyRace: eRace, playerDoctrine: doc);
+            AiStrategyStyle? forcedAi = _profile.Data.LastAiStrategy is >= 0 and <= 4 ? (AiStrategyStyle)_profile.Data.LastAiStrategy : null;
+            _world = new SimulationWorld(seed: 1337 + (int)(_profile.Data.MatchesPlayed * 13), preset: preset, difficulty: diff, playerRace: pRace, enemyRace: eRace, playerDoctrine: doc, forcedAiStrategy: forcedAi);
             ActivateMatchWorld();
         }
 

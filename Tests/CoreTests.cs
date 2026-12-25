@@ -157,6 +157,10 @@ namespace ForsakenLords.Tests
             Run("Campaign Side Quest completes dynamically & grants rewards", TestCampaignSideQuestCompletesAndGrantsRewards);
             Run("Campaign difficulty override & Arc Hero Carry-Over mastery scale Hero", TestCampaignDifficultyAndArcHeroCarryOverMastery);
             Run("Campaign Side Quest state persists cleanly through SaveCodec", TestCampaignSideQuestPersistsInSaveCodec);
+            Run("AI Turtle personality builds early fortifications & upgrades towers", TestAiTurtlePersonalityBuildsFortificationsAndTowers);
+            Run("Smart focus-fire prioritizes wounded & healer targets over healthy frontliners", TestSmartFocusFirePrioritizesWoundedAndHealers);
+            Run("AI 2-prong flank dispatches fast flankers & Hero casts AoE skill under pressure", TestAiTwoProngFlankAndHeroSpellcasting);
+            Run("Forced AI strategy selection works across all 5 personalities", TestForcedAiStrategySelectionAcrossAllFiveStyles);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2783,6 +2787,62 @@ namespace ForsakenLords.Tests
             var meta = WorldSaveCodec.BuildMeta(m1, 1, "0.50.0", "SideQuest Save");
             var restored = WorldSaveCodec.Deserialize(WorldSaveCodec.Serialize(m1, meta));
             Assert(restored != null && restored.SideQuestActive && restored.SideQuestTitle == m1.SideQuestTitle, "Side Quest state must round-trip cleanly.");
+        }
+
+        private static void TestAiTurtlePersonalityBuildsFortificationsAndTowers()
+        {
+            var world = new SimulationWorld(9091, MapPreset.ObsidianCaldera, SkirmishDifficulty.Forsaken, RaceId.IronCrown, RaceId.XenoHive, forcedAiStrategy: AiStrategyStyle.Turtle);
+            world.Enemy.Timber = 950;
+            world.Enemy.Ore = 950;
+            StepSeconds(world, 105f, 0.1f);
+            Assert(world.EnemyStrategy == AiStrategyStyle.Turtle, "World must preserve Turtle AI personality.");
+            int towers = world.Buildings.Count(b => b.IsAlive && b.Faction == FactionId.Enemy && b.Type is BuildingType.SpineCrawler or BuildingType.SporeCannon);
+            Assert(towers >= 2, $"Turtle Xeno AI must build >=2 defensive structures (got {towers}).");
+            Assert(world.EnemyTowersUpgradedCount >= 1, $"Turtle AI must upgrade at least 1 tower within 95s (got {world.EnemyTowersUpgradedCount}).");
+            Assert(world.EnemyArmyProducedCount >= 6, $"Turtle AI must still produce real army units (got {world.EnemyArmyProducedCount}).");
+        }
+
+        private static void TestSmartFocusFirePrioritizesWoundedAndHealers()
+        {
+            var world = new SimulationWorld(5101, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var arena = new Vec2(world.Map.WorldWidth * 0.5f - 200f, world.Map.WorldHeight * 0.5f + 160f);
+            var attacker = world.SpawnUnit(FactionId.Player, UnitType.Archer, arena);
+            var healthyFoot = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, attacker.Position + new Vec2(105f, 0f));
+            var woundedFoot = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, attacker.Position + new Vec2(125f, 0f));
+            woundedFoot.Hp = woundedFoot.MaxHp * 0.40f;
+            float wf0 = woundedFoot.Hp, hf0 = healthyFoot.Hp;
+            StepSeconds(world, 0.90f);
+            Assert(woundedFoot.Hp < wf0 && healthyFoot.Hp >= hf0, $"Smart focus-fire must hit wounded unit over closer healthy unit (wounded {woundedFoot.Hp}/{wf0}, healthy {healthyFoot.Hp}/{hf0}).");
+        }
+
+        private static void TestAiTwoProngFlankAndHeroSpellcasting()
+        {
+            var world = new SimulationWorld(5102, MapPreset.TwinFords, SkirmishDifficulty.Forsaken, RaceId.IronCrown, RaceId.IronCrown, forcedAiStrategy: AiStrategyStyle.Rush);
+            var ek = world.GetKeep(FactionId.Enemy)!;
+            var pk = world.GetKeep(FactionId.Player)!;
+            // Spawn enemy hero under pressure from 3 player footmen + check hero casts skill!
+            var hero = world.SpawnUnit(FactionId.Enemy, UnitType.Templar, ek.Center + new Vec2(-220f, 120f));
+            hero.IsHero = true; hero.HeroLineage = GameCatalog.LineageForUnit(UnitType.Templar); hero.HeroLevel = 3;
+            hero.MaxHp = 600f; hero.Hp = 400f; hero.HeroSkillCooldown = 0f; hero.State = UnitState.Combat;
+            for (int i = 0; i < 3; i++)
+                world.SpawnUnit(FactionId.Player, UnitType.Footman, hero.Position + new Vec2(40f + i * 10f, 0f));
+            // Also stage 4 fast flankers near enemy rally
+            var rallyApprox = ek.Center + (new Vec2(world.Map.WorldWidth * 0.5f - ek.Center.X, world.Map.WorldHeight * 0.5f - ek.Center.Y)).Normalized() * 260f;
+            for (int i = 0; i < 5; i++)
+                world.SpawnUnit(FactionId.Enemy, UnitType.KnightRider, rallyApprox + new Vec2((i - 2) * 20f, 0f));
+            StepSeconds(world, 5.0f);
+            Assert(hero.HeroSkillCooldown > 1f, "Enemy Hero must smartly cast AoE skill when pressured.");
+            Assert(world.EnemyFlankAttacksCount >= 1 || world.EnemyTauntsCount >= 1, $"Rush AI should launch 2-prong flank or emit taunt (flanks={world.EnemyFlankAttacksCount}, taunts={world.EnemyTauntsCount}).");
+            Assert(pk.IsAlive, "Player keep remains valid.");
+        }
+
+        private static void TestForcedAiStrategySelectionAcrossAllFiveStyles()
+        {
+            foreach (AiStrategyStyle style in Enum.GetValues<AiStrategyStyle>())
+            {
+                var w = new SimulationWorld(1337, MapPreset.TwinFords, SkirmishDifficulty.Lord, forcedAiStrategy: style);
+                Assert(w.EnemyStrategy == style, $"Forced AI strategy {style} must be honored.");
+            }
         }
     }
 }

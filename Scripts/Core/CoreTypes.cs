@@ -249,7 +249,7 @@ namespace ForsakenLords.Core
     public enum MatchStatus { Playing = 0, Victory = 1, Defeat = 2 }
     public enum WeatherKind { Clear = 0, Misty = 1, Rain = 2, Storm = 3 }
     public enum AlertCategory : byte { BaseBuilding = 0, Keep = 1, Expansion = 2, Workers = 3, Hero = 4, Army = 5 }
-    public enum AiStrategyStyle : byte { Balanced = 0, Rush = 1, EcoExpand = 2, TechAirSiege = 3 }
+    public enum AiStrategyStyle : byte { Balanced = 0, Rush = 1, EcoExpand = 2, TechAirSiege = 3, Turtle = 4 }
     public enum AiCounterFocus : byte { None = 0, AntiAir = 1, AntiSwarm = 2, AntiArmor = 3, AntiTurret = 4 }
     public enum CampaignHeroId : byte { None = 0, Aldric = 1, Lyra = 2, Bram = 3, Kael = 4, Kraxthul = 5, Vexara = 6 }
 

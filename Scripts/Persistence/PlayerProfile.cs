@@ -18,6 +18,7 @@ namespace ForsakenLords.Persistence
         public float SfxVolume { get; set; } = 0.90f;
         public int LastMapPreset { get; set; } = (int)MapPreset.TwinFords;
         public int LastDifficulty { get; set; } = (int)SkirmishDifficulty.Lord;
+        public int LastAiStrategy { get; set; } = -1; // -1 = Random, 0..4 = AiStrategyStyle
         public int LastPlayerRace { get; set; } = (int)RaceId.IronCrown;
         public int LastEnemyRace { get; set; } = (int)RaceId.XenoHive;
         public int HighestCampaignMissionUnlocked { get; set; } = 1;
