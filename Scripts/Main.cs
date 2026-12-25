@@ -622,7 +622,7 @@ namespace ForsakenLords
                         Vector2 pingPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
                         _renderer.SpawnCommandPing(pingPos, new Color(0.28f, 0.96f, 1f));
                         _hud.AddMinimapPing(new Vec2(pingPos.X, pingPos.Y), AlertCategory.Army);
-                        _audio.PlayOrderHorn();
+                        _audio.PlayTacticalPing();
                         _hud.ShowToast("Tactical Ping!", new Color(0.36f, 0.96f, 1f));
                         if (_lan != null && _lan.IsConnectedMatch)
                             _lan.SendChatPing(new Vec2(pingPos.X, pingPos.Y), "Attention here!");

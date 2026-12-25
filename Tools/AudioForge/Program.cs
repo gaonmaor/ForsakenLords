@@ -100,6 +100,15 @@ internal static class Program
             return 0;
         }
 
+        bool v65SfxOnly = args.Length >= 3 && args[2] == "--v65-sfx";
+        if (v65SfxOnly)
+        {
+            Console.WriteLine("=== Rendering 4 v0.65.0 Bespoke Tactical SFX (22.05kHz mono) ===");
+            RenderV65Sfx(sf, sfxDir);
+            Console.WriteLine("AudioForge (v65-sfx) complete!");
+            return 0;
+        }
+
         Console.WriteLine("=== Rendering 5 Seamless Orchestral/Sci-Fi Themes (44.1kHz stereo) ===");
         RenderMusic(sf, Path.Combine(musicDir, "music_title_raw.wav"), ComposeTitleTheme(), 84f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_peacetime_raw.wav"), ComposePeacetimeTheme(), 102f, 32);
@@ -2032,6 +2041,61 @@ internal static class Program
                 b[i] = c * (0.85f + 0.15f * MathF.Sin(t * 24f)) * env * 0.55f;
             }
             SaveSfx(dir, "sfx_hivemind_victory.wav", b);
+        }
+    }
+
+    private static void RenderV65Sfx(SoundFont sf, string dir)
+    {
+        var rng = new Random(6501);
+        // 1. sfx_tactical_ping.wav — crisp bright metallic radar/horn double-chime
+        {
+            int n = (int)(SfxRate * 0.58f);
+            var b = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float hit1 = MathF.Exp(-t * 11.5f);
+                float hit2 = t >= 0.14f ? MathF.Exp(-(t - 0.14f) * 8.5f) : 0f;
+                float w1 = MathF.Sin(MathF.Tau * 880f * t) + 0.35f * MathF.Sin(MathF.Tau * 1760f * t);
+                float w2 = MathF.Sin(MathF.Tau * 1318.5f * t) + 0.30f * MathF.Sin(MathF.Tau * 2637f * t);
+                b[i] = (w1 * hit1 * 0.52f + w2 * hit2 * 0.62f) * 0.65f;
+            }
+            SaveSfx(dir, "sfx_tactical_ping.wav", b);
+        }
+        // 2. sfx_boss_telegraph_warn.wav — ominous rising sub-horn & resonant danger rumble
+        {
+            int n = (int)(SfxRate * 0.92f);
+            var b = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float env = MathF.Min(1f, t / 0.10f) * MathF.Exp(-Math.Max(0f, t - 0.42f) * 4.2f);
+                float f = 92f + 78f * (t / 0.92f);
+                float horn = MathF.Sin(MathF.Tau * f * t) * 0.65f + MathF.Sin(MathF.Tau * f * 1.498f * t) * 0.35f + MathF.Sin(MathF.Tau * f * 2.0f * t) * 0.20f;
+                float noise = (float)(rng.NextDouble() * 2 - 1) * 0.12f * MathF.Exp(-t * 2.2f);
+                b[i] = (horn + noise) * env * 0.55f;
+            }
+            SaveSfx(dir, "sfx_boss_telegraph_warn.wav", b);
+        }
+        // 3. sfx_consumable_use.wav — sparkling arcane-alchemical chime + quick swoosh
+        {
+            SaveSfx(dir, "sfx_consumable_use.wav", Mix(
+                RenderOneShot(sf, 0.72f, s =>
+                {
+                    s.ProcessMidiMessage(0, 0xC0, 46, 0); s.ProcessMidiMessage(0, 0xB0, 91, 96);
+                    s.NoteOn(0, 74, 102); s.NoteOn(0, 78, 96); s.NoteOn(0, 81, 108); s.NoteOn(0, 86, 104);
+                }),
+                BandNoise(0.32f, 0.36f, 3400f, 1.8f, rng, decay: 10f)));
+        }
+        // 4. sfx_veteran_rankup.wav — crisp heroic brass flourish + metallic chime
+        {
+            SaveSfx(dir, "sfx_veteran_rankup.wav", Mix(
+                RenderOneShot(sf, 0.85f, s =>
+                {
+                    s.ProcessMidiMessage(0, 0xC0, 56, 0); s.ProcessMidiMessage(0, 0xB0, 91, 88);
+                    s.NoteOn(0, 62, 104); s.NoteOn(0, 69, 108); s.NoteOn(0, 74, 114);
+                }),
+                ChirpSweep(0.28f, 660f, 1320f, 0.25f)));
         }
     }
 

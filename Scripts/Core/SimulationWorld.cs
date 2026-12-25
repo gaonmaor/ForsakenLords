@@ -795,6 +795,7 @@ namespace ForsakenLords.Core
                     { u.Hp = Math.Min(u.MaxHp, u.Hp + 180f); u.HealFlashTimer = 0.65f; }
                 }
                 Events.Add(new SimEvent(SimEventKind.Heal, h.Position, h.Faction, 180f, "+180 SALVE"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, h.Position, h.Faction, 0f, "CONSUMABLE_USED"));
                 return true;
             }
             if (item == HeroConsumableKind.TownPortal)
@@ -815,6 +816,7 @@ namespace ForsakenLords.Core
                     }
                 }
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, h.Faction, 130f, "TOWN_PORTAL!"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, dest, h.Faction, 0f, "CONSUMABLE_USED"));
                 return true;
             }
             if (item == HeroConsumableKind.ScrollOfProtection)
@@ -827,6 +829,7 @@ namespace ForsakenLords.Core
                     { ally.ShieldHp = Math.Max(ally.ShieldHp, 120f); ally.ShieldTimer = Math.Max(ally.ShieldTimer, 14f); }
                 }
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 120f, "WARD_SCROLL!"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, h.Position, h.Faction, 0f, "CONSUMABLE_USED"));
                 return true;
             }
             return false;
@@ -4395,6 +4398,7 @@ namespace ForsakenLords.Core
                         u.BossSpecialCooldown = 9.0f;
                         u.CastAnimTimer = 0.35f;
                         u.Velocity = Vec2.Zero;
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, "BOSS_TELEGRAPH_WARN"));
                         return;
                     }
                     ExecuteCombatAgainstUnit(u, enemy, dt);

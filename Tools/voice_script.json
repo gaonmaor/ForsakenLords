@@ -370,6 +370,21 @@
     { "id": "pyromancer_poked_1", "voice": "Charon", "dsp": "dreadlord", "style": "gleeful manic fire-mage humor", "text": "Careful! Static sparks ignite my eyebrows too!" },
     { "id": "pyromancer_poked_2", "voice": "Charon", "dsp": "dreadlord", "style": "dry crackling arsonist wit", "text": "Do you smell toasted parchment, or is that your sleeve?" },
     { "id": "griffin_poked_1", "voice": "Fenrir", "dsp": "field", "style": "breezy amused sky-rider humor", "text": "Easy! He bites hands that forget to bring mutton." },
-    { "id": "griffin_poked_2", "voice": "Fenrir", "dsp": "field", "style": "cheerful soaring knight banter", "text": "The view is splendid—try not to drop the bridle!" }
+    { "id": "griffin_poked_2", "voice": "Fenrir", "dsp": "field", "style": "cheerful soaring knight banter", "text": "The view is splendid—try not to drop the bridle!" },
+
+    { "id": "broodqueen_move", "voice": "Algenib", "dsp": "hivemind", "style": "sinister gliding alien brood matriarch", "text": "The brood glides forward." },
+    { "id": "broodqueen_ready", "voice": "Algenib", "dsp": "hivemind", "style": "regal chilling alien matriarch awakening", "text": "A new queen rises to feed the swarm." },
+    { "id": "leviathan_move", "voice": "Sadaltager", "dsp": "hivemind", "style": "slow seismic subterranean titan rumble", "text": "Stone yields to my stride." },
+    { "id": "leviathan_ready", "voice": "Sadaltager", "dsp": "hivemind", "style": "cataclysmic alien juggernaut emergence", "text": "The Leviathan awakens. Nothing shall stand." },
+    { "id": "ironbreaker_select_2", "voice": "Fenrir", "dsp": "helm", "style": "booming fearless heavy berserker", "text": "Shields? Pah! Axes break everything!" },
+    { "id": "ironbreaker_attack_2", "voice": "Fenrir", "dsp": "helm", "style": "savage roaring melee charge", "text": "Taste cold iron!" },
+    { "id": "arbalest_select_2", "voice": "Fenrir", "dsp": "field", "style": "calm sharp heavy crossbowman", "text": "Winch tight. Eyes on the line." },
+    { "id": "arbalest_attack_2", "voice": "Fenrir", "dsp": "field", "style": "crisp decisive volley order", "text": "Punch straight through their plate!" },
+    { "id": "pyromancer_select_2", "voice": "Charon", "dsp": "dreadlord", "style": "crackling arcane ember-warlock", "text": "The ashes remember my name." },
+    { "id": "pyromancer_attack_2", "voice": "Charon", "dsp": "dreadlord", "style": "fierce exultant fire spell shout", "text": "Burn it all to cinders!" },
+    { "id": "griffin_select_2", "voice": "Fenrir", "dsp": "field", "style": "noble high-flying storm knight", "text": "Skies are ours to command!" },
+    { "id": "griffin_attack_2", "voice": "Fenrir", "dsp": "field", "style": "thunderous diving lightning strike cry", "text": "Ride the storm! Strike from above!" },
+    { "id": "catapult_select_2", "voice": "Fenrir", "dsp": "helm", "style": "stalwart veteran siege engineer", "text": "Stones stacked and ropes taut, captain." },
+    { "id": "catapult_attack_2", "voice": "Fenrir", "dsp": "helm", "style": "booming artillery launch command", "text": "Incoming boulder! Duck if you can!" }
   ]
 }
