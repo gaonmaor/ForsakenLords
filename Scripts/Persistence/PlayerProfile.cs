@@ -130,7 +130,10 @@ namespace ForsakenLords.Persistence
             for (int id = 1; id <= 14; id++)
             {
                 if ((CompletedMissionMask & (1 << (id - 1))) != 0)
-                    stars += Math.Clamp(MissionBestDifficulty != null && id < MissionBestDifficulty.Length ? MissionBestDifficulty[id] + 1 : 1, 1, 3);
+                {
+                    int saved = (MissionBestDifficulty != null && id < MissionBestDifficulty.Length && MissionBestDifficulty[id] > 0) ? MissionBestDifficulty[id] : 1;
+                    stars += Math.Clamp(saved, 1, 3);
+                }
             }
             return stars;
         }
@@ -181,42 +184,56 @@ namespace ForsakenLords.Persistence
 
         public PlayerProfileData Data { get; private set; } = new();
 
+        private static string EscapeJsString(string s) =>
+            s.Replace("\\", "\\\\").Replace("'", "\\'").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\u2028", "\\u2028").Replace("\u2029", "\\u2029");
+
+        private static PlayerProfileData? TryParseProfile(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json) || json.Length >= 65536) return null;
+            try { return JsonSerializer.Deserialize<PlayerProfileData>(json); }
+            catch { return null; }
+        }
+
         public void Load()
         {
             try
             {
-                string? json = null;
+                PlayerProfileData? parsed = null;
                 if (IsWeb)
                 {
                     var res = JavaScriptBridge.Eval($"window.__flStorageGet?window.__flStorageGet('{SaveKey}'):'';");
-                    if (res.VariantType == Variant.Type.String) json = res.AsString();
+                    if (res.VariantType == Variant.Type.String) parsed = TryParseProfile(res.AsString());
                 }
                 else
                 {
                     string path = SavePath;
-                    if (File.Exists(path)) json = File.ReadAllText(path);
-                    else if (File.Exists(path + ".bak")) json = File.ReadAllText(path + ".bak");
+                    if (File.Exists(path)) parsed = TryParseProfile(File.ReadAllText(path));
+                    if (parsed == null && File.Exists(path + ".bak")) parsed = TryParseProfile(File.ReadAllText(path + ".bak"));
                 }
-                if (!string.IsNullOrWhiteSpace(json) && json.Length < 65536)
+                if (parsed != null)
                 {
-                    var parsed = JsonSerializer.Deserialize<PlayerProfileData>(json);
-                    if (parsed != null)
+                    parsed.MusicVolume = Math.Clamp(parsed.MusicVolume, 0f, 1f);
+                    parsed.SfxVolume = Math.Clamp(parsed.SfxVolume, 0f, 1f);
+                    parsed.AmbienceVolume = Math.Clamp(parsed.AmbienceVolume, 0f, 1f);
+                    parsed.VoiceVolume = Math.Clamp(parsed.VoiceVolume, 0f, 1f);
+                    parsed.HudScalePct = parsed.HudScalePct >= 123 ? 130 : (parsed.HudScalePct >= 108 ? 115 : 100);
+                    parsed.ShakeScalePct = parsed.ShakeScalePct <= 10 ? 0 : (parsed.ShakeScalePct <= 75 ? 50 : 100);
+                    parsed.SelectedHeroAura = Math.Clamp(parsed.SelectedHeroAura, 0, 3);
+                    parsed.SelectedKeepBanner = Math.Clamp(parsed.SelectedKeepBanner, 0, 3);
+                    parsed.HighestCampaignMissionUnlocked = Math.Clamp(parsed.HighestCampaignMissionUnlocked, 1, 7);
+                    parsed.HighestXenoCampaignUnlocked = Math.Clamp(parsed.HighestXenoCampaignUnlocked, 8, 14);
+                    parsed.LastPlayerRace = Math.Clamp(parsed.LastPlayerRace, 0, 1);
+                    parsed.LastEnemyRace = Math.Clamp(parsed.LastEnemyRace, 0, 1);
+                    parsed.LastMapPreset = Math.Clamp(parsed.LastMapPreset, 0, 3);
+                    parsed.LastDifficulty = Math.Clamp(parsed.LastDifficulty, 0, 2);
+                    if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 15)
                     {
-                        parsed.MusicVolume = Math.Clamp(parsed.MusicVolume, 0f, 1f);
-                        parsed.SfxVolume = Math.Clamp(parsed.SfxVolume, 0f, 1f);
-                        parsed.AmbienceVolume = Math.Clamp(parsed.AmbienceVolume, 0f, 1f);
-                        parsed.VoiceVolume = Math.Clamp(parsed.VoiceVolume, 0f, 1f);
-                        parsed.HudScalePct = parsed.HudScalePct >= 123 ? 130 : (parsed.HudScalePct >= 108 ? 115 : 100);
-                        parsed.ShakeScalePct = parsed.ShakeScalePct <= 10 ? 0 : (parsed.ShakeScalePct <= 75 ? 50 : 100);
-                        if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 15)
-                        {
-                            var arr = new int[15];
-                            if (parsed.MissionBestDifficulty != null)
-                                Array.Copy(parsed.MissionBestDifficulty, arr, Math.Min(15, parsed.MissionBestDifficulty.Length));
-                            parsed.MissionBestDifficulty = arr;
-                        }
-                        Data = parsed;
+                        var arr = new int[15];
+                        if (parsed.MissionBestDifficulty != null)
+                            Array.Copy(parsed.MissionBestDifficulty, arr, Math.Min(15, parsed.MissionBestDifficulty.Length));
+                        parsed.MissionBestDifficulty = arr;
                     }
+                    Data = parsed;
                 }
             }
             catch
@@ -235,7 +252,7 @@ namespace ForsakenLords.Persistence
                 if (IsWeb)
                 {
                     if (json.Length > 1_500_000) return;
-                    string escaped = json.Replace("\\", "\\\\").Replace("'", "\\'");
+                    string escaped = EscapeJsString(json);
                     JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('latest_replay','{escaped}');");
                     return;
                 }
@@ -277,7 +294,7 @@ namespace ForsakenLords.Persistence
                 if (IsWeb)
                 {
                     if (json.Length > 2_000_000) return false;
-                    string escaped = json.Replace("\\", "\\\\").Replace("'", "\\'");
+                    string escaped = EscapeJsString(json);
                     JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SlotKey(slot)}','{escaped}');");
                     return true;
                 }
@@ -304,8 +321,16 @@ namespace ForsakenLords.Persistence
                     return res.VariantType == Variant.Type.String && !string.IsNullOrWhiteSpace(res.AsString()) ? res.AsString() : null;
                 }
                 string path = SlotPath(slot);
-                if (File.Exists(path)) return File.ReadAllText(path);
-                if (File.Exists(path + ".bak")) return File.ReadAllText(path + ".bak");
+                if (File.Exists(path))
+                {
+                    string txt = File.ReadAllText(path);
+                    if (!string.IsNullOrWhiteSpace(txt)) return txt;
+                }
+                if (File.Exists(path + ".bak"))
+                {
+                    string bak = File.ReadAllText(path + ".bak");
+                    if (!string.IsNullOrWhiteSpace(bak)) return bak;
+                }
                 return null;
             }
             catch { return null; }

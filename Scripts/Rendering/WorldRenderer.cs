@@ -2094,7 +2094,7 @@ namespace ForsakenLords.Rendering
                     animSt.WheelAngle += disp * (dirX >= -0.05f ? 1f : -1f) * 0.11f;
                 }
 
-                bool isCarrying = u.Type == UnitType.Peasant && u.State == UnitState.ReturningResource && u.CarriedAmount > 0;
+                bool isCarrying = (u.Type == UnitType.Peasant || u.Type == UnitType.Drone) && u.State == UnitState.ReturningResource && u.CarriedAmount > 0;
                 bool inWindup = false;
                 bool inAction = false;
                 TileKind? gatherKind = null;
@@ -4477,11 +4477,9 @@ namespace ForsakenLords.Rendering
                     for (float d = 0f; d < total; d += 18f)
                         DrawLine(pa + dir * d, pa + dir * MathF.Min(d + 9f, total), pc, sel ? 2.2f : 1.4f);
                 }
-                foreach (var pt in new[] { pa, pb })
-                {
-                    float ds = sel ? 6.5f : 4.5f;
-                    DrawColoredPolygon(new[] { pt + new Vector2(0, -ds), pt + new Vector2(ds, 0), pt + new Vector2(0, ds), pt + new Vector2(-ds, 0) }, pc);
-                }
+                float ds = sel ? 6.5f : 4.5f;
+                DrawColoredPolygon(new[] { pa + new Vector2(0, -ds), pa + new Vector2(ds, 0), pa + new Vector2(0, ds), pa + new Vector2(-ds, 0) }, pc);
+                DrawColoredPolygon(new[] { pb + new Vector2(0, -ds), pb + new Vector2(ds, 0), pb + new Vector2(0, ds), pb + new Vector2(-ds, 0) }, pc);
             }
             if (u.WaypointQueue.Count > 0 && u.Faction == FactionId.Player && !IsTitleDiorama)
             {

@@ -618,6 +618,15 @@ namespace ForsakenLords.Core
                 SpawnUnit(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(165f, -35f));
                 if ((ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SporeNest)) != 0)
                     SpawnUnit(FactionId.Player, UnitType.AcidSpitter, pKeep.Center + new Vec2(140f, 32f));
+                if (spec.Id == 14 && Player.Race == RaceId.XenoHive)
+                {
+                    SpawnBuilding(FactionId.Player, BuildingType.BioSpire, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                    SpawnBuilding(FactionId.Player, BuildingType.AbyssalDen, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
+                    SpawnUnit(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(145f, -65f));
+                    SpawnUnit(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(178f, -85f));
+                    SpawnUnit(FactionId.Player, UnitType.BroodQueen, pKeep.Center + new Vec2(165f, 18f));
+                    SpawnUnit(FactionId.Player, UnitType.HiveLeviathan, pKeep.Center + new Vec2(196f, -20f));
+                }
             }
             if (pKeep != null && spec.BonusRelicSquad)
             {
@@ -626,7 +635,7 @@ namespace ForsakenLords.Core
                 var ch = SpawnUnit(FactionId.Player, UnitType.Champion, pKeep.Center + new Vec2(160f, -20f));
                 RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.CrownOfValor, Position = ch.Position + new Vec2(45f, -15f) });
             }
-            if (pKeep != null && spec.BonusAirArmada)
+            if (pKeep != null && spec.BonusAirArmada && Player.Race == RaceId.IronCrown)
             {
                 SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
                 SpawnBuilding(FactionId.Player, BuildingType.Stables, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
@@ -636,7 +645,7 @@ namespace ForsakenLords.Core
                 SpawnUnit(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(170f, -80f));
                 SpawnUnit(FactionId.Player, UnitType.Dragon, pKeep.Center + new Vec2(190f, -35f));
             }
-            if (pKeep != null && spec.BonusFullTechEndgame)
+            if (pKeep != null && spec.BonusFullTechEndgame && Player.Race == RaceId.IronCrown)
             {
                 SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
                 SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 1), true);
@@ -3972,7 +3981,11 @@ namespace ForsakenLords.Core
                     if (Vec2.Distance(hero.Position, drop.Position) <= 58f)
                     {
                         drop.Collected = true;
-                        if (hero.Faction == FactionId.Player) MissionRelicsCollectedCount++;
+                        if (hero.Faction == FactionId.Player && drop.DroppedByUnitId < 0)
+                        {
+                            MissionRelicsCollectedCount++;
+                            RelicsCollectedCount++;
+                        }
                         if (instant)
                         {
                             if (drop.Kind == RelicKind.TomeOfStrength) { hero.AttackDamage += 6f; hero.MaxHp += 35f; hero.Hp += 35f; }

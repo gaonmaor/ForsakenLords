@@ -183,12 +183,14 @@ namespace ForsakenLords
             {
                 if (_inMatch)
                 {
-                    _inMatch = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
+                    _inMatch = false; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
+                    _hud.SetReplayMode(false); _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
+                    CancelPendingModes();
                     _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
-            _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
-            _renderer.ColorblindMode = _profile.Data.ColorblindMode;
-            _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
-            _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
+                    _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
+                    _renderer.ColorblindMode = _profile.Data.ColorblindMode;
+                    _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
+                    _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
                     _hud.ShowToast("Rival disconnected from LAN match.", new Color(1f, 0.56f, 0.42f));
                 }
             };
@@ -498,7 +500,7 @@ namespace ForsakenLords
                     }
                 case Key.Space:
                     {
-                        if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); break; }
+                        if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); GetViewport().SetInputAsHandled(); break; }
                         if (_world.AlertTimer > 0f && _world.LastAlertPosition.LengthSquared() > 1f)
                             _camera.FocusWorldPosition(new Vector2(_world.LastAlertPosition.X, _world.LastAlertPosition.Y));
                         else
@@ -1310,6 +1312,7 @@ namespace ForsakenLords
             {
                 if (_inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch && _world != null && _world.Status == MatchStatus.Playing && _world.ElapsedTime >= 5f)
                     SaveGameToSlot(0, silent: true);
+                if (_lan.IsConnectedMatch) _lan.Disconnect();
                 SaveCurrentReplayIfMeaningful();
                 _inMatch = false; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
                 _hud.SetReplayMode(false); _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
@@ -3340,6 +3343,15 @@ namespace ForsakenLords
             _renderer.SelectedBuildingId = _selectedBuildingId;
             _renderer.SelectedSquadId = _selectedSquadId;
             _hud.UpdateSelection(_selectedUnitId, _selectedBuildingId, _selectedSquadId, _selectedUnitIds);
+        }
+
+        public override void _ExitTree()
+        {
+            if (GetViewport() != null)
+                GetViewport().SizeChanged -= SyncSplashSize;
+#if DEBUG
+            _trailer?.Dispose();
+#endif
         }
 
         private void CancelPendingModes()

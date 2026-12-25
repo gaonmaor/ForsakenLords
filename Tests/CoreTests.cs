@@ -216,6 +216,8 @@ namespace ForsakenLords.Tests
             Run("LAN v0.99 snapshot syncs HeroLineage, Relics, Talents & Weather", TestLanV99HeroRelicsAndWeatherSync);
             Run("Xeno Drone Carry & Crown/Xeno units resolve north-facing metadata cleanly", TestXenoDroneCarryAndNorthPoses);
             Run("4-map x dual-faction 30s AI balance soak (zero NaNs, active keeps & economy)", TestFourMapDualFactionBalanceSoak);
+            Run("Relic pickup increments RelicsCollectedCount & dropped relic cannot cheese M4/X3", TestRelicCountAndNoDropCheese);
+            Run("X7 Xeno finale spawns pure Xeno buildings with zero overlapping tiles", TestX7FinaleNoOverlappingBuildings);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3855,6 +3857,37 @@ namespace ForsakenLords.Tests
                     Assert(!float.IsNaN(u.Position.X) && !float.IsNaN(u.Position.Y) && !float.IsNaN(u.Hp), $"{maps[mi]} unit {u.Id} must not have NaN state.");
                 }
             }
+        }
+
+        private static void TestRelicCountAndNoDropCheese()
+        {
+            var w = new SimulationWorld(9931, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var h = w.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(90f, 0f));
+            h.IsHero = true;
+            w.RelicDrops.Add(new RelicDropEntity { Id = 8801, Kind = RelicKind.AegisShard, Position = h.Position });
+            StepSeconds(w, 0.5f, 0.1f);
+            Assert(w.RelicsCollectedCount == 1 && w.MissionRelicsCollectedCount == 1, "World relic pickup must increment both counters.");
+            w.DropHeroRelic(h.Id, 0);
+            StepSeconds(w, 3.0f, 0.1f);
+            Assert(w.RelicsCollectedCount == 1 && w.MissionRelicsCollectedCount == 1, "Re-picking a dropped relic must NOT re-increment counters.");
+        }
+
+        private static void TestX7FinaleNoOverlappingBuildings()
+        {
+            var x7 = CampaignCatalog.GetMission(14)!;
+            var w = new SimulationWorld(x7.Seed, x7.Preset, x7.Difficulty, x7.PlayerRace, x7.EnemyRace);
+            w.ApplyCampaignMission(x7.Id);
+            var seen = new System.Collections.Generic.HashSet<(int, int)>();
+            int crownOnXeno = 0;
+            for (int i = 0; i < w.Buildings.Count; i++)
+            {
+                var b = w.Buildings[i];
+                if (b.Faction != FactionId.Player) continue;
+                Assert(seen.Add((b.TileOrigin.X, b.TileOrigin.Y)), $"X7 must not stack two buildings on tile ({b.TileOrigin.X},{b.TileOrigin.Y}).");
+                if (!b.Spec.IsOrganic) crownOnXeno++;
+            }
+            Assert(crownOnXeno == 0, $"X7 Xeno player must have zero Iron Crown buildings (found {crownOnXeno}).");
         }
     }
 }

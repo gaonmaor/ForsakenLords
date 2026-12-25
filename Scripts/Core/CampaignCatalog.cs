@@ -539,7 +539,6 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 580, StartOre = 640, StartKeepTier = 3,
                 EnemyBonusTimber = 320, EnemyBonusOre = 360,
-                BonusAirArmada = true, BonusFullTechEndgame = true,
                 BonusXenoOutpost = true, Seed = 3414,
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
                 UnlockCallout = "FINAL ASSAULT: Full Tech, Dragons & Leviathans Clash at Caldera!",
