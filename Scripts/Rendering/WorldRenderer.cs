@@ -2826,7 +2826,18 @@ namespace ForsakenLords.Rendering
                 else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(1f, 0.84f, 0.30f), false, 2.5f); }
             }
 
-            // 4b. Neutral Map Shrines (Healing Fountain & Merchant Camp)
+            // 4b. Neutral Map Shrines (Healing Fountain, Merchant Camp & Shrine of Fury)
+            if (_world.SideQuestActive && !_world.SideQuestCompleted)
+            {
+                Vector2 qp = new(_world.SideQuestTargetPos.X, _world.SideQuestTargetPos.Y);
+                float qpPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f);
+                float ds = 16f + qpPulse * 4f;
+                VisualCraft.DrawSoftGlow(ci, qp, 62f + qpPulse * 14f, new Color(1f, 0.84f, 0.24f, 0.28f + qpPulse * 0.14f));
+                ci.DrawColoredPolygon(new[] { qp + new Vector2(0, -ds - 14f), qp + new Vector2(ds, -14f), qp + new Vector2(0, ds - 14f), qp + new Vector2(-ds, -14f) }, new Color(1f, 0.86f, 0.24f, 0.90f));
+                ci.DrawArc(qp, 42f + qpPulse * 12f, 0, Mathf.Tau, 28, new Color(1f, 0.86f, 0.30f, 0.55f), 2.0f);
+                if (_fontBold != null)
+                    ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "★ BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f));
+            }
             for (int i = 0; i < _world.Shrines.Count; i++)
             {
                 var sh = _world.Shrines[i];

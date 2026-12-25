@@ -1114,7 +1114,7 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 31: Boss Telegraph Ground Warning Ring & Bespoke Pose -> Shot 31 -> Finalize
+            // STAGE 31: Boss Telegraph Ground Warning Ring & Bespoke Pose -> Shot 31 -> Stage 32
             if (_stage == 31)
             {
                 if (_stageWallTimer > 0.45f && !_shots.Contains("31_boss_telegraph_and_poses.png"))
@@ -1123,6 +1123,23 @@ namespace ForsakenLords.Judge
                     return;
                 }
                 if (_shots.Contains("31_boss_telegraph_and_poses.png") && _stageWallTimer > 0.90f)
+                {
+                    hud.ShowEndModal(MatchStatus.Victory, 215f, 1, world);
+                    _stage = 32;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 32: Upgraded Post-Match Battle Report & Hero MVP Victory Screen -> Shot 32 -> Finalize
+            if (_stage == 32)
+            {
+                if (_stageWallTimer > 0.40f && !_shots.Contains("32_campaign_victory_report.png"))
+                {
+                    QueueShot("32_campaign_victory_report.png", 0.25f);
+                    return;
+                }
+                if (_shots.Contains("32_campaign_victory_report.png") && _stageWallTimer > 0.85f)
                 {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }

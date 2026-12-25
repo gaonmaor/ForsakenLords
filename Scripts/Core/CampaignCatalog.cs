@@ -10,6 +10,27 @@ namespace ForsakenLords.Core
         DestroyStructures = 3
     }
 
+    public enum SideQuestKind : byte
+    {
+        None = 0,
+        SlayBoss = 1,
+        VisitShrine = 2,
+        RescueScouts = 3
+    }
+
+    public sealed class CampaignSideQuest
+    {
+        public SideQuestKind Kind { get; init; }
+        public string Title { get; init; } = "";
+        public string Description { get; init; } = "";
+        public string RewardSummary { get; init; } = "";
+        public UnitType TargetBossType { get; init; } = UnitType.ForestGolem;
+        public RelicKind? RewardRelic { get; init; }
+        public UnitType? RewardUnit { get; init; }
+        public int RewardUnitCount { get; init; }
+        public int RewardOre { get; init; } = 120;
+    }
+
     public sealed class CampaignHeroSpawn
     {
         public CampaignHeroId HeroId { get; init; }
@@ -479,5 +500,22 @@ namespace ForsakenLords.Core
                 if (Missions[i].Id == id) return Missions[i];
             return null;
         }
+
+        public static CampaignSideQuest? GetSideQuest(int missionId) => missionId switch
+        {
+            1 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Rescue Ford Watchers", Description = "Reach the ancient landmark along the river crossing.", RewardSummary = "+2 Shieldguards & +120 Ore", RewardUnit = UnitType.Footman, RewardUnitCount = 2, RewardOre = 120 },
+            2 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Clear the Pass Golem", Description = "Defeat the ancient Forest Golem guarding the northern ridge.", RewardSummary = "Runeblade of Dawn & +150 Ore", TargetBossType = UnitType.ForestGolem, RewardRelic = RelicKind.RunebladeOfDawn, RewardOre = 150 },
+            3 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Claim the Fury Brazier", Description = "Send a warrior to consecrate the Shrine of Fury.", RewardSummary = "+2 Longbowmen & +130 Ore", RewardUnit = UnitType.Archer, RewardUnitCount = 2, RewardOre = 130 },
+            4 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Banish the Void Stalker", Description = "Hunt the rift beast prowling near the star-craters.", RewardSummary = "Crystal of Mana & +160 Ore", TargetBossType = UnitType.VoidStalker, RewardRelic = RelicKind.CrystalOfMana, RewardOre = 160 },
+            5 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Relieve the Siege Engineers", Description = "Escort troops to the ruined outpost landmark.", RewardSummary = "+1 Ironbolt Ballista & +150 Ore", RewardUnit = UnitType.Ballista, RewardUnitCount = 1, RewardOre = 150 },
+            6 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Slay the Ember Drake", Description = "Bring down the wild magma drake above the cloud peaks.", RewardSummary = "Boots of Swiftness & +180 Ore", TargetBossType = UnitType.EmberDrake, RewardRelic = RelicKind.BootsOfSwiftness, RewardOre = 180 },
+            7 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Shatter the Bone Colossus", Description = "Topple the towering skeletal titan guarding the Caldera vault.", RewardSummary = "Horn of the Ancients & +220 Ore", TargetBossType = UnitType.BoneColossus, RewardRelic = RelicKind.HornOfTheAncients, RewardOre = 220 },
+            8 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Corrupt the Sacred Spring", Description = "Send brood warriors to claim the contested shrine.", RewardSummary = "+3 Scythelings & +120 Ore", RewardUnit = UnitType.Scytheling, RewardUnitCount = 3, RewardOre = 120 },
+            9 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Devour the Moss Guardian", Description = "Harvest the biomass of the northern Forest Golem.", RewardSummary = "Void Symbiote Core & +150 Ore", TargetBossType = UnitType.ForestGolem, RewardRelic = RelicKind.VoidSymbioteCore, RewardOre = 150 },
+            10 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Retrieve the Fallen Pod", Description = "Reach the cracked alien pod landmark.", RewardSummary = "+2 Acid Spitters & +140 Ore", RewardUnit = UnitType.AcidSpitter, RewardUnitCount = 2, RewardOre = 140 },
+            11 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Consume the Void Stalker", Description = "Assimilate the rogue rift stalker lurking beyond the towers.", RewardSummary = "Cloak of Shadows & +175 Ore", TargetBossType = UnitType.VoidStalker, RewardRelic = RelicKind.CloakOfShadows, RewardOre = 175 },
+            12 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Break the Caldera Titan", Description = "Crush the Bone Colossus guarding the final magma bridge.", RewardSummary = "+1 Hive Leviathan & +220 Ore", TargetBossType = UnitType.BoneColossus, RewardUnit = UnitType.HiveLeviathan, RewardUnitCount = 1, RewardOre = 220 },
+            _ => null
+        };
     }
 }

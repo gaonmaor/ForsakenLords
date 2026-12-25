@@ -691,6 +691,7 @@ namespace ForsakenLords
         {
             _hud.OnStartMatch += StartNewMatch;
             _hud.SetOpenCampaignHandler(() => _hud.ShowCampaignModal(_profile.Data));
+            _hud.OnSelectCampaignDifficulty += diff => { _profile.Data.CampaignDifficulty = (int)diff; _profile.Save(); };
             _hud.OnStartCampaignMission += StartCampaignMission;
             _hud.OnNextMission += () => { if (_world != null && _world.ActiveMissionId > 0) StartCampaignMission(_world.ActiveMissionId + 1); };
             _hud.OnHostLanMatch += port =>
@@ -1602,7 +1603,9 @@ namespace ForsakenLords
         private void StartCampaignMission(int missionId)
         {
             _localFaction = FactionId.Player;
-            _world = SimulationWorld.CreateCampaignWorld(missionId);
+            var spec = CampaignCatalog.GetMission(missionId);
+            int priorMastery = spec != null ? _profile.Data.CountArcMasteredMissions(spec.CampaignArc) : 0;
+            _world = SimulationWorld.CreateCampaignWorld(missionId, (SkirmishDifficulty)_profile.Data.CampaignDifficulty, priorMastery);
             ActivateMatchWorld();
             _hud.ShowToast($"{_world.ActiveMissionTitle} — {_world.ActiveMissionObjective}", new Color(1f, 0.88f, 0.42f));
         }
@@ -1846,6 +1849,12 @@ namespace ForsakenLords
                     if (_world.ActiveMissionId > 0)
                     {
                         _profile.Data.CompletedMissionMask |= 1 << (_world.ActiveMissionId - 1);
+                        int diffStars = Math.Clamp((int)_world.Difficulty + 1, 1, 3);
+                        if (_profile.Data.MissionBestDifficulty == null || _profile.Data.MissionBestDifficulty.Length < 13)
+                            _profile.Data.MissionBestDifficulty = new int[13];
+                        _profile.Data.MissionBestDifficulty[_world.ActiveMissionId] = Math.Max(_profile.Data.MissionBestDifficulty[_world.ActiveMissionId], diffStars);
+                        if (_world.SideQuestCompleted)
+                            _profile.Data.SideQuestsCompletedMask |= 1 << _world.ActiveMissionId;
                         if (_world.ActiveMissionId <= 7 && _world.ActiveMissionId >= _profile.Data.HighestCampaignMissionUnlocked)
                             _profile.Data.HighestCampaignMissionUnlocked = Math.Min(7, _world.ActiveMissionId + 1);
                         else if (_world.ActiveMissionId >= 8 && _world.ActiveMissionId >= _profile.Data.HighestXenoCampaignUnlocked)

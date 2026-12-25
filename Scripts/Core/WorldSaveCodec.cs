@@ -131,6 +131,15 @@ namespace ForsakenLords.Core
                 w.WriteNumber("uTr", world.UnitsTrainedCount);
                 w.WriteNumber("eSl", world.EnemiesSlainCount);
                 w.WriteNumber("bRz", world.BuildingsRazedCount);
+                w.WriteNumber("totT", world.TotalTimberHarvested);
+                w.WriteNumber("totO", world.TotalOreHarvested);
+                w.WriteNumber("pkA", world.PeakArmySize);
+                w.WriteBoolean("sqA", world.SideQuestActive);
+                w.WriteBoolean("sqC", world.SideQuestCompleted);
+                w.WriteString("sqT", world.SideQuestTitle);
+                w.WriteString("sqR", world.SideQuestRewardText);
+                w.WriteNumber("sqX", world.SideQuestTargetPos.X);
+                w.WriteNumber("sqY", world.SideQuestTargetPos.Y);
                 w.WriteNumber("cEv", st.CampaignEventStage);
                 w.WriteNumber("cw", (int)world.CurrentWeather);
                 w.WriteNumber("wi", world.WeatherIntensity);
@@ -560,6 +569,15 @@ namespace ForsakenLords.Core
                 int mMaxT = we.TryGetProperty("mMaxT", out var mMaxTEl) ? mMaxTEl.GetInt32() : 3;
                 string mUnl = we.TryGetProperty("mUnl", out var mUnlEl) ? (mUnlEl.GetString() ?? "") : "";
                 world.RestoreCampaignTech(mMask, mMaxT, mUnl);
+                world.RestoreSideQuestState(
+                    we.TryGetProperty("sqA", out var sqAE) && sqAE.GetBoolean(),
+                    we.TryGetProperty("sqC", out var sqCE) && sqCE.GetBoolean(),
+                    we.TryGetProperty("sqT", out var sqTE) ? (sqTE.GetString() ?? "") : "",
+                    we.TryGetProperty("sqR", out var sqRE) ? (sqRE.GetString() ?? "") : "",
+                    new Vec2(we.TryGetProperty("sqX", out var sqXE) ? (float)sqXE.GetDouble() : 0f, we.TryGetProperty("sqY", out var sqYE) ? (float)sqYE.GetDouble() : 0f),
+                    we.TryGetProperty("totT", out var ttE) ? ttE.GetInt32() : 0,
+                    we.TryGetProperty("totO", out var toE) ? toE.GetInt32() : 0,
+                    we.TryGetProperty("pkA", out var paE) ? paE.GetInt32() : 0);
 
                 world.SetLoadedModes(
                     we.GetProperty("isSurv").GetBoolean(),

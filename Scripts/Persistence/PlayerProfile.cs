@@ -23,7 +23,20 @@ namespace ForsakenLords.Persistence
         public int HighestCampaignMissionUnlocked { get; set; } = 1;
         public int HighestXenoCampaignUnlocked { get; set; } = 8;
         public int CompletedMissionMask { get; set; }
+        public int CampaignDifficulty { get; set; } = (int)SkirmishDifficulty.Lord;
+        public int SideQuestsCompletedMask { get; set; }
+        public int[] MissionBestDifficulty { get; set; } = new int[13];
         public bool CompactHudMode { get; set; }
+
+        public int CountArcMasteredMissions(string arc)
+        {
+            int c = 0;
+            int start = arc == "XenoHive" ? 8 : 1;
+            int end = arc == "XenoHive" ? 12 : 7;
+            for (int id = start; id <= end; id++)
+                if ((CompletedMissionMask & (1 << (id - 1))) != 0) c++;
+            return c;
+        }
         public string CustomMapCode { get; set; } = "";
         public int LastDoctrine { get; set; }
         public int BestSurvivalWave { get; set; }
@@ -67,6 +80,13 @@ namespace ForsakenLords.Persistence
                     {
                         parsed.MusicVolume = Math.Clamp(parsed.MusicVolume, 0f, 1f);
                         parsed.SfxVolume = Math.Clamp(parsed.SfxVolume, 0f, 1f);
+                        if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 13)
+                        {
+                            var arr = new int[13];
+                            if (parsed.MissionBestDifficulty != null)
+                                Array.Copy(parsed.MissionBestDifficulty, arr, Math.Min(13, parsed.MissionBestDifficulty.Length));
+                            parsed.MissionBestDifficulty = arr;
+                        }
                         Data = parsed;
                     }
                 }

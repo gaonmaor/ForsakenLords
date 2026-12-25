@@ -90,7 +90,44 @@ namespace ForsakenLords.Core
         public int UnitsTrainedCount { get; private set; }
         public int EnemiesSlainCount { get; private set; }
         public int BuildingsRazedCount { get; private set; }
+        public int TotalTimberHarvested { get; private set; }
+        public int TotalOreHarvested { get; private set; }
+        public int PeakArmySize { get; private set; }
+        public bool SideQuestActive { get; private set; }
+        public bool SideQuestCompleted { get; private set; }
+        public string SideQuestTitle { get; private set; } = "";
+        public string SideQuestRewardText { get; private set; } = "";
+        public Vec2 SideQuestTargetPos { get; private set; }
+        private int _sideQuestBossUnitId = -1;
         private int _campaignEventStage;
+
+        internal void RestoreSideQuestState(bool active, bool completed, string title, string reward, Vec2 pos, int totT, int totO, int pkA)
+        {
+            SideQuestActive = active;
+            SideQuestCompleted = completed;
+            SideQuestTitle = title ?? "";
+            SideQuestRewardText = reward ?? "";
+            SideQuestTargetPos = pos;
+            TotalTimberHarvested = totT;
+            TotalOreHarvested = totO;
+            PeakArmySize = pkA;
+        }
+
+        public (string Name, int Level, int Kills) GetHeroMvpSummary(FactionId faction)
+        {
+            UnitEntity? best = null;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.Faction != faction || !u.IsAlive) continue;
+                if (best == null) { best = u; continue; }
+                bool uHero = u.IsHero, bHero = best.IsHero;
+                if (uHero && !bHero) best = u;
+                else if (uHero == bHero && (u.HeroLevel > best.HeroLevel || (u.HeroLevel == best.HeroLevel && u.KillCount > best.KillCount)))
+                    best = u;
+            }
+            return best != null ? (best.DisplayName, best.IsHero ? best.HeroLevel : 1, best.KillCount) : ("None", 1, 0);
+        }
 
         // Dynamic weather state (deterministic per match & map preset)
         public WeatherKind CurrentWeather { get; private set; } = WeatherKind.Clear;
@@ -190,11 +227,66 @@ namespace ForsakenLords.Core
             UpdateFogOfWar();
         }
 
-        public static SimulationWorld CreateCampaignWorld(int missionId)
+        private void UpdateSideQuest()
+        {
+            if (!SideQuestActive || SideQuestCompleted || ActiveMissionId <= 0) return;
+            var sq = CampaignCatalog.GetSideQuest(ActiveMissionId);
+            if (sq == null) return;
+            bool done = false;
+            if (sq.Kind == SideQuestKind.SlayBoss)
+            {
+                if (_sideQuestBossUnitId >= 0)
+                {
+                    var b = GetUnit(_sideQuestBossUnitId);
+                    if (b == null || !b.IsAlive) done = true;
+                }
+            }
+            else
+            {
+                float r2 = 145f * 145f;
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var u = Units[i];
+                    if (u.IsAlive && !u.IsHiddenInside && u.Faction == FactionId.Player && !u.IsWorker && Vec2.DistanceSquared(u.Position, SideQuestTargetPos) <= r2)
+                    { done = true; break; }
+                }
+            }
+            if (done) CompleteSideQuest(sq);
+        }
+
+        private void CompleteSideQuest(CampaignSideQuest sq)
+        {
+            SideQuestCompleted = true;
+            Player.Ore += sq.RewardOre;
+            var pKeep = GetKeep(FactionId.Player);
+            if (pKeep != null && sq.RewardUnit.HasValue && sq.RewardUnitCount > 0)
+            {
+                for (int i = 0; i < sq.RewardUnitCount; i++)
+                    SpawnUnit(FactionId.Player, sq.RewardUnit.Value, pKeep.Center + new Vec2(105f + i * 28f, -40f));
+            }
+            if (sq.RewardRelic.HasValue)
+            {
+                var heroes = GetActiveHeroes(FactionId.Player);
+                UnitEntity? targetHero = heroes.Count > 0 && heroes[0].Relics.Count < GameCatalog.MaxRelicsPerHero ? heroes[0] : null;
+                if (targetHero != null)
+                {
+                    targetHero.Relics.Add(sq.RewardRelic.Value);
+                    ApplyRelicFlatStats(targetHero, sq.RewardRelic.Value, +1);
+                }
+                else if (pKeep != null)
+                {
+                    RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = sq.RewardRelic.Value, Position = pKeep.Center + new Vec2(90f, 30f) });
+                }
+            }
+            Events.Add(new SimEvent(SimEventKind.HeroAscended, SideQuestTargetPos, FactionId.Player, 0f, $"BONUS COMPLETE: {sq.Title} ({sq.RewardSummary})"));
+        }
+
+        public static SimulationWorld CreateCampaignWorld(int missionId, SkirmishDifficulty? difficultyOverride = null, int priorArcMasteryCount = 0)
         {
             var spec = CampaignCatalog.GetMission(missionId) ?? CampaignCatalog.Missions[0];
-            var world = new SimulationWorld(spec.Seed, spec.Preset, spec.Difficulty, spec.PlayerRace, spec.EnemyRace);
-            world.ApplyCampaignMission(spec.Id);
+            SkirmishDifficulty effDiff = difficultyOverride ?? spec.Difficulty;
+            var world = new SimulationWorld(spec.Seed, spec.Preset, effDiff, spec.PlayerRace, spec.EnemyRace);
+            world.ApplyCampaignMission(spec.Id, effDiff, priorArcMasteryCount);
             return world;
         }
 
@@ -326,10 +418,11 @@ namespace ForsakenLords.Core
             AlertTimer = st.AlertTimer;
         }
 
-        public void ApplyCampaignMission(int missionId)
+        public void ApplyCampaignMission(int missionId, SkirmishDifficulty? difficultyOverride = null, int priorArcMasteryCount = 0)
         {
             var spec = CampaignCatalog.GetMission(missionId);
             if (spec == null) return;
+            SkirmishDifficulty effDiff = difficultyOverride ?? spec.Difficulty;
             ActiveMissionId = spec.Id;
             ActiveMissionTitle = $"{spec.Code}: {spec.Title}";
             ActiveMissionObjective = spec.Objective;
@@ -345,11 +438,11 @@ namespace ForsakenLords.Core
             MissionTargetsDestroyedCount = 0;
             if (!string.IsNullOrEmpty(spec.StartTransmission))
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, GetKeep(FactionId.Player)?.Center ?? Vec2.Zero, FactionId.Player, 0f, spec.StartTransmission));
-            Player.Timber = spec.StartTimber;
-            Player.Ore = spec.StartOre;
+            Player.Timber = spec.StartTimber + (effDiff == SkirmishDifficulty.Squire ? 90 : 0);
+            Player.Ore = spec.StartOre + (effDiff == SkirmishDifficulty.Squire ? 90 : 0);
             Player.KeepTier = Math.Max(Player.KeepTier, spec.StartKeepTier);
-            Enemy.Timber += spec.EnemyBonusTimber;
-            Enemy.Ore += spec.EnemyBonusOre;
+            Enemy.Timber += spec.EnemyBonusTimber + (effDiff == SkirmishDifficulty.Forsaken ? 120 : 0);
+            Enemy.Ore += spec.EnemyBonusOre + (effDiff == SkirmishDifficulty.Forsaken ? 120 : 0);
 
             var pKeep = GetKeep(FactionId.Player);
             if (pKeep != null && spec.StartKeepTier >= 2)
@@ -468,17 +561,63 @@ namespace ForsakenLords.Core
                 hu.CampaignHeroId = hs.HeroId;
                 hu.Name = hs.Name;
                 hu.HeroLineage = GameCatalog.LineageForUnit(hs.BaseType);
-                hu.HeroLevel = Math.Clamp(hs.Level, 1, 10);
+                int carryBonus = (hs.Faction == FactionId.Player && priorArcMasteryCount > 0) ? Math.Min(3, priorArcMasteryCount) : 0;
+                hu.HeroLevel = Math.Clamp(hs.Level + carryBonus, 1, 10);
                 hu.HeroXp = 0;
                 hu.HeroXpNext = 100 + (hu.HeroLevel - 1) * 85;
                 float lvScale = 1f + (hu.HeroLevel - 1) * 0.12f;
                 hu.MaxHp = MathF.Round(hu.MaxHp * 2.0f * lvScale);
+                if (hs.Faction == FactionId.Player && priorArcMasteryCount >= 2 && hu.Relics.Count < GameCatalog.MaxRelicsPerHero)
+                {
+                    RelicKind heirloom = spec.PlayerRace == RaceId.XenoHive ? RelicKind.VoidSymbioteCore : RelicKind.CrownOfValor;
+                    hu.Relics.Add(heirloom);
+                    ApplyRelicFlatStats(hu, heirloom, +1);
+                }
                 hu.Hp = hu.MaxHp;
                 hu.AttackDamage = MathF.Round(hu.AttackDamage * 1.38f * lvScale);
                 hu.Armor += 1.5f;
                 if (hs.Faction == FactionId.Player && hu.SquadId < 0) TryAutoJoinSquad(hu);
             }
 
+            // Initialize mission's optional Bonus Side Quest
+            var sq = CampaignCatalog.GetSideQuest(spec.Id);
+            SideQuestActive = false;
+            SideQuestCompleted = false;
+            SideQuestTitle = "";
+            SideQuestRewardText = "";
+            _sideQuestBossUnitId = -1;
+            if (sq != null && pKeep != null)
+            {
+                SideQuestActive = true;
+                SideQuestTitle = sq.Title;
+                SideQuestRewardText = sq.RewardSummary;
+                if (sq.Kind == SideQuestKind.SlayBoss)
+                {
+                    UnitEntity? boss = null;
+                    for (int bi = 0; bi < Units.Count; bi++)
+                        if (Units[bi].IsAlive && Units[bi].Faction == FactionId.Neutral && Units[bi].Type == sq.TargetBossType)
+                        { boss = Units[bi]; break; }
+                    if (boss == null)
+                    {
+                        Vec2 bPos = Map.NeutralCampTiles.Count > 0 ? Map.TileToWorldCenter(Map.NeutralCampTiles[0].X, Map.NeutralCampTiles[0].Y) : new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                        boss = SpawnUnit(FactionId.Neutral, sq.TargetBossType, bPos);
+                    }
+                    _sideQuestBossUnitId = boss.Id;
+                    SideQuestTargetPos = boss.Position;
+                }
+                else if (sq.Kind == SideQuestKind.VisitShrine)
+                {
+                    MapShrineEntity? sh = null;
+                    for (int si = 0; si < Shrines.Count; si++)
+                        if (Shrines[si].Kind == ShrineKind.ShrineOfFury) { sh = Shrines[si]; break; }
+                    sh ??= Shrines.Count > 0 ? Shrines[0] : null;
+                    SideQuestTargetPos = sh?.Position ?? new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                }
+                else
+                {
+                    SideQuestTargetPos = Map.Landmarks.Count > 0 ? Map.Landmarks[0].Position : new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                }
+            }
             RefreshPopulation();
         }
 
@@ -2967,6 +3106,11 @@ namespace ForsakenLords.Core
             if (IsSurvivalMode) UpdateSurvivalWaves(dt);
             if (IsTutorialMode) UpdateTutorialProgress();
             UpdateCampaignEvents();
+            UpdateSideQuest();
+            int curArmy = 0;
+            for (int ai = 0; ai < Units.Count; ai++)
+                if (Units[ai].IsAlive && Units[ai].Faction == FactionId.Player) curArmy++;
+            if (curArmy > PeakArmySize) PeakArmySize = curArmy;
             CleanupDeadEntities();
             RefreshPopulation();
 
@@ -3848,8 +3992,8 @@ namespace ForsakenLords.Core
                 if (Vec2.Distance(u.Position, dropOff.Center) <= Math.Max(dropOff.WidthTiles, dropOff.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
                 {
                     FactionState fs = GetFaction(u.Faction);
-                    if (u.CarriedResourceKind == TileKind.Forest) fs.Timber += u.CarriedAmount;
-                    else fs.Ore += u.CarriedAmount;
+                    if (u.CarriedResourceKind == TileKind.Forest) { fs.Timber += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalTimberHarvested += u.CarriedAmount; }
+                    else { fs.Ore += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalOreHarvested += u.CarriedAmount; }
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, dropOff.Center, u.Faction, u.CarriedAmount,
                         u.CarriedResourceKind == TileKind.Forest ? $"+{u.CarriedAmount}T" : $"+{u.CarriedAmount}O"));
                     u.CarriedAmount = 0; u.State = UnitState.Gathering;

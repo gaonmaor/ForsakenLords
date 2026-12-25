@@ -153,6 +153,10 @@ namespace ForsakenLords.Tests
             Run("Neutral Boss telegraphed signature AoE ability fires after windup", TestNeutralBossTelegraphedSignatureAbilitiesFire);
             Run("Neutral Boss telegraph cancels cleanly if boss dies mid-windup", TestBossTelegraphCancelsCleanlyOnDeath);
             Run("IsNeutralBoss helper matches all 4 boss monsters", TestIsNeutralBossHelperMatchesAllFourBosses);
+            Run("All 12 campaign missions carry Side Quests with zero third-party names", TestAll12CampaignMissionsHaveSideQuestsAndZeroThirdPartyNames);
+            Run("Campaign Side Quest completes dynamically & grants rewards", TestCampaignSideQuestCompletesAndGrantsRewards);
+            Run("Campaign difficulty override & Arc Hero Carry-Over mastery scale Hero", TestCampaignDifficultyAndArcHeroCarryOverMastery);
+            Run("Campaign Side Quest state persists cleanly through SaveCodec", TestCampaignSideQuestPersistsInSaveCodec);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2734,6 +2738,51 @@ namespace ForsakenLords.Tests
             Assert(SimulationWorld.IsNeutralBoss(UnitType.VoidStalker), "VoidStalker must be boss.");
             Assert(SimulationWorld.IsNeutralBoss(UnitType.BoneColossus), "BoneColossus must be boss.");
             Assert(!SimulationWorld.IsNeutralBoss(UnitType.Peasant), "Peasant is not a boss.");
+        }
+
+        private static void TestAll12CampaignMissionsHaveSideQuestsAndZeroThirdPartyNames()
+        {
+            for (int id = 1; id <= 12; id++)
+            {
+                var sq = CampaignCatalog.GetSideQuest(id);
+                Assert(sq != null && !string.IsNullOrWhiteSpace(sq.Title) && !string.IsNullOrWhiteSpace(sq.RewardSummary), $"Missing side quest for mission {id}");
+                Assert(!HasBannedThirdPartyGameName(sq!.Title + " " + sq.Description + " " + sq.RewardSummary), $"Third-party name found in mission {id} side quest.");
+            }
+        }
+
+        private static void TestCampaignSideQuestCompletesAndGrantsRewards()
+        {
+            var m1 = SimulationWorld.CreateCampaignWorld(1);
+            m1.DisableEnemyAi = true;
+            Assert(m1.SideQuestActive && !m1.SideQuestCompleted, "M1 must initialize active Side Quest.");
+            int ore0 = m1.Player.Ore;
+            int count0 = m1.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player);
+            var scout = m1.SpawnUnit(FactionId.Player, UnitType.Footman, m1.SideQuestTargetPos + new Vec2(10f, 0f));
+            Assert(scout.IsAlive, "Scout spawned.");
+            StepSeconds(m1, 0.5f);
+            Assert(m1.SideQuestCompleted, "Reaching M1 Side Quest beacon must complete it.");
+            Assert(m1.Player.Ore >= ore0 + 120, "M1 Side Quest must reward +120 Ore.");
+            Assert(m1.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player) >= count0 + 2, "M1 Side Quest must spawn bonus Shieldguards.");
+        }
+
+        private static void TestCampaignDifficultyAndArcHeroCarryOverMastery()
+        {
+            var story = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Squire, 0);
+            var vet = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Lord, 2);
+            Assert(story.Player.Ore > vet.Player.Ore, "Story difficulty must grant bonus starting Ore.");
+            var sAldric = story.Units.First(u => u.CampaignHeroId == CampaignHeroId.Aldric);
+            var vAldric = vet.Units.First(u => u.CampaignHeroId == CampaignHeroId.Aldric);
+            Assert(vAldric.HeroLevel >= sAldric.HeroLevel + 2, "Arc mastery carry-over must raise Hero starting level.");
+            Assert(vAldric.Relics.Count >= 1, "Arc mastery >= 2 must grant heirloom Relic.");
+        }
+
+        private static void TestCampaignSideQuestPersistsInSaveCodec()
+        {
+            var m1 = SimulationWorld.CreateCampaignWorld(1);
+            m1.DisableEnemyAi = true;
+            var meta = WorldSaveCodec.BuildMeta(m1, 1, "0.50.0", "SideQuest Save");
+            var restored = WorldSaveCodec.Deserialize(WorldSaveCodec.Serialize(m1, meta));
+            Assert(restored != null && restored.SideQuestActive && restored.SideQuestTitle == m1.SideQuestTitle, "Side Quest state must round-trip cleanly.");
         }
     }
 }

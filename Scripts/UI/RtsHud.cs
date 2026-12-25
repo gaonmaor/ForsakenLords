@@ -153,6 +153,7 @@ namespace ForsakenLords.UI
 
         public event Action? OnStartMatch;
         public event Action<int>? OnStartCampaignMission;
+        public event Action<SkirmishDifficulty>? OnSelectCampaignDifficulty;
         public event Action? OnNextMission;
         public event Action<int>? OnHostLanMatch;
         public event Action<string, int>? OnJoinLanMatch;
@@ -331,6 +332,10 @@ namespace ForsakenLords.UI
         private PlayerProfileData? _lastCampaignProfile;
         private Button _campArcCrownBtn = null!;
         private Button _campArcXenoBtn = null!;
+        private readonly Button[] _campDiffBtns = new Button[3];
+        private SkirmishDifficulty _selectedCampDiff = SkirmishDifficulty.Lord;
+        private GridContainer? _endReportGrid;
+        private Label? _endRankBadgeLbl;
         private PanelContainer _briefingModal = null!;
         private Label _briefActLbl = null!;
         private TextureRect _briefPortrait = null!;
@@ -1125,6 +1130,7 @@ namespace ForsakenLords.UI
         {
             if (_campaignModal == null) return;
             _lastCampaignProfile = profile;
+            _selectedCampDiff = (SkirmishDifficulty)Math.Clamp(profile.CampaignDifficulty, 0, 2);
             PopulateCampaignList();
             OpenTopModal(_campaignModal);
         }
@@ -1143,12 +1149,19 @@ namespace ForsakenLords.UI
                 _campProgressLbl.Text = $"{clearedTotal} / {CampaignCatalog.Missions.Length} Missions Cleared  •  Dual-Arc Storyline";
             if (_campArcCrownBtn != null) ApplyToggleStyle(_campArcCrownBtn, new Color(0.24f, 0.36f, 0.56f), _campaignArc == "IronCrown");
             if (_campArcXenoBtn != null) ApplyToggleStyle(_campArcXenoBtn, new Color(0.46f, 0.18f, 0.54f), _campaignArc == "XenoHive");
+            for (int di = 0; di < 3; di++)
+                if (_campDiffBtns[di] != null)
+                    ApplyToggleStyle(_campDiffBtns[di], di == 0 ? new Color(0.24f, 0.46f, 0.34f) : (di == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)), (int)_selectedCampDiff == di);
             foreach (var m in CampaignCatalog.Missions)
             {
                 if (m.CampaignArc != _campaignArc) continue;
                 bool isUnlocked = _campaignArc == "XenoHive" ? m.Id <= xenoUnlocked : m.Id <= crownUnlocked;
                 bool isDone = (profile.CompletedMissionMask & (1 << (m.Id - 1))) != 0;
-                string badge = isDone ? " [CLEARED]" : (isUnlocked ? " [PLAY]" : " [LOCKED]");
+                int bestDiff = (profile.MissionBestDifficulty != null && m.Id < profile.MissionBestDifficulty.Length) ? profile.MissionBestDifficulty[m.Id] : 0;
+                string stars = bestDiff > 0 ? $" {new string('★', Math.Clamp(bestDiff, 1, 3))}" : "";
+                bool bonusDone = (profile.SideQuestsCompletedMask & (1 << m.Id)) != 0;
+                string badge = isDone ? $" [CLEARED{stars}]" : (isUnlocked ? " [PLAY]" : " [LOCKED]");
+                if (bonusDone) badge += " • BONUS✓";
                 string goalTag = m.GoalKind switch
                 {
                     MissionGoalKind.SurviveTimer => $"DEFEND {(int)(m.GoalTimerSeconds / 60f)}:00",
@@ -1186,7 +1199,10 @@ namespace ForsakenLords.UI
                 _briefUnlockLbl.Visible = !string.IsNullOrEmpty(m.UnlockCallout);
                 _briefUnlockLbl.Text = m.UnlockCallout;
             }
-            _briefObjLbl.Text = $"OBJECTIVE: {m.Objective}";
+            var bSq = CampaignCatalog.GetSideQuest(m.Id);
+            _briefObjLbl.Text = bSq != null
+                ? $"OBJECTIVE: {m.Objective}\n★ BONUS: {bSq.Title} — {bSq.RewardSummary}"
+                : $"OBJECTIVE: {m.Objective}";
             OpenTopModal(_briefingModal, preservePauseReturn: false);
             if (!string.IsNullOrEmpty(m.NarratorVoiceId))
                 OnPlayLoreVoice?.Invoke(m.NarratorVoiceId);
@@ -1376,16 +1392,39 @@ namespace ForsakenLords.UI
             bool won = status == MatchStatus.Victory;
             _endTitle.Text = won ? "VICTORY" : "DEFEAT";
             _endTitle.AddThemeColorOverride("font_color", won ? new Color(1f, 0.86f, 0.36f) : new Color(0.95f, 0.34f, 0.30f));
-            string timeStr = $"{(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}";
-            string summary = won
-                ? $"Enemy stronghold fell in {timeStr}."
-                : $"Your stronghold fell after {timeStr}.";
-            if (world != null)
+            string rank = world != null ? world.ComputeMatchRating(status) : (won ? "A" : "B");
+            if (_endRankBadgeLbl != null)
             {
-                string rank = world.ComputeMatchRating(status);
-                summary += $"\nRank: [{rank}]   •   Trained: {world.UnitsTrainedCount}   •   Slain: {world.EnemiesSlainCount}   •   Razed: {world.BuildingsRazedCount}";
+                _endRankBadgeLbl.Text = $"RANK [{rank}]";
+                _endRankBadgeLbl.AddThemeColorOverride("font_color", rank == "S" ? new Color(1f, 0.88f, 0.30f) : (rank == "A" ? new Color(0.46f, 0.94f, 0.62f) : new Color(0.84f, 0.86f, 0.92f)));
             }
+            string timeStr = $"{(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}";
+            string summary = won ? $"Enemy stronghold fell in {timeStr}." : $"Your stronghold fell after {timeStr}.";
             _endStats.Text = summary;
+            if (_endReportGrid != null)
+            {
+                foreach (Node ch in _endReportGrid.GetChildren()) ch.QueueFree();
+                void AddCell(string k, string v, Color vc)
+                {
+                    var pc = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    pc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.055f, 0.068f, 0.115f, 0.94f), new Color(0.76f, 0.62f, 0.30f, 0.45f), 1, 10, 8));
+                    var vb = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                    var kl = new Label { Text = k, HorizontalAlignment = HorizontalAlignment.Center };
+                    kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 10); kl.AddThemeColorOverride("font_color", new Color(0.68f, 0.78f, 0.92f));
+                    var vl = new Label { Text = v, HorizontalAlignment = HorizontalAlignment.Center };
+                    vl.AddThemeFontOverride("font", _fontTitle); vl.AddThemeFontSizeOverride("font_size", 15); vl.AddThemeColorOverride("font_color", vc);
+                    vb.AddChild(kl); vb.AddChild(vl); pc.AddChild(vb); _endReportGrid.AddChild(pc);
+                }
+                string diffTxt = world != null ? (world.Difficulty == SkirmishDifficulty.Squire ? "STORY ★" : (world.Difficulty == SkirmishDifficulty.Forsaken ? "FORSAKEN ★★★" : "VETERAN ★★")) : "VETERAN";
+                AddCell("TIME & DIFFICULTY", $"{timeStr} • {diffTxt}", new Color(0.98f, 0.88f, 0.48f));
+                AddCell("HARVESTED", world != null ? $"{world.TotalTimberHarvested}T / {world.TotalOreHarvested}O" : "—", new Color(0.56f, 0.94f, 0.62f));
+                AddCell("COMBAT LEDGER", world != null ? $"{world.EnemiesSlainCount} Slain • {world.BuildingsRazedCount} Razed" : "—", new Color(1f, 0.56f, 0.44f));
+                AddCell("PEAK ARMY & TRAINED", world != null ? $"Peak {world.PeakArmySize} • {world.UnitsTrainedCount} Built" : "—", new Color(0.58f, 0.86f, 1f));
+                var mvp = world != null ? world.GetHeroMvpSummary(FactionId.Player) : (Name: "None", Level: 1, Kills: 0);
+                AddCell("HERO MVP", $"{mvp.Name} • Lv.{mvp.Level}", new Color(0.98f, 0.82f, 0.32f));
+                string sqTxt = (world != null && world.SideQuestActive) ? (world.SideQuestCompleted ? "★ CLEARED!" : "INCOMPLETE") : "SKIRMISH";
+                AddCell("BONUS QUEST", sqTxt, (world != null && world.SideQuestCompleted) ? new Color(0.46f, 0.96f, 0.58f) : new Color(0.76f, 0.80f, 0.88f));
+            }
             if (_endEpilogueLbl != null)
             {
                 var ms = activeMissionId > 0 ? CampaignCatalog.GetMission(activeMissionId) : null;
@@ -1505,7 +1544,13 @@ namespace ForsakenLords.UI
             {
                 bool showPill = _world.ActiveMissionId > 0 || _world.IsSurvivalMode || _world.IsTutorialMode;
                 _missionPill.Visible = showPill;
-                if (showPill) _missionPillLbl.Text = $"{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
+                if (showPill)
+                {
+                    string pText = $"{_world.ActiveMissionTitle}  •  {_world.GetMissionProgressText()}";
+                    if (_world.SideQuestActive)
+                        pText += _world.SideQuestCompleted ? "  |  ★ BONUS CLEARED!" : $"  |  ★ {_world.SideQuestTitle}";
+                    _missionPillLbl.Text = pText;
+                }
             }
             _alertBtn.Visible = _world.AlertTimer > 0.1f;
             if (_alertBtn.Visible)
@@ -4626,17 +4671,23 @@ namespace ForsakenLords.UI
             _root.AddChild(_endModal);
 
             var center = new CenterContainer(); _endModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(540, 380) };
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(680, 460) };
             card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.88f, 0.80f, 0.99f), 50, 28, 22));
             center.AddChild(card);
 
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            box.AddThemeConstantOverride("separation", 14); card.AddChild(box);
+            box.AddThemeConstantOverride("separation", 10); card.AddChild(box);
+            _endRankBadgeLbl = new Label { Text = "RANK [S]", HorizontalAlignment = HorizontalAlignment.Center };
+            _endRankBadgeLbl.AddThemeFontOverride("font", _fontBold); _endRankBadgeLbl.AddThemeFontSizeOverride("font_size", 13);
+            _endRankBadgeLbl.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.30f)); box.AddChild(_endRankBadgeLbl);
             _endTitle = new Label { Text = "VICTORY", HorizontalAlignment = HorizontalAlignment.Center };
-            _endTitle.AddThemeFontOverride("font", _fontTitle); _endTitle.AddThemeFontSizeOverride("font_size", 44); box.AddChild(_endTitle);
+            _endTitle.AddThemeFontOverride("font", _fontTitle); _endTitle.AddThemeFontSizeOverride("font_size", 42); box.AddChild(_endTitle);
             box.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.96f, 0.84f, 0.36f, 0.45f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
             _endStats = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
-            _endStats.AddThemeFontOverride("font", _fontSemi); _endStats.AddThemeFontSizeOverride("font_size", 18); box.AddChild(_endStats);
+            _endStats.AddThemeFontOverride("font", _fontSemi); _endStats.AddThemeFontSizeOverride("font_size", 15); box.AddChild(_endStats);
+            _endReportGrid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _endReportGrid.AddThemeConstantOverride("h_separation", 8); _endReportGrid.AddThemeConstantOverride("v_separation", 8);
+            box.AddChild(_endReportGrid);
             _endEpilogueLbl = new Label { Text = "", Visible = false, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             _endEpilogueLbl.AddThemeFontOverride("font", _fontSemi); _endEpilogueLbl.AddThemeFontSizeOverride("font_size", 14);
             _endEpilogueLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.88f, 0.62f)); box.AddChild(_endEpilogueLbl);
@@ -4679,6 +4730,19 @@ namespace ForsakenLords.UI
             _campArcXenoBtn.Pressed += () => { _campaignArc = "XenoHive"; PopulateCampaignList(); };
             arcRow.AddChild(_campArcCrownBtn); arcRow.AddChild(_campArcXenoBtn);
             cBox.AddChild(arcRow);
+            var diffRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            diffRow.AddThemeConstantOverride("separation", 8);
+            string[] dLabels = { "STORY ★", "VETERAN ★★", "FORSAKEN ★★★" };
+            for (int di = 0; di < 3; di++)
+            {
+                var dv = (SkirmishDifficulty)di;
+                var db = MakeButton(dLabels[di], di == 0 ? new Color(0.24f, 0.46f, 0.34f) : (di == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)), 38, 12);
+                db.CustomMinimumSize = new Vector2(150, 38);
+                db.Pressed += () => { _selectedCampDiff = dv; OnSelectCampaignDifficulty?.Invoke(dv); PopulateCampaignList(); };
+                _campDiffBtns[di] = db;
+                diffRow.AddChild(db);
+            }
+            cBox.AddChild(diffRow);
             var cScroll = new ScrollContainer
             {
                 CustomMinimumSize = new Vector2(520, 330),
