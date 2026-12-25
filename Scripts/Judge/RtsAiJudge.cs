@@ -1389,6 +1389,10 @@ namespace ForsakenLords.Judge
             if (SpriteVault.PropMerchantCamp == null) missing.Add("Shrine:Merchant");
             if (SpriteVault.PropObsidianSpire == null || SpriteVault.PropLavaVent == null || SpriteVault.PropAshTree == null || SpriteVault.PropBonePile == null)
                 missing.Add("CalderaProps");
+            if (SpriteVault.CritterSheep == null || SpriteVault.CritterDeer == null || SpriteVault.CritterRaven == null || SpriteVault.CritterBioBeetle == null)
+                missing.Add("PaintedCritters");
+            if (SpriteVault.UnitWindstriderAttack == null || SpriteVault.UnitLtStormriderAttack == null || SpriteVault.UnitXenoBileBomberAttack == null || SpriteVault.UnitXenoSporeLurkerAttack == null)
+                missing.Add("V56AttackPoses");
             _missingTexturesCount = missing.Count;
             _missingTextureNames = missing.Count > 0 ? string.Join(", ", missing.Take(8)) : "";
 

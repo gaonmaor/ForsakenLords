@@ -1435,8 +1435,10 @@ namespace ForsakenLords.UI
                 AddCell("HARVESTED", world != null ? $"{world.TotalTimberHarvested}T / {world.TotalOreHarvested}O" : "—", new Color(0.56f, 0.94f, 0.62f));
                 AddCell("COMBAT LEDGER", world != null ? $"{world.EnemiesSlainCount} Slain • {world.BuildingsRazedCount} Razed" : "—", new Color(1f, 0.56f, 0.44f));
                 AddCell("PEAK ARMY & TRAINED", world != null ? $"Peak {world.PeakArmySize} • {world.UnitsTrainedCount} Built" : "—", new Color(0.58f, 0.86f, 1f));
-                var mvp = world != null ? world.GetHeroMvpSummary(FactionId.Player) : (Name: "None", Level: 1, Kills: 0);
-                AddCell("HERO MVP", $"{mvp.Name} • Lv.{mvp.Level}", new Color(0.98f, 0.82f, 0.32f));
+                var mvp = world != null ? world.GetHeroMvpSummary(LocalFaction) : (Name: "None", Level: 0, Kills: 0);
+                string mvpLabel = mvp.Level > 0 ? "HERO MVP" : (mvp.Kills > 0 ? "VETERAN MVP" : "HERO MVP");
+                string mvpVal = mvp.Level > 0 ? $"{mvp.Name} • Lv.{mvp.Level}" : (mvp.Kills > 0 ? $"{mvp.Name} • {mvp.Kills}K" : "No Hero Ascended");
+                AddCell(mvpLabel, mvpVal, new Color(0.98f, 0.82f, 0.32f));
                 string sqTxt = (world != null && world.SideQuestActive) ? (world.SideQuestCompleted ? "★ CLEARED!" : "INCOMPLETE") : "SKIRMISH";
                 AddCell("BONUS QUEST", sqTxt, (world != null && world.SideQuestCompleted) ? new Color(0.46f, 0.96f, 0.58f) : new Color(0.76f, 0.80f, 0.88f));
             }

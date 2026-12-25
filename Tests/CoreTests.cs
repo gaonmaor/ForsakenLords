@@ -165,6 +165,7 @@ namespace ForsakenLords.Tests
             Run("Match timeline samples Economy & Army value every 15s", TestMatchTimelineSamplesEconomyAndArmy);
             Run("EcoExpand AI reliably builds a 2nd expansion stronghold", TestEcoExpandAiBuildsExpansionStronghold);
             Run("300-second multi-personality Iron Crown vs Xeno Hive balance soak", Test300SecondMultiPersonalityBalanceSoak);
+            Run("Hero MVP summary never awards an idle Peasant", TestHeroMvpSummaryNeverAwardsPeasant);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2891,6 +2892,20 @@ namespace ForsakenLords.Tests
                 Assert(!float.IsNaN(w.ElapsedTime) && w.Timeline.Count >= 8, $"Timeline/clock invalid for {st}.");
                 Assert(w.EnemyArmyProducedCount >= 3, $"Enemy AI ({st}) must produce army units inside 150s (got {w.EnemyArmyProducedCount}).");
             }
+        }
+
+        private static void TestHeroMvpSummaryNeverAwardsPeasant()
+        {
+            var w = new SimulationWorld(5601, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var mvp0 = w.GetHeroMvpSummary(FactionId.Player);
+            Assert(mvp0.Level == 0 && !mvp0.Name.Contains("Peasant"), $"MVP with 0 heroes/kills must not be Peasant (got {mvp0.Name}).");
+            var fm = w.Units.First(u => u.Faction == FactionId.Player && u.IsCombatUnit);
+            fm.KillCount = 4;
+            var mvp1 = w.GetHeroMvpSummary(FactionId.Player);
+            Assert(mvp1.Level == 0 && mvp1.Kills == 4, "MVP with no hero should fall back to top combat veteran.");
+            fm.IsHero = true; fm.HeroLevel = 5; fm.Name = "Sir Test";
+            var mvp2 = w.GetHeroMvpSummary(FactionId.Player);
+            Assert(mvp2.Level == 5 && mvp2.Name.Contains("Sir Test"), "MVP must always prefer ascended Hero.");
         }
     }
 }

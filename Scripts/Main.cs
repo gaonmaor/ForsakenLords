@@ -561,7 +561,7 @@ namespace ForsakenLords
                         break;
                     }
                 case Key.P:
-                    if (_world.QueuePeasantAtAnyKeep(FactionId.Player))
+                    if (_world.QueuePeasantAtAnyKeep(_localFaction))
                     {
                         _audio.PlayUiClick();
                         _hud.ShowToast("Peasant queued at Keep", new Color(0.55f, 0.94f, 0.48f));
@@ -1108,8 +1108,8 @@ namespace ForsakenLords
                     _audio.PlayUiClick();
                     return;
                 }
-                if (_world.QueuePeasantAtAnyKeep(FactionId.Player)) _audio.PlayUiClick();
-                else if (_world.Player.PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
+                if (_world.QueuePeasantAtAnyKeep(_localFaction)) _audio.PlayUiClick();
+                else if (_world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
             };
             _hud.OnToggleAutoTrain += () => { var k = _world?.GetKeep(FactionId.Player); if (k != null) { _world!.ToggleAutoTrain(k.Id); _audio.PlayUiClick(); } };
             _hud.OnEvolveByBuildingType += bt => { if (_world?.OrderEvolveByBuildingType(FactionId.Player, bt) == true) _audio.PlayOrderMove(); };

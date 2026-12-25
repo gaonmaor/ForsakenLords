@@ -27,6 +27,7 @@ uniform float u_emissive_boost = 0.0;
 uniform float u_hit_flash = 0.0;
 uniform float u_heal_flash = 0.0;
 uniform float u_build_pct = 1.0;
+uniform float u_damage = 0.0;
 uniform float u_dissolve = 0.0;
 
 varying vec4 v_mod;
@@ -202,6 +203,19 @@ void fragment() {
         if (u_hit_flash > 0.01) {
             float fk = clamp(u_hit_flash, 0.0, 1.0);
             rgb = mix(rgb, vec3(1.25, 1.16, 0.98), fk * 0.65);
+        }
+
+        // Progressive building battle-damage soot/scorch darkening & glowing ember cracks
+        if (u_damage > 0.20) {
+            float dmg_t = smoothstep(0.20, 0.90, u_damage);
+            float soot = fl_vnoise(uv * 11.0 + vec2(3.1, 7.4));
+            rgb *= mix(1.0, 0.62 + 0.16 * soot, dmg_t * 0.85);
+            if (u_damage > 0.58) {
+                float crack_n = abs(fl_vnoise(uv * 15.0) - 0.5);
+                float crack = (1.0 - smoothstep(0.0, 0.065, crack_n)) * smoothstep(0.58, 0.95, u_damage);
+                float ep = 0.72 + 0.28 * sin(u_time * 6.4 + uv.x * 12.0);
+                rgb += vec3(1.0, 0.36, 0.08) * (crack * ep * 0.95);
+            }
         }
 
         // Ember/ash dissolve for death & building destruction animations

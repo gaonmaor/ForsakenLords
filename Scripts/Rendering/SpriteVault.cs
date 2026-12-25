@@ -190,10 +190,18 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PropShrineFountain { get; private set; }
         public static Texture2D? PropShrineFury { get; private set; }
         public static Texture2D? PropMerchantCamp { get; private set; }
+        public static Texture2D? CritterSheep { get; private set; }
+        public static Texture2D? CritterDeer { get; private set; }
+        public static Texture2D? CritterRaven { get; private set; }
+        public static Texture2D? CritterBioBeetle { get; private set; }
         public static Texture2D? UnitGryphonAttack { get; private set; }
         public static Texture2D? UnitDawnstriderAttack { get; private set; }
+        public static Texture2D? UnitWindstriderAttack { get; private set; }
+        public static Texture2D? UnitLtStormriderAttack { get; private set; }
         public static Texture2D? HeroDreadlordAttack { get; private set; }
         public static Texture2D? UnitXenoMutaliskAttack { get; private set; }
+        public static Texture2D? UnitXenoBileBomberAttack { get; private set; }
+        public static Texture2D? UnitXenoSporeLurkerAttack { get; private set; }
         public static Texture2D? UnitXenoCerebrateBack { get; private set; }
         public static Texture2D? UnitXenoBroodQueenBack { get; private set; }
         public static Texture2D? UnitXenoLeviathanBack { get; private set; }
@@ -444,10 +452,18 @@ namespace ForsakenLords.Rendering
             PropShrineFountain = LoadTex("res://Assets/Sprites/props/prop_shrine_fountain.png");
             PropShrineFury = LoadTex("res://Assets/Sprites/props/prop_shrine_fury.png");
             PropMerchantCamp = LoadTex("res://Assets/Sprites/props/prop_merchant_camp.png");
+            CritterSheep = LoadTex("res://Assets/Sprites/props/critter_sheep.png");
+            CritterDeer = LoadTex("res://Assets/Sprites/props/critter_deer.png");
+            CritterRaven = LoadTex("res://Assets/Sprites/props/critter_raven.png");
+            CritterBioBeetle = LoadTex("res://Assets/Sprites/props/critter_biobeetle.png");
             UnitGryphonAttack = LoadTex("res://Assets/Sprites/units/unit_griffin_attack.png");
             UnitDawnstriderAttack = LoadTex("res://Assets/Sprites/units/unit_dawnstrider_attack.png");
+            UnitWindstriderAttack = LoadTex("res://Assets/Sprites/units/unit_windstrider_attack.png");
+            UnitLtStormriderAttack = LoadTex("res://Assets/Sprites/units/unit_lt_stormrider_attack.png");
             HeroDreadlordAttack = LoadTex("res://Assets/Sprites/units/hero_dreadlord_attack.png");
             UnitXenoMutaliskAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_mutalisk_attack.png");
+            UnitXenoBileBomberAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_bile_bomber_attack.png");
+            UnitXenoSporeLurkerAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_spore_lurker_attack.png");
             UnitXenoCerebrateBack = LoadTex("res://Assets/Sprites/units/unit_xeno_cerebrate_back.png");
             UnitXenoBroodQueenBack = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_back.png");
             UnitXenoLeviathanBack = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan_back.png");
@@ -773,6 +789,10 @@ namespace ForsakenLords.Rendering
             {
                 if (u.Type == UnitType.SporeLurker && u.IsBurrowed)
                     return UnitXenoSporeLurkerBurrowed ?? UnitXenoSporeLurker;
+                if (u.Type == UnitType.SporeLurker && (inActionPose || u.AttackAnimTimer > 0.04f))
+                    return UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker;
+                if (u.Type == UnitType.BileBomber && (inActionPose || u.AttackAnimTimer > 0.04f))
+                    return UnitXenoBileBomberAttack ?? UnitXenoBileBomber;
                 if (u.Type == UnitType.Drone && (inActionPose || inWindupPose))
                     return UnitXenoDroneGather ?? UnitXenoDrone;
                 if (u.Type == UnitType.Scytheling && inActionPose)
@@ -846,7 +866,7 @@ namespace ForsakenLords.Rendering
                         LieutenantArchetype.VanguardCaptain => UnitLtVanguardAttack ?? UnitLtVanguard ?? UnitLieutenantAttack,
                         LieutenantArchetype.RunebladeMarshal => UnitLtRunebladeAttack ?? UnitLtRuneblade ?? UnitLieutenantAttack,
                         LieutenantArchetype.AstralRanger => UnitLtAstralAttack ?? UnitLtAstral ?? UnitLieutenantAttack,
-                        LieutenantArchetype.StormriderCaptain => UnitLtStormrider ?? UnitKnightRider ?? UnitCommanderAttack,
+                        LieutenantArchetype.StormriderCaptain => UnitLtStormriderAttack ?? UnitLtStormrider ?? UnitKnightRider ?? UnitCommanderAttack,
                         _ => UnitLieutenantAttack
                     };
                 }
@@ -880,7 +900,7 @@ namespace ForsakenLords.Rendering
                         UnitType.Spellbow => UnitSpellbowAttack ?? UnitArcherAttack,
                         UnitType.Champion => UnitChampionAttack ?? UnitCommanderAttack,
                         UnitType.KnightRider => UnitSunlanceAttack ?? UnitKnightRider,
-                        UnitType.HorseArcher => UnitHorseArcher,
+                        UnitType.HorseArcher => UnitWindstriderAttack ?? UnitHorseArcher,
                         UnitType.PaladinRider => UnitDawnstriderAttack ?? UnitPaladinRider,
                         UnitType.Ballista => UnitBallista,
                         UnitType.Dragon => UnitDragon,

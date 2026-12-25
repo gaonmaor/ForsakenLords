@@ -115,18 +115,28 @@ namespace ForsakenLords.Core
 
         public (string Name, int Level, int Kills) GetHeroMvpSummary(FactionId faction)
         {
-            UnitEntity? best = null;
+            UnitEntity? bestHero = null;
+            UnitEntity? bestVet = null;
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
                 if (u.Faction != faction || !u.IsAlive) continue;
-                if (best == null) { best = u; continue; }
-                bool uHero = u.IsHero, bHero = best.IsHero;
-                if (uHero && !bHero) best = u;
-                else if (uHero == bHero && (u.HeroLevel > best.HeroLevel || (u.HeroLevel == best.HeroLevel && u.KillCount > best.KillCount)))
-                    best = u;
+                if (u.IsHero)
+                {
+                    if (bestHero == null || u.HeroLevel > bestHero.HeroLevel || (u.HeroLevel == bestHero.HeroLevel && u.KillCount > bestHero.KillCount))
+                        bestHero = u;
+                }
+                else if (u.IsCombatUnit && u.KillCount > 0)
+                {
+                    if (bestVet == null || u.KillCount > bestVet.KillCount)
+                        bestVet = u;
+                }
             }
-            return best != null ? (best.DisplayName, best.IsHero ? best.HeroLevel : 1, best.KillCount) : ("None", 1, 0);
+            if (bestHero != null) return (bestHero.DisplayName, bestHero.HeroLevel, bestHero.KillCount);
+            if (bestVet != null) return (bestVet.DisplayName, 0, bestVet.KillCount);
+            var fallen = GetFaction(faction).FallenHeroes;
+            if (fallen.Count > 0) return (fallen[0].Name, fallen[0].Level, 0);
+            return ("None", 0, 0);
         }
 
         // Dynamic weather state (deterministic per match & map preset)

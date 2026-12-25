@@ -293,7 +293,7 @@ namespace ForsakenLords.Rendering
             for (int i = 0; i < _world.Squads.Count; i++)
             {
                 var sq = _world.Squads[i];
-                if (sq.Faction != FactionId.Player) continue;
+                if (sq.Faction != LocalFaction) continue;
                 idx++;
                 if (sq.Id == squadId)
                 {
@@ -1879,7 +1879,8 @@ namespace ForsakenLords.Rendering
                 float workSquash = b.WorkPulseTimer > 0f ? MathF.Sin((b.WorkPulseTimer / 0.50f) * MathF.PI) * 0.032f : 0f;
                 float baseScale = targetW / Math.Max(1, tex.GetWidth());
 
-                sp.Position = new Vector2(b.Center.X, b.Center.Y + b.HeightTiles * WorldMap.TileSize * 0.14f + recoilY);
+                float shakeX = b.HitFlashTimer > 0f ? MathF.Sin(_animTime * 95f + b.Id) * 2.8f : 0f;
+                sp.Position = new Vector2(b.Center.X + shakeX, b.Center.Y + b.HeightTiles * WorldMap.TileSize * 0.14f + recoilY);
                 sp.Offset = new Vector2(0, -tex.GetHeight() * 0.12f);
                 sp.Scale = new Vector2(baseScale * (1f + workSquash), baseScale * (1f - workSquash));
 
@@ -1895,6 +1896,7 @@ namespace ForsakenLords.Rendering
                     bm.SetShaderParameter("u_dissolve", 0f);
                     bm.SetShaderParameter("u_hit_flash", b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
                     bm.SetShaderParameter("u_build_pct", b.BuildRatio);
+                    bm.SetShaderParameter("u_damage", b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f);
                     bool emissive = b.Spec.IsOrganic || b.Type is BuildingType.ArcaneSanctum or BuildingType.Watchtower or BuildingType.AltarOfLords or BuildingType.Blacksmith or BuildingType.DragonRoost or BuildingType.SiegeWorkshop;
                     Color eCol = b.Spec.IsOrganic
                         ? new Color(0.42f, 0.96f, 0.34f)
@@ -3106,7 +3108,7 @@ namespace ForsakenLords.Rendering
                 for (int i = 0; i < _world.Squads.Count; i++)
                 {
                     var sq = _world.Squads[i];
-                    if (sq.Faction != FactionId.Player) continue;
+                    if (sq.Faction != LocalFaction) continue;
                     bool isSel = sq.Id == SelectedSquadId;
                     if (!ShowAllZones && !isSel) continue;
                     Color col = SquadColors[sq.ColorIndex % SquadColors.Length];
@@ -3372,32 +3374,53 @@ namespace ForsakenLords.Rendering
                     Vector2 cp = cr.Pos - new Vector2(0, hop);
                     if (cr.Kind == 0) // Sheep
                     {
-                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 3), 7f, 3.8f, 0.36f);
-                        DrawCircle(cp, 5.2f, new Color(0.92f, 0.90f, 0.84f));
-                        DrawCircle(cp + new Vector2(cr.Vel.X >= 0 ? 4.5f : -4.5f, -1f), 2.8f, new Color(0.22f, 0.20f, 0.18f));
+                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 3), 9f, 4.5f, 0.36f);
+                        if (SpriteVault.CritterSheep != null)
+                        {
+                            float w = cr.Vel.X < -0.5f ? -24f : 24f;
+                            DrawTextureRect(SpriteVault.CritterSheep, new Rect2(cp - new Vector2(12f, 14f), new Vector2(Math.Abs(w), 24f)), false, Colors.White, false);
+                        }
+                        else
+                        {
+                            DrawCircle(cp, 5.2f, new Color(0.92f, 0.90f, 0.84f));
+                            DrawCircle(cp + new Vector2(cr.Vel.X >= 0 ? 4.5f : -4.5f, -1f), 2.8f, new Color(0.22f, 0.20f, 0.18f));
+                        }
                     }
                     else if (cr.Kind == 1) // Forest Deer
                     {
                         float dir = cr.Vel.X >= 0 ? 1f : -1f;
-                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 4), 8.5f, 4.2f, 0.38f);
-                        DrawRect(new Rect2(cp - new Vector2(6f, 3.5f), new Vector2(12f, 6.5f)), new Color(0.62f, 0.40f, 0.22f));
-                        DrawCircle(cp + new Vector2(dir * 6.5f, -4.5f), 3.2f, new Color(0.70f, 0.46f, 0.26f));
-                        DrawLine(cp + new Vector2(dir * 6.5f, -7f), cp + new Vector2(dir * 9.5f, -11.5f), new Color(0.84f, 0.78f, 0.64f), 1.4f);
+                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 4), 10f, 5f, 0.38f);
+                        if (SpriteVault.CritterDeer != null)
+                            DrawTextureRect(SpriteVault.CritterDeer, new Rect2(cp - new Vector2(14f, 18f), new Vector2(28f, 28f)), false);
+                        else
+                        {
+                            DrawRect(new Rect2(cp - new Vector2(6f, 3.5f), new Vector2(12f, 6.5f)), new Color(0.62f, 0.40f, 0.22f));
+                            DrawCircle(cp + new Vector2(dir * 6.5f, -4.5f), 3.2f, new Color(0.70f, 0.46f, 0.26f));
+                            DrawLine(cp + new Vector2(dir * 6.5f, -7f), cp + new Vector2(dir * 9.5f, -11.5f), new Color(0.84f, 0.78f, 0.64f), 1.4f);
+                        }
                     }
                     else if (cr.Kind == 2) // Soaring Raven
                     {
                         float flap = MathF.Sin(_animTime * 9.5f + cr.Phase) * 4.5f;
-                        Vector2 bp = cr.Pos + new Vector2(0, -34f);
-                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(6, 12), 6f, 3f, 0.22f);
-                        DrawLine(bp + new Vector2(-8f, flap), bp, new Color(0.10f, 0.11f, 0.15f), 2.4f);
-                        DrawLine(bp, bp + new Vector2(8f, flap), new Color(0.10f, 0.11f, 0.15f), 2.4f);
-                        DrawCircle(bp, 2.2f, new Color(0.08f, 0.09f, 0.12f));
+                        Vector2 bp = cr.Pos + new Vector2(0, -34f + flap * 0.4f);
+                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(6, 12), 7f, 3.5f, 0.22f);
+                        if (SpriteVault.CritterRaven != null)
+                            DrawTextureRect(SpriteVault.CritterRaven, new Rect2(bp - new Vector2(12f, 12f), new Vector2(24f, 24f)), false);
+                        else
+                        {
+                            DrawLine(bp + new Vector2(-8f, flap), bp, new Color(0.10f, 0.11f, 0.15f), 2.4f);
+                            DrawLine(bp, bp + new Vector2(8f, flap), new Color(0.10f, 0.11f, 0.15f), 2.4f);
+                            DrawCircle(bp, 2.2f, new Color(0.08f, 0.09f, 0.12f));
+                        }
                     }
                     else // Glowing Bio-Beetle / Spore Wisp
                     {
                         float bpulse = 0.55f + 0.45f * MathF.Sin(_animTime * 5.0f + cr.Phase);
                         VisualCraft.DrawSoftGlow(this, cp, 12f, new Color(0.46f, 1.0f, 0.44f, 0.32f * bpulse));
-                        DrawCircle(cp, 2.6f, new Color(0.72f, 1.0f, 0.52f, 0.92f));
+                        if (SpriteVault.CritterBioBeetle != null)
+                            DrawTextureRect(SpriteVault.CritterBioBeetle, new Rect2(cp - new Vector2(9f, 9f), new Vector2(18f, 18f)), false);
+                        else
+                            DrawCircle(cp, 2.6f, new Color(0.72f, 1.0f, 0.52f, 0.92f));
                     }
                 }
             }
@@ -3410,7 +3433,7 @@ namespace ForsakenLords.Rendering
             for (int i = 0; i < _world.Squads.Count; i++)
             {
                 var sq = _world.Squads[i];
-                if (sq.Faction != FactionId.Player) continue;
+                if (sq.Faction != LocalFaction) continue;
                 bool isSel = sq.Id == SelectedSquadId || sq.Id == selUnitSquadId || sq.Id == PendingAssignSquadId;
                 if (!ShowAllZones && !isSel) continue;
 
