@@ -52,6 +52,7 @@ namespace ForsakenLords
         private SquadOrderType? _pendingOrderType;
         private int _pendingMoveUnitId = -1;
         private int _pendingAttackMoveUnitId = -1;
+        private int _pendingPatrolUnitId = -1;
         private bool _lassoModeEnabled;
         private readonly System.Collections.Generic.List<int> _selectedUnitIds = new();
         private FormationKind _groupFormation = FormationKind.Line;
@@ -287,6 +288,17 @@ namespace ForsakenLords
                         _renderer.PendingMoveMode = true;
                         _audio.PlayUiClick();
                         _hud.SetModeBanner("Tap map to Attack-Move [V]");
+                        GetViewport().SetInputAsHandled();
+                    }
+                    break;
+                case Key.L:
+                    if (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0)
+                    {
+                        CancelPendingModes();
+                        _pendingPatrolUnitId = _selectedUnitId >= 0 ? _selectedUnitId : _selectedUnitIds[0];
+                        _renderer.PendingMoveMode = true;
+                        _audio.PlayUiClick();
+                        _hud.SetModeBanner("Tap map to set Patrol route [L]");
                         GetViewport().SetInputAsHandled();
                     }
                     break;
@@ -815,6 +827,15 @@ namespace ForsakenLords
                 _renderer.PendingMoveMode = true;
                 _audio.PlayUiClick();
                 _hud.SetModeBanner("Tap map to Attack-Move [V]");
+            };
+            _hud.OnBeginPatrolUnit += uid =>
+            {
+                if (_world == null) return;
+                CancelPendingModes();
+                _pendingPatrolUnitId = uid;
+                _renderer.PendingMoveMode = true;
+                _audio.PlayUiClick();
+                _hud.SetModeBanner("Tap map to set Patrol route [L]");
             };
             _hud.OnSelectAllArmy += SelectAllCombatArmy;
             _hud.OnGroupAttackMove += () =>
@@ -2096,7 +2117,7 @@ namespace ForsakenLords
 
             if (_pendingAttackMoveUnitId >= 0)
             {
-                if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                if (IsLanClient)
                     _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackMove, EntityId = _pendingAttackMoveUnitId, X = worldPos.X, Y = worldPos.Y });
                 else if (_selectedUnitIds.Count > 1)
                     _world.IssueGroupAttackMove(_selectedUnitIds, new Vec2(worldPos.X, worldPos.Y), _groupFormation);
@@ -2104,6 +2125,21 @@ namespace ForsakenLords
                     _world.IssueUnitAttackMove(_pendingAttackMoveUnitId, new Vec2(worldPos.X, worldPos.Y));
                 _audio.PlayOrderMove();
                 _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.42f, 0.30f));
+                CancelPendingModes();
+                return;
+            }
+
+            if (_pendingPatrolUnitId >= 0)
+            {
+                if (IsLanClient)
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.Patrol, EntityId = _pendingPatrolUnitId, X = worldPos.X, Y = worldPos.Y });
+                else if (_selectedUnitIds.Count > 1)
+                    _world.IssueGroupPatrol(_selectedUnitIds, new Vec2(worldPos.X, worldPos.Y), _groupFormation);
+                else
+                    _world.IssueUnitPatrol(_pendingPatrolUnitId, new Vec2(worldPos.X, worldPos.Y));
+                _audio.PlayOrderMove();
+                _renderer.SpawnCommandPing(worldPos, new Color(0.38f, 0.82f, 1.0f));
+                _hud.ShowToast("Patrol route set!", new Color(0.46f, 0.86f, 1f));
                 CancelPendingModes();
                 return;
             }
@@ -2615,7 +2651,13 @@ namespace ForsakenLords
                         }
                     }
 
-                    if (_world.IssueUnitMove(selU.Id, new Vec2(worldPos.X, worldPos.Y)))
+                    if (!fromTouchDoubleTap && Godot.Input.IsKeyPressed(Key.Shift) && _world.EnqueueUnitWaypoint(selU.Id, new Vec2(worldPos.X, worldPos.Y), attackMove: false))
+                    {
+                        _audio.PlayOrderMove();
+                        _renderer.SpawnCommandPing(worldPos, new Color(0.36f, 0.96f, 0.62f));
+                        _hud.ShowToast($"Waypoint queued ({selU.WaypointQueue.Count})", new Color(0.48f, 0.96f, 0.68f));
+                    }
+                    else if (_world.IssueUnitMove(selU.Id, new Vec2(worldPos.X, worldPos.Y)))
                     {
                         _audio.PlayOrderMove();
                         _audio.PlayUnitOrderVoice(selU, "move");
@@ -2950,7 +2992,7 @@ namespace ForsakenLords
         private void CancelPendingModes()
         {
             _placingBuilding = null; _pendingOrderSquadId = -1; _pendingOrderType = null;
-            _pendingMoveUnitId = -1; _pendingAttackMoveUnitId = -1; _pendingMoveSquadId = -1; _pendingRallyBuildingId = -1; _pendingAssignSquadId = -1;
+            _pendingMoveUnitId = -1; _pendingAttackMoveUnitId = -1; _pendingPatrolUnitId = -1; _pendingMoveSquadId = -1; _pendingRallyBuildingId = -1; _pendingAssignSquadId = -1;
             _renderer.PlacingBuildingType = null; _renderer.PendingZoneOrder = null;
             _renderer.PendingMoveMode = false; _renderer.PendingRallyBuildingId = -1; _renderer.PendingAssignSquadId = -1;
             _hud.SetActivePlacingBuilding(null); _hud.SetModeBanner(null); _hud.HideRadialWheel();

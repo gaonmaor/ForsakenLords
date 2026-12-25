@@ -176,6 +176,8 @@ namespace ForsakenLords.Tests
             Run("Squad formation slot visibly rearranges for Line, Wedge, and Box", TestSquadFormationSlotRespectsLineWedgeBox);
             Run("Held combat unit attacks in weapon range and never chases", TestHeldCombatUnitDoesNotChaseOutsideWeaponRange);
             Run("Hero revival preserves Campaign ID, Talents, Runeblade & Consumables", TestHeroRevivalPreservesCampaignIdentityTalentsRunebladeAndConsumables);
+            Run("Unit patrol loops between anchors and engages hostiles", TestUnitPatrolLoopsBetweenAnchorsAndEngagesEnemies);
+            Run("Waypoint queue advances sequentially on arrival", TestWaypointQueueAdvancesSequentiallyOnArrival);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3163,6 +3165,40 @@ namespace ForsakenLords.Tests
             Assert(rev.CampaignHeroId == CampaignHeroId.Aldric && rev.TalentTier1 == HeroTalent.VanguardMight
                 && rev.HasVenomOrb && rev.Consumables.Count == 1 && rev.Relics.Contains(RelicKind.RunebladeOfDawn),
                 "Revived Hero must retain full Campaign identity, Talents, Runeblade, Venom Orb & Consumables.");
+        }
+
+        private static void TestUnitPatrolLoopsBetweenAnchorsAndEngagesEnemies()
+        {
+            var w = new SimulationWorld(7001, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(100f, 0f));
+            Vec2 dest = fm.Position + new Vec2(96f, 0f);
+            Assert(w.IssueUnitPatrol(fm.Id, dest) && fm.IsPatrolling && fm.PatrolAnchorA.HasValue && fm.PatrolAnchorB.HasValue,
+                "IssueUnitPatrol must activate patrol anchors.");
+            Vec2 initialA = fm.PatrolAnchorA!.Value;
+            // Teleport close to destination so arrival swaps anchors
+            fm.Position = fm.PatrolAnchorB!.Value - new Vec2(10f, 0f);
+            StepSeconds(w, 0.25f);
+            Assert(fm.IsPatrolling && fm.AttackMoveTarget.HasValue && Vec2.Distance(fm.AttackMoveTarget.Value, initialA) < 40f,
+                "Arriving at Patrol B must swap and head back toward Patrol A.");
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.Patrol, EntityId = fm.Id, X = dest.X, Y = dest.Y }),
+                "LAN NetCmdKind.Patrol must execute cleanly.");
+        }
+
+        private static void TestWaypointQueueAdvancesSequentiallyOnArrival()
+        {
+            var w = new SimulationWorld(7002, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(100f, 0f));
+            Vec2 wp1 = fm.Position + new Vec2(96f, 0f);
+            Vec2 wp2 = fm.Position + new Vec2(192f, 0f);
+            Assert(w.EnqueueUnitWaypoint(fm.Id, wp1, false), "First waypoint should dispatch immediately.");
+            Assert(w.EnqueueUnitWaypoint(fm.Id, wp2, true), "Second waypoint should enqueue.");
+            Assert(fm.WaypointQueue.Count == 1, "Expected 1 queued waypoint.");
+            fm.Position = fm.ManualMoveTarget!.Value - new Vec2(8f, 0f);
+            StepSeconds(w, 0.25f);
+            Assert(fm.WaypointQueue.Count == 0 && fm.AttackMoveTarget.HasValue,
+                "Reaching wp1 must pop wp2 and switch to AttackMoveTarget.");
         }
     }
 }

@@ -369,6 +369,14 @@ namespace ForsakenLords.Core
                         w.WriteNumber("amx", u.AttackMoveTarget.Value.X);
                         w.WriteNumber("amy", u.AttackMoveTarget.Value.Y);
                     }
+                    if (u.IsPatrolling && u.PatrolAnchorA.HasValue && u.PatrolAnchorB.HasValue)
+                    {
+                        w.WriteBoolean("pat", true);
+                        w.WriteNumber("pax", u.PatrolAnchorA.Value.X);
+                        w.WriteNumber("pay", u.PatrolAnchorA.Value.Y);
+                        w.WriteNumber("pbx", u.PatrolAnchorB.Value.X);
+                        w.WriteNumber("pby", u.PatrolAnchorB.Value.Y);
+                    }
                     w.WriteBoolean("hmp", u.HoldManualPosition);
                     w.WriteNumber("tal1", (int)u.TalentTier1);
                     w.WriteNumber("tal2", (int)u.TalentTier2);
@@ -774,6 +782,14 @@ namespace ForsakenLords.Core
                         u.ManualMoveTarget = new Vec2((float)mmx.GetDouble(), (float)mmy.GetDouble());
                     if (ue.TryGetProperty("amx", out var amx) && ue.TryGetProperty("amy", out var amy))
                         u.AttackMoveTarget = new Vec2((float)amx.GetDouble(), (float)amy.GetDouble());
+                    if (ue.TryGetProperty("pat", out var patEl) && patEl.GetBoolean()
+                        && ue.TryGetProperty("pax", out var pax) && ue.TryGetProperty("pay", out var pay)
+                        && ue.TryGetProperty("pbx", out var pbx) && ue.TryGetProperty("pby", out var pby))
+                    {
+                        u.IsPatrolling = true;
+                        u.PatrolAnchorA = new Vec2((float)pax.GetDouble(), (float)pay.GetDouble());
+                        u.PatrolAnchorB = new Vec2((float)pbx.GetDouble(), (float)pby.GetDouble());
+                    }
                     world.Units.Add(u);
                 }
 

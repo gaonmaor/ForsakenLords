@@ -389,7 +389,7 @@ namespace ForsakenLords.Core
                 Title = "Touch & Mouse Controls",
                 Badge = "GESTURES & SHORTCUTS",
                 Summary = "Tap a unit or building to select it. Tap ground to smart-move or double-tap to interact (collect Ore, enter a Dojo, attack foes). Long-press ground for the radial wheel.",
-                Controls = "WASD Pan • Attack-Move [V] • Formation [O] • All Army [F6] • Ping [K] • Idle Worker [Tab/.] • Esc closes modals",
+                Controls = "WASD Pan • A-Move [V] • Patrol [L] • Shift+R-Click Queue • Form [O] • Army [F6] • Ping [K] • Idle [Tab/.]",
                 UnitIcon = UnitType.Footman
             },
             new()

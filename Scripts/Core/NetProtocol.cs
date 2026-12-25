@@ -23,7 +23,8 @@ namespace ForsakenLords.Core
         UpgradeTower = 12,
         AttackMove = 13,
         CycleFormation = 14,
-        UseConsumable = 15
+        UseConsumable = 15,
+        Patrol = 16
     }
 
     public sealed class NetCommandMsg
@@ -560,6 +561,11 @@ namespace ForsakenLords.Core
                     {
                         var u = w.GetUnit(cmd.EntityId);
                         return u != null && u.Faction == senderFaction && w.UseHeroConsumable(u.Id, cmd.IntArg);
+                    }
+                case NetCmdKind.Patrol:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.IssueUnitPatrol(u.Id, new Vec2(cmd.X, cmd.Y));
                     }
                 default:
                     return false;

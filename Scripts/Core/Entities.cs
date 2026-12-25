@@ -107,6 +107,12 @@ namespace ForsakenLords.Core
         public int KillCount { get; set; }
         public int VeterancyRank { get; set; }
 
+        // Tactical waypoint queue & patrol anchors
+        public List<(Vec2 Pos, bool AttackMove)> WaypointQueue { get; } = new();
+        public Vec2? PatrolAnchorA { get; set; }
+        public Vec2? PatrolAnchorB { get; set; }
+        public bool IsPatrolling { get; set; }
+
         public bool IsAlive => State != UnitState.Dead && Hp > 0f;
         public bool IsWorker => (Type == UnitType.Peasant || Type == UnitType.Drone) && !IsHero;
         public bool IsCombatUnit => (Type != UnitType.Peasant && Type != UnitType.Drone) || IsHero;

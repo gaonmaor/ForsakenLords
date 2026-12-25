@@ -4256,6 +4256,49 @@ namespace ForsakenLords.Rendering
                 DrawLine(targetPt + new Vector2(-cr * 0.65f, 0f), targetPt + new Vector2(cr * 0.65f, 0f), ac, 1.8f);
                 DrawLine(targetPt + new Vector2(0f, -cr * 0.65f), targetPt + new Vector2(0f, cr * 0.65f), ac, 1.8f);
             }
+            if (u.IsPatrolling && u.PatrolAnchorA.HasValue && u.PatrolAnchorB.HasValue && u.Faction == FactionId.Player && !IsTitleDiorama)
+            {
+                bool sel = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
+                Vector2 pa = new(u.PatrolAnchorA.Value.X, u.PatrolAnchorA.Value.Y);
+                Vector2 pb = new(u.PatrolAnchorB.Value.X, u.PatrolAnchorB.Value.Y);
+                Color pc = new(0.38f, 0.80f, 1.0f, sel ? 0.84f : 0.36f);
+                Vector2 delta = pb - pa;
+                float total = delta.Length();
+                if (total > 12f)
+                {
+                    Vector2 dir = delta / total;
+                    for (float d = 0f; d < total; d += 18f)
+                        DrawLine(pa + dir * d, pa + dir * MathF.Min(d + 9f, total), pc, sel ? 2.2f : 1.4f);
+                }
+                foreach (var pt in new[] { pa, pb })
+                {
+                    float ds = sel ? 6.5f : 4.5f;
+                    DrawColoredPolygon(new[] { pt + new Vector2(0, -ds), pt + new Vector2(ds, 0), pt + new Vector2(0, ds), pt + new Vector2(-ds, 0) }, pc);
+                }
+            }
+            if (u.WaypointQueue.Count > 0 && u.Faction == FactionId.Player && !IsTitleDiorama)
+            {
+                bool sel = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
+                Vector2 prev = u.ManualMoveTarget.HasValue
+                    ? new Vector2(u.ManualMoveTarget.Value.X, u.ManualMoveTarget.Value.Y)
+                    : (u.AttackMoveTarget.HasValue ? new Vector2(u.AttackMoveTarget.Value.X, u.AttackMoveTarget.Value.Y) : p);
+                for (int wi = 0; wi < u.WaypointQueue.Count; wi++)
+                {
+                    var wp = u.WaypointQueue[wi];
+                    Vector2 next = new(wp.Pos.X, wp.Pos.Y);
+                    Color wc = wp.AttackMove ? new Color(1f, 0.36f, 0.28f, sel ? 0.82f : 0.34f) : new Color(0.36f, 0.96f, 0.62f, sel ? 0.82f : 0.34f);
+                    Vector2 delta = next - prev;
+                    float total = delta.Length();
+                    if (total > 10f)
+                    {
+                        Vector2 dir = delta / total;
+                        for (float d = 0f; d < total; d += 14f)
+                            DrawLine(prev + dir * d, prev + dir * MathF.Min(d + 7f, total), wc, sel ? 2.0f : 1.3f);
+                    }
+                    DrawCircle(next, sel ? 5.0f : 3.5f, wc);
+                    prev = next;
+                }
+            }
 
             if (u.State == UnitState.EnteringTraining && u.TrainingBuildingId >= 0 && _world != null && !IsTitleDiorama)
             {

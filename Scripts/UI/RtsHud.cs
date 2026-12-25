@@ -307,6 +307,7 @@ namespace ForsakenLords.UI
         public event Action<int>? OnDeleteSlot;
         public event Action<CommanderDoctrine>? OnSelectDoctrine;
         public event Action<int>? OnBeginAttackMoveUnit;
+        public event Action<int>? OnBeginPatrolUnit;
         public event Action? OnSelectAllArmy;
         public event Action? OnGroupAttackMove;
         public event Action? OnGroupCycleFormation;
@@ -1984,6 +1985,7 @@ namespace ForsakenLords.UI
                     ClearActions();
 
                     AddCmdTile("A-Move\n[V]", SpriteVault.IconCmdAttack, new Color(0.92f, 0.40f, 0.30f), () => OnGroupAttackMove?.Invoke(), "Attack-Move entire selected group [V].");
+                    AddCmdTile("Patrol\n[L]", SpriteVault.IconCmdHunt, new Color(0.36f, 0.78f, 0.98f), () => OnBeginPatrolUnit?.Invoke(_selectedUnitIds[0]), "Patrol back and forth between two points [L].");
                     AddCmdTile("Form\n[O]", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnGroupCycleFormation?.Invoke(), "Cycle Line / Wedge / Box group formation [O].");
                     AddCmdTile("Hold", SpriteVault.IconCmdHold, new Color(0.46f, 0.76f, 0.98f), () => OnGroupHold?.Invoke(), "Hold current positions.");
                     AddCmdTile("Stop", SpriteVault.IconCmdGuard, new Color(0.62f, 0.64f, 0.72f), () => OnGroupStop?.Invoke(), "Cancel orders & stand ready.");
@@ -2091,7 +2093,10 @@ namespace ForsakenLords.UI
                     {
                         AddCmdTile("Move", SpriteVault.IconCmdMove, new Color(0.32f, 0.80f, 0.68f), () => OnBeginMoveUnit?.Invoke(u.Id), "Move unit directly");
                         if (u.IsCombatUnit)
+                        {
                             AddCmdTile("A-Move", SpriteVault.IconCmdAttack, new Color(0.92f, 0.44f, 0.32f), () => OnBeginAttackMoveUnit?.Invoke(u.Id), "Attack-Move [V]: engage hostiles along the path.");
+                            AddCmdTile("Patrol", SpriteVault.IconCmdHunt, new Color(0.36f, 0.78f, 0.98f), () => OnBeginPatrolUnit?.Invoke(u.Id), "Patrol [L]: loop between here and tapped point, engaging hostiles.");
+                        }
                         if (u.Type == UnitType.SporeLurker)
                             AddCmdTile(u.IsBurrowed ? "Unburrow" : "Burrow", SpriteVault.IconCmdHold, u.IsBurrowed ? new Color(0.84f, 0.36f, 0.96f) : new Color(0.46f, 0.86f, 0.28f), () => OnToggleBurrow?.Invoke(u.Id), "Burrow [B]: stealth, +30% range, +35% dmg, +3 HP/s regen (immobile).");
                         if (u.IsWorker)
@@ -4484,7 +4489,7 @@ namespace ForsakenLords.UI
 
                 var keysCard = new PanelContainer();
                 keysCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.95f), new Color(0.62f, 0.72f, 0.88f, 0.48f), 1, 12, 8));
-                var kl = new Label { Text = "QUICK SHORTCUTS:  [WASD] Pan   [V] Attack-Move   [O] Formation   [F6] All Army   [1–4 / Ctrl+1–4] Pins   [Q/E] Skill/Ult   [C/N] Items   [K] Ping   [B] Burrow   [H] Keep   [Tab/.] Idle Worker   [F5/F9] Save/Load   [Esc] Pause", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                var kl = new Label { Text = "QUICK SHORTCUTS:  [WASD] Pan   [V] A-Move   [L] Patrol   [Shift+RClick] Queue   [O] Form   [F6] Army   [1–4] Pins   [Q/E] Skill/Ult   [C/N] Items   [K] Ping   [B] Burrow   [Tab/.] Idle", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 11); kl.AddThemeColorOverride("font_color", new Color(0.94f, 0.86f, 0.56f));
                 keysCard.AddChild(kl);
                 _loreContentBox.AddChild(keysCard);

@@ -2672,12 +2672,92 @@ namespace ForsakenLords.Core
             if (!u.IsLieutenant && u.SquadId >= 0) RemoveUnitFromSquad(u);
             u.ManualMoveTarget = null;
             u.AttackMoveTarget = goal;
+            u.IsPatrolling = false; u.PatrolAnchorA = null; u.PatrolAnchorB = null; u.WaypointQueue.Clear();
             u.HoldManualPosition = true;
             u.State = UnitState.Moving;
             AssignPath(u, goal);
             if (u.Faction == FactionId.Player) _tutMovedOrAttacked = true;
             Events.Add(new SimEvent(SimEventKind.OrderIssued, goal, u.Faction, 0f, $"{u.DisplayName}: Attack-Move"));
             return true;
+        }
+
+        public bool IssueUnitPatrol(int unitId, Vec2 worldPos)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive || u.State == UnitState.TrainingInside) return false;
+            Vec2 clamped = new(Math.Clamp(worldPos.X, 96f, Map.WorldWidth - 96f), Math.Clamp(worldPos.Y, 96f, Map.WorldHeight - 96f));
+            Vec2 goal = u.Spec.IsFlying ? clamped : Map.TileToWorldCenter(
+                Map.IsWalkable(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y) ? Map.WorldToTile(clamped).X : Map.FindNearestWalkableTile(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y, 6).X,
+                Map.IsWalkable(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y) ? Map.WorldToTile(clamped).Y : Map.FindNearestWalkableTile(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y, 6).Y);
+            u.TargetTile = null; u.TargetUnitId = -1; u.TargetBuildingId = -1;
+            if (!u.IsLieutenant && u.SquadId >= 0) RemoveUnitFromSquad(u);
+            u.ManualMoveTarget = null;
+            u.WaypointQueue.Clear();
+            u.PatrolAnchorA = u.Position;
+            u.PatrolAnchorB = goal;
+            u.IsPatrolling = true;
+            u.AttackMoveTarget = goal;
+            u.HoldManualPosition = false;
+            u.State = UnitState.Moving;
+            AssignPath(u, goal);
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, goal, u.Faction, 0f, $"{u.DisplayName}: Patrol"));
+            return true;
+        }
+
+        public int IssueGroupPatrol(IReadOnlyList<int> unitIds, Vec2 worldPos, FormationKind formation = FormationKind.Line)
+        {
+            int issued = 0;
+            var sorted = SortUnitsForFormation(unitIds, out Vec2 centroid);
+            Vec2 fwd = (worldPos - centroid).LengthSquared() > 4f ? (worldPos - centroid).Normalized() : new Vec2(1f, 0f);
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                Vec2 offset = ComputeFormationOffset(formation, i, sorted.Count, fwd, GetUnitFormationRoleTier(sorted[i]));
+                if (IssueUnitPatrol(sorted[i].Id, worldPos + offset)) issued++;
+            }
+            return issued;
+        }
+
+        public bool EnqueueUnitWaypoint(int unitId, Vec2 worldPos, bool attackMove)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive || u.State == UnitState.TrainingInside) return false;
+            if (!u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue)
+                return attackMove ? IssueUnitAttackMove(unitId, worldPos) : IssueUnitMove(unitId, worldPos);
+            if (u.WaypointQueue.Count >= 6) return false;
+            Vec2 clamped = new(Math.Clamp(worldPos.X, 96f, Map.WorldWidth - 96f), Math.Clamp(worldPos.Y, 96f, Map.WorldHeight - 96f));
+            Vec2 goal = u.Spec.IsFlying ? clamped : Map.TileToWorldCenter(
+                Map.IsWalkable(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y) ? Map.WorldToTile(clamped).X : Map.FindNearestWalkableTile(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y, 6).X,
+                Map.IsWalkable(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y) ? Map.WorldToTile(clamped).Y : Map.FindNearestWalkableTile(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y, 6).Y);
+            u.IsPatrolling = false; u.PatrolAnchorA = null; u.PatrolAnchorB = null;
+            u.WaypointQueue.Add((goal, attackMove));
+            return true;
+        }
+
+        private bool AdvanceWaypointOrPatrol(UnitEntity u)
+        {
+            if (u.WaypointQueue.Count > 0)
+            {
+                var next = u.WaypointQueue[0];
+                u.WaypointQueue.RemoveAt(0);
+                if (next.AttackMove) { u.ManualMoveTarget = null; u.AttackMoveTarget = next.Pos; }
+                else { u.AttackMoveTarget = null; u.ManualMoveTarget = next.Pos; }
+                u.State = UnitState.Moving;
+                AssignPath(u, next.Pos);
+                return true;
+            }
+            if (u.IsPatrolling && u.PatrolAnchorA.HasValue && u.PatrolAnchorB.HasValue)
+            {
+                var prevA = u.PatrolAnchorA.Value;
+                var prevB = u.PatrolAnchorB.Value;
+                u.PatrolAnchorA = prevB;
+                u.PatrolAnchorB = prevA;
+                u.ManualMoveTarget = null;
+                u.AttackMoveTarget = prevA;
+                u.State = UnitState.Moving;
+                AssignPath(u, prevA);
+                return true;
+            }
+            return false;
         }
 
         public int IssueGroupAttackMove(IReadOnlyList<int> unitIds, Vec2 worldPos, FormationKind formation = FormationKind.Line)
@@ -2732,6 +2812,7 @@ namespace ForsakenLords.Core
                 u.Velocity = Vec2.Zero;
                 u.ManualMoveTarget = null;
                 u.AttackMoveTarget = null;
+                u.IsPatrolling = false; u.PatrolAnchorA = null; u.PatrolAnchorB = null; u.WaypointQueue.Clear();
                 u.HoldManualPosition = true;
                 u.State = UnitState.Idle;
                 issued++;
@@ -2750,6 +2831,7 @@ namespace ForsakenLords.Core
                 u.Velocity = Vec2.Zero;
                 u.ManualMoveTarget = null;
                 u.AttackMoveTarget = null;
+                u.IsPatrolling = false; u.PatrolAnchorA = null; u.PatrolAnchorB = null; u.WaypointQueue.Clear();
                 u.TargetUnitId = -1;
                 u.TargetBuildingId = -1;
                 u.HoldManualPosition = false;
@@ -2818,6 +2900,7 @@ namespace ForsakenLords.Core
             u.HoldManualPosition = true;
             u.ManualMoveTarget = goal;
             u.AttackMoveTarget = null;
+            u.IsPatrolling = false; u.PatrolAnchorA = null; u.PatrolAnchorB = null; u.WaypointQueue.Clear();
             u.State = UnitState.Moving;
             AssignPath(u, goal);
             if (u.Faction == FactionId.Player) _tutMovedOrAttacked = true;
@@ -4086,7 +4169,10 @@ namespace ForsakenLords.Core
             if (u.ManualMoveTarget.HasValue)
             {
                 if (Vec2.Distance(u.Position, u.ManualMoveTarget.Value) <= 22f)
-                { u.ManualMoveTarget = null; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
+                {
+                    u.ManualMoveTarget = null;
+                    if (!AdvanceWaypointOrPatrol(u)) { u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
+                }
                 else { u.State = UnitState.Moving; MoveAlongPath(u, u.ManualMoveTarget.Value, dt); return; }
             }
 
@@ -4097,7 +4183,10 @@ namespace ForsakenLords.Core
                 var amBldg = FindNearestHostileBuilding(u.Faction, u.Position, 220f);
                 if (amBldg != null) { ExecuteCombatAgainstBuilding(u, amBldg, dt); return; }
                 if (Vec2.Distance(u.Position, u.AttackMoveTarget.Value) <= 26f)
-                { u.AttackMoveTarget = null; u.HoldManualPosition = true; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
+                {
+                    u.AttackMoveTarget = null;
+                    if (!AdvanceWaypointOrPatrol(u)) { u.HoldManualPosition = true; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
+                }
                 else { u.State = UnitState.Moving; MoveAlongPath(u, u.AttackMoveTarget.Value, dt); return; }
             }
 
@@ -4359,7 +4448,10 @@ namespace ForsakenLords.Core
             if (u.ManualMoveTarget.HasValue)
             {
                 if (Vec2.Distance(u.Position, u.ManualMoveTarget.Value) <= 22f)
-                { u.ManualMoveTarget = null; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
+                {
+                    u.ManualMoveTarget = null;
+                    if (!AdvanceWaypointOrPatrol(u)) { u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
+                }
                 else { u.State = UnitState.Moving; MoveAlongPath(u, u.ManualMoveTarget.Value, dt); return; }
             }
 
@@ -4370,7 +4462,10 @@ namespace ForsakenLords.Core
                 var amBldg = FindNearestHostileBuilding(u.Faction, u.Position, 220f);
                 if (amBldg != null) { ExecuteCombatAgainstBuilding(u, amBldg, dt); return; }
                 if (Vec2.Distance(u.Position, u.AttackMoveTarget.Value) <= 26f)
-                { u.AttackMoveTarget = null; u.HoldManualPosition = true; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
+                {
+                    u.AttackMoveTarget = null;
+                    if (!AdvanceWaypointOrPatrol(u)) { u.HoldManualPosition = true; u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
+                }
                 else { u.State = UnitState.Moving; MoveAlongPath(u, u.AttackMoveTarget.Value, dt); return; }
             }
 
