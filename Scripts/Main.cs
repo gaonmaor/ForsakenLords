@@ -1949,7 +1949,7 @@ namespace ForsakenLords
                 if (!silent) _hud.ShowToast("Cannot save right now.", new Color(1f, 0.56f, 0.42f));
                 return false;
             }
-            string appVer = ProjectSettings.GetSetting("application/config/version", "0.68.0").AsString();
+            string appVer = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
             var meta = WorldSaveCodec.BuildMeta(_world, slot, appVer);
             string json = WorldSaveCodec.Serialize(_world, meta);
             bool ok = _profile.SaveMatchSlot(slot, json);
@@ -2095,7 +2095,7 @@ namespace ForsakenLords
             _inMatch = true; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _prePauseSpeed = 1.0f; _endModalShown = false; _accum = 0f;
             _hud.SetReplayMode(false); _hud.SetMapEditorMode(false);
             if (!_lan.IsSpectator) _hud.SetSpectatorMode(false);
-            string appVer = ProjectSettings.GetSetting("application/config/version", "0.68.0").AsString();
+            string appVer = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
             _replayRecorder.Begin(_world, appVer);
             CancelPendingModes();
             for (int cgi = 0; cgi < _controlGroups.Length; cgi++) _controlGroups[cgi].Clear();
@@ -2844,7 +2844,7 @@ namespace ForsakenLords
             if (_selectedBuildingId >= 0)
             {
                 var sb = _world.GetBuilding(_selectedBuildingId);
-                if (sb != null && sb.IsAlive && sb.Faction == FactionId.Player && sb.SupportsRallyPoint && sb.IsConstructed)
+                if (sb != null && sb.IsAlive && sb.Faction == _localFaction && sb.SupportsRallyPoint && sb.IsConstructed)
                 {
                     if (_world.SetBuildingRallyPoint(sb.Id, new Vec2(worldPos.X, worldPos.Y)))
                     {
@@ -2863,19 +2863,21 @@ namespace ForsakenLords
             if (_selectedSquadId >= 0)
             {
                 var ltId = _world.GetSquad(_selectedSquadId)?.LieutenantUnitId ?? -1;
-                if (bld != null && bld.Faction == FactionId.Player && ltId >= 0 && TrySmartTrainAtBuilding(ltId, bld)) return;
+                if (bld != null && bld.Faction == _localFaction && ltId >= 0 && TrySmartTrainAtBuilding(ltId, bld)) return;
                 if (hostileU != null)
                 {
-                    _world.IssueSquadAttackTarget(_selectedSquadId, hostileU.Position, targetUnitId: hostileU.Id);
+                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, X = hostileU.Position.X, Y = hostileU.Position.Y });
+                    else _world.IssueSquadAttackTarget(_selectedSquadId, hostileU.Position, targetUnitId: hostileU.Id);
                     _audio.PlayOrderAttack();
                     PlaySquadVoice(_selectedSquadId, "attack");
                     _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f));
                     _hud.ShowToast($"Company attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
                     return;
                 }
-                if (bld != null && bld.Faction != FactionId.Player)
+                if (bld != null && bld.Faction != _localFaction)
                 {
-                    _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
+                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, X = bld.Center.X, Y = bld.Center.Y });
+                    else _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
                     _audio.PlayOrderAttack();
                     PlaySquadVoice(_selectedSquadId, "siege");
                     _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
@@ -2972,12 +2974,21 @@ namespace ForsakenLords
                     }
                     else
                     {
-                        if (bld != null && bld.Faction == FactionId.Player && TrySmartTrainAtBuilding(selU.Id, bld)) return;
+                        if (bld != null && bld.Faction == _localFaction && TrySmartTrainAtBuilding(selU.Id, bld)) return;
                         if (hostileU != null)
                         {
                             if (!SimulationWorld.CanAttackUnit(selU, hostileU))
                             {
                                 _hud.ShowToast("Melee units cannot hit flying Dragons", new Color(1f, 0.56f, 0.34f));
+                                return;
+                            }
+                            if (IsLanClient)
+                            {
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackUnit, EntityId = selU.Id, TargetId = hostileU.Id });
+                                _audio.PlayOrderAttack();
+                                _audio.PlayUnitOrderVoice(selU, "attack");
+                                _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                _hud.ShowToast($"{selU.DisplayName} attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
                                 return;
                             }
                             if (_world.IssueUnitAttackUnit(selU.Id, hostileU.Id))
@@ -2989,13 +3000,25 @@ namespace ForsakenLords
                                 return;
                             }
                         }
-                        if (bld != null && bld.Faction != FactionId.Player && _world.IssueUnitAttackBuilding(selU.Id, bld.Id))
+                        if (bld != null && bld.Faction != _localFaction)
                         {
-                            _audio.PlayOrderAttack();
-                            _audio.PlayUnitOrderVoice(selU, "siege");
-                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
-                            _hud.ShowToast($"{selU.DisplayName} sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
-                            return;
+                            if (IsLanClient)
+                            {
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackBuilding, EntityId = selU.Id, TargetId = bld.Id });
+                                _audio.PlayOrderAttack();
+                                _audio.PlayUnitOrderVoice(selU, "siege");
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                                _hud.ShowToast($"{selU.DisplayName} sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                                return;
+                            }
+                            if (_world.IssueUnitAttackBuilding(selU.Id, bld.Id))
+                            {
+                                _audio.PlayOrderAttack();
+                                _audio.PlayUnitOrderVoice(selU, "siege");
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                                _hud.ShowToast($"{selU.DisplayName} sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                                return;
+                            }
                         }
                         if (selU.CanHeal)
                         {
@@ -3011,11 +3034,18 @@ namespace ForsakenLords
                         }
                     }
 
-                    if (!fromTouchDoubleTap && Godot.Input.IsKeyPressed(Key.Shift) && _world.EnqueueUnitWaypoint(selU.Id, new Vec2(worldPos.X, worldPos.Y), attackMove: false))
+                    if (!IsLanClient && !fromTouchDoubleTap && Godot.Input.IsKeyPressed(Key.Shift) && _world.EnqueueUnitWaypoint(selU.Id, new Vec2(worldPos.X, worldPos.Y), attackMove: false))
                     {
                         _audio.PlayOrderMove();
                         _renderer.SpawnCommandPing(worldPos, new Color(0.36f, 0.96f, 0.62f));
                         _hud.ShowToast($"Waypoint queued ({selU.WaypointQueue.Count})", new Color(0.48f, 0.96f, 0.68f));
+                    }
+                    else if (IsLanClient)
+                    {
+                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = selU.Id, X = worldPos.X, Y = worldPos.Y });
+                        _audio.PlayOrderMove();
+                        _audio.PlayUnitOrderVoice(selU, "move");
+                        _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
                     }
                     else if (_world.IssueUnitMove(selU.Id, new Vec2(worldPos.X, worldPos.Y)))
                     {
@@ -3030,7 +3060,7 @@ namespace ForsakenLords
             // 4. Nothing selected -> tapping Ore/Forest assigns nearest available workers
             if (TryFindResourceTileNear(worldPos, out Int2 rTile, out TileKind rKind))
             {
-                _world.AssignWorkersToResourceTile(FactionId.Player, rTile);
+                if (!IsLanClient) _world.AssignWorkersToResourceTile(_localFaction, rTile);
                 Color col = rKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
                 _audio.PlayOrderMove();
                 _renderer.SpawnCommandPing(worldPos, col);

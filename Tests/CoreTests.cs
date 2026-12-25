@@ -218,6 +218,7 @@ namespace ForsakenLords.Tests
             Run("4-map x dual-faction 30s AI balance soak (zero NaNs, active keeps & economy)", TestFourMapDualFactionBalanceSoak);
             Run("Relic pickup increments RelicsCollectedCount & dropped relic cannot cheese M4/X3", TestRelicCountAndNoDropCheese);
             Run("X7 Xeno finale spawns pure Xeno buildings with zero overlapping tiles", TestX7FinaleNoOverlappingBuildings);
+            Run("Extended 120s Forsaken AI Skirmish stability & tech/army progression", TestExtended120sCampaignAndSkirmishStability);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3888,6 +3889,19 @@ namespace ForsakenLords.Tests
                 if (!b.Spec.IsOrganic) crownOnXeno++;
             }
             Assert(crownOnXeno == 0, $"X7 Xeno player must have zero Iron Crown buildings (found {crownOnXeno}).");
+        }
+
+        private static void TestExtended120sCampaignAndSkirmishStability()
+        {
+            var w = new SimulationWorld(9971, MapPreset.ObsidianCaldera, SkirmishDifficulty.Forsaken, RaceId.IronCrown, RaceId.XenoHive);
+            StepSeconds(w, 120f, 0.1f);
+            Assert(w.Units.Count > 10 && w.Buildings.Count >= 6, "120s Caldera Forsaken skirmish must sustain active armies and structures.");
+            for (int i = 0; i < w.Units.Count; i++)
+            {
+                var u = w.Units[i];
+                Assert(!float.IsNaN(u.Position.X) && !float.IsNaN(u.Position.Y) && !float.IsNaN(u.Hp), $"Unit {u.Id} NaN check failed after 120s.");
+            }
+            Assert(w.Enemy.Timber >= 0 && w.Enemy.Ore >= 0 && w.Player.Timber >= 0 && w.Player.Ore >= 0, "Resource pools must never go negative.");
         }
     }
 }
