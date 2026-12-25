@@ -1393,6 +1393,11 @@ namespace ForsakenLords.Judge
                 missing.Add("PaintedCritters");
             if (SpriteVault.UnitWindstriderAttack == null || SpriteVault.UnitLtStormriderAttack == null || SpriteVault.UnitXenoBileBomberAttack == null || SpriteVault.UnitXenoSporeLurkerAttack == null)
                 missing.Add("V56AttackPoses");
+            if (SpriteVault.UnitSunlanceBack == null || SpriteVault.UnitWindstriderBack == null || SpriteVault.UnitDawnstriderBack == null
+                || SpriteVault.UnitIronbreakerBack == null || SpriteVault.UnitArbalestBack == null || SpriteVault.UnitPyromancerBack == null
+                || SpriteVault.HeroDreadlordBack == null || SpriteVault.UnitDragonBack == null || SpriteVault.UnitGryphonBack == null
+                || SpriteVault.UnitXenoMutaliskBack == null || SpriteVault.UnitXenoSporeLurkerBack == null)
+                missing.Add("V57BackPoses");
             _missingTexturesCount = missing.Count;
             _missingTextureNames = missing.Count > 0 ? string.Join(", ", missing.Take(8)) : "";
 
