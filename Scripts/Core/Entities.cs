@@ -292,6 +292,20 @@ namespace ForsakenLords.Core
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;
     }
 
+    public sealed class ControlBeaconEntity
+    {
+        public int Id { get; init; }
+        public string Label { get; init; } = "Starwarden Relay";
+        public Vec2 Position { get; init; }
+        public float Radius { get; init; } = 155f;
+        public float VisionTiles { get; init; } = 7.5f;
+        public FactionId Owner { get; set; } = FactionId.Neutral;
+        public FactionId CapturingFaction { get; set; } = FactionId.Neutral;
+        public float CaptureProgress { get; set; } // 0..1
+        public float IncomeTimer { get; set; } = 12f;
+        public float PulsePhase { get; set; }
+    }
+
     public sealed class FallenHeroRecord
     {
         public string Name { get; init; } = "";

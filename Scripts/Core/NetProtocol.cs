@@ -27,7 +27,8 @@ namespace ForsakenLords.Core
         Patrol = 16,
         CallToArms = 17,
         RepairAll = 18,
-        PlantCreepNode = 19
+        PlantCreepNode = 19,
+        HireMercenary = 20
     }
 
     public sealed class NetCommandMsg
@@ -579,6 +580,8 @@ namespace ForsakenLords.Core
                         var u = w.GetUnit(cmd.EntityId);
                         return u != null && u.Faction == senderFaction && w.OrderPlantCreepNode(u.Id);
                     }
+                case NetCmdKind.HireMercenary:
+                    return w.HireMercenary(cmd.EntityId, (MercenaryKind)cmd.IntArg, senderFaction);
                 default:
                     return false;
             }

@@ -129,6 +129,20 @@ namespace ForsakenLords.UI
                 DrawColoredPolygon(dia, sc);
             }
 
+            // Starwarden Relay control beacons
+            for (int i = 0; i < _world.ControlBeacons.Count; i++)
+            {
+                var cb = _world.ControlBeacons[i];
+                Color bc = cb.Owner == LocalFaction
+                    ? new Color(0.32f, 0.76f, 1f)
+                    : (cb.Owner == FactionId.Neutral ? new Color(0.62f, 0.94f, 0.96f) : new Color(1f, 0.30f, 0.26f));
+                Vector2 bp = new(cb.Position.X / map.WorldWidth * Size.X, cb.Position.Y / map.WorldHeight * Size.Y);
+                DrawArc(bp, 4.6f, 0, Mathf.Tau, 16, new Color(bc.R, bc.G, bc.B, 0.85f), 1.4f);
+                DrawCircle(bp, 2.5f, bc);
+                if (cb.CaptureProgress > 0.02f && cb.CapturingFaction != FactionId.Neutral)
+                    DrawArc(bp, 6.4f, -MathF.PI * 0.5f, -MathF.PI * 0.5f + cb.CaptureProgress * Mathf.Tau, 14, new Color(1f, 0.90f, 0.28f), 1.6f);
+            }
+
             for (int i = 0; i < _world.Buildings.Count; i++)
             {
                 var b = _world.Buildings[i];
@@ -333,6 +347,7 @@ namespace ForsakenLords.UI
         public event Action<int>? OnCycleSquadFormation;
         public event Action<int, HeroTalent>? OnChooseHeroTalent;
         public event Action<int, MerchantItemKind>? OnBuyMerchantItem;
+        public event Action<int, MercenaryKind>? OnHireMercenary;
         public event Action<int, int>? OnUseHeroConsumable;
         public event Action<int, int>? OnDropHeroRelic;
         public event Action<int, int, int>? OnTransferHeroRelic;
@@ -2083,7 +2098,7 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -2180,6 +2195,18 @@ namespace ForsakenLords.UI
                                 string clbl = rc ? "Creep\nNode" : $"Node\n{(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
                                 AddCmdTile(clbl, SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), "Plant Bio-Creep Node (22s CD): extends Xeno Creep aura & grants fog vision.");
                             }
+                        }
+                        if (_world.IsUnitNearMerchant(u) && u.Faction == LocalFaction)
+                        {
+                            var ms0 = SimulationWorld.GetMercenarySpec(MercenaryKind.IroncladSellsword);
+                            var ms1 = SimulationWorld.GetMercenarySpec(MercenaryKind.FrostbowOutrider);
+                            var ms2 = SimulationWorld.GetMercenarySpec(MercenaryKind.PowderSapper);
+                            if (_world.MercenaryStock[0] > 0)
+                                AddCmdTile($"Sellswrd\n{ms0.CostOre}O ×{_world.MercenaryStock[0]}", SpriteVault.ForUnitType(ms0.BaseType), new Color(0.84f, 0.72f, 0.40f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.IroncladSellsword), "Mercenary Guild: Hire Ironclad Sellsword (+55 HP, +2 Armor, +4 Dmg).");
+                            if (_world.MercenaryStock[1] > 0)
+                                AddCmdTile($"Outrider\n{ms1.CostOre}O ×{_world.MercenaryStock[1]}", SpriteVault.ForUnitType(ms1.BaseType), new Color(0.46f, 0.80f, 0.92f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.FrostbowOutrider), "Mercenary Guild: Hire Frostbow Outrider (+25 HP, +4 Dmg).");
+                            if (_world.MercenaryStock[2] > 0)
+                                AddCmdTile($"Sapper\n{ms2.CostOre}O ×{_world.MercenaryStock[2]}", SpriteVault.ForUnitType(ms2.BaseType), new Color(0.96f, 0.56f, 0.28f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.PowderSapper), "Mercenary Guild: Hire Powder Sapper (+35 HP, +8 Dmg).");
                         }
                         if (!u.IsHero && !u.IsSummoned)
                         {

@@ -487,6 +487,30 @@ namespace ForsakenLords.Core
                 }
                 w.WriteEndArray();
 
+                // Starwarden Relay Beacons
+                w.WriteStartArray("beacons");
+                for (int i = 0; i < world.ControlBeacons.Count; i++)
+                {
+                    var cb = world.ControlBeacons[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("id", cb.Id);
+                    w.WriteString("lbl", cb.Label);
+                    w.WriteNumber("x", cb.Position.X);
+                    w.WriteNumber("y", cb.Position.Y);
+                    w.WriteNumber("o", (int)cb.Owner);
+                    w.WriteNumber("cf", (int)cb.CapturingFaction);
+                    w.WriteNumber("cp", cb.CaptureProgress);
+                    w.WriteNumber("it", cb.IncomeTimer);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                // Mercenary Guild stock
+                w.WriteStartArray("mstock");
+                for (int i = 0; i < world.MercenaryStock.Length; i++) w.WriteNumberValue(world.MercenaryStock[i]);
+                w.WriteEndArray();
+                w.WriteNumber("mrestock", world.MercenaryRestockTimer);
+
                 // Projectiles
                 w.WriteStartArray("pr");
                 for (int i = 0; i < world.Projectiles.Count; i++)
@@ -897,6 +921,35 @@ namespace ForsakenLords.Core
                         });
                     }
                 }
+
+                // Starwarden Relay Beacons
+                world.ControlBeacons.Clear();
+                if (root.TryGetProperty("beacons", out var cbArr) && cbArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var be in cbArr.EnumerateArray())
+                    {
+                        world.ControlBeacons.Add(new ControlBeaconEntity
+                        {
+                            Id = be.GetProperty("id").GetInt32(),
+                            Label = be.TryGetProperty("lbl", out var lblEl) ? (lblEl.GetString() ?? "Starwarden Relay") : "Starwarden Relay",
+                            Position = new Vec2((float)be.GetProperty("x").GetDouble(), (float)be.GetProperty("y").GetDouble()),
+                            Owner = (FactionId)be.GetProperty("o").GetInt32(),
+                            CapturingFaction = (FactionId)be.GetProperty("cf").GetInt32(),
+                            CaptureProgress = (float)be.GetProperty("cp").GetDouble(),
+                            IncomeTimer = be.TryGetProperty("it", out var itEl) ? (float)itEl.GetDouble() : 12f
+                        });
+                    }
+                }
+
+                // Mercenary Guild stock
+                if (root.TryGetProperty("mstock", out var msArr) && msArr.ValueKind == JsonValueKind.Array)
+                {
+                    int idx = 0;
+                    foreach (var mEl in msArr.EnumerateArray())
+                        if (idx < world.MercenaryStock.Length) world.MercenaryStock[idx++] = mEl.GetInt32();
+                }
+                if (root.TryGetProperty("mrestock", out var mrEl))
+                    world.MercenaryRestockTimer = (float)mrEl.GetDouble();
 
                 // Projectiles
                 foreach (var pe in root.GetProperty("pr").EnumerateArray())

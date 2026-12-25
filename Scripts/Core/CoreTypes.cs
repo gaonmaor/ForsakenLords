@@ -209,6 +209,7 @@ namespace ForsakenLords.Core
     public enum MapPreset { TwinFords = 0, ShatteredHighland = 1, CrownBasin = 2, ObsidianCaldera = 3 }
     public enum ShrineKind : byte { HealingFountain = 0, MerchantCamp = 1, ShrineOfFury = 2 }
     public enum MerchantItemKind : byte { HealingSalve = 0, TownPortal = 1, OrbOfVenom = 2 }
+    public enum MercenaryKind : byte { IroncladSellsword = 0, FrostbowOutrider = 1, PowderSapper = 2 }
     public enum HeroConsumableKind : byte { None = 0, HealingSalve = 1, TownPortal = 2, ScrollOfProtection = 3 }
     public enum HeroTalent : byte { None = 0, VanguardMight = 1, ArcaneSwiftness = 2, TitanResilience = 3, WarcallerAura = 4 }
     public enum CommanderDoctrine : byte { Default = 0, IronVanguard = 1, SkyAndSiege = 2, SwarmSurge = 3, ApexBrood = 4 }

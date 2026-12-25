@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.71.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.72.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -181,6 +181,8 @@ namespace ForsakenLords.Tests
             Run("Call to Arms arms nearby Peasants as Militia and reverts on expiry", TestCallToArmsArmsMilitiaAndRevertsOnExpiry);
             Run("Brood Queen Creep Node extends creep, fog vision, and persists in SaveCodec", TestCreepNodeExtendsCreepFogAndPersistsInSaveCodec);
             Run("Repair All dispatches workers, anti-overcrowding spreads Ore workers & exhaustion alerts", TestRepairAllAntiOvercrowdingAndExhaustionAlert);
+            Run("Starwarden Relay capture grants vision, income & persists in SaveCodec", TestStarwardenRelayCaptureGrantsVisionAndIncome);
+            Run("Mercenary Guild hires boosted units, consumes stock & restocks", TestMercenaryGuildHiringConsumesStockAndRestocks);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3277,6 +3279,50 @@ namespace ForsakenLords.Tests
             for (int i = 0; i < w.Events.Count; i++)
                 if (w.Events[i].Text == "ORE_DEPLETED") sawDepleted = true;
             Assert(sawDepleted, "Exhausting the last nearby Ore vein should emit ORE_DEPLETED alert.");
+        }
+
+        private static void TestStarwardenRelayCaptureGrantsVisionAndIncome()
+        {
+            var w = new SimulationWorld(7201, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            Assert(w.ControlBeacons.Count == 3, "World must spawn 3 contested Starwarden Relays.");
+            var cb = w.ControlBeacons[0];
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Champion, cb.Position);
+            fm.Hp = 2000f; fm.MaxHp = 2000f;
+            fm.HoldManualPosition = true;
+            int ore0 = w.Player.Ore;
+            int tim0 = w.Player.Timber;
+            StepSeconds(w, 7.5f, 0.1f);
+            Assert(cb.Owner == FactionId.Player, $"Relay should be captured by Player after 7s (prog={cb.CaptureProgress}, alive={fm.IsAlive}, dist={Vec2.Distance(fm.Position, cb.Position):F1}).");
+            var bt = w.Map.WorldToTile(cb.Position);
+            Assert(w.Map.GetFog(bt.X, bt.Y) == FogState.Visible, "Owned Relay must grant Fog vision.");
+            StepSeconds(w, 12.5f, 0.1f);
+            Assert(w.Player.Ore >= ore0 + 8 && w.Player.Timber >= tim0 + 5, "Owned Relay must grant +8O/+5T income every 12s.");
+
+            string json = WorldSaveCodec.Serialize(w, WorldSaveCodec.BuildMeta(w, 1, "0.72.0", "Beacon Test"));
+            var loaded = WorldSaveCodec.Deserialize(json)!;
+            Assert(loaded.ControlBeacons.Count == 3 && loaded.ControlBeacons[0].Owner == FactionId.Player,
+                "SaveCodec must persist Starwarden Relay ownership.");
+        }
+
+        private static void TestMercenaryGuildHiringConsumesStockAndRestocks()
+        {
+            var w = new SimulationWorld(7202, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            MapShrineEntity? camp = null;
+            for (int i = 0; i < w.Shrines.Count; i++)
+                if (w.Shrines[i].Kind == ShrineKind.MerchantCamp) camp = w.Shrines[i];
+            Assert(camp != null, "MerchantCamp must exist.");
+            var buyer = w.SpawnUnit(FactionId.Player, UnitType.Footman, camp!.Position + new Vec2(30f, 0f));
+            w.Player.Ore = 500;
+            w.Player.PopCap = 40;
+            int s0 = w.MercenaryStock[0];
+            Assert(w.HireMercenary(buyer.Id, MercenaryKind.IroncladSellsword, FactionId.Player), "Hiring Sellsword should succeed.");
+            Assert(w.MercenaryStock[0] == s0 - 1 && w.Player.Ore == 425, "Hiring Sellsword must deduct 75 Ore and 1 stock.");
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.HireMercenary, EntityId = buyer.Id, IntArg = (int)MercenaryKind.PowderSapper }),
+                "LAN HireMercenary must succeed on Host.");
+            Assert(w.MercenaryStock[2] == 0, "Powder Sapper stock should drop from 1 to 0.");
+            w.MercenaryRestockTimer = 0.05f;
+            StepSeconds(w, 0.25f);
+            Assert(w.MercenaryStock[2] == 1, "Mercenary Guild must restock every 90s.");
         }
     }
 }

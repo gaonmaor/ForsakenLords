@@ -28,6 +28,9 @@ namespace ForsakenLords.Core
         public List<RelicDropEntity> RelicDrops { get; } = new();
         public List<MapShrineEntity> Shrines { get; } = new();
         public List<CreepNodeEntity> CreepNodes { get; } = new();
+        public List<ControlBeaconEntity> ControlBeacons { get; } = new();
+        public int[] MercenaryStock { get; } = { 2, 2, 1 };
+        public float MercenaryRestockTimer { get; set; } = 90f;
         public List<ProjectileEntity> Projectiles { get; } = new();
         public List<SimEvent> Events { get; } = new();
 
@@ -202,6 +205,7 @@ namespace ForsakenLords.Core
         private float _dutyRebalanceTimer;
         private float _autoRepairTimer = 2.0f;
         private float _exhaustionAlertCooldown;
+        private float _enemyBeaconTimer = 65f;
         private float _commanderTimer = 1.5f;
         private int _nextId = 1;
         private int _nextSquadNumber = 1;
@@ -1171,6 +1175,15 @@ namespace ForsakenLords.Core
             Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.MerchantCamp, Position = Map.TileToWorldCenter(mt.X, mt.Y), Radius = 195f });
             Int2 st = Map.FindNearestWalkableTile(Map.Width / 2 + 7, Map.Height / 2 - 2, 10);
             Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.ShrineOfFury, Position = Map.TileToWorldCenter(st.X, st.Y), Radius = 155f });
+
+            // Contested Mid-Map Starwarden Relays (3 captureable control beacons: center + 2 flanks)
+            ControlBeacons.Clear();
+            Int2 b1 = Map.FindNearestWalkableTile(Map.Width / 2, Map.Height / 2, 10);
+            Int2 b2 = Map.FindNearestWalkableTile((int)(Map.Width * 0.28f), (int)(Map.Height * 0.30f), 10);
+            Int2 b3 = Map.FindNearestWalkableTile((int)(Map.Width * 0.72f), (int)(Map.Height * 0.70f), 10);
+            ControlBeacons.Add(new ControlBeaconEntity { Id = _nextId++, Label = "Heart Relay", Position = Map.TileToWorldCenter(b1.X, b1.Y), PulsePhase = 0f });
+            ControlBeacons.Add(new ControlBeaconEntity { Id = _nextId++, Label = "North Relay", Position = Map.TileToWorldCenter(b2.X, b2.Y), PulsePhase = 2.1f });
+            ControlBeacons.Add(new ControlBeaconEntity { Id = _nextId++, Label = "South Relay", Position = Map.TileToWorldCenter(b3.X, b3.Y), PulsePhase = 4.2f });
 
             // Apply Swarm Rush doctrine starting Overhive Larva bonus
             if (Player.Race == RaceId.XenoHive && Player.Doctrine == CommanderDoctrine.SwarmSurge)
@@ -3500,6 +3513,7 @@ namespace ForsakenLords.Core
             UpdateProjectiles(dt);
             UpdateRelicPickups(dt);
             UpdateShrines(dt);
+            UpdateControlBeacons(dt);
             CheckNeutralCampsCleared();
             UpdateWeather(dt);
             UpdateEnemyStrategicAi(dt);
@@ -3714,6 +3728,151 @@ namespace ForsakenLords.Core
                         u.AttackDamage = MathF.Round(u.AttackDamage * 1.12f);
                         u.HealFlashTimer = 0.7f;
                         Events.Add(new SimEvent(SimEventKind.HeroLevelUp, u.Position, u.Faction, u.HeroLevel, $"LV.{u.HeroLevel}!"));
+                    }
+                }
+            }
+        }
+
+        public bool IsUnitNearMerchant(UnitEntity u)
+        {
+            for (int i = 0; i < Shrines.Count; i++)
+                if (Shrines[i].Kind == ShrineKind.MerchantCamp && Vec2.Distance(u.Position, Shrines[i].Position) <= 215f) return true;
+            return false;
+        }
+
+        public static (string Name, UnitType BaseType, int CostOre, int MaxStock) GetMercenarySpec(MercenaryKind kind) => kind switch
+        {
+            MercenaryKind.IroncladSellsword => ("Sellsword", UnitType.Footman, 75, 2),
+            MercenaryKind.FrostbowOutrider => ("Outrider", UnitType.HorseArcher, 95, 2),
+            _ => ("Powder Sapper", UnitType.Crossbowman, 90, 1)
+        };
+
+        public bool HireMercenary(int buyerUnitId, MercenaryKind kind, FactionId? requester = null)
+        {
+            var buyer = GetUnit(buyerUnitId);
+            if (buyer == null || !buyer.IsAlive || buyer.IsHiddenInside) return false;
+            if (requester.HasValue && buyer.Faction != requester.Value) return false;
+            if (!IsUnitNearMerchant(buyer)) return false;
+
+            int idx = (int)kind;
+            if (idx < 0 || idx >= MercenaryStock.Length || MercenaryStock[idx] <= 0) return false;
+            var spec = GetMercenarySpec(kind);
+            var fs = GetFaction(buyer.Faction);
+            if (fs.Ore < spec.CostOre || fs.PopUsed >= fs.PopCap) return false;
+
+            fs.Ore -= spec.CostOre;
+            MercenaryStock[idx]--;
+            var merc = SpawnUnit(buyer.Faction, spec.BaseType, buyer.Position + new Vec2(28f, 18f));
+            merc.Name = spec.Name;
+            if (kind == MercenaryKind.IroncladSellsword) { merc.MaxHp += 55f; merc.Hp = merc.MaxHp; merc.Armor += 2f; merc.AttackDamage += 4f; }
+            else if (kind == MercenaryKind.FrostbowOutrider) { merc.MaxHp += 25f; merc.Hp = merc.MaxHp; merc.AttackDamage += 4f; }
+            else { merc.MaxHp += 35f; merc.Hp = merc.MaxHp; merc.AttackDamage += 8f; }
+            RefreshPopulation();
+            Events.Add(new SimEvent(SimEventKind.UnitTrained, merc.Position, buyer.Faction, (float)merc.Type, $"Hired {spec.Name}!"));
+            return true;
+        }
+
+        private void UpdateControlBeacons(float dt)
+        {
+            // Restock Mercenary Guild every 90s
+            MercenaryRestockTimer -= dt;
+            if (MercenaryRestockTimer <= 0f)
+            {
+                MercenaryRestockTimer = 90f;
+                for (int i = 0; i < MercenaryStock.Length; i++)
+                {
+                    int maxS = GetMercenarySpec((MercenaryKind)i).MaxStock;
+                    if (MercenaryStock[i] < maxS) MercenaryStock[i]++;
+                }
+            }
+
+            for (int i = 0; i < ControlBeacons.Count; i++)
+            {
+                var cb = ControlBeacons[i];
+                cb.PulsePhase += dt;
+                float r2 = cb.Radius * cb.Radius;
+                int pCount = 0, eCount = 0;
+                for (int u = 0; u < Units.Count; u++)
+                {
+                    var un = Units[u];
+                    if (!un.IsAlive || un.IsHiddenInside || un.IsWorker) continue;
+                    if (Vec2.DistanceSquared(un.Position, cb.Position) > r2) continue;
+                    if (un.Faction == FactionId.Player) pCount++;
+                    else if (un.Faction == FactionId.Enemy) eCount++;
+                }
+
+                if (pCount > 0 && eCount == 0 && cb.Owner != FactionId.Player)
+                {
+                    if (cb.CapturingFaction != FactionId.Player) { cb.CapturingFaction = FactionId.Player; cb.CaptureProgress = 0f; }
+                    cb.CaptureProgress += dt / 7.0f;
+                    if (cb.CaptureProgress >= 1f)
+                    {
+                        cb.Owner = FactionId.Player;
+                        cb.CaptureProgress = 1f;
+                        cb.CapturingFaction = FactionId.Neutral;
+                        cb.IncomeTimer = 12f;
+                        Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, cb.Position, FactionId.Player, cb.Radius, "RELAY_CAPTURED!"));
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, cb.Position, FactionId.Player, 0f, $"{cb.Label} Captured! (+8O/+5T)"));
+                        UpdateFogOfWar();
+                    }
+                }
+                else if (eCount > 0 && pCount == 0 && cb.Owner != FactionId.Enemy)
+                {
+                    if (cb.CapturingFaction != FactionId.Enemy) { cb.CapturingFaction = FactionId.Enemy; cb.CaptureProgress = 0f; }
+                    cb.CaptureProgress += dt / 7.0f;
+                    if (cb.CaptureProgress >= 1f)
+                    {
+                        cb.Owner = FactionId.Enemy;
+                        cb.CaptureProgress = 1f;
+                        cb.CapturingFaction = FactionId.Neutral;
+                        cb.IncomeTimer = 12f;
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, cb.Position, FactionId.Enemy, 0f, $"ALERT: Enemy captured {cb.Label}!"));
+                        UpdateFogOfWar();
+                    }
+                }
+                else if (pCount == 0 && eCount == 0 && cb.CapturingFaction != FactionId.Neutral)
+                {
+                    cb.CaptureProgress = Math.Max(0f, cb.CaptureProgress - dt * 0.25f);
+                    if (cb.CaptureProgress <= 0f) cb.CapturingFaction = FactionId.Neutral;
+                }
+
+                if (cb.Owner != FactionId.Neutral)
+                {
+                    cb.IncomeTimer -= dt;
+                    if (cb.IncomeTimer <= 0f)
+                    {
+                        cb.IncomeTimer = 12f;
+                        var fs = GetFaction(cb.Owner);
+                        fs.Ore += 8;
+                        fs.Timber += 5;
+                        if (cb.Owner == FactionId.Player) { TotalOreHarvested += 8; TotalTimberHarvested += 5; }
+                        Events.Add(new SimEvent(SimEventKind.ResourceDeposit, cb.Position, cb.Owner, 8f, "+8O +5T"));
+                    }
+                }
+            }
+
+            if (!DisableEnemyAi && ElapsedTime >= 65f && ControlBeacons.Count > 0)
+            {
+                _enemyBeaconTimer -= dt;
+                if (_enemyBeaconTimer <= 0f)
+                {
+                    _enemyBeaconTimer = 45f;
+                    ControlBeaconEntity? target = null;
+                    for (int i = 0; i < ControlBeacons.Count; i++)
+                        if (ControlBeacons[i].Owner != FactionId.Enemy) { target = ControlBeacons[i]; break; }
+                    if (target != null)
+                    {
+                        int sent = 0;
+                        for (int i = 0; i < Units.Count && sent < 2; i++)
+                        {
+                            var u = Units[i];
+                            if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.IsLieutenant) continue;
+                            if (u.State == UnitState.Idle && !u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue)
+                            {
+                                IssueUnitAttackMove(u.Id, target.Position);
+                                sent++;
+                            }
+                        }
                     }
                 }
             }
@@ -7223,6 +7382,9 @@ namespace ForsakenLords.Core
             for (int i = 0; i < CreepNodes.Count; i++)
                 if (CreepNodes[i].IsAlive && CreepNodes[i].Faction == FactionId.Player)
                     Map.RevealCircle(CreepNodes[i].Position, CreepNodes[i].VisionTiles * nightScale);
+            for (int i = 0; i < ControlBeacons.Count; i++)
+                if (ControlBeacons[i].Owner == FactionId.Player)
+                    Map.RevealCircle(ControlBeacons[i].Position, ControlBeacons[i].VisionTiles * nightScale);
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];

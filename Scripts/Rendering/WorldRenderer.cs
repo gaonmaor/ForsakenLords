@@ -2891,6 +2891,38 @@ namespace ForsakenLords.Rendering
                 }
             }
 
+            // 1c. Contested Mid-Map Starwarden Relays (captureable control beacons)
+            for (int i = 0; i < _world.ControlBeacons.Count; i++)
+            {
+                var cb = _world.ControlBeacons[i];
+                Int2 bt = _world.Map.WorldToTile(cb.Position);
+                if (cb.Owner != FactionId.Player && _world.Map.GetFog(bt.X, bt.Y) == FogState.Unexplored) continue;
+                Vector2 bp = new(cb.Position.X, cb.Position.Y);
+                Color baseCol = cb.Owner == FactionId.Player
+                    ? new Color(0.28f, 0.72f, 1f)
+                    : (cb.Owner == FactionId.Enemy ? new Color(1f, 0.30f, 0.26f) : new Color(0.56f, 0.90f, 0.96f));
+                float pulse = 0.72f + 0.28f * MathF.Sin(_animTime * 2.6f + cb.PulsePhase);
+                ci.DrawArc(bp, cb.Radius, 0, Mathf.Tau, 48, new Color(baseCol.R, baseCol.G, baseCol.B, 0.26f * pulse), 2.2f);
+                if (cb.CaptureProgress > 0.01f && cb.CapturingFaction != FactionId.Neutral)
+                {
+                    Color capCol = cb.CapturingFaction == FactionId.Player ? new Color(0.32f, 0.84f, 1f) : new Color(1f, 0.36f, 0.28f);
+                    ci.DrawArc(bp, cb.Radius - 6f, -MathF.PI * 0.5f, -MathF.PI * 0.5f + cb.CaptureProgress * Mathf.Tau, 40, new Color(capCol.R, capCol.G, capCol.B, 0.90f), 4.2f);
+                }
+                VisualCraft.DrawSoftGlow(ci, bp, 58f * pulse, new Color(baseCol.R, baseCol.G, baseCol.B, 0.30f));
+                // Ancient stone obelisk base & levitating crystal
+                ci.DrawCircle(bp, 18f, new Color(0.14f, 0.16f, 0.22f, 0.92f));
+                ci.DrawArc(bp, 18f, 0, Mathf.Tau, 20, new Color(0.66f, 0.72f, 0.82f, 0.78f), 2.0f);
+                float bob = MathF.Sin(_animTime * 3.2f + cb.PulsePhase) * 3.5f;
+                Vector2 top = bp + new Vector2(0, -18f + bob);
+                Vector2[] crystal = { top + new Vector2(0, -11), top + new Vector2(8, 0), top + new Vector2(0, 11), top + new Vector2(-8, 0) };
+                ci.DrawColoredPolygon(crystal, new Color(baseCol.R, baseCol.G, baseCol.B, 0.96f));
+                if (_fontBold != null)
+                {
+                    string lbl = cb.Owner == FactionId.Player ? "RELAY [+8O/+5T]" : (cb.Owner == FactionId.Enemy ? "HOSTILE RELAY" : cb.Label.ToUpperInvariant());
+                    ci.DrawString(_fontBold, bp + new Vector2(-46f, 34f), lbl, HorizontalAlignment.Left, -1, 10, new Color(baseCol.R, baseCol.G, baseCol.B, 0.92f));
+                }
+            }
+
             // 2. Unit overlays (slash arcs, bow glints, cast sigils, banners, crowns, HP)
             for (int i = 0; i < _world.Units.Count; i++)
             {

@@ -917,6 +917,17 @@ namespace ForsakenLords
                 else
                     _hud.ShowToast("Need Merchant proximity, Ore & free Hero slot!", new Color(1f, 0.44f, 0.36f));
             };
+            _hud.OnHireMercenary += (uid, kind) =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.HireMercenary, EntityId = uid, IntArg = (int)kind }); _audio.PlayUiClick(); return; }
+                if (_world.HireMercenary(uid, kind, _localFaction))
+                {
+                    _audio.PlayOrderMove();
+                    _hud.ShowToast($"Hired {SimulationWorld.GetMercenarySpec(kind).Name}!", new Color(1f, 0.84f, 0.34f));
+                }
+                else _hud.ShowToast("Need more Ore, Pop, or Mercenary stock", new Color(0.94f, 0.62f, 0.38f));
+            };
             _hud.OnUseHeroConsumable += (hid, slot) =>
             {
                 if (_world == null) return;
