@@ -194,6 +194,13 @@ namespace ForsakenLords.Audio
             "cine_kael_m2_taunt", "cine_kraxthul_m3_root", "cine_aldric_m6_reinforce", "cine_aldric_x1_blight",
             "cine_kael_x2_ally", "cine_lyra_x3_stop", "cine_vexara_x4_drop", "cine_aldric_x5_dragons",
             "catapult_ready_1", "catapult_select_1", "catapult_move_1", "catapult_attack_1",
+            "broodqueen_select_1", "broodqueen_attack_1", "broodqueen_poked_1",
+            "leviathan_select_1", "leviathan_attack_1", "leviathan_poked_1",
+            "catapult_poked_1", "catapult_poked_2",
+            "ironbreaker_poked_1", "ironbreaker_poked_2",
+            "arbalest_poked_1", "arbalest_poked_2",
+            "pyromancer_poked_1", "pyromancer_poked_2",
+            "griffin_poked_1", "griffin_poked_2",
             "cine_lyra_m3_contact", "cine_lyra_m4_seal",
             "cine_vexara_x2_ambush", "cine_vexara_x4_towers",
             "dragon_attack_1", "dragon_attack_2", "dragon_attack_3", "dragon_move", "dragon_move_2",
@@ -306,7 +313,15 @@ namespace ForsakenLords.Audio
             ["catapult_select"] = new[] { "catapult_select_1" },
             ["catapult_move"] = new[] { "catapult_move_1" },
             ["catapult_attack"] = new[] { "catapult_attack_1" },
-            ["catapult_poked"] = new[] { "catapult_select_1", "catapult_attack_1" },
+            ["catapult_poked"] = new[] { "catapult_poked_1", "catapult_poked_2" },
+            ["ironbreaker_poked"] = new[] { "ironbreaker_poked_1", "ironbreaker_poked_2" },
+            ["arbalest_poked"] = new[] { "arbalest_poked_1", "arbalest_poked_2" },
+            ["pyromancer_poked"] = new[] { "pyromancer_poked_1", "pyromancer_poked_2" },
+            ["griffin_poked"] = new[] { "griffin_poked_1", "griffin_poked_2" },
+            ["broodqueen_select"] = new[] { "broodqueen_select_1" },
+            ["broodqueen_poked"] = new[] { "broodqueen_poked_1" },
+            ["leviathan_select"] = new[] { "leviathan_select_1" },
+            ["leviathan_poked"] = new[] { "leviathan_poked_1" },
             ["dragon_select"] = new[] { "dragon_select_1", "dragon_select_2", "dragon_select_3" },
             ["dragon_move"] = new[] { "dragon_move", "dragon_move_2" },
             ["dragon_attack"] = new[] { "dragon_attack_1", "dragon_attack_2", "dragon_attack_3" },
@@ -922,7 +937,17 @@ namespace ForsakenLords.Audio
             if (u.Spec.IsXeno)
             {
                 _lastVoiceTime = _clock;
-                if (u.Type == UnitType.Cerebrate || u.IsHero)
+                if (u.Type == UnitType.BroodQueen)
+                {
+                    PlayThrottled("sfx_xeno_screech", -10f, 0.45f, 0.08f);
+                    PlayVoiceId(consecutiveClicks >= 4 ? "broodqueen_poked_1" : "broodqueen_select_1", -0.8f);
+                }
+                else if (u.Type == UnitType.HiveLeviathan)
+                {
+                    PlayThrottled("sfx_xeno_screech", -9f, 0.55f, 0.14f);
+                    PlayVoiceId(consecutiveClicks >= 4 ? "leviathan_poked_1" : "leviathan_select_1", -0.6f);
+                }
+                else if (u.Type == UnitType.Cerebrate || u.IsHero)
                 {
                     PlayThrottled("sfx_cerebrate_call", -9.5f, 0.45f, 0.06f);
                     string id = consecutiveClicks >= 4
@@ -966,7 +991,17 @@ namespace ForsakenLords.Audio
             }
             if (u.Spec.IsXeno)
             {
-                if (u.Type == UnitType.Cerebrate || u.IsHero)
+                if (u.Type == UnitType.BroodQueen && action is "attack" or "siege")
+                {
+                    PlayThrottled("sfx_xeno_screech", -10f, 0.55f, 0.08f);
+                    PlayVoiceId("broodqueen_attack_1", -0.8f);
+                }
+                else if (u.Type == UnitType.HiveLeviathan && action is "attack" or "siege")
+                {
+                    PlayThrottled("sfx_xeno_screech", -9f, 0.65f, 0.14f);
+                    PlayVoiceId("leviathan_attack_1", -0.6f);
+                }
+                else if (u.Type == UnitType.Cerebrate || u.IsHero)
                 {
                     PlayThrottled("sfx_cerebrate_call", -10f, 0.65f, 0.07f);
                     PlayVoiceId(action is "attack" or "siege" ? "cerebrate_attack" : "cerebrate_move", -1.2f);

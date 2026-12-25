@@ -306,7 +306,7 @@
     { "id": "cine_kraxthul_x1_awake", "voice": "Sadaltager", "dsp": "hivemind", "style": "ancient menacing alien elder cerebrate command", "text": "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." },
     { "id": "cine_vexara_x2_ambush", "voice": "Algenib", "dsp": "hivemind", "style": "cunning predatory alien brood matriarch whisper-roar", "text": "Armored prey approaches the Spawning Grounds. Burrow the Lurkers... let them bleed." },
     { "id": "cine_kraxthul_x3_relics", "voice": "Sadaltager", "dsp": "hivemind", "style": "cold cosmic fascination and malice", "text": "Their star-relics sing with ancient power. Absorb them into the Overhive genome." },
-    { "id": "cine_vexara_x4_towers", "voice": "Algenib", "dsp": "hivemind", "style": "wrathful booming alien invasion command", "text": "Stone towers guard the volcanic road. Unleash Bile Bombers and darken the sky with Mutalisks!" },
+    { "id": "cine_vexara_x4_towers", "voice": "Algenib", "dsp": "hivemind", "style": "wrathful booming alien invasion command", "text": "Stone towers guard the volcanic road. Unleash Bile Bombers and darken the sky with Vesperwings!" },
     { "id": "cine_kraxthul_x5_dominion", "voice": "Sadaltager", "dsp": "hivemind", "style": "apocalyptic triumphant alien overmind finale", "text": "All biomass converges on the Caldera Citadel. Awaken the Leviathans — consume this world!" },
 
     { "id": "hero_camp_aldric_select", "voice": "Fenrir", "dsp": "field", "style": "steadfast royal knight commander", "text": "The Vanguard holds! What are your orders?" },
@@ -351,6 +351,25 @@
     { "id": "catapult_ready_1", "voice": "Fenrir", "dsp": "helm", "style": "gruff hearty heavy siege engineer", "text": "Trebuchet rigged and loaded, my lord!" },
     { "id": "catapult_select_1", "voice": "Fenrir", "dsp": "helm", "style": "booming stalwart siege crew captain", "text": "Heavy counterweight standing by." },
     { "id": "catapult_move_1", "voice": "Fenrir", "dsp": "helm", "style": "steady straining timber crew cadence", "text": "Haul the frame forward, lads!" },
-    { "id": "catapult_attack_1", "voice": "Fenrir", "dsp": "helm", "style": "gleeful thunderous bombardment shout", "text": "Release the arm! Watch the walls tumble!" }
+    { "id": "catapult_attack_1", "voice": "Fenrir", "dsp": "helm", "style": "gleeful thunderous bombardment shout", "text": "Release the arm! Watch the walls tumble!" },
+
+    { "id": "broodqueen_select_1", "voice": "Algenib", "dsp": "hivemind", "style": "regal ominous alien brood matriarch", "text": "My brood breathes at my command." },
+    { "id": "broodqueen_attack_1", "voice": "Algenib", "dsp": "hivemind", "style": "piercing wrathful alien queen screech", "text": "Devour them, my children!" },
+    { "id": "broodqueen_poked_1", "voice": "Algenib", "dsp": "hivemind", "style": "hissing sarcastic alien matriarch wit", "text": "Touch my carapace again and you become royal jelly." },
+
+    { "id": "leviathan_select_1", "voice": "Sadaltager", "dsp": "hivemind", "style": "titanic booming subterranean alien behemoth", "text": "The earth splits beneath my weight." },
+    { "id": "leviathan_attack_1", "voice": "Sadaltager", "dsp": "hivemind", "style": "cataclysmic roaring alien juggernaut", "text": "Crush! Trample! Consume!" },
+    { "id": "leviathan_poked_1", "voice": "Sadaltager", "dsp": "hivemind", "style": "amused deep monstrous rumble", "text": "That tickled. Try bringing a siege tower next time." },
+
+    { "id": "catapult_poked_1", "voice": "Fenrir", "dsp": "helm", "style": "grumpy humorous medieval siege engineer", "text": "Don't lean on the trigger lever! I mean it!" },
+    { "id": "catapult_poked_2", "voice": "Fenrir", "dsp": "helm", "style": "chuckling tired artillery captain", "text": "Yes, yes, rocks go up, castles come down. Simple physics." },
+    { "id": "ironbreaker_poked_1", "voice": "Fenrir", "dsp": "helm", "style": "boisterous laughing heavy berserker", "text": "Oi! Save the poking for the enemy's ribs!" },
+    { "id": "ironbreaker_poked_2", "voice": "Fenrir", "dsp": "helm", "style": "proud grinning iron dwarf-style humor", "text": "My armor's thicker than my skull, and both hate fingers." },
+    { "id": "arbalest_poked_1", "voice": "Fenrir", "dsp": "field", "style": "dry wry crossbowman humor", "text": "Step aside—steel bolts have terrible manners." },
+    { "id": "arbalest_poked_2", "voice": "Fenrir", "dsp": "field", "style": "quiet exasperated marksman", "text": "Every poke ruins my windage. Happy now?" },
+    { "id": "pyromancer_poked_1", "voice": "Charon", "dsp": "dreadlord", "style": "gleeful manic fire-mage humor", "text": "Careful! Static sparks ignite my eyebrows too!" },
+    { "id": "pyromancer_poked_2", "voice": "Charon", "dsp": "dreadlord", "style": "dry crackling arsonist wit", "text": "Do you smell toasted parchment, or is that your sleeve?" },
+    { "id": "griffin_poked_1", "voice": "Fenrir", "dsp": "field", "style": "breezy amused sky-rider humor", "text": "Easy! He bites hands that forget to bring mutton." },
+    { "id": "griffin_poked_2", "voice": "Fenrir", "dsp": "field", "style": "cheerful soaring knight banter", "text": "The view is splendid—try not to drop the bridle!" }
   ]
 }
