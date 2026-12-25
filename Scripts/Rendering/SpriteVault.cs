@@ -274,6 +274,10 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PortraitShadowstalker { get; private set; }
         public static Texture2D? PortraitArchmage { get; private set; }
         public static Texture2D? PortraitDreadlord { get; private set; }
+        public static Texture2D? PortraitApexBehemoth { get; private set; }
+        public static Texture2D? PortraitVenomMatriarch { get; private set; }
+        public static Texture2D? PortraitBroodSovereign { get; private set; }
+        public static Texture2D? PortraitElderCerebrate { get; private set; }
         public static Texture2D? BldScaffoldCrown { get; private set; }
         public static Texture2D? BldXenoCocoon { get; private set; }
         public static Texture2D? PropRubbleCrown { get; private set; }
@@ -584,6 +588,10 @@ namespace ForsakenLords.Rendering
             PortraitShadowstalker = LoadTex("res://Assets/Sprites/portraits/portrait_shadowstalker.png");
             PortraitArchmage = LoadTex("res://Assets/Sprites/portraits/portrait_archmage.png");
             PortraitDreadlord = LoadTex("res://Assets/Sprites/portraits/portrait_dreadlord.png");
+            PortraitApexBehemoth = LoadTex("res://Assets/Sprites/portraits/portrait_apex_behemoth.png");
+            PortraitVenomMatriarch = LoadTex("res://Assets/Sprites/portraits/portrait_venom_matriarch.png");
+            PortraitBroodSovereign = LoadTex("res://Assets/Sprites/portraits/portrait_brood_sovereign.png");
+            PortraitElderCerebrate = LoadTex("res://Assets/Sprites/portraits/portrait_elder_cerebrate.png");
             BldScaffoldCrown = LoadTex("res://Assets/Sprites/buildings/bld_scaffold_crown.png");
             BldXenoCocoon = LoadTex("res://Assets/Sprites/buildings/bld_xeno_cocoon.png");
             PropRubbleCrown = LoadTex("res://Assets/Sprites/props/prop_rubble_crown.png");
@@ -754,6 +762,10 @@ namespace ForsakenLords.Rendering
                 if (speaker.Contains("Drake", System.StringComparison.OrdinalIgnoreCase)) return PortraitEmberDrake ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Stalker", System.StringComparison.OrdinalIgnoreCase)) return PortraitVoidStalker ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Colossus", System.StringComparison.OrdinalIgnoreCase)) return PortraitBoneColossus ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Behemoth", System.StringComparison.OrdinalIgnoreCase)) return PortraitApexBehemoth ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Matriarch", System.StringComparison.OrdinalIgnoreCase)) return PortraitVenomMatriarch ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Sovereign", System.StringComparison.OrdinalIgnoreCase)) return PortraitBroodSovereign ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Cerebrate", System.StringComparison.OrdinalIgnoreCase)) return PortraitElderCerebrate ?? ForUnitType(fallbackUnit);
             }
             return ForUnitType(fallbackUnit);
         }
@@ -767,6 +779,10 @@ namespace ForsakenLords.Rendering
                 HeroLineage.Shadowstalker => PortraitShadowstalker ?? ForHeroLineage(lineage),
                 HeroLineage.Archmage => PortraitArchmage ?? ForHeroLineage(lineage),
                 HeroLineage.FolkSovereign => PortraitDreadlord ?? ForHeroLineage(lineage),
+                HeroLineage.ApexBehemoth => PortraitApexBehemoth ?? ForHeroLineage(lineage),
+                HeroLineage.VenomMatriarch => PortraitVenomMatriarch ?? ForHeroLineage(lineage),
+                HeroLineage.BroodSovereign => PortraitBroodSovereign ?? ForHeroLineage(lineage),
+                HeroLineage.ElderCerebrate => PortraitElderCerebrate ?? ForHeroLineage(lineage),
                 _ => ForHeroLineage(lineage)
             };
         }
