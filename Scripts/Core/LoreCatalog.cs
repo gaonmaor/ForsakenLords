@@ -389,7 +389,7 @@ namespace ForsakenLords.Core
                 Title = "Touch & Mouse Controls",
                 Badge = "GESTURES & SHORTCUTS",
                 Summary = "Tap a unit or building to select it. Tap ground to smart-move or double-tap to interact (collect Ore, enter a Dojo, attack foes). Long-press ground for the radial wheel.",
-                Controls = "Drag-box [BOX] • Attack-Move [A] • Hold [H] • Stop [S] • Idle Worker [Tab/.] • Esc closes modals",
+                Controls = "WASD Pan • Attack-Move [V] • Formation [O] • All Army [F6] • Ping [K] • Idle Worker [Tab/.] • Esc closes modals",
                 UnitIcon = UnitType.Footman
             },
             new()
@@ -421,7 +421,7 @@ namespace ForsakenLords.Core
                 Title = "Heroes, Talents & Relics",
                 Badge = "LEVEL 1–10 • MAX 3 HEROES",
                 Summary = "Ascend up to 3 fully trained units into Heroes at the Altar or Overhive. Earn XP from battles, pick Lv.3 & Lv.6 Talents, cast Skills & Ultimates, and equip up to 4 Relics each. Fallen Heroes revive keeping gear.",
-                Controls = "Hero strip on left edge • Q/W Skills • E/R Ultimate • Instant Tomes & Scrolls apply on pickup",
+                Controls = "F1–F3 Select Heroes • [Q] Hero Skill • [E] Ultimate • [C/N] Use Consumables • Hero Strip on left edge",
                 UnitIcon = UnitType.Templar
             },
             new()

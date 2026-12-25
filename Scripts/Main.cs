@@ -90,14 +90,18 @@ namespace ForsakenLords
             _camera.OnWorldLongPress += (screenPos, worldPos) =>
             {
                 if (!_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen || _world == null || _lan.IsSpectator) return;
-                bool hasUnit = _selectedUnitId >= 0 || _selectedUnitIds.Count > 0;
+                bool hasUnit = _selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedSquadId >= 0;
                 bool hasSkill = false;
+                bool isLurker = false;
+                bool isWorker = false;
                 if (_selectedUnitId >= 0)
                 {
                     var su = _world.GetUnit(_selectedUnitId);
                     hasSkill = su != null && (su.IsHero || GameCatalog.HasSpecialSkill1(su));
+                    isLurker = su?.Type == UnitType.SporeLurker;
+                    isWorker = su?.IsWorker == true && _selectedUnitIds.Count <= 1;
                 }
-                _hud.ShowRadialWheel(screenPos, worldPos, hasUnit, hasSkill);
+                _hud.ShowRadialWheel(screenPos, worldPos, hasUnit, hasSkill, isLurker, isWorker);
             };
             _camera.OnLassoUpdate += r => _hud.SetLassoRect(r);
             _camera.OnLassoCommit += HandleLassoCommit;
@@ -917,22 +921,55 @@ namespace ForsakenLords
                 Vec2 dest = new(wp.X, wp.Y);
                 if (cmd == "amove")
                 {
-                    if (_selectedUnitIds.Count > 1) _world.IssueGroupAttackMove(_selectedUnitIds, dest);
+                    var su = _selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null;
+                    if (_selectedUnitIds.Count <= 1 && su != null && su.IsWorker)
+                    {
+                        HandleSmartCommand(wp, fromTouchDoubleTap: false);
+                        return;
+                    }
+                    if (_selectedUnitIds.Count > 1) _world.IssueGroupAttackMove(_selectedUnitIds, dest, _groupFormation);
+                    else if (_selectedSquadId >= 0) _world.IssueSquadAttackTarget(_selectedSquadId, dest);
                     else if (_selectedUnitId >= 0) _world.IssueUnitAttackMove(_selectedUnitId, dest);
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(wp, new Color(1f, 0.42f, 0.30f));
                 }
                 else if (cmd == "move")
                 {
-                    if (_selectedUnitIds.Count > 1) _world.IssueGroupMove(_selectedUnitIds, dest);
+                    if (_selectedUnitIds.Count > 1) _world.IssueGroupMove(_selectedUnitIds, dest, _groupFormation);
+                    else if (_selectedSquadId >= 0) _world.IssueSquadMove(_selectedSquadId, dest);
                     else if (_selectedUnitId >= 0) _world.IssueUnitMove(_selectedUnitId, dest);
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(wp, new Color(0.28f, 0.96f, 0.80f));
                 }
-                else if (cmd == "hold" && _selectedSquadId >= 0)
+                else if (cmd == "hold")
                 {
-                    _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.HoldZone, dest);
-                    _audio.PlayOrderMove();
+                    if (_selectedSquadId >= 0)
+                    {
+                        _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.HoldZone, dest);
+                        _audio.PlayOrderMove();
+                    }
+                    else if (_selectedUnitIds.Count > 1)
+                    {
+                        int n = _world.IssueGroupHold(_selectedUnitIds);
+                        _audio.PlayOrderMove();
+                        _hud.ShowToast($"Holding position ({n} units)", new Color(0.56f, 0.88f, 1f));
+                    }
+                    else if (_selectedUnitId >= 0)
+                    {
+                        _world.IssueGroupHold(new[] { _selectedUnitId });
+                        _audio.PlayOrderMove();
+                        _hud.ShowToast("Holding position", new Color(0.56f, 0.88f, 1f));
+                    }
+                    else
+                    {
+                        // Empty-ground long-press "PING" drops a tactical ping!
+                        _renderer.SpawnCommandPing(wp, new Color(0.28f, 0.96f, 1f));
+                        _hud.AddMinimapPing(dest, AlertCategory.Army);
+                        _audio.PlayTacticalPing();
+                        _hud.ShowToast("Tactical Ping!", new Color(0.36f, 0.96f, 1f));
+                        if (_lan != null && _lan.IsConnectedMatch)
+                            _lan.SendChatPing(dest, "Attention here!");
+                    }
                 }
                 else if (cmd == "rally")
                 {
@@ -946,7 +983,15 @@ namespace ForsakenLords
                     var su = _world.GetUnit(_selectedUnitId);
                     if (su != null)
                     {
-                        if (su.IsHero) _world.CastHeroSkill(su.Id);
+                        if (su.Type == UnitType.SporeLurker)
+                        {
+                            if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = su.Id });
+                            else
+                                _world.ToggleBurrow(su.Id);
+                            _audio.PlayUiClick();
+                        }
+                        else if (su.IsHero) _world.CastHeroSkill(su.Id);
                         else _world.CastUnitSpecial1(su.Id);
                     }
                 }

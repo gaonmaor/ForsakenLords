@@ -543,6 +543,8 @@ namespace ForsakenLords.UI
         private Control? _radialMenuHost;
         private Vector2 _radialWorldPos;
         private Button? _radialSkillBtn;
+        private Button? _radialHoldBtn;
+        private Button? _radialAmoveBtn;
         private ColorRect? _lassoVisual;
         private Button? _survivalTitleBtn;
         private readonly Dictionary<CommanderDoctrine, Button> _docBtns = new();
@@ -843,7 +845,7 @@ namespace ForsakenLords.UI
             }
         }
 
-        public void ShowRadialWheel(Vector2 screenPos, Vector2 worldPos, bool hasUnit, bool hasSkill)
+        public void ShowRadialWheel(Vector2 screenPos, Vector2 worldPos, bool hasUnit, bool hasSkill, bool isLurker = false, bool isWorker = false)
         {
             if (_radialOverlay == null || _radialMenuHost == null) return;
             _radialWorldPos = worldPos;
@@ -851,7 +853,15 @@ namespace ForsakenLords.UI
             float cx = Math.Clamp(screenPos.X, 118f, Math.Max(118f, vp.X - 118f));
             float cy = Math.Clamp(screenPos.Y, 118f, Math.Max(118f, vp.Y - 140f));
             _radialMenuHost.Position = new Vector2(cx, cy);
-            if (_radialSkillBtn != null) _radialSkillBtn.Disabled = !(hasUnit && hasSkill);
+            if (_radialSkillBtn != null)
+            {
+                SetButtonLabelText(_radialSkillBtn, isLurker ? "BURROW" : "SKILL");
+                _radialSkillBtn.Disabled = !(hasUnit && (hasSkill || isLurker));
+            }
+            if (_radialHoldBtn != null)
+                SetButtonLabelText(_radialHoldBtn, hasUnit ? "HOLD" : "PING");
+            if (_radialAmoveBtn != null)
+                SetButtonLabelText(_radialAmoveBtn, isWorker ? "WORK" : "A-MOVE");
             _radialOverlay.Visible = true;
         }
 
@@ -3012,6 +3022,8 @@ namespace ForsakenLords.UI
                 string capCmd = cmd;
                 rb.Pressed += () => { Vector2 wp = _radialWorldPos; HideRadialWheel(); OnRadialCommand?.Invoke(capCmd, wp); };
                 if (cmd == "skill") _radialSkillBtn = rb;
+                else if (cmd == "hold") _radialHoldBtn = rb;
+                else if (cmd == "amove") _radialAmoveBtn = rb;
                 _radialMenuHost.AddChild(rb);
             }
             _hudLayer.AddChild(_radialOverlay);
@@ -4472,7 +4484,7 @@ namespace ForsakenLords.UI
 
                 var keysCard = new PanelContainer();
                 keysCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.95f), new Color(0.62f, 0.72f, 0.88f, 0.48f), 1, 12, 8));
-                var kl = new Label { Text = "QUICK SHORTCUTS:  [Q/W] Hero Skill   [E/R] Ultimate   [A] Attack-Move   [S] Stop   [H] Hold   [B] Burrow (Lurker)   [Tab/.] Next Idle Worker   [F1] Snap Keep   [Space] Skip Cutscene   [Esc] Close Modal / Pause", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                var kl = new Label { Text = "QUICK SHORTCUTS:  [WASD] Pan   [V] Attack-Move   [O] Formation   [F6] All Army   [1–4 / Ctrl+1–4] Pins   [Q/E] Skill/Ult   [C/N] Items   [K] Ping   [B] Burrow   [H] Keep   [Tab/.] Idle Worker   [F5/F9] Save/Load   [Esc] Pause", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 11); kl.AddThemeColorOverride("font_color", new Color(0.94f, 0.86f, 0.56f));
                 keysCard.AddChild(kl);
                 _loreContentBox.AddChild(keysCard);
@@ -4936,7 +4948,7 @@ namespace ForsakenLords.UI
                  "Select any unit, then tap or right-click Ore, Trees, Dojos, Stables, or Enemies for instant smart actions. Double-tap on touch acts like Right-Click (Move / Rally / Smart Order). Drag to box-select squads, and switch to Compact Phone HUD from PAUSE.",
                  new Color(0.56f, 0.90f, 0.64f)),
                 ("HOTKEYS, SAVES & LAZY WORKERS",
-                 "WASD/Arrows pan · 1–4 & Ctrl+1–4 Control Groups · 5/0 Commander · F1–F3 Heroes · F5 Quick Save · F9 Quick Load · H Keep · [.] or Tab find idle \"! Zzz\" workers · Space Alert · B Burrow · V Attack-Move · ` Pause.",
+                 "WASD/Arrows pan · 1–4 & Ctrl+1–4 Pins · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · O Formation · C/N Hero Items · K Ping · F4 LAN Ping · F5/F9 Save/Load · H Keep · [.] or Tab idle \"! Zzz\" · Space Alert · B Burrow · V Attack-Move · ` Pause.",
                  new Color(1f, 0.84f, 0.34f)),
                 ("FACTIONS, 4×3 TECH & CAMPAIGN",
                  "Iron Crown evolves Peasants across Barracks, Archery, Sanctum, Stables & Wyrmspire into Combo Officers and Heroes. Xeno Hive morphs Drones directly into living buildings with Bio-Creep buffs & Overhive Larva (2× hatch). Includes 12-Mission Dual Campaign & LAN PvP.",

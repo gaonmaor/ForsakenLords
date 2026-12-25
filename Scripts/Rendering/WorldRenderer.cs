@@ -4092,7 +4092,7 @@ namespace ForsakenLords.Rendering
                     if (tr != null && tr.TrainingTargetType.HasValue)
                     {
                         string tName = GameCatalog.GetUnit(tr.TrainingTargetType.Value).Name.ToUpperInvariant();
-                        if (tName.Length > 10) tName = tName.Substring(0, 10);
+                        if (tName.Length > 13) tName = tName.Substring(0, 13);
                         string qTag = b.ActiveTraineeIds.Count > 1 ? $" [Q:{b.ActiveTraineeIds.Count}]" : "";
                         if (tr.State == UnitState.TrainingInside && tr.TrainingTotalTime > 0f)
                         {
@@ -4102,7 +4102,7 @@ namespace ForsakenLords.Rendering
                         else if (tr.State == UnitState.EnteringTraining)
                         {
                             // Lift incoming badge clear of melee heads & HP bars in crowded brawls!
-                            DrawHouseProgressPill(ci, c.X, pillTopY - 22f, 112f, 0f, $"→ {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
+                            DrawHouseProgressPill(ci, c.X, pillTopY - 22f, 118f, 0f, $"→ {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
                         }
                     }
                 }
