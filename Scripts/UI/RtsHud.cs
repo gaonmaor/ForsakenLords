@@ -407,6 +407,8 @@ namespace ForsakenLords.UI
         private Control? _activeTopModal;
         private bool _restorePauseOnModalClose;
         private TextureRect? _titleBgArt;
+        private ShaderMaterial? _titleBgMat;
+        private Vector2 _titleParallax;
         private TitleAtmosphereCanvas? _titleAtmos;
         private PanelContainer _battleSetupModal = null!;
         private PanelContainer _workshopModal = null!;
@@ -813,13 +815,33 @@ namespace ForsakenLords.UI
             _uiAnimTime += (float)delta;
             if (_titleOverlay != null && _titleOverlay.Visible)
             {
+                float dtT = (float)delta;
+                // Periodic distant storm lightning (subtle double-flicker every ~7.5s)
+                float cyc = _uiAnimTime % 7.5f;
+                float bolt = 0f;
+                if (cyc >= 2.10f && cyc < 2.24f) bolt = MathF.Sin((cyc - 2.10f) / 0.14f * MathF.PI);
+                else if (cyc >= 2.34f && cyc < 2.52f) bolt = 0.72f * MathF.Sin((cyc - 2.34f) / 0.18f * MathF.PI);
+
                 if (_titleBgArt != null)
                 {
-                    float s = 1.022f + MathF.Sin(_uiAnimTime * 0.22f) * 0.022f;
+                    Vector2 vpSz = GetViewport().GetVisibleRect().Size;
+                    Vector2 targetP = Vector2.Zero;
+                    if (vpSz.X > 10f && vpSz.Y > 10f)
+                    {
+                        Vector2 mp = GetViewport().GetMousePosition();
+                        float nx = Math.Clamp((mp.X / vpSz.X) * 2f - 1f, -1f, 1f);
+                        float ny = Math.Clamp((mp.Y / vpSz.Y) * 2f - 1f, -1f, 1f);
+                        targetP = new Vector2(-nx * 7f, -ny * 5f);
+                    }
+                    _titleParallax = _titleParallax.Lerp(targetP, Math.Clamp(dtT * 4.2f, 0f, 1f));
+                    float s = 1.045f + MathF.Sin(_uiAnimTime * 0.24f) * 0.020f;
                     _titleBgArt.PivotOffset = _titleBgArt.Size * 0.5f;
                     _titleBgArt.Scale = new Vector2(s, s);
+                    _titleBgArt.Position = _titleParallax;
                 }
-                _titleAtmos?.Step((float)delta);
+                _titleBgMat?.SetShaderParameter("u_time", _uiAnimTime);
+                _titleBgMat?.SetShaderParameter("u_lightning", bolt);
+                _titleAtmos?.Step(dtT, bolt);
             }
             if (_cutsceneOverlay != null && _cutsceneOverlay.Visible)
             {
@@ -4177,48 +4199,108 @@ namespace ForsakenLords.UI
 
         private sealed partial class TitleAtmosphereCanvas : Control
         {
-            private struct Mote { public float X, Y, Vx, Vy, R, Phase; public bool Bio; }
-            private readonly Mote[] _motes = new Mote[34];
+            // Kind: 0=DragonBreathEmber, 1=RampartSpark, 2=XenoSpore, 3=MeteorSpark
+            private struct Mote { public float X, Y, Vx, Vy, R, Phase, Life, MaxLife; public byte Kind; }
+            private readonly Mote[] _motes = new Mote[64];
+            private readonly Random _rng = new(3901);
             private float _t;
+            private float _lightning;
 
             public TitleAtmosphereCanvas()
             {
                 MouseFilter = MouseFilterEnum.Ignore;
-                var rng = new Random(3901);
                 for (int i = 0; i < _motes.Length; i++)
                 {
-                    bool bio = i >= 18;
-                    _motes[i] = new Mote
-                    {
-                        X = bio ? 0.56f + (float)rng.NextDouble() * 0.44f : (float)rng.NextDouble() * 0.68f,
-                        Y = (float)rng.NextDouble(),
-                        Vx = (float)(rng.NextDouble() - 0.5) * 0.016f,
-                        Vy = -0.022f - (float)rng.NextDouble() * 0.032f,
-                        R = 1.6f + (float)rng.NextDouble() * 2.8f,
-                        Phase = (float)rng.NextDouble() * MathF.Tau,
-                        Bio = bio
-                    };
+                    byte kind = i < 20 ? (byte)0 : (i < 34 ? (byte)1 : (i < 52 ? (byte)2 : (byte)3));
+                    SpawnMote(ref _motes[i], kind, randomAge: true);
                 }
             }
 
-            public void Step(float dt)
+            private void SpawnMote(ref Mote m, byte kind, bool randomAge)
+            {
+                m.Kind = kind;
+                m.Phase = (float)_rng.NextDouble() * MathF.Tau;
+                switch (kind)
+                {
+                    case 0: // Roaring Dragon breath embers streaming diagonally down-right
+                        m.X = 0.59f + (float)_rng.NextDouble() * 0.04f;
+                        m.Y = 0.28f + (float)_rng.NextDouble() * 0.06f;
+                        m.Vx = 0.075f + (float)_rng.NextDouble() * 0.065f;
+                        m.Vy = 0.095f + (float)_rng.NextDouble() * 0.075f;
+                        m.R = 1.6f + (float)_rng.NextDouble() * 2.8f;
+                        m.MaxLife = 1.4f + (float)_rng.NextDouble() * 1.1f;
+                        break;
+                    case 1: // Rising catapult & castle rampart sparks
+                        m.X = 0.34f + (float)_rng.NextDouble() * 0.29f;
+                        m.Y = 0.50f + (float)_rng.NextDouble() * 0.22f;
+                        m.Vx = (float)(_rng.NextDouble() - 0.38) * 0.022f;
+                        m.Vy = -0.028f - (float)_rng.NextDouble() * 0.042f;
+                        m.R = 1.4f + (float)_rng.NextDouble() * 2.2f;
+                        m.MaxLife = 2.6f + (float)_rng.NextDouble() * 2.0f;
+                        break;
+                    case 2: // Bioluminescent emerald & violet Xeno spores along right Hive
+                        m.X = 0.72f + (float)_rng.NextDouble() * 0.27f;
+                        m.Y = 0.24f + (float)_rng.NextDouble() * 0.76f;
+                        m.Vx = (float)(_rng.NextDouble() - 0.5) * 0.018f;
+                        m.Vy = -0.020f - (float)_rng.NextDouble() * 0.032f;
+                        m.R = 1.8f + (float)_rng.NextDouble() * 3.0f;
+                        m.MaxLife = 3.2f + (float)_rng.NextDouble() * 2.5f;
+                        break;
+                    default: // Violet Starfall meteor tail sparks peeling up-right
+                        m.X = 0.72f + (float)_rng.NextDouble() * 0.04f;
+                        m.Y = 0.19f + (float)_rng.NextDouble() * 0.05f;
+                        m.Vx = 0.065f + (float)_rng.NextDouble() * 0.055f;
+                        m.Vy = -0.085f - (float)_rng.NextDouble() * 0.065f;
+                        m.R = 1.5f + (float)_rng.NextDouble() * 2.4f;
+                        m.MaxLife = 1.2f + (float)_rng.NextDouble() * 0.9f;
+                        break;
+                }
+                m.Life = randomAge ? (float)_rng.NextDouble() * m.MaxLife : 0f;
+                if (randomAge)
+                {
+                    m.X += m.Vx * m.Life;
+                    m.Y += m.Vy * m.Life;
+                }
+            }
+
+            public void Step(float dt, float lightning)
             {
                 _t += dt;
+                _lightning = lightning;
                 for (int i = 0; i < _motes.Length; i++)
                 {
-                    _motes[i].X += _motes[i].Vx * dt;
+                    _motes[i].Life += dt;
+                    float sway = MathF.Sin(_t * 2.8f + _motes[i].Phase) * 0.008f;
+                    _motes[i].X += (_motes[i].Vx + (_motes[i].Kind == 2 ? sway : 0f)) * dt;
                     _motes[i].Y += _motes[i].Vy * dt;
-                    if (_motes[i].Y < -0.04f) _motes[i].Y = 1.04f;
-                    if (_motes[i].X < -0.04f) _motes[i].X = 1.04f;
-                    if (_motes[i].X > 1.04f) _motes[i].X = -0.04f;
+                    if (_motes[i].Life >= _motes[i].MaxLife || _motes[i].X < -0.05f || _motes[i].X > 1.05f || _motes[i].Y < -0.05f || _motes[i].Y > 1.05f)
+                        SpawnMote(ref _motes[i], _motes[i].Kind, randomAge: false);
                 }
                 QueueRedraw();
+            }
+
+            private void DrawSoftRadialGlow(Vector2 c, float r, Color col)
+            {
+                DrawCircle(c, r, new Color(col.R, col.G, col.B, col.A * 0.24f));
+                DrawCircle(c, r * 0.62f, new Color(col.R, col.G, col.B, col.A * 0.42f));
+                DrawCircle(c, r * 0.30f, new Color(col.R, col.G, col.B, col.A * 0.65f));
             }
 
             public override void _Draw()
             {
                 Vector2 sz = Size;
                 if (sz.X < 4 || sz.Y < 4) return;
+
+                // Subtle soft pulsing atmospheric glows aligned to key-art focal points
+                float dPulse = 0.72f + 0.28f * MathF.Sin(_t * 6.8f);
+                DrawSoftRadialGlow(new Vector2(sz.X * 0.605f, sz.Y * 0.305f), 46f + 12f * dPulse, new Color(1f, 0.56f, 0.14f, 0.40f * dPulse));
+                float cPulse = 0.75f + 0.25f * MathF.Sin(_t * 8.1f + 1.3f);
+                DrawSoftRadialGlow(new Vector2(sz.X * 0.585f, sz.Y * 0.545f), 32f + 8f * cPulse, new Color(1f, 0.52f, 0.12f, 0.34f * cPulse));
+                float mPulse = 0.70f + 0.30f * MathF.Sin(_t * 4.9f + 0.8f);
+                DrawSoftRadialGlow(new Vector2(sz.X * 0.735f, sz.Y * 0.205f), 48f + 14f * mPulse, new Color(0.76f, 0.34f, 1f, 0.38f * mPulse));
+                float xPulse = 0.66f + 0.34f * MathF.Sin(_t * 2.6f + 2.1f);
+                DrawSoftRadialGlow(new Vector2(sz.X * 0.865f, sz.Y * 0.38f), 64f + 16f * xPulse, new Color(0.28f, 1f, 0.46f, 0.26f * xPulse));
+
                 // Silky-smooth GPU-interpolated left twilight scrim (zero vertical band seams!)
                 float maxW = sz.X * 0.56f;
                 var dark = new Color(0.024f, 0.030f, 0.058f, 0.90f);
@@ -4236,15 +4318,31 @@ namespace ForsakenLords.UI
                 DrawPolygon(
                     new[] { new Vector2(0, sz.Y - 72f), new Vector2(sz.X, sz.Y - 72f), new Vector2(sz.X, sz.Y), new Vector2(0, sz.Y) },
                     new[] { botTop, botTop, botBot, botBot });
-                // Drifting golden embers (left/center) & emerald/violet Xeno spores (right)
+
+                // Brief cool sky flash synced to shader storm lightning
+                if (_lightning > 0.02f)
+                    DrawRect(new Rect2(0, 0, sz.X, sz.Y * 0.55f), new Color(0.72f, 0.84f, 1f, _lightning * 0.07f));
+
+                // 4-layer living embers, sparks, Xeno spores & Starfall meteor trail
                 for (int i = 0; i < _motes.Length; i++)
                 {
                     var m = _motes[i];
-                    float pulse = 0.38f + 0.38f * MathF.Sin(_t * 2.4f + m.Phase);
-                    Color c = m.Bio
-                        ? new Color(0.46f, 0.96f, 0.52f, pulse * 0.65f)
-                        : new Color(1f, 0.78f, 0.30f, pulse * 0.75f);
-                    DrawCircle(new Vector2(m.X * sz.X, m.Y * sz.Y), m.R, c);
+                    float frac = Math.Clamp(m.Life / Math.Max(0.1f, m.MaxLife), 0f, 1f);
+                    float env = MathF.Sin(frac * MathF.PI);
+                    float pulse = 0.55f + 0.45f * MathF.Sin(_t * 4.2f + m.Phase);
+                    Vector2 mp = new(m.X * sz.X, m.Y * sz.Y);
+                    Color c = m.Kind switch
+                    {
+                        0 => new Color(1f, 0.68f - frac * 0.30f, 0.16f, env * pulse * 0.90f),
+                        1 => new Color(1f, 0.82f, 0.34f, env * pulse * 0.78f),
+                        2 => (i & 1) == 0
+                            ? new Color(0.36f, 0.98f, 0.48f, env * pulse * 0.72f)
+                            : new Color(0.78f, 0.44f, 1f, env * pulse * 0.60f),
+                        _ => new Color(0.86f, 0.48f, 1f, env * pulse * 0.88f)
+                    };
+                    if (m.Kind == 0 || m.Kind == 3)
+                        DrawLine(mp - new Vector2(m.Vx * sz.X * 0.08f, m.Vy * sz.Y * 0.08f), mp, new Color(c.R, c.G, c.B, c.A * 0.55f), m.R * 0.85f);
+                    DrawCircle(mp, m.R * (0.75f + 0.25f * pulse), c);
                 }
             }
         }
@@ -4315,9 +4413,13 @@ namespace ForsakenLords.UI
             // Full-bleed painted 16:9 Dragon vs Xeno Hive key art with slow Ken Burns breathing motion
             if (SpriteVault.TitleKeyArt != null)
             {
+                _titleBgMat = SpriteVault.TitleKeyArtShader != null
+                    ? new ShaderMaterial { Shader = SpriteVault.TitleKeyArtShader }
+                    : null;
                 _titleBgArt = new TextureRect
                 {
                     Texture = SpriteVault.TitleKeyArt,
+                    Material = _titleBgMat,
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
                     MouseFilter = Control.MouseFilterEnum.Ignore

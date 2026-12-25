@@ -40,7 +40,7 @@ Write-Host "====================================================================
 Copy-Item "$ProjectDir\Assets\Sprites\ui\wonky_wolf_logo.png" "$ProjectDir\ForsakenLords.web\wwwroot\wonky_wolf_splash.png" -Force
 Copy-Item "$ProjectDir\icon.png" "$ProjectDir\ForsakenLords.web\wwwroot\favicon.png" -Force
 
-Write-Host "[0/2] Staging browser-native Web Audio assets (75 WAV SFX + 20 MP3 music + 5 MP3 ambience + 427 MP3 voices)..." -ForegroundColor Yellow
+Write-Host "[0/2] Staging browser-native Web Audio assets (76 WAV SFX + 20 MP3 music + 5 MP3 ambience + 427 MP3 voices)..." -ForegroundColor Yellow
 $webAudioRoot  = "$ProjectDir\ForsakenLords.web\wwwroot\audio"
 $webSfxDir     = "$webAudioRoot\sfx"
 $webMusicDir   = "$webAudioRoot\music"
@@ -162,7 +162,7 @@ with zipfile.ZipFile(out_zip, 'r') as zf:
     voice_count = sum(1 for n in names if n.startswith('audio/voices/') and n.endswith('.mp3'))
     assert music_count >= 20, f'Expected >= 20 music mp3s in ZIP, found {music_count}'
     assert amb_count >= 5, f'Expected >= 5 ambience mp3s in ZIP, found {amb_count}'
-    assert sfx_count >= 75, f'Expected >= 75 SFX wavs in ZIP, found {sfx_count}'
+    assert sfx_count >= 76, f'Expected >= 76 SFX wavs in ZIP, found {sfx_count}'
     assert voice_count >= 427, f'Expected >= 427 voice mp3s in ZIP, found {voice_count}'
     assert len(names) < 1000, f'ZIP has {len(names)} files — exceeds itch.io 1000-file limit!'
     print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + {music_count} music mp3s + {amb_count} ambience mp3s + {voice_count} voice mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')

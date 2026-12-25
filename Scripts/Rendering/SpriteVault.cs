@@ -379,6 +379,7 @@ namespace ForsakenLords.Rendering
 
         public static Shader? FantasySpriteShader { get; private set; }
         public static Shader? FantasyTerrainShader { get; private set; }
+        public static Shader? TitleKeyArtShader { get; private set; }
 
         public static void EnsureLoaded()
         {
@@ -750,6 +751,9 @@ namespace ForsakenLords.Rendering
                 : null;
             FantasyTerrainShader = ResourceLoader.Exists("res://Shaders/fantasy_terrain.gdshader")
                 ? GD.Load<Shader>("res://Shaders/fantasy_terrain.gdshader")
+                : null;
+            TitleKeyArtShader = ResourceLoader.Exists("res://Shaders/title_key_art.gdshader")
+                ? GD.Load<Shader>("res://Shaders/title_key_art.gdshader")
                 : null;
         }
 

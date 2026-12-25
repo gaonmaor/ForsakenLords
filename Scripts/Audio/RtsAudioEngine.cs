@@ -168,7 +168,8 @@ namespace ForsakenLords.Audio
             "sfx_militia_bell", "sfx_relay_capture", "sfx_merc_hire", "sfx_creep_node",
             "sfx_war_blessing", "sfx_resource_depleted", "sfx_thunder",
             "sfx_xeno_ravager_roar", "sfx_xeno_spitter_hiss", "sfx_xeno_bomber_bubble", "sfx_xeno_wing_buzz",
-            "sfx_stinger_hero_fallen", "sfx_stinger_boss_slain"
+            "sfx_stinger_hero_fallen", "sfx_stinger_boss_slain",
+            "sfx_wonky_wolf_howl"
         };
 
         // 427 mastered Gemini TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
@@ -1125,7 +1126,13 @@ namespace ForsakenLords.Audio
         public void PlayBuildPlace() => Play("sfx_build_place", -8f);
         public void PlayBuildClick() => PlayBuildPlace();
         public void PlayUiClick() => PlayThrottled("sfx_select_unit", -14f, 0.05f, 0.03f);
-        public void PlayHowl() => Play("wolf_howl", -8f);
+        public void PlayHowl()
+        {
+            if (IsWeb || _clips.ContainsKey("sfx_wonky_wolf_howl"))
+                Play("sfx_wonky_wolf_howl", -2.5f);
+            else
+                Play("wolf_howl", -8f);
+        }
         public void PlayNosePlop() => Play("nose_plop", -8f);
 
         // ---- CHARACTER & HERALD VOICE ENGINE ----

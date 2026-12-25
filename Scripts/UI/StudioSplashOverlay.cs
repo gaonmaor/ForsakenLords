@@ -80,7 +80,7 @@ namespace ForsakenLords.UI
             if (!IsPlaying) return;
 
             _time += (float)delta;
-            if (!_howlFired && _time >= 1.60f)
+            if (!_howlFired && _time >= 1.45f)
             {
                 _howlFired = true;
                 OnHowlCue?.Invoke();
@@ -131,6 +131,40 @@ namespace ForsakenLords.UI
                 float sy = Mathf.PosMod(i * 89.7f + 19f, h * 0.56f);
                 float tw = 0.45f + 0.55f * Mathf.Sin(t * 3.4f + i * 2.1f);
                 DrawCircle(new Vector2(sx, sy), 1.2f + (i % 3) * 0.7f, new Color(0.86f, 0.95f, 1.0f, 0.72f * tw * alpha));
+            }
+
+            // Shimmering Aurora Borealis ribbons across the starry sky behind the moon
+            for (int ab = 0; ab < 3; ab++)
+            {
+                Color aCol = ab switch
+                {
+                    0 => new Color(0.22f, 0.94f, 0.72f, 0.14f * alpha),
+                    1 => new Color(0.32f, 0.72f, 1.0f, 0.12f * alpha),
+                    _ => new Color(0.68f, 0.36f, 0.96f, 0.10f * alpha)
+                };
+                var band = new Vector2[26];
+                float baseY = h * (0.14f + ab * 0.055f);
+                for (int bi = 0; bi <= 25; bi++)
+                {
+                    float bf = bi / 25f;
+                    float bx = bf * w;
+                    float by = baseY + Mathf.Sin(bf * 6.2f + t * (0.85f + ab * 0.22f) + ab * 1.4f) * (20f + ab * 8f);
+                    band[bi] = new Vector2(bx, by);
+                }
+                DrawPolyline(band, aCol, 26f - ab * 5f, true);
+                DrawPolyline(band, new Color(aCol.R, aCol.G, aCol.B, aCol.A * 1.45f), 6f, true);
+            }
+
+            // Shooting star streaking cleanly across the starry sky during the proud studio reveal
+            if (t >= 3.05f && t <= 4.15f)
+            {
+                float su = (t - 3.05f) / 1.10f;
+                Vector2 sHead = new(Mathf.Lerp(w * 0.18f, w * 0.86f, su), Mathf.Lerp(h * 0.08f, h * 0.28f, su));
+                Vector2 sTail = sHead + new Vector2(-115f, -34f);
+                float sa = Mathf.Sin(su * Mathf.Pi) * alpha;
+                DrawLine(sTail, sHead, new Color(0.55f, 0.92f, 1.0f, sa * 0.55f), 2.8f, true);
+                DrawLine(sHead + new Vector2(-36f, -11f), sHead, new Color(1.0f, 0.98f, 0.86f, sa * 0.95f), 3.4f, true);
+                DrawCircle(sHead, 4.2f, new Color(1f, 1f, 1f, sa));
             }
 
             // Moon glow
@@ -252,7 +286,22 @@ namespace ForsakenLords.UI
                 }
             }
 
-            // 2. Sonic howl rings & "AWOOOO!!"
+            // Frosty breath clouds puffing from the Wolf's snout during the deep inhale
+            if (inhaling)
+            {
+                float bp = (t - 1.10f) / 0.50f;
+                Vector2 snout = wolfPos + new Vector2(charSize * 0.30f, -charSize * 0.04f);
+                for (int pf = 0; pf < 3; pf++)
+                {
+                    float pu = Mathf.Clamp((bp - pf * 0.16f) / 0.65f, 0f, 1f);
+                    if (pu <= 0f) continue;
+                    Vector2 pPos = snout + new Vector2(-pu * 26f - pf * 6f, -pu * 14f + Mathf.Sin(t * 9f + pf) * 3f);
+                    float pr = 6f + pu * 13f;
+                    DrawCircle(pPos, pr, new Color(0.86f, 0.96f, 1.0f, (1f - pu) * 0.42f * alpha));
+                }
+            }
+
+            // 2. Sonic howl rings & comedic voice-crack "AWooo-CRACK-ooo!!"
             if (t >= 1.62f && t <= 3.12f)
             {
                 Vector2 mouth = wolfPos + new Vector2(charSize * 0.34f, -charSize * 0.14f);
@@ -275,8 +324,25 @@ namespace ForsakenLords.UI
                 float txtA = Mathf.Sin(txtU * Mathf.Pi) * alpha;
                 if (txtA > 0.02f)
                 {
+                    bool voiceCrack = t >= 2.02f && t < 2.58f;
+                    string howlTxt = voiceCrack ? "AWooo-CRACK-ooo!!" : "AWOOOO!!";
+                    float crackRot = voiceCrack ? Mathf.DegToRad(Mathf.Sin(t * 42f) * 8.5f) : 0f;
                     Vector2 howlPos = mouth.Lerp(target, 0.48f) + new Vector2(0f, -66f - txtU * 20f + Mathf.Sin(t * 14f) * 4f);
-                    DrawCentered(_fontBold!, howlPos, "AWOOOO!!", mob ? 30 : 34, new Color(1.0f, 0.92f, 0.46f, txtA));
+                    if (voiceCrack)
+                    {
+                        // Comedic yellow voice-crack lightning zig-zag above the howl!
+                        Vector2 zl = howlPos + new Vector2(-12f, -34f);
+                        var zig = new[]
+                        {
+                            zl + new Vector2(0, -14), zl + new Vector2(-8, -2),
+                            zl + new Vector2(4, -2), zl + new Vector2(-6, 14)
+                        };
+                        DrawPolyline(zig, new Color(1f, 0.96f, 0.36f, txtA), 3.4f, true);
+                    }
+                    DrawSetTransform(howlPos, crackRot, voiceCrack ? new Vector2(1.10f, 1.08f) : Vector2.One);
+                    DrawCentered(_fontBold!, Vector2.Zero, howlTxt, mob ? (voiceCrack ? 24 : 30) : (voiceCrack ? 28 : 34),
+                        voiceCrack ? new Color(1f, 0.52f, 0.24f, txtA) : new Color(1.0f, 0.92f, 0.46f, txtA));
+                    DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
                 }
             }
 
@@ -349,12 +415,36 @@ namespace ForsakenLords.UI
                 if (nt >= 0.56f && nt < 1.25f)
                 {
                     float pu = (nt - 0.56f) / 0.69f;
+                    for (int sp = 0; sp < 5; sp++)
+                    {
+                        float ang = -Mathf.Pi + (sp + 0.5f) * (Mathf.Pi / 5f);
+                        Vector2 pOff = new(Mathf.Cos(ang) * (10f + pu * 26f), Mathf.Sin(ang) * (8f + pu * 20f));
+                        DrawCircle(new Vector2(b1X, landY) + pOff, 5.5f * (1f - pu * 0.65f), new Color(0.92f, 0.97f, 1f, (1f - pu) * 0.85f * alpha));
+                    }
                     DrawCentered(_fontSemi!, new Vector2(b1X, landY - 24f - pu * 22f), "*boing!*", 18, new Color(0.55f, 0.95f, 1.0f, (1f - pu) * alpha));
                 }
                 if (nt >= 0.95f && nt < 1.75f)
                 {
                     float pu2 = (nt - 0.95f) / 0.80f;
+                    for (int sp = 0; sp < 4; sp++)
+                    {
+                        float ang = -Mathf.Pi + (sp + 0.5f) * (Mathf.Pi / 4f);
+                        Vector2 pOff = new(Mathf.Cos(ang) * (7f + pu2 * 18f), Mathf.Sin(ang) * (5f + pu2 * 14f));
+                        DrawCircle(new Vector2(b2X, landY) + pOff, 4.5f * (1f - pu2 * 0.65f), new Color(0.92f, 0.97f, 1f, (1f - pu2) * 0.78f * alpha));
+                    }
                     DrawCentered(_fontSemi!, new Vector2(b2X, landY - 20f - pu2 * 20f), "*plop!*", 18, new Color(1.0f, 0.72f, 0.34f, (1f - pu2) * alpha));
+                }
+                // Comical radiating shock marks (! ! !) around the snowman right as the nose pops off!
+                if (nt < 0.95f)
+                {
+                    float shA = (1f - nt / 0.95f) * alpha;
+                    for (int si = -1; si <= 1; si++)
+                    {
+                        Vector2 sOrg = snowCenter + new Vector2(si * 44f, -charSize * 0.36f - MathF.Abs(si) * 6f);
+                        Vector2 sTip = sOrg + new Vector2(si * (10f + nt * 18f), -(18f + nt * 18f));
+                        DrawLine(sOrg, sTip, new Color(1f, 0.90f, 0.34f, shA), 3.6f, true);
+                        DrawCircle(sOrg + (sTip - sOrg) * 1.25f, 2.8f, new Color(1f, 0.48f, 0.24f, shA));
+                    }
                 }
             }
             else if (t >= 1.88f)
@@ -385,6 +475,16 @@ namespace ForsakenLords.UI
             {
                 float titleY = groundY + (mob ? 92f : 86f) + (1f - textEase) * 20f;
                 DrawCentered(_fontBold!, new Vector2(w * 0.5f, titleY), "WONKY WOLF GAMES", mob ? 38 : 46, new Color(1.0f, 0.89f, 0.48f, textAlpha));
+
+                // Sweeping gold glint shimmer across the studio title
+                float glintU = (t - 3.30f) / 1.15f;
+                if (glintU >= 0f && glintU <= 1f)
+                {
+                    float gx = w * 0.5f + Mathf.Lerp(-210f, 210f, glintU);
+                    float ga = Mathf.Sin(glintU * Mathf.Pi) * textAlpha * 0.65f;
+                    DrawLine(new Vector2(gx - 18f, titleY + 14f), new Vector2(gx + 18f, titleY - 14f), new Color(1f, 0.99f, 0.82f, ga), 6f, true);
+                    DrawCircle(new Vector2(gx, titleY), 5.5f, new Color(1f, 1f, 1f, ga * 1.1f));
+                }
 
                 float ruleW = (mob ? 240f : 310f) * textEase;
                 float ruleY = titleY + 28f;
