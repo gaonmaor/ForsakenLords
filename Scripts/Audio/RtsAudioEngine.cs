@@ -7,8 +7,8 @@ using Godot;
 namespace ForsakenLords.Audio
 {
     /// <summary>
-    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 71-SFX / 365-Voice Engine for Forsaken Lords.
-    /// Loads 16 seamless orchestral/sci-fi OGG Vorbis themes, 4 seamless ambient biome loops, 71 mastered SFX,
+    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 77-SFX / 365-Voice Engine for Forsaken Lords.
+    /// Loads 18 seamless orchestral/sci-fi OGG Vorbis themes, 5 seamless ambient biome loops, 77 mastered SFX,
     /// and 365 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
     /// WebAssembly bridges identical mastered assets directly to Web Audio API (window.__flWebAudio).
     /// </summary>
@@ -117,7 +117,8 @@ namespace ForsakenLords.Audio
             "amb_day_forest",
             "amb_night_crickets",
             "amb_rain_storm",
-            "amb_caldera_hive"
+            "amb_caldera_hive",
+            "amb_volcano_magma"
         };
 
         private static readonly string[] MusicIds =
@@ -137,7 +138,9 @@ namespace ForsakenLords.Audio
             "music_defeat_elegy",
             "music_xeno_night",
             "music_crown_citadel",
-            "music_xeno_abyss"
+            "music_xeno_abyss",
+            "music_caldera_war",
+            "music_xeno_brood_march"
         };
 
         private static readonly string[] SfxFiles =
@@ -159,7 +162,9 @@ namespace ForsakenLords.Audio
             "sfx_hivemind_under_attack", "sfx_hivemind_evo_done", "sfx_hivemind_victory",
             "sfx_tactical_ping", "sfx_boss_telegraph_warn", "sfx_consumable_use", "sfx_veteran_rankup",
             "sfx_militia_bell", "sfx_relay_capture", "sfx_merc_hire", "sfx_creep_node",
-            "sfx_war_blessing", "sfx_resource_depleted", "sfx_thunder"
+            "sfx_war_blessing", "sfx_resource_depleted", "sfx_thunder",
+            "sfx_xeno_ravager_roar", "sfx_xeno_spitter_hiss", "sfx_xeno_bomber_bubble", "sfx_xeno_wing_buzz",
+            "sfx_stinger_hero_fallen", "sfx_stinger_boss_slain"
         };
 
         // 361 mastered Gemini TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
@@ -497,7 +502,7 @@ namespace ForsakenLords.Audio
             }
         }
 
-        public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f, bool xenoActive = false, bool bossActive = false, bool dramaActive = false, MatchStatus matchStatus = MatchStatus.Playing)
+        public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f, bool xenoActive = false, bool bossActive = false, bool dramaActive = false, MatchStatus matchStatus = MatchStatus.Playing, MapPreset preset = MapPreset.TwinFords)
         {
             if (_suspended) return;
             _xenoMode = xenoActive;
@@ -526,7 +531,12 @@ namespace ForsakenLords.Audio
             else if (xenoActive)
             {
                 if (heat > 0.25f)
-                    desiredId = (_musicVariantIndex % 2 == 0) ? "music_xeno_swarm" : "music_xeno";
+                    desiredId = (_musicVariantIndex % 3) switch
+                    {
+                        0 => "music_xeno_swarm",
+                        1 => "music_xeno_brood_march",
+                        _ => "music_xeno"
+                    };
                 else if (nightFactor > 0.55f)
                     desiredId = (_musicVariantIndex % 2 == 0) ? "music_xeno_night" : "music_xeno_abyss";
                 else
@@ -540,13 +550,15 @@ namespace ForsakenLords.Audio
             else
             {
                 if (heat > 0.25f)
-                    desiredId = (_musicVariantIndex % 2 == 0) ? "music_battle" : "music_crown_siege";
+                    desiredId = (preset == MapPreset.ObsidianCaldera)
+                        ? ((_musicVariantIndex % 2 == 0) ? "music_caldera_war" : "music_crown_siege")
+                        : ((_musicVariantIndex % 2 == 0) ? "music_battle" : "music_crown_siege");
                 else if (nightFactor > 0.55f)
-                    desiredId = "music_night";
+                    desiredId = preset == MapPreset.ObsidianCaldera ? "music_caldera_war" : "music_night";
                 else
                     desiredId = (_musicVariantIndex % 3) switch
                     {
-                        0 => "music_peacetime",
+                        0 => preset == MapPreset.ObsidianCaldera ? "music_crown_citadel" : "music_peacetime",
                         1 => "music_crown_march",
                         _ => "music_crown_citadel"
                     };
@@ -567,7 +579,7 @@ namespace ForsakenLords.Audio
                     }
                     return;
                 }
-                bool isHeavy = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale";
+                bool isHeavy = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale" or "music_caldera_war" or "music_xeno_brood_march";
                 float gain = (paused ? 0.14f : (isHeavy ? 0.34f : 0.28f)) * _musicVolume * _musicDuckCurrent;
                 string gStr = Math.Max(0.0001f, gain).ToString("F3", CultureInfo.InvariantCulture);
                 if (_webMusicId != desiredId)
@@ -606,7 +618,7 @@ namespace ForsakenLords.Audio
                 _distinctMusicPlayed.Add(desiredId);
             }
 
-            bool heavyTrack = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale";
+            bool heavyTrack = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale" or "music_caldera_war" or "music_xeno_brood_march";
             float duckDb = _musicDuckCurrent < 0.99f ? Mathf.LinearToDb(Math.Max(0.25f, _musicDuckCurrent)) : 0f;
             float volDbOffset = _musicVolume <= 0.001f ? -80f : Mathf.LinearToDb(_musicVolume);
             float targetDb = (paused ? -18f : (heavyTrack ? -8.5f : -10.5f)) + volDbOffset + duckDb;
@@ -778,14 +790,14 @@ namespace ForsakenLords.Audio
                         if (ev.Faction == FactionId.Player && ev.Text != null && ev.Text.StartsWith("Hired ", StringComparison.Ordinal))
                         {
                             PlayThrottled("sfx_merc_hire", -4.5f, 0.6f, 0.04f);
-                            if (!_xenoMode) PlayVoiceId("herald_merc_hired", -0.5f);
+                            PlayVoiceId(_xenoMode ? "hivemind_evo_done" : "herald_merc_hired", -0.5f);
                         }
                         else if (ev.Text == "XENO_CEREBRATE")
                             Play("sfx_cerebrate_call", -4.5f);
                         else if (ev.Text == "XENO_BROOD_QUEEN")
                             Play("sfx_xeno_screech", -4.5f);
                         else if (ev.Text == "XENO_LEVIATHAN")
-                            Play("sfx_cerebrate_call", -3.5f);
+                            Play("sfx_xeno_ravager_roar", -3.0f);
                         else if (ev.Text == "XENO_SPAWN")
                             PlayThrottled("sfx_xeno_screech", -8.0f, 0.35f, 0.10f);
                         else
@@ -995,6 +1007,17 @@ namespace ForsakenLords.Audio
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (!culled) PlayThrottled("sfx_unit_die", -10f + spDb, 0.16f, 0.10f);
+                            if (!string.IsNullOrEmpty(ev.Text))
+                            {
+                                var dp = ev.Text.Split('|');
+                                if (dp.Length >= 3 && int.TryParse(dp[0], out int dui) && int.TryParse(dp[2], out int dli))
+                                {
+                                    if (SimulationWorld.IsNeutralBoss((UnitType)dui))
+                                        PlayThrottled("sfx_stinger_boss_slain", -3.0f, 2.0f, 0.02f);
+                                    else if ((HeroLineage)dli != HeroLineage.None && ev.Faction == FactionId.Player)
+                                        PlayThrottled("sfx_stinger_hero_fallen", -3.5f, 3.0f, 0.02f);
+                                }
+                            }
                         }
                         break;
                     case SimEventKind.MatchEnded:
@@ -1102,7 +1125,17 @@ namespace ForsakenLords.Audio
                     PlayVoiceId(id, -1.0f);
                 }
                 else
-                    PlayThrottled(consecutiveClicks >= 3 ? "sfx_xeno_screech" : "sfx_xeno_chitter", -6.5f, 0.25f, 0.12f);
+                {
+                    string xSfx = u.Type switch
+                    {
+                        UnitType.Ravager or UnitType.HiveLeviathan => "sfx_xeno_ravager_roar",
+                        UnitType.AcidSpitter => "sfx_xeno_spitter_hiss",
+                        UnitType.BileBomber => "sfx_xeno_bomber_bubble",
+                        UnitType.Mutalisk => "sfx_xeno_wing_buzz",
+                        _ => consecutiveClicks >= 3 ? "sfx_xeno_screech" : "sfx_xeno_chitter"
+                    };
+                    PlayThrottled(xSfx, -6.5f, 0.25f, 0.12f);
+                }
                 return;
             }
             string arch = ResolveVoiceArchetype(u);
@@ -1269,7 +1302,8 @@ namespace ForsakenLords.Audio
                     return;
                 }
                 string wDesired = (weather is WeatherKind.Rain or WeatherKind.Storm) ? "amb_rain_storm"
-                    : (preset == MapPreset.ObsidianCaldera || playerRace == RaceId.XenoHive) ? "amb_caldera_hive"
+                    : playerRace == RaceId.XenoHive ? "amb_caldera_hive"
+                    : preset == MapPreset.ObsidianCaldera ? "amb_volcano_magma"
                     : isNight ? "amb_night_crickets" : "amb_day_forest";
                 float g = (paused ? 0.08f : 0.20f) * _ambienceVolume;
                 if (_activeAmbienceId != wDesired || MathF.Abs(g - _lastWebAmbGain) > 0.005f)
@@ -1289,7 +1323,8 @@ namespace ForsakenLords.Audio
                 return;
             }
             string desired = (weather is WeatherKind.Rain or WeatherKind.Storm) ? "amb_rain_storm"
-                : (preset == MapPreset.ObsidianCaldera || playerRace == RaceId.XenoHive) ? "amb_caldera_hive"
+                : playerRace == RaceId.XenoHive ? "amb_caldera_hive"
+                : preset == MapPreset.ObsidianCaldera ? "amb_volcano_magma"
                 : isNight ? "amb_night_crickets" : "amb_day_forest";
             if (_activeAmbienceId != desired && _ambienceTracks.TryGetValue(desired, out var stream))
             {

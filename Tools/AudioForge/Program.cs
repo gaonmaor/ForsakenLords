@@ -118,6 +118,20 @@ internal static class Program
             return 0;
         }
 
+        bool v86AudioOnly = args.Length >= 3 && args[2] == "--v86-audio";
+        if (v86AudioOnly)
+        {
+            string ambDir = Path.Combine(outDir, "ambience");
+            Directory.CreateDirectory(ambDir);
+            Console.WriteLine("=== Rendering v0.86.0 Audio Pack (2 Music + 1 Ambience + 6 SFX/Stingers) ===");
+            RenderMusic(sf, Path.Combine(musicDir, "music_caldera_war_raw.wav"), ComposeCalderaWarTheme(), 124f, 24);
+            RenderMusic(sf, Path.Combine(musicDir, "music_xeno_brood_march_raw.wav"), ComposeXenoBroodMarchTheme(), 116f, 24);
+            RenderVolcanoAmbience(ambDir);
+            RenderV86Sfx(sf, sfxDir);
+            Console.WriteLine("AudioForge (v86-audio) complete!");
+            return 0;
+        }
+
         Console.WriteLine("=== Rendering 5 Seamless Orchestral/Sci-Fi Themes (44.1kHz stereo) ===");
         RenderMusic(sf, Path.Combine(musicDir, "music_title_raw.wav"), ComposeTitleTheme(), 84f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_peacetime_raw.wav"), ComposePeacetimeTheme(), 102f, 32);
@@ -2210,6 +2224,190 @@ internal static class Program
             }
             SaveSfx(dir, "sfx_thunder.wav", b);
         }
+    }
+
+    private static Score ComposeCalderaWarTheme()
+    {
+        // Dramatic D-minor volcanic war march: war drums, low brass ostinato, tense tremolo strings & choir
+        var s = new Score(24);
+        const int ChTimp = 8;
+        s.Program(ChStrings, 44, pan: 52, vol: 90, reverb: 96);   // Tremolo Strings
+        s.Program(ChHorn, 61, pan: 40, vol: 100, reverb: 92);     // Brass Section
+        s.Program(ChChoir, 53, pan: 64, vol: 78, reverb: 112);    // Choir Oohs
+        s.Program(ChBass, 42, pan: 64, vol: 96, reverb: 84);      // Cello / Low Bass
+        s.Program(ChTimp, 47, pan: 64, vol: 98, reverb: 90);      // Timpani
+
+        int[][] chords =
+        {
+            new[]{50,53,57}, new[]{50,53,57}, new[]{46,50,53}, new[]{48,52,55},
+            new[]{50,53,57}, new[]{45,49,52}, new[]{46,50,53}, new[]{45,48,52},
+            new[]{50,53,57}, new[]{55,58,62}, new[]{46,50,53}, new[]{45,49,52},
+            new[]{50,53,57}, new[]{53,57,60}, new[]{48,52,55}, new[]{45,49,52},
+            new[]{50,53,57}, new[]{46,50,53}, new[]{43,46,50}, new[]{45,49,52},
+            new[]{50,53,57}, new[]{48,52,55}, new[]{46,50,53}, new[]{50,53,57}
+        };
+        int[] bass = { 38,38,34,36, 38,33,34,33, 38,43,34,33, 38,41,36,33, 38,34,31,33, 38,36,34,38 };
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            var ch = chords[b];
+            for (int k = 0; k < 4; k++)
+                s.Note(ChBass, bass[b], t + k, 0.85, k % 2 == 0 ? 94 : 76);
+            s.Note(ChTimp, bass[b] + 12, t, 0.55, 96);
+            if (b >= 4) s.Note(ChTimp, bass[b] + 12, t + 2.5, 0.45, 78);
+            s.Chord(ChStrings, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.85, b >= 4 ? 76 : 58, 0.04);
+            if (b >= 8 && b < 22) s.Chord(ChChoir, new[] { ch[0] + 12, ch[2] + 12 }, t, 3.9, 68, 0.08);
+            if (b >= 8 && b % 2 == 0)
+                s.Chord(ChHorn, new[] { ch[0], ch[1], ch[2] }, t, 1.85, 92, 0.04);
+        }
+        (int n, double b, double d, int v)[] brass =
+        {
+            (62,32,1.5,104),(65,33.5,0.5,90),(67,34,2.0,106),(69,36,3.0,110),
+            (70,40,1.5,104),(69,41.5,0.5,92),(65,42,2.0,98),(64,44,3.5,96),
+            (62,48,1.5,106),(69,49.5,0.5,96),(72,50,2.0,108),(70,52,2.5,102),(69,54.5,1.5,96),
+            (67,56,2.0,100),(65,58,2.0,98),(64,60,3.5,94),(62,64,3.8,108),
+            (69,68,2.0,106),(70,70,2.0,108),(72,72,2.5,112),(69,74.5,1.5,102),
+            (67,76,2.0,98),(65,78,2.0,94),(64,80,3.5,92),(62,84,3.8,104),(62,92,3.8,90)
+        };
+        foreach (var h in brass) s.Note(ChHorn, h.n - 12, h.b, h.d, h.v);
+        return s;
+    }
+
+    private static Score ComposeXenoBroodMarchTheme()
+    {
+        // Eerie alien C#-Phrygian pulsing march: synth bass, ominous choir, glass chimes & relentless percussion
+        var s = new Score(24);
+        const int ChTimp = 8;
+        s.Program(ChStrings, 95, pan: 50, vol: 84, reverb: 112);   // Sweep Pad
+        s.Program(ChHorn, 81, pan: 62, vol: 82, reverb: 96);       // Saw Synth pulse
+        s.Program(ChChoir, 54, pan: 64, vol: 80, reverb: 118);     // Synth Voice
+        s.Program(ChBass, 39, pan: 64, vol: 98, reverb: 84);       // Synth Bass
+        s.Program(ChHarp, 98, pan: 84, vol: 72, reverb: 116);      // Crystal
+        s.Program(ChTimp, 116, pan: 64, vol: 96, reverb: 92);      // Taiko Drum
+
+        int[] roots = { 37,37,38,37, 37,40,38,36, 37,37,42,38, 37,38,40,36, 37,37,38,40, 37,38,36,37 };
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            int r = roots[b];
+            for (int k = 0; k < 8; k++)
+                s.Note(ChBass, r + (k == 7 ? 1 : 0), t + k * 0.5, 0.36, k % 2 == 0 ? 96 : 68);
+            s.Note(ChTimp, r + 12, t, 0.45, 96);
+            s.Note(ChTimp, r + 12, t + 1.5, 0.45, 76);
+            s.Note(ChTimp, r + 12, t + 3.0, 0.45, 86);
+            s.Chord(ChStrings, new[] { r + 24, r + 25, r + 31 }, t, 3.85, 58, 0.08);
+            if (b >= 4 && b < 22)
+                s.Chord(ChChoir, new[] { r + 24, r + 31 }, t, 3.9, 64, 0.14);
+            if (b >= 8 && b % 2 == 0)
+            {
+                s.Note(ChHorn, r + 24, t, 0.4, 72);
+                s.Note(ChHorn, r + 25, t + 1.0, 0.4, 78);
+                s.Note(ChHorn, r + 31, t + 2.0, 0.6, 82);
+                s.Note(ChHarp, r + 37, t + 2.5, 1.2, 62);
+            }
+        }
+        return s;
+    }
+
+    private static void RenderVolcanoAmbience(string dir)
+    {
+        const int rate = 22050;
+        const int len = rate * 20;
+        const int fade = rate * 2;
+        var rng = new Random(8601);
+        var l = new float[len]; var r = new float[len];
+        float lpL = 0f, lpR = 0f;
+        for (int i = 0; i < len; i++)
+        {
+            float t = i / (float)rate;
+            float nL = (float)(rng.NextDouble() * 2 - 1);
+            float nR = (float)(rng.NextDouble() * 2 - 1);
+            lpL += (nL - lpL) * 0.014f;
+            lpR += (nR - lpR) * 0.014f;
+            float rumble = MathF.Sin(MathF.Tau * 38f * t) * 0.16f + MathF.Sin(MathF.Tau * 51.5f * t + 0.5f * MathF.Sin(t * 0.7f)) * 0.08f;
+            float crackle = rng.NextDouble() < 0.0025 ? (float)(rng.NextDouble() * 2 - 1) * 0.55f : 0f;
+            float swell = 0.75f + 0.25f * MathF.Sin(t * 0.55f);
+            l[i] = lpL * 0.85f * swell + rumble + crackle;
+            r[i] = lpR * 0.85f * swell + rumble + crackle * 0.7f;
+        }
+        for (int i = 0; i < fade; i++)
+        {
+            float k = i / (float)fade;
+            l[i] = l[i] * k + l[len - fade + i] * (1f - k);
+            r[i] = r[i] * k + r[len - fade + i] * (1f - k);
+        }
+        NormalizeStereo(l, r, 0.36f);
+        WriteWavStereo16(Path.Combine(dir, "amb_volcano_magma_raw.wav"), l, r, rate);
+    }
+
+    private static void RenderV86Sfx(SoundFont sf, string dir)
+    {
+        var rng = new Random(8602);
+        // 1. sfx_xeno_ravager_roar.wav — deep sub-bass beastly roar
+        {
+            int n = (int)(SfxRate * 0.95f);
+            var b = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float env = MathF.Min(1f, t / 0.06f) * MathF.Exp(-t * 2.2f);
+                float f = 92f - 36f * (t / 0.95f) + MathF.Sin(t * 48f) * 9f;
+                float grit = MathF.Tanh((MathF.Sin(MathF.Tau * f * t) + 0.6f * MathF.Sin(MathF.Tau * f * 1.48f * t)) * 2.4f);
+                float breath = (float)(rng.NextDouble() * 2 - 1) * 0.28f;
+                b[i] = (grit * 0.78f + breath) * env;
+            }
+            SaveSfx(dir, "sfx_xeno_ravager_roar.wav", b);
+        }
+        // 2. sfx_xeno_spitter_hiss.wav — wet pressurized acid hiss
+        SaveSfx(dir, "sfx_xeno_spitter_hiss.wav", Mix(
+            BandNoise(0.42f, 0.85f, 3400f, 1.8f, rng, decay: 5.5f),
+            ChirpSweep(0.32f, 1600f, 480f, 0.35f)));
+        // 3. sfx_xeno_bomber_bubble.wav — volatile gurgling acid sac
+        {
+            int n = (int)(SfxRate * 0.55f);
+            var b = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float mod = MathF.Sin(t * 36f);
+                float f = 220f + 140f * MathF.Max(0f, mod);
+                b[i] = (MathF.Sin(MathF.Tau * f * t) * 0.65f + (float)(rng.NextDouble() * 2 - 1) * 0.14f) * MathF.Sin(MathF.PI * t / 0.55f);
+            }
+            SaveSfx(dir, "sfx_xeno_bomber_bubble.wav", b);
+        }
+        // 4. sfx_xeno_wing_buzz.wav — rapid chitin wing-flap flutter
+        {
+            int n = (int)(SfxRate * 0.45f);
+            var b = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float flap = 0.35f + 0.65f * MathF.Pow(0.5f + 0.5f * MathF.Sin(MathF.Tau * 19f * t), 2f);
+                b[i] = ((float)(rng.NextDouble() * 2 - 1) * 0.45f + MathF.Sin(MathF.Tau * 145f * t) * 0.45f) * flap * MathF.Sin(MathF.PI * t / 0.45f);
+            }
+            SaveSfx(dir, "sfx_xeno_wing_buzz.wav", b);
+        }
+        // 5. sfx_stinger_hero_fallen.wav — solemn minor horn + bell lament
+        SaveSfx(dir, "sfx_stinger_hero_fallen.wav", RenderOneShot(sf, 2.2f, s =>
+        {
+            s.ProcessMidiMessage(0, 0xC0, 60, 0); s.ProcessMidiMessage(0, 0xB0, 91, 118);
+            s.ProcessMidiMessage(1, 0xC0, 48, 0); s.ProcessMidiMessage(1, 0xB0, 91, 118);
+            s.NoteOn(0, 50, 92); s.NoteOn(0, 53, 86); s.NoteOn(1, 38, 90); s.NoteOn(1, 45, 84);
+        }));
+        // 6. sfx_stinger_boss_slain.wav — triumphant orchestral brass + timpani fanfare
+        SaveSfx(dir, "sfx_stinger_boss_slain.wav", Mix(
+            RenderOneShot(sf, 2.1f, s =>
+            {
+                s.ProcessMidiMessage(0, 0xC0, 61, 0); s.ProcessMidiMessage(0, 0xB0, 91, 112);
+                s.ProcessMidiMessage(1, 0xC0, 47, 0); s.ProcessMidiMessage(1, 0xB0, 91, 96);
+                s.NoteOn(0, 50, 96); s.NoteOn(0, 54, 96); s.NoteOn(0, 57, 100); s.NoteOn(0, 62, 106);
+                s.NoteOn(1, 38, 106);
+            }),
+            RenderOneShot(sf, 1.4f, s =>
+            {
+                s.ProcessMidiMessage(0, 0xC0, 46, 0); s.ProcessMidiMessage(0, 0xB0, 91, 116);
+                s.NoteOn(0, 62, 92); s.NoteOn(0, 66, 92); s.NoteOn(0, 69, 98); s.NoteOn(0, 74, 104);
+            })));
     }
 
     private static void RenderAmbienceLoops(string dir)

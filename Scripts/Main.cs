@@ -2086,7 +2086,7 @@ namespace ForsakenLords
                 }
             }
             bool dramaActive = (!_inMatch && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
-            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, _world?.Status ?? MatchStatus.Playing);
+            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, _world?.Status ?? MatchStatus.Playing, _world?.Preset ?? MapPreset.TwinFords);
             _audio.UpdateAmbience(_inMatch, _pauseMenuOpen, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, _world?.Player.Race ?? RaceId.IronCrown);
 #if DEBUG
             if (_trailer != null && _trailer.Active)
