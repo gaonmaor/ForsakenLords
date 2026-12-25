@@ -16,6 +16,8 @@ namespace ForsakenLords.Persistence
         public bool SfxMuted { get; set; }
         public float MusicVolume { get; set; } = 0.85f;
         public float SfxVolume { get; set; } = 0.90f;
+        public float AmbienceVolume { get; set; } = 0.70f;
+        public float VoiceVolume { get; set; } = 0.95f;
         public int LastMapPreset { get; set; } = (int)MapPreset.TwinFords;
         public int LastDifficulty { get; set; } = (int)SkirmishDifficulty.Lord;
         public int LastAiStrategy { get; set; } = -1; // -1 = Random, 0..4 = AiStrategyStyle
@@ -81,6 +83,8 @@ namespace ForsakenLords.Persistence
                     {
                         parsed.MusicVolume = Math.Clamp(parsed.MusicVolume, 0f, 1f);
                         parsed.SfxVolume = Math.Clamp(parsed.SfxVolume, 0f, 1f);
+                        parsed.AmbienceVolume = Math.Clamp(parsed.AmbienceVolume, 0f, 1f);
+                        parsed.VoiceVolume = Math.Clamp(parsed.VoiceVolume, 0f, 1f);
                         if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 13)
                         {
                             var arr = new int[13];

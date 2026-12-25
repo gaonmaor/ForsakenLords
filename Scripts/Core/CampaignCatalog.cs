@@ -200,7 +200,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Vanguard of the Iron Crown", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m2_hold", Dialogue = "Hold the Iron Pass! Raise Watchtowers and wheel out our new Stables and Forges!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 70.0f, SpeakerName = "DREADLORD KAEL", SpeakerTitle = "Usurper of the Crimson Banner", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_m1_taunt", FocusEnemyBase = true, Dialogue = "Brave little marshal... cling to your crumbling crown while you still breathe." }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 70.0f, SpeakerName = "DREADLORD KAEL", SpeakerTitle = "Usurper of the Crimson Banner", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_m2_taunt", FocusEnemyBase = true, Dialogue = "Another pass, another doomed garrison. My riders will burn your forges by dusk!" }
                 }
             },
             new()
@@ -229,7 +229,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Keeper of the Sun-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Player, VoiceId = "cine_lyra_m3_contact", Dialogue = "By the Sun-Seal... that fallen star is alive! Summon the Arcane Sanctum at once!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 45.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Cerebrate of the Overhive", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kraxthul_x1_awake", FocusEnemyBase = true, SpawnAction = "M3_FLANK_SWARM", Dialogue = "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 45.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Cerebrate of the Overhive", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kraxthul_m3_root", FocusEnemyBase = true, SpawnAction = "M3_FLANK_SWARM", Dialogue = "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." }
                 }
             },
             new()
@@ -314,7 +314,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Vanguard of the Iron Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_wings", Dialogue = "The sky darkens with alien wings! Unchain Wyrmspire — let dragonfire cleanse the clouds!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 50.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Sky Reinforcements", PortraitUnit = UnitType.GryphonRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_wings", SpawnAction = "M6_GRIFFINS", Dialogue = "Skyclaw Griffins swoop from Dragonspire! Press the attack!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 50.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Sky Reinforcements", PortraitUnit = UnitType.GryphonRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_reinforce", SpawnAction = "M6_GRIFFINS", Dialogue = "Skyclaw Griffins swoop from Dragonspire! Press the attack!" }
                 }
             },
             new()
@@ -375,7 +375,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Overmind", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x1_awake", Dialogue = "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 42.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Iron Crown Defender", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_m1_intro", FocusEnemyBase = true, Dialogue = "River crossings ahead! Rally the militia and push back the alien blight!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 42.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Iron Crown Defender", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_x1_blight", FocusEnemyBase = true, Dialogue = "River crossings ahead! Rally the militia and push back the alien blight!" }
                 }
             },
             new()
@@ -403,7 +403,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x2_ambush", Dialogue = "Armored prey approaches the Spawning Grounds. Burrow the Lurkers... let them bleed." },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 65.0f, SpeakerName = "DREADLORD KAEL", SpeakerTitle = "Secret Ally of the Rift", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_m4_twist", FocusMidMap = true, Dialogue = "Fools! I shattered the Sixth Seal atop the Caldera! The stars answered my call!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 65.0f, SpeakerName = "DREADLORD KAEL", SpeakerTitle = "Secret Ally of the Rift", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_x2_ally", FocusMidMap = true, Dialogue = "You fight well, alien herald. Break their shields, and the Caldera seal opens for both of us!" }
                 }
             },
             new()
@@ -431,7 +431,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Overmind", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x3_relics", Dialogue = "Their star-relics sing with ancient power. Absorb them into the Overhive genome." },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Keeper of the Sun-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_lyra_m4_seal", FocusMidMap = true, Dialogue = "The Sunforged Relics are humming in resonance. Stop the Hive before they claim them!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Keeper of the Sun-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_lyra_x3_stop", FocusMidMap = true, Dialogue = "The Sunforged Relics are humming in resonance. Stop the Hive before they claim them!" }
                 }
             },
             new()
@@ -459,7 +459,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_towers", Dialogue = "Stone towers guard the volcanic road. Unleash Bile Bombers and darken the sky with Mutalisks!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Assault Brood Drop", PortraitUnit = UnitType.BileBomber, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_towers", SpawnAction = "X4_BILE_DROP", Dialogue = "Fresh Bile Bombers burst from the subterranean tunnels! Shatter their parapets!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Assault Brood Drop", PortraitUnit = UnitType.BileBomber, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_drop", SpawnAction = "X4_BILE_DROP", Dialogue = "Fresh Bile Bombers burst from the subterranean tunnels! Shatter their parapets!" }
                 }
             },
             new()
@@ -489,7 +489,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Overmind", PortraitUnit = UnitType.HiveLeviathan, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x5_dominion", Dialogue = "All biomass converges on the Caldera Citadel. Awaken the Leviathans — consume this world!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 60.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Last Stand of the Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_m7_finale", FocusEnemyBase = true, SpawnAction = "X5_DRAGONS", Dialogue = "Every banner of Valenreach stands beside us atop the Caldera. Loose the Dragons!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 60.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Last Stand of the Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_x5_dragons", FocusEnemyBase = true, SpawnAction = "X5_DRAGONS", Dialogue = "Every banner of Valenreach stands beside us atop the Caldera. Loose the Dragons!" }
                 }
             }
         };

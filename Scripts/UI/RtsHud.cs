@@ -168,6 +168,8 @@ namespace ForsakenLords.UI
         public event Action<bool>? OnToggleCompactHud;
         public event Action<float>? OnMusicVolumeChanged;
         public event Action<float>? OnSfxVolumeChanged;
+        public event Action<float>? OnAmbienceVolumeChanged;
+        public event Action<float>? OnVoiceVolumeChanged;
         public event Action<int, WorkerDuty>? OnSetWorkerDuty;
         public event Action<MapPreset>? OnSelectMapPreset;
         public event Action<SkirmishDifficulty>? OnSelectDifficulty;
@@ -370,8 +372,12 @@ namespace ForsakenLords.UI
         private Button _sfxToggleBtn = null!;
         private HSlider _musicSlider = null!;
         private HSlider _sfxSlider = null!;
+        private HSlider _ambSlider = null!;
+        private HSlider _voiceSlider = null!;
         private Label _musicVolLbl = null!;
         private Label _sfxVolLbl = null!;
+        private Label _ambVolLbl = null!;
+        private Label _voiceVolLbl = null!;
         private bool _syncingSliders;
 
         private readonly Dictionary<MapPreset, Button> _mapBtns = new();
@@ -849,8 +855,12 @@ namespace ForsakenLords.UI
             _syncingSliders = true;
             _musicSlider.Value = Math.Clamp(profile.MusicVolume, 0f, 1f) * 100f;
             _sfxSlider.Value = Math.Clamp(profile.SfxVolume, 0f, 1f) * 100f;
+            if (_ambSlider != null) _ambSlider.Value = Math.Clamp(profile.AmbienceVolume, 0f, 1f) * 100f;
+            if (_voiceSlider != null) _voiceSlider.Value = Math.Clamp(profile.VoiceVolume, 0f, 1f) * 100f;
             _musicVolLbl.Text = $"{(int)MathF.Round(profile.MusicVolume * 100f)}%";
             _sfxVolLbl.Text = $"{(int)MathF.Round(profile.SfxVolume * 100f)}%";
+            if (_ambVolLbl != null) _ambVolLbl.Text = $"{(int)MathF.Round(profile.AmbienceVolume * 100f)}%";
+            if (_voiceVolLbl != null) _voiceVolLbl.Text = $"{(int)MathF.Round(profile.VoiceVolume * 100f)}%";
             _syncingSliders = false;
         }
 
@@ -4635,6 +4645,22 @@ namespace ForsakenLords.UI
             _sfxSlider.ValueChanged += v => { if (_syncingSliders) return; _sfxVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnSfxVolumeChanged?.Invoke((float)v / 100f); };
             _sfxVolLbl = MakeStatLabel("90%", new Color(0.90f, 0.88f, 0.78f)); _sfxVolLbl.CustomMinimumSize = new Vector2(44, 0); _sfxVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             sfxRow.AddChild(_sfxToggleBtn); sfxRow.AddChild(_sfxSlider); sfxRow.AddChild(_sfxVolLbl); audioBox.AddChild(sfxRow);
+
+            var ambRow = new HBoxContainer(); ambRow.AddThemeConstantOverride("separation", 8);
+            var ambTag = MakeStatLabel("AMBIENCE", new Color(0.68f, 0.88f, 0.96f)); ambTag.CustomMinimumSize = new Vector2(118, 30); ambTag.VerticalAlignment = VerticalAlignment.Center;
+            _ambSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 70, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 28) };
+            StyleGoldSlider(_ambSlider);
+            _ambSlider.ValueChanged += v => { if (_syncingSliders) return; _ambVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnAmbienceVolumeChanged?.Invoke((float)v / 100f); };
+            _ambVolLbl = MakeStatLabel("70%", new Color(0.90f, 0.88f, 0.78f)); _ambVolLbl.CustomMinimumSize = new Vector2(44, 0); _ambVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
+            ambRow.AddChild(ambTag); ambRow.AddChild(_ambSlider); ambRow.AddChild(_ambVolLbl); audioBox.AddChild(ambRow);
+
+            var vocRow = new HBoxContainer(); vocRow.AddThemeConstantOverride("separation", 8);
+            var vocTag = MakeStatLabel("VOICES", new Color(0.98f, 0.84f, 0.56f)); vocTag.CustomMinimumSize = new Vector2(118, 30); vocTag.VerticalAlignment = VerticalAlignment.Center;
+            _voiceSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 95, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 28) };
+            StyleGoldSlider(_voiceSlider);
+            _voiceSlider.ValueChanged += v => { if (_syncingSliders) return; _voiceVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnVoiceVolumeChanged?.Invoke((float)v / 100f); };
+            _voiceVolLbl = MakeStatLabel("95%", new Color(0.90f, 0.88f, 0.78f)); _voiceVolLbl.CustomMinimumSize = new Vector2(44, 0); _voiceVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
+            vocRow.AddChild(vocTag); vocRow.AddChild(_voiceSlider); vocRow.AddChild(_voiceVolLbl); audioBox.AddChild(vocRow);
             box.AddChild(audioPanel);
 
             _compactHudBtn = MakeButton("HUD: FULL (DESKTOP)", new Color(0.32f, 0.42f, 0.56f), 44, 14);

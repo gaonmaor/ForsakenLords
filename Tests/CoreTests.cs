@@ -161,6 +161,7 @@ namespace ForsakenLords.Tests
             Run("Smart focus-fire prioritizes wounded & healer targets over healthy frontliners", TestSmartFocusFirePrioritizesWoundedAndHealers);
             Run("AI 2-prong flank dispatches fast flankers & Hero casts AoE skill under pressure", TestAiTwoProngFlankAndHeroSpellcasting);
             Run("Forced AI strategy selection works across all 5 personalities", TestForcedAiStrategySelectionAcrossAllFiveStyles);
+            Run("All 12 campaign missions use unique cutscene VoiceIds", TestAllCampaignCutsceneVoiceIdsAreUnique);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2842,6 +2843,19 @@ namespace ForsakenLords.Tests
             {
                 var w = new SimulationWorld(1337, MapPreset.TwinFords, SkirmishDifficulty.Lord, forcedAiStrategy: style);
                 Assert(w.EnemyStrategy == style, $"Forced AI strategy {style} must be honored.");
+            }
+        }
+
+        private static void TestAllCampaignCutsceneVoiceIdsAreUnique()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>();
+            foreach (var m in CampaignCatalog.Missions)
+            {
+                foreach (var beat in m.CutsceneBeats)
+                {
+                    Assert(!string.IsNullOrWhiteSpace(beat.VoiceId), $"Mission {m.Id} cutscene beat missing VoiceId.");
+                    Assert(seen.Add(beat.VoiceId), $"Duplicate cutscene VoiceId '{beat.VoiceId}' on mission {m.Id} — every beat must speak its own exact subtitle!");
+                }
             }
         }
     }

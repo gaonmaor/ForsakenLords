@@ -30,6 +30,16 @@ namespace ForsakenLords.Audio
             get => _sfxVolume;
             set => _sfxVolume = Math.Clamp(value, 0f, 1f);
         }
+        public float AmbienceVolume
+        {
+            get => _ambienceVolume;
+            set => _ambienceVolume = Math.Clamp(value, 0f, 1f);
+        }
+        public float VoiceVolume
+        {
+            get => _voiceVolume;
+            set => _voiceVolume = Math.Clamp(value, 0f, 1f);
+        }
         public bool MusicMuted
         {
             get => _musicMuted;
@@ -57,8 +67,11 @@ namespace ForsakenLords.Audio
         private bool _musicMuted;
         private float _musicVolume = 0.85f;
         private float _sfxVolume = 0.90f;
+        private float _ambienceVolume = 0.70f;
+        private float _voiceVolume = 0.95f;
         private readonly Dictionary<string, AudioStreamWav> _clips = new();
         private readonly Dictionary<string, AudioStreamOggVorbis> _musicTracks = new();
+        private readonly Dictionary<string, AudioStreamOggVorbis> _ambienceTracks = new();
         private readonly Dictionary<string, AudioStreamOggVorbis> _voiceClips = new();
         private readonly Dictionary<string, int> _voiceCycleIndex = new();
         private readonly Dictionary<string, float> _lastPlayedAt = new();
@@ -70,13 +83,16 @@ namespace ForsakenLords.Audio
         public int DistinctMusicPlayedCount => _distinctMusicPlayed.Count;
         public int LoadedSfxCount => _clips.Count;
         public int LoadedMusicCount => _musicTracks.Count;
+        public int LoadedAmbienceCount => _ambienceTracks.Count;
         public int LoadedVoiceCount => _voiceClips.Count;
         public string ActiveMusicId => _activeMusicId;
         private readonly Random _rng = new(109);
 
         private AudioStreamPlayer? _musicDeckA;
         private AudioStreamPlayer? _musicDeckB;
+        private AudioStreamPlayer? _ambiencePlayer;
         private AudioStreamPlayer? _voicePlayer;
+        private string _activeAmbienceId = "";
         private bool _activeIsA = true;
         private string _activeMusicId = "";
         private string _webMusicId = "";
@@ -95,6 +111,14 @@ namespace ForsakenLords.Audio
         private float _musicTrackAge;
         private int _musicVariantIndex;
         private float _musicDuckCurrent = 1.0f;
+
+        private static readonly string[] AmbienceIds =
+        {
+            "amb_day_forest",
+            "amb_night_crickets",
+            "amb_rain_storm",
+            "amb_caldera_hive"
+        };
 
         private static readonly string[] MusicIds =
         {
@@ -168,6 +192,9 @@ namespace ForsakenLords.Audio
             "hero_camp_kael_select", "hero_camp_kael_move", "hero_camp_kael_attack", "hero_camp_kael_poked",
             "hero_camp_kraxthul_select", "hero_camp_kraxthul_move", "hero_camp_kraxthul_attack", "hero_camp_kraxthul_poked",
             "hero_camp_vexara_select", "hero_camp_vexara_move", "hero_camp_vexara_attack", "hero_camp_vexara_poked",
+            "cine_kael_m2_taunt", "cine_kraxthul_m3_root", "cine_aldric_m6_reinforce", "cine_aldric_x1_blight",
+            "cine_kael_x2_ally", "cine_lyra_x3_stop", "cine_vexara_x4_drop", "cine_aldric_x5_dragons",
+            "catapult_ready_1", "catapult_select_1", "catapult_move_1", "catapult_attack_1",
             "cine_lyra_m3_contact", "cine_lyra_m4_seal",
             "cine_vexara_x2_ambush", "cine_vexara_x4_towers",
             "dragon_attack_1", "dragon_attack_2", "dragon_attack_3", "dragon_move", "dragon_move_2",
@@ -276,6 +303,11 @@ namespace ForsakenLords.Audio
             ["ballista_move"] = new[] { "ballista_move_1", "ballista_move_2" },
             ["ballista_attack"] = new[] { "ballista_attack_1", "ballista_attack_2" },
             ["ballista_poked"] = new[] { "ballista_poked_1", "ballista_poked_2", "ballista_poked_3" },
+            ["catapult_ready"] = new[] { "catapult_ready_1" },
+            ["catapult_select"] = new[] { "catapult_select_1" },
+            ["catapult_move"] = new[] { "catapult_move_1" },
+            ["catapult_attack"] = new[] { "catapult_attack_1" },
+            ["catapult_poked"] = new[] { "catapult_select_1", "catapult_attack_1" },
             ["dragon_select"] = new[] { "dragon_select_1", "dragon_select_2", "dragon_select_3" },
             ["dragon_move"] = new[] { "dragon_move", "dragon_move_2" },
             ["dragon_attack"] = new[] { "dragon_attack_1", "dragon_attack_2", "dragon_attack_3" },
@@ -305,9 +337,11 @@ namespace ForsakenLords.Audio
                 }
                 _musicDeckA = new AudioStreamPlayer { VolumeDb = -80f };
                 _musicDeckB = new AudioStreamPlayer { VolumeDb = -80f };
+                _ambiencePlayer = new AudioStreamPlayer { VolumeDb = -80f };
                 _voicePlayer = new AudioStreamPlayer { VolumeDb = -2f };
                 AddChild(_musicDeckA);
                 AddChild(_musicDeckB);
+                AddChild(_ambiencePlayer);
                 AddChild(_voicePlayer);
             }
 
@@ -354,6 +388,22 @@ namespace ForsakenLords.Audio
                     {
                         ogg.Loop = true;
                         _musicTracks[id] = ogg;
+                    }
+                }
+            }
+
+            // Load 4 seamless ambient soundscape loops
+            for (int i = 0; i < AmbienceIds.Length; i++)
+            {
+                string id = AmbienceIds[i];
+                string path = $"res://Assets/Audio/Ambience/{id}.ogg";
+                if (ResourceLoader.Exists(path))
+                {
+                    var ogg = GD.Load<AudioStreamOggVorbis>(path);
+                    if (ogg != null)
+                    {
+                        ogg.Loop = true;
+                        _ambienceTracks[id] = ogg;
                     }
                 }
             }
@@ -844,7 +894,7 @@ namespace ForsakenLords.Audio
                 UnitType.Crossbowman => "arbalest",
                 UnitType.Warlock => "pyromancer",
                 UnitType.GryphonRider => "griffin",
-                UnitType.Catapult => "ballista",
+                UnitType.Catapult => "catapult",
                 _ => "footman"
             };
         }
@@ -1022,13 +1072,36 @@ namespace ForsakenLords.Audio
             return fallback;
         }
 
+        public void UpdateAmbience(bool inMatch, bool paused, bool isNight, WeatherKind weather, MapPreset preset, RaceId playerRace)
+        {
+            if (IsWeb || _ambiencePlayer == null) return;
+            if (!inMatch || _suspended || _ambienceVolume <= 0.005f || _musicMuted)
+            {
+                if (_ambiencePlayer.Playing) _ambiencePlayer.Stop();
+                _activeAmbienceId = "";
+                return;
+            }
+            string desired = (weather is WeatherKind.Rain or WeatherKind.Storm) ? "amb_rain_storm"
+                : (preset == MapPreset.ObsidianCaldera || playerRace == RaceId.XenoHive) ? "amb_caldera_hive"
+                : isNight ? "amb_night_crickets" : "amb_day_forest";
+            if (_activeAmbienceId != desired && _ambienceTracks.TryGetValue(desired, out var stream))
+            {
+                _activeAmbienceId = desired;
+                _ambiencePlayer.Stream = stream;
+                _ambiencePlayer.Play();
+            }
+            float baseDb = paused ? -26f : -16f;
+            _ambiencePlayer.VolumeDb = baseDb + Mathf.LinearToDb(_ambienceVolume);
+        }
+
         private void PlayVoiceId(string id, float volumeDb)
         {
-            if (SfxMuted || _suspended || _sfxVolume <= 0.001f || string.IsNullOrEmpty(id)) return;
+            if (SfxMuted || _suspended || _sfxVolume <= 0.001f || _voiceVolume <= 0.001f || string.IsNullOrEmpty(id)) return;
             _lastVoiceTime = _clock;
+            float effVol = Math.Clamp(_sfxVolume * _voiceVolume, 0.001f, 1.5f);
             if (IsWeb)
             {
-                float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * _sfxVolume, 0.05f, 1.35f);
+                float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * effVol, 0.05f, 1.35f);
                 string g = gain.ToString("F3", CultureInfo.InvariantCulture);
                 JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playVoice('{id}',{g});");
                 return;
@@ -1036,7 +1109,7 @@ namespace ForsakenLords.Audio
             if (_voicePlayer == null || !_voiceClips.TryGetValue(id, out var clip)) return;
             _voicePlayer.Stop();
             _voicePlayer.Stream = clip;
-            _voicePlayer.VolumeDb = volumeDb + Mathf.LinearToDb(_sfxVolume);
+            _voicePlayer.VolumeDb = volumeDb + Mathf.LinearToDb(effVol);
             _voicePlayer.Play();
         }
 

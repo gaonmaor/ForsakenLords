@@ -337,6 +337,20 @@
     { "id": "hero_camp_vexara_select", "voice": "Algenib", "dsp": "hivemind", "style": "sinister predatory alien brood matriarch", "text": "My children hunger beneath the soil." },
     { "id": "hero_camp_vexara_move", "voice": "Algenib", "dsp": "hivemind", "style": "swift venomous skittering menace", "text": "We creep unseen." },
     { "id": "hero_camp_vexara_attack", "voice": "Algenib", "dsp": "hivemind", "style": "piercing wrathful brood matriarch screech", "text": "Tear them open! Feed the nest!" },
-    { "id": "hero_camp_vexara_poked", "voice": "Algenib", "dsp": "hivemind", "style": "hissing dark humorous threat", "text": "Do that once more and the hatchlings get a very noisy snack." }
+    { "id": "hero_camp_vexara_poked", "voice": "Algenib", "dsp": "hivemind", "style": "hissing dark humorous threat", "text": "Do that once more and the hatchlings get a very noisy snack." },
+
+    { "id": "cine_kael_m2_taunt", "voice": "Charon", "dsp": "dreadlord", "style": "sneering menacing dark warlord taunt", "text": "Another pass, another doomed garrison. My riders will burn your forges by dusk!" },
+    { "id": "cine_kraxthul_m3_root", "voice": "Sadaltager", "dsp": "hivemind", "style": "ominous triumphant alien overmind rumble", "text": "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." },
+    { "id": "cine_aldric_m6_reinforce", "voice": "Fenrir", "dsp": "field", "style": "heroic rallying sky-charge battle cry", "text": "Skyclaw Griffins swoop from Dragonspire! Press the attack!" },
+    { "id": "cine_aldric_x1_blight", "voice": "Fenrir", "dsp": "field", "style": "urgent alarmed steadfast human commander", "text": "River crossings ahead! Rally the militia and push back the alien blight!" },
+    { "id": "cine_kael_x2_ally", "voice": "Charon", "dsp": "dreadlord", "style": "cold calculating dark warlord pact", "text": "You fight well, alien herald. Break their shields, and the Caldera seal opens for both of us!" },
+    { "id": "cine_lyra_x3_stop", "voice": "Kore", "dsp": "shimmer", "style": "urgent warning mystical archmage", "text": "The Sunforged Relics are humming in resonance. Stop the Hive before they claim them!" },
+    { "id": "cine_vexara_x4_drop", "voice": "Algenib", "dsp": "hivemind", "style": "savage triumphant alien brood matriarch", "text": "Fresh Bile Bombers burst from the subterranean tunnels! Shatter their parapets!" },
+    { "id": "cine_aldric_x5_dragons", "voice": "Fenrir", "dsp": "field", "style": "epic defiant last-stand marshal command", "text": "Every banner of Valenreach stands beside us atop the Caldera. Loose the Dragons!" },
+
+    { "id": "catapult_ready_1", "voice": "Fenrir", "dsp": "helm", "style": "gruff hearty heavy siege engineer", "text": "Trebuchet rigged and loaded, my lord!" },
+    { "id": "catapult_select_1", "voice": "Fenrir", "dsp": "helm", "style": "booming stalwart siege crew captain", "text": "Heavy counterweight standing by." },
+    { "id": "catapult_move_1", "voice": "Fenrir", "dsp": "helm", "style": "steady straining timber crew cadence", "text": "Haul the frame forward, lads!" },
+    { "id": "catapult_attack_1", "voice": "Fenrir", "dsp": "helm", "style": "gleeful thunderous bombardment shout", "text": "Release the arm! Watch the walls tumble!" }
   ]
 }

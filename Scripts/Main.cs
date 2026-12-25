@@ -113,6 +113,8 @@ namespace ForsakenLords
             _audio.SfxMuted = _profile.Data.SfxMuted;
             _audio.MusicVolume = _profile.Data.MusicVolume;
             _audio.SfxVolume = _profile.Data.SfxVolume;
+            _audio.AmbienceVolume = _profile.Data.AmbienceVolume;
+            _audio.VoiceVolume = _profile.Data.VoiceVolume;
 
             _hud = new RtsHud { Name = "RtsHud" };
             AddChild(_hud);
@@ -992,6 +994,18 @@ namespace ForsakenLords
                 _audio.SfxVolume = _profile.Data.SfxVolume;
                 _profile.Save();
             };
+            _hud.OnAmbienceVolumeChanged += vol =>
+            {
+                _profile.Data.AmbienceVolume = Math.Clamp(vol, 0f, 1f);
+                _audio.AmbienceVolume = _profile.Data.AmbienceVolume;
+                _profile.Save();
+            };
+            _hud.OnVoiceVolumeChanged += vol =>
+            {
+                _profile.Data.VoiceVolume = Math.Clamp(vol, 0f, 1f);
+                _audio.VoiceVolume = _profile.Data.VoiceVolume;
+                _profile.Save();
+            };
             _hud.OnSetWorkerDuty += (uid, duty) =>
             {
                 var u = _world?.GetUnit(uid);
@@ -1656,6 +1670,7 @@ namespace ForsakenLords
             }
             bool dramaActive = (!_inMatch && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
             _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, _world?.Status ?? MatchStatus.Playing);
+            _audio.UpdateAmbience(_inMatch, _pauseMenuOpen, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, _world?.Player.Race ?? RaceId.IronCrown);
 #if DEBUG
             if (_trailer != null && _trailer.Active)
             {

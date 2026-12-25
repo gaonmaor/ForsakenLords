@@ -79,6 +79,17 @@ internal static class Program
             return 0;
         }
 
+        bool v53AmbOnly = args.Length >= 3 && args[2] == "--v53-ambience";
+        if (v53AmbOnly)
+        {
+            string ambDir = Path.Combine(outDir, "ambience");
+            Directory.CreateDirectory(ambDir);
+            Console.WriteLine("=== Rendering 4 Seamless v0.53.0 Ambient Soundscapes (22.05kHz stereo, 20s) ===");
+            RenderAmbienceLoops(ambDir);
+            Console.WriteLine("AudioForge (v53-ambience) complete!");
+            return 0;
+        }
+
         Console.WriteLine("=== Rendering 5 Seamless Orchestral/Sci-Fi Themes (44.1kHz stereo) ===");
         RenderMusic(sf, Path.Combine(musicDir, "music_title_raw.wav"), ComposeTitleTheme(), 84f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_peacetime_raw.wav"), ComposePeacetimeTheme(), 102f, 32);
@@ -1912,6 +1923,147 @@ internal static class Program
                 b[i] = c * (0.85f + 0.15f * MathF.Sin(t * 24f)) * env * 0.55f;
             }
             SaveSfx(dir, "sfx_hivemind_victory.wav", b);
+        }
+    }
+
+    private static void RenderAmbienceLoops(string dir)
+    {
+        const int rate = 22050;
+        const int len = rate * 20;
+        const int fade = rate * 2;
+        void SaveLoop(string name, float[] l, float[] r, float peak)
+        {
+            // Circular 2s equal-power crossfade so loop seam is completely inaudible
+            var outL = new float[len - fade];
+            var outR = new float[len - fade];
+            for (int i = 0; i < outL.Length; i++)
+            {
+                if (i < fade)
+                {
+                    float t = i / (float)fade;
+                    float a = MathF.Sin(t * MathF.PI * 0.5f);
+                    float b = MathF.Cos(t * MathF.PI * 0.5f);
+                    outL[i] = l[i] * a + l[outL.Length + i] * b;
+                    outR[i] = r[i] * a + r[outL.Length + i] * b;
+                }
+                else
+                {
+                    outL[i] = l[i];
+                    outR[i] = r[i];
+                }
+            }
+            NormalizeStereo(outL, outR, peak);
+            WriteWavStereo16(Path.Combine(dir, name), outL, outR, rate);
+            Console.WriteLine($"  Wrote {name} ({outL.Length / (float)rate:F1}s)");
+        }
+
+        // 1. Daytime Forest Breeze + Distant Birds
+        {
+            var rng = new Random(5301);
+            var l = new float[len]; var r = new float[len];
+            float lpL = 0f, lpR = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = i / (float)rate;
+                float gust = 0.45f + 0.35f * MathF.Sin(t * 0.27f) + 0.20f * MathF.Sin(t * 0.63f + 1.1f);
+                float nL = (float)(rng.NextDouble() * 2 - 1);
+                float nR = (float)(rng.NextDouble() * 2 - 1);
+                lpL += (nL - lpL) * (0.015f + 0.012f * gust);
+                lpR += (nR - lpR) * (0.015f + 0.012f * gust);
+                l[i] = lpL * gust * 0.42f;
+                r[i] = lpR * gust * 0.42f;
+            }
+            // Distant gentle woodland bird chirps
+            double[] chirpTimes = { 1.4, 3.8, 6.2, 9.7, 12.1, 15.6, 17.8 };
+            foreach (double ct in chirpTimes)
+            {
+                int s0 = (int)(ct * rate);
+                float pan = (float)(0.25 + rng.NextDouble() * 0.5);
+                for (int n = 0; n < 2; n++)
+                {
+                    int off = s0 + n * (int)(0.16 * rate);
+                    float f0 = 2100f + (float)rng.NextDouble() * 900f;
+                    int d = (int)(0.10 * rate);
+                    for (int k = 0; k < d && off + k < len; k++)
+                    {
+                        float tk = k / (float)d;
+                        float env = MathF.Sin(tk * MathF.PI) * 0.045f;
+                        float f = f0 + 480f * MathF.Sin(tk * MathF.PI);
+                        float v = MathF.Sin(2f * MathF.PI * f * k / rate) * env;
+                        l[off + k] += v * (1f - pan);
+                        r[off + k] += v * pan;
+                    }
+                }
+            }
+            SaveLoop("amb_day_forest_raw.wav", l, r, 0.35f);
+        }
+
+        // 2. Night Crickets & Cool Air
+        {
+            var rng = new Random(5302);
+            var l = new float[len]; var r = new float[len];
+            float lpL = 0f, lpR = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = i / (float)rate;
+                float nL = (float)(rng.NextDouble() * 2 - 1);
+                float nR = (float)(rng.NextDouble() * 2 - 1);
+                lpL += (nL - lpL) * 0.008f;
+                lpR += (nR - lpR) * 0.008f;
+                float c1Env = MathF.Max(0f, MathF.Sin(t * 2.1f)) * (0.5f + 0.5f * MathF.Sin(t * 36f));
+                float c2Env = MathF.Max(0f, MathF.Sin(t * 1.7f + 1.8f)) * (0.5f + 0.5f * MathF.Sin(t * 31f));
+                float c1 = MathF.Sin(2f * MathF.PI * 4180f * t) * MathF.Pow(c1Env, 2f) * 0.032f;
+                float c2 = MathF.Sin(2f * MathF.PI * 3840f * t) * MathF.Pow(c2Env, 2f) * 0.025f;
+                l[i] = lpL * 0.25f + c1 * 0.8f + c2 * 0.3f;
+                r[i] = lpR * 0.25f + c1 * 0.3f + c2 * 0.8f;
+            }
+            SaveLoop("amb_night_crickets_raw.wav", l, r, 0.34f);
+        }
+
+        // 3. Steady Rain & Distant Rolling Thunder
+        {
+            var rng = new Random(5303);
+            var l = new float[len]; var r = new float[len];
+            float lpL = 0f, lpR = 0f, hpL = 0f, hpR = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = i / (float)rate;
+                float nL = (float)(rng.NextDouble() * 2 - 1);
+                float nR = (float)(rng.NextDouble() * 2 - 1);
+                lpL += (nL - lpL) * 0.22f; lpR += (nR - lpR) * 0.22f;
+                hpL += (lpL - hpL) * 0.015f; hpR += (lpR - hpR) * 0.015f;
+                float rainL = (lpL - hpL) * 0.55f;
+                float rainR = (lpR - hpR) * 0.55f;
+                // Distant gentle thunder swell around t=7s and t=15s
+                float th = MathF.Exp(-MathF.Pow((t - 7.5f) / 1.8f, 2f)) * 0.55f
+                         + MathF.Exp(-MathF.Pow((t - 15.2f) / 2.1f, 2f)) * 0.45f;
+                float sub = MathF.Sin(2f * MathF.PI * (48f + 12f * MathF.Sin(t * 2.3f)) * t) * th * 0.22f;
+                l[i] = rainL + sub + hpL * th * 1.4f;
+                r[i] = rainR + sub + hpR * th * 1.4f;
+            }
+            SaveLoop("amb_rain_storm_raw.wav", l, r, 0.42f);
+        }
+
+        // 4. Volcanic Magma Rumble & Eerie Xeno Bio-Pulse
+        {
+            var rng = new Random(5304);
+            var l = new float[len]; var r = new float[len];
+            float lpL = 0f, lpR = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float t = i / (float)rate;
+                float nL = (float)(rng.NextDouble() * 2 - 1);
+                float nR = (float)(rng.NextDouble() * 2 - 1);
+                lpL += (nL - lpL) * 0.010f;
+                lpR += (nR - lpR) * 0.010f;
+                float pulse = 0.55f + 0.45f * MathF.Sin(t * 1.25f);
+                float droneL = MathF.Sin(2f * MathF.PI * 44f * t) * 0.14f * pulse + MathF.Sin(2f * MathF.PI * 66.4f * t) * 0.06f;
+                float droneR = MathF.Sin(2f * MathF.PI * 44.3f * t) * 0.14f * pulse + MathF.Sin(2f * MathF.PI * 65.8f * t) * 0.06f;
+                float breathe = 0.5f + 0.5f * MathF.Sin(t * 0.48f);
+                l[i] = lpL * 0.72f * breathe + droneL;
+                r[i] = lpR * 0.72f * breathe + droneR;
+            }
+            SaveLoop("amb_caldera_hive_raw.wav", l, r, 0.40f);
         }
     }
 
