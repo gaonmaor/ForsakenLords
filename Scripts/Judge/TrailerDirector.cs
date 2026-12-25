@@ -10,8 +10,8 @@ using Godot;
 namespace ForsakenLords.Judge
 {
     /// <summary>
-    /// Debug-only automated 34-second 60 FPS gameplay trailer choreographer for v0.68.0.
-    /// Launch with: godot --resolution 1920x1080 --write-movie store_kit/video/ForsakenLords_v0.68.0_Trailer_Raw.avi --fixed-fps 60 -- --store-trailer
+    /// Debug-only automated 34-second 60 FPS gameplay trailer choreographer for v0.82.0.
+    /// Launch with: godot --resolution 1920x1080 --write-movie store_kit/video/ForsakenLords_v0.82.0_Trailer_Raw.avi --fixed-fps 60 -- --store-trailer
     /// </summary>
     public sealed class TrailerDirector : IDisposable
     {
@@ -58,7 +58,7 @@ namespace ForsakenLords.Judge
             _time = 0f;
             _beat = -1;
             BuildOverlay(rootNode);
-            GD.Print("[TrailerDirector] Active — choreographing 34s 60 FPS v0.68.0 gameplay trailer...");
+            GD.Print("[TrailerDirector] Active — choreographing 34s 60 FPS v0.82.0 gameplay trailer...");
         }
 
         private void BuildOverlay(Node rootNode)
@@ -176,13 +176,13 @@ namespace ForsakenLords.Judge
             sub.AddThemeColorOverride("font_color", new Color(0.96f, 0.90f, 0.78f));
             vb.AddChild(sub);
 
-            var tag = new Label { Text = "IRON CROWN  •  XENO HIVE  •  12-MISSION STORY  •  ENDLESS SURVIVAL", HorizontalAlignment = HorizontalAlignment.Center };
+            var tag = new Label { Text = "IRON CROWN  •  XENO HIVE  •  12-MISSION CAMPAIGN  •  LAN PVP  •  361 VOICES", HorizontalAlignment = HorizontalAlignment.Center };
             tag.AddThemeFontOverride("font", boldFont);
             tag.AddThemeFontSizeOverride("font_size", 24);
             tag.AddThemeColorOverride("font_color", new Color(1.0f, 0.62f, 0.28f));
             vb.AddChild(tag);
 
-            var cta = new Label { Text = "v0.68.0  •  Touch-First Autonomous RTS  •  Play Free on Web, Android & Windows", HorizontalAlignment = HorizontalAlignment.Center };
+            var cta = new Label { Text = "v0.82.0  •  Touch-First Autonomous RTS  •  Play Free on Web, Android & Windows", HorizontalAlignment = HorizontalAlignment.Center };
             cta.AddThemeFontOverride("font", semiFont);
             cta.AddThemeFontSizeOverride("font_size", 24);
             cta.AddThemeColorOverride("font_color", new Color(0.90f, 0.94f, 1.0f));
