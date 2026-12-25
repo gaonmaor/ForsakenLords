@@ -216,6 +216,14 @@ namespace ForsakenLords.Rendering
         public static Texture2D? HeroDreadlordBack { get; private set; }
         public static Texture2D? UnitDragonBack { get; private set; }
         public static Texture2D? UnitGryphonBack { get; private set; }
+        public static Texture2D? UnitLtStormriderBack { get; private set; }
+        public static Texture2D? UnitBallistaBack { get; private set; }
+        public static Texture2D? UnitCatapultBack { get; private set; }
+        public static Texture2D? UnitNeutralForestGolemBack { get; private set; }
+        public static Texture2D? UnitNeutralEmberDrakeBack { get; private set; }
+        public static Texture2D? UnitNeutralVoidStalkerBack { get; private set; }
+        public static Texture2D? UnitNeutralBoneColossusBack { get; private set; }
+        public static Texture2D? UnitXenoDroneAttack { get; private set; }
 
         // Seamless Hand-Painted Terrain Tiles (512x512 opaque)
         public static Texture2D? TileGrass { get; private set; }
@@ -489,6 +497,14 @@ namespace ForsakenLords.Rendering
             HeroDreadlordBack = LoadTex("res://Assets/Sprites/units/hero_dreadlord_back.png");
             UnitDragonBack = LoadTex("res://Assets/Sprites/units/unit_dragon_back.png");
             UnitGryphonBack = LoadTex("res://Assets/Sprites/units/unit_griffin_back.png");
+            UnitLtStormriderBack = LoadTex("res://Assets/Sprites/units/unit_lt_stormrider_back.png");
+            UnitBallistaBack = LoadTex("res://Assets/Sprites/units/unit_ballista_back.png");
+            UnitCatapultBack = LoadTex("res://Assets/Sprites/units/unit_trebuchet_back.png");
+            UnitNeutralForestGolemBack = LoadTex("res://Assets/Sprites/units/unit_neutral_forest_golem_back.png");
+            UnitNeutralEmberDrakeBack = LoadTex("res://Assets/Sprites/units/unit_neutral_ember_drake_back.png");
+            UnitNeutralVoidStalkerBack = LoadTex("res://Assets/Sprites/units/unit_neutral_void_stalker_back.png");
+            UnitNeutralBoneColossusBack = LoadTex("res://Assets/Sprites/units/unit_neutral_bone_colossus_back.png");
+            UnitXenoDroneAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_attack.png");
 
             TileGrass = LoadTex("res://Assets/Sprites/tiles/tile_grass.png");
             TileDirt = LoadTex("res://Assets/Sprites/tiles/tile_dirt.png");
@@ -755,11 +771,13 @@ namespace ForsakenLords.Rendering
             {
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralForestGolemWindup ?? UnitNeutralForestGolem;
                 if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralForestGolemAttack ?? UnitNeutralForestGolem;
+                if (facingNorth && UnitNeutralForestGolemBack != null) return UnitNeutralForestGolemBack;
                 return UnitNeutralForestGolem;
             }
             if (u.Type == UnitType.EmberDrake)
             {
                 if (u.CastAnimTimer > 0.04f || u.BossTelegraphTimer > 0f || inActionPose) return UnitNeutralEmberDrakeBreath ?? UnitNeutralEmberDrake;
+                if (facingNorth && UnitNeutralEmberDrakeBack != null) return UnitNeutralEmberDrakeBack;
                 if (inWindupPose) return UnitNeutralEmberDrakeDown ?? UnitNeutralEmberDrake;
                 return UnitNeutralEmberDrake;
             }
@@ -767,12 +785,14 @@ namespace ForsakenLords.Rendering
             {
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralVoidStalkerPhase ?? UnitNeutralVoidStalker;
                 if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralVoidStalkerAttack ?? UnitNeutralVoidStalker;
+                if (facingNorth && UnitNeutralVoidStalkerBack != null) return UnitNeutralVoidStalkerBack;
                 return UnitNeutralVoidStalker;
             }
             if (u.Type == UnitType.BoneColossus)
             {
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralBoneColossusWindup ?? UnitNeutralBoneColossus;
                 if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralBoneColossusAttack ?? UnitNeutralBoneColossus;
+                if (facingNorth && UnitNeutralBoneColossusBack != null) return UnitNeutralBoneColossusBack;
                 return UnitNeutralBoneColossus;
             }
 
@@ -793,12 +813,16 @@ namespace ForsakenLords.Rendering
             {
                 if (u.AttackAnimTimer > 0.02f || u.AttackCooldownTimer > u.Spec.AttackCooldown * 0.45f)
                     return UnitBallistaFired ?? UnitBallista;
+                if (facingNorth && UnitBallistaBack != null)
+                    return UnitBallistaBack;
                 return UnitBallista;
             }
             if (u.Type == UnitType.Catapult && !u.IsHero)
             {
                 if (u.AttackAnimTimer > 0.02f || u.AttackCooldownTimer > u.Spec.AttackCooldown * 0.50f)
                     return UnitCatapultFired ?? UnitCatapult;
+                if (facingNorth && UnitCatapultBack != null)
+                    return UnitCatapultBack;
                 return UnitCatapult;
             }
             // Skyclaw Griffin & Brood Mutalisk: alternating wingbeat downstroke/upstroke + attack keyframes
@@ -823,6 +847,8 @@ namespace ForsakenLords.Rendering
                     return UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker;
                 if (u.Type == UnitType.BileBomber && (inActionPose || u.AttackAnimTimer > 0.04f))
                     return UnitXenoBileBomberAttack ?? UnitXenoBileBomber;
+                if (u.Type == UnitType.Drone && (u.AttackAnimTimer > 0.04f || (inActionPose && u.TargetUnitId >= 0)))
+                    return UnitXenoDroneAttack ?? UnitXenoDroneGather ?? UnitXenoDrone;
                 if (u.Type == UnitType.Drone && (inActionPose || inWindupPose))
                     return UnitXenoDroneGather ?? UnitXenoDrone;
                 if (u.Type == UnitType.Scytheling && inActionPose)
@@ -975,7 +1001,7 @@ namespace ForsakenLords.Rendering
                         LieutenantArchetype.VanguardCaptain => UnitLtVanguardBack ?? UnitLtVanguard ?? UnitLieutenantBack,
                         LieutenantArchetype.RunebladeMarshal => UnitLtRunebladeBack ?? UnitLtRuneblade ?? UnitLieutenantBack,
                         LieutenantArchetype.AstralRanger => UnitLtAstralBack ?? UnitLtAstral ?? UnitLieutenantBack,
-                        LieutenantArchetype.StormriderCaptain => UnitLtStormrider ?? UnitKnightRider ?? UnitLieutenantBack,
+                        LieutenantArchetype.StormriderCaptain => UnitLtStormriderBack ?? UnitLtStormrider ?? UnitKnightRider ?? UnitLieutenantBack,
                         _ => UnitLieutenantBack
                     };
                     if (ltb != null) return ltb;
@@ -995,12 +1021,12 @@ namespace ForsakenLords.Rendering
                     UnitType.KnightRider => UnitSunlanceBack ?? UnitKnightRider ?? UnitFootmanBack,
                     UnitType.HorseArcher => UnitWindstriderBack ?? UnitHorseArcher ?? UnitArcherBack,
                     UnitType.PaladinRider => UnitDawnstriderBack ?? UnitPaladinRider ?? UnitTemplarBack,
-                    UnitType.Ballista => UnitBallista ?? UnitArcherBack,
+                    UnitType.Ballista => UnitBallistaBack ?? UnitBallista ?? UnitArcherBack,
                     UnitType.Dragon => UnitDragonBack ?? UnitDragon ?? UnitCommanderBack,
                     UnitType.Berserker => UnitIronbreakerBack ?? UnitBerserker ?? UnitFootmanBack,
                     UnitType.Crossbowman => UnitArbalestBack ?? UnitCrossbowman ?? UnitArcherBack,
                     UnitType.Warlock => UnitPyromancerBack ?? UnitWarlock ?? UnitAcolyteBack,
-                    UnitType.Catapult => UnitCatapult ?? UnitBallista,
+                    UnitType.Catapult => UnitCatapultBack ?? UnitCatapult ?? UnitBallista,
                     UnitType.GryphonRider => UnitGryphonBack ?? UnitGryphonRider ?? UnitDragon,
                     UnitType.Drone => UnitXenoDroneBack ?? UnitXenoDrone,
                     UnitType.Scytheling => UnitXenoScythelingBack ?? UnitXenoScytheling,

@@ -1370,6 +1370,49 @@ namespace ForsakenLords.Rendering
                         SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -38f), new Color(1f, 0.48f, 0.14f, 0.94f), b.TrainQueue.Count > 0 ? 3 : 1, 46f, 3.4f, 0.72f, rise: true);
                         SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 24f, -44f), new Color(0.24f, 0.20f, 0.22f, 0.56f), 1, 30f, 5.2f, 1.05f, rise: true);
                         break;
+                    case BuildingType.SiegeWorkshop:
+                        _buildingSmokeTimers[b.Id] = b.TrainQueue.Count > 0 ? 0.18f : 0.34f;
+                        SpawnBurst(c + new Vector2(-20f, -44f), new Color(0.28f, 0.26f, 0.28f, 0.54f), 1, 32f, 5.0f, 1.05f, rise: true);
+                        SpawnBurst(c + new Vector2(12f, -4f), new Color(1f, 0.62f, 0.18f, 0.88f), b.TrainQueue.Count > 0 ? 2 : 1, 48f, 2.4f, 0.46f, rise: true);
+                        break;
+                    case BuildingType.Overhive:
+                        _buildingSmokeTimers[b.Id] = 0.28f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 60f, -26f), new Color(0.68f, 0.28f, 0.96f, 0.72f), 1, 28f, 3.4f, 0.95f, rise: true);
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 52f, -12f), new Color(0.50f, 1f, 0.28f, 0.78f), 1, 24f, 2.8f, 0.80f, rise: true);
+                        break;
+                    case BuildingType.BroodPit:
+                        _buildingSmokeTimers[b.Id] = 0.38f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -6f), new Color(0.52f, 0.98f, 0.26f, 0.74f), 1, 22f, 3.2f, 0.65f, rise: true);
+                        break;
+                    case BuildingType.SpawningPool:
+                        _buildingSmokeTimers[b.Id] = b.TrainQueue.Count > 0 ? 0.22f : 0.34f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 44f, 2f), new Color(0.42f, 1f, 0.26f, 0.82f), b.TrainQueue.Count > 0 ? 2 : 1, 26f, 3.0f, 0.62f, rise: true);
+                        break;
+                    case BuildingType.SporeNest:
+                        _buildingSmokeTimers[b.Id] = 0.36f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 36f, -18f), new Color(0.76f, 0.30f, 0.96f, 0.68f), 1, 24f, 3.2f, 0.90f, rise: true);
+                        break;
+                    case BuildingType.SpineCrawler:
+                        _buildingSmokeTimers[b.Id] = 0.50f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 24f, 12f), new Color(0.42f, 0.92f, 0.26f, 0.52f), 1, 18f, 3.6f, 0.75f, rise: true);
+                        break;
+                    case BuildingType.BioSpire:
+                        _buildingSmokeTimers[b.Id] = 0.28f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 24f, -40f), new Color(0.78f, 0.36f, 1f, 0.86f), 1, 34f, 2.8f, 0.76f, rise: true);
+                        break;
+                    case BuildingType.EvoChamber:
+                        _buildingSmokeTimers[b.Id] = 0.32f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 34f, -10f), new Color(0.28f, 0.96f, 0.72f, 0.78f), 1, 26f, 2.8f, 0.80f, rise: true);
+                        break;
+                    case BuildingType.SporeCannon:
+                        _buildingSmokeTimers[b.Id] = 0.42f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 22f, -32f), new Color(0.48f, 1f, 0.34f, 0.74f), 1, 30f, 3.2f, 0.68f, rise: true);
+                        break;
+                    case BuildingType.AbyssalDen:
+                        _buildingSmokeTimers[b.Id] = 0.26f;
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 44f, -24f), new Color(0.96f, 0.26f, 0.34f, 0.84f), 1, 32f, 3.2f, 0.78f, rise: true);
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 38f, -14f), new Color(0.70f, 0.24f, 0.96f, 0.66f), 1, 26f, 3.0f, 0.86f, rise: true);
+                        break;
                     default:
                         _buildingSmokeTimers[b.Id] = 0.8f;
                         break;
@@ -3783,6 +3826,40 @@ namespace ForsakenLords.Rendering
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 6f), 42f * p, new Color(1f, 0.52f, 0.14f, 0.34f * p));
                             if (b.TrainQueue.Count > 0)
                                 ci.DrawArc(c, 58f, _animTime * 2.0f, _animTime * 2.0f + 2.4f, 20, new Color(0.54f, 1f, 0.28f, 0.78f), 3.0f);
+                            break;
+                        }
+                    case BuildingType.Hovel:
+                        if (_world != null && _world.NightFactor > 0.15f)
+                        {
+                            float wg = Math.Clamp(_world.NightFactor, 0f, 1f);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(-10f, 4f), 16f, new Color(1f, 0.76f, 0.28f, 0.36f * wg));
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(12f, 4f), 14f, new Color(1f, 0.72f, 0.24f, 0.32f * wg));
+                        }
+                        break;
+                    case BuildingType.SiegeWorkshop:
+                        {
+                            float p = 0.68f + 0.32f * MathF.Sin(_animTime * (b.TrainQueue.Count > 0 ? 9f : 4.2f) + b.Id);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(10f, -2f), 28f * p, new Color(1f, 0.50f, 0.14f, 0.36f * p));
+                            break;
+                        }
+                    case BuildingType.SpawningPool:
+                        {
+                            float p = 0.65f + 0.35f * MathF.Sin(_animTime * 3.8f + b.Id);
+                            ci.DrawArc(c + new Vector2(0, 4f), 24f + p * 12f, 0, Mathf.Tau, 24, new Color(0.46f, 1f, 0.26f, 0.42f * (1f - p * 0.4f)), 2.2f);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 4f), 32f * p, new Color(0.42f, 0.96f, 0.24f, 0.28f));
+                            break;
+                        }
+                    case BuildingType.EvoChamber:
+                        {
+                            float p = 0.70f + 0.30f * MathF.Sin(_animTime * 3.2f + b.Id);
+                            ci.DrawArc(c + new Vector2(0, -6f), 30f * p, _animTime * 0.8f, _animTime * 0.8f + 2.6f, 18, new Color(0.28f, 0.96f, 0.72f, 0.52f), 2.2f);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -8f), 26f * p, new Color(0.32f, 0.94f, 0.70f, 0.26f));
+                            break;
+                        }
+                    case BuildingType.BioSpire:
+                        {
+                            float p = 0.72f + 0.28f * MathF.Sin(_animTime * 4.6f + b.Id);
+                            VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -40f), 24f * p, new Color(0.76f, 0.34f, 1f, 0.48f * p));
                             break;
                         }
                     case BuildingType.AltarOfLords:

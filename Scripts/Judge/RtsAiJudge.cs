@@ -1398,6 +1398,11 @@ namespace ForsakenLords.Judge
                 || SpriteVault.HeroDreadlordBack == null || SpriteVault.UnitDragonBack == null || SpriteVault.UnitGryphonBack == null
                 || SpriteVault.UnitXenoMutaliskBack == null || SpriteVault.UnitXenoSporeLurkerBack == null)
                 missing.Add("V57BackPoses");
+            if (SpriteVault.UnitLtStormriderBack == null || SpriteVault.UnitBallistaBack == null || SpriteVault.UnitCatapultBack == null
+                || SpriteVault.UnitNeutralForestGolemBack == null || SpriteVault.UnitNeutralEmberDrakeBack == null
+                || SpriteVault.UnitNeutralVoidStalkerBack == null || SpriteVault.UnitNeutralBoneColossusBack == null
+                || SpriteVault.UnitXenoDroneAttack == null)
+                missing.Add("V64Poses");
             _missingTexturesCount = missing.Count;
             _missingTextureNames = missing.Count > 0 ? string.Join(", ", missing.Take(8)) : "";
 
