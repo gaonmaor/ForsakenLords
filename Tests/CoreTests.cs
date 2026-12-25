@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.78.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.79.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -190,6 +190,8 @@ namespace ForsakenLords.Tests
             Run("Map Editor 2.0 FLMAP2 encodes objective stamps & supports 20-step Undo", TestMapEditorV2Flmap2AndUndoStack);
             Run("Replay Fog perspective toggle switches between Player and Enemy vision", TestReplayFogPerspectiveSwitch);
             Run("LAN P2 NetProtocol executes ToggleAutoTrain, ToggleAutoRepair & Siege queue", TestLanP2MacroCommandsAndFieldManualAccuracy);
+            Run("Enemy AI rings Militia Bell on Keep raid & burrows Spore Lurker in ambush", TestEnemyAiMilitiaBellAndLurkerBurrow);
+            Run("Enemy AI hires Mercenary when near Merchant Camp with surplus Ore", TestEnemyAiHiresMercenaryNearMerchantCamp);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3437,6 +3439,40 @@ namespace ForsakenLords.Tests
             for (int i = 0; i < LoreCatalog.HowToPlayCards.Length; i++)
                 if (LoreCatalog.HowToPlayCards[i].Controls.Contains("F1 snaps to Keep", StringComparison.OrdinalIgnoreCase)) sawBadF1 = true;
             Assert(!sawBadF1 && LoreCatalog.HowToPlayCards.Length >= 7, "Field Manual must fix F1 hotkey & include new v0.71–v0.76 cards.");
+        }
+
+        private static void TestEnemyAiMilitiaBellAndLurkerBurrow()
+        {
+            var w = new SimulationWorld(7901, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown);
+            var ek = w.GetKeep(FactionId.Enemy)!;
+            var ep = w.SpawnUnit(FactionId.Enemy, UnitType.Peasant, ek.Center + new Vec2(-80f, 0f));
+            var raider = w.SpawnUnit(FactionId.Player, UnitType.Footman, ek.Center + new Vec2(-160f, 0f));
+            raider.Hp = 600f; raider.MaxHp = 600f; raider.HoldManualPosition = true;
+            StepSeconds(w, 4.5f, 0.1f);
+            Assert(ep.IsMilitia || w.Enemy.CallToArmsCooldown > 0f, "Iron Crown AI must ring Militia Bell when Keep is raided.");
+
+            var wx = new SimulationWorld(7902, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var ekx = wx.GetKeep(FactionId.Enemy)!;
+            var lk = wx.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, ekx.Center + new Vec2(-220f, 0f));
+            var prey = wx.SpawnUnit(FactionId.Player, UnitType.Footman, lk.Position + new Vec2(-180f, 0f));
+            prey.Hp = 900f; prey.MaxHp = 900f; prey.HoldManualPosition = true;
+            StepSeconds(wx, 4.5f, 0.1f);
+            Assert(lk.IsBurrowed, "Xeno AI should burrow Spore Lurker when enemies approach.");
+        }
+
+        private static void TestEnemyAiHiresMercenaryNearMerchantCamp()
+        {
+            var w = new SimulationWorld(7903, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown);
+            MapShrineEntity? camp = null;
+            for (int i = 0; i < w.Shrines.Count; i++)
+                if (w.Shrines[i].Kind == ShrineKind.MerchantCamp) camp = w.Shrines[i];
+            Assert(camp != null, "MerchantCamp must exist.");
+            w.Enemy.Ore = 400; w.Enemy.PopCap = 40;
+            w.SpawnUnit(FactionId.Enemy, UnitType.Footman, camp!.Position + new Vec2(30f, 0f));
+            int s0 = w.MercenaryStock[0] + w.MercenaryStock[1] + w.MercenaryStock[2];
+            StepSeconds(w, 4.5f, 0.1f);
+            int s1 = w.MercenaryStock[0] + w.MercenaryStock[1] + w.MercenaryStock[2];
+            Assert(s1 < s0, $"Enemy AI with surplus Ore near Merchant Camp should hire a mercenary (stock {s0}->{s1}).");
         }
     }
 }

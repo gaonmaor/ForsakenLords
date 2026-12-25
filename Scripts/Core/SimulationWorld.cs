@@ -4045,13 +4045,21 @@ namespace ForsakenLords.Core
                 if (_enemyBeaconTimer <= 0f)
                 {
                     _enemyBeaconTimer = 45f;
+                    var eKeep = GetKeep(FactionId.Enemy);
+                    Vec2 refPos = eKeep != null ? eKeep.Center : new Vec2(Map.WorldWidth, 0f);
                     ControlBeaconEntity? target = null;
+                    float bestD2 = float.MaxValue;
                     for (int i = 0; i < ControlBeacons.Count; i++)
-                        if (ControlBeacons[i].Owner != FactionId.Enemy) { target = ControlBeacons[i]; break; }
+                    {
+                        var cb = ControlBeacons[i];
+                        if (cb.Owner == FactionId.Enemy) continue;
+                        float d2 = Vec2.DistanceSquared(refPos, cb.Position);
+                        if (d2 < bestD2) { bestD2 = d2; target = cb; }
+                    }
                     if (target != null)
                     {
                         int sent = 0;
-                        for (int i = 0; i < Units.Count && sent < 2; i++)
+                        for (int i = 0; i < Units.Count && sent < 3; i++)
                         {
                             var u = Units[i];
                             if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.IsLieutenant) continue;
@@ -6397,7 +6405,8 @@ namespace ForsakenLords.Core
                 AiStrategyStyle.Turtle => 85f,
                 _ => 90f
             };
-            if (ElapsedTime < expTime || Map.ExpansionOreTiles.Count == 0 || CountEnemyKeeps() >= 2) return false;
+            int maxKeeps = (Map.Width >= 88 && ElapsedTime >= 160f) ? 3 : 2;
+            if (ElapsedTime < expTime || Map.ExpansionOreTiles.Count == 0 || CountEnemyKeeps() >= maxKeeps) return false;
             var hallType = Enemy.Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.Keep;
             var spec = GameCatalog.GetBuilding(hallType);
             if (Enemy.Timber < spec.CostTimber || Enemy.Ore < spec.CostOre) return false;
@@ -6786,8 +6795,17 @@ namespace ForsakenLords.Core
                     }
                     if (hurt != null) CastUnitSpecial1(u.Id);
                 }
-                else if (u.CreepNodeCooldown <= 0f && Vec2.Distance(u.Position, eKeep.Center) >= 240f)
-                    OrderPlantCreepNode(u.Id);
+                else if (u.CreepNodeCooldown <= 0f)
+                {
+                    int enemyNodes = 0;
+                    for (int cn = 0; cn < CreepNodes.Count; cn++)
+                        if (CreepNodes[cn].IsAlive && CreepNodes[cn].Faction == FactionId.Enemy) enemyNodes++;
+                    if (enemyNodes < 4)
+                    {
+                        if (Vec2.Distance(u.Position, eKeep.Center) >= 240f) OrderPlantCreepNode(u.Id);
+                        else if (u.State == UnitState.Idle) AssignPath(u, _enemyRallyPos);
+                    }
+                }
             }
         }
 
@@ -6836,7 +6854,41 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // 1. Keep, Expansion & Production defense recall
+            // 1. Keep, Expansion & Production defense recall (+ AI Militia Bell, Lurker Burrow & Merc Hiring)
+            if (Enemy.Race == RaceId.IronCrown && Enemy.CallToArmsCooldown <= 0f && FindNearestHostileUnit(FactionId.Enemy, eKeep.Center, 340f) != null)
+                TriggerCallToArms(FactionId.Enemy);
+
+            if (Enemy.Ore >= 240)
+            {
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var mu = Units[i];
+                    if (!mu.IsAlive || mu.IsHiddenInside || mu.Faction != FactionId.Enemy || !mu.IsCombatUnit) continue;
+                    if (IsUnitNearMerchant(mu))
+                    {
+                        if (HireMercenary(mu.Id, MercenaryKind.IroncladSellsword, FactionId.Enemy)
+                            || HireMercenary(mu.Id, MercenaryKind.FrostbowOutrider, FactionId.Enemy)
+                            || HireMercenary(mu.Id, MercenaryKind.PowderSapper, FactionId.Enemy))
+                            break;
+                    }
+                }
+            }
+
+            if (Enemy.Race == RaceId.XenoHive)
+            {
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var lu = Units[i];
+                    if (!lu.IsAlive || lu.IsHiddenInside || lu.Faction != FactionId.Enemy || lu.Type != UnitType.SporeLurker) continue;
+                    var nearFoe = FindNearestHostileUnit(FactionId.Enemy, lu.Position, 320f);
+                    if (!lu.IsBurrowed && nearFoe != null && Vec2.Distance(lu.Position, nearFoe.Position) <= 245f)
+                        ToggleBurrow(lu.Id);
+                    else if (lu.IsBurrowed && nearFoe == null)
+                        ToggleBurrow(lu.Id);
+                }
+            }
+
+            bool keepUnderThreat = false;
             if (_enemyRecallCooldown <= 0f)
             {
                 Vec2? threatPos = null;
@@ -6849,6 +6901,7 @@ namespace ForsakenLords.Core
                 }
                 if (threatPos.HasValue)
                 {
+                    keepUnderThreat = true;
                     _enemyRecallCooldown = 2.5f;
                     int recalled = 0;
                     for (int i = 0; i < Units.Count && recalled < 10; i++)
@@ -6927,6 +6980,9 @@ namespace ForsakenLords.Core
                     }
                 }
             }
+
+            // Do not send offensive creeping/harass/waves while defending a threatened base
+            if (keepUnderThreat) return;
 
             // 3. Hero Creeping neutral camps & grabbing nearby Relics
             if (enemyHero != null && enemyHero.Hp > enemyHero.MaxHp * 0.65f && _enemyCreepTimer <= 0f)
@@ -7134,6 +7190,7 @@ namespace ForsakenLords.Core
                             UnitType.Cerebrate => 5,
                             UnitType.HiveLeviathan => 5,
                             UnitType.Ravager => 4,
+                            UnitType.BroodQueen => 4,
                             UnitType.Mutalisk => 3,
                             _ => 1
                         };
