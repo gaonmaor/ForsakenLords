@@ -81,6 +81,12 @@ namespace ForsakenLords.Core
         public bool IsSummoned { get; set; }
         public int CarriedResourceKind { get; set; }
         public int CarriedAmount { get; set; }
+        public int HeroLineage { get; set; }
+        public int CampaignHeroId { get; set; }
+        public int HeroXp { get; set; }
+        public int TalentTier1 { get; set; }
+        public int TalentTier2 { get; set; }
+        public string RelicsCsv { get; set; } = "";
     }
 
     public sealed class NetBeaconState
@@ -134,6 +140,7 @@ namespace ForsakenLords.Core
         public int EnemyKeepTier { get; set; } = 1;
         public bool PlayerAutoRepair { get; set; } = true;
         public bool EnemyAutoRepair { get; set; } = true;
+        public int Weather { get; set; }
         public List<NetUnitState> Units { get; } = new();
         public List<NetBuildingState> Buildings { get; } = new();
         public List<NetProjectileState> Projectiles { get; } = new();
@@ -228,6 +235,12 @@ namespace ForsakenLords.Core
                     if (!u.AutoCastEnabled) w.WriteBoolean("ac", false);
                     if (u.IsSummoned) w.WriteBoolean("sum", true);
                     if (u.CarriedAmount > 0) { w.WriteNumber("ck", u.CarriedResourceKind); w.WriteNumber("ca", u.CarriedAmount); }
+                    if (u.HeroLineage > 0) w.WriteNumber("hlin", u.HeroLineage);
+                    if (u.CampaignHeroId > 0) w.WriteNumber("ch", u.CampaignHeroId);
+                    if (u.HeroXp > 0) w.WriteNumber("hxp", u.HeroXp);
+                    if (u.TalentTier1 > 0) w.WriteNumber("t1", u.TalentTier1);
+                    if (u.TalentTier2 > 0) w.WriteNumber("t2", u.TalentTier2);
+                    if (!string.IsNullOrEmpty(u.RelicsCsv)) w.WriteString("rel", u.RelicsCsv);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -268,6 +281,7 @@ namespace ForsakenLords.Core
                 w.WriteEndArray();
                 w.WriteBoolean("par", s.PlayerAutoRepair);
                 w.WriteBoolean("ear", s.EnemyAutoRepair);
+                if (s.Weather > 0) w.WriteNumber("wth", s.Weather);
                 w.WriteStartArray("cb");
                 for (int i = 0; i < s.Beacons.Count; i++)
                 {
@@ -321,7 +335,8 @@ namespace ForsakenLords.Core
                 EnemyPopCap = r.GetProperty("epc").GetInt32(),
                 EnemyKeepTier = r.GetProperty("ekt").GetInt32(),
                 PlayerAutoRepair = !r.TryGetProperty("par", out var parEl) || parEl.GetBoolean(),
-                EnemyAutoRepair = !r.TryGetProperty("ear", out var earEl) || earEl.GetBoolean()
+                EnemyAutoRepair = !r.TryGetProperty("ear", out var earEl) || earEl.GetBoolean(),
+                Weather = r.TryGetProperty("wth", out var wthEl) ? wthEl.GetInt32() : 0
             };
             foreach (var eu in r.GetProperty("u").EnumerateArray())
             {
@@ -346,7 +361,13 @@ namespace ForsakenLords.Core
                     AutoCastEnabled = !eu.TryGetProperty("ac", out var acEl) || acEl.GetBoolean(),
                     IsSummoned = eu.TryGetProperty("sum", out var sumEl) && sumEl.GetBoolean(),
                     CarriedResourceKind = eu.TryGetProperty("ck", out var ckEl) ? ckEl.GetInt32() : 0,
-                    CarriedAmount = eu.TryGetProperty("ca", out var caEl) ? caEl.GetInt32() : 0
+                    CarriedAmount = eu.TryGetProperty("ca", out var caEl) ? caEl.GetInt32() : 0,
+                    HeroLineage = eu.TryGetProperty("hlin", out var hlinEl) ? hlinEl.GetInt32() : 0,
+                    CampaignHeroId = eu.TryGetProperty("ch", out var chEl) ? chEl.GetInt32() : 0,
+                    HeroXp = eu.TryGetProperty("hxp", out var hxpEl) ? hxpEl.GetInt32() : 0,
+                    TalentTier1 = eu.TryGetProperty("t1", out var t1El) ? t1El.GetInt32() : 0,
+                    TalentTier2 = eu.TryGetProperty("t2", out var t2El) ? t2El.GetInt32() : 0,
+                    RelicsCsv = eu.TryGetProperty("rel", out var relEl) ? (relEl.GetString() ?? "") : ""
                 });
             }
             foreach (var eb in r.GetProperty("b").EnumerateArray())
@@ -427,7 +448,8 @@ namespace ForsakenLords.Core
                 EnemyPopCap = w.Enemy.PopCap,
                 EnemyKeepTier = w.Enemy.KeepTier,
                 PlayerAutoRepair = w.Player.AutoRepairEnabled,
-                EnemyAutoRepair = w.Enemy.AutoRepairEnabled
+                EnemyAutoRepair = w.Enemy.AutoRepairEnabled,
+                Weather = (int)w.CurrentWeather
             };
             for (int i = 0; i < w.ControlBeacons.Count; i++)
             {
@@ -465,7 +487,13 @@ namespace ForsakenLords.Core
                     AutoCastEnabled = u.AutoCastEnabled,
                     IsSummoned = u.IsSummoned,
                     CarriedResourceKind = (int)u.CarriedResourceKind,
-                    CarriedAmount = u.CarriedAmount
+                    CarriedAmount = u.CarriedAmount,
+                    HeroLineage = (int)u.HeroLineage,
+                    CampaignHeroId = (int)u.CampaignHeroId,
+                    HeroXp = u.HeroXp,
+                    TalentTier1 = (int)u.TalentTier1,
+                    TalentTier2 = (int)u.TalentTier2,
+                    RelicsCsv = u.Relics.Count > 0 ? string.Join(",", u.Relics.ConvertAll(rk => ((int)rk).ToString())) : ""
                 });
             }
             for (int i = 0; i < w.Buildings.Count; i++)
@@ -519,6 +547,8 @@ namespace ForsakenLords.Core
             w.Enemy.PopUsed = s.EnemyPopUsed;
             w.Enemy.PopCap = s.EnemyPopCap;
             w.Enemy.KeepTier = s.EnemyKeepTier;
+            if ((int)w.CurrentWeather != s.Weather)
+                w.SetWeather((WeatherKind)s.Weather, s.Weather == 0 ? 0f : 1f);
 
             var seenUnits = new HashSet<int>(s.Units.Count);
             for (int i = 0; i < s.Units.Count; i++)
@@ -554,11 +584,20 @@ namespace ForsakenLords.Core
                     existing.IsSummoned = su.IsSummoned;
                     existing.CarriedResourceKind = (TileKind)su.CarriedResourceKind;
                     existing.CarriedAmount = su.CarriedAmount;
+                    existing.HeroLineage = (HeroLineage)su.HeroLineage;
+                    existing.CampaignHeroId = (CampaignHeroId)su.CampaignHeroId;
+                    existing.HeroXp = su.HeroXp;
+                    existing.TalentTier1 = (HeroTalent)su.TalentTier1;
+                    existing.TalentTier2 = (HeroTalent)su.TalentTier2;
+                    existing.Relics.Clear();
+                    if (!string.IsNullOrEmpty(su.RelicsCsv))
+                        foreach (var tok in su.RelicsCsv.Split(','))
+                            if (int.TryParse(tok, out int ri)) existing.Relics.Add((RelicKind)ri);
                 }
                 else
                 {
                     var spec = GameCatalog.GetUnit((UnitType)su.Type);
-                    w.Units.Add(new UnitEntity
+                    var nu = new UnitEntity
                     {
                         Id = su.Id,
                         Faction = (FactionId)su.Faction,
@@ -580,8 +619,17 @@ namespace ForsakenLords.Core
                         AutoCastEnabled = su.AutoCastEnabled,
                         IsSummoned = su.IsSummoned,
                         CarriedResourceKind = (TileKind)su.CarriedResourceKind,
-                        CarriedAmount = su.CarriedAmount
-                    });
+                        CarriedAmount = su.CarriedAmount,
+                        HeroLineage = (HeroLineage)su.HeroLineage,
+                        CampaignHeroId = (CampaignHeroId)su.CampaignHeroId,
+                        HeroXp = su.HeroXp,
+                        TalentTier1 = (HeroTalent)su.TalentTier1,
+                        TalentTier2 = (HeroTalent)su.TalentTier2
+                    };
+                    if (!string.IsNullOrEmpty(su.RelicsCsv))
+                        foreach (var tok in su.RelicsCsv.Split(','))
+                            if (int.TryParse(tok, out int ri)) nu.Relics.Add((RelicKind)ri);
+                    w.Units.Add(nu);
                 }
             }
             for (int i = w.Units.Count - 1; i >= 0; i--)

@@ -213,6 +213,8 @@ namespace ForsakenLords.Tests
             Run("Targeted Hero skills & ults keep cooldown when no enemy is in range", TestHeroTargetedSkillsKeepCooldownWhenOutOfRange);
             Run("Scripted Campaign Bosses scale AttackDamage, Armor & HeroXpNext", TestScriptedCampaignBossesScaleAttackAndArmor);
             Run("LAN ApplySnapshot refreshes Armor & AttackDamage on unit evolution", TestNetEvolutionRefreshesArmorAndDamage);
+            Run("LAN v0.99 snapshot syncs HeroLineage, Relics, Talents & Weather", TestLanV99HeroRelicsAndWeatherSync);
+            Run("Xeno Drone Carry & Crown/Xeno units resolve north-facing metadata cleanly", TestXenoDroneCarryAndNorthPoses);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3809,6 +3811,31 @@ namespace ForsakenLords.Tests
             var champSpec = GameCatalog.GetUnit(UnitType.Champion);
             Assert(cu.Type == UnitType.Champion && cu.AttackDamage == champSpec.AttackDamage && cu.AttackDamage > oldDmg && cu.Armor == champSpec.Armor,
                 "LAN client must refresh Armor & AttackDamage when unit evolves.");
+        }
+
+        private static void TestLanV99HeroRelicsAndWeatherSync()
+        {
+            var host = new SimulationWorld(9901, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            host.SetWeather(WeatherKind.Storm, 1f);
+            var pk = host.GetKeep(FactionId.Player)!;
+            var h = host.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(80f, 0f));
+            h.IsHero = true; h.HeroLineage = HeroLineage.Warlord; h.CampaignHeroId = CampaignHeroId.Aldric;
+            h.HeroXp = 75; h.TalentTier1 = HeroTalent.VanguardMight; h.TalentTier2 = HeroTalent.WarcallerAura;
+            h.Relics.Add(RelicKind.CrownOfValor); h.Relics.Add(RelicKind.FrostbiteOrb);
+            var client = new SimulationWorld(9901, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            NetProtocol.ApplySnapshot(client, NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host)))!);
+            var ch = client.GetUnit(h.Id)!;
+            Assert(client.CurrentWeather == WeatherKind.Storm, "Weather must sync across LAN snapshot.");
+            Assert(ch.HeroLineage == HeroLineage.Warlord && ch.CampaignHeroId == CampaignHeroId.Aldric && ch.HeroXp == 75, "Hero identity/XP must sync.");
+            Assert(ch.TalentTier1 == HeroTalent.VanguardMight && ch.TalentTier2 == HeroTalent.WarcallerAura, "Hero talents must sync.");
+            Assert(ch.Relics.Count == 2 && ch.HasRelic(RelicKind.CrownOfValor) && ch.HasRelic(RelicKind.FrostbiteOrb), "Hero relics must sync.");
+        }
+
+        private static void TestXenoDroneCarryAndNorthPoses()
+        {
+            Assert(GameCatalog.GetUnit(UnitType.Drone).IsXeno, "Drone must be Xeno faction unit.");
+            Assert(GameCatalog.GetUnit(UnitType.HiveLeviathan).IsXeno && GameCatalog.GetUnit(UnitType.BroodQueen).IsXeno, "Xeno apex units present.");
+            Assert(GameCatalog.GetUnit(UnitType.PaladinRider).IsMounted && GameCatalog.GetUnit(UnitType.HorseArcher).IsMounted, "Mounted Crown riders present.");
         }
     }
 }

@@ -132,6 +132,16 @@ internal static class Program
             return 0;
         }
 
+        bool v99AudioOnly = args.Length >= 3 && args[2] == "--v99-audio";
+        if (v99AudioOnly)
+        {
+            Console.WriteLine("=== Rendering v0.99.0 Audio Pack (2 Music Themes -> 20 total) ===");
+            RenderMusic(sf, Path.Combine(musicDir, "music_crown_citadel_hymn_raw.wav"), ComposeCrownCitadelHymnTheme(), 94f, 24);
+            RenderMusic(sf, Path.Combine(musicDir, "music_xeno_eclipse_terror_raw.wav"), ComposeXenoEclipseTerrorTheme(), 112f, 24);
+            Console.WriteLine("AudioForge (v99-audio) complete!");
+            return 0;
+        }
+
         Console.WriteLine("=== Rendering 5 Seamless Orchestral/Sci-Fi Themes (44.1kHz stereo) ===");
         RenderMusic(sf, Path.Combine(musicDir, "music_title_raw.wav"), ComposeTitleTheme(), 84f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_peacetime_raw.wav"), ComposePeacetimeTheme(), 102f, 32);
@@ -2304,6 +2314,94 @@ internal static class Program
                 s.Note(ChHorn, r + 25, t + 1.0, 0.4, 78);
                 s.Note(ChHorn, r + 31, t + 2.0, 0.6, 82);
                 s.Note(ChHarp, r + 37, t + 2.5, 1.2, 62);
+            }
+        }
+        return s;
+    }
+
+    private static Score ComposeCrownCitadelHymnTheme()
+    {
+        // Noble Bb-major / G-minor T3 Citadel cathedral hymn: church organ, brass choir, strings & timpani
+        var s = new Score(24);
+        const int ChTimp = 8;
+        s.Program(ChStrings, 48, pan: 52, vol: 92, reverb: 106);   // String Ensemble
+        s.Program(ChHorn, 60, pan: 42, vol: 94, reverb: 102);      // French Horn
+        s.Program(ChChoir, 52, pan: 64, vol: 84, reverb: 118);     // Choir Aahs
+        s.Program(ChBass, 19, pan: 64, vol: 86, reverb: 110);      // Church Organ
+        s.Program(ChHarp, 46, pan: 84, vol: 72, reverb: 104);      // Orchestral Harp
+        s.Program(ChTimp, 47, pan: 64, vol: 74, reverb: 96);       // Timpani
+
+        int[][] chords =
+        {
+            new[]{46,50,53}, new[]{46,50,53}, new[]{43,46,50}, new[]{48,51,55},
+            new[]{41,45,48}, new[]{46,50,53}, new[]{39,43,46}, new[]{41,45,48},
+            new[]{46,50,53}, new[]{43,46,50}, new[]{39,43,46}, new[]{41,45,48},
+            new[]{50,53,57}, new[]{43,46,50}, new[]{48,51,55}, new[]{41,45,48},
+            new[]{46,50,53}, new[]{41,45,48}, new[]{39,43,46}, new[]{43,46,50},
+            new[]{48,51,55}, new[]{41,45,48}, new[]{39,43,46}, new[]{46,50,53}
+        };
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            var ch = chords[b];
+            s.Chord(ChBass, new[] { ch[0], ch[1], ch[2] }, t, 3.9, 64, 0.04);
+            s.Chord(ChStrings, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.85, b >= 8 ? 80 : 62, 0.05);
+            if (b >= 4) s.Chord(ChChoir, new[] { ch[0] + 12, ch[2] + 12 }, t, 3.9, 70, 0.10);
+            for (int k = 0; k < 4; k++)
+                s.Note(ChHarp, ch[k % 3] + 24, t + k, 0.9, 54);
+            if (b >= 8 && b % 4 == 0)
+                s.Note(ChTimp, ch[0], t, 0.7, 78);
+        }
+        (int n, double b, double d, int v)[] horn =
+        {
+            (65,16,2.0,90),(67,18,1.0,86),(70,19,1.0,92),(69,20,3.5,96),
+            (67,24,2.0,88),(65,26,2.0,86),(62,28,3.5,90),
+            (65,32,1.5,96),(70,33.5,0.5,88),(72,34,2.0,100),(74,36,3.0,104),
+            (72,40,2.0,96),(70,42,2.0,92),(69,44,3.5,90),
+            (67,48,2.0,92),(70,50,2.0,96),(72,52,2.5,102),(74,54.5,1.5,98),
+            (70,56,2.0,94),(69,58,2.0,90),(67,60,3.5,88),
+            (70,64,3.5,98),(69,68,2.0,92),(65,70,2.0,88),(67,72,3.5,94),
+            (70,80,3.8,100),(69,84,2.0,92),(65,86,2.0,88),(70,88,3.8,94),(70,92,3.8,86)
+        };
+        foreach (var h in horn) s.Note(ChHorn, h.n - 12, h.b, h.d, h.v);
+        return s;
+    }
+
+    private static Score ComposeXenoEclipseTerrorTheme()
+    {
+        // Dread-soaked F#-Locrian/tritone climax: sub-bass heartbeat, dissonant strings, eerie synth choir & taiko
+        var s = new Score(24);
+        const int ChTimp = 8;
+        s.Program(ChStrings, 44, pan: 50, vol: 90, reverb: 118);   // Tremolo Strings
+        s.Program(ChHorn, 87, pan: 64, vol: 84, reverb: 102);      // Bass + Lead Synth
+        s.Program(ChChoir, 54, pan: 64, vol: 88, reverb: 122);     // Eerie Synth Voice
+        s.Program(ChBass, 39, pan: 64, vol: 102, reverb: 86);      // Synth Bass
+        s.Program(ChHarp, 98, pan: 88, vol: 68, reverb: 120);      // Crystal Chimes
+        s.Program(ChTimp, 116, pan: 64, vol: 100, reverb: 96);     // Taiko War Drum
+
+        int[] roots = { 30,30,31,30, 36,30,31,29, 30,36,33,31, 30,30,36,31, 30,33,31,29, 30,31,36,30 };
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            int r = roots[b];
+            // Heartbeat sub-bass pulse
+            s.Note(ChBass, r, t, 0.35, 102);
+            s.Note(ChBass, r, t + 0.5, 0.30, 74);
+            s.Note(ChBass, r + (b % 2 == 1 ? 6 : 1), t + 2.0, 0.40, 96);
+            s.Note(ChBass, r, t + 2.5, 0.30, 70);
+            s.Note(ChTimp, r + 12, t, 0.5, 98);
+            if (b >= 4) s.Note(ChTimp, r + 12, t + 2.0, 0.5, 86);
+            if (b >= 8) s.Note(ChTimp, r + 12, t + 3.5, 0.35, 76);
+            // Tritone dissonant strings
+            s.Chord(ChStrings, new[] { r + 24, r + 25, r + 30 }, t, 3.9, b >= 6 ? 76 : 56, 0.06);
+            if (b >= 4 && b < 23)
+                s.Chord(ChChoir, new[] { r + 24, r + 30 }, t, 3.9, 72, 0.14);
+            if (b >= 8 && b % 2 == 0)
+            {
+                s.Note(ChHorn, r + 24, t + 0.5, 0.5, 82);
+                s.Note(ChHorn, r + 30, t + 1.5, 0.7, 90);
+                s.Note(ChHarp, r + 36, t + 2.75, 1.1, 66);
+                s.Note(ChHarp, r + 31, t + 3.25, 0.8, 58);
             }
         }
         return s;

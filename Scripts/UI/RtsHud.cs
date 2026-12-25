@@ -2307,6 +2307,7 @@ namespace ForsakenLords.UI
                         AddCmdTile($"Hero\n{GameCatalog.HeroAscendCostOre} O", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(lt.Id), $"Ascend to {GameCatalog.LineageForUnit(lt.Type)} Hero");
                     if (lt != null && !lt.IsHero && lt.Disciplines != TrainingDiscipline.AllThree && GameCatalog.CountDisciplines(lt.Disciplines) == 2)
                         AddMissingDojoButtons(lt, compactChampionLabel: true);
+                    AutoFitContextDockHeight();
                     return;
                 }
             }
@@ -2316,12 +2317,12 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
                     _contextPanel.Visible = true;
-                    _contextPanel.OffsetTop = u.IsHero ? -274 : -216;
+                    _contextPanel.OffsetTop = (u.IsHero && _world.IsUnitNearMerchant(u)) ? -294 : (u.IsHero ? -258 : -216);
                     _contextPortrait.Texture = u.IsHero
                         ? (SpriteVault.ForCampaignHero(u.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(u.HeroLineage))
                         : SpriteVault.ForUnit(u);
@@ -2479,6 +2480,7 @@ namespace ForsakenLords.UI
                         if (u.CanAscendToHero && canAscendMore)
                             AddCmdTile($"Hero\n{GameCatalog.HeroAscendCostOre} O", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), $"Ascend veteran to {GameCatalog.LineageForUnit(u.Type)} Hero");
                     }
+                    AutoFitContextDockHeight();
                     return;
                 }
             }
@@ -2631,12 +2633,22 @@ namespace ForsakenLords.UI
                         if (b.SupportsRallyPoint)
                             AddCmdTile("Rally", SpriteVault.IconCmdRally, new Color(0.38f, 0.68f, 0.94f), () => OnBeginSetRally?.Invoke(b.Id), "Set building rally point");
                     }
+                    AutoFitContextDockHeight();
                     return;
                 }
             }
 
             _lastContextKey = key;
             _contextPanel.Visible = false;
+        }
+
+        private void AutoFitContextDockHeight()
+        {
+            if (_contextPanel == null || _contextActions == null) return;
+            int n = _contextActions.GetChildCount();
+            bool hasRelics = _relicSocketRow != null && _relicSocketRow.Visible;
+            int top = hasRelics ? (n > 10 ? -298 : -254) : (n > 10 ? -248 : -216);
+            _contextPanel.OffsetTop = top;
         }
 
         private void AddUpgradeCmdTile(UpgradeKind kind)

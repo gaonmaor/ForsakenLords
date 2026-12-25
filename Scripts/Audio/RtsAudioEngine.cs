@@ -141,7 +141,9 @@ namespace ForsakenLords.Audio
             "music_crown_citadel",
             "music_xeno_abyss",
             "music_caldera_war",
-            "music_xeno_brood_march"
+            "music_xeno_brood_march",
+            "music_crown_citadel_hymn",
+            "music_xeno_eclipse_terror"
         };
 
         private static readonly string[] SfxFiles =
@@ -524,19 +526,20 @@ namespace ForsakenLords.Audio
             }
             else if (bossActive)
             {
-                desiredId = "music_boss_finale";
+                desiredId = xenoActive ? "music_xeno_eclipse_terror" : "music_boss_finale";
             }
             else if (dramaActive)
             {
-                desiredId = "music_cutscene_drama";
+                desiredId = xenoActive ? "music_xeno_eclipse_terror" : "music_cutscene_drama";
             }
             else if (xenoActive)
             {
                 if (heat > 0.25f)
-                    desiredId = (_musicVariantIndex % 3) switch
+                    desiredId = (_musicVariantIndex % 4) switch
                     {
                         0 => "music_xeno_swarm",
                         1 => "music_xeno_brood_march",
+                        2 => "music_xeno_eclipse_terror",
                         _ => "music_xeno"
                     };
                 else if (nightFactor > 0.55f)
@@ -558,11 +561,12 @@ namespace ForsakenLords.Audio
                 else if (nightFactor > 0.55f)
                     desiredId = preset == MapPreset.ObsidianCaldera ? "music_caldera_war" : "music_night";
                 else
-                    desiredId = (_musicVariantIndex % 3) switch
+                    desiredId = (_musicVariantIndex % 4) switch
                     {
                         0 => preset == MapPreset.ObsidianCaldera ? "music_crown_citadel" : "music_peacetime",
                         1 => "music_crown_march",
-                        _ => "music_crown_citadel"
+                        2 => "music_crown_citadel",
+                        _ => "music_crown_citadel_hymn"
                     };
             }
             // Safe fallback if track wasn't loaded
@@ -581,7 +585,7 @@ namespace ForsakenLords.Audio
                     }
                     return;
                 }
-                bool isHeavy = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale" or "music_caldera_war" or "music_xeno_brood_march";
+                bool isHeavy = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale" or "music_caldera_war" or "music_xeno_brood_march" or "music_xeno_eclipse_terror";
                 float gain = (paused ? 0.14f : (isHeavy ? 0.34f : 0.28f)) * _musicVolume * _musicDuckCurrent;
                 string gStr = Math.Max(0.0001f, gain).ToString("F3", CultureInfo.InvariantCulture);
                 if (_webMusicId != desiredId)
@@ -620,7 +624,7 @@ namespace ForsakenLords.Audio
                 _distinctMusicPlayed.Add(desiredId);
             }
 
-            bool heavyTrack = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale" or "music_caldera_war" or "music_xeno_brood_march";
+            bool heavyTrack = desiredId is "music_battle" or "music_crown_siege" or "music_xeno_swarm" or "music_boss_finale" or "music_caldera_war" or "music_xeno_brood_march" or "music_xeno_eclipse_terror";
             float duckDb = _musicDuckCurrent < 0.99f ? Mathf.LinearToDb(Math.Max(0.25f, _musicDuckCurrent)) : 0f;
             float volDbOffset = _musicVolume <= 0.001f ? -80f : Mathf.LinearToDb(_musicVolume);
             float targetDb = (paused ? -18f : (heavyTrack ? -8.5f : -10.5f)) + volDbOffset + duckDb;
