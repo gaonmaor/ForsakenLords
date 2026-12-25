@@ -1300,7 +1300,7 @@ namespace ForsakenLords.Core
                 UnitType.Champion => "Tri-Master (all 3 arts): Melee Cleave, FrostBolt, 1.85× Siege, +5 HP/s regen.",
                 UnitType.KnightRider => "Mounted Lancer (Warhorse Stables): fast armored cavalry charger. Promotes to Stormrider Captain!",
                 UnitType.HorseArcher => "Mounted Archer Specialist (Warhorse Stables): swift kiting bowman. Promotes to Stormrider Captain!",
-                UnitType.PaladinRider => "Mounted Holy Paladin (Warhorse Stables): fast healer + heavy lance. Promotes to Stormrider Captain!",
+                UnitType.PaladinRider => "Mounted Dawnstrider (Warhorse Stables): fast healer + heavy lance. Promotes to Stormrider Captain!",
                 UnitType.Ballista => "Heavy Siege Engine (Blacksmith): 2.75× building damage, outranges Watchtowers (268 > 235), splashes foes.",
                 UnitType.Dragon => "Flying Dragon (Wyrmspire): crosses rivers/forests, immune to melee, splash Dragonfire & 1.65× siege!",
                 UnitType.BileBomber => "Volatile acid crawler (Spawning Pool): sprints in and self-detonates in wide toxic splash (3× vs buildings!).",

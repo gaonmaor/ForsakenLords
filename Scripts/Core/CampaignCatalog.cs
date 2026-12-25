@@ -100,8 +100,8 @@ namespace ForsakenLords.Core
     }
 
     /// <summary>
-    /// Twelve handcrafted campaign missions across two playable story arcs:
-    /// Iron Crown (M1–M7) and Xeno Hive (X1–X5), featuring progressive tech unlocking,
+    /// Fourteen handcrafted campaign missions across two playable story arcs:
+    /// Iron Crown (M1–M7) and Xeno Hive (X1–X7), featuring progressive tech unlocking,
     /// 6 iconic named campaign heroes, multi-objective victory rules, plot twists,
     /// and voiced in-engine cinematic cutscene beats.
     /// </summary>
@@ -465,7 +465,7 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 12, Code = "X5", ActLabel = "BROOD FINALE  •  APEX DOMINION",
+                Id = 12, Code = "X5", ActLabel = "BROOD ACT II  •  CALDERA BREACH",
                 Title = "Apex Dominion: Caldera", CampaignArc = "XenoHive",
                 StoryPrologue = "All biomass converges atop the Obsidian Caldera. The Iron Crown's surviving dragons, knights, and champions make one final stand before their Citadel joins the eternal Hive.",
                 Briefing = "Command the full Xeno Hive—including Bile Bombers, Spore Lurkers & Vesperwings—to consume the Iron Crown Citadel atop Obsidian Caldera.",
@@ -492,6 +492,67 @@ namespace ForsakenLords.Core
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Apex Will", PortraitUnit = UnitType.HiveLeviathan, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x5_dominion", Dialogue = "All biomass converges on the Caldera Citadel. Awaken the Leviathans — consume this world!" },
                     new CampaignCutsceneBeat { TriggerTimeSec = 60.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Last Stand of the Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_x5_dragons", FocusEnemyBase = true, SpawnAction = "X5_DRAGONS", Dialogue = "Every banner of Valenreach stands beside us atop the Caldera. Loose the Dragons!" }
                 }
+            },
+            new()
+            {
+                Id = 13, Code = "X6", ActLabel = "BROOD ACT III  •  ECLIPSE OF VALENREACH",
+                Title = "Relays of the Shattered Sky", CampaignArc = "XenoHive",
+                StoryPrologue = "Even as the Caldera fortress cracks, Archmage Lyra anchors a sky-ward network across three ancient Starwarden Relays. Sever the mortals' sightlines and bind the crystal network to the living Hive.",
+                Briefing = "Hold the highland ridges and seize all 3 Starwarden Relays with your ground brood while holding off mounted Iron Crown counterattacks.",
+                VictoryEpilogue = "Each crystalline obelisk pulses violent violet as bio-tendrils drink the Starwardens' light. Blinded across the clouds, Valenreach's final sky-citadel stands exposed.",
+                Objective = "Capture 3 Starwarden Relays",
+                StartTransmission = "Elder Krax'thul: Seize all three Starwarden Relays to blind the Iron Crown!",
+                NarratorVoiceId = "lore_xeno_hive_prologue",
+                PortraitUnit = UnitType.Cerebrate,
+                GoalKind = MissionGoalKind.CaptureRelays, GoalTargetCount = 3,
+                Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Forsaken,
+                PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
+                StartTimber = 540, StartOre = 600, StartKeepTier = 3,
+                EnemyBonusTimber = 280, EnemyBonusOre = 300,
+                BonusXenoOutpost = true, Seed = 3313,
+                AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
+                UnlockCallout = "APEX NETWORK: Capture & defend Starwarden Relays for vision + income!",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 6, OffsetX = 115f, OffsetY = -30f },
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 5, OffsetX = 140f, OffsetY = 26f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Apex Will", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x6_relays", Dialogue = "Three Starwarden Relays crown these cliffs. Bind them to our creep — and blind the Iron Crown forever!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Warden of the Sky-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_lyra_x6_counter", FocusMidMap = true, SpawnAction = "X6_RELAY_GUARD", Dialogue = "Do not let their spores touch the Starwarden crystals! Knights, retake the ridges!" }
+                }
+            },
+            new()
+            {
+                Id = 14, Code = "X7", ActLabel = "BROOD FINALE  •  ECLIPSE OF VALENREACH",
+                Title = "Eclipse of Valenreach", CampaignArc = "XenoHive",
+                StoryPrologue = "Blinded and cornered atop the smoking rim of Obsidian Caldera, the surviving banners of the Five Houses unite beneath Commander Aldric for one final dawn. Let the Hive answer with an endless eclipse.",
+                Briefing = "Wield the full might of the Xeno Hive — Leviathans, Brood Queens, Vesperwings & Spore Lurkers — to shatter the last High Crown Citadel.",
+                VictoryEpilogue = "Ash settles over silent marble spires wrapped in pulsing violet roots. The Starforged Crown is no more, and a thousand sleeping spores lift toward the stars.",
+                Objective = "Destroy the High Crown Citadel",
+                StartTransmission = "Vex'ara: Shatter the last bastion of Valenreach. Leave only the eclipse.",
+                NarratorVoiceId = "lore_caldera_finale",
+                PortraitUnit = UnitType.HiveLeviathan,
+                GoalKind = MissionGoalKind.DestroyStronghold,
+                Preset = MapPreset.ObsidianCaldera, Difficulty = SkirmishDifficulty.Forsaken,
+                PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
+                StartTimber = 580, StartOre = 640, StartKeepTier = 3,
+                EnemyBonusTimber = 320, EnemyBonusOre = 360,
+                BonusAirArmada = true, BonusFullTechEndgame = true,
+                BonusXenoOutpost = true, Seed = 3414,
+                AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
+                UnlockCallout = "FINAL ASSAULT: Full Tech, Dragons & Leviathans Clash at Caldera!",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 7, OffsetX = 115f, OffsetY = -32f },
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 6, OffsetX = 138f, OffsetY = 26f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.HiveLeviathan, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x7_eclipse", Dialogue = "The last mortal bastion burns beneath the ash cloud. Let our Leviathans crack the Citadel gates!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 58.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Grand Marshal of Valenreach", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_x7_laststand", FocusEnemyBase = true, SpawnAction = "X7_CROWN_ARMADA", Dialogue = "Hold the ramparts until the last blade breaks! For Valenreach — unleash everything!" }
+                }
             }
         };
 
@@ -516,6 +577,8 @@ namespace ForsakenLords.Core
             10 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Retrieve the Fallen Pod", Description = "Reach the cracked alien pod landmark.", RewardSummary = "+2 Acid Spitters & +140 Ore", RewardUnit = UnitType.AcidSpitter, RewardUnitCount = 2, RewardOre = 140 },
             11 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Consume the Void Stalker", Description = "Assimilate the rogue rift stalker lurking beyond the towers.", RewardSummary = "Cloak of Shadows & +175 Ore", TargetBossType = UnitType.VoidStalker, RewardRelic = RelicKind.CloakOfShadows, RewardOre = 175 },
             12 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Break the Caldera Titan", Description = "Crush the Bone Colossus guarding the final magma bridge.", RewardSummary = "+1 Hive Leviathan & +220 Ore", TargetBossType = UnitType.BoneColossus, RewardUnit = UnitType.HiveLeviathan, RewardUnitCount = 1, RewardOre = 220 },
+            13 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Claim the Rift Phantom", Description = "Hunt down the Void Stalker haunting the relay ridges.", RewardSummary = "Crown of Valor & +190 Ore", TargetBossType = UnitType.VoidStalker, RewardRelic = RelicKind.CrownOfValor, RewardOre = 190 },
+            14 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Assimilate the Caldera Sovereign", Description = "Shatter the Bone Colossus standing before the final Citadel gate.", RewardSummary = "+1 Hive Leviathan & +260 Ore", TargetBossType = UnitType.BoneColossus, RewardUnit = UnitType.HiveLeviathan, RewardUnitCount = 1, RewardOre = 260 },
             _ => null
         };
     }

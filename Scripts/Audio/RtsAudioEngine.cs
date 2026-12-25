@@ -7,9 +7,9 @@ using Godot;
 namespace ForsakenLords.Audio
 {
     /// <summary>
-    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 64-SFX / 345-Voice Engine for Forsaken Lords.
-    /// Loads 16 seamless orchestral/sci-fi OGG Vorbis themes, 4 seamless ambient biome loops, 64 mastered SFX,
-    /// and 345 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
+    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 71-SFX / 365-Voice Engine for Forsaken Lords.
+    /// Loads 16 seamless orchestral/sci-fi OGG Vorbis themes, 4 seamless ambient biome loops, 71 mastered SFX,
+    /// and 365 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
     /// WebAssembly bridges identical mastered assets directly to Web Audio API (window.__flWebAudio).
     /// </summary>
     public partial class RtsAudioEngine : Node
@@ -97,6 +97,7 @@ namespace ForsakenLords.Audio
         private string _webMusicId = "";
         private bool _xenoMode;
         private float _lastWebMusicGain = -1f;
+        private float _lastWebAmbGain = -1f;
         private float _crossfade = 1.0f;
         private float _combatHeat;
         private bool _suspended;
@@ -190,6 +191,7 @@ namespace ForsakenLords.Audio
             "cine_bram_m5_charge", "cine_bram_m5_siege",
             "cine_kael_m1_taunt", "cine_kael_m4_twist", "cine_kael_m7_corrupted",
             "cine_kraxthul_x1_awake", "cine_kraxthul_x3_relics", "cine_kraxthul_x5_dominion",
+            "cine_kraxthul_x6_relays", "cine_lyra_x6_counter", "cine_vexara_x7_eclipse", "cine_aldric_x7_laststand",
             "hero_camp_aldric_select", "hero_camp_aldric_move", "hero_camp_aldric_attack", "hero_camp_aldric_poked",
             "hero_camp_lyra_select", "hero_camp_lyra_move", "hero_camp_lyra_attack", "hero_camp_lyra_poked",
             "hero_camp_bram_select", "hero_camp_bram_move", "hero_camp_bram_attack", "hero_camp_bram_poked",
@@ -516,6 +518,10 @@ namespace ForsakenLords.Audio
             else if (bossActive)
             {
                 desiredId = "music_boss_finale";
+            }
+            else if (dramaActive)
+            {
+                desiredId = "music_cutscene_drama";
             }
             else if (xenoActive)
             {
@@ -1257,6 +1263,7 @@ namespace ForsakenLords.Audio
                     if (!string.IsNullOrEmpty(_activeAmbienceId))
                     {
                         _activeAmbienceId = "";
+                        _lastWebAmbGain = -1f;
                         JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopAmbience&&window.__flWebAudio.stopAmbience();");
                     }
                     return;
@@ -1264,10 +1271,11 @@ namespace ForsakenLords.Audio
                 string wDesired = (weather is WeatherKind.Rain or WeatherKind.Storm) ? "amb_rain_storm"
                     : (preset == MapPreset.ObsidianCaldera || playerRace == RaceId.XenoHive) ? "amb_caldera_hive"
                     : isNight ? "amb_night_crickets" : "amb_day_forest";
-                if (_activeAmbienceId != wDesired)
+                float g = (paused ? 0.08f : 0.20f) * _ambienceVolume;
+                if (_activeAmbienceId != wDesired || MathF.Abs(g - _lastWebAmbGain) > 0.005f)
                 {
                     _activeAmbienceId = wDesired;
-                    float g = (paused ? 0.08f : 0.20f) * _ambienceVolume;
+                    _lastWebAmbGain = g;
                     string gStr = g.ToString("F3", CultureInfo.InvariantCulture);
                     JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playAmbience&&window.__flWebAudio.playAmbience('{wDesired}',{gStr});");
                 }

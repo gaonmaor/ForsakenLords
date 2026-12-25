@@ -402,6 +402,10 @@
     { "id": "dreadlord_attack_1", "voice": "Algenib", "dsp": "dreadlord", "style": "cruel echoing cursed warlord", "text": "Kneel before the Forsaken Crown!" },
     { "id": "dreadlord_skill_1", "voice": "Algenib", "dsp": "dreadlord", "style": "booming terrifying dark sorcery", "text": "Darkness claims your souls!" },
     { "id": "broodqueen_attack_2", "voice": "Algenib", "dsp": "hivemind", "style": "ferocious regal alien matriarch shriek", "text": "Tear them apart for the nest!" },
-    { "id": "leviathan_attack_2", "voice": "Sadaltager", "dsp": "hivemind", "style": "cataclysmic ground-shaking titan roar", "text": "Shatter their walls to dust!" }
+    { "id": "leviathan_attack_2", "voice": "Sadaltager", "dsp": "hivemind", "style": "cataclysmic ground-shaking titan roar", "text": "Shatter their walls to dust!" },
+    { "id": "cine_kraxthul_x6_relays", "voice": "Sadaltager", "dsp": "hivemind", "style": "imperious alien telepathic war commander", "text": "Three Starwarden Relays crown these cliffs. Bind them to our creep — and blind the Iron Crown forever!" },
+    { "id": "cine_lyra_x6_counter", "voice": "Kore", "dsp": "shimmer", "style": "urgent fierce mystical archmage defender", "text": "Do not let their spores touch the Starwarden crystals! Knights, retake the ridges!" },
+    { "id": "cine_vexara_x7_eclipse", "voice": "Algenib", "dsp": "hivemind", "style": "triumphant sinister alien brood matriarch finale", "text": "The last mortal bastion burns beneath the ash cloud. Let our Leviathans crack the Citadel gates!" },
+    { "id": "cine_aldric_x7_laststand", "voice": "Fenrir", "dsp": "epic", "style": "desperate heroic grand marshal last stand", "text": "Hold the ramparts until the last blade breaks! For Valenreach — unleash everything!" }
   ]
 }

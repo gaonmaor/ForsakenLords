@@ -28,14 +28,14 @@ namespace ForsakenLords.Persistence
         public int CompletedMissionMask { get; set; }
         public int CampaignDifficulty { get; set; } = (int)SkirmishDifficulty.Lord;
         public int SideQuestsCompletedMask { get; set; }
-        public int[] MissionBestDifficulty { get; set; } = new int[13];
+        public int[] MissionBestDifficulty { get; set; } = new int[15];
         public bool CompactHudMode { get; set; }
 
         public int CountArcMasteredMissions(string arc)
         {
             int c = 0;
             int start = arc == "XenoHive" ? 8 : 1;
-            int end = arc == "XenoHive" ? 12 : 7;
+            int end = arc == "XenoHive" ? 14 : 7;
             for (int id = start; id <= end; id++)
                 if ((CompletedMissionMask & (1 << (id - 1))) != 0) c++;
             return c;
@@ -53,7 +53,7 @@ namespace ForsakenLords.Persistence
         public int CountTotalCampaignStars()
         {
             int stars = 0;
-            for (int id = 1; id <= 12; id++)
+            for (int id = 1; id <= 14; id++)
             {
                 if ((CompletedMissionMask & (1 << (id - 1))) != 0)
                     stars += Math.Clamp(MissionBestDifficulty != null && id < MissionBestDifficulty.Length ? MissionBestDifficulty[id] + 1 : 1, 1, 3);

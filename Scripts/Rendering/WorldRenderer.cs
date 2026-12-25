@@ -879,6 +879,7 @@ namespace ForsakenLords.Rendering
             UnitType ut = UnitType.Footman;
             OfficerRank rank = OfficerRank.Soldier;
             HeroLineage lineage = HeroLineage.None;
+            LieutenantArchetype ltArch = LieutenantArchetype.None;
             float facing = 0f;
             if (!string.IsNullOrEmpty(meta))
             {
@@ -889,10 +890,11 @@ namespace ForsakenLords.Rendering
                     if (int.TryParse(p[1], out int ri)) rank = (OfficerRank)ri;
                     if (int.TryParse(p[2], out int li)) lineage = (HeroLineage)li;
                     if (float.TryParse(p[3], out float parsedFacing)) facing = parsedFacing;
+                    if (p.Length >= 5 && int.TryParse(p[4], out int ai)) ltArch = (LieutenantArchetype)ai;
                 }
             }
 
-            Texture2D? tex = SpriteVault.ForCorpse(ut, rank, lineage);
+            Texture2D? tex = SpriteVault.ForCorpse(ut, rank, lineage, ltArch);
             if (tex == null) return;
             ShaderMaterial? mat = SpriteVault.FantasySpriteShader != null
                 ? new ShaderMaterial { Shader = SpriteVault.FantasySpriteShader }

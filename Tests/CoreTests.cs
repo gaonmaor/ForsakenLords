@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.82.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.83.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -71,7 +71,7 @@ namespace ForsakenLords.Tests
             Run("Xeno Acid Spitter & Mutalisk bouncing Bio-Glaive", TestXenoAcidAndBouncingBioGlaive);
             Run("Xeno Cerebrate casts Bile Nova & spawns Broodlings", TestXenoCerebrateSkills);
             Run("Xeno Rival AI expands Hive & sends alien swarm waves", TestXenoRivalAiExpandsAndAttacks);
-            Run("Campaign catalog has 12 missions (7 Iron Crown + 5 Xeno Hive)", TestCampaignCatalogValid);
+            Run("Campaign catalog has 14 missions (7 Iron Crown + 7 Xeno Hive)", TestCampaignCatalogValid);
             Run("Campaign M3 spawns Iron Crown vs Xeno Overhive", TestCampaignMission3FirstContact);
             Run("Campaign arcs M4, M6, M7, X1 & X5 spawn distinct setups", TestCampaignMission4And5Setup);
             Run("Campaign multi-objective wins (Survive, Relics, Destroy) & events", TestCampaignScriptedEventTrigger);
@@ -192,8 +192,10 @@ namespace ForsakenLords.Tests
             Run("LAN P2 NetProtocol executes ToggleAutoTrain, ToggleAutoRepair & Siege queue", TestLanP2MacroCommandsAndFieldManualAccuracy);
             Run("Enemy AI rings Militia Bell on Keep raid & burrows Spore Lurker in ambush", TestEnemyAiMilitiaBellAndLurkerBurrow);
             Run("Enemy AI hires Mercenary when near Merchant Camp with surplus Ore", TestEnemyAiHiresMercenaryNearMerchantCamp);
-            Run("Campaign Phase-2 escalations cover M3, M5, M6 & X4 for full 12/12 parity", TestCampaignPhase2CoversRemainingFourMissions);
+            Run("Campaign Phase-2 escalations cover M3, M5, M6 & X4 for full 14/14 parity", TestCampaignPhase2CoversRemainingFourMissions);
             Run("CaptureRelays mission goal counts owned Starwarden Relays", TestCaptureRelaysMissionGoalCountsOwnedRelays);
+            Run("Xeno Campaign X6/X7 setup, side quests & Phase-2 escalations", TestXenoCampaignX6X7AndPhase2);
+            Run("Burrowed SporeLurker skips separation & summons excluded from War Ledger", TestBurrowedNoSeparationAndSummonsExcludedFromLedger);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1367,17 +1369,19 @@ namespace ForsakenLords.Tests
 
         private static void TestCampaignCatalogValid()
         {
-            Assert(CampaignCatalog.Missions.Length == 12, $"Campaign must have 12 missions, got {CampaignCatalog.Missions.Length}.");
+            Assert(CampaignCatalog.Missions.Length == 14, $"Campaign must have 14 missions, got {CampaignCatalog.Missions.Length}.");
             int crown = CampaignCatalog.Missions.Count(m => m.CampaignArc == "IronCrown");
             int xeno = CampaignCatalog.Missions.Count(m => m.CampaignArc == "XenoHive");
-            Assert(crown == 7 && xeno == 5, $"Expected 7 Iron Crown + 5 Xeno Hive missions, got {crown}+{xeno}.");
-            for (int i = 0; i < 12; i++)
+            Assert(crown == 7 && xeno == 7, $"Expected 7 Iron Crown + 7 Xeno Hive missions, got {crown}+{xeno}.");
+            for (int i = 0; i < 14; i++)
             {
                 var m = CampaignCatalog.Missions[i];
                 Assert(m.Id == i + 1 && !string.IsNullOrWhiteSpace(m.Title) && !string.IsNullOrWhiteSpace(m.Objective) && !string.IsNullOrWhiteSpace(m.StartTransmission), $"Mission {i + 1} invalid.");
             }
             Assert(CampaignCatalog.GetMission(7)!.Preset == MapPreset.ObsidianCaldera, "M7 must use ObsidianCaldera.");
             Assert(CampaignCatalog.GetMission(12)!.Preset == MapPreset.ObsidianCaldera, "X5 must use ObsidianCaldera.");
+            Assert(CampaignCatalog.GetMission(13)!.GoalKind == MissionGoalKind.CaptureRelays, "X6 must use CaptureRelays.");
+            Assert(CampaignCatalog.GetMission(14)!.Preset == MapPreset.ObsidianCaldera, "X7 must use ObsidianCaldera.");
         }
 
         private static void TestCampaignMission3FirstContact()
@@ -2185,7 +2189,7 @@ namespace ForsakenLords.Tests
 
         private static void TestCampaignMissionsHaveStoryFields()
         {
-            Assert(CampaignCatalog.Missions.Length == 12, "Expected 12 campaign missions.");
+            Assert(CampaignCatalog.Missions.Length == 14, "Expected 14 campaign missions.");
             foreach (var m in CampaignCatalog.Missions)
             {
                 Assert(!string.IsNullOrWhiteSpace(m.ActLabel), $"Mission {m.Code} missing ActLabel");
@@ -2779,7 +2783,7 @@ namespace ForsakenLords.Tests
 
         private static void TestAll12CampaignMissionsHaveSideQuestsAndZeroThirdPartyNames()
         {
-            for (int id = 1; id <= 12; id++)
+            for (int id = 1; id <= 14; id++)
             {
                 var sq = CampaignCatalog.GetSideQuest(id);
                 Assert(sq != null && !string.IsNullOrWhiteSpace(sq.Title) && !string.IsNullOrWhiteSpace(sq.RewardSummary), $"Missing side quest for mission {id}");
@@ -3507,6 +3511,46 @@ namespace ForsakenLords.Tests
             w.ControlBeacons[0].Owner = FactionId.Player;
             w.ControlBeacons[1].Owner = FactionId.Player;
             Assert(w.CountOwnedRelays(FactionId.Player) == 2, "CountOwnedRelays must report 2 owned Starwarden Relays.");
+        }
+
+        private static void TestXenoCampaignX6X7AndPhase2()
+        {
+            var x6 = SimulationWorld.CreateCampaignWorld(13, SkirmishDifficulty.Forsaken, 0);
+            x6.DisableEnemyAi = true;
+            Assert(x6.ActiveMissionGoalKind == MissionGoalKind.CaptureRelays && x6.MissionGoalTargetCount == 3, "X6 must be CaptureRelays x3.");
+            Assert(x6.Player.Race == RaceId.XenoHive && x6.Enemy.Race == RaceId.IronCrown, "X6 must be Xeno vs Iron Crown.");
+            x6.ElapsedTime = 68f; x6.Events.Clear();
+            StepSeconds(x6, 0.25f);
+            Assert(x6.Events.Any(e => e.Text.Contains("RELAY COUNTERSTRIKE", StringComparison.Ordinal)), "X6 Phase-2 counterstrike must trigger.");
+
+            var x7 = SimulationWorld.CreateCampaignWorld(14, SkirmishDifficulty.Forsaken, 0);
+            x7.DisableEnemyAi = true;
+            Assert(x7.ActiveMissionGoalKind == MissionGoalKind.DestroyStronghold, "X7 must be DestroyStronghold.");
+            var eKeep = x7.GetKeep(FactionId.Enemy)!;
+            eKeep.Hp = eKeep.MaxHp * 0.45f;
+            x7.Events.Clear();
+            StepSeconds(x7, 0.25f);
+            Assert(x7.Events.Any(e => e.Text.Contains("ECLIPSE CLIMAX", StringComparison.Ordinal)), "X7 Phase-2 Aldric climax must trigger.");
+        }
+
+        private static void TestBurrowedNoSeparationAndSummonsExcludedFromLedger()
+        {
+            var w = new SimulationWorld(8301, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            Vec2 spot = new(w.Map.WorldWidth * 0.5f, w.Map.WorldHeight * 0.5f);
+            var lurk = w.SpawnUnit(FactionId.Player, UnitType.SporeLurker, spot);
+            lurk.IsBurrowed = true;
+            var fm = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, spot + new Vec2(3f, 0f));
+            Vec2 fmPos0 = fm.Position;
+            StepSeconds(w, 0.3f, 0.05f);
+            Assert(Vec2.Distance(fm.Position, fmPos0) < 0.5f || fm.State == UnitState.Combat, "Burrowed SporeLurker must not physically shove surface units.");
+
+            var sum = w.SpawnUnit(FactionId.Player, UnitType.Scytheling, spot + new Vec2(80f, 0f));
+            sum.IsSummoned = true;
+            int lostBefore = w.PlayerUnitsLostByType[(int)UnitType.Scytheling];
+            sum.Hp = 1f;
+            var killer = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, sum.Position + new Vec2(12f, 0f));
+            StepSeconds(w, 1.5f, 0.05f);
+            Assert(w.PlayerUnitsLostByType[(int)UnitType.Scytheling] == lostBefore, "Timed summons must not inflate PlayerUnitsLostByType in War Ledger.");
         }
     }
 }

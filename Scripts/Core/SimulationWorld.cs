@@ -5822,7 +5822,7 @@ namespace ForsakenLords.Core
                     AwardHeroXp(target.Position, FactionId.Enemy, xp);
                 }
                 if (target.Faction == FactionId.Enemy && attackerFaction == FactionId.Player) EnemiesSlainCount++;
-                if (target.Faction == FactionId.Player)
+                if (target.Faction == FactionId.Player && !target.IsSummoned)
                 {
                     int li = (int)target.Type;
                     if (li >= 0 && li < PlayerUnitsLostByType.Length) PlayerUnitsLostByType[li]++;
@@ -5840,7 +5840,7 @@ namespace ForsakenLords.Core
                     AwardKillVeterancy(killer);
                 }
                 Events.Add(new SimEvent(SimEventKind.UnitDied, target.Position, target.Faction, target.Id,
-                    $"{(int)target.Type}|{(int)target.Rank}|{(int)target.HeroLineage}|{target.FacingAngle:F2}"));
+                    $"{(int)target.Type}|{(int)target.Rank}|{(int)target.HeroLineage}|{target.FacingAngle:F2}|{(int)target.LtArchetype}"));
             }
         }
 
@@ -6068,7 +6068,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var a = Units[i];
-                if (!a.IsAlive || a.IsHiddenInside) continue;
+                if (!a.IsAlive || a.IsHiddenInside || a.IsBurrowed) continue;
                 bool aFly = a.Spec.IsFlying;
                 Vec2 push = Vec2.Zero;
                 float ra = a.Spec.Radius;
@@ -6076,7 +6076,7 @@ namespace ForsakenLords.Core
                 {
                     if (i == j) continue;
                     var b = Units[j];
-                    if (!b.IsAlive || b.IsHiddenInside || b.Spec.IsFlying != aFly) continue;
+                    if (!b.IsAlive || b.IsHiddenInside || b.IsBurrowed || b.Spec.IsFlying != aFly) continue;
                     float minDist = ra + b.Spec.Radius + 2f;
                     Vec2 diff = a.Position - b.Position;
                     float d2 = diff.LengthSquared();
@@ -7441,6 +7441,30 @@ namespace ForsakenLords.Core
                     AssignPath(gr, pKeep.Center);
                 }
             }
+            else if (beat.SpawnAction == "X6_RELAY_GUARD")
+            {
+                Vec2 midPos = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, midPos, FactionId.Enemy, 0f, "IRON CROWN: Paladin knights ride to retake the Relays!"));
+                for (int i = 0; i < 2; i++)
+                {
+                    var pr = SpawnUnit(FactionId.Enemy, UnitType.PaladinRider, eKeep.Center + new Vec2(-95f + i * 32f, 90f));
+                    AssignPath(pr, midPos);
+                }
+                var ly = SpawnUnit(FactionId.Enemy, UnitType.Spellbow, eKeep.Center + new Vec2(-115f, 115f));
+                ly.IsHero = true; ly.CampaignHeroId = CampaignHeroId.Lyra; ly.Name = "Archmage Lyra";
+                ly.HeroLineage = GameCatalog.LineageForUnit(UnitType.Spellbow); ly.HeroLevel = 5;
+                ly.MaxHp = MathF.Round(ly.MaxHp * 2.2f); ly.Hp = ly.MaxHp;
+                AssignPath(ly, midPos);
+            }
+            else if (beat.SpawnAction == "X7_CROWN_ARMADA")
+            {
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON CROWN: Grand Armada unleashed in defense of Valenreach!"));
+                var d1 = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-85f, 80f));
+                var d2 = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-130f, 110f));
+                AssignPath(d1, pKeep.Center); AssignPath(d2, pKeep.Center);
+                var tr = SpawnUnit(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-105f, 130f));
+                AssignPath(tr, pKeep.Center);
+            }
 
             Vec2 focusPos = beat.FocusEnemyBase ? eKeep.Center
                 : (beat.FocusMidMap ? new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f) : pKeep.Center);
@@ -7614,6 +7638,36 @@ namespace ForsakenLords.Core
                             AssignPath(kn, pKeep.Center);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ROYAL LAST STAND: Sunlance Guard & Emberwyrm rally!"));
+                    }
+                    break;
+                case "X6":
+                    if (CountOwnedRelays(FactionId.Player) >= 1 || ElapsedTime >= 65f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var pr = SpawnUnit(FactionId.Enemy, UnitType.PaladinRider, eKeep.Center + new Vec2(-90f + i * 30f, 88f));
+                            AssignPath(pr, mid);
+                        }
+                        var gr = SpawnUnit(FactionId.Enemy, UnitType.GryphonRider, eKeep.Center + new Vec2(-75f, 65f));
+                        AssignPath(gr, mid);
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "RELAY COUNTERSTRIKE: Paladins & Skyclaw Griffin rush the ridges!"));
+                    }
+                    break;
+                case "X7":
+                    if (eKeep.HpRatio < 0.55f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        var ald = SpawnUnit(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-78f, 92f));
+                        ald.IsHero = true; ald.CampaignHeroId = CampaignHeroId.Aldric; ald.Name = "Cmdr. Aldric";
+                        ald.HeroLineage = GameCatalog.LineageForUnit(UnitType.Templar); ald.HeroLevel = 6;
+                        ald.MaxHp = MathF.Round(ald.MaxHp * 2.5f); ald.Hp = ald.MaxHp;
+                        AssignPath(ald, pKeep.Center);
+                        var dr = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-115f, 76f));
+                        AssignPath(dr, pKeep.Center);
+                        var cat = SpawnUnit(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-132f, 118f));
+                        AssignPath(cat, pKeep.Center);
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ECLIPSE CLIMAX: Cmdr. Aldric leads the last Citadel defense!"));
                     }
                     break;
             }

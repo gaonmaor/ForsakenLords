@@ -1336,6 +1336,7 @@ namespace ForsakenLords.UI
                     MissionGoalKind.SurviveTimer => $"DEFEND {(int)(m.GoalTimerSeconds / 60f)}:00",
                     MissionGoalKind.CollectRelics => $"RELICS ×{m.GoalTargetCount}",
                     MissionGoalKind.DestroyStructures => $"RAZE ×{m.GoalTargetCount}",
+                    MissionGoalKind.CaptureRelays => $"RELAYS ×{m.GoalTargetCount}",
                     _ => "SIEGE"
                 };
                 Color btnCol = isDone ? new Color(0.22f, 0.44f, 0.28f) : (isUnlocked ? (m.PlayerRace == RaceId.XenoHive ? new Color(0.42f, 0.18f, 0.48f) : new Color(0.24f, 0.34f, 0.50f)) : new Color(0.18f, 0.18f, 0.22f));
@@ -5223,7 +5224,7 @@ namespace ForsakenLords.UI
                  "WASD/Arrows pan · 1–4 & Ctrl+1–4 Pins · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · O Formation · C/N Hero Items · K Ping · F4 LAN Ping · F5/F9 Save/Load · H Keep · [.] or Tab idle \"! Zzz\" · Space Alert · B Burrow · V Attack-Move · ` Pause.",
                  new Color(1f, 0.84f, 0.34f)),
                 ("FACTIONS, 4×3 TECH & CAMPAIGN",
-                 "Iron Crown evolves Peasants across Barracks, Archery, Sanctum, Stables & Wyrmspire into Combo Officers and Heroes. Xeno Hive morphs Drones directly into living buildings with Bio-Creep buffs & Overhive Larva (2× hatch). Includes 12-Mission Dual Campaign & LAN PvP.",
+                 "Iron Crown evolves Peasants across Barracks, Archery, Sanctum, Stables & Wyrmspire into Combo Officers and Heroes. Xeno Hive morphs Drones directly into living buildings with Bio-Creep buffs & Overhive Larva (2× hatch). Includes 14-Mission Dual Campaign & LAN PvP.",
                  new Color(0.76f, 0.62f, 0.98f))
             };
             foreach (var (head, body, accent) in sections)
@@ -5258,7 +5259,7 @@ namespace ForsakenLords.UI
 
         public void SyncMasteryArmory(PlayerProfileData profile)
         {
-            if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"★ {profile.CountTotalCampaignStars()}/36";
+            if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"★ {profile.CountTotalCampaignStars()}/42";
             if (_armoryAuraBtn != null) _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)}";
             if (_armoryBannerBtn != null) _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)}";
             if (_minimap != null) _minimap.ColorblindMode = profile.ColorblindMode;
@@ -5334,7 +5335,7 @@ namespace ForsakenLords.UI
             cCenter.AddChild(cCard);
             var cBox = new VBoxContainer(); cBox.AddThemeConstantOverride("separation", 10); cCard.AddChild(cBox);
             AddModalHeader(cBox, "CAMPAIGN", "Select an arc and mission to launch", new Color(0.96f, 0.84f, 0.42f));
-            _campProgressLbl = new Label { Text = "0 / 12 Missions Cleared", HorizontalAlignment = HorizontalAlignment.Center };
+            _campProgressLbl = new Label { Text = "0 / 14 Missions Cleared", HorizontalAlignment = HorizontalAlignment.Center };
             _campProgressLbl.AddThemeFontOverride("font", _fontBold); _campProgressLbl.AddThemeFontSizeOverride("font_size", 12);
             _campProgressLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.92f, 0.72f)); cBox.AddChild(_campProgressLbl);
             var arcRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -5342,7 +5343,7 @@ namespace ForsakenLords.UI
             _campArcCrownBtn = MakeButton("IRON CROWN (7)", new Color(0.24f, 0.36f, 0.56f), 44, 14);
             _campArcCrownBtn.CustomMinimumSize = new Vector2(185, 44);
             _campArcCrownBtn.Pressed += () => { _campaignArc = "IronCrown"; PopulateCampaignList(); };
-            _campArcXenoBtn = MakeButton("XENO HIVE (5)", new Color(0.46f, 0.18f, 0.54f), 44, 14);
+            _campArcXenoBtn = MakeButton("XENO HIVE (7)", new Color(0.46f, 0.18f, 0.54f), 44, 14);
             _campArcXenoBtn.CustomMinimumSize = new Vector2(185, 44);
             _campArcXenoBtn.Pressed += () => { _campaignArc = "XenoHive"; PopulateCampaignList(); };
             arcRow.AddChild(_campArcCrownBtn); arcRow.AddChild(_campArcXenoBtn);

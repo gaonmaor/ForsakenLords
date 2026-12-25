@@ -1073,10 +1073,10 @@ namespace ForsakenLords.Rendering
             return ForUnit(u);
         }
 
-        public static Texture2D? ForCorpse(UnitType type, OfficerRank rank, HeroLineage lineage) =>
-            ForUnitArchetype(type, rank, lineage);
+        public static Texture2D? ForCorpse(UnitType type, OfficerRank rank, HeroLineage lineage, LieutenantArchetype ltArchetype = LieutenantArchetype.None) =>
+            ForUnitArchetype(type, rank, lineage, ltArchetype);
 
-        private static Texture2D? ForUnitArchetype(UnitType type, OfficerRank rank, HeroLineage lineage)
+        private static Texture2D? ForUnitArchetype(UnitType type, OfficerRank rank, HeroLineage lineage, LieutenantArchetype ltArchetype = LieutenantArchetype.None)
         {
             EnsureLoaded();
             if (GameCatalog.GetUnit(type).IsXeno)
@@ -1086,6 +1086,12 @@ namespace ForsakenLords.Rendering
                 Texture2D? h = ForHeroLineage(lineage);
                 if (h != null) return h;
             }
+            if (ltArchetype != LieutenantArchetype.None && ltArchetype != LieutenantArchetype.GrandChampionOfficer)
+            {
+                Texture2D? lt = ForLieutenantArchetype(ltArchetype);
+                if (lt != null) return lt;
+            }
+            if (ltArchetype == LieutenantArchetype.GrandChampionOfficer && UnitChampion != null) return UnitChampion;
             if (rank == OfficerRank.Commander && UnitCommander != null) return UnitCommander;
             if (rank == OfficerRank.Lieutenant && UnitLieutenant != null) return UnitLieutenant;
             return ForUnitType(type);

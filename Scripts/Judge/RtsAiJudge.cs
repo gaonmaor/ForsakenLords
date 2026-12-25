@@ -1554,7 +1554,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Animation Choreography | `{sAnim}` | 15 | Directional poses, windups, Dragon flight, wheeled siege, slash/cast FX |");
             sb.AppendLine($"| Orchestral Audio & Voices | `{sAudio}` | 15 | {audio.LoadedMusicCount} SF2/Sci-Fi themes (Crown + creepy Xeno), {audio.LoadedSfxCount} SFX, {audio.LoadedVoiceCount} TTS voices |");
             sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 11 Iron Crown + 6 Xeno structures, 10 upgrades, 4 maps |");
-            sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | Iron Crown vs Xeno Hive, 12-mission dual-arc campaign, LAN PvP |");
+            sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | Iron Crown vs Xeno Hive, 14-mission dual-arc campaign, LAN PvP |");
             sb.AppendLine($"| Touch & Desktop HUD | `{sHud}` | 15 | Zero overlap (Full + Compact phone mode), >=44px targets, idle markers |");
             sb.AppendLine($"| Frame Pacing & Stability | `{sPerf}` | 10 | Avg {telemetry.AvgFps} FPS, P99 {telemetry.P99FrameMs} ms, Boot {telemetry.BootTimeMs} ms |");
             sb.AppendLine();
@@ -1571,7 +1571,7 @@ namespace ForsakenLords.Judge
                 if (sAnim < 15) sb.AppendLine($"- Raise Animation Choreography ({sAnim}/15): enrich action poses, slash arcs, and cast beams.");
                 if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 14 themes, 4 ambience loops, 60 SFX, and 331 TTS clips load & fire.");
                 if (sEcon < 15) sb.AppendLine($"- Raise Economy & Tech ({sEcon}/15): verify building progression and upgrade depth.");
-                if (sCombat < 15) sb.AppendLine($"- Raise Combat & Asymmetry ({sCombat}/15): verify Xeno Hive playable audit and 12-mission campaign.");
+                if (sCombat < 15) sb.AppendLine($"- Raise Combat & Asymmetry ({sCombat}/15): verify Xeno Hive playable audit and 14-mission campaign.");
                 if (sHud < 15) sb.AppendLine($"- Raise Touch & Desktop HUD ({sHud}/15): resolve overlap, target sizes, or idle worker marker visibility.");
                 if (sPerf < 10) sb.AppendLine($"- Raise Frame Pacing ({sPerf}/10): tighten P99 spikes or boot latency.");
             }

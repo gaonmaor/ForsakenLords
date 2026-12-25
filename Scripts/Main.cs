@@ -2275,15 +2275,19 @@ namespace ForsakenLords
                     {
                         _profile.Data.CompletedMissionMask |= 1 << (_world.ActiveMissionId - 1);
                         int diffStars = Math.Clamp((int)_world.Difficulty + 1, 1, 3);
-                        if (_profile.Data.MissionBestDifficulty == null || _profile.Data.MissionBestDifficulty.Length < 13)
-                            _profile.Data.MissionBestDifficulty = new int[13];
+                        if (_profile.Data.MissionBestDifficulty == null || _profile.Data.MissionBestDifficulty.Length < 15)
+                        {
+                            var resized = _profile.Data.MissionBestDifficulty ?? Array.Empty<int>();
+                            Array.Resize(ref resized, 15);
+                            _profile.Data.MissionBestDifficulty = resized;
+                        }
                         _profile.Data.MissionBestDifficulty[_world.ActiveMissionId] = Math.Max(_profile.Data.MissionBestDifficulty[_world.ActiveMissionId], diffStars);
                         if (_world.SideQuestCompleted)
                             _profile.Data.SideQuestsCompletedMask |= 1 << _world.ActiveMissionId;
                         if (_world.ActiveMissionId <= 7 && _world.ActiveMissionId >= _profile.Data.HighestCampaignMissionUnlocked)
                             _profile.Data.HighestCampaignMissionUnlocked = Math.Min(7, _world.ActiveMissionId + 1);
                         else if (_world.ActiveMissionId >= 8 && _world.ActiveMissionId >= _profile.Data.HighestXenoCampaignUnlocked)
-                            _profile.Data.HighestXenoCampaignUnlocked = Math.Min(12, _world.ActiveMissionId + 1);
+                            _profile.Data.HighestXenoCampaignUnlocked = Math.Min(14, _world.ActiveMissionId + 1);
                     }
                 }
                 if (_world.IsSurvivalMode)
