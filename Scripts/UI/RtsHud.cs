@@ -2163,6 +2163,7 @@ namespace ForsakenLords.UI
         private void RefreshContextDock(bool force)
         {
             if (_world == null) return;
+            _contextPanel.OffsetTop = -216;
             BuildingType ascBt = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
             var altar = _world.GetBuildingOfType(LocalFaction, ascBt, true);
             bool canAscendMore = altar != null && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
@@ -2294,6 +2295,7 @@ namespace ForsakenLords.UI
                     _lastContextKey = key;
 
                     _contextPanel.Visible = true;
+                    _contextPanel.OffsetTop = u.IsHero ? -262 : -216;
                     _contextPortrait.Texture = u.IsHero
                         ? (SpriteVault.ForCampaignHero(u.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(u.HeroLineage))
                         : SpriteVault.ForUnit(u);
@@ -2750,7 +2752,7 @@ namespace ForsakenLords.UI
         {
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(64, 46),
+                CustomMinimumSize = new Vector2(58, 46),
                 FocusMode = Control.FocusModeEnum.None,
                 TooltipText = tooltip,
                 ClipContents = true

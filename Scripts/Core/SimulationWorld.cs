@@ -767,7 +767,15 @@ namespace ForsakenLords.Core
                 }
                 else
                 {
-                    SideQuestTargetPos = Map.Landmarks.Count > 0 ? Map.Landmarks[0].Position : new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                    Vec2 mapCenter = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                    Vec2 bestLm = mapCenter;
+                    float bestLmD = float.MaxValue;
+                    for (int li = 0; li < Map.Landmarks.Count; li++)
+                    {
+                        float d = Vec2.Distance(Map.Landmarks[li].Position, mapCenter);
+                        if (d < bestLmD) { bestLmD = d; bestLm = Map.Landmarks[li].Position; }
+                    }
+                    SideQuestTargetPos = bestLm;
                 }
             }
             RefreshPopulation();
@@ -2525,9 +2533,9 @@ namespace ForsakenLords.Core
                     return true;
 
                 case HeroLineage.Shadowstalker: // Volley of Thorns (up to 4 targets)
-                    h.HeroSkillCooldown = 8.0f * vigorCdMult;
                     var targets = FindHostilesInRadius(h.Faction, h.Position, 240f, 4);
                     if (targets.Count == 0) return false;
+                    h.HeroSkillCooldown = 8.0f * vigorCdMult;
                     h.AttackAnimTimer = 0.32f;
                     h.CastAnimTimer = 0.42f;
                     foreach (var t in targets)
@@ -2559,9 +2567,9 @@ namespace ForsakenLords.Core
                     return true;
 
                 case HeroLineage.VenomMatriarch: // Acid Volley (5 corrosive slow globs)
-                    h.HeroSkillCooldown = 8.0f * vigorCdMult;
                     var vTargets = FindHostilesInRadius(h.Faction, h.Position, 260f, 5);
                     if (vTargets.Count == 0) return false;
+                    h.HeroSkillCooldown = 8.0f * vigorCdMult;
                     h.CastAnimTimer = 0.48f;
                     foreach (var vt in vTargets)
                         SpawnProjectile(ProjectileKind.AcidGlob, h.Faction, h.Position, vt.Id, -1, vt.Position, 400f, 42f * dmgScale, true, h.Id, 46f, 1.25f);
@@ -2569,9 +2577,9 @@ namespace ForsakenLords.Core
                     return true;
 
                 case HeroLineage.BroodSovereign: // Glaive Storm (bouncing Bio-Glaive barrage)
-                    h.HeroSkillCooldown = 8.5f * vigorCdMult;
                     var gTargets = FindHostilesInRadius(h.Faction, h.Position, 270f, 4);
                     if (gTargets.Count == 0) return false;
+                    h.HeroSkillCooldown = 8.5f * vigorCdMult;
                     h.CastAnimTimer = 0.46f;
                     foreach (var gt in gTargets)
                         SpawnProjectile(ProjectileKind.BioGlaive, h.Faction, h.Position + new Vec2(0, -14f), gt.Id, -1, gt.Position, 450f, 40f * dmgScale, false, h.Id, 120f, 1.0f);
@@ -2609,9 +2617,9 @@ namespace ForsakenLords.Core
                     return true;
 
                 case HeroLineage.Shadowstalker: // Phantom Barrage (7 arrows)
-                    h.HeroUltCooldown = 24f * vigorCdMult;
                     var targets = FindHostilesInRadius(h.Faction, h.Position, 300f, 7);
                     if (targets.Count == 0) return false;
+                    h.HeroUltCooldown = 24f * vigorCdMult;
                     h.AttackAnimTimer = 0.36f;
                     h.CastAnimTimer = 0.58f;
                     for (int i = 0; i < 7; i++)
@@ -5692,7 +5700,7 @@ namespace ForsakenLords.Core
                     }
                     else if (u.Type == UnitType.BileBomber)
                     {
-                        // Explosive Xeno suicide baneling detonation!
+                        // Explosive Xeno Bile Bomber detonation!
                         Vec2 blastPos = target.Position;
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, blastPos, u.Faction, 1.8f, "BILE_BURST"));
                         DamageEnemiesInRadius(u.Faction, blastPos, u.Spec.SplashRadius, dmg, true, hitsAir: false);
@@ -7809,9 +7817,7 @@ namespace ForsakenLords.Core
             {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Brood Matriarch Vex'ara emerges!"));
                 var vx = SpawnUnit(FactionId.Enemy, UnitType.Ravager, eKeep.Center + new Vec2(-115f, 110f));
-                vx.IsHero = true; vx.CampaignHeroId = CampaignHeroId.Vexara; vx.Name = "Vex'ara";
-                vx.HeroLineage = GameCatalog.LineageForUnit(UnitType.Ravager); vx.HeroLevel = 4;
-                vx.MaxHp = MathF.Round(vx.MaxHp * 2.2f); vx.Hp = vx.MaxHp; vx.AttackDamage = MathF.Round(vx.AttackDamage * 1.45f);
+                PromoteScriptedBoss(vx, CampaignHeroId.Vexara, "Vex'ara", 4, 2.2f, 1.45f, 3f);
                 AssignPath(vx, pKeep.Center);
             }
             else if (beat.SpawnAction == "M6_GRIFFINS")
@@ -7824,9 +7830,7 @@ namespace ForsakenLords.Core
             {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Elder Krax'thul & Vesperwing brood awakening!"));
                 var cer = SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-80f, 100f));
-                cer.IsHero = true; cer.CampaignHeroId = CampaignHeroId.Kraxthul; cer.Name = "Elder Krax'thul";
-                cer.HeroLineage = GameCatalog.LineageForUnit(UnitType.Cerebrate); cer.HeroLevel = 6;
-                cer.MaxHp = MathF.Round(cer.MaxHp * 2.4f); cer.Hp = cer.MaxHp;
+                PromoteScriptedBoss(cer, CampaignHeroId.Kraxthul, "Elder Krax'thul", 6, 2.4f, 1.60f, 3f);
                 AssignPath(cer, pKeep.Center);
                 for (int i = 0; i < 2; i++)
                 {
@@ -7854,16 +7858,14 @@ namespace ForsakenLords.Core
             else if (beat.SpawnAction == "X6_RELAY_GUARD")
             {
                 Vec2 midPos = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, midPos, FactionId.Enemy, 0f, "IRON CROWN: Paladin knights ride to retake the Relays!"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, midPos, FactionId.Enemy, 0f, "IRON CROWN: Dawnstrider knights ride to retake the Relays!"));
                 for (int i = 0; i < 2; i++)
                 {
                     var pr = SpawnUnit(FactionId.Enemy, UnitType.PaladinRider, eKeep.Center + new Vec2(-95f + i * 32f, 90f));
                     AssignPath(pr, midPos);
                 }
                 var ly = SpawnUnit(FactionId.Enemy, UnitType.Spellbow, eKeep.Center + new Vec2(-115f, 115f));
-                ly.IsHero = true; ly.CampaignHeroId = CampaignHeroId.Lyra; ly.Name = "Archmage Lyra";
-                ly.HeroLineage = GameCatalog.LineageForUnit(UnitType.Spellbow); ly.HeroLevel = 5;
-                ly.MaxHp = MathF.Round(ly.MaxHp * 2.2f); ly.Hp = ly.MaxHp;
+                PromoteScriptedBoss(ly, CampaignHeroId.Lyra, "Archmage Lyra", 5, 2.2f, 1.50f, 3f);
                 AssignPath(ly, midPos);
             }
             else if (beat.SpawnAction == "X7_CROWN_ARMADA")
@@ -8061,7 +8063,7 @@ namespace ForsakenLords.Core
                         }
                         var gr = SpawnUnit(FactionId.Enemy, UnitType.GryphonRider, eKeep.Center + new Vec2(-75f, 65f));
                         AssignPath(gr, mid);
-                        Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "RELAY COUNTERSTRIKE: Paladins & Skyclaw Griffin rush the ridges!"));
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "RELAY COUNTERSTRIKE: Dawnstriders & Skyclaw Griffin rush the ridges!"));
                     }
                     break;
                 case "X7":
@@ -8069,9 +8071,7 @@ namespace ForsakenLords.Core
                     {
                         _campaignPhase2Triggered = true;
                         var ald = SpawnUnit(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-78f, 92f));
-                        ald.IsHero = true; ald.CampaignHeroId = CampaignHeroId.Aldric; ald.Name = "Cmdr. Aldric";
-                        ald.HeroLineage = GameCatalog.LineageForUnit(UnitType.Templar); ald.HeroLevel = 6;
-                        ald.MaxHp = MathF.Round(ald.MaxHp * 2.5f); ald.Hp = ald.MaxHp;
+                        PromoteScriptedBoss(ald, CampaignHeroId.Aldric, "Cmdr. Aldric", 6, 2.5f, 1.60f, 3f);
                         AssignPath(ald, pKeep.Center);
                         var dr = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-115f, 76f));
                         AssignPath(dr, pKeep.Center);
@@ -8081,6 +8081,20 @@ namespace ForsakenLords.Core
                     }
                     break;
             }
+        }
+
+        public void PromoteScriptedBoss(UnitEntity u, CampaignHeroId heroId, string name, int level, float hpMult, float dmgMult, float bonusArmor)
+        {
+            u.IsHero = true;
+            u.CampaignHeroId = heroId;
+            u.Name = name;
+            u.HeroLineage = GameCatalog.LineageForUnit(u.Type);
+            u.HeroLevel = level;
+            u.HeroXpNext = 100 + (level - 1) * 75;
+            u.MaxHp = MathF.Round(u.MaxHp * hpMult);
+            u.Hp = u.MaxHp;
+            u.AttackDamage = MathF.Round(u.AttackDamage * dmgMult);
+            u.Armor += bonusArmor;
         }
 
         private void CheckVictoryDefeat()

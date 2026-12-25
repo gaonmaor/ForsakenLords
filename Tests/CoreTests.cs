@@ -210,6 +210,8 @@ namespace ForsakenLords.Tests
             Run("Siege Attack Ground splashes burrowed enemies", TestSiegeAttackGroundSplashesEnemies);
             Run("Rolling 30s income/min tracks resource deposits", TestRollingIncomePerMinTracksDeposits);
             Run("AI opportunistically clears hostile Bio-Creep Node near Keep", TestAiClearsHostileCreepNodeNearKeep);
+            Run("Targeted Hero skills & ults keep cooldown when no enemy is in range", TestHeroTargetedSkillsKeepCooldownWhenOutOfRange);
+            Run("Scripted Campaign Bosses scale AttackDamage, Armor & HeroXpNext", TestScriptedCampaignBossesScaleAttackAndArmor);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3763,6 +3765,33 @@ namespace ForsakenLords.Tests
             w.CreepNodes.Add(node);
             StepSeconds(w, 2.5f, 0.1f);
             Assert(fm1.AttackMoveTarget.HasValue || fm2.AttackMoveTarget.HasValue || node.Hp < 120f, "AI must dispatch defenders to clear encroaching hostile Bio-Creep Node.");
+        }
+
+        private static void TestHeroTargetedSkillsKeepCooldownWhenOutOfRange()
+        {
+            var w = new SimulationWorld(9601, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var h = w.SpawnUnit(FactionId.Player, UnitType.Archer, pk.Center + new Vec2(60f, 0f));
+            h.IsHero = true; h.HeroLineage = HeroLineage.Shadowstalker; h.HeroLevel = 6;
+            Assert(!w.CastHeroSkill(h.Id) && h.HeroSkillCooldown <= 0f, "Shadowstalker Volley must NOT consume cooldown with no enemies in range.");
+            Assert(!w.CastHeroUltimate(h.Id) && h.HeroUltCooldown <= 0f, "Shadowstalker Barrage Ult must NOT consume cooldown with no enemies in range.");
+            var vm = w.SpawnUnit(FactionId.Player, UnitType.AcidSpitter, pk.Center + new Vec2(90f, 0f));
+            vm.IsHero = true; vm.HeroLineage = HeroLineage.VenomMatriarch;
+            Assert(!w.CastHeroSkill(vm.Id) && vm.HeroSkillCooldown <= 0f, "VenomMatriarch Acid Volley must NOT consume cooldown with no enemies in range.");
+            var bs = w.SpawnUnit(FactionId.Player, UnitType.Mutalisk, pk.Center + new Vec2(120f, 0f));
+            bs.IsHero = true; bs.HeroLineage = HeroLineage.BroodSovereign;
+            Assert(!w.CastHeroSkill(bs.Id) && bs.HeroSkillCooldown <= 0f, "BroodSovereign Glaive Storm must NOT consume cooldown with no enemies in range.");
+        }
+
+        private static void TestScriptedCampaignBossesScaleAttackAndArmor()
+        {
+            var w = new SimulationWorld(9602, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var boss = w.SpawnUnit(FactionId.Enemy, UnitType.Templar, pk.Center + new Vec2(300f, 0f));
+            float baseDmg = boss.AttackDamage, baseArm = boss.Armor, baseHp = boss.MaxHp;
+            w.PromoteScriptedBoss(boss, CampaignHeroId.Aldric, "Cmdr. Aldric", 6, 2.5f, 1.60f, 3f);
+            Assert(boss.IsHero && boss.HeroLevel == 6 && boss.HeroXpNext > 100, "Boss HeroXpNext must scale with level.");
+            Assert(boss.MaxHp > baseHp * 2.4f && boss.AttackDamage > baseDmg * 1.5f && boss.Armor >= baseArm + 3f, "Boss HP/Damage/Armor must scale.");
         }
     }
 }
