@@ -593,7 +593,7 @@ namespace ForsakenLords.Core
 
         public static readonly UnitSpec Mutalisk = new()
         {
-            Type = UnitType.Mutalisk, Name = "Brood Mutalisk", Tier = 3,
+            Type = UnitType.Mutalisk, Name = "Vesperwing", Tier = 3,
             MaxHp = 245f, AttackDamage = 25f, Armor = 3f, AttackRange = 165f, AttackCooldown = 1.05f,
             MoveSpeed = 162f, Radius = 13f, VisionTiles = 12f,
             TrainCostOre = 105, TrainCostTimber = 85, TrainTime = 8.0f,
@@ -603,7 +603,7 @@ namespace ForsakenLords.Core
 
         public static readonly UnitSpec Cerebrate = new()
         {
-            Type = UnitType.Cerebrate, Name = "Cerebrate", Tier = 3,
+            Type = UnitType.Cerebrate, Name = "Synapse Lord", Tier = 3,
             MaxHp = 360f, AttackDamage = 28f, Armor = 5f, AttackRange = 195f, AttackCooldown = 1.20f,
             MoveSpeed = 118f, Radius = 15f, VisionTiles = 13f,
             TrainCostOre = 140, TrainCostTimber = 90, TrainTime = 9.0f,
@@ -1486,8 +1486,8 @@ namespace ForsakenLords.Core
                 UpgradeKind.WarBarding => "+15% Cavalry move speed & +3 Armor for mounted units per level.",
                 UpgradeKind.DragonfireScale => "+25% Dragon splash radius & +60 Max HP for flying Dragons per level.",
                 UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
-                UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Cerebrate/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
-                UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Overhive -> Lair -> Apex Hive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Cerebrate & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",
+                UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Synapse Lord/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
+                UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Overhive -> Lair -> Apex Hive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",
                 _ => ""
             };
             return $"{GetUpgradeShortName(kind, race)} ({currentLevel}/{max}) — {bName}\n{cost}\n{effect}";
@@ -1648,7 +1648,7 @@ namespace ForsakenLords.Core
             CommanderDoctrine.IronVanguard => "Iron Vanguard: +15% infantry HP & +12% melee damage.",
             CommanderDoctrine.SkyAndSiege => "Sky & Siege: -15% Siege/Dragon/Griffin train time & +20% building damage.",
             CommanderDoctrine.SwarmSurge => "Swarm Rush: +12% Scytheling/Bile Bomber speed & +1 starting Overhive Larva.",
-            CommanderDoctrine.ApexBrood => "Apex Brood: +16% HP on Ravager, Queen, Leviathan & Cerebrate + extra Bio-Regen.",
+            CommanderDoctrine.ApexBrood => "Apex Brood: +16% HP on Ravager, Queen, Leviathan & Synapse Lord + extra Bio-Regen.",
             _ => "Balanced: Standard faction training & stats."
         };
 

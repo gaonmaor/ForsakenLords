@@ -2109,7 +2109,7 @@ namespace ForsakenLords.UI
                         else if (b.Type == BuildingType.Overhive)
                         {
                             AddCmdTile($"Drone\n{GameCatalog.Drone.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.GetUnitTooltip(UnitType.Drone));
-                            AddCmdTile($"Cerebrate\n{GameCatalog.Cerebrate.TrainCostTimber}T • {GameCatalog.Cerebrate.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.GetUnitTooltip(UnitType.Cerebrate));
+                            AddCmdTile($"Synapse\n{GameCatalog.Cerebrate.TrainCostTimber}T • {GameCatalog.Cerebrate.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.GetUnitTooltip(UnitType.Cerebrate));
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
                             if (pf.FallenHeroes.Count > 0)
                             {
@@ -2131,7 +2131,7 @@ namespace ForsakenLords.UI
                         }
                         else if (b.Type == BuildingType.BioSpire)
                         {
-                            AddCmdTile($"Mutalisk\n{GameCatalog.Mutalisk.TrainCostTimber}T • {GameCatalog.Mutalisk.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
+                            AddCmdTile($"Vesperwing\n{GameCatalog.Mutalisk.TrainCostTimber}T • {GameCatalog.Mutalisk.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
                         }
                         else if (b.Type == BuildingType.AbyssalDen)
                         {
@@ -3061,8 +3061,8 @@ namespace ForsakenLords.UI
                 ("Spitter", UnitType.AcidSpitter, new Color(0.46f, 0.86f, 0.28f)),
                 ("Ravager", UnitType.Ravager, new Color(0.84f, 0.32f, 0.42f)),
                 ("Lurker", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
-                ("Mutalisk", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
-                ("Cerebrate", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
+                ("Vesperwing", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
+                ("Synapse Lord", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
                 ("Queen", UnitType.BroodQueen, new Color(0.42f, 0.88f, 0.44f)),
                 ("Leviathan", UnitType.HiveLeviathan, new Color(0.86f, 0.34f, 0.28f)),
             };
@@ -3147,8 +3147,8 @@ namespace ForsakenLords.UI
             {
                 ("Bile Bomber [SIEGE]", UnitType.BileBomber, new Color(0.56f, 0.90f, 0.22f)),
                 ("Spore Lurker [BURROW]", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
-                ("Mutalisk [FLY]", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
-                ("Cerebrate [PSIONIC]", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
+                ("Vesperwing [FLY]", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
+                ("Synapse Lord [PSIONIC]", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
             };
             foreach (var (lbl, ut, col) in xApex)
             {
@@ -4399,7 +4399,7 @@ namespace ForsakenLords.UI
                 tree.Nodes.Add(new TechNode { Label = "EVO CHAMBER", SubLabel = "Bio-Upgrades", CostText = "95T • 75O", Pos = new(324, 318), Icon = SpriteVault.BldXenoEvoChamber, Accent = bio, Detail = "Evolution Chamber — Researches sharp Chitin/Claw weapons, Carapace armor, and Hive brood upgrades." });
                 tree.Nodes.Add(new TechNode { Label = "SPINE CRAWLER", SubLabel = "Venom Upgrade", CostText = "55T • 45O", Pos = new(540, 102), Icon = SpriteVault.BldXenoSpineCrawler, Accent = acid, Detail = "Spine Crawler — Living ground defense tentacle. Upgrades into dripping Venom Acid Crown against heavy armor." });
                 tree.Nodes.Add(new TechNode { Label = "SPORE CANNON", SubLabel = "Anti-Air Plasma", CostText = "65T • 50O", Pos = new(540, 198), Icon = SpriteVault.BldXenoSporeCannon, Accent = acid, Detail = "Spore Cannon — Priority anti-air spire (1.6× Air bonus). Upgrades into Bio-Plasma Spire (1.85× vs Dragons/Griffins)." });
-                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Mutalisk • Cereb", CostText = "135T • 115O", Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Lair T2) — Hatches flying Mutalisks (bouncing Bio-Glaive) & Cerebrate casters (Bile Nova)." });
+                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesperwing • Syn", CostText = "135T • 115O", Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Lair T2) — Hatches flying Vesperwings (bouncing Bio-Glaive) & Synapse Lord casters (Bile Nova)." });
                 tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Leviathan", CostText = "155T • 135O", Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Lair T2) — Hatches Brood Queens (Transfuse/Inject Larva) & colossal Hive Leviathans (Tectonic Gore)." });
 
                 tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(3,6),(2,7),(3,8) });

@@ -166,6 +166,7 @@ namespace ForsakenLords.Tests
             Run("EcoExpand AI reliably builds a 2nd expansion stronghold", TestEcoExpandAiBuildsExpansionStronghold);
             Run("300-second multi-personality Iron Crown vs Xeno Hive balance soak", Test300SecondMultiPersonalityBalanceSoak);
             Run("Hero MVP summary never awards an idle Peasant", TestHeroMvpSummaryNeverAwardsPeasant);
+            Run("Zero third-party trademark unit names in player-facing text", TestZeroTrademarkNamesInPlayerFacingText);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2906,6 +2907,26 @@ namespace ForsakenLords.Tests
             fm.IsHero = true; fm.HeroLevel = 5; fm.Name = "Sir Test";
             var mvp2 = w.GetHeroMvpSummary(FactionId.Player);
             Assert(mvp2.Level == 5 && mvp2.Name.Contains("Sir Test"), "MVP must always prefer ascended Hero.");
+        }
+
+        private static void TestZeroTrademarkNamesInPlayerFacingText()
+        {
+            string[] banned = { "Mutalisk", "Overmind", "Cerebrate", "Warcraft", "StarCraft", "Zerg", "Protoss", "Terran", "Battle Realms" };
+            foreach (UnitType ut in Enum.GetValues<UnitType>())
+            {
+                string n = GameCatalog.GetUnit(ut).Name;
+                foreach (var b in banned)
+                    Assert(!n.Contains(b, StringComparison.OrdinalIgnoreCase), $"UnitType.{ut} Name '{n}' contains banned term '{b}'.");
+            }
+            foreach (var ch in LoreCatalog.Chapters)
+                foreach (var b in banned)
+                    Assert(!ch.Body.Contains(b, StringComparison.OrdinalIgnoreCase), $"Lore chapter {ch.Number} contains banned term '{b}'.");
+            foreach (var m in CampaignCatalog.Missions)
+            {
+                string txt = m.Title + " " + m.StoryPrologue + " " + m.Briefing + " " + m.VictoryEpilogue + " " + m.UnlockCallout;
+                foreach (var b in banned)
+                    Assert(!txt.Contains(b, StringComparison.OrdinalIgnoreCase), $"Mission {m.Id} contains banned term '{b}'.");
+            }
         }
     }
 }

@@ -229,14 +229,14 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Keeper of the Sun-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Player, VoiceId = "cine_lyra_m3_contact", Dialogue = "By the Sun-Seal... that fallen star is alive! Summon the Arcane Sanctum at once!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 45.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Cerebrate of the Overhive", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kraxthul_m3_root", FocusEnemyBase = true, SpawnAction = "M3_FLANK_SWARM", Dialogue = "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 45.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Synapse Lord of the Overhive", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kraxthul_m3_root", FocusEnemyBase = true, SpawnAction = "M3_FLANK_SWARM", Dialogue = "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." }
                 }
             },
             new()
             {
                 Id = 4, Code = "M4", ActLabel = "ACT II  •  THE VIOLET STARFALL",
                 Title = "Relics of the Ancients", CampaignArc = "IronCrown",
-                StoryPrologue = "Three of the six Sunforged Relics rest in ruined highland shrines. Should the Xeno Overmind absorb their resonance, it will awaken broods across every province.",
+                StoryPrologue = "Three of the six Sunforged Relics rest in ruined highland shrines. Should the Xeno Apex Will absorb their resonance, it will awaken broods across every province.",
                 Briefing = "Three sacred relics lie guarded in the highlands. Ascend a Champion Hero and claim all three before the Hive consumes them.",
                 VictoryEpilogue = "The recovered Relics blaze in royal silver once more. Their light reveals Dreadlord Kael's betrayal—the Sixth Seal was broken by a human hand.",
                 Objective = "Collect 3 Ancient Relics",
@@ -292,9 +292,9 @@ namespace ForsakenLords.Core
             {
                 Id = 6, Code = "M6", ActLabel = "ACT III  •  WAR OF TWO WORLDS",
                 Title = "Wings Over Dragonspire", CampaignArc = "IronCrown",
-                StoryPrologue = "Mutalisk clouds swarm above the river valleys. Desperate, the Iron Crown unchains the ancient Emberwyrm Dragons and Skyclaw Griffins of Wyrmspire to rule the burning sky.",
-                Briefing = "The skies burn above the twin rivers! Deploy Emberwyrm Dragons and Skyclaw Griffins against swarming Brood Mutalisks.",
-                VictoryEpilogue = "With the skies reclaimed in fire and thunder, only one lair remains—the volcanic cradle where both King Varion's crown and the Overmind wait.",
+                StoryPrologue = "Vesperwing clouds swarm above the river valleys. Desperate, the Iron Crown unchains the ancient Emberwyrm Dragons and Skyclaw Griffins of Wyrmspire to rule the burning sky.",
+                Briefing = "The skies burn above the twin rivers! Deploy Emberwyrm Dragons and Skyclaw Griffins against swarming Vesperwings.",
+                VictoryEpilogue = "With the skies reclaimed in fire and thunder, only one lair remains—the volcanic cradle where both King Varion's crown and the Apex Will wait.",
                 Objective = "Destroy the Xeno Overhive",
                 StartTransmission = "Wyrmrider: The skies belong to the Iron Crown! Loose the Dragons!",
                 NarratorVoiceId = "lore_chronicle_intro",
@@ -321,7 +321,7 @@ namespace ForsakenLords.Core
             {
                 Id = 7, Code = "M7", ActLabel = "FINALE  •  ASHES OF VALENREACH",
                 Title = "Obsidian Caldera Finale", CampaignArc = "IronCrown",
-                StoryPrologue = "Beneath storm-torn volcanic skies, the Apex Overhive coils around the sunken crater of the Shattered Crown. Infested Dreadlord Kael stands at the Overmind's right hand as Valenreach gathers for its final reckoning.",
+                StoryPrologue = "Beneath storm-torn volcanic skies, the Apex Overhive coils around the sunken crater of the Shattered Crown. Infested Dreadlord Kael stands at the Apex Will's right hand as Valenreach gathers for its final reckoning.",
                 Briefing = "Volcanic ash chokes the caldera rim! Marshaling Dragons, Trebuchets & Heroes, purge the Apex Overhive forever.",
                 VictoryEpilogue = "The Apex Overhive shatters into silence. Beneath cooled magma, the Iron Crown is forged anew—scarred by starfire, yet unbroken for another age.",
                 Objective = "Purge the Apex Overhive",
@@ -357,7 +357,7 @@ namespace ForsakenLords.Core
                 Title = "Brood Awakening", CampaignArc = "XenoHive",
                 StoryPrologue = "Across a thousand cold light-years, the psychic song of Valenreach's Relics drew our meteor home. Now the first Overhive pulses alive in warm river mud, tasting frightened human steel.",
                 Briefing = "Awaken the Overhive! Morph Drones into living bio-structures, use Larva charges, and assimilate the Iron Crown garrison.",
-                VictoryEpilogue = "The first borderland keep dissolves into nourishing Bio-Creep. The Overmind expands its gaze toward the distant crusader armies.",
+                VictoryEpilogue = "The first borderland keep dissolves into nourishing Bio-Creep. The Apex Will expands its gaze toward the distant crusader armies.",
                 Objective = "Assimilate the Iron Crown Keep",
                 StartTransmission = "HIVE MIND: Spread the Bio-Creep. Devour the armored insects.",
                 NarratorVoiceId = "lore_xeno_hive_prologue",
@@ -374,7 +374,7 @@ namespace ForsakenLords.Core
                 },
                 CutsceneBeats = new[]
                 {
-                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Overmind", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x1_awake", Dialogue = "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Apex Will", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x1_awake", Dialogue = "Our meteor has taken root. Morph the Drones. Spread the living creep across their rivers." },
                     new CampaignCutsceneBeat { TriggerTimeSec = 42.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Iron Crown Defender", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_x1_blight", FocusEnemyBase = true, Dialogue = "River crossings ahead! Rally the militia and push back the alien blight!" }
                 }
             },
@@ -384,7 +384,7 @@ namespace ForsakenLords.Core
                 Title = "Defend the Spawning Grounds", CampaignArc = "XenoHive",
                 StoryPrologue = "Iron Crown lancers march on our vulnerable Spawning Grounds before the deeper brood chambers mature. Hide Spore Lurkers beneath the soil and bleed their ranks dry.",
                 Briefing = "Human crusaders descend on our brooding pool! Burrow Spore Lurkers along the creep edge and survive until the swarm matures.",
-                VictoryEpilogue = "Their shattered lances carpet the violet earth. Deep inside the Overhive, the Elder Cerebrate awakens with fresh hunger.",
+                VictoryEpilogue = "Their shattered lances carpet the violet earth. Deep inside the Overhive, the Elder Synapse Lord awakens with fresh hunger.",
                 Objective = "Survive for 3:00",
                 StartTransmission = "HIVE MIND: Protect the Overhive! Hold the creep for three minutes.",
                 NarratorVoiceId = "lore_xeno_hive_prologue",
@@ -414,7 +414,7 @@ namespace ForsakenLords.Core
                 Briefing = "Strange crystalline artifacts pulse with primal energy. Ascend an Apex Behemoth Hero and absorb all three Relics!",
                 VictoryEpilogue = "Every spore now burns with relic-forged vigor. Stone walls will no longer stop the advancing Swarm.",
                 Objective = "Absorb 3 Ancient Relics",
-                StartTransmission = "Elder Cerebrate: Claim the three crystals to evolve the swarm!",
+                StartTransmission = "Elder Synapse Lord: Claim the three crystals to evolve the swarm!",
                 NarratorVoiceId = "lore_xeno_hive_prologue",
                 PortraitUnit = UnitType.Cerebrate,
                 GoalKind = MissionGoalKind.CollectRelics, GoalTargetCount = 3,
@@ -423,14 +423,14 @@ namespace ForsakenLords.Core
                 StartTimber = 420, StartOre = 520, StartKeepTier = 2,
                 BonusXenoOutpost = true, Seed = 3010,
                 AllowedBuildingsMask = XenoX3Mask, MaxKeepTierAllowed = 2,
-                UnlockCallout = "NEW UNLOCKS: Evolution Chamber, Cerebrates & Xeno Hero Ascension",
+                UnlockCallout = "NEW UNLOCKS: Evolution Chamber, Synapse Lords & Xeno Hero Ascension",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 3, OffsetX = 120f, OffsetY = -20f }
                 },
                 CutsceneBeats = new[]
                 {
-                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Overmind", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x3_relics", Dialogue = "Their star-relics sing with ancient power. Absorb them into the Overhive genome." },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Apex Will", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x3_relics", Dialogue = "Their star-relics sing with ancient power. Absorb them into the Overhive genome." },
                     new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Keeper of the Sun-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_lyra_x3_stop", FocusMidMap = true, Dialogue = "The Sunforged Relics are humming in resonance. Stop the Hive before they claim them!" }
                 }
             },
@@ -451,14 +451,14 @@ namespace ForsakenLords.Core
                 StartTimber = 450, StartOre = 490, StartKeepTier = 2,
                 BonusXenoOutpost = true, Seed = 3111,
                 AllowedBuildingsMask = XenoX4Mask, MaxKeepTierAllowed = 2,
-                UnlockCallout = "NEW UNLOCKS: Bio-Spire (Mutalisks) & Spore Cannon (Anti-Air)",
+                UnlockCallout = "NEW UNLOCKS: Bio-Spire (Vesperwings) & Spore Cannon (Anti-Air)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 4, OffsetX = 120f, OffsetY = -18f }
                 },
                 CutsceneBeats = new[]
                 {
-                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_towers", Dialogue = "Stone towers guard the volcanic road. Unleash Bile Bombers and darken the sky with Mutalisks!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_towers", Dialogue = "Stone towers guard the volcanic road. Unleash Bile Bombers and darken the sky with Vesperwings!" },
                     new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Assault Brood Drop", PortraitUnit = UnitType.BileBomber, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_drop", SpawnAction = "X4_BILE_DROP", Dialogue = "Fresh Bile Bombers burst from the subterranean tunnels! Shatter their parapets!" }
                 }
             },
@@ -467,8 +467,8 @@ namespace ForsakenLords.Core
                 Id = 12, Code = "X5", ActLabel = "BROOD FINALE  •  APEX DOMINION",
                 Title = "Apex Dominion: Caldera", CampaignArc = "XenoHive",
                 StoryPrologue = "All biomass converges atop the Obsidian Caldera. The Iron Crown's surviving dragons, knights, and champions make one final stand before their Citadel joins the eternal Hive.",
-                Briefing = "Command the full Xeno Hive—including Bile Bombers, Spore Lurkers & Mutalisks—to consume the Iron Crown Citadel atop Obsidian Caldera.",
-                VictoryEpilogue = "The golden crown sinks beneath breathing purple creep. Valenreach falls silent—and the Overmind turns its endless eyes toward the next star.",
+                Briefing = "Command the full Xeno Hive—including Bile Bombers, Spore Lurkers & Vesperwings—to consume the Iron Crown Citadel atop Obsidian Caldera.",
+                VictoryEpilogue = "The golden crown sinks beneath breathing purple creep. Valenreach falls silent—and the Apex Will turns its endless eyes toward the next star.",
                 Objective = "Devour the Caldera Citadel",
                 StartTransmission = "HIVE MIND: All biomass converges here. Leave only ash and creep.",
                 NarratorVoiceId = "lore_caldera_finale",
@@ -488,7 +488,7 @@ namespace ForsakenLords.Core
                 },
                 CutsceneBeats = new[]
                 {
-                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Overmind", PortraitUnit = UnitType.HiveLeviathan, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x5_dominion", Dialogue = "All biomass converges on the Caldera Citadel. Awaken the Leviathans — consume this world!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Apex Will", PortraitUnit = UnitType.HiveLeviathan, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x5_dominion", Dialogue = "All biomass converges on the Caldera Citadel. Awaken the Leviathans — consume this world!" },
                     new CampaignCutsceneBeat { TriggerTimeSec = 60.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Last Stand of the Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_x5_dragons", FocusEnemyBase = true, SpawnAction = "X5_DRAGONS", Dialogue = "Every banner of Valenreach stands beside us atop the Caldera. Loose the Dragons!" }
                 }
             }

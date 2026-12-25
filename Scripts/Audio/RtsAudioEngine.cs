@@ -7,10 +7,9 @@ using Godot;
 namespace ForsakenLords.Audio
 {
     /// <summary>
-    /// Orchestral SoundFont2 Music Director & Mastered 32-SFX Engine for Forsaken Lords v0.3.0.
-    /// Loads 4 seamless orchestral OGG Vorbis themes (Title, Peacetime, Night, Battle) with
-    /// dual-deck 2.0s crossfade, plus 32 mastered Foley+Orchestral WAV sound effects with
-    /// cooldown throttling and natural pitch variation.
+    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 60-SFX / 315-Voice Engine for Forsaken Lords.
+    /// Loads 14 seamless orchestral/sci-fi OGG Vorbis themes, 4 seamless ambient biome loops, 60 mastered SFX,
+    /// and 315 voiced unit/hero/cutscene lines with dual-deck crossfade and music ducking.
     /// WebAssembly bridges identical mastered assets directly to Web Audio API (window.__flWebAudio).
     /// </summary>
     public partial class RtsAudioEngine : Node
@@ -355,7 +354,8 @@ namespace ForsakenLords.Audio
                 string sfxJson = "[" + string.Join(",", Array.ConvertAll(SfxFiles, id => $"\"{id}\"")) + "]";
                 string musicJson = "[" + string.Join(",", Array.ConvertAll(MusicIds, id => $"\"{id}\"")) + "]";
                 string voiceJson = "[" + string.Join(",", Array.ConvertAll(VoiceIds, id => $"\"{id}\"")) + "]";
-                JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.initAssets({sfxJson},{musicJson});window.__flWebAudio&&window.__flWebAudio.initVoices({voiceJson});");
+                string ambJson = "[" + string.Join(",", Array.ConvertAll(AmbienceIds, id => $"\"{id}\"")) + "]";
+                JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.initAssets({sfxJson},{musicJson});window.__flWebAudio&&window.__flWebAudio.initVoices({voiceJson});window.__flWebAudio&&window.__flWebAudio.initAmbience&&window.__flWebAudio.initAmbience({ambJson});");
                 return;
             }
 
@@ -1074,7 +1074,30 @@ namespace ForsakenLords.Audio
 
         public void UpdateAmbience(bool inMatch, bool paused, bool isNight, WeatherKind weather, MapPreset preset, RaceId playerRace)
         {
-            if (IsWeb || _ambiencePlayer == null) return;
+            if (IsWeb)
+            {
+                if (!inMatch || _suspended || _ambienceVolume <= 0.005f || _musicMuted)
+                {
+                    if (!string.IsNullOrEmpty(_activeAmbienceId))
+                    {
+                        _activeAmbienceId = "";
+                        JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopAmbience&&window.__flWebAudio.stopAmbience();");
+                    }
+                    return;
+                }
+                string wDesired = (weather is WeatherKind.Rain or WeatherKind.Storm) ? "amb_rain_storm"
+                    : (preset == MapPreset.ObsidianCaldera || playerRace == RaceId.XenoHive) ? "amb_caldera_hive"
+                    : isNight ? "amb_night_crickets" : "amb_day_forest";
+                if (_activeAmbienceId != wDesired)
+                {
+                    _activeAmbienceId = wDesired;
+                    float g = (paused ? 0.08f : 0.20f) * _ambienceVolume;
+                    string gStr = g.ToString("F3", CultureInfo.InvariantCulture);
+                    JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playAmbience&&window.__flWebAudio.playAmbience('{wDesired}',{gStr});");
+                }
+                return;
+            }
+            if (_ambiencePlayer == null) return;
             if (!inMatch || _suspended || _ambienceVolume <= 0.005f || _musicMuted)
             {
                 if (_ambiencePlayer.Playing) _ambiencePlayer.Stop();

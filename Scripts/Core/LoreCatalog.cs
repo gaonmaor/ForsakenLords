@@ -96,7 +96,7 @@ namespace ForsakenLords.Core
                 Title = "II. The Violet Starfall",
                 Body =
                     "In the second winter of the civil war, the heavens tore open above Crown Basin. What the Archmages mistook for a comet struck with a silent psychic shockwave that extinguished every torch for ten leagues. From the crater grew a living spire of obsidian chitin, pulsing with emerald veins and spreading a carpet of violet Bio-Creep across dead grass.\n\n" +
-                    "An ancient cosmic intelligence—the Xeno Overmind—had detected the resonant hum of the Sunforged Relics across the void. Within days, Cerebrates hatched beneath the basin, bending steel and flesh alike toward one decree: assimilate everything.",
+                    "An ancient cosmic intelligence—the Xeno Apex Will—had detected the resonant hum of the Sunforged Relics across the void. Within days, Synapse Lords hatched beneath the basin, bending steel and flesh alike toward one decree: assimilate everything.",
                 VoiceId = "lore_xeno_hive_prologue"
             },
             new()
@@ -106,7 +106,7 @@ namespace ForsakenLords.Core
                 Title = "III. The Sunforged Relics",
                 Body =
                     "Long before the Five Houses raised stone keeps, the ancient Starwardens forged six Prime Relics from pure astral alloy—alongside ten lost Tomes, Artifacts, and Scrolls scattered across the frontiers. Each Relic bends the leylines of Valenreach: draining life from foes, quickening warbands, hardening armor, invoking winter, inspiring valor, or renewing wounded flesh.\n\n" +
-                    "To Iron Crown Heroes, the Relics are sacred birthrights—proof of sovereignty over the Shattered Crown. To the Xeno Hive, they are harmonic beacons that amplify the Overmind across whole continents. Whoever holds them shapes the fate of the realm.",
+                    "To Iron Crown Heroes, the Relics are sacred birthrights—proof of sovereignty over the Shattered Crown. To the Xeno Hive, they are harmonic beacons that amplify the Apex Will across whole continents. Whoever holds them shapes the fate of the realm.",
                 VoiceId = "lore_chronicle_intro"
             },
             new()
@@ -142,7 +142,7 @@ namespace ForsakenLords.Core
                 AlignmentTag = "COSMIC SWARM • ASYMMETRIC BIO-TECH",
                 Summary =
                     "A ravenous extraterrestrial brood descended from the Violet Starfall. Rather than raising timber halls, Xeno Drones morph directly into living, bleeding, self-healing bio-structures that carpet the earth in Bio-Creep. Friendly units sprint and regenerate atop the creep, Overhive Larva halve hatch times, Spore Lurkers ambush from underground, and Abyssal Dens unleash colossal Leviathans.",
-                KeyFigures = "The Overmind (Psionic Will)  •  Elder Cerebrate (Brood Tactician)  •  Apex Behemoth (Relic Hunter)  •  Brood Queen (Matriarch)",
+                KeyFigures = "The Apex Will (Psionic Mind)  •  Elder Synapse Lord (Brood Tactician)  •  Apex Behemoth (Relic Hunter)  •  Brood Queen (Matriarch)",
                 VoiceId = "lore_xeno_hive_prologue"
             }
         };
@@ -377,7 +377,7 @@ namespace ForsakenLords.Core
         {
             CommanderDoctrine.IronVanguard => "Shield-walls forged in Twin Fords: tougher infantry HP & armor at the front.",
             CommanderDoctrine.SkyAndSiege => "Marshal Bram's grand battery: boosted siege building damage & aerial might.",
-            CommanderDoctrine.SwarmSurge => "Overmind frenzy protocol: cheaper, swifter brood hatch speed & swarm rush.",
+            CommanderDoctrine.SwarmSurge => "Apex Will frenzy protocol: cheaper, swifter brood hatch speed & swarm rush.",
             CommanderDoctrine.ApexBrood => "Deep-carapace evolution: stronger Xeno Hive beasts, bosses & tougher chitin.",
             _ => "Balanced command doctrine — adaptable economy, army & hero leadership."
         };

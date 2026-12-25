@@ -90,7 +90,7 @@ namespace ForsakenLords.Net
                             _udpBroadcast.SetBroadcastEnabled(true);
                             _udpBroadcast.SetDestAddress("255.255.255.255", DiscoveryPort);
                         }
-                        string ver = ProjectSettings.GetSetting("application/config/version", "0.31.0").AsString();
+                        string ver = ProjectSettings.GetSetting("application/config/version", "0.58.0").AsString();
                         string payload = $"FL_LAN|{ver}|{_hostRace}|{_hostPreset}|{_matchPort}";
                         _udpBroadcast.PutPacket(Encoding.UTF8.GetBytes(payload));
                     }

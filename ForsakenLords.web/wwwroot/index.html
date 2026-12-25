@@ -68,7 +68,11 @@
             const failed = new Set();
             const sfxUrls = new Map();
             const musicUrls = new Map();
+            const ambUrls = new Map();
             const voiceUrls = new Map();
+            let ambNode = null;
+            let ambGainNode = null;
+            let ambId = null;
             const fetchQueue = [];
             let activeFetches = 0;
             const MAX_CONCURRENT_FETCHES = 4;
@@ -446,6 +450,45 @@
                             musicGainNode = null;
                             musicId = null;
                         }
+                    } catch (_) { }
+                },
+                initAmbience(ambIds) {
+                    try {
+                        ensureCtx();
+                        const list = Array.isArray(ambIds) ? ambIds : [];
+                        for (const id of list) {
+                            const url = 'audio/ambience/' + id + '.mp3';
+                            ambUrls.set(id, url);
+                            enqueueAsset(id, url);
+                        }
+                        pumpQueue();
+                    } catch (err) {
+                        console.warn('[FL Audio] initAmbience error:', err);
+                    }
+                },
+                playAmbience(id, gain) {
+                    try {
+                        const c = ensureCtx(); if (!c) return;
+                        if (!buffers.has(id) && ambUrls.has(id)) fetchAsset(id, ambUrls.get(id));
+                        if (tabSuspended || document.hidden || c.state !== 'running' || !buffers.has(id)) return;
+                        if (ambId === id && ambNode && ambGainNode) {
+                            ambGainNode.gain.setTargetAtTime(Math.max(0.001, gain), c.currentTime, 0.25);
+                            return;
+                        }
+                        if (ambNode) { try { ambNode.stop(); } catch (_) { } ambNode = null; }
+                        const src = c.createBufferSource();
+                        src.buffer = buffers.get(id);
+                        src.loop = true;
+                        const g = c.createGain();
+                        g.gain.value = Math.max(0.001, gain);
+                        src.connect(g); g.connect(c.destination);
+                        src.start(0);
+                        ambNode = src; ambGainNode = g; ambId = id;
+                    } catch (_) { }
+                },
+                stopAmbience() {
+                    try {
+                        if (ambNode) { ambNode.stop(); ambNode = null; ambGainNode = null; ambId = null; }
                     } catch (_) { }
                 },
                 getStats() {
