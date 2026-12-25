@@ -256,6 +256,11 @@ namespace ForsakenLords.UI
         public event Action<int>? OnDeleteSlot;
         public event Action<CommanderDoctrine>? OnSelectDoctrine;
         public event Action<int>? OnBeginAttackMoveUnit;
+        public event Action? OnSelectAllArmy;
+        public event Action? OnGroupAttackMove;
+        public event Action? OnGroupCycleFormation;
+        public event Action? OnGroupHold;
+        public event Action? OnGroupStop;
         public event Action<bool>? OnToggleLassoMode;
         public event Action<int, bool>? OnTapControlGroupPin;
         public event Action<int>? OnCycleSquadFormation;
@@ -480,6 +485,9 @@ namespace ForsakenLords.UI
         private bool _editorModeActive;
         private bool _spectatorModeActive;
         private Button? _lassoBtn;
+        private Button? _armyBtn;
+        private Label? _armyBtnLbl;
+        private readonly List<int> _selectedUnitIds = new();
         private Control? _radialOverlay;
         private Control? _radialMenuHost;
         private Vector2 _radialWorldPos;
@@ -610,6 +618,7 @@ namespace ForsakenLords.UI
                 _drawerPanel.Visible = false;
                 _contextPanel.Visible = false;
                 if (_pinStrip != null) _pinStrip.Visible = false;
+                if (_armyBtn != null) _armyBtn.Visible = false;
                 if (_drawerToggleBtn != null) _drawerToggleBtn.Visible = false;
                 if (_compactIdleBtn != null) _compactIdleBtn.Visible = false;
                 if (_minimap != null)
@@ -1474,9 +1483,12 @@ namespace ForsakenLords.UI
             if (show) _modeBanner.Text = text!;
         }
 
-        public void UpdateSelection(int unitId, int buildingId, int squadId)
+        public void UpdateSelection(int unitId, int buildingId, int squadId, IReadOnlyList<int>? multiIds = null)
         {
             _selectedUnitId = unitId; _selectedBuildingId = buildingId; _selectedSquadId = squadId;
+            _selectedUnitIds.Clear();
+            if (multiIds != null)
+                for (int i = 0; i < multiIds.Count; i++) _selectedUnitIds.Add(multiIds[i]);
             RefreshContextDock(force: true);
         }
 
@@ -1528,6 +1540,13 @@ namespace ForsakenLords.UI
                 bool phoneMode = _compactHudMode || GetViewport().GetVisibleRect().Size.X < 1040f;
                 _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && idleCnt > 0 && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
                 if (_compactIdleBtnLbl != null) _compactIdleBtnLbl.Text = $"Zzz ×{idleCnt}";
+            }
+            if (_armyBtn != null)
+            {
+                int armyCnt = _world.GetCombatUnits(LocalFaction).Count;
+                _armyBtn.Visible = armyCnt > 0 && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
+                if (_armyBtnLbl != null) _armyBtnLbl.Text = $"ARMY ×{armyCnt}";
+                else _armyBtn.Text = $"ARMY ×{armyCnt}";
             }
             if (_spectatorModeActive && _spectatorLbl != null)
             {
@@ -1831,7 +1850,51 @@ namespace ForsakenLords.UI
             bool canAscendMore = altar != null && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
             var cmdr = _world.GetCommander(LocalFaction);
 
-            string key = $"u{_selectedUnitId}_b{_selectedBuildingId}_s{_selectedSquadId}_c{canAscendMore}";
+            string key = $"u{_selectedUnitId}_m{_selectedUnitIds.Count}_b{_selectedBuildingId}_s{_selectedSquadId}_c{canAscendMore}";
+            if (_selectedUnitIds.Count > 1 && _selectedSquadId < 0)
+            {
+                _selectedUnitIds.RemoveAll(id => { var cu = _world.GetUnit(id); return cu == null || !cu.IsAlive || cu.IsHiddenInside; });
+                if (_selectedUnitIds.Count > 1)
+                {
+                    key = $"grp{_selectedUnitIds.Count}_{_selectedUnitIds[0]}_{_selectedUnitIds[^1]}";
+                    if (!force && key == _lastContextKey) return;
+                    _lastContextKey = key;
+
+                    var counts = new Dictionary<UnitType, int>();
+                    UnitEntity? lead = null;
+                    for (int i = 0; i < _selectedUnitIds.Count; i++)
+                    {
+                        var mu = _world.GetUnit(_selectedUnitIds[i]);
+                        if (mu == null) continue;
+                        lead ??= mu;
+                        counts[mu.Type] = counts.TryGetValue(mu.Type, out int c) ? c + 1 : 1;
+                    }
+                    _contextPanel.Visible = true;
+                    _contextPortrait.Texture = lead != null ? SpriteVault.ForUnit(lead) : SpriteVault.UnitFootman;
+                    _contextTitle.Text = $"WARBAND ×{_selectedUnitIds.Count}";
+                    var parts = new List<string>();
+                    foreach (var kv in counts)
+                    {
+                        if (parts.Count >= 3) { parts.Add("…"); break; }
+                        string sn = GameCatalog.GetUnit(kv.Key).Name;
+                        if (sn.Length > 10) sn = sn[..10];
+                        parts.Add($"{kv.Value}× {sn}");
+                    }
+                    _contextSub.Text = string.Join(" • ", parts);
+                    _heroXpBar.Visible = false;
+                    _heroXpLabel.Visible = false;
+                    _relicSocketRow.Visible = false;
+                    _buildingProgRow.Visible = false;
+                    ClearActions();
+
+                    AddCmdTile("A-Move\n[V]", SpriteVault.IconCmdAttack, new Color(0.92f, 0.40f, 0.30f), () => OnGroupAttackMove?.Invoke(), "Attack-Move entire selected group [V].");
+                    AddCmdTile("Form\n[O]", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnGroupCycleFormation?.Invoke(), "Cycle Line / Wedge / Box group formation [O].");
+                    AddCmdTile("Hold", SpriteVault.IconCmdHold, new Color(0.46f, 0.76f, 0.98f), () => OnGroupHold?.Invoke(), "Hold current positions.");
+                    AddCmdTile("Stop", SpriteVault.IconCmdGuard, new Color(0.62f, 0.64f, 0.72f), () => OnGroupStop?.Invoke(), "Cancel orders & stand ready.");
+                    AddCmdTile("Pin 1", SpriteVault.IconCmdCrown, new Color(0.84f, 0.68f, 0.36f), () => OnTapControlGroupPin?.Invoke(0, true), "Bind group to Army Pin 1 [Ctrl+1].");
+                    return;
+                }
+            }
             if (_selectedSquadId >= 0)
             {
                 var sq = _world.GetSquad(_selectedSquadId);
@@ -2783,6 +2846,15 @@ namespace ForsakenLords.UI
                 _pinBtns[pi] = pinBtn;
                 _pinStrip.AddChild(pinBtn);
             }
+            _armyBtn = MakeButton("ARMY ×0", new Color(0.82f, 0.38f, 0.28f), 44, 11, SpriteVault.IconCmdAttack, 18);
+            _armyBtn.Visible = false;
+            _armyBtn.AnchorLeft = 1; _armyBtn.AnchorRight = 1; _armyBtn.AnchorTop = 0; _armyBtn.AnchorBottom = 0;
+            _armyBtn.OffsetLeft = -124; _armyBtn.OffsetRight = -8; _armyBtn.OffsetTop = 216; _armyBtn.OffsetBottom = 260;
+            _armyBtn.TooltipText = "Select All Combat Units [F6] (tap again to center camera)";
+            _armyBtn.Pressed += () => OnSelectAllArmy?.Invoke();
+            if (_armyBtn.GetChildCount() > 0 && _armyBtn.GetChild(0).GetChildCount() > 0)
+                _armyBtnLbl = _armyBtn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel");
+            _hudLayer.AddChild(_armyBtn);
             _hudLayer.AddChild(_pinStrip);
 
             _bannerPanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };

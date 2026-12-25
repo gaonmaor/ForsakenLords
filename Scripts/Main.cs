@@ -53,6 +53,7 @@ namespace ForsakenLords
         private int _pendingAttackMoveUnitId = -1;
         private bool _lassoModeEnabled;
         private readonly System.Collections.Generic.List<int> _selectedUnitIds = new();
+        private FormationKind _groupFormation = FormationKind.Line;
         private int _pendingMoveSquadId = -1;
         private int _pendingRallyBuildingId = -1;
         private int _pendingAssignSquadId = -1;
@@ -319,12 +320,22 @@ namespace ForsakenLords
                         break;
                     }
                 case Key.O:
-                    if (_selectedSquadId >= 0 && _world.CycleSquadFormation(_selectedSquadId))
+                    if (_selectedUnitIds.Count > 1)
+                    {
+                        _groupFormation = _groupFormation switch { FormationKind.Line => FormationKind.Wedge, FormationKind.Wedge => FormationKind.Box, _ => FormationKind.Line };
+                        _audio.PlayUiClick();
+                        _hud.ShowToast($"Formation: {GameCatalog.GetFormationName(_groupFormation)}", new Color(0.56f, 0.92f, 1f));
+                    }
+                    else if (_selectedSquadId >= 0 && _world.CycleSquadFormation(_selectedSquadId))
                     {
                         var fsq = _world.GetSquad(_selectedSquadId);
                         _audio.PlayUiClick();
                         _hud.ShowToast($"Formation: {GameCatalog.GetFormationName(fsq?.Formation ?? FormationKind.Line)}", new Color(0.56f, 0.92f, 1f));
                     }
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.F6:
+                    SelectAllCombatArmy();
                     GetViewport().SetInputAsHandled();
                     break;
                 case Key.Key5:
@@ -797,6 +808,37 @@ namespace ForsakenLords
                 _renderer.PendingMoveMode = true;
                 _audio.PlayUiClick();
                 _hud.SetModeBanner("Tap map to Attack-Move [V]");
+            };
+            _hud.OnSelectAllArmy += SelectAllCombatArmy;
+            _hud.OnGroupAttackMove += () =>
+            {
+                if (_world == null || _selectedUnitIds.Count == 0) return;
+                CancelPendingModes();
+                _pendingAttackMoveUnitId = _selectedUnitIds[0];
+                _renderer.PendingMoveMode = true;
+                _audio.PlayUiClick();
+                _hud.SetModeBanner($"Tap map to Attack-Move ({_selectedUnitIds.Count} units) [V]");
+            };
+            _hud.OnGroupCycleFormation += () =>
+            {
+                _groupFormation = _groupFormation switch { FormationKind.Line => FormationKind.Wedge, FormationKind.Wedge => FormationKind.Box, _ => FormationKind.Line };
+                _audio.PlayUiClick();
+                _hud.ShowToast($"Formation: {GameCatalog.GetFormationName(_groupFormation)}", new Color(0.56f, 0.92f, 1f));
+                SyncSelectionToViews();
+            };
+            _hud.OnGroupHold += () =>
+            {
+                if (_world == null || _selectedUnitIds.Count == 0) return;
+                int n = _world.IssueGroupHold(_selectedUnitIds);
+                _audio.PlayOrderMove();
+                _hud.ShowToast($"Holding position ({n} units)", new Color(0.56f, 0.88f, 1f));
+            };
+            _hud.OnGroupStop += () =>
+            {
+                if (_world == null || _selectedUnitIds.Count == 0) return;
+                int n = _world.IssueGroupStop(_selectedUnitIds);
+                _audio.PlayUiClick();
+                _hud.ShowToast($"Stopped ({n} units)", new Color(0.86f, 0.88f, 0.94f));
             };
             _hud.OnChooseHeroTalent += (hid, tal) =>
             {
@@ -1647,6 +1689,9 @@ namespace ForsakenLords
             string appVer = ProjectSettings.GetSetting("application/config/version", "0.36.0").AsString();
             _replayRecorder.Begin(_world, appVer);
             CancelPendingModes();
+            for (int cgi = 0; cgi < _controlGroups.Length; cgi++) _controlGroups[cgi].Clear();
+            _selectedUnitIds.Clear();
+            SyncControlGroupPinsToHud();
 
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
             _camera.InputEnabled = true;
@@ -1958,7 +2003,7 @@ namespace ForsakenLords
                 if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
                     _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackMove, EntityId = _pendingAttackMoveUnitId, X = worldPos.X, Y = worldPos.Y });
                 else if (_selectedUnitIds.Count > 1)
-                    _world.IssueGroupAttackMove(_selectedUnitIds, new Vec2(worldPos.X, worldPos.Y));
+                    _world.IssueGroupAttackMove(_selectedUnitIds, new Vec2(worldPos.X, worldPos.Y), _groupFormation);
                 else
                     _world.IssueUnitAttackMove(_pendingAttackMoveUnitId, new Vec2(worldPos.X, worldPos.Y));
                 _audio.PlayOrderMove();
@@ -2205,6 +2250,30 @@ namespace ForsakenLords
             UnitEntity? u = FindUnitAt(worldPos, FactionId.Player, 40f);
             if (u != null)
             {
+                if (u.Faction == _localFaction && !u.IsWorker && !u.IsLieutenant)
+                {
+                    Vector2 halfVp = (GetViewport().GetVisibleRect().Size / Math.Max(0.1f, _camera.Zoom.X)) * 0.55f;
+                    var sameType = new List<int>();
+                    for (int i = 0; i < _world.Units.Count; i++)
+                    {
+                        var c = _world.Units[i];
+                        if (!c.IsAlive || c.IsHiddenInside || c.Faction != _localFaction || c.Type != u.Type) continue;
+                        if (MathF.Abs(c.Position.X - _camera.Position.X) <= halfVp.X && MathF.Abs(c.Position.Y - _camera.Position.Y) <= halfVp.Y)
+                            sameType.Add(c.Id);
+                    }
+                    if (sameType.Count >= 2)
+                    {
+                        _selectedUnitIds.Clear();
+                        _selectedUnitIds.AddRange(sameType);
+                        _selectedUnitId = u.Id;
+                        _selectedBuildingId = -1;
+                        _selectedSquadId = -1;
+                        SyncSelectionToViews();
+                        _audio.PlaySelectUnit();
+                        _hud.ShowToast($"Selected {sameType.Count}× {u.Spec.Name}", new Color(0.56f, 0.96f, 0.68f));
+                        return;
+                    }
+                }
                 _camera.FocusWorldPosition(new Vector2(u.Position.X, u.Position.Y));
                 if (u.SquadId >= 0 && u.IsCombatUnit)
                 {
@@ -2304,6 +2373,48 @@ namespace ForsakenLords
                     _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
                 }
                 return;
+            }
+
+            // 2b. Multi-Unit Selection smart order
+            if (_selectedUnitIds.Count > 1)
+            {
+                _selectedUnitIds.RemoveAll(id => { var cu = _world.GetUnit(id); return cu == null || !cu.IsAlive || cu.IsHiddenInside; });
+                if (_selectedUnitIds.Count > 1)
+                {
+                    var firstU = _world.GetUnit(_selectedUnitIds[0]);
+                    if (hostileU != null)
+                    {
+                        int n = _world.IssueGroupAttackUnit(_selectedUnitIds, hostileU.Id);
+                        if (n > 0)
+                        {
+                            _audio.PlayOrderAttack();
+                            if (firstU != null) _audio.PlayUnitOrderVoice(firstU, "attack");
+                            _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f));
+                            _hud.ShowToast($"{n} units attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                            return;
+                        }
+                    }
+                    if (bld != null && bld.Faction != _localFaction)
+                    {
+                        int n = _world.IssueGroupAttackBuilding(_selectedUnitIds, bld.Id);
+                        if (n > 0)
+                        {
+                            _audio.PlayOrderAttack();
+                            if (firstU != null) _audio.PlayUnitOrderVoice(firstU, "siege");
+                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                            _hud.ShowToast($"{n} units sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                            return;
+                        }
+                    }
+                    int moved = _world.IssueGroupMove(_selectedUnitIds, new Vec2(worldPos.X, worldPos.Y), _groupFormation);
+                    if (moved > 0)
+                    {
+                        _audio.PlayOrderMove();
+                        if (firstU != null) _audio.PlayUnitOrderVoice(firstU, "move");
+                        _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
+                    }
+                    return;
+                }
             }
 
             // 3. Selected Individual Unit smart order
@@ -2540,9 +2651,36 @@ namespace ForsakenLords
             _audio.PlayUnitSelectVoice(u, _sameUnitClickCount);
         }
 
-        private void SelectUnit(int id) { _selectedUnitId = id; _selectedBuildingId = -1; _selectedSquadId = -1; SyncSelectionToViews(); }
-        private void SelectBuilding(int id) { _selectedUnitId = -1; _selectedBuildingId = id; _selectedSquadId = -1; SyncSelectionToViews(); }
-        private void SelectSquad(int id) { _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = id; SyncSelectionToViews(); }
+        private void SelectUnit(int id) { _selectedUnitIds.Clear(); _selectedUnitId = id; _selectedBuildingId = -1; _selectedSquadId = -1; SyncSelectionToViews(); }
+        private void SelectBuilding(int id) { _selectedUnitIds.Clear(); _selectedUnitId = -1; _selectedBuildingId = id; _selectedSquadId = -1; SyncSelectionToViews(); }
+        private void SelectSquad(int id) { _selectedUnitIds.Clear(); _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = id; SyncSelectionToViews(); }
+
+        private void SelectAllCombatArmy()
+        {
+            if (_world == null || !_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen) return;
+            var army = _world.GetCombatUnits(_localFaction);
+            if (army.Count == 0)
+            {
+                _hud.ShowToast("No combat units ready", new Color(0.92f, 0.78f, 0.42f));
+                return;
+            }
+            bool alreadyAllSelected = _selectedUnitIds.Count == army.Count;
+            _selectedUnitIds.Clear();
+            Vec2 sum = Vec2.Zero;
+            for (int i = 0; i < army.Count; i++)
+            {
+                _selectedUnitIds.Add(army[i].Id);
+                sum += army[i].Position;
+            }
+            _selectedUnitId = army[0].Id;
+            _selectedBuildingId = -1;
+            _selectedSquadId = -1;
+            SyncSelectionToViews();
+            _audio.PlaySelectUnit();
+            if (alreadyAllSelected)
+                _camera.FocusWorldPosition(new Vector2(sum.X / army.Count, sum.Y / army.Count));
+            _hud.ShowToast($"Army selected ({army.Count} units)", new Color(0.56f, 0.96f, 0.68f));
+        }
 
         public bool BindControlGroup(int idx)
         {
@@ -2674,6 +2812,7 @@ namespace ForsakenLords
                 _prevSelSquadId = _selectedSquadId;
                 _prevSelTimeSec = Time.GetTicksMsec() * 0.001;
             }
+            _selectedUnitIds.Clear();
             _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = -1;
             SyncSelectionToViews();
         }
@@ -2685,7 +2824,7 @@ namespace ForsakenLords
             _renderer.SelectedUnitIds.AddRange(_selectedUnitIds);
             _renderer.SelectedBuildingId = _selectedBuildingId;
             _renderer.SelectedSquadId = _selectedSquadId;
-            _hud.UpdateSelection(_selectedUnitId, _selectedBuildingId, _selectedSquadId);
+            _hud.UpdateSelection(_selectedUnitId, _selectedBuildingId, _selectedSquadId, _selectedUnitIds);
         }
 
         private void CancelPendingModes()

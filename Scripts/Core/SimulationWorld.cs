@@ -2523,6 +2523,31 @@ namespace ForsakenLords.Core
             return list;
         }
 
+        public List<UnitEntity> GetCombatUnits(FactionId faction)
+        {
+            var list = new List<UnitEntity>();
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == faction && u.IsCombatUnit && !u.IsHiddenInside)
+                    list.Add(u);
+            }
+            return list;
+        }
+
+        public List<UnitEntity> GetIdleCombatUnits(FactionId faction)
+        {
+            var list = new List<UnitEntity>();
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == faction && u.IsCombatUnit && !u.IsHiddenInside
+                    && u.State == UnitState.Idle && !u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue)
+                    list.Add(u);
+            }
+            return list;
+        }
+
         private static int GetUnitFormationRoleTier(UnitEntity u) =>
             (u.CanHeal || u.Spec.IsSiege) ? 2 : (u.Spec.IsRanged ? 1 : 0);
 
@@ -2626,6 +2651,72 @@ namespace ForsakenLords.Core
             {
                 Vec2 offset = ComputeFormationOffset(formation, i, sorted.Count, fwd, GetUnitFormationRoleTier(sorted[i]));
                 if (IssueUnitAttackMove(sorted[i].Id, worldPos + offset)) issued++;
+            }
+            return issued;
+        }
+
+        public int IssueGroupAttackUnit(IReadOnlyList<int> unitIds, int targetUnitId)
+        {
+            var target = GetUnit(targetUnitId);
+            if (target == null || !target.IsAlive) return 0;
+            int issued = 0;
+            for (int i = 0; i < unitIds.Count; i++)
+            {
+                var u = GetUnit(unitIds[i]);
+                if (u == null || !u.IsAlive || !u.IsCombatUnit || !CanAttackUnit(u, target)) continue;
+                if (IssueUnitAttackUnit(u.Id, targetUnitId)) issued++;
+            }
+            return issued;
+        }
+
+        public int IssueGroupAttackBuilding(IReadOnlyList<int> unitIds, int targetBuildingId)
+        {
+            var bld = GetBuilding(targetBuildingId);
+            if (bld == null || !bld.IsAlive) return 0;
+            int issued = 0;
+            for (int i = 0; i < unitIds.Count; i++)
+            {
+                var u = GetUnit(unitIds[i]);
+                if (u == null || !u.IsAlive || !u.IsCombatUnit) continue;
+                if (IssueUnitAttackBuilding(u.Id, targetBuildingId)) issued++;
+            }
+            return issued;
+        }
+
+        public int IssueGroupHold(IReadOnlyList<int> unitIds)
+        {
+            int issued = 0;
+            for (int i = 0; i < unitIds.Count; i++)
+            {
+                var u = GetUnit(unitIds[i]);
+                if (u == null || !u.IsAlive || u.IsHiddenInside) continue;
+                u.Path.Clear();
+                u.Velocity = Vec2.Zero;
+                u.ManualMoveTarget = null;
+                u.AttackMoveTarget = null;
+                u.HoldManualPosition = true;
+                u.State = UnitState.Idle;
+                issued++;
+            }
+            return issued;
+        }
+
+        public int IssueGroupStop(IReadOnlyList<int> unitIds)
+        {
+            int issued = 0;
+            for (int i = 0; i < unitIds.Count; i++)
+            {
+                var u = GetUnit(unitIds[i]);
+                if (u == null || !u.IsAlive || u.IsHiddenInside) continue;
+                u.Path.Clear();
+                u.Velocity = Vec2.Zero;
+                u.ManualMoveTarget = null;
+                u.AttackMoveTarget = null;
+                u.TargetUnitId = -1;
+                u.TargetBuildingId = -1;
+                u.HoldManualPosition = false;
+                u.State = UnitState.Idle;
+                issued++;
             }
             return issued;
         }

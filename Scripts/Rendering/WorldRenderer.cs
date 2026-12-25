@@ -4052,7 +4052,7 @@ namespace ForsakenLords.Rendering
             int selUnitSquadId = (SelectedUnitId >= 0 && _world != null) ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
             Color coCol = SquadColors[0];
             int coNum = u.Faction == FactionId.Player ? GetPlayerCompanyNumber(u.SquadId, out coCol) : 0;
-            bool isSelected = u.Id == SelectedUnitId || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
+            bool isSelected = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
             bool sameCoSelected = coNum > 0 && (u.SquadId == SelectedSquadId || u.SquadId == selUnitSquadId);
             if (u.Type == UnitType.Acolyte) VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -6), 24f, new Color(0.42f, 0.92f, 1f, u.Faction == FactionId.Enemy ? 0.16f : 0.24f));
             if (u.Faction == FactionId.Enemy)
@@ -4118,13 +4118,13 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // Dojo Training March Path (ground-level golden dashed line; pill badge drawn in DrawUnitOverlay above scaffolding!)
+            // Manual Move & Attack-Move Waypoint Paths
             if (u.ManualMoveTarget.HasValue && u.Faction == FactionId.Player && !IsTitleDiorama)
             {
                 Vector2 targetPt = new(u.ManualMoveTarget.Value.X, u.ManualMoveTarget.Value.Y);
                 Vector2 delta = targetPt - p;
                 float total = delta.Length();
-                bool sel = u.Id == SelectedUnitId;
+                bool sel = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
                 Color mc = new(0.32f, 0.94f, 0.82f, sel ? 0.82f : 0.38f);
                 if (total > 12f)
                 {
@@ -4133,6 +4133,24 @@ namespace ForsakenLords.Rendering
                         DrawLine(p + dir * d, p + dir * MathF.Min(d + 8f, total - 10f), mc, sel ? 2.4f : 1.6f);
                 }
                 DrawArc(targetPt, sel ? 10f : 7f, 0, Mathf.Tau, 18, mc, 2.0f);
+            }
+            if (u.AttackMoveTarget.HasValue && u.Faction == FactionId.Player && !IsTitleDiorama)
+            {
+                Vector2 targetPt = new(u.AttackMoveTarget.Value.X, u.AttackMoveTarget.Value.Y);
+                Vector2 delta = targetPt - p;
+                float total = delta.Length();
+                bool sel = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
+                Color ac = new(1f, 0.30f, 0.26f, sel ? 0.86f : 0.42f);
+                if (total > 12f)
+                {
+                    Vector2 dir = delta / total;
+                    for (float d = 10f; d < total - 10f; d += 16f)
+                        DrawLine(p + dir * d, p + dir * MathF.Min(d + 8f, total - 10f), ac, sel ? 2.6f : 1.7f);
+                }
+                float cr = sel ? 11f : 7.5f;
+                DrawArc(targetPt, cr, 0, Mathf.Tau, 18, ac, 2.2f);
+                DrawLine(targetPt + new Vector2(-cr * 0.65f, 0f), targetPt + new Vector2(cr * 0.65f, 0f), ac, 1.8f);
+                DrawLine(targetPt + new Vector2(0f, -cr * 0.65f), targetPt + new Vector2(0f, cr * 0.65f), ac, 1.8f);
             }
 
             if (u.State == UnitState.EnteringTraining && u.TrainingBuildingId >= 0 && _world != null && !IsTitleDiorama)

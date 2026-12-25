@@ -167,6 +167,8 @@ namespace ForsakenLords.Tests
             Run("300-second multi-personality Iron Crown vs Xeno Hive balance soak", Test300SecondMultiPersonalityBalanceSoak);
             Run("Hero MVP summary never awards an idle Peasant", TestHeroMvpSummaryNeverAwardsPeasant);
             Run("Zero third-party trademark unit names in player-facing text", TestZeroTrademarkNamesInPlayerFacingText);
+            Run("GetCombatUnits and GetIdleCombatUnits return accurate subsets", TestGetCombatUnitsAndIdleCombatUnits);
+            Run("Group attack orders respect air targeting and building siege", TestGroupAttackUnitAndBuildingRespectsAirTargeting);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2705,7 +2707,7 @@ namespace ForsakenLords.Tests
             Vec2 dest = kp.Center + new Vec2(360f, 0f);
             Assert(world.IssueGroupMove(new[] { uHe.Id, uAr.Id, uFm.Id }, dest, FormationKind.Line) == 3, "Group move must dispatch all 3 units.");
             Assert(uFm.ManualMoveTarget.HasValue && uAr.ManualMoveTarget.HasValue && uHe.ManualMoveTarget.HasValue, "All units must receive formation goals.");
-            Assert(uFm.ManualMoveTarget!.Value.X > uAr.ManualMoveTarget!.Value.X && uAr.ManualMoveTarget.Value.X > uHe.ManualMoveTarget.Value.X,
+            Assert(uFm.ManualMoveTarget!.Value.X > uAr.ManualMoveTarget!.Value.X && uAr.ManualMoveTarget.Value.X > uHe.ManualMoveTarget!.Value.X,
                 "Footman must lead ahead of Archer, Archer ahead of Acolyte in Line formation move.");
             Assert(world.IssueGroupAttackMove(new[] { uFm.Id, uAr.Id }, dest + new Vec2(120f, 0f), FormationKind.Wedge) == 2, "Group Attack-Move must work with Wedge.");
         }
@@ -2927,6 +2929,43 @@ namespace ForsakenLords.Tests
                 foreach (var b in banned)
                     Assert(!txt.Contains(b, StringComparison.OrdinalIgnoreCase), $"Mission {m.Id} contains banned term '{b}'.");
             }
+        }
+
+        private static void TestGetCombatUnitsAndIdleCombatUnits()
+        {
+            var w = new SimulationWorld(6101, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var u1 = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(90f, 0f));
+            var u2 = w.SpawnUnit(FactionId.Player, UnitType.Archer, kp.Center + new Vec2(90f, 28f));
+            u1.State = UnitState.Idle; u1.ManualMoveTarget = null; u1.AttackMoveTarget = null;
+            u2.State = UnitState.Idle; u2.ManualMoveTarget = null; u2.AttackMoveTarget = null;
+            var all = w.GetCombatUnits(FactionId.Player);
+            var idle0 = w.GetIdleCombatUnits(FactionId.Player);
+            Assert(all.Contains(u1) && all.Contains(u2), "GetCombatUnits must include spawned combat units.");
+            Assert(idle0.Contains(u1) && idle0.Contains(u2), "GetIdleCombatUnits must include idle combat units.");
+            w.IssueUnitMove(u1.Id, kp.Center + new Vec2(320f, 0f));
+            var idle1 = w.GetIdleCombatUnits(FactionId.Player);
+            Assert(!idle1.Contains(u1) && idle1.Contains(u2), "Moving combat unit must no longer appear in GetIdleCombatUnits.");
+        }
+
+        private static void TestGroupAttackUnitAndBuildingRespectsAirTargeting()
+        {
+            var w = new SimulationWorld(6102, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var ek = w.GetKeep(FactionId.Enemy)!;
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(80f, 0f));
+            var ar = w.SpawnUnit(FactionId.Player, UnitType.Archer, kp.Center + new Vec2(80f, 30f));
+            var dr = w.SpawnUnit(FactionId.Enemy, UnitType.Dragon, kp.Center + new Vec2(200f, 0f));
+            int vsAir = w.IssueGroupAttackUnit(new[] { fm.Id, ar.Id }, dr.Id);
+            Assert(vsAir == 1 && ar.TargetUnitId == dr.Id && fm.TargetUnitId != dr.Id,
+                $"Only Archer should engage flying Dragon (got vsAir={vsAir}).");
+            int vsBld = w.IssueGroupAttackBuilding(new[] { fm.Id, ar.Id }, ek.Id);
+            Assert(vsBld == 2 && fm.TargetBuildingId == ek.Id && ar.TargetBuildingId == ek.Id,
+                "Both units should siege hostile building.");
+            Assert(w.IssueGroupHold(new[] { fm.Id, ar.Id }) == 2 && fm.HoldManualPosition && ar.HoldManualPosition,
+                "IssueGroupHold must hold both units.");
+            Assert(w.IssueGroupStop(new[] { fm.Id, ar.Id }) == 2 && fm.TargetBuildingId == -1 && !fm.HoldManualPosition,
+                "IssueGroupStop must clear targets & hold flag.");
         }
     }
 }
