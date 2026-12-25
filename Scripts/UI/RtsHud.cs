@@ -2321,7 +2321,7 @@ namespace ForsakenLords.UI
                     _lastContextKey = key;
 
                     _contextPanel.Visible = true;
-                    _contextPanel.OffsetTop = u.IsHero ? -262 : -216;
+                    _contextPanel.OffsetTop = u.IsHero ? -274 : -216;
                     _contextPortrait.Texture = u.IsHero
                         ? (SpriteVault.ForCampaignHero(u.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(u.HeroLineage))
                         : SpriteVault.ForUnit(u);
@@ -3694,7 +3694,7 @@ namespace ForsakenLords.UI
 
             // Bottom-Right Context Selection & Command Dock (ornate stone frame + 58×58 animated portrait!)
             _contextPanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
-            _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.82f, 0.98f), 44, 18, 16));
+            _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.82f, 0.98f), 44, 18, 12));
             _contextPanel.AnchorLeft = 0; _contextPanel.AnchorRight = 1; _contextPanel.AnchorTop = 1; _contextPanel.AnchorBottom = 1;
             _contextPanel.OffsetLeft = 528; _contextPanel.OffsetRight = -8; _contextPanel.OffsetTop = -216; _contextPanel.OffsetBottom = -8;
             _hudLayer.AddChild(_contextPanel);
@@ -3713,7 +3713,7 @@ namespace ForsakenLords.UI
             portraitFrame.AddChild(_contextPortrait);
             ctxRow.AddChild(portraitFrame);
 
-            var ctxVBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; ctxVBox.AddThemeConstantOverride("separation", 4); ctxRow.AddChild(ctxVBox);
+            var ctxVBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; ctxVBox.AddThemeConstantOverride("separation", 3); ctxRow.AddChild(ctxVBox);
             var ctxHeader = new HBoxContainer(); ctxHeader.AddThemeConstantOverride("separation", 12);
             _contextTitle = new Label(); _contextTitle.AddThemeFontOverride("font", _fontTitle);
             _contextTitle.AddThemeFontSizeOverride("font_size", 16);
@@ -4870,7 +4870,7 @@ namespace ForsakenLords.UI
                 (string formula, string result, UnitType ut)[] combos =
                 {
                     ("Combat + Archery", "Bladewarden (Hybrid)", UnitType.Warden),
-                    ("Combat + Arcane", "Dawnblade (Paladin)", UnitType.Templar),
+                    ("Combat + Arcane", "Dawnblade (Templar)", UnitType.Templar),
                     ("Archery + Arcane", "Starweaver (Frost)", UnitType.Spellbow),
                     ("All 3 Arts", "Grand Archon (T3)", UnitType.Champion),
                     ("Stables + Shieldguard", "Sunlance (Cavalry)", UnitType.KnightRider),

@@ -292,6 +292,14 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitXenoScythelingAttackBack { get; private set; }
         public static Texture2D? UnitXenoSpitterAttackBack { get; private set; }
         public static Texture2D? UnitXenoRavagerAttackBack { get; private set; }
+        public static Texture2D? UnitDawnstriderAttackBack { get; private set; }
+        public static Texture2D? UnitWindstriderAttackBack { get; private set; }
+        public static Texture2D? UnitWardenAttackBack { get; private set; }
+        public static Texture2D? UnitTemplarAttackBack { get; private set; }
+        public static Texture2D? UnitSpellbowAttackBack { get; private set; }
+        public static Texture2D? UnitXenoLeviathanAttackBack { get; private set; }
+        public static Texture2D? UnitXenoBroodQueenCastBack { get; private set; }
+        public static Texture2D? UnitXenoDroneCarryBack { get; private set; }
         public static Texture2D? UnitDragonBreathBack { get; private set; }
         public static Texture2D? IconRelicFrost { get; private set; }
         public static Texture2D? IconRelicChalice { get; private set; }
@@ -606,6 +614,14 @@ namespace ForsakenLords.Rendering
             UnitXenoScythelingAttackBack = LoadTex("res://Assets/Sprites/units/unit_xeno_scytheling_attack_back.png");
             UnitXenoSpitterAttackBack = LoadTex("res://Assets/Sprites/units/unit_xeno_spitter_attack_back.png");
             UnitXenoRavagerAttackBack = LoadTex("res://Assets/Sprites/units/unit_xeno_ravager_attack_back.png");
+            UnitDawnstriderAttackBack = LoadTex("res://Assets/Sprites/units/unit_dawnstrider_attack_back.png");
+            UnitWindstriderAttackBack = LoadTex("res://Assets/Sprites/units/unit_windstrider_attack_back.png");
+            UnitWardenAttackBack = LoadTex("res://Assets/Sprites/units/unit_warden_attack_back.png");
+            UnitTemplarAttackBack = LoadTex("res://Assets/Sprites/units/unit_templar_attack_back.png");
+            UnitSpellbowAttackBack = LoadTex("res://Assets/Sprites/units/unit_spellbow_attack_back.png");
+            UnitXenoLeviathanAttackBack = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan_attack_back.png");
+            UnitXenoBroodQueenCastBack = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_cast_back.png");
+            UnitXenoDroneCarryBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_carry_back.png");
             UnitDragonBreathBack = LoadTex("res://Assets/Sprites/units/unit_dragon_breath_back.png");
             IconRelicFrost = LoadTex("res://Assets/Sprites/ui/icon_relic_frost.png");
             IconRelicChalice = LoadTex("res://Assets/Sprites/ui/icon_relic_chalice.png");
@@ -943,8 +959,11 @@ namespace ForsakenLords.Rendering
                     return UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker;
                 if (u.Type == UnitType.BileBomber && (inActionPose || u.AttackAnimTimer > 0.04f))
                     return UnitXenoBileBomberAttack ?? UnitXenoBileBomber;
-                if (u.Type == UnitType.Drone && isCarrying && !facingNorth && UnitXenoDroneCarry != null)
-                    return UnitXenoDroneCarry;
+                if (u.Type == UnitType.Drone && isCarrying)
+                {
+                    if (facingNorth && UnitXenoDroneCarryBack != null) return UnitXenoDroneCarryBack;
+                    if (!facingNorth && UnitXenoDroneCarry != null) return UnitXenoDroneCarry;
+                }
                 if (u.Type == UnitType.Drone && (u.AttackAnimTimer > 0.04f || (inActionPose && u.TargetUnitId >= 0)))
                     return UnitXenoDroneAttack ?? UnitXenoDroneGather ?? UnitXenoDrone;
                 if (u.Type == UnitType.Drone && (inActionPose || inWindupPose))
@@ -958,9 +977,9 @@ namespace ForsakenLords.Rendering
                 if (u.Type == UnitType.Cerebrate && (inActionPose || u.CastAnimTimer > 0.04f))
                     return UnitXenoCerebrateCast ?? UnitXenoCerebrate;
                 if (u.Type == UnitType.BroodQueen && (inActionPose || u.CastAnimTimer > 0.04f))
-                    return UnitXenoBroodQueenCast ?? UnitXenoBroodQueen;
+                    return (facingNorth && UnitXenoBroodQueenCastBack != null) ? UnitXenoBroodQueenCastBack : (UnitXenoBroodQueenCast ?? UnitXenoBroodQueen);
                 if (u.Type == UnitType.HiveLeviathan && (inActionPose || u.AttackAnimTimer > 0.04f))
-                    return UnitXenoLeviathanAttack ?? UnitXenoHiveLeviathan;
+                    return (facingNorth && UnitXenoLeviathanAttackBack != null) ? UnitXenoLeviathanAttackBack : (UnitXenoLeviathanAttack ?? UnitXenoHiveLeviathan);
                 if (facingNorth)
                 {
                     Texture2D? xb = u.Type switch
@@ -1090,6 +1109,11 @@ namespace ForsakenLords.Rendering
                         UnitType.Footman when !u.IsHero && !u.IsLieutenant => UnitFootmanAttackBack,
                         UnitType.Archer when !u.IsHero && !u.IsLieutenant => UnitArcherAttackBack,
                         UnitType.KnightRider when !u.IsHero && !u.IsLieutenant => UnitSunlanceAttackBack,
+                        UnitType.PaladinRider when !u.IsHero && !u.IsLieutenant => UnitDawnstriderAttackBack,
+                        UnitType.HorseArcher when !u.IsHero && !u.IsLieutenant => UnitWindstriderAttackBack,
+                        UnitType.Warden when !u.IsHero && !u.IsLieutenant => UnitWardenAttackBack,
+                        UnitType.Templar when !u.IsHero && !u.IsLieutenant => UnitTemplarAttackBack,
+                        UnitType.Spellbow when !u.IsHero && !u.IsLieutenant => UnitSpellbowAttackBack,
                         UnitType.Champion when !u.IsHero => UnitChampionAttackBack,
                         _ => null
                     };

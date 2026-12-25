@@ -465,7 +465,7 @@ namespace ForsakenLords.Core
             UnitType.Archer => new("T1 RANGED • ANTI-AIR", "Flying & Casters", "Cavalry & Armored", "Long-range volley fire; hits both ground and air."),
             UnitType.Acolyte => new("T1 SUPPORT • HEALER", "Sustained Fights", "Burst Assassins", "Sunfire AoE blast & autonomous Aegis Ward healing."),
             UnitType.Warden => new("T2 HYBRID • SKIRMISHER", "Light & Air Units", "Heavy Siege & Armor", "Balanced blade + bow combo trained in 2 arts."),
-            UnitType.Templar => new("T2 MELEE • PALADIN", "Swarms & Sustained Push", "Kiting & Anti-Armor", "Holy Smite AoE strike, ally heal & self-regeneration."),
+            UnitType.Templar => new("T2 MELEE • TEMPLAR", "Swarms & Sustained Push", "Kiting & Anti-Armor", "Sunfire AoE strike, ally heal & self-regeneration."),
             UnitType.Spellbow => new("T2 RANGED • FROST", "Melee & Fast Cavalry", "High-HP Bosses", "Enchanted arrows chill and slow hostile movement."),
             UnitType.Champion => new("T3 TRI-MASTER • ARCHON", "Armies & Structures", "Focused Anti-Air", "Master of all 3 arts: Archon Slam, Astral Storm & FrostBolt."),
             UnitType.KnightRider => new("T2 CAVALRY • CHARGE", "Archers & Siege", "Spears & Pikes", "Heavy armored lance rider with swift flanking speed."),
