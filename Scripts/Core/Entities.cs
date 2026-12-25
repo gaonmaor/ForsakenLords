@@ -95,6 +95,7 @@ namespace ForsakenLords.Core
         public bool HasVenomOrb { get; set; }
         public float RepathTimer { get; set; }
         public float StuckTimer { get; set; }
+        public int StuckRetries { get; set; }
         public Vec2 LastProgressPos { get; set; }
         public float FleeTimer { get; set; }
         public bool OnCreep { get; set; }

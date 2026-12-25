@@ -136,6 +136,7 @@ namespace ForsakenLords.Input
                 {
                     Position += keyDir.Normalized() * (KeyPanSpeed / Math.Max(0.4f, Zoom.X)) * dt;
                     _inertia = Vector2.Zero;
+                    _hasZoomAnchor = false;
                 }
             }
 
@@ -288,7 +289,9 @@ namespace ForsakenLords.Input
                 {
                     Vector2 worldDelta = -sd.Relative / Zoom;
                     Position = ClampToBounds(Position + worldDelta);
-                    _inertia = worldDelta * 26f;
+                    float frameDt = Math.Clamp((float)GetProcessDeltaTime(), 1f / 240f, 1f / 15f);
+                    Vector2 instVel = worldDelta / frameDt;
+                    _inertia = _inertia.Lerp(instVel, 0.45f).LimitLength(2200f);
                 }
             }
             else if (_activeTouches.Count >= 2)

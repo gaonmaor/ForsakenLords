@@ -85,6 +85,7 @@ namespace ForsakenLords.Audio
         public int LoadedAmbienceCount => _ambienceTracks.Count;
         public int LoadedVoiceCount => _voiceClips.Count;
         public string ActiveMusicId => _activeMusicId;
+        public FactionId LocalFaction { get; set; } = FactionId.Player;
         private readonly Random _rng = new(109);
 
         private AudioStreamPlayer? _musicDeckA;
@@ -765,7 +766,7 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.ResourceDeposit:
-                        if (ev.Faction == FactionId.Player) PlayThrottled("sfx_deposit", -15f, 0.35f, 0.06f);
+                        if (ev.Faction == LocalFaction) PlayThrottled("sfx_deposit", -15f, 0.35f, 0.06f);
                         break;
                     case SimEventKind.BuildHammer:
                         if (ev.Text == "XENO_MORPH") Play("sfx_xeno_morph", -5.5f, Jitter(0.06f));
@@ -778,14 +779,14 @@ namespace ForsakenLords.Audio
                     case SimEventKind.BuildingComplete:
                         if (ev.Text == "XENO_HIVE_READY")
                         {
-                            Play("sfx_xeno_hive_thrum", -5.0f);
-                            if (ev.Faction == FactionId.Player) Play("sfx_hivemind_pulse", -7.0f);
+                            PlayThrottled("sfx_xeno_hive_thrum", -5.0f, 0.35f, 0.04f);
+                            if (ev.Faction == LocalFaction) PlayThrottled("sfx_hivemind_pulse", -7.0f, 0.45f, 0.04f);
                         }
-                        else Play("sfx_build_complete", -6f);
+                        else PlayThrottled("sfx_build_complete", -6f, 0.25f, 0.04f);
                         break;
                     case SimEventKind.BuildingDestroyed:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.40f);
-                        Play("sfx_building_destroy", -4f, Jitter(0.06f));
+                        PlayThrottled("sfx_building_destroy", -4f, 0.22f, 0.06f);
                         break;
                     case SimEventKind.Heal:
                         {
@@ -795,22 +796,22 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.UnitTrained:
                     case SimEventKind.UnitEvolved:
-                        if (ev.Faction == FactionId.Player && ev.Text != null && ev.Text.StartsWith("Hired ", StringComparison.Ordinal))
+                        if (ev.Faction == LocalFaction && ev.Text != null && ev.Text.StartsWith("Hired ", StringComparison.Ordinal))
                         {
                             PlayThrottled("sfx_merc_hire", -4.5f, 0.6f, 0.04f);
                             PlayVoiceId(_xenoMode ? "hivemind_evo_done" : "herald_merc_hired", -0.5f);
                         }
                         else if (ev.Text == "XENO_CEREBRATE")
-                            Play("sfx_cerebrate_call", -4.5f);
+                            PlayThrottled("sfx_cerebrate_call", -4.5f, 0.35f, 0.04f);
                         else if (ev.Text == "XENO_BROOD_QUEEN")
-                            Play("sfx_xeno_screech", -4.5f);
+                            PlayThrottled("sfx_xeno_screech", -4.5f, 0.35f, 0.04f);
                         else if (ev.Text == "XENO_LEVIATHAN")
-                            Play("sfx_xeno_ravager_roar", -3.0f);
+                            PlayThrottled("sfx_xeno_ravager_roar", -3.0f, 0.40f, 0.04f);
                         else if (ev.Text == "XENO_SPAWN")
                             PlayThrottled("sfx_xeno_screech", -8.0f, 0.35f, 0.10f);
                         else
                             PlayThrottled("sfx_train_complete", -7f, 0.18f, 0.04f);
-                        if (ev.Faction == FactionId.Player && _clock - _lastReadyVoiceTime > 2.4f)
+                        if (ev.Faction == LocalFaction && _clock - _lastReadyVoiceTime > 2.4f)
                         {
                             _lastReadyVoiceTime = _clock;
                             string et = ev.Text ?? "";
@@ -845,8 +846,8 @@ namespace ForsakenLords.Audio
                         }
                         else
                         {
-                            Play("sfx_promote", -5f);
-                            if (ev.Faction == FactionId.Player)
+                            PlayThrottled("sfx_promote", -5f, 0.30f, 0.03f);
+                            if (ev.Faction == LocalFaction)
                                 PlayVoiceId(ev.Text.Contains("Commander") || ev.Text.Contains("Cmdr") ? "officer_ready_cmdr" : "officer_ready_lt", -1f);
                         }
                         break;
@@ -860,16 +861,16 @@ namespace ForsakenLords.Audio
                         }
                         else if (ev.Text == "CONSUMABLE_USED")
                             PlayThrottled("sfx_consumable_use", -5.0f, 0.25f, 0.04f);
-                        else if (ev.Text.Contains("Bombard Ground") && ev.Faction == FactionId.Player && !_xenoMode)
+                        else if (ev.Text.Contains("Bombard Ground") && ev.Faction == LocalFaction && !_xenoMode)
                             PlayVoiceId("herald_bombard_ready", -0.5f);
-                        else if (ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == FactionId.Player)
-                            PlayThrottled("sfx_select_unit", -7.0f, 3.0f, 0.0f);
-                        else if (ev.Text == "ORE_DEPLETED" && ev.Faction == FactionId.Player)
+                        else if (ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == LocalFaction)
+                            PlayThrottled("sfx_tactical_ping", -14.0f, 4.0f, 0.02f);
+                        else if (ev.Text == "ORE_DEPLETED" && ev.Faction == LocalFaction)
                         {
                             PlayThrottled("sfx_resource_depleted", -5.5f, 8.0f, 0.02f);
                             PlayHeraldVoice("ore_depleted");
                         }
-                        else if (ev.Text == "TIMBER_DEPLETED" && ev.Faction == FactionId.Player)
+                        else if (ev.Text == "TIMBER_DEPLETED" && ev.Faction == LocalFaction)
                         {
                             PlayThrottled("sfx_resource_depleted", -6.0f, 8.0f, 0.03f);
                             PlayHeraldVoice(_xenoMode ? "ore_depleted" : "timber_depleted");
@@ -882,12 +883,12 @@ namespace ForsakenLords.Audio
                             PlayVoiceId("herald_tutorial_welcome", -0.5f);
                         break;
                     case SimEventKind.UpgradeComplete:
-                        Play("sfx_upgrade_complete", -5f);
-                        if (ev.Faction == FactionId.Player)
+                        PlayThrottled("sfx_upgrade_complete", -5f, 0.30f, 0.03f);
+                        if (ev.Faction == LocalFaction)
                         {
                             if (_xenoMode)
                             {
-                                Play("sfx_hivemind_evo_done", -8.0f);
+                                PlayThrottled("sfx_hivemind_evo_done", -8.0f, 0.40f, 0.03f);
                                 bool isTier = ev.Text.Contains("Lair") || ev.Text.Contains("Apex");
                                 PlayVoiceId(isTier ? "hivemind_tier_up" : "hivemind_evo_done", -0.5f);
                             }
@@ -895,62 +896,62 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.HeroAscended:
-                        Play("sfx_hero_ascend", -4f);
-                        if (ev.Faction == FactionId.Enemy && ev.Text.Contains("DREADLORD")) PlayDreadlordTaunt();
-                        else if (ev.Faction == FactionId.Player) PlayHeraldVoice("hero_ascended");
+                        PlayThrottled("sfx_hero_ascend", -4f, 0.40f, 0.03f);
+                        if (ev.Faction != LocalFaction && ev.Text.Contains("DREADLORD")) PlayDreadlordTaunt();
+                        else if (ev.Faction == LocalFaction) PlayHeraldVoice("hero_ascended");
                         break;
                     case SimEventKind.HeroAbilityCast:
                         if (ev.Text == "CALL_TO_ARMS!")
                         {
-                            Play("sfx_militia_bell", -3.0f);
-                            if (ev.Faction == FactionId.Player) PlayHeraldVoice("militia_bell");
+                            PlayThrottled("sfx_militia_bell", -3.0f, 0.50f, 0.03f);
+                            if (ev.Faction == LocalFaction) PlayHeraldVoice("militia_bell");
                             break;
                         }
                         if (ev.Text == "RELAY_CAPTURED!")
                         {
-                            Play("sfx_relay_capture", -3.5f);
-                            if (ev.Faction == FactionId.Player)
+                            PlayThrottled("sfx_relay_capture", -3.5f, 0.50f, 0.03f);
+                            if (ev.Faction == LocalFaction)
                                 PlayVoiceId(_xenoMode ? "hivemind_relay_captured" : "herald_shrine_captured", -0.5f);
                             break;
                         }
                         if (ev.Text == "CREEP_NODE!")
                         {
                             PlayThrottled("sfx_creep_node", -4.5f, 0.8f, 0.06f);
-                            if (ev.Faction == FactionId.Player && _xenoMode) PlayVoiceId("hivemind_creep_node", -0.8f);
+                            if (ev.Faction == LocalFaction && _xenoMode) PlayVoiceId("hivemind_creep_node", -0.8f);
                             break;
                         }
                         if (ev.Text.StartsWith("BLESSING:", StringComparison.Ordinal))
                         {
-                            Play("sfx_war_blessing", -3.5f);
-                            if (ev.Faction == FactionId.Player) PlayHeraldVoice("blessing");
+                            PlayThrottled("sfx_war_blessing", -3.5f, 0.50f, 0.03f);
+                            if (ev.Faction == LocalFaction) PlayHeraldVoice("blessing");
                             break;
                         }
                         _combatHeat = Math.Min(1f, _combatHeat + 0.35f);
                         if (ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER"))
-                            Play("sfx_commander_horn", -4.0f, Jitter(0.03f));
+                            PlayThrottled("sfx_commander_horn", -4.0f, 0.35f, 0.03f);
                         else if (ev.Text.Contains("ARCHON_SLAM"))
-                            Play("sfx_champion_slam", -4.5f, Jitter(0.04f));
+                            PlayThrottled("sfx_champion_slam", -4.5f, 0.25f, 0.04f);
                         else if (ev.Text.Contains("HOLY_SMITE"))
                         {
-                            Play("sfx_heal", -7.5f);
-                            Play("sfx_arcane_cast", -6.5f);
+                            PlayThrottled("sfx_heal", -7.5f, 0.22f, 0.04f);
+                            PlayThrottled("sfx_arcane_cast", -6.5f, 0.22f, 0.04f);
                         }
                         else if (ev.Text.Contains("ASTRAL_STORM"))
-                            Play("sfx_frost_cast", -5.0f, 0.92f);
+                            PlayThrottled("sfx_frost_cast", -5.0f, 0.25f, 0.04f);
                         else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("BROODLINGS"))
-                            Play("sfx_cerebrate_call", -4.5f, Jitter(0.05f));
+                            PlayThrottled("sfx_cerebrate_call", -4.5f, 0.30f, 0.05f);
                         else if (ev.Text.Contains("TECTONIC_GORE"))
-                            Play("sfx_champion_slam", -3.5f, 0.78f);
+                            PlayThrottled("sfx_champion_slam", -3.5f, 0.30f, 0.04f);
                         else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA"))
-                            Play("sfx_hivemind_pulse", -5.5f, Jitter(0.05f));
+                            PlayThrottled("sfx_hivemind_pulse", -5.5f, 0.30f, 0.05f);
                         else if (ev.Text.Contains("METEOR") || ev.Text.Contains("IGNITE"))
-                            Play("sfx_mage_fireball", -4.5f, 0.85f);
+                            PlayThrottled("sfx_mage_fireball", -4.5f, 0.25f, 0.04f);
                         else if (ev.Text.Contains("FIREBREATH"))
                             PlayThrottled("sfx_dragon_fire", -9.0f, 0.35f, 0.07f);
                         else
-                            Play(ev.Text.Contains("ULT") ? "sfx_hero_ult" : "sfx_hero_skill", ev.Text.Contains("ULT") ? -3f : -6f);
+                            PlayThrottled(ev.Text.Contains("ULT") ? "sfx_hero_ult" : "sfx_hero_skill", ev.Text.Contains("ULT") ? -3f : -6f, 0.25f, 0.04f);
 
-                        if (ev.Faction == FactionId.Player && _clock - _lastVoiceTime > 1.0f)
+                        if (ev.Faction == LocalFaction && _clock - _lastVoiceTime > 1.0f)
                         {
                             if (ev.Text.Contains("AVATAR")) PlayVoiceId("hero_warlord_ult", 0f);
                             else if (ev.Text.Contains("CLEAVE")) PlayVoiceId("hero_warlord_skill", -0.5f);
@@ -977,8 +978,8 @@ namespace ForsakenLords.Audio
                         PlayThrottled("sfx_order_move", -8f, 0.15f, 0.05f);
                         break;
                     case SimEventKind.CommanderOrder:
-                        Play("sfx_commander_directive", -6f);
-                        if (ev.Faction == FactionId.Player)
+                        PlayThrottled("sfx_commander_directive", -6f, 0.30f, 0.03f);
+                        if (ev.Faction == LocalFaction)
                             PlayVoiceId(ev.Text.Contains("Assault") ? "officer_order_assault" : "officer_order_hunt", -1f);
                         break;
                     case SimEventKind.UnderAttack:
@@ -1027,7 +1028,7 @@ namespace ForsakenLords.Audio
                                         PlayThrottled("sfx_stinger_boss_slain", -3.0f, 2.0f, 0.02f);
                                         PlayVoiceId(_xenoMode ? "hivemind_boss_slain" : "herald_boss_slain", -0.5f);
                                     }
-                                    else if ((HeroLineage)dli != HeroLineage.None && ev.Faction == FactionId.Player)
+                                    else if ((HeroLineage)dli != HeroLineage.None && ev.Faction == LocalFaction)
                                     {
                                         PlayThrottled("sfx_stinger_hero_fallen", -3.5f, 3.0f, 0.02f);
                                         PlayVoiceId(_xenoMode ? "hivemind_hero_fallen" : "herald_hero_fallen", -0.5f);
@@ -1037,11 +1038,11 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.MatchEnded:
-                        if (ev.Faction == FactionId.Player && _xenoMode)
+                        if (ev.Faction == LocalFaction && _xenoMode)
                             Play("sfx_hivemind_victory", -6.5f);
                         else
-                            Play(ev.Faction == FactionId.Player ? "sfx_victory" : "sfx_defeat", -4f);
-                        PlayHeraldVoice(ev.Faction == FactionId.Player ? "victory" : "defeat");
+                            Play(ev.Faction == LocalFaction ? "sfx_victory" : "sfx_defeat", -4f);
+                        PlayHeraldVoice(ev.Faction == LocalFaction ? "victory" : "defeat");
                         break;
                 }
             }

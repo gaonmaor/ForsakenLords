@@ -424,6 +424,22 @@ namespace ForsakenLords.Core
                     w.WriteBoolean("bur", u.IsBurrowed);
                     w.WriteNumber("kc", u.KillCount);
                     w.WriteNumber("vr", u.VeterancyRank);
+                    if (u.AttackGroundTarget.HasValue)
+                    {
+                        w.WriteNumber("agx", u.AttackGroundTarget.Value.X);
+                        w.WriteNumber("agy", u.AttackGroundTarget.Value.Y);
+                    }
+                    if (u.IsSleeping) w.WriteBoolean("slp", true);
+                    if (u.SleepProvokeTimer > 0f) w.WriteNumber("slpt", u.SleepProvokeTimer);
+                    if (u.FleeTimer > 0f) w.WriteNumber("fltm", u.FleeTimer);
+                    if (u.BossTelegraphTimer > 0f)
+                    {
+                        w.WriteNumber("btt", u.BossTelegraphTimer);
+                        w.WriteNumber("btx", u.BossTelegraphPos.X);
+                        w.WriteNumber("bty", u.BossTelegraphPos.Y);
+                        w.WriteNumber("btr", u.BossTelegraphRadius);
+                    }
+                    if (u.BossSpecialCooldown > 0f) w.WriteNumber("bsc", u.BossSpecialCooldown);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -904,6 +920,16 @@ namespace ForsakenLords.Core
                     if (ue.TryGetProperty("mil", out var milEl)) u.MilitiaTimer = (float)milEl.GetDouble();
                     if (ue.TryGetProperty("cncd", out var cncdEl)) u.CreepNodeCooldown = (float)cncdEl.GetDouble();
                     if (ue.TryGetProperty("ac", out var acEl)) u.AutoCastEnabled = acEl.GetBoolean();
+                    if (ue.TryGetProperty("agx", out var agx) && ue.TryGetProperty("agy", out var agy))
+                        u.AttackGroundTarget = new Vec2((float)agx.GetDouble(), (float)agy.GetDouble());
+                    if (ue.TryGetProperty("slp", out var slpEl)) u.IsSleeping = slpEl.GetBoolean();
+                    if (ue.TryGetProperty("slpt", out var slptEl)) u.SleepProvokeTimer = (float)slptEl.GetDouble();
+                    if (ue.TryGetProperty("fltm", out var fltmEl)) u.FleeTimer = (float)fltmEl.GetDouble();
+                    if (ue.TryGetProperty("btt", out var bttEl)) u.BossTelegraphTimer = (float)bttEl.GetDouble();
+                    if (ue.TryGetProperty("btx", out var btx) && ue.TryGetProperty("bty", out var bty))
+                        u.BossTelegraphPos = new Vec2((float)btx.GetDouble(), (float)bty.GetDouble());
+                    if (ue.TryGetProperty("btr", out var btrEl)) u.BossTelegraphRadius = (float)btrEl.GetDouble();
+                    if (ue.TryGetProperty("bsc", out var bsCdEl)) u.BossSpecialCooldown = (float)bsCdEl.GetDouble();
                     if (ue.TryGetProperty("wpq", out var wpqEl) && wpqEl.ValueKind == JsonValueKind.Array)
                     {
                         var enumer = wpqEl.EnumerateArray();

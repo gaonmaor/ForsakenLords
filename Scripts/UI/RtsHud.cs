@@ -702,6 +702,22 @@ namespace ForsakenLords.UI
         private string _lastContextKey = "";
         private string _lastTrainCountKey = "";
         private float _uiAnimTime;
+        private Font? _fontTabular;
+        private sealed class HeroStripRefs
+        {
+            public int HeroId;
+            public Button Pill = null!;
+            public Button SkillBtn = null!;
+            public ColorRect SkillBar = null!;
+            public Button? UltBtn;
+            public ColorRect? UltBar;
+        }
+        private readonly List<HeroStripRefs> _heroRefs = new();
+
+        private void ApplyTabularFont(Label lbl)
+        {
+            if (_fontTabular != null) lbl.AddThemeFontOverride("font", _fontTabular);
+        }
 
         public override void _Ready()
         {
@@ -710,6 +726,10 @@ namespace ForsakenLords.UI
             _fontTitle = GD.Load<Font>("res://Assets/Fonts/Cinzel-Variable.ttf") ?? ThemeDB.FallbackFont;
             _fontBold = GD.Load<Font>("res://Assets/Fonts/Rajdhani-Bold.ttf") ?? ThemeDB.FallbackFont;
             _fontSemi = GD.Load<Font>("res://Assets/Fonts/Rajdhani-SemiBold.ttf") ?? ThemeDB.FallbackFont;
+            var tabVar = new FontVariation { BaseFont = _fontBold };
+            var feats = new Godot.Collections.Dictionary { { "tnum", 1 } };
+            tabVar.OpentypeFeatures = feats;
+            _fontTabular = tabVar;
             _studioLogo = ResourceLoader.Exists("res://Assets/Sprites/ui/wonky_wolf_logo.png")
                 ? GD.Load<Texture2D>("res://Assets/Sprites/ui/wonky_wolf_logo.png") : null;
 
@@ -1755,8 +1775,12 @@ namespace ForsakenLords.UI
             var p = _world.GetFaction(LocalFaction);
             _resTimber.Text = $"{p.Timber}";
             _resOre.Text = $"{p.Ore}";
-            if (_timberWell != null) _timberWell.TooltipText = $"Timber: {p.Timber}\nIncome: ~{_world.PlayerTimberIncomePerMin}/min (30s avg)";
-            if (_oreWell != null) _oreWell.TooltipText = $"Ore: {p.Ore}\nIncome: ~{_world.PlayerOreIncomePerMin}/min (30s avg)";
+            if (_timberWell != null) _timberWell.TooltipText = LocalFaction == FactionId.Player
+                ? $"Timber: {p.Timber}\nIncome: ~{_world.PlayerTimberIncomePerMin}/min (30s avg)"
+                : $"Timber: {p.Timber}";
+            if (_oreWell != null) _oreWell.TooltipText = LocalFaction == FactionId.Player
+                ? $"Ore: {p.Ore}\nIncome: ~{_world.PlayerOreIncomePerMin}/min (30s avg)"
+                : $"Ore: {p.Ore}";
             _resPop.Text = p.PopFree > 0 ? $"{p.PopUsed}/{p.PopCap} (+{p.PopFree})" : $"{p.PopUsed}/{p.PopCap} FULL";
             Color popCol = p.PopFree == 0 ? new Color(1f, 0.36f, 0.32f)
                 : (p.PopFree == 1 ? new Color(1f, 0.80f, 0.30f) : new Color(0.90f, 0.96f, 1f));
@@ -1857,8 +1881,8 @@ namespace ForsakenLords.UI
             {
                 var (tag, tip, col) = _world.LastAlertCategory switch
                 {
-                    AlertCategory.Keep => ("!KEEP", _world.Player.Race == RaceId.XenoHive ? "Jump to Overhive under siege" : "Jump to Keep under siege", new Color(1f, 0.20f, 0.22f)),
-                    AlertCategory.Workers => ("!WRK", _world.Player.Race == RaceId.XenoHive ? "Jump to Drones under attack" : "Jump to Peasants under attack", new Color(1f, 0.78f, 0.20f)),
+                    AlertCategory.Keep => ("!KEEP", p.Race == RaceId.XenoHive ? "Jump to Overhive under siege" : "Jump to Keep under siege", new Color(1f, 0.20f, 0.22f)),
+                    AlertCategory.Workers => ("!WRK", p.Race == RaceId.XenoHive ? "Jump to Drones under attack" : "Jump to Peasants under attack", new Color(1f, 0.78f, 0.20f)),
                     AlertCategory.Hero => ("!HERO", "Jump to wounded Hero in danger", new Color(1f, 0.44f, 0.90f)),
                     AlertCategory.Expansion => ("!OUTP", "Jump to Outpost under assault", new Color(1f, 0.54f, 0.18f)),
                     AlertCategory.Army => ("!ARMY", "Jump to engaged Army", new Color(1f, 0.48f, 0.42f)),
@@ -1911,9 +1935,9 @@ namespace ForsakenLords.UI
                 }
                 else
                 {
-                    card.CostLabel.Text = $"{spec.CostTimber}T • {spec.CostOre} O";
+                    card.CostLabel.Text = $"{spec.CostTimber}T • {spec.CostOre}O";
                     card.CostLabel.AddThemeColorOverride("font_color", canAfford ? new Color(0.95f, 0.88f, 0.52f) : new Color(1f, 0.42f, 0.38f));
-                    card.Button.TooltipText = $"{spec.Name}\nCost: {spec.CostTimber} T • {spec.CostOre} O";
+                    card.Button.TooltipText = $"{spec.Name}\nCost: {spec.CostTimber}T • {spec.CostOre}O";
                     if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
                 }
             }
@@ -1949,17 +1973,19 @@ namespace ForsakenLords.UI
             {
                 _autoTrainBtn.Text = keep.AutoTrainPeasants ? "AUTO: ON" : "AUTO: OFF";
                 _autoTrainBtn.Modulate = keep.AutoTrainPeasants ? new Color(0.55f, 1f, 0.62f) : Colors.White;
+                _keepTrainBar.Visible = true;
                 if (keep.TrainQueue.Count > 0)
                 {
                     int pct = (int)MathF.Round(keep.KeepTrainRatio * 100f);
                     _queueLabel.Text = $"Q:{keep.TrainQueue.Count}/{GameCatalog.MaxKeepQueue} ({pct}% • {keep.CurrentTrainTimer:F1}s)";
-                    _keepTrainBar.Visible = true;
+                    _keepTrainBar.Modulate = Colors.White;
                     _keepTrainBar.Value = keep.KeepTrainRatio * 100f;
                 }
                 else
                 {
                     _queueLabel.Text = $"Q: 0/{GameCatalog.MaxKeepQueue}";
-                    _keepTrainBar.Visible = false;
+                    _keepTrainBar.Modulate = new Color(1f, 1f, 1f, 0.25f);
+                    _keepTrainBar.Value = 0f;
                 }
             }
 
@@ -1976,6 +2002,7 @@ namespace ForsakenLords.UI
                 string upgName = GameCatalog.GetUpgradeShortName(tc.Kind, p.Race);
                 tc.Button.TooltipText = GameCatalog.GetUpgradeTooltip(tc.Kind, curLv, p.Race);
 
+                tc.ProgBar.Visible = true;
                 if (activeB != null)
                 {
                     int pct = (int)MathF.Round(activeB.UpgradeRatio * 100f);
@@ -1983,7 +2010,7 @@ namespace ForsakenLords.UI
                     tc.SubLabel.Text = $"{pct}% • {activeB.UpgradeTimer:F1}s";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.44f));
                     tc.Button.Modulate = new Color(1.06f, 0.96f, 0.78f);
-                    tc.ProgBar.Visible = true;
+                    tc.ProgBar.Modulate = Colors.White;
                     tc.ProgBar.Value = activeB.UpgradeRatio * 100f;
                 }
                 else if (curLv >= maxLv)
@@ -1992,7 +2019,8 @@ namespace ForsakenLords.UI
                     tc.SubLabel.Text = $"Lv.{maxLv}/{maxLv}";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.68f));
                     tc.Button.Modulate = new Color(0.86f, 0.94f, 0.86f);
-                    tc.ProgBar.Visible = false;
+                    tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
+                    tc.ProgBar.Value = 0f;
                 }
                 else if (!hasBldg)
                 {
@@ -2000,16 +2028,18 @@ namespace ForsakenLords.UI
                     tc.SubLabel.Text = $"Need {GameCatalog.GetBuilding(reqBt).ShortName}";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(0.82f, 0.56f, 0.48f));
                     tc.Button.Modulate = new Color(0.58f, 0.56f, 0.62f);
-                    tc.ProgBar.Visible = false;
+                    tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
+                    tc.ProgBar.Value = 0f;
                 }
                 else
                 {
                     bool afford = p.Timber >= ut && p.Ore >= uo;
                     tc.TitleLabel.Text = $"{upgName} {curLv}/{maxLv}";
-                    tc.SubLabel.Text = $"{ut} T • {uo} O";
+                    tc.SubLabel.Text = $"{ut}T • {uo}O";
                     tc.SubLabel.AddThemeColorOverride("font_color", afford ? new Color(0.95f, 0.88f, 0.52f) : new Color(1f, 0.44f, 0.38f));
                     tc.Button.Modulate = afford ? Colors.White : new Color(0.68f, 0.64f, 0.64f);
-                    tc.ProgBar.Visible = false;
+                    tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
+                    tc.ProgBar.Value = 0f;
                 }
             }
 
@@ -2052,9 +2082,40 @@ namespace ForsakenLords.UI
             var heroes = _world.GetActiveHeroes(LocalFaction);
             string hKey = "";
             for (int i = 0; i < heroes.Count; i++)
-                hKey += $"{heroes[i].Id}_{heroes[i].HeroLevel}_{(int)heroes[i].Hp}_{(int)heroes[i].HeroSkillCooldown}_{(int)heroes[i].HeroUltCooldown}_{heroes[i].Relics.Count}_{heroes[i].Consumables.Count}|";
-            if (hKey == _lastHeroKey && !(heroes.Count == 0 && _heroStrip.GetChildCount() > 0)) return;
+            {
+                var h = heroes[i];
+                bool skReady = h.HeroSkillCooldown <= 0.45f;
+                bool uReady = h.HeroUltCooldown <= 0.45f;
+                hKey += $"{h.Id}_{h.HeroLevel}_{h.Relics.Count}_{h.Consumables.Count}_{skReady}_{h.HeroLevel >= 6}_{uReady}|";
+            }
+            if (hKey == _lastHeroKey && _heroRefs.Count == heroes.Count)
+            {
+                // Lightweight in-place update — zero button destruction, zero lost clicks!
+                for (int i = 0; i < heroes.Count; i++)
+                {
+                    var h = heroes[i];
+                    var rf = _heroRefs[i];
+                    rf.Pill.Text = $"{h.Name} L{h.HeroLevel} ({(int)(h.HpRatio * 100)}%){(h.Relics.Count > 0 ? $" ★{h.Relics.Count}" : "")}";
+                    bool skReady = h.HeroSkillCooldown <= 0.45f;
+                    string skName = GameCatalog.GetHeroSkillName(h.HeroLineage);
+                    string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
+                    rf.SkillBtn.Text = skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s";
+                    rf.SkillBar.Visible = !skReady;
+                    if (!skReady) rf.SkillBar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / 10f, 0.06f, 0.96f);
+                    if (rf.UltBtn != null && rf.UltBar != null && h.HeroLevel >= 6)
+                    {
+                        bool uReady = h.HeroUltCooldown <= 0.45f;
+                        string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
+                        string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
+                        rf.UltBtn.Text = uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s";
+                        rf.UltBar.Visible = !uReady;
+                        if (!uReady) rf.UltBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / 30f, 0.06f, 0.96f);
+                    }
+                }
+                return;
+            }
             _lastHeroKey = hKey;
+            _heroRefs.Clear();
 
             foreach (Node ch in _heroStrip.GetChildren()) ch.QueueFree();
             for (int i = 0; i < heroes.Count; i++)
@@ -2076,6 +2137,7 @@ namespace ForsakenLords.UI
                 }
                 var pill = MakeButton($"{h.Name} L{h.HeroLevel} ({(int)(h.HpRatio * 100)}%){(h.Relics.Count > 0 ? $" ★{h.Relics.Count}" : "")}",
                     new Color(0.68f, 0.54f, 0.30f), 44, 12);
+                pill.CustomMinimumSize = new Vector2(140, 44);
                 int hid = h.Id;
                 pill.Pressed += () => OnSnapHero?.Invoke(hid);
                 row.AddChild(pill);
@@ -2085,32 +2147,28 @@ namespace ForsakenLords.UI
                 string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
                 var skBtn = MakeButton(skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
                     skReady ? new Color(0.42f, 0.72f, 0.96f) : new Color(0.46f, 0.46f, 0.52f), 44, 11);
-                if (!skReady)
-                {
-                    float prog = Math.Clamp(1f - h.HeroSkillCooldown / 10f, 0.06f, 0.96f);
-                    var bar = new ColorRect { Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
-                    bar.AnchorLeft = 0; bar.AnchorRight = prog; bar.AnchorTop = 1; bar.AnchorBottom = 1;
-                    bar.OffsetTop = -4; bar.OffsetBottom = 0;
-                    skBtn.AddChild(bar);
-                }
+                skBtn.CustomMinimumSize = new Vector2(70, 44);
+                var bar = new ColorRect { Visible = !skReady, Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
+                bar.AnchorLeft = 0; bar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / 10f, 0.06f, 0.96f); bar.AnchorTop = 1; bar.AnchorBottom = 1;
+                bar.OffsetTop = -4; bar.OffsetBottom = 0;
+                skBtn.AddChild(bar);
                 skBtn.Pressed += () => OnCastHeroSkill?.Invoke(hid);
                 row.AddChild(skBtn);
 
+                Button? uBtn = null;
+                ColorRect? uBar = null;
                 if (h.HeroLevel >= 6)
                 {
                     bool uReady = h.HeroUltCooldown <= 0.45f;
                     string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
                     string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
-                    var uBtn = MakeButton(uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
+                    uBtn = MakeButton(uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
                         uReady ? new Color(0.96f, 0.66f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), 44, 11);
-                    if (!uReady)
-                    {
-                        float uProg = Math.Clamp(1f - h.HeroUltCooldown / 30f, 0.06f, 0.96f);
-                        var uBar = new ColorRect { Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
-                        uBar.AnchorLeft = 0; uBar.AnchorRight = uProg; uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
-                        uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
-                        uBtn.AddChild(uBar);
-                    }
+                    uBtn.CustomMinimumSize = new Vector2(74, 44);
+                    uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
+                    uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / 30f, 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
+                    uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
+                    uBtn.AddChild(uBar);
                     uBtn.Pressed += () => OnCastHeroUlt?.Invoke(hid);
                     row.AddChild(uBtn);
                 }
@@ -2126,6 +2184,7 @@ namespace ForsakenLords.UI
                     cBtn.Pressed += () => OnUseHeroConsumable?.Invoke(hid, slotIdx);
                     row.AddChild(cBtn);
                 }
+                _heroRefs.Add(new HeroStripRefs { HeroId = hid, Pill = pill, SkillBtn = skBtn, SkillBar = bar, UltBtn = uBtn, UltBar = uBar });
                 _heroStrip.AddChild(row);
             }
         }
@@ -2189,7 +2248,6 @@ namespace ForsakenLords.UI
         private void RefreshContextDock(bool force)
         {
             if (_world == null) return;
-            _contextPanel.OffsetTop = -216;
             BuildingType ascBt = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
             var altar = _world.GetBuildingOfType(LocalFaction, ascBt, true);
             bool canAscendMore = altar != null && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
@@ -2201,7 +2259,9 @@ namespace ForsakenLords.UI
                 _selectedUnitIds.RemoveAll(id => { var cu = _world.GetUnit(id); return cu == null || !cu.IsAlive || cu.IsHiddenInside; });
                 if (_selectedUnitIds.Count > 1)
                 {
-                    key = $"grp{_selectedUnitIds.Count}_{_selectedUnitIds[0]}_{_selectedUnitIds[^1]}";
+                    int xorIds = 0;
+                    for (int xi = 0; xi < _selectedUnitIds.Count; xi++) xorIds ^= _selectedUnitIds[xi] * (xi + 17);
+                    key = $"grp{_selectedUnitIds.Count}_{xorIds}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -2226,6 +2286,8 @@ namespace ForsakenLords.UI
                         parts.Add($"{kv.Value}× {sn}");
                     }
                     _contextSub.Text = string.Join(" • ", parts);
+                    ClearStatChips();
+                    _unitStatsRow.Visible = false;
                     _heroXpBar.Visible = false;
                     _heroXpLabel.Visible = false;
                     _relicSocketRow.Visible = false;
@@ -2238,6 +2300,7 @@ namespace ForsakenLords.UI
                     AddCmdTile("Hold", SpriteVault.IconCmdHold, new Color(0.46f, 0.76f, 0.98f), () => OnGroupHold?.Invoke(), "Hold current positions.");
                     AddCmdTile("Stop", SpriteVault.IconCmdGuard, new Color(0.62f, 0.64f, 0.72f), () => OnGroupStop?.Invoke(), "Cancel orders & stand ready.");
                     AddCmdTile("Pin 1", SpriteVault.IconCmdCrown, new Color(0.84f, 0.68f, 0.36f), () => OnTapControlGroupPin?.Invoke(0, true), "Bind group to Army Pin 1 [Ctrl+1].");
+                    AutoFitContextDockHeight();
                     return;
                 }
             }
@@ -2322,7 +2385,6 @@ namespace ForsakenLords.UI
                     _lastContextKey = key;
 
                     _contextPanel.Visible = true;
-                    _contextPanel.OffsetTop = (u.IsHero && _world.IsUnitNearMerchant(u)) ? -294 : (u.IsHero ? -258 : -216);
                     _contextPortrait.Texture = u.IsHero
                         ? (SpriteVault.ForCampaignHero(u.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(u.HeroLineage))
                         : SpriteVault.ForUnit(u);
@@ -2491,8 +2553,14 @@ namespace ForsakenLords.UI
                 if (b != null && b.IsAlive)
                 {
                     var pf = _world.GetFaction(LocalFaction);
-                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{(int)(b.CurrentTrainTimer * 4)}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{(int)(b.UpgradeTimer * 4)}_{b.TowerMode}_{b.PendingTowerUpgrade}_{(int)(b.TowerUpgradeTimer * 4)}_{b.ActiveTraineeIds.Count}_{(int)b.Hp}_{pf.PopCap}_{pf.KeepTier}_{(int)pf.CallToArmsCooldown}_{pf.AutoRepairEnabled}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
-                    if (!force && key == _lastContextKey) return;
+                    bool bellReady = pf.CallToArmsCooldown <= 0.1f;
+                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{b.TowerMode}_{b.PendingTowerUpgrade}_{b.ActiveTraineeIds.Count > 0}_{pf.PopCap}_{pf.KeepTier}_{bellReady}_{pf.AutoRepairEnabled}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
+                    if (!force && key == _lastContextKey)
+                    {
+                        _contextSub.Text = b.IsConstructed ? "" : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%");
+                        RefreshBuildingProgressBar(b);
+                        return;
+                    }
                     _lastContextKey = key;
 
                     _contextPanel.Visible = true;
@@ -2513,7 +2581,6 @@ namespace ForsakenLords.UI
                         {
                             AddCmdTile($"Peasant\n{GameCatalog.Peasant.TrainCostOre} O", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Peasant));
                             AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.50f, 0.62f, 0.74f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-training Peasants");
-                            bool bellReady = pf.CallToArmsCooldown <= 0.1f;
                             AddCmdTile(bellReady ? "Militia\nBell" : $"Bell\n{(int)MathF.Ceiling(pf.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), "Call to Arms (75s CD): arms nearby Peasants as Militia for 35s (+40 HP, +2 Armor).");
                             AddCmdTile("Repair\nAll", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), "Send up to 2 nearest Peasants to repair your most damaged structure.");
                             AddCmdTile(pf.AutoRepairEnabled ? "AutoRep:\nOn" : "AutoRep:\nOff", SpriteVault.IconStatArmor, pf.AutoRepairEnabled ? new Color(0.44f, 0.84f, 0.58f) : new Color(0.50f, 0.50f, 0.56f), () => OnToggleAutoRepair?.Invoke(), "Toggle automatic Peasant repair for damaged buildings (<75% HP).");
@@ -2654,7 +2721,8 @@ namespace ForsakenLords.UI
         private void AddUpgradeCmdTile(UpgradeKind kind)
         {
             if (_world == null) return;
-            int lv = _world.Player.GetUpgradeLevel(kind);
+            var lf = _world.GetFaction(LocalFaction);
+            int lv = lf.GetUpgradeLevel(kind);
             int max = GameCatalog.GetMaxUpgradeLevel(kind);
             if (lv >= max) return;
             var (t, o) = GameCatalog.GetUpgradeCost(kind, lv);
@@ -2790,7 +2858,7 @@ namespace ForsakenLords.UI
         {
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(55, 46),
+                CustomMinimumSize = new Vector2(58, 46),
                 FocusMode = Control.FocusModeEnum.None,
                 TooltipText = tooltip,
                 ClipContents = true
@@ -2821,6 +2889,8 @@ namespace ForsakenLords.UI
                 Text = label,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             lbl.AddThemeFontOverride("font", _fontBold);
@@ -3122,17 +3192,21 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(topBar);
 
             var topRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; topRow.AddThemeConstantOverride("separation", 3); topBar.AddChild(topRow);
-            _timberWell = MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _, 28);
+            _timberWell = MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _, 52);
+            ApplyTabularFont(_resTimber);
             _timberWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_timberWell);
-            _oreWell = MakeStatWell(SpriteVault.IconOre, "240", new Color(1f, 0.86f, 0.36f), out _resOre, out _, 28);
+            _oreWell = MakeStatWell(SpriteVault.IconOre, "240", new Color(1f, 0.86f, 0.36f), out _resOre, out _, 52);
+            ApplyTabularFont(_resOre);
             _oreWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_oreWell);
-            _popWell = MakeStatWell(SpriteVault.IconPop, "8/11 (+3)", new Color(0.90f, 0.94f, 1f), out _resPop, out _, 68);
+            _popWell = MakeStatWell(SpriteVault.IconPop, "8/11 (+3)", new Color(0.90f, 0.94f, 1f), out _resPop, out _, 106);
+            ApplyTabularFont(_resPop);
             _popWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_popWell);
-            topRow.AddChild(MakeStatWell(SpriteVault.IconSun, "DAY • CLEAR", new Color(1f, 0.90f, 0.50f), out _dayNightLbl, out _dayNightIcon, 68));
-            topRow.AddChild(MakeStatWell(null, "00:00", new Color(0.86f, 0.86f, 0.92f), out _timerLabel, out _, 36));
+            topRow.AddChild(MakeStatWell(SpriteVault.IconSun, "DAY • CLEAR", new Color(1f, 0.90f, 0.50f), out _dayNightLbl, out _dayNightIcon, 114));
+            topRow.AddChild(MakeStatWell(null, "00:00", new Color(0.86f, 0.86f, 0.92f), out _timerLabel, out _, 54));
+            ApplyTabularFont(_timerLabel);
             topRow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 
             _pauseBtn = MakeButton("||", new Color(0.68f, 0.72f, 0.82f), 44, 13);
@@ -3503,8 +3577,15 @@ namespace ForsakenLords.UI
             var trainVBox = new VBoxContainer(); trainVBox.AddThemeConstantOverride("separation", 4);
             var supPanel = new PanelContainer();
             supPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.92f), new Color(0.62f, 0.50f, 0.24f, 0.72f), 1, 7, 3));
-            _trainSupplyLbl = new Label { Text = "Alive: 8 • Cap: 11 • +3 Free (1 Hovel)", HorizontalAlignment = HorizontalAlignment.Center };
-            _trainSupplyLbl.AddThemeFontOverride("font", _fontBold);
+            _trainSupplyLbl = new Label
+            {
+                Text = "Alive: 8 • Cap: 11 • +3 Free (1 Hovel)",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+            };
+            ApplyTabularFont(_trainSupplyLbl);
+            _trainSupplyLbl.AddThemeFontOverride("font", _fontTabular ?? _fontBold);
             _trainSupplyLbl.AddThemeFontSizeOverride("font_size", 11);
             _trainSupplyLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.94f, 0.72f));
             supPanel.AddChild(_trainSupplyLbl);
@@ -3514,10 +3595,16 @@ namespace ForsakenLords.UI
             var pb = MakePortraitButton($"Peasant ({GameCatalog.Peasant.TrainCostOre} O)", UnitType.Peasant, new Color(0.50f, 0.78f, 0.52f), 44, 11);
             pb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; pb.Pressed += () => OnQueuePeasant?.Invoke();
             _autoTrainBtn = MakeButton("AUTO: OFF", new Color(0.58f, 0.60f, 0.68f), 44, 11);
+            _autoTrainBtn.CustomMinimumSize = new Vector2(82, 44);
             _autoTrainBtn.Pressed += () => OnToggleAutoTrain?.Invoke();
             _queueLabel = MakeStatLabel("Q: 0/5", new Color(0.92f, 0.90f, 0.82f));
+            _queueLabel.CustomMinimumSize = new Vector2(124, 0);
+            _queueLabel.HorizontalAlignment = HorizontalAlignment.Right;
+            _queueLabel.AddThemeFontSizeOverride("font_size", 13);
+            _queueLabel.ClipText = true;
+            ApplyTabularFont(_queueLabel);
             kr.AddChild(pb); kr.AddChild(_autoTrainBtn); kr.AddChild(_queueLabel); trainVBox.AddChild(kr);
-            _keepTrainBar = new ProgressBar { Visible = false, ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(0, 6), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _keepTrainBar = new ProgressBar { Visible = true, Modulate = new Color(1f, 1f, 1f, 0.25f), ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(0, 6), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _keepTrainBar.AddThemeStyleboxOverride("background", MakePanelStyle(new Color(0.08f, 0.10f, 0.14f), new Color(0.55f, 0.44f, 0.20f), 1, 0, 0));
             _keepTrainBar.AddThemeStyleboxOverride("fill", MakePanelStyle(new Color(0.32f, 0.90f, 0.48f), Colors.Transparent, 0, 0, 0));
             trainVBox.AddChild(_keepTrainBar);
@@ -3560,15 +3647,16 @@ namespace ForsakenLords.UI
                 ("Ravager", UnitType.Ravager, new Color(0.84f, 0.32f, 0.42f)),
                 ("Lurker", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
                 ("Vesperwing", UnitType.Mutalisk, new Color(0.64f, 0.36f, 0.92f)),
-                ("Synapse Lord", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
+                ("Synapse", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
                 ("Queen", UnitType.BroodQueen, new Color(0.42f, 0.88f, 0.44f)),
                 ("Leviathan", UnitType.HiveLeviathan, new Color(0.86f, 0.34f, 0.28f)),
             };
             foreach (var (lbl, ut, col) in xRoster)
             {
                 var sp = GameCatalog.GetUnit(ut);
-                string xTpl = $"{lbl}{{C}}\n{sp.TrainCostOre} O • {sp.TrainCostTimber} T";
-                var xb = MakePortraitButton(xTpl.Replace("{C}", ""), ut, col, 60, 10, xTpl);
+                string xTpl = $"{lbl}{{C}}\n{sp.TrainCostOre}O•{sp.TrainCostTimber}T";
+                var xb = MakePortraitButton(xTpl.Replace("{C}", ""), ut, col, 60, 9, xTpl);
+                xb.AddThemeConstantOverride("icon_max_width", 20);
                 xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 xb.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
@@ -3747,8 +3835,9 @@ namespace ForsakenLords.UI
             xpRow.AddChild(_heroXpLabel); xpRow.AddChild(_heroXpBar); ctxVBox.AddChild(xpRow);
 
             _buildingProgRow = new HBoxContainer { Visible = false }; _buildingProgRow.AddThemeConstantOverride("separation", 8);
-            _buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };
-            _buildingProgLbl.AddThemeFontOverride("font", _fontBold); _buildingProgLbl.AddThemeFontSizeOverride("font_size", 11);
+            _buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2(180, 0), ClipText = true };
+            ApplyTabularFont(_buildingProgLbl);
+            _buildingProgLbl.AddThemeFontOverride("font", _fontTabular ?? _fontBold); _buildingProgLbl.AddThemeFontSizeOverride("font_size", 11);
             _buildingProgLbl.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.50f));
             _buildingProgBar = new ProgressBar { ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(140, 10), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
             _buildingProgBar.AddThemeStyleboxOverride("background", MakePanelStyle(new Color(0.10f, 0.10f, 0.14f), new Color(0.66f, 0.52f, 0.22f), 1, 0, 0));
@@ -3760,7 +3849,7 @@ namespace ForsakenLords.UI
             ctxVBox.AddChild(_relicSocketRow);
 
             _contextActions = new HFlowContainer();
-            _contextActions.AddThemeConstantOverride("h_separation", 5);
+            _contextActions.AddThemeConstantOverride("h_separation", 3);
             _contextActions.AddThemeConstantOverride("v_separation", 4);
             ctxVBox.AddChild(_contextActions);
         }
@@ -3797,8 +3886,7 @@ namespace ForsakenLords.UI
             {
                 CustomMinimumSize = new Vector2(36, 36),
                 SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
-                MouseFilter = Control.MouseFilterEnum.Ignore,
-                ClipContents = true
+                MouseFilter = Control.MouseFilterEnum.Ignore
             };
             var icon = new TextureRect
             {
@@ -3870,7 +3958,7 @@ namespace ForsakenLords.UI
             row.AddChild(txtCol);
             vb.AddChild(row);
 
-            var bar = new ProgressBar { Visible = false, ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(0, 5), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            var bar = new ProgressBar { Visible = true, Modulate = new Color(1f, 1f, 1f, 0f), ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(0, 5), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
             bar.AddThemeStyleboxOverride("background", MakePanelStyle(new Color(0.08f, 0.08f, 0.12f), new Color(0.68f, 0.52f, 0.24f), 1, 0, 0));
             bar.AddThemeStyleboxOverride("fill", MakePanelStyle(tint.Lightened(0.28f), Colors.Transparent, 0, 0, 0));
             vb.AddChild(bar);
@@ -3929,6 +4017,8 @@ namespace ForsakenLords.UI
                 Text = label,
                 Icon = SpriteVault.ForUnitType(ut),
                 ExpandIcon = true,
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                 CustomMinimumSize = new Vector2(0, minH),
                 FocusMode = Control.FocusModeEnum.None,
                 Alignment = HorizontalAlignment.Center

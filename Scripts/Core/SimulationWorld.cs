@@ -3309,7 +3309,7 @@ namespace ForsakenLords.Core
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.Faction != faction || !u.IsWorker || u.IsHiddenInside) continue;
-                if (u.State != UnitState.Idle && !u.HoldManualPosition) continue;
+                if (u.State != UnitState.Idle) continue;
                 u.HoldManualPosition = false;
                 u.ManualDutyOverride = false;
                 u.ManualMoveTarget = null;
@@ -6477,13 +6477,41 @@ namespace ForsakenLords.Core
             }
             else MoveDirect(u, destination, dt);
 
-            if (u.State == UnitState.Combat) { u.StuckTimer = 0f; u.LastProgressPos = u.Position; return; }
+            if (u.State == UnitState.Combat) { u.StuckTimer = 0f; u.StuckRetries = 0; u.LastProgressPos = u.Position; return; }
             if (Vec2.Distance(u.Position, u.LastProgressPos) < 4f)
             {
                 u.StuckTimer += dt;
-                if (u.StuckTimer > 1.4f) { u.StuckTimer = 0f; AssignPath(u, destination); }
+                if (u.StuckTimer > 1.4f)
+                {
+                    u.StuckTimer = 0f;
+                    u.StuckRetries++;
+                    if (u.StuckRetries >= 3)
+                    {
+                        u.StuckRetries = 0;
+                        u.Path.Clear();
+                        if (u.State == UnitState.Moving && u.ManualMoveTarget.HasValue && Vec2.Distance(u.Position, u.ManualMoveTarget.Value) < 96f)
+                        {
+                            u.ManualMoveTarget = null;
+                            u.State = UnitState.Idle;
+                            u.Velocity = Vec2.Zero;
+                        }
+                        else if (u.IsWorker && u.State == UnitState.Gathering)
+                        {
+                            u.TargetTile = null;
+                            u.State = UnitState.Idle;
+                        }
+                        else
+                        {
+                            AssignPath(u, destination);
+                        }
+                    }
+                    else
+                    {
+                        AssignPath(u, destination);
+                    }
+                }
             }
-            else { u.StuckTimer = 0f; u.LastProgressPos = u.Position; }
+            else { u.StuckTimer = 0f; u.StuckRetries = 0; u.LastProgressPos = u.Position; }
         }
 
         private void MoveDirect(UnitEntity u, Vec2 target, float dt)
@@ -6511,12 +6539,14 @@ namespace ForsakenLords.Core
                 * (u.BuffTimer > 0f ? 1.18f : 1f)
                 * (u.SlowTimer > 0f ? 0.62f : 1f);
             Vec2 dir = diff / dist;
-            u.Velocity = dir * speed;
+            Vec2 prevPos = u.Position;
             u.FacingAngle = MathF.Atan2(dir.Y, dir.X);
             Vec2 nextPos = u.Position + dir * Math.Min(dist, speed * dt);
             u.Position = u.Spec.IsFlying
                 ? new Vec2(Math.Clamp(nextPos.X, 24f, Map.WorldWidth - 24f), Math.Clamp(nextPos.Y, 24f, Map.WorldHeight - 24f))
                 : ClampWalkable(u.Position, nextPos);
+            // Report actual displacement velocity so blocked units don't run in place!
+            u.Velocity = dt > 0.0001f ? (u.Position - prevPos) * (1f / dt) : Vec2.Zero;
         }
 
         private Vec2 ClampWalkable(Vec2 current, Vec2 candidate)

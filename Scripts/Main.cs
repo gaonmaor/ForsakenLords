@@ -49,7 +49,7 @@ namespace ForsakenLords
         private int _selectedBuildingId = -1;
         private int _selectedSquadId = -1;
         private bool _replayAutoFollow = true;
-        private int _idleCycleIdx;
+        private int _idleCycleIdx = -1; // stores last visited idle worker ID for stable cycling
         private FactionId _localFaction = FactionId.Player;
         private BattleMutator _selectedMutators = BattleMutator.None;
         private BuildingType? _placingBuilding;
@@ -1855,9 +1855,21 @@ namespace ForsakenLords
                 _hud.ShowToast("All workers are busy!", new Color(0.76f, 0.92f, 0.72f));
                 return;
             }
-            int idx = _idleCycleIdx % idles.Count;
+            // Pick the next idle worker ID after _idleCycleIdx (wrapping cleanly even if workers join/leave idle)
+            int idx = 0;
+            int bestNextIdx = -1;
+            int bestNextId = int.MaxValue;
+            int minIdx = 0;
+            int minId = int.MaxValue;
+            for (int i = 0; i < idles.Count; i++)
+            {
+                int id = idles[i].Id;
+                if (id < minId) { minId = id; minIdx = i; }
+                if (id > _idleCycleIdx && id < bestNextId) { bestNextId = id; bestNextIdx = i; }
+            }
+            idx = bestNextIdx >= 0 ? bestNextIdx : minIdx;
             var w = idles[idx];
-            _idleCycleIdx++;
+            _idleCycleIdx = w.Id;
             SelectUnit(w.Id);
             _camera.FocusWorldPosition(new Vector2(w.Position.X, w.Position.Y));
             _audio.PlayUnitSelectVoice(w, 1);
@@ -2009,6 +2021,7 @@ namespace ForsakenLords
             _localFaction = FactionId.Player;
             _renderer.LocalFaction = _localFaction;
             _hud.LocalFaction = _localFaction;
+            _audio.LocalFaction = _localFaction;
             _renderer.IsTitleDiorama = false;
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);
@@ -2106,6 +2119,7 @@ namespace ForsakenLords
             _camera.InputEnabled = true;
             _renderer.LocalFaction = _localFaction;
             _hud.LocalFaction = _localFaction;
+            _audio.LocalFaction = _localFaction;
             _renderer.IsTitleDiorama = false;
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);

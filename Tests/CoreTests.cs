@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.0.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.0.1) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -219,6 +219,9 @@ namespace ForsakenLords.Tests
             Run("Relic pickup increments RelicsCollectedCount & dropped relic cannot cheese M4/X3", TestRelicCountAndNoDropCheese);
             Run("X7 Xeno finale spawns pure Xeno buildings with zero overlapping tiles", TestX7FinaleNoOverlappingBuildings);
             Run("Extended 120s Forsaken AI Skirmish stability & tech/army progression", TestExtended120sCampaignAndSkirmishStability);
+            Run("WORK ALL ignores marching workers with manual move orders", TestWorkAllSkipsMovingWorkers);
+            Run("SaveCodec preserves AttackGround, BossTelegraph, Sleeping & FleeTimer", TestSaveCodecV101StateFields);
+            Run("Blocked worker stops reporting phantom movement velocity", TestBlockedUnitVelocityZero);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3902,6 +3905,69 @@ namespace ForsakenLords.Tests
                 Assert(!float.IsNaN(u.Position.X) && !float.IsNaN(u.Position.Y) && !float.IsNaN(u.Hp), $"Unit {u.Id} NaN check failed after 120s.");
             }
             Assert(w.Enemy.Timber >= 0 && w.Enemy.Ore >= 0 && w.Player.Timber >= 0 && w.Player.Ore >= 0, "Resource pools must never go negative.");
+        }
+
+        private static void TestWorkAllSkipsMovingWorkers()
+        {
+            var w = new SimulationWorld(1011, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var moving = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(80f, 0f));
+            var idle = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(100f, 20f));
+            w.IssueUnitMove(moving.Id, pk.Center + new Vec2(320f, 0f));
+            Assert(moving.State == UnitState.Moving && moving.HoldManualPosition, "Precondition: moving peasant should have manual move order.");
+            idle.State = UnitState.Idle;
+            idle.HoldManualPosition = true;
+            idle.AssignedDuty = WorkerDuty.MineOre;
+
+            int assigned = w.AssignAllIdleWorkersToAuto(FactionId.Player);
+            Assert(assigned >= 1, "WORK ALL should reassign the idle worker.");
+            Assert(moving.State == UnitState.Moving && moving.HoldManualPosition, "WORK ALL must NOT hijack a worker currently marching on a manual move order.");
+            Assert(idle.AssignedDuty == WorkerDuty.Auto && !idle.HoldManualPosition, "WORK ALL must release idle worker to Auto duty.");
+        }
+
+        private static void TestSaveCodecV101StateFields()
+        {
+            var w = new SimulationWorld(1012, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var cat = w.SpawnUnit(FactionId.Player, UnitType.Catapult, pk.Center + new Vec2(120f, 0f));
+            cat.AttackGroundTarget = new Vec2(pk.Center.X + 340f, pk.Center.Y + 40f);
+            var creep = w.SpawnUnit(FactionId.Neutral, UnitType.ForestGolem, pk.Center + new Vec2(420f, 180f));
+            creep.IsSleeping = true;
+            creep.SleepProvokeTimer = 2.5f;
+            creep.BossTelegraphTimer = 0.75f;
+            creep.BossTelegraphPos = new Vec2(pk.Center.X + 410f, pk.Center.Y + 170f);
+            creep.BossTelegraphRadius = 110f;
+            creep.BossSpecialCooldown = 4.2f;
+            var fleeW = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(60f, 50f));
+            fleeW.FleeTimer = 1.8f;
+
+            var meta = WorldSaveCodec.BuildMeta(w, 1, "1.0.1", "v101 fields");
+            string json = WorldSaveCodec.Serialize(w, meta);
+            var loaded = WorldSaveCodec.Deserialize(json);
+            Assert(loaded != null, "SaveCodec must deserialize cleanly.");
+            var lCat = loaded!.GetUnit(cat.Id)!;
+            Assert(lCat.AttackGroundTarget.HasValue && Vec2.Distance(lCat.AttackGroundTarget.Value, cat.AttackGroundTarget.Value) < 0.5f, "AttackGroundTarget must persist.");
+            var lCreep = loaded.GetUnit(creep.Id)!;
+            Assert(lCreep.IsSleeping && MathF.Abs(lCreep.SleepProvokeTimer - 2.5f) < 0.05f, "Sleeping state must persist.");
+            Assert(MathF.Abs(lCreep.BossTelegraphTimer - 0.75f) < 0.05f && MathF.Abs(lCreep.BossTelegraphRadius - 110f) < 0.5f && MathF.Abs(lCreep.BossSpecialCooldown - 4.2f) < 0.05f, "Boss telegraph & cooldown must persist.");
+            var lFlee = loaded.GetUnit(fleeW.Id)!;
+            Assert(MathF.Abs(lFlee.FleeTimer - 1.8f) < 0.05f, "FleeTimer must persist.");
+        }
+
+        private static void TestBlockedUnitVelocityZero()
+        {
+            var w = new SimulationWorld(1013, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var u = w.SpawnUnit(FactionId.Player, UnitType.Footman, new Vec2(48f, 48f));
+            // Wall off all adjacent tiles around (1,1) so MoveDirect cannot advance
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    if (dx != 0 || dy != 0) w.Map.SetTile(1 + dx, 1 + dy, TileKind.Water);
+            u.State = UnitState.Moving;
+            u.HoldManualPosition = true;
+            u.ManualMoveTarget = new Vec2(200f, 200f);
+            u.Path.Clear();
+            StepSeconds(w, 0.2f, 0.05f);
+            Assert(u.Velocity.Length() < 1f, $"Blocked unit surrounded by water must report near-zero velocity, got {u.Velocity.Length():F2}.");
         }
     }
 }

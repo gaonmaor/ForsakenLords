@@ -158,6 +158,8 @@ namespace ForsakenLords.Rendering
         public Vector2 Vel;
         public float Timer;
         public float Phase;
+        public float HopPhase;
+        public float FacingSign; // +1 right, -1 left (persistent when idle!)
         public byte Kind; // 0=Sheep, 1=Deer, 2=Raven, 3=BioBeetle
         public bool Fleeing;
     }
@@ -172,6 +174,8 @@ namespace ForsakenLords.Rendering
         public float SpawnPopTimer = 0.32f;
         public float VisualFacing;
         public bool HasVisualFacing;
+        public bool FacingFlipH;
+        public float FlyLift;
         public float DustTimer;
     }
 
@@ -1823,14 +1827,21 @@ namespace ForsakenLords.Rendering
             bool xenoFlavor = map.Preset == MapPreset.ObsidianCaldera;
             var rng = new Random(map.Seed ^ 0x44A1);
             int placed = 0;
-            for (int attempt = 0; attempt < 260 && placed < _critters.Length; attempt++)
+            for (int attempt = 0; attempt < 360 && placed < _critters.Length; attempt++)
             {
                 int tx = rng.Next(6, Math.Max(7, map.Width - 6));
                 int ty = rng.Next(6, Math.Max(7, map.Height - 6));
-                if (map.GetTile(tx, ty) != TileKind.Grass) continue;
+                if (map.GetTile(tx, ty) != TileKind.Grass || !map.IsWalkable(tx, ty)) continue;
                 Vec2 p = map.TileToWorldCenter(tx, ty);
                 if (Vec2.Distance(p, map.TileToWorldCenter(map.PlayerKeepTile.X, map.PlayerKeepTile.Y)) < 260f) continue;
                 if (Vec2.Distance(p, map.TileToWorldCenter(map.EnemyKeepTile.X, map.EnemyKeepTile.Y)) < 260f) continue;
+                bool occupied = false;
+                for (int bi = 0; bi < _world.Buildings.Count; bi++)
+                {
+                    var b = _world.Buildings[bi];
+                    if (b.IsAlive && Vec2.Distance(p, b.Center) < 92f) { occupied = true; break; }
+                }
+                if (occupied) continue;
                 byte kind = xenoFlavor
                     ? (byte)(placed % 3 == 0 ? 2 : 3)
                     : (byte)(placed % 10 < 4 ? 0 : (placed % 10 < 7 ? 1 : (placed % 10 < 9 ? 2 : 3)));
@@ -1841,6 +1852,8 @@ namespace ForsakenLords.Rendering
                     Vel = Vector2.Zero,
                     Timer = 1.0f + (float)rng.NextDouble() * 3.5f,
                     Phase = (float)rng.NextDouble() * MathF.Tau,
+                    HopPhase = (float)rng.NextDouble() * MathF.Tau,
+                    FacingSign = rng.NextDouble() < 0.5 ? -1f : 1f,
                     Kind = kind,
                     Fleeing = false
                 };
@@ -1876,7 +1889,7 @@ namespace ForsakenLords.Rendering
                 }
                 if (flee.LengthSquared() > 0.01f)
                 {
-                    c.Vel = flee.Normalized() * (c.Kind == 1 ? 66f : (c.Kind == 0 ? 44f : 38f));
+                    c.Vel = flee.Normalized() * (c.Kind == 1 ? 62f : (c.Kind == 0 ? 40f : 34f));
                     c.Fleeing = true;
                     c.Timer = 1.2f;
                 }
@@ -1884,24 +1897,55 @@ namespace ForsakenLords.Rendering
                 {
                     c.Fleeing = false;
                     float ang = (float)_fxRng.NextDouble() * MathF.Tau;
-                    float spd = c.Kind == 2 ? 42f : (c.Kind == 1 ? 18f : 12f);
-                    if (_fxRng.NextDouble() < (c.Kind == 2 ? 0.15 : 0.45))
+                    float spd = c.Kind == 2 ? 38f : (c.Kind == 1 ? 16f : (c.Kind == 0 ? 11f : 13f));
+                    if (_fxRng.NextDouble() < (c.Kind == 2 ? 0.12 : 0.48))
                         c.Vel = Vector2.Zero;
                     else
                     {
+                        float homeRadius = c.Kind == 2 ? 520f : 210f;
                         Vector2 toHome = c.Home - c.Pos;
-                        if (toHome.Length() > 210f)
+                        if (toHome.Length() > homeRadius)
                             c.Vel = toHome.Normalized() * spd;
                         else
                             c.Vel = new Vector2(MathF.Cos(ang), MathF.Sin(ang)) * spd;
                     }
-                    c.Timer = 1.6f + (float)_fxRng.NextDouble() * 3.0f;
+                    c.Timer = 1.8f + (float)_fxRng.NextDouble() * 3.2f;
                 }
+
+                // Persistent facing hysteresis so critters never snap/flip when idle or moving vertically
+                if (c.FacingSign == 0f) c.FacingSign = 1f;
+                if (MathF.Abs(c.Vel.X) > 3.0f) c.FacingSign = c.Vel.X < 0f ? -1f : 1f;
+
+                // Continuous gait phase accumulation (zero teleport jump when switching walk <-> flee)
+                if (c.Vel.LengthSquared() > 4f)
+                    c.HopPhase += dt * (c.Fleeing ? 12.5f : (c.Kind == 2 ? 9.5f : 5.2f));
+                else if (c.Kind == 2)
+                    c.HopPhase += dt * 7.2f;
+
                 Vector2 next = c.Pos + c.Vel * dt;
-                if (c.Kind == 2 || _world.Map.IsWalkable((int)(next.X / WorldMap.TileSize), (int)(next.Y / WorldMap.TileSize)))
+                if (c.Kind == 2)
+                {
+                    float pad = 96f;
+                    next.X = Math.Clamp(next.X, pad, _world.Map.WorldWidth - pad);
+                    next.Y = Math.Clamp(next.Y, pad, _world.Map.WorldHeight - pad);
                     c.Pos = next;
+                }
+                else if (_world.Map.IsWalkable((int)(next.X / WorldMap.TileSize), (int)(next.Y / WorldMap.TileSize)))
+                {
+                    c.Pos = next;
+                }
                 else
-                    c.Vel = -c.Vel * 0.5f;
+                {
+                    // Wall-slide on X or Y instead of bouncing back and pinning into the threat
+                    Vector2 slideX = new(c.Pos.X + c.Vel.X * dt, c.Pos.Y);
+                    Vector2 slideY = new(c.Pos.X, c.Pos.Y + c.Vel.Y * dt);
+                    if (MathF.Abs(c.Vel.X) > 1f && _world.Map.IsWalkable((int)(slideX.X / WorldMap.TileSize), (int)(slideX.Y / WorldMap.TileSize)))
+                        c.Pos = slideX;
+                    else if (MathF.Abs(c.Vel.Y) > 1f && _world.Map.IsWalkable((int)(slideY.X / WorldMap.TileSize), (int)(slideY.Y / WorldMap.TileSize)))
+                        c.Pos = slideY;
+                    else
+                        c.Vel = Vector2.Zero;
+                }
                 _critters[i] = c;
             }
         }
@@ -2110,7 +2154,7 @@ namespace ForsakenLords.Rendering
                 bool inWindup = false;
                 bool inAction = false;
                 TileKind? gatherKind = null;
-                if (u.Type == UnitType.Peasant && u.State == UnitState.Gathering && u.TargetTile.HasValue)
+                if ((u.Type == UnitType.Peasant || u.Type == UnitType.Drone) && u.State == UnitState.Gathering && u.TargetTile.HasValue)
                     gatherKind = _world.Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y);
 
                 if (isDragon)
@@ -2118,7 +2162,7 @@ namespace ForsakenLords.Rendering
                     inAction = u.CastAnimTimer > 0.04f;
                     inWindup = !inAction && MathF.Sin(animSt.WingPhase) > 0.15f; // downstroke keyframe
                 }
-                else if (u.Type == UnitType.Peasant && (u.State == UnitState.Gathering || u.State == UnitState.Building))
+                else if ((u.Type == UnitType.Peasant || u.Type == UnitType.Drone) && (u.State == UnitState.Gathering || u.State == UnitState.Building))
                 {
                     if (u.AttackAnimTimer > 0.04f) inAction = true;
                     else inWindup = true; // Overhead raised axe / pickaxe anticipation between swings!
@@ -2162,7 +2206,9 @@ namespace ForsakenLords.Rendering
                 sp.Texture = tex;
                 bool moving = u.Velocity.Length() > 5f;
                 bool retreating = u.State == UnitState.Retreating;
-                sp.FlipH = dirX < -0.12f;
+                if (dirX < -0.20f) animSt.FacingFlipH = true;
+                else if (dirX > 0.20f) animSt.FacingFlipH = false;
+                sp.FlipH = animSt.FacingFlipH;
 
                 // 8-direction octant perspective yaw banking & subtle depth taper
                 float absX = MathF.Abs(dirX);
@@ -2298,12 +2344,14 @@ namespace ForsakenLords.Rendering
                         }
                         else if (u.State == UnitState.Gathering || u.State == UnitState.Building)
                         {
-                            float sw = MathF.Sin((_animTime * 4.5f + u.Id) % MathF.PI);
-                            hop += sw * 2.2f;
-                            actionSwing = -0.60f * sw * (sp.FlipH ? -1f : 1f);
-                            tilt -= (sp.FlipH ? -1f : 1f) * (0.14f + sw * 0.08f);
-                            actScaleX = 1f - sw * 0.05f;
-                            actScaleY = 1f + sw * 0.07f;
+                            // Smooth C1 slow-raise / snappy-strike cycle (zero kink!)
+                            float gp = MathF.Sin(_animTime * 3.8f + u.Id);
+                            float sw = gp > 0f ? gp * 0.45f : gp * 0.90f;
+                            hop += MathF.Max(0f, -sw) * 1.4f;
+                            actionSwing = -0.55f * sw * (sp.FlipH ? -1f : 1f);
+                            tilt -= (sp.FlipH ? -1f : 1f) * (0.10f + sw * 0.09f);
+                            actScaleX = 1f - sw * 0.04f;
+                            actScaleY = 1f + sw * 0.05f;
                         }
                         else if (isCarrying && moving)
                         {
@@ -2369,6 +2417,7 @@ namespace ForsakenLords.Rendering
                 }));
                 bool isFlying = u.Spec.IsFlying;
                 float flyLift = isFlying ? (30f + MathF.Sin(animSt.WingPhase - 1.1f) * 8.5f) : 0f;
+                animSt.FlyLift = flyLift;
                 if (isFlying) hop = 0f;
                 sp.ZIndex = isFlying ? 12 : 0;
                 float baseScale = desiredSize / Math.Max(1, tex.GetWidth());
@@ -2987,7 +3036,7 @@ namespace ForsakenLords.Rendering
             }
 
             // 3. Projectiles with parabolic tangent pitch & volumetric trails
-            for (int i = 0; i < _world.Projectiles.Count; i++) DrawProjectile(ci, _world.Projectiles[i], _animTime);
+            for (int i = 0; i < _world.Projectiles.Count; i++) DrawProjectile(ci, _world.Projectiles[i], _animTime, _world);
 
             // 3b. Volumetric Dragon Fire-Breath Streams!
             for (int i = 0; i < _dragonBreaths.Count; i++)
@@ -3591,47 +3640,62 @@ namespace ForsakenLords.Rendering
                 {
                     var cr = _critters[ci];
                     if (cr.Home == Vector2.Zero || cr.Pos.X < cMinX || cr.Pos.X > cMaxX || cr.Pos.Y < cMinY || cr.Pos.Y > cMaxY) continue;
-                    float hop = cr.Vel.LengthSquared() > 4f ? MathF.Abs(MathF.Sin(_animTime * (cr.Fleeing ? 14f : 7f) + cr.Phase)) * 3.2f : 0f;
-                    Vector2 cp = cr.Pos - new Vector2(0, hop);
-                    if (cr.Kind == 0) // Sheep
+                    bool movingC = cr.Vel.LengthSquared() > 4f;
+                    float facing = cr.FacingSign == 0f ? 1f : cr.FacingSign;
+                    if (cr.Kind == 0) // Sheep (sprite faces RIGHT)
                     {
-                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 3), 9f, 4.5f, 0.36f);
+                        float gait = movingC ? MathF.Abs(MathF.Sin(cr.HopPhase)) * (cr.Fleeing ? 3.2f : 1.1f) : 0f;
+                        float tilt = movingC ? MathF.Sin(cr.HopPhase) * (cr.Fleeing ? 0.11f : 0.045f) : (MathF.Max(0f, MathF.Sin(_animTime * 1.4f + cr.Phase)) * 0.09f);
+                        float sq = movingC ? MathF.Sin(cr.HopPhase * 2f) * 0.04f : MathF.Sin(_animTime * 2.2f + cr.Phase) * 0.025f;
+                        Vector2 cp = cr.Pos - new Vector2(0, 6f + gait);
+                        VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 3), 9.5f, 4.5f, 0.36f);
                         if (SpriteVault.CritterSheep != null)
                         {
-                            float w = cr.Vel.X < -0.5f ? -24f : 24f;
-                            DrawTextureRect(SpriteVault.CritterSheep, new Rect2(cp - new Vector2(12f, 14f), new Vector2(Math.Abs(w), 24f)), false, Colors.White, false);
+                            DrawSetTransform(cp, tilt * facing, new Vector2(facing * (1f + sq * 0.5f), 1f - sq));
+                            DrawTextureRect(SpriteVault.CritterSheep, new Rect2(-12f, -12f, 24f, 24f), false, Colors.White, false);
+                            DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
                         }
                         else
                         {
                             DrawCircle(cp, 5.2f, new Color(0.92f, 0.90f, 0.84f));
-                            DrawCircle(cp + new Vector2(cr.Vel.X >= 0 ? 4.5f : -4.5f, -1f), 2.8f, new Color(0.22f, 0.20f, 0.18f));
+                            DrawCircle(cp + new Vector2(facing * 4.5f, -1f), 2.8f, new Color(0.22f, 0.20f, 0.18f));
                         }
                     }
-                    else if (cr.Kind == 1) // Forest Deer
+                    else if (cr.Kind == 1) // Forest Deer (stand faces RIGHT, graze faces LEFT!)
                     {
-                        float dir = cr.Vel.X >= 0 ? 1f : -1f;
+                        float gait = movingC ? MathF.Abs(MathF.Sin(cr.HopPhase)) * (cr.Fleeing ? 3.6f : 1.3f) : 0f;
+                        float tilt = movingC ? MathF.Sin(cr.HopPhase) * (cr.Fleeing ? 0.10f : 0.04f) : 0f;
+                        Vector2 cp = cr.Pos - new Vector2(0, 9f + gait);
                         VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 4), 10f, 5f, 0.38f);
                         if (SpriteVault.CritterDeer != null)
                         {
-                            Texture2D deerTex = (cr.Vel.LengthSquared() < 16f && SpriteVault.CritterDeerGraze != null) ? SpriteVault.CritterDeerGraze : SpriteVault.CritterDeer;
-                            DrawTextureRect(deerTex, new Rect2(cp - new Vector2(14f, 18f), new Vector2(28f, 28f)), false);
+                            bool grazing = !movingC && SpriteVault.CritterDeerGraze != null;
+                            Texture2D deerTex = grazing ? SpriteVault.CritterDeerGraze! : SpriteVault.CritterDeer;
+                            // Graze sprite faces LEFT natively, so invert flip to keep head on the exact same side!
+                            float flipX = grazing ? -facing : facing;
+                            DrawSetTransform(cp, tilt * facing, new Vector2(flipX, 1f));
+                            DrawTextureRect(deerTex, new Rect2(-14f, -14f, 28f, 28f), false, Colors.White, false);
+                            DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
                         }
                         else
                         {
                             DrawRect(new Rect2(cp - new Vector2(6f, 3.5f), new Vector2(12f, 6.5f)), new Color(0.62f, 0.40f, 0.22f));
-                            DrawCircle(cp + new Vector2(dir * 6.5f, -4.5f), 3.2f, new Color(0.70f, 0.46f, 0.26f));
-                            DrawLine(cp + new Vector2(dir * 6.5f, -7f), cp + new Vector2(dir * 9.5f, -11.5f), new Color(0.84f, 0.78f, 0.64f), 1.4f);
+                            DrawCircle(cp + new Vector2(facing * 6.5f, -4.5f), 3.2f, new Color(0.70f, 0.46f, 0.26f));
+                            DrawLine(cp + new Vector2(facing * 6.5f, -7f), cp + new Vector2(facing * 9.5f, -11.5f), new Color(0.84f, 0.78f, 0.64f), 1.4f);
                         }
                     }
-                    else if (cr.Kind == 2) // Soaring Raven
+                    else if (cr.Kind == 2) // Soaring Raven (sprite faces LEFT natively)
                     {
-                        float flap = MathF.Sin(_animTime * 9.5f + cr.Phase) * 4.5f;
-                        Vector2 bp = cr.Pos + new Vector2(0, -34f + flap * 0.4f);
+                        float flap = MathF.Sin(cr.HopPhase) * 4.5f;
+                        float bank = movingC ? Math.Clamp(cr.Vel.Y / 60f, -0.22f, 0.22f) * facing : 0f;
+                        Vector2 bp = cr.Pos + new Vector2(0, -34f + flap * 0.45f);
                         VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(6, 12), 7f, 3.5f, 0.22f);
                         if (SpriteVault.CritterRaven != null)
                         {
                             Texture2D ravTex = (flap > 0f && SpriteVault.CritterRavenFlap != null) ? SpriteVault.CritterRavenFlap : SpriteVault.CritterRaven;
-                            DrawTextureRect(ravTex, new Rect2(bp - new Vector2(12f, 12f), new Vector2(24f, 24f)), false);
+                            DrawSetTransform(bp, bank, new Vector2(-facing, 1f));
+                            DrawTextureRect(ravTex, new Rect2(-12f, -12f, 24f, 24f), false, Colors.White, false);
+                            DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
                         }
                         else
                         {
@@ -3640,12 +3704,18 @@ namespace ForsakenLords.Rendering
                             DrawCircle(bp, 2.2f, new Color(0.08f, 0.09f, 0.12f));
                         }
                     }
-                    else // Glowing Bio-Beetle / Spore Wisp
+                    else // Glowing Bio-Beetle / Spore Wisp (sprite faces LEFT natively)
                     {
                         float bpulse = 0.55f + 0.45f * MathF.Sin(_animTime * 5.0f + cr.Phase);
+                        float scur = movingC ? MathF.Sin(cr.HopPhase * 1.4f) * 0.08f : 0f;
+                        Vector2 cp = cr.Pos - new Vector2(0, 3f);
                         VisualCraft.DrawSoftGlow(this, cp, 12f, new Color(0.46f, 1.0f, 0.44f, 0.32f * bpulse));
                         if (SpriteVault.CritterBioBeetle != null)
-                            DrawTextureRect(SpriteVault.CritterBioBeetle, new Rect2(cp - new Vector2(9f, 9f), new Vector2(18f, 18f)), false);
+                        {
+                            DrawSetTransform(cp, scur, new Vector2(-facing, 1f));
+                            DrawTextureRect(SpriteVault.CritterBioBeetle, new Rect2(-9f, -9f, 18f, 18f), false, Colors.White, false);
+                            DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+                        }
                         else
                             DrawCircle(cp, 2.6f, new Color(0.72f, 1.0f, 0.52f, 0.92f));
                     }
@@ -4573,6 +4643,14 @@ namespace ForsakenLords.Rendering
         {
             Vector2 p = new(u.Position.X, u.Position.Y);
             float r = u.Spec.Radius;
+            float flyLift = 0f;
+            float visFacing = u.FacingAngle;
+            if (_unitAnimStates.TryGetValue(u.Id, out var uAnim))
+            {
+                flyLift = uAnim.FlyLift;
+                if (uAnim.HasVisualFacing) visFacing = uAnim.VisualFacing;
+            }
+            Vector2 pAir = p - new Vector2(0f, flyLift);
 
             if (u.IsSleeping && _fontBold != null)
             {
@@ -4614,7 +4692,7 @@ namespace ForsakenLords.Rendering
                     CampaignHeroId.Vexara => new Color(0.56f, 1f, 0.32f),
                     _ => new Color(1f, 0.88f, 0.32f)
                 };
-                Vector2 cpTop = p + new Vector2(0, -u.Spec.Radius - 30f);
+                Vector2 cpTop = pAir + new Vector2(0, -u.Spec.Radius - 30f);
                 ci.DrawColoredPolygon(new[]
                 {
                     cpTop + new Vector2(-8, 6), cpTop + new Vector2(-6, -2), cpTop + new Vector2(-2, 2),
@@ -4647,7 +4725,7 @@ namespace ForsakenLords.Rendering
             {
                 bool moving = u.Velocity.Length() > 5f;
                 float wheelAngle = _unitAnimStates.TryGetValue(u.Id, out var bs) ? bs.WheelAngle : 0f;
-                float facingSign = MathF.Cos(u.FacingAngle) < -0.12f ? -1f : 1f;
+                float facingSign = MathF.Cos(visFacing) < -0.12f ? -1f : 1f;
                 float wheelAlpha = moving ? 0.82f : 0.42f;
                 DrawSpokedWheel(ci, p + new Vector2(-22f * facingSign, 0f), 7.0f, wheelAngle, wheelAlpha);
                 DrawSpokedWheel(ci, p + new Vector2(-3f * facingSign, 10f), 7.4f, wheelAngle, wheelAlpha);
@@ -4655,7 +4733,7 @@ namespace ForsakenLords.Rendering
                 if (u.AttackAnimTimer > 0.04f)
                 {
                     float bt = Math.Clamp((u.AttackAnimTimer - 0.04f) / 0.24f, 0f, 1f);
-                    Vector2 fwd = new(MathF.Cos(u.FacingAngle), MathF.Sin(u.FacingAngle));
+                    Vector2 fwd = new(MathF.Cos(visFacing), MathF.Sin(visFacing));
                     Vector2 side = new(-fwd.Y, fwd.X);
                     Vector2 muzzle = p + fwd * 26f + new Vector2(0, -10f);
                     // Twin white-hot torsion bowstring snap arcs + launch blast glow
@@ -4812,17 +4890,17 @@ namespace ForsakenLords.Rendering
 
             if (u.IsHero)
             {
-                Vector2 cp = p + new Vector2(0, -r - 36f);
+                Vector2 cp = pAir + new Vector2(0, -r - 36f);
                 ci.DrawColoredPolygon(new[] { cp + new Vector2(-10, 6), cp + new Vector2(-8, -4), cp + new Vector2(-3, 1), cp + new Vector2(0, -7), cp + new Vector2(3, 1), cp + new Vector2(8, -4), cp + new Vector2(10, 6) },
                     new Color(1f, 0.86f, 0.28f));
                 if (_fontBold != null)
-                    ci.DrawString(_fontBold, p + new Vector2(-14, -r - 44f), $"LV.{u.HeroLevel}", HorizontalAlignment.Left, -1, 13, new Color(1f, 0.92f, 0.42f));
+                    ci.DrawString(_fontBold, pAir + new Vector2(-14, -r - 44f), $"LV.{u.HeroLevel}", HorizontalAlignment.Left, -1, 13, new Color(1f, 0.92f, 0.42f));
             }
             else if (u.IsLieutenant)
             {
                 int ltCoNum = GetPlayerCompanyNumber(u.SquadId, out Color sqCol);
                 if (ltCoNum <= 0) sqCol = SquadColors[Math.Max(0, (_world?.GetSquad(u.SquadId)?.ColorIndex ?? 0)) % SquadColors.Length];
-                Vector2 poleBase = p + new Vector2(8, -8);
+                Vector2 poleBase = pAir + new Vector2(8, -8);
                 Vector2 poleTop = poleBase + new Vector2(0, -28);
                 ci.DrawLine(poleBase, poleTop, new Color(0.92f, 0.80f, 0.48f), 2.4f);
                 float flutter = MathF.Sin(_animTime * (5.8f + _currentWindGust * 4.5f) + u.Id) * (2.5f + _currentWindGust * 2.5f);
@@ -4837,7 +4915,7 @@ namespace ForsakenLords.Rendering
                 int coNum = GetPlayerCompanyNumber(u.SquadId, out Color coCol);
                 if (coNum > 0 && _fontBold != null)
                 {
-                    Vector2 bp = p + new Vector2(r + 7f, 4f);
+                    Vector2 bp = pAir + new Vector2(r + 7f, 4f);
                     ci.DrawCircle(bp, 7.2f, new Color(0.05f, 0.06f, 0.10f, 0.92f));
                     ci.DrawArc(bp, 7.2f, 0, Mathf.Tau, 14, coCol, 1.8f);
                     ci.DrawString(_fontBold, bp + new Vector2(-3.2f, 3.8f), $"{coNum}", HorizontalAlignment.Left, -1, 10, coCol);
@@ -4848,8 +4926,8 @@ namespace ForsakenLords.Rendering
             if (!IsTitleDiorama && (u.HpRatio < 0.98f || isSelected || u.IsLieutenant))
             {
                 float bw = u.IsLieutenant ? 32f : 24f;
-                float topY = p.Y - (u.IsLieutenant ? r + 24f : r + 18f);
-                Rect2 bar = new(p.X - bw * 0.5f, topY, bw, 4.5f);
+                float topY = pAir.Y - (u.IsLieutenant ? r + 24f : r + 18f);
+                Rect2 bar = new(pAir.X - bw * 0.5f, topY, bw, 4.5f);
                 ci.DrawRect(bar, new Color(0.08f, 0.08f, 0.1f, 0.88f));
                 Color hpCol = u.HpRatio > 0.55f ? new Color(0.32f, 0.90f, 0.38f) : u.HpRatio > 0.28f ? new Color(0.96f, 0.78f, 0.22f) : new Color(0.95f, 0.28f, 0.26f);
                 ci.DrawRect(new Rect2(bar.Position, new Vector2(bw * u.HpRatio, 4.5f)), hpCol);
@@ -4859,7 +4937,7 @@ namespace ForsakenLords.Rendering
             if (!IsTitleDiorama && !u.IsHero && u.VeterancyRank > 0 && _fontBold != null)
             {
                 string stars = new string('★', u.VeterancyRank);
-                ci.DrawString(_fontBold, new Vector2(p.X - u.VeterancyRank * 4.5f, p.Y - r - (u.IsLieutenant ? 30f : 22f)), stars, HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.26f));
+                ci.DrawString(_fontBold, new Vector2(pAir.X - u.VeterancyRank * 4.5f, pAir.Y - r - (u.IsLieutenant ? 30f : 22f)), stars, HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.26f));
             }
 
             // Crisp dark-slate gold dojo march badge drawn above ALL sprites & scaffolding!
@@ -5013,9 +5091,25 @@ namespace ForsakenLords.Rendering
             }
         }
 
-        private static void DrawProjectile(CanvasItem ci, ProjectileEntity p, float animTime)
+        private static Vec2 ResolveLiveTarget(ProjectileEntity p, SimulationWorld world)
+        {
+            if (p.TargetUnitId >= 0)
+            {
+                var tu = world.GetUnit(p.TargetUnitId);
+                if (tu != null && tu.IsAlive) return tu.Position;
+            }
+            if (p.TargetBuildingId >= 0)
+            {
+                var tb = world.GetBuilding(p.TargetBuildingId);
+                if (tb != null && tb.IsAlive) return tb.Center;
+            }
+            return p.FallbackTarget;
+        }
+
+        private static void DrawProjectile(CanvasItem ci, ProjectileEntity p, float animTime, SimulationWorld world)
         {
             Vector2 pos = new(p.Position.X, p.Position.Y);
+            Vec2 liveTarget = ResolveLiveTarget(p, world);
             Vector2 d = new Vector2(p.Velocity.X, p.Velocity.Y).Normalized();
             if (d.LengthSquared() < 0.01f) d = Vector2.Right;
             switch (p.Kind)
@@ -5024,7 +5118,7 @@ namespace ForsakenLords.Rendering
                 case ProjectileKind.TowerBolt:
                     {
                         bool isTower = p.Kind == ProjectileKind.TowerBolt;
-                        float totalDist = Math.Max(30f, Vec2.Distance(p.StartPos, p.FallbackTarget));
+                        float totalDist = Math.Max(30f, Vec2.Distance(p.StartPos, liveTarget));
                         float doneDist = Vec2.Distance(p.StartPos, p.Position);
                         float frac = Math.Clamp(doneDist / totalDist, 0f, 1f);
                         float peak = MathF.Min(isTower ? 40f : 36f, totalDist * 0.16f);
@@ -5075,7 +5169,7 @@ namespace ForsakenLords.Rendering
                     }
                 case ProjectileKind.SiegeBolt:
                     {
-                        float totalDist = Math.Max(40f, Vec2.Distance(p.StartPos, p.FallbackTarget));
+                        float totalDist = Math.Max(40f, Vec2.Distance(p.StartPos, liveTarget));
                         float doneDist = Vec2.Distance(p.StartPos, p.Position);
                         float frac = Math.Clamp(doneDist / totalDist, 0f, 1f);
                         float peak = MathF.Min(48f, totalDist * 0.18f);
@@ -5132,7 +5226,7 @@ namespace ForsakenLords.Rendering
                     }
                 case ProjectileKind.Boulder:
                     {
-                        float totalDist = Math.Max(40f, Vec2.Distance(p.StartPos, p.FallbackTarget));
+                        float totalDist = Math.Max(40f, Vec2.Distance(p.StartPos, liveTarget));
                         float doneDist = Vec2.Distance(p.StartPos, p.Position);
                         float frac = Math.Clamp(doneDist / totalDist, 0f, 1f);
                         float peak = MathF.Min(92f, totalDist * 0.32f);
