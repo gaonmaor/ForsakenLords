@@ -214,6 +214,27 @@ namespace ForsakenLords.Core
     public enum HeroTalent : byte { None = 0, VanguardMight = 1, ArcaneSwiftness = 2, TitanResilience = 3, WarcallerAura = 4 }
     public enum CommanderDoctrine : byte { Default = 0, IronVanguard = 1, SkyAndSiege = 2, SwarmSurge = 3, ApexBrood = 4 }
 
+    [Flags]
+    public enum BattleMutator : byte
+    {
+        None = 0,
+        BloodMoon = 1,
+        RichVeins = 2,
+        FoglessWar = 4,
+        HeroicAwakening = 8,
+        RapidSiege = 16
+    }
+
+    public enum SurvivalBlessingKind : byte
+    {
+        ForgeOfTitans = 0,
+        AegisBastion = 1,
+        GoldenTribute = 2,
+        SwiftMarch = 3,
+        ArcaneSurge = 4,
+        EliteReinforcements = 5
+    }
+
     public enum BuildingType
     {
         Keep = 0,

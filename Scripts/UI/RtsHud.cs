@@ -328,6 +328,8 @@ namespace ForsakenLords.UI
         public event Action? OnLanHostLaunch;
         public event Action<string>? OnLanSendChat;
         public event Action? OnStartSurvival;
+        public event Action<BattleMutator>? OnToggleMutator;
+        public event Action<SurvivalBlessingKind>? OnPickSurvivalBlessing;
         public event Action? OnStartTutorial;
         public event Action<string>? OnPlayLoreVoice;
         public event Action<bool>? OnOpenSaveLoad;
@@ -408,6 +410,10 @@ namespace ForsakenLords.UI
         private Label? _docDescLbl;
         private Button? _quickTutPill;
         private Button? _quickLoadPill;
+        private readonly Dictionary<BattleMutator, Button> _mutatorBtns = new();
+        private PanelContainer? _blessingOverlay;
+        private HBoxContainer? _blessingRow;
+        private string _lastBlessingKey = "";
         private PanelContainer _saveLoadModal = null!;
         private VBoxContainer _saveLoadListBox = null!;
         private Label _saveLoadHintLbl = null!;
@@ -1691,6 +1697,7 @@ namespace ForsakenLords.UI
                     _missionPillLbl.Text = pText;
                 }
             }
+            RefreshBlessingOverlay();
             _alertBtn.Visible = _world.AlertTimer > 0.1f;
             if (_alertBtn.Visible)
             {
@@ -1967,6 +1974,62 @@ namespace ForsakenLords.UI
                 }
                 _heroStrip.AddChild(row);
             }
+        }
+
+        public void SetSelectedMutators(BattleMutator mut)
+        {
+            foreach (var kv in _mutatorBtns)
+            {
+                bool on = (mut & kv.Key) != 0;
+                ApplyToggleStyle(kv.Value, new Color(0.84f, 0.44f, 0.20f), on);
+            }
+        }
+
+        private void RefreshBlessingOverlay()
+        {
+            if (_world == null) return;
+            if (_blessingOverlay == null)
+            {
+                _blessingOverlay = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+                _blessingOverlay.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.10f, 0.08f, 0.16f, 0.96f), 40, 12, 8));
+                _blessingOverlay.AnchorLeft = 0.5f; _blessingOverlay.AnchorRight = 0.5f;
+                _blessingOverlay.AnchorTop = 0; _blessingOverlay.AnchorBottom = 0;
+                _blessingOverlay.OffsetLeft = -310; _blessingOverlay.OffsetRight = 310;
+                _blessingOverlay.OffsetTop = 88; _blessingOverlay.OffsetBottom = 180;
+                var vb = new VBoxContainer(); vb.AddThemeConstantOverride("separation", 6);
+                var hdr = new Label { Text = "★ WAR BLESSING — CHOOSE 1 OF 3 ★", HorizontalAlignment = HorizontalAlignment.Center };
+                hdr.AddThemeFontOverride("font", _fontBold); hdr.AddThemeFontSizeOverride("font_size", 12);
+                hdr.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.34f));
+                vb.AddChild(hdr);
+                _blessingRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                _blessingRow.AddThemeConstantOverride("separation", 8);
+                vb.AddChild(_blessingRow);
+                _blessingOverlay.AddChild(vb);
+                _hudLayer.AddChild(_blessingOverlay);
+            }
+            if (_world.PendingBlessingChoices.Count == 0)
+            {
+                _blessingOverlay.Visible = false;
+                _lastBlessingKey = "";
+                return;
+            }
+            string key = string.Join(",", _world.PendingBlessingChoices);
+            if (key != _lastBlessingKey && _blessingRow != null)
+            {
+                _lastBlessingKey = key;
+                foreach (Node ch in _blessingRow.GetChildren()) ch.QueueFree();
+                for (int i = 0; i < _world.PendingBlessingChoices.Count; i++)
+                {
+                    var kind = _world.PendingBlessingChoices[i];
+                    var meta = SimulationWorld.GetBlessingMeta(kind);
+                    var b = MakeButton($"{meta.Title}\n{meta.ShortDesc}", new Color(0.52f, 0.30f, 0.68f), 46, 11);
+                    b.CustomMinimumSize = new Vector2(188, 46);
+                    SurvivalBlessingKind cap = kind;
+                    b.Pressed += () => OnPickSurvivalBlessing?.Invoke(cap);
+                    _blessingRow.AddChild(b);
+                }
+            }
+            _blessingOverlay.Visible = true;
         }
 
         private void RefreshContextDock(bool force)
@@ -4194,6 +4257,30 @@ namespace ForsakenLords.UI
             _docDescLbl.AddThemeFontSizeOverride("font_size", 12);
             _docDescLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.90f, 0.98f));
             box.AddChild(_docDescLbl);
+
+            var mutRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; mutRow.AddThemeConstantOverride("separation", 6);
+            var mLbl = new Label { Text = "MUTATORS:", VerticalAlignment = VerticalAlignment.Center };
+            mLbl.AddThemeFontOverride("font", _fontBold); mLbl.AddThemeFontSizeOverride("font_size", 11);
+            mLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.62f, 0.42f)); mutRow.AddChild(mLbl);
+            (BattleMutator Flag, string Name, string Tip)[] mutDefs =
+            {
+                (BattleMutator.BloodMoon, "BLOOD MOON", "Permanent night + 20% damage for all units."),
+                (BattleMutator.RichVeins, "RICH VEINS", "2× Ore/Forest reserves & +180 starting resources."),
+                (BattleMutator.FoglessWar, "FOGLESS", "Entire battlefield revealed continuously."),
+                (BattleMutator.HeroicAwakening, "HEROIC", "Start with a Lv.2 Hero & +40% Hero XP."),
+                (BattleMutator.RapidSiege, "RAPID SIEGE", "2× construction & unit training speed.")
+            };
+            foreach (var md in mutDefs)
+            {
+                var mb = MakeButton(md.Name, new Color(0.26f, 0.24f, 0.30f), 34, 11);
+                mb.CustomMinimumSize = new Vector2(106, 34);
+                mb.TooltipText = md.Tip;
+                BattleMutator capFlag = md.Flag;
+                mb.Pressed += () => OnToggleMutator?.Invoke(capFlag);
+                _mutatorBtns[md.Flag] = mb;
+                mutRow.AddChild(mb);
+            }
+            box.AddChild(mutRow);
 
             var launchRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; launchRow.AddThemeConstantOverride("separation", 10);
             var playBtn = MakeButton("LAUNCH SKIRMISH", new Color(0.94f, 0.38f, 0.30f), 50, 15, SpriteVault.IconCmdAttack, 18);

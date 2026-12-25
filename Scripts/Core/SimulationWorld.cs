@@ -39,6 +39,11 @@ namespace ForsakenLords.Core
         public int SurvivalWave { get; private set; }
         public int SurvivalScore { get; private set; }
         public float SurvivalWaveTimer { get; private set; } = 18f;
+        public BattleMutator Mutators { get; private set; } = BattleMutator.None;
+        public List<SurvivalBlessingKind> ActiveBlessings { get; } = new();
+        public List<SurvivalBlessingKind> PendingBlessingChoices { get; } = new();
+        public float PlayerDamageMult { get; private set; } = 1f;
+        public float PlayerSpeedMult { get; private set; } = 1f;
         public bool IsTutorialMode { get; private set; }
         public int TutorialStep { get; private set; }
         private bool _tutMovedOrAttacked, _tutTrainedOrBuilt, _tutEvolved, _tutUpgradedTower;
@@ -55,6 +60,7 @@ namespace ForsakenLords.Core
         {
             get
             {
+                if ((Mutators & BattleMutator.BloodMoon) != 0) return 1.0f;
                 float t = DayTimeSeconds;
                 if (t < 82f) return 0f;
                 if (t < 96f) return (t - 82f) / 14f;
@@ -743,6 +749,149 @@ namespace ForsakenLords.Core
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "SURVIVAL_START"));
             }
             RefreshPopulation();
+        }
+
+        public void ApplyMutators(BattleMutator mutators, bool applyStartingEffects = true)
+        {
+            Mutators = mutators;
+            if (!applyStartingEffects || mutators == BattleMutator.None) return;
+            if ((mutators & BattleMutator.RichVeins) != 0)
+            {
+                Player.Ore += 180; Player.Timber += 180;
+                Enemy.Ore += 180; Enemy.Timber += 180;
+                for (int i = 0; i < Map.TileResource.Length; i++)
+                    if (Map.TileResource[i] > 0) Map.TileResource[i] *= 2;
+            }
+            if ((mutators & BattleMutator.HeroicAwakening) != 0)
+            {
+                SpawnStarterMutatorHero(FactionId.Player);
+                SpawnStarterMutatorHero(FactionId.Enemy);
+            }
+            if ((mutators & BattleMutator.FoglessWar) != 0) UpdateFogOfWar();
+        }
+
+        private void SpawnStarterMutatorHero(FactionId faction)
+        {
+            var fs = GetFaction(faction);
+            if (GetActiveHeroes(faction).Count > 0) return;
+            var kp = GetKeep(faction);
+            if (kp == null) return;
+            UnitType ut = fs.Race == RaceId.XenoHive ? UnitType.Ravager : UnitType.Templar;
+            var h = SpawnUnit(faction, ut, kp.Center + new Vec2(faction == FactionId.Player ? 88f : -88f, 44f));
+            h.IsHero = true;
+            h.HeroLevel = 2;
+            h.HeroLineage = GameCatalog.LineageForUnit(ut);
+            h.Name = fs.Race == RaceId.XenoHive ? "Vanguard Brood" : "Dawn Warden";
+            h.MaxHp = MathF.Round(h.MaxHp * 1.45f);
+            h.Hp = h.MaxHp;
+            h.AttackDamage = MathF.Round(h.AttackDamage * 1.25f);
+        }
+
+        internal void RestoreMutatorsAndBlessings(BattleMutator mut, float dmgMult, float spdMult)
+        {
+            Mutators = mut;
+            PlayerDamageMult = dmgMult > 0.1f ? dmgMult : 1f;
+            PlayerSpeedMult = spdMult > 0.1f ? spdMult : 1f;
+        }
+
+        public static (string Title, string ShortDesc) GetBlessingMeta(SurvivalBlessingKind kind) => kind switch
+        {
+            SurvivalBlessingKind.ForgeOfTitans => ("FORGE OF TITANS", "+18% Damage to all forces"),
+            SurvivalBlessingKind.AegisBastion => ("AEGIS BASTION", "+20% Max HP & Full Heal"),
+            SurvivalBlessingKind.GoldenTribute => ("GOLDEN TRIBUTE", "+220 Ore & +220 Timber"),
+            SurvivalBlessingKind.SwiftMarch => ("SWIFT MARCH", "+15% Speed & -20% CDs"),
+            SurvivalBlessingKind.ArcaneSurge => ("ARCANE SURGE", "+1 Hero Level & Full Heal"),
+            _ => ("ELITE GUARD", "Spawn 2 Tier-2 Veterans")
+        };
+
+        public bool ApplySurvivalBlessing(SurvivalBlessingKind kind)
+        {
+            ActiveBlessings.Add(kind);
+            PendingBlessingChoices.Clear();
+            var pKeep = GetKeep(FactionId.Player);
+            switch (kind)
+            {
+                case SurvivalBlessingKind.ForgeOfTitans:
+                    PlayerDamageMult *= 1.18f;
+                    for (int i = 0; i < Units.Count; i++)
+                        if (Units[i].IsAlive && Units[i].Faction == FactionId.Player)
+                            Units[i].AttackDamage = MathF.Round(Units[i].AttackDamage * 1.18f);
+                    break;
+                case SurvivalBlessingKind.AegisBastion:
+                    for (int i = 0; i < Units.Count; i++)
+                    {
+                        var u = Units[i];
+                        if (!u.IsAlive || u.Faction != FactionId.Player) continue;
+                        u.MaxHp = MathF.Round(u.MaxHp * 1.20f);
+                        u.Hp = u.MaxHp;
+                    }
+                    for (int i = 0; i < Buildings.Count; i++)
+                    {
+                        var b = Buildings[i];
+                        if (!b.IsAlive || b.Faction != FactionId.Player) continue;
+                        b.MaxHp = MathF.Round(b.MaxHp * 1.20f);
+                        b.Hp = b.MaxHp;
+                    }
+                    break;
+                case SurvivalBlessingKind.GoldenTribute:
+                    Player.Ore += 220; Player.Timber += 220;
+                    break;
+                case SurvivalBlessingKind.SwiftMarch:
+                    PlayerSpeedMult *= 1.15f;
+                    for (int i = 0; i < Units.Count; i++)
+                    {
+                        var u = Units[i];
+                        if (!u.IsAlive || u.Faction != FactionId.Player) continue;
+                        u.HeroSkillCooldown *= 0.80f;
+                        u.HeroUltCooldown *= 0.80f;
+                        u.SpecialSkill1Cooldown *= 0.80f;
+                        u.SpecialSkill2Cooldown *= 0.80f;
+                    }
+                    break;
+                case SurvivalBlessingKind.ArcaneSurge:
+                    for (int i = 0; i < Units.Count; i++)
+                    {
+                        var u = Units[i];
+                        if (!u.IsAlive || u.Faction != FactionId.Player) continue;
+                        if (u.IsHero && u.HeroLevel < 10)
+                        {
+                            u.HeroLevel++;
+                            u.MaxHp = MathF.Round(u.MaxHp * 1.14f);
+                            u.AttackDamage = MathF.Round(u.AttackDamage * 1.12f);
+                        }
+                        u.Hp = u.MaxHp;
+                    }
+                    break;
+                case SurvivalBlessingKind.EliteReinforcements:
+                    if (pKeep != null)
+                    {
+                        UnitType vet = Player.Race == RaceId.XenoHive ? UnitType.Ravager : UnitType.Templar;
+                        SpawnUnit(FactionId.Player, vet, pKeep.Center + new Vec2(78f, 38f));
+                        SpawnUnit(FactionId.Player, vet, pKeep.Center + new Vec2(106f, 54f));
+                        RefreshPopulation();
+                    }
+                    break;
+            }
+            Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, pKeep?.Center ?? Vec2.Zero, FactionId.Player, 150f, $"BLESSING: {GetBlessingMeta(kind).Title}!"));
+            return true;
+        }
+
+        private void RollSurvivalBlessingChoices()
+        {
+            PendingBlessingChoices.Clear();
+            var pool = new List<SurvivalBlessingKind>
+            {
+                SurvivalBlessingKind.ForgeOfTitans, SurvivalBlessingKind.AegisBastion,
+                SurvivalBlessingKind.GoldenTribute, SurvivalBlessingKind.SwiftMarch,
+                SurvivalBlessingKind.ArcaneSurge, SurvivalBlessingKind.EliteReinforcements
+            };
+            for (int i = 0; i < 3 && pool.Count > 0; i++)
+            {
+                int idx = _rng.Next(pool.Count);
+                PendingBlessingChoices.Add(pool[idx]);
+                pool.RemoveAt(idx);
+            }
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, GetKeep(FactionId.Player)?.Center ?? Vec2.Zero, FactionId.Player, 0f, "WAR BLESSING AVAILABLE! Choose 1 of 3."));
         }
 
         public static SimulationWorld CreateTutorialWorld(int seed = 4401)
@@ -3718,7 +3867,7 @@ namespace ForsakenLords.Core
                 if (!u.IsAlive || !u.IsHero || u.Faction != attackerFaction || u.HeroLevel >= 10) continue;
                 if (Vec2.Distance(u.Position, pos) <= 440f)
                 {
-                    float mult = 1f + u.CountRelic(RelicKind.CrownOfValor) * 0.25f + GetFaction(attackerFaction).SanctuaryUpgradeLevel * 0.15f;
+                    float mult = 1f + u.CountRelic(RelicKind.CrownOfValor) * 0.25f + GetFaction(attackerFaction).SanctuaryUpgradeLevel * 0.15f + ((Mutators & BattleMutator.HeroicAwakening) != 0 ? 0.40f : 0f);
                     u.HeroXp += (int)(xp * mult);
                     while (u.HeroXp >= u.HeroXpNext && u.HeroLevel < 10)
                     {
@@ -3948,6 +4097,8 @@ namespace ForsakenLords.Core
             SurvivalScore += 100 * SurvivalWave;
             Player.Ore += 45 + SurvivalWave * 10;
             Player.Timber += 35 + SurvivalWave * 8;
+            if (SurvivalWave >= 3 && SurvivalWave % 3 == 0)
+                RollSurvivalBlessingChoices();
         }
 
         private void UpdateTutorialProgress()
@@ -4063,7 +4214,7 @@ namespace ForsakenLords.Core
                 {
                     if (b.Spec.IsOrganic && b.IsMorphing)
                     {
-                        b.BuildProgress += dt;
+                        b.BuildProgress += dt * ((Mutators & BattleMutator.RapidSiege) != 0 ? 2.0f : 1.0f);
                         b.Hp = Math.Min(b.MaxHp, b.Hp + (b.MaxHp * 0.90f / Math.Max(1f, b.Spec.BuildTime)) * dt);
                         b.WorkPulseTimer = 0.25f;
                         if (b.BuildProgress >= b.Spec.BuildTime)
@@ -4105,7 +4256,7 @@ namespace ForsakenLords.Core
 
                 if (b.TrainQueue.Count > 0 && b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen)
                 {
-                    b.CurrentTrainTimer -= dt;
+                    b.CurrentTrainTimer -= dt * ((Mutators & BattleMutator.RapidSiege) != 0 ? 2.0f : 1.0f);
                     if (b.CurrentTrainTimer <= 0f)
                     {
                         UnitType trained = b.TrainQueue[0];
@@ -5485,6 +5636,8 @@ namespace ForsakenLords.Core
         private void ApplyDamageToUnit(UnitEntity target, float rawDamage, FactionId attackerFaction, bool applySlow = false, int attackerUnitId = -1)
         {
             if (!target.IsAlive) return;
+            if ((Mutators & BattleMutator.BloodMoon) != 0) rawDamage *= 1.20f;
+            if (attackerFaction == FactionId.Player && PlayerDamageMult > 1.01f) rawDamage *= PlayerDamageMult;
             float armorMult = 1f;
             if (target.HasLieutenantAura)
                 armorMult = (target.ActiveSquadAura == LieutenantArchetype.RunebladeMarshal || target.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)
@@ -5911,6 +6064,7 @@ namespace ForsakenLords.Core
             float talentSpd = u.TalentTier1 == HeroTalent.ArcaneSwiftness ? 1.15f : 1f;
             float creepMult = u.OnCreep ? 1.18f : 1f;
             float speed = u.Spec.MoveSpeed
+                * (u.Faction == FactionId.Player ? PlayerSpeedMult : 1f)
                 * bardingMult
                 * bloodlustSpd
                 * docSpd
@@ -7378,6 +7532,14 @@ namespace ForsakenLords.Core
         {
             float nightScale = 1f - NightFactor * 0.20f;
             Map.BeginFogUpdate();
+            if ((Mutators & BattleMutator.FoglessWar) != 0)
+            {
+                for (int y = 0; y < Map.Height; y++)
+                    for (int x = 0; x < Map.Width; x++)
+                        Map.FogOfWar[Map.Index(x, y)] = FogState.Visible;
+                Map.FogDirty = true;
+                return;
+            }
             for (int i = 0; i < Buildings.Count; i++)
                 if (Buildings[i].IsAlive && Buildings[i].Faction == FactionId.Player)
                     Map.RevealCircle(Buildings[i].Center, Buildings[i].Spec.VisionTiles * nightScale);

@@ -144,6 +144,15 @@ namespace ForsakenLords.Core
                 w.WriteBoolean("cPh2", st.CampaignPhase2Triggered);
                 w.WriteNumber("sqB", st.SideQuestBossUnitId);
                 w.WriteNumber("aiStr", (int)st.EnemyStrategy);
+                w.WriteNumber("mut", (int)world.Mutators);
+                w.WriteNumber("pdm", world.PlayerDamageMult);
+                w.WriteNumber("psm", world.PlayerSpeedMult);
+                w.WriteStartArray("sbl");
+                for (int i = 0; i < world.ActiveBlessings.Count; i++) w.WriteNumberValue((int)world.ActiveBlessings[i]);
+                w.WriteEndArray();
+                w.WriteStartArray("sbp");
+                for (int i = 0; i < world.PendingBlessingChoices.Count; i++) w.WriteNumberValue((int)world.PendingBlessingChoices[i]);
+                w.WriteEndArray();
                 w.WriteStartArray("tl");
                 for (int ti = 0; ti < world.Timeline.Count; ti++)
                 {
@@ -638,6 +647,16 @@ namespace ForsakenLords.Core
                 int mMaxT = we.TryGetProperty("mMaxT", out var mMaxTEl) ? mMaxTEl.GetInt32() : 3;
                 string mUnl = we.TryGetProperty("mUnl", out var mUnlEl) ? (mUnlEl.GetString() ?? "") : "";
                 world.RestoreCampaignTech(mMask, mMaxT, mUnl);
+                world.RestoreMutatorsAndBlessings(
+                    we.TryGetProperty("mut", out var mutEl) ? (BattleMutator)mutEl.GetInt32() : BattleMutator.None,
+                    we.TryGetProperty("pdm", out var pdmEl) ? (float)pdmEl.GetDouble() : 1f,
+                    we.TryGetProperty("psm", out var psmEl) ? (float)psmEl.GetDouble() : 1f);
+                world.ActiveBlessings.Clear();
+                if (we.TryGetProperty("sbl", out var sblArr) && sblArr.ValueKind == JsonValueKind.Array)
+                    foreach (var el in sblArr.EnumerateArray()) world.ActiveBlessings.Add((SurvivalBlessingKind)el.GetInt32());
+                world.PendingBlessingChoices.Clear();
+                if (we.TryGetProperty("sbp", out var sbpArr) && sbpArr.ValueKind == JsonValueKind.Array)
+                    foreach (var el in sbpArr.EnumerateArray()) world.PendingBlessingChoices.Add((SurvivalBlessingKind)el.GetInt32());
                 world.RestoreSideQuestState(
                     we.TryGetProperty("sqA", out var sqAE) && sqAE.GetBoolean(),
                     we.TryGetProperty("sqC", out var sqCE) && sqCE.GetBoolean(),

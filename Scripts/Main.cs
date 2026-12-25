@@ -47,6 +47,7 @@ namespace ForsakenLords
         private int _selectedSquadId = -1;
         private int _idleCycleIdx;
         private FactionId _localFaction = FactionId.Player;
+        private BattleMutator _selectedMutators = BattleMutator.None;
         private BuildingType? _placingBuilding;
         private int _pendingOrderSquadId = -1;
         private SquadOrderType? _pendingOrderType;
@@ -733,6 +734,21 @@ namespace ForsakenLords
         private void WireHudEvents()
         {
             _hud.OnStartMatch += StartNewMatch;
+            _hud.OnToggleMutator += flag =>
+            {
+                _selectedMutators ^= flag;
+                _hud.SetSelectedMutators(_selectedMutators);
+                _audio.PlayUiClick();
+            };
+            _hud.OnPickSurvivalBlessing += kind =>
+            {
+                if (_world != null && _world.ApplySurvivalBlessing(kind))
+                {
+                    _audio.PlayOrderAttack();
+                    var m = SimulationWorld.GetBlessingMeta(kind);
+                    _hud.ShowToast($"BLESSING: {m.Title}!", new Color(1f, 0.86f, 0.34f));
+                }
+            };
             _hud.OnRestartCurrentMode += RestartCurrentMode;
             _hud.SetOpenCampaignHandler(() => _hud.ShowCampaignModal(_profile.Data));
             _hud.OnSelectCampaignDifficulty += diff => { _profile.Data.CampaignDifficulty = (int)diff; _profile.Save(); };
@@ -1628,6 +1644,7 @@ namespace ForsakenLords
             var doc = (CommanderDoctrine)Math.Clamp(_profile.Data.LastDoctrine, 0, 4);
             AiStrategyStyle? forcedAi = _profile.Data.LastAiStrategy is >= 0 and <= 4 ? (AiStrategyStyle)_profile.Data.LastAiStrategy : null;
             _world = new SimulationWorld(seed: 1337 + (int)(_profile.Data.MatchesPlayed * 13), preset: preset, difficulty: diff, playerRace: pRace, enemyRace: eRace, playerDoctrine: doc, forcedAiStrategy: forcedAi);
+            if (_selectedMutators != BattleMutator.None) _world.ApplyMutators(_selectedMutators);
             ActivateMatchWorld();
         }
 

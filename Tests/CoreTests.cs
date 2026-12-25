@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.73.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.74.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -183,6 +183,8 @@ namespace ForsakenLords.Tests
             Run("Repair All dispatches workers, anti-overcrowding spreads Ore workers & exhaustion alerts", TestRepairAllAntiOvercrowdingAndExhaustionAlert);
             Run("Starwarden Relay capture grants vision, income & persists in SaveCodec", TestStarwardenRelayCaptureGrantsVisionAndIncome);
             Run("Mercenary Guild hires boosted units, consumes stock & restocks", TestMercenaryGuildHiringConsumesStockAndRestocks);
+            Run("Battle Mutators apply permanent night, Fogless, Rich Veins, Hero & SaveCodec", TestBattleMutatorsApplyAndPersistInSaveCodec);
+            Run("Survival War Blessings draft at wave 3 and apply unit buffs", TestSurvivalBlessingsDraftAtWave3AndApplyBuffs);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3323,6 +3325,40 @@ namespace ForsakenLords.Tests
             w.MercenaryRestockTimer = 0.05f;
             StepSeconds(w, 0.25f);
             Assert(w.MercenaryStock[2] == 1, "Mercenary Guild must restock every 90s.");
+        }
+
+        private static void TestBattleMutatorsApplyAndPersistInSaveCodec()
+        {
+            var w = new SimulationWorld(7401, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            int ore0 = w.Player.Ore;
+            w.ApplyMutators(BattleMutator.BloodMoon | BattleMutator.RichVeins | BattleMutator.FoglessWar | BattleMutator.HeroicAwakening | BattleMutator.RapidSiege);
+            Assert(w.NightFactor >= 0.99f, "BloodMoon must force permanent night.");
+            Assert(w.Player.Ore == ore0 + 180, "RichVeins must grant +180 starting Ore.");
+            Assert(w.GetActiveHeroes(FactionId.Player).Count >= 1 && w.GetActiveHeroes(FactionId.Enemy).Count >= 1,
+                "HeroicAwakening must spawn Lv.2 starting Heroes for both sides.");
+            Assert(w.Map.GetFog(w.Map.Width - 3, 3) == FogState.Visible, "FoglessWar must reveal entire map.");
+
+            string json = WorldSaveCodec.Serialize(w, WorldSaveCodec.BuildMeta(w, 1, "0.74.0", "Mutator Test"));
+            var loaded = WorldSaveCodec.Deserialize(json)!;
+            Assert(loaded.Mutators == w.Mutators && loaded.NightFactor >= 0.99f, "SaveCodec must persist BattleMutators.");
+        }
+
+        private static void TestSurvivalBlessingsDraftAtWave3AndApplyBuffs()
+        {
+            var w = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 7402);
+            for (int wave = 0; wave < 3; wave++)
+            {
+                StepSeconds(w, w.SurvivalWaveTimer + 0.5f, 0.1f);
+            }
+            Assert(w.SurvivalWave == 3 && w.PendingBlessingChoices.Count == 3,
+                $"Wave 3 must roll 3 War Blessing choices (wave={w.SurvivalWave}, choices={w.PendingBlessingChoices.Count}).");
+            int oreBefore = w.Player.Ore;
+            Assert(w.ApplySurvivalBlessing(SurvivalBlessingKind.GoldenTribute) && w.Player.Ore == oreBefore + 220,
+                "GoldenTribute must grant +220 Ore.");
+            Assert(w.PendingBlessingChoices.Count == 0 && w.ActiveBlessings.Contains(SurvivalBlessingKind.GoldenTribute),
+                "Applying a Blessing must clear pending choices & record active blessing.");
+            Assert(w.ApplySurvivalBlessing(SurvivalBlessingKind.ForgeOfTitans) && w.PlayerDamageMult > 1.15f,
+                "ForgeOfTitans must boost PlayerDamageMult.");
         }
     }
 }
