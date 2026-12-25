@@ -2007,7 +2007,7 @@ namespace ForsakenLords.UI
                 var h = heroes[i];
                 var row = new HBoxContainer();
                 row.AddThemeConstantOverride("separation", 4);
-                var portrait = SpriteVault.ForCampaignHero(h.CampaignHeroId) ?? SpriteVault.ForHeroLineage(h.HeroLineage);
+                var portrait = SpriteVault.ForCampaignHero(h.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(h.HeroLineage);
                 if (portrait != null)
                 {
                     row.AddChild(new TextureRect

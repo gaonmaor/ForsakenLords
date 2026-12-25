@@ -95,6 +95,7 @@ namespace ForsakenLords.Rendering
     {
         public Vector2 Pos;
         public Vector2 Size;
+        public bool IsXeno;
         public float Life;
         public float MaxLife;
     }
@@ -620,6 +621,7 @@ namespace ForsakenLords.Rendering
                         }
                         else if (ev.Text == "BILE_BURST")
                         {
+                            _scorchPatches.Add(new ScorchPatchFx { Pos = p, Radius = 40f, Life = 3.2f, MaxLife = 3.2f });
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 96f, Color = new Color(0.46f, 1f, 0.22f), Life = 0.52f, MaxLife = 0.52f });
                             SpawnBurst(p + new Vector2(0, -10f), new Color(0.50f, 1f, 0.20f), 18, 128f, 4.4f, 0.58f);
                             SpawnBurst(p + new Vector2(0, -6f), new Color(0.42f, 0.16f, 0.56f, 0.90f), 10, 86f, 3.8f, 0.65f, rise: true);
@@ -856,8 +858,9 @@ namespace ForsakenLords.Rendering
                             {
                                 Pos = p,
                                 Size = new Vector2(wTiles * WorldMap.TileSize, hTiles * WorldMap.TileSize),
-                                Life = 1.4f,
-                                MaxLife = 1.4f
+                                IsXeno = _world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive,
+                                Life = 2.6f,
+                                MaxLife = 2.6f
                             });
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(82f, wTiles * 34f), Color = new Color(0.92f, 0.58f, 0.26f), Life = 0.64f, MaxLife = 0.64f });
                             SpawnBurst(p, new Color(0.28f, 0.25f, 0.22f, 0.92f), 26, 120f, 8.5f, 1.25f, rise: true);
@@ -2833,24 +2836,22 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // Scorched-earth craters from Dragon firebreath (charred patch + glowing ember fissures + soot wisps)
+            // Scorched-earth craters from Dragon firebreath, Trebuchet boulders & Bile Bomber blasts
             for (int i = 0; i < _scorchPatches.Count; i++)
             {
                 var spf = _scorchPatches[i];
                 float a = Math.Clamp(spf.Life / spf.MaxLife, 0f, 1f);
-                VisualCraft.DrawDropShadow(this, spf.Pos, spf.Radius * 1.20f, spf.Radius * 0.70f, a * 0.74f);
-                float pulse = 0.65f + 0.35f * MathF.Sin(_animTime * 6.5f + i);
-                VisualCraft.DrawSoftGlow(this, spf.Pos, spf.Radius * 0.98f, new Color(1f, 0.38f, 0.06f, a * 0.32f * pulse));
-                // Cracked magma fissures radiating across charred patch
-                for (int k = 0; k < 5; k++)
+                if (SpriteVault.DecalCrater != null)
                 {
-                    float ang = k * 1.25f + spf.Pos.X * 0.03f;
-                    Vector2 d = new(MathF.Cos(ang), MathF.Sin(ang) * 0.58f);
-                    Vector2 mid = spf.Pos + d * (spf.Radius * 0.38f) + new Vector2(-d.Y, d.X) * MathF.Sin(k * 3.1f) * 6f;
-                    Vector2 tip = spf.Pos + d * (spf.Radius * 0.78f);
-                    DrawLine(spf.Pos, mid, new Color(1f, 0.64f, 0.14f, a * 0.65f * pulse), 2.2f);
-                    DrawLine(mid, tip, new Color(0.95f, 0.28f, 0.06f, a * 0.45f * pulse), 1.4f);
+                    float cs = spf.Radius * 2.1f;
+                    DrawTextureRect(SpriteVault.DecalCrater, new Rect2(spf.Pos.X - cs * 0.5f, spf.Pos.Y - cs * 0.44f, cs, cs * 0.88f), false, new Color(1f, 1f, 1f, a * 0.86f));
                 }
+                else
+                {
+                    VisualCraft.DrawDropShadow(this, spf.Pos, spf.Radius * 1.20f, spf.Radius * 0.70f, a * 0.74f);
+                }
+                float pulse = 0.65f + 0.35f * MathF.Sin(_animTime * 6.5f + i);
+                VisualCraft.DrawSoftGlow(this, spf.Pos, spf.Radius * 0.92f, new Color(1f, 0.38f, 0.06f, a * 0.24f * pulse));
             }
 
             DrawSquadZones();
@@ -2907,12 +2908,12 @@ namespace ForsakenLords.Rendering
                     ci.DrawCircle(cp, 17f * pulse, new Color(0.26f, 0.08f, 0.30f, 0.92f));
                     ci.DrawCircle(cp + new Vector2(0, -2), 11f * pulse, new Color(0.56f, 0.22f, 0.68f, 0.96f));
                     ci.DrawCircle(cp + new Vector2(-2, -4), 4.6f * pulse, new Color(0.62f, 1f, 0.38f, 0.90f));
-                }
-                for (int ti = 0; ti < 5; ti++)
-                {
-                    float ta = cn.PulsePhase + ti * (MathF.Tau / 5f) + 0.14f * MathF.Sin(_animTime * 2.1f + ti);
-                    Vector2 tip = cp + new Vector2(MathF.Cos(ta), MathF.Sin(ta)) * (26f + 6f * MathF.Sin(_animTime * 2.6f + ti));
-                    ci.DrawLine(cp, tip, new Color(0.58f, 0.18f, 0.64f, 0.85f), 2.6f);
+                    for (int ti = 0; ti < 5; ti++)
+                    {
+                        float ta = cn.PulsePhase + ti * (MathF.Tau / 5f) + 0.14f * MathF.Sin(_animTime * 2.1f + ti);
+                        Vector2 tip = cp + new Vector2(MathF.Cos(ta), MathF.Sin(ta)) * (26f + 6f * MathF.Sin(_animTime * 2.6f + ti));
+                        ci.DrawLine(cp, tip, new Color(0.58f, 0.18f, 0.64f, 0.85f), 2.6f);
+                    }
                 }
                 if (cn.HpRatio < 0.999f)
                 {
@@ -3083,13 +3084,21 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // 5. Building collapse rubble animations
+            // 5. Building collapse rubble animations (hand-painted Crown stone rubble / Xeno husk!)
             for (int i = 0; i < _ruins.Count; i++)
             {
                 var rn = _ruins[i];
                 float a = Math.Clamp(rn.Life / rn.MaxLife, 0f, 1f);
-                ci.DrawRect(new Rect2(rn.Pos - rn.Size * 0.42f, rn.Size * 0.84f), new Color(0.22f, 0.20f, 0.18f, a * 0.72f));
-                ci.DrawArc(rn.Pos, rn.Size.X * (0.4f + (1f - a) * 0.5f), 0, Mathf.Tau, 28, new Color(1f, 0.56f, 0.18f, a * 0.65f), 4f * a);
+                Texture2D? rTex = rn.IsXeno ? SpriteVault.PropRubbleXeno : SpriteVault.PropRubbleCrown;
+                if (rTex != null)
+                {
+                    ci.DrawTextureRect(rTex, new Rect2(rn.Pos - rn.Size * 0.54f, rn.Size * 1.08f), false, new Color(1f, 1f, 1f, a * 0.92f));
+                }
+                else
+                {
+                    ci.DrawRect(new Rect2(rn.Pos - rn.Size * 0.42f, rn.Size * 0.84f), new Color(0.22f, 0.20f, 0.18f, a * 0.72f));
+                }
+                ci.DrawArc(rn.Pos, rn.Size.X * (0.4f + (1f - a) * 0.5f), 0, Mathf.Tau, 28, new Color(rn.IsXeno ? 0.54f : 1f, rn.IsXeno ? 0.96f : 0.56f, rn.IsXeno ? 0.28f : 0.18f, a * 0.52f), 3.2f * a);
             }
 
             // 6. Sacred tapered soft light pillars (Ascension / LevelUp / Ult / Relic)
@@ -3326,15 +3335,44 @@ namespace ForsakenLords.Rendering
 
             if (_world.Preset == MapPreset.ObsidianCaldera)
             {
-                for (int i = 0; i < 24; i++)
+                for (int i = 0; i < 28; i++)
                 {
                     var wp = _weatherPool[i % _weatherPool.Length];
                     float ex = ((wp.Offset.X + _animTime * 22f + i * 73f) % 1280f + 1280f) % 1280f - 640f;
                     float ey = ((wp.Offset.Y - _animTime * 18f - i * 41f) % 720f + 720f) % 720f - 360f;
                     Vector2 ep = camPos + new Vector2(ex, ey);
-                    float epulse = 0.55f + 0.45f * MathF.Sin(_animTime * 5.2f + i * 1.9f);
-                    VisualCraft.DrawSoftGlow(ci, ep, 7f * epulse + 3f, new Color(1f, 0.44f, 0.10f, 0.40f * epulse));
-                    ci.DrawCircle(ep, 1.5f, new Color(1f, 0.84f, 0.32f, 0.90f * epulse));
+                    if (i % 3 == 0)
+                    {
+                        ci.DrawCircle(ep, 2.2f, new Color(0.16f, 0.14f, 0.16f, 0.55f));
+                    }
+                    else
+                    {
+                        float epulse = 0.55f + 0.45f * MathF.Sin(_animTime * 5.2f + i * 1.9f);
+                        VisualCraft.DrawSoftGlow(ci, ep, 7f * epulse + 3f, new Color(1f, 0.44f, 0.10f, 0.40f * epulse));
+                        ci.DrawCircle(ep, 1.5f, new Color(1f, 0.84f, 0.32f, 0.90f * epulse));
+                    }
+                    WeatherParticlesRendered++;
+                }
+            }
+            else if (_world.Preset == MapPreset.ShatteredHighland)
+            {
+                for (int i = 0; i < 22; i++)
+                {
+                    var wp = _weatherPool[(i + 30) % _weatherPool.Length];
+                    float sx = ((wp.Offset.X + _animTime * 28f + i * 67f) % 1280f + 1280f) % 1280f - 640f;
+                    float sy = ((wp.Offset.Y + _animTime * 20f + i * 53f) % 720f + 720f) % 720f - 360f;
+                    ci.DrawCircle(camPos + new Vector2(sx, sy), 1.8f + (i % 2) * 0.9f, new Color(0.92f, 0.96f, 1f, 0.45f));
+                    WeatherParticlesRendered++;
+                }
+            }
+            else if (_world.Preset == MapPreset.TwinFords && w == WeatherKind.Clear)
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    var wp = _weatherPool[(i + 50) % _weatherPool.Length];
+                    float lx = ((wp.Offset.X + _animTime * 19f + i * 91f) % 1280f + 1280f) % 1280f - 640f;
+                    float ly = ((wp.Offset.Y + _animTime * 11f + MathF.Sin(_animTime * 2.2f + i) * 10f + i * 47f) % 720f + 720f) % 720f - 360f;
+                    ci.DrawCircle(camPos + new Vector2(lx, ly), 2.1f, i % 2 == 0 ? new Color(0.56f, 0.72f, 0.30f, 0.52f) : new Color(0.76f, 0.62f, 0.24f, 0.48f));
                     WeatherParticlesRendered++;
                 }
             }
@@ -3714,36 +3752,48 @@ namespace ForsakenLords.Rendering
             Rect2 rect = new(tl, new Vector2(w - 6, h - 6));
             Vector2 c = new(b.Center.X, b.Center.Y);
 
-            // Crafted construction scaffolding: dirt foundation pad, corner poles, diagonal cross-braces, lumber stack & lantern
+            // Hand-painted construction scaffolding (Iron Crown stone crane) or organic pulsing Bio-Cocoon (Xeno Hive!)
             if (!b.IsConstructed)
             {
-                Color timberDark = new(0.32f, 0.20f, 0.10f, 0.90f);
-                Color timberLight = new(0.76f, 0.54f, 0.26f, 0.96f);
-                ci.DrawRect(new Rect2(rect.Position - new Vector2(4, 4), rect.Size + new Vector2(8, 8)), new Color(0.34f, 0.26f, 0.16f, 0.28f));
-                ci.DrawRect(rect, timberDark, false, 3.8f);
-                ci.DrawRect(rect, timberLight, false, 1.6f);
-                // Timber corner posts
-                ci.DrawRect(new Rect2(tl - new Vector2(3, 16), new Vector2(6, 26)), timberLight);
-                ci.DrawRect(new Rect2(rect.End.X - 3, tl.Y - 16, 6, 26), timberLight);
-                ci.DrawRect(new Rect2(tl.X - 3, rect.End.Y - 12, 6, 16), timberLight);
-                ci.DrawRect(new Rect2(rect.End.X - 3, rect.End.Y - 12, 6, 16), timberLight);
-                // Diagonal cross-braces on top & side scaffold framing (bold readable timber struts!)
-                ci.DrawLine(tl + new Vector2(2, 24), tl + new Vector2(28, 1), timberLight, 3.4f);
-                ci.DrawLine(new Vector2(rect.End.X - 2, tl.Y + 24), new Vector2(rect.End.X - 28, tl.Y + 1), timberLight, 3.4f);
-                ci.DrawLine(new Vector2(tl.X + 2, rect.End.Y - 2), new Vector2(tl.X + 26, rect.End.Y - 24), timberDark, 3.6f);
-                ci.DrawLine(new Vector2(rect.End.X - 2, rect.End.Y - 2), new Vector2(rect.End.X - 26, rect.End.Y - 24), timberDark, 3.6f);
-                // Stacked lumber pile & small crate at bottom-left corner
-                for (int l = 0; l < 4; l++)
-                    ci.DrawRect(new Rect2(tl.X + 4, rect.End.Y - 26 + l * 4.2f, 30, 3.2f), l % 2 == 0 ? timberLight : new Color(0.58f, 0.38f, 0.18f, 0.98f));
-                // Warm swaying lantern at top-right post
-                Vector2 lanternPos = new(rect.End.X, tl.Y - 6f + MathF.Sin(_animTime * 4.5f + b.Id) * 1.6f);
-                VisualCraft.DrawSoftGlow(ci, lanternPos, 24f + (_world?.NightFactor ?? 0f) * 18f, new Color(1f, 0.72f, 0.24f, 0.50f));
-                ci.DrawCircle(lanternPos, 2.6f, new Color(1f, 0.92f, 0.56f));
-                // Gold-framed build progress bar
-                Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
-                ci.DrawRect(pBar, new Color(0.08f, 0.08f, 0.10f, 0.92f));
-                ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * b.BuildRatio, 5)), new Color(0.98f, 0.78f, 0.24f));
-                ci.DrawRect(pBar, new Color(0.86f, 0.72f, 0.34f, 0.85f), false, 1.2f);
+                if (_world != null && _world.GetFaction(b.Faction).Race == RaceId.XenoHive)
+                {
+                    float pulse = 0.94f + 0.06f * MathF.Sin(_animTime * 4.2f + b.Id);
+                    VisualCraft.DrawSoftGlow(ci, c, rect.Size.X * 0.62f * pulse, new Color(0.56f, 0.14f, 0.72f, 0.36f));
+                    if (SpriteVault.BldXenoCocoon != null)
+                    {
+                        Vector2 sz = rect.Size * (0.94f * pulse);
+                        ci.DrawTextureRect(SpriteVault.BldXenoCocoon, new Rect2(c - sz * 0.5f, sz), false);
+                    }
+                    else
+                    {
+                        ci.DrawCircle(c, rect.Size.X * 0.38f * pulse, new Color(0.32f, 0.10f, 0.38f, 0.92f));
+                    }
+                    Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
+                    ci.DrawRect(pBar, new Color(0.08f, 0.04f, 0.10f, 0.92f));
+                    ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * b.BuildRatio, 5)), new Color(0.58f, 0.96f, 0.28f));
+                    ci.DrawRect(pBar, new Color(0.76f, 0.34f, 0.92f, 0.90f), false, 1.2f);
+                }
+                else
+                {
+                    if (SpriteVault.BldScaffoldCrown != null)
+                    {
+                        ci.DrawTextureRect(SpriteVault.BldScaffoldCrown, new Rect2(rect.Position - new Vector2(6, 12), rect.Size + new Vector2(12, 16)), false, new Color(1f, 1f, 1f, 0.92f));
+                    }
+                    else
+                    {
+                        Color timberDark = new(0.32f, 0.20f, 0.10f, 0.90f);
+                        Color timberLight = new(0.76f, 0.54f, 0.26f, 0.96f);
+                        ci.DrawRect(rect, timberDark, false, 3.8f);
+                        ci.DrawRect(rect, timberLight, false, 1.6f);
+                    }
+                    Vector2 lanternPos = new(rect.End.X - 4f, tl.Y - 4f + MathF.Sin(_animTime * 4.5f + b.Id) * 1.6f);
+                    VisualCraft.DrawSoftGlow(ci, lanternPos, 24f + (_world?.NightFactor ?? 0f) * 18f, new Color(1f, 0.72f, 0.24f, 0.50f));
+                    ci.DrawCircle(lanternPos, 2.6f, new Color(1f, 0.92f, 0.56f));
+                    Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
+                    ci.DrawRect(pBar, new Color(0.08f, 0.08f, 0.10f, 0.92f));
+                    ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * b.BuildRatio, 5)), new Color(0.98f, 0.78f, 0.24f));
+                    ci.DrawRect(pBar, new Color(0.86f, 0.72f, 0.34f, 0.85f), false, 1.2f);
+                }
             }
             else
             {

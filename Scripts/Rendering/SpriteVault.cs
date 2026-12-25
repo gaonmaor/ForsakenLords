@@ -270,6 +270,17 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PortraitEmberDrake { get; private set; }
         public static Texture2D? PortraitVoidStalker { get; private set; }
         public static Texture2D? PortraitBoneColossus { get; private set; }
+        public static Texture2D? PortraitWarlord { get; private set; }
+        public static Texture2D? PortraitShadowstalker { get; private set; }
+        public static Texture2D? PortraitArchmage { get; private set; }
+        public static Texture2D? PortraitDreadlord { get; private set; }
+        public static Texture2D? BldScaffoldCrown { get; private set; }
+        public static Texture2D? BldXenoCocoon { get; private set; }
+        public static Texture2D? PropRubbleCrown { get; private set; }
+        public static Texture2D? PropRubbleXeno { get; private set; }
+        public static Texture2D? DecalCrater { get; private set; }
+        public static Texture2D? UnitPeasantCarryBack { get; private set; }
+        public static Texture2D? UnitXenoDroneCarry { get; private set; }
         public static Texture2D? IconRelicFrost { get; private set; }
         public static Texture2D? IconRelicChalice { get; private set; }
         public static Texture2D? IconRelicTomeStrength { get; private set; }
@@ -561,6 +572,17 @@ namespace ForsakenLords.Rendering
             PortraitEmberDrake = LoadTex("res://Assets/Sprites/portraits/portrait_ember_drake.png");
             PortraitVoidStalker = LoadTex("res://Assets/Sprites/portraits/portrait_void_stalker.png");
             PortraitBoneColossus = LoadTex("res://Assets/Sprites/portraits/portrait_bone_colossus.png");
+            PortraitWarlord = LoadTex("res://Assets/Sprites/portraits/portrait_warlord.png");
+            PortraitShadowstalker = LoadTex("res://Assets/Sprites/portraits/portrait_shadowstalker.png");
+            PortraitArchmage = LoadTex("res://Assets/Sprites/portraits/portrait_archmage.png");
+            PortraitDreadlord = LoadTex("res://Assets/Sprites/portraits/portrait_dreadlord.png");
+            BldScaffoldCrown = LoadTex("res://Assets/Sprites/buildings/bld_scaffold_crown.png");
+            BldXenoCocoon = LoadTex("res://Assets/Sprites/buildings/bld_xeno_cocoon.png");
+            PropRubbleCrown = LoadTex("res://Assets/Sprites/props/prop_rubble_crown.png");
+            PropRubbleXeno = LoadTex("res://Assets/Sprites/props/prop_rubble_xeno.png");
+            DecalCrater = LoadTex("res://Assets/Sprites/props/decal_crater.png");
+            UnitPeasantCarryBack = LoadTex("res://Assets/Sprites/units/unit_peasant_carry_back.png");
+            UnitXenoDroneCarry = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_carry.png");
             IconRelicFrost = LoadTex("res://Assets/Sprites/ui/icon_relic_frost.png");
             IconRelicChalice = LoadTex("res://Assets/Sprites/ui/icon_relic_chalice.png");
             IconRelicTomeStrength = LoadTex("res://Assets/Sprites/ui/icon_relic_tome_strength.png");
@@ -708,7 +730,8 @@ namespace ForsakenLords.Rendering
                 if (speaker.Contains("Aldric", System.StringComparison.OrdinalIgnoreCase)) return PortraitAldric ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Lyra", System.StringComparison.OrdinalIgnoreCase)) return PortraitLyra ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Bram", System.StringComparison.OrdinalIgnoreCase)) return PortraitBram ?? ForUnitType(fallbackUnit);
-                if (speaker.Contains("Kael", System.StringComparison.OrdinalIgnoreCase)) return PortraitKael ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Dreadlord", System.StringComparison.OrdinalIgnoreCase)) return PortraitDreadlord ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Kael", System.StringComparison.OrdinalIgnoreCase)) return PortraitKael ?? PortraitDreadlord ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Krax", System.StringComparison.OrdinalIgnoreCase)) return PortraitKraxthul ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Vex", System.StringComparison.OrdinalIgnoreCase)) return PortraitVexara ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Golem", System.StringComparison.OrdinalIgnoreCase)) return PortraitForestGolem ?? ForUnitType(fallbackUnit);
@@ -717,6 +740,19 @@ namespace ForsakenLords.Rendering
                 if (speaker.Contains("Colossus", System.StringComparison.OrdinalIgnoreCase)) return PortraitBoneColossus ?? ForUnitType(fallbackUnit);
             }
             return ForUnitType(fallbackUnit);
+        }
+
+        public static Texture2D? ForHeroPortrait(HeroLineage lineage)
+        {
+            EnsureLoaded();
+            return lineage switch
+            {
+                HeroLineage.Warlord => PortraitWarlord ?? ForHeroLineage(lineage),
+                HeroLineage.Shadowstalker => PortraitShadowstalker ?? ForHeroLineage(lineage),
+                HeroLineage.Archmage => PortraitArchmage ?? ForHeroLineage(lineage),
+                HeroLineage.FolkSovereign => PortraitDreadlord ?? ForHeroLineage(lineage),
+                _ => ForHeroLineage(lineage)
+            };
         }
 
         public static Texture2D? ForHeroLineage(HeroLineage lineage) => lineage switch
@@ -875,6 +911,8 @@ namespace ForsakenLords.Rendering
                     return UnitXenoSporeLurkerAttack ?? UnitXenoSporeLurker;
                 if (u.Type == UnitType.BileBomber && (inActionPose || u.AttackAnimTimer > 0.04f))
                     return UnitXenoBileBomberAttack ?? UnitXenoBileBomber;
+                if (u.Type == UnitType.Drone && isCarrying && !facingNorth && UnitXenoDroneCarry != null)
+                    return UnitXenoDroneCarry;
                 if (u.Type == UnitType.Drone && (u.AttackAnimTimer > 0.04f || (inActionPose && u.TargetUnitId >= 0)))
                     return UnitXenoDroneAttack ?? UnitXenoDroneGather ?? UnitXenoDrone;
                 if (u.Type == UnitType.Drone && (inActionPose || inWindupPose))
@@ -912,9 +950,12 @@ namespace ForsakenLords.Rendering
                 return ForUnitType(u.Type);
             }
 
-            // Peasant carrying timber/ore shoulder pack
-            if (u.Type == UnitType.Peasant && isCarrying && !facingNorth && UnitPeasantCarry != null)
-                return UnitPeasantCarry;
+            // Peasant carrying timber/ore shoulder pack (front & back 3/4!)
+            if (u.Type == UnitType.Peasant && isCarrying)
+            {
+                if (facingNorth && UnitPeasantCarryBack != null) return UnitPeasantCarryBack;
+                if (!facingNorth && UnitPeasantCarry != null) return UnitPeasantCarry;
+            }
 
             // Dramatic overhead windup keyframes (raise axe / pickaxe / sword before strike!)
             if (inWindupPose && !facingNorth)
