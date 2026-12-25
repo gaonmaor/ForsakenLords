@@ -208,6 +208,8 @@ namespace ForsakenLords.Tests
             Run("AI 3.0 retreats low-HP Dragon & prioritizes actively contested Relay", TestAiRetreatsLowHpDragonAndContestsRelay);
             Run("Veterancy Rank 2 regens HP and Rank 3 attacks 12% faster", TestVeterancyRank2RegenAndRank3AttackSpeed);
             Run("Siege Attack Ground splashes burrowed enemies", TestSiegeAttackGroundSplashesEnemies);
+            Run("Rolling 30s income/min tracks resource deposits", TestRollingIncomePerMinTracksDeposits);
+            Run("AI opportunistically clears hostile Bio-Creep Node near Keep", TestAiClearsHostileCreepNodeNearKeep);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3736,6 +3738,31 @@ namespace ForsakenLords.Tests
             Assert(w.IssueUnitAttackGround(cat.Id, lurk.Position), "Catapult must accept Attack Ground order.");
             StepSeconds(w, 3.0f, 0.1f);
             Assert(lurk.Hp < hp0, $"Ground boulder splash must damage burrowed enemy ({hp0:F1} -> {lurk.Hp:F1}).");
+        }
+
+        private static void TestRollingIncomePerMinTracksDeposits()
+        {
+            var w = new SimulationWorld(9501, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            Assert(w.PlayerTimberIncomePerMin == 0 && w.PlayerOreIncomePerMin == 0, "Initial income/min must be 0.");
+            var pk = w.GetKeep(FactionId.Player)!;
+            var worker = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(30f, 0f));
+            worker.CarriedResourceKind = TileKind.OreVein;
+            worker.CarriedAmount = 15;
+            worker.State = UnitState.ReturningResource;
+            StepSeconds(w, 1.0f, 0.1f);
+            Assert(w.PlayerOreIncomePerMin > 0, $"PlayerOreIncomePerMin must rise after Ore deposit (got {w.PlayerOreIncomePerMin}).");
+        }
+
+        private static void TestAiClearsHostileCreepNodeNearKeep()
+        {
+            var w = new SimulationWorld(9502, MapPreset.TwinFords, SkirmishDifficulty.Lord);
+            var ek = w.GetKeep(FactionId.Enemy)!;
+            var fm1 = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, ek.Center + new Vec2(-80f, 40f));
+            var fm2 = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, ek.Center + new Vec2(-80f, -40f));
+            var node = new CreepNodeEntity { Id = 999, Faction = FactionId.Player, Position = ek.Center + new Vec2(-220f, 0f), Hp = 120f, MaxHp = 120f };
+            w.CreepNodes.Add(node);
+            StepSeconds(w, 2.5f, 0.1f);
+            Assert(fm1.AttackMoveTarget.HasValue || fm2.AttackMoveTarget.HasValue || node.Hp < 120f, "AI must dispatch defenders to clear encroaching hostile Bio-Creep Node.");
         }
     }
 }

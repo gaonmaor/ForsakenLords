@@ -106,6 +106,30 @@ namespace ForsakenLords.Core
         public int BuildingsRazedCount { get; private set; }
         public int TotalTimberHarvested { get; private set; }
         public int TotalOreHarvested { get; private set; }
+        private readonly List<(float Time, int Amount)> _playerTimberSamples = new();
+        private readonly List<(float Time, int Amount)> _playerOreSamples = new();
+        private void RecordPlayerIncome(int timber, int ore)
+        {
+            if (timber > 0) _playerTimberSamples.Add((ElapsedTime, timber));
+            if (ore > 0) _playerOreSamples.Add((ElapsedTime, ore));
+            float cutoff = ElapsedTime - 30f;
+            while (_playerTimberSamples.Count > 0 && _playerTimberSamples[0].Time < cutoff) _playerTimberSamples.RemoveAt(0);
+            while (_playerOreSamples.Count > 0 && _playerOreSamples[0].Time < cutoff) _playerOreSamples.RemoveAt(0);
+        }
+        private int ComputeIncomePerMin(List<(float Time, int Amount)> samples)
+        {
+            float cutoff = ElapsedTime - 30f;
+            int sum = 0;
+            for (int i = samples.Count - 1; i >= 0; i--)
+            {
+                if (samples[i].Time < cutoff) break;
+                sum += samples[i].Amount;
+            }
+            float window = Math.Clamp(ElapsedTime, 10f, 30f);
+            return (int)MathF.Round(sum * (60f / window));
+        }
+        public int PlayerTimberIncomePerMin => ComputeIncomePerMin(_playerTimberSamples);
+        public int PlayerOreIncomePerMin => ComputeIncomePerMin(_playerOreSamples);
         public int PeakArmySize { get; private set; }
         public int[] PlayerUnitsTrainedByType { get; } = new int[36];
         public int[] PlayerUnitsLostByType { get; } = new int[36];
@@ -4112,7 +4136,7 @@ namespace ForsakenLords.Core
                         var fs = GetFaction(cb.Owner);
                         fs.Ore += 8;
                         fs.Timber += 5;
-                        if (cb.Owner == FactionId.Player) { TotalOreHarvested += 8; TotalTimberHarvested += 5; }
+                        if (cb.Owner == FactionId.Player) { TotalOreHarvested += 8; TotalTimberHarvested += 5; RecordPlayerIncome(5, 8); }
                         Events.Add(new SimEvent(SimEventKind.ResourceDeposit, cb.Position, cb.Owner, 8f, "+8O +5T"));
                     }
                 }
@@ -4978,8 +5002,8 @@ namespace ForsakenLords.Core
                 if (Vec2.Distance(u.Position, dropOff.Center) <= Math.Max(dropOff.WidthTiles, dropOff.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
                 {
                     FactionState fs = GetFaction(u.Faction);
-                    if (u.CarriedResourceKind == TileKind.Forest) { fs.Timber += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalTimberHarvested += u.CarriedAmount; }
-                    else { fs.Ore += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalOreHarvested += u.CarriedAmount; }
+                    if (u.CarriedResourceKind == TileKind.Forest) { fs.Timber += u.CarriedAmount; if (u.Faction == FactionId.Player) { TotalTimberHarvested += u.CarriedAmount; RecordPlayerIncome(u.CarriedAmount, 0); } }
+                    else { fs.Ore += u.CarriedAmount; if (u.Faction == FactionId.Player) { TotalOreHarvested += u.CarriedAmount; RecordPlayerIncome(0, u.CarriedAmount); } }
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, dropOff.Center, u.Faction, u.CarriedAmount,
                         u.CarriedResourceKind == TileKind.Forest ? $"+{u.CarriedAmount}T" : $"+{u.CarriedAmount}O"));
                     u.CarriedAmount = 0; u.State = UnitState.Gathering;
@@ -6725,6 +6749,30 @@ namespace ForsakenLords.Core
             Timeline.Add(new MatchTimelinePoint(ElapsedTime, pEco, eEco, pArmy, eArmy));
         }
 
+        private void TryFortifyEnemyExpansions(BuildingEntity mainKeep, BuildingType towerType)
+        {
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var exp = Buildings[i];
+                if (!exp.IsAlive || !exp.IsConstructed || exp.Faction != FactionId.Enemy) continue;
+                if (exp.Type is not (BuildingType.Keep or BuildingType.Overhive)) continue;
+                if (exp.Id == mainKeep.Id || Vec2.Distance(exp.Center, mainKeep.Center) <= 280f) continue;
+                bool hasTower = false;
+                for (int j = 0; j < Buildings.Count; j++)
+                {
+                    var t = Buildings[j];
+                    if (!t.IsAlive || t.Faction != FactionId.Enemy) continue;
+                    if (t.Type is BuildingType.Watchtower or BuildingType.SporeCannon or BuildingType.SpineCrawler && Vec2.Distance(t.Center, exp.Center) <= 240f)
+                    { hasTower = true; break; }
+                }
+                if (!hasTower)
+                {
+                    if (TryStartEnemyBuilding(towerType, exp.TileOrigin, 4, 2) || TryStartEnemyBuilding(towerType, exp.TileOrigin, -3, -3))
+                        return;
+                }
+            }
+        }
+
         private bool TryBuildEnemyExpansion(BuildingEntity eKeep)
         {
             float expTime = EnemyStrategy switch
@@ -6910,15 +6958,16 @@ namespace ForsakenLords.Core
                         TryStartEnemyBuilding(BuildingType.ArcaneSanctum, eKeep.TileOrigin, 4, -2);
                 }
                 bool isTurtle = EnemyStrategy == AiStrategyStyle.Turtle;
-                int targetTowers = isTurtle ? 4 : 2;
+                int targetTowers = (isTurtle ? 4 : 2) + (EnemyCounterFocus == AiCounterFocus.AntiAir ? 1 : 0);
                 if (isTurtle && hasBarracks && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) < 2)
                 {
                     TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, -6, 5);
                     TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, 5, -5);
                 }
-                if ((hasAltar || isTurtle) && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) < targetTowers && ElapsedTime >= (isTurtle ? 14f : 22f))
+                if ((hasAltar || isTurtle || EnemyCounterFocus == AiCounterFocus.AntiAir) && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) < targetTowers && ElapsedTime >= (isTurtle ? 14f : 22f))
                 {
-                    TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, -6, 5);
+                    if (!TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, -6, 5))
+                        TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, 5, -5);
                     if (isTurtle) TryStartEnemyBuilding(BuildingType.Watchtower, eKeep.TileOrigin, 5, 3);
                 }
                 if (hasAltar && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SiegeWorkshop, false) == null &&
@@ -6936,6 +6985,7 @@ namespace ForsakenLords.Core
 
                 if (hasAltar || (EnemyStrategy == AiStrategyStyle.EcoExpand && hasBarracks))
                     TryBuildEnemyExpansion(eKeep);
+                TryFortifyEnemyExpansions(eKeep, BuildingType.Watchtower);
             }
 
             // Upgrade constructed Watchtowers into ArcaneFrost / HeavyCannon (earlier for Turtle!)
@@ -7327,6 +7377,31 @@ namespace ForsakenLords.Core
             // Do not send offensive creeping/harass/waves while defending a threatened base
             if (keepUnderThreat) return;
 
+            // 2b. Opportunistically clear hostile Bio-Creep Nodes encroaching near the enemy Keep
+            CreepNodeEntity? nearbyCreep = null;
+            float bestCreepD = 420f;
+            for (int ci = 0; ci < CreepNodes.Count; ci++)
+            {
+                var cn = CreepNodes[ci];
+                if (cn.Hp <= 0f || !AreHostile(FactionId.Enemy, cn.Faction)) continue;
+                float cd = Vec2.Distance(eKeep.Center, cn.Position);
+                if (cd < bestCreepD) { bestCreepD = cd; nearbyCreep = cn; }
+            }
+            if (nearbyCreep != null)
+            {
+                int sent = 0;
+                for (int i = 0; i < Units.Count && sent < 2; i++)
+                {
+                    var u = Units[i];
+                    if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.IsHiddenInside) continue;
+                    if (u.State is UnitState.Idle or UnitState.Moving && Vec2.Distance(u.Position, nearbyCreep.Position) <= 650f)
+                    {
+                        IssueUnitAttackMove(u.Id, nearbyCreep.Position);
+                        sent++;
+                    }
+                }
+            }
+
             // 3. Hero Creeping neutral camps & grabbing nearby Relics
             if (enemyHero != null && enemyHero.Hp > enemyHero.MaxHp * 0.65f && _enemyCreepTimer <= 0f)
             {
@@ -7600,14 +7675,14 @@ namespace ForsakenLords.Core
                     if (TryStartEnemyBuilding(BuildingType.BioSpire, eKeep.TileOrigin, -4, -3)) placedThisTick++;
                 bool xenoTurtle = EnemyStrategy == AiStrategyStyle.Turtle;
                 int targetSpines = xenoTurtle ? 2 : 1;
-                int targetSpores = xenoTurtle ? 2 : 1;
+                int targetSpores = (xenoTurtle ? 2 : 1) + (EnemyCounterFocus == AiCounterFocus.AntiAir ? 1 : 0);
                 if (placedThisTick < 2 && CountBuildingsOfType(FactionId.Enemy, BuildingType.SpineCrawler) < 1)
                     if (TryStartEnemyBuilding(BuildingType.SpineCrawler, eKeep.TileOrigin, -6, 6)) placedThisTick++;
                 if (placedThisTick < 2 && CountBuildingsOfType(FactionId.Enemy, BuildingType.SporeCannon) < 1)
                     if (TryStartEnemyBuilding(BuildingType.SporeCannon, eKeep.TileOrigin, 4, 5)) placedThisTick++;
-                if (xenoTurtle && ElapsedTime >= 22f && CountWorkers(FactionId.Enemy) >= 4)
+                if ((xenoTurtle || EnemyCounterFocus == AiCounterFocus.AntiAir) && ElapsedTime >= 22f && CountWorkers(FactionId.Enemy) >= 4)
                 {
-                    if (CountBuildingsOfType(FactionId.Enemy, BuildingType.SpineCrawler) < targetSpines)
+                    if (xenoTurtle && CountBuildingsOfType(FactionId.Enemy, BuildingType.SpineCrawler) < targetSpines)
                         TryStartEnemyBuilding(BuildingType.SpineCrawler, eKeep.TileOrigin, 5, -4);
                     if (CountBuildingsOfType(FactionId.Enemy, BuildingType.SporeCannon) < targetSpores)
                         TryStartEnemyBuilding(BuildingType.SporeCannon, eKeep.TileOrigin, -5, -6);
@@ -7622,6 +7697,7 @@ namespace ForsakenLords.Core
 
                 if (EnemyStrategy != AiStrategyStyle.Turtle)
                     TryBuildEnemyExpansion(eKeep);
+                TryFortifyEnemyExpansions(eKeep, BuildingType.SporeCannon);
             }
 
             // Upgrade SpineCrawler -> VenomAcid & SporeCannon -> BioPlasma (earlier for Turtle!)

@@ -506,6 +506,8 @@ namespace ForsakenLords.UI
         private readonly List<BuildCardRefs> _buildCards = new();
         private readonly List<TrainBtnRefs> _trainBtns = new();
 
+        private PanelContainer _timberWell = null!;
+        private PanelContainer _oreWell = null!;
         private Label _resTimber = null!;
         private Label _resOre = null!;
         private Label _resPop = null!;
@@ -1727,6 +1729,8 @@ namespace ForsakenLords.UI
             var p = _world.GetFaction(LocalFaction);
             _resTimber.Text = $"{p.Timber}";
             _resOre.Text = $"{p.Ore}";
+            if (_timberWell != null) _timberWell.TooltipText = $"Timber: {p.Timber}\nIncome: ~{_world.PlayerTimberIncomePerMin}/min (30s avg)";
+            if (_oreWell != null) _oreWell.TooltipText = $"Ore: {p.Ore}\nIncome: ~{_world.PlayerOreIncomePerMin}/min (30s avg)";
             _resPop.Text = p.PopFree > 0 ? $"{p.PopUsed}/{p.PopCap} (+{p.PopFree})" : $"{p.PopUsed}/{p.PopCap} FULL";
             Color popCol = p.PopFree == 0 ? new Color(1f, 0.36f, 0.32f)
                 : (p.PopFree == 1 ? new Color(1f, 0.80f, 0.30f) : new Color(0.90f, 0.96f, 1f));
@@ -3078,8 +3082,12 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(topBar);
 
             var topRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; topRow.AddThemeConstantOverride("separation", 3); topBar.AddChild(topRow);
-            topRow.AddChild(MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _, 28));
-            topRow.AddChild(MakeStatWell(SpriteVault.IconOre, "240", new Color(1f, 0.86f, 0.36f), out _resOre, out _, 28));
+            _timberWell = MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _, 28);
+            _timberWell.MouseFilter = Control.MouseFilterEnum.Stop;
+            topRow.AddChild(_timberWell);
+            _oreWell = MakeStatWell(SpriteVault.IconOre, "240", new Color(1f, 0.86f, 0.36f), out _resOre, out _, 28);
+            _oreWell.MouseFilter = Control.MouseFilterEnum.Stop;
+            topRow.AddChild(_oreWell);
             _popWell = MakeStatWell(SpriteVault.IconPop, "8/11 (+3)", new Color(0.90f, 0.94f, 1f), out _resPop, out _, 68);
             _popWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_popWell);
