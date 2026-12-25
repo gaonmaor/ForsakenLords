@@ -385,6 +385,23 @@
     { "id": "griffin_select_2", "voice": "Fenrir", "dsp": "field", "style": "noble high-flying storm knight", "text": "Skies are ours to command!" },
     { "id": "griffin_attack_2", "voice": "Fenrir", "dsp": "field", "style": "thunderous diving lightning strike cry", "text": "Ride the storm! Strike from above!" },
     { "id": "catapult_select_2", "voice": "Fenrir", "dsp": "helm", "style": "stalwart veteran siege engineer", "text": "Stones stacked and ropes taut, captain." },
-    { "id": "catapult_attack_2", "voice": "Fenrir", "dsp": "helm", "style": "booming artillery launch command", "text": "Incoming boulder! Duck if you can!" }
+    { "id": "catapult_attack_2", "voice": "Fenrir", "dsp": "helm", "style": "booming artillery launch command", "text": "Incoming boulder! Duck if you can!" },
+
+    { "id": "herald_militia_bell", "voice": "Charon", "dsp": "herald", "style": "urgent resonant royal war herald", "text": "Ring the bell! Call the militia to arms!" },
+    { "id": "herald_ore_depleted", "voice": "Charon", "dsp": "herald", "style": "crisp steady castle steward warning", "text": "An ore vein has run dry. Expand our mining operations." },
+    { "id": "herald_timber_depleted", "voice": "Charon", "dsp": "herald", "style": "crisp steady castle steward warning", "text": "This timber grove is cleared. Send workers to fresh woods." },
+    { "id": "herald_merc_hired", "voice": "Charon", "dsp": "herald", "style": "satisfied commanding war herald", "text": "Mercenaries have joined our banners!" },
+    { "id": "herald_blessing", "voice": "Charon", "dsp": "herald", "style": "majestic uplifting divine herald", "text": "A War Blessing awaits your command!" },
+    { "id": "hivemind_relay_captured", "voice": "Sadaltager", "dsp": "hivemind", "style": "cold omniscient alien hive consciousness", "text": "Starwarden beacon absorbed. Our sight expands." },
+    { "id": "hivemind_creep_node", "voice": "Sadaltager", "dsp": "hivemind", "style": "visceral sinister alien bio-spread", "text": "Bio-creep spreads across the soil." },
+    { "id": "hivemind_ore_depleted", "voice": "Sadaltager", "dsp": "hivemind", "style": "imperious alien hive mind warning", "text": "Mineral cluster exhausted. Seek new veins." },
+    { "id": "hivemind_survival_wave", "voice": "Sadaltager", "dsp": "hivemind", "style": "menacing echoing alien swarm herald", "text": "Fresh prey approaches the hive. Consume them." },
+    { "id": "hivemind_survival_boss", "voice": "Sadaltager", "dsp": "hivemind", "style": "terrifying colossal alien apex threat", "text": "An apex predator enters the hunting ground!" },
+    { "id": "hivemind_blessing", "voice": "Sadaltager", "dsp": "hivemind", "style": "dark triumphant alien evolution choir", "text": "Mutation complete. Choose the swarm's blessing." },
+    { "id": "dreadlord_move_1", "voice": "Algenib", "dsp": "dreadlord", "style": "dark armored fallen paladin", "text": "Shadow marches where I command." },
+    { "id": "dreadlord_attack_1", "voice": "Algenib", "dsp": "dreadlord", "style": "cruel echoing cursed warlord", "text": "Kneel before the Forsaken Crown!" },
+    { "id": "dreadlord_skill_1", "voice": "Algenib", "dsp": "dreadlord", "style": "booming terrifying dark sorcery", "text": "Darkness claims your souls!" },
+    { "id": "broodqueen_attack_2", "voice": "Algenib", "dsp": "hivemind", "style": "ferocious regal alien matriarch shriek", "text": "Tear them apart for the nest!" },
+    { "id": "leviathan_attack_2", "voice": "Sadaltager", "dsp": "hivemind", "style": "cataclysmic ground-shaking titan roar", "text": "Shatter their walls to dust!" }
   ]
 }

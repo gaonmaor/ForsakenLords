@@ -109,6 +109,15 @@ internal static class Program
             return 0;
         }
 
+        bool v78SfxOnly = args.Length >= 3 && args[2] == "--v78-sfx";
+        if (v78SfxOnly)
+        {
+            Console.WriteLine("=== Rendering 7 v0.78.0 Bespoke Macro/Storm SFX (22.05kHz mono) ===");
+            RenderV78Sfx(sf, sfxDir);
+            Console.WriteLine("AudioForge (v78-sfx) complete!");
+            return 0;
+        }
+
         Console.WriteLine("=== Rendering 5 Seamless Orchestral/Sci-Fi Themes (44.1kHz stereo) ===");
         RenderMusic(sf, Path.Combine(musicDir, "music_title_raw.wav"), ComposeTitleTheme(), 84f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_peacetime_raw.wav"), ComposePeacetimeTheme(), 102f, 32);
@@ -2096,6 +2105,110 @@ internal static class Program
                     s.NoteOn(0, 62, 104); s.NoteOn(0, 69, 108); s.NoteOn(0, 74, 114);
                 }),
                 ChirpSweep(0.28f, 660f, 1320f, 0.25f)));
+        }
+    }
+
+    private static void RenderV78Sfx(SoundFont sf, string dir)
+    {
+        var rng = new Random(7801);
+        // 1. sfx_militia_bell.wav — resonant bronze alarm bell triple clang
+        {
+            int n = (int)(SfxRate * 1.45f);
+            var b = new float[n];
+            float[] hits = { 0f, 0.34f, 0.68f };
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float s = 0f;
+                for (int h = 0; h < hits.Length; h++)
+                {
+                    if (t < hits[h]) continue;
+                    float dt = t - hits[h];
+                    float e = MathF.Exp(-dt * 4.4f);
+                    s += (MathF.Sin(MathF.Tau * 392f * dt) * 0.48f
+                        + MathF.Sin(MathF.Tau * 784f * dt) * 0.28f
+                        + MathF.Sin(MathF.Tau * 1175f * dt) * 0.16f
+                        + MathF.Sin(MathF.Tau * 1680f * dt) * 0.08f) * e;
+                }
+                b[i] = Math.Clamp(s * 0.55f, -0.95f, 0.95f);
+            }
+            SaveSfx(dir, "sfx_militia_bell.wav", b);
+        }
+        // 2. sfx_relay_capture.wav — ascending crystalline harmonic beacon chord
+        {
+            SaveSfx(dir, "sfx_relay_capture.wav", Mix(
+                RenderOneShot(sf, 1.15f, s =>
+                {
+                    s.ProcessMidiMessage(0, 0xC0, 98, 0); s.ProcessMidiMessage(0, 0xB0, 91, 108);
+                    s.NoteOn(0, 62, 100); s.NoteOn(0, 69, 104); s.NoteOn(0, 74, 108); s.NoteOn(0, 81, 102);
+                }),
+                ChirpSweep(0.45f, 440f, 1175f, 0.22f)));
+        }
+        // 3. sfx_merc_hire.wav — coin pouch jingle + steel draw
+        {
+            int n = (int)(SfxRate * 0.62f);
+            var b = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float c1 = MathF.Exp(-t * 28f) * MathF.Sin(MathF.Tau * 3100f * t) * 0.35f;
+                float c2 = t > 0.07f ? MathF.Exp(-(t - 0.07f) * 26f) * MathF.Sin(MathF.Tau * 3800f * (t - 0.07f)) * 0.32f : 0f;
+                float c3 = t > 0.14f ? MathF.Exp(-(t - 0.14f) * 22f) * MathF.Sin(MathF.Tau * 4400f * (t - 0.14f)) * 0.28f : 0f;
+                float draw = t > 0.18f ? MathF.Exp(-(t - 0.18f) * 9f) * (float)(rng.NextDouble() * 2 - 1) * 0.18f : 0f;
+                b[i] = c1 + c2 + c3 + draw;
+            }
+            SaveSfx(dir, "sfx_merc_hire.wav", b);
+        }
+        // 4. sfx_creep_node.wav — wet organic bio-pulse + spore hiss
+        {
+            int n = (int)(SfxRate * 0.85f);
+            var b = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float f = 68f + 54f * MathF.Sin(t * 14f) * MathF.Exp(-t * 3.5f);
+                float pulse = MathF.Sin(MathF.Tau * f * t) * MathF.Exp(-t * 3.8f) * 0.65f;
+                float hiss = (float)(rng.NextDouble() * 2 - 1) * 0.22f * MathF.Exp(-t * 4.5f);
+                b[i] = pulse + hiss;
+            }
+            SaveSfx(dir, "sfx_creep_node.wav", b);
+        }
+        // 5. sfx_war_blessing.wav — celestial harp & warm horn swell
+        {
+            SaveSfx(dir, "sfx_war_blessing.wav", Mix(
+                RenderOneShot(sf, 1.35f, s =>
+                {
+                    s.ProcessMidiMessage(0, 0xC0, 46, 0); s.ProcessMidiMessage(0, 0xB0, 91, 112);
+                    s.NoteOn(0, 60, 96); s.NoteOn(0, 64, 100); s.NoteOn(0, 67, 104); s.NoteOn(0, 72, 110); s.NoteOn(0, 79, 104);
+                }),
+                RenderOneShot(sf, 1.25f, s =>
+                {
+                    s.ProcessMidiMessage(0, 0xC0, 60, 0); s.ProcessMidiMessage(0, 0xB0, 91, 96);
+                    s.NoteOn(0, 48, 86); s.NoteOn(0, 55, 86);
+                })));
+        }
+        // 6. sfx_resource_depleted.wav — hollow low wood/stone crack + subtle chime
+        {
+            SaveSfx(dir, "sfx_resource_depleted.wav", Mix(
+                BandNoise(0.28f, 0.45f, 420f, 1.6f, rng, decay: 12f),
+                ChirpSweep(0.45f, 392f, 261f, 0.32f)));
+        }
+        // 7. sfx_thunder.wav — deep rolling low-pass storm thunderclap
+        {
+            int n = (int)(SfxRate * 2.2f);
+            var b = new float[n];
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SfxRate;
+                float crack = MathF.Exp(-t * 14f) * (float)(rng.NextDouble() * 2 - 1) * 0.65f;
+                float raw = (float)(rng.NextDouble() * 2 - 1);
+                lp += 0.045f * (raw - lp);
+                float rumbleEnv = MathF.Min(1f, t / 0.14f) * MathF.Exp(-Math.Max(0f, t - 0.18f) * 1.45f);
+                float sub = MathF.Sin(MathF.Tau * (52f - 14f * (t / 2.2f)) * t) * 0.30f * rumbleEnv;
+                b[i] = Math.Clamp(crack + lp * 2.8f * rumbleEnv + sub, -0.96f, 0.96f);
+            }
+            SaveSfx(dir, "sfx_thunder.wav", b);
         }
     }
 
