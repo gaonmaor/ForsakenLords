@@ -30,6 +30,7 @@ namespace ForsakenLords.Persistence
         public int SideQuestsCompletedMask { get; set; }
         public int[] MissionBestDifficulty { get; set; } = new int[15];
         public bool CompactHudMode { get; set; }
+        public int UiLayoutOverride { get; set; } // 0 = Auto (screen size), 1 = Compact Phone, 2 = Full Desktop
 
         public int CountArcMasteredMissions(string arc)
         {
@@ -216,7 +217,8 @@ namespace ForsakenLords.Persistence
                     parsed.SfxVolume = Math.Clamp(parsed.SfxVolume, 0f, 1f);
                     parsed.AmbienceVolume = Math.Clamp(parsed.AmbienceVolume, 0f, 1f);
                     parsed.VoiceVolume = Math.Clamp(parsed.VoiceVolume, 0f, 1f);
-                    parsed.HudScalePct = parsed.HudScalePct >= 123 ? 130 : (parsed.HudScalePct >= 108 ? 115 : 100);
+                    parsed.HudScalePct = UiScalePolicy.SnapScalePct(parsed.HudScalePct);
+                parsed.UiLayoutOverride = Math.Clamp(parsed.UiLayoutOverride, 0, 2);
                     parsed.ShakeScalePct = parsed.ShakeScalePct <= 10 ? 0 : (parsed.ShakeScalePct <= 75 ? 50 : 100);
                     parsed.SelectedHeroAura = Math.Clamp(parsed.SelectedHeroAura, 0, 3);
                     parsed.SelectedKeepBanner = Math.Clamp(parsed.SelectedKeepBanner, 0, 3);

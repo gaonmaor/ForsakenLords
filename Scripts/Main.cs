@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using ForsakenLords.Audio;
 using ForsakenLords.Core;
 using ForsakenLords.Input;
@@ -39,6 +40,7 @@ namespace ForsakenLords
         private ReplayPlayer? _replayPlayer;
         private MatchReplayData? _lastReplayData;
         private bool _pauseMenuOpen;
+        private bool _applyingUiScale;
         private float _prePauseSpeed = 1.0f;
         private bool _endModalShown;
         private float _accum;
@@ -195,7 +197,9 @@ namespace ForsakenLords
                 }
             };
             _hud.SyncTitleConfig(_profile.Data);
+            _hud.SyncMasteryArmory(_profile.Data);
             WireHudEvents();
+            ApplyResponsiveUiScale();
 
             var splashLayer = new CanvasLayer { Layer = 50 };
             AddChild(splashLayer);
@@ -209,7 +213,7 @@ namespace ForsakenLords
                 else _hud.ShowGameplayHud();
             };
             splashLayer.AddChild(_splash);
-            GetViewport().SizeChanged += SyncSplashSize;
+            GetViewport().SizeChanged += OnRootViewportResized;
             SyncSplashSize();
 
             bool skipSplash = false, autoStart = false, runJudge = false, runTrailer = false;
@@ -256,6 +260,61 @@ namespace ForsakenLords
                 _world.Map.FogDirty = true;
                 _camera.Zoom = new Vector2(0.96f, 0.96f);
                 _camera.FocusWorldPosition(new Vector2(keep.Center.X + 240f, keep.Center.Y - 60f));
+            }
+        }
+
+        private void OnRootViewportResized()
+        {
+            ApplyResponsiveUiScale();
+            SyncSplashSize();
+        }
+
+        private void ApplyResponsiveUiScale()
+        {
+            if (_applyingUiScale || _hud == null || _profile == null) return;
+            _applyingUiScale = true;
+            try
+            {
+                bool isWeb = OperatingSystem.IsBrowser() || OS.HasFeature("web");
+                bool isMobileOs = !isWeb && (OS.HasFeature("mobile") || OS.HasFeature("android") || OS.HasFeature("ios"));
+                bool isWebTouch = false;
+
+                Vector2I winSize = DisplayServer.WindowGetSize();
+                float w = winSize.X > 0 ? winSize.X : 1280f;
+                float h = winSize.Y > 0 ? winSize.Y : 720f;
+                float dpi = DisplayServer.ScreenGetDpi();
+
+                if (isWeb)
+                {
+                    try
+                    {
+                        string raw = JavaScriptBridge.Eval("window.__flViewportInfo?window.__flViewportInfo():''").AsString();
+                        if (!string.IsNullOrWhiteSpace(raw))
+                        {
+                            using var doc = JsonDocument.Parse(raw);
+                            var root = doc.RootElement;
+                            if (root.TryGetProperty("w", out var wp)) w = MathF.Max(320f, (float)wp.GetDouble());
+                            if (root.TryGetProperty("h", out var hp)) h = MathF.Max(240f, (float)hp.GetDouble());
+                            if (root.TryGetProperty("touch", out var tp)) isWebTouch = tp.GetBoolean();
+                        }
+                    }
+                    catch { /* fallback to DisplayServer size */ }
+                }
+
+                var decision = UiScalePolicy.Compute(
+                    w, h, dpi, isMobileOs, isWebTouch,
+                    _profile.Data.HudScalePct,
+                    _profile.Data.UiLayoutOverride);
+
+                var rootWin = GetTree().Root;
+                if (rootWin != null && MathF.Abs(rootWin.ContentScaleFactor - decision.ContentScale) > 0.01f)
+                    rootWin.ContentScaleFactor = decision.ContentScale;
+
+                _hud.ApplyLayoutProfile(decision, _profile.Data.UiLayoutOverride);
+            }
+            finally
+            {
+                _applyingUiScale = false;
             }
         }
 
@@ -841,13 +900,23 @@ namespace ForsakenLords
                 _audio.PlayUiClick();
                 _hud.ShowToast(_profile.Data.ColorblindMode ? "Colorblind Palette: Cyan/Amber" : "Standard Palette: Blue/Red", new Color(0.56f, 0.90f, 1f));
             };
-            _hud.OnToggleHudScale += () =>
+            _hud.OnUiScalePctChanged += pct =>
             {
-                _profile.Data.HudScalePct = _profile.Data.HudScalePct switch { 100 => 115, 115 => 130, _ => 100 };
+                _profile.Data.HudScalePct = UiScalePolicy.SnapScalePct(pct);
                 _profile.Save();
+                ApplyResponsiveUiScale();
+                _hud.SyncMasteryArmory(_profile.Data);
+            };
+            _hud.OnCycleUiLayoutOverride += () =>
+            {
+                _profile.Data.UiLayoutOverride = (_profile.Data.UiLayoutOverride + 1) % 3;
+                _profile.Data.CompactHudMode = _profile.Data.UiLayoutOverride == 1;
+                _profile.Save();
+                ApplyResponsiveUiScale();
                 _hud.SyncMasteryArmory(_profile.Data);
                 _audio.PlayUiClick();
-                _hud.ShowToast($"HUD Text Scale: {_profile.Data.HudScalePct}%", new Color(0.86f, 0.88f, 1f));
+                string lbl = _profile.Data.UiLayoutOverride switch { 1 => "Compact (Phone)", 2 => "Full (Desktop)", _ => "Auto (Screen Size)" };
+                _hud.ShowToast($"UI Layout: {lbl}", new Color(0.68f, 0.92f, 1f));
             };
             _hud.OnToggleSubtitles += () =>
             {
@@ -1360,7 +1429,9 @@ namespace ForsakenLords
             _hud.OnToggleCompactHud += compact =>
             {
                 _profile.Data.CompactHudMode = compact;
+                _profile.Data.UiLayoutOverride = compact ? 1 : 2;
                 _profile.Save();
+                ApplyResponsiveUiScale();
             };
             _hud.OnMusicVolumeChanged += vol =>
             {
@@ -3419,7 +3490,7 @@ namespace ForsakenLords
         public override void _ExitTree()
         {
             if (GetViewport() != null)
-                GetViewport().SizeChanged -= SyncSplashSize;
+                GetViewport().SizeChanged -= OnRootViewportResized;
 #if DEBUG
             _trailer?.Dispose();
 #endif

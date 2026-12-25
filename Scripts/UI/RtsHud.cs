@@ -247,8 +247,9 @@ namespace ForsakenLords.UI
         public event Action? OnToggleMusic;
         public event Action? OnToggleSfx;
         public event Action<bool>? OnToggleCompactHud;
+        public event Action? OnCycleUiLayoutOverride;
         public event Action? OnToggleColorblind;
-        public event Action? OnToggleHudScale;
+        public event Action<int>? OnUiScalePctChanged;
         public event Action<float>? OnMusicVolumeChanged;
         public event Action<float>? OnSfxVolumeChanged;
         public event Action<float>? OnAmbienceVolumeChanged;
@@ -494,10 +495,13 @@ namespace ForsakenLords.UI
         private HSlider _sfxSlider = null!;
         private HSlider _ambSlider = null!;
         private HSlider _voiceSlider = null!;
+        private HSlider? _uiScaleSlider;
         private Label _musicVolLbl = null!;
         private Label _sfxVolLbl = null!;
         private Label _ambVolLbl = null!;
         private Label _voiceVolLbl = null!;
+        private Label? _uiScaleVolLbl;
+        private Label? _pauseTierLbl;
         private bool _syncingSliders;
 
         private readonly Dictionary<MapPreset, Button> _mapBtns = new();
@@ -617,7 +621,7 @@ namespace ForsakenLords.UI
         private ColorRect? _lassoVisual;
         private Button? _survivalTitleBtn;
         private readonly Dictionary<CommanderDoctrine, Button> _docBtns = new();
-        private HBoxContainer? _docRow;
+        private HFlowContainer? _docRow;
         private int _lastIdleCount;
         private Button _compactHudBtn = null!;
         private Button? _colorblindBtn;
@@ -633,7 +637,28 @@ namespace ForsakenLords.UI
         private GridContainer? _medalsGrid;
         private Button? _pauseRestartBtn;
         private bool _compactHudMode;
+        private int _uiLayoutOverride;
+        private UiLayoutDecision _layoutDecision = UiScalePolicy.Compute(1280f, 720f, 96f, false, false, 100, 0);
         private bool _drawerCollapsed;
+        private sealed class ResponsiveModalEntry
+        {
+            public PanelContainer Card = null!;
+            public Vector2 IdealSize;
+            public ScrollContainer? InnerScroll;
+            public float MinScrollHeight;
+            public StyleBoxTexture? OrnateStyle;
+            public int DesktopPadH;
+            public int DesktopPadV;
+        }
+        private readonly List<ResponsiveModalEntry> _responsiveModals = new();
+        private VBoxContainer? _titleMenuHost;
+        private Label? _titleMainLbl;
+        private ColorRect? _titleAccentRule;
+        private readonly List<Button> _titlePrimaryBtns = new();
+        private BoxContainer? _titleBottomBar;
+        private PanelContainer? _titleStatsPill;
+        private ScrollContainer? _loreScrollContainerRef;
+        private PanelContainer? _loreFrameRef;
         private PanelContainer _contextPanel = null!;
         private TextureRect _contextPortrait = null!;
         private Label _contextTitle = null!;
@@ -745,28 +770,211 @@ namespace ForsakenLords.UI
             BuildPauseModal();
             BuildHowToPlayModal();
             BuildEndModal();
-            GetViewport().SizeChanged += ApplyResponsiveBottomLayout;
+            GetViewport().SizeChanged += OnViewportSizeChanged;
             ApplyResponsiveBottomLayout();
+            ApplyResponsiveModalsAndTitle();
             HideAll();
         }
 
+        private void OnViewportSizeChanged()
+        {
+            ApplyResponsiveBottomLayout();
+            ApplyResponsiveModalsAndTitle();
+        }
+
         public bool IsCompactHudMode => _compactHudMode;
+        public UiLayoutTier CurrentLayoutTier => _layoutDecision.Tier;
+
+        public void ApplyLayoutProfile(UiLayoutDecision decision, int layoutOverride = 0)
+        {
+            _layoutDecision = decision;
+            _uiLayoutOverride = Math.Clamp(layoutOverride, 0, 2);
+            _compactHudMode = decision.IsCompactHud;
+            if (_compactHudMode && !_drawerCollapsed) _drawerCollapsed = true;
+            UpdateHudModeButtonLabel();
+            ApplyResponsiveBottomLayout();
+            ApplyResponsiveModalsAndTitle();
+        }
+
+        private void UpdateHudModeButtonLabel()
+        {
+            if (_compactHudBtn == null) return;
+            string tierName = _layoutDecision.Tier switch
+            {
+                UiLayoutTier.Phone => "PHONE",
+                UiLayoutTier.Tablet => "TABLET",
+                _ => "DESKTOP"
+            };
+            _compactHudBtn.Text = _uiLayoutOverride switch
+            {
+                1 => "LAYOUT: COMPACT (PHONE)",
+                2 => "LAYOUT: FULL (DESKTOP)",
+                _ => $"LAYOUT: AUTO ({tierName})"
+            };
+            if (_pauseTierLbl != null)
+            {
+                int pct = (int)MathF.Round(_layoutDecision.ContentScale * 100f);
+                _pauseTierLbl.Text = $"Screen: {tierName} • {(int)MathF.Round(_layoutDecision.LogicalWidth)}×{(int)MathF.Round(_layoutDecision.LogicalHeight)} ({pct}%)";
+            }
+        }
 
         public void SetCompactHudMode(bool compact)
         {
             _compactHudMode = compact;
             _drawerCollapsed = compact;
-            if (_compactHudBtn != null)
-                _compactHudBtn.Text = compact ? "HUD: COMPACT (PHONE)" : "HUD: FULL (DESKTOP)";
+            _uiLayoutOverride = compact ? 1 : 2;
+            UpdateHudModeButtonLabel();
             ApplyResponsiveBottomLayout();
+            ApplyResponsiveModalsAndTitle();
+        }
+
+        private static ScrollContainer WrapScrollableBody(Control body)
+        {
+            body.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            var scroll = new ScrollContainer
+            {
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+                FollowFocus = true
+            };
+            scroll.AddChild(body);
+            return scroll;
+        }
+
+        private void RegisterResponsiveModal(PanelContainer card, Vector2 idealSize, int padH, int padV, ScrollContainer? innerScroll = null, float minScrollHeight = 0f)
+        {
+            _responsiveModals.Add(new ResponsiveModalEntry
+            {
+                Card = card,
+                IdealSize = idealSize,
+                InnerScroll = innerScroll,
+                MinScrollHeight = minScrollHeight,
+                OrnateStyle = card.GetThemeStylebox("panel") as StyleBoxTexture,
+                DesktopPadH = padH,
+                DesktopPadV = padV
+            });
+        }
+
+        private void ApplyResponsiveModalsAndTitle()
+        {
+            Vector2 vp = GetViewport().GetVisibleRect().Size;
+            float vpW = MathF.Max(360f, vp.X);
+            float vpH = MathF.Max(280f, vp.Y);
+            bool phone = _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 820f || vpH < 500f;
+            bool compact = phone || _compactHudMode || vpW < 1040f;
+            float marginX = phone ? 14f : 36f;
+            float marginY = phone ? 12f : 32f;
+
+            for (int i = 0; i < _responsiveModals.Count; i++)
+            {
+                var e = _responsiveModals[i];
+                if (e.Card == null) continue;
+                float maxW = MathF.Max(300f, vpW - marginX * 2f);
+                float maxH = MathF.Max(240f, vpH - marginY * 2f);
+                float w = MathF.Min(e.IdealSize.X, maxW);
+                float h = MathF.Min(e.IdealSize.Y, maxH);
+                // On narrow portrait phones expand to use available width; on wide landscape phones keep balanced card proportions.
+                if (phone && vpW < 760f) w = MathF.Min(maxW, MathF.Max(w, maxW * 0.96f));
+                e.Card.CustomMinimumSize = new Vector2(w, h);
+                if (e.OrnateStyle != null)
+                {
+                    int ph = phone ? Math.Min(e.DesktopPadH, 14) : e.DesktopPadH;
+                    int pv = phone ? Math.Min(e.DesktopPadV, 12) : e.DesktopPadV;
+                    e.OrnateStyle.ContentMarginLeft = ph;
+                    e.OrnateStyle.ContentMarginRight = ph;
+                    e.OrnateStyle.ContentMarginTop = pv;
+                    e.OrnateStyle.ContentMarginBottom = pv;
+                }
+                if (e.InnerScroll != null)
+                {
+                    float sH = MathF.Max(140f, MathF.Min(e.MinScrollHeight, h - (phone ? 150f : 190f)));
+                    e.InnerScroll.CustomMinimumSize = new Vector2(MathF.Max(220f, w - 56f), sH);
+                }
+            }
+
+            if (_loreFrameRef != null)
+            {
+                float maxW = MathF.Max(280f, vpW - marginX * 2f - 36f);
+                float maxH = MathF.Max(180f, vpH - marginY * 2f - (phone ? 170f : 185f));
+                _loreFrameRef.CustomMinimumSize = new Vector2(MathF.Min(900f, maxW), MathF.Min(412f, maxH));
+            }
+
+            if (_medalsGrid != null)
+                _medalsGrid.Columns = vpW < 620f ? 1 : 2;
+
+            if (_endReportGrid != null)
+                _endReportGrid.Columns = vpW < 580f ? 2 : 3;
+
+            if (_endTimelineGraph != null)
+                _endTimelineGraph.CustomMinimumSize = new Vector2(MathF.Max(240f, MathF.Min(600f, vpW - marginX * 2f - 72f)), phone ? 90f : 108f);
+
+            if (_endWarLedgerBox != null)
+                _endWarLedgerBox.CustomMinimumSize = new Vector2(MathF.Max(240f, MathF.Min(600f, vpW - marginX * 2f - 72f)), phone ? 140f : 198f);
+
+            // Responsive Title Screen column & bottom status bar
+            if (_titleMenuHost != null)
+            {
+                bool tightW = vpW < 760f;
+                bool tightH = vpH < 520f;
+                float left = tightW ? 20f : (compact ? 30f : 52f);
+                float btnW = Math.Clamp(vpW - left * 2f, 220f, compact ? 316f : 292f);
+                if (tightW && _layoutDecision.IsPortrait)
+                {
+                    _titleMenuHost.AnchorLeft = 0.5f; _titleMenuHost.AnchorRight = 0.5f;
+                    _titleMenuHost.OffsetLeft = -btnW * 0.5f - 10f;
+                    _titleMenuHost.OffsetRight = btnW * 0.5f + 10f;
+                    _titleMenuHost.Alignment = BoxContainer.AlignmentMode.Center;
+                }
+                else
+                {
+                    _titleMenuHost.AnchorLeft = 0f; _titleMenuHost.AnchorRight = 0f;
+                    _titleMenuHost.OffsetLeft = left;
+                    _titleMenuHost.OffsetRight = left + btnW + 24f;
+                }
+                _titleMenuHost.OffsetTop = tightH ? 12f : 24f;
+                _titleMenuHost.OffsetBottom = tightH ? -52f : -36f;
+                _titleMenuHost.AddThemeConstantOverride("separation", tightH ? 6 : (phone ? 8 : 10));
+
+                if (_titleMainLbl != null)
+                {
+                    int fs = tightH ? 34 : (tightW ? 38 : 52);
+                    _titleMainLbl.AddThemeFontSizeOverride("font_size", fs);
+                    _titleMainLbl.AddThemeConstantOverride("line_spacing", tightH ? -6 : -10);
+                }
+                if (_titleAccentRule != null)
+                    _titleAccentRule.CustomMinimumSize = new Vector2(MathF.Min(260f, btnW), 2);
+
+                int btnH = tightH ? 42 : (phone ? 50 : 50);
+                int btnFs = tightH ? 14 : (phone ? 16 : 16);
+                for (int i = 0; i < _titlePrimaryBtns.Count; i++)
+                {
+                    var tb = _titlePrimaryBtns[i];
+                    if (tb == null) continue;
+                    int h = i == _titlePrimaryBtns.Count - 1 && !IsWeb ? Math.Max(38, btnH - 6) : btnH;
+                    tb.CustomMinimumSize = new Vector2(btnW, h);
+                    tb.AddThemeFontSizeOverride("font_size", btnFs);
+                }
+            }
+
+            if (_titleBottomBar != null)
+            {
+                bool tight = vpW < 820f;
+                _titleBottomBar.OffsetLeft = tight ? 12f : MathF.Min(420f, vpW * 0.40f);
+                _titleBottomBar.OffsetRight = tight ? -12f : -24f;
+                _titleBottomBar.OffsetTop = tight ? -48f : -54f;
+                _titleBottomBar.OffsetBottom = tight ? -8f : -12f;
+                if (_titleStatsPill != null) _titleStatsPill.Visible = vpW >= 680f;
+            }
         }
 
         private void ApplyResponsiveBottomLayout()
         {
             if (_drawerPanel == null || _contextPanel == null) return;
-            float vpW = Math.Max(640f, GetViewport().GetVisibleRect().Size.X);
-            bool phoneMode = _compactHudMode || vpW < 1040f;
-            float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 290f, 440f) : Math.Clamp(vpW * 0.395f, 410f, 512f);
+            float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
+            float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 260f, 440f) : Math.Clamp(vpW * 0.395f, 410f, 512f);
 
             if (_replayModeActive || _editorModeActive || _spectatorModeActive)
             {
@@ -1057,11 +1265,16 @@ namespace ForsakenLords.UI
             _sfxSlider.Value = Math.Clamp(profile.SfxVolume, 0f, 1f) * 100f;
             if (_ambSlider != null) _ambSlider.Value = Math.Clamp(profile.AmbienceVolume, 0f, 1f) * 100f;
             if (_voiceSlider != null) _voiceSlider.Value = Math.Clamp(profile.VoiceVolume, 0f, 1f) * 100f;
+            int snappedScale = UiScalePolicy.SnapScalePct(profile.HudScalePct);
+            if (_uiScaleSlider != null) _uiScaleSlider.Value = snappedScale;
+            if (_uiScaleVolLbl != null) _uiScaleVolLbl.Text = $"{snappedScale}%";
             _musicVolLbl.Text = $"{(int)MathF.Round(profile.MusicVolume * 100f)}%";
             _sfxVolLbl.Text = $"{(int)MathF.Round(profile.SfxVolume * 100f)}%";
             if (_ambVolLbl != null) _ambVolLbl.Text = $"{(int)MathF.Round(profile.AmbienceVolume * 100f)}%";
             if (_voiceVolLbl != null) _voiceVolLbl.Text = $"{(int)MathF.Round(profile.VoiceVolume * 100f)}%";
             _syncingSliders = false;
+            _uiLayoutOverride = Math.Clamp(profile.UiLayoutOverride, 0, 2);
+            UpdateHudModeButtonLabel();
         }
 
         private void OpenTopModal(Control modal, bool preservePauseReturn = true)
@@ -1078,6 +1291,7 @@ namespace ForsakenLords.UI
             modal.MoveToFront();
             modal.Visible = true;
             _activeTopModal = modal;
+            ApplyResponsiveModalsAndTitle();
         }
 
         private void CloseTopModal(Control? modal = null)
@@ -3509,8 +3723,7 @@ namespace ForsakenLords.UI
             _replayPlayBtn.Pressed += () => OnReplayPlayPause?.Invoke();
             _replaySpeedBtn = MakeButton("1×", new Color(0.34f, 0.48f, 0.68f), 44, 13); _replaySpeedBtn.CustomMinimumSize = new Vector2(58, 44);
             _replaySpeedBtn.Pressed += () => OnReplayCycleSpeed?.Invoke();
-            _replaySlider = new HSlider { MinValue = 0, MaxValue = 10, Step = 0.1, Value = 0, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(200, 32) };
-            StyleGoldSlider(_replaySlider);
+            _replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 180, 40);
             _replaySlider.ValueChanged += v => { if (!_syncingReplaySlider) OnReplaySeek?.Invoke((float)v); };
             _replayEventBtn = MakeButton("★ EVENT", new Color(0.86f, 0.64f, 0.24f), 44, 12); _replayEventBtn.CustomMinimumSize = new Vector2(106, 44);
             _replayEventBtn.TooltipText = "Jump to the next major battle, boss, or capture event bookmark.";
@@ -4190,11 +4403,156 @@ namespace ForsakenLords.UI
             box.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(accent.R, accent.G, accent.B, 0.42f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
         }
 
+        private static ImageTexture? _sliderKnobNormal;
+        private static ImageTexture? _sliderKnobHighlight;
+
+        private static ImageTexture BuildSliderKnobTexture(int size, bool highlight)
+        {
+            var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+            float c = (size - 1) * 0.5f;
+            float r = size * 0.44f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - c;
+                    float dy = y - c;
+                    float d = MathF.Sqrt(dx * dx + dy * dy);
+                    if (d > r + 1.0f) { img.SetPixel(x, y, Colors.Transparent); continue; }
+                    float aa = Math.Clamp(r + 1.0f - d, 0f, 1f);
+                    float nx = dx / r;
+                    float ny = dy / r;
+                    float spec = MathF.Max(0f, -(nx * 0.45f + ny * 0.65f));
+                    Color col;
+                    if (d > r - 2.2f)
+                    {
+                        col = highlight ? new Color(1f, 0.94f, 0.62f, aa) : new Color(0.28f, 0.20f, 0.08f, aa);
+                    }
+                    else if (d > r - 4.0f)
+                    {
+                        col = highlight ? new Color(0.98f, 0.80f, 0.30f, aa) : new Color(0.76f, 0.58f, 0.22f, aa);
+                    }
+                    else
+                    {
+                        Color inner = highlight ? new Color(1f, 0.86f, 0.36f, aa) : new Color(0.94f, 0.72f, 0.24f, aa);
+                        float lift = 0.28f * spec;
+                        col = new Color(Math.Clamp(inner.R + lift, 0f, 1f), Math.Clamp(inner.G + lift * 0.85f, 0f, 1f), Math.Clamp(inner.B + lift * 0.5f, 0f, 1f), aa);
+                    }
+                    img.SetPixel(x, y, col);
+                }
+            }
+            return ImageTexture.CreateFromImage(img);
+        }
+
+        /// <summary>
+        /// Touch-first gold HSlider that directly processes InputEventScreenTouch/Drag
+        /// (essential because project.godot sets pointing/emulate_mouse_from_touch=false)
+        /// alongside desktop mouse input, with a large beveled knob and thick track.
+        /// </summary>
+        private sealed partial class TouchGoldSlider : HSlider
+        {
+            private bool _pointerDragging;
+            private int _activeTouchId = -1;
+
+            public TouchGoldSlider()
+            {
+                Scrollable = false;
+                FocusMode = FocusModeEnum.None;
+                MouseFilter = MouseFilterEnum.Stop;
+                MouseDefaultCursorShape = CursorShape.PointingHand;
+            }
+
+            public override void _GuiInput(InputEvent @event)
+            {
+                if (!Editable) return;
+                if (@event is InputEventScreenTouch st)
+                {
+                    if (st.Pressed && _activeTouchId < 0)
+                    {
+                        _activeTouchId = st.Index;
+                        _pointerDragging = true;
+                        SetValueFromLocalX(st.Position.X);
+                        AcceptEvent();
+                    }
+                    else if (!st.Pressed && st.Index == _activeTouchId)
+                    {
+                        SetValueFromLocalX(st.Position.X);
+                        _activeTouchId = -1;
+                        _pointerDragging = false;
+                        AcceptEvent();
+                    }
+                    return;
+                }
+                if (@event is InputEventScreenDrag sd && _activeTouchId == sd.Index)
+                {
+                    SetValueFromLocalX(sd.Position.X);
+                    AcceptEvent();
+                    return;
+                }
+                if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
+                {
+                    if (mb.Pressed)
+                    {
+                        _pointerDragging = true;
+                        SetValueFromLocalX(mb.Position.X);
+                    }
+                    else
+                    {
+                        if (_pointerDragging) SetValueFromLocalX(mb.Position.X);
+                        _pointerDragging = false;
+                    }
+                    AcceptEvent();
+                    return;
+                }
+                if (@event is InputEventMouseMotion mm && _pointerDragging)
+                {
+                    SetValueFromLocalX(mm.Position.X);
+                    AcceptEvent();
+                }
+            }
+
+            private void SetValueFromLocalX(float localX)
+            {
+                float knobPad = 14f;
+                float usable = MathF.Max(1f, Size.X - knobPad * 2f);
+                double t = Math.Clamp((localX - knobPad) / usable, 0.0, 1.0);
+                double range = MaxValue - MinValue;
+                if (range <= 0.000001) return;
+                double next = MinValue + t * range;
+                if (Step > 0.000001)
+                    next = MinValue + Math.Round((next - MinValue) / Step) * Step;
+                next = Math.Clamp(next, MinValue, MaxValue);
+                if (Math.Abs(next - Value) > 0.0001)
+                    Value = next;
+            }
+        }
+
+        private static TouchGoldSlider CreateTouchSlider(double minVal, double maxVal, double step, double value, float minWidth = 110f, float minHeight = 40f)
+        {
+            var slider = new TouchGoldSlider
+            {
+                MinValue = minVal,
+                MaxValue = maxVal,
+                Step = step,
+                Value = value,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                CustomMinimumSize = new Vector2(minWidth, minHeight)
+            };
+            StyleGoldSlider(slider);
+            return slider;
+        }
+
         private static void StyleGoldSlider(HSlider slider)
         {
-            slider.AddThemeStyleboxOverride("slider", MakePanelStyle(new Color(0.08f, 0.09f, 0.14f, 0.95f), new Color(0.56f, 0.48f, 0.28f, 0.70f), 1, 4, 4));
-            slider.AddThemeStyleboxOverride("grabber_area", MakePanelStyle(new Color(0.86f, 0.66f, 0.24f, 0.95f), Colors.Transparent, 0, 4, 4));
-            slider.AddThemeStyleboxOverride("grabber_area_highlight", MakePanelStyle(new Color(1f, 0.80f, 0.34f, 1f), Colors.Transparent, 0, 4, 4));
+            _sliderKnobNormal ??= BuildSliderKnobTexture(28, false);
+            _sliderKnobHighlight ??= BuildSliderKnobTexture(32, true);
+            slider.AddThemeStyleboxOverride("slider", MakePanelStyle(new Color(0.08f, 0.09f, 0.14f, 0.96f), new Color(0.62f, 0.52f, 0.30f, 0.80f), 1, 6, 5));
+            slider.AddThemeStyleboxOverride("grabber_area", MakePanelStyle(new Color(0.88f, 0.66f, 0.22f, 0.98f), Colors.Transparent, 0, 6, 5));
+            slider.AddThemeStyleboxOverride("grabber_area_highlight", MakePanelStyle(new Color(1f, 0.82f, 0.34f, 1f), Colors.Transparent, 0, 6, 5));
+            slider.AddThemeIconOverride("grabber", _sliderKnobNormal);
+            slider.AddThemeIconOverride("grabber_highlight", _sliderKnobHighlight);
+            slider.AddThemeIconOverride("grabber_disabled", _sliderKnobNormal);
         }
 
         private sealed partial class TitleAtmosphereCanvas : Control
@@ -4439,6 +4797,7 @@ namespace ForsakenLords.UI
 
             // Left-aligned Hero Command Column (only 5 clean primary choices!)
             var menuHost = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _titleMenuHost = menuHost;
             menuHost.AnchorLeft = 0f; menuHost.AnchorRight = 0f;
             menuHost.AnchorTop = 0f; menuHost.AnchorBottom = 1f;
             menuHost.OffsetLeft = 52; menuHost.OffsetRight = 408;
@@ -4469,6 +4828,7 @@ namespace ForsakenLords.UI
             menuHost.AddChild(studioRow);
 
             var title = new Label { Text = "FORSAKEN\nLORDS" };
+            _titleMainLbl = title;
             title.AddThemeFontOverride("font", _fontTitle);
             title.AddThemeFontSizeOverride("font_size", 52);
             title.AddThemeConstantOverride("line_spacing", -10);
@@ -4477,7 +4837,8 @@ namespace ForsakenLords.UI
             title.AddThemeConstantOverride("shadow_offset_y", 3);
             menuHost.AddChild(title);
 
-            menuHost.AddChild(new ColorRect { CustomMinimumSize = new Vector2(260, 2), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Color = new Color(0.94f, 0.76f, 0.32f, 0.85f), MouseFilter = Control.MouseFilterEnum.Ignore });
+            _titleAccentRule = new ColorRect { CustomMinimumSize = new Vector2(260, 2), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, Color = new Color(0.94f, 0.76f, 0.32f, 0.85f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            menuHost.AddChild(_titleAccentRule);
 
             var sub = new Label { Text = LoreCatalog.ChronicleSubtitle };
             sub.AddThemeFontOverride("font", _fontBold);
@@ -4504,25 +4865,25 @@ namespace ForsakenLords.UI
             campBtn.CustomMinimumSize = new Vector2(292, 52);
             campBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
             campBtn.Pressed += () => { if (_onOpenCampaign != null) _onOpenCampaign(); };
-            btnCol.AddChild(campBtn);
+            btnCol.AddChild(campBtn); _titlePrimaryBtns.Add(campBtn);
 
             var playBattleBtn = MakeButton("PLAY BATTLE", new Color(0.92f, 0.36f, 0.28f), 52, 17, SpriteVault.IconCmdAttack, 20);
             playBattleBtn.CustomMinimumSize = new Vector2(292, 52);
             playBattleBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
             playBattleBtn.Pressed += () => { if (_battleSetupModal != null) OpenTopModal(_battleSetupModal); };
-            btnCol.AddChild(playBattleBtn);
+            btnCol.AddChild(playBattleBtn); _titlePrimaryBtns.Add(playBattleBtn);
 
             var loreBtn = MakeButton("MANUAL & LORE", new Color(0.54f, 0.36f, 0.78f), 50, 16, SpriteVault.IconStatMagic, 19);
             loreBtn.CustomMinimumSize = new Vector2(292, 50);
             loreBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
             loreBtn.Pressed += () => ShowLoreCodex(0);
-            btnCol.AddChild(loreBtn);
+            btnCol.AddChild(loreBtn); _titlePrimaryBtns.Add(loreBtn);
 
             var extraBtn = MakeButton("WORKSHOP & EXTRAS", new Color(0.26f, 0.48f, 0.56f), 48, 15, SpriteVault.IconDutyBuild, 18);
             extraBtn.CustomMinimumSize = new Vector2(292, 48);
             extraBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
             extraBtn.Pressed += () => { if (_workshopModal != null) OpenTopModal(_workshopModal); };
-            btnCol.AddChild(extraBtn);
+            btnCol.AddChild(extraBtn); _titlePrimaryBtns.Add(extraBtn);
 
             if (!IsWeb)
             {
@@ -4530,12 +4891,13 @@ namespace ForsakenLords.UI
                 exitBtn.CustomMinimumSize = new Vector2(292, 44);
                 exitBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
                 exitBtn.Pressed += () => OnExitGame?.Invoke();
-                btnCol.AddChild(exitBtn);
+                btnCol.AddChild(exitBtn); _titlePrimaryBtns.Add(exitBtn);
             }
             menuHost.AddChild(btnCol);
 
             // Subtle bottom-right status pill + 1-tap Tutorial shortcut
             var brBar = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _titleBottomBar = brBar;
             brBar.AnchorLeft = 0f; brBar.AnchorRight = 1f;
             brBar.AnchorTop = 1f; brBar.AnchorBottom = 1f;
             brBar.OffsetLeft = 420; brBar.OffsetRight = -24;
@@ -4543,6 +4905,7 @@ namespace ForsakenLords.UI
             brBar.AddThemeConstantOverride("separation", 10);
 
             var statsPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            _titleStatsPill = statsPill;
             statsPill.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.09f, 0.76f), new Color(0.72f, 0.58f, 0.28f, 0.56f), 1, 14, 6));
             _profileStatsLbl = new Label { Text = "", VerticalAlignment = VerticalAlignment.Center };
             _profileStatsLbl.AddThemeFontOverride("font", _fontSemi);
@@ -4577,19 +4940,21 @@ namespace ForsakenLords.UI
             _root.AddChild(_battleSetupModal);
 
             var center = new CenterContainer(); _battleSetupModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(690, 490) };
-            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 28, 22));
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(720, 608) };
+            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 26, 18));
             center.AddChild(card);
+            RegisterResponsiveModal(card, new Vector2(720, 608), 26, 18);
 
-            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            box.AddThemeConstantOverride("separation", 10);
-            card.AddChild(box);
+            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
+            box.AddThemeConstantOverride("separation", 7);
+            card.AddChild(WrapScrollableBody(box));
             AddModalHeader(box, "BATTLE SETUP", "Configure skirmish, endless survival or LAN multiplayer", new Color(0.98f, 0.84f, 0.42f));
 
             var mapLbl = new Label { Text = "BATTLEFIELD", HorizontalAlignment = HorizontalAlignment.Center };
             mapLbl.AddThemeFontOverride("font", _fontBold); mapLbl.AddThemeFontSizeOverride("font_size", 11);
             mapLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.76f, 0.56f)); box.AddChild(mapLbl);
-            var mapRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; mapRow.AddThemeConstantOverride("separation", 8);
+            var mapRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+            mapRow.AddThemeConstantOverride("h_separation", 8); mapRow.AddThemeConstantOverride("v_separation", 6);
             AddMapBtn(mapRow, "TWIN FORDS", MapPreset.TwinFords);
             AddMapBtn(mapRow, "HIGHLAND", MapPreset.ShatteredHighland);
             AddMapBtn(mapRow, "CROWN BASIN", MapPreset.CrownBasin);
@@ -4599,13 +4964,15 @@ namespace ForsakenLords.UI
             var diffLbl = new Label { Text = "DIFFICULTY", HorizontalAlignment = HorizontalAlignment.Center };
             diffLbl.AddThemeFontOverride("font", _fontBold); diffLbl.AddThemeFontSizeOverride("font_size", 11);
             diffLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.76f, 0.56f)); box.AddChild(diffLbl);
-            var diffRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; diffRow.AddThemeConstantOverride("separation", 8);
+            var diffRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+            diffRow.AddThemeConstantOverride("h_separation", 8); diffRow.AddThemeConstantOverride("v_separation", 6);
             AddDiffBtn(diffRow, "SQUIRE", SkirmishDifficulty.Squire);
             AddDiffBtn(diffRow, "LORD", SkirmishDifficulty.Lord);
             AddDiffBtn(diffRow, "FORSAKEN", SkirmishDifficulty.Forsaken);
             box.AddChild(diffRow);
 
-            var aiRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; aiRow.AddThemeConstantOverride("separation", 6);
+            var aiRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+            aiRow.AddThemeConstantOverride("h_separation", 6); aiRow.AddThemeConstantOverride("v_separation", 6);
             var aiLbl = new Label { Text = "AI STYLE:", VerticalAlignment = VerticalAlignment.Center };
             aiLbl.AddThemeFontOverride("font", _fontBold); aiLbl.AddThemeFontSizeOverride("font_size", 11);
             aiLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.76f, 0.56f)); aiRow.AddChild(aiLbl);
@@ -4619,7 +4986,8 @@ namespace ForsakenLords.UI
 
             box.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.84f, 0.70f, 0.34f, 0.35f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
 
-            var raceRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; raceRow.AddThemeConstantOverride("separation", 6);
+            var raceRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+            raceRow.AddThemeConstantOverride("h_separation", 6); raceRow.AddThemeConstantOverride("v_separation", 6);
             var yLbl = new Label { Text = "YOU:", VerticalAlignment = VerticalAlignment.Center };
             yLbl.AddThemeFontOverride("font", _fontBold); yLbl.AddThemeFontSizeOverride("font_size", 11);
             yLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.94f, 0.72f)); raceRow.AddChild(yLbl);
@@ -4632,14 +5000,15 @@ namespace ForsakenLords.UI
             AddRaceBtn(raceRow, "XENO HIVE", RaceId.XenoHive, false);
             box.AddChild(raceRow);
 
-            _docRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; _docRow.AddThemeConstantOverride("separation", 6);
+            _docRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+            _docRow.AddThemeConstantOverride("h_separation", 6); _docRow.AddThemeConstantOverride("v_separation", 6);
             var dLbl = new Label { Text = "DOCTRINE:", VerticalAlignment = VerticalAlignment.Center };
             dLbl.AddThemeFontOverride("font", _fontBold); dLbl.AddThemeFontSizeOverride("font_size", 11);
             dLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.46f)); _docRow.AddChild(dLbl);
             foreach (CommanderDoctrine doc in Enum.GetValues<CommanderDoctrine>())
             {
-                var db = MakeButton(GameCatalog.GetDoctrineName(doc).ToUpperInvariant(), new Color(0.36f, 0.30f, 0.22f), 36, 11);
-                db.CustomMinimumSize = new Vector2(118, 36);
+                var db = MakeButton(GameCatalog.GetDoctrineName(doc).ToUpperInvariant(), new Color(0.36f, 0.30f, 0.22f), 38, 11);
+                db.CustomMinimumSize = new Vector2(118, 38);
                 db.TooltipText = GameCatalog.GetDoctrineTooltip(doc);
                 CommanderDoctrine capDoc = doc;
                 db.Pressed += () => OnSelectDoctrine?.Invoke(capDoc);
@@ -4654,7 +5023,8 @@ namespace ForsakenLords.UI
             _docDescLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.90f, 0.98f));
             box.AddChild(_docDescLbl);
 
-            var mutRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; mutRow.AddThemeConstantOverride("separation", 6);
+            var mutRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+            mutRow.AddThemeConstantOverride("h_separation", 6); mutRow.AddThemeConstantOverride("v_separation", 6);
             var mLbl = new Label { Text = "MUTATORS:", VerticalAlignment = VerticalAlignment.Center };
             mLbl.AddThemeFontOverride("font", _fontBold); mLbl.AddThemeFontSizeOverride("font_size", 11);
             mLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.62f, 0.42f)); mutRow.AddChild(mLbl);
@@ -4668,8 +5038,8 @@ namespace ForsakenLords.UI
             };
             foreach (var md in mutDefs)
             {
-                var mb = MakeButton(md.Name, new Color(0.26f, 0.24f, 0.30f), 34, 11);
-                mb.CustomMinimumSize = new Vector2(106, 34);
+                var mb = MakeButton(md.Name, new Color(0.26f, 0.24f, 0.30f), 36, 11);
+                mb.CustomMinimumSize = new Vector2(106, 36);
                 mb.TooltipText = md.Tip;
                 BattleMutator capFlag = md.Flag;
                 mb.Pressed += () => OnToggleMutator?.Invoke(capFlag);
@@ -4678,7 +5048,8 @@ namespace ForsakenLords.UI
             }
             box.AddChild(mutRow);
 
-            var launchRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; launchRow.AddThemeConstantOverride("separation", 10);
+            var launchRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+            launchRow.AddThemeConstantOverride("h_separation", 10); launchRow.AddThemeConstantOverride("v_separation", 8);
             var playBtn = MakeButton("LAUNCH SKIRMISH", new Color(0.94f, 0.38f, 0.30f), 50, 15, SpriteVault.IconCmdAttack, 18);
             playBtn.CustomMinimumSize = new Vector2(196, 50);
             playBtn.Pressed += () => { CloseTopModal(_battleSetupModal); OnStartMatch?.Invoke(); };
@@ -4706,13 +5077,14 @@ namespace ForsakenLords.UI
             _root.AddChild(_workshopModal);
 
             var center = new CenterContainer(); _workshopModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(460, 430) };
-            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 28, 22));
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(460, 440) };
+            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 26, 20));
             center.AddChild(card);
+            RegisterResponsiveModal(card, new Vector2(460, 440), 26, 20);
 
-            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
             box.AddThemeConstantOverride("separation", 10);
-            card.AddChild(box);
+            card.AddChild(WrapScrollableBody(box));
             AddModalHeader(box, "WORKSHOP & EXTRAS", "Training, map creation, replays & guides", new Color(0.60f, 0.88f, 0.96f));
 
             var tutBtn = MakeButton("TUTORIAL: MISSION 0", new Color(0.30f, 0.62f, 0.36f), 46, 15);
@@ -4926,20 +5298,21 @@ namespace ForsakenLords.UI
             var card = new PanelContainer { CustomMinimumSize = new Vector2(960, 620) };
             card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 46, 22, 18));
             center.AddChild(card);
+            RegisterResponsiveModal(card, new Vector2(960, 620), 22, 18);
 
             var box = new VBoxContainer();
             box.AddThemeConstantOverride("separation", 8);
             card.AddChild(box);
             AddModalHeader(box, "FIELD MANUAL & LORE CODEX", "Illustrated Guides • Interactive Tech Trees • 32-Unit Bestiary • " + LoreCatalog.WorldName, new Color(0.98f, 0.84f, 0.40f));
 
-            var tabRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            tabRow.AddThemeConstantOverride("separation", 6);
+            var tabRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+            tabRow.AddThemeConstantOverride("h_separation", 6); tabRow.AddThemeConstantOverride("v_separation", 6);
             string[] tabLabels = { "HOW TO PLAY", "IRON CROWN", "XENO HIVE", "BESTIARY", "ITEMS & SHRINES", "CHRONICLES" };
             for (int i = 0; i < 6; i++)
             {
                 int ti = i;
-                var tb = MakeButton(tabLabels[i], new Color(0.28f, 0.34f, 0.48f), 44, 11);
-                tb.CustomMinimumSize = new Vector2(142, 44);
+                var tb = MakeButton(tabLabels[i], new Color(0.28f, 0.34f, 0.48f), 40, 11);
+                tb.CustomMinimumSize = new Vector2(126, 40);
                 tb.Pressed += () => { _activeLoreTab = ti; PopulateLoreCodex(); };
                 _loreTabBtns[i] = tb;
                 tabRow.AddChild(tb);
@@ -4947,8 +5320,10 @@ namespace ForsakenLords.UI
             box.AddChild(tabRow);
 
             var frame = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(900, 412) };
+            _loreFrameRef = frame;
             frame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.085f, 0.92f), new Color(0.76f, 0.62f, 0.30f, 0.62f), 1, 12, 10));
             _loreScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            _loreScrollContainerRef = _loreScroll;
             _loreContentBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _loreContentBox.AddThemeConstantOverride("separation", 8);
             _loreScroll.AddChild(_loreContentBox);
@@ -5326,10 +5701,11 @@ namespace ForsakenLords.UI
             var card = new PanelContainer { CustomMinimumSize = new Vector2(690, 490) };
             card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 50, 26, 20));
             center.AddChild(card);
+            RegisterResponsiveModal(card, new Vector2(690, 490), 26, 20);
 
             var box = new VBoxContainer();
             box.AddThemeConstantOverride("separation", 10);
-            card.AddChild(box);
+            card.AddChild(WrapScrollableBody(box));
             AddModalHeader(box, "SAVE / LOAD GAME", "Persist your campaign, skirmish or survival progress", new Color(0.98f, 0.84f, 0.40f));
 
             _saveLoadHintLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
@@ -5349,10 +5725,10 @@ namespace ForsakenLords.UI
             box.AddChild(closeBtn);
         }
 
-        private void AddMapBtn(HBoxContainer row, string label, MapPreset preset)
+        private void AddMapBtn(Container row, string label, MapPreset preset)
         {
-            var b = MakeButton(label, new Color(0.20f, 0.28f, 0.36f), 36, 12);
-            b.CustomMinimumSize = new Vector2(108, 36);
+            var b = MakeButton(label, new Color(0.20f, 0.28f, 0.36f), 38, 12);
+            b.CustomMinimumSize = new Vector2(108, 38);
             b.Pressed += () => OnSelectMapPreset?.Invoke(preset);
             _mapBtns[preset] = b; row.AddChild(b);
         }
@@ -5367,27 +5743,27 @@ namespace ForsakenLords.UI
             if (_battleSetupModal != null) OpenTopModal(_battleSetupModal);
         }
 
-        private void AddAiStyleBtn(HBoxContainer row, string label, int styleId)
+        private void AddAiStyleBtn(Container row, string label, int styleId)
         {
-            var b = MakeButton(label, new Color(0.22f, 0.28f, 0.38f), 30, 10);
-            b.CustomMinimumSize = new Vector2(82, 30);
+            var b = MakeButton(label, new Color(0.22f, 0.28f, 0.38f), 34, 10);
+            b.CustomMinimumSize = new Vector2(82, 34);
             b.Pressed += () => OnSelectAiStrategy?.Invoke(styleId);
             _aiStyleBtns[styleId] = b; row.AddChild(b);
         }
 
-        private void AddDiffBtn(HBoxContainer row, string label, SkirmishDifficulty diff)
+        private void AddDiffBtn(Container row, string label, SkirmishDifficulty diff)
         {
-            var b = MakeButton(label, new Color(0.28f, 0.24f, 0.34f), 34, 12);
-            b.CustomMinimumSize = new Vector2(106, 34);
+            var b = MakeButton(label, new Color(0.28f, 0.24f, 0.34f), 36, 12);
+            b.CustomMinimumSize = new Vector2(106, 36);
             b.Pressed += () => OnSelectDifficulty?.Invoke(diff);
             _diffBtns[diff] = b; row.AddChild(b);
         }
 
-        private void AddRaceBtn(HBoxContainer row, string label, RaceId race, bool isPlayer)
+        private void AddRaceBtn(Container row, string label, RaceId race, bool isPlayer)
         {
             Color col = race == RaceId.XenoHive ? new Color(0.42f, 0.18f, 0.48f) : new Color(0.22f, 0.30f, 0.44f);
-            var b = MakeButton(label, col, 32, 10);
-            b.CustomMinimumSize = new Vector2(96, 32);
+            var b = MakeButton(label, col, 36, 11);
+            b.CustomMinimumSize = new Vector2(96, 36);
             b.Pressed += () => { if (isPlayer) OnSelectPlayerRace?.Invoke(race); else OnSelectEnemyRace?.Invoke(race); };
             if (isPlayer) _pRaceBtns[race] = b; else _eRaceBtns[race] = b;
             row.AddChild(b);
@@ -5417,7 +5793,7 @@ namespace ForsakenLords.UI
             mCenter.AddChild(mCard);
             var mBox = new VBoxContainer(); mBox.AddThemeConstantOverride("separation", 8); mCard.AddChild(mBox);
             AddModalHeader(mBox, "COMMANDER MEDALS", "Lifetime battle honors & achievements", new Color(1f, 0.86f, 0.34f));
-            _medalsStatsLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
+            _medalsStatsLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             _medalsStatsLbl.AddThemeFontOverride("font", _fontBold); _medalsStatsLbl.AddThemeFontSizeOverride("font_size", 12);
             _medalsStatsLbl.AddThemeColorOverride("font_color", new Color(0.78f, 0.92f, 1f));
             mBox.AddChild(_medalsStatsLbl);
@@ -5426,10 +5802,11 @@ namespace ForsakenLords.UI
             _medalsGrid.AddThemeConstantOverride("h_separation", 8); _medalsGrid.AddThemeConstantOverride("v_separation", 6);
             mScroll.AddChild(_medalsGrid);
             mBox.AddChild(mScroll);
-            var mClose = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 42, 14);
-            mClose.CustomMinimumSize = new Vector2(140, 42); mClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            var mClose = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 14);
+            mClose.CustomMinimumSize = new Vector2(140, 44); mClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
             mClose.Pressed += () => CloseTopModal(_medalsModal);
             mBox.AddChild(mClose);
+            RegisterResponsiveModal(mCard, new Vector2(620, 480), 22, 16, mScroll, 310f);
 
             _pauseModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _pauseModal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -5437,95 +5814,111 @@ namespace ForsakenLords.UI
             _root.AddChild(_pauseModal);
 
             var center = new CenterContainer(); _pauseModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(464, 420) };
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(540, 646) };
             card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 44, 22, 14));
             center.AddChild(card);
+            RegisterResponsiveModal(card, new Vector2(540, 646), 22, 14);
 
-            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            box.AddThemeConstantOverride("separation", 6); card.AddChild(box);
-            AddModalHeader(box, "PAUSED", "Match halted — adjust audio, HUD or options", new Color(0.96f, 0.84f, 0.42f));
+            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
+            box.AddThemeConstantOverride("separation", 5);
+            card.AddChild(WrapScrollableBody(box));
+            AddModalHeader(box, "SETTINGS & PAUSE", "Audio sliders, screen layout & match controls", new Color(0.96f, 0.84f, 0.42f));
 
             var resume = MakeButton("RESUME", new Color(0.28f, 0.56f, 0.32f), 42, 16); resume.Pressed += () => OnResumeMatch?.Invoke(); box.AddChild(resume);
 
             var audioPanel = new PanelContainer();
-            audioPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.86f), new Color(0.62f, 0.52f, 0.28f, 0.70f), 1, 10, 7));
-            var audioBox = new VBoxContainer(); audioBox.AddThemeConstantOverride("separation", 4);
+            audioPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.92f), new Color(0.68f, 0.56f, 0.30f, 0.78f), 1, 12, 8));
+            var audioBox = new VBoxContainer(); audioBox.AddThemeConstantOverride("separation", 2);
             audioPanel.AddChild(audioBox);
 
-            var musicRow = new HBoxContainer(); musicRow.AddThemeConstantOverride("separation", 8);
+            var musicRow = new HBoxContainer(); musicRow.AddThemeConstantOverride("separation", 10);
             _musicToggleBtn = MakeButton("MUSIC: ON", new Color(0.26f, 0.38f, 0.52f), 34, 12);
             _musicToggleBtn.CustomMinimumSize = new Vector2(114, 34);
             _musicToggleBtn.Pressed += () => OnToggleMusic?.Invoke();
-            _musicSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 85, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 26) };
-            StyleGoldSlider(_musicSlider);
+            _musicSlider = CreateTouchSlider(0, 100, 5, 85, 110, 34);
             _musicSlider.ValueChanged += v => { if (_syncingSliders) return; _musicVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnMusicVolumeChanged?.Invoke((float)v / 100f); };
-            _musicVolLbl = MakeStatLabel("85%", new Color(0.90f, 0.88f, 0.78f)); _musicVolLbl.CustomMinimumSize = new Vector2(44, 0); _musicVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
+            _musicVolLbl = MakeStatLabel("85%", new Color(0.98f, 0.90f, 0.62f)); _musicVolLbl.CustomMinimumSize = new Vector2(46, 0); _musicVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             musicRow.AddChild(_musicToggleBtn); musicRow.AddChild(_musicSlider); musicRow.AddChild(_musicVolLbl); audioBox.AddChild(musicRow);
 
-            var sfxRow = new HBoxContainer(); sfxRow.AddThemeConstantOverride("separation", 8);
+            var sfxRow = new HBoxContainer(); sfxRow.AddThemeConstantOverride("separation", 10);
             _sfxToggleBtn = MakeButton("SFX: ON", new Color(0.26f, 0.38f, 0.52f), 34, 12);
             _sfxToggleBtn.CustomMinimumSize = new Vector2(114, 34);
             _sfxToggleBtn.Pressed += () => OnToggleSfx?.Invoke();
-            _sfxSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 90, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 26) };
-            StyleGoldSlider(_sfxSlider);
+            _sfxSlider = CreateTouchSlider(0, 100, 5, 90, 110, 34);
             _sfxSlider.ValueChanged += v => { if (_syncingSliders) return; _sfxVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnSfxVolumeChanged?.Invoke((float)v / 100f); };
-            _sfxVolLbl = MakeStatLabel("90%", new Color(0.90f, 0.88f, 0.78f)); _sfxVolLbl.CustomMinimumSize = new Vector2(44, 0); _sfxVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
+            _sfxVolLbl = MakeStatLabel("90%", new Color(0.98f, 0.90f, 0.62f)); _sfxVolLbl.CustomMinimumSize = new Vector2(46, 0); _sfxVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             sfxRow.AddChild(_sfxToggleBtn); sfxRow.AddChild(_sfxSlider); sfxRow.AddChild(_sfxVolLbl); audioBox.AddChild(sfxRow);
 
-            var ambRow = new HBoxContainer(); ambRow.AddThemeConstantOverride("separation", 8);
-            var ambTag = MakeStatLabel("AMBIENCE", new Color(0.68f, 0.88f, 0.96f)); ambTag.CustomMinimumSize = new Vector2(114, 26); ambTag.VerticalAlignment = VerticalAlignment.Center;
-            _ambSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 70, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 24) };
-            StyleGoldSlider(_ambSlider);
+            var ambRow = new HBoxContainer(); ambRow.AddThemeConstantOverride("separation", 10);
+            var ambTag = MakeStatLabel("AMBIENCE", new Color(0.68f, 0.88f, 0.96f)); ambTag.CustomMinimumSize = new Vector2(114, 32); ambTag.VerticalAlignment = VerticalAlignment.Center; ambTag.AddThemeFontSizeOverride("font_size", 13);
+            _ambSlider = CreateTouchSlider(0, 100, 5, 70, 110, 32);
             _ambSlider.ValueChanged += v => { if (_syncingSliders) return; _ambVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnAmbienceVolumeChanged?.Invoke((float)v / 100f); };
-            _ambVolLbl = MakeStatLabel("70%", new Color(0.90f, 0.88f, 0.78f)); _ambVolLbl.CustomMinimumSize = new Vector2(44, 0); _ambVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
+            _ambVolLbl = MakeStatLabel("70%", new Color(0.98f, 0.90f, 0.62f)); _ambVolLbl.CustomMinimumSize = new Vector2(46, 0); _ambVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             ambRow.AddChild(ambTag); ambRow.AddChild(_ambSlider); ambRow.AddChild(_ambVolLbl); audioBox.AddChild(ambRow);
 
-            var vocRow = new HBoxContainer(); vocRow.AddThemeConstantOverride("separation", 8);
-            var vocTag = MakeStatLabel("VOICES", new Color(0.98f, 0.84f, 0.56f)); vocTag.CustomMinimumSize = new Vector2(114, 26); vocTag.VerticalAlignment = VerticalAlignment.Center;
-            _voiceSlider = new HSlider { MinValue = 0, MaxValue = 100, Step = 5, Value = 95, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(120, 24) };
-            StyleGoldSlider(_voiceSlider);
+            var vocRow = new HBoxContainer(); vocRow.AddThemeConstantOverride("separation", 10);
+            var vocTag = MakeStatLabel("VOICES", new Color(0.98f, 0.84f, 0.56f)); vocTag.CustomMinimumSize = new Vector2(114, 32); vocTag.VerticalAlignment = VerticalAlignment.Center; vocTag.AddThemeFontSizeOverride("font_size", 13);
+            _voiceSlider = CreateTouchSlider(0, 100, 5, 95, 110, 32);
             _voiceSlider.ValueChanged += v => { if (_syncingSliders) return; _voiceVolLbl.Text = $"{(int)MathF.Round((float)v)}%"; OnVoiceVolumeChanged?.Invoke((float)v / 100f); };
-            _voiceVolLbl = MakeStatLabel("95%", new Color(0.90f, 0.88f, 0.78f)); _voiceVolLbl.CustomMinimumSize = new Vector2(44, 0); _voiceVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
+            _voiceVolLbl = MakeStatLabel("95%", new Color(0.98f, 0.90f, 0.62f)); _voiceVolLbl.CustomMinimumSize = new Vector2(46, 0); _voiceVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
             vocRow.AddChild(vocTag); vocRow.AddChild(_voiceSlider); vocRow.AddChild(_voiceVolLbl); audioBox.AddChild(vocRow);
+
+            audioBox.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.84f, 0.70f, 0.34f, 0.32f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+
+            var scaleRow = new HBoxContainer(); scaleRow.AddThemeConstantOverride("separation", 10);
+            var scaleTag = MakeStatLabel("UI SCALE", new Color(0.66f, 0.94f, 0.76f)); scaleTag.CustomMinimumSize = new Vector2(114, 34); scaleTag.VerticalAlignment = VerticalAlignment.Center; scaleTag.AddThemeFontSizeOverride("font_size", 13);
+            _uiScaleSlider = CreateTouchSlider(UiScalePolicy.MinScalePct, UiScalePolicy.MaxScalePct, 5, 100, 110, 34);
+            _uiScaleSlider.ValueChanged += v => { if (_syncingSliders) return; int pct = UiScalePolicy.SnapScalePct((int)MathF.Round((float)v)); if (_uiScaleVolLbl != null) _uiScaleVolLbl.Text = $"{pct}%"; OnUiScalePctChanged?.Invoke(pct); };
+            _uiScaleVolLbl = MakeStatLabel("100%", new Color(0.66f, 0.96f, 0.78f)); _uiScaleVolLbl.CustomMinimumSize = new Vector2(46, 0); _uiScaleVolLbl.HorizontalAlignment = HorizontalAlignment.Right;
+            scaleRow.AddChild(scaleTag); scaleRow.AddChild(_uiScaleSlider); scaleRow.AddChild(_uiScaleVolLbl); audioBox.AddChild(scaleRow);
+
+            _pauseTierLbl = new Label { Text = "Screen: AUTO", HorizontalAlignment = HorizontalAlignment.Center };
+            _pauseTierLbl.AddThemeFontOverride("font", _fontSemi); _pauseTierLbl.AddThemeFontSizeOverride("font_size", 11);
+            _pauseTierLbl.AddThemeColorOverride("font_color", new Color(0.66f, 0.78f, 0.92f));
+            audioBox.AddChild(_pauseTierLbl);
             box.AddChild(audioPanel);
 
-            _compactHudBtn = MakeButton("HUD: FULL (DESKTOP)", new Color(0.32f, 0.42f, 0.56f), 36, 12);
-            _compactHudBtn.Pressed += () => { SetCompactHudMode(!_compactHudMode); OnToggleCompactHud?.Invoke(_compactHudMode); };
+            _compactHudBtn = MakeButton("LAYOUT: AUTO (DESKTOP)", new Color(0.32f, 0.42f, 0.56f), 36, 12);
+            _compactHudBtn.Pressed += () =>
+            {
+                if (OnCycleUiLayoutOverride != null) OnCycleUiLayoutOverride.Invoke();
+                else { SetCompactHudMode(!_compactHudMode); OnToggleCompactHud?.Invoke(_compactHudMode); }
+            };
             box.AddChild(_compactHudBtn);
-            var a11yRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; a11yRow.AddThemeConstantOverride("separation", 6);
-            _colorblindBtn = MakeButton("PALETTE: STANDARD", new Color(0.28f, 0.38f, 0.54f), 36, 11);
-            _colorblindBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            var a11yRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; a11yRow.AddThemeConstantOverride("h_separation", 6); a11yRow.AddThemeConstantOverride("v_separation", 5);
+            _colorblindBtn = MakeButton("PALETTE: STANDARD", new Color(0.28f, 0.38f, 0.54f), 34, 11);
+            _colorblindBtn.CustomMinimumSize = new Vector2(150, 34); _colorblindBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _colorblindBtn.Pressed += () => OnToggleColorblind?.Invoke();
-            _hudScaleBtn = MakeButton("TEXT: 100%", new Color(0.32f, 0.34f, 0.50f), 36, 11);
-            _hudScaleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            _hudScaleBtn.Pressed += () => OnToggleHudScale?.Invoke();
+            _hudScaleBtn = MakeButton("RESET 100%", new Color(0.32f, 0.34f, 0.50f), 34, 11);
+            _hudScaleBtn.CustomMinimumSize = new Vector2(120, 34); _hudScaleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _hudScaleBtn.Pressed += () => OnUiScalePctChanged?.Invoke(100);
             a11yRow.AddChild(_colorblindBtn); a11yRow.AddChild(_hudScaleBtn);
             box.AddChild(a11yRow);
-            var a11yRow2 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; a11yRow2.AddThemeConstantOverride("separation", 6);
-            _subtitlesBtn = MakeButton("SUBS: ON", new Color(0.28f, 0.44f, 0.48f), 36, 11);
-            _subtitlesBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            var a11yRow2 = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; a11yRow2.AddThemeConstantOverride("h_separation", 6); a11yRow2.AddThemeConstantOverride("v_separation", 5);
+            _subtitlesBtn = MakeButton("SUBS: ON", new Color(0.28f, 0.44f, 0.48f), 34, 11);
+            _subtitlesBtn.CustomMinimumSize = new Vector2(110, 34); _subtitlesBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _subtitlesBtn.Pressed += () => OnToggleSubtitles?.Invoke();
-            _shakeScaleBtn = MakeButton("SHAKE: 100%", new Color(0.42f, 0.36f, 0.44f), 36, 11);
-            _shakeScaleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _shakeScaleBtn = MakeButton("SHAKE: 100%", new Color(0.42f, 0.36f, 0.44f), 34, 11);
+            _shakeScaleBtn.CustomMinimumSize = new Vector2(120, 34); _shakeScaleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _shakeScaleBtn.Pressed += () => OnCycleShakeScale?.Invoke();
-            var medalsBtn = MakeButton("MEDALS", new Color(0.62f, 0.46f, 0.18f), 36, 11);
-            medalsBtn.CustomMinimumSize = new Vector2(96, 36);
+            var medalsBtn = MakeButton("MEDALS", new Color(0.62f, 0.46f, 0.18f), 34, 11);
+            medalsBtn.CustomMinimumSize = new Vector2(96, 34);
             medalsBtn.Pressed += () => OnOpenMedals?.Invoke();
             a11yRow2.AddChild(_subtitlesBtn); a11yRow2.AddChild(_shakeScaleBtn); a11yRow2.AddChild(medalsBtn);
             box.AddChild(a11yRow2);
             var navRow1 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; navRow1.AddThemeConstantOverride("separation", 6);
-            var saveLoadPauseBtn = MakeButton("SAVE / LOAD", new Color(0.26f, 0.50f, 0.74f), 38, 13); saveLoadPauseBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; saveLoadPauseBtn.Pressed += () => OnOpenSaveLoad?.Invoke(true);
-            var lorePauseBtn = MakeButton("MANUAL & LORE", new Color(0.46f, 0.32f, 0.66f), 38, 13); lorePauseBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; lorePauseBtn.Pressed += () => ShowLoreCodex(5);
+            var saveLoadPauseBtn = MakeButton("SAVE / LOAD", new Color(0.26f, 0.50f, 0.74f), 36, 12); saveLoadPauseBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; saveLoadPauseBtn.Pressed += () => OnOpenSaveLoad?.Invoke(true);
+            var lorePauseBtn = MakeButton("MANUAL & LORE", new Color(0.46f, 0.32f, 0.66f), 36, 12); lorePauseBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; lorePauseBtn.Pressed += () => ShowLoreCodex(5);
             navRow1.AddChild(saveLoadPauseBtn); navRow1.AddChild(lorePauseBtn); box.AddChild(navRow1);
             var navRow2 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; navRow2.AddThemeConstantOverride("separation", 6);
-            var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 38, 13); howBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; howBtn.Pressed += () => ShowLoreCodex(0);
-            _pauseRestartBtn = MakeButton("RESTART", new Color(0.32f, 0.44f, 0.64f), 38, 13); _pauseRestartBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 36, 12); howBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; howBtn.Pressed += () => ShowLoreCodex(0);
+            _pauseRestartBtn = MakeButton("RESTART", new Color(0.32f, 0.44f, 0.64f), 36, 12); _pauseRestartBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _pauseRestartBtn.Pressed += () => (OnRestartCurrentMode ?? OnStartMatch)?.Invoke();
             navRow2.AddChild(howBtn); navRow2.AddChild(_pauseRestartBtn); box.AddChild(navRow2);
             var navRow3 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; navRow3.AddThemeConstantOverride("separation", 6);
-            var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 38, 13); menu.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; menu.Pressed += () => OnReturnToTitle?.Invoke();
+            var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 36, 12); menu.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; menu.Pressed += () => OnReturnToTitle?.Invoke();
             navRow3.AddChild(menu);
-            if (!IsWeb) { var exit = MakeButton("EXIT GAME", new Color(0.56f, 0.20f, 0.20f), 38, 13); exit.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; exit.Pressed += () => OnExitGame?.Invoke(); navRow3.AddChild(exit); }
+            if (!IsWeb) { var exit = MakeButton("EXIT GAME", new Color(0.56f, 0.20f, 0.20f), 36, 12); exit.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; exit.Pressed += () => OnExitGame?.Invoke(); navRow3.AddChild(exit); }
             box.AddChild(navRow3);
         }
 
@@ -5538,11 +5931,12 @@ namespace ForsakenLords.UI
 
             var center = new CenterContainer(); _howToPlayModal.AddChild(center);
             var card = new PanelContainer { CustomMinimumSize = new Vector2(656, 486) };
-            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 28, 22));
+            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 26, 20));
             center.AddChild(card);
+            RegisterResponsiveModal(card, new Vector2(656, 486), 26, 20);
 
-            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            box.AddThemeConstantOverride("separation", 10); card.AddChild(box);
+            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
+            box.AddThemeConstantOverride("separation", 10); card.AddChild(WrapScrollableBody(box));
             AddModalHeader(box, "HOW TO COMMAND", "Touch-first RTS controls • Classic Command, Hybrid Dojos & Asymmetric Warfare", new Color(0.96f, 0.84f, 0.42f));
 
             (string head, string body, Color accent)[] sections =
@@ -5594,7 +5988,14 @@ namespace ForsakenLords.UI
             if (_armoryBannerBtn != null) _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)}";
             if (_minimap != null) _minimap.ColorblindMode = profile.ColorblindMode;
             if (_colorblindBtn != null) _colorblindBtn.Text = profile.ColorblindMode ? "PALETTE: COLORBLIND" : "PALETTE: STANDARD";
-            if (_hudScaleBtn != null) _hudScaleBtn.Text = $"TEXT: {profile.HudScalePct}%";
+            if (_hudScaleBtn != null) _hudScaleBtn.Text = UiScalePolicy.SnapScalePct(profile.HudScalePct) == 100 ? "SCALE: DEFAULT" : "RESET TO 100%";
+            int snapped = UiScalePolicy.SnapScalePct(profile.HudScalePct);
+            _syncingSliders = true;
+            if (_uiScaleSlider != null) _uiScaleSlider.Value = snapped;
+            if (_uiScaleVolLbl != null) _uiScaleVolLbl.Text = $"{snapped}%";
+            _syncingSliders = false;
+            _uiLayoutOverride = Math.Clamp(profile.UiLayoutOverride, 0, 2);
+            UpdateHudModeButtonLabel();
             if (_subtitlesBtn != null) _subtitlesBtn.Text = profile.SubtitlesEnabled ? "SUBS: ON" : "SUBS: OFF";
             if (_shakeScaleBtn != null) _shakeScaleBtn.Text = profile.ShakeScalePct <= 0 ? "SHAKE: OFF" : $"SHAKE: {profile.ShakeScalePct}%";
         }
@@ -5653,11 +6054,12 @@ namespace ForsakenLords.UI
 
             var center = new CenterContainer(); _endModal.AddChild(center);
             var card = new PanelContainer { CustomMinimumSize = new Vector2(680, 560) };
-            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.88f, 0.80f, 0.99f), 50, 28, 22));
+            card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.88f, 0.80f, 0.99f), 50, 26, 20));
             center.AddChild(card);
+            RegisterResponsiveModal(card, new Vector2(680, 560), 26, 20);
 
-            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            box.AddThemeConstantOverride("separation", 10); card.AddChild(box);
+            var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
+            box.AddThemeConstantOverride("separation", 10); card.AddChild(WrapScrollableBody(box));
             _endRankBadgeLbl = new Label { Text = "RANK [S]", HorizontalAlignment = HorizontalAlignment.Center };
             _endRankBadgeLbl.AddThemeFontOverride("font", _fontBold); _endRankBadgeLbl.AddThemeFontSizeOverride("font_size", 13);
             _endRankBadgeLbl.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.30f)); box.AddChild(_endRankBadgeLbl);
@@ -5687,7 +6089,7 @@ namespace ForsakenLords.UI
             _endEpilogueLbl.AddThemeFontOverride("font", _fontSemi); _endEpilogueLbl.AddThemeFontSizeOverride("font_size", 14);
             _endEpilogueLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.88f, 0.62f)); box.AddChild(_endEpilogueLbl);
 
-            var btnRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; btnRow.AddThemeConstantOverride("separation", 12);
+            var btnRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; btnRow.AddThemeConstantOverride("h_separation", 10); btnRow.AddThemeConstantOverride("v_separation", 8);
             _nextMissionBtn = MakeButton("NEXT MISSION", new Color(0.86f, 0.64f, 0.24f), 50, 17);
             _nextMissionBtn.CustomMinimumSize = new Vector2(160, 50);
             _nextMissionBtn.Visible = false;
@@ -5707,32 +6109,32 @@ namespace ForsakenLords.UI
             _campaignModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.84f), Colors.Transparent, 0));
             _root.AddChild(_campaignModal);
             var cCenter = new CenterContainer(); _campaignModal.AddChild(cCenter);
-            var cCard = new PanelContainer { CustomMinimumSize = new Vector2(580, 470) };
-            cCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 26, 20));
+            var cCard = new PanelContainer { CustomMinimumSize = new Vector2(600, 500) };
+            cCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.84f, 0.99f), 50, 24, 18));
             cCenter.AddChild(cCard);
-            var cBox = new VBoxContainer(); cBox.AddThemeConstantOverride("separation", 10); cCard.AddChild(cBox);
+            var cBox = new VBoxContainer(); cBox.AddThemeConstantOverride("separation", 8); cCard.AddChild(cBox);
             AddModalHeader(cBox, "CAMPAIGN", "Select an arc and mission to launch", new Color(0.96f, 0.84f, 0.42f));
             _campProgressLbl = new Label { Text = "0 / 14 Missions Cleared", HorizontalAlignment = HorizontalAlignment.Center };
             _campProgressLbl.AddThemeFontOverride("font", _fontBold); _campProgressLbl.AddThemeFontSizeOverride("font_size", 12);
             _campProgressLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.92f, 0.72f)); cBox.AddChild(_campProgressLbl);
-            var arcRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            arcRow.AddThemeConstantOverride("separation", 10);
-            _campArcCrownBtn = MakeButton("IRON CROWN (7)", new Color(0.24f, 0.36f, 0.56f), 44, 14);
-            _campArcCrownBtn.CustomMinimumSize = new Vector2(185, 44);
+            var arcRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+            arcRow.AddThemeConstantOverride("h_separation", 8); arcRow.AddThemeConstantOverride("v_separation", 6);
+            _campArcCrownBtn = MakeButton("IRON CROWN (7)", new Color(0.24f, 0.36f, 0.56f), 44, 13);
+            _campArcCrownBtn.CustomMinimumSize = new Vector2(168, 44);
             _campArcCrownBtn.Pressed += () => { _campaignArc = "IronCrown"; PopulateCampaignList(); };
-            _campArcXenoBtn = MakeButton("XENO HIVE (7)", new Color(0.46f, 0.18f, 0.54f), 44, 14);
-            _campArcXenoBtn.CustomMinimumSize = new Vector2(185, 44);
+            _campArcXenoBtn = MakeButton("XENO HIVE (7)", new Color(0.46f, 0.18f, 0.54f), 44, 13);
+            _campArcXenoBtn.CustomMinimumSize = new Vector2(168, 44);
             _campArcXenoBtn.Pressed += () => { _campaignArc = "XenoHive"; PopulateCampaignList(); };
             arcRow.AddChild(_campArcCrownBtn); arcRow.AddChild(_campArcXenoBtn);
             cBox.AddChild(arcRow);
-            var diffRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            diffRow.AddThemeConstantOverride("separation", 8);
+            var diffRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+            diffRow.AddThemeConstantOverride("h_separation", 8); diffRow.AddThemeConstantOverride("v_separation", 6);
             string[] dLabels = { "STORY ★", "VETERAN ★★", "FORSAKEN ★★★" };
             for (int di = 0; di < 3; di++)
             {
                 var dv = (SkirmishDifficulty)di;
                 var db = MakeButton(dLabels[di], di == 0 ? new Color(0.24f, 0.46f, 0.34f) : (di == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)), 38, 12);
-                db.CustomMinimumSize = new Vector2(150, 38);
+                db.CustomMinimumSize = new Vector2(138, 38);
                 db.Pressed += () => { _selectedCampDiff = dv; OnSelectCampaignDifficulty?.Invoke(dv); PopulateCampaignList(); };
                 _campDiffBtns[di] = db;
                 diffRow.AddChild(db);
@@ -5740,7 +6142,7 @@ namespace ForsakenLords.UI
             cBox.AddChild(diffRow);
             var cScroll = new ScrollContainer
             {
-                CustomMinimumSize = new Vector2(520, 330),
+                CustomMinimumSize = new Vector2(520, 290),
                 SizeFlagsVertical = Control.SizeFlags.ExpandFill,
                 HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
             };
@@ -5748,21 +6150,22 @@ namespace ForsakenLords.UI
             _campaignListBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _campaignListBox.AddThemeConstantOverride("separation", 6);
             cScroll.AddChild(_campaignListBox);
-            var armoryRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; armoryRow.AddThemeConstantOverride("separation", 8);
+            var armoryRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; armoryRow.AddThemeConstantOverride("h_separation", 8); armoryRow.AddThemeConstantOverride("v_separation", 6);
             _armoryStarsLbl = new Label { Text = "★ 0/36", VerticalAlignment = VerticalAlignment.Center };
             _armoryStarsLbl.AddThemeFontOverride("font", _fontBold); _armoryStarsLbl.AddThemeFontSizeOverride("font_size", 12);
             _armoryStarsLbl.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.32f));
-            _armoryAuraBtn = MakeButton("Aura: Classic Gold", new Color(0.32f, 0.28f, 0.46f), 36, 11);
-            _armoryAuraBtn.CustomMinimumSize = new Vector2(180, 36);
+            _armoryAuraBtn = MakeButton("Aura: Classic Gold", new Color(0.32f, 0.28f, 0.46f), 38, 11);
+            _armoryAuraBtn.CustomMinimumSize = new Vector2(168, 38);
             _armoryAuraBtn.Pressed += () => OnCycleHeroAura?.Invoke();
-            _armoryBannerBtn = MakeButton("Banner: Royal Blue", new Color(0.24f, 0.34f, 0.50f), 36, 11);
-            _armoryBannerBtn.CustomMinimumSize = new Vector2(180, 36);
+            _armoryBannerBtn = MakeButton("Banner: Royal Blue", new Color(0.24f, 0.34f, 0.50f), 38, 11);
+            _armoryBannerBtn.CustomMinimumSize = new Vector2(168, 38);
             _armoryBannerBtn.Pressed += () => OnCycleKeepBanner?.Invoke();
             armoryRow.AddChild(_armoryStarsLbl); armoryRow.AddChild(_armoryAuraBtn); armoryRow.AddChild(_armoryBannerBtn);
             cBox.AddChild(armoryRow);
             var cClose = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 15);
             cClose.CustomMinimumSize = new Vector2(140, 44); cClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
             cClose.Pressed += () => CloseTopModal(_campaignModal); cBox.AddChild(cClose);
+            RegisterResponsiveModal(cCard, new Vector2(600, 500), 24, 18, cScroll, 290f);
 
             // Pre-Mission Story Briefing Modal
             _briefingModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
@@ -5770,10 +6173,11 @@ namespace ForsakenLords.UI
             _briefingModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.86f), Colors.Transparent, 0));
             _root.AddChild(_briefingModal);
             var bCenter = new CenterContainer(); _briefingModal.AddChild(bCenter);
-            var bCard = new PanelContainer { CustomMinimumSize = new Vector2(610, 420) };
-            bCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 50, 28, 22));
+            var bCard = new PanelContainer { CustomMinimumSize = new Vector2(610, 430) };
+            bCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.90f, 0.82f, 0.99f), 50, 26, 20));
             bCenter.AddChild(bCard);
-            var bBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bBox.AddThemeConstantOverride("separation", 10); bCard.AddChild(bBox);
+            RegisterResponsiveModal(bCard, new Vector2(610, 430), 26, 20);
+            var bBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin }; bBox.AddThemeConstantOverride("separation", 10); bCard.AddChild(WrapScrollableBody(bBox));
             _briefActLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
             _briefActLbl.AddThemeFontOverride("font", _fontBold); _briefActLbl.AddThemeFontSizeOverride("font_size", 11);
             _briefActLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.88f, 1f)); bBox.AddChild(_briefActLbl);
@@ -5810,19 +6214,19 @@ namespace ForsakenLords.UI
             _briefObjLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
             _briefObjLbl.AddThemeFontOverride("font", _fontBold); _briefObjLbl.AddThemeFontSizeOverride("font_size", 14);
             _briefObjLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.62f)); bBox.AddChild(_briefObjLbl);
-            var bDiffRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bDiffRow.AddThemeConstantOverride("separation", 8);
+            var bDiffRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; bDiffRow.AddThemeConstantOverride("h_separation", 8); bDiffRow.AddThemeConstantOverride("v_separation", 6);
             string[] bdLabels = { "STORY ★", "VETERAN ★★", "FORSAKEN ★★★" };
             for (int bdi = 0; bdi < 3; bdi++)
             {
                 SkirmishDifficulty bdv = (SkirmishDifficulty)bdi;
                 var bdb = MakeButton(bdLabels[bdi], bdi == 0 ? new Color(0.24f, 0.46f, 0.34f) : (bdi == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)), 44, 12);
-                bdb.CustomMinimumSize = new Vector2(148, 44);
+                bdb.CustomMinimumSize = new Vector2(138, 44);
                 bdb.Pressed += () => { _selectedCampDiff = bdv; OnSelectCampaignDifficulty?.Invoke(bdv); RefreshBriefingDifficultyRow(); ShowToast($"Difficulty: {FormatCampaignDiffLabel(bdv)}", new Color(0.96f, 0.88f, 0.44f)); };
                 _briefDiffBtns[bdi] = bdb;
                 bDiffRow.AddChild(bdb);
             }
             bBox.AddChild(bDiffRow);
-            var bRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; bRow.AddThemeConstantOverride("separation", 12);
+            var bRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; bRow.AddThemeConstantOverride("h_separation", 12); bRow.AddThemeConstantOverride("v_separation", 8);
             var bGo = MakeButton("LAUNCH MISSION", new Color(0.86f, 0.62f, 0.22f), 48, 16);
             bGo.CustomMinimumSize = new Vector2(190, 48);
             bGo.Pressed += () => { CloseTopModal(_briefingModal); OnStartCampaignMission?.Invoke(_pendingMissionId); };
@@ -5837,10 +6241,11 @@ namespace ForsakenLords.UI
             _lanModal.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.045f, 0.84f), Colors.Transparent, 0));
             _root.AddChild(_lanModal);
             var lCenter = new CenterContainer(); _lanModal.AddChild(lCenter);
-            var lCard = new PanelContainer { CustomMinimumSize = new Vector2(490, 350) };
-            lCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.90f, 0.94f, 0.99f), 50, 26, 20));
+            var lCard = new PanelContainer { CustomMinimumSize = new Vector2(500, 390) };
+            lCard.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.90f, 0.94f, 0.99f), 50, 24, 18));
             lCenter.AddChild(lCard);
-            var lBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; lBox.AddThemeConstantOverride("separation", 10); lCard.AddChild(lBox);
+            RegisterResponsiveModal(lCard, new Vector2(500, 390), 24, 18);
+            var lBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin }; lBox.AddThemeConstantOverride("separation", 10); lCard.AddChild(WrapScrollableBody(lBox));
             AddModalHeader(lBox, "LAN / IP MULTIPLAYER", "Host or join a local rival via UDP discovery or Direct IP", new Color(0.56f, 0.86f, 1f));
             _lanStatusLbl = new Label { Text = "Host or join a LAN / Direct-IP rival.", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             _lanStatusLbl.AddThemeFontOverride("font", _fontSemi); _lanStatusLbl.AddThemeFontSizeOverride("font_size", 13);
@@ -5853,7 +6258,7 @@ namespace ForsakenLords.UI
             _lanPortEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.46f, 0.56f, 0.72f, 0.80f), 1, 10, 6));
             _lanPortEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 10, 6));
             fieldRow.AddChild(_lanIpEdit); fieldRow.AddChild(_lanPortEdit); lBox.AddChild(fieldRow);
-            var actRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; actRow.AddThemeConstantOverride("separation", 8);
+            var actRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; actRow.AddThemeConstantOverride("h_separation", 8); actRow.AddThemeConstantOverride("v_separation", 6);
             var hostBtn = MakeButton("HOST", new Color(0.28f, 0.58f, 0.36f), 44, 14);
             hostBtn.CustomMinimumSize = new Vector2(118, 44);
             hostBtn.Pressed += () => { int p = int.TryParse(_lanPortEdit.Text, out int pv) && pv > 0 ? pv : 24810; OnHostLanMatch?.Invoke(p); };
@@ -5879,7 +6284,7 @@ namespace ForsakenLords.UI
             _lanDiscoveredBox.AddThemeConstantOverride("separation", 4);
             lBox.AddChild(_lanDiscoveredBox);
 
-            var chatCard = new PanelContainer { CustomMinimumSize = new Vector2(430, 88) };
+            var chatCard = new PanelContainer { CustomMinimumSize = new Vector2(0, 88), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             chatCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.09f, 0.94f), new Color(0.42f, 0.56f, 0.72f, 0.70f), 1, 8, 6));
             var chatScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 74), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             _lanChatLog = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };

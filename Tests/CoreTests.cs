@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.0.3) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.0.4) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -222,6 +222,8 @@ namespace ForsakenLords.Tests
             Run("WORK ALL ignores marching workers with manual move orders", TestWorkAllSkipsMovingWorkers);
             Run("SaveCodec preserves AttackGround, BossTelegraph, Sleeping & FleeTimer", TestSaveCodecV101StateFields);
             Run("Blocked worker stops reporting phantom movement velocity", TestBlockedUnitVelocityZero);
+            Run("UiScalePolicy keeps Desktop 1.0x and scales Phone landscape & portrait safely", TestUiScalePolicyDeviceTiers);
+            Run("UiScalePolicy respects user scale slider and snaps to 5% steps", TestUiScalePolicyUserScaleAndBounds);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3968,6 +3970,43 @@ namespace ForsakenLords.Tests
             u.Path.Clear();
             StepSeconds(w, 0.2f, 0.05f);
             Assert(u.Velocity.Length() < 1f, $"Blocked unit surrounded by water must report near-zero velocity, got {u.Velocity.Length():F2}.");
+        }
+
+        private static void TestUiScalePolicyDeviceTiers()
+        {
+            // Desktop 1080p stays 1.0x Desktop
+            var desk = UiScalePolicy.Compute(1920f, 1080f, 96f, false, false, 100, 0);
+            Assert(desk.Tier == UiLayoutTier.Desktop && MathF.Abs(desk.ContentScale - 1.0f) < 0.01f && !desk.IsCompactHud,
+                $"Desktop 1080p should be Desktop 1.0x, got {desk.Tier} {desk.ContentScale:F2}");
+
+            // Android 20:9 phone landscape (2400x1080 @ 410 dpi => ~6.4" diagonal)
+            var phoneLand = UiScalePolicy.Compute(2400f, 1080f, 410f, true, false, 100, 0);
+            Assert(phoneLand.Tier == UiLayoutTier.Phone && phoneLand.ContentScale >= 1.28f && phoneLand.IsCompactHud && phoneLand.LogicalHeight >= 360f,
+                $"Android phone landscape should boost scale & compact HUD, got {phoneLand.Tier} {phoneLand.ContentScale:F2} {phoneLand.LogicalWidth:F0}x{phoneLand.LogicalHeight:F0}");
+
+            // Mobile Web portrait (390x844 CSS px touch)
+            var webPort = UiScalePolicy.Compute(390f, 844f, 96f, false, true, 100, 0);
+            Assert(webPort.Tier == UiLayoutTier.Phone && webPort.IsPortrait && webPort.ContentScale >= 1.35f && webPort.LogicalWidth >= 480f,
+                $"Web portrait phone should boost scale safely, got {webPort.Tier} {webPort.ContentScale:F2} {webPort.LogicalWidth:F0}x{webPort.LogicalHeight:F0}");
+
+            // iPad/Android tablet (2048x1536 @ 264 dpi => ~9.7" diagonal)
+            var tablet = UiScalePolicy.Compute(2048f, 1536f, 264f, true, false, 100, 0);
+            Assert(tablet.Tier == UiLayoutTier.Tablet && tablet.ContentScale >= 1.10f && tablet.MinTouchHeight >= 42,
+                $"Tablet should select Tablet tier with >=1.10x scale, got {tablet.Tier} {tablet.ContentScale:F2}");
+        }
+
+        private static void TestUiScalePolicyUserScaleAndBounds()
+        {
+            Assert(UiScalePolicy.SnapScalePct(80) == 85 && UiScalePolicy.SnapScalePct(160) == 145 && UiScalePolicy.SnapScalePct(117) == 115,
+                "SnapScalePct must clamp to [85,145] and snap to 5% increments.");
+            var up = UiScalePolicy.Compute(1280f, 720f, 96f, false, false, 130, 0);
+            Assert(MathF.Abs(up.ContentScale - 1.30f) < 0.01f && up.LogicalWidth >= 480f && up.LogicalHeight >= 360f,
+                $"Desktop with 130% UI scale slider should compute 1.30x, got {up.ContentScale:F2} {up.LogicalWidth:F0}x{up.LogicalHeight:F0}");
+            var extreme = UiScalePolicy.Compute(844f, 390f, 96f, false, true, 145, 0);
+            Assert(extreme.LogicalWidth >= 480f && extreme.LogicalHeight >= 360f,
+                $"Extreme phone scale must clamp above min logical bounds, got {extreme.LogicalWidth:F0}x{extreme.LogicalHeight:F0}");
+            var forcedFull = UiScalePolicy.Compute(844f, 390f, 96f, false, true, 100, 2);
+            Assert(forcedFull.Tier == UiLayoutTier.Desktop, "Override=2 must select Desktop tier.");
         }
     }
 }
