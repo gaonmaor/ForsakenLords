@@ -1379,6 +1379,7 @@ namespace ForsakenLords.Rendering
             Texture2D? grassTex = SpriteVault.PropGrassTuft;
             Texture2D? flowerTex = SpriteVault.PropWildflowerBush;
             Texture2D? pillarTex = SpriteVault.PropRuinedPillar;
+            bool isCaldera = _world.Preset == MapPreset.ObsidianCaldera;
 
             var map = _world.Map;
             float ts = WorldMap.TileSize;
@@ -1390,11 +1391,12 @@ namespace ForsakenLords.Rendering
                 {
                     TileKind kind = map.GetTile(tx, ty);
                     int h = Hash2(tx, ty);
-                    if (kind == TileKind.Forest && (pineTex != null || oakTex != null || ancientTex != null))
+                    if (kind == TileKind.Forest && (pineTex != null || oakTex != null || ancientTex != null || SpriteVault.PropAshTree != null))
                     {
                         bool nearEdge = tx <= 3 || ty <= 3 || tx >= map.Width - 4 || ty >= map.Height - 4;
                         int pick = h % 100;
-                        Texture2D? tTex = (nearEdge && ancientTex != null && pick < 45) ? ancientTex
+                        Texture2D? tTex = (isCaldera && SpriteVault.PropAshTree != null && pick < 68) ? SpriteVault.PropAshTree
+                            : (nearEdge && ancientTex != null && pick < 45) ? ancientTex
                             : (pick < 36 && oakTex != null) ? oakTex
                             : (pick < 56 && ancientTex != null) ? ancientTex
                             : (pineTex ?? oakTex ?? ancientTex);
@@ -1441,12 +1443,13 @@ namespace ForsakenLords.Rendering
                         {
                             float sz = interior ? (64f + (h % 20)) : (56f + (h % 16));
                             Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts + 6f);
+                            Texture2D sTex = (isCaldera && SpriteVault.PropObsidianSpire != null && (h % 100) < 62) ? SpriteVault.PropObsidianSpire : boulderTex;
                             var sp = new Sprite2D
                             {
-                                Texture = boulderTex,
+                                Texture = sTex,
                                 Position = bp,
-                                Offset = new Vector2(0, -boulderTex.GetHeight() * 0.16f),
-                                Scale = Vector2.One * (sz / Math.Max(1, boulderTex.GetWidth())),
+                                Offset = new Vector2(0, -sTex.GetHeight() * 0.16f),
+                                Scale = Vector2.One * (sz / Math.Max(1, sTex.GetWidth())),
                                 FlipH = (h & 2) != 0,
                                 TextureFilter = TextureFilterEnum.Linear
                             };
@@ -1502,20 +1505,34 @@ namespace ForsakenLords.Rendering
                             DecorPropsPlaced++;
                         }
                     }
-                    else if (kind == TileKind.Grass && (grassTex != null || flowerTex != null) && map.BuildingOccupancy[map.Index(tx, ty)] < 0)
+                    else if (kind == TileKind.Grass && (grassTex != null || flowerTex != null || isCaldera) && map.BuildingOccupancy[map.Index(tx, ty)] < 0)
                     {
-                        bool nearFeature = map.GetTile(tx - 1, ty) is TileKind.Forest or TileKind.Stone or TileKind.Dirt
-                            || map.GetTile(tx + 1, ty) is TileKind.Forest or TileKind.Stone or TileKind.Dirt
-                            || map.GetTile(tx, ty - 1) is TileKind.Forest or TileKind.Stone or TileKind.Dirt
-                            || map.GetTile(tx, ty + 1) is TileKind.Forest or TileKind.Stone or TileKind.Dirt;
+                        bool nearFeature = map.GetTile(tx - 1, ty) is TileKind.Forest or TileKind.Stone or TileKind.Dirt or TileKind.Lava
+                            || map.GetTile(tx + 1, ty) is TileKind.Forest or TileKind.Stone or TileKind.Dirt or TileKind.Lava
+                            || map.GetTile(tx, ty - 1) is TileKind.Forest or TileKind.Stone or TileKind.Dirt or TileKind.Lava
+                            || map.GetTile(tx, ty + 1) is TileKind.Forest or TileKind.Stone or TileKind.Dirt or TileKind.Lava;
                         int chance = nearFeature ? 24 : 3;
                         if ((h % 100) < chance)
                         {
-                            bool isFlower = flowerTex != null && ((h >> 8) % 100) < (nearFeature ? 36 : 45);
-                            Texture2D? gTex = isFlower ? flowerTex : (grassTex ?? flowerTex);
+                            Texture2D? gTex = null;
+                            if (isCaldera)
+                            {
+                                int cp = (h >> 8) % 100;
+                                if (cp < 26 && SpriteVault.PropLavaVent != null) gTex = SpriteVault.PropLavaVent;
+                                else if (cp < 48 && SpriteVault.PropBonePile != null) gTex = SpriteVault.PropBonePile;
+                                else if (cp < 72 && SpriteVault.PropObsidianSpire != null) gTex = SpriteVault.PropObsidianSpire;
+                                else gTex = grassTex ?? flowerTex;
+                            }
+                            else
+                            {
+                                bool isFlower = flowerTex != null && ((h >> 8) % 100) < (nearFeature ? 36 : 45);
+                                gTex = isFlower ? flowerTex : (grassTex ?? flowerTex);
+                            }
                             if (gTex != null)
                             {
-                                float sz = isFlower ? (28f + (h % 12)) : (24f + (h % 14));
+                                float sz = isCaldera && (gTex == SpriteVault.PropLavaVent || gTex == SpriteVault.PropObsidianSpire || gTex == SpriteVault.PropBonePile)
+                                    ? (44f + (h % 18))
+                                    : (gTex == flowerTex ? (28f + (h % 12)) : (24f + (h % 14)));
                                 Vector2 bp = new((tx + 0.5f) * ts + ((h & 7) - 3.5f) * 3.0f, (ty + 0.5f) * ts + (((h >> 3) & 7) - 3.5f) * 2.5f);
                                 float alpha = nearFeature ? 0.84f : 0.70f;
                                 var sp = new Sprite2D
@@ -2845,37 +2862,61 @@ namespace ForsakenLords.Rendering
                 float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 2.8f + sh.Id);
                 if (sh.Kind == ShrineKind.HealingFountain)
                 {
-                    VisualCraft.DrawSoftGlow(ci, sp, 66f + pulse * 14f, new Color(0.28f, 0.86f, 1f, 0.24f + pulse * 0.10f));
-                    ci.DrawCircle(sp, 34f, new Color(0.46f, 0.50f, 0.56f));
-                    ci.DrawCircle(sp, 27f, new Color(0.14f, 0.58f, 0.88f));
-                    ci.DrawArc(sp, 10f + pulse * 15f, 0, Mathf.Tau, 24, new Color(0.76f, 0.96f, 1f, 0.72f * (1f - pulse * 0.5f)), 2.2f);
-                    ci.DrawCircle(sp, 6f, new Color(0.84f, 0.98f, 1f));
+                    VisualCraft.DrawSoftGlow(ci, sp, 70f + pulse * 14f, new Color(0.28f, 0.86f, 1f, 0.24f + pulse * 0.10f));
+                    if (SpriteVault.PropShrineFountain != null)
+                    {
+                        VisualCraft.DrawDropShadow(ci, sp + new Vector2(2f, 18f), 40f, 18f, 0.45f);
+                        ci.DrawTextureRect(SpriteVault.PropShrineFountain, new Rect2(sp - new Vector2(46f, 52f), new Vector2(92f, 92f)), false);
+                    }
+                    else
+                    {
+                        ci.DrawCircle(sp, 34f, new Color(0.46f, 0.50f, 0.56f));
+                        ci.DrawCircle(sp, 27f, new Color(0.14f, 0.58f, 0.88f));
+                        ci.DrawCircle(sp, 6f, new Color(0.84f, 0.98f, 1f));
+                    }
+                    ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(0.76f, 0.96f, 1f, 0.55f * (1f - pulse * 0.5f)), 2.0f);
                     ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(0.32f, 0.88f, 1f, 0.18f), 1.5f);
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, sp + new Vector2(-30f, -40f), "FOUNTAIN", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.94f, 1f));
+                        ci.DrawString(_fontBold, sp + new Vector2(-30f, -54f), "FOUNTAIN", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.94f, 1f));
                 }
                 else if (sh.Kind == ShrineKind.ShrineOfFury)
                 {
-                    VisualCraft.DrawSoftGlow(ci, sp, 70f + pulse * 14f, new Color(1f, 0.32f, 0.12f, 0.30f + pulse * 0.12f));
-                    ci.DrawCircle(sp, 32f, new Color(0.32f, 0.12f, 0.10f));
-                    ci.DrawCircle(sp, 24f, new Color(0.86f, 0.22f, 0.10f));
-                    ci.DrawArc(sp, 14f + pulse * 16f, 0, Mathf.Tau, 24, new Color(1f, 0.72f, 0.20f, 0.78f * (1f - pulse * 0.4f)), 2.5f);
-                    ci.DrawColoredPolygon(new[] { sp + new Vector2(-10, 6), sp + new Vector2(0, -28f - pulse * 6f), sp + new Vector2(10, 6) }, new Color(1f, 0.84f, 0.26f, 0.92f));
+                    VisualCraft.DrawSoftGlow(ci, sp, 72f + pulse * 14f, new Color(1f, 0.32f, 0.12f, 0.30f + pulse * 0.12f));
+                    if (SpriteVault.PropShrineFury != null)
+                    {
+                        VisualCraft.DrawDropShadow(ci, sp + new Vector2(2f, 18f), 40f, 18f, 0.48f);
+                        ci.DrawTextureRect(SpriteVault.PropShrineFury, new Rect2(sp - new Vector2(46f, 52f), new Vector2(92f, 92f)), false);
+                    }
+                    else
+                    {
+                        ci.DrawCircle(sp, 32f, new Color(0.32f, 0.12f, 0.10f));
+                        ci.DrawCircle(sp, 24f, new Color(0.86f, 0.22f, 0.10f));
+                        ci.DrawColoredPolygon(new[] { sp + new Vector2(-10, 6), sp + new Vector2(0, -28f - pulse * 6f), sp + new Vector2(10, 6) }, new Color(1f, 0.84f, 0.26f, 0.92f));
+                    }
+                    ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(1f, 0.72f, 0.20f, 0.58f * (1f - pulse * 0.4f)), 2.2f);
                     ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(1f, 0.38f, 0.14f, 0.22f), 1.6f);
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, sp + new Vector2(-22f, -42f), "FURY", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.74f, 0.32f));
+                        ci.DrawString(_fontBold, sp + new Vector2(-18f, -54f), "FURY", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.74f, 0.32f));
                 }
                 else
                 {
-                    VisualCraft.DrawSoftGlow(ci, sp, 58f + pulse * 10f, new Color(1f, 0.78f, 0.26f, 0.26f));
-                    Rect2 tent = new(sp - new Vector2(28f, 22f), new Vector2(56f, 44f));
-                    ci.DrawRect(tent, new Color(0.48f, 0.18f, 0.14f));
-                    ci.DrawRect(tent, new Color(0.95f, 0.78f, 0.28f), false, 2.5f);
-                    ci.DrawColoredPolygon(new[] { sp + new Vector2(-32, -16), sp + new Vector2(0, -40), sp + new Vector2(32, -16) }, new Color(0.78f, 0.24f, 0.18f));
-                    ci.DrawCircle(sp + new Vector2(20, 14), 5f, new Color(1f, 0.90f, 0.36f));
+                    VisualCraft.DrawSoftGlow(ci, sp, 62f + pulse * 10f, new Color(1f, 0.78f, 0.26f, 0.26f));
+                    if (SpriteVault.PropMerchantCamp != null)
+                    {
+                        VisualCraft.DrawDropShadow(ci, sp + new Vector2(2f, 20f), 44f, 19f, 0.46f);
+                        ci.DrawTextureRect(SpriteVault.PropMerchantCamp, new Rect2(sp - new Vector2(50f, 54f), new Vector2(100f, 100f)), false);
+                    }
+                    else
+                    {
+                        Rect2 tent = new(sp - new Vector2(28f, 22f), new Vector2(56f, 44f));
+                        ci.DrawRect(tent, new Color(0.48f, 0.18f, 0.14f));
+                        ci.DrawRect(tent, new Color(0.95f, 0.78f, 0.28f), false, 2.5f);
+                        ci.DrawColoredPolygon(new[] { sp + new Vector2(-32, -16), sp + new Vector2(0, -40), sp + new Vector2(32, -16) }, new Color(0.78f, 0.24f, 0.18f));
+                        ci.DrawCircle(sp + new Vector2(20, 14), 5f, new Color(1f, 0.90f, 0.36f));
+                    }
                     ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(1f, 0.84f, 0.30f, 0.16f), 1.5f);
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, sp + new Vector2(-30f, -44f), "MERCHANT", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.42f));
+                        ci.DrawString(_fontBold, sp + new Vector2(-30f, -56f), "MERCHANT", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.42f));
                 }
             }
 
@@ -3120,6 +3161,20 @@ namespace ForsakenLords.Rendering
             float wi = _world.WeatherIntensity;
             float nf = _world.NightFactor;
 
+            if (_world.Preset == MapPreset.ObsidianCaldera)
+            {
+                for (int i = 0; i < 24; i++)
+                {
+                    var wp = _weatherPool[i % _weatherPool.Length];
+                    float ex = ((wp.Offset.X + _animTime * 22f + i * 73f) % 1280f + 1280f) % 1280f - 640f;
+                    float ey = ((wp.Offset.Y - _animTime * 18f - i * 41f) % 720f + 720f) % 720f - 360f;
+                    Vector2 ep = camPos + new Vector2(ex, ey);
+                    float epulse = 0.55f + 0.45f * MathF.Sin(_animTime * 5.2f + i * 1.9f);
+                    VisualCraft.DrawSoftGlow(ci, ep, 7f * epulse + 3f, new Color(1f, 0.44f, 0.10f, 0.40f * epulse));
+                    ci.DrawCircle(ep, 1.5f, new Color(1f, 0.84f, 0.32f, 0.90f * epulse));
+                    WeatherParticlesRendered++;
+                }
+            }
             if ((w == WeatherKind.Rain || w == WeatherKind.Storm) && wi > 0.05f)
             {
                 int count = w == WeatherKind.Storm ? 115 : 88;
@@ -3247,18 +3302,30 @@ namespace ForsakenLords.Rendering
                     }
                     else if (kind == TileKind.Bridge)
                     {
+                        VisualCraft.DrawDropShadow(this, c + new Vector2(0, 10f), ts * 0.62f, ts * 0.45f, 0.40f);
                         Rect2 br = new(tx * ts - 1f, ty * ts - 1f, ts + 2f, ts + 2f);
-                        DrawRect(br, new Color(0.38f, 0.27f, 0.16f));
-                        for (int p = 0; p < 4; p++)
+                        DrawRect(br, new Color(0.32f, 0.22f, 0.13f));
+                        for (int p = 0; p < 5; p++)
                         {
-                            float py = ty * ts + p * (ts * 0.25f) + 2f;
-                            DrawLine(new Vector2(tx * ts + 2f, py), new Vector2((tx + 1) * ts - 2f, py), new Color(0.56f, 0.41f, 0.25f), 3.0f);
-                            DrawLine(new Vector2(tx * ts + 2f, py + 4f), new Vector2((tx + 1) * ts - 2f, py + 4f), new Color(0.20f, 0.13f, 0.08f, 0.65f), 1.2f);
+                            float py = ty * ts + p * (ts * 0.20f) + 2f;
+                            Color plankCol = (p % 2 == 0) ? new Color(0.56f, 0.41f, 0.24f) : new Color(0.49f, 0.35f, 0.20f);
+                            DrawRect(new Rect2(tx * ts + 3f, py, ts - 6f, ts * 0.14f), plankCol);
+                            DrawLine(new Vector2(tx * ts + 3f, py + ts * 0.14f), new Vector2((tx + 1) * ts - 3f, py + ts * 0.14f), new Color(0.18f, 0.11f, 0.06f, 0.72f), 1.2f);
                         }
                         if (map.GetTile(tx - 1, ty) != TileKind.Bridge)
-                            DrawLine(new Vector2(tx * ts + 2f, ty * ts), new Vector2(tx * ts + 2f, (ty + 1) * ts), new Color(0.72f, 0.56f, 0.34f), 3.5f);
+                        {
+                            DrawRect(new Rect2(tx * ts, ty * ts, 5f, ts), new Color(0.48f, 0.44f, 0.38f));
+                            DrawLine(new Vector2(tx * ts + 3f, ty * ts), new Vector2(tx * ts + 3f, (ty + 1) * ts), new Color(0.76f, 0.60f, 0.36f), 2.8f);
+                            DrawCircle(new Vector2(tx * ts + 3f, ty * ts + 6f), 3.6f, new Color(0.62f, 0.56f, 0.46f));
+                            DrawCircle(new Vector2(tx * ts + 3f, (ty + 1) * ts - 6f), 3.6f, new Color(0.62f, 0.56f, 0.46f));
+                        }
                         if (map.GetTile(tx + 1, ty) != TileKind.Bridge)
-                            DrawLine(new Vector2((tx + 1) * ts - 2f, ty * ts), new Vector2((tx + 1) * ts - 2f, (ty + 1) * ts), new Color(0.72f, 0.56f, 0.34f), 3.5f);
+                        {
+                            DrawRect(new Rect2((tx + 1) * ts - 5f, ty * ts, 5f, ts), new Color(0.48f, 0.44f, 0.38f));
+                            DrawLine(new Vector2((tx + 1) * ts - 3f, ty * ts), new Vector2((tx + 1) * ts - 3f, (ty + 1) * ts), new Color(0.76f, 0.60f, 0.36f), 2.8f);
+                            DrawCircle(new Vector2((tx + 1) * ts - 3f, ty * ts + 6f), 3.6f, new Color(0.62f, 0.56f, 0.46f));
+                            DrawCircle(new Vector2((tx + 1) * ts - 3f, (ty + 1) * ts - 6f), 3.6f, new Color(0.62f, 0.56f, 0.46f));
+                        }
                     }
                     else if (kind == TileKind.Cliff)
                     {

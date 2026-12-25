@@ -1365,6 +1365,11 @@ namespace ForsakenLords.Judge
                 if (ch != CampaignHeroId.None && SpriteVault.ForCampaignHero(ch) == null) missing.Add($"Portrait:{ch}");
             if (SpriteVault.IconRelicBannerHaste == null) missing.Add("RelicIcon:BannerOfHaste");
             if (SpriteVault.IconRelicAegisShard == null) missing.Add("RelicIcon:AegisShard");
+            if (SpriteVault.PropShrineFountain == null) missing.Add("Shrine:Fountain");
+            if (SpriteVault.PropShrineFury == null) missing.Add("Shrine:Fury");
+            if (SpriteVault.PropMerchantCamp == null) missing.Add("Shrine:Merchant");
+            if (SpriteVault.PropObsidianSpire == null || SpriteVault.PropLavaVent == null || SpriteVault.PropAshTree == null || SpriteVault.PropBonePile == null)
+                missing.Add("CalderaProps");
             _missingTexturesCount = missing.Count;
             _missingTextureNames = missing.Count > 0 ? string.Join(", ", missing.Take(8)) : "";
 
