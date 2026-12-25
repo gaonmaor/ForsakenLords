@@ -169,6 +169,7 @@ namespace ForsakenLords.Tests
             Run("Zero third-party trademark unit names in player-facing text", TestZeroTrademarkNamesInPlayerFacingText);
             Run("GetCombatUnits and GetIdleCombatUnits return accurate subsets", TestGetCombatUnitsAndIdleCombatUnits);
             Run("Group attack orders respect air targeting and building siege", TestGroupAttackUnitAndBuildingRespectsAirTargeting);
+            Run("High-ground and night ambush emit tactical damage events", TestHighGroundAndAmbushEmitTacticalDamageEvents);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2966,6 +2967,48 @@ namespace ForsakenLords.Tests
                 "IssueGroupHold must hold both units.");
             Assert(w.IssueGroupStop(new[] { fm.Id, ar.Id }) == 2 && fm.TargetBuildingId == -1 && !fm.HoldManualPosition,
                 "IssueGroupStop must clear targets & hold flag.");
+        }
+
+        private static void TestHighGroundAndAmbushEmitTacticalDamageEvents()
+        {
+            var w = new SimulationWorld(6301, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var lowT = w.Map.WorldToTile(kp.Center);
+            var highT = new Int2(Math.Clamp(lowT.X + 3, 2, w.Map.Width - 3), lowT.Y);
+            for (int dx = -1; dx <= 2; dx++)
+                if (w.Map.InBounds(lowT.X + dx, lowT.Y))
+                    w.Map.Elevation[w.Map.Index(lowT.X + dx, lowT.Y)] = 0;
+            w.Map.Elevation[w.Map.Index(highT.X, highT.Y)] = 2;
+            var ar = w.SpawnUnit(FactionId.Player, UnitType.Archer, w.Map.TileToWorldCenter(highT.X, highT.Y));
+            ar.AttackDamage = 30f;
+            ar.AttackCooldownTimer = 0f;
+            var foe = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, w.Map.TileToWorldCenter(lowT.X, lowT.Y));
+            foe.IsSleeping = false;
+            foe.HoldManualPosition = true;
+            foe.Hp = 400f; foe.MaxHp = 400f;
+            w.Events.Clear();
+            w.IssueUnitAttackUnit(ar.Id, foe.Id);
+            for (int k = 0; k < 10; k++) { foe.Position = w.Map.TileToWorldCenter(lowT.X, lowT.Y); foe.Path.Clear(); StepSeconds(w, 0.1f); }
+            bool sawHg = false;
+            for (int i = 0; i < w.Events.Count; i++)
+                if (w.Events[i].Kind == SimEventKind.Damage && w.Events[i].Text == "HIGH_GROUND") sawHg = true;
+            Assert(sawHg, "Ranged strike from elevation 2 to 0 should emit HIGH_GROUND damage tag.");
+
+            w.ElapsedTime = 110f; // night phase
+            Assert(w.IsNight, "ElapsedTime 110s should be night.");
+            foe.Hp = 0f; foe.State = UnitState.Dead;
+            var tgt2 = w.SpawnUnit(FactionId.Neutral, UnitType.Footman, w.Map.TileToWorldCenter(lowT.X, lowT.Y));
+            tgt2.IsSleeping = true;
+            tgt2.HoldManualPosition = true;
+            tgt2.Hp = 400f; tgt2.MaxHp = 400f;
+            w.Events.Clear();
+            ar.AttackCooldownTimer = 0f;
+            w.IssueUnitAttackUnit(ar.Id, tgt2.Id);
+            for (int k = 0; k < 10; k++) { tgt2.Position = w.Map.TileToWorldCenter(lowT.X, lowT.Y); tgt2.Path.Clear(); StepSeconds(w, 0.1f); }
+            bool sawAmb = false;
+            for (int i = 0; i < w.Events.Count; i++)
+                if (w.Events[i].Kind == SimEventKind.Damage && w.Events[i].Text == "AMBUSH") sawAmb = true;
+            Assert(sawAmb, "Night attack against sleeping neutral should emit AMBUSH damage tag.");
         }
     }
 }

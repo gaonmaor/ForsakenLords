@@ -1850,7 +1850,7 @@ namespace ForsakenLords.UI
             var heroes = _world.GetActiveHeroes(LocalFaction);
             string hKey = "";
             for (int i = 0; i < heroes.Count; i++)
-                hKey += $"{heroes[i].Id}_{heroes[i].HeroLevel}_{(int)heroes[i].Hp}_{(int)heroes[i].HeroSkillCooldown}_{(int)heroes[i].HeroUltCooldown}_{heroes[i].Relics.Count}|";
+                hKey += $"{heroes[i].Id}_{heroes[i].HeroLevel}_{(int)heroes[i].Hp}_{(int)heroes[i].HeroSkillCooldown}_{(int)heroes[i].HeroUltCooldown}_{heroes[i].Relics.Count}_{heroes[i].Consumables.Count}|";
             if (hKey == _lastHeroKey && !(heroes.Count == 0 && _heroStrip.GetChildCount() > 0)) return;
             _lastHeroKey = hKey;
 
@@ -1883,6 +1883,14 @@ namespace ForsakenLords.UI
                 string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
                 var skBtn = MakeButton(skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
                     skReady ? new Color(0.42f, 0.72f, 0.96f) : new Color(0.46f, 0.46f, 0.52f), 44, 11);
+                if (!skReady)
+                {
+                    float prog = Math.Clamp(1f - h.HeroSkillCooldown / 10f, 0.06f, 0.96f);
+                    var bar = new ColorRect { Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
+                    bar.AnchorLeft = 0; bar.AnchorRight = prog; bar.AnchorTop = 1; bar.AnchorBottom = 1;
+                    bar.OffsetTop = -4; bar.OffsetBottom = 0;
+                    skBtn.AddChild(bar);
+                }
                 skBtn.Pressed += () => OnCastHeroSkill?.Invoke(hid);
                 row.AddChild(skBtn);
 
@@ -1893,8 +1901,28 @@ namespace ForsakenLords.UI
                     string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
                     var uBtn = MakeButton(uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
                         uReady ? new Color(0.96f, 0.66f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), 44, 11);
+                    if (!uReady)
+                    {
+                        float uProg = Math.Clamp(1f - h.HeroUltCooldown / 30f, 0.06f, 0.96f);
+                        var uBar = new ColorRect { Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
+                        uBar.AnchorLeft = 0; uBar.AnchorRight = uProg; uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
+                        uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
+                        uBtn.AddChild(uBar);
+                    }
                     uBtn.Pressed += () => OnCastHeroUlt?.Invoke(hid);
                     row.AddChild(uBtn);
+                }
+                for (int ci = 0; ci < h.Consumables.Count && ci < 2; ci++)
+                {
+                    var ck = h.Consumables[ci];
+                    int slotIdx = ci;
+                    Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.30f, 0.76f, 0.46f)
+                        : (ck == HeroConsumableKind.TownPortal ? new Color(0.36f, 0.66f, 0.94f) : new Color(0.76f, 0.56f, 0.92f));
+                    var cBtn = MakeButton(GameCatalog.GetConsumableShort(ck), cCol, 44, 10, SpriteVault.ForConsumable(ck), 16);
+                    cBtn.CustomMinimumSize = new Vector2(56, 44);
+                    cBtn.TooltipText = $"{GameCatalog.GetConsumableName(ck)}: {GameCatalog.GetConsumableSummary(ck)}";
+                    cBtn.Pressed += () => OnUseHeroConsumable?.Invoke(hid, slotIdx);
+                    row.AddChild(cBtn);
                 }
                 _heroStrip.AddChild(row);
             }
@@ -2384,11 +2412,15 @@ namespace ForsakenLords.UI
                 CombatStyle.Ranged => SpriteVault.IconStatRanged,
                 _ => SpriteVault.IconStatMelee
             };
-            string dTypeName = GameCatalog.GetDamageTypeName(GameCatalog.GetUnitDamageType(u));
-            string aTypeName = GameCatalog.GetArmorTypeName(GameCatalog.GetUnitArmorType(u));
-            _unitStatsRow.AddChild(MakeStatChip(atkIcon, $"{(int)u.AttackDamage}", new Color(1f, 0.88f, 0.52f),
+            DamageType dType = GameCatalog.GetUnitDamageType(u);
+            ArmorType aType = GameCatalog.GetUnitArmorType(u);
+            string dTypeName = GameCatalog.GetDamageTypeName(dType);
+            string aTypeName = GameCatalog.GetArmorTypeName(aType);
+            string dTag = dType switch { DamageType.Pierce => "Prc", DamageType.Magic => "Mag", DamageType.Siege => "Sge", DamageType.Chaos => "Chs", _ => "Nrm" };
+            string aTag = aType switch { ArmorType.Light => "Lgt", ArmorType.Heavy => "Hvy", ArmorType.Fortified => "Frt", ArmorType.Hero => "Hro", _ => "Unr" };
+            _unitStatsRow.AddChild(MakeStatChip(atkIcon, $"{(int)u.AttackDamage} {dTag}", new Color(1f, 0.88f, 0.52f),
                 $"Attack Damage: {(int)u.AttackDamage} ({dTypeName}) • {GameCatalog.GetCombatStyleLabel(u)} • CD {u.Spec.AttackCooldown:F2}s"));
-            _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatArmor, $"{(int)u.Armor}", new Color(0.76f, 0.88f, 1f),
+            _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatArmor, $"{(int)u.Armor} {aTag}", new Color(0.76f, 0.88f, 1f),
                 $"Armor: {(int)u.Armor} ({aTypeName} armor)"));
             if (u.Spec.IsFlying)
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdEvolve, "FLY", new Color(1f, 0.66f, 0.26f), "Flying: crosses water/forests & immune to ground melee!"));

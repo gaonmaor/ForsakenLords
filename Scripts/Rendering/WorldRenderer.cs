@@ -512,6 +512,10 @@ namespace ForsakenLords.Rendering
                             SpawnBurst(p + new Vector2(0, -4f), new Color(0.32f, 0.90f, 0.30f, 0.72f), 2, 28f, 2.4f, 0.46f);
                         }
                         else SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.72f, 0.34f), 4, 62f, 2.8f, 0.32f);
+                        if (ev.Text == "AMBUSH")
+                            SpawnFloatingText(p + new Vector2(0f, -40f), "AMBUSH!", new Color(0.92f, 0.48f, 1f), 0.92f, 15);
+                        else if (ev.Text == "HIGH_GROUND")
+                            SpawnFloatingText(p + new Vector2(0f, -38f), "HIGH!", new Color(0.56f, 0.94f, 1f), 0.78f, 13);
                         if (ev.Value >= 18f && _animTime - _lastDmgTextTime > 0.10f)
                         {
                             _lastDmgTextTime = _animTime;
@@ -4021,7 +4025,7 @@ namespace ForsakenLords.Rendering
                         else if (tr.State == UnitState.EnteringTraining)
                         {
                             // Lift incoming badge clear of melee heads & HP bars in crowded brawls!
-                            DrawHouseProgressPill(ci, c.X, pillTopY - 22f, 88f, 0f, $"→ {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
+                            DrawHouseProgressPill(ci, c.X, pillTopY - 22f, 112f, 0f, $"→ {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
                         }
                     }
                 }
@@ -4099,6 +4103,29 @@ namespace ForsakenLords.Rendering
                 };
                 if (auraCol.A > 0.02f)
                     VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 18f) * auraPulse, auraCol);
+            }
+
+            // Hero Battlefield Aura Ring (Warcaller Aura, Horn of the Ancients, Aldric, Krax'thul)
+            if (u.IsHero && !IsTitleDiorama
+                && (u.TalentTier2 == HeroTalent.WarcallerAura
+                    || u.HasRelic(RelicKind.HornOfTheAncients)
+                    || u.CampaignHeroId == CampaignHeroId.Aldric
+                    || u.CampaignHeroId == CampaignHeroId.Kraxthul))
+            {
+                bool xenoHeroAura = u.Spec.IsXeno || u.CampaignHeroId == CampaignHeroId.Kraxthul;
+                float hPulse = 1f + MathF.Sin(_animTime * 3.2f + u.Id) * 0.06f;
+                float hRad = (r + 24f) * hPulse;
+                Color hRingCol = xenoHeroAura
+                    ? new Color(0.56f, 0.96f, 0.34f, isSelected ? 0.80f : 0.46f)
+                    : new Color(1.0f, 0.84f, 0.30f, isSelected ? 0.82f : 0.48f);
+                DrawArc(p + new Vector2(0, 3), hRad, 0, Mathf.Tau, 32, hRingCol, isSelected ? 2.6f : 1.9f);
+                Color hDotCol = xenoHeroAura ? new Color(0.76f, 0.36f, 1f, 0.90f) : new Color(1f, 0.94f, 0.56f, 0.92f);
+                for (int ri = 0; ri < 4; ri++)
+                {
+                    float a = _animTime * 1.4f + ri * (Mathf.Tau * 0.25f);
+                    Vector2 rp = p + new Vector2(MathF.Cos(a) * hRad, 3f + MathF.Sin(a) * (hRad * 0.82f));
+                    DrawCircle(rp, 2.8f, hDotCol);
+                }
             }
 
             // Tri-Master Grand Champion: radiant orbiting 3-color Discipline Halo (Combat=Ruby, Archery=Emerald, Arcane=Sapphire)

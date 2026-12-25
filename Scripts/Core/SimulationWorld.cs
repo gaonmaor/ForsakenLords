@@ -4960,6 +4960,8 @@ namespace ForsakenLords.Core
                     ? 1.22f
                     : 1f + GameCatalog.LieutenantAuraArmorBonus;
             float armorPierce = 1f;
+            bool highGroundBonus = false;
+            bool nightAmbushBonus = false;
             if (attackerUnitId >= 0)
             {
                 var atkUnit = GetUnit(attackerUnitId);
@@ -4968,10 +4970,10 @@ namespace ForsakenLords.Core
                     rawDamage *= GameCatalog.GetDamageArmorMultiplier(GameCatalog.GetUnitDamageType(atkUnit), GameCatalog.GetUnitArmorType(target));
                     int atkElev = atkUnit.Spec.IsFlying ? 2 : Map.GetElevationAt(atkUnit.Position);
                     int tgtElev = target.Spec.IsFlying ? 2 : Map.GetElevationAt(target.Position);
-                    if (atkElev > tgtElev) rawDamage *= 1.15f;
+                    if (atkElev > tgtElev) { rawDamage *= 1.15f; if (!atkUnit.Spec.IsFlying) highGroundBonus = true; }
                     else if (atkElev < tgtElev && atkUnit.Spec.IsRanged) rawDamage *= 0.82f;
                     if (IsNight && (target.IsSleeping || atkUnit.HeroLineage == HeroLineage.Shadowstalker || (atkUnit.Type == UnitType.SporeLurker && atkUnit.IsBurrowed) || atkUnit.HasRelic(RelicKind.CloakOfShadows)))
-                        rawDamage *= 1.20f;
+                    { rawDamage *= 1.20f; nightAmbushBonus = true; }
                     if (atkUnit.Type == UnitType.Crossbowman) armorPierce = 0.40f; // Ignores 60% of armor!
                     else if (atkUnit.Type == UnitType.SporeLurker) armorPierce = 0.50f; // Ignores 50% of armor!
                     if (target.Spec.IsFlying)
@@ -5035,7 +5037,10 @@ namespace ForsakenLords.Core
                 else if (target.IsWorker) TriggerAlert(target.Position, AlertCategory.Workers);
                 else TriggerAlert(target.Position, AlertCategory.Army);
             }
-            Events.Add(new SimEvent(SimEventKind.Damage, target.Position, attackerFaction, dmg));
+            string dmgTag = dmg >= 14f
+                ? (nightAmbushBonus ? "AMBUSH" : (highGroundBonus ? "HIGH_GROUND" : ""))
+                : "";
+            Events.Add(new SimEvent(SimEventKind.Damage, target.Position, attackerFaction, dmg, dmgTag));
 
             if (target.Hp <= 0f)
             {
