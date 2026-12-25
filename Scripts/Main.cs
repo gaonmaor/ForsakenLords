@@ -370,7 +370,7 @@ namespace ForsakenLords
                 case Key.Key5:
                 case Key.Key0:
                     {
-                        var cmdr = _world.GetCommander(FactionId.Player);
+                        var cmdr = _world.GetCommander(_localFaction);
                         var cu = cmdr != null ? _world.GetUnit(cmdr.CommanderUnitId) : null;
                         if (cu != null && cu.IsAlive)
                         {
@@ -387,7 +387,7 @@ namespace ForsakenLords
                 case Key.F3:
                     {
                         int hIdx = (int)key.Keycode - (int)Key.F1;
-                        var heroes = _world.GetActiveHeroes(FactionId.Player);
+                        var heroes = _world.GetActiveHeroes(_localFaction);
                         if (hIdx >= 0 && hIdx < heroes.Count)
                         {
                             var h = heroes[hIdx];
@@ -423,7 +423,7 @@ namespace ForsakenLords
                     break;
                 case Key.H:
                     {
-                        var k = _world.GetKeep(FactionId.Player);
+                        var k = _world.GetKeep(_localFaction);
                         if (k != null && k.IsAlive)
                         {
                             _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y));
@@ -440,7 +440,7 @@ namespace ForsakenLords
                             _camera.FocusWorldPosition(new Vector2(_world.LastAlertPosition.X, _world.LastAlertPosition.Y));
                         else
                         {
-                            var k = _world.GetKeep(FactionId.Player);
+                            var k = _world.GetKeep(_localFaction);
                             if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y));
                         }
                         GetViewport().SetInputAsHandled();
@@ -1352,7 +1352,13 @@ namespace ForsakenLords
                 if (_world.QueuePeasantAtAnyKeep(_localFaction)) _audio.PlayUiClick();
                 else if (_world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
             };
-            _hud.OnToggleAutoTrain += () => { var k = _world?.GetKeep(FactionId.Player); if (k != null) { _world!.ToggleAutoTrain(k.Id); _audio.PlayUiClick(); } };
+            _hud.OnToggleAutoTrain += () =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleAutoTrain }); _audio.PlayUiClick(); return; }
+                var k = _world.GetKeep(_localFaction);
+                if (k != null) { _world.ToggleAutoTrain(k.Id); _audio.PlayUiClick(); }
+            };
             _hud.OnCallToArms += () =>
             {
                 if (_world == null) return;
@@ -1372,6 +1378,7 @@ namespace ForsakenLords
             _hud.OnToggleAutoRepair += () =>
             {
                 if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleAutoRepair }); _audio.PlayUiClick(); return; }
                 var fs = _world.GetFaction(_localFaction);
                 fs.AutoRepairEnabled = !fs.AutoRepairEnabled;
                 _audio.PlayUiClick();
@@ -1384,11 +1391,17 @@ namespace ForsakenLords
                 if (_world.OrderPlantCreepNode(uid)) { _audio.PlayOrderMove(); _hud.ShowToast("Bio-Creep Node planted!", new Color(0.76f, 0.34f, 0.98f)); }
                 else _hud.ShowToast("Creep Node on cooldown", new Color(0.82f, 0.66f, 0.92f));
             };
-            _hud.OnEvolveByBuildingType += bt => { if (_world?.OrderEvolveByBuildingType(FactionId.Player, bt) == true) _audio.PlayOrderMove(); };
+            _hud.OnEvolveByBuildingType += bt =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.EvolveByBuildingType, IntArg = (int)bt }); _audio.PlayOrderMove(); return; }
+                if (_world.OrderEvolveByBuildingType(_localFaction, bt)) _audio.PlayOrderMove();
+            };
             _hud.OnCrossTrainUnit += ut =>
             {
                 if (_world == null) return;
-                if (_world.OrderCrossTrain(FactionId.Player, ut, _selectedUnitId, out var du, out var dj) && du != null && dj != null)
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CrossTrainUnit, EntityId = _selectedUnitId, IntArg = (int)ut }); _audio.PlayOrderMove(); return; }
+                if (_world.OrderCrossTrain(_localFaction, ut, _selectedUnitId, out var du, out var dj) && du != null && dj != null)
                 {
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(new Vector2(du.Position.X, du.Position.Y), new Color(1f, 0.86f, 0.34f));
@@ -1399,7 +1412,8 @@ namespace ForsakenLords
             _hud.OnOrderMountCavalry += ut =>
             {
                 if (_world == null) return;
-                if (_world.OrderMountCavalry(FactionId.Player, ut, _selectedUnitId, out var du, out var st) && du != null && st != null)
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CrossTrainUnit, EntityId = _selectedUnitId, IntArg = (int)ut }); _audio.PlayOrderMove(); return; }
+                if (_world.OrderMountCavalry(_localFaction, ut, _selectedUnitId, out var du, out var st) && du != null && st != null)
                 {
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(new Vector2(du.Position.X, du.Position.Y), new Color(0.46f, 0.86f, 1f));
@@ -1408,14 +1422,15 @@ namespace ForsakenLords
                 }
                 else
                 {
-                    bool hasStables = _world.GetBuildingOfType(FactionId.Player, BuildingType.Stables, true) != null;
+                    bool hasStables = _world.GetBuildingOfType(_localFaction, BuildingType.Stables, true) != null;
                     _hud.ShowToast(hasStables ? "Need eligible soldier & resources" : "Build Warhorse Stables first!", new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnOrderForgeSpecialist += ut =>
             {
                 if (_world == null) return;
-                if (_world.OrderForgeSpecialist(FactionId.Player, ut, _selectedUnitId, out var du, out var fg) && du != null && fg != null)
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CrossTrainUnit, EntityId = _selectedUnitId, IntArg = (int)ut }); _audio.PlayOrderMove(); return; }
+                if (_world.OrderForgeSpecialist(_localFaction, ut, _selectedUnitId, out var du, out var fg) && du != null && fg != null)
                 {
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(new Vector2(du.Position.X, du.Position.Y), new Color(1f, 0.62f, 0.26f));
@@ -1424,67 +1439,71 @@ namespace ForsakenLords
                 }
                 else
                 {
-                    bool hasForge = _world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true) != null;
+                    bool hasForge = _world.GetBuildingOfType(_localFaction, BuildingType.Blacksmith, true) != null;
                     _hud.ShowToast(hasForge ? "Need eligible Tier-1 unit & resources" : "Build Blacksmith first!", new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnQueueBallista += () =>
             {
                 if (_world == null) return;
-                if (_world.QueueBallista(FactionId.Player))
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, IntArg = (int)UnitType.Ballista }); _audio.PlayUiClick(); return; }
+                if (_world.QueueBallista(_localFaction))
                 {
                     _audio.PlayUiClick();
                     _hud.ShowToast("Forging Ironbolt Ballista!", new Color(0.95f, 0.78f, 0.34f));
                 }
                 else
                 {
-                    bool hasFoundry = _world.GetBuildingOfType(FactionId.Player, BuildingType.SiegeWorkshop, true) != null || _world.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true) != null;
-                    if (hasFoundry && _world.Player.PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
+                    bool hasFoundry = _world.GetBuildingOfType(_localFaction, BuildingType.SiegeWorkshop, true) != null || _world.GetBuildingOfType(_localFaction, BuildingType.Blacksmith, true) != null;
+                    if (hasFoundry && _world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
                     _hud.ShowToast(hasFoundry ? "Need 85T • 95O & free Pop" : "Build Siege Foundry or Blacksmith!", new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnQueueCatapult += () =>
             {
                 if (_world == null) return;
-                if (_world.QueueCatapult(FactionId.Player))
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, IntArg = (int)UnitType.Catapult }); _audio.PlayUiClick(); return; }
+                if (_world.QueueCatapult(_localFaction))
                 {
                     _audio.PlayUiClick();
                     _hud.ShowToast("Constructing Brimstone Trebuchet!", new Color(1f, 0.54f, 0.24f));
                 }
                 else
                 {
-                    bool hasFoundry = _world.GetBuildingOfType(FactionId.Player, BuildingType.SiegeWorkshop, true) != null;
-                    if (hasFoundry && _world.Player.PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
+                    bool hasFoundry = _world.GetBuildingOfType(_localFaction, BuildingType.SiegeWorkshop, true) != null;
+                    if (hasFoundry && _world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
                     _hud.ShowToast(hasFoundry ? "Need 115T • 125O & free Pop" : "Build Siege Foundry first!", new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnQueueGryphon += () =>
             {
                 if (_world == null) return;
-                if (_world.QueueGryphon(FactionId.Player))
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, IntArg = (int)UnitType.GryphonRider }); _audio.PlayOrderHorn(); return; }
+                if (_world.QueueGryphon(_localFaction))
                 {
                     _audio.PlayOrderHorn();
                     _hud.ShowToast("Summoning Skyclaw Griffin!", new Color(0.46f, 0.88f, 1f));
                 }
                 else
                 {
-                    bool hasStables = _world.GetBuildingOfType(FactionId.Player, BuildingType.Stables, true) != null;
-                    if (hasStables && _world.Player.KeepTier >= 2 && _world.Player.PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
-                    _hud.ShowToast(!hasStables ? "Build Warhorse Stables first!" : (_world.Player.KeepTier < 2 ? "Upgrade Keep to Stronghold!" : "Need 95T • 115O & free Pop"), new Color(1f, 0.46f, 0.36f));
+                    bool hasStables = _world.GetBuildingOfType(_localFaction, BuildingType.Stables, true) != null;
+                    if (hasStables && _world.GetFaction(_localFaction).KeepTier >= 2 && _world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
+                    _hud.ShowToast(!hasStables ? "Build Warhorse Stables first!" : (_world.GetFaction(_localFaction).KeepTier < 2 ? "Upgrade Keep to Stronghold!" : "Need 95T • 115O & free Pop"), new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnQueueDragon += () =>
             {
                 if (_world == null) return;
-                if (_world.QueueDragon(FactionId.Player))
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, IntArg = (int)UnitType.Dragon }); _audio.PlayOrderHorn(); return; }
+                if (_world.QueueDragon(_localFaction))
                 {
                     _audio.PlayOrderHorn();
                     _hud.ShowToast("Hatching Emberwyrm Dragon!", new Color(1f, 0.50f, 0.20f));
                 }
                 else
                 {
-                    bool hasSpire = _world.GetBuildingOfType(FactionId.Player, BuildingType.DragonRoost, true) != null;
-                    if (hasSpire && _world.Player.PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
+                    bool hasSpire = _world.GetBuildingOfType(_localFaction, BuildingType.DragonRoost, true) != null;
+                    if (hasSpire && _world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
                     _hud.ShowToast(hasSpire ? "Need 110T • 145O & free Pop" : "Build Wyrmspire first!", new Color(1f, 0.46f, 0.36f));
                 }
             };

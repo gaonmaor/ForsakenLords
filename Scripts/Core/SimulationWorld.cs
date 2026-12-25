@@ -6836,15 +6836,15 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // 1. Keep & Expansion defense recall
+            // 1. Keep, Expansion & Production defense recall
             if (_enemyRecallCooldown <= 0f)
             {
                 Vec2? threatPos = null;
                 for (int b = 0; b < Buildings.Count; b++)
                 {
                     var kb = Buildings[b];
-                    if (!kb.IsAlive || kb.Faction != FactionId.Enemy || kb.Type is not (BuildingType.Keep or BuildingType.Overhive)) continue;
-                    var thr = FindNearestHostileUnit(FactionId.Enemy, kb.Center, 380f);
+                    if (!kb.IsAlive || kb.Faction != FactionId.Enemy || kb.Type is BuildingType.Hovel or BuildingType.BroodPit or BuildingType.Watchtower or BuildingType.SpineCrawler or BuildingType.SporeCannon) continue;
+                    var thr = FindNearestHostileUnit(FactionId.Enemy, kb.Center, kb.Type is BuildingType.Keep or BuildingType.Overhive ? 380f : 240f);
                     if (thr != null) { threatPos = thr.Position; break; }
                 }
                 if (threatPos.HasValue)
@@ -6854,14 +6854,13 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < Units.Count && recalled < 10; i++)
                     {
                         var u = Units[i];
-                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit) continue;
+                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero) continue;
                         if (Vec2.Distance(u.Position, threatPos.Value) <= 1050f)
                         {
                             AssignPath(u, threatPos.Value);
                             recalled++;
                         }
                     }
-                    return;
                 }
             }
 

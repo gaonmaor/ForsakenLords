@@ -429,8 +429,32 @@ namespace ForsakenLords.Core
                 Title = "Bosses, Shrines & Hazards",
                 Badge = "LIVING 88×60 & 96×64 MAPS",
                 Summary = "Six neutral camps hold fierce Boss Monsters guarding world Relics, Tomes, and Scrolls. Claim Healing Fountains (+9 HP/s), Wayfarer Merchants, and Shrines of Fury while fighting across Bridges, Cliffs, and Lava.",
-                Controls = "F1 snaps to Keep • Space skips cutscenes • Spore Lurker [B] burrows for ambush stealth & bonus range",
+                Controls = "H snaps to Keep • F1–F3 select Heroes • Space jumps to alert / skips cutscenes • Spore Lurker [B] burrows",
                 UnitIcon = UnitType.ForestGolem
+            },
+            new()
+            {
+                Title = "Base Defense & Bio-Creep Nodes",
+                Badge = "MILITIA • REPAIR • CREEP",
+                Summary = "Iron Crown Keeps can ring the Militia Bell (Call to Arms) to arm nearby Peasants for 35s, dispatch Repair-All crews, or enable Auto-Repair (<75% HP). Xeno Brood Queens plant Bio-Creep Nodes to extend creep & fog vision.",
+                Controls = "Select Keep for Militia Bell / Repair-All / AutoRep • Select Brood Queen for Creep Node • [.] cycles idle workers",
+                BuildingIcon = BuildingType.Keep
+            },
+            new()
+            {
+                Title = "Starwarden Relays & Mercenaries",
+                Badge = "CONTESTED MID-MAP OBJECTS",
+                Summary = "Hold the 3 mid-map Starwarden Relays (7s capture) for Fog-of-War vision and steady +8 Ore / +5 Timber every 12s. Bring any unit to a Frontier Merchant Camp to hire Ironclad Sellswords, Frostbow Outriders, or Powder Sappers.",
+                Controls = "Units auto-capture Relays • Mercenary Guild restocks every 90s • Patrol [L] & Shift+Right-Click queue waypoints",
+                UnitIcon = UnitType.KnightRider
+            },
+            new()
+            {
+                Title = "Mutators, Blessings & Armory",
+                Badge = "REPLAYABILITY • MASTERY",
+                Summary = "Toggle Skirmish Battle Mutators (Blood Moon, Rich Veins, Fogless, Heroic, Rapid Siege), pick 1 of 3 War Blessings every 3 Survival waves, review per-unit K/D in the War Ledger, and unlock Hero Auras & Keep Banners in Campaign.",
+                Controls = "Battle Setup → MUTATORS • Survival Wave 3/6/9 → Draft Card • Campaign Modal → Mastery Armory",
+                UnitIcon = UnitType.Dragon
             }
         };
 

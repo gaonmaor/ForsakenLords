@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.76.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.77.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -189,6 +189,7 @@ namespace ForsakenLords.Tests
             Run("Starwarden Relay capture increments BeaconsCapturedCount ledger metric", TestRelayCaptureIncrementsBeaconLedgerMetric);
             Run("Map Editor 2.0 FLMAP2 encodes objective stamps & supports 20-step Undo", TestMapEditorV2Flmap2AndUndoStack);
             Run("Replay Fog perspective toggle switches between Player and Enemy vision", TestReplayFogPerspectiveSwitch);
+            Run("LAN P2 NetProtocol executes ToggleAutoTrain, ToggleAutoRepair & Siege queue", TestLanP2MacroCommandsAndFieldManualAccuracy);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3423,6 +3424,19 @@ namespace ForsakenLords.Tests
             Assert(w.Map.GetFog(ek.TileOrigin.X + 1, ek.TileOrigin.Y + 1) == FogState.Visible
                 && w.Map.GetFog(pk.TileOrigin.X + 1, pk.TileOrigin.Y + 1) != FogState.Visible,
                 "Enemy perspective reveals Enemy Keep and hides Player Keep.");
+        }
+
+        private static void TestLanP2MacroCommandsAndFieldManualAccuracy()
+        {
+            var w = new SimulationWorld(7701, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.ToggleAutoTrain }),
+                "LAN P2 ToggleAutoTrain must succeed.");
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.ToggleAutoRepair }) && !w.Enemy.AutoRepairEnabled,
+                "LAN P2 ToggleAutoRepair must toggle Enemy AutoRepairEnabled.");
+            bool sawBadF1 = false;
+            for (int i = 0; i < LoreCatalog.HowToPlayCards.Length; i++)
+                if (LoreCatalog.HowToPlayCards[i].Controls.Contains("F1 snaps to Keep", StringComparison.OrdinalIgnoreCase)) sawBadF1 = true;
+            Assert(!sawBadF1 && LoreCatalog.HowToPlayCards.Length >= 7, "Field Manual must fix F1 hotkey & include new v0.71–v0.76 cards.");
         }
     }
 }

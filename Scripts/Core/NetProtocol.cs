@@ -28,7 +28,11 @@ namespace ForsakenLords.Core
         CallToArms = 17,
         RepairAll = 18,
         PlantCreepNode = 19,
-        HireMercenary = 20
+        HireMercenary = 20,
+        ToggleAutoTrain = 21,
+        ToggleAutoRepair = 22,
+        EvolveByBuildingType = 23,
+        CrossTrainUnit = 24
     }
 
     public sealed class NetCommandMsg
@@ -500,6 +504,10 @@ namespace ForsakenLords.Core
                         if (b != null && b.Faction == senderFaction) return w.QueueBuildingUnit(b.Id, ut);
                         if (GameCatalog.IsXenoUnit(ut)) return w.QueueXenoUnit(senderFaction, ut);
                         if (ut == UnitType.Peasant || ut == UnitType.Drone) return w.QueuePeasantAtAnyKeep(senderFaction);
+                        if (ut == UnitType.Ballista) return w.QueueBallista(senderFaction);
+                        if (ut == UnitType.Catapult) return w.QueueCatapult(senderFaction);
+                        if (ut == UnitType.GryphonRider) return w.QueueGryphon(senderFaction);
+                        if (ut == UnitType.Dragon) return w.QueueDragon(senderFaction);
                         return false;
                     }
                 case NetCmdKind.MoveUnit:
@@ -582,6 +590,30 @@ namespace ForsakenLords.Core
                     }
                 case NetCmdKind.HireMercenary:
                     return w.HireMercenary(cmd.EntityId, (MercenaryKind)cmd.IntArg, senderFaction);
+                case NetCmdKind.ToggleAutoTrain:
+                    {
+                        var k = w.GetKeep(senderFaction);
+                        if (k == null) return false;
+                        w.ToggleAutoTrain(k.Id);
+                        return true;
+                    }
+                case NetCmdKind.ToggleAutoRepair:
+                    {
+                        var fs = w.GetFaction(senderFaction);
+                        fs.AutoRepairEnabled = !fs.AutoRepairEnabled;
+                        return true;
+                    }
+                case NetCmdKind.EvolveByBuildingType:
+                    return w.OrderEvolveByBuildingType(senderFaction, (BuildingType)cmd.IntArg);
+                case NetCmdKind.CrossTrainUnit:
+                    {
+                        var ut = (UnitType)cmd.IntArg;
+                        if (ut is UnitType.KnightRider or UnitType.HorseArcher or UnitType.PaladinRider)
+                            return w.OrderMountCavalry(senderFaction, ut, cmd.EntityId, out _, out _);
+                        if (ut is UnitType.Berserker or UnitType.Crossbowman or UnitType.Warlock)
+                            return w.OrderForgeSpecialist(senderFaction, ut, cmd.EntityId, out _, out _);
+                        return w.OrderCrossTrain(senderFaction, ut, cmd.EntityId, out _, out _);
+                    }
                 default:
                     return false;
             }
