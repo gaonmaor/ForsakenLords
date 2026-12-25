@@ -585,14 +585,22 @@ namespace ForsakenLords.Judge
                     var phoneDec = UiScalePolicy.Compute(844f, 390f, 96f, false, true, 100, 0);
                     if (rootWin != null) rootWin.ContentScaleFactor = phoneDec.ContentScale;
                     hud.ApplyLayoutProfile(phoneDec, 0);
+                    hud.SelectPauseTab(1);
                     QueueShot("35_phone_scaled_settings.png", 0.16f);
                     return;
                 }
-                if (_shots.Contains("35_phone_scaled_settings.png") && !_shots.Contains("10_how_to_play_modal.png") && _stageWallTimer > 0.72f)
+                if (_shots.Contains("35_phone_scaled_settings.png") && !_shots.Contains("36_phone_display_tab.png") && _stageWallTimer > 0.68f)
+                {
+                    hud.SelectPauseTab(2);
+                    QueueShot("36_phone_display_tab.png", 0.16f);
+                    return;
+                }
+                if (_shots.Contains("36_phone_display_tab.png") && !_shots.Contains("10_how_to_play_modal.png") && _stageWallTimer > 0.88f)
                 {
                     var rootWin = hud.GetTree().Root;
                     if (rootWin != null) rootWin.ContentScaleFactor = 1f;
                     hud.ApplyLayoutProfile(UiScalePolicy.Compute(1280f, 720f, 96f, false, false, 100, 0), 0);
+                    hud.SelectPauseTab(0);
                     hud.SetHowToPlayVisible(true);
                     QueueShot("10_how_to_play_modal.png", 0.20f);
                     return;

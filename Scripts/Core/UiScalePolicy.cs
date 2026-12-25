@@ -54,9 +54,9 @@ namespace ForsakenLords.Core
         public const float BaseViewportWidth = 1280f;
         public const float BaseViewportHeight = 720f;
         public const int MinScalePct = 85;
-        public const int MaxScalePct = 145;
-        public const float MinLogicalWidth = 480f;
-        public const float MinLogicalHeight = 360f;
+        public const int MaxScalePct = 150;
+        public const float MinLogicalWidth = 420f;
+        public const float MinLogicalHeight = 320f;
 
         public static int SnapScalePct(int raw)
         {
@@ -134,20 +134,20 @@ namespace ForsakenLords.Core
                     {
                         // Portrait phones have baseLogicalW=1280 and huge height; boost aggressively
                         // so buttons and modals feel native-sized instead of miniature.
-                        autoScale = Math.Clamp(baseLogicalW / 600f, 1.35f, 1.95f);
+                        autoScale = Math.Clamp(baseLogicalW / 500f, 1.55f, 2.20f);
                     }
                     else
                     {
                         // Landscape phones (often 20:9 => 1600x720 baseLogical): boost so logical
-                        // height lands ~480–515px and physical buttons are large and tappable.
-                        autoScale = Math.Clamp(baseLogicalH / 490f, 1.28f, 1.52f);
+                        // height lands ~425px and physical buttons are large and comfortably tappable.
+                        autoScale = Math.Clamp(baseLogicalH / 425f, 1.40f, 1.72f);
                     }
                 }
                 else if (tier == UiLayoutTier.Tablet)
                 {
                     autoScale = isPortrait
-                        ? Math.Clamp(baseLogicalW / 900f, 1.15f, 1.40f)
-                        : Math.Clamp(baseLogicalH / 600f, 1.12f, 1.28f);
+                        ? Math.Clamp(baseLogicalW / 820f, 1.22f, 1.48f)
+                        : Math.Clamp(baseLogicalH / 560f, 1.18f, 1.38f);
                 }
             }
             else if (tier == UiLayoutTier.Phone && layoutOverride == 1)
@@ -162,15 +162,15 @@ namespace ForsakenLords.Core
             // Safety bounds so neither axis collapses below minimum playable UI dimensions.
             float maxScaleW = baseLogicalW / MinLogicalWidth;
             float maxScaleH = baseLogicalH / MinLogicalHeight;
-            float safeMaxScale = MathF.Max(0.85f, MathF.Min(2.15f, MathF.Min(maxScaleW, maxScaleH)));
+            float safeMaxScale = MathF.Max(0.85f, MathF.Min(2.35f, MathF.Min(maxScaleW, maxScaleH)));
             float finalScale = Math.Clamp(desiredScale, 0.85f, safeMaxScale);
 
             float effW = baseLogicalW / finalScale;
             float effH = baseLogicalH / finalScale;
 
-            int minTouchH = tier == UiLayoutTier.Phone ? 46 : (tier == UiLayoutTier.Tablet ? 42 : 36);
-            int padH = tier == UiLayoutTier.Phone ? 12 : (tier == UiLayoutTier.Tablet ? 18 : 22);
-            int padV = tier == UiLayoutTier.Phone ? 10 : (tier == UiLayoutTier.Tablet ? 14 : 18);
+            int minTouchH = tier == UiLayoutTier.Phone ? 50 : (tier == UiLayoutTier.Tablet ? 46 : 42);
+            int padH = tier == UiLayoutTier.Phone ? 14 : (tier == UiLayoutTier.Tablet ? 18 : 24);
+            int padV = tier == UiLayoutTier.Phone ? 12 : (tier == UiLayoutTier.Tablet ? 16 : 20);
             bool compactHud = tier == UiLayoutTier.Phone || effW < 1040f || layoutOverride == 1;
 
             return new UiLayoutDecision(
