@@ -1361,6 +1361,10 @@ namespace ForsakenLords.Judge
                 if (SpriteVault.ForRelic(rk) == null) missing.Add($"Relic:{rk}");
             foreach (HeroConsumableKind ck in Enum.GetValues<HeroConsumableKind>())
                 if (ck != HeroConsumableKind.None && SpriteVault.ForConsumable(ck) == null) missing.Add($"Cons:{ck}");
+            foreach (CampaignHeroId ch in Enum.GetValues<CampaignHeroId>())
+                if (ch != CampaignHeroId.None && SpriteVault.ForCampaignHero(ch) == null) missing.Add($"Portrait:{ch}");
+            if (SpriteVault.IconRelicBannerHaste == null) missing.Add("RelicIcon:BannerOfHaste");
+            if (SpriteVault.IconRelicAegisShard == null) missing.Add("RelicIcon:AegisShard");
             _missingTexturesCount = missing.Count;
             _missingTextureNames = missing.Count > 0 ? string.Join(", ", missing.Take(8)) : "";
 
@@ -1526,7 +1530,7 @@ namespace ForsakenLords.Judge
             {
                 if (sVisual < 15) sb.AppendLine($"- Raise Visual Craft ({sVisual}/15): expand props, weather particles, and build card icons.");
                 if (sAnim < 15) sb.AppendLine($"- Raise Animation Choreography ({sAnim}/15): enrich action poses, slash arcs, and cast beams.");
-                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 5 themes, 58+ SFX, and 245 TTS clips load & fire.");
+                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 14 themes, 60 SFX, and 303 TTS clips load & fire.");
                 if (sEcon < 15) sb.AppendLine($"- Raise Economy & Tech ({sEcon}/15): verify building progression and upgrade depth.");
                 if (sCombat < 15) sb.AppendLine($"- Raise Combat & Asymmetry ({sCombat}/15): verify Xeno Hive playable audit and 12-mission campaign.");
                 if (sHud < 15) sb.AppendLine($"- Raise Touch & Desktop HUD ({sHud}/15): resolve overlap, target sizes, or idle worker marker visibility.");

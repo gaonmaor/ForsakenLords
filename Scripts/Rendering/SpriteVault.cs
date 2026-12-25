@@ -213,7 +213,15 @@ namespace ForsakenLords.Rendering
         public static Texture2D? IconUpgWeapon { get; private set; }
         public static Texture2D? IconUpgArmor { get; private set; }
         public static Texture2D? IconRelicFang { get; private set; }
+        public static Texture2D? IconRelicBannerHaste { get; private set; }
+        public static Texture2D? IconRelicAegisShard { get; private set; }
         public static Texture2D? IconRelicCrown { get; private set; }
+        public static Texture2D? PortraitAldric { get; private set; }
+        public static Texture2D? PortraitLyra { get; private set; }
+        public static Texture2D? PortraitBram { get; private set; }
+        public static Texture2D? PortraitKael { get; private set; }
+        public static Texture2D? PortraitKraxthul { get; private set; }
+        public static Texture2D? PortraitVexara { get; private set; }
         public static Texture2D? IconRelicFrost { get; private set; }
         public static Texture2D? IconRelicChalice { get; private set; }
         public static Texture2D? IconRelicTomeStrength { get; private set; }
@@ -443,7 +451,15 @@ namespace ForsakenLords.Rendering
             IconUpgWeapon = LoadTex("res://Assets/Sprites/ui/icon_upg_weapon.png");
             IconUpgArmor = LoadTex("res://Assets/Sprites/ui/icon_upg_armor.png");
             IconRelicFang = LoadTex("res://Assets/Sprites/ui/icon_relic_fang.png");
+            IconRelicBannerHaste = LoadTex("res://Assets/Sprites/ui/icon_relic_banner_haste.png");
+            IconRelicAegisShard = LoadTex("res://Assets/Sprites/ui/icon_relic_aegis_shard.png");
             IconRelicCrown = LoadTex("res://Assets/Sprites/ui/icon_relic_crown.png");
+            PortraitAldric = LoadTex("res://Assets/Sprites/portraits/portrait_aldric.png");
+            PortraitLyra = LoadTex("res://Assets/Sprites/portraits/portrait_lyra.png");
+            PortraitBram = LoadTex("res://Assets/Sprites/portraits/portrait_bram.png");
+            PortraitKael = LoadTex("res://Assets/Sprites/portraits/portrait_kael.png");
+            PortraitKraxthul = LoadTex("res://Assets/Sprites/portraits/portrait_kraxthul.png");
+            PortraitVexara = LoadTex("res://Assets/Sprites/portraits/portrait_vexara.png");
             IconRelicFrost = LoadTex("res://Assets/Sprites/ui/icon_relic_frost.png");
             IconRelicChalice = LoadTex("res://Assets/Sprites/ui/icon_relic_chalice.png");
             IconRelicTomeStrength = LoadTex("res://Assets/Sprites/ui/icon_relic_tome_strength.png");
@@ -563,6 +579,36 @@ namespace ForsakenLords.Rendering
             };
         }
 
+        public static Texture2D? ForCampaignHero(CampaignHeroId id)
+        {
+            EnsureLoaded();
+            return id switch
+            {
+                CampaignHeroId.Aldric => PortraitAldric,
+                CampaignHeroId.Lyra => PortraitLyra,
+                CampaignHeroId.Bram => PortraitBram,
+                CampaignHeroId.Kael => PortraitKael,
+                CampaignHeroId.Kraxthul => PortraitKraxthul,
+                CampaignHeroId.Vexara => PortraitVexara,
+                _ => null
+            };
+        }
+
+        public static Texture2D? ForSpeakerPortrait(string speaker, UnitType fallbackUnit)
+        {
+            EnsureLoaded();
+            if (!string.IsNullOrEmpty(speaker))
+            {
+                if (speaker.Contains("Aldric", System.StringComparison.OrdinalIgnoreCase)) return PortraitAldric ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Lyra", System.StringComparison.OrdinalIgnoreCase)) return PortraitLyra ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Bram", System.StringComparison.OrdinalIgnoreCase)) return PortraitBram ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Kael", System.StringComparison.OrdinalIgnoreCase)) return PortraitKael ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Krax", System.StringComparison.OrdinalIgnoreCase)) return PortraitKraxthul ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Vex", System.StringComparison.OrdinalIgnoreCase)) return PortraitVexara ?? ForUnitType(fallbackUnit);
+            }
+            return ForUnitType(fallbackUnit);
+        }
+
         public static Texture2D? ForHeroLineage(HeroLineage lineage) => lineage switch
         {
             HeroLineage.Warlord => HeroWarlord ?? UnitCommander ?? UnitLieutenant,
@@ -577,8 +623,8 @@ namespace ForsakenLords.Rendering
             return kind switch
             {
                 RelicKind.VampiricFang => IconRelicFang,
-                RelicKind.BannerOfHaste => IconCmdRally ?? IconRelicCrown,
-                RelicKind.AegisShard => IconUpgArmor ?? IconRelicFrost,
+                RelicKind.BannerOfHaste => IconRelicBannerHaste ?? IconCmdRally ?? IconRelicCrown,
+                RelicKind.AegisShard => IconRelicAegisShard ?? IconUpgArmor ?? IconRelicFrost,
                 RelicKind.FrostbiteOrb => IconRelicFrost,
                 RelicKind.CrownOfValor => IconRelicCrown,
                 RelicKind.ChaliceOfRenewal => IconRelicChalice ?? IconRelicCrown,

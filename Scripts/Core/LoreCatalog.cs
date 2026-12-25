@@ -85,7 +85,7 @@ namespace ForsakenLords.Core
                 EraTag = "AGE OF IRON • YEAR 312",
                 Title = "I. The Shattered Crown",
                 Body =
-                    "For three centuries, High King Varion bound the Five Houses of Valenreach beneath a single golden circlet—the Iron Crown—forged from fallen star-metal and anchored by six Sunforged Relics. Peace held until the crimson night Varion vanished atop the Obsidian Caldera, leaving only a broken diadem cooling in volcanic ash.\n\n" +
+                    "For three centuries, High King Varion bound the Five Houses of Valenreach beneath a single golden circlet—the Iron Crown—forged from fallen star-metal and anchored by six Prime Sunforged Relics (with ten lesser Tomes, Artifacts, and Scrolls orbiting their leylines). Peace held until the crimson night Varion vanished atop the Obsidian Caldera, leaving only a broken diadem cooling in volcanic ash.\n\n" +
                     "Without an heir, brother turned against brother. The noblest commanders marched under the banner of the Iron Crown, while renegade Dreadlord Kael rallied borderland warlords to claim the vacant throne. Every valley became a fortress; every crossing burned.",
                 VoiceId = "lore_iron_crown_prologue"
             },
@@ -105,7 +105,7 @@ namespace ForsakenLords.Core
                 EraTag = "THE SIX ANCHORS • MYTHIC ERA",
                 Title = "III. The Sunforged Relics",
                 Body =
-                    "Long before the Five Houses raised stone keeps, the ancient Starwardens forged six artifacts from pure astral alloy. Each Relic bends the leylines of Valenreach: draining life from foes, quickening warbands, hardening armor, invoking winter, inspiring valor, or renewing wounded flesh.\n\n" +
+                    "Long before the Five Houses raised stone keeps, the ancient Starwardens forged six Prime Relics from pure astral alloy—alongside ten lost Tomes, Artifacts, and Scrolls scattered across the frontiers. Each Relic bends the leylines of Valenreach: draining life from foes, quickening warbands, hardening armor, invoking winter, inspiring valor, or renewing wounded flesh.\n\n" +
                     "To Iron Crown Heroes, the Relics are sacred birthrights—proof of sovereignty over the Shattered Crown. To the Xeno Hive, they are harmonic beacons that amplify the Overmind across whole continents. Whoever holds them shapes the fate of the realm.",
                 VoiceId = "lore_chronicle_intro"
             },

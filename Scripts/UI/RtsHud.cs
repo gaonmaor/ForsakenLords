@@ -945,7 +945,7 @@ namespace ForsakenLords.UI
                 : (faction == FactionId.Enemy ? new Color(0.98f, 0.38f, 0.34f) : new Color(0.98f, 0.86f, 0.40f));
             _cineSpeakerLbl.AddThemeColorOverride("font_color", accent);
             _cinePortFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.98f), accent, 2, 6, 6));
-            _cinePortrait.Texture = SpriteVault.ForUnitType(portrait);
+            _cinePortrait.Texture = SpriteVault.ForSpeakerPortrait(speaker, portrait);
             _cineDialogueLbl.Text = dialogue;
             _cineFullLen = dialogue.Length;
             _cineTypeProgress = 0f;
@@ -1191,7 +1191,7 @@ namespace ForsakenLords.UI
             if (m == null || _briefingModal == null) { OnStartCampaignMission?.Invoke(missionId); return; }
             _pendingMissionId = m.Id;
             _briefActLbl.Text = m.ActLabel;
-            _briefPortrait.Texture = SpriteVault.ForUnitType(m.PortraitUnit);
+            _briefPortrait.Texture = SpriteVault.ForSpeakerPortrait(m.HeroSpawns.Length > 0 ? m.HeroSpawns[0].Name : "", m.PortraitUnit);
             _briefTitleLbl.Text = $"{m.Code}: {m.Title}";
             string pTag = m.PlayerRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
             string eTag = m.EnemyRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
@@ -1766,7 +1766,7 @@ namespace ForsakenLords.UI
                 var h = heroes[i];
                 var row = new HBoxContainer();
                 row.AddThemeConstantOverride("separation", 4);
-                var portrait = SpriteVault.ForHeroLineage(h.HeroLineage);
+                var portrait = SpriteVault.ForCampaignHero(h.CampaignHeroId) ?? SpriteVault.ForHeroLineage(h.HeroLineage);
                 if (portrait != null)
                 {
                     row.AddChild(new TextureRect
@@ -2277,7 +2277,7 @@ namespace ForsakenLords.UI
             {
                 var m = _world.GetUnit(sq.MemberIds[i]);
                 if (m == null || !m.IsAlive) continue;
-                string n = m.Spec.Name.Length > 9 ? m.Spec.Name.Substring(0, 9) : m.Spec.Name;
+                string n = m.Spec.Name.Length > 13 ? string.Concat(m.Spec.Name.AsSpan(0, 12), "…") : m.Spec.Name;
                 counts[n] = counts.TryGetValue(n, out int c) ? c + 1 : 1;
             }
             var parts = new List<string>(4);
