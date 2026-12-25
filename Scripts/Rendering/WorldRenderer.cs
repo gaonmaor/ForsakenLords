@@ -252,6 +252,7 @@ namespace ForsakenLords.Rendering
         public int WeatherParticlesRendered { get; private set; }
         public int CosmeticHeroAura { get; set; }
         public int CosmeticKeepBanner { get; set; }
+        public bool ColorblindMode { get; set; }
         public int StumpsCreated { get; private set; }
 
         private float _animTime;
@@ -2927,8 +2928,8 @@ namespace ForsakenLords.Rendering
                 if (cb.Owner != FactionId.Player && _world.Map.GetFog(bt.X, bt.Y) == FogState.Unexplored) continue;
                 Vector2 bp = new(cb.Position.X, cb.Position.Y);
                 Color baseCol = cb.Owner == FactionId.Player
-                    ? new Color(0.28f, 0.72f, 1f)
-                    : (cb.Owner == FactionId.Enemy ? new Color(1f, 0.30f, 0.26f) : new Color(0.56f, 0.90f, 0.96f));
+                    ? (ColorblindMode ? new Color(0.18f, 0.92f, 1f) : new Color(0.28f, 0.72f, 1f))
+                    : (cb.Owner == FactionId.Enemy ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.30f, 0.26f)) : new Color(0.56f, 0.90f, 0.96f));
                 float pulse = 0.72f + 0.28f * MathF.Sin(_animTime * 2.6f + cb.PulsePhase);
                 ci.DrawArc(bp, cb.Radius, 0, Mathf.Tau, 48, new Color(baseCol.R, baseCol.G, baseCol.B, 0.26f * pulse), 2.2f);
                 if (cb.CaptureProgress > 0.01f && cb.CapturingFaction != FactionId.Neutral)

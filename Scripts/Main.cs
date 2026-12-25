@@ -184,6 +184,7 @@ namespace ForsakenLords
                     _inMatch = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
                     _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
+            _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
                     _hud.ShowToast("Rival disconnected from LAN match.", new Color(1f, 0.56f, 0.42f));
                 }
@@ -287,6 +288,43 @@ namespace ForsakenLords
                 return;
             }
             if (!_inMatch || _inReplayMode || _inMapEditor || _world == null || _world.Status != MatchStatus.Playing) return;
+
+            // Alt hotkeys for quick tactical actions & audio mute (never collide with W/A/S/D or plain unit keys)
+            if (key.AltPressed)
+            {
+                if (key.Keycode == Key.M)
+                {
+                    _profile.Data.MusicMuted = !_profile.Data.MusicMuted;
+                    _profile.Data.SfxMuted = _profile.Data.MusicMuted;
+                    _profile.Save();
+                    _audio.MusicMuted = _profile.Data.MusicMuted;
+                    _audio.SfxMuted = _profile.Data.SfxMuted;
+                    _hud.ShowToast(_profile.Data.MusicMuted ? "Audio Muted [Alt+M]" : "Audio Restored [Alt+M]", new Color(0.92f, 0.86f, 0.56f));
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+                if (key.Keycode == Key.B)
+                {
+                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CallToArms });
+                    else { int n = _world.TriggerCallToArms(_localFaction); if (n > 0) { _audio.PlayOrderAttack(); _hud.ShowToast($"CALL TO ARMS! {n} Militia armed!", new Color(1f, 0.82f, 0.28f)); } }
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+                if (key.Keycode == Key.R)
+                {
+                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.RepairAll });
+                    else { int n = _world.IssueRepairAll(_localFaction); if (n > 0) { _audio.PlayOrderMove(); _hud.ShowToast($"Repair crew dispatched ({n})!", new Color(0.48f, 0.82f, 1f)); } }
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+                if (key.Keycode == Key.C && _selectedUnitId >= 0)
+                {
+                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.PlantCreepNode, EntityId = _selectedUnitId });
+                    else if (_world.OrderPlantCreepNode(_selectedUnitId)) _hud.ShowToast("Bio-Creep Node planted!", new Color(0.76f, 0.34f, 0.98f));
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+            }
 
             // Never bind W/A/S/D — reserved for camera panning!
             double now = Time.GetTicksMsec() * 0.001;
@@ -762,6 +800,23 @@ namespace ForsakenLords
             };
             _hud.OnRestartCurrentMode += RestartCurrentMode;
             _hud.SetOpenCampaignHandler(() => _hud.ShowCampaignModal(_profile.Data));
+            _hud.OnToggleColorblind += () =>
+            {
+                _profile.Data.ColorblindMode = !_profile.Data.ColorblindMode;
+                _profile.Save();
+                _renderer.ColorblindMode = _profile.Data.ColorblindMode;
+                _hud.SyncMasteryArmory(_profile.Data);
+                _audio.PlayUiClick();
+                _hud.ShowToast(_profile.Data.ColorblindMode ? "Colorblind Palette: Cyan/Amber" : "Standard Palette: Blue/Red", new Color(0.56f, 0.90f, 1f));
+            };
+            _hud.OnToggleHudScale += () =>
+            {
+                _profile.Data.HudScalePct = _profile.Data.HudScalePct >= 110 ? 100 : 115;
+                _profile.Save();
+                _hud.SyncMasteryArmory(_profile.Data);
+                _audio.PlayUiClick();
+                _hud.ShowToast($"HUD Text Scale: {_profile.Data.HudScalePct}%", new Color(0.86f, 0.88f, 1f));
+            };
             _hud.OnSelectCampaignDifficulty += diff => { _profile.Data.CampaignDifficulty = (int)diff; _profile.Save(); };
             _hud.OnCycleHeroAura += () =>
             {
@@ -1062,6 +1117,21 @@ namespace ForsakenLords
                     else if (_selectedUnitId >= 0) _world.IssueUnitMove(_selectedUnitId, dest);
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(wp, new Color(0.28f, 0.96f, 0.80f));
+                }
+                else if (cmd == "patrol")
+                {
+                    if (_selectedUnitIds.Count > 1) _world.IssueGroupPatrol(_selectedUnitIds, dest);
+                    else if (_selectedUnitId >= 0) _world.IssueUnitPatrol(_selectedUnitId, dest);
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(wp, new Color(0.32f, 0.78f, 1f));
+                    _hud.ShowToast("Patrol loop set!", new Color(0.46f, 0.86f, 1f));
+                }
+                else if (cmd == "stop")
+                {
+                    if (_selectedUnitIds.Count > 1) _world.IssueGroupStop(_selectedUnitIds);
+                    else if (_selectedUnitId >= 0) _world.IssueGroupStop(new[] { _selectedUnitId });
+                    _audio.PlayUiClick();
+                    _hud.ShowToast("Orders cleared", new Color(0.84f, 0.82f, 0.78f));
                 }
                 else if (cmd == "hold")
                 {
@@ -1882,6 +1952,7 @@ namespace ForsakenLords
             _camera.InputEnabled = false;
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
+            _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
         }
 
@@ -1915,6 +1986,7 @@ namespace ForsakenLords
             _camera.InputEnabled = false;
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
+            _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
         }
 

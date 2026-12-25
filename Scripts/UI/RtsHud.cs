@@ -13,6 +13,7 @@ namespace ForsakenLords.UI
         public event Action<Vector2>? OnOrderWorld;
         private SimulationWorld? _world;
         public FactionId LocalFaction { get; set; } = FactionId.Player;
+        public bool ColorblindMode { get; set; }
         private Camera2D? _camera;
         private bool _dragging;
 
@@ -148,7 +149,9 @@ namespace ForsakenLords.UI
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
                 if (b.Faction != LocalFaction && map.GetFog(b.TileOrigin.X + 1, b.TileOrigin.Y + 1) == FogState.Unexplored) continue;
-                Color c = b.Faction == LocalFaction ? new Color(0.32f, 0.72f, 1f) : new Color(0.95f, 0.30f, 0.28f);
+                Color c = b.Faction == LocalFaction
+                    ? (ColorblindMode ? new Color(0.18f, 0.90f, 1f) : new Color(0.32f, 0.72f, 1f))
+                    : (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(0.95f, 0.30f, 0.28f));
                 DrawRect(new Rect2(b.TileOrigin.X * sx, b.TileOrigin.Y * sy, Math.Max(3f, b.WidthTiles * sx), Math.Max(3f, b.HeightTiles * sy)), c);
             }
 
@@ -244,6 +247,8 @@ namespace ForsakenLords.UI
         public event Action? OnToggleMusic;
         public event Action? OnToggleSfx;
         public event Action<bool>? OnToggleCompactHud;
+        public event Action? OnToggleColorblind;
+        public event Action? OnToggleHudScale;
         public event Action<float>? OnMusicVolumeChanged;
         public event Action<float>? OnSfxVolumeChanged;
         public event Action<float>? OnAmbienceVolumeChanged;
@@ -603,6 +608,8 @@ namespace ForsakenLords.UI
         private HBoxContainer? _docRow;
         private int _lastIdleCount;
         private Button _compactHudBtn = null!;
+        private Button? _colorblindBtn;
+        private Button? _hudScaleBtn;
         private Button? _pauseRestartBtn;
         private bool _compactHudMode;
         private bool _drawerCollapsed;
@@ -668,6 +675,7 @@ namespace ForsakenLords.UI
 
         private SimulationWorld? _world;
         public FactionId LocalFaction { get; set; } = FactionId.Player;
+        public bool ColorblindMode { get; set; }
         private int _selectedUnitId = -1;
         private int _selectedBuildingId = -1;
         private int _selectedSquadId = -1;
@@ -717,7 +725,7 @@ namespace ForsakenLords.UI
             if (_drawerPanel == null || _contextPanel == null) return;
             float vpW = Math.Max(640f, GetViewport().GetVisibleRect().Size.X);
             bool phoneMode = _compactHudMode || vpW < 1040f;
-            float drawerW = Math.Clamp(vpW * (phoneMode ? 0.46f : 0.395f), 410f, 512f);
+            float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 290f, 440f) : Math.Clamp(vpW * 0.395f, 410f, 512f);
 
             if (_replayModeActive || _editorModeActive || _spectatorModeActive)
             {
@@ -3211,17 +3219,20 @@ namespace ForsakenLords.UI
             _radialOverlay.AddChild(rDismiss);
             _radialMenuHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
             _radialOverlay.AddChild(_radialMenuHost);
-            var rRing = new Panel { Position = new Vector2(-84, -84), Size = new Vector2(168, 168), MouseFilter = Control.MouseFilterEnum.Ignore };
-            var rStyle = new StyleBoxFlat { BgColor = new Color(0.04f, 0.05f, 0.09f, 0.56f), BorderColor = new Color(0.95f, 0.78f, 0.30f, 0.88f), BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2, CornerRadiusTopLeft = 84, CornerRadiusTopRight = 84, CornerRadiusBottomLeft = 84, CornerRadiusBottomRight = 84 };
+            var rRing = new Panel { Position = new Vector2(-112, -112), Size = new Vector2(224, 224), MouseFilter = Control.MouseFilterEnum.Ignore };
+            var rStyle = new StyleBoxFlat { BgColor = new Color(0.04f, 0.05f, 0.09f, 0.56f), BorderColor = new Color(0.95f, 0.78f, 0.30f, 0.88f), BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2, CornerRadiusTopLeft = 112, CornerRadiusTopRight = 112, CornerRadiusBottomLeft = 112, CornerRadiusBottomRight = 112 };
             rRing.AddThemeStyleboxOverride("panel", rStyle);
             _radialMenuHost.AddChild(rRing);
+            // 6-wedge outer context ring (60° spacing) + center Skill/Burrow button
             (string cmd, string lbl, Color col, Vector2 off)[] rItems =
             {
-                ("amove", "A-MOVE", new Color(0.92f, 0.40f, 0.30f), new Vector2(-38, -104)),
-                ("move",  "MOVE",   new Color(0.28f, 0.82f, 0.66f), new Vector2(46, -24)),
-                ("hold",  "HOLD",   new Color(0.46f, 0.62f, 0.86f), new Vector2(-38, 56)),
-                ("rally", "RALLY",  new Color(0.92f, 0.72f, 0.28f), new Vector2(-122, -24)),
-                ("skill", "SKILL",  new Color(0.66f, 0.42f, 0.96f), new Vector2(-38, -24))
+                ("amove",  "A-MOVE", new Color(0.92f, 0.40f, 0.30f), new Vector2(-38, -124)),
+                ("move",   "MOVE",   new Color(0.28f, 0.82f, 0.66f), new Vector2(52, -74)),
+                ("patrol", "PATROL", new Color(0.32f, 0.74f, 0.94f), new Vector2(52, 26)),
+                ("hold",   "HOLD",   new Color(0.46f, 0.62f, 0.86f), new Vector2(-38, 76)),
+                ("stop",   "STOP",   new Color(0.70f, 0.42f, 0.40f), new Vector2(-128, 26)),
+                ("rally",  "RALLY",  new Color(0.92f, 0.72f, 0.28f), new Vector2(-128, -74)),
+                ("skill",  "SKILL",  new Color(0.66f, 0.42f, 0.96f), new Vector2(-38, -24))
             };
             foreach (var (cmd, lbl, col, off) in rItems)
             {
@@ -5168,6 +5179,15 @@ namespace ForsakenLords.UI
             _compactHudBtn = MakeButton("HUD: FULL (DESKTOP)", new Color(0.32f, 0.42f, 0.56f), 44, 14);
             _compactHudBtn.Pressed += () => { SetCompactHudMode(!_compactHudMode); OnToggleCompactHud?.Invoke(_compactHudMode); };
             box.AddChild(_compactHudBtn);
+            var a11yRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; a11yRow.AddThemeConstantOverride("separation", 8);
+            _colorblindBtn = MakeButton("PALETTE: STANDARD", new Color(0.28f, 0.38f, 0.54f), 40, 12);
+            _colorblindBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _colorblindBtn.Pressed += () => OnToggleColorblind?.Invoke();
+            _hudScaleBtn = MakeButton("TEXT: 100%", new Color(0.32f, 0.34f, 0.50f), 40, 12);
+            _hudScaleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _hudScaleBtn.Pressed += () => OnToggleHudScale?.Invoke();
+            a11yRow.AddChild(_colorblindBtn); a11yRow.AddChild(_hudScaleBtn);
+            box.AddChild(a11yRow);
             var saveLoadPauseBtn = MakeButton("SAVE / LOAD GAME", new Color(0.26f, 0.50f, 0.74f), 44, 15); saveLoadPauseBtn.Pressed += () => OnOpenSaveLoad?.Invoke(true); box.AddChild(saveLoadPauseBtn);
             var lorePauseBtn = MakeButton("MANUAL & LORE", new Color(0.46f, 0.32f, 0.66f), 44, 15); lorePauseBtn.Pressed += () => ShowLoreCodex(5); box.AddChild(lorePauseBtn);
             var howBtn = MakeButton("HOW TO PLAY", new Color(0.24f, 0.44f, 0.36f), 44, 15); howBtn.Pressed += () => ShowLoreCodex(0); box.AddChild(howBtn);
@@ -5241,6 +5261,9 @@ namespace ForsakenLords.UI
             if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"★ {profile.CountTotalCampaignStars()}/36";
             if (_armoryAuraBtn != null) _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)}";
             if (_armoryBannerBtn != null) _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)}";
+            if (_minimap != null) _minimap.ColorblindMode = profile.ColorblindMode;
+            if (_colorblindBtn != null) _colorblindBtn.Text = profile.ColorblindMode ? "PALETTE: COLORBLIND" : "PALETTE: STANDARD";
+            if (_hudScaleBtn != null) _hudScaleBtn.Text = $"TEXT: {profile.HudScalePct}%";
         }
 
         private void BuildEndModal()

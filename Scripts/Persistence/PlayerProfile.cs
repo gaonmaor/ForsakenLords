@@ -47,6 +47,8 @@ namespace ForsakenLords.Persistence
         public bool TutorialCompleted { get; set; }
         public int SelectedHeroAura { get; set; }
         public int SelectedKeepBanner { get; set; }
+        public bool ColorblindMode { get; set; }
+        public int HudScalePct { get; set; } = 100;
 
         public int CountTotalCampaignStars()
         {
@@ -130,6 +132,7 @@ namespace ForsakenLords.Persistence
                         parsed.SfxVolume = Math.Clamp(parsed.SfxVolume, 0f, 1f);
                         parsed.AmbienceVolume = Math.Clamp(parsed.AmbienceVolume, 0f, 1f);
                         parsed.VoiceVolume = Math.Clamp(parsed.VoiceVolume, 0f, 1f);
+                        parsed.HudScalePct = parsed.HudScalePct >= 110 ? 115 : 100;
                         if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 13)
                         {
                             var arr = new int[13];
