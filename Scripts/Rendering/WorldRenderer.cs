@@ -1510,13 +1510,14 @@ namespace ForsakenLords.Rendering
                     }
                     else if (kind == TileKind.OreVein && oreTex != null)
                     {
+                        Texture2D useOre = (map.GetResource(tx, ty) >= 300 && SpriteVault.PropOreVeinRich != null) ? SpriteVault.PropOreVeinRich : oreTex;
                         Vector2 bp = new((tx + 0.5f) * ts, (ty + 0.5f) * ts + 4f);
                         var sp = new Sprite2D
                         {
-                            Texture = oreTex,
+                            Texture = useOre,
                             Position = bp,
-                            Offset = new Vector2(0, -oreTex.GetHeight() * 0.08f),
-                            Scale = Vector2.One * (64f / Math.Max(1, oreTex.GetWidth())),
+                            Offset = new Vector2(0, -useOre.GetHeight() * 0.08f),
+                            Scale = Vector2.One * (64f / Math.Max(1, useOre.GetWidth())),
                             FlipH = ((tx * 13 + ty * 7) & 1) == 1,
                             TextureFilter = TextureFilterEnum.Linear
                         };
@@ -1607,21 +1608,32 @@ namespace ForsakenLords.Rendering
                             if (isCaldera)
                             {
                                 int cp = (h >> 8) % 100;
-                                if (cp < 26 && SpriteVault.PropLavaVent != null) gTex = SpriteVault.PropLavaVent;
-                                else if (cp < 48 && SpriteVault.PropBonePile != null) gTex = SpriteVault.PropBonePile;
-                                else if (cp < 72 && SpriteVault.PropObsidianSpire != null) gTex = SpriteVault.PropObsidianSpire;
+                                if (cp < 20 && SpriteVault.PropLavaVent != null) gTex = SpriteVault.PropLavaVent;
+                                else if (cp < 34 && SpriteVault.PropCalderaBrazier != null) gTex = SpriteVault.PropCalderaBrazier;
+                                else if (cp < 48 && SpriteVault.PropXenoRibcage != null) gTex = SpriteVault.PropXenoRibcage;
+                                else if (cp < 62 && SpriteVault.PropBonePile != null) gTex = SpriteVault.PropBonePile;
+                                else if (cp < 78 && SpriteVault.PropObsidianSpire != null) gTex = SpriteVault.PropObsidianSpire;
                                 else gTex = grassTex ?? flowerTex;
                             }
                             else
                             {
-                                bool isFlower = flowerTex != null && ((h >> 8) % 100) < (nearFeature ? 36 : 45);
-                                gTex = isFlower ? flowerTex : (grassTex ?? flowerTex);
+                                int mp = (h >> 8) % 100;
+                                if (_world.Preset == MapPreset.ShatteredHighland && mp < 14 && SpriteVault.PropHighlandCairn != null)
+                                    gTex = SpriteVault.PropHighlandCairn;
+                                else if (mp < 8 && SpriteVault.PropXenoRibcage != null)
+                                    gTex = SpriteVault.PropXenoRibcage;
+                                else
+                                {
+                                    bool isFlower = flowerTex != null && mp < (nearFeature ? 36 : 45);
+                                    gTex = isFlower ? flowerTex : (grassTex ?? flowerTex);
+                                }
                             }
                             if (gTex != null)
                             {
-                                float sz = isCaldera && (gTex == SpriteVault.PropLavaVent || gTex == SpriteVault.PropObsidianSpire || gTex == SpriteVault.PropBonePile)
+                                float sz = isCaldera && (gTex == SpriteVault.PropLavaVent || gTex == SpriteVault.PropObsidianSpire || gTex == SpriteVault.PropBonePile || gTex == SpriteVault.PropCalderaBrazier || gTex == SpriteVault.PropXenoRibcage)
                                     ? (44f + (h % 18))
-                                    : (gTex == flowerTex ? (28f + (h % 12)) : (24f + (h % 14)));
+                                    : (gTex == SpriteVault.PropHighlandCairn || gTex == SpriteVault.PropXenoRibcage ? (42f + (h % 14))
+                                    : (gTex == flowerTex ? (28f + (h % 12)) : (24f + (h % 14))));
                                 Vector2 bp = new((tx + 0.5f) * ts + ((h & 7) - 3.5f) * 3.0f, (ty + 0.5f) * ts + (((h >> 3) & 7) - 3.5f) * 2.5f);
                                 float alpha = nearFeature ? 0.84f : 0.70f;
                                 var sp = new Sprite2D
@@ -3600,7 +3612,10 @@ namespace ForsakenLords.Rendering
                         float dir = cr.Vel.X >= 0 ? 1f : -1f;
                         VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 4), 10f, 5f, 0.38f);
                         if (SpriteVault.CritterDeer != null)
-                            DrawTextureRect(SpriteVault.CritterDeer, new Rect2(cp - new Vector2(14f, 18f), new Vector2(28f, 28f)), false);
+                        {
+                            Texture2D deerTex = (cr.Vel.LengthSquared() < 16f && SpriteVault.CritterDeerGraze != null) ? SpriteVault.CritterDeerGraze : SpriteVault.CritterDeer;
+                            DrawTextureRect(deerTex, new Rect2(cp - new Vector2(14f, 18f), new Vector2(28f, 28f)), false);
+                        }
                         else
                         {
                             DrawRect(new Rect2(cp - new Vector2(6f, 3.5f), new Vector2(12f, 6.5f)), new Color(0.62f, 0.40f, 0.22f));
@@ -3614,7 +3629,10 @@ namespace ForsakenLords.Rendering
                         Vector2 bp = cr.Pos + new Vector2(0, -34f + flap * 0.4f);
                         VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(6, 12), 7f, 3.5f, 0.22f);
                         if (SpriteVault.CritterRaven != null)
-                            DrawTextureRect(SpriteVault.CritterRaven, new Rect2(bp - new Vector2(12f, 12f), new Vector2(24f, 24f)), false);
+                        {
+                            Texture2D ravTex = (flap > 0f && SpriteVault.CritterRavenFlap != null) ? SpriteVault.CritterRavenFlap : SpriteVault.CritterRaven;
+                            DrawTextureRect(ravTex, new Rect2(bp - new Vector2(12f, 12f), new Vector2(24f, 24f)), false);
+                        }
                         else
                         {
                             DrawLine(bp + new Vector2(-8f, flap), bp, new Color(0.10f, 0.11f, 0.15f), 2.4f);

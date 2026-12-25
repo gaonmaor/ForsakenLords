@@ -210,6 +210,12 @@ namespace ForsakenLords.Rendering
         public static Texture2D? CritterSheep { get; private set; }
         public static Texture2D? CritterDeer { get; private set; }
         public static Texture2D? CritterRaven { get; private set; }
+        public static Texture2D? CritterRavenFlap { get; private set; }
+        public static Texture2D? CritterDeerGraze { get; private set; }
+        public static Texture2D? PropOreVeinRich { get; private set; }
+        public static Texture2D? PropCalderaBrazier { get; private set; }
+        public static Texture2D? PropHighlandCairn { get; private set; }
+        public static Texture2D? PropXenoRibcage { get; private set; }
         public static Texture2D? CritterBioBeetle { get; private set; }
         public static Texture2D? UnitGryphonAttack { get; private set; }
         public static Texture2D? UnitDawnstriderAttack { get; private set; }
@@ -572,6 +578,12 @@ namespace ForsakenLords.Rendering
             CritterSheep = LoadTex("res://Assets/Sprites/props/critter_sheep.png");
             CritterDeer = LoadTex("res://Assets/Sprites/props/critter_deer.png");
             CritterRaven = LoadTex("res://Assets/Sprites/props/critter_raven.png");
+            CritterRavenFlap = LoadTex("res://Assets/Sprites/props/critter_raven_flap.png");
+            CritterDeerGraze = LoadTex("res://Assets/Sprites/props/critter_deer_graze.png");
+            PropOreVeinRich = LoadTex("res://Assets/Sprites/props/prop_ore_vein_rich.png");
+            PropCalderaBrazier = LoadTex("res://Assets/Sprites/props/prop_caldera_brazier.png");
+            PropHighlandCairn = LoadTex("res://Assets/Sprites/props/prop_highland_cairn.png");
+            PropXenoRibcage = LoadTex("res://Assets/Sprites/props/prop_xeno_ribcage.png");
             CritterBioBeetle = LoadTex("res://Assets/Sprites/props/critter_biobeetle.png");
             UnitGryphonAttack = LoadTex("res://Assets/Sprites/units/unit_griffin_attack.png");
             UnitDawnstriderAttack = LoadTex("res://Assets/Sprites/units/unit_dawnstrider_attack.png");
