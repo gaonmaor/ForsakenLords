@@ -377,6 +377,8 @@ namespace ForsakenLords.Core
                         w.WriteNumber("pbx", u.PatrolAnchorB.Value.X);
                         w.WriteNumber("pby", u.PatrolAnchorB.Value.Y);
                     }
+                    if (u.MilitiaTimer > 0f) w.WriteNumber("mil", u.MilitiaTimer);
+                    if (u.CreepNodeCooldown > 0f) w.WriteNumber("cncd", u.CreepNodeCooldown);
                     w.WriteBoolean("hmp", u.HoldManualPosition);
                     w.WriteNumber("tal1", (int)u.TalentTier1);
                     w.WriteNumber("tal2", (int)u.TalentTier2);
@@ -462,6 +464,25 @@ namespace ForsakenLords.Core
                     w.WriteNumber("y", s.Position.Y);
                     w.WriteNumber("r", s.Radius);
                     w.WriteNumber("p", s.PulseTimer);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+
+                // Creep Nodes
+                w.WriteStartArray("cnodes");
+                for (int i = 0; i < world.CreepNodes.Count; i++)
+                {
+                    var cn = world.CreepNodes[i];
+                    if (!cn.IsAlive) continue;
+                    w.WriteStartObject();
+                    w.WriteNumber("id", cn.Id);
+                    w.WriteNumber("f", (int)cn.Faction);
+                    w.WriteNumber("x", cn.Position.X);
+                    w.WriteNumber("y", cn.Position.Y);
+                    w.WriteNumber("hp", cn.Hp);
+                    w.WriteNumber("mhp", cn.MaxHp);
+                    w.WriteNumber("cr", cn.CreepRadius);
+                    w.WriteNumber("vt", cn.VisionTiles);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -790,6 +811,8 @@ namespace ForsakenLords.Core
                         u.PatrolAnchorA = new Vec2((float)pax.GetDouble(), (float)pay.GetDouble());
                         u.PatrolAnchorB = new Vec2((float)pbx.GetDouble(), (float)pby.GetDouble());
                     }
+                    if (ue.TryGetProperty("mil", out var milEl)) u.MilitiaTimer = (float)milEl.GetDouble();
+                    if (ue.TryGetProperty("cncd", out var cncdEl)) u.CreepNodeCooldown = (float)cncdEl.GetDouble();
                     world.Units.Add(u);
                 }
 
@@ -856,6 +879,25 @@ namespace ForsakenLords.Core
                     });
                 }
 
+                // Creep Nodes
+                world.CreepNodes.Clear();
+                if (root.TryGetProperty("cnodes", out var cnArr) && cnArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var ce in cnArr.EnumerateArray())
+                    {
+                        world.CreepNodes.Add(new CreepNodeEntity
+                        {
+                            Id = ce.GetProperty("id").GetInt32(),
+                            Faction = (FactionId)ce.GetProperty("f").GetInt32(),
+                            Position = new Vec2((float)ce.GetProperty("x").GetDouble(), (float)ce.GetProperty("y").GetDouble()),
+                            Hp = (float)ce.GetProperty("hp").GetDouble(),
+                            MaxHp = (float)ce.GetProperty("mhp").GetDouble(),
+                            CreepRadius = ce.TryGetProperty("cr", out var crEl) ? (float)crEl.GetDouble() : 195f,
+                            VisionTiles = ce.TryGetProperty("vt", out var vtEl) ? (float)vtEl.GetDouble() : 6f
+                        });
+                    }
+                }
+
                 // Projectiles
                 foreach (var pe in root.GetProperty("pr").EnumerateArray())
                 {
@@ -907,6 +949,8 @@ namespace ForsakenLords.Core
             w.WriteNumber("dT", f.DesiredTimberWorkers);
             w.WriteNumber("dO", f.DesiredOreWorkers);
             w.WriteNumber("dB", f.DesiredBuilderWorkers);
+            w.WriteNumber("cta", f.CallToArmsCooldown);
+            w.WriteBoolean("arep", f.AutoRepairEnabled);
             w.WriteStartArray("fh");
             for (int i = 0; i < f.FallenHeroes.Count; i++)
             {
@@ -953,6 +997,8 @@ namespace ForsakenLords.Core
             f.DesiredTimberWorkers = e.GetProperty("dT").GetInt32();
             f.DesiredOreWorkers = e.GetProperty("dO").GetInt32();
             f.DesiredBuilderWorkers = e.GetProperty("dB").GetInt32();
+            f.CallToArmsCooldown = e.TryGetProperty("cta", out var ctaEl) ? (float)ctaEl.GetDouble() : 0f;
+            f.AutoRepairEnabled = !e.TryGetProperty("arep", out var arepEl) || arepEl.GetBoolean();
             f.FallenHeroes.Clear();
             foreach (var fe in e.GetProperty("fh").EnumerateArray())
             {

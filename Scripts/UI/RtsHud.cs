@@ -87,7 +87,7 @@ namespace ForsakenLords.UI
                     DrawRect(new Rect2(tx * sx, ty * sy, sx + 0.5f, sy + 0.5f), col);
                 }
 
-            // Bio-Creep territory overlay for alive organic Xeno structures (fast O(B) discs)
+            // Bio-Creep territory overlay for alive organic Xeno structures & Creep Nodes (fast O(B+N) discs)
             for (int i = 0; i < _world.Buildings.Count; i++)
             {
                 var b = _world.Buildings[i];
@@ -97,6 +97,17 @@ namespace ForsakenLords.UI
                 float rPx = (rWorld / map.WorldWidth) * Size.X;
                 Vector2 cp = new(b.Center.X / map.WorldWidth * Size.X, b.Center.Y / map.WorldHeight * Size.Y);
                 DrawCircle(cp, rPx, new Color(0.46f, 0.16f, 0.54f, 0.34f));
+            }
+            for (int i = 0; i < _world.CreepNodes.Count; i++)
+            {
+                var cn = _world.CreepNodes[i];
+                if (!cn.IsAlive) continue;
+                Int2 cnt = map.WorldToTile(cn.Position);
+                if (cn.Faction != LocalFaction && map.GetFog(cnt.X, cnt.Y) == FogState.Unexplored) continue;
+                float rPx = (cn.CreepRadius / map.WorldWidth) * Size.X;
+                Vector2 cp = new(cn.Position.X / map.WorldWidth * Size.X, cn.Position.Y / map.WorldHeight * Size.Y);
+                DrawCircle(cp, rPx, new Color(0.56f, 0.18f, 0.66f, 0.36f));
+                DrawCircle(cp, 2.2f, new Color(0.76f, 0.34f, 0.96f, 0.92f));
             }
 
             // Neutral Shrines & Merchant Camp POI markers
@@ -245,6 +256,10 @@ namespace ForsakenLords.UI
         public event Action? OnQueuePeasant;
         public event Action<int>? OnCancelQueue;
         public event Action? OnToggleAutoTrain;
+        public event Action? OnCallToArms;
+        public event Action? OnRepairAll;
+        public event Action? OnToggleAutoRepair;
+        public event Action<int>? OnPlantCreepNode;
         public event Action<BuildingType>? OnEvolveByBuildingType;
         public event Action<UnitType>? OnCrossTrainUnit;
         public event Action<UnitType>? OnOrderMountCavalry;
@@ -2068,7 +2083,7 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{u.IsShielded}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -2159,6 +2174,12 @@ namespace ForsakenLords.UI
                                 Color c2 = u.IsCommander ? new Color(0.92f, 0.52f, 0.28f) : new Color(0.42f, 0.86f, 0.96f);
                                 AddCmdTile(lbl2, u.IsCommander ? SpriteVault.IconRelicCrown : SpriteVault.IconStatArmor, r2 ? c2 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial2?.Invoke(u.Id), GameCatalog.GetSpecialSkill2Tooltip(u));
                             }
+                            if (u.Type == UnitType.BroodQueen)
+                            {
+                                bool rc = u.CreepNodeCooldown <= 0.1f;
+                                string clbl = rc ? "Creep\nNode" : $"Node\n{(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
+                                AddCmdTile(clbl, SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), "Plant Bio-Creep Node (22s CD): extends Xeno Creep aura & grants fog vision.");
+                            }
                         }
                         if (!u.IsHero && !u.IsSummoned)
                         {
@@ -2216,7 +2237,7 @@ namespace ForsakenLords.UI
                 if (b != null && b.IsAlive)
                 {
                     var pf = _world.GetFaction(LocalFaction);
-                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{(int)(b.CurrentTrainTimer * 4)}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{(int)(b.UpgradeTimer * 4)}_{b.TowerMode}_{b.PendingTowerUpgrade}_{(int)(b.TowerUpgradeTimer * 4)}_{b.ActiveTraineeIds.Count}_{(int)b.Hp}_{pf.PopCap}_{pf.KeepTier}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
+                    key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{(int)(b.CurrentTrainTimer * 4)}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{(int)(b.UpgradeTimer * 4)}_{b.TowerMode}_{b.PendingTowerUpgrade}_{(int)(b.TowerUpgradeTimer * 4)}_{b.ActiveTraineeIds.Count}_{(int)b.Hp}_{pf.PopCap}_{pf.KeepTier}_{(int)pf.CallToArmsCooldown}_{pf.AutoRepairEnabled}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -2238,6 +2259,10 @@ namespace ForsakenLords.UI
                         {
                             AddCmdTile($"Peasant\n{GameCatalog.Peasant.TrainCostOre} O", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Peasant));
                             AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.50f, 0.62f, 0.74f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-training Peasants");
+                            bool bellReady = pf.CallToArmsCooldown <= 0.1f;
+                            AddCmdTile(bellReady ? "Militia\nBell" : $"Bell\n{(int)MathF.Ceiling(pf.CallToArmsCooldown)}s", SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), "Call to Arms (75s CD): arms nearby Peasants as Militia for 35s (+40 HP, +2 Armor).");
+                            AddCmdTile("Repair\nAll", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), "Send up to 2 nearest Peasants to repair your most damaged structure.");
+                            AddCmdTile(pf.AutoRepairEnabled ? "AutoRep:\nOn" : "AutoRep:\nOff", SpriteVault.IconStatArmor, pf.AutoRepairEnabled ? new Color(0.44f, 0.84f, 0.58f) : new Color(0.50f, 0.50f, 0.56f), () => OnToggleAutoRepair?.Invoke(), "Toggle automatic Peasant repair for damaged buildings (<75% HP).");
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
                         }
                         else if (b.Spec.EvolvesTo.HasValue)

@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.68.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.71.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -178,6 +178,9 @@ namespace ForsakenLords.Tests
             Run("Hero revival preserves Campaign ID, Talents, Runeblade & Consumables", TestHeroRevivalPreservesCampaignIdentityTalentsRunebladeAndConsumables);
             Run("Unit patrol loops between anchors and engages hostiles", TestUnitPatrolLoopsBetweenAnchorsAndEngagesEnemies);
             Run("Waypoint queue advances sequentially on arrival", TestWaypointQueueAdvancesSequentiallyOnArrival);
+            Run("Call to Arms arms nearby Peasants as Militia and reverts on expiry", TestCallToArmsArmsMilitiaAndRevertsOnExpiry);
+            Run("Brood Queen Creep Node extends creep, fog vision, and persists in SaveCodec", TestCreepNodeExtendsCreepFogAndPersistsInSaveCodec);
+            Run("Repair All dispatches workers, anti-overcrowding spreads Ore workers & exhaustion alerts", TestRepairAllAntiOvercrowdingAndExhaustionAlert);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3199,6 +3202,81 @@ namespace ForsakenLords.Tests
             StepSeconds(w, 0.25f);
             Assert(fm.WaypointQueue.Count == 0 && fm.AttackMoveTarget.HasValue,
                 "Reaching wp1 must pop wp2 and switch to AttackMoveTarget.");
+        }
+
+        private static void TestCallToArmsArmsMilitiaAndRevertsOnExpiry()
+        {
+            var w = new SimulationWorld(7101, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var p = w.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(90f, 0f));
+            float baseHp = p.MaxHp;
+            int armed = w.TriggerCallToArms(FactionId.Player);
+            Assert(armed >= 1 && p.IsMilitia && !p.IsWorker && p.IsCombatUnit && p.MaxHp == baseHp + 40f && w.Player.CallToArmsCooldown > 70f,
+                "Call to Arms must arm nearby Peasants as combat Militia.");
+            Assert(w.TriggerCallToArms(FactionId.Player) == 0, "Call to Arms must respect cooldown.");
+            // Fast-forward expiry
+            p.MilitiaTimer = 0.05f;
+            StepSeconds(w, 0.25f);
+            Assert(!p.IsMilitia && p.IsWorker && MathF.Abs(p.MaxHp - baseHp) < 0.5f && MathF.Abs(p.AttackDamage - GameCatalog.Peasant.AttackDamage) < 0.5f,
+                "Expired Militia must revert cleanly to Peasant worker stats.");
+        }
+
+        private static void TestCreepNodeExtendsCreepFogAndPersistsInSaveCodec()
+        {
+            var w = new SimulationWorld(7102, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var farPos = new Vec2(w.Map.WorldWidth * 0.52f, w.Map.WorldHeight * 0.52f);
+            Assert(!w.IsOnFriendlyCreep(FactionId.Player, farPos), "Mid-map should not start on player creep.");
+            var queen = w.SpawnUnit(FactionId.Player, UnitType.BroodQueen, farPos);
+            Assert(w.OrderPlantCreepNode(queen.Id), "Brood Queen must plant Creep Node.");
+            Assert(w.CreepNodes.Count == 1 && w.IsOnFriendlyCreep(FactionId.Player, farPos + new Vec2(80f, 0f)),
+                "Planted Creep Node must extend Bio-Creep aura.");
+            var t = w.Map.WorldToTile(farPos);
+            Assert(w.Map.GetFog(t.X, t.Y) == FogState.Visible, "Creep Node must grant Fog-of-War vision.");
+            Assert(!w.OrderPlantCreepNode(queen.Id), "Creep Node must respect cooldown.");
+
+            string json = WorldSaveCodec.Serialize(w, WorldSaveCodec.BuildMeta(w, 1, "0.71.0", "CreepNode Test"));
+            var loaded = WorldSaveCodec.Deserialize(json)!;
+            Assert(loaded.CreepNodes.Count == 1 && loaded.IsOnFriendlyCreep(FactionId.Player, farPos),
+                "SaveCodec must persist Creep Nodes.");
+        }
+
+        private static void TestRepairAllAntiOvercrowdingAndExhaustionAlert()
+        {
+            var w = new SimulationWorld(7103, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            kp.Hp = kp.MaxHp * 0.5f;
+            int sent = w.IssueRepairAll(FactionId.Player);
+            Assert(sent >= 1, $"IssueRepairAll should dispatch at least 1 Peasant (sent={sent}).");
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.RepairAll }),
+                "LAN RepairAll command must succeed on damaged Keep.");
+
+            // Anti-overcrowding: pick 2 nearby ore tiles, verify penalty pushes second search to alternate tile
+            var o1 = new Int2(20, 20);
+            var o2 = new Int2(21, 20);
+            w.Map.SetTile(o1.X, o1.Y, TileKind.OreVein, 100);
+            w.Map.SetTile(o2.X, o2.Y, TileKind.OreVein, 100);
+            var from = w.Map.TileToWorldCenter(19, 20);
+            var pick = w.Map.FindNearestResourceTile(from, TileKind.OreVein, 10, t => (t.X == o1.X && t.Y == o1.Y) ? 5 : 0);
+            Assert(pick.HasValue && !(pick.Value.X == o1.X && pick.Value.Y == o1.Y),
+                "Anti-overcrowding occupancy penalty should pick an alternate ore tile.");
+
+            // Exhaustion alert: isolate a single ore tile with 10 ore remaining, let a Peasant mine it to 0
+            for (int dy = -8; dy <= 8; dy++)
+                for (int dx = -8; dx <= 8; dx++)
+                    if (w.Map.InBounds(40 + dx, 40 + dy) && w.Map.GetTile(40 + dx, 40 + dy) == TileKind.OreVein)
+                        w.Map.SetTile(40 + dx, 40 + dy, TileKind.Grass, 0);
+            w.Map.SetTile(40, 40, TileKind.OreVein, 5);
+            var miner = w.SpawnUnit(FactionId.Player, UnitType.Peasant, w.Map.TileToWorldCenter(39, 40));
+            miner.AssignedDuty = WorkerDuty.MineOre;
+            miner.TargetTile = new Int2(40, 40);
+            miner.State = UnitState.Gathering;
+            miner.GatherProgress = 1.90f;
+            w.Events.Clear();
+            StepSeconds(w, 0.5f);
+            bool sawDepleted = false;
+            for (int i = 0; i < w.Events.Count; i++)
+                if (w.Events[i].Text == "ORE_DEPLETED") sawDepleted = true;
+            Assert(sawDepleted, "Exhausting the last nearby Ore vein should emit ORE_DEPLETED alert.");
         }
     }
 }

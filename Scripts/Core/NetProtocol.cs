@@ -24,7 +24,10 @@ namespace ForsakenLords.Core
         AttackMove = 13,
         CycleFormation = 14,
         UseConsumable = 15,
-        Patrol = 16
+        Patrol = 16,
+        CallToArms = 17,
+        RepairAll = 18,
+        PlantCreepNode = 19
     }
 
     public sealed class NetCommandMsg
@@ -566,6 +569,15 @@ namespace ForsakenLords.Core
                     {
                         var u = w.GetUnit(cmd.EntityId);
                         return u != null && u.Faction == senderFaction && w.IssueUnitPatrol(u.Id, new Vec2(cmd.X, cmd.Y));
+                    }
+                case NetCmdKind.CallToArms:
+                    return w.TriggerCallToArms(senderFaction) > 0;
+                case NetCmdKind.RepairAll:
+                    return w.IssueRepairAll(senderFaction) > 0;
+                case NetCmdKind.PlantCreepNode:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.OrderPlantCreepNode(u.Id);
                     }
                 default:
                     return false;

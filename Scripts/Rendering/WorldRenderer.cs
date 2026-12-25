@@ -2863,6 +2863,34 @@ namespace ForsakenLords.Rendering
                 DrawBuildingOverlay(ci, b);
             }
 
+            // 1b. Living Bio-Creep Nodes (planted by Brood Queen)
+            for (int i = 0; i < _world.CreepNodes.Count; i++)
+            {
+                var cn = _world.CreepNodes[i];
+                if (!cn.IsAlive) continue;
+                Int2 cnt = _world.Map.WorldToTile(cn.Position);
+                if (cn.Faction != FactionId.Player && _world.Map.GetFog(cnt.X, cnt.Y) != FogState.Visible) continue;
+                Vector2 cp = new(cn.Position.X, cn.Position.Y);
+                float pulse = 0.92f + 0.08f * MathF.Sin(_animTime * 3.0f + cn.PulsePhase);
+                VisualCraft.DrawSoftGlow(ci, cp, cn.CreepRadius * 0.78f * pulse, new Color(0.36f, 0.08f, 0.42f, 0.28f));
+                ci.DrawArc(cp, cn.CreepRadius * 0.94f * pulse, 0, Mathf.Tau, 32, new Color(0.66f, 0.22f, 0.78f, 0.34f), 2.0f);
+                ci.DrawCircle(cp, 17f * pulse, new Color(0.26f, 0.08f, 0.30f, 0.92f));
+                ci.DrawCircle(cp + new Vector2(0, -2), 11f * pulse, new Color(0.56f, 0.22f, 0.68f, 0.96f));
+                ci.DrawCircle(cp + new Vector2(-2, -4), 4.6f * pulse, new Color(0.62f, 1f, 0.38f, 0.90f));
+                for (int ti = 0; ti < 5; ti++)
+                {
+                    float ta = cn.PulsePhase + ti * (MathF.Tau / 5f) + 0.14f * MathF.Sin(_animTime * 2.1f + ti);
+                    Vector2 tip = cp + new Vector2(MathF.Cos(ta), MathF.Sin(ta)) * (26f + 6f * MathF.Sin(_animTime * 2.6f + ti));
+                    ci.DrawLine(cp, tip, new Color(0.58f, 0.18f, 0.64f, 0.85f), 2.6f);
+                }
+                if (cn.HpRatio < 0.999f)
+                {
+                    Rect2 bg = new(cp.X - 18, cp.Y - 26, 36, 5);
+                    ci.DrawRect(bg, new Color(0.08f, 0.04f, 0.08f, 0.88f));
+                    ci.DrawRect(new Rect2(bg.Position.X + 1, bg.Position.Y + 1, 34f * cn.HpRatio, 3), new Color(0.72f, 0.28f, 0.94f));
+                }
+            }
+
             // 2. Unit overlays (slash arcs, bow glints, cast sigils, banners, crowns, HP)
             for (int i = 0; i < _world.Units.Count; i++)
             {
@@ -4354,6 +4382,14 @@ namespace ForsakenLords.Rendering
                 float zOff = (_animTime * 12f + u.Id * 7f) % 18f;
                 float za = 0.88f - (zOff / 18f) * 0.55f;
                 ci.DrawString(_fontBold, p + new Vector2(r * 0.5f, -r - 12f - zOff), "Zzz", HorizontalAlignment.Left, -1, 11, new Color(0.72f, 0.88f, 1f, za));
+            }
+            if (u.IsMilitia)
+            {
+                float mp = 0.65f + 0.35f * MathF.Sin(_animTime * 7.5f + u.Id);
+                ci.DrawArc(p + new Vector2(0, 2), r + 7f, 0, Mathf.Tau, 20, new Color(1f, 0.82f, 0.28f, 0.72f * mp), 2.2f);
+                Vector2 sh = p + new Vector2(r * 0.65f, -r * 0.15f);
+                ci.DrawCircle(sh, 5.2f, new Color(0.88f, 0.66f, 0.18f, 0.95f));
+                ci.DrawCircle(sh, 3.2f, new Color(0.24f, 0.56f, 0.96f, 0.95f));
             }
             // Telegraphed Neutral Boss ground danger ring (dodgeable!)
             if (u.BossTelegraphTimer > 0f)

@@ -1261,6 +1261,37 @@ namespace ForsakenLords
                 else if (_world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
             };
             _hud.OnToggleAutoTrain += () => { var k = _world?.GetKeep(FactionId.Player); if (k != null) { _world!.ToggleAutoTrain(k.Id); _audio.PlayUiClick(); } };
+            _hud.OnCallToArms += () =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CallToArms }); _audio.PlayUiClick(); return; }
+                int n = _world.TriggerCallToArms(_localFaction);
+                if (n > 0) { _audio.PlayOrderAttack(); _hud.ShowToast($"CALL TO ARMS! {n} Militia armed!", new Color(1f, 0.82f, 0.28f)); }
+                else _hud.ShowToast("Call to Arms on cooldown or no Peasants nearby", new Color(0.86f, 0.72f, 0.50f));
+            };
+            _hud.OnRepairAll += () =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.RepairAll }); _audio.PlayUiClick(); return; }
+                int n = _world.IssueRepairAll(_localFaction);
+                if (n > 0) { _audio.PlayOrderMove(); _hud.ShowToast($"Repair crew dispatched ({n})!", new Color(0.48f, 0.82f, 1f)); }
+                else _hud.ShowToast("No damaged buildings need repair", new Color(0.76f, 0.82f, 0.88f));
+            };
+            _hud.OnToggleAutoRepair += () =>
+            {
+                if (_world == null) return;
+                var fs = _world.GetFaction(_localFaction);
+                fs.AutoRepairEnabled = !fs.AutoRepairEnabled;
+                _audio.PlayUiClick();
+                _hud.ShowToast(fs.AutoRepairEnabled ? "Auto-Repair Enabled" : "Auto-Repair Disabled", new Color(0.62f, 0.86f, 0.96f));
+            };
+            _hud.OnPlantCreepNode += uid =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.PlantCreepNode, EntityId = uid }); _audio.PlayUiClick(); return; }
+                if (_world.OrderPlantCreepNode(uid)) { _audio.PlayOrderMove(); _hud.ShowToast("Bio-Creep Node planted!", new Color(0.76f, 0.34f, 0.98f)); }
+                else _hud.ShowToast("Creep Node on cooldown", new Color(0.82f, 0.66f, 0.92f));
+            };
             _hud.OnEvolveByBuildingType += bt => { if (_world?.OrderEvolveByBuildingType(FactionId.Player, bt) == true) _audio.PlayOrderMove(); };
             _hud.OnCrossTrainUnit += ut =>
             {
@@ -2012,6 +2043,8 @@ namespace ForsakenLords
                         }
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == _localFaction)
                             _hud.ShowToast("Builder finished & is now idle [.]", new Color(1f, 0.84f, 0.28f));
+                        else if (ev.Kind == SimEventKind.OrderIssued && (ev.Text == "ORE_DEPLETED" || ev.Text == "TIMBER_DEPLETED") && ev.Faction == _localFaction)
+                            _hud.ShowToast(ev.Text == "ORE_DEPLETED" ? "Ore vein exhausted! Seek expansion" : "Forest grove cleared! Reassign workers", new Color(1f, 0.62f, 0.26f));
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.Contains(':') &&
                             (ev.Faction == _localFaction || ev.Text.StartsWith("HIVE MIND:") || ev.Text.StartsWith("ALERT:") || ev.Text.StartsWith("IRON CROWN:") || ev.Text.StartsWith("REINFORCEMENTS:")))
                             _hud.ShowToast(ev.Text, ev.Text.StartsWith("HIVE") || ev.Text.StartsWith("Elder") ? new Color(0.86f, 0.42f, 1f) : new Color(0.96f, 0.86f, 0.42f));

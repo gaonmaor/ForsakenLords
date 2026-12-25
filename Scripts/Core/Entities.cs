@@ -113,9 +113,14 @@ namespace ForsakenLords.Core
         public Vec2? PatrolAnchorB { get; set; }
         public bool IsPatrolling { get; set; }
 
+        // Militia Call to Arms & Brood Queen Creep Node
+        public float MilitiaTimer { get; set; }
+        public float CreepNodeCooldown { get; set; }
+        public bool IsMilitia => Type == UnitType.Peasant && !IsHero && MilitiaTimer > 0f;
+
         public bool IsAlive => State != UnitState.Dead && Hp > 0f;
-        public bool IsWorker => (Type == UnitType.Peasant || Type == UnitType.Drone) && !IsHero;
-        public bool IsCombatUnit => (Type != UnitType.Peasant && Type != UnitType.Drone) || IsHero;
+        public bool IsWorker => ((Type == UnitType.Peasant && MilitiaTimer <= 0f) || Type == UnitType.Drone) && !IsHero;
+        public bool IsCombatUnit => !IsWorker;
         public bool IsLieutenant => Rank == OfficerRank.Lieutenant || Rank == OfficerRank.Commander;
         public bool IsCommander => Rank == OfficerRank.Commander;
         public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && !IsSummoned && !Spec.IsSiege && Type != UnitType.BileBomber && (!Spec.IsFlying || Type == UnitType.Cerebrate) && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Type is UnitType.Ravager or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.HiveLeviathan);
@@ -273,6 +278,20 @@ namespace ForsakenLords.Core
         public float PulseTimer { get; set; }
     }
 
+    public sealed class CreepNodeEntity
+    {
+        public int Id { get; init; }
+        public FactionId Faction { get; init; }
+        public Vec2 Position { get; init; }
+        public float Hp { get; set; } = 220f;
+        public float MaxHp { get; set; } = 220f;
+        public float CreepRadius { get; init; } = 195f;
+        public float VisionTiles { get; init; } = 6f;
+        public float PulsePhase { get; set; }
+        public bool IsAlive => Hp > 0f;
+        public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;
+    }
+
     public sealed class FallenHeroRecord
     {
         public string Name { get; init; } = "";
@@ -359,5 +378,9 @@ namespace ForsakenLords.Core
         public int DesiredTimberWorkers { get; set; } = 2;
         public int DesiredOreWorkers { get; set; } = 2;
         public int DesiredBuilderWorkers { get; set; } = 1;
+
+        // Iron Crown Keep tactical timers
+        public float CallToArmsCooldown { get; set; }
+        public bool AutoRepairEnabled { get; set; } = true;
     }
 }

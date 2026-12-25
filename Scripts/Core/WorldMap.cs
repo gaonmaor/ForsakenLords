@@ -175,10 +175,11 @@ namespace ForsakenLords.Core
                         BuildingOccupancy[Index(x, y)] = -1;
         }
 
-        public Int2? FindNearestResourceTile(Vec2 fromPos, TileKind resourceKind, int maxSearchRadiusTiles = 32)
+        public Int2? FindNearestResourceTile(Vec2 fromPos, TileKind resourceKind, int maxSearchRadiusTiles = 32, Func<Int2, int>? workerOccupancyFn = null)
         {
             Int2 origin = WorldToTile(fromPos);
             Int2? best = null;
+            float bestScore = float.MaxValue;
             float bestDistSq = float.MaxValue;
 
             for (int r = 1; r <= maxSearchRadiusTiles; r++)
@@ -199,11 +200,14 @@ namespace ForsakenLords.Core
                             float dx = x - origin.X;
                             float dy = y - origin.Y;
                             float d2 = dx * dx + dy * dy;
-                            if (d2 < bestDistSq) { bestDistSq = d2; best = new Int2(x, y); }
+                            float dist = MathF.Sqrt(d2);
+                            int occ = workerOccupancyFn != null ? workerOccupancyFn(new Int2(x, y)) : 0;
+                            float score = dist + Math.Max(0, occ - 1) * 1.4f;
+                            if (score < bestScore) { bestScore = score; bestDistSq = d2; best = new Int2(x, y); }
                         }
                     }
                 }
-                if (best.HasValue && r > MathF.Sqrt(bestDistSq) + 2f) break;
+                if (best.HasValue && r > bestScore + 2f) break;
             }
             return best;
         }
