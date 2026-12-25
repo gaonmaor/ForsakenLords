@@ -1,4 +1,4 @@
-# Forsaken Lords (`v1.0.0`)
+# Forsaken Lords (`v1.0.2`)
 
 **By Wonky Wolf Games** — A touch-first dark-fantasy & sci-fi real-time strategy game built in **Godot 4.7.2 (.NET 8 / C#)** targeting **Windows (Win64)**, **Android (ARM64 APK)**, and **WebAssembly (HTML5)**.
 
@@ -20,7 +20,7 @@
   - Smart tap / double-tap / right-click commands, **6-wedge Touch Radial Wheel** (`A-MOVE`/`WORK`, `MOVE`, `PATROL`, `HOLD`/`PING`, `STOP`, `RALLY` + center `SKILL`/`BURROW`), **Patrol loops (`L`)**, Shift-queued waypoints, **`[I]` Select Wounded (`<40% HP`)**, **`[Alt+B/R/C/M]`** Militia Bell / Repair-All / Creep Node / Mute, **`[F6]` ARMY** quick-select, **Colorblind Palette (`Cyan/Amber`)**, **HUD Text Scale (`100%/115%/130%`)**, **Voice Subtitles**, **Screen Shake %**, and **Compact Phone HUD**.
 - **Rich Modes & Audio:**
   - **6-Tab Field Manual** w/ DAG tech tree, **Post-Match War Ledger & Timeline Graph**, **16 Commander Medals / Lifetime Stats**, **Save / Load v2**, **LAN PvP + Spectator**, **Replay Theater 2.0** (VS Army bar, Fog perspective, Auto-Follow), **Map Editor 2.0** (`FLMAP2:` drag-brush + 20-step Undo + objective stamps).
-  - **20 SoundFont2 orchestral & creepy sci-fi music themes**, **5 seamless biome ambient loops**, **75 mastered SFX files (`77` loaded)** (with per-species Xeno bio-acoustics & Hero/Boss stingers), and **370 unique TTS voice lines** bridged to Web Audio API on HTML5.
+  - **20 SoundFont2 orchestral & creepy sci-fi music themes**, **5 seamless biome ambient loops**, **75 mastered SFX files (`77` loaded)** (with per-species cycling Xeno bio-acoustics & Hero/Boss stingers), and **427 unique TTS voice lines** with multi-phrase round-robin cycling for every unit, officer, skirmish hero, and campaign hero across all actions (bridged to Web Audio API on HTML5).
 
 ## Controls & Quick Shortcuts
 
@@ -38,9 +38,9 @@
 | Keep / Idle Worker / Save / Load | `[H]` / `[Tab]` or `[.]` / `[F5]` / `[F9]` |
 | Pause / Close Modal | `` ` `` / `Pause` / `Esc` |
 
-## Automated Quality Verification (`v1.0.0`)
+## Automated Quality Verification (`v1.0.2`)
 
-- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` (`206` pure-C# deterministic unit & multi-personality balance soak tests).
+- **Core Simulation Suite:** `dotnet run --project Tests/ForsakenLords.Tests.csproj -c Release` (`209` pure-C# deterministic unit & multi-personality balance soak tests).
 - **Autonomous Real-Player Judge v2:** `run_judge.bat` — captures **35 live `1920×1080` screenshots**, verifies Full & Compact HUD overlap, `SpriteVault` texture completeness (**352 hand-painted RGBA PNGs**), `96×64` Caldera stress FPS, strategic AI gating, and audio telemetry (`100 / 100 S-Tier`).
 
 ## Build & Distribution

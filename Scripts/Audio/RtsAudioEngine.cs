@@ -9,7 +9,7 @@ namespace ForsakenLords.Audio
     /// <summary>
     /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 77-SFX / 365-Voice Engine for Forsaken Lords.
     /// Loads 20 seamless orchestral/sci-fi OGG Vorbis themes, 5 seamless ambient biome loops, 77 mastered SFX,
-    /// and 370 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
+    /// and 427 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
     /// WebAssembly bridges identical mastered assets directly to Web Audio API (window.__flWebAudio).
     /// </summary>
     public partial class RtsAudioEngine : Node
@@ -171,7 +171,7 @@ namespace ForsakenLords.Audio
             "sfx_stinger_hero_fallen", "sfx_stinger_boss_slain"
         };
 
-        // 370 mastered Gemini TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
+        // 427 mastered Gemini TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
         private static readonly string[] VoiceIds =
         {
             "acolyte_attack", "acolyte_attack_2", "acolyte_cast_sunfire", "acolyte_cast_ward",
@@ -282,21 +282,41 @@ namespace ForsakenLords.Audio
             "warden_select_1", "warden_select_2", "warden_select_3",
             "windstrider_attack", "windstrider_attack_2", "windstrider_move", "windstrider_move_2",
             "windstrider_poked_1", "windstrider_poked_2", "windstrider_ready",
-            "windstrider_select_1", "windstrider_select_2", "windstrider_select_3"
+            "windstrider_select_1", "windstrider_select_2", "windstrider_select_3",
+            // v1.0.2 cycling catch phrases (57 new lines -> 427 total!)
+            "peasant_attack_1", "peasant_attack_2", "peasant_order_repair_2",
+            "catapult_move_2", "ironbreaker_move_2", "arbalest_move_2", "pyromancer_move_2", "griffin_move_2",
+            "ballista_siege_2", "dragon_siege_2", "footman_siege_2",
+            "officer_order_move_2", "officer_order_hold_2", "officer_order_hunt_2", "officer_order_assault_2", "officer_order_retreat_2",
+            "hero_warlord_move_2", "hero_warlord_attack_1", "hero_warlord_attack_2",
+            "hero_shadowstalker_move_2", "hero_shadowstalker_attack_1", "hero_shadowstalker_attack_2",
+            "hero_archmage_move_2", "hero_archmage_attack_1", "hero_archmage_attack_2",
+            "cerebrate_move_2", "cerebrate_attack_2",
+            "broodqueen_select_2", "broodqueen_move_2", "broodqueen_poked_2",
+            "leviathan_select_2", "leviathan_move_2", "leviathan_poked_2",
+            "hero_camp_aldric_select_2", "hero_camp_aldric_move_2", "hero_camp_aldric_attack_2", "hero_camp_aldric_poked_2",
+            "hero_camp_lyra_select_2", "hero_camp_lyra_move_2", "hero_camp_lyra_attack_2", "hero_camp_lyra_poked_2",
+            "hero_camp_bram_select_2", "hero_camp_bram_move_2", "hero_camp_bram_attack_2", "hero_camp_bram_poked_2",
+            "hero_camp_kael_select_2", "hero_camp_kael_move_2", "hero_camp_kael_attack_2", "hero_camp_kael_poked_2",
+            "hero_camp_kraxthul_select_2", "hero_camp_kraxthul_move_2", "hero_camp_kraxthul_attack_2", "hero_camp_kraxthul_poked_2",
+            "hero_camp_vexara_select_2", "hero_camp_vexara_move_2", "hero_camp_vexara_attack_2", "hero_camp_vexara_poked_2"
         };
 
         private static readonly Dictionary<string, string[]> VoicePoolMap = new()
         {
             ["peasant_select"] = new[] { "peasant_select_1", "peasant_select_2", "peasant_select_3", "peasant_select_4" },
             ["peasant_move"] = new[] { "peasant_move", "peasant_move_2", "peasant_move_3" },
+            ["peasant_attack"] = new[] { "peasant_attack_1", "peasant_attack_2" },
             ["peasant_order_timber"] = new[] { "peasant_order_timber", "peasant_order_timber_2" },
             ["peasant_order_ore"] = new[] { "peasant_order_ore", "peasant_order_ore_2" },
             ["peasant_order_build"] = new[] { "peasant_order_build", "peasant_order_build_2" },
+            ["peasant_order_repair"] = new[] { "peasant_order_repair", "peasant_order_repair_2" },
             ["peasant_order_train"] = new[] { "peasant_order_train", "peasant_order_train_2" },
             ["peasant_poked"] = new[] { "peasant_poked_1", "peasant_poked_2", "peasant_poked_3", "peasant_poked_4" },
             ["footman_select"] = new[] { "footman_select_1", "footman_select_2", "footman_select_3" },
             ["footman_move"] = new[] { "footman_move_1", "footman_move_2", "footman_move_3" },
             ["footman_attack"] = new[] { "footman_attack_1", "footman_attack_2", "footman_attack_3" },
+            ["footman_siege"] = new[] { "footman_siege", "footman_siege_2" },
             ["footman_poked"] = new[] { "footman_poked_1", "footman_poked_2", "footman_poked_3" },
             ["archer_select"] = new[] { "archer_select_1", "archer_select_2", "archer_select_3" },
             ["archer_move"] = new[] { "archer_move_1", "archer_move_2", "archer_move_3" },
@@ -334,42 +354,89 @@ namespace ForsakenLords.Audio
             ["ballista_select"] = new[] { "ballista_select_1", "ballista_select_2", "ballista_select_3" },
             ["ballista_move"] = new[] { "ballista_move_1", "ballista_move_2" },
             ["ballista_attack"] = new[] { "ballista_attack_1", "ballista_attack_2" },
+            ["ballista_siege"] = new[] { "ballista_siege", "ballista_siege_2" },
             ["ballista_poked"] = new[] { "ballista_poked_1", "ballista_poked_2", "ballista_poked_3" },
             ["catapult_ready"] = new[] { "catapult_ready_1" },
             ["catapult_select"] = new[] { "catapult_select_1", "catapult_select_2" },
-            ["catapult_move"] = new[] { "catapult_move_1" },
+            ["catapult_move"] = new[] { "catapult_move_1", "catapult_move_2" },
             ["catapult_attack"] = new[] { "catapult_attack_1", "catapult_attack_2" },
             ["catapult_poked"] = new[] { "catapult_poked_1", "catapult_poked_2" },
             ["ironbreaker_select"] = new[] { "ironbreaker_select_1", "ironbreaker_select_2" },
+            ["ironbreaker_move"] = new[] { "ironbreaker_move", "ironbreaker_move_2" },
             ["ironbreaker_attack"] = new[] { "ironbreaker_attack", "ironbreaker_attack_2" },
             ["ironbreaker_poked"] = new[] { "ironbreaker_poked_1", "ironbreaker_poked_2" },
             ["arbalest_select"] = new[] { "arbalest_select_1", "arbalest_select_2" },
+            ["arbalest_move"] = new[] { "arbalest_move", "arbalest_move_2" },
             ["arbalest_attack"] = new[] { "arbalest_attack", "arbalest_attack_2" },
             ["arbalest_poked"] = new[] { "arbalest_poked_1", "arbalest_poked_2" },
             ["pyromancer_select"] = new[] { "pyromancer_select_1", "pyromancer_select_2" },
+            ["pyromancer_move"] = new[] { "pyromancer_move", "pyromancer_move_2" },
             ["pyromancer_attack"] = new[] { "pyromancer_attack", "pyromancer_attack_2" },
             ["pyromancer_poked"] = new[] { "pyromancer_poked_1", "pyromancer_poked_2" },
             ["griffin_select"] = new[] { "griffin_select_1", "griffin_select_2" },
+            ["griffin_move"] = new[] { "griffin_move", "griffin_move_2" },
             ["griffin_attack"] = new[] { "griffin_attack", "griffin_attack_2" },
             ["griffin_poked"] = new[] { "griffin_poked_1", "griffin_poked_2" },
-            ["broodqueen_select"] = new[] { "broodqueen_select_1" },
-            ["broodqueen_poked"] = new[] { "broodqueen_poked_1" },
-            ["leviathan_select"] = new[] { "leviathan_select_1" },
-            ["leviathan_poked"] = new[] { "leviathan_poked_1" },
+            ["broodqueen_select"] = new[] { "broodqueen_select_1", "broodqueen_select_2" },
+            ["broodqueen_move"] = new[] { "broodqueen_move", "broodqueen_move_2" },
+            ["broodqueen_attack"] = new[] { "broodqueen_attack_1", "broodqueen_attack_2" },
+            ["broodqueen_poked"] = new[] { "broodqueen_poked_1", "broodqueen_poked_2" },
+            ["leviathan_select"] = new[] { "leviathan_select_1", "leviathan_select_2" },
+            ["leviathan_move"] = new[] { "leviathan_move", "leviathan_move_2" },
+            ["leviathan_attack"] = new[] { "leviathan_attack_1", "leviathan_attack_2" },
+            ["leviathan_poked"] = new[] { "leviathan_poked_1", "leviathan_poked_2" },
             ["dragon_select"] = new[] { "dragon_select_1", "dragon_select_2", "dragon_select_3" },
             ["dragon_move"] = new[] { "dragon_move", "dragon_move_2" },
             ["dragon_attack"] = new[] { "dragon_attack_1", "dragon_attack_2", "dragon_attack_3" },
+            ["dragon_siege"] = new[] { "dragon_siege", "dragon_siege_2" },
             ["dragon_poked"] = new[] { "dragon_poked_1", "dragon_poked_2", "dragon_poked_3" },
             ["officer_select"] = new[] { "officer_select_1", "officer_select_2", "officer_select_3" },
+            ["officer_order_move"] = new[] { "officer_order_move", "officer_order_move_2" },
+            ["officer_order_hold"] = new[] { "officer_order_hold", "officer_order_hold_2" },
+            ["officer_order_hunt"] = new[] { "officer_order_hunt", "officer_order_hunt_2" },
+            ["officer_order_assault"] = new[] { "officer_order_assault", "officer_order_assault_2" },
+            ["officer_order_retreat"] = new[] { "officer_order_retreat", "officer_order_retreat_2" },
             ["officer_poked"] = new[] { "officer_poked_1", "officer_poked_2", "officer_poked_3" },
             ["hero_warlord_select"] = new[] { "hero_warlord_select_1", "hero_warlord_select_2" },
+            ["hero_warlord_move"] = new[] { "hero_warlord_move", "hero_warlord_move_2" },
+            ["hero_warlord_attack"] = new[] { "hero_warlord_attack_1", "hero_warlord_attack_2" },
             ["hero_warlord_poked"] = new[] { "hero_warlord_poked_1", "hero_warlord_poked_2" },
             ["hero_shadowstalker_select"] = new[] { "hero_shadowstalker_select_1", "hero_shadowstalker_select_2" },
+            ["hero_shadowstalker_move"] = new[] { "hero_shadowstalker_move", "hero_shadowstalker_move_2" },
+            ["hero_shadowstalker_attack"] = new[] { "hero_shadowstalker_attack_1", "hero_shadowstalker_attack_2" },
             ["hero_shadowstalker_poked"] = new[] { "hero_shadowstalker_poked_1", "hero_shadowstalker_poked_2" },
             ["hero_archmage_select"] = new[] { "hero_archmage_select_1", "hero_archmage_select_2" },
+            ["hero_archmage_move"] = new[] { "hero_archmage_move", "hero_archmage_move_2" },
+            ["hero_archmage_attack"] = new[] { "hero_archmage_attack_1", "hero_archmage_attack_2" },
             ["hero_archmage_poked"] = new[] { "hero_archmage_poked_1", "hero_archmage_poked_2" },
             ["cerebrate_select"] = new[] { "cerebrate_select_1", "cerebrate_select_2" },
+            ["cerebrate_move"] = new[] { "cerebrate_move", "cerebrate_move_2" },
+            ["cerebrate_attack"] = new[] { "cerebrate_attack", "cerebrate_attack_2" },
             ["cerebrate_poked"] = new[] { "cerebrate_poked_1", "cerebrate_poked_2" },
+            ["hero_camp_aldric_select"] = new[] { "hero_camp_aldric_select", "hero_camp_aldric_select_2" },
+            ["hero_camp_aldric_move"] = new[] { "hero_camp_aldric_move", "hero_camp_aldric_move_2" },
+            ["hero_camp_aldric_attack"] = new[] { "hero_camp_aldric_attack", "hero_camp_aldric_attack_2" },
+            ["hero_camp_aldric_poked"] = new[] { "hero_camp_aldric_poked", "hero_camp_aldric_poked_2" },
+            ["hero_camp_lyra_select"] = new[] { "hero_camp_lyra_select", "hero_camp_lyra_select_2" },
+            ["hero_camp_lyra_move"] = new[] { "hero_camp_lyra_move", "hero_camp_lyra_move_2" },
+            ["hero_camp_lyra_attack"] = new[] { "hero_camp_lyra_attack", "hero_camp_lyra_attack_2" },
+            ["hero_camp_lyra_poked"] = new[] { "hero_camp_lyra_poked", "hero_camp_lyra_poked_2" },
+            ["hero_camp_bram_select"] = new[] { "hero_camp_bram_select", "hero_camp_bram_select_2" },
+            ["hero_camp_bram_move"] = new[] { "hero_camp_bram_move", "hero_camp_bram_move_2" },
+            ["hero_camp_bram_attack"] = new[] { "hero_camp_bram_attack", "hero_camp_bram_attack_2" },
+            ["hero_camp_bram_poked"] = new[] { "hero_camp_bram_poked", "hero_camp_bram_poked_2" },
+            ["hero_camp_kael_select"] = new[] { "hero_camp_kael_select", "hero_camp_kael_select_2" },
+            ["hero_camp_kael_move"] = new[] { "hero_camp_kael_move", "hero_camp_kael_move_2" },
+            ["hero_camp_kael_attack"] = new[] { "hero_camp_kael_attack", "hero_camp_kael_attack_2" },
+            ["hero_camp_kael_poked"] = new[] { "hero_camp_kael_poked", "hero_camp_kael_poked_2" },
+            ["hero_camp_kraxthul_select"] = new[] { "hero_camp_kraxthul_select", "hero_camp_kraxthul_select_2" },
+            ["hero_camp_kraxthul_move"] = new[] { "hero_camp_kraxthul_move", "hero_camp_kraxthul_move_2" },
+            ["hero_camp_kraxthul_attack"] = new[] { "hero_camp_kraxthul_attack", "hero_camp_kraxthul_attack_2" },
+            ["hero_camp_kraxthul_poked"] = new[] { "hero_camp_kraxthul_poked", "hero_camp_kraxthul_poked_2" },
+            ["hero_camp_vexara_select"] = new[] { "hero_camp_vexara_select", "hero_camp_vexara_select_2" },
+            ["hero_camp_vexara_move"] = new[] { "hero_camp_vexara_move", "hero_camp_vexara_move_2" },
+            ["hero_camp_vexara_attack"] = new[] { "hero_camp_vexara_attack", "hero_camp_vexara_attack_2" },
+            ["hero_camp_vexara_poked"] = new[] { "hero_camp_vexara_poked", "hero_camp_vexara_poked_2" },
             ["dreadlord_spawn"] = new[] { "dreadlord_spawn_1", "dreadlord_spawn_2", "dreadlord_spawn_3" },
         };
 
@@ -1111,13 +1178,61 @@ namespace ForsakenLords.Audio
             _ => ""
         };
 
+        private void PlayXenoCreatureBioCycle(UnitEntity u, string mode, int consecutiveClicks)
+        {
+            string sfxKey = $"xeno_bio_{u.Type}_{mode}";
+            int idx = _voiceCycleIndex.TryGetValue(sfxKey, out int cur) ? cur : 0;
+            _voiceCycleIndex[sfxKey] = (idx + 1) % 3;
+
+            (string id, float pitch) pick = u.Type switch
+            {
+                UnitType.Ravager => mode == "attack"
+                    ? (idx % 3) switch { 0 => ("sfx_xeno_ravager_roar", 0.94f), 1 => ("sfx_xeno_ravager_roar", 1.08f), _ => ("sfx_xeno_screech", 0.82f) }
+                    : (idx % 3) switch { 0 => ("sfx_xeno_ravager_roar", 1.02f), 1 => ("sfx_xeno_chitter", 0.78f), _ => ("sfx_xeno_ravager_roar", 0.88f) },
+                UnitType.SporeLurker => u.IsBurrowed
+                    ? (idx % 3) switch { 0 => ("sfx_lurker_burrow", 0.95f), 1 => ("sfx_xeno_spitter_hiss", 0.84f), _ => ("sfx_lurker_burrow", 1.10f) }
+                    : (idx % 3) switch { 0 => ("sfx_xeno_spitter_hiss", 0.88f), 1 => ("sfx_xeno_chitter", 0.82f), _ => ("sfx_lurker_burrow", 1.04f) },
+                UnitType.AcidSpitter => mode == "attack"
+                    ? (idx % 3) switch { 0 => ("sfx_xeno_acid_spit", 0.96f), 1 => ("sfx_xeno_spitter_hiss", 1.08f), _ => ("sfx_xeno_acid_spit", 1.12f) }
+                    : (idx % 3) switch { 0 => ("sfx_xeno_spitter_hiss", 0.92f), 1 => ("sfx_xeno_chitter", 1.06f), _ => ("sfx_xeno_spitter_hiss", 1.10f) },
+                UnitType.BileBomber => mode == "attack"
+                    ? (idx % 3) switch { 0 => ("sfx_xeno_bomber_bubble", 1.05f), 1 => ("sfx_xeno_screech", 1.18f), _ => ("sfx_xeno_bomber_bubble", 0.88f) }
+                    : (idx % 3) switch { 0 => ("sfx_xeno_bomber_bubble", 0.92f), 1 => ("sfx_xeno_chitter", 1.14f), _ => ("sfx_xeno_bomber_bubble", 1.12f) },
+                UnitType.Mutalisk => mode == "attack"
+                    ? (idx % 3) switch { 0 => ("sfx_xeno_screech", 1.16f), 1 => ("sfx_xeno_wing_buzz", 1.12f), _ => ("sfx_xeno_screech", 0.98f) }
+                    : (idx % 3) switch { 0 => ("sfx_xeno_wing_buzz", 0.95f), 1 => ("sfx_xeno_wing_buzz", 1.14f), _ => ("sfx_xeno_chitter", 1.20f) },
+                UnitType.Scytheling => mode == "attack"
+                    ? (idx % 3) switch { 0 => ("sfx_xeno_screech", 1.04f), 1 => ("sfx_xeno_chitter", 1.18f), _ => ("sfx_xeno_screech", 1.22f) }
+                    : (consecutiveClicks >= 3 ? ("sfx_xeno_screech", 1.06f + idx * 0.08f)
+                        : (idx % 3) switch { 0 => ("sfx_xeno_chitter", 0.92f), 1 => ("sfx_xeno_chitter", 1.10f), _ => ("sfx_xeno_chitter", 1.26f) }),
+                _ => mode == "attack"
+                    ? (idx % 3) switch { 0 => ("sfx_xeno_screech", 0.96f), 1 => ("sfx_xeno_chitter", 0.88f), _ => ("sfx_xeno_chitter", 1.08f) }
+                    : (consecutiveClicks >= 3 ? ("sfx_xeno_screech", 0.90f + idx * 0.07f)
+                        : (idx % 3) switch { 0 => ("sfx_xeno_chitter", 0.86f), 1 => ("sfx_xeno_chitter", 1.00f), _ => ("sfx_xeno_chitter", 1.14f) }),
+            };
+            float minCd = mode == "attack" ? 0.35f : 0.22f;
+            float vol = mode == "attack" ? -6.2f : -6.8f;
+            if (_lastPlayedAt.TryGetValue(pick.id, out float prev) && _clock - prev < minCd) return;
+            _lastPlayedAt[pick.id] = _clock;
+            Play(pick.id, vol, pick.pitch * Jitter(0.03f));
+        }
+
+        private string PickPokeVoice(string key, int consecutiveClicks, string fallback)
+        {
+            if (VoicePoolMap.TryGetValue(key, out var pool) && pool.Length > 0)
+                return pool[(Math.Max(0, consecutiveClicks - 4)) % pool.Length];
+            return HasVoiceClip(key) ? key : (HasVoiceClip($"{key}_1") ? $"{key}_1" : fallback);
+        }
+
         public void PlayUnitSelectVoice(UnitEntity u, int consecutiveClicks)
         {
             if (_clock - _lastVoiceTime < 0.22f) return;
             if (u.CampaignHeroId != CampaignHeroId.None)
             {
                 string slug = GetCampaignHeroVoiceSlug(u.CampaignHeroId);
-                string vid = consecutiveClicks >= 4 ? $"hero_camp_{slug}_poked" : $"hero_camp_{slug}_select";
+                string vid = consecutiveClicks >= 4
+                    ? PickPokeVoice($"hero_camp_{slug}_poked", consecutiveClicks, $"hero_camp_{slug}_select")
+                    : PickVoice($"hero_camp_{slug}_select", $"hero_camp_{slug}_select");
                 if (HasVoiceClip(vid)) { _lastVoiceTime = _clock; PlayVoiceId(vid, -0.8f); return; }
             }
             if (u.Spec.IsXeno)
@@ -1126,47 +1241,37 @@ namespace ForsakenLords.Audio
                 if (u.Type == UnitType.BroodQueen)
                 {
                     PlayThrottled("sfx_xeno_screech", -10f, 0.45f, 0.08f);
-                    PlayVoiceId(consecutiveClicks >= 4 ? "broodqueen_poked_1" : "broodqueen_select_1", -0.8f);
+                    string id = consecutiveClicks >= 4
+                        ? PickPokeVoice("broodqueen_poked", consecutiveClicks, "broodqueen_poked_1")
+                        : PickVoice("broodqueen_select", "broodqueen_select_1");
+                    PlayVoiceId(id, -0.8f);
                 }
                 else if (u.Type == UnitType.HiveLeviathan)
                 {
                     PlayThrottled("sfx_xeno_screech", -9f, 0.55f, 0.14f);
-                    PlayVoiceId(consecutiveClicks >= 4 ? "leviathan_poked_1" : "leviathan_select_1", -0.6f);
+                    string id = consecutiveClicks >= 4
+                        ? PickPokeVoice("leviathan_poked", consecutiveClicks, "leviathan_poked_1")
+                        : PickVoice("leviathan_select", "leviathan_select_1");
+                    PlayVoiceId(id, -0.6f);
                 }
                 else if (u.Type == UnitType.Cerebrate || u.IsHero)
                 {
                     PlayThrottled("sfx_cerebrate_call", -9.5f, 0.45f, 0.06f);
                     string id = consecutiveClicks >= 4
-                        ? PickVoice("cerebrate_poked", "cerebrate_poked_1")
+                        ? PickPokeVoice("cerebrate_poked", consecutiveClicks, "cerebrate_poked_1")
                         : PickVoice("cerebrate_select", "cerebrate_select_1");
                     PlayVoiceId(id, -1.0f);
                 }
                 else
                 {
-                    string xSfx = u.Type switch
-                    {
-                        UnitType.Ravager => "sfx_xeno_ravager_roar",
-                        UnitType.SporeLurker => u.IsBurrowed ? "sfx_lurker_burrow" : "sfx_xeno_spitter_hiss",
-                        UnitType.AcidSpitter => "sfx_xeno_spitter_hiss",
-                        UnitType.BileBomber => "sfx_xeno_bomber_bubble",
-                        UnitType.Mutalisk => "sfx_xeno_wing_buzz",
-                        _ => consecutiveClicks >= 3 ? "sfx_xeno_screech" : "sfx_xeno_chitter"
-                    };
-                    PlayThrottled(xSfx, -6.5f, 0.25f, 0.12f);
+                    PlayXenoCreatureBioCycle(u, "select", consecutiveClicks);
                 }
                 return;
             }
             string arch = ResolveVoiceArchetype(u);
             if (consecutiveClicks >= 4)
             {
-                string pokeKey = $"{arch}_poked";
-                string id;
-                if (VoicePoolMap.TryGetValue(pokeKey, out var pool) && pool.Length > 0)
-                {
-                    int idx = (consecutiveClicks - 4) % pool.Length;
-                    id = pool[idx];
-                }
-                else id = HasVoiceClip($"{arch}_poked_1") ? $"{arch}_poked_1" : $"{arch}_select_1";
+                string id = PickPokeVoice($"{arch}_poked", consecutiveClicks, $"{arch}_select_1");
                 PlayVoiceId(id, -0.5f);
             }
             else
@@ -1183,30 +1288,32 @@ namespace ForsakenLords.Audio
             if (u.CampaignHeroId != CampaignHeroId.None)
             {
                 string slug = GetCampaignHeroVoiceSlug(u.CampaignHeroId);
-                string vid = action is "attack" or "siege" ? $"hero_camp_{slug}_attack" : $"hero_camp_{slug}_move";
+                string poolKey = action is "attack" or "siege" ? $"hero_camp_{slug}_attack" : $"hero_camp_{slug}_move";
+                string vid = PickVoice(poolKey, poolKey);
                 if (HasVoiceClip(vid)) { PlayVoiceId(vid, -0.8f); return; }
             }
             if (u.Spec.IsXeno)
             {
+                bool atk = action is "attack" or "siege";
                 if (u.Type == UnitType.BroodQueen)
                 {
                     PlayThrottled("sfx_xeno_screech", -10f, 0.55f, 0.08f);
-                    PlayVoiceId(action is "attack" or "siege" ? "broodqueen_attack_1" : "broodqueen_move", -0.8f);
+                    PlayVoiceId(PickVoice(atk ? "broodqueen_attack" : "broodqueen_move", atk ? "broodqueen_attack_1" : "broodqueen_move"), -0.8f);
                 }
                 else if (u.Type == UnitType.HiveLeviathan)
                 {
                     PlayThrottled("sfx_xeno_screech", -9f, 0.65f, 0.14f);
-                    PlayVoiceId(action is "attack" or "siege" ? "leviathan_attack_1" : "leviathan_move", -0.6f);
+                    PlayVoiceId(PickVoice(atk ? "leviathan_attack" : "leviathan_move", atk ? "leviathan_attack_1" : "leviathan_move"), -0.6f);
                 }
                 else if (u.Type == UnitType.Cerebrate || u.IsHero)
                 {
                     PlayThrottled("sfx_cerebrate_call", -10f, 0.65f, 0.07f);
-                    PlayVoiceId(action is "attack" or "siege" ? "cerebrate_attack" : "cerebrate_move", -1.2f);
+                    PlayVoiceId(PickVoice(atk ? "cerebrate_attack" : "cerebrate_move", atk ? "cerebrate_attack" : "cerebrate_move"), -1.2f);
                 }
-                else if (action is "attack" or "siege")
-                    PlayThrottled("sfx_xeno_screech", -6.5f, 0.45f, 0.10f);
                 else
-                    PlayThrottled("sfx_xeno_chitter", -7.0f, 0.35f, 0.12f);
+                {
+                    PlayXenoCreatureBioCycle(u, atk ? "attack" : "move", 0);
+                }
                 return;
             }
             string arch = ResolveVoiceArchetype(u);
@@ -1234,7 +1341,7 @@ namespace ForsakenLords.Audio
                 "storm" => "champion_cast_storm",
                 "warcry" => "officer_cast_warcry",
                 "banner" => "officer_cast_banner",
-                "hold" when arch == "officer" => "officer_order_hold",
+                "hold" => arch == "officer" ? "officer_order_hold" : $"{arch}_select",
                 "retreat" when arch == "officer" => "officer_order_retreat",
                 "hunt" when arch == "officer" => "officer_order_hunt",
                 "assault" when arch == "officer" => "officer_order_assault",
@@ -1243,9 +1350,10 @@ namespace ForsakenLords.Audio
                     "ballista" => "ballista_siege",
                     "dragon" => "dragon_siege",
                     "footman" => "footman_siege",
+                    "officer" => "officer_order_assault",
                     _ => $"{arch}_attack"
                 },
-                "attack" => $"{arch}_attack",
+                "attack" => arch == "officer" ? "officer_order_assault" : $"{arch}_attack",
                 _ => arch switch
                 {
                     "hero_warlord" => "hero_warlord_move",

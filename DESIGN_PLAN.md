@@ -1,4 +1,4 @@
-# Forsaken Lords — Architecture & Design Plan (`v1.0.0`)
+# Forsaken Lords — Architecture & Design Plan (`v1.0.2`)
 
 **Studio:** Wonky Wolf Games  
 **Engine:** Godot 4.7.2 (.NET 8 / C#; WebAssembly AOT via `.NET 10`)  
@@ -19,8 +19,8 @@
 
 3. **Touch-First UI & Audio (`Scripts/UI/`, `Scripts/Audio/`):**
    - `RtsHud.cs`: Ornate 9-slice medieval/sci-fi UI supporting Full Desktop and Compact Phone modes (`≥44px` targets, zero overlap), **6-wedge Touch Radial Wheel**, Hero Strip & Context Dock bust portraits, Warband multi-unit dock, Damage×Armor chips, `[1–4]` Army Pins, `[F6]` `ARMY ×N`, `[I]` wounded selection, 6-tab Field Manual with DAG tech tree, Post-Match **Overview | War Ledger** tabs, Replay Theater 2.0 (VS Army bar, Fog perspective, Auto-Follow), **16 Commander Medals / Lifetime Stats**, inline Campaign Briefing difficulty, and Accessibility (**Colorblind Palette**, **HUD Text Scale 100%/115%/130%**, **Subtitles**, **Screen Shake %**).
-   - `RtsAudioEngine.cs`: Dual-deck crossfading Music Director with `-6 dB` voice ducking, spatial camera-attenuated SFX, **20 seamless music themes**, **5 ambient biome loops**, **75 mastered SFX files (`77` loaded)** (w/ per-species Xeno acoustics & Hero/Boss stingers), and **370 unique TTS voice lines** bridged to Web Audio API on HTML5 (with live ambience gain sync & `-6 dB` ducking).
+   - `RtsAudioEngine.cs`: Dual-deck crossfading Music Director with `-6 dB` voice ducking, spatial camera-attenuated SFX, **20 seamless music themes**, **5 ambient biome loops**, **75 mastered SFX files (`77` loaded)** (w/ per-species cycling Xeno acoustics & Hero/Boss stingers), and **427 unique TTS voice lines** with complete multi-phrase round-robin cycling across all 30 voiced archetypes (bridged to Web Audio API on HTML5 with live ambience gain sync & `-6 dB` ducking).
 
 4. **Verification Pipeline (`Tests/`, `Scripts/Judge/`):**
-   - `Tests/ForsakenLords.Tests.csproj`: **206** pure-C# deterministic unit & multi-personality balance soak tests (`0` warnings, `0` errors).
+   - `Tests/ForsakenLords.Tests.csproj`: **209** pure-C# deterministic unit & multi-personality balance soak tests (`0` warnings, `0` errors).
    - `Scripts/Judge/RtsAiJudge.cs`: Autonomous windowed playtest Judge v2 auditing 35 `1920×1080` captures, HUD bounds, `SpriteVault` texture completeness, `96×64` stress FPS, AI strategy execution, and audio assets (`100 / 100 S-Tier`).

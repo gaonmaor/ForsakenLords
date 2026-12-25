@@ -1057,6 +1057,8 @@ namespace ForsakenLords
                 if (_world == null || _selectedUnitIds.Count == 0) return;
                 int n = _world.IssueGroupHold(_selectedUnitIds);
                 _audio.PlayOrderMove();
+                var leadH = _world.GetUnit(_selectedUnitIds[0]);
+                if (leadH != null) _audio.PlayUnitOrderVoice(leadH, "hold");
                 _hud.ShowToast($"Holding position ({n} units)", new Color(0.56f, 0.88f, 1f));
             };
             _hud.OnGroupStop += () =>
@@ -1176,6 +1178,9 @@ namespace ForsakenLords
                     else if (_selectedSquadId >= 0) _world.IssueSquadAttackTarget(_selectedSquadId, dest);
                     else if (_selectedUnitId >= 0) _world.IssueUnitAttackMove(_selectedUnitId, dest);
                     _audio.PlayOrderMove();
+                    if (_selectedSquadId >= 0) PlaySquadVoice(_selectedSquadId, "assault");
+                    else if (_selectedUnitIds.Count > 1 && _world.GetUnit(_selectedUnitIds[0]) is { } fuA) _audio.PlayUnitOrderVoice(fuA, "attack");
+                    else if (su != null) _audio.PlayUnitOrderVoice(su, "attack");
                     _renderer.SpawnCommandPing(wp, new Color(1f, 0.42f, 0.30f));
                 }
                 else if (cmd == "move")
@@ -1184,6 +1189,9 @@ namespace ForsakenLords
                     else if (_selectedSquadId >= 0) _world.IssueSquadMove(_selectedSquadId, dest);
                     else if (_selectedUnitId >= 0) _world.IssueUnitMove(_selectedUnitId, dest);
                     _audio.PlayOrderMove();
+                    if (_selectedSquadId >= 0) PlaySquadVoice(_selectedSquadId, "move");
+                    else if (_selectedUnitIds.Count > 1 && _world.GetUnit(_selectedUnitIds[0]) is { } fuM) _audio.PlayUnitOrderVoice(fuM, "move");
+                    else if (_selectedUnitId >= 0 && _world.GetUnit(_selectedUnitId) is { } mU) _audio.PlayUnitOrderVoice(mU, "move");
                     _renderer.SpawnCommandPing(wp, new Color(0.28f, 0.96f, 0.80f));
                 }
                 else if (cmd == "patrol")
@@ -1191,6 +1199,8 @@ namespace ForsakenLords
                     if (_selectedUnitIds.Count > 1) _world.IssueGroupPatrol(_selectedUnitIds, dest);
                     else if (_selectedUnitId >= 0) _world.IssueUnitPatrol(_selectedUnitId, dest);
                     _audio.PlayOrderMove();
+                    if (_selectedUnitIds.Count > 1 && _world.GetUnit(_selectedUnitIds[0]) is { } fuP) _audio.PlayUnitOrderVoice(fuP, "move");
+                    else if (_selectedUnitId >= 0 && _world.GetUnit(_selectedUnitId) is { } pU) _audio.PlayUnitOrderVoice(pU, "move");
                     _renderer.SpawnCommandPing(wp, new Color(0.32f, 0.78f, 1f));
                     _hud.ShowToast("Patrol loop set!", new Color(0.46f, 0.86f, 1f));
                 }
@@ -1207,17 +1217,20 @@ namespace ForsakenLords
                     {
                         _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.HoldZone, dest);
                         _audio.PlayOrderMove();
+                        PlaySquadVoice(_selectedSquadId, "hold");
                     }
                     else if (_selectedUnitIds.Count > 1)
                     {
                         int n = _world.IssueGroupHold(_selectedUnitIds);
                         _audio.PlayOrderMove();
+                        if (_world.GetUnit(_selectedUnitIds[0]) is { } fuH) _audio.PlayUnitOrderVoice(fuH, "hold");
                         _hud.ShowToast($"Holding position ({n} units)", new Color(0.56f, 0.88f, 1f));
                     }
                     else if (_selectedUnitId >= 0)
                     {
                         _world.IssueGroupHold(new[] { _selectedUnitId });
                         _audio.PlayOrderMove();
+                        if (_selectedUnitId >= 0 && _world.GetUnit(_selectedUnitId) is { } hU) _audio.PlayUnitOrderVoice(hU, "hold");
                         _hud.ShowToast("Holding position", new Color(0.56f, 0.88f, 1f));
                     }
                     else
@@ -2485,6 +2498,8 @@ namespace ForsakenLords
                 else
                     _world.IssueUnitAttackMove(_pendingAttackMoveUnitId, new Vec2(worldPos.X, worldPos.Y));
                 _audio.PlayOrderMove();
+                var amU = _world.GetUnit(_selectedUnitIds.Count > 1 ? _selectedUnitIds[0] : _pendingAttackMoveUnitId);
+                if (amU != null) _audio.PlayUnitOrderVoice(amU, "attack");
                 _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.42f, 0.30f));
                 CancelPendingModes();
                 return;
@@ -2499,6 +2514,8 @@ namespace ForsakenLords
                 else
                     _world.IssueUnitPatrol(_pendingPatrolUnitId, new Vec2(worldPos.X, worldPos.Y));
                 _audio.PlayOrderMove();
+                var patU = _world.GetUnit(_selectedUnitIds.Count > 1 ? _selectedUnitIds[0] : _pendingPatrolUnitId);
+                if (patU != null) _audio.PlayUnitOrderVoice(patU, "move");
                 _renderer.SpawnCommandPing(worldPos, new Color(0.38f, 0.82f, 1.0f));
                 _hud.ShowToast("Patrol route set!", new Color(0.46f, 0.86f, 1f));
                 CancelPendingModes();
@@ -2511,6 +2528,8 @@ namespace ForsakenLords
                 if (ok)
                 {
                     _audio.PlayOrderMove();
+                    var bombU = _world.GetUnit(_pendingBombardUnitId);
+                    if (bombU != null) _audio.PlayUnitOrderVoice(bombU, "siege");
                     _renderer.SpawnCommandPing(worldPos, new Color(1.0f, 0.56f, 0.16f));
                     _hud.ShowToast("Bombardment target locked!", new Color(1.0f, 0.72f, 0.28f));
                 }
@@ -2957,7 +2976,7 @@ namespace ForsakenLords
                 {
                     if (selU.IsWorker)
                     {
-                        if (bld != null && bld.Faction == FactionId.Player)
+                        if (bld != null && bld.Faction == _localFaction)
                         {
                             if ((!bld.IsConstructed || bld.Hp < bld.MaxHp) && _world.OrderWorkerToBuildOrRepair(selU.Id, bld.Id))
                             {
@@ -2972,6 +2991,7 @@ namespace ForsakenLords
                                 && _world.OrderWorkerReturnResources(selU.Id))
                             {
                                 _audio.PlayOrderMove();
+                                _audio.PlayUnitOrderVoice(selU, "move");
                                 _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
                                 _hud.ShowToast("Returning resources", new Color(0.55f, 0.94f, 0.48f));
                                 return;
@@ -2980,6 +3000,7 @@ namespace ForsakenLords
                         if (TryFindResourceTileNear(worldPos, out Int2 resTile, out TileKind resKind) && _world.OrderWorkerToGatherTile(selU.Id, resTile))
                         {
                             _audio.PlayOrderMove();
+                            _audio.PlayUnitOrderVoice(selU, resKind == TileKind.OreVein ? "ore" : "timber");
                             Color col = resKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
                             _renderer.SpawnCommandPing(worldPos, col);
                             _hud.ShowToast($"{selU.DisplayName} → {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
@@ -3041,6 +3062,7 @@ namespace ForsakenLords
                             {
                                 _world.IssueUnitMove(selU.Id, ally.Position);
                                 _audio.PlayOrderMove();
+                                _audio.PlayUnitOrderVoice(selU, "heal");
                                 _renderer.SpawnCommandPing(new Vector2(ally.Position.X, ally.Position.Y), new Color(0.36f, 1f, 0.72f));
                                 _hud.ShowToast($"Healing {ally.DisplayName}", new Color(0.42f, 1f, 0.74f));
                                 return;
@@ -3051,6 +3073,7 @@ namespace ForsakenLords
                     if (!IsLanClient && !fromTouchDoubleTap && Godot.Input.IsKeyPressed(Key.Shift) && _world.EnqueueUnitWaypoint(selU.Id, new Vec2(worldPos.X, worldPos.Y), attackMove: false))
                     {
                         _audio.PlayOrderMove();
+                        _audio.PlayUnitOrderVoice(selU, "move");
                         _renderer.SpawnCommandPing(worldPos, new Color(0.36f, 0.96f, 0.62f));
                         _hud.ShowToast($"Waypoint queued ({selU.WaypointQueue.Count})", new Color(0.48f, 0.96f, 0.68f));
                     }
