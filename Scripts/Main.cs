@@ -605,6 +605,18 @@ namespace ForsakenLords
                 case Key.Y: _hud.SelectTab(2); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
                 case Key.U: _hud.SelectTab(3); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
                 case Key.J: _hud.SelectTab(4); _audio.PlayUiClick(); GetViewport().SetInputAsHandled(); break;
+                case Key.K:
+                    if (_inMatch && _world != null)
+                    {
+                        Vector2 pingPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
+                        _renderer.SpawnCommandPing(pingPos, new Color(0.28f, 0.96f, 1f));
+                        _audio.PlayOrderHorn();
+                        _hud.ShowToast("Tactical Ping!", new Color(0.36f, 0.96f, 1f));
+                        if (_lan != null && _lan.IsConnectedMatch)
+                            _lan.SendChatPing(new Vec2(pingPos.X, pingPos.Y), "Attention here!");
+                        GetViewport().SetInputAsHandled();
+                    }
+                    break;
                 case Key.Quoteleft:
                 case Key.Pause:
                     if (!_pauseMenuOpen)

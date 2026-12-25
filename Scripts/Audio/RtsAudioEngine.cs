@@ -7,9 +7,9 @@ using Godot;
 namespace ForsakenLords.Audio
 {
     /// <summary>
-    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 60-SFX / 315-Voice Engine for Forsaken Lords.
-    /// Loads 14 seamless orchestral/sci-fi OGG Vorbis themes, 4 seamless ambient biome loops, 60 mastered SFX,
-    /// and 315 voiced unit/hero/cutscene lines with dual-deck crossfade and music ducking.
+    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 60-SFX / 331-Voice Engine for Forsaken Lords.
+    /// Loads 16 seamless orchestral/sci-fi OGG Vorbis themes, 4 seamless ambient biome loops, 60 mastered SFX,
+    /// and 331 voiced unit/hero/cutscene lines with dual-deck crossfade and music ducking.
     /// WebAssembly bridges identical mastered assets directly to Web Audio API (window.__flWebAudio).
     /// </summary>
     public partial class RtsAudioEngine : Node
@@ -134,7 +134,9 @@ namespace ForsakenLords.Audio
             "music_cutscene_drama",
             "music_victory_fanfare",
             "music_defeat_elegy",
-            "music_xeno_night"
+            "music_xeno_night",
+            "music_crown_citadel",
+            "music_xeno_abyss"
         };
 
         private static readonly string[] SfxFiles =
@@ -501,9 +503,14 @@ namespace ForsakenLords.Audio
                 if (heat > 0.25f)
                     desiredId = (_musicVariantIndex % 2 == 0) ? "music_xeno_swarm" : "music_xeno";
                 else if (nightFactor > 0.55f)
-                    desiredId = "music_xeno_night";
+                    desiredId = (_musicVariantIndex % 2 == 0) ? "music_xeno_night" : "music_xeno_abyss";
                 else
-                    desiredId = (_musicVariantIndex % 2 == 0) ? "music_xeno_ambient" : "music_xeno";
+                    desiredId = (_musicVariantIndex % 3) switch
+                    {
+                        0 => "music_xeno_ambient",
+                        1 => "music_xeno",
+                        _ => "music_xeno_abyss"
+                    };
             }
             else
             {
@@ -512,7 +519,12 @@ namespace ForsakenLords.Audio
                 else if (nightFactor > 0.55f)
                     desiredId = "music_night";
                 else
-                    desiredId = (_musicVariantIndex % 2 == 0) ? "music_peacetime" : "music_crown_march";
+                    desiredId = (_musicVariantIndex % 3) switch
+                    {
+                        0 => "music_peacetime",
+                        1 => "music_crown_march",
+                        _ => "music_crown_citadel"
+                    };
             }
             // Safe fallback if track wasn't loaded
             if (!IsWeb && !_musicTracks.ContainsKey(desiredId))

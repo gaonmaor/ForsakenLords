@@ -90,6 +90,16 @@ internal static class Program
             return 0;
         }
 
+        bool v60MusicOnly = args.Length >= 3 && args[2] == "--v60-music";
+        if (v60MusicOnly)
+        {
+            Console.WriteLine("=== Rendering 2 v0.60.0 Citadel & Xeno Abyss Themes (44.1kHz stereo) ===");
+            RenderMusic(sf, Path.Combine(musicDir, "music_crown_citadel_raw.wav"), ComposeCrownCitadelTheme(), 104f, 24);
+            RenderMusic(sf, Path.Combine(musicDir, "music_xeno_abyss_raw.wav"), ComposeXenoAbyssTheme(), 60f, 24);
+            Console.WriteLine("AudioForge (v60-music) complete!");
+            return 0;
+        }
+
         Console.WriteLine("=== Rendering 5 Seamless Orchestral/Sci-Fi Themes (44.1kHz stereo) ===");
         RenderMusic(sf, Path.Combine(musicDir, "music_title_raw.wav"), ComposeTitleTheme(), 84f, 24);
         RenderMusic(sf, Path.Combine(musicDir, "music_peacetime_raw.wav"), ComposePeacetimeTheme(), 102f, 32);
@@ -1361,6 +1371,105 @@ internal static class Program
             s.Note(ChTick, 78 - (b % 4) * 2, t + 0.72, 0.12, 34);
             if (b % 2 == 1)
                 s.Note(ChGlass, r + 36 + ((b % 3) == 0 ? 1 : 6), t + 2.25, 2.4, 58);
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // v0.60.0: "Sanctum of the Crown" — Grand Citadel Theme (F Major / D Minor, 104 BPM, 24 bars)
+    // Regal harp ostinato, warm French horns, soaring oboe/strings & distant cathedral choir
+    // -------------------------------------------------------------------------
+    private static Score ComposeCrownCitadelTheme()
+    {
+        var s = new Score(24);
+        const int ChTimp = 8;
+        s.Program(ChHarp, 46, pan: 34, vol: 92, reverb: 102);
+        s.Program(ChStrings, 48, pan: 62, vol: 88, reverb: 104);
+        s.Program(ChHorn, 60, pan: 42, vol: 98, reverb: 98);
+        s.Program(ChWind, 68, pan: 76, vol: 90, reverb: 100);   // Oboe
+        s.Program(ChChoir, 52, pan: 64, vol: 72, reverb: 112);  // Cathedral Choir Aahs
+        s.Program(ChBass, 43, pan: 64, vol: 84, reverb: 86);
+        s.Program(ChTimp, 47, pan: 64, vol: 82, reverb: 84);
+
+        int[][] chords =
+        {
+            new[]{53,57,60}, new[]{50,53,57}, new[]{55,58,62}, new[]{48,52,55},
+            new[]{53,57,60}, new[]{57,60,64}, new[]{58,62,65}, new[]{48,52,55},
+            new[]{50,53,57}, new[]{58,62,65}, new[]{53,57,60}, new[]{48,52,55},
+            new[]{50,53,57}, new[]{53,57,60}, new[]{55,58,62}, new[]{57,61,64},
+            new[]{53,57,60}, new[]{50,53,57}, new[]{58,62,65}, new[]{48,52,55},
+            new[]{53,57,60}, new[]{55,58,62}, new[]{48,52,55}, new[]{53,57,60}
+        };
+        int[] bass = { 41,38,43,36, 41,45,46,36, 38,46,41,36, 38,41,43,45, 41,38,46,36, 41,43,36,41 };
+
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            var ch = chords[b];
+            s.Note(ChBass, bass[b], t, 3.85, 80);
+            s.Arp(ChHarp, new[] { ch[0], ch[1], ch[2], ch[0] + 12, ch[2], ch[1], ch[0], ch[2] }, t, 8, 0.5, 68, 8);
+            s.Chord(ChStrings, new[] { ch[0] + 12, ch[1] + 12, ch[2] + 12 }, t, 3.9, b >= 4 ? 72 : 54, 0.08);
+            if (b >= 8 && b < 22)
+                s.Chord(ChChoir, new[] { ch[0] + 12, ch[2] + 12 }, t, 3.9, 62, 0.12);
+            if (b % 4 == 0 && b >= 8)
+                s.Note(ChTimp, bass[b] + 12, t, 0.7, 78);
+        }
+
+        (int n, double b, double d, int v)[] hornTheme =
+        {
+            (65,16,2.0,96),(69,18,1.5,98),(72,19.5,0.5,88),(70,20,2.5,94),(69,22.5,1.5,88),
+            (67,24,2.0,90),(65,26,1.5,88),(64,27.5,0.5,82),(65,28,3.6,92),
+            (72,32,2.0,100),(74,34,1.5,102),(72,35.5,0.5,90),(69,36,2.5,96),(67,38.5,1.5,90),
+            (65,40,2.0,94),(67,42,2.0,96),(69,44,3.6,98),
+            (74,48,2.0,102),(72,50,1.5,98),(70,51.5,0.5,90),(69,52,2.0,96),(65,54,2.0,92),
+            (69,56,2.0,98),(67,58,1.5,92),(65,59.5,0.5,86),(64,60,3.8,90),
+            (65,64,2.5,100),(69,66.5,1.5,96),(72,68,2.5,102),(74,70.5,1.5,98),
+            (72,72,2.0,100),(69,74,2.0,94),(67,76,2.0,92),(65,78,2.0,88),(65,80,3.8,94),(69,84,3.8,92),(72,88,3.8,86),(65,92,3.9,82)
+        };
+        foreach (var h in hornTheme)
+        {
+            s.Note(ChHorn, h.n - 12, h.b, h.d, Math.Max(68, h.v - 8));
+            if (h.b >= 32 && h.b < 80) s.Note(ChWind, h.n, h.b, h.d, Math.Max(62, h.v - 14));
+        }
+        return s;
+    }
+
+    // -------------------------------------------------------------------------
+    // v0.60.0: "Echoes of the Rift" — Deep Creepy Xeno Abyss Theme (Locrian, 60 BPM, 24 bars)
+    // Sub-bass heartbeat, dissonant choir clusters, bowed glass whispers & distant chitin echo
+    // -------------------------------------------------------------------------
+    private static Score ComposeXenoAbyssTheme()
+    {
+        var s = new Score(24);
+        const int ChSub = 0, ChChoir = 1, ChTrem = 2, ChGlass = 3, ChTick = 4, ChDrone = 5;
+        s.Program(ChSub, 39, pan: 64, vol: 90, reverb: 118);     // Synth Bass sub-pulse
+        s.Program(ChChoir, 54, pan: 40, vol: 66, reverb: 126);   // Eerie Synth Voice
+        s.Program(ChTrem, 44, pan: 88, vol: 62, reverb: 120);    // Tremolo strings
+        s.Program(ChGlass, 98, pan: 26, vol: 74, reverb: 126);   // Crystal shards
+        s.Program(ChTick, 115, pan: 98, vol: 54, reverb: 100);   // Chitin woodblock
+        s.Program(ChDrone, 95, pan: 64, vol: 70, reverb: 126);   // Dark Sweep Pad
+
+        int[] roots = { 35,35,36,35, 35,41,36,35, 33,35,36,34, 35,36,41,35, 35,36,35,33, 35,36,34,35 };
+        for (int b = 0; b < 24; b++)
+        {
+            double t = b * 4.0;
+            int r = roots[b];
+            // Slow organic double-heartbeat pulse in the abyss
+            s.Note(ChSub, r, t, 0.72, 82);
+            s.Note(ChSub, r, t + 0.85, 0.50, 58);
+            s.Note(ChSub, r + 6, t + 2.5, 1.10, 48); // diminished fifth unease
+
+            if (b % 2 == 0)
+                s.Chord(ChDrone, new[] { r + 12, r + 18, r + 19 }, t, 7.8, 54, 0.28);
+            if (b % 3 == 0 && b >= 3)
+                s.Chord(ChChoir, new[] { r + 24, r + 25, r + 30 }, t + 0.5, 6.2, 52, 0.36);
+            if (b % 2 == 1)
+                s.Note(ChTrem, r + 24 + (b % 5 == 1 ? 1 : 6), t + 1.0, 2.9, 54);
+            // Skittering distant echo
+            s.Note(ChTick, 72 + (b % 4) * 3, t + 1.5, 0.12, 44);
+            s.Note(ChTick, 79 - (b % 3) * 2, t + 1.72, 0.10, 32);
+            if (b % 2 == 0)
+                s.Note(ChGlass, r + 37 + ((b % 4) == 0 ? 5 : 1), t + 3.0, 2.6, 56);
         }
         return s;
     }
