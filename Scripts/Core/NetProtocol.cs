@@ -528,7 +528,14 @@ namespace ForsakenLords.Core
                 var existing = w.GetUnit(su.Id);
                 if (existing != null)
                 {
-                    existing.Type = (UnitType)su.Type;
+                    UnitType newType = (UnitType)su.Type;
+                    if (existing.Type != newType)
+                    {
+                        existing.Type = newType;
+                        var newSpec = GameCatalog.GetUnit(newType);
+                        existing.Armor = newSpec.Armor;
+                        existing.AttackDamage = newSpec.AttackDamage;
+                    }
                     Vec2 targetPos = new(su.X, su.Y);
                     float d = Vec2.Distance(existing.Position, targetPos);
                     existing.Position = d > 1f && d < 120f ? Vec2.Lerp(existing.Position, targetPos, 0.55f) : targetPos;

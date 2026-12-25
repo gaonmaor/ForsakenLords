@@ -351,7 +351,7 @@ namespace ForsakenLords.Core
                 }
             },
 
-            // ---- XENO HIVE CAMPAIGN ARC (5 Missions: IDs 8..12) ----
+            // ---- XENO HIVE CAMPAIGN ARC (7 Missions: IDs 8..14) ----
             new()
             {
                 Id = 8, Code = "X1", ActLabel = "BROOD ACT I  •  THE STARFALL",

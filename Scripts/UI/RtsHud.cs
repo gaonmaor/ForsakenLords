@@ -460,6 +460,8 @@ namespace ForsakenLords.UI
         private TextureRect _briefPortrait = null!;
         private Label _briefTitleLbl = null!;
         private Label _briefMetaLbl = null!;
+        private readonly Button[] _briefDiffBtns = new Button[3];
+        private string _briefFactionVsTag = "";
         private Label _briefPrologueLbl = null!;
         private Label _briefBodyLbl = null!;
         private Label _briefUnlockLbl = null!;
@@ -1384,7 +1386,8 @@ namespace ForsakenLords.UI
             _briefTitleLbl.Text = $"{m.Code}: {m.Title}";
             string pTag = m.PlayerRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
             string eTag = m.EnemyRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
-            _briefMetaLbl.Text = $"{pTag}  vs  {eTag}   •   {m.Difficulty.ToString().ToUpperInvariant()}";
+            _briefFactionVsTag = $"{pTag}  vs  {eTag}";
+            RefreshBriefingDifficultyRow();
             _briefPrologueLbl.Text = $"\"{m.StoryPrologue}\"";
             _briefBodyLbl.Text = m.Briefing;
             if (_briefUnlockLbl != null)
@@ -1399,6 +1402,25 @@ namespace ForsakenLords.UI
             OpenTopModal(_briefingModal, preservePauseReturn: false);
             if (!string.IsNullOrEmpty(m.NarratorVoiceId))
                 OnPlayLoreVoice?.Invoke(m.NarratorVoiceId);
+        }
+
+        private static string FormatCampaignDiffLabel(SkirmishDifficulty d) => d switch
+        {
+            SkirmishDifficulty.Squire => "STORY ★",
+            SkirmishDifficulty.Forsaken => "FORSAKEN ★★★",
+            _ => "VETERAN ★★"
+        };
+
+        private void RefreshBriefingDifficultyRow()
+        {
+            if (_briefMetaLbl != null)
+                _briefMetaLbl.Text = $"{_briefFactionVsTag}   •   {FormatCampaignDiffLabel(_selectedCampDiff)}";
+            for (int di = 0; di < 3; di++)
+            {
+                if (_briefDiffBtns[di] == null) continue;
+                Color baseCol = di == 0 ? new Color(0.24f, 0.46f, 0.34f) : (di == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f));
+                ApplyToggleStyle(_briefDiffBtns[di], baseCol, (int)_selectedCampDiff == di);
+            }
         }
 
         public void ShowLoreCodex(int tabIndex = 0)
@@ -1609,7 +1631,7 @@ namespace ForsakenLords.UI
                     pc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.055f, 0.068f, 0.115f, 0.94f), new Color(0.76f, 0.62f, 0.30f, 0.45f), 1, 10, 8));
                     var vb = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
                     var kl = new Label { Text = k, HorizontalAlignment = HorizontalAlignment.Center };
-                    kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 10); kl.AddThemeColorOverride("font_color", new Color(0.68f, 0.78f, 0.92f));
+                    kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 11); kl.AddThemeColorOverride("font_color", new Color(0.68f, 0.78f, 0.92f));
                     var vl = new Label { Text = v, HorizontalAlignment = HorizontalAlignment.Center };
                     vl.AddThemeFontOverride("font", _fontTitle); vl.AddThemeFontSizeOverride("font_size", 15); vl.AddThemeColorOverride("font_color", vc);
                     vb.AddChild(kl); vb.AddChild(vl); pc.AddChild(vb); _endReportGrid.AddChild(pc);
@@ -1623,8 +1645,12 @@ namespace ForsakenLords.UI
                 string mvpLabel = mvp.Level > 0 ? "HERO MVP" : (mvp.Kills > 0 ? "VETERAN MVP" : "HERO MVP");
                 string mvpVal = mvp.Level > 0 ? $"{mvp.Name} • Lv.{mvp.Level}" : (mvp.Kills > 0 ? $"{mvp.Name} • {mvp.Kills}K" : "No Hero Ascended");
                 AddCell(mvpLabel, mvpVal, new Color(0.98f, 0.82f, 0.32f));
-                string sqTxt = (world != null && world.SideQuestActive) ? (world.SideQuestCompleted ? "★ CLEARED!" : "INCOMPLETE") : "SKIRMISH";
-                AddCell("BONUS QUEST", sqTxt, (world != null && world.SideQuestCompleted) ? new Color(0.46f, 0.96f, 0.58f) : new Color(0.76f, 0.80f, 0.88f));
+                string sqLabel = (world != null && world.IsSurvivalMode) ? "SURVIVAL RUN" : ((world != null && world.IsTutorialMode) ? "MODE" : "BONUS QUEST");
+                string sqTxt = (world != null && world.IsSurvivalMode)
+                    ? $"W{world.SurvivalWave} • {world.SurvivalScore} PTS"
+                    : ((world != null && world.IsTutorialMode) ? "TUTORIAL"
+                    : ((world != null && world.SideQuestActive) ? (world.SideQuestCompleted ? "★ CLEARED!" : "INCOMPLETE") : "SKIRMISH"));
+                AddCell(sqLabel, sqTxt, (world != null && (world.SideQuestCompleted || world.IsSurvivalMode)) ? new Color(0.46f, 0.96f, 0.58f) : new Color(0.76f, 0.80f, 0.88f));
             }
             if (_endTimelineGraph != null)
             {
@@ -2752,7 +2778,7 @@ namespace ForsakenLords.UI
         {
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(58, 46),
+                CustomMinimumSize = new Vector2(55, 46),
                 FocusMode = Control.FocusModeEnum.None,
                 TooltipText = tooltip,
                 ClipContents = true
@@ -4744,13 +4770,13 @@ namespace ForsakenLords.UI
             pc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.02f, 0.025f, 0.04f, 0.0f), Colors.Transparent, 0, 0, 0));
             var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 4);
             var kl = new Label { Text = label, CustomMinimumSize = new Vector2(28, 0) };
-            kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 9); kl.AddThemeColorOverride("font_color", new Color(0.76f, 0.80f, 0.88f));
+            kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 11); kl.AddThemeColorOverride("font_color", new Color(0.76f, 0.80f, 0.88f));
             var bar = new ProgressBar { MinValue = 0, MaxValue = maxVal, Value = Math.Clamp(value, 0f, maxVal), ShowPercentage = false, CustomMinimumSize = new Vector2(68, 8), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             var bg = new StyleBoxFlat { BgColor = new Color(0.10f, 0.12f, 0.18f), CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 };
             var fg = new StyleBoxFlat { BgColor = barColor, CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 };
             bar.AddThemeStyleboxOverride("background", bg); bar.AddThemeStyleboxOverride("fill", fg);
-            var vl = new Label { Text = valText, CustomMinimumSize = new Vector2(30, 0), HorizontalAlignment = HorizontalAlignment.Right };
-            vl.AddThemeFontOverride("font", _fontBold); vl.AddThemeFontSizeOverride("font_size", 9); vl.AddThemeColorOverride("font_color", barColor.Lightened(0.28f));
+            var vl = new Label { Text = valText, CustomMinimumSize = new Vector2(32, 0), HorizontalAlignment = HorizontalAlignment.Right };
+            vl.AddThemeFontOverride("font", _fontBold); vl.AddThemeFontSizeOverride("font_size", 11); vl.AddThemeColorOverride("font_color", barColor.Lightened(0.28f));
             row.AddChild(kl); row.AddChild(bar); row.AddChild(vl);
             pc.AddChild(row);
             return pc;
@@ -4779,13 +4805,13 @@ namespace ForsakenLords.UI
                         row.AddChild(new TextureRect { Texture = icon, CustomMinimumSize = new Vector2(58, 58), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
                     var col = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; col.AddThemeConstantOverride("separation", 3);
                     var bgLbl = new Label { Text = g.Badge };
-                    bgLbl.AddThemeFontOverride("font", _fontBold); bgLbl.AddThemeFontSizeOverride("font_size", 10); bgLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.88f, 1f));
+                    bgLbl.AddThemeFontOverride("font", _fontBold); bgLbl.AddThemeFontSizeOverride("font_size", 11); bgLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.88f, 1f));
                     var tt = new Label { Text = g.Title };
                     tt.AddThemeFontOverride("font", _fontTitle); tt.AddThemeFontSizeOverride("font_size", 16); tt.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
                     var sm = new Label { Text = g.Summary, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    sm.AddThemeFontOverride("font", _fontSemi); sm.AddThemeFontSizeOverride("font_size", 11); sm.AddThemeColorOverride("font_color", new Color(0.90f, 0.90f, 0.88f));
+                    sm.AddThemeFontOverride("font", _fontSemi); sm.AddThemeFontSizeOverride("font_size", 12); sm.AddThemeColorOverride("font_color", new Color(0.90f, 0.90f, 0.88f));
                     var ct = new Label { Text = g.Controls, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    ct.AddThemeFontOverride("font", _fontBold); ct.AddThemeFontSizeOverride("font_size", 10); ct.AddThemeColorOverride("font_color", new Color(0.58f, 0.94f, 0.66f));
+                    ct.AddThemeFontOverride("font", _fontBold); ct.AddThemeFontSizeOverride("font_size", 11); ct.AddThemeColorOverride("font_color", new Color(0.58f, 0.94f, 0.66f));
                     col.AddChild(bgLbl); col.AddChild(tt); col.AddChild(sm); col.AddChild(ct);
                     row.AddChild(col); card.AddChild(row);
                     grid.AddChild(card);
@@ -4945,22 +4971,22 @@ namespace ForsakenLords.UI
                     var nm = new Label { Text = spec.Name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                     nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 14); nm.AddThemeColorOverride("font_color", acc.Lightened(0.12f));
                     var cost = new Label { Text = isBoss ? "BOSS" : $"{spec.TrainCostOre}O {spec.TrainCostTimber}T" };
-                    cost.AddThemeFontOverride("font", _fontBold); cost.AddThemeFontSizeOverride("font_size", 10); cost.AddThemeColorOverride("font_color", new Color(0.96f, 0.86f, 0.48f));
+                    cost.AddThemeFontOverride("font", _fontBold); cost.AddThemeFontSizeOverride("font_size", 11); cost.AddThemeColorOverride("font_color", new Color(0.96f, 0.86f, 0.48f));
                     head.AddChild(nm); head.AddChild(cost);
                     string dtTag = GameCatalog.GetDamageTypeName(GameCatalog.GetUnitSpecDamageType(spec));
                     string atTag = GameCatalog.GetArmorTypeName(GameCatalog.GetUnitSpecArmorType(spec));
                     var rt = new Label { Text = $"{info.RoleTag}  •  {dtTag} / {atTag}" };
-                    rt.AddThemeFontOverride("font", _fontBold); rt.AddThemeFontSizeOverride("font_size", 9); rt.AddThemeColorOverride("font_color", new Color(0.68f, 0.82f, 0.96f));
+                    rt.AddThemeFontOverride("font", _fontBold); rt.AddThemeFontSizeOverride("font_size", 11); rt.AddThemeColorOverride("font_color", new Color(0.68f, 0.82f, 0.96f));
                     var bars = new GridContainer { Columns = 2 };
-                    bars.AddThemeConstantOverride("h_separation", 8); bars.AddThemeConstantOverride("v_separation", 1);
+                    bars.AddThemeConstantOverride("h_separation", 8); bars.AddThemeConstantOverride("v_separation", 2);
                     bars.AddChild(MakeManualMiniBar("HP", spec.MaxHp, 1000f, new Color(0.32f, 0.88f, 0.46f), $"{(int)spec.MaxHp}"));
                     bars.AddChild(MakeManualMiniBar("DMG", spec.AttackDamage, 70f, new Color(0.96f, 0.44f, 0.34f), $"{(int)spec.AttackDamage}"));
                     bars.AddChild(MakeManualMiniBar("ARM", spec.Armor, 12f, new Color(0.46f, 0.74f, 0.98f), $"{(int)spec.Armor}"));
                     bars.AddChild(MakeManualMiniBar("RNG", spec.AttackRange, 320f, new Color(0.96f, 0.80f, 0.32f), $"{(int)spec.AttackRange}"));
                     var counters = new Label { Text = $"✓ {info.StrongVs}   •   ✕ {info.WeakVs}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    counters.AddThemeFontOverride("font", _fontBold); counters.AddThemeFontSizeOverride("font_size", 9); counters.AddThemeColorOverride("font_color", new Color(0.62f, 0.96f, 0.68f));
+                    counters.AddThemeFontOverride("font", _fontBold); counters.AddThemeFontSizeOverride("font_size", 11); counters.AddThemeColorOverride("font_color", new Color(0.62f, 0.96f, 0.68f));
                     var note = new Label { Text = info.AbilityNote, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    note.AddThemeFontOverride("font", _fontSemi); note.AddThemeFontSizeOverride("font_size", 9); note.AddThemeColorOverride("font_color", new Color(0.84f, 0.86f, 0.92f));
+                    note.AddThemeFontOverride("font", _fontSemi); note.AddThemeFontSizeOverride("font_size", 11); note.AddThemeColorOverride("font_color", new Color(0.84f, 0.86f, 0.92f));
                     col.AddChild(head); col.AddChild(rt); col.AddChild(bars); col.AddChild(counters); col.AddChild(note);
                     row.AddChild(col); card.AddChild(row);
                     grid.AddChild(card);
@@ -5011,12 +5037,12 @@ namespace ForsakenLords.UI
                     var nm = new Label { Text = r.Name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                     nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 14); nm.AddThemeColorOverride("font_color", badgeCol);
                     var bg = new Label { Text = instant ? "INSTANT" : "RELIC" };
-                    bg.AddThemeFontOverride("font", _fontBold); bg.AddThemeFontSizeOverride("font_size", 9); bg.AddThemeColorOverride("font_color", badgeCol.Lightened(0.25f));
+                    bg.AddThemeFontOverride("font", _fontBold); bg.AddThemeFontSizeOverride("font_size", 11); bg.AddThemeColorOverride("font_color", badgeCol.Lightened(0.25f));
                     hd.AddChild(nm); hd.AddChild(bg);
                     var ol = new Label { Text = r.OriginLore, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    ol.AddThemeFontOverride("font", _fontSemi); ol.AddThemeFontSizeOverride("font_size", 10); ol.AddThemeColorOverride("font_color", new Color(0.88f, 0.88f, 0.86f));
+                    ol.AddThemeFontOverride("font", _fontSemi); ol.AddThemeFontSizeOverride("font_size", 11); ol.AddThemeColorOverride("font_color", new Color(0.88f, 0.88f, 0.86f));
                     var ef = new Label { Text = r.EffectSummary, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                    ef.AddThemeFontOverride("font", _fontBold); ef.AddThemeFontSizeOverride("font_size", 10); ef.AddThemeColorOverride("font_color", new Color(0.58f, 0.96f, 0.68f));
+                    ef.AddThemeFontOverride("font", _fontBold); ef.AddThemeFontSizeOverride("font_size", 11); ef.AddThemeColorOverride("font_color", new Color(0.58f, 0.96f, 0.68f));
                     col.AddChild(hd); col.AddChild(ol); col.AddChild(ef);
                     row.AddChild(col); card.AddChild(row);
                     grid.AddChild(card);
@@ -5585,9 +5611,10 @@ namespace ForsakenLords.UI
             for (int bdi = 0; bdi < 3; bdi++)
             {
                 SkirmishDifficulty bdv = (SkirmishDifficulty)bdi;
-                var bdb = MakeButton(bdLabels[bdi], bdi == 0 ? new Color(0.24f, 0.46f, 0.34f) : (bdi == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)), 34, 11);
-                bdb.CustomMinimumSize = new Vector2(138, 34);
-                bdb.Pressed += () => { _selectedCampDiff = bdv; OnSelectCampaignDifficulty?.Invoke(bdv); ShowToast($"Difficulty: {bdv}", new Color(0.96f, 0.88f, 0.44f)); };
+                var bdb = MakeButton(bdLabels[bdi], bdi == 0 ? new Color(0.24f, 0.46f, 0.34f) : (bdi == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)), 44, 12);
+                bdb.CustomMinimumSize = new Vector2(148, 44);
+                bdb.Pressed += () => { _selectedCampDiff = bdv; OnSelectCampaignDifficulty?.Invoke(bdv); RefreshBriefingDifficultyRow(); ShowToast($"Difficulty: {FormatCampaignDiffLabel(bdv)}", new Color(0.96f, 0.88f, 0.44f)); };
+                _briefDiffBtns[bdi] = bdb;
                 bDiffRow.AddChild(bdb);
             }
             bBox.AddChild(bDiffRow);

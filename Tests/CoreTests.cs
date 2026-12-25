@@ -212,6 +212,7 @@ namespace ForsakenLords.Tests
             Run("AI opportunistically clears hostile Bio-Creep Node near Keep", TestAiClearsHostileCreepNodeNearKeep);
             Run("Targeted Hero skills & ults keep cooldown when no enemy is in range", TestHeroTargetedSkillsKeepCooldownWhenOutOfRange);
             Run("Scripted Campaign Bosses scale AttackDamage, Armor & HeroXpNext", TestScriptedCampaignBossesScaleAttackAndArmor);
+            Run("LAN ApplySnapshot refreshes Armor & AttackDamage on unit evolution", TestNetEvolutionRefreshesArmorAndDamage);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3792,6 +3793,22 @@ namespace ForsakenLords.Tests
             w.PromoteScriptedBoss(boss, CampaignHeroId.Aldric, "Cmdr. Aldric", 6, 2.5f, 1.60f, 3f);
             Assert(boss.IsHero && boss.HeroLevel == 6 && boss.HeroXpNext > 100, "Boss HeroXpNext must scale with level.");
             Assert(boss.MaxHp > baseHp * 2.4f && boss.AttackDamage > baseDmg * 1.5f && boss.Armor >= baseArm + 3f, "Boss HP/Damage/Armor must scale.");
+        }
+
+        private static void TestNetEvolutionRefreshesArmorAndDamage()
+        {
+            var host = new SimulationWorld(9701, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var client = new SimulationWorld(9701, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = host.GetKeep(FactionId.Player)!;
+            var u = host.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(80f, 0f));
+            NetProtocol.ApplySnapshot(client, NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host)))!);
+            var cu = client.GetUnit(u.Id)!;
+            float oldDmg = cu.AttackDamage;
+            u.Type = UnitType.Champion;
+            NetProtocol.ApplySnapshot(client, NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host)))!);
+            var champSpec = GameCatalog.GetUnit(UnitType.Champion);
+            Assert(cu.Type == UnitType.Champion && cu.AttackDamage == champSpec.AttackDamage && cu.AttackDamage > oldDmg && cu.Armor == champSpec.Armor,
+                "LAN client must refresh Armor & AttackDamage when unit evolves.");
         }
     }
 }

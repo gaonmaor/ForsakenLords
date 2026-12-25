@@ -103,6 +103,7 @@ namespace ForsakenLords.Audio
         private bool _suspended;
         private float _clock;
         private float _lastVoiceTime = -10f;
+        private float _webVoiceDuckTimer;
         private float _lastOrderVoiceTime = -10f;
         private float _lastReadyVoiceTime = -10f;
         private float _lastHeraldAttackTime = -30f;
@@ -474,7 +475,8 @@ namespace ForsakenLords.Audio
             _clock += dt;
             _musicTrackAge += dt;
             if (_musicTrackAge >= 85f) { _musicTrackAge = 0f; _musicVariantIndex++; }
-            bool voiceSpeaking = _voicePlayer != null && _voicePlayer.Playing;
+            if (_webVoiceDuckTimer > 0f) _webVoiceDuckTimer = Math.Max(0f, _webVoiceDuckTimer - dt);
+            bool voiceSpeaking = (_voicePlayer != null && _voicePlayer.Playing) || _webVoiceDuckTimer > 0f;
             float duckTarget = voiceSpeaking ? 0.50f : 1.0f; // -6 dB smooth ducking during voice lines
             _musicDuckCurrent += (duckTarget - _musicDuckCurrent) * Math.Min(1f, dt * 8f);
             if (_combatHeat > 0f) _combatHeat = Math.Max(0f, _combatHeat - dt / 12.0f);
@@ -1128,7 +1130,8 @@ namespace ForsakenLords.Audio
                 {
                     string xSfx = u.Type switch
                     {
-                        UnitType.Ravager or UnitType.HiveLeviathan => "sfx_xeno_ravager_roar",
+                        UnitType.Ravager => "sfx_xeno_ravager_roar",
+                        UnitType.SporeLurker => u.IsBurrowed ? "sfx_lurker_burrow" : "sfx_xeno_spitter_hiss",
                         UnitType.AcidSpitter => "sfx_xeno_spitter_hiss",
                         UnitType.BileBomber => "sfx_xeno_bomber_bubble",
                         UnitType.Mutalisk => "sfx_xeno_wing_buzz",
@@ -1316,7 +1319,7 @@ namespace ForsakenLords.Audio
                 return;
             }
             if (_ambiencePlayer == null) return;
-            if (!inMatch || _suspended || _ambienceVolume <= 0.005f || _musicMuted)
+            if (!inMatch || _suspended || _ambienceVolume <= 0.005f)
             {
                 if (_ambiencePlayer.Playing) _ambiencePlayer.Stop();
                 _activeAmbienceId = "";
@@ -1343,6 +1346,7 @@ namespace ForsakenLords.Audio
             float effVol = Math.Clamp(_sfxVolume * _voiceVolume, 0.001f, 1.5f);
             if (IsWeb)
             {
+                _webVoiceDuckTimer = 3.2f; // Smooth -6 dB music ducking on WebAssembly during voice playback
                 float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * effVol, 0.05f, 1.35f);
                 string g = gain.ToString("F3", CultureInfo.InvariantCulture);
                 JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playVoice('{id}',{g});");
