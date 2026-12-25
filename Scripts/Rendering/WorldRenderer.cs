@@ -4125,15 +4125,18 @@ namespace ForsakenLords.Rendering
                 if (total > 16f)
                 {
                     Vector2 dir = delta / total;
-                    for (float d = 16f; d < total - 10f; d += 18f)
-                        ci.DrawLine(c + dir * d, c + dir * MathF.Min(d + 9f, total - 10f), lineCol, isResRally ? 2.8f : 2.2f);
+                    float scroll = (_animTime * 42f) % 18f;
+                    for (float d = 16f + scroll; d < total - 10f; d += 18f)
+                        ci.DrawLine(c + dir * d, c + dir * MathF.Min(d + 9f, total - 10f), lineCol, isResRally ? 3.0f : 2.5f);
                 }
-                ci.DrawCircle(rp, isResRally ? 7f : 5f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.45f));
-                ci.DrawLine(rp, rp + new Vector2(0, -28), new Color(0.94f, 0.82f, 0.46f), 2.5f);
-                float fl = MathF.Sin(_animTime * 7f) * 2.5f;
-                ci.DrawColoredPolygon(new[] { rp + new Vector2(0, -28), rp + new Vector2(20, -21 + fl), rp + new Vector2(0, -14) }, flagCol);
-                if (isResRally && _fontBold != null)
-                    ci.DrawString(_fontBold, rp + new Vector2(-18f, -34f), isOre ? "ORE" : "TIMBER", HorizontalAlignment.Left, -1, 10, flagCol.Lightened(0.25f));
+                float rpPulse = 0.72f + 0.28f * MathF.Sin(_animTime * 5.2f);
+                ci.DrawArc(rp, 10f + rpPulse * 4f, 0, Mathf.Tau, 18, new Color(flagCol.R, flagCol.G, flagCol.B, 0.42f * rpPulse), 1.8f);
+                ci.DrawCircle(rp, isResRally ? 7f : 5.5f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.55f));
+                ci.DrawLine(rp, rp + new Vector2(0, -30), new Color(0.94f, 0.82f, 0.46f), 2.6f);
+                float fl = MathF.Sin(_animTime * 7f) * 2.8f;
+                ci.DrawColoredPolygon(new[] { rp + new Vector2(0, -30), rp + new Vector2(22, -22 + fl), rp + new Vector2(0, -14) }, flagCol);
+                if (_fontBold != null)
+                    ci.DrawString(_fontBold, rp + new Vector2(-18f, -36f), isResRally ? (isOre ? "ORE" : "TIMBER") : "RALLY", HorizontalAlignment.Left, -1, 12, flagCol.Lightened(0.28f));
             }
         }
 
@@ -4542,6 +4545,32 @@ namespace ForsakenLords.Rendering
                 ci.DrawArc(bp, br, 0, Mathf.Tau, 40, new Color(1f, 0.36f, 0.14f, 0.88f * pulse), 3.2f);
                 if (_fontBold != null)
                     ci.DrawString(_fontBold, bp + new Vector2(-5f, 6f), "!", HorizontalAlignment.Left, -1, 22, new Color(1f, 0.90f, 0.32f, 0.96f));
+            }
+
+            // Campaign Hero Battlefield Regalia crown/crest badge above named story heroes
+            if (u.CampaignHeroId != CampaignHeroId.None && !IsTitleDiorama)
+            {
+                Color crestCol = u.CampaignHeroId switch
+                {
+                    CampaignHeroId.Aldric => new Color(1f, 0.88f, 0.28f),
+                    CampaignHeroId.Lyra => new Color(0.46f, 0.88f, 1f),
+                    CampaignHeroId.Bram => new Color(1f, 0.56f, 0.24f),
+                    CampaignHeroId.Kael => new Color(0.96f, 0.26f, 0.30f),
+                    CampaignHeroId.Kraxthul => new Color(0.78f, 0.32f, 1f),
+                    CampaignHeroId.Vexara => new Color(0.56f, 1f, 0.32f),
+                    _ => new Color(1f, 0.88f, 0.32f)
+                };
+                Vector2 cpTop = p + new Vector2(0, -u.Spec.Radius - 30f);
+                ci.DrawColoredPolygon(new[]
+                {
+                    cpTop + new Vector2(-8, 6), cpTop + new Vector2(-6, -2), cpTop + new Vector2(-2, 2),
+                    cpTop + new Vector2(0, -5), cpTop + new Vector2(2, 2), cpTop + new Vector2(6, -2), cpTop + new Vector2(8, 6)
+                }, crestCol);
+                ci.DrawPolyline(new[]
+                {
+                    cpTop + new Vector2(-8, 6), cpTop + new Vector2(-6, -2), cpTop + new Vector2(-2, 2),
+                    cpTop + new Vector2(0, -5), cpTop + new Vector2(2, 2), cpTop + new Vector2(6, -2), cpTop + new Vector2(8, 6), cpTop + new Vector2(-8, 6)
+                }, new Color(0.12f, 0.08f, 0.04f, 0.90f), 1.3f);
             }
 
             // Burrowed Spore Lurker ambush mound: dark cracked earth + 5 glowing violet-bone spines + stealth ring
