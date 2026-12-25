@@ -170,7 +170,7 @@ namespace ForsakenLords.Audio
             "sfx_stinger_hero_fallen", "sfx_stinger_boss_slain"
         };
 
-        // 361 mastered Gemini TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
+        // 370 mastered Gemini TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
         private static readonly string[] VoiceIds =
         {
             "acolyte_attack", "acolyte_attack_2", "acolyte_cast_sunfire", "acolyte_cast_ward",
@@ -238,7 +238,9 @@ namespace ForsakenLords.Audio
             "herald_tutorial_welcome", "herald_under_attack", "herald_upgrade_done",
             "herald_victory", "herald_workers_attack",
             "herald_militia_bell", "herald_ore_depleted", "herald_timber_depleted", "herald_merc_hired", "herald_blessing",
+            "herald_bombard_ready", "herald_boss_slain", "herald_hero_fallen",
             "hivemind_relay_captured", "hivemind_creep_node", "hivemind_ore_depleted", "hivemind_survival_wave", "hivemind_survival_boss", "hivemind_blessing",
+            "hivemind_boss_slain", "hivemind_hero_fallen",
             "dreadlord_move_1", "dreadlord_attack_1", "dreadlord_skill_1", "broodqueen_attack_2", "leviathan_attack_2",
             "hero_archmage_move", "hero_archmage_poked_1", "hero_archmage_poked_2", "hero_archmage_ready",
             "hero_archmage_select_1", "hero_archmage_select_2", "hero_archmage_skill", "hero_archmage_ult",
@@ -858,6 +860,8 @@ namespace ForsakenLords.Audio
                         }
                         else if (ev.Text == "CONSUMABLE_USED")
                             PlayThrottled("sfx_consumable_use", -5.0f, 0.25f, 0.04f);
+                        else if (ev.Text.Contains("Bombard Ground") && ev.Faction == FactionId.Player && !_xenoMode)
+                            PlayVoiceId("herald_bombard_ready", -0.5f);
                         else if (ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == FactionId.Player)
                             PlayThrottled("sfx_select_unit", -7.0f, 3.0f, 0.0f);
                         else if (ev.Text == "ORE_DEPLETED" && ev.Faction == FactionId.Player)
@@ -1019,9 +1023,15 @@ namespace ForsakenLords.Audio
                                 if (dp.Length >= 3 && int.TryParse(dp[0], out int dui) && int.TryParse(dp[2], out int dli))
                                 {
                                     if (SimulationWorld.IsNeutralBoss((UnitType)dui))
+                                    {
                                         PlayThrottled("sfx_stinger_boss_slain", -3.0f, 2.0f, 0.02f);
+                                        PlayVoiceId(_xenoMode ? "hivemind_boss_slain" : "herald_boss_slain", -0.5f);
+                                    }
                                     else if ((HeroLineage)dli != HeroLineage.None && ev.Faction == FactionId.Player)
+                                    {
                                         PlayThrottled("sfx_stinger_hero_fallen", -3.5f, 3.0f, 0.02f);
+                                        PlayVoiceId(_xenoMode ? "hivemind_hero_fallen" : "herald_hero_fallen", -0.5f);
+                                    }
                                 }
                             }
                         }

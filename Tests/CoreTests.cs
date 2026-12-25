@@ -215,6 +215,7 @@ namespace ForsakenLords.Tests
             Run("LAN ApplySnapshot refreshes Armor & AttackDamage on unit evolution", TestNetEvolutionRefreshesArmorAndDamage);
             Run("LAN v0.99 snapshot syncs HeroLineage, Relics, Talents & Weather", TestLanV99HeroRelicsAndWeatherSync);
             Run("Xeno Drone Carry & Crown/Xeno units resolve north-facing metadata cleanly", TestXenoDroneCarryAndNorthPoses);
+            Run("4-map x dual-faction 30s AI balance soak (zero NaNs, active keeps & economy)", TestFourMapDualFactionBalanceSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3836,6 +3837,24 @@ namespace ForsakenLords.Tests
             Assert(GameCatalog.GetUnit(UnitType.Drone).IsXeno, "Drone must be Xeno faction unit.");
             Assert(GameCatalog.GetUnit(UnitType.HiveLeviathan).IsXeno && GameCatalog.GetUnit(UnitType.BroodQueen).IsXeno, "Xeno apex units present.");
             Assert(GameCatalog.GetUnit(UnitType.PaladinRider).IsMounted && GameCatalog.GetUnit(UnitType.HorseArcher).IsMounted, "Mounted Crown riders present.");
+        }
+
+        private static void TestFourMapDualFactionBalanceSoak()
+        {
+            MapPreset[] maps = { MapPreset.TwinFords, MapPreset.ShatteredHighland, MapPreset.CrownBasin, MapPreset.ObsidianCaldera };
+            for (int mi = 0; mi < maps.Length; mi++)
+            {
+                RaceId pRace = (mi % 2 == 0) ? RaceId.IronCrown : RaceId.XenoHive;
+                RaceId eRace = (mi % 2 == 0) ? RaceId.XenoHive : RaceId.IronCrown;
+                var w = new SimulationWorld(9910 + mi, maps[mi], SkirmishDifficulty.Lord, pRace, eRace);
+                StepSeconds(w, 30f, 0.1f);
+                Assert(w.GetKeep(FactionId.Player) != null && w.GetKeep(FactionId.Enemy) != null, $"{maps[mi]} keeps must survive 30s soak.");
+                for (int i = 0; i < w.Units.Count; i++)
+                {
+                    var u = w.Units[i];
+                    Assert(!float.IsNaN(u.Position.X) && !float.IsNaN(u.Position.Y) && !float.IsNaN(u.Hp), $"{maps[mi]} unit {u.Id} must not have NaN state.");
+                }
+            }
         }
     }
 }

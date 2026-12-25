@@ -3705,7 +3705,7 @@ namespace ForsakenLords.UI
             SwitchDrawerTab(0);
 
             // Bottom-Right Context Selection & Command Dock (ornate stone frame + 58×58 animated portrait!)
-            _contextPanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _contextPanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, GrowVertical = Control.GrowDirection.Begin };
             _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.82f, 0.98f), 44, 18, 12));
             _contextPanel.AnchorLeft = 0; _contextPanel.AnchorRight = 1; _contextPanel.AnchorTop = 1; _contextPanel.AnchorBottom = 1;
             _contextPanel.OffsetLeft = 528; _contextPanel.OffsetRight = -8; _contextPanel.OffsetTop = -216; _contextPanel.OffsetBottom = -8;
