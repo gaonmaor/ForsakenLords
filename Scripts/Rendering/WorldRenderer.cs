@@ -250,6 +250,8 @@ namespace ForsakenLords.Rendering
         public int BuildingFxPulses { get; private set; }
         public int DecorPropsPlaced { get; private set; }
         public int WeatherParticlesRendered { get; private set; }
+        public int CosmeticHeroAura { get; set; }
+        public int CosmeticKeepBanner { get; set; }
         public int StumpsCreated { get; private set; }
 
         private float _animTime;
@@ -3638,7 +3640,18 @@ namespace ForsakenLords.Rendering
                 }
             }
             else if (b.Type == BuildingType.Keep && b.IsConstructed)
-                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 22), 148f, new Color(1f, 0.74f, 0.24f, Math.Clamp((0.32f + 0.08f * MathF.Sin(_animTime * 8f)) * nightBoost, 0f, 0.88f)));
+            {
+                Color banCol = (b.Faction == FactionId.Player ? CosmeticKeepBanner : 0) switch
+                {
+                    1 => new Color(1f, 0.78f, 0.22f),
+                    2 => new Color(0.96f, 0.26f, 0.24f),
+                    3 => new Color(0.28f, 0.88f, 0.86f),
+                    _ => new Color(1f, 0.74f, 0.24f)
+                };
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 22), 148f, new Color(banCol.R, banCol.G, banCol.B, Math.Clamp((0.32f + 0.08f * MathF.Sin(_animTime * 8f)) * nightBoost, 0f, 0.88f)));
+                if (b.Faction == FactionId.Player && CosmeticKeepBanner > 0)
+                    DrawArc(c + new Vector2(0, 12), 106f, 0, Mathf.Tau, 32, new Color(banCol.R, banCol.G, banCol.B, 0.32f), 2.4f);
+            }
             else if (b.Type == BuildingType.Hovel && b.IsConstructed)
                 VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 12), 102f, new Color(1f, 0.74f, 0.24f, Math.Clamp(0.32f * nightBoost, 0f, 0.84f)));
             else if (nf > 0.12f && b.IsConstructed && b.Type is BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.Stables or BuildingType.SiegeWorkshop)
@@ -4272,9 +4285,16 @@ namespace ForsakenLords.Rendering
                 bool xenoHeroAura = u.Spec.IsXeno || u.CampaignHeroId == CampaignHeroId.Kraxthul;
                 float hPulse = 1f + MathF.Sin(_animTime * 3.2f + u.Id) * 0.06f;
                 float hRad = (r + 24f) * hPulse;
-                Color hRingCol = xenoHeroAura
-                    ? new Color(0.56f, 0.96f, 0.34f, isSelected ? 0.80f : 0.46f)
-                    : new Color(1.0f, 0.84f, 0.30f, isSelected ? 0.82f : 0.48f);
+                Color hRingCol = (u.Faction == FactionId.Player && CosmeticHeroAura > 0)
+                    ? CosmeticHeroAura switch
+                    {
+                        1 => new Color(1f, 0.88f, 0.26f, isSelected ? 0.88f : 0.56f),
+                        2 => new Color(0.42f, 0.86f, 1f, isSelected ? 0.88f : 0.56f),
+                        _ => new Color(0.86f, 0.32f, 1f, isSelected ? 0.90f : 0.58f)
+                    }
+                    : (xenoHeroAura
+                        ? new Color(0.56f, 0.96f, 0.34f, isSelected ? 0.80f : 0.46f)
+                        : new Color(1.0f, 0.84f, 0.30f, isSelected ? 0.82f : 0.48f));
                 DrawArc(p + new Vector2(0, 3), hRad, 0, Mathf.Tau, 32, hRingCol, isSelected ? 2.6f : 1.9f);
                 Color hDotCol = xenoHeroAura ? new Color(0.76f, 0.36f, 1f, 0.90f) : new Color(1f, 0.94f, 0.56f, 0.92f);
                 for (int ri = 0; ri < 4; ri++)

@@ -230,6 +230,8 @@ namespace ForsakenLords.UI
         public event Action? OnRestartCurrentMode;
         public event Action<int>? OnStartCampaignMission;
         public event Action<SkirmishDifficulty>? OnSelectCampaignDifficulty;
+        public event Action? OnCycleHeroAura;
+        public event Action? OnCycleKeepBanner;
         public event Action? OnNextMission;
         public event Action<int>? OnHostLanMatch;
         public event Action<string, int>? OnJoinLanMatch;
@@ -432,6 +434,12 @@ namespace ForsakenLords.UI
         private SkirmishDifficulty _selectedCampDiff = SkirmishDifficulty.Lord;
         private GridContainer? _endReportGrid;
         private MatchTimelineGraph? _endTimelineGraph;
+        private VBoxContainer? _endWarLedgerBox;
+        private Button? _endTabOverviewBtn;
+        private Button? _endTabLedgerBtn;
+        private Button? _armoryAuraBtn;
+        private Button? _armoryBannerBtn;
+        private Label? _armoryStarsLbl;
         private Label? _endRankBadgeLbl;
         private PanelContainer _briefingModal = null!;
         private Label _briefActLbl = null!;
@@ -919,6 +927,7 @@ namespace ForsakenLords.UI
 
         public void SyncTitleConfig(PlayerProfileData profile)
         {
+            SyncMasteryArmory(profile);
             foreach (var kv in _mapBtns)
                 ApplyToggleStyle(kv.Value, new Color(0.20f, 0.30f, 0.40f), (int)kv.Key == profile.LastMapPreset);
             foreach (var kv in _diffBtns)
@@ -1560,6 +1569,57 @@ namespace ForsakenLords.UI
             {
                 _endTimelineGraph.SetData(world?.Timeline, _fontBold);
             }
+            if (_endWarLedgerBox != null)
+            {
+                foreach (Node ch in _endWarLedgerBox.GetChildren()) ch.QueueFree();
+                if (world != null)
+                {
+                    var rows = world.GetTopWarLedgerEntries(6);
+                    var hdrRow = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    void AddH(string t, float expand) { var l = new Label { Text = t, SizeFlagsHorizontal = expand > 0 ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill, CustomMinimumSize = new Vector2(expand > 0 ? 150 : 68, 18), HorizontalAlignment = expand > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center }; l.AddThemeFontOverride("font", _fontBold); l.AddThemeFontSizeOverride("font_size", 11); l.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.44f)); hdrRow.AddChild(l); }
+                    AddH("UNIT CLASS", 1); AddH("TRAINED", 0); AddH("KILLS", 0); AddH("LOST", 0); AddH("K/D", 0);
+                    _endWarLedgerBox.AddChild(hdrRow);
+                    if (rows.Count == 0)
+                    {
+                        var empty = new Label { Text = "No unit combat telemetry recorded yet.", HorizontalAlignment = HorizontalAlignment.Center };
+                        empty.AddThemeFontOverride("font", _fontSemi); empty.AddThemeFontSizeOverride("font_size", 12);
+                        empty.AddThemeColorOverride("font_color", new Color(0.72f, 0.76f, 0.84f));
+                        _endWarLedgerBox.AddChild(empty);
+                    }
+                    else
+                    {
+                        for (int ri = 0; ri < rows.Count; ri++)
+                        {
+                            var r = rows[ri];
+                            float kd = r.Lost > 0 ? (float)r.Kills / r.Lost : r.Kills;
+                            var row = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                            var tex = SpriteVault.ForUnitType(r.Type);
+                            if (tex != null) row.AddChild(new TextureRect { Texture = tex, CustomMinimumSize = new Vector2(22, 22), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
+                            void AddC(string t, float expand, Color col) { var l = new Label { Text = t, SizeFlagsHorizontal = expand > 0 ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill, CustomMinimumSize = new Vector2(expand > 0 ? 126 : 68, 22), HorizontalAlignment = expand > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; l.AddThemeFontOverride("font", _fontSemi); l.AddThemeFontSizeOverride("font_size", 12); l.AddThemeColorOverride("font_color", col); row.AddChild(l); }
+                            AddC(GameCatalog.GetUnit(r.Type).Name, 1, new Color(0.92f, 0.94f, 0.98f));
+                            AddC(r.Trained.ToString(), 0, new Color(0.68f, 0.86f, 1f));
+                            AddC(r.Kills.ToString(), 0, new Color(0.56f, 0.96f, 0.62f));
+                            AddC(r.Lost.ToString(), 0, new Color(1f, 0.56f, 0.48f));
+                            AddC(kd.ToString("F1"), 0, new Color(1f, 0.88f, 0.42f));
+                            _endWarLedgerBox.AddChild(row);
+                        }
+                    }
+                    // Tactical Accolades row
+                    var acc = new List<string>();
+                    if (world.BeaconsCapturedCount >= 1) acc.Add($"★ Relay Warden ({world.BeaconsCapturedCount})");
+                    if (world.BuildingsRazedCount >= 3) acc.Add($"★ Siege Breaker ({world.BuildingsRazedCount})");
+                    if (world.EnemiesSlainCount >= 15) acc.Add($"★ Master Tactician ({world.EnemiesSlainCount}K)");
+                    if (world.TotalDamageDealt >= 1500f) acc.Add($"★ Warforged ({(int)world.TotalDamageDealt} DMG)");
+                    if (acc.Count > 0)
+                    {
+                        var al = new Label { Text = string.Join("   •   ", acc), HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                        al.AddThemeFontOverride("font", _fontBold); al.AddThemeFontSizeOverride("font_size", 11);
+                        al.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.36f));
+                        _endWarLedgerBox.AddChild(al);
+                    }
+                }
+            }
+            SetEndModalTab(showLedger: false);
             if (_endEpilogueLbl != null)
             {
                 var ms = activeMissionId > 0 ? CampaignCatalog.GetMission(activeMissionId) : null;
@@ -5119,6 +5179,22 @@ namespace ForsakenLords.UI
             box.AddChild(close);
         }
 
+        private void SetEndModalTab(bool showLedger)
+        {
+            if (_endReportGrid != null) _endReportGrid.Visible = !showLedger;
+            if (_endTimelineGraph != null) _endTimelineGraph.Visible = !showLedger;
+            if (_endWarLedgerBox != null) _endWarLedgerBox.Visible = showLedger;
+            if (_endTabOverviewBtn != null) ApplyToggleStyle(_endTabOverviewBtn, new Color(0.32f, 0.46f, 0.68f), !showLedger);
+            if (_endTabLedgerBtn != null) ApplyToggleStyle(_endTabLedgerBtn, new Color(0.68f, 0.44f, 0.22f), showLedger);
+        }
+
+        public void SyncMasteryArmory(PlayerProfileData profile)
+        {
+            if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"★ {profile.CountTotalCampaignStars()}/36";
+            if (_armoryAuraBtn != null) _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)}";
+            if (_armoryBannerBtn != null) _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)}";
+        }
+
         private void BuildEndModal()
         {
             _endModal = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
@@ -5139,6 +5215,15 @@ namespace ForsakenLords.UI
             _endTitle = new Label { Text = "VICTORY", HorizontalAlignment = HorizontalAlignment.Center };
             _endTitle.AddThemeFontOverride("font", _fontTitle); _endTitle.AddThemeFontSizeOverride("font_size", 42); box.AddChild(_endTitle);
             box.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.96f, 0.84f, 0.36f, 0.45f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+            var endTabRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; endTabRow.AddThemeConstantOverride("separation", 8);
+            _endTabOverviewBtn = MakeButton("OVERVIEW", new Color(0.32f, 0.46f, 0.68f), 34, 12);
+            _endTabOverviewBtn.CustomMinimumSize = new Vector2(140, 34);
+            _endTabOverviewBtn.Pressed += () => SetEndModalTab(false);
+            _endTabLedgerBtn = MakeButton("WAR LEDGER", new Color(0.24f, 0.24f, 0.32f), 34, 12);
+            _endTabLedgerBtn.CustomMinimumSize = new Vector2(140, 34);
+            _endTabLedgerBtn.Pressed += () => SetEndModalTab(true);
+            endTabRow.AddChild(_endTabOverviewBtn); endTabRow.AddChild(_endTabLedgerBtn);
+            box.AddChild(endTabRow);
             _endStats = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
             _endStats.AddThemeFontOverride("font", _fontSemi); _endStats.AddThemeFontSizeOverride("font_size", 15); box.AddChild(_endStats);
             _endReportGrid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -5146,6 +5231,9 @@ namespace ForsakenLords.UI
             box.AddChild(_endReportGrid);
             _endTimelineGraph = new MatchTimelineGraph { CustomMinimumSize = new Vector2(600, 108), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             box.AddChild(_endTimelineGraph);
+            _endWarLedgerBox = new VBoxContainer { Visible = false, CustomMinimumSize = new Vector2(600, 198), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _endWarLedgerBox.AddThemeConstantOverride("separation", 5);
+            box.AddChild(_endWarLedgerBox);
             _endEpilogueLbl = new Label { Text = "", Visible = false, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             _endEpilogueLbl.AddThemeFontOverride("font", _fontSemi); _endEpilogueLbl.AddThemeFontSizeOverride("font_size", 14);
             _endEpilogueLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.88f, 0.62f)); box.AddChild(_endEpilogueLbl);
@@ -5211,6 +5299,18 @@ namespace ForsakenLords.UI
             _campaignListBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _campaignListBox.AddThemeConstantOverride("separation", 6);
             cScroll.AddChild(_campaignListBox);
+            var armoryRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; armoryRow.AddThemeConstantOverride("separation", 8);
+            _armoryStarsLbl = new Label { Text = "★ 0/36", VerticalAlignment = VerticalAlignment.Center };
+            _armoryStarsLbl.AddThemeFontOverride("font", _fontBold); _armoryStarsLbl.AddThemeFontSizeOverride("font_size", 12);
+            _armoryStarsLbl.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.32f));
+            _armoryAuraBtn = MakeButton("Aura: Classic Gold", new Color(0.32f, 0.28f, 0.46f), 36, 11);
+            _armoryAuraBtn.CustomMinimumSize = new Vector2(180, 36);
+            _armoryAuraBtn.Pressed += () => OnCycleHeroAura?.Invoke();
+            _armoryBannerBtn = MakeButton("Banner: Royal Blue", new Color(0.24f, 0.34f, 0.50f), 36, 11);
+            _armoryBannerBtn.CustomMinimumSize = new Vector2(180, 36);
+            _armoryBannerBtn.Pressed += () => OnCycleKeepBanner?.Invoke();
+            armoryRow.AddChild(_armoryStarsLbl); armoryRow.AddChild(_armoryAuraBtn); armoryRow.AddChild(_armoryBannerBtn);
+            cBox.AddChild(armoryRow);
             var cClose = MakeButton("CLOSE", new Color(0.32f, 0.34f, 0.40f), 44, 15);
             cClose.CustomMinimumSize = new Vector2(140, 44); cClose.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
             cClose.Pressed += () => CloseTopModal(_campaignModal); cBox.AddChild(cClose);

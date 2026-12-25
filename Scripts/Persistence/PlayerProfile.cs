@@ -45,6 +45,51 @@ namespace ForsakenLords.Persistence
         public int BestSurvivalWave { get; set; }
         public int BestSurvivalScore { get; set; }
         public bool TutorialCompleted { get; set; }
+        public int SelectedHeroAura { get; set; }
+        public int SelectedKeepBanner { get; set; }
+
+        public int CountTotalCampaignStars()
+        {
+            int stars = 0;
+            for (int id = 1; id <= 12; id++)
+            {
+                if ((CompletedMissionMask & (1 << (id - 1))) != 0)
+                    stars += Math.Clamp(MissionBestDifficulty != null && id < MissionBestDifficulty.Length ? MissionBestDifficulty[id] + 1 : 1, 1, 3);
+            }
+            return stars;
+        }
+
+        public bool IsAuraUnlocked(int idx) => idx switch
+        {
+            1 => CountTotalCampaignStars() >= 3,
+            2 => CountTotalCampaignStars() >= 10,
+            3 => CountTotalCampaignStars() >= 18 || BestSurvivalWave >= 5,
+            _ => true
+        };
+
+        public bool IsBannerUnlocked(int idx) => idx switch
+        {
+            1 => Wins >= 2,
+            2 => Wins >= 5,
+            3 => CountTotalCampaignStars() >= 8 || BestSurvivalWave >= 3,
+            _ => true
+        };
+
+        public static string GetAuraName(int idx) => idx switch
+        {
+            1 => "Solar Halo",
+            2 => "Astral Frost",
+            3 => "Voidflame",
+            _ => "Classic Gold"
+        };
+
+        public static string GetBannerName(int idx) => idx switch
+        {
+            1 => "Gilded Sun",
+            2 => "Obsidian",
+            3 => "Starwarden",
+            _ => "Royal Blue"
+        };
     }
 
     /// <summary>

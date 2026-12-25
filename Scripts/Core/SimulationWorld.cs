@@ -103,6 +103,32 @@ namespace ForsakenLords.Core
         public int TotalTimberHarvested { get; private set; }
         public int TotalOreHarvested { get; private set; }
         public int PeakArmySize { get; private set; }
+        public int[] PlayerUnitsTrainedByType { get; } = new int[36];
+        public int[] PlayerUnitsLostByType { get; } = new int[36];
+        public int[] PlayerKillsByType { get; } = new int[36];
+        public float TotalDamageDealt { get; private set; }
+        public int BeaconsCapturedCount { get; private set; }
+        public int RelicsCollectedCount { get; private set; }
+
+        public List<(UnitType Type, int Trained, int Kills, int Lost)> GetTopWarLedgerEntries(int maxEntries = 6)
+        {
+            var rows = new List<(UnitType Type, int Trained, int Kills, int Lost)>();
+            for (int i = 0; i < PlayerUnitsTrainedByType.Length; i++)
+            {
+                int tr = PlayerUnitsTrainedByType[i];
+                int kl = PlayerKillsByType[i];
+                int ls = PlayerUnitsLostByType[i];
+                if (tr > 0 || kl > 0 || ls > 0)
+                    rows.Add(((UnitType)i, tr, kl, ls));
+            }
+            rows.Sort((a, b) =>
+            {
+                int kc = b.Kills.CompareTo(a.Kills);
+                return kc != 0 ? kc : b.Trained.CompareTo(a.Trained);
+            });
+            if (rows.Count > maxEntries) rows.RemoveRange(maxEntries, rows.Count - maxEntries);
+            return rows;
+        }
         public bool SideQuestActive { get; private set; }
         public bool SideQuestCompleted { get; private set; }
         public string SideQuestTitle { get; private set; } = "";
@@ -3962,6 +3988,7 @@ namespace ForsakenLords.Core
                         cb.CaptureProgress = 1f;
                         cb.CapturingFaction = FactionId.Neutral;
                         cb.IncomeTimer = 12f;
+                        BeaconsCapturedCount++;
                         Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, cb.Position, FactionId.Player, cb.Radius, "RELAY_CAPTURED!"));
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, cb.Position, FactionId.Player, 0f, $"{cb.Label} Captured! (+8O/+5T)"));
                         UpdateFogOfWar();
@@ -4290,7 +4317,12 @@ namespace ForsakenLords.Core
                                 AssignPath(u, b.RallyPoint);
                             }
                         }
-                        if (b.Faction == FactionId.Player) UnitsTrainedCount++;
+                        if (b.Faction == FactionId.Player)
+                        {
+                            UnitsTrainedCount++;
+                            int uti = (int)trained;
+                            if (uti >= 0 && uti < PlayerUnitsTrainedByType.Length) PlayerUnitsTrainedByType[uti]++;
+                        }
                         else if (b.Faction == FactionId.Enemy && !u.IsWorker) EnemyArmyProducedCount++;
                         string readyMsg = trained == UnitType.Dragon ? "Emberwyrm Hatched!" : $"{u.Spec.Name} ready";
                         if (u.Spec.IsXeno)
@@ -5638,6 +5670,7 @@ namespace ForsakenLords.Core
             if (!target.IsAlive) return;
             if ((Mutators & BattleMutator.BloodMoon) != 0) rawDamage *= 1.20f;
             if (attackerFaction == FactionId.Player && PlayerDamageMult > 1.01f) rawDamage *= PlayerDamageMult;
+            if (attackerFaction == FactionId.Player && target.Faction != FactionId.Player) TotalDamageDealt += MathF.Max(0f, rawDamage);
             float armorMult = 1f;
             if (target.HasLieutenantAura)
                 armorMult = (target.ActiveSquadAura == LieutenantArchetype.RunebladeMarshal || target.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)
@@ -5762,9 +5795,19 @@ namespace ForsakenLords.Core
                     AwardHeroXp(target.Position, FactionId.Enemy, xp);
                 }
                 if (target.Faction == FactionId.Enemy && attackerFaction == FactionId.Player) EnemiesSlainCount++;
+                if (target.Faction == FactionId.Player)
+                {
+                    int li = (int)target.Type;
+                    if (li >= 0 && li < PlayerUnitsLostByType.Length) PlayerUnitsLostByType[li]++;
+                }
                 if (attackerUnitId >= 0)
                 {
                     var killer = GetUnit(attackerUnitId);
+                    if (killer != null && killer.Faction == FactionId.Player && target.Faction != FactionId.Player)
+                    {
+                        int ki = (int)killer.Type;
+                        if (ki >= 0 && ki < PlayerKillsByType.Length) PlayerKillsByType[ki]++;
+                    }
                     if (killer != null && killer.IsAlive && killer.CampaignHeroId == CampaignHeroId.Vexara)
                         killer.Hp = Math.Min(killer.MaxHp, killer.Hp + 20f);
                     AwardKillVeterancy(killer);

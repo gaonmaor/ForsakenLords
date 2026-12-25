@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.74.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.75.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -185,6 +185,8 @@ namespace ForsakenLords.Tests
             Run("Mercenary Guild hires boosted units, consumes stock & restocks", TestMercenaryGuildHiringConsumesStockAndRestocks);
             Run("Battle Mutators apply permanent night, Fogless, Rich Veins, Hero & SaveCodec", TestBattleMutatorsApplyAndPersistInSaveCodec);
             Run("Survival War Blessings draft at wave 3 and apply unit buffs", TestSurvivalBlessingsDraftAtWave3AndApplyBuffs);
+            Run("War Ledger tracks per-unit trained, kills, losses & ranks top classes", TestWarLedgerTracksPerUnitTelemetryAndTopEntries);
+            Run("Starwarden Relay capture increments BeaconsCapturedCount ledger metric", TestRelayCaptureIncrementsBeaconLedgerMetric);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3359,6 +3361,34 @@ namespace ForsakenLords.Tests
                 "Applying a Blessing must clear pending choices & record active blessing.");
             Assert(w.ApplySurvivalBlessing(SurvivalBlessingKind.ForgeOfTitans) && w.PlayerDamageMult > 1.15f,
                 "ForgeOfTitans must boost PlayerDamageMult.");
+        }
+
+        private static void TestWarLedgerTracksPerUnitTelemetryAndTopEntries()
+        {
+            var w = new SimulationWorld(7501, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var knight = w.SpawnUnit(FactionId.Player, UnitType.Champion, kp.Center + new Vec2(90f, 0f));
+            knight.AttackDamage = 250f;
+            knight.AttackCooldownTimer = 0f;
+            var foe = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, knight.Position + new Vec2(22f, 0f));
+            foe.Hp = 20f;
+            w.IssueUnitAttackUnit(knight.Id, foe.Id);
+            StepSeconds(w, 0.8f);
+            Assert(w.TotalDamageDealt > 0f && w.PlayerKillsByType[(int)UnitType.Champion] >= 1,
+                "War Ledger must record damage dealt & killer unit type.");
+            var rows = w.GetTopWarLedgerEntries(4);
+            Assert(rows.Count >= 1 && rows[0].Type == UnitType.Champion && rows[0].Kills >= 1,
+                "GetTopWarLedgerEntries must rank Champion with kills first.");
+        }
+
+        private static void TestRelayCaptureIncrementsBeaconLedgerMetric()
+        {
+            var w = new SimulationWorld(7502, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var cb = w.ControlBeacons[0];
+            var champ = w.SpawnUnit(FactionId.Player, UnitType.Champion, cb.Position);
+            champ.Hp = 2000f; champ.MaxHp = 2000f; champ.HoldManualPosition = true;
+            StepSeconds(w, 7.5f, 0.1f);
+            Assert(w.BeaconsCapturedCount == 1, $"Expected BeaconsCapturedCount=1, got {w.BeaconsCapturedCount}.");
         }
     }
 }

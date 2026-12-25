@@ -179,7 +179,9 @@ namespace ForsakenLords
                 if (_inMatch)
                 {
                     _inMatch = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
-                    _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
+                    _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
+            _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
+            _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
                     _hud.ShowToast("Rival disconnected from LAN match.", new Color(1f, 0.56f, 0.42f));
                 }
             };
@@ -752,6 +754,30 @@ namespace ForsakenLords
             _hud.OnRestartCurrentMode += RestartCurrentMode;
             _hud.SetOpenCampaignHandler(() => _hud.ShowCampaignModal(_profile.Data));
             _hud.OnSelectCampaignDifficulty += diff => { _profile.Data.CampaignDifficulty = (int)diff; _profile.Save(); };
+            _hud.OnCycleHeroAura += () =>
+            {
+                for (int step = 1; step <= 4; step++)
+                {
+                    int next = (_profile.Data.SelectedHeroAura + step) % 4;
+                    if (_profile.Data.IsAuraUnlocked(next)) { _profile.Data.SelectedHeroAura = next; break; }
+                }
+                _profile.Save();
+                _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
+                _hud.SyncMasteryArmory(_profile.Data);
+                _audio.PlayUiClick();
+            };
+            _hud.OnCycleKeepBanner += () =>
+            {
+                for (int step = 1; step <= 4; step++)
+                {
+                    int next = (_profile.Data.SelectedKeepBanner + step) % 4;
+                    if (_profile.Data.IsBannerUnlocked(next)) { _profile.Data.SelectedKeepBanner = next; break; }
+                }
+                _profile.Save();
+                _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
+                _hud.SyncMasteryArmory(_profile.Data);
+                _audio.PlayUiClick();
+            };
             _hud.OnStartCampaignMission += StartCampaignMission;
             _hud.OnNextMission += () => { if (_world != null && _world.ActiveMissionId > 0) StartCampaignMission(_world.ActiveMissionId + 1); };
             _hud.OnHostLanMatch += port =>
@@ -1797,6 +1823,8 @@ namespace ForsakenLords
             _inReplayMode = false; _replayPlayer = null;
             _hud.SetReplayMode(false);
             _camera.InputEnabled = false;
+            _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
+            _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
         }
 
@@ -1828,6 +1856,8 @@ namespace ForsakenLords
             _inMapEditor = false;
             _hud.SetMapEditorMode(false);
             _camera.InputEnabled = false;
+            _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
+            _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
         }
 
