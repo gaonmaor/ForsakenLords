@@ -8,7 +8,7 @@ namespace ForsakenLords.Core
 {
     public sealed class ReplayHeader
     {
-        public string Version { get; set; } = "0.97.0";
+        public string Version { get; set; } = "1.0.0";
         public string Timestamp { get; set; } = "";
         public int Seed { get; set; } = 1337;
         public int MapPreset { get; set; }

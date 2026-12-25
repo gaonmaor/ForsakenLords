@@ -11,7 +11,7 @@ namespace ForsakenLords.Core
         public int Slot { get; set; }
         public string Label { get; set; } = "";
         public string Timestamp { get; set; } = "";
-        public string Version { get; set; } = "0.97.0";
+        public string Version { get; set; } = "1.0.0";
         public string ModeTag { get; set; } = "SKIRMISH";
         public int MapPreset { get; set; }
         public int PlayerRace { get; set; }

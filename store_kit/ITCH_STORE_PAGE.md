@@ -10,7 +10,7 @@
   * Channel `html5` (`ForsakenLords_Web_HTML5.zip`)
   * Viewport dimensions: `1280 × 720`, **"Mobile friendly"** checked
   * **SharedArrayBuffer:** Leave **UNCHECKED** (single-threaded AOT WASM — works everywhere with zero header restrictions!)
-* **Release status:** `In development` *(`v0.88.0` — Eclipse of Valenreach)*
+* **Release status:** `Released` *(`v1.0.0` — Eclipse of Valenreach)*
 * **Pricing:** `$0 or donate` → Uncheck "Accept donations" (**No payments — 100% Free**)
 * **Genre:** `Strategy`
 * **Tags (up to 10):** `rts`, `real-time-strategy`, `fantasy`, `sci-fi`, `base-building`, `mobile`, `android`, `dragons`, `aliens`, `singleplayer`
@@ -25,7 +25,7 @@
 
 **Forsaken Lords: Chronicles of the Shattered Crown** is a touch-first dark-fantasy sci-fi RTS crafted by **Wonky Wolf Games**. Built from the ground up for **phones, tablets, PC, and Web** — lead autonomous workers, hybrid dojo armies, mounted warsteed cavalry, siege engines, flying **Emberwyrm Dragons**, leveling **Heroes**, and the alien **Xeno Hive**!
 
-*Completely free (`v0.88.0`) — play right in your browser (HTML5/WebAssembly), or download the **Android APK** and **Windows 64-bit** builds!*
+*Completely free (`v1.0.0`) — play right in your browser (HTML5/WebAssembly), or download the **Android APK** and **Windows 64-bit** builds!*
 
 ---
 
@@ -51,9 +51,9 @@ Read and listen to all **4 Chronicle Chapters**, **Faction Histories**, **Bestia
 
 ---
 
-### ✦ Orchestral Soundtrack, Voices & Craft (`v0.88.0`)
-* **18 Music Themes, 5 Ambient Biome Loops, 77 SFX & 365 Voiced Lines:** Original SoundFont2 orchestral & creepy sci-fi tracks (including volcanic Caldera war marches and pulsing Xeno brood themes), per-species alien bio-acoustics, Hero/Boss stingers, playful poked unit humor lines, roaring Dragons, and full Web Audio API bridging on HTML5!
-* **Painted Art & VFX:** Hand-painted sprites for **32 units**, **21 structures**, **14 Hero & Boss bust portraits**, **16 unique Relic icons**, construction scaffolding, Xeno morphing cocoons, stone/chitin collapse rubble, blast craters, and 9-tap soft Fog-of-War!
+### ✦ Orchestral Soundtrack, Voices & Craft (`v1.0.0`)
+* **20 Music Themes, 5 Ambient Biome Loops, 75 SFX (`77` loaded) & 370 Voiced Lines:** Original SoundFont2 orchestral & creepy sci-fi tracks (including volcanic Caldera war marches and pulsing Xeno brood themes), per-species alien bio-acoustics, Hero/Boss stingers, playful poked unit humor lines, roaring Dragons, and full Web Audio API bridging on HTML5!
+* **352 Painted Sprites & Evolved Architecture:** Hand-painted RGBA sprites for **32 units** (complete 360° directional combat art), **21 structures + 14 Tier-2 evolved models**, **14 Hero & Boss bust portraits**, **16 unique Relic icons**, construction scaffolding, Xeno morphing cocoons, animated critters, stone/chitin collapse rubble, blast craters, and 9-tap soft Fog-of-War!
 * **Post-Match War Ledger, Armory & 16 Commander Medals:** Review per-unit Trained/Kills/Losses/K-D tables, War Timeline graphs, **Campaign Mastery Armory** hero auras & banners, and **16 unlockable Medals**!
 * **Touch-First & Accessible:** Smart single-tap / double-tap / right-click commands, **6-wedge Touch Radial Wheel**, **Patrol (`L`)**, **Shift-queued waypoints**, **Attack-Move (`V`)**, **Auto-Heal toggle**, **`[I]` Select Wounded**, **Colorblind Palette (`Cyan/Amber`)**, **HUD Text Scale (`100%/115%/130%`)**, **Voice Subtitles**, **Screen Shake %**, and **Compact Phone HUD**!
 

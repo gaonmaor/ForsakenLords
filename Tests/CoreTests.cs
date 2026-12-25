@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.91.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.0.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -3108,7 +3108,7 @@ namespace ForsakenLords.Tests
             w.Timeline.Add(new MatchTimelinePoint(30f, 720, 660, 260, 240));
             w.ElapsedTime = w.MissionGoalTimer * 0.55f;
             StepSeconds(w, 0.2f); // triggers M2 phase-2 flag
-            var meta = WorldSaveCodec.BuildMeta(w, 1, "0.68.0", "Phase2 Test");
+            var meta = WorldSaveCodec.BuildMeta(w, 1, "1.0.0", "Phase2 Test");
             string json = WorldSaveCodec.Serialize(w, meta);
             var restored = WorldSaveCodec.Deserialize(json);
             Assert(restored != null, "SaveCodec must deserialize cleanly.");

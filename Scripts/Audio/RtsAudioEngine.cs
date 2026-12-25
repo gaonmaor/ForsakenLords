@@ -8,8 +8,8 @@ namespace ForsakenLords.Audio
 {
     /// <summary>
     /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 77-SFX / 365-Voice Engine for Forsaken Lords.
-    /// Loads 18 seamless orchestral/sci-fi OGG Vorbis themes, 5 seamless ambient biome loops, 77 mastered SFX,
-    /// and 365 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
+    /// Loads 20 seamless orchestral/sci-fi OGG Vorbis themes, 5 seamless ambient biome loops, 77 mastered SFX,
+    /// and 370 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
     /// WebAssembly bridges identical mastered assets directly to Web Audio API (window.__flWebAudio).
     /// </summary>
     public partial class RtsAudioEngine : Node

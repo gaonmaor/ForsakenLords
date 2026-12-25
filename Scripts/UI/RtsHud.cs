@@ -1005,7 +1005,7 @@ namespace ForsakenLords.UI
                 string bestW = profile.BestSurvivalWave > 0 ? $" (W{profile.BestSurvivalWave})" : "";
                 SetButtonLabelText(_survivalTitleBtn, $"SURVIVAL{bestW}");
             }
-            string appVer = ProjectSettings.GetSetting("application/config/version", "0.68.0").AsString();
+            string appVer = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
             string best = profile.BestWinSeconds > 0f ? $"{(int)(profile.BestWinSeconds / 60f):00}:{(int)(profile.BestWinSeconds % 60f):00}" : "—";
             _profileStatsLbl.Text = $"v{appVer}  •  Wins: {profile.Wins}/{profile.MatchesPlayed}  •  Best: {best}  •  Survival: W{profile.BestSurvivalWave}";
             _musicToggleBtn.Text = profile.MusicMuted ? "MUSIC: OFF" : "MUSIC: ON";
