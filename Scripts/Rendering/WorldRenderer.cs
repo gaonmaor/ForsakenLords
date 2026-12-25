@@ -193,6 +193,8 @@ namespace ForsakenLords.Rendering
         private Image? _fogImage;
         private ImageTexture? _fogTex;
         private Sprite2D? _fogSprite;
+        private ShaderMaterial? _fogMat;
+        public event Action? OnThunderStrike;
         private Font? _fontBold;
 
         private Node2D? _spriteLayer;
@@ -805,11 +807,18 @@ namespace ForsakenLords.Rendering
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(78f, ev.Value), Color = new Color(0.36f, 1f, 0.52f), Life = 0.58f, MaxLife = 0.58f });
                             SpawnBurst(p, new Color(0.46f, 1f, 0.42f), 16, 86f, 3.6f, 0.64f, rise: true);
                         }
+                        else if (ev.Text.Contains("TOWN_PORTAL_DEPART"))
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(96f, ev.Value), Color = new Color(0.32f, 0.84f, 1f), Life = 0.72f, MaxLife = 0.72f });
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 56f, Color = new Color(1f, 0.88f, 0.36f), Life = 0.56f, MaxLife = 0.56f });
+                            SpawnBurst(p, new Color(0.46f, 0.90f, 1f), 18, 92f, 3.6f, 0.70f, rise: true);
+                        }
                         else if (ev.Text.Contains("TOWN_PORTAL"))
                         {
-                            _skyBeams.Add(new SkyBeamFx { Pos = p, Color = new Color(0.42f, 0.88f, 1f), Delay = 0f, Life = 0.65f, MaxLife = 0.65f });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(1f, 0.88f, 0.34f), Life = 0.68f, MaxLife = 0.68f });
-                            SpawnBurst(p, new Color(0.58f, 0.94f, 1f), 20, 108f, 3.6f, 0.68f, rise: true);
+                            _skyBeams.Add(new SkyBeamFx { Pos = p, Color = new Color(0.42f, 0.88f, 1f), Delay = 0f, Life = 0.72f, MaxLife = 0.72f });
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value), Color = new Color(1f, 0.88f, 0.34f), Life = 0.76f, MaxLife = 0.76f });
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 68f, Color = new Color(0.36f, 0.88f, 1f), Life = 0.58f, MaxLife = 0.58f });
+                            SpawnBurst(p, new Color(0.58f, 0.94f, 1f), 22, 108f, 3.6f, 0.72f, rise: true);
                         }
                         else if (ev.Text.Contains("IGNITE"))
                         {
@@ -1122,8 +1131,15 @@ namespace ForsakenLords.Rendering
                     _lightningTimer -= dt;
                     if (_lightningTimer <= 0f)
                     {
-                        _lightningTimer = 11f + (float)_fxRng.NextDouble() * 8f;
-                        _lightningAlpha = 0.55f;
+                        _lightningTimer = 9f + (float)_fxRng.NextDouble() * 7f;
+                        _lightningAlpha = 0.60f;
+                        OnThunderStrike?.Invoke();
+                        if (_world != null)
+                        {
+                            float bx = Math.Clamp(_world.Map.WorldWidth * 0.25f + (float)_fxRng.NextDouble() * _world.Map.WorldWidth * 0.5f, 120f, _world.Map.WorldWidth - 120f);
+                            float by = Math.Clamp(_world.Map.WorldHeight * 0.20f + (float)_fxRng.NextDouble() * _world.Map.WorldHeight * 0.6f, 120f, _world.Map.WorldHeight - 120f);
+                            _lightningArcs.Add(new LightningArcFx { A = new Vector2(bx - 36f, by - 360f), B = new Vector2(bx, by), Life = 0.26f, MaxLife = 0.26f });
+                        }
                     }
                     if (_lightningAlpha > 0.01f)
                         baseCol = baseCol.Lerp(new Color(0.95f, 0.98f, 1.0f), _lightningAlpha * 0.65f);
@@ -1132,7 +1148,7 @@ namespace ForsakenLords.Rendering
                     baseCol = baseCol.Lerp(new Color(0.84f, 0.90f, 0.94f), wi * 0.25f);
 
                 _dayNightMod.Color = baseCol;
-                _currentWindGust = _world.WindStrength * (0.76f + 0.34f * MathF.Sin(_animTime * 0.95f));
+                _currentWindGust = _world!.WindStrength * (0.76f + 0.34f * MathF.Sin(_animTime * 0.95f));
             }
 
             if (_sharedForestMat != null)
@@ -1147,6 +1163,8 @@ namespace ForsakenLords.Rendering
             }
             if (_terrainMat != null)
                 _terrainMat.SetShaderParameter("u_time", _animTime);
+            if (_fogMat != null)
+                _fogMat.SetShaderParameter("u_time", _animTime);
 
             if (_world != null)
             {
@@ -2768,9 +2786,9 @@ namespace ForsakenLords.Rendering
             var shader = GD.Load<Shader>("res://Shaders/fog_of_war.gdshader");
             if (shader != null)
             {
-                var mat = new ShaderMaterial { Shader = shader };
-                mat.SetShaderParameter("fog_tex", _fogTex);
-                _fogSprite.Material = mat;
+                _fogMat = new ShaderMaterial { Shader = shader };
+                _fogMat.SetShaderParameter("fog_tex", _fogTex);
+                _fogSprite.Material = _fogMat;
             }
             AddChild(_fogSprite);
         }
@@ -3623,6 +3641,8 @@ namespace ForsakenLords.Rendering
                 VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 22), 148f, new Color(1f, 0.74f, 0.24f, Math.Clamp((0.32f + 0.08f * MathF.Sin(_animTime * 8f)) * nightBoost, 0f, 0.88f)));
             else if (b.Type == BuildingType.Hovel && b.IsConstructed)
                 VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 12), 102f, new Color(1f, 0.74f, 0.24f, Math.Clamp(0.32f * nightBoost, 0f, 0.84f)));
+            else if (nf > 0.12f && b.IsConstructed && b.Type is BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.Stables or BuildingType.SiegeWorkshop)
+                VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 16), 138f, new Color(1f, 0.64f, 0.20f, Math.Clamp((0.28f + 0.08f * MathF.Sin(_animTime * 8.5f + b.Id)) * nf, 0f, 0.72f)));
 
             if (b.Id == SelectedBuildingId)
             {

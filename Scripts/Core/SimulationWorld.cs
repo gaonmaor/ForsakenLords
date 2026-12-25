@@ -838,6 +838,7 @@ namespace ForsakenLords.Core
             {
                 var kp = GetKeep(h.Faction);
                 if (kp == null) return false;
+                Vec2 departPos = h.Position;
                 Vec2 dest = kp.Center + new Vec2(h.Faction == FactionId.Player ? 72f : -72f, 52f);
                 float r2 = 195f * 195f;
                 for (int i = 0; i < Units.Count; i++)
@@ -851,6 +852,7 @@ namespace ForsakenLords.Core
                         u.HealFlashTimer = 0.65f;
                     }
                 }
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, departPos, h.Faction, 110f, "TOWN_PORTAL_DEPART"));
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, h.Faction, 130f, "TOWN_PORTAL!"));
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, dest, h.Faction, 0f, "CONSUMABLE_USED"));
                 return true;

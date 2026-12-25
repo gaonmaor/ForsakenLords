@@ -962,6 +962,7 @@ namespace ForsakenLords.Audio
         public void PlayOrderAttack() => PlayThrottled("sfx_order_attack", -7f, 0.14f, 0.04f);
         public void PlayOrderHorn() => PlayOrderMove();
         public void PlayTacticalPing() => PlayThrottled("sfx_tactical_ping", -5.5f, 0.25f, 0.02f);
+        public void PlayThunderStrike() => PlayThrottled("sfx_lightning_bolt", -6.5f, 2.5f, 0.14f);
         public void PlayBuildPlace() => Play("sfx_build_place", -8f);
         public void PlayBuildClick() => PlayBuildPlace();
         public void PlayUiClick() => PlayThrottled("sfx_select_unit", -14f, 0.05f, 0.03f);

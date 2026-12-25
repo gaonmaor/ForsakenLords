@@ -1244,6 +1244,7 @@ namespace ForsakenLords
                 }
                 if (u != null && _world.CastUnitSpecial2(uid)) PlaySpecialVoice(u, 2);
             };
+            _renderer.OnThunderStrike += () => _audio.PlayThunderStrike();
             _hud.OnSnapAlert += () => { if (_world != null) _camera.FocusWorldPosition(new Vector2(_world.LastAlertPosition.X, _world.LastAlertPosition.Y)); };
             _hud.OnToggleZones += () => _renderer.ShowAllZones = !_renderer.ShowAllZones;
             _hud.OnSelectPlaceBuilding += bt =>
@@ -2032,7 +2033,14 @@ namespace ForsakenLords
                             }
                         }
                         else if (ev.Kind == SimEventKind.BuildingDestroyed) _camera.AddShake(9f);
-                        else if (ev.Kind == SimEventKind.HeroAbilityCast && ev.Text.Contains("ULT")) _camera.AddShake(7f);
+                        else if (ev.Kind == SimEventKind.HeroAbilityCast)
+                        {
+                            if (ev.Text.Contains("ULT") || ev.Text.Contains("TECTONIC_GORE")) _camera.AddShake(7.5f);
+                            else if (ev.Text.Contains("METEOR") || ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("ARCHON_SLAM") || ev.Text.Contains("BOSS")) _camera.AddShake(5.0f);
+                            else if (ev.Text.Contains("CALL_TO_ARMS") || ev.Text.Contains("RELAY_CAPTURED") || ev.Text.Contains("TOWN_PORTAL")) _camera.AddShake(3.8f);
+                            else if (ev.Text == "FIREBREATH") _camera.AddShake(2.2f);
+                        }
+                        else if (ev.Kind == SimEventKind.Damage && ev.Text == "BOULDER_HIT") _camera.AddShake(4.2f);
 
                         // Route major announcements into top-center HUD toast lane so combat HP bars stay crisp
                         if (ev.Kind == SimEventKind.HeroAscended)
