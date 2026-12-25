@@ -173,6 +173,9 @@ namespace ForsakenLords.Tests
             Run("Campaign phase-2 escalations trigger dynamically on progress", TestCampaignPhase2EscalationsTriggerOnProgress);
             Run("SaveCodec preserves AI strategy, War Timeline, and Campaign phase-2 flag", TestSaveCodecPreservesAiStrategyTimelineAndPhase2);
             Run("NetProtocol executes CycleFormation and UseConsumable on Host", TestNetProtocolCycleFormationAndUseConsumable);
+            Run("Squad formation slot visibly rearranges for Line, Wedge, and Box", TestSquadFormationSlotRespectsLineWedgeBox);
+            Run("Held combat unit attacks in weapon range and never chases", TestHeldCombatUnitDoesNotChaseOutsideWeaponRange);
+            Run("Hero revival preserves Campaign ID, Talents, Runeblade & Consumables", TestHeroRevivalPreservesCampaignIdentityTalentsRunebladeAndConsumables);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3083,6 +3086,83 @@ namespace ForsakenLords.Tests
             hero.Consumables.Add(HeroConsumableKind.HealingSalve);
             bool okItem = NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.UseConsumable, EntityId = hero.Id, IntArg = 0 });
             Assert(okItem && hero.Consumables.Count == 0 && hero.Hp > 150f, "UseConsumable NetCommand must consume HealingSalve and heal Hero.");
+        }
+
+        private static void TestSquadFormationSlotRespectsLineWedgeBox()
+        {
+            var w = new SimulationWorld(6901, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var sq = w.GetFactionSquads(FactionId.Player)[0];
+            var kp = w.GetKeep(FactionId.Player)!;
+            var m1 = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(90f, 0f));
+            var m2 = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(90f, 30f));
+            var m3 = w.SpawnUnit(FactionId.Player, UnitType.Archer, kp.Center + new Vec2(90f, 60f));
+            w.AssignUnitToSquad(m1.Id, sq.Id);
+            w.AssignUnitToSquad(m2.Id, sq.Id);
+            w.AssignUnitToSquad(m3.Id, sq.Id);
+            sq.Formation = FormationKind.Line;
+            var fwd = new Vec2(1f, 0f);
+            Vec2 oLine = SimulationWorld.ComputeFormationOffset(sq.Formation, 1, 3, fwd, 0);
+            sq.Formation = FormationKind.Wedge;
+            Vec2 oWedge = SimulationWorld.ComputeFormationOffset(sq.Formation, 1, 3, fwd, 0);
+            sq.Formation = FormationKind.Box;
+            Vec2 oBox = SimulationWorld.ComputeFormationOffset(sq.Formation, 1, 3, fwd, 0);
+            Assert(Vec2.Distance(oLine, oWedge) > 10f && Vec2.Distance(oWedge, oBox) > 10f,
+                "Line, Wedge, and Box formation offsets must produce distinct slot coordinates.");
+        }
+
+        private static void TestHeldCombatUnitDoesNotChaseOutsideWeaponRange()
+        {
+            var w = new SimulationWorld(6902, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(100f, 0f));
+            Vec2 start = fm.Position;
+            w.IssueGroupHold(new[] { fm.Id });
+            var foe = w.SpawnUnit(FactionId.Enemy, UnitType.Archer, start + new Vec2(190f, 0f));
+            foe.HoldManualPosition = true;
+            StepSeconds(w, 1.2f);
+            Assert(Vec2.Distance(fm.Position, start) < 12f,
+                $"Held Footman must not chase out-of-range enemy (moved {Vec2.Distance(fm.Position, start):F1}px).");
+        }
+
+        private static void TestHeroRevivalPreservesCampaignIdentityTalentsRunebladeAndConsumables()
+        {
+            var w = new SimulationWorld(6903, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            BuildingEntity? altar = null;
+            for (int dy = -6; dy <= 6 && altar == null; dy++)
+                for (int dx = -6; dx <= 6 && altar == null; dx++)
+                    if (w.PlaceBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(kp.TileOrigin.X + dx, kp.TileOrigin.Y + dy), out var pa, true))
+                        altar = pa;
+            Assert(altar != null, "Test setup must place AltarOfLords.");
+            altar!.BuildProgress = 1f; altar.IsConstructed = true; altar.Hp = altar.MaxHp;
+            var h = w.SpawnUnit(FactionId.Player, UnitType.Templar, kp.Center + new Vec2(320f, 0f));
+            h.IsHero = true; h.Name = "Aldric"; h.CampaignHeroId = CampaignHeroId.Aldric;
+            h.HeroLineage = HeroLineage.Warlord; h.HeroLevel = 6;
+            h.TalentTier1 = HeroTalent.VanguardMight;
+            h.TalentTier2 = HeroTalent.TitanResilience;
+            h.HasVenomOrb = true;
+            h.Relics.Add(RelicKind.RunebladeOfDawn);
+            h.Consumables.Add(HeroConsumableKind.HealingSalve);
+            // Kill Hero via lethal damage away from Keep healers
+            var killer = w.SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, h.Position + new Vec2(28f, 0f));
+            h.HoldManualPosition = true;
+            h.Hp = 1f; h.ShieldHp = 0f;
+            killer.AttackCooldownTimer = 0f;
+            w.IssueUnitAttackUnit(killer.Id, h.Id);
+            StepSeconds(w, 1.5f);
+            Assert(w.Player.FallenHeroes.Count == 1, "Fallen Hero must be recorded.");
+            var rec = w.Player.FallenHeroes[0];
+            Assert(rec.CampaignHeroId == CampaignHeroId.Aldric && rec.TalentTier1 == HeroTalent.VanguardMight
+                && rec.TalentTier2 == HeroTalent.TitanResilience && rec.HasVenomOrb && rec.Consumables.Count == 1,
+                "FallenHeroRecord must preserve Campaign ID, Talents, Venom Orb & Consumables.");
+            string json = WorldSaveCodec.Serialize(w, WorldSaveCodec.BuildMeta(w, 1, "0.69.0", "Revive Test"));
+            var loaded = WorldSaveCodec.Deserialize(json)!;
+            loaded.Player.Ore = 500;
+            Assert(loaded.ReviveFallenHero(FactionId.Player, 0), "ReviveFallenHero must succeed after Save/Load.");
+            var rev = loaded.GetActiveHeroes(FactionId.Player)[0];
+            Assert(rev.CampaignHeroId == CampaignHeroId.Aldric && rev.TalentTier1 == HeroTalent.VanguardMight
+                && rev.HasVenomOrb && rev.Consumables.Count == 1 && rev.Relics.Contains(RelicKind.RunebladeOfDawn),
+                "Revived Hero must retain full Campaign identity, Talents, Runeblade, Venom Orb & Consumables.");
         }
     }
 }

@@ -573,7 +573,7 @@ namespace ForsakenLords.Rendering
                                 for (int ui = 0; ui < _world.Units.Count; ui++)
                                 {
                                     var cand = _world.Units[ui];
-                                    if (cand.IsAlive && cand.Type == UnitType.Dragon && cand.Faction == ev.Faction)
+                                    if (cand.IsAlive && (cand.Type == UnitType.Dragon || cand.Type == UnitType.EmberDrake) && cand.Faction == ev.Faction)
                                     {
                                         float dd = Vec2.Distance(cand.Position, ev.Position);
                                         if (dd < bestD) { bestD = dd; shooterId = cand.Id; }

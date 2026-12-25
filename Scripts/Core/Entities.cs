@@ -274,7 +274,12 @@ namespace ForsakenLords.Core
         public HeroLineage Lineage { get; init; }
         public int Level { get; init; }
         public int Xp { get; init; }
+        public CampaignHeroId CampaignHeroId { get; init; }
+        public HeroTalent TalentTier1 { get; init; }
+        public HeroTalent TalentTier2 { get; init; }
+        public bool HasVenomOrb { get; init; }
         public List<RelicKind> Relics { get; } = new();
+        public List<HeroConsumableKind> Consumables { get; } = new();
         public int ReviveCostOre => 65 + Level * 15;
     }
 

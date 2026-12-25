@@ -259,6 +259,24 @@ namespace ForsakenLords.Core
                     var b = GetUnit(_sideQuestBossUnitId);
                     if (b == null || !b.IsAlive) done = true;
                 }
+                else
+                {
+                    // Fallback after loading an older save: check if target boss is still alive near objective
+                    bool anyAlive = false;
+                    float br2 = 420f * 420f;
+                    for (int i = 0; i < Units.Count; i++)
+                    {
+                        var cu = Units[i];
+                        if (cu.IsAlive && cu.Faction == FactionId.Neutral && cu.Type == sq.TargetBossType
+                            && Vec2.DistanceSquared(cu.Position, SideQuestTargetPos) <= br2)
+                        {
+                            _sideQuestBossUnitId = cu.Id;
+                            anyAlive = true;
+                            break;
+                        }
+                    }
+                    if (!anyAlive) done = true;
+                }
             }
             else
             {
@@ -315,6 +333,7 @@ namespace ForsakenLords.Core
             public List<(Vec2 Center, bool Rewarded)> CampStates = new();
             public int CampaignEventStage;
             public bool CampaignPhase2Triggered;
+            public int SideQuestBossUnitId = -1;
             public AiStrategyStyle EnemyStrategy;
             public WeatherKind TargetWeather;
             public float WeatherTimer;
@@ -388,6 +407,7 @@ namespace ForsakenLords.Core
                 TutUpgradedTower = _tutUpgradedTower,
                 CampaignEventStage = _campaignEventStage,
                 CampaignPhase2Triggered = _campaignPhase2Triggered,
+                SideQuestBossUnitId = _sideQuestBossUnitId,
                 EnemyStrategy = EnemyStrategy,
                 TargetWeather = _targetWeather,
                 WeatherTimer = _weatherTimer,
@@ -422,6 +442,7 @@ namespace ForsakenLords.Core
             _campStates.AddRange(st.CampStates);
             _campaignEventStage = st.CampaignEventStage;
             _campaignPhase2Triggered = st.CampaignPhase2Triggered;
+            _sideQuestBossUnitId = st.SideQuestBossUnitId;
             EnemyStrategy = st.EnemyStrategy;
             _targetWeather = st.TargetWeather;
             _weatherTimer = st.WeatherTimer;
@@ -2026,20 +2047,26 @@ namespace ForsakenLords.Core
             }
             h.Name = rec.Name;
             h.IsHero = true;
+            h.CampaignHeroId = rec.CampaignHeroId;
             h.HeroLineage = rec.Lineage;
             h.HeroLevel = rec.Level;
             h.HeroXp = rec.Xp;
             h.HeroXpNext = 100 + (rec.Level - 1) * 85;
+            h.TalentTier1 = rec.TalentTier1;
+            h.TalentTier2 = rec.TalentTier2;
+            h.HasVenomOrb = rec.HasVenomOrb;
+            h.Consumables.AddRange(rec.Consumables);
             float sovBonus = rec.BaseType == UnitType.Champion ? 1.10f : 1.0f;
             h.MaxHp = MathF.Round(h.MaxHp * 2.05f * sovBonus * MathF.Pow(1.14f, rec.Level - 1));
             h.Hp = h.MaxHp;
             h.AttackDamage = MathF.Round(h.AttackDamage * 1.55f * sovBonus * MathF.Pow(1.12f, rec.Level - 1));
             h.Armor += 3f;
+            if (h.TalentTier1 == HeroTalent.VanguardMight) { h.AttackDamage = MathF.Round(h.AttackDamage * 1.18f); h.Armor += 2f; }
+            if (h.TalentTier2 == HeroTalent.TitanResilience) { h.MaxHp += 160f; h.Hp += 160f; }
             foreach (var rel in rec.Relics)
             {
                 h.Relics.Add(rel);
-                if (rel == RelicKind.AegisShard) { h.MaxHp += 45f; h.Hp += 45f; h.Armor += 2.5f; }
-                else if (rel == RelicKind.CrownOfValor) h.AttackDamage += 6f;
+                ApplyRelicFlatStats(h, rel, +1);
             }
             Events.Add(new SimEvent(SimEventKind.HeroAscended, h.Position, faction, 0f, $"REVIVED: {h.DisplayName}"));
             return true;
@@ -4524,6 +4551,22 @@ namespace ForsakenLords.Core
                 }
             }
 
+            // True Hold-Position for unattached combat units: engage only within weapon range, never chase!
+            if (u.HoldManualPosition && squad == null && !u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue)
+            {
+                float holdRange = u.Spec.AttackRange + (u.Spec.IsRanged ? 14f : 20f);
+                UnitEntity? inRange = FindNearestHostileUnit(u.Faction, u.Position, holdRange, u);
+                if (inRange != null && Vec2.Distance(u.Position, inRange.Position) <= holdRange)
+                {
+                    u.Velocity = Vec2.Zero;
+                    ExecuteCombatAgainstUnit(u, inRange, dt);
+                    return;
+                }
+                u.State = UnitState.Idle;
+                u.Velocity = Vec2.Zero;
+                return;
+            }
+
             UnitEntity? hostile = FindNearestHostileUnit(u.Faction, squad != null ? squad.ZoneCenter : u.Position, aggroRadius, u);
             if (hostile == null && squad != null && squad.Order != SquadOrderType.HoldZone)
                 hostile = FindNearestHostileUnit(u.Faction, u.Position, 260f, u);
@@ -4584,17 +4627,13 @@ namespace ForsakenLords.Core
 
         private Vec2 ComputeFormationSlot(UnitEntity u, SquadEntity squad, Vec2 anchor)
         {
-            var enemyKeep = GetKeep(FactionId.Enemy);
+            var enemyKeep = GetKeep(squad.Faction == FactionId.Player ? FactionId.Enemy : FactionId.Player);
             Vec2 towardEnemy = enemyKeep != null ? (enemyKeep.Center - anchor).Normalized() : new Vec2(0.707f, -0.707f);
             if (towardEnemy.LengthSquared() < 0.01f) towardEnemy = new Vec2(1f, 0f);
-            Vec2 right = new(-towardEnemy.Y, towardEnemy.X);
-            if (u.Id == squad.LieutenantUnitId) return anchor + towardEnemy * 8f;
+            if (u.Id == squad.LieutenantUnitId) return anchor + towardEnemy * (squad.Formation == FormationKind.Wedge ? 44f : 12f);
             int idx = squad.MemberIds.IndexOf(u.Id);
             if (idx < 0) idx = 0;
-            bool backline = u.Spec.IsRanged && u.Spec.Style != CombatStyle.Hybrid;
-            float forwardOffset = backline ? -72f : 38f;
-            float lateralOffset = ((idx % 3) - 1) * 44f + (idx >= 3 ? 18f : 0f);
-            return anchor + towardEnemy * forwardOffset + right * lateralOffset;
+            return anchor + ComputeFormationOffset(squad.Formation, idx, Math.Max(1, squad.MemberIds.Count), towardEnemy, GetUnitFormationRoleTier(u));
         }
 
         private bool TryHealAlly(UnitEntity healer)
@@ -5065,9 +5104,14 @@ namespace ForsakenLords.Core
                     var rec = new FallenHeroRecord
                     {
                         Name = target.Name, BaseType = target.Type, Lineage = target.HeroLineage,
-                        Level = target.HeroLevel, Xp = target.HeroXp
+                        Level = target.HeroLevel, Xp = target.HeroXp,
+                        CampaignHeroId = target.CampaignHeroId,
+                        TalentTier1 = target.TalentTier1,
+                        TalentTier2 = target.TalentTier2,
+                        HasVenomOrb = target.HasVenomOrb
                     };
                     rec.Relics.AddRange(target.Relics);
+                    rec.Consumables.AddRange(target.Consumables);
                     GetFaction(target.Faction).FallenHeroes.Add(rec);
                 }
 

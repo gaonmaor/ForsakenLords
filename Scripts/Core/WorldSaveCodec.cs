@@ -142,6 +142,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("sqY", world.SideQuestTargetPos.Y);
                 w.WriteNumber("cEv", st.CampaignEventStage);
                 w.WriteBoolean("cPh2", st.CampaignPhase2Triggered);
+                w.WriteNumber("sqB", st.SideQuestBossUnitId);
                 w.WriteNumber("aiStr", (int)st.EnemyStrategy);
                 w.WriteStartArray("tl");
                 for (int ti = 0; ti < world.Timeline.Count; ti++)
@@ -625,6 +626,7 @@ namespace ForsakenLords.Core
                     TutUpgradedTower = we.GetProperty("tUT").GetBoolean(),
                     CampaignEventStage = we.GetProperty("cEv").GetInt32(),
                     CampaignPhase2Triggered = we.TryGetProperty("cPh2", out var cp2El) && cp2El.GetBoolean(),
+                    SideQuestBossUnitId = we.TryGetProperty("sqB", out var sqbEl) ? sqbEl.GetInt32() : -1,
                     EnemyStrategy = we.TryGetProperty("aiStr", out var aiStrEl) ? (AiStrategyStyle)aiStrEl.GetInt32() : AiStrategyStyle.Balanced,
                     TargetWeather = (WeatherKind)we.GetProperty("tw").GetInt32(),
                     WeatherTimer = (float)we.GetProperty("wt").GetDouble(),
@@ -899,8 +901,15 @@ namespace ForsakenLords.Core
                 w.WriteNumber("ln", (int)fh.Lineage);
                 w.WriteNumber("lv", fh.Level);
                 w.WriteNumber("xp", fh.Xp);
+                w.WriteNumber("cId", (int)fh.CampaignHeroId);
+                w.WriteNumber("t1", (int)fh.TalentTier1);
+                w.WriteNumber("t2", (int)fh.TalentTier2);
+                w.WriteBoolean("vo", fh.HasVenomOrb);
                 w.WriteStartArray("rel");
                 for (int r = 0; r < fh.Relics.Count; r++) w.WriteNumberValue((int)fh.Relics[r]);
+                w.WriteEndArray();
+                w.WriteStartArray("cons");
+                for (int c = 0; c < fh.Consumables.Count; c++) w.WriteNumberValue((int)fh.Consumables[c]);
                 w.WriteEndArray();
                 w.WriteEndObject();
             }
@@ -937,9 +946,15 @@ namespace ForsakenLords.Core
                     BaseType = (UnitType)fe.GetProperty("bt").GetInt32(),
                     Lineage = (HeroLineage)fe.GetProperty("ln").GetInt32(),
                     Level = fe.GetProperty("lv").GetInt32(),
-                    Xp = fe.GetProperty("xp").GetInt32()
+                    Xp = fe.GetProperty("xp").GetInt32(),
+                    CampaignHeroId = fe.TryGetProperty("cId", out var cIdEl) ? (CampaignHeroId)cIdEl.GetInt32() : CampaignHeroId.None,
+                    TalentTier1 = fe.TryGetProperty("t1", out var t1El) ? (HeroTalent)t1El.GetInt32() : HeroTalent.None,
+                    TalentTier2 = fe.TryGetProperty("t2", out var t2El) ? (HeroTalent)t2El.GetInt32() : HeroTalent.None,
+                    HasVenomOrb = fe.TryGetProperty("vo", out var voEl) && voEl.GetBoolean()
                 };
                 foreach (var re in fe.GetProperty("rel").EnumerateArray()) fh.Relics.Add((RelicKind)re.GetInt32());
+                if (fe.TryGetProperty("cons", out var consEl) && consEl.ValueKind == JsonValueKind.Array)
+                    foreach (var ce in consEl.EnumerateArray()) fh.Consumables.Add((HeroConsumableKind)ce.GetInt32());
                 f.FallenHeroes.Add(fh);
             }
         }
