@@ -1327,7 +1327,7 @@ namespace ForsakenLords.Rendering
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != FactionId.Player && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
+                if (b.Faction != LocalFaction && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
 
                 float t = _buildingSmokeTimers.TryGetValue(b.Id, out float prev) ? prev - dt : 0.2f;
                 if (t > 0f) { _buildingSmokeTimers[b.Id] = t; continue; }
@@ -2860,7 +2860,7 @@ namespace ForsakenLords.Rendering
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != FactionId.Player && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
+                if (b.Faction != LocalFaction && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
                 DrawBuildingBase(b, drawFallbackArt: SpriteVault.ForBuilding(b.Type) == null);
             }
 
@@ -2869,7 +2869,7 @@ namespace ForsakenLords.Rendering
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 Int2 t = map.WorldToTile(u.Position);
-                if (u.Faction != FactionId.Player && map.GetFog(t.X, t.Y) != FogState.Visible) continue;
+                if (u.Faction != LocalFaction && map.GetFog(t.X, t.Y) != FogState.Visible) continue;
                 DrawUnitBase(u);
             }
         }
@@ -2883,7 +2883,7 @@ namespace ForsakenLords.Rendering
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != FactionId.Player && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
+                if (b.Faction != LocalFaction && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
                 DrawBuildingOverlay(ci, b);
             }
 
@@ -2893,7 +2893,7 @@ namespace ForsakenLords.Rendering
                 var cn = _world.CreepNodes[i];
                 if (!cn.IsAlive) continue;
                 Int2 cnt = _world.Map.WorldToTile(cn.Position);
-                if (cn.Faction != FactionId.Player && _world.Map.GetFog(cnt.X, cnt.Y) != FogState.Visible) continue;
+                if (cn.Faction != LocalFaction && _world.Map.GetFog(cnt.X, cnt.Y) != FogState.Visible) continue;
                 Vector2 cp = new(cn.Position.X, cn.Position.Y);
                 float pulse = 0.92f + 0.08f * MathF.Sin(_animTime * 3.0f + cn.PulsePhase);
                 VisualCraft.DrawSoftGlow(ci, cp, cn.CreepRadius * 0.78f * pulse, new Color(0.36f, 0.08f, 0.42f, 0.28f));
@@ -2928,16 +2928,16 @@ namespace ForsakenLords.Rendering
             {
                 var cb = _world.ControlBeacons[i];
                 Int2 bt = _world.Map.WorldToTile(cb.Position);
-                if (cb.Owner != FactionId.Player && _world.Map.GetFog(bt.X, bt.Y) == FogState.Unexplored) continue;
+                if (cb.Owner != LocalFaction && _world.Map.GetFog(bt.X, bt.Y) == FogState.Unexplored) continue;
                 Vector2 bp = new(cb.Position.X, cb.Position.Y);
-                Color baseCol = cb.Owner == FactionId.Player
+                Color baseCol = cb.Owner == LocalFaction
                     ? (ColorblindMode ? new Color(0.18f, 0.92f, 1f) : new Color(0.28f, 0.72f, 1f))
-                    : (cb.Owner == FactionId.Enemy ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.30f, 0.26f)) : new Color(0.56f, 0.90f, 0.96f));
+                    : (cb.Owner != FactionId.Neutral ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.30f, 0.26f)) : new Color(0.56f, 0.90f, 0.96f));
                 float pulse = 0.72f + 0.28f * MathF.Sin(_animTime * 2.6f + cb.PulsePhase);
                 ci.DrawArc(bp, cb.Radius, 0, Mathf.Tau, 48, new Color(baseCol.R, baseCol.G, baseCol.B, 0.26f * pulse), 2.2f);
                 if (cb.CaptureProgress > 0.01f && cb.CapturingFaction != FactionId.Neutral)
                 {
-                    Color capCol = cb.CapturingFaction == FactionId.Player
+                    Color capCol = cb.CapturingFaction == LocalFaction
                         ? (ColorblindMode ? new Color(0.18f, 0.92f, 1f) : new Color(0.32f, 0.84f, 1f))
                         : (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.36f, 0.28f));
                     ci.DrawArc(bp, cb.Radius - 6f, -MathF.PI * 0.5f, -MathF.PI * 0.5f + cb.CaptureProgress * Mathf.Tau, 40, new Color(capCol.R, capCol.G, capCol.B, 0.90f), 4.2f);
@@ -2959,7 +2959,7 @@ namespace ForsakenLords.Rendering
                 }
                 if (_fontBold != null)
                 {
-                    string lbl = cb.Owner == FactionId.Player ? "RELAY [+8O/+5T]" : (cb.Owner == FactionId.Enemy ? "HOSTILE RELAY" : cb.Label.ToUpperInvariant());
+                    string lbl = cb.Owner == LocalFaction ? "RELAY [+8O/+5T]" : (cb.Owner != FactionId.Neutral ? "HOSTILE RELAY" : cb.Label.ToUpperInvariant());
                     ci.DrawString(_fontBold, bp + new Vector2(-50f, 36f), lbl, HorizontalAlignment.Left, -1, 12, new Color(baseCol.R, baseCol.G, baseCol.B, 0.95f));
                 }
             }
@@ -2970,7 +2970,7 @@ namespace ForsakenLords.Rendering
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 Int2 t = _world.Map.WorldToTile(u.Position);
-                if (u.Faction != FactionId.Player && _world.Map.GetFog(t.X, t.Y) != FogState.Visible) continue;
+                if (u.Faction != LocalFaction && _world.Map.GetFog(t.X, t.Y) != FogState.Visible) continue;
                 DrawUnitOverlay(ci, u);
             }
 
@@ -3707,7 +3707,7 @@ namespace ForsakenLords.Rendering
             }
             else if (b.Type == BuildingType.Keep && b.IsConstructed)
             {
-                Color banCol = (b.Faction == FactionId.Player ? CosmeticKeepBanner : 0) switch
+                Color banCol = (b.Faction == LocalFaction ? CosmeticKeepBanner : 0) switch
                 {
                     1 => new Color(1f, 0.78f, 0.22f),
                     2 => new Color(0.96f, 0.26f, 0.24f),
@@ -3715,7 +3715,7 @@ namespace ForsakenLords.Rendering
                     _ => new Color(1f, 0.74f, 0.24f)
                 };
                 VisualCraft.DrawSoftGlow(this, c + new Vector2(0, 22), 148f, new Color(banCol.R, banCol.G, banCol.B, Math.Clamp((0.32f + 0.08f * MathF.Sin(_animTime * 8f)) * nightBoost, 0f, 0.88f)));
-                if (b.Faction == FactionId.Player && CosmeticKeepBanner > 0)
+                if (b.Faction == LocalFaction && CosmeticKeepBanner > 0)
                     DrawArc(c + new Vector2(0, 12), 106f, 0, Mathf.Tau, 32, new Color(banCol.R, banCol.G, banCol.B, 0.32f), 2.4f);
             }
             else if (b.Type == BuildingType.Hovel && b.IsConstructed)
@@ -3815,7 +3815,7 @@ namespace ForsakenLords.Rendering
                             int kTier = _world?.GetFaction(b.Faction).KeepTier ?? 1;
                             float fl = MathF.Sin(_animTime * (5.8f + _currentWindGust * 4.5f) + b.Id) * (3.2f + _currentWindGust * 3.0f);
                             Vector2 flag = c + new Vector2(0, -76);
-                            Color fc = b.Faction == FactionId.Player ? new Color(0.24f, 0.62f, 1f) : new Color(0.92f, 0.26f, 0.24f);
+                            Color fc = b.Faction == LocalFaction ? new Color(0.24f, 0.62f, 1f) : new Color(0.92f, 0.26f, 0.24f);
                             ci.DrawLine(flag + new Vector2(0, 16), flag, new Color(0.95f, 0.82f, 0.34f), 2f);
                             ci.DrawColoredPolygon(new[] { flag, flag + new Vector2(18 + _currentWindGust * 4f, 4 + fl), flag + new Vector2(0, 11) }, fc);
                             if (kTier >= 2)
@@ -3858,7 +3858,7 @@ namespace ForsakenLords.Rendering
                         {
                             float fl = MathF.Sin(_animTime * (6.0f + _currentWindGust * 4.5f) + b.Id) * (2.6f + _currentWindGust * 2.5f);
                             Vector2 pnt = c + new Vector2(-34f, -44f);
-                            Color fc = b.Faction == FactionId.Player ? new Color(0.24f, 0.64f, 1f) : new Color(0.92f, 0.26f, 0.24f);
+                            Color fc = b.Faction == LocalFaction ? new Color(0.24f, 0.64f, 1f) : new Color(0.92f, 0.26f, 0.24f);
                             ci.DrawLine(pnt + new Vector2(0, 14), pnt, new Color(0.92f, 0.78f, 0.40f), 2f);
                             ci.DrawColoredPolygon(new[] { pnt, pnt + new Vector2(15 + _currentWindGust * 3f, 3 + fl), pnt + new Vector2(0, 9) }, fc);
                             Vector2 lantern = c + new Vector2(36f, -8f + MathF.Sin(_animTime * 4.2f + b.Id) * 1.4f);
@@ -4128,7 +4128,7 @@ namespace ForsakenLords.Rendering
             }
 
             // Animated rally point banner (Keep/Overhive rally turns gold/emerald on Ore/Timber!)
-            if ((b.Id == SelectedBuildingId || b.Id == PendingRallyBuildingId) && b.Faction == FactionId.Player && b.SupportsRallyPoint && b.IsConstructed)
+            if ((b.Id == SelectedBuildingId || b.Id == PendingRallyBuildingId) && b.Faction == LocalFaction && b.SupportsRallyPoint && b.IsConstructed)
             {
                 Vector2 rp = new(b.RallyPoint.X, b.RallyPoint.Y);
                 bool isResRally = b.RallyResourceTile.HasValue && _world != null;
@@ -4169,7 +4169,7 @@ namespace ForsakenLords.Rendering
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != FactionId.Player && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
+                if (b.Faction != LocalFaction && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
                 Vector2 c = new(b.Center.X, b.Center.Y);
                 if (c.X < camLeft || c.X > camRight) continue; // Skip half-clipped edge pills
 
@@ -4311,7 +4311,7 @@ namespace ForsakenLords.Rendering
             // Clear RTS faction rings: Enemy=Crimson, Player=Company Color (Gold outer when selected), Assignable pulse when assigning!
             int selUnitSquadId = (SelectedUnitId >= 0 && _world != null) ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
             Color coCol = SquadColors[0];
-            int coNum = u.Faction == FactionId.Player ? GetPlayerCompanyNumber(u.SquadId, out coCol) : 0;
+            int coNum = u.Faction == LocalFaction ? GetPlayerCompanyNumber(u.SquadId, out coCol) : 0;
             bool isSelected = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
             bool sameCoSelected = coNum > 0 && (u.SquadId == SelectedSquadId || u.SquadId == selUnitSquadId);
             if (u.Type == UnitType.Acolyte) VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -6), 24f, new Color(0.42f, 0.92f, 1f, u.Faction == FactionId.Enemy ? 0.16f : 0.24f));
@@ -4335,7 +4335,7 @@ namespace ForsakenLords.Rendering
                 if (isSelected)
                     VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), nr + 4.5f, new Color(1f, 0.90f, 0.30f, 0.92f));
             }
-            else if (!IsTitleDiorama && u.Faction == FactionId.Player && PendingAssignSquadId >= 0 && u.IsCombatUnit && !u.IsLieutenant)
+            else if (!IsTitleDiorama && u.Faction == LocalFaction && PendingAssignSquadId >= 0 && u.IsCombatUnit && !u.IsLieutenant)
             {
                 float pulseA = 0.65f + 0.35f * MathF.Sin(_animTime * 8f + u.Id);
                 bool alreadyIn = u.SquadId == PendingAssignSquadId;
@@ -4349,7 +4349,7 @@ namespace ForsakenLords.Rendering
                     DrawArc(p + new Vector2(0, 3), r + 11.5f, 0, Mathf.Tau, 24, new Color(coCol.R, coCol.G, coCol.B, 0.92f), 2.8f);
                 VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 14.5f) * selPulse, new Color(1f, 0.90f, 0.30f, 0.92f));
             }
-            else if (u.Faction == FactionId.Player && !IsTitleDiorama)
+            else if (u.Faction == LocalFaction && !IsTitleDiorama)
             {
                 if (u.IsCombatUnit)
                 {
@@ -4392,7 +4392,7 @@ namespace ForsakenLords.Rendering
                 bool xenoHeroAura = u.Spec.IsXeno || u.CampaignHeroId == CampaignHeroId.Kraxthul;
                 float hPulse = 1f + MathF.Sin(_animTime * 3.2f + u.Id) * 0.06f;
                 float hRad = (r + 24f) * hPulse;
-                Color hRingCol = (u.Faction == FactionId.Player && CosmeticHeroAura > 0)
+                Color hRingCol = (u.Faction == LocalFaction && CosmeticHeroAura > 0)
                     ? CosmeticHeroAura switch
                     {
                         1 => new Color(1f, 0.88f, 0.26f, isSelected ? 0.88f : 0.56f),
@@ -4430,7 +4430,7 @@ namespace ForsakenLords.Rendering
             }
 
             // Manual Move & Attack-Move Waypoint Paths
-            if (u.ManualMoveTarget.HasValue && u.Faction == FactionId.Player && !IsTitleDiorama)
+            if (u.ManualMoveTarget.HasValue && u.Faction == LocalFaction && !IsTitleDiorama)
             {
                 Vector2 targetPt = new(u.ManualMoveTarget.Value.X, u.ManualMoveTarget.Value.Y);
                 Vector2 delta = targetPt - p;
@@ -4445,7 +4445,7 @@ namespace ForsakenLords.Rendering
                 }
                 DrawArc(targetPt, sel ? 10f : 7f, 0, Mathf.Tau, 18, mc, 2.0f);
             }
-            if (u.AttackMoveTarget.HasValue && u.Faction == FactionId.Player && !IsTitleDiorama)
+            if (u.AttackMoveTarget.HasValue && u.Faction == LocalFaction && !IsTitleDiorama)
             {
                 Vector2 targetPt = new(u.AttackMoveTarget.Value.X, u.AttackMoveTarget.Value.Y);
                 Vector2 delta = targetPt - p;
@@ -4463,7 +4463,7 @@ namespace ForsakenLords.Rendering
                 DrawLine(targetPt + new Vector2(-cr * 0.65f, 0f), targetPt + new Vector2(cr * 0.65f, 0f), ac, 1.8f);
                 DrawLine(targetPt + new Vector2(0f, -cr * 0.65f), targetPt + new Vector2(0f, cr * 0.65f), ac, 1.8f);
             }
-            if (u.IsPatrolling && u.PatrolAnchorA.HasValue && u.PatrolAnchorB.HasValue && u.Faction == FactionId.Player && !IsTitleDiorama)
+            if (u.IsPatrolling && u.PatrolAnchorA.HasValue && u.PatrolAnchorB.HasValue && u.Faction == LocalFaction && !IsTitleDiorama)
             {
                 bool sel = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
                 Vector2 pa = new(u.PatrolAnchorA.Value.X, u.PatrolAnchorA.Value.Y);
@@ -4481,7 +4481,7 @@ namespace ForsakenLords.Rendering
                 DrawColoredPolygon(new[] { pa + new Vector2(0, -ds), pa + new Vector2(ds, 0), pa + new Vector2(0, ds), pa + new Vector2(-ds, 0) }, pc);
                 DrawColoredPolygon(new[] { pb + new Vector2(0, -ds), pb + new Vector2(ds, 0), pb + new Vector2(0, ds), pb + new Vector2(-ds, 0) }, pc);
             }
-            if (u.WaypointQueue.Count > 0 && u.Faction == FactionId.Player && !IsTitleDiorama)
+            if (u.WaypointQueue.Count > 0 && u.Faction == LocalFaction && !IsTitleDiorama)
             {
                 bool sel = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
                 Vector2 prev = u.ManualMoveTarget.HasValue
@@ -4814,7 +4814,7 @@ namespace ForsakenLords.Rendering
             }
 
             // Crisp Company Number Crest beside every assigned player combat soldier
-            if (!IsTitleDiorama && u.Faction == FactionId.Player && u.SquadId >= 0 && u.IsCombatUnit)
+            if (!IsTitleDiorama && u.Faction == LocalFaction && u.SquadId >= 0 && u.IsCombatUnit)
             {
                 int coNum = GetPlayerCompanyNumber(u.SquadId, out Color coCol);
                 if (coNum > 0 && _fontBold != null)

@@ -292,7 +292,7 @@ namespace ForsakenLords
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (!_inMatch || _inReplayMode || _inMapEditor || _world == null || _world.Status != MatchStatus.Playing) return;
+            if (!_inMatch || _inReplayMode || _inMapEditor || _lan.IsSpectator || _world == null || _world.Status != MatchStatus.Playing) return;
 
             // Alt hotkeys for quick tactical actions & audio mute (never collide with W/A/S/D or plain unit keys)
             if (key.AltPressed)
@@ -579,7 +579,7 @@ namespace ForsakenLords
                 case Key.G:
                     if (_selectedSquadId >= 0)
                     {
-                        _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.GuardCamp, _world.GetKeep(FactionId.Player)?.Center ?? Vec2.Zero);
+                        _world.IssueSquadOrder(_selectedSquadId, SquadOrderType.GuardCamp, _world.GetKeep(_localFaction)?.Center ?? Vec2.Zero);
                         _audio.PlayOrderMove();
                         PlaySquadVoice(_selectedSquadId, "hold");
                         CancelPendingModes();
@@ -614,7 +614,7 @@ namespace ForsakenLords
                     if (_selectedBuildingId >= 0)
                     {
                         var b = _world.GetBuilding(_selectedBuildingId);
-                        if (b != null && b.IsAlive && b.Faction == FactionId.Player && b.SupportsRallyPoint && b.IsConstructed)
+                        if (b != null && b.IsAlive && b.Faction == _localFaction && b.SupportsRallyPoint && b.IsConstructed)
                         {
                             CancelPendingModes();
                             _pendingRallyBuildingId = b.Id;
@@ -725,7 +725,7 @@ namespace ForsakenLords
                     break;
                 case Key.Quoteleft:
                 case Key.Pause:
-                    if (!_pauseMenuOpen)
+                    if (!_pauseMenuOpen && !_lan.IsConnectedMatch)
                     {
                         if (_world.SimSpeed > 0.01f) { _prePauseSpeed = _world.SimSpeed; _world.SimSpeed = 0f; _hud.ShowToast("Paused", new Color(1f, 0.86f, 0.36f)); }
                         else { _world.SimSpeed = _prePauseSpeed > 0.01f ? _prePauseSpeed : 1.0f; _hud.ShowToast($"Resumed ({_world.SimSpeed:0.#}×)", new Color(0.54f, 0.92f, 0.62f)); }
@@ -734,6 +734,7 @@ namespace ForsakenLords
                     GetViewport().SetInputAsHandled();
                     break;
                 case Key.Bracketleft:
+                    if (!_lan.IsConnectedMatch)
                     {
                         float next = _world.SimSpeed >= 1.9f ? 1.5f : 1.0f;
                         _world.SimSpeed = next; _prePauseSpeed = next;
@@ -741,7 +742,9 @@ namespace ForsakenLords
                         GetViewport().SetInputAsHandled();
                         break;
                     }
+                    break;
                 case Key.Bracketright:
+                    if (!_lan.IsConnectedMatch)
                     {
                         float next = _world.SimSpeed < 1.25f ? 1.5f : 2.0f;
                         _world.SimSpeed = next; _prePauseSpeed = next;
@@ -749,6 +752,7 @@ namespace ForsakenLords
                         GetViewport().SetInputAsHandled();
                         break;
                     }
+                    break;
                 case Key.Equal:
                 case Key.KpAdd:
                     _camera.AdjustZoom(1.15f);
@@ -768,9 +772,9 @@ namespace ForsakenLords
             if (_selectedUnitId >= 0)
             {
                 var u = _world.GetUnit(_selectedUnitId);
-                if (u != null && u.IsAlive && u.IsHero && u.Faction == FactionId.Player) return u;
+                if (u != null && u.IsAlive && u.IsHero && u.Faction == _localFaction) return u;
             }
-            var heroes = _world.GetActiveHeroes(FactionId.Player);
+            var heroes = _world.GetActiveHeroes(_localFaction);
             return heroes.Count > 0 ? heroes[0] : null;
         }
 
@@ -1398,7 +1402,7 @@ namespace ForsakenLords
                     _hud.ShowToast($"Spawning {GameCatalog.GetUnit(ut).Name}...", new Color(0.54f, 0.96f, 0.36f));
                     return;
                 }
-                if (_world.QueueXenoUnit(FactionId.Player, ut))
+                if (_world.QueueXenoUnit(_localFaction, ut))
                 {
                     _audio.PlayUiClick();
                     _hud.ShowToast($"Spawning {GameCatalog.GetUnit(ut).Name}...", new Color(0.54f, 0.96f, 0.36f));
@@ -1409,17 +1413,17 @@ namespace ForsakenLords
                 }
             };
             _hud.OnSetSimSpeed += spd => { if (_world != null) { _world.SimSpeed = spd; if (spd > 0.01f) _prePauseSpeed = spd; } };
-            _hud.OnSnapCamp += () => { var k = _world?.GetKeep(FactionId.Player); if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y)); };
+            _hud.OnSnapCamp += () => { var k = _world?.GetKeep(_localFaction); if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y)); };
             _hud.OnSnapCommander += () =>
             {
-                var c = _world?.GetCommander(FactionId.Player);
+                var c = _world?.GetCommander(_localFaction);
                 var cu = c != null ? _world?.GetUnit(c.CommanderUnitId) : null;
                 if (cu != null) { _camera.FocusWorldPosition(new Vector2(cu.Position.X, cu.Position.Y)); if (cu.SquadId >= 0) SelectSquad(cu.SquadId); }
             };
             _hud.OnSnapSquad += idx =>
             {
                 if (_world == null) return;
-                var sqs = _world.GetFactionSquads(FactionId.Player);
+                var sqs = _world.GetFactionSquads(_localFaction);
                 if (idx >= 0 && idx < sqs.Count)
                 {
                     var lt = _world.GetUnit(sqs[idx].LieutenantUnitId);
@@ -1464,7 +1468,7 @@ namespace ForsakenLords
             _hud.OnToggleZones += () => _renderer.ShowAllZones = !_renderer.ShowAllZones;
             _hud.OnSelectPlaceBuilding += bt =>
             {
-                if (bt.HasValue && _world != null && !_world.HasBuildingRequirement(FactionId.Player, bt.Value, out string reqMsg))
+                if (bt.HasValue && _world != null && !_world.HasBuildingRequirement(_localFaction, bt.Value, out string reqMsg))
                 {
                     _audio.PlayUiClick();
                     _hud.ShowToast($"Locked: {reqMsg}", new Color(1f, 0.62f, 0.34f));
@@ -1668,7 +1672,7 @@ namespace ForsakenLords
                     _audio.PlayUiClick();
                     return;
                 }
-                if (_world != null && _world.ResearchUpgrade(FactionId.Player, kind))
+                if (_world != null && _world.ResearchUpgrade(_localFaction, kind))
                     _audio.PlayUiClick();
             };
             _hud.OnUpgradeTower += (buildingId, mode) =>
@@ -1680,7 +1684,7 @@ namespace ForsakenLords
                     _audio.PlayUiClick();
                     return;
                 }
-                if (_world.StartTowerUpgrade(buildingId, mode, FactionId.Player))
+                if (_world.StartTowerUpgrade(buildingId, mode, _localFaction))
                 {
                     _audio.PlayUiClick();
                     _hud.ShowToast($"Upgrading → {GameCatalog.GetTowerUpgradeName(mode)}", new Color(0.52f, 0.94f, 1f));
@@ -1690,12 +1694,12 @@ namespace ForsakenLords
                     _hud.ShowToast("Need more resources!", new Color(1f, 0.44f, 0.36f));
                 }
             };
-            _hud.OnReviveHero += idx => _world?.ReviveFallenHero(FactionId.Player, idx);
-            _hud.OnAdjustDuty += (duty, delta) => _world?.AdjustDutyTarget(FactionId.Player, duty, delta);
+            _hud.OnReviveHero += idx => _world?.ReviveFallenHero(_localFaction, idx);
+            _hud.OnAdjustDuty += (duty, delta) => _world?.AdjustDutyTarget(_localFaction, duty, delta);
             _hud.OnBeginSquadOrder += (sqId, order) =>
             {
                 if (_world == null) return;
-                if (order == SquadOrderType.GuardCamp) { _world.IssueSquadOrder(sqId, order, _world.GetKeep(FactionId.Player)?.Center ?? Vec2.Zero); PlaySquadVoice(sqId, "hold"); CancelPendingModes(); }
+                if (order == SquadOrderType.GuardCamp) { _world.IssueSquadOrder(sqId, order, _world.GetKeep(_localFaction)?.Center ?? Vec2.Zero); PlaySquadVoice(sqId, "hold"); CancelPendingModes(); }
                 else { CancelPendingModes(); _pendingOrderSquadId = sqId; _pendingOrderType = order; _renderer.PendingZoneOrder = order; _hud.SetModeBanner($"Tap map to set {order} zone"); }
             };
             _hud.OnBeginMoveUnit += uid =>
@@ -1807,7 +1811,7 @@ namespace ForsakenLords
             };
             _hud.OnCommanderDirective += dir =>
             {
-                _world?.IssueCommanderDirective(FactionId.Player, dir);
+                _world?.IssueCommanderDirective(_localFaction, dir);
                 if (_world != null && dir == CommanderDirective.GrandAssault)
                 {
                     var cu = _world.GetUnit(_world.GetCommander(FactionId.Player)?.CommanderUnitId ?? -1);
@@ -2414,7 +2418,7 @@ namespace ForsakenLords
                 return;
             }
             if (_inReplayMode || _lan.IsSpectator) return;
-            if (!_inMatch || _pauseMenuOpen || _world == null) return;
+            if (!_inMatch || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
             _renderer.CursorWorldPos = worldPos;
 
             if (_placingBuilding.HasValue)
@@ -2758,7 +2762,7 @@ namespace ForsakenLords
 
         private void HandleWorldDoubleClick(Vector2 worldPos)
         {
-            if (!_inMatch || _pauseMenuOpen || _world == null) return;
+            if (!_inMatch || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
             UnitEntity? u = FindUnitAt(worldPos, _localFaction, 40f);
             if (u != null)
             {
@@ -2808,7 +2812,7 @@ namespace ForsakenLords
 
         private void HandleSmartCommand(Vector2 worldPos, bool fromTouchDoubleTap)
         {
-            if (!_inMatch || _pauseMenuOpen || _world == null) return;
+            if (!_inMatch || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
             if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0 || _pendingAssignSquadId >= 0) { CancelPendingModes(); return; }
 
             double now = Time.GetTicksMsec() * 0.001;
