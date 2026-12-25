@@ -314,6 +314,8 @@ namespace ForsakenLords.Core
             public bool TutMovedOrAttacked, TutTrainedOrBuilt, TutEvolved, TutUpgradedTower;
             public List<(Vec2 Center, bool Rewarded)> CampStates = new();
             public int CampaignEventStage;
+            public bool CampaignPhase2Triggered;
+            public AiStrategyStyle EnemyStrategy;
             public WeatherKind TargetWeather;
             public float WeatherTimer;
             public int WeatherStep;
@@ -385,6 +387,8 @@ namespace ForsakenLords.Core
                 TutEvolved = _tutEvolved,
                 TutUpgradedTower = _tutUpgradedTower,
                 CampaignEventStage = _campaignEventStage,
+                CampaignPhase2Triggered = _campaignPhase2Triggered,
+                EnemyStrategy = EnemyStrategy,
                 TargetWeather = _targetWeather,
                 WeatherTimer = _weatherTimer,
                 WeatherStep = _weatherStep,
@@ -417,6 +421,8 @@ namespace ForsakenLords.Core
             _campStates.Clear();
             _campStates.AddRange(st.CampStates);
             _campaignEventStage = st.CampaignEventStage;
+            _campaignPhase2Triggered = st.CampaignPhase2Triggered;
+            EnemyStrategy = st.EnemyStrategy;
             _targetWeather = st.TargetWeather;
             _weatherTimer = st.WeatherTimer;
             _weatherStep = st.WeatherStep;

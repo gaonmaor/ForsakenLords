@@ -21,7 +21,9 @@ namespace ForsakenLords.Core
         ToggleBurrow = 10,
         ChatPing = 11,
         UpgradeTower = 12,
-        AttackMove = 13
+        AttackMove = 13,
+        CycleFormation = 14,
+        UseConsumable = 15
     }
 
     public sealed class NetCommandMsg
@@ -548,6 +550,16 @@ namespace ForsakenLords.Core
                     {
                         var u = w.GetUnit(cmd.EntityId);
                         return u != null && u.Faction == senderFaction && w.IssueUnitAttackMove(u.Id, new Vec2(cmd.X, cmd.Y));
+                    }
+                case NetCmdKind.CycleFormation:
+                    {
+                        var sq = w.GetSquad(cmd.EntityId);
+                        return sq != null && sq.Faction == senderFaction && w.CycleSquadFormation(sq.Id);
+                    }
+                case NetCmdKind.UseConsumable:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.UseHeroConsumable(u.Id, cmd.IntArg);
                     }
                 default:
                     return false;

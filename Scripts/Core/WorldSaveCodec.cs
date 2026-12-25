@@ -11,7 +11,7 @@ namespace ForsakenLords.Core
         public int Slot { get; set; }
         public string Label { get; set; } = "";
         public string Timestamp { get; set; } = "";
-        public string Version { get; set; } = "0.40.0";
+        public string Version { get; set; } = "0.68.0";
         public string ModeTag { get; set; } = "SKIRMISH";
         public int MapPreset { get; set; }
         public int PlayerRace { get; set; }
@@ -141,6 +141,21 @@ namespace ForsakenLords.Core
                 w.WriteNumber("sqX", world.SideQuestTargetPos.X);
                 w.WriteNumber("sqY", world.SideQuestTargetPos.Y);
                 w.WriteNumber("cEv", st.CampaignEventStage);
+                w.WriteBoolean("cPh2", st.CampaignPhase2Triggered);
+                w.WriteNumber("aiStr", (int)st.EnemyStrategy);
+                w.WriteStartArray("tl");
+                for (int ti = 0; ti < world.Timeline.Count; ti++)
+                {
+                    var tp = world.Timeline[ti];
+                    w.WriteStartArray();
+                    w.WriteNumberValue(tp.TimeSec);
+                    w.WriteNumberValue(tp.PlayerEco);
+                    w.WriteNumberValue(tp.EnemyEco);
+                    w.WriteNumberValue(tp.PlayerArmy);
+                    w.WriteNumberValue(tp.EnemyArmy);
+                    w.WriteEndArray();
+                }
+                w.WriteEndArray();
                 w.WriteNumber("cw", (int)world.CurrentWeather);
                 w.WriteNumber("wi", world.WeatherIntensity);
                 w.WriteNumber("ws", world.WindStrength);
@@ -609,6 +624,8 @@ namespace ForsakenLords.Core
                     TutEvolved = we.GetProperty("tEv").GetBoolean(),
                     TutUpgradedTower = we.GetProperty("tUT").GetBoolean(),
                     CampaignEventStage = we.GetProperty("cEv").GetInt32(),
+                    CampaignPhase2Triggered = we.TryGetProperty("cPh2", out var cp2El) && cp2El.GetBoolean(),
+                    EnemyStrategy = we.TryGetProperty("aiStr", out var aiStrEl) ? (AiStrategyStyle)aiStrEl.GetInt32() : AiStrategyStyle.Balanced,
                     TargetWeather = (WeatherKind)we.GetProperty("tw").GetInt32(),
                     WeatherTimer = (float)we.GetProperty("wt").GetDouble(),
                     WeatherStep = we.GetProperty("wst").GetInt32(),
@@ -630,6 +647,16 @@ namespace ForsakenLords.Core
                 };
                 foreach (var ce in we.GetProperty("camps").EnumerateArray())
                     st.CampStates.Add((new Vec2((float)ce[0].GetDouble(), (float)ce[1].GetDouble()), ce[2].GetBoolean()));
+                if (we.TryGetProperty("tl", out var tlEl) && tlEl.ValueKind == JsonValueKind.Array)
+                {
+                    world.Timeline.Clear();
+                    foreach (var te in tlEl.EnumerateArray())
+                    {
+                        if (te.GetArrayLength() >= 5)
+                            world.Timeline.Add(new MatchTimelinePoint(
+                                (float)te[0].GetDouble(), te[1].GetInt32(), te[2].GetInt32(), te[3].GetInt32(), te[4].GetInt32()));
+                    }
+                }
                 world.ImportInternalState(st);
 
                 ReadFaction(root.GetProperty("fp"), world.Player);

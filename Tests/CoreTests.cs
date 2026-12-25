@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.43.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.68.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -171,6 +171,8 @@ namespace ForsakenLords.Tests
             Run("Group attack orders respect air targeting and building siege", TestGroupAttackUnitAndBuildingRespectsAirTargeting);
             Run("High-ground and night ambush emit tactical damage events", TestHighGroundAndAmbushEmitTacticalDamageEvents);
             Run("Campaign phase-2 escalations trigger dynamically on progress", TestCampaignPhase2EscalationsTriggerOnProgress);
+            Run("SaveCodec preserves AI strategy, War Timeline, and Campaign phase-2 flag", TestSaveCodecPreservesAiStrategyTimelineAndPhase2);
+            Run("NetProtocol executes CycleFormation and UseConsumable on Host", TestNetProtocolCycleFormationAndUseConsumable);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3048,6 +3050,39 @@ namespace ForsakenLords.Tests
             StepSeconds(m7, 0.2f);
             for (int i = 0; i < m7.Events.Count; i++)
                 Assert(!m7.Events[i].Text.Contains("Mutalisk", StringComparison.OrdinalIgnoreCase), $"M7 event contained banned term: {m7.Events[i].Text}");
+        }
+
+        private static void TestSaveCodecPreservesAiStrategyTimelineAndPhase2()
+        {
+            var w = new SimulationWorld(6802, MapPreset.TwinFords, SkirmishDifficulty.Lord, forcedAiStrategy: AiStrategyStyle.TechAirSiege) { DisableEnemyAi = true };
+            w.ApplyCampaignMission(2, SkirmishDifficulty.Lord, 0);
+            w.Timeline.Add(new MatchTimelinePoint(15f, 500, 480, 120, 110));
+            w.Timeline.Add(new MatchTimelinePoint(30f, 720, 660, 260, 240));
+            w.ElapsedTime = w.MissionGoalTimer * 0.55f;
+            StepSeconds(w, 0.2f); // triggers M2 phase-2 flag
+            var meta = WorldSaveCodec.BuildMeta(w, 1, "0.68.0", "Phase2 Test");
+            string json = WorldSaveCodec.Serialize(w, meta);
+            var restored = WorldSaveCodec.Deserialize(json);
+            Assert(restored != null, "SaveCodec must deserialize cleanly.");
+            Assert(restored!.EnemyStrategy == AiStrategyStyle.TechAirSiege, $"Expected TechAirSiege, got {restored.EnemyStrategy}.");
+            Assert(restored.Timeline.Count >= 2 && restored.Timeline.Exists(p => p.PlayerEco == 500 && p.PlayerArmy == 120), "War Timeline points must persist through SaveCodec.");
+            int relicsBefore = restored.RelicDrops.Count;
+            StepSeconds(restored, 0.2f);
+            Assert(restored.RelicDrops.Count == relicsBefore, "Campaign phase-2 trigger must NOT fire a second time after reload.");
+        }
+
+        private static void TestNetProtocolCycleFormationAndUseConsumable()
+        {
+            var w = new SimulationWorld(6801, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var sq = w.GetFactionSquads(FactionId.Player)[0];
+            var f0 = sq.Formation;
+            bool okForm = NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.CycleFormation, EntityId = sq.Id });
+            Assert(okForm && sq.Formation != f0, "CycleFormation NetCommand must advance squad formation.");
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Templar, w.GetKeep(FactionId.Player)!.Center + new Vec2(90f, 0f));
+            hero.IsHero = true; hero.HeroLevel = 2; hero.Hp = 100f;
+            hero.Consumables.Add(HeroConsumableKind.HealingSalve);
+            bool okItem = NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.UseConsumable, EntityId = hero.Id, IntArg = 0 });
+            Assert(okItem && hero.Consumables.Count == 0 && hero.Hp > 150f, "UseConsumable NetCommand must consume HealingSalve and heal Hero.");
         }
     }
 }

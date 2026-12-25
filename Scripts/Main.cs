@@ -1605,7 +1605,7 @@ namespace ForsakenLords
                 if (!silent) _hud.ShowToast("Cannot save right now.", new Color(1f, 0.56f, 0.42f));
                 return false;
             }
-            string appVer = ProjectSettings.GetSetting("application/config/version", "0.40.0").AsString();
+            string appVer = ProjectSettings.GetSetting("application/config/version", "0.68.0").AsString();
             var meta = WorldSaveCodec.BuildMeta(_world, slot, appVer);
             string json = WorldSaveCodec.Serialize(_world, meta);
             bool ok = _profile.SaveMatchSlot(slot, json);
@@ -1743,7 +1743,7 @@ namespace ForsakenLords
             _inMatch = true; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _prePauseSpeed = 1.0f; _endModalShown = false; _accum = 0f;
             _hud.SetReplayMode(false); _hud.SetMapEditorMode(false);
             if (!_lan.IsSpectator) _hud.SetSpectatorMode(false);
-            string appVer = ProjectSettings.GetSetting("application/config/version", "0.36.0").AsString();
+            string appVer = ProjectSettings.GetSetting("application/config/version", "0.68.0").AsString();
             _replayRecorder.Begin(_world, appVer);
             CancelPendingModes();
             for (int cgi = 0; cgi < _controlGroups.Length; cgi++) _controlGroups[cgi].Clear();
