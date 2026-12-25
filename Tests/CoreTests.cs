@@ -170,6 +170,7 @@ namespace ForsakenLords.Tests
             Run("GetCombatUnits and GetIdleCombatUnits return accurate subsets", TestGetCombatUnitsAndIdleCombatUnits);
             Run("Group attack orders respect air targeting and building siege", TestGroupAttackUnitAndBuildingRespectsAirTargeting);
             Run("High-ground and night ambush emit tactical damage events", TestHighGroundAndAmbushEmitTacticalDamageEvents);
+            Run("Campaign phase-2 escalations trigger dynamically on progress", TestCampaignPhase2EscalationsTriggerOnProgress);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3009,6 +3010,44 @@ namespace ForsakenLords.Tests
             for (int i = 0; i < w.Events.Count; i++)
                 if (w.Events[i].Kind == SimEventKind.Damage && w.Events[i].Text == "AMBUSH") sawAmb = true;
             Assert(sawAmb, "Night attack against sleeping neutral should emit AMBUSH damage tag.");
+        }
+
+        private static void TestCampaignPhase2EscalationsTriggerOnProgress()
+        {
+            // M2: 50% survival timer surge + bonus Tome of Strength
+            var m2 = SimulationWorld.CreateCampaignWorld(2, SkirmishDifficulty.Lord, 0);
+            m2.DisableEnemyAi = true;
+            int relics0 = m2.RelicDrops.Count;
+            m2.ElapsedTime = m2.MissionGoalTimer * 0.52f;
+            m2.Events.Clear();
+            StepSeconds(m2, 0.2f);
+            Assert(m2.RelicDrops.Count == relics0 + 1, "M2 midpoint surge should drop a bonus Tome.");
+            bool sawM2 = false;
+            for (int i = 0; i < m2.Events.Count; i++)
+                if (m2.Events[i].Text.Contains("MIDPOINT SURGE")) sawM2 = true;
+            Assert(sawM2, "M2 should emit MIDPOINT SURGE event.");
+
+            // X5: Enemy Grand Citadel < 60% HP spawns Royal Last Stand
+            var x5 = SimulationWorld.CreateCampaignWorld(12, SkirmishDifficulty.Lord, 0);
+            x5.DisableEnemyAi = true;
+            var ek = x5.GetKeep(FactionId.Enemy)!;
+            ek.Hp = ek.MaxHp * 0.50f;
+            x5.Events.Clear();
+            StepSeconds(x5, 0.2f);
+            bool sawX5 = false;
+            for (int i = 0; i < x5.Events.Count; i++)
+                if (x5.Events[i].Text.Contains("ROYAL LAST STAND")) sawX5 = true;
+            Assert(sawX5, "X5 Citadel <60% HP should trigger ROYAL LAST STAND escalation.");
+
+            // Verify zero stray "Mutalisk" in M7 finale event
+            var m7 = SimulationWorld.CreateCampaignWorld(7, SkirmishDifficulty.Lord, 0);
+            m7.DisableEnemyAi = true;
+            m7.ElapsedTime = 120f;
+            m7.Events.Clear();
+            StepSeconds(m7, 0.2f);
+            StepSeconds(m7, 0.2f);
+            for (int i = 0; i < m7.Events.Count; i++)
+                Assert(!m7.Events[i].Text.Contains("Mutalisk", StringComparison.OrdinalIgnoreCase), $"M7 event contained banned term: {m7.Events[i].Text}");
         }
     }
 }

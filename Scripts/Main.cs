@@ -1855,7 +1855,7 @@ namespace ForsakenLords
                             var parts = ev.Text.Split('|');
                             if (parts.Length >= 5)
                             {
-                                var portrait = (UnitType)Math.Clamp((int)MathF.Round(ev.Value), 0, 27);
+                                var portrait = (UnitType)Math.Clamp((int)MathF.Round(ev.Value), 0, 31);
                                 _hud.ShowCutsceneLine(parts[0], parts[1], portrait, ev.Faction, parts[4]);
                                 _audio.PlayCinematicVoice(parts[2]);
                                 if (parts[3] == "1" && _judge?.Active != true)

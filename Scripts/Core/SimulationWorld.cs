@@ -100,6 +100,7 @@ namespace ForsakenLords.Core
         public Vec2 SideQuestTargetPos { get; private set; }
         private int _sideQuestBossUnitId = -1;
         private int _campaignEventStage;
+        private bool _campaignPhase2Triggered;
 
         internal void RestoreSideQuestState(bool active, bool completed, string title, string reward, Vec2 pos, int totT, int totO, int pkA)
         {
@@ -448,6 +449,7 @@ namespace ForsakenLords.Core
             ActiveMaxKeepTier = Math.Clamp(spec.MaxKeepTierAllowed, 1, 3);
             ActiveMissionUnlockCallout = spec.UnlockCallout;
             _campaignEventStage = 0;
+            _campaignPhase2Triggered = false;
             ActiveMissionGoalKind = spec.GoalKind;
             MissionGoalTimer = spec.GoalTimerSeconds;
             MissionGoalTargetCount = spec.GoalTargetCount;
@@ -6529,10 +6531,14 @@ namespace ForsakenLords.Core
         {
             if (ActiveMissionId <= 0) return;
             var spec = CampaignCatalog.GetMission(ActiveMissionId);
-            if (spec == null || _campaignEventStage >= spec.CutsceneBeats.Length) return;
+            if (spec == null) return;
             var pKeep = GetKeep(FactionId.Player);
             var eKeep = GetKeep(FactionId.Enemy);
             if (pKeep == null || eKeep == null) return;
+
+            UpdateCampaignPhase2(spec, pKeep, eKeep);
+
+            if (_campaignEventStage >= spec.CutsceneBeats.Length) return;
 
             var beat = spec.CutsceneBeats[_campaignEventStage];
             if (ElapsedTime < beat.TriggerTimeSec) return;
@@ -6565,7 +6571,7 @@ namespace ForsakenLords.Core
             }
             else if (beat.SpawnAction == "M7_KRAXTHUL_FINALE")
             {
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Elder Krax'thul & Mutalisk brood awakening!"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Elder Krax'thul & Vesperwing brood awakening!"));
                 var cer = SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-80f, 100f));
                 cer.IsHero = true; cer.CampaignHeroId = CampaignHeroId.Kraxthul; cer.Name = "Elder Krax'thul";
                 cer.HeroLineage = GameCatalog.LineageForUnit(UnitType.Cerebrate); cer.HeroLevel = 6;
@@ -6600,6 +6606,122 @@ namespace ForsakenLords.Core
             int panFlag = (beat.FocusEnemyBase || beat.FocusMidMap) ? 1 : 0;
             Events.Add(new SimEvent(SimEventKind.CinematicLine, focusPos, beat.SpeakerFaction, (float)beat.PortraitUnit,
                 $"{beat.SpeakerName}|{beat.SpeakerTitle}|{beat.VoiceId}|{panFlag}|{beat.Dialogue}"));
+        }
+
+        private void UpdateCampaignPhase2(MissionSpec spec, BuildingEntity pKeep, BuildingEntity eKeep)
+        {
+            if (_campaignPhase2Triggered) return;
+            Vec2 mid = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+
+            switch (spec.Code)
+            {
+                case "M1":
+                    if (ElapsedTime >= 55f || BuildingsRazedCount >= 1)
+                    {
+                        _campaignPhase2Triggered = true;
+                        var cap = SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-80f, 80f));
+                        cap.Rank = OfficerRank.Lieutenant; cap.MaxHp = MathF.Round(cap.MaxHp * 1.45f); cap.Hp = cap.MaxHp;
+                        AssignPath(cap, pKeep.Center);
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var s = SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-110f + i * 28f, 95f));
+                            AssignPath(s, pKeep.Center);
+                        }
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "RAIDER AMBUSH: Hold the bridge!"));
+                    }
+                    break;
+                case "M2":
+                    if (MissionGoalTimer > 10f && ElapsedTime >= MissionGoalTimer * 0.5f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        for (int i = 0; i < 4; i++)
+                        {
+                            var u = SpawnUnit(FactionId.Enemy, i % 2 == 0 ? UnitType.Footman : UnitType.Archer, eKeep.Center + new Vec2(-90f + i * 24f, 85f));
+                            AssignPath(u, pKeep.Center);
+                        }
+                        RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.TomeOfStrength, Position = mid });
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "MIDPOINT SURGE: Defend the pass! Tome revealed at the ford!"));
+                    }
+                    break;
+                case "M4":
+                    if (MissionRelicsCollectedCount >= 1)
+                    {
+                        _campaignPhase2Triggered = true;
+                        for (int i = 0; i < 3; i++)
+                        {
+                            var u = SpawnUnit(FactionId.Enemy, i == 0 ? UnitType.Ravager : UnitType.Scytheling, eKeep.Center + new Vec2(-95f + i * 26f, 85f));
+                            AssignPath(u, mid);
+                        }
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "HIVE ALERT: Hunter brood contesting the remaining relics!"));
+                    }
+                    break;
+                case "M7":
+                    if (eKeep.HpRatio < 0.60f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        var lev = SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, eKeep.Center + new Vec2(-70f, 95f));
+                        AssignPath(lev, pKeep.Center);
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var v = SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-110f + i * 40f, 70f));
+                            AssignPath(v, pKeep.Center);
+                        }
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "LAST STAND: Hive Leviathan & Vesperwings awaken!"));
+                    }
+                    break;
+                case "X1":
+                    if (ElapsedTime >= 50f || Player.ConstructedHovels >= 2)
+                    {
+                        _campaignPhase2Triggered = true;
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var fm = SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-85f + i * 26f, 85f));
+                            var ar = SpawnUnit(FactionId.Enemy, UnitType.Archer, eKeep.Center + new Vec2(-115f + i * 26f, 105f));
+                            AssignPath(fm, pKeep.Center); AssignPath(ar, pKeep.Center);
+                        }
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON CROWN: Frontier patrol probing the Hive!"));
+                    }
+                    break;
+                case "X2":
+                    if (MissionGoalTimer > 10f && ElapsedTime >= MissionGoalTimer * 0.5f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        for (int i = 0; i < 3; i++)
+                        {
+                            var u = SpawnUnit(FactionId.Enemy, i == 0 ? UnitType.PaladinRider : UnitType.KnightRider, eKeep.Center + new Vec2(-95f + i * 28f, 90f));
+                            AssignPath(u, pKeep.Center);
+                        }
+                        RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.TomeOfWisdom, Position = mid });
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "CRUSADE SURGE: Paladin relief column arrives!"));
+                    }
+                    break;
+                case "X3":
+                    if (MissionRelicsCollectedCount >= 1)
+                    {
+                        _campaignPhase2Triggered = true;
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var gr = SpawnUnit(FactionId.Enemy, UnitType.GryphonRider, eKeep.Center + new Vec2(-85f + i * 38f, 80f));
+                            AssignPath(gr, mid);
+                        }
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "IRON CROWN: Skyclaw Griffins intercepting relic bearers!"));
+                    }
+                    break;
+                case "X5":
+                    if (eKeep.HpRatio < 0.60f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        var dr = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-70f, 90f));
+                        AssignPath(dr, pKeep.Center);
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var kn = SpawnUnit(FactionId.Enemy, UnitType.KnightRider, eKeep.Center + new Vec2(-110f + i * 34f, 105f));
+                            AssignPath(kn, pKeep.Center);
+                        }
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ROYAL LAST STAND: Sunlance Guard & Emberwyrm rally!"));
+                    }
+                    break;
+            }
         }
 
         private void CheckVictoryDefeat()
