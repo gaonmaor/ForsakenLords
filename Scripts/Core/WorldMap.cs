@@ -9,8 +9,12 @@ namespace ForsakenLords.Core
         public const int DefaultHeight = 60;
         public const float TileSize = 48f;
 
-        public static (int width, int height) GetPresetDimensions(MapPreset preset) =>
-            preset == MapPreset.ObsidianCaldera ? (96, 64) : (DefaultWidth, DefaultHeight);
+        public static (int width, int height) GetPresetDimensions(MapPreset preset) => preset switch
+        {
+            MapPreset.ObsidianCaldera => (96, 64),
+            MapPreset.SunkenCitadel => (88, 60),
+            _ => (DefaultWidth, DefaultHeight)
+        };
 
         public int Width { get; }
         public int Height { get; }
@@ -390,6 +394,36 @@ namespace ForsakenLords.Core
                 CarveRoad(new Int2(midX + 10, midY), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 3), 2);
                 Landmarks.Add(new MapLandmark(LandmarkKind.CrashedPod, TileToWorldCenter(midX + 5, midY - 5)));
             }
+            else if (preset == MapPreset.SunkenCitadel)
+            {
+                // Tournament-symmetric 4-bridge sunken stone island ringed by deep water & flanked by twin highland Ore ridges!
+                PaintEllipse((int)(Width * 0.25f), (int)(Height * 0.26f), 5.6f, 3.6f, TileKind.Cliff, 0, 0.90f, rng);
+                PaintEllipse((int)(Width * 0.75f), (int)(Height * 0.74f), 5.6f, 3.6f, TileKind.Cliff, 0, 0.90f, rng);
+                for (int y = midY - 14; y <= midY + 14; y++)
+                {
+                    for (int x = midX - 18; x <= midX + 18; x++)
+                    {
+                        float dx = (x - midX) / 14.5f;
+                        float dy = (y - midY) / 11.0f;
+                        float d = MathF.Sqrt(dx * dx + dy * dy);
+                        if (d >= 0.72f && d <= 0.98f) SetTile(x, y, TileKind.Water);
+                    }
+                }
+                CarveClearing(midX, midY, 8.8f);
+                PaintOreVein(midX - 3, midY, 4);
+                PaintOreVein(midX + 3, midY, 4);
+                CarveBridge(midX - 12, midY, 3);
+                CarveBridge(midX + 12, midY, 3);
+                CarveBridge(midX, midY - 9, 3);
+                CarveBridge(midX, midY + 9, 3);
+                CarveRoad(new Int2(PlayerKeepTile.X + 3, PlayerKeepTile.Y), new Int2(midX - 12, midY), 2);
+                CarveRoad(new Int2(PlayerKeepTile.X + 4, PlayerKeepTile.Y + 2), new Int2(midX, midY + 9), 2);
+                CarveRoad(new Int2(midX - 12, midY), new Int2(midX + 12, midY), 2);
+                CarveRoad(new Int2(midX, midY - 9), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 2), 2);
+                CarveRoad(new Int2(midX + 12, midY), new Int2(EnemyKeepTile.X - 1, EnemyKeepTile.Y + 3), 2);
+                Landmarks.Add(new MapLandmark(LandmarkKind.Watermill, TileToWorldCenter(midX - 14, midY - 5)));
+                Landmarks.Add(new MapLandmark(LandmarkKind.VarionStatue, TileToWorldCenter(midX + 14, midY + 5)));
+            }
             else // CrownBasin
             {
                 // Ring moat surrounding a sacred central island clearing with 4 Bridges
@@ -497,7 +531,7 @@ namespace ForsakenLords.Core
                             Elevation[Index(x, y)] = 2;
                     }
             }
-            if (Preset == MapPreset.ShatteredHighland || Preset == MapPreset.ObsidianCaldera)
+            if (Preset == MapPreset.ShatteredHighland || Preset == MapPreset.ObsidianCaldera || Preset == MapPreset.SunkenCitadel)
             {
                 PaintHigh((int)(Width * 0.28f), (int)(Height * 0.28f), 8.5f, 6.0f);
                 PaintHigh((int)(Width * 0.72f), (int)(Height * 0.72f), 8.5f, 6.0f);

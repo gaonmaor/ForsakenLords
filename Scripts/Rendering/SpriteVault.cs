@@ -56,6 +56,21 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitNeutralBoneColossus { get; private set; }
         public static Texture2D? UnitNeutralBoneColossusAttack { get; private set; }
         public static Texture2D? UnitNeutralBoneColossusWindup { get; private set; }
+        // v1.1.4 New Playable Units & Living World Monsters
+        public static Texture2D? UnitSapper { get; private set; }
+        public static Texture2D? UnitSapperBack { get; private set; }
+        public static Texture2D? UnitSapperAttack { get; private set; }
+        public static Texture2D? UnitXenoBroodlord { get; private set; }
+        public static Texture2D? UnitXenoBroodlordDown { get; private set; }
+        public static Texture2D? UnitXenoBroodlordAttack { get; private set; }
+        public static Texture2D? UnitNeutralDireWolf { get; private set; }
+        public static Texture2D? UnitNeutralDireWolfBack { get; private set; }
+        public static Texture2D? UnitNeutralDireWolfAttack { get; private set; }
+        public static Texture2D? UnitNeutralCrystalBasilisk { get; private set; }
+        public static Texture2D? UnitNeutralCrystalBasiliskAttack { get; private set; }
+        public static Texture2D? UnitNeutralMagmaBehemoth { get; private set; }
+        public static Texture2D? UnitNeutralMagmaBehemothWindup { get; private set; }
+        public static Texture2D? UnitNeutralMagmaBehemothAttack { get; private set; }
         public static Texture2D? UnitXenoBroodQueenCast { get; private set; }
         public static Texture2D? UnitXenoLeviathanAttack { get; private set; }
         public static Texture2D? UnitXenoDroneBack { get; private set; }
@@ -260,6 +275,21 @@ namespace ForsakenLords.Rendering
         public static Texture2D? TitleKeyArt { get; private set; }
         public static Texture2D? UiPanelStone { get; private set; }
         public static Texture2D? UiBtnBevel { get; private set; }
+        public static Texture2D? UiBtnCrownGold { get; private set; }
+        public static Texture2D? UiBtnCrownSteel { get; private set; }
+        public static Texture2D? UiBtnCrownCrimson { get; private set; }
+        public static Texture2D? UiBtnCrownEmerald { get; private set; }
+        public static Texture2D? UiBtnCrownArcane { get; private set; }
+        public static Texture2D? UiBtnXenoChitin { get; private set; }
+        public static Texture2D? UiSheetOrnate { get; private set; }
+        public static Texture2D? UiPanelXeno { get; private set; }
+        public static Texture2D? UiCrestDivider { get; private set; }
+        public static Texture2D? IconMenuSettings { get; private set; }
+        public static Texture2D? IconMenuAudio { get; private set; }
+        public static Texture2D? IconMenuDisplay { get; private set; }
+        public static Texture2D? IconMenuSave { get; private set; }
+        public static Texture2D? IconMenuMedals { get; private set; }
+        public static Texture2D? IconMenuTrophy { get; private set; }
         public static Texture2D? IconTimber { get; private set; }
         public static Texture2D? IconOre { get; private set; }
         public static Texture2D? IconPop { get; private set; }
@@ -429,6 +459,20 @@ namespace ForsakenLords.Rendering
             UnitNeutralBoneColossus = LoadTex("res://Assets/Sprites/units/unit_neutral_bone_colossus.png");
             UnitNeutralBoneColossusAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_bone_colossus_attack.png");
             UnitNeutralBoneColossusWindup = LoadTex("res://Assets/Sprites/units/unit_neutral_bone_colossus_windup.png");
+            UnitSapper = LoadTex("res://Assets/Sprites/units/unit_sapper.png");
+            UnitSapperBack = LoadTex("res://Assets/Sprites/units/unit_sapper_back.png");
+            UnitSapperAttack = LoadTex("res://Assets/Sprites/units/unit_sapper_attack.png");
+            UnitXenoBroodlord = LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord.png");
+            UnitXenoBroodlordDown = LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord_down.png");
+            UnitXenoBroodlordAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_broodlord_attack.png");
+            UnitNeutralDireWolf = LoadTex("res://Assets/Sprites/units/unit_neutral_dire_wolf.png");
+            UnitNeutralDireWolfBack = LoadTex("res://Assets/Sprites/units/unit_neutral_dire_wolf_back.png");
+            UnitNeutralDireWolfAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_dire_wolf_attack.png");
+            UnitNeutralCrystalBasilisk = LoadTex("res://Assets/Sprites/units/unit_neutral_crystal_basilisk.png");
+            UnitNeutralCrystalBasiliskAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_crystal_basilisk_attack.png");
+            UnitNeutralMagmaBehemoth = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth.png");
+            UnitNeutralMagmaBehemothWindup = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth_windup.png");
+            UnitNeutralMagmaBehemothAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth_attack.png");
             UnitXenoBroodQueenCast = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_cast.png");
             UnitXenoLeviathanAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan_attack.png");
             UnitXenoDroneBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_back.png");
@@ -627,6 +671,21 @@ namespace ForsakenLords.Rendering
             TitleKeyArt = LoadTex("res://Assets/Sprites/ui/title_key_art_16x9.jpg");
             UiPanelStone = LoadTex("res://Assets/Sprites/ui/ui_panel_stone.png");
             UiBtnBevel = LoadTex("res://Assets/Sprites/ui/ui_btn_bevel.png");
+            UiBtnCrownGold = LoadTex("res://Assets/Sprites/ui/ui_btn_crown_gold.png");
+            UiBtnCrownSteel = LoadTex("res://Assets/Sprites/ui/ui_btn_crown_steel.png");
+            UiBtnCrownCrimson = LoadTex("res://Assets/Sprites/ui/ui_btn_crown_crimson.png");
+            UiBtnCrownEmerald = LoadTex("res://Assets/Sprites/ui/ui_btn_crown_emerald.png");
+            UiBtnCrownArcane = LoadTex("res://Assets/Sprites/ui/ui_btn_crown_arcane.png");
+            UiBtnXenoChitin = LoadTex("res://Assets/Sprites/ui/ui_btn_xeno_chitin.png");
+            UiSheetOrnate = LoadTex("res://Assets/Sprites/ui/ui_sheet_ornate.png");
+            UiPanelXeno = LoadTex("res://Assets/Sprites/ui/ui_panel_xeno.png");
+            UiCrestDivider = LoadTex("res://Assets/Sprites/ui/ui_crest_divider.png");
+            IconMenuSettings = LoadTex("res://Assets/Sprites/ui/icon_menu_settings.png");
+            IconMenuAudio = LoadTex("res://Assets/Sprites/ui/icon_menu_audio.png");
+            IconMenuDisplay = LoadTex("res://Assets/Sprites/ui/icon_menu_display.png");
+            IconMenuSave = LoadTex("res://Assets/Sprites/ui/icon_menu_save.png");
+            IconMenuMedals = LoadTex("res://Assets/Sprites/ui/icon_menu_medals.png");
+            IconMenuTrophy = LoadTex("res://Assets/Sprites/ui/icon_menu_trophy.png");
             IconTimber = LoadTex("res://Assets/Sprites/ui/icon_timber.png");
             IconOre = LoadTex("res://Assets/Sprites/ui/icon_ore.png");
             IconPop = LoadTex("res://Assets/Sprites/ui/icon_pop.png");
@@ -822,6 +881,11 @@ namespace ForsakenLords.Rendering
             UnitType.EmberDrake => UnitNeutralEmberDrake ?? UnitDragon,
             UnitType.VoidStalker => UnitNeutralVoidStalker ?? UnitXenoRavager ?? UnitChampion,
             UnitType.BoneColossus => UnitNeutralBoneColossus ?? UnitXenoHiveLeviathan ?? UnitChampion,
+            UnitType.Sapper => UnitSapper ?? UnitBallista ?? UnitWarlock ?? UnitFootman,
+            UnitType.Broodlord => UnitXenoBroodlord ?? UnitXenoMutalisk ?? UnitDragon,
+            UnitType.DireWolf => UnitNeutralDireWolf ?? UnitXenoScytheling ?? UnitFootman,
+            UnitType.CrystalBasilisk => UnitNeutralCrystalBasilisk ?? UnitNeutralForestGolem ?? UnitArcher,
+            UnitType.MagmaBehemoth => UnitNeutralMagmaBehemoth ?? UnitNeutralBoneColossus ?? UnitNeutralForestGolem,
             _ => UnitPeasant
         };
 
@@ -1003,6 +1067,35 @@ namespace ForsakenLords.Rendering
                     return (facingNorth && UnitNeutralBoneColossusAttackBack != null) ? UnitNeutralBoneColossusAttackBack : (UnitNeutralBoneColossusAttack ?? UnitNeutralBoneColossus);
                 if (facingNorth && UnitNeutralBoneColossusBack != null) return UnitNeutralBoneColossusBack;
                 return UnitNeutralBoneColossus;
+            }
+            if (u.Type == UnitType.MagmaBehemoth)
+            {
+                if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralMagmaBehemothWindup ?? UnitNeutralMagmaBehemoth;
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralMagmaBehemothAttack ?? UnitNeutralMagmaBehemoth;
+                return UnitNeutralMagmaBehemoth;
+            }
+            if (u.Type == UnitType.CrystalBasilisk)
+            {
+                if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f) return UnitNeutralCrystalBasiliskAttack ?? UnitNeutralCrystalBasilisk;
+                return UnitNeutralCrystalBasilisk;
+            }
+            if (u.Type == UnitType.DireWolf)
+            {
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralDireWolfAttack ?? UnitNeutralDireWolf;
+                if (facingNorth && UnitNeutralDireWolfBack != null) return UnitNeutralDireWolfBack;
+                return UnitNeutralDireWolf;
+            }
+            if (u.Type == UnitType.Sapper)
+            {
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitSapperAttack ?? UnitSapper;
+                if (facingNorth && UnitSapperBack != null) return UnitSapperBack;
+                return UnitSapper;
+            }
+            if (u.Type == UnitType.Broodlord)
+            {
+                if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f) return UnitXenoBroodlordAttack ?? UnitXenoBroodlord;
+                if (inWindupPose) return UnitXenoBroodlordDown ?? UnitXenoBroodlord;
+                return UnitXenoBroodlord;
             }
 
             // Emberwyrm Dragon: upstroke / downstroke flight cycle + roaring fire-breath pose

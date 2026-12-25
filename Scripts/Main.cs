@@ -1682,6 +1682,21 @@ namespace ForsakenLords
                     _hud.ShowToast(hasFoundry ? "Need 85T • 95O & free Pop" : "Build Siege Foundry or Blacksmith!", new Color(1f, 0.46f, 0.36f));
                 }
             };
+            _hud.OnQueueSapper += () =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, IntArg = (int)UnitType.Sapper }); _audio.PlayUiClick(); return; }
+                if (_world.QueueSapper(_localFaction))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast("Recruiting Alchemist Sapper!", new Color(1f, 0.72f, 0.28f));
+                }
+                else
+                {
+                    bool hasFoundry = _world.GetBuildingOfType(_localFaction, BuildingType.SiegeWorkshop, true) != null;
+                    _hud.ShowToast(hasFoundry ? "Need 55T • 85O & free Pop" : "Build a Siege Foundry first!", new Color(1f, 0.46f, 0.36f));
+                }
+            };
             _hud.OnQueueCatapult += () =>
             {
                 if (_world == null) return;
@@ -2453,19 +2468,19 @@ namespace ForsakenLords
                     {
                         _profile.Data.CompletedMissionMask |= 1 << (_world.ActiveMissionId - 1);
                         int diffStars = Math.Clamp((int)_world.Difficulty + 1, 1, 3);
-                        if (_profile.Data.MissionBestDifficulty == null || _profile.Data.MissionBestDifficulty.Length < 15)
+                        if (_profile.Data.MissionBestDifficulty == null || _profile.Data.MissionBestDifficulty.Length < 17)
                         {
                             var resized = _profile.Data.MissionBestDifficulty ?? Array.Empty<int>();
-                            Array.Resize(ref resized, 15);
+                            Array.Resize(ref resized, 17);
                             _profile.Data.MissionBestDifficulty = resized;
                         }
                         _profile.Data.MissionBestDifficulty[_world.ActiveMissionId] = Math.Max(_profile.Data.MissionBestDifficulty[_world.ActiveMissionId], diffStars);
                         if (_world.SideQuestCompleted)
                             _profile.Data.SideQuestsCompletedMask |= 1 << _world.ActiveMissionId;
-                        if (_world.ActiveMissionId <= 7 && _world.ActiveMissionId >= _profile.Data.HighestCampaignMissionUnlocked)
-                            _profile.Data.HighestCampaignMissionUnlocked = Math.Min(7, _world.ActiveMissionId + 1);
-                        else if (_world.ActiveMissionId >= 8 && _world.ActiveMissionId >= _profile.Data.HighestXenoCampaignUnlocked)
-                            _profile.Data.HighestXenoCampaignUnlocked = Math.Min(14, _world.ActiveMissionId + 1);
+                        if (_world.ActiveMissionId <= 8 && _world.ActiveMissionId >= _profile.Data.HighestCampaignMissionUnlocked)
+                            _profile.Data.HighestCampaignMissionUnlocked = Math.Min(8, _world.ActiveMissionId + 1);
+                        else if (_world.ActiveMissionId >= 9 && _world.ActiveMissionId >= _profile.Data.HighestXenoCampaignUnlocked)
+                            _profile.Data.HighestXenoCampaignUnlocked = Math.Min(16, _world.ActiveMissionId + 1);
                     }
                 }
                 if (_world.IsSurvivalMode)

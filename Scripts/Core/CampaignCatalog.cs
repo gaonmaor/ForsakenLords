@@ -92,6 +92,7 @@ namespace ForsakenLords.Core
         public int Seed { get; init; }
 
         // Progressive campaign tech gating, iconic heroes & in-engine cutscene beats
+        public bool GentleStarterMission { get; init; }
         public ulong AllowedBuildingsMask { get; init; } = ulong.MaxValue;
         public int MaxKeepTierAllowed { get; init; } = 3;
         public string UnlockCallout { get; init; } = "";
@@ -100,10 +101,10 @@ namespace ForsakenLords.Core
     }
 
     /// <summary>
-    /// Fourteen handcrafted campaign missions across two playable story arcs:
-    /// Iron Crown (M1–M7) and Xeno Hive (X1–X7), featuring progressive tech unlocking,
-    /// 6 iconic named campaign heroes, multi-objective victory rules, plot twists,
-    /// and voiced in-engine cinematic cutscene beats.
+    /// Sixteen handcrafted campaign missions across two playable story arcs:
+    /// Iron Crown (M1–M8) and Xeno Hive (X1–X8), starting with gentle onboarding missions
+    /// that teach gathering, building, training & raiding before progressively unlocking
+    /// every building tier, combo lineage, flying armada, siege engine, and iconic hero.
     /// </summary>
     public static class CampaignCatalog
     {
@@ -114,57 +115,91 @@ namespace ForsakenLords.Core
             return m;
         }
 
-        private static readonly ulong CrownM1Mask = MaskOf(
-            BuildingType.Keep, BuildingType.Hovel, BuildingType.LumberMill,
-            BuildingType.Barracks, BuildingType.ArcheryRange, BuildingType.Watchtower);
+        private static readonly ulong CrownM1StarterMask = MaskOf(
+            BuildingType.Keep, BuildingType.Hovel, BuildingType.LumberMill, BuildingType.Barracks);
 
-        private static readonly ulong CrownM2Mask = CrownM1Mask | MaskOf(
-            BuildingType.Blacksmith, BuildingType.Stables);
+        private static readonly ulong CrownM2Mask = CrownM1StarterMask | MaskOf(
+            BuildingType.ArcheryRange, BuildingType.Watchtower);
 
         private static readonly ulong CrownM3Mask = CrownM2Mask | MaskOf(
-            BuildingType.ArcaneSanctum);
+            BuildingType.Blacksmith, BuildingType.Stables);
 
         private static readonly ulong CrownM4Mask = CrownM3Mask | MaskOf(
-            BuildingType.AltarOfLords);
+            BuildingType.ArcaneSanctum);
 
         private static readonly ulong CrownM5Mask = CrownM4Mask | MaskOf(
-            BuildingType.SiegeWorkshop);
+            BuildingType.AltarOfLords);
 
         private static readonly ulong CrownM6Mask = CrownM5Mask | MaskOf(
+            BuildingType.SiegeWorkshop);
+
+        private static readonly ulong CrownM7Mask = CrownM6Mask | MaskOf(
             BuildingType.DragonRoost);
 
-        private static readonly ulong XenoX1Mask = MaskOf(
-            BuildingType.Overhive, BuildingType.BroodPit, BuildingType.SpawningPool, BuildingType.SpineCrawler);
+        private static readonly ulong XenoX1StarterMask = MaskOf(
+            BuildingType.Overhive, BuildingType.BroodPit, BuildingType.SpawningPool);
 
-        private static readonly ulong XenoX2Mask = XenoX1Mask | MaskOf(
-            BuildingType.SporeNest);
+        private static readonly ulong XenoX2Mask = XenoX1StarterMask | MaskOf(
+            BuildingType.SpineCrawler);
 
         private static readonly ulong XenoX3Mask = XenoX2Mask | MaskOf(
-            BuildingType.EvoChamber);
+            BuildingType.SporeNest);
 
         private static readonly ulong XenoX4Mask = XenoX3Mask | MaskOf(
+            BuildingType.EvoChamber);
+
+        private static readonly ulong XenoX5Mask = XenoX4Mask | MaskOf(
             BuildingType.BioSpire, BuildingType.SporeCannon);
 
         public static readonly MissionSpec[] Missions =
         {
-            // ---- IRON CROWN CAMPAIGN ARC (7 Missions: IDs 1..7) ----
+            // ---- IRON CROWN CAMPAIGN ARC (8 Missions: IDs 1..8) ----
             new()
             {
-                Id = 1, Code = "M1", ActLabel = "ACT I  •  THE SHATTERED CROWN",
+                Id = 1, Code = "M1", ActLabel = "ACT I  •  THE FRONTIER CALL",
+                Title = "Lumber & Steel", CampaignArc = "IronCrown",
+                StoryPrologue = "Before the great war reaches the heartland, a modest border village must gather timber and ore, raise its first Barracks, and clear a band of rogue raiders camped across the ford.",
+                Briefing = "Learn the foundations of command: gather Timber & Ore, raise a Hovel and Barracks, train Shieldguards, and clear the small raider camp.",
+                VictoryEpilogue = "The village cheers as the last raider banner falls. Scouts ride in with grave news—a larger force marches on Twin Fords!",
+                Objective = "Clear the Raider Outpost",
+                StartTransmission = "Cmdr. Aldric: Gather timber, raise a Barracks, and train Shieldguards!",
+                NarratorVoiceId = "lore_iron_crown_prologue",
+                PortraitUnit = UnitType.Peasant,
+                GoalKind = MissionGoalKind.DestroyStronghold,
+                Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Squire,
+                PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
+                StartTimber = 320, StartOre = 340, Seed = 2001,
+                GentleStarterMission = true,
+                AllowedBuildingsMask = CrownM1StarterMask, MaxKeepTierAllowed = 1,
+                UnlockCallout = "BASICS UNLOCKED: Hovel (Pop), Lumber Mill, Barracks (Shieldguard)",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Footman, Name = "Cmdr. Aldric", Level = 1, OffsetX = 110f, OffsetY = -30f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 1.8f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Frontier Training", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m1_basics", Dialogue = "First, gather timber and ore, raise a Barracks, and train our Shieldguards. Together we reclaim the frontier!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 22.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Step 2: Supply & Shelter", PortraitUnit = UnitType.Peasant, SpeakerFaction = FactionId.Player, Dialogue = "Build a Hovel in the BUILD tab whenever your population approaches full so we can train more troops." },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 46.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Step 3: Rally & March", PortraitUnit = UnitType.Footman, SpeakerFaction = FactionId.Player, Dialogue = "Select your Shieldguards, tap Attack-Move across the ford, and shatter the raider camp!" }
+                }
+            },
+            new()
+            {
+                Id = 2, Code = "M2", ActLabel = "ACT I  •  THE SHATTERED CROWN",
                 Title = "Twin Fords Vanguard", CampaignArc = "IronCrown",
                 StoryPrologue = "When High King Varion vanished atop the Obsidian Caldera, the Five Houses splintered into civil war. Now borderland raiders flying Dreadlord Kael's crimson banner threaten the river crossings of Twin Fords.",
-                Briefing = "Hold the river crossings and rally your Peasant militia against rival raiders threatening the borderland Keep.",
+                Briefing = "Hold the river crossings with newly unlocked Longbowmen and Watchtowers, then push out to crush the rival Keep.",
                 VictoryEpilogue = "With Twin Fords secured, refugees stream beneath Commander Aldric's blue-and-gold banner. Yet dark rumors ride north from the highland passes.",
                 Objective = "Destroy the Enemy Keep",
-                StartTransmission = "Cmdr. Aldric: Secure the fords and crush the traitor's Keep!",
+                StartTransmission = "Cmdr. Aldric: Raise Watchtowers and train Longbowmen to take Twin Fords!",
                 NarratorVoiceId = "lore_iron_crown_prologue",
                 PortraitUnit = UnitType.Footman,
                 GoalKind = MissionGoalKind.DestroyStronghold,
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Squire,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
-                StartTimber = 280, StartOre = 300, Seed = 2101,
-                AllowedBuildingsMask = CrownM1Mask, MaxKeepTierAllowed = 1,
-                UnlockCallout = "UNLOCKED: Barracks (Shieldguard), Archery (Longbow), Watchtower",
+                StartTimber = 300, StartOre = 320, Seed = 2101,
+                AllowedBuildingsMask = CrownM2Mask, MaxKeepTierAllowed = 1,
+                UnlockCallout = "NEW UNLOCKS: Archery Range (Longbowman), Watchtower (Defense)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Templar, Name = "Cmdr. Aldric", Level = 1, OffsetX = 115f, OffsetY = -35f }
@@ -177,10 +212,10 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 2, Code = "M2", ActLabel = "ACT I  •  THE SHATTERED CROWN",
+                Id = 3, Code = "M3", ActLabel = "ACT I  •  THE SHATTERED CROWN",
                 Title = "Hold the Iron Pass", CampaignArc = "IronCrown",
                 StoryPrologue = "Furious at his loss at the fords, Dreadlord Kael hurls his finest siege column against the narrow Iron Pass. If the pass falls, Valenreach's capital stands undefended.",
-                Briefing = "A siege army marches on the highland pass! Fortify your Keep with Watchtowers and hold out until royal reinforcements arrive.",
+                Briefing = "A siege army marches on the highland pass! Fortify your Keep with Watchtowers, Blacksmith upgrades, and Cavalry until reinforcements arrive.",
                 VictoryEpilogue = "At dawn the royal horns echo through the mist and Kael withdraws. Before cheers can fade, a blinding violet star tears across the northern sky.",
                 Objective = "Survive for 3:00",
                 StartTransmission = "Cmdr. Aldric: Man the Watchtowers! Hold the line for three minutes!",
@@ -191,8 +226,8 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
                 StartTimber = 380, StartOre = 400, StartKeepTier = 2,
                 BonusForgeAndCavalry = true, Seed = 2202,
-                AllowedBuildingsMask = CrownM2Mask, MaxKeepTierAllowed = 2,
-                UnlockCallout = "NEW UNLOCKS: Stables (Cavalry), Blacksmith (Ballista), Stronghold T2",
+                AllowedBuildingsMask = CrownM3Mask, MaxKeepTierAllowed = 2,
+                UnlockCallout = "NEW UNLOCKS: Stables (Cavalry), Blacksmith (Weapons/Armor), Stronghold T2",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Templar, Name = "Cmdr. Aldric", Level = 2, OffsetX = 115f, OffsetY = -35f },
@@ -206,7 +241,7 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 3, Code = "M3", ActLabel = "ACT II  •  THE VIOLET STARFALL",
+                Id = 4, Code = "M4", ActLabel = "ACT II  •  THE VIOLET STARFALL",
                 Title = "First Contact — The Overhive", CampaignArc = "IronCrown",
                 StoryPrologue = "The fallen star was no comet. Crown Basin now writhes beneath violet Bio-Creep, bleeding obsidian spires, and clicking alien beasts that swallow steel and flesh alike.",
                 Briefing = "An alien bio-meteor has taken root in Crown Basin. Purge the living Overhive before its swarm overwhelms the realm.",
@@ -220,7 +255,7 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 360, StartOre = 380, StartKeepTier = 2,
                 BonusForgeAndCavalry = true, EnemyBonusOre = 120, Seed = 2303,
-                AllowedBuildingsMask = CrownM3Mask, MaxKeepTierAllowed = 2,
+                AllowedBuildingsMask = CrownM4Mask, MaxKeepTierAllowed = 2,
                 UnlockCallout = "NEW UNLOCKS: Arcane Sanctum (Sunpriests, Dawnblades & Spellbows)",
                 HeroSpawns = new[]
                 {
@@ -235,7 +270,7 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 4, Code = "M4", ActLabel = "ACT II  •  THE VIOLET STARFALL",
+                Id = 5, Code = "M5", ActLabel = "ACT II  •  THE VIOLET STARFALL",
                 Title = "Relics of the Ancients", CampaignArc = "IronCrown",
                 StoryPrologue = "Three of the six Sunforged Relics rest in ruined highland shrines. Should the Xeno Apex Will absorb their resonance, it will awaken broods across every province.",
                 Briefing = "Three sacred relics lie guarded in the highlands. Ascend a Champion Hero and claim all three before the Hive consumes them.",
@@ -249,7 +284,7 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 400, StartOre = 480, StartKeepTier = 2,
                 BonusRelicSquad = true, Seed = 2404,
-                AllowedBuildingsMask = CrownM4Mask, MaxKeepTierAllowed = 2,
+                AllowedBuildingsMask = CrownM5Mask, MaxKeepTierAllowed = 2,
                 UnlockCallout = "NEW UNLOCKS: Altar of Lords (Hero Ascension & Revival)",
                 HeroSpawns = new[]
                 {
@@ -263,10 +298,10 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 5, Code = "M5", ActLabel = "ACT III  •  WAR OF TWO WORLDS",
+                Id = 6, Code = "M6", ActLabel = "ACT III  •  WAR OF TWO WORLDS",
                 Title = "Purge the Spore Nests", CampaignArc = "IronCrown",
-                StoryPrologue = "Across Crown Basin, corrosive acid rains from three entrenched Xeno Spore Nests. Marshal Bram wheels his newest Ironbolt Ballistas and Trebuchets onto the ridge to crack their living shells.",
-                Briefing = "Corrosive acid rains from three entrenched Xeno Spore Nests. Lead your cavalry and siege engines to raze every nest!",
+                StoryPrologue = "Across Crown Basin, corrosive acid rains from three entrenched Xeno Spore Nests. Marshal Bram wheels his newest Ironbolt Ballistas, Trebuchets, and Alchemist Sappers onto the ridge.",
+                Briefing = "Corrosive acid rains from three entrenched Xeno Spore Nests. Lead your cavalry, sappers, and siege engines to raze every nest!",
                 VictoryEpilogue = "Smoldering craters mark where the nests once breathed. Yet far overhead, winged silhouettes blot out the twilight sun.",
                 Objective = "Destroy 3 Xeno Spore Nests",
                 StartTransmission = "Marshal Bram: Bring down those three Spore Nests before they drown us in acid!",
@@ -277,8 +312,8 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
                 StartTimber = 420, StartOre = 460, StartKeepTier = 2,
                 BonusForgeAndCavalry = true, Seed = 2505,
-                AllowedBuildingsMask = CrownM5Mask, MaxKeepTierAllowed = 2,
-                UnlockCallout = "NEW UNLOCKS: Siege Foundry (Trebuchets & Heavy Artillery)",
+                AllowedBuildingsMask = CrownM6Mask, MaxKeepTierAllowed = 2,
+                UnlockCallout = "NEW UNLOCKS: Siege Foundry (Ballistas, Sappers & Trebuchets)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Bram, Faction = FactionId.Player, BaseType = UnitType.KnightRider, Name = "Marshal Bram", Level = 4, OffsetX = 125f, OffsetY = -18f }
@@ -291,7 +326,7 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 6, Code = "M6", ActLabel = "ACT III  •  WAR OF TWO WORLDS",
+                Id = 7, Code = "M7", ActLabel = "ACT III  •  WAR OF TWO WORLDS",
                 Title = "Wings Over Dragonspire", CampaignArc = "IronCrown",
                 StoryPrologue = "Vesperwing clouds swarm above the river valleys. Desperate, the Iron Crown unchains the ancient Emberwyrm Dragons and Skyclaw Griffins of Wyrmspire to rule the burning sky.",
                 Briefing = "The skies burn above the twin rivers! Deploy Emberwyrm Dragons and Skyclaw Griffins against swarming Vesperwings.",
@@ -306,7 +341,7 @@ namespace ForsakenLords.Core
                 StartTimber = 440, StartOre = 480, StartKeepTier = 2,
                 EnemyBonusTimber = 180, EnemyBonusOre = 200,
                 BonusAirArmada = true, Seed = 2606,
-                AllowedBuildingsMask = CrownM6Mask, MaxKeepTierAllowed = 3,
+                AllowedBuildingsMask = CrownM7Mask, MaxKeepTierAllowed = 3,
                 UnlockCallout = "NEW UNLOCKS: Wyrmspire (Emberwyrm Dragons & Skyclaw Griffins), Citadel T3",
                 HeroSpawns = new[]
                 {
@@ -320,7 +355,7 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 7, Code = "M7", ActLabel = "FINALE  •  ASHES OF VALENREACH",
+                Id = 8, Code = "M8", ActLabel = "FINALE  •  ASHES OF VALENREACH",
                 Title = "Obsidian Caldera Finale", CampaignArc = "IronCrown",
                 StoryPrologue = "Beneath storm-torn volcanic skies, the Apex Overhive coils around the sunken crater of the Shattered Crown. Infested Dreadlord Kael stands at the Apex Will's right hand as Valenreach gathers for its final reckoning.",
                 Briefing = "Volcanic ash chokes the caldera rim! Marshaling Dragons, Trebuchets & Heroes, purge the Apex Overhive forever.",
@@ -351,13 +386,42 @@ namespace ForsakenLords.Core
                 }
             },
 
-            // ---- XENO HIVE CAMPAIGN ARC (7 Missions: IDs 8..14) ----
+            // ---- XENO HIVE CAMPAIGN ARC (8 Missions: IDs 9..16) ----
             new()
             {
-                Id = 8, Code = "X1", ActLabel = "BROOD ACT I  •  THE STARFALL",
+                Id = 9, Code = "X1", ActLabel = "BROOD ACT I  •  FIRST SPORE",
+                Title = "First Hatching", CampaignArc = "XenoHive",
+                StoryPrologue = "The meteor shell cracks open in silent river mist. A newborn Overhive hungers for ore and timber, teaching its first Drones to morph living flesh into an unstoppable swarm.",
+                Briefing = "Learn the Hive: harvest with Drones, morph a Brood Pit & Spawning Pool, hatch Scythelings with Larva charges, and consume the frontier scout camp.",
+                VictoryEpilogue = "The first wooden camp dissolves beneath glowing emerald acid. Now the true conquest of Twin Fords begins.",
+                Objective = "Consume the Scout Outpost",
+                StartTransmission = "Elder Krax'thul: Morph the Spawning Pool and expand the living creep!",
+                NarratorVoiceId = "lore_xeno_hive_prologue",
+                PortraitUnit = UnitType.Drone,
+                GoalKind = MissionGoalKind.DestroyStronghold,
+                Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Squire,
+                PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
+                StartTimber = 360, StartOre = 380, Seed = 2701,
+                GentleStarterMission = true,
+                AllowedBuildingsMask = XenoX1StarterMask, MaxKeepTierAllowed = 1,
+                UnlockCallout = "HIVE BASICS: Brood Pit (Supply), Spawning Pool (Scytheling & Bile Bomber)",
+                HeroSpawns = new[]
+                {
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Scytheling, Name = "Elder Krax'thul", Level = 1, OffsetX = 110f, OffsetY = -28f }
+                },
+                CutsceneBeats = new[]
+                {
+                    new CampaignCutsceneBeat { TriggerTimeSec = 1.8f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Apex Will", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x1_hatch", Dialogue = "Awaken, little Drones. Morph the Spawning Pool, expand the living creep, and consume their weak outpost." },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 24.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Brood Instinct", PortraitUnit = UnitType.Drone, SpeakerFaction = FactionId.Player, Dialogue = "Every living structure grows from a Drone and slowly heals itself atop Bio-Creep." },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 48.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "The Swarm Strikes", PortraitUnit = UnitType.Scytheling, SpeakerFaction = FactionId.Player, Dialogue = "Spend Larva charges to hatch twin Scythelings and overrun their wooden camp!" }
+                }
+            },
+            new()
+            {
+                Id = 10, Code = "X2", ActLabel = "BROOD ACT I  •  THE STARFALL",
                 Title = "Brood Awakening", CampaignArc = "XenoHive",
-                StoryPrologue = "Across a thousand cold light-years, the psychic song of Valenreach's Relics drew our meteor home. Now the first Overhive pulses alive in warm river mud, tasting frightened human steel.",
-                Briefing = "Awaken the Overhive! Morph Drones into living bio-structures, use Larva charges, and assimilate the Iron Crown garrison.",
+                StoryPrologue = "Across a thousand cold light-years, the psychic song of Valenreach's Relics drew our meteor home. Now the Overhive pulses alive in warm river mud, tasting frightened human steel.",
+                Briefing = "Expand the Overhive with Spine Crawlers, morph Drones into living bio-structures, and assimilate the Iron Crown garrison.",
                 VictoryEpilogue = "The first borderland keep dissolves into nourishing Bio-Creep. The Apex Will expands its gaze toward the distant crusader armies.",
                 Objective = "Assimilate the Iron Crown Keep",
                 StartTransmission = "HIVE MIND: Spread the Bio-Creep. Devour the armored insects.",
@@ -367,8 +431,8 @@ namespace ForsakenLords.Core
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 340, StartOre = 360, BonusXenoOutpost = true, Seed = 2808,
-                AllowedBuildingsMask = XenoX1Mask, MaxKeepTierAllowed = 1,
-                UnlockCallout = "UNLOCKED: Spawning Pool (Scytheling & Bile Bomber), Spine Crawler",
+                AllowedBuildingsMask = XenoX2Mask, MaxKeepTierAllowed = 1,
+                UnlockCallout = "NEW UNLOCK: Spine Crawler (Living Bio-Defense Tower)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 2, OffsetX = 115f, OffsetY = -30f }
@@ -381,7 +445,7 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 9, Code = "X2", ActLabel = "BROOD ACT I  •  THE STARFALL",
+                Id = 11, Code = "X3", ActLabel = "BROOD ACT I  •  THE STARFALL",
                 Title = "Defend the Spawning Grounds", CampaignArc = "XenoHive",
                 StoryPrologue = "Iron Crown lancers march on our vulnerable Spawning Grounds before the deeper brood chambers mature. Hide Spore Lurkers beneath the soil and bleed their ranks dry.",
                 Briefing = "Human crusaders descend on our brooding pool! Burrow Spore Lurkers along the creep edge and survive until the swarm matures.",
@@ -395,7 +459,7 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 400, StartOre = 420, StartKeepTier = 2,
                 BonusXenoOutpost = true, Seed = 2909,
-                AllowedBuildingsMask = XenoX2Mask, MaxKeepTierAllowed = 2,
+                AllowedBuildingsMask = XenoX3Mask, MaxKeepTierAllowed = 2,
                 UnlockCallout = "NEW UNLOCKS: Spore Nest (Acid Spitter & Burrowing Lurker), Hive Lair T2",
                 HeroSpawns = new[]
                 {
@@ -409,7 +473,7 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 10, Code = "X3", ActLabel = "BROOD ACT II  •  ASSIMILATION",
+                Id = 12, Code = "X4", ActLabel = "BROOD ACT II  •  ASSIMILATION",
                 Title = "Harvest of Relics", CampaignArc = "XenoHive",
                 StoryPrologue = "The star-metal artifacts left by the Starwardens sing with familiar energy. Absorb three Sunforged Relics to fuse ancient magic directly into the Hive's chitinous genome.",
                 Briefing = "Strange crystalline artifacts pulse with primal energy. Ascend an Apex Behemoth Hero and absorb all three Relics!",
@@ -423,7 +487,7 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 420, StartOre = 520, StartKeepTier = 2,
                 BonusXenoOutpost = true, Seed = 3010,
-                AllowedBuildingsMask = XenoX3Mask, MaxKeepTierAllowed = 2,
+                AllowedBuildingsMask = XenoX4Mask, MaxKeepTierAllowed = 2,
                 UnlockCallout = "NEW UNLOCKS: Evolution Chamber, Synapse Lords & Xeno Hero Ascension",
                 HeroSpawns = new[]
                 {
@@ -437,7 +501,7 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 11, Code = "X4", ActLabel = "BROOD ACT II  •  ASSIMILATION",
+                Id = 13, Code = "X5", ActLabel = "BROOD ACT II  •  ASSIMILATION",
                 Title = "Shatter the Watchtowers", CampaignArc = "XenoHive",
                 StoryPrologue = "Four fortified Watchtowers seal the approaches to the volcanic caldera. Unleash swollen Bile Bombers and burrowed Lurkers to drown their stone parapets in toxic acid.",
                 Briefing = "Four fortified Iron Crown Watchtowers block our advance. Detonate Bile Bombers and bombard them with burrowed Spore Lurkers!",
@@ -451,7 +515,7 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 450, StartOre = 490, StartKeepTier = 2,
                 BonusXenoOutpost = true, Seed = 3111,
-                AllowedBuildingsMask = XenoX4Mask, MaxKeepTierAllowed = 2,
+                AllowedBuildingsMask = XenoX5Mask, MaxKeepTierAllowed = 2,
                 UnlockCallout = "NEW UNLOCKS: Bio-Spire (Vesperwings) & Spore Cannon (Anti-Air)",
                 HeroSpawns = new[]
                 {
@@ -465,10 +529,10 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 12, Code = "X5", ActLabel = "BROOD ACT II  •  CALDERA BREACH",
+                Id = 14, Code = "X6", ActLabel = "BROOD ACT II  •  CALDERA BREACH",
                 Title = "Apex Dominion: Caldera", CampaignArc = "XenoHive",
                 StoryPrologue = "All biomass converges atop the Obsidian Caldera. The Iron Crown's surviving dragons, knights, and champions make one final stand before their Citadel joins the eternal Hive.",
-                Briefing = "Command the full Xeno Hive—including Bile Bombers, Spore Lurkers & Vesperwings—to consume the Iron Crown Citadel atop Obsidian Caldera.",
+                Briefing = "Command the full Xeno Hive—including Spore Broodlords & Hive Leviathans—to consume the Iron Crown Citadel atop Obsidian Caldera.",
                 VictoryEpilogue = "The golden crown sinks beneath breathing purple creep. Valenreach falls silent—and the Apex Will turns its endless eyes toward the next star.",
                 Objective = "Devour the Caldera Citadel",
                 StartTransmission = "HIVE MIND: All biomass converges here. Leave only ash and creep.",
@@ -481,7 +545,7 @@ namespace ForsakenLords.Core
                 EnemyBonusTimber = 240, EnemyBonusOre = 260,
                 BonusXenoOutpost = true, Seed = 3212,
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
-                UnlockCallout = "FULL XENO HIVE UNLOCKED: Abyssal Den (Brood Queens & Hive Leviathans)",
+                UnlockCallout = "FULL XENO HIVE UNLOCKED: Abyssal Den (Brood Queens, Broodlords & Leviathans)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 6, OffsetX = 115f, OffsetY = -32f },
@@ -495,7 +559,7 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 13, Code = "X6", ActLabel = "BROOD ACT III  •  ECLIPSE OF VALENREACH",
+                Id = 15, Code = "X7", ActLabel = "BROOD ACT III  •  ECLIPSE OF VALENREACH",
                 Title = "Relays of the Shattered Sky", CampaignArc = "XenoHive",
                 StoryPrologue = "Even as the Caldera fortress cracks, Archmage Lyra anchors a sky-ward network across three ancient Starwarden Relays. Sever the mortals' sightlines and bind the crystal network to the living Hive.",
                 Briefing = "Hold the highland ridges and seize all 3 Starwarden Relays with your ground brood while holding off mounted Iron Crown counterattacks.",
@@ -525,7 +589,7 @@ namespace ForsakenLords.Core
             },
             new()
             {
-                Id = 14, Code = "X7", ActLabel = "BROOD FINALE  •  ECLIPSE OF VALENREACH",
+                Id = 16, Code = "X8", ActLabel = "BROOD FINALE  •  ECLIPSE OF VALENREACH",
                 Title = "Eclipse of Valenreach", CampaignArc = "XenoHive",
                 StoryPrologue = "Blinded and cornered atop the smoking rim of Obsidian Caldera, the surviving banners of the Five Houses unite beneath Commander Aldric for one final dawn. Let the Hive answer with an endless eclipse.",
                 Briefing = "Wield the full might of the Xeno Hive — Leviathans, Brood Queens, Vesperwings & Spore Lurkers — to shatter the last High Crown Citadel.",
@@ -564,20 +628,22 @@ namespace ForsakenLords.Core
 
         public static CampaignSideQuest? GetSideQuest(int missionId) => missionId switch
         {
-            1 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Rescue Ford Watchers", Description = "Reach the ancient landmark along the river crossing.", RewardSummary = "+2 Shieldguards & +120 Ore", RewardUnit = UnitType.Footman, RewardUnitCount = 2, RewardOre = 120 },
-            2 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Clear the Pass Golem", Description = "Defeat the ancient Forest Golem guarding the northern ridge.", RewardSummary = "Runeblade of Dawn & +150 Ore", TargetBossType = UnitType.ForestGolem, RewardRelic = RelicKind.RunebladeOfDawn, RewardOre = 150 },
-            3 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Claim the Fury Brazier", Description = "Send a warrior to consecrate the Shrine of Fury.", RewardSummary = "+2 Longbowmen & +130 Ore", RewardUnit = UnitType.Archer, RewardUnitCount = 2, RewardOre = 130 },
-            4 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Banish the Void Stalker", Description = "Hunt the rift beast prowling near the star-craters.", RewardSummary = "Crystal of Mana & +160 Ore", TargetBossType = UnitType.VoidStalker, RewardRelic = RelicKind.CrystalOfMana, RewardOre = 160 },
-            5 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Relieve the Siege Engineers", Description = "Escort troops to the ruined outpost landmark.", RewardSummary = "+1 Ironbolt Ballista & +150 Ore", RewardUnit = UnitType.Ballista, RewardUnitCount = 1, RewardOre = 150 },
-            6 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Slay the Ember Drake", Description = "Bring down the wild magma drake above the cloud peaks.", RewardSummary = "Boots of Swiftness & +180 Ore", TargetBossType = UnitType.EmberDrake, RewardRelic = RelicKind.BootsOfSwiftness, RewardOre = 180 },
-            7 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Shatter the Bone Colossus", Description = "Topple the towering skeletal titan guarding the Caldera vault.", RewardSummary = "Horn of the Ancients & +220 Ore", TargetBossType = UnitType.BoneColossus, RewardRelic = RelicKind.HornOfTheAncients, RewardOre = 220 },
-            8 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Corrupt the Sacred Spring", Description = "Send brood warriors to claim the contested shrine.", RewardSummary = "+3 Scythelings & +120 Ore", RewardUnit = UnitType.Scytheling, RewardUnitCount = 3, RewardOre = 120 },
-            9 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Devour the Moss Guardian", Description = "Harvest the biomass of the northern Forest Golem.", RewardSummary = "Void Symbiote Core & +150 Ore", TargetBossType = UnitType.ForestGolem, RewardRelic = RelicKind.VoidSymbioteCore, RewardOre = 150 },
-            10 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Retrieve the Fallen Pod", Description = "Reach the cracked alien pod landmark.", RewardSummary = "+2 Acid Spitters & +140 Ore", RewardUnit = UnitType.AcidSpitter, RewardUnitCount = 2, RewardOre = 140 },
-            11 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Consume the Void Stalker", Description = "Assimilate the rogue rift stalker lurking beyond the towers.", RewardSummary = "Cloak of Shadows & +175 Ore", TargetBossType = UnitType.VoidStalker, RewardRelic = RelicKind.CloakOfShadows, RewardOre = 175 },
-            12 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Break the Caldera Titan", Description = "Crush the Bone Colossus guarding the final magma bridge.", RewardSummary = "+1 Hive Leviathan & +220 Ore", TargetBossType = UnitType.BoneColossus, RewardUnit = UnitType.HiveLeviathan, RewardUnitCount = 1, RewardOre = 220 },
-            13 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Claim the Rift Phantom", Description = "Hunt down the Void Stalker haunting the relay ridges.", RewardSummary = "Crown of Valor & +190 Ore", TargetBossType = UnitType.VoidStalker, RewardRelic = RelicKind.CrownOfValor, RewardOre = 190 },
-            14 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Assimilate the Caldera Sovereign", Description = "Shatter the Bone Colossus standing before the final Citadel gate.", RewardSummary = "+1 Hive Leviathan & +260 Ore", TargetBossType = UnitType.BoneColossus, RewardUnit = UnitType.HiveLeviathan, RewardUnitCount = 1, RewardOre = 260 },
+            1 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Visit the Waystone", Description = "Send Aldric or a Shieldguard to inspect the village shrine.", RewardSummary = "+1 Shieldguard & +90 Ore", RewardUnit = UnitType.Footman, RewardUnitCount = 1, RewardOre = 90 },
+            2 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Rescue Ford Watchers", Description = "Reach the ancient landmark along the river crossing.", RewardSummary = "+2 Shieldguards & +120 Ore", RewardUnit = UnitType.Footman, RewardUnitCount = 2, RewardOre = 120 },
+            3 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Clear the Pass Golem", Description = "Defeat the ancient Forest Golem guarding the northern ridge.", RewardSummary = "Runeblade of Dawn & +150 Ore", TargetBossType = UnitType.ForestGolem, RewardRelic = RelicKind.RunebladeOfDawn, RewardOre = 150 },
+            4 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Claim the Fury Brazier", Description = "Send a warrior to consecrate the Shrine of Fury.", RewardSummary = "+2 Longbowmen & +130 Ore", RewardUnit = UnitType.Archer, RewardUnitCount = 2, RewardOre = 130 },
+            5 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Banish the Void Stalker", Description = "Hunt the rift beast prowling near the star-craters.", RewardSummary = "Crystal of Mana & +160 Ore", TargetBossType = UnitType.VoidStalker, RewardRelic = RelicKind.CrystalOfMana, RewardOre = 160 },
+            6 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Relieve the Siege Engineers", Description = "Escort troops to the ruined outpost landmark.", RewardSummary = "+1 Ironbolt Ballista & +150 Ore", RewardUnit = UnitType.Ballista, RewardUnitCount = 1, RewardOre = 150 },
+            7 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Slay the Ember Drake", Description = "Bring down the wild magma drake above the cloud peaks.", RewardSummary = "Boots of Swiftness & +180 Ore", TargetBossType = UnitType.EmberDrake, RewardRelic = RelicKind.BootsOfSwiftness, RewardOre = 180 },
+            8 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Shatter the Bone Colossus", Description = "Topple the towering skeletal titan guarding the Caldera vault.", RewardSummary = "Horn of the Ancients & +220 Ore", TargetBossType = UnitType.BoneColossus, RewardRelic = RelicKind.HornOfTheAncients, RewardOre = 220 },
+            9 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Feed on the First Well", Description = "Guide a Scytheling to taste the shallow forest spring.", RewardSummary = "+2 Scythelings & +90 Ore", RewardUnit = UnitType.Scytheling, RewardUnitCount = 2, RewardOre = 90 },
+            10 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Corrupt the Sacred Spring", Description = "Send brood warriors to claim the contested shrine.", RewardSummary = "+3 Scythelings & +120 Ore", RewardUnit = UnitType.Scytheling, RewardUnitCount = 3, RewardOre = 120 },
+            11 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Devour the Moss Guardian", Description = "Harvest the biomass of the northern Forest Golem.", RewardSummary = "Void Symbiote Core & +150 Ore", TargetBossType = UnitType.ForestGolem, RewardRelic = RelicKind.VoidSymbioteCore, RewardOre = 150 },
+            12 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Retrieve the Fallen Pod", Description = "Reach the cracked alien pod landmark.", RewardSummary = "+2 Acid Spitters & +140 Ore", RewardUnit = UnitType.AcidSpitter, RewardUnitCount = 2, RewardOre = 140 },
+            13 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Consume the Void Stalker", Description = "Assimilate the rogue rift stalker lurking beyond the towers.", RewardSummary = "Cloak of Shadows & +175 Ore", TargetBossType = UnitType.VoidStalker, RewardRelic = RelicKind.CloakOfShadows, RewardOre = 175 },
+            14 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Break the Caldera Titan", Description = "Crush the Bone Colossus guarding the final magma bridge.", RewardSummary = "+1 Hive Leviathan & +220 Ore", TargetBossType = UnitType.BoneColossus, RewardUnit = UnitType.HiveLeviathan, RewardUnitCount = 1, RewardOre = 220 },
+            15 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Claim the Rift Phantom", Description = "Hunt down the Void Stalker haunting the relay ridges.", RewardSummary = "Crown of Valor & +190 Ore", TargetBossType = UnitType.VoidStalker, RewardRelic = RelicKind.CrownOfValor, RewardOre = 190 },
+            16 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Assimilate the Caldera Sovereign", Description = "Shatter the Bone Colossus standing before the final Citadel gate.", RewardSummary = "+1 Hive Leviathan & +260 Ore", TargetBossType = UnitType.BoneColossus, RewardUnit = UnitType.HiveLeviathan, RewardUnitCount = 1, RewardOre = 260 },
             _ => null
         };
     }

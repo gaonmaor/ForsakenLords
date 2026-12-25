@@ -108,7 +108,12 @@ namespace ForsakenLords.Core
         ForestGolem = 28,
         EmberDrake = 29,
         VoidStalker = 30,
-        BoneColossus = 31
+        BoneColossus = 31,
+        Sapper = 32,
+        Broodlord = 33,
+        DireWolf = 34,
+        CrystalBasilisk = 35,
+        MagmaBehemoth = 36
     }
 
     public enum TowerUpgradeMode : byte
@@ -206,7 +211,7 @@ namespace ForsakenLords.Core
     }
 
     public enum SkirmishDifficulty { Squire = 0, Lord = 1, Forsaken = 2 }
-    public enum MapPreset { TwinFords = 0, ShatteredHighland = 1, CrownBasin = 2, ObsidianCaldera = 3 }
+    public enum MapPreset { TwinFords = 0, ShatteredHighland = 1, CrownBasin = 2, ObsidianCaldera = 3, SunkenCitadel = 4 }
     public enum ShrineKind : byte { HealingFountain = 0, MerchantCamp = 1, ShrineOfFury = 2 }
     public enum MerchantItemKind : byte { HealingSalve = 0, TownPortal = 1, OrbOfVenom = 2 }
     public enum MercenaryKind : byte { IroncladSellsword = 0, FrostbowOutrider = 1, PowderSapper = 2 }
@@ -706,6 +711,52 @@ namespace ForsakenLords.Core
             SplashRadius = 58f, Style = CombatStyle.Melee
         };
 
+        // v1.1.4 Playable Demolition/Siege & Living World Monsters
+        public static readonly UnitSpec Sapper = new()
+        {
+            Type = UnitType.Sapper, Name = "Alchemist Sapper", Tier = 2,
+            MaxHp = 135f, AttackDamage = 38f, Armor = 1f, AttackRange = 175f, AttackCooldown = 1.95f,
+            MoveSpeed = 122f, Radius = 11.5f, VisionTiles = 9.5f,
+            TrainCostOre = 85, TrainCostTimber = 55, TrainTime = 6.0f,
+            IsRanged = true, IsSiege = true, SplashRadius = 68f, BuildingDamageMult = 2.80f,
+            Style = CombatStyle.Ranged, TrainedAt = BuildingType.SiegeWorkshop
+        };
+
+        public static readonly UnitSpec Broodlord = new()
+        {
+            Type = UnitType.Broodlord, Name = "Spore Broodlord", Tier = 3,
+            MaxHp = 420f, AttackDamage = 34f, Armor = 4f, AttackRange = 220f, AttackCooldown = 1.90f,
+            MoveSpeed = 112f, Radius = 16.5f, VisionTiles = 12f,
+            TrainCostOre = 155, TrainCostTimber = 115, TrainTime = 10.5f,
+            IsFlying = true, IsRanged = true, IsSiege = true, SplashRadius = 60f, BuildingDamageMult = 2.15f,
+            SelfRegen = 3.2f, IsXeno = true, Style = CombatStyle.Ranged, TrainedAt = BuildingType.AbyssalDen
+        };
+
+        public static readonly UnitSpec DireWolf = new()
+        {
+            Type = UnitType.DireWolf, Name = "Dire Wolf", Tier = 1,
+            MaxHp = 165f, AttackDamage = 15f, Armor = 1.5f, AttackRange = 26f, AttackCooldown = 0.85f,
+            MoveSpeed = 150f, Radius = 12f, VisionTiles = 8.5f,
+            Style = CombatStyle.Melee
+        };
+
+        public static readonly UnitSpec CrystalBasilisk = new()
+        {
+            Type = UnitType.CrystalBasilisk, Name = "Crystal Basilisk", Tier = 2,
+            MaxHp = 330f, AttackDamage = 24f, Armor = 5f, AttackRange = 165f, AttackCooldown = 1.45f,
+            MoveSpeed = 100f, Radius = 15f, VisionTiles = 9.5f,
+            IsRanged = true, AppliesSlow = true, SplashRadius = 40f,
+            Style = CombatStyle.Ranged
+        };
+
+        public static readonly UnitSpec MagmaBehemoth = new()
+        {
+            Type = UnitType.MagmaBehemoth, Name = "Magma Behemoth", Tier = 3,
+            MaxHp = 640f, AttackDamage = 40f, Armor = 7.5f, AttackRange = 40f, AttackCooldown = 1.55f,
+            MoveSpeed = 90f, Radius = 20f, VisionTiles = 9.5f,
+            SplashRadius = 64f, SelfRegen = 3.0f, Style = CombatStyle.Melee
+        };
+
         public static readonly BuildingSpec Keep = new()
         {
             Type = BuildingType.Keep, Name = "Keep", ShortName = "Keep",
@@ -900,6 +951,11 @@ namespace ForsakenLords.Core
             UnitType.EmberDrake => EmberDrake,
             UnitType.VoidStalker => VoidStalker,
             UnitType.BoneColossus => BoneColossus,
+            UnitType.Sapper => Sapper,
+            UnitType.Broodlord => Broodlord,
+            UnitType.DireWolf => DireWolf,
+            UnitType.CrystalBasilisk => CrystalBasilisk,
+            UnitType.MagmaBehemoth => MagmaBehemoth,
             _ => Peasant
         };
 
@@ -934,7 +990,7 @@ namespace ForsakenLords.Core
             UnitType.Footman or UnitType.Templar or UnitType.Champion or UnitType.KnightRider or UnitType.PaladinRider or UnitType.Berserker => HeroLineage.Warlord,
             UnitType.Archer or UnitType.Warden or UnitType.HorseArcher or UnitType.Crossbowman => HeroLineage.Shadowstalker,
             UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock => HeroLineage.Archmage,
-            UnitType.Ravager or UnitType.HiveLeviathan => HeroLineage.ApexBehemoth,
+            UnitType.Ravager or UnitType.HiveLeviathan or UnitType.Broodlord => HeroLineage.ApexBehemoth,
             UnitType.AcidSpitter or UnitType.SporeLurker or UnitType.BroodQueen => HeroLineage.VenomMatriarch,
             UnitType.Mutalisk => HeroLineage.BroodSovereign,
             UnitType.Cerebrate => HeroLineage.ElderCerebrate,
@@ -1313,6 +1369,11 @@ namespace ForsakenLords.Core
                 UnitType.Cerebrate => "Floating Hive lord (Overhive, Tier 2): psychic acid bolts, Bile Nova & Spawn Broodlings!",
                 UnitType.BroodQueen => "Hive matriarch (Abyssal Den): anti-air acid spines, Transfuse (+85 HP) & Inject Larva!",
                 UnitType.HiveLeviathan => "Colossal siege behemoth (Abyssal Den): 560 HP armored titan, Tectonic Gore & 2.4× siege!",
+                UnitType.Sapper => "Volatile demolitionist (Siege Foundry): hurls alchemical fire flasks for 2.8× siege splash vs structures & clusters!",
+                UnitType.Broodlord => "Flying siege monarch (Abyssal Den): bombards ground & towers from afar, hatching a Scytheling broodling on impact!",
+                UnitType.DireWolf => "Swift forest predator: hunts in packs around borderland timberlines.",
+                UnitType.CrystalBasilisk => "Armored frost-spit guardian: chills invaders protecting highland Relic shrines.",
+                UnitType.MagmaBehemoth => "Volcanic titan mini-boss: telegraphs devastating Molten Slams across the crater floor.",
                 _ => s.Name
             };
             return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostOre} O • {s.TrainCostTimber} T\n{role}";
@@ -1515,31 +1576,46 @@ namespace ForsakenLords.Core
             return $"{GetUpgradeShortName(kind, race)} ({currentLevel}/{max}) — {bName}\n{cost}\n{effect}";
         }
 
+        // Strictly sorted Tier I (Eco -> Military) -> Tier II -> Tier III like classic RTS command cards
         public static readonly BuildingType[] BuildableList =
         {
+            // Tier I — Basics & Defense
             BuildingType.Hovel,
             BuildingType.LumberMill,
             BuildingType.Barracks,
             BuildingType.ArcheryRange,
-            BuildingType.ArcaneSanctum,
             BuildingType.Watchtower,
+            // Tier II — Forges, Cavalry, Magic & Heroes
             BuildingType.Blacksmith,
-            BuildingType.AltarOfLords,
             BuildingType.Stables,
-            BuildingType.DragonRoost,
-            BuildingType.SiegeWorkshop
+            BuildingType.ArcaneSanctum,
+            BuildingType.AltarOfLords,
+            // Tier III — Heavy Siege & Sky Dominion
+            BuildingType.SiegeWorkshop,
+            BuildingType.DragonRoost
         };
 
         public static readonly BuildingType[] XenoBuildableList =
         {
+            // Tier I — Brood Basics & Defense
             BuildingType.BroodPit,
             BuildingType.SpawningPool,
-            BuildingType.SporeNest,
             BuildingType.SpineCrawler,
-            BuildingType.SporeCannon,
+            // Tier II — Evolved Ground & Creep Defense
+            BuildingType.SporeNest,
             BuildingType.EvoChamber,
+            BuildingType.SporeCannon,
+            // Tier III — Sky & Apex Leviathans
             BuildingType.BioSpire,
             BuildingType.AbyssalDen
+        };
+
+        public static int GetBuildingVisualTier(BuildingType bt) => bt switch
+        {
+            BuildingType.DragonRoost or BuildingType.SiegeWorkshop or BuildingType.BioSpire or BuildingType.AbyssalDen => 3,
+            BuildingType.Blacksmith or BuildingType.Stables or BuildingType.ArcaneSanctum or BuildingType.AltarOfLords
+                or BuildingType.SporeNest or BuildingType.EvoChamber or BuildingType.SporeCannon => 2,
+            _ => 1
         };
 
         public static TowerUpgradeMode[] GetTowerUpgradeModes(BuildingType bt) => bt switch
@@ -1680,7 +1756,7 @@ namespace ForsakenLords.Core
         public static DamageType GetUnitDamageType(UnitEntity u)
         {
             if (u.IsHero || u.Faction == FactionId.Neutral) return DamageType.Chaos;
-            if (u.Spec.IsSiege || u.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan) return DamageType.Siege;
+            if (u.Spec.IsSiege || u.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan or UnitType.Sapper or UnitType.Broodlord) return DamageType.Siege;
             if (u.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen) return DamageType.Magic;
             if (u.Spec.IsRanged) return DamageType.Pierce;
             return DamageType.Normal;
@@ -1690,14 +1766,14 @@ namespace ForsakenLords.Core
         {
             if (u.IsHero) return ArmorType.Hero;
             if (u.Spec.IsSiege) return ArmorType.Fortified;
-            if (u.Spec.Armor >= 5f || u.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus) return ArmorType.Heavy;
+            if (u.Spec.Armor >= 5f || u.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth) return ArmorType.Heavy;
             if (u.Spec.Armor >= 1f || u.Spec.IsFlying) return ArmorType.Light;
             return ArmorType.Unarmored;
         }
 
         public static DamageType GetUnitSpecDamageType(UnitSpec spec)
         {
-            if (spec.IsSiege || spec.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan) return DamageType.Siege;
+            if (spec.IsSiege || spec.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan or UnitType.Sapper or UnitType.Broodlord) return DamageType.Siege;
             if (spec.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen) return DamageType.Magic;
             if (spec.IsRanged) return DamageType.Pierce;
             return DamageType.Normal;
@@ -1706,7 +1782,7 @@ namespace ForsakenLords.Core
         public static ArmorType GetUnitSpecArmorType(UnitSpec spec)
         {
             if (spec.IsSiege) return ArmorType.Fortified;
-            if (spec.Armor >= 5f || spec.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus) return ArmorType.Heavy;
+            if (spec.Armor >= 5f || spec.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth) return ArmorType.Heavy;
             if (spec.Armor >= 1f || spec.IsFlying) return ArmorType.Light;
             return ArmorType.Unarmored;
         }

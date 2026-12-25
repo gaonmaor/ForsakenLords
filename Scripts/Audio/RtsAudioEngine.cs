@@ -144,7 +144,9 @@ namespace ForsakenLords.Audio
             "music_caldera_war",
             "music_xeno_brood_march",
             "music_crown_citadel_hymn",
-            "music_xeno_eclipse_terror"
+            "music_xeno_eclipse_terror",
+            "music_crown_dawn",
+            "music_xeno_citadel"
         };
 
         private static readonly string[] SfxFiles =
@@ -198,6 +200,11 @@ namespace ForsakenLords.Audio
             "champion_poked_1", "champion_poked_2", "champion_poked_3", "champion_ready",
             "champion_select_1", "champion_select_2", "champion_select_3",
             "cine_aldric_m1_intro", "cine_aldric_m2_hold", "cine_aldric_m6_wings", "cine_aldric_m7_finale",
+            "cine_aldric_m1_basics", "cine_kraxthul_x1_hatch",
+            "sapper_select_0", "sapper_select_1", "sapper_select_2",
+            "sapper_move_0", "sapper_move_1", "sapper_move_2",
+            "sapper_attack_0", "sapper_attack_1", "sapper_attack_2",
+            "sapper_poked_0", "sapper_poked_1", "sapper_poked_2",
             "cine_bram_m5_charge", "cine_bram_m5_siege",
             "cine_kael_m1_taunt", "cine_kael_m4_twist", "cine_kael_m7_corrupted",
             "cine_kraxthul_x1_awake", "cine_kraxthul_x3_relics", "cine_kraxthul_x5_dominion",
@@ -616,10 +623,11 @@ namespace ForsakenLords.Audio
                 else if (nightFactor > 0.55f)
                     desiredId = (_musicVariantIndex % 2 == 0) ? "music_xeno_night" : "music_xeno_abyss";
                 else
-                    desiredId = (_musicVariantIndex % 3) switch
+                    desiredId = (_musicVariantIndex % 4) switch
                     {
                         0 => "music_xeno_ambient",
-                        1 => "music_xeno",
+                        1 => "music_xeno_citadel",
+                        2 => "music_xeno",
                         _ => "music_xeno_abyss"
                     };
             }
@@ -632,11 +640,12 @@ namespace ForsakenLords.Audio
                 else if (nightFactor > 0.55f)
                     desiredId = preset == MapPreset.ObsidianCaldera ? "music_caldera_war" : "music_night";
                 else
-                    desiredId = (_musicVariantIndex % 4) switch
+                    desiredId = (_musicVariantIndex % 5) switch
                     {
                         0 => preset == MapPreset.ObsidianCaldera ? "music_crown_citadel" : "music_peacetime",
                         1 => "music_crown_march",
-                        2 => "music_crown_citadel",
+                        2 => "music_crown_dawn",
+                        3 => "music_crown_citadel",
                         _ => "music_crown_citadel_hymn"
                     };
             }
@@ -1170,6 +1179,7 @@ namespace ForsakenLords.Audio
                 UnitType.Warlock => "pyromancer",
                 UnitType.GryphonRider => "griffin",
                 UnitType.Catapult => "catapult",
+                UnitType.Sapper => "sapper",
                 _ => "footman"
             };
         }

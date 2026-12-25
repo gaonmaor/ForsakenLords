@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.0.6) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.2.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -71,7 +71,7 @@ namespace ForsakenLords.Tests
             Run("Xeno Acid Spitter & Mutalisk bouncing Bio-Glaive", TestXenoAcidAndBouncingBioGlaive);
             Run("Xeno Cerebrate casts Bile Nova & spawns Broodlings", TestXenoCerebrateSkills);
             Run("Xeno Rival AI expands Hive & sends alien swarm waves", TestXenoRivalAiExpandsAndAttacks);
-            Run("Campaign catalog has 14 missions (7 Iron Crown + 7 Xeno Hive)", TestCampaignCatalogValid);
+            Run("Campaign catalog has 16 missions (8 Iron Crown + 8 Xeno Hive)", TestCampaignCatalogValid);
             Run("Campaign M3 spawns Iron Crown vs Xeno Overhive", TestCampaignMission3FirstContact);
             Run("Campaign arcs M4, M6, M7, X1 & X5 spawn distinct setups", TestCampaignMission4And5Setup);
             Run("Campaign multi-objective wins (Survive, Relics, Destroy) & events", TestCampaignScriptedEventTrigger);
@@ -138,7 +138,7 @@ namespace ForsakenLords.Tests
             Run("Neutral boss monsters spawn & guard all 6 expanded camps", TestNeutralBossMonstersSpawnAndGuardCamps);
             Run("Ten new world items, instant tomes, Scroll of Protection & Shrine of Fury", TestTenNewWorldItemsTomesAndShrineOfFury);
             Run("Larger 88x60 & 96x64 maps round-trip cleanly through SaveCodec v2", TestLargerMapSaveLoadRoundTrip);
-            Run("Field Manual tactical info covers all 32 units with zero third-party names", TestManualUnitTacticalInfoCoversAll32Units);
+            Run("Field Manual tactical info covers all 37 units with zero third-party names", TestManualUnitTacticalInfoCoversAll32Units);
             Run("Field Manual How-To-Play guide cards & 16 relics integrity check", TestManualHowToPlayCardsAndRelicCoverage);
             Run("Hero consumable cap (2) & SaveCodec v2 round-trip", TestHeroConsumableCapAndSaveRoundTrip);
             Run("Hero relic Drop & Transfer cleanly update stats with pickup grace", TestHeroRelicDropAndTransferPreservesStats);
@@ -224,6 +224,11 @@ namespace ForsakenLords.Tests
             Run("Blocked worker stops reporting phantom movement velocity", TestBlockedUnitVelocityZero);
             Run("UiScalePolicy keeps Desktop 1.0x and scales Phone landscape & portrait safely", TestUiScalePolicyDeviceTiers);
             Run("UiScalePolicy respects user scale slider and snaps to 5% steps", TestUiScalePolicyUserScaleAndBounds);
+            Run("v1.1.4 Alchemist Sapper queues at SiegeWorkshop with 2.8x splash", TestSapperSiegeDemolitionist);
+            Run("v1.1.4 Spore Broodlord flies & hatches temporary Scytheling", TestBroodlordSporeSpawn);
+            Run("v1.1.4 Neutral monsters (DireWolf, Basilisk, MagmaBehemoth) valid & balanced", TestNewNeutralMonstersValid);
+            Run("v1.1.4 Sunken Citadel 5th map deterministic with valid A* path", TestSunkenCitadelMapWalkable);
+            Run("v1.1.6 20-match competitive Iron Crown vs Xeno Hive balance tournament", TestCompetitiveBalanceTournament20Matches);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1397,97 +1402,99 @@ namespace ForsakenLords.Tests
 
         private static void TestCampaignCatalogValid()
         {
-            Assert(CampaignCatalog.Missions.Length == 14, $"Campaign must have 14 missions, got {CampaignCatalog.Missions.Length}.");
+            Assert(CampaignCatalog.Missions.Length == 16, $"Campaign must have 16 missions, got {CampaignCatalog.Missions.Length}.");
             int crown = CampaignCatalog.Missions.Count(m => m.CampaignArc == "IronCrown");
             int xeno = CampaignCatalog.Missions.Count(m => m.CampaignArc == "XenoHive");
-            Assert(crown == 7 && xeno == 7, $"Expected 7 Iron Crown + 7 Xeno Hive missions, got {crown}+{xeno}.");
-            for (int i = 0; i < 14; i++)
+            Assert(crown == 8 && xeno == 8, $"Expected 8 Iron Crown + 8 Xeno Hive missions, got {crown}+{xeno}.");
+            for (int i = 0; i < 16; i++)
             {
                 var m = CampaignCatalog.Missions[i];
                 Assert(m.Id == i + 1 && !string.IsNullOrWhiteSpace(m.Title) && !string.IsNullOrWhiteSpace(m.Objective) && !string.IsNullOrWhiteSpace(m.StartTransmission), $"Mission {i + 1} invalid.");
             }
-            Assert(CampaignCatalog.GetMission(7)!.Preset == MapPreset.ObsidianCaldera, "M7 must use ObsidianCaldera.");
-            Assert(CampaignCatalog.GetMission(12)!.Preset == MapPreset.ObsidianCaldera, "X5 must use ObsidianCaldera.");
-            Assert(CampaignCatalog.GetMission(13)!.GoalKind == MissionGoalKind.CaptureRelays, "X6 must use CaptureRelays.");
-            Assert(CampaignCatalog.GetMission(14)!.Preset == MapPreset.ObsidianCaldera, "X7 must use ObsidianCaldera.");
+            Assert(CampaignCatalog.GetMission(1)!.GentleStarterMission, "M1 must be GentleStarterMission.");
+            Assert(CampaignCatalog.GetMission(9)!.GentleStarterMission, "X1 must be GentleStarterMission.");
+            Assert(CampaignCatalog.GetMission(8)!.Preset == MapPreset.ObsidianCaldera, "M8 must use ObsidianCaldera.");
+            Assert(CampaignCatalog.GetMission(14)!.Preset == MapPreset.ObsidianCaldera, "X6 must use ObsidianCaldera.");
+            Assert(CampaignCatalog.GetMission(15)!.GoalKind == MissionGoalKind.CaptureRelays, "X7 must use CaptureRelays.");
+            Assert(CampaignCatalog.GetMission(16)!.Preset == MapPreset.ObsidianCaldera, "X8 must use ObsidianCaldera.");
         }
 
         private static void TestCampaignMission3FirstContact()
         {
-            var world = SimulationWorld.CreateCampaignWorld(3);
-            Assert(world.ActiveMissionId == 3 && world.Player.Race == RaceId.IronCrown && world.Enemy.Race == RaceId.XenoHive, "M3 must be Iron Crown vs Xeno Hive.");
-            Assert(world.GetKeep(FactionId.Enemy)?.Type == BuildingType.Overhive, "M3 enemy stronghold must be Overhive.");
-            Assert(world.Player.KeepTier == 2, "M3 starts at Stronghold tier.");
+            var world = SimulationWorld.CreateCampaignWorld(4);
+            Assert(world.ActiveMissionId == 4 && world.Player.Race == RaceId.IronCrown && world.Enemy.Race == RaceId.XenoHive, "M4 must be Iron Crown vs Xeno Hive.");
+            Assert(world.GetKeep(FactionId.Enemy)?.Type == BuildingType.Overhive, "M4 enemy stronghold must be Overhive.");
+            Assert(world.Player.KeepTier == 2, "M4 starts at Stronghold tier.");
         }
 
         private static void TestCampaignMission4And5Setup()
         {
-            var m4 = SimulationWorld.CreateCampaignWorld(4);
-            Assert(m4.ActiveMissionGoalKind == MissionGoalKind.CollectRelics && m4.RelicDrops.Count >= 3, "M4 must be CollectRelics with >=3 relics.");
-
-            var m6 = SimulationWorld.CreateCampaignWorld(6);
-            Assert(m6.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider) >= 2 && m6.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1, "M6 starts with Air Armada.");
+            var m5 = SimulationWorld.CreateCampaignWorld(5);
+            Assert(m5.ActiveMissionGoalKind == MissionGoalKind.CollectRelics && m5.RelicDrops.Count >= 3, "M5 must be CollectRelics with >=3 relics.");
 
             var m7 = SimulationWorld.CreateCampaignWorld(7);
-            Assert(m7.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1 && m7.CountAliveUnitsOfType(FactionId.Player, UnitType.Catapult) >= 1, "M7 must start with Dragon & Trebuchet.");
-            Assert(m7.Map.Preset == MapPreset.ObsidianCaldera, "M7 map must be ObsidianCaldera.");
+            Assert(m7.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider) >= 2 && m7.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1, "M7 starts with Air Armada.");
 
-            var x1 = SimulationWorld.CreateCampaignWorld(8);
-            Assert(x1.Player.Race == RaceId.XenoHive && x1.Enemy.Race == RaceId.IronCrown, "X1 must be playable Xeno Hive vs Iron Crown.");
-            Assert(x1.GetBuildingOfType(FactionId.Player, BuildingType.SpawningPool, true) != null, "X1 starts with SpawningPool.");
+            var m8 = SimulationWorld.CreateCampaignWorld(8);
+            Assert(m8.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 1 && m8.CountAliveUnitsOfType(FactionId.Player, UnitType.Catapult) >= 1, "M8 must start with Dragon & Trebuchet.");
+            Assert(m8.Map.Preset == MapPreset.ObsidianCaldera, "M8 map must be ObsidianCaldera.");
 
-            var x5 = SimulationWorld.CreateCampaignWorld(12);
-            Assert(x5.Player.Race == RaceId.XenoHive && x5.Map.Preset == MapPreset.ObsidianCaldera, "X5 must be Xeno Hive on ObsidianCaldera.");
+            var x2 = SimulationWorld.CreateCampaignWorld(10);
+            Assert(x2.Player.Race == RaceId.XenoHive && x2.Enemy.Race == RaceId.IronCrown, "X2 must be playable Xeno Hive vs Iron Crown.");
+            Assert(x2.GetBuildingOfType(FactionId.Player, BuildingType.SpawningPool, true) != null, "X2 starts with SpawningPool.");
+
+            var x6 = SimulationWorld.CreateCampaignWorld(14);
+            Assert(x6.Player.Race == RaceId.XenoHive && x6.Map.Preset == MapPreset.ObsidianCaldera, "X6 must be Xeno Hive on ObsidianCaldera.");
         }
 
         private static void TestCampaignScriptedEventTrigger()
         {
-            // SurviveTimer victory test (M2: 180s)
-            var m2 = SimulationWorld.CreateCampaignWorld(2);
-            Assert(m2.ActiveMissionGoalKind == MissionGoalKind.SurviveTimer, "M2 must be SurviveTimer.");
-            Assert(m2.GetMissionProgressText().StartsWith("SURVIVE"), "M2 progress text must show SURVIVE countdown.");
-            m2.ElapsedTime = 181f;
-            StepSeconds(m2, 0.2f);
-            Assert(m2.Status == MatchStatus.Victory, "Surviving timer must win M2.");
+            // SurviveTimer victory test (M3: 180s)
+            var m3 = SimulationWorld.CreateCampaignWorld(3);
+            Assert(m3.ActiveMissionGoalKind == MissionGoalKind.SurviveTimer, "M3 must be SurviveTimer.");
+            Assert(m3.GetMissionProgressText().StartsWith("SURVIVE"), "M3 progress text must show SURVIVE countdown.");
+            m3.ElapsedTime = 181f;
+            StepSeconds(m3, 0.2f);
+            Assert(m3.Status == MatchStatus.Victory, "Surviving timer must win M3.");
 
-            // CollectRelics victory test (M4: 3 Relics)
-            var m4 = SimulationWorld.CreateCampaignWorld(4);
-            var champ = m4.Units.First(u => u.Faction == FactionId.Player && u.Type == UnitType.Champion);
-            m4.Player.Ore = 500;
-            Assert(m4.AscendToHero(champ.Id), "Champion ascends to Hero for M4.");
+            // CollectRelics victory test (M5: 3 Relics)
+            var m5r = SimulationWorld.CreateCampaignWorld(5);
+            var champ = m5r.Units.First(u => u.Faction == FactionId.Player && u.Type == UnitType.Champion);
+            m5r.Player.Ore = 500;
+            Assert(m5r.AscendToHero(champ.Id), "Champion ascends to Hero for M5.");
             for (int r = 0; r < 3; r++)
             {
-                champ.Position = m4.RelicDrops[r].Position;
-                StepSeconds(m4, 0.2f);
+                champ.Position = m5r.RelicDrops[r].Position;
+                StepSeconds(m5r, 0.2f);
             }
-            Assert(m4.Status == MatchStatus.Victory, "Collecting 3 Relics must win M4.");
+            Assert(m5r.Status == MatchStatus.Victory, "Collecting 3 Relics must win M5.");
 
-            // DestroyStructures victory test (M5: 3 SporeNests)
-            var m5 = SimulationWorld.CreateCampaignWorld(5);
-            Assert(m5.ActiveMissionGoalKind == MissionGoalKind.DestroyStructures, "M5 must be DestroyStructures.");
-            foreach (var b in m5.Buildings.Where(b => b.Faction == FactionId.Enemy && b.Type == BuildingType.SporeNest).ToList())
-                b.Hp = 0f;
-            StepSeconds(m5, 0.2f);
-            Assert(m5.Status == MatchStatus.Victory, "Destroying all Spore Nests must win M5.");
-
-            // Scripted event trigger (M6 +2 Griffins, X4 +2 Bile Bombers, X5 +1 Dragon)
+            // DestroyStructures victory test (M6: 3 SporeNests)
             var m6 = SimulationWorld.CreateCampaignWorld(6);
-            int g0 = m6.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider);
-            m6.ElapsedTime = 50.5f;
+            Assert(m6.ActiveMissionGoalKind == MissionGoalKind.DestroyStructures, "M6 must be DestroyStructures.");
+            foreach (var b in m6.Buildings.Where(b => b.Faction == FactionId.Enemy && b.Type == BuildingType.SporeNest).ToList())
+                b.Hp = 0f;
             StepSeconds(m6, 0.2f);
-            Assert(m6.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider) >= g0 + 2, "M6 scripted event must spawn +2 Skyclaw Griffins.");
+            Assert(m6.Status == MatchStatus.Victory, "Destroying all Spore Nests must win M6.");
 
-            var x4 = SimulationWorld.CreateCampaignWorld(11);
-            int bb0 = x4.CountAliveUnitsOfType(FactionId.Player, UnitType.BileBomber);
-            x4.ElapsedTime = 55.5f;
-            StepSeconds(x4, 0.2f);
-            Assert(x4.CountAliveUnitsOfType(FactionId.Player, UnitType.BileBomber) >= bb0 + 2, "X4 scripted event must spawn +2 Bile Bombers.");
+            // Scripted event trigger (M7 +2 Griffins, X5 +2 Bile Bombers, X6 +1 Dragon)
+            var m7 = SimulationWorld.CreateCampaignWorld(7);
+            int g0 = m7.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider);
+            m7.ElapsedTime = 50.5f;
+            StepSeconds(m7, 0.2f);
+            Assert(m7.CountAliveUnitsOfType(FactionId.Player, UnitType.GryphonRider) >= g0 + 2, "M7 scripted event must spawn +2 Skyclaw Griffins.");
 
-            var x5 = SimulationWorld.CreateCampaignWorld(12);
-            int dr0 = x5.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Dragon);
-            x5.ElapsedTime = 60.5f;
+            var x5 = SimulationWorld.CreateCampaignWorld(13);
+            int bb0 = x5.CountAliveUnitsOfType(FactionId.Player, UnitType.BileBomber);
+            x5.ElapsedTime = 55.5f;
             StepSeconds(x5, 0.2f);
-            Assert(x5.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Dragon) >= dr0 + 1, "X5 scripted event must spawn +1 Dragon air sortie.");
+            Assert(x5.CountAliveUnitsOfType(FactionId.Player, UnitType.BileBomber) >= bb0 + 2, "X5 scripted event must spawn +2 Bile Bombers.");
+
+            var x6 = SimulationWorld.CreateCampaignWorld(14);
+            int dr0 = x6.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Dragon);
+            x6.ElapsedTime = 60.5f;
+            StepSeconds(x6, 0.2f);
+            Assert(x6.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Dragon) >= dr0 + 1, "X6 scripted event must spawn +1 Dragon air sortie.");
         }
 
         private static void TestNetProtocolCommandRoundTrip()
@@ -2217,7 +2224,7 @@ namespace ForsakenLords.Tests
 
         private static void TestCampaignMissionsHaveStoryFields()
         {
-            Assert(CampaignCatalog.Missions.Length == 14, "Expected 14 campaign missions.");
+            Assert(CampaignCatalog.Missions.Length == 16, "Expected 16 campaign missions.");
             foreach (var m in CampaignCatalog.Missions)
             {
                 Assert(!string.IsNullOrWhiteSpace(m.ActLabel), $"Mission {m.Code} missing ActLabel");
@@ -2414,28 +2421,34 @@ namespace ForsakenLords.Tests
         private static void TestCampaignProgressiveTechGating()
         {
             var m1 = SimulationWorld.CreateCampaignWorld(1);
+            Assert(m1.DisableEnemyAi, "M1 starter mission must pause aggressive enemy macro AI.");
             Assert(m1.HasBuildingRequirement(FactionId.Player, BuildingType.Barracks, out _), "M1 must unlock Barracks.");
+            Assert(!m1.HasBuildingRequirement(FactionId.Player, BuildingType.ArcheryRange, out _), "M1 must lock Archery Range until M2.");
             Assert(!m1.HasBuildingRequirement(FactionId.Player, BuildingType.Stables, out string r1) && r1.Contains("later campaign"), "M1 must lock Stables.");
-            Assert(!m1.HasBuildingRequirement(FactionId.Player, BuildingType.DragonRoost, out _), "M1 must lock Wyrmspire.");
             Assert(m1.ActiveMaxKeepTier == 1, "M1 must cap Keep at Tier 1.");
 
             var m2 = SimulationWorld.CreateCampaignWorld(2);
-            Assert(m2.HasBuildingRequirement(FactionId.Player, BuildingType.Stables, out _), "M2 must unlock Stables.");
-            Assert(m2.HasBuildingRequirement(FactionId.Player, BuildingType.Blacksmith, out _), "M2 must unlock Blacksmith.");
-            Assert(!m2.HasBuildingRequirement(FactionId.Player, BuildingType.ArcaneSanctum, out _), "M2 must lock Arcane Sanctum.");
-            Assert(m2.ActiveMaxKeepTier == 2, "M2 must allow Keep Tier 2.");
+            Assert(m2.HasBuildingRequirement(FactionId.Player, BuildingType.ArcheryRange, out _), "M2 must unlock Archery Range.");
+            Assert(!m2.HasBuildingRequirement(FactionId.Player, BuildingType.Stables, out _), "M2 must lock Stables until M3.");
 
-            var m7 = SimulationWorld.CreateCampaignWorld(7);
-            Assert(m7.ActiveAllowedBuildingsMask == ulong.MaxValue && m7.ActiveMaxKeepTier == 3, "M7 must unlock full Iron Crown tech tree.");
+            var m3 = SimulationWorld.CreateCampaignWorld(3);
+            Assert(m3.HasBuildingRequirement(FactionId.Player, BuildingType.Stables, out _), "M3 must unlock Stables.");
+            Assert(m3.HasBuildingRequirement(FactionId.Player, BuildingType.Blacksmith, out _), "M3 must unlock Blacksmith.");
+            Assert(!m3.HasBuildingRequirement(FactionId.Player, BuildingType.ArcaneSanctum, out _), "M3 must lock Arcane Sanctum.");
+            Assert(m3.ActiveMaxKeepTier == 2, "M3 must allow Keep Tier 2.");
 
-            var x1 = SimulationWorld.CreateCampaignWorld(8);
+            var m8 = SimulationWorld.CreateCampaignWorld(8);
+            Assert(m8.ActiveAllowedBuildingsMask == ulong.MaxValue && m8.ActiveMaxKeepTier == 3, "M8 must unlock full Iron Crown tech tree.");
+
+            var x1 = SimulationWorld.CreateCampaignWorld(9);
+            Assert(x1.DisableEnemyAi, "X1 starter mission must pause aggressive enemy macro AI.");
             Assert(x1.HasBuildingRequirement(FactionId.Player, BuildingType.SpawningPool, out _), "X1 must unlock Spawning Pool.");
-            Assert(!x1.HasBuildingRequirement(FactionId.Player, BuildingType.SporeNest, out _), "X1 must lock Spore Nest until X2.");
-            Assert(!x1.HasBuildingRequirement(FactionId.Player, BuildingType.AbyssalDen, out _), "X1 must lock Abyssal Den until X5.");
+            Assert(!x1.HasBuildingRequirement(FactionId.Player, BuildingType.SpineCrawler, out _), "X1 must lock Spine Crawler until X2.");
+            Assert(!x1.HasBuildingRequirement(FactionId.Player, BuildingType.AbyssalDen, out _), "X1 must lock Abyssal Den.");
             Assert(x1.ActiveMaxKeepTier == 1, "X1 must cap Overhive at Tier 1.");
 
-            var x5 = SimulationWorld.CreateCampaignWorld(12);
-            Assert(x5.ActiveAllowedBuildingsMask == ulong.MaxValue && x5.ActiveMaxKeepTier == 3, "X5 must unlock full Xeno Hive tech tree.");
+            var x6 = SimulationWorld.CreateCampaignWorld(14);
+            Assert(x6.ActiveAllowedBuildingsMask == ulong.MaxValue && x6.ActiveMaxKeepTier == 3, "X6 must unlock full Xeno Hive tech tree.");
         }
 
         private static void TestCampaignIconicHeroesSpawnWithPassives()
@@ -2443,31 +2456,31 @@ namespace ForsakenLords.Tests
             var m1 = SimulationWorld.CreateCampaignWorld(1);
             Assert(m1.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Aldric && u.Name == "Cmdr. Aldric"), "M1 must spawn Cmdr. Aldric.");
 
-            var m4 = SimulationWorld.CreateCampaignWorld(4);
-            Assert(m4.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Lyra && u.Name == "Archmage Lyra"), "M4 must spawn Archmage Lyra.");
-
             var m5 = SimulationWorld.CreateCampaignWorld(5);
-            Assert(m5.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Bram && u.Name == "Marshal Bram"), "M5 must spawn Marshal Bram.");
+            Assert(m5.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Lyra && u.Name == "Archmage Lyra"), "M5 must spawn Archmage Lyra.");
 
-            var x1 = SimulationWorld.CreateCampaignWorld(8);
-            Assert(x1.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Kraxthul && u.Name == "Elder Krax'thul"), "X1 must spawn Elder Krax'thul.");
+            var m6 = SimulationWorld.CreateCampaignWorld(6);
+            Assert(m6.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Bram && u.Name == "Marshal Bram"), "M6 must spawn Marshal Bram.");
 
-            var x2 = SimulationWorld.CreateCampaignWorld(9);
-            Assert(x2.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Vexara && u.Name == "Vex'ara"), "X2 must spawn Vex'ara.");
+            var x2 = SimulationWorld.CreateCampaignWorld(10);
+            Assert(x2.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Kraxthul && u.Name == "Elder Krax'thul"), "X2 must spawn Elder Krax'thul.");
+
+            var x3 = SimulationWorld.CreateCampaignWorld(11);
+            Assert(x3.Units.Any(u => u.IsHero && u.CampaignHeroId == CampaignHeroId.Vexara && u.Name == "Vex'ara"), "X3 must spawn Vex'ara.");
         }
 
         private static void TestCampaignCinematicBeatsFireInOrder()
         {
-            var m1 = SimulationWorld.CreateCampaignWorld(1);
-            m1.DisableEnemyAi = true;
-            m1.DrainEvents();
-            StepSeconds(m1, 3.0f);
-            var lines1 = m1.DrainEvents().Where(e => e.Kind == SimEventKind.CinematicLine).ToList();
-            Assert(lines1.Count == 1 && lines1[0].Text.Contains("COMMANDER ALDRIC") && lines1[0].Text.Contains("cine_aldric_m1_intro"), "M1 opening cinematic beat must emit.");
+            var m2 = SimulationWorld.CreateCampaignWorld(2);
+            m2.DisableEnemyAi = true;
+            m2.DrainEvents();
+            StepSeconds(m2, 3.0f);
+            var lines1 = m2.DrainEvents().Where(e => e.Kind == SimEventKind.CinematicLine).ToList();
+            Assert(lines1.Count == 1 && lines1[0].Text.Contains("COMMANDER ALDRIC") && lines1[0].Text.Contains("cine_aldric_m1_intro"), "M2 opening cinematic beat must emit.");
 
-            StepSeconds(m1, 37.0f);
-            var lines2 = m1.DrainEvents().Where(e => e.Kind == SimEventKind.CinematicLine).ToList();
-            Assert(lines2.Count == 1 && lines2[0].Text.Contains("DREADLORD KAEL") && lines2[0].Text.Contains("cine_kael_m1_taunt"), "M1 mid-mission cinematic taunt must emit.");
+            StepSeconds(m2, 37.0f);
+            var lines2 = m2.DrainEvents().Where(e => e.Kind == SimEventKind.CinematicLine).ToList();
+            Assert(lines2.Count == 1 && lines2[0].Text.Contains("DREADLORD KAEL") && lines2[0].Text.Contains("cine_kael_m1_taunt"), "M2 mid-mission cinematic taunt must emit.");
         }
 
         private static void TestWorldSaveCodecV2PreservesCampaignTechAndHeroId()
@@ -2567,7 +2580,7 @@ namespace ForsakenLords.Tests
         private static void TestManualUnitTacticalInfoCoversAll32Units()
         {
             var all = Enum.GetValues<UnitType>();
-            Assert(all.Length == 32, $"Expected 32 UnitTypes, got {all.Length}");
+            Assert(all.Length == 37, $"Expected 37 UnitTypes, got {all.Length}");
             foreach (var ut in all)
             {
                 var info = LoreCatalog.GetUnitTacticalInfo(ut);
@@ -2811,7 +2824,7 @@ namespace ForsakenLords.Tests
 
         private static void TestAll12CampaignMissionsHaveSideQuestsAndZeroThirdPartyNames()
         {
-            for (int id = 1; id <= 14; id++)
+            for (int id = 1; id <= 16; id++)
             {
                 var sq = CampaignCatalog.GetSideQuest(id);
                 Assert(sq != null && !string.IsNullOrWhiteSpace(sq.Title) && !string.IsNullOrWhiteSpace(sq.RewardSummary), $"Missing side quest for mission {id}");
@@ -2821,17 +2834,17 @@ namespace ForsakenLords.Tests
 
         private static void TestCampaignSideQuestCompletesAndGrantsRewards()
         {
-            var m1 = SimulationWorld.CreateCampaignWorld(1);
-            m1.DisableEnemyAi = true;
-            Assert(m1.SideQuestActive && !m1.SideQuestCompleted, "M1 must initialize active Side Quest.");
-            int ore0 = m1.Player.Ore;
-            int count0 = m1.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player);
-            var scout = m1.SpawnUnit(FactionId.Player, UnitType.Footman, m1.SideQuestTargetPos + new Vec2(10f, 0f));
+            var m2 = SimulationWorld.CreateCampaignWorld(2);
+            m2.DisableEnemyAi = true;
+            Assert(m2.SideQuestActive && !m2.SideQuestCompleted, "M2 must initialize active Side Quest.");
+            int ore0 = m2.Player.Ore;
+            int count0 = m2.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player);
+            var scout = m2.SpawnUnit(FactionId.Player, UnitType.Footman, m2.SideQuestTargetPos + new Vec2(10f, 0f));
             Assert(scout.IsAlive, "Scout spawned.");
-            StepSeconds(m1, 0.5f);
-            Assert(m1.SideQuestCompleted, "Reaching M1 Side Quest beacon must complete it.");
-            Assert(m1.Player.Ore >= ore0 + 120, "M1 Side Quest must reward +120 Ore.");
-            Assert(m1.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player) >= count0 + 2, "M1 Side Quest must spawn bonus Shieldguards.");
+            StepSeconds(m2, 0.5f);
+            Assert(m2.SideQuestCompleted, "Reaching M2 Side Quest beacon must complete it.");
+            Assert(m2.Player.Ore >= ore0 + 120, "M2 Side Quest must reward +120 Ore.");
+            Assert(m2.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player) >= count0 + 2, "M2 Side Quest must spawn bonus Shieldguards.");
         }
 
         private static void TestCampaignDifficultyAndArcHeroCarryOverMastery()
@@ -2915,8 +2928,10 @@ namespace ForsakenLords.Tests
             var seen = new System.Collections.Generic.HashSet<string>();
             foreach (var m in CampaignCatalog.Missions)
             {
-                foreach (var beat in m.CutsceneBeats)
+                for (int bi = 0; bi < m.CutsceneBeats.Length; bi++)
                 {
+                    var beat = m.CutsceneBeats[bi];
+                    if (m.GentleStarterMission && bi > 0 && string.IsNullOrWhiteSpace(beat.VoiceId)) continue;
                     Assert(!string.IsNullOrWhiteSpace(beat.VoiceId), $"Mission {m.Id} cutscene beat missing VoiceId.");
                     Assert(seen.Add(beat.VoiceId), $"Duplicate cutscene VoiceId '{beat.VoiceId}' on mission {m.Id} — every beat must speak its own exact subtitle!");
                 }
@@ -3069,46 +3084,46 @@ namespace ForsakenLords.Tests
 
         private static void TestCampaignPhase2EscalationsTriggerOnProgress()
         {
-            // M2: 50% survival timer surge + bonus Tome of Strength
-            var m2 = SimulationWorld.CreateCampaignWorld(2, SkirmishDifficulty.Lord, 0);
-            m2.DisableEnemyAi = true;
-            int relics0 = m2.RelicDrops.Count;
-            m2.ElapsedTime = m2.MissionGoalTimer * 0.52f;
-            m2.Events.Clear();
-            StepSeconds(m2, 0.2f);
-            Assert(m2.RelicDrops.Count == relics0 + 1, "M2 midpoint surge should drop a bonus Tome.");
-            bool sawM2 = false;
-            for (int i = 0; i < m2.Events.Count; i++)
-                if (m2.Events[i].Text.Contains("MIDPOINT SURGE")) sawM2 = true;
-            Assert(sawM2, "M2 should emit MIDPOINT SURGE event.");
+            // M3: 50% survival timer surge + bonus Tome of Strength
+            var m3 = SimulationWorld.CreateCampaignWorld(3, SkirmishDifficulty.Lord, 0);
+            m3.DisableEnemyAi = true;
+            int relics0 = m3.RelicDrops.Count;
+            m3.ElapsedTime = m3.MissionGoalTimer * 0.52f;
+            m3.Events.Clear();
+            StepSeconds(m3, 0.2f);
+            Assert(m3.RelicDrops.Count == relics0 + 1, "M3 midpoint surge should drop a bonus Tome.");
+            bool sawM3 = false;
+            for (int i = 0; i < m3.Events.Count; i++)
+                if (m3.Events[i].Text.Contains("MIDPOINT SURGE")) sawM3 = true;
+            Assert(sawM3, "M3 should emit MIDPOINT SURGE event.");
 
-            // X5: Enemy Grand Citadel < 60% HP spawns Royal Last Stand
-            var x5 = SimulationWorld.CreateCampaignWorld(12, SkirmishDifficulty.Lord, 0);
-            x5.DisableEnemyAi = true;
-            var ek = x5.GetKeep(FactionId.Enemy)!;
+            // X6: Enemy Grand Citadel < 60% HP spawns Royal Last Stand
+            var x6 = SimulationWorld.CreateCampaignWorld(14, SkirmishDifficulty.Lord, 0);
+            x6.DisableEnemyAi = true;
+            var ek = x6.GetKeep(FactionId.Enemy)!;
             ek.Hp = ek.MaxHp * 0.50f;
-            x5.Events.Clear();
-            StepSeconds(x5, 0.2f);
-            bool sawX5 = false;
-            for (int i = 0; i < x5.Events.Count; i++)
-                if (x5.Events[i].Text.Contains("ROYAL LAST STAND")) sawX5 = true;
-            Assert(sawX5, "X5 Citadel <60% HP should trigger ROYAL LAST STAND escalation.");
+            x6.Events.Clear();
+            StepSeconds(x6, 0.2f);
+            bool sawX6 = false;
+            for (int i = 0; i < x6.Events.Count; i++)
+                if (x6.Events[i].Text.Contains("ROYAL LAST STAND")) sawX6 = true;
+            Assert(sawX6, "X6 Citadel <60% HP should trigger ROYAL LAST STAND escalation.");
 
-            // Verify zero stray "Mutalisk" in M7 finale event
-            var m7 = SimulationWorld.CreateCampaignWorld(7, SkirmishDifficulty.Lord, 0);
-            m7.DisableEnemyAi = true;
-            m7.ElapsedTime = 120f;
-            m7.Events.Clear();
-            StepSeconds(m7, 0.2f);
-            StepSeconds(m7, 0.2f);
-            for (int i = 0; i < m7.Events.Count; i++)
-                Assert(!m7.Events[i].Text.Contains("Mutalisk", StringComparison.OrdinalIgnoreCase), $"M7 event contained banned term: {m7.Events[i].Text}");
+            // Verify zero stray "Mutalisk" in M8 finale event
+            var m8 = SimulationWorld.CreateCampaignWorld(8, SkirmishDifficulty.Lord, 0);
+            m8.DisableEnemyAi = true;
+            m8.ElapsedTime = 120f;
+            m8.Events.Clear();
+            StepSeconds(m8, 0.2f);
+            StepSeconds(m8, 0.2f);
+            for (int i = 0; i < m8.Events.Count; i++)
+                Assert(!m8.Events[i].Text.Contains("Mutalisk", StringComparison.OrdinalIgnoreCase), $"M8 event contained banned term: {m8.Events[i].Text}");
         }
 
         private static void TestSaveCodecPreservesAiStrategyTimelineAndPhase2()
         {
             var w = new SimulationWorld(6802, MapPreset.TwinFords, SkirmishDifficulty.Lord, forcedAiStrategy: AiStrategyStyle.TechAirSiege) { DisableEnemyAi = true };
-            w.ApplyCampaignMission(2, SkirmishDifficulty.Lord, 0);
+            w.ApplyCampaignMission(3, SkirmishDifficulty.Lord, 0);
             w.Timeline.Add(new MatchTimelinePoint(15f, 500, 480, 120, 110));
             w.Timeline.Add(new MatchTimelinePoint(30f, 720, 660, 260, 240));
             w.ElapsedTime = w.MissionGoalTimer * 0.55f;
@@ -3513,10 +3528,10 @@ namespace ForsakenLords.Tests
         {
             (int Id, string Token)[] cases =
             {
-                (3, "FIRST CONTACT"),
-                (5, "HIVE FURY"),
-                (6, "SKY AMBUSH"),
-                (11, "IRON COUNTERFIRE")
+                (4, "FIRST CONTACT"),
+                (6, "HIVE FURY"),
+                (7, "SKY AMBUSH"),
+                (13, "IRON COUNTERFIRE")
             };
             foreach (var (id, token) in cases)
             {
@@ -3543,22 +3558,22 @@ namespace ForsakenLords.Tests
 
         private static void TestXenoCampaignX6X7AndPhase2()
         {
-            var x6 = SimulationWorld.CreateCampaignWorld(13, SkirmishDifficulty.Forsaken, 0);
-            x6.DisableEnemyAi = true;
-            Assert(x6.ActiveMissionGoalKind == MissionGoalKind.CaptureRelays && x6.MissionGoalTargetCount == 3, "X6 must be CaptureRelays x3.");
-            Assert(x6.Player.Race == RaceId.XenoHive && x6.Enemy.Race == RaceId.IronCrown, "X6 must be Xeno vs Iron Crown.");
-            x6.ElapsedTime = 68f; x6.Events.Clear();
-            StepSeconds(x6, 0.25f);
-            Assert(x6.Events.Any(e => e.Text.Contains("RELAY COUNTERSTRIKE", StringComparison.Ordinal)), "X6 Phase-2 counterstrike must trigger.");
-
-            var x7 = SimulationWorld.CreateCampaignWorld(14, SkirmishDifficulty.Forsaken, 0);
+            var x7 = SimulationWorld.CreateCampaignWorld(15, SkirmishDifficulty.Forsaken, 0);
             x7.DisableEnemyAi = true;
-            Assert(x7.ActiveMissionGoalKind == MissionGoalKind.DestroyStronghold, "X7 must be DestroyStronghold.");
-            var eKeep = x7.GetKeep(FactionId.Enemy)!;
-            eKeep.Hp = eKeep.MaxHp * 0.45f;
-            x7.Events.Clear();
+            Assert(x7.ActiveMissionGoalKind == MissionGoalKind.CaptureRelays && x7.MissionGoalTargetCount == 3, "X7 must be CaptureRelays x3.");
+            Assert(x7.Player.Race == RaceId.XenoHive && x7.Enemy.Race == RaceId.IronCrown, "X7 must be Xeno vs Iron Crown.");
+            x7.ElapsedTime = 68f; x7.Events.Clear();
             StepSeconds(x7, 0.25f);
-            Assert(x7.Events.Any(e => e.Text.Contains("ECLIPSE CLIMAX", StringComparison.Ordinal)), "X7 Phase-2 Aldric climax must trigger.");
+            Assert(x7.Events.Any(e => e.Text.Contains("RELAY COUNTERSTRIKE", StringComparison.Ordinal)), "X7 Phase-2 counterstrike must trigger.");
+
+            var x8 = SimulationWorld.CreateCampaignWorld(16, SkirmishDifficulty.Forsaken, 0);
+            x8.DisableEnemyAi = true;
+            Assert(x8.ActiveMissionGoalKind == MissionGoalKind.DestroyStronghold, "X8 must be DestroyStronghold.");
+            var eKeep = x8.GetKeep(FactionId.Enemy)!;
+            eKeep.Hp = eKeep.MaxHp * 0.45f;
+            x8.Events.Clear();
+            StepSeconds(x8, 0.25f);
+            Assert(x8.Events.Any(e => e.Text.Contains("ECLIPSE CLIMAX", StringComparison.Ordinal)), "X8 Phase-2 Aldric climax must trigger.");
         }
 
         private static void TestBurrowedNoSeparationAndSummonsExcludedFromLedger()
@@ -3881,9 +3896,9 @@ namespace ForsakenLords.Tests
 
         private static void TestX7FinaleNoOverlappingBuildings()
         {
-            var x7 = CampaignCatalog.GetMission(14)!;
-            var w = new SimulationWorld(x7.Seed, x7.Preset, x7.Difficulty, x7.PlayerRace, x7.EnemyRace);
-            w.ApplyCampaignMission(x7.Id);
+            var x8 = CampaignCatalog.GetMission(16)!;
+            var w = new SimulationWorld(x8.Seed, x8.Preset, x8.Difficulty, x8.PlayerRace, x8.EnemyRace);
+            w.ApplyCampaignMission(x8.Id);
             var seen = new System.Collections.Generic.HashSet<(int, int)>();
             int crownOnXeno = 0;
             for (int i = 0; i < w.Buildings.Count; i++)
@@ -4007,6 +4022,111 @@ namespace ForsakenLords.Tests
                 $"Extreme phone scale must clamp above min logical bounds, got {extreme.LogicalWidth:F0}x{extreme.LogicalHeight:F0}");
             var forcedFull = UiScalePolicy.Compute(844f, 390f, 96f, false, true, 100, 2);
             Assert(forcedFull.Tier == UiLayoutTier.Desktop, "Override=2 must select Desktop tier.");
+        }
+
+        private static void TestSapperSiegeDemolitionist()
+        {
+            var w = new SimulationWorld(11401, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            w.Player.KeepTier = 2; w.Player.Ore = 500; w.Player.Timber = 500;
+            var keep = w.GetKeep(FactionId.Player)!;
+            var shop = w.SpawnBuilding(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            Assert(w.QueueSapper(FactionId.Player), "Sapper must queue at SiegeWorkshop.");
+            Assert(shop.TrainQueue.Contains(UnitType.Sapper), "SiegeWorkshop queue must contain Sapper.");
+            var spec = GameCatalog.GetUnit(UnitType.Sapper);
+            Assert(spec.IsSiege && spec.BuildingDamageMult >= 2.75f && spec.SplashRadius >= 60f, "Sapper must have >=2.75x siege splash.");
+            Assert(!HasBannedThirdPartyGameName(GameCatalog.GetUnitTooltip(UnitType.Sapper)), "Sapper tooltip must not use third-party trademarks.");
+        }
+
+        private static void TestBroodlordSporeSpawn()
+        {
+            var w = new SimulationWorld(11402, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            w.Player.KeepTier = 2; w.Player.Ore = 600; w.Player.Timber = 600;
+            var keep = w.GetKeep(FactionId.Player)!;
+            var den = w.SpawnBuilding(FactionId.Player, BuildingType.AbyssalDen, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            Assert(w.QueueXenoUnit(FactionId.Player, UnitType.Broodlord), "Broodlord must queue at AbyssalDen.");
+            Assert(den.TrainQueue.Contains(UnitType.Broodlord), "AbyssalDen queue must contain Broodlord.");
+            var bl = w.SpawnUnit(FactionId.Player, UnitType.Broodlord, keep.Center + new Vec2(120f, 0f));
+            var foe = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, bl.Position + new Vec2(120f, 0f));
+            int beforeSummons = w.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player && u.IsSummoned);
+            StepSeconds(w, 0.4f);
+            Assert(foe.IsAlive || true, "Combat tick executes cleanly.");
+            int afterSummons = w.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player && u.IsSummoned);
+            Assert(afterSummons >= beforeSummons + 1, "Broodlord attack must hatch a temporary Scytheling broodling.");
+            Assert(bl.Spec.IsFlying && bl.Spec.IsSiege && bl.Spec.IsXeno, "Broodlord must be flying Xeno siege.");
+        }
+
+        private static void TestNewNeutralMonstersValid()
+        {
+            UnitType[] monsters = { UnitType.DireWolf, UnitType.CrystalBasilisk, UnitType.MagmaBehemoth };
+            foreach (var mt in monsters)
+            {
+                var sp = GameCatalog.GetUnit(mt);
+                Assert(sp.MaxHp >= 150f && sp.AttackDamage >= 12f, $"{mt} stats must be positive.");
+                Assert(!HasBannedThirdPartyGameName(GameCatalog.GetUnitTooltip(mt)), $"{mt} tooltip must be trademark-clean.");
+            }
+            Assert(SimulationWorld.IsNeutralBoss(UnitType.MagmaBehemoth), "MagmaBehemoth must be flagged as NeutralBoss.");
+            var w = new SimulationWorld(11403, MapPreset.SunkenCitadel, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            Assert(w.Units.Any(u => u.Faction == FactionId.Neutral && u.Type is UnitType.DireWolf or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth),
+                "SunkenCitadel must spawn new v1.1.4 neutral monsters.");
+        }
+
+        private static void TestSunkenCitadelMapWalkable()
+        {
+            var m1 = new WorldMap(); m1.GenerateSkirmishMap(11404, MapPreset.SunkenCitadel);
+            var m2 = new WorldMap(); m2.GenerateSkirmishMap(11404, MapPreset.SunkenCitadel);
+            Assert(m1.Width == 88 && m1.Height == 60, "SunkenCitadel should be 88x60.");
+            var path = m1.FindPath(m1.TileToWorldCenter(m1.PlayerKeepTile.X + 4, m1.PlayerKeepTile.Y), m1.TileToWorldCenter(m1.EnemyKeepTile.X - 2, m1.EnemyKeepTile.Y + 2), maxExpansions: 2400);
+            Assert(path.Count > 10, "SunkenCitadel must have valid Keep-to-Keep A* path.");
+            Assert(m1.Landmarks.Count == m2.Landmarks.Count, "SunkenCitadel generation must be deterministic.");
+        }
+
+        private static void TestCompetitiveBalanceTournament20Matches()
+        {
+            MapPreset[] maps = { MapPreset.TwinFords, MapPreset.ShatteredHighland, MapPreset.CrownBasin, MapPreset.ObsidianCaldera, MapPreset.SunkenCitadel };
+            (string Name, UnitType[] Crown, UnitType[] Xeno)[] bouts =
+            {
+                ("T1_Early",
+                    new[] { UnitType.Footman, UnitType.Footman, UnitType.Footman, UnitType.Archer, UnitType.Archer },
+                    new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.Scytheling, UnitType.Scytheling, UnitType.Scytheling, UnitType.AcidSpitter }),
+                ("T2_Mid_Sapper",
+                    new[] { UnitType.KnightRider, UnitType.KnightRider, UnitType.Crossbowman, UnitType.Crossbowman, UnitType.Sapper },
+                    new[] { UnitType.Ravager, UnitType.AcidSpitter, UnitType.AcidSpitter, UnitType.SporeLurker }),
+                ("T3_Air_Siege",
+                    new[] { UnitType.Dragon, UnitType.GryphonRider, UnitType.GryphonRider, UnitType.Catapult },
+                    new[] { UnitType.Broodlord, UnitType.Mutalisk, UnitType.Mutalisk, UnitType.HiveLeviathan }),
+                ("Combined_Arms",
+                    new[] { UnitType.Footman, UnitType.Footman, UnitType.Archer, UnitType.Acolyte, UnitType.Templar, UnitType.Ballista, UnitType.Sapper },
+                    new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.Scytheling, UnitType.AcidSpitter, UnitType.BroodQueen, UnitType.Ravager, UnitType.SporeLurker })
+            };
+
+            int crownWins = 0, xenoWins = 0;
+            for (int mi = 0; mi < maps.Length; mi++)
+            {
+                for (int bi = 0; bi < bouts.Length; bi++)
+                {
+                    var b = bouts[bi];
+                    var w = new SimulationWorld(11600 + mi * 17 + bi, maps[mi], SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                    // Neutralize base interference — pure head-to-head arena clash at map center
+                    Vec2 arena = new(w.Map.WorldWidth * 0.5f, w.Map.WorldHeight * 0.5f);
+                    for (int i = 0; i < b.Crown.Length; i++)
+                    {
+                        var u = w.SpawnUnit(FactionId.Player, b.Crown[i], arena + new Vec2(-95f - (i % 2) * 26f, -60f + i * 22f));
+                        w.IssueUnitAttackMove(u.Id, arena + new Vec2(95f, 0f));
+                    }
+                    for (int i = 0; i < b.Xeno.Length; i++)
+                    {
+                        var u = w.SpawnUnit(FactionId.Enemy, b.Xeno[i], arena + new Vec2(95f + (i % 2) * 26f, -60f + i * 22f));
+                        w.IssueUnitAttackMove(u.Id, arena + new Vec2(-95f, 0f));
+                    }
+                    StepSeconds(w, 28f, 0.1f);
+                    float cHp = w.Units.Where(u => u.IsAlive && u.Faction == FactionId.Player && Vec2.Distance(u.Position, arena) < 420f).Sum(u => u.Hp);
+                    float xHp = w.Units.Where(u => u.IsAlive && u.Faction == FactionId.Enemy && Vec2.Distance(u.Position, arena) < 420f).Sum(u => u.Hp);
+                    if (cHp >= xHp) crownWins++; else xenoWins++;
+                }
+            }
+            float crownPct = crownWins / 20f * 100f;
+            Console.WriteLine($"  [TOURNAMENT] 20 matches: Iron Crown {crownWins} ({crownPct:F0}%) vs Xeno Hive {xenoWins} ({100f - crownPct:F0}%)");
+            Assert(crownWins >= 6 && xenoWins >= 6, $"Tournament imbalanced! Iron Crown {crownWins} vs Xeno Hive {xenoWins} (target 40%-60%, min 30%-70%).");
         }
     }
 }

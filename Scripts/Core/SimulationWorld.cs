@@ -597,6 +597,25 @@ namespace ForsakenLords.Core
             Enemy.Ore += spec.EnemyBonusOre + (effDiff == SkirmishDifficulty.Forsaken ? 120 : 0);
 
             var pKeep = GetKeep(FactionId.Player);
+            if (spec.GentleStarterMission)
+            {
+                DisableEnemyAi = true;
+                var starterEnemyKeep = GetKeep(FactionId.Enemy);
+                if (starterEnemyKeep != null)
+                {
+                    starterEnemyKeep.MaxHp = MathF.Round(starterEnemyKeep.MaxHp * 0.52f);
+                    starterEnemyKeep.Hp = starterEnemyKeep.MaxHp;
+                    var guardType = Enemy.Race == RaceId.XenoHive ? UnitType.Scytheling : UnitType.Footman;
+                    SpawnUnit(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-82f, 52f));
+                    SpawnUnit(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-56f, 88f));
+                }
+                if (pKeep != null)
+                {
+                    var allyType = Player.Race == RaceId.XenoHive ? UnitType.Scytheling : UnitType.Footman;
+                    SpawnUnit(FactionId.Player, allyType, pKeep.Center + new Vec2(128f, 20f));
+                    SpawnUnit(FactionId.Player, allyType, pKeep.Center + new Vec2(104f, 48f));
+                }
+            }
             if (pKeep != null && spec.StartKeepTier >= 2)
             {
                 pKeep.MaxHp += 260f * (spec.StartKeepTier - 1);
@@ -618,7 +637,7 @@ namespace ForsakenLords.Core
                 SpawnUnit(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(165f, -35f));
                 if ((ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SporeNest)) != 0)
                     SpawnUnit(FactionId.Player, UnitType.AcidSpitter, pKeep.Center + new Vec2(140f, 32f));
-                if (spec.Id == 14 && Player.Race == RaceId.XenoHive)
+                if (spec.Id == 16 && Player.Race == RaceId.XenoHive)
                 {
                     SpawnBuilding(FactionId.Player, BuildingType.BioSpire, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
                     SpawnBuilding(FactionId.Player, BuildingType.AbyssalDen, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
@@ -1416,16 +1435,20 @@ namespace ForsakenLords.Core
                 SpawnUnit(FactionId.Enemy, UnitType.Archer, eKeep.Center + new Vec2(-40f, 125f));
             }
 
-            // 6 Neutral Boss & Relic Camps guarding contested Ore expansions
-            UnitType[] campBosses = { UnitType.ForestGolem, UnitType.VoidStalker, UnitType.BoneColossus, UnitType.EmberDrake, UnitType.ForestGolem, UnitType.VoidStalker };
+            // 6 Neutral Boss & Relic Camps guarding contested Ore expansions (now featuring Dire Wolves, Crystal Basilisks & Magma Behemoths!)
+            UnitType[] campBosses = Map.Preset == MapPreset.ObsidianCaldera
+                ? new[] { UnitType.MagmaBehemoth, UnitType.EmberDrake, UnitType.BoneColossus, UnitType.CrystalBasilisk, UnitType.MagmaBehemoth, UnitType.VoidStalker }
+                : (Map.Preset == MapPreset.SunkenCitadel
+                    ? new[] { UnitType.CrystalBasilisk, UnitType.MagmaBehemoth, UnitType.VoidStalker, UnitType.ForestGolem, UnitType.CrystalBasilisk, UnitType.BoneColossus }
+                    : new[] { UnitType.ForestGolem, UnitType.CrystalBasilisk, UnitType.BoneColossus, UnitType.EmberDrake, UnitType.MagmaBehemoth, UnitType.VoidStalker });
             for (int ci = 0; ci < Map.NeutralCampTiles.Count; ci++)
             {
                 var campTile = Map.NeutralCampTiles[ci];
                 Vec2 campPos = Map.TileToWorldCenter(campTile.X, campTile.Y);
                 _campStates.Add((campPos, false));
                 SpawnUnit(FactionId.Neutral, campBosses[ci % campBosses.Length], campPos + new Vec2(0f, -10f));
-                SpawnUnit(FactionId.Neutral, UnitType.Footman, campPos + new Vec2(-28f, 16f));
-                SpawnUnit(FactionId.Neutral, UnitType.Archer, campPos + new Vec2(28f, 18f));
+                SpawnUnit(FactionId.Neutral, ci % 2 == 0 ? UnitType.DireWolf : UnitType.Footman, campPos + new Vec2(-28f, 16f));
+                SpawnUnit(FactionId.Neutral, ci % 3 == 0 ? UnitType.DireWolf : UnitType.Archer, campPos + new Vec2(28f, 18f));
             }
 
             // Bonus World Tome & Scroll alcoves rewarding early scouting & Hero exploration
@@ -1691,14 +1714,14 @@ namespace ForsakenLords.Core
             if (b == null || !b.IsAlive || !b.IsConstructed) return false;
             bool validPair = (b.Type == BuildingType.Keep && unitType == UnitType.Peasant)
                 || (b.Type == BuildingType.Blacksmith && unitType == UnitType.Ballista)
-                || (b.Type == BuildingType.SiegeWorkshop && (unitType == UnitType.Ballista || unitType == UnitType.Catapult))
+                || (b.Type == BuildingType.SiegeWorkshop && (unitType == UnitType.Ballista || unitType == UnitType.Sapper || unitType == UnitType.Catapult))
                 || (b.Type == BuildingType.Stables && unitType == UnitType.GryphonRider && GetFaction(b.Faction).KeepTier >= 2)
                 || (b.Type == BuildingType.DragonRoost && unitType == UnitType.Dragon)
                 || (b.Type == BuildingType.Overhive && (unitType == UnitType.Drone || (unitType == UnitType.Cerebrate && GetFaction(b.Faction).KeepTier >= 2)))
                 || (b.Type == BuildingType.SpawningPool && (unitType == UnitType.Scytheling || unitType == UnitType.BileBomber || (unitType == UnitType.Ravager && GetFaction(b.Faction).KeepTier >= 2)))
                 || (b.Type == BuildingType.SporeNest && (unitType == UnitType.AcidSpitter || (unitType == UnitType.SporeLurker && GetFaction(b.Faction).KeepTier >= 2)))
                 || (b.Type == BuildingType.BioSpire && unitType == UnitType.Mutalisk)
-                || (b.Type == BuildingType.AbyssalDen && (unitType == UnitType.BroodQueen || unitType == UnitType.HiveLeviathan));
+                || (b.Type == BuildingType.AbyssalDen && (unitType == UnitType.BroodQueen || unitType == UnitType.HiveLeviathan || unitType == UnitType.Broodlord));
             if (!validPair) return false;
 
             RefreshPopulation();
@@ -1949,6 +1972,12 @@ namespace ForsakenLords.Core
             if (foundry != null && QueueBuildingUnit(foundry.Id, UnitType.Ballista)) return true;
             var forge = GetLeastBusyQueueBuilding(faction, BuildingType.Blacksmith);
             return forge != null && QueueBuildingUnit(forge.Id, UnitType.Ballista);
+        }
+
+        public bool QueueSapper(FactionId faction)
+        {
+            var foundry = GetLeastBusyQueueBuilding(faction, BuildingType.SiegeWorkshop);
+            return foundry != null && QueueBuildingUnit(foundry.Id, UnitType.Sapper);
         }
 
         public bool QueueCatapult(FactionId faction)
@@ -5694,6 +5723,25 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
                         SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), target.Id, -1, target.Position, 320f, dmg, false, u.Id, drSplash, u.Spec.BuildingDamageMult);
                     }
+                    else if (u.Type == UnitType.Sapper)
+                    {
+                        float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.25f);
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.2f, "SUNFIRE"));
+                        SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -10f), target.Id, -1, target.Position, 310f, dmg, false, u.Id, u.Spec.SplashRadius, bldgMult);
+                    }
+                    else if (u.Type == UnitType.Broodlord)
+                    {
+                        u.CastAnimTimer = 0.36f;
+                        float siegeBldg = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.25f);
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.35f, "ACID"));
+                        SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -18f), target.Id, -1, target.Position, 330f, dmg, true, u.Id, u.Spec.SplashRadius, siegeBldg);
+                        TrySpawnBroodlordScytheling(u, target.Position);
+                    }
+                    else if (u.Type == UnitType.CrystalBasilisk)
+                    {
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "FROSTBOLT"));
+                        SpawnProjectile(ProjectileKind.FrostBolt, u.Faction, u.Position + new Vec2(0, -10f), target.Id, -1, target.Position, 360f, dmg, true, u.Id, u.Spec.SplashRadius, 1.0f);
+                    }
                     else if (u.Type == UnitType.Catapult)
                     {
                         float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
@@ -5889,6 +5937,18 @@ namespace ForsakenLords.Core
                         string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", target.Center.X, target.Center.Y);
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
                         SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), -1, target.Id, target.Center, 320f, dmg, false, u.Id, drSplash, 1.0f);
+                    }
+                    else if (u.Type == UnitType.Sapper)
+                    {
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.25f, "SUNFIRE"));
+                        SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -10f), -1, target.Id, target.Center, 310f, dmg, false, u.Id, u.Spec.SplashRadius, 1.0f);
+                    }
+                    else if (u.Type == UnitType.Broodlord)
+                    {
+                        u.CastAnimTimer = 0.36f;
+                        Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.35f, "ACID"));
+                        SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -18f), -1, target.Id, target.Center, 330f, dmg, false, u.Id, u.Spec.SplashRadius, 1.0f);
+                        TrySpawnBroodlordScytheling(u, target.Center);
                     }
                     else if (u.Type == UnitType.Catapult)
                     {
@@ -7164,7 +7224,9 @@ namespace ForsakenLords.Core
             {
                 if (GetBuildingOfType(FactionId.Enemy, BuildingType.SiegeWorkshop, true) != null)
                 {
-                    if (!QueueCatapult(FactionId.Enemy)) QueueBallista(FactionId.Enemy);
+                    int roll = _rng.Next(3);
+                    if (roll == 0 && QueueSapper(FactionId.Enemy)) { }
+                    else if (!QueueCatapult(FactionId.Enemy)) QueueBallista(FactionId.Enemy);
                 }
                 else if (forge != null) QueueBallista(FactionId.Enemy);
             }
@@ -7186,7 +7248,9 @@ namespace ForsakenLords.Core
             if (Enemy.PopUsed >= Enemy.PopCap || Enemy.Ore < oreReserve + 35) return;
             if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null)
             {
-                if (!QueueXenoUnit(FactionId.Enemy, UnitType.BroodQueen))
+                int roll = _rng.Next(3);
+                if (roll == 0 && QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord)) { }
+                else if (!QueueXenoUnit(FactionId.Enemy, UnitType.BroodQueen))
                     QueueXenoUnit(FactionId.Enemy, UnitType.HiveLeviathan);
             }
             if (EnemyCounterFocus == AiCounterFocus.AntiAir && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null)
@@ -7936,6 +8000,13 @@ namespace ForsakenLords.Core
             switch (spec.Code)
             {
                 case "M1":
+                    if (ElapsedTime >= 68f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Player, 0f, "SCOUT REPORT: Raider camp spotted across the ford — strike when ready!"));
+                    }
+                    break;
+                case "M2":
                     if (ElapsedTime >= 55f || BuildingsRazedCount >= 1)
                     {
                         _campaignPhase2Triggered = true;
@@ -7950,7 +8021,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "RAIDER AMBUSH: Hold the bridge!"));
                     }
                     break;
-                case "M2":
+                case "M3":
                     if (MissionGoalTimer > 10f && ElapsedTime >= MissionGoalTimer * 0.5f)
                     {
                         _campaignPhase2Triggered = true;
@@ -7963,7 +8034,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "MIDPOINT SURGE: Defend the pass! Tome revealed at the ford!"));
                     }
                     break;
-                case "M3":
+                case "M4":
                     if (ElapsedTime >= 55f || eKeep.HpRatio < 0.78f)
                     {
                         _campaignPhase2Triggered = true;
@@ -7977,7 +8048,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "FIRST CONTACT: Brood Queen awakens & spreads Bio-Creep!"));
                     }
                     break;
-                case "M5":
+                case "M6":
                     if (MissionTargetsDestroyedCount >= 1 || ElapsedTime >= 65f)
                     {
                         _campaignPhase2Triggered = true;
@@ -7991,7 +8062,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "HIVE FURY: Bile Bombers & Spore Lurker counterattack!"));
                     }
                     break;
-                case "M6":
+                case "M7":
                     if (ElapsedTime >= 60f || eKeep.HpRatio < 0.75f)
                     {
                         _campaignPhase2Triggered = true;
@@ -8003,7 +8074,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "SKY AMBUSH: Vesperwing flight sweeps from Dragonspire!"));
                     }
                     break;
-                case "M4":
+                case "M5":
                     if (MissionRelicsCollectedCount >= 1)
                     {
                         _campaignPhase2Triggered = true;
@@ -8015,7 +8086,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "HIVE ALERT: Hunter brood contesting the remaining relics!"));
                     }
                     break;
-                case "M7":
+                case "M8":
                     if (eKeep.HpRatio < 0.60f)
                     {
                         _campaignPhase2Triggered = true;
@@ -8030,6 +8101,13 @@ namespace ForsakenLords.Core
                     }
                     break;
                 case "X1":
+                    if (ElapsedTime >= 68f)
+                    {
+                        _campaignPhase2Triggered = true;
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Player, 0f, "BROOD SENSE: Wooden scout outpost detected — send the swarm!"));
+                    }
+                    break;
+                case "X2":
                     if (ElapsedTime >= 50f || Player.ConstructedHovels >= 2)
                     {
                         _campaignPhase2Triggered = true;
@@ -8042,7 +8120,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON CROWN: Frontier patrol probing the Hive!"));
                     }
                     break;
-                case "X2":
+                case "X3":
                     if (MissionGoalTimer > 10f && ElapsedTime >= MissionGoalTimer * 0.5f)
                     {
                         _campaignPhase2Triggered = true;
@@ -8055,7 +8133,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "CRUSADE SURGE: Paladin relief column arrives!"));
                     }
                     break;
-                case "X3":
+                case "X4":
                     if (MissionRelicsCollectedCount >= 1)
                     {
                         _campaignPhase2Triggered = true;
@@ -8067,7 +8145,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "IRON CROWN: Skyclaw Griffins intercepting relic bearers!"));
                     }
                     break;
-                case "X4":
+                case "X5":
                     if (MissionTargetsDestroyedCount >= 1 || ElapsedTime >= 60f)
                     {
                         _campaignPhase2Triggered = true;
@@ -8081,7 +8159,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON COUNTERFIRE: Trebuchet & Arbalests deploy!"));
                     }
                     break;
-                case "X5":
+                case "X6":
                     if (eKeep.HpRatio < 0.60f)
                     {
                         _campaignPhase2Triggered = true;
@@ -8095,7 +8173,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ROYAL LAST STAND: Sunlance Guard & Emberwyrm rally!"));
                     }
                     break;
-                case "X6":
+                case "X7":
                     if (CountOwnedRelays(FactionId.Player) >= 1 || ElapsedTime >= 65f)
                     {
                         _campaignPhase2Triggered = true;
@@ -8109,7 +8187,7 @@ namespace ForsakenLords.Core
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "RELAY COUNTERSTRIKE: Dawnstriders & Skyclaw Griffin rush the ridges!"));
                     }
                     break;
-                case "X7":
+                case "X8":
                     if (eKeep.HpRatio < 0.55f)
                     {
                         _campaignPhase2Triggered = true;
@@ -8192,7 +8270,24 @@ namespace ForsakenLords.Core
         }
 
         public static bool IsNeutralBoss(UnitType t) =>
-            t is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus;
+            t is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus or UnitType.MagmaBehemoth;
+
+        private void TrySpawnBroodlordScytheling(UnitEntity broodlord, Vec2 impactPos)
+        {
+            int activeSummons = 0;
+            for (int i = 0; i < Units.Count; i++)
+                if (Units[i].IsAlive && Units[i].Faction == broodlord.Faction && Units[i].IsSummoned)
+                    activeSummons++;
+            if (activeSummons >= 6) return;
+            Vec2 off = new((float)(_rng.NextDouble() * 24.0 - 12.0), (float)(_rng.NextDouble() * 24.0 - 12.0));
+            Int2 t = Map.WorldToTile(impactPos + off);
+            if (!Map.IsWalkable(t.X, t.Y)) t = Map.FindNearestWalkableTile(t.X, t.Y, 3);
+            var brood = SpawnUnit(broodlord.Faction, UnitType.Scytheling, Map.TileToWorldCenter(t.X, t.Y));
+            brood.IsSummoned = true;
+            brood.SummonLifeRemaining = 14f;
+            brood.MaxHp = MathF.Round(brood.MaxHp * 0.65f);
+            brood.Hp = brood.MaxHp;
+        }
 
         private void ExecuteBossTelegraphedAbility(UnitEntity u)
         {
@@ -8224,6 +8319,12 @@ namespace ForsakenLords.Core
                 u.Hp = Math.Min(u.MaxHp, u.Hp + 55f);
                 u.HealFlashTimer = 0.45f;
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, pos, u.Faction, rad, "SOUL_CLEAVE!"));
+            }
+            else if (u.Type == UnitType.MagmaBehemoth)
+            {
+                DamageEnemiesInRadius(u.Faction, pos, rad + 14f, u.AttackDamage * 1.85f, applySlow: true, hitsAir: false, excludeUnitId: u.Id);
+                Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.3f, string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", pos.X, pos.Y)));
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, pos, u.Faction, rad + 14f, "MOLTEN_SLAM!"));
             }
         }
 

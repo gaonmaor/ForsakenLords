@@ -24,19 +24,19 @@ namespace ForsakenLords.Persistence
         public int LastPlayerRace { get; set; } = (int)RaceId.IronCrown;
         public int LastEnemyRace { get; set; } = (int)RaceId.XenoHive;
         public int HighestCampaignMissionUnlocked { get; set; } = 1;
-        public int HighestXenoCampaignUnlocked { get; set; } = 8;
+        public int HighestXenoCampaignUnlocked { get; set; } = 9;
         public int CompletedMissionMask { get; set; }
         public int CampaignDifficulty { get; set; } = (int)SkirmishDifficulty.Lord;
         public int SideQuestsCompletedMask { get; set; }
-        public int[] MissionBestDifficulty { get; set; } = new int[15];
+        public int[] MissionBestDifficulty { get; set; } = new int[17];
         public bool CompactHudMode { get; set; }
         public int UiLayoutOverride { get; set; } // 0 = Auto (screen size), 1 = Compact Phone, 2 = Full Desktop
 
         public int CountArcMasteredMissions(string arc)
         {
             int c = 0;
-            int start = arc == "XenoHive" ? 8 : 1;
-            int end = arc == "XenoHive" ? 14 : 7;
+            int start = arc == "XenoHive" ? 9 : 1;
+            int end = arc == "XenoHive" ? 16 : 8;
             for (int id = start; id <= end; id++)
                 if ((CompletedMissionMask & (1 << (id - 1))) != 0) c++;
             return c;
@@ -75,7 +75,7 @@ namespace ForsakenLords.Persistence
             ("Boss Hunter", "Slay a Neutral World Boss"),
             ("Relic Seeker", "Claim 10 Sunforged Relics"),
             ("Campaign Starter", "Clear 3 Campaign missions"),
-            ("Dual-Arc Master", "Clear all 14 Campaign missions"),
+            ("Dual-Arc Master", "Clear all 16 Campaign missions"),
             ("Star Collector", "Earn 18 Campaign mastery stars"),
             ("Survivalist", "Reach Endless Survival Wave 5"),
             ("Enduring Bastion", "Reach Endless Survival Wave 10"),
@@ -107,7 +107,7 @@ namespace ForsakenLords.Persistence
                 TotalBossesSlain >= 1,
                 TotalRelicsClaimed >= 10,
                 cleared >= 3,
-                cleared >= 14,
+                cleared >= 16,
                 CountTotalCampaignStars() >= 18,
                 BestSurvivalWave >= 5,
                 BestSurvivalWave >= 10,
@@ -128,7 +128,7 @@ namespace ForsakenLords.Persistence
         public int CountTotalCampaignStars()
         {
             int stars = 0;
-            for (int id = 1; id <= 14; id++)
+            for (int id = 1; id <= 16; id++)
             {
                 if ((CompletedMissionMask & (1 << (id - 1))) != 0)
                 {
@@ -222,17 +222,17 @@ namespace ForsakenLords.Persistence
                     parsed.ShakeScalePct = parsed.ShakeScalePct <= 10 ? 0 : (parsed.ShakeScalePct <= 75 ? 50 : 100);
                     parsed.SelectedHeroAura = Math.Clamp(parsed.SelectedHeroAura, 0, 3);
                     parsed.SelectedKeepBanner = Math.Clamp(parsed.SelectedKeepBanner, 0, 3);
-                    parsed.HighestCampaignMissionUnlocked = Math.Clamp(parsed.HighestCampaignMissionUnlocked, 1, 7);
-                    parsed.HighestXenoCampaignUnlocked = Math.Clamp(parsed.HighestXenoCampaignUnlocked, 8, 14);
+                    parsed.HighestCampaignMissionUnlocked = Math.Clamp(parsed.HighestCampaignMissionUnlocked, 1, 8);
+                    parsed.HighestXenoCampaignUnlocked = Math.Clamp(parsed.HighestXenoCampaignUnlocked, 9, 16);
                     parsed.LastPlayerRace = Math.Clamp(parsed.LastPlayerRace, 0, 1);
                     parsed.LastEnemyRace = Math.Clamp(parsed.LastEnemyRace, 0, 1);
-                    parsed.LastMapPreset = Math.Clamp(parsed.LastMapPreset, 0, 3);
+                    parsed.LastMapPreset = Math.Clamp(parsed.LastMapPreset, 0, 4);
                     parsed.LastDifficulty = Math.Clamp(parsed.LastDifficulty, 0, 2);
-                    if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 15)
+                    if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 17)
                     {
-                        var arr = new int[15];
+                        var arr = new int[17];
                         if (parsed.MissionBestDifficulty != null)
-                            Array.Copy(parsed.MissionBestDifficulty, arr, Math.Min(15, parsed.MissionBestDifficulty.Length));
+                            Array.Copy(parsed.MissionBestDifficulty, arr, Math.Min(17, parsed.MissionBestDifficulty.Length));
                         parsed.MissionBestDifficulty = arr;
                     }
                     Data = parsed;

@@ -86,6 +86,13 @@ namespace ForsakenLords.Judge
         private int _missingTexturesCount;
         private string _missingTextureNames = "";
         private string _hudViewport = "";
+        // Judge v3 UI overflow, AAA art & v1.1.4 showcase fields
+        private int _buttonTextOverflows;
+        private readonly List<string> _buttonOverflowSamples = new();
+        private bool _aaaUiArtLoaded;
+        private bool _newUnitsSpritesLoaded;
+        private bool _campaign16Verified;
+        private SimulationWorld? _showcaseWorld;
 
         private readonly string _shotsDir;
         private readonly string _telemetryPath;
@@ -225,6 +232,7 @@ namespace ForsakenLords.Judge
                 if (!_titleShotDone && _stageWallTimer > 0.65f)
                 {
                     _titleShotDone = true;
+                    AuditButtonTextOverflow(rootNode, "Title");
                     QueueShot("01_title_screen.png", 0.08f);
                     return;
                 }
@@ -576,6 +584,7 @@ namespace ForsakenLords.Judge
                 if (!_shots.Contains("08_pause_and_train_menu.png") && _stageWallTimer > 0.35f)
                 {
                     setPauseMenu(true);
+                    AuditButtonTextOverflow(rootNode, "Pause");
                     QueueShot("08_pause_and_train_menu.png", 0.22f);
                     return;
                 }
@@ -700,6 +709,7 @@ namespace ForsakenLords.Judge
                         CompletedMissionMask = 0b11 | (1 << 7)
                     };
                     hud.ShowCampaignModal(demoProf);
+                    AuditButtonTextOverflow(rootNode, "Campaign");
                     QueueShot("15_campaign_modal.png", 0.20f);
                     return;
                 }
@@ -1293,18 +1303,137 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 34: Battle Setup Modal with 5 AI Styles + Random -> Shot 34 -> Finalize
+            // STAGE 34: Battle Setup Modal with 5 AI Styles + Random -> Shot 34 -> Stage 36 (Xeno Chitin + Broodlord)
             if (_stage == 34)
             {
                 if (_stageWallTimer > 0.35f && !_shots.Contains("34_battle_setup_ai_styles.png"))
                 {
+                    AuditButtonTextOverflow(rootNode, "BattleSetup");
                     QueueShot("34_battle_setup_ai_styles.png", 0.20f);
                     return;
                 }
                 if (_shots.Contains("34_battle_setup_ai_styles.png") && _stageWallTimer > 0.75f)
                 {
+                    hud.HideBattleSetupModal();
+                    _showcaseWorld = new SimulationWorld(11601, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+                    var ov = _showcaseWorld.GetKeep(FactionId.Player);
+                    if (ov != null)
+                    {
+                        _showcaseWorld.Player.KeepTier = 3;
+                        _showcaseWorld.Player.Timber = 900; _showcaseWorld.Player.Ore = 900;
+                        TryPlaceCompleted(_showcaseWorld, BuildingType.AbyssalDen, ov.TileOrigin, 4, -2);
+                        TryPlaceCompleted(_showcaseWorld, BuildingType.BioSpire, ov.TileOrigin, -3, 2);
+                        var bl1 = _showcaseWorld.SpawnUnit(FactionId.Player, UnitType.Broodlord, ov.Center + new Vec2(120f, -35f));
+                        _showcaseWorld.SpawnUnit(FactionId.Player, UnitType.Broodlord, ov.Center + new Vec2(175f, 18f));
+                        _showcaseWorld.SpawnUnit(FactionId.Player, UnitType.Scytheling, ov.Center + new Vec2(145f, 52f));
+                        _showcaseWorld.SpawnUnit(FactionId.Player, UnitType.Scytheling, ov.Center + new Vec2(185f, 44f));
+                        _showcaseWorld.SpawnUnit(FactionId.Enemy, UnitType.Footman, ov.Center + new Vec2(245f, 10f));
+                        bl1.CastAnimTimer = 0.25f;
+                        renderer.IsTitleDiorama = false;
+                        renderer.BindWorld(_showcaseWorld);
+                        hud.BindWorld(_showcaseWorld, camera);
+                        hud.UpdateSelection(bl1.Id, -1, -1);
+                        hud.Refresh(1f, false);
+                        camera.Zoom = new Vector2(1.08f, 1.08f);
+                        camera.FocusWorldPosition(new Vector2(ov.Center.X + 95f, ov.Center.Y + 16f));
+                    }
+                    _stage = 36;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 36: Xeno Chitin HUD + Flying Spore Broodlord -> Shot 37 -> Stage 37 (Sunken Citadel)
+            if (_stage == 36)
+            {
+                if (_stageWallTimer > 0.30f && !_shots.Contains("37_xeno_chitin_hud_broodlord.png"))
+                {
+                    AuditButtonTextOverflow(rootNode, "XenoChitinHud");
+                    QueueShot("37_xeno_chitin_hud_broodlord.png", 0.20f);
+                    return;
+                }
+                if (_shots.Contains("37_xeno_chitin_hud_broodlord.png") && _stageWallTimer > 0.70f)
+                {
+                    _showcaseWorld = new SimulationWorld(11602, MapPreset.SunkenCitadel, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                    _showcaseWorld.ApplyMutators(BattleMutator.FoglessWar);
+                    _showcaseWorld.UpdateFogOfWar();
+                    var pk = _showcaseWorld.GetKeep(FactionId.Player);
+                    if (pk != null)
+                    {
+                        _showcaseWorld.Player.KeepTier = 2;
+                        _showcaseWorld.Player.Timber = 900; _showcaseWorld.Player.Ore = 900;
+                        TryPlaceCompleted(_showcaseWorld, BuildingType.SiegeWorkshop, pk.TileOrigin, 4, -2);
+                        Vec2 arena = new(_showcaseWorld.Map.WorldWidth * 0.5f, _showcaseWorld.Map.WorldHeight * 0.5f);
+                        var sap = _showcaseWorld.SpawnUnit(FactionId.Player, UnitType.Sapper, arena + new Vec2(-85f, 20f));
+                        _showcaseWorld.SpawnUnit(FactionId.Player, UnitType.Sapper, arena + new Vec2(-115f, -20f));
+                        _showcaseWorld.SpawnUnit(FactionId.Player, UnitType.KnightRider, arena + new Vec2(-70f, 55f));
+                        var mb = _showcaseWorld.SpawnUnit(FactionId.Neutral, UnitType.MagmaBehemoth, arena + new Vec2(35f, -15f));
+                        mb.BossTelegraphTimer = 0.6f; mb.BossTelegraphPos = arena + new Vec2(-15f, 5f); mb.BossTelegraphRadius = 72f;
+                        _showcaseWorld.SpawnUnit(FactionId.Neutral, UnitType.CrystalBasilisk, arena + new Vec2(10f, 55f));
+                        _showcaseWorld.SpawnUnit(FactionId.Neutral, UnitType.DireWolf, arena + new Vec2(-10f, -55f));
+                        _showcaseWorld.SpawnUnit(FactionId.Neutral, UnitType.DireWolf, arena + new Vec2(45f, -55f));
+                        sap.AttackAnimTimer = 0.25f;
+                        renderer.BindWorld(_showcaseWorld);
+                        hud.BindWorld(_showcaseWorld, camera);
+                        hud.UpdateSelection(sap.Id, -1, -1);
+                        hud.Refresh(1f, false);
+                        camera.Zoom = new Vector2(1.06f, 1.06f);
+                        camera.FocusWorldPosition(new Vector2(arena.X, arena.Y));
+                    }
+                    _stage = 37;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 37: Sunken Citadel + Alchemist Sapper + New Monsters -> Shot 38 -> Finalize
+            if (_stage == 37)
+            {
+                if (_stageWallTimer > 0.30f && !_shots.Contains("38_sunken_citadel_sapper_monsters.png"))
+                {
+                    AuditButtonTextOverflow(rootNode, "SunkenCitadelHud");
+                    QueueShot("38_sunken_citadel_sapper_monsters.png", 0.20f);
+                    return;
+                }
+                if (_shots.Contains("38_sunken_citadel_sapper_monsters.png") && _stageWallTimer > 0.70f)
+                {
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
+            }
+        }
+
+        private void AuditButtonTextOverflow(Node root, string screenTag)
+        {
+            if (root == null) return;
+            var stack = new Stack<Node>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                var n = stack.Pop();
+                if (n is CanvasItem ci && !ci.Visible) continue;
+                if (n is Button btn && btn.IsVisibleInTree())
+                {
+                    var btnRect = btn.GetGlobalRect();
+                    var btnLbl = btn.FindChild("BtnLabel", true, false) as Label;
+                    if (btnLbl != null && btnLbl.Visible && !string.IsNullOrEmpty(btn.Text) && !string.IsNullOrEmpty(btnLbl.Text))
+                    {
+                        _buttonTextOverflows++;
+                        if (_buttonOverflowSamples.Count < 8)
+                            _buttonOverflowSamples.Add($"[{screenTag}] DoubleLabel '{btn.Text}' / '{btnLbl.Text}'");
+                    }
+                    if (btnLbl != null && btnLbl.Visible && !btnLbl.ClipText)
+                    {
+                        var lr = btnLbl.GetGlobalRect();
+                        if (lr.End.X > btnRect.End.X + 3f || lr.Position.X < btnRect.Position.X - 3f)
+                        {
+                            _buttonTextOverflows++;
+                            if (_buttonOverflowSamples.Count < 8)
+                                _buttonOverflowSamples.Add($"[{screenTag}] Overflow '{btnLbl.Text}' ({lr.Size.X:F0}px > {btnRect.Size.X:F0}px)");
+                        }
+                    }
+                }
+                int cc = n.GetChildCount();
+                for (int i = 0; i < cc; i++) stack.Push(n.GetChild(i));
             }
         }
 
@@ -1435,14 +1564,32 @@ namespace ForsakenLords.Judge
             int totWeather = Math.Max(renderer.WeatherParticlesRendered, _savedWeatherParticles);
             int totIdleMarkers = Math.Max(renderer.IdleMarkersRendered, _savedIdleMarkers);
 
-            // Strict Diagnostic Judge v2 Scorecard (0-100 vs Genre-Leading Classic RTS Benchmarks)
+            // Judge v3 UI Kit, Unit Sprites & 16-Mission Progression Audits
+            _aaaUiArtLoaded = SpriteVault.UiBtnCrownGold != null && SpriteVault.UiBtnCrownSteel != null
+                && SpriteVault.UiBtnCrownCrimson != null && SpriteVault.UiBtnCrownEmerald != null
+                && SpriteVault.UiBtnCrownArcane != null && SpriteVault.UiBtnXenoChitin != null
+                && SpriteVault.UiSheetOrnate != null && SpriteVault.UiPanelXeno != null
+                && SpriteVault.UiCrestDivider != null && SpriteVault.IconMenuSettings != null
+                && SpriteVault.IconMenuAudio != null && SpriteVault.IconMenuDisplay != null
+                && SpriteVault.IconMenuSave != null && SpriteVault.IconMenuMedals != null
+                && SpriteVault.IconMenuTrophy != null;
+            _newUnitsSpritesLoaded = SpriteVault.UnitSapper != null && SpriteVault.UnitSapperBack != null && SpriteVault.UnitSapperAttack != null
+                && SpriteVault.UnitXenoBroodlord != null && SpriteVault.UnitXenoBroodlordDown != null && SpriteVault.UnitXenoBroodlordAttack != null
+                && SpriteVault.UnitNeutralDireWolf != null && SpriteVault.UnitNeutralDireWolfBack != null && SpriteVault.UnitNeutralDireWolfAttack != null
+                && SpriteVault.UnitNeutralCrystalBasilisk != null && SpriteVault.UnitNeutralCrystalBasiliskAttack != null
+                && SpriteVault.UnitNeutralMagmaBehemoth != null && SpriteVault.UnitNeutralMagmaBehemothWindup != null && SpriteVault.UnitNeutralMagmaBehemothAttack != null;
+            _campaign16Verified = CampaignCatalog.Missions.Length == 16
+                && CampaignCatalog.GetMission(1)?.GentleStarterMission == true
+                && CampaignCatalog.GetMission(9)?.GentleStarterMission == true;
+
+            // Strict Diagnostic Judge v3 Scorecard (0-100 vs Genre-Leading Classic RTS Benchmarks)
             bool aiGateOk = _skirmishEnemyArmyProduced >= 6 && _skirmishEnemyTowersUpgraded >= 1 && enemyHeroActive;
-            int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 5 : 2) + (totWeather >= 10000 ? 4 : 2) + (_hudBuildIconsValid ? 3 : 0) + (_missingTexturesCount == 0 ? 3 : 0), 0, 15);
+            int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 4 : 2) + (totWeather >= 10000 ? 3 : 2) + (_hudBuildIconsValid ? 2 : 0) + (_missingTexturesCount == 0 ? 2 : 0) + (_aaaUiArtLoaded ? 2 : 0) + (_newUnitsSpritesLoaded ? 2 : 0), 0, 15);
             int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 20 ? 2 : 1), 0, 15);
-            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 20 ? 4 : (audio.LoadedMusicCount >= 16 ? 3 : 2)) + (audio.LoadedSfxCount >= 75 ? 4 : 3) + (audio.LoadedAmbienceCount >= 5 ? 1 : 0) + (audio.LoadedVoiceCount >= 427 ? 4 : (audio.LoadedVoiceCount >= 370 ? 3 : 2)) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
+            int sAudio = Math.Clamp((audio.LoadedMusicCount >= 22 ? 4 : (audio.LoadedMusicCount >= 20 ? 3 : 2)) + (audio.LoadedSfxCount >= 75 ? 4 : 3) + (audio.LoadedAmbienceCount >= 5 ? 1 : 0) + (audio.LoadedVoiceCount >= 441 ? 4 : (audio.LoadedVoiceCount >= 427 ? 3 : 2)) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 3 : 1) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 2 : 1) + (aiGateOk ? 2 : 0), 0, 15);
-            int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (CampaignCatalog.Missions.Length >= 14 ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0), 0, 15);
-            int sHud = Math.Clamp((!_hudHasOverlap ? 5 : 0) + (_hudMinBtnHeight >= 44f ? 3 : 2) + (!_hudCompactOverlap ? 3 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0), 0, 15);
+            int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (_campaign16Verified ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0), 0, 15);
+            int sHud = Math.Clamp((!_hudHasOverlap ? 4 : 0) + (_hudMinBtnHeight >= 44f ? 3 : 2) + (!_hudCompactOverlap ? 2 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0) + (_buttonTextOverflows == 0 ? 2 : 0), 0, 15);
             int sPerf = Math.Clamp((fps >= 90f ? 4 : (fps >= 60f ? 3 : 1)) + (_calderaAvgFps >= 90f ? 3 : (_calderaAvgFps >= 60f ? 2 : 0)) + (p99Ms <= 28f ? 2 : 1) + (_startBootMs <= 500f ? 1 : 0), 0, 10);
             int totalScore = sVisual + sAnim + sAudio + sEcon + sCombat + sHud + sPerf;
             string tier = totalScore >= 92 ? "S-Tier (Genre Benchmark)" : (totalScore >= 84 ? "A-Tier (Classic RTS Quality)" : (totalScore >= 72 ? "B-Tier (Strong Indie RTS)" : "C-Tier (Early Access)"));
@@ -1505,6 +1652,11 @@ namespace ForsakenLords.Judge
                 HudMinButtonHeightPx = MathF.Round(_hudMinBtnHeight, 1),
                 HudOverlapDetected = _hudHasOverlap,
                 HudBuildIconsValid = _hudBuildIconsValid,
+                ButtonTextOverflows = _buttonTextOverflows,
+                ButtonOverflowSamples = _buttonOverflowSamples.ToArray(),
+                AaaUiArtLoaded = _aaaUiArtLoaded,
+                NewUnitsSpritesLoaded = _newUnitsSpritesLoaded,
+                Campaign16Verified = _campaign16Verified,
                 PeakTimber = _peakTimber,
                 PeakOre = _peakOre,
                 MaxPopUsed = _maxPopUsed,
@@ -1553,7 +1705,8 @@ namespace ForsakenLords.Judge
             sb.AppendLine("| Metric | Value |");
             sb.AppendLine("| :--- | :--- |");
             sb.AppendLine($"| Frame Pacing | Avg `{telemetry.AvgFrameMs} ms` (`{telemetry.AvgFps} FPS`), P95 `{telemetry.P95FrameMs} ms`, P99 `{telemetry.P99FrameMs} ms` |");
-            sb.AppendLine($"| HUD Audit | `{telemetry.HudButtonCount}` buttons, Min Height `{telemetry.HudMinButtonHeightPx} px`, Overlap `{telemetry.HudOverlapDetected}`, Build Icons Valid `{telemetry.HudBuildIconsValid}` |");
+            sb.AppendLine($"| HUD Audit | `{telemetry.HudButtonCount}` buttons, Min Height `{telemetry.HudMinButtonHeightPx} px`, Overlap `{telemetry.HudOverlapDetected}`, Text Overflows `{telemetry.ButtonTextOverflows}`, Build Icons Valid `{telemetry.HudBuildIconsValid}` |");
+            sb.AppendLine($"| AAA UI & v1.1.4 Content | 15/15 UI Kit `{telemetry.AaaUiArtLoaded}`, 14/14 New Sprites `{telemetry.NewUnitsSpritesLoaded}`, 16-Mission Arcs `{telemetry.Campaign16Verified}` |");
             sb.AppendLine($"| Economy & Base | Peak `{telemetry.PeakTimber} T / {telemetry.PeakOre} O`, `{telemetry.BuildingsPlaced}` placed, Max Pop `{telemetry.MaxPopUsed}`, Enemy Bldgs `{telemetry.EnemyBuildingsCount}`, Enemy Hero `{telemetry.EnemyHeroActive}` |");
             sb.AppendLine($"| Living World & Weather | Decor Props `{telemetry.DecorPropsPlaced}`, Stumps `{telemetry.StumpsCreated}`, Weather Particles `{telemetry.WeatherParticlesRendered}` |");
             sb.AppendLine($"| Combat & Heroes | Kills `{telemetry.EnemyKills}`, Losses `{telemetry.FriendlyLosses}`, Max Hero `Lv.{telemetry.MaxHeroLevel}`, Skills `{telemetry.HeroSkillsCast}`, Ults `{telemetry.HeroUltimatesCast}` |");
@@ -1573,9 +1726,9 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Visual Craft & Lighting | `{sVisual}` | 15 | Hand-painted sprites, dynamic day/night, rain/mist, Bio-Creep |");
             sb.AppendLine($"| Animation Choreography | `{sAnim}` | 15 | Directional poses, windups, Dragon flight, wheeled siege, slash/cast FX |");
             sb.AppendLine($"| Orchestral Audio & Voices | `{sAudio}` | 15 | {audio.LoadedMusicCount} SF2/Sci-Fi themes (Crown + creepy Xeno), {audio.LoadedSfxCount} SFX, {audio.LoadedVoiceCount} TTS voices |");
-            sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 4 maps |");
-            sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | Iron Crown vs Xeno Hive, 14-mission dual-arc campaign, LAN PvP |");
-            sb.AppendLine($"| Touch & Desktop HUD | `{sHud}` | 15 | Zero overlap (Full + Compact phone mode), >=44px targets, idle markers |");
+            sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 5 maps |");
+            sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | 37 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |");
+            sb.AppendLine($"| Touch & Desktop HUD | `{sHud}` | 15 | Zero overlap, {telemetry.ButtonTextOverflows} text overflows, bespoke AAA plaques, Xeno chitin HUD |");
             sb.AppendLine($"| Frame Pacing & Stability | `{sPerf}` | 10 | Avg {telemetry.AvgFps} FPS, P99 {telemetry.P99FrameMs} ms, Boot {telemetry.BootTimeMs} ms |");
             sb.AppendLine();
             sb.AppendLine("### Next Polish Opportunities");
@@ -1596,6 +1749,13 @@ namespace ForsakenLords.Judge
                 if (sPerf < 10) sb.AppendLine($"- Raise Frame Pacing ({sPerf}/10): tighten P99 spikes or boot latency.");
             }
             sb.AppendLine();
+            if (_buttonOverflowSamples.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("### Detected Button Text Overflows");
+                foreach (var ovf in _buttonOverflowSamples)
+                    sb.AppendLine($"- `{ovf}`");
+            }
             sb.AppendLine();
             sb.AppendLine("## Captured Screenshots (`judge_output/shots/`)");
             foreach (var s in telemetry.ScreenshotsCaptured)

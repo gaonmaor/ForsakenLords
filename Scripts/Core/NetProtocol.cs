@@ -730,6 +730,7 @@ namespace ForsakenLords.Core
                         if (GameCatalog.IsXenoUnit(ut)) return w.QueueXenoUnit(senderFaction, ut);
                         if (ut == UnitType.Peasant || ut == UnitType.Drone) return w.QueuePeasantAtAnyKeep(senderFaction);
                         if (ut == UnitType.Ballista) return w.QueueBallista(senderFaction);
+                        if (ut == UnitType.Sapper) return w.QueueSapper(senderFaction);
                         if (ut == UnitType.Catapult) return w.QueueCatapult(senderFaction);
                         if (ut == UnitType.GryphonRider) return w.QueueGryphon(senderFaction);
                         if (ut == UnitType.Dragon) return w.QueueDragon(senderFaction);

@@ -492,6 +492,11 @@ namespace ForsakenLords.Core
             UnitType.EmberDrake => new("NEUTRAL BOSS • SKY", "Ground Packs", "Massed Archers/Spire", "Flying magma drake unleashing splashing fire breath."),
             UnitType.VoidStalker => new("NEUTRAL BOSS • VOID", "Single Targets", "Heavy Armor & Heal", "Phase-shifted chitin hunter defending outer ruins."),
             UnitType.BoneColossus => new("NEUTRAL BOSS • TITAN", "All Ground Forces", "Frost & Kiting", "Towering bone giant guarding the richest Vault relics."),
+            UnitType.Sapper => new("T2 SIEGE • DEMOLITIONIST", "Buildings & Clusters", "Snipers & Air", "Volatile alchemist tossing fire flasks for 2.8× siege splash."),
+            UnitType.Broodlord => new("T3 AIR • SIEGE MONARCH", "Towers & Ground Lines", "Anti-Air & Gryphons", "Living bio-bomber hatching temporary Scythelings on impact."),
+            UnitType.DireWolf => new("NEUTRAL • PACK HUNTER", "Unarmored Scouts", "Armored Infantry", "Swift timberline predator guarding early frontier camps."),
+            UnitType.CrystalBasilisk => new("NEUTRAL • FROST GUARDIAN", "Melee Chargers", "Siege & Magic", "Armored crystal lizard exhaling slowing frost shards."),
+            UnitType.MagmaBehemoth => new("NEUTRAL BOSS • VOLCANIC", "Clustered Ground", "Ranged & Flying", "Basalt colossus unleashing telegraphed Molten Slams."),
             _ => new("COMBATANT", "Balanced", "Focused Fire", "Adaptable battlefield unit.")
         };
     }
