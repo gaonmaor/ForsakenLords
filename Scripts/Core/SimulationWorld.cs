@@ -163,6 +163,8 @@ namespace ForsakenLords.Core
         public int EnemyScoutsDispatchedCount { get; private set; }
         public int EnemyFlankAttacksCount { get; private set; }
         public int EnemyTauntsCount { get; private set; }
+        public readonly List<MatchTimelinePoint> Timeline = new();
+        private float _timelineTimer;
         private float _enemyTauntCooldown = 12f;
         private bool _enemyTurtleTauntSent;
         private bool _enemyExpandTauntSent;
@@ -229,6 +231,7 @@ namespace ForsakenLords.Core
                 _enemyRallyPos = len > 10f ? ekInit.Center + toCenter * (260f / len) : ekInit.Center + new Vec2(-200f, 160f);
             }
             RefreshPopulation();
+            SampleTimelinePoint();
             UpdateFogOfWar();
         }
 
@@ -3112,6 +3115,12 @@ namespace ForsakenLords.Core
             if (IsTutorialMode) UpdateTutorialProgress();
             UpdateCampaignEvents();
             UpdateSideQuest();
+            _timelineTimer += dt;
+            if (_timelineTimer >= 15f && Timeline.Count < 48)
+            {
+                _timelineTimer = 0f;
+                SampleTimelinePoint();
+            }
             int curArmy = 0;
             for (int ai = 0; ai < Units.Count; ai++)
                 if (Units[ai].IsAlive && Units[ai].Faction == FactionId.Player) curArmy++;
@@ -5513,13 +5522,36 @@ namespace ForsakenLords.Core
             EnemyScoutsDispatchedCount++;
         }
 
+        public void SampleTimelinePoint()
+        {
+            int pArmy = 0, eArmy = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.IsWorker) continue;
+                int val = Math.Max(40, u.Spec.TrainCostOre + u.Spec.TrainCostTimber + (u.IsHero ? 150 + u.HeroLevel * 30 : 0));
+                if (u.Faction == FactionId.Player) pArmy += val;
+                else if (u.Faction == FactionId.Enemy) eArmy += val;
+            }
+            int pEco = Player.Ore + Player.Timber + TotalOreHarvested + TotalTimberHarvested;
+            int eEco = Enemy.Ore + Enemy.Timber + EnemyArmyProducedCount * 55;
+            if (Timeline.Count >= 48) Timeline.RemoveAt(0);
+            Timeline.Add(new MatchTimelinePoint(ElapsedTime, pEco, eEco, pArmy, eArmy));
+        }
+
         private bool TryBuildEnemyExpansion(BuildingEntity eKeep)
         {
-            float expTime = EnemyStrategy == AiStrategyStyle.EcoExpand ? 58f : 95f;
+            float expTime = EnemyStrategy switch
+            {
+                AiStrategyStyle.EcoExpand => 18f,
+                AiStrategyStyle.Balanced => 72f,
+                AiStrategyStyle.Turtle => 85f,
+                _ => 90f
+            };
             if (ElapsedTime < expTime || Map.ExpansionOreTiles.Count == 0 || CountEnemyKeeps() >= 2) return false;
             var hallType = Enemy.Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.Keep;
             var spec = GameCatalog.GetBuilding(hallType);
-            if (Enemy.Timber < spec.CostTimber + 40 || Enemy.Ore < spec.CostOre + 40) return false;
+            if (Enemy.Timber < spec.CostTimber || Enemy.Ore < spec.CostOre) return false;
 
             Int2 bestTile = default;
             float bestDist = float.MaxValue;
@@ -5528,11 +5560,11 @@ namespace ForsakenLords.Core
             {
                 var ot = Map.ExpansionOreTiles[i];
                 var wp = Map.TileToWorldCenter(ot.X, ot.Y);
-                if (Vec2.Distance(wp, eKeep.Center) < 340f) continue;
+                if (Vec2.Distance(wp, eKeep.Center) < 300f) continue;
                 bool contested = false;
                 for (int b = 0; b < Buildings.Count; b++)
                 {
-                    if (Buildings[b].IsAlive && Buildings[b].Faction == FactionId.Player && Vec2.Distance(Buildings[b].Center, wp) < 360f)
+                    if (Buildings[b].IsAlive && Buildings[b].Faction == FactionId.Player && Vec2.Distance(Buildings[b].Center, wp) < 340f)
                     { contested = true; break; }
                 }
                 if (contested) continue;
@@ -5540,7 +5572,7 @@ namespace ForsakenLords.Core
                 if (d < bestDist) { bestDist = d; bestTile = ot; found = true; }
             }
             if (!found) return false;
-            for (int r = 1; r <= 7; r++)
+            for (int r = 1; r <= 10; r++)
             {
                 for (int ox = -r; ox <= r; ox++)
                     for (int oy = -r; oy <= r; oy++)
@@ -5656,6 +5688,8 @@ namespace ForsakenLords.Core
 
                 if (!hasBarracks)
                     TryStartEnemyBuilding(BuildingType.Barracks, eKeep.TileOrigin, 3, -1);
+                if (EnemyStrategy == AiStrategyStyle.EcoExpand && ElapsedTime >= 18f && CountEnemyKeeps() < 2)
+                    TryBuildEnemyExpansion(eKeep);
                 if (!hasLumber && (Enemy.KeepTier >= 2 || Enemy.Timber >= 260))
                     TryStartEnemyBuilding(BuildingType.LumberMill, eKeep.TileOrigin, 4, -4);
                 if (!hasArchery)
@@ -5713,7 +5747,8 @@ namespace ForsakenLords.Core
                     (EnemyStrategy == AiStrategyStyle.TechAirSiege || EnemyCounterFocus == AiCounterFocus.AntiAir || ElapsedTime >= 95f))
                     TryStartEnemyBuilding(BuildingType.DragonRoost, eKeep.TileOrigin, -6, -5);
 
-                if (hasAltar) TryBuildEnemyExpansion(eKeep);
+                if (hasAltar || (EnemyStrategy == AiStrategyStyle.EcoExpand && hasBarracks))
+                    TryBuildEnemyExpansion(eKeep);
             }
 
             // Upgrade constructed Watchtowers into ArcaneFrost / HeavyCannon (earlier for Turtle!)
@@ -6299,6 +6334,8 @@ namespace ForsakenLords.Core
                 int placedThisTick = 0;
                 if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, false) == null)
                     if (TryStartEnemyBuilding(BuildingType.SpawningPool, eKeep.TileOrigin, 3, -1)) placedThisTick++;
+                if (EnemyStrategy == AiStrategyStyle.EcoExpand && ElapsedTime >= 18f && CountEnemyKeeps() < 2)
+                    if (TryBuildEnemyExpansion(eKeep)) placedThisTick++;
                 if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, false) == null)
                     if (TryStartEnemyBuilding(BuildingType.SporeNest, eKeep.TileOrigin, -7, 1)) placedThisTick++;
                 if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, false) == null)

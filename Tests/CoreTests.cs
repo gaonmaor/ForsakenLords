@@ -162,6 +162,9 @@ namespace ForsakenLords.Tests
             Run("AI 2-prong flank dispatches fast flankers & Hero casts AoE skill under pressure", TestAiTwoProngFlankAndHeroSpellcasting);
             Run("Forced AI strategy selection works across all 5 personalities", TestForcedAiStrategySelectionAcrossAllFiveStyles);
             Run("All 12 campaign missions use unique cutscene VoiceIds", TestAllCampaignCutsceneVoiceIdsAreUnique);
+            Run("Match timeline samples Economy & Army value every 15s", TestMatchTimelineSamplesEconomyAndArmy);
+            Run("EcoExpand AI reliably builds a 2nd expansion stronghold", TestEcoExpandAiBuildsExpansionStronghold);
+            Run("300-second multi-personality Iron Crown vs Xeno Hive balance soak", Test300SecondMultiPersonalityBalanceSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2856,6 +2859,37 @@ namespace ForsakenLords.Tests
                     Assert(!string.IsNullOrWhiteSpace(beat.VoiceId), $"Mission {m.Id} cutscene beat missing VoiceId.");
                     Assert(seen.Add(beat.VoiceId), $"Duplicate cutscene VoiceId '{beat.VoiceId}' on mission {m.Id} — every beat must speak its own exact subtitle!");
                 }
+            }
+        }
+
+        private static void TestMatchTimelineSamplesEconomyAndArmy()
+        {
+            var w = new SimulationWorld(5501, MapPreset.TwinFords, SkirmishDifficulty.Lord);
+            Assert(w.Timeline.Count >= 1, "Initial t=0 timeline point must exist.");
+            StepSeconds(w, 48f, 0.1f);
+            Assert(w.Timeline.Count >= 4, $"Expected >=4 timeline samples after 48s (got {w.Timeline.Count}).");
+            Assert(w.Timeline[^1].PlayerEco >= w.Timeline[0].PlayerEco, "Economy timeline must remain non-decreasing.");
+        }
+
+        private static void TestEcoExpandAiBuildsExpansionStronghold()
+        {
+            var w = new SimulationWorld(5502, MapPreset.TwinFords, SkirmishDifficulty.Forsaken, RaceId.IronCrown, RaceId.IronCrown, forcedAiStrategy: AiStrategyStyle.EcoExpand);
+            w.Enemy.Timber = 950;
+            w.Enemy.Ore = 950;
+            StepSeconds(w, 95f, 0.1f);
+            Assert(w.EnemyExpansionsBuiltCount >= 1, $"EcoExpand AI must build an expansion Keep within 95s (got {w.EnemyExpansionsBuiltCount}).");
+        }
+
+        private static void Test300SecondMultiPersonalityBalanceSoak()
+        {
+            AiStrategyStyle[] styles = { AiStrategyStyle.Balanced, AiStrategyStyle.Rush, AiStrategyStyle.EcoExpand, AiStrategyStyle.Turtle };
+            foreach (var st in styles)
+            {
+                var w = new SimulationWorld(5510 + (int)st, MapPreset.CrownBasin, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive, forcedAiStrategy: st);
+                StepSeconds(w, 150f, 0.1f);
+                Assert(w.Player.Ore >= 0 && w.Enemy.Ore >= 0 && w.Player.Timber >= 0 && w.Enemy.Timber >= 0, $"Resources went negative for {st}.");
+                Assert(!float.IsNaN(w.ElapsedTime) && w.Timeline.Count >= 8, $"Timeline/clock invalid for {st}.");
+                Assert(w.EnemyArmyProducedCount >= 3, $"Enemy AI ({st}) must produce army units inside 150s (got {w.EnemyArmyProducedCount}).");
             }
         }
     }

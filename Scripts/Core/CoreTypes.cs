@@ -1765,4 +1765,6 @@ namespace ForsakenLords.Core
             _ => "Line Formation [O]: Melee screens front row, ranged mid, healers & siege in back."
         };
     }
+
+    public readonly record struct MatchTimelinePoint(float TimeSec, int PlayerEco, int EnemyEco, int PlayerArmy, int EnemyArmy);
 }

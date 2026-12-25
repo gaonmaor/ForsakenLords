@@ -1247,6 +1247,25 @@ namespace ForsakenLords.Judge
                     renderer.IsTitleDiorama = false;
                     renderer.BindWorld(world);
                     hud.BindWorld(world, camera);
+                    // Refresh Shot 32 with rich 105s timeline telemetry from _stressWorld!
+                    hud.ShowEndModal(MatchStatus.Victory, _stressWorld.ElapsedTime, 1, _stressWorld);
+                    _stage = 35;
+                    _stageWallTimer = 0f;
+                    return;
+                }
+            }
+
+            // STAGE 35: Upgraded Victory Report WITH Live 105s War Timeline Curves -> Shot 32 -> Stage 34
+            if (_stage == 35)
+            {
+                if (_stageWallTimer > 0.30f && !_shots.Contains("32b_victory_timeline_graph.png"))
+                {
+                    QueueShot("32b_victory_timeline_graph.png", 0.20f);
+                    return;
+                }
+                if (_shots.Contains("32b_victory_timeline_graph.png") && _stageWallTimer > 0.70f)
+                {
+                    hud.HideEndModal();
                     hud.ShowBattleSetupModal();
                     _stage = 34;
                     _stageWallTimer = 0f;

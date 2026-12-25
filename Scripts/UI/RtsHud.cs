@@ -338,6 +338,7 @@ namespace ForsakenLords.UI
         private readonly Button[] _campDiffBtns = new Button[3];
         private SkirmishDifficulty _selectedCampDiff = SkirmishDifficulty.Lord;
         private GridContainer? _endReportGrid;
+        private MatchTimelineGraph? _endTimelineGraph;
         private Label? _endRankBadgeLbl;
         private PanelContainer _briefingModal = null!;
         private Label _briefActLbl = null!;
@@ -1438,6 +1439,10 @@ namespace ForsakenLords.UI
                 AddCell("HERO MVP", $"{mvp.Name} • Lv.{mvp.Level}", new Color(0.98f, 0.82f, 0.32f));
                 string sqTxt = (world != null && world.SideQuestActive) ? (world.SideQuestCompleted ? "★ CLEARED!" : "INCOMPLETE") : "SKIRMISH";
                 AddCell("BONUS QUEST", sqTxt, (world != null && world.SideQuestCompleted) ? new Color(0.46f, 0.96f, 0.58f) : new Color(0.76f, 0.80f, 0.88f));
+            }
+            if (_endTimelineGraph != null)
+            {
+                _endTimelineGraph.SetData(world?.Timeline, _fontBold);
             }
             if (_endEpilogueLbl != null)
             {
@@ -4023,6 +4028,75 @@ namespace ForsakenLords.UI
             public string Detail = "";
         }
 
+        private sealed partial class MatchTimelineGraph : Control
+        {
+            private readonly List<MatchTimelinePoint> _pts = new();
+            private Font? _font;
+
+            public void SetData(List<MatchTimelinePoint>? source, Font? font)
+            {
+                _font = font;
+                _pts.Clear();
+                if (source != null)
+                {
+                    for (int i = 0; i < source.Count; i++) _pts.Add(source[i]);
+                }
+                QueueRedraw();
+            }
+
+            public override void _Draw()
+            {
+                float w = Size.X, h = Size.Y;
+                if (w < 60f || h < 40f) return;
+                DrawRect(new Rect2(0, 0, w, h), new Color(0.045f, 0.056f, 0.095f, 0.94f));
+                DrawRect(new Rect2(0, 0, w, h), new Color(0.76f, 0.62f, 0.30f, 0.45f), false, 1.0f);
+                const float padL = 10f, padR = 10f, padT = 22f, padB = 10f;
+                float pw = w - padL - padR, ph = h - padT - padB;
+                for (int g = 1; g <= 3; g++)
+                {
+                    float gy = padT + ph * (g / 4f);
+                    DrawLine(new Vector2(padL, gy), new Vector2(w - padR, gy), new Color(0.32f, 0.38f, 0.50f, 0.25f), 1f);
+                }
+                if (_font != null)
+                {
+                    DrawString(_font, new Vector2(10f, 15f), "WAR TIMELINE", HorizontalAlignment.Left, -1, 10, new Color(0.92f, 0.84f, 0.58f));
+                    DrawString(_font, new Vector2(w - 256f, 15f), "■ You Army", HorizontalAlignment.Left, -1, 10, new Color(0.98f, 0.84f, 0.32f));
+                    DrawString(_font, new Vector2(w - 190f, 15f), "■ You Eco", HorizontalAlignment.Left, -1, 10, new Color(0.36f, 0.88f, 0.96f));
+                    DrawString(_font, new Vector2(w - 130f, 15f), "■ Foe Army", HorizontalAlignment.Left, -1, 10, new Color(0.98f, 0.36f, 0.34f));
+                    DrawString(_font, new Vector2(w - 64f, 15f), "■ Foe Eco", HorizontalAlignment.Left, -1, 10, new Color(0.74f, 0.44f, 0.98f));
+                }
+                if (_pts.Count < 2)
+                {
+                    if (_font != null) DrawString(_font, new Vector2(w * 0.5f - 62f, h * 0.55f), "Collecting battle telemetry…", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.72f, 0.82f));
+                    return;
+                }
+                float maxVal = 100f;
+                for (int i = 0; i < _pts.Count; i++)
+                {
+                    var p = _pts[i];
+                    if (p.PlayerEco > maxVal) maxVal = p.PlayerEco;
+                    if (p.EnemyEco > maxVal) maxVal = p.EnemyEco;
+                    if (p.PlayerArmy > maxVal) maxVal = p.PlayerArmy;
+                    if (p.EnemyArmy > maxVal) maxVal = p.EnemyArmy;
+                }
+                void DrawCurve(Func<MatchTimelinePoint, int> getter, Color col)
+                {
+                    for (int i = 0; i < _pts.Count - 1; i++)
+                    {
+                        float x0 = padL + (i / (float)(_pts.Count - 1)) * pw;
+                        float x1 = padL + ((i + 1) / (float)(_pts.Count - 1)) * pw;
+                        float y0 = padT + ph * (1f - Math.Clamp(getter(_pts[i]) / maxVal, 0f, 1f));
+                        float y1 = padT + ph * (1f - Math.Clamp(getter(_pts[i + 1]) / maxVal, 0f, 1f));
+                        DrawLine(new Vector2(x0, y0), new Vector2(x1, y1), col, 2.2f, true);
+                    }
+                }
+                DrawCurve(p => p.PlayerEco, new Color(0.36f, 0.88f, 0.96f, 0.80f));
+                DrawCurve(p => p.EnemyEco, new Color(0.74f, 0.44f, 0.98f, 0.80f));
+                DrawCurve(p => p.PlayerArmy, new Color(0.98f, 0.84f, 0.32f, 0.96f));
+                DrawCurve(p => p.EnemyArmy, new Color(0.98f, 0.36f, 0.34f, 0.96f));
+            }
+        }
+
         private sealed partial class TechTreeCanvas : Control
         {
             public List<TechNode> Nodes { get; } = new();
@@ -4731,7 +4805,7 @@ namespace ForsakenLords.UI
             _root.AddChild(_endModal);
 
             var center = new CenterContainer(); _endModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(680, 460) };
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(680, 560) };
             card.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.94f, 0.88f, 0.80f, 0.99f), 50, 28, 22));
             center.AddChild(card);
 
@@ -4748,6 +4822,8 @@ namespace ForsakenLords.UI
             _endReportGrid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _endReportGrid.AddThemeConstantOverride("h_separation", 8); _endReportGrid.AddThemeConstantOverride("v_separation", 8);
             box.AddChild(_endReportGrid);
+            _endTimelineGraph = new MatchTimelineGraph { CustomMinimumSize = new Vector2(600, 108), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            box.AddChild(_endTimelineGraph);
             _endEpilogueLbl = new Label { Text = "", Visible = false, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             _endEpilogueLbl.AddThemeFontOverride("font", _fontSemi); _endEpilogueLbl.AddThemeFontSizeOverride("font_size", 14);
             _endEpilogueLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.88f, 0.62f)); box.AddChild(_endEpilogueLbl);
