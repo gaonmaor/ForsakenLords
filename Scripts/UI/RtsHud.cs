@@ -652,6 +652,8 @@ namespace ForsakenLords.UI
         private GridContainer? _medalsGrid;
         private Button? _pauseRestartBtn;
         private bool _compactHudMode;
+        private bool _prevLargeTouchActions;
+        private bool IsLargeTouchActionMode => _compactHudMode || _layoutDecision.Tier != UiLayoutTier.Desktop || GetViewport().GetVisibleRect().Size.X < 1080f;
         private int _uiLayoutOverride;
         private UiLayoutDecision _layoutDecision = UiScalePolicy.Compute(1280f, 720f, 96f, false, false, 100, 0);
         private bool _drawerCollapsed;
@@ -1000,6 +1002,21 @@ namespace ForsakenLords.UI
             bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
             float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 260f, 440f) : Math.Clamp(vpW * 0.395f, 410f, 512f);
 
+            if (_contextActions != null)
+            {
+                _contextActions.AddThemeConstantOverride("h_separation", phoneMode ? 6 : 4);
+                _contextActions.AddThemeConstantOverride("v_separation", phoneMode ? 6 : 5);
+            }
+            if (_contextTitle != null) _contextTitle.AddThemeFontSizeOverride("font_size", phoneMode ? 18 : 16);
+            if (_contextSub != null) _contextSub.AddThemeFontSizeOverride("font_size", phoneMode ? 14 : 13);
+
+            bool curLarge = IsLargeTouchActionMode;
+            if (curLarge != _prevLargeTouchActions)
+            {
+                _prevLargeTouchActions = curLarge;
+                _lastContextKey = "";
+            }
+
             if (_replayModeActive || _editorModeActive || _spectatorModeActive)
             {
                 _drawerPanel.Visible = false;
@@ -1017,6 +1034,10 @@ namespace ForsakenLords.UI
             {
                 _drawerToggleBtn.Visible = phoneMode;
                 _drawerToggleBtn.Text = _drawerCollapsed ? "CMD ▲" : "CMD ▼";
+                _drawerToggleBtn.CustomMinimumSize = new Vector2(106, 54);
+                _drawerToggleBtn.OffsetRight = 116;
+                _drawerToggleBtn.OffsetTop = -64;
+                _drawerToggleBtn.AddThemeFontSizeOverride("font_size", 14);
             }
             if (_compactIdleBtn != null)
                 _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && _lastIdleCount > 0;
@@ -1040,6 +1061,8 @@ namespace ForsakenLords.UI
             {
                 _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : new Vector2(200, 140);
             }
+            if (_world != null && _hudLayer != null && _hudLayer.Visible)
+                RefreshContextDock(true);
         }
 
         public override void _Process(double delta)
@@ -2500,8 +2523,8 @@ namespace ForsakenLords.UI
                 string skName = GameCatalog.GetHeroSkillName(h.HeroLineage);
                 string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
                 var skBtn = MakeButton(skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
-                    skReady ? new Color(0.42f, 0.72f, 0.96f) : new Color(0.46f, 0.46f, 0.52f), 44, 11);
-                skBtn.CustomMinimumSize = new Vector2(70, 44);
+                    skReady ? new Color(0.28f, 0.56f, 0.84f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
+                skBtn.CustomMinimumSize = new Vector2(74, 44);
                 var bar = new ColorRect { Visible = !skReady, Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                 bar.AnchorLeft = 0; bar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / 10f, 0.06f, 0.96f); bar.AnchorTop = 1; bar.AnchorBottom = 1;
                 bar.OffsetTop = -4; bar.OffsetBottom = 0;
@@ -2517,8 +2540,8 @@ namespace ForsakenLords.UI
                     string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
                     string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
                     uBtn = MakeButton(uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
-                        uReady ? new Color(0.96f, 0.66f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), 44, 11);
-                    uBtn.CustomMinimumSize = new Vector2(74, 44);
+                        uReady ? new Color(0.84f, 0.52f, 0.16f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
+                    uBtn.CustomMinimumSize = new Vector2(78, 44);
                     uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                     uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / 30f, 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
                     uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
@@ -2530,10 +2553,10 @@ namespace ForsakenLords.UI
                 {
                     var ck = h.Consumables[ci];
                     int slotIdx = ci;
-                    Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.30f, 0.76f, 0.46f)
-                        : (ck == HeroConsumableKind.TownPortal ? new Color(0.36f, 0.66f, 0.94f) : new Color(0.76f, 0.56f, 0.92f));
-                    var cBtn = MakeButton(GameCatalog.GetConsumableShort(ck), cCol, 44, 10, SpriteVault.ForConsumable(ck), 16);
-                    cBtn.CustomMinimumSize = new Vector2(56, 44);
+                    Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.22f, 0.62f, 0.34f)
+                        : (ck == HeroConsumableKind.TownPortal ? new Color(0.24f, 0.52f, 0.80f) : new Color(0.60f, 0.40f, 0.78f));
+                    var cBtn = MakeButton(GameCatalog.GetConsumableShort(ck), cCol, 44, 12, SpriteVault.ForConsumable(ck), 20);
+                    cBtn.CustomMinimumSize = new Vector2(64, 44);
                     cBtn.TooltipText = $"{GameCatalog.GetConsumableName(ck)}: {GameCatalog.GetConsumableSummary(ck)}";
                     cBtn.Pressed += () => OnUseHeroConsumable?.Invoke(hid, slotIdx);
                     row.AddChild(cBtn);
@@ -3068,7 +3091,17 @@ namespace ForsakenLords.UI
             if (_contextPanel == null || _contextActions == null) return;
             int n = _contextActions.GetChildCount();
             bool hasRelics = _relicSocketRow != null && _relicSocketRow.Visible;
-            int top = hasRelics ? (n > 10 ? -298 : -254) : (n > 10 ? -248 : -216);
+            bool large = IsLargeTouchActionMode;
+            float vpW = MathF.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            float availW = MathF.Max(260f, vpW - (_contextPanel.OffsetLeft - _contextPanel.OffsetRight) - 118f);
+            float tileStep = large ? 94f : 74f;
+            int perRow = Math.Max(1, (int)MathF.Floor((availW + 6f) / tileStep));
+            bool twoRows = n > perRow;
+            int top;
+            if (large)
+                top = hasRelics ? (twoRows ? -326 : -262) : (twoRows ? -286 : -224);
+            else
+                top = hasRelics ? (twoRows ? -298 : -254) : (twoRows ? -258 : -216);
             _contextPanel.OffsetTop = top;
         }
 
@@ -3098,16 +3131,18 @@ namespace ForsakenLords.UI
 
         private PanelContainer MakeStatChip(Texture2D? icon, string text, Color textColor, string tooltip = "")
         {
+            bool large = IsLargeTouchActionMode;
             var chip = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop, TooltipText = tooltip };
-            chip.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.09f, 0.90f), new Color(0.60f, 0.48f, 0.26f, 0.72f), 1, 6, 2));
+            chip.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.075f, 0.115f, 0.92f), new Color(0.72f, 0.58f, 0.30f, 0.72f), 1, large ? 8 : 6, large ? 3 : 2));
             var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-            row.AddThemeConstantOverride("separation", 4);
+            row.AddThemeConstantOverride("separation", large ? 5 : 4);
             if (icon != null)
             {
+                int sz = large ? 22 : 20;
                 row.AddChild(new TextureRect
                 {
                     Texture = icon,
-                    CustomMinimumSize = new Vector2(18, 18),
+                    CustomMinimumSize = new Vector2(sz, sz),
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                     MouseFilter = Control.MouseFilterEnum.Ignore
@@ -3115,7 +3150,7 @@ namespace ForsakenLords.UI
             }
             var lbl = new Label { Text = text, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
             lbl.AddThemeFontOverride("font", _fontBold);
-            lbl.AddThemeFontSizeOverride("font_size", 12);
+            lbl.AddThemeFontSizeOverride("font_size", large ? 13 : 12);
             lbl.AddThemeColorOverride("font_color", textColor);
             row.AddChild(lbl);
             chip.AddChild(row);
@@ -3210,28 +3245,34 @@ namespace ForsakenLords.UI
 
         private void AddCmdTile(string label, Texture2D? icon, Color tint, Action onPress, string tooltip = "")
         {
+            bool large = IsLargeTouchActionMode;
+            int tileW = large ? 88 : 70;
+            int tileH = large ? 74 : 58;
+            int iconSz = large ? 34 : 26;
+            int fontSz = large ? 13 : 12;
+
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(58, 46),
+                CustomMinimumSize = new Vector2(tileW, tileH),
                 FocusMode = Control.FocusModeEnum.None,
                 TooltipText = tooltip,
                 ClipContents = true
             };
-            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(tint, false, false, 4, 3));
-            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(tint, true, false, 4, 3));
-            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(tint, false, true, 4, 3));
+            btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(tint, false, false, false, 5, 4));
+            btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(tint.Lightened(0.10f), false, true, false, 5, 4));
+            btn.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(tint.Darkened(0.10f), false, false, true, 5, 4));
 
             var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
             vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            vb.OffsetLeft = 2; vb.OffsetRight = -2; vb.OffsetTop = 2; vb.OffsetBottom = -2;
-            vb.AddThemeConstantOverride("separation", 0);
+            vb.OffsetLeft = 3; vb.OffsetRight = -3; vb.OffsetTop = 3; vb.OffsetBottom = -3;
+            vb.AddThemeConstantOverride("separation", large ? 2 : 1);
 
             if (icon != null)
             {
                 vb.AddChild(new TextureRect
                 {
                     Texture = icon,
-                    CustomMinimumSize = new Vector2(20, 20),
+                    CustomMinimumSize = new Vector2(iconSz, iconSz),
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                     SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
@@ -3248,9 +3289,9 @@ namespace ForsakenLords.UI
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             lbl.AddThemeFontOverride("font", _fontBold);
-            lbl.AddThemeFontSizeOverride("font_size", 10);
-            lbl.AddThemeConstantOverride("line_spacing", -2);
-            lbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.96f, 0.90f));
+            lbl.AddThemeFontSizeOverride("font_size", fontSz);
+            lbl.AddThemeConstantOverride("line_spacing", -1);
+            lbl.AddThemeColorOverride("font_color", new Color(0.99f, 0.97f, 0.92f));
             lbl.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.85f));
             lbl.AddThemeConstantOverride("shadow_offset_y", 1);
             vb.AddChild(lbl);
@@ -3500,7 +3541,8 @@ namespace ForsakenLords.UI
 
         private void AddActionBtn(string text, Color tint, Action onPress, Texture2D? icon = null)
         {
-            var btn = MakeButton(text, tint, 44, 11, icon);
+            bool large = IsLargeTouchActionMode;
+            var btn = MakeButton(text, tint, large ? 52 : 46, large ? 14 : 12, icon, large ? 24 : 20);
             btn.Pressed += onPress;
             _contextActions.AddChild(btn);
         }
@@ -3540,31 +3582,31 @@ namespace ForsakenLords.UI
             _root.AddChild(_hudLayer);
 
             var topBar = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
-            topBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.84f, 0.88f, 0.98f), 22, 14, 7));
+            topBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.84f, 0.88f, 0.98f), 22, 10, 7));
             topBar.AnchorLeft = 0; topBar.AnchorRight = 1; topBar.AnchorTop = 0; topBar.AnchorBottom = 0;
             topBar.OffsetLeft = 8; topBar.OffsetRight = -222; topBar.OffsetTop = 6; topBar.OffsetBottom = 64;
             _hudLayer.AddChild(topBar);
 
-            var topRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; topRow.AddThemeConstantOverride("separation", 3); topBar.AddChild(topRow);
-            _timberWell = MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _, 52);
+            var topRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; topRow.AddThemeConstantOverride("separation", 2); topBar.AddChild(topRow);
+            _timberWell = MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _, 44);
             ApplyTabularFont(_resTimber);
             _timberWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_timberWell);
-            _oreWell = MakeStatWell(SpriteVault.IconOre, "240", new Color(1f, 0.86f, 0.36f), out _resOre, out _, 52);
+            _oreWell = MakeStatWell(SpriteVault.IconOre, "240", new Color(1f, 0.86f, 0.36f), out _resOre, out _, 44);
             ApplyTabularFont(_resOre);
             _oreWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_oreWell);
-            _popWell = MakeStatWell(SpriteVault.IconPop, "8/11 (+3)", new Color(0.90f, 0.94f, 1f), out _resPop, out _, 106);
+            _popWell = MakeStatWell(SpriteVault.IconPop, "8/11 (+3)", new Color(0.90f, 0.94f, 1f), out _resPop, out _, 90);
             ApplyTabularFont(_resPop);
             _popWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_popWell);
-            topRow.AddChild(MakeStatWell(SpriteVault.IconSun, "DAY • CLEAR", new Color(1f, 0.90f, 0.50f), out _dayNightLbl, out _dayNightIcon, 114));
-            topRow.AddChild(MakeStatWell(null, "00:00", new Color(0.86f, 0.86f, 0.92f), out _timerLabel, out _, 54));
+            topRow.AddChild(MakeStatWell(SpriteVault.IconSun, "DAY • CLEAR", new Color(1f, 0.90f, 0.50f), out _dayNightLbl, out _dayNightIcon, 96));
+            topRow.AddChild(MakeStatWell(null, "00:00", new Color(0.86f, 0.86f, 0.92f), out _timerLabel, out _, 46));
             ApplyTabularFont(_timerLabel);
             topRow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 
-            _pauseBtn = MakeButton("||", new Color(0.68f, 0.72f, 0.82f), 44, 13);
-            _pauseBtn.CustomMinimumSize = new Vector2(36, 44);
+            _pauseBtn = MakeButton("||", new Color(0.42f, 0.48f, 0.62f), 44, 13);
+            _pauseBtn.CustomMinimumSize = new Vector2(30, 44);
             _pauseBtn.TooltipText = "Pause / Resume match";
             _pauseBtn.Pressed += () =>
             {
@@ -3573,8 +3615,8 @@ namespace ForsakenLords.UI
             };
             topRow.AddChild(_pauseBtn);
 
-            _cycleSpeedBtn = MakeButton("1×", new Color(0.54f, 0.62f, 0.72f), 44, 12);
-            _cycleSpeedBtn.CustomMinimumSize = new Vector2(44, 44);
+            _cycleSpeedBtn = MakeButton("1×", new Color(0.34f, 0.44f, 0.58f), 44, 12);
+            _cycleSpeedBtn.CustomMinimumSize = new Vector2(36, 44);
             _cycleSpeedBtn.TooltipText = "Cycle game speed (1× → 1.5× → .35×)";
             _cycleSpeedBtn.Pressed += () =>
             {
@@ -3585,33 +3627,33 @@ namespace ForsakenLords.UI
             };
             topRow.AddChild(_cycleSpeedBtn);
 
-            var campBtn = MakeButton("CAMP", new Color(0.46f, 0.68f, 0.92f), 44, 11);
-            campBtn.CustomMinimumSize = new Vector2(46, 44);
+            var campBtn = MakeButton("CAMP", new Color(0.24f, 0.46f, 0.72f), 44, 11);
+            campBtn.CustomMinimumSize = new Vector2(44, 44);
             campBtn.Pressed += () => OnSnapCamp?.Invoke(); topRow.AddChild(campBtn);
-            _cmdBtn = MakeButton("CMD", new Color(0.94f, 0.74f, 0.32f), 44, 11); _cmdBtn.Visible = false;
-            _cmdBtn.CustomMinimumSize = new Vector2(44, 44);
+            _cmdBtn = MakeButton("CMD", new Color(0.76f, 0.56f, 0.16f), 44, 11); _cmdBtn.Visible = false;
+            _cmdBtn.CustomMinimumSize = new Vector2(40, 44);
             _cmdBtn.Pressed += () => OnSnapCommander?.Invoke(); topRow.AddChild(_cmdBtn);
             for (int ci = 0; ci < _coBtns.Length; ci++)
             {
                 int idx = ci;
                 var cb = MakeButton($"C{ci + 1}", WorldRenderer.SquadColors[ci % WorldRenderer.SquadColors.Length], 44, 12);
-                cb.CustomMinimumSize = new Vector2(36, 44);
+                cb.CustomMinimumSize = new Vector2(30, 44);
                 cb.TooltipText = $"Select Company {ci + 1}";
                 cb.Visible = ci < 2;
                 cb.Pressed += () => OnSnapSquad?.Invoke(idx);
                 _coBtns[ci] = cb;
                 topRow.AddChild(cb);
             }
-            _zonesBtn = MakeButton("ZONES", new Color(0.56f, 0.58f, 0.66f), 44, 11);
-            _zonesBtn.CustomMinimumSize = new Vector2(52, 44);
+            _zonesBtn = MakeButton("ZONE", new Color(0.36f, 0.40f, 0.50f), 44, 11);
+            _zonesBtn.CustomMinimumSize = new Vector2(44, 44);
             _zonesBtn.Pressed += () => OnToggleZones?.Invoke(); topRow.AddChild(_zonesBtn);
-            _alertBtn = MakeButton("!ALT", new Color(0.98f, 0.36f, 0.34f), 44, 11); _alertBtn.Visible = false;
-            _alertBtn.CustomMinimumSize = new Vector2(44, 44);
+            _alertBtn = MakeButton("!ALT", new Color(0.84f, 0.24f, 0.22f), 44, 11); _alertBtn.Visible = false;
+            _alertBtn.CustomMinimumSize = new Vector2(40, 44);
             _alertBtn.TooltipText = "Jump to latest Alert";
             _alertBtn.Pressed += () => OnSnapAlert?.Invoke(); topRow.AddChild(_alertBtn);
-            _idleBtn = MakeButton("IDLE ×0", new Color(0.96f, 0.70f, 0.16f), 44, 11, SpriteVault.UnitPeasant ?? SpriteVault.IconTimber, 18);
+            _idleBtn = MakeButton("IDLE ×0", new Color(0.82f, 0.54f, 0.12f), 44, 11, SpriteVault.UnitPeasant ?? SpriteVault.IconTimber, 18);
             _idleBtn.Visible = false;
-            _idleBtn.CustomMinimumSize = new Vector2(88, 44);
+            _idleBtn.CustomMinimumSize = new Vector2(76, 44);
             _idleBtn.TooltipText = "Lazy Peasants/Drones — Click or press [.] / [Tab] to find";
             _idleBtn.Pressed += () => OnCycleIdleWorker?.Invoke();
             var icCenter = _idleBtn.GetChildCount() > 0 ? _idleBtn.GetChild(0) : null;
@@ -3622,17 +3664,17 @@ namespace ForsakenLords.UI
                 _idleBtnLabel = icRow.GetNodeOrNull<Label>("BtnLabel");
             }
             topRow.AddChild(_idleBtn);
-            _lassoBtn = MakeButton("BOX", new Color(0.42f, 0.64f, 0.74f), 44, 11);
-            _lassoBtn.CustomMinimumSize = new Vector2(46, 44);
+            _lassoBtn = MakeButton("BOX", new Color(0.24f, 0.48f, 0.62f), 44, 11);
+            _lassoBtn.CustomMinimumSize = new Vector2(40, 44);
             _lassoBtn.TooltipText = "Toggle Drag-Box Multi-Unit Lasso Selection";
             _lassoBtn.Pressed += () => OnToggleLassoMode?.Invoke(true);
             topRow.AddChild(_lassoBtn);
-            _manualBtn = MakeButton("?", new Color(0.52f, 0.40f, 0.74f), 44, 15);
-            _manualBtn.CustomMinimumSize = new Vector2(44, 44);
+            _manualBtn = MakeButton("?", new Color(0.42f, 0.28f, 0.66f), 44, 15);
+            _manualBtn.CustomMinimumSize = new Vector2(36, 44);
             _manualBtn.TooltipText = "Field Manual, Tech Trees & Bestiary";
             _manualBtn.Pressed += () => ShowLoreCodex(0);
             topRow.AddChild(_manualBtn);
-            var menuBtn = MakeButton("MENU", new Color(0.72f, 0.52f, 0.50f), 44, 11);
+            var menuBtn = MakeButton("MENU", new Color(0.62f, 0.30f, 0.28f), 44, 11);
             menuBtn.CustomMinimumSize = new Vector2(48, 44);
             menuBtn.Pressed += () => OnTogglePauseMenu?.Invoke(); topRow.AddChild(menuBtn);
 
@@ -4538,6 +4580,130 @@ namespace ForsakenLords.UI
             ContentMarginLeft = padH, ContentMarginRight = padH, ContentMarginTop = padV, ContentMarginBottom = padV
         };
 
+        private static ImageTexture? _btnTexNormal;
+        private static ImageTexture? _btnTexHover;
+        private static ImageTexture? _btnTexPressed;
+        private static ImageTexture? _btnTexPrimary;
+        private static ImageTexture? _btnTexPrimaryHover;
+
+        private static ImageTexture BuildModernButtonTexture(int size, bool primary, bool hovered, bool pressed)
+        {
+            var img = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+            const float insetX = 1.5f;
+            const float insetTop = 1.0f;
+            const float insetBot = 2.5f;
+            const float radius = 12f;
+            float cx = (size - 1) * 0.5f;
+            float cy = insetTop + (size - insetTop - insetBot - 1) * 0.5f;
+            float hx = (size - 1) * 0.5f - insetX - radius;
+            float hy = (size - insetTop - insetBot - 1) * 0.5f - radius;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = MathF.Abs(x - cx) - hx;
+                    float py = MathF.Abs(y - cy) - hy;
+                    float qx = MathF.Max(px, 0f);
+                    float qy = MathF.Max(py, 0f);
+                    float sd = MathF.Sqrt(qx * qx + qy * qy) + MathF.Min(MathF.Max(px, py), 0f) - radius;
+
+                    if (sd > 0.6f)
+                    {
+                        // Soft bottom elevation drop shadow
+                        float spy = MathF.Abs((y - 2.0f) - cy) - hy;
+                        float sqy = MathF.Max(spy, 0f);
+                        float ssd = MathF.Sqrt(qx * qx + sqy * sqy) + MathF.Min(MathF.Max(px, spy), 0f) - radius;
+                        if (ssd < 2.2f && !pressed)
+                        {
+                            float sa = Math.Clamp(1f - MathF.Max(0f, ssd) / 2.2f, 0f, 1f) * 0.34f;
+                            img.SetPixel(x, y, new Color(0f, 0f, 0f, sa));
+                        }
+                        else
+                        {
+                            img.SetPixel(x, y, Colors.Transparent);
+                        }
+                        continue;
+                    }
+
+                    float aa = Math.Clamp(0.6f - sd, 0f, 1f);
+                    float v = Math.Clamp((y - insetTop) / MathF.Max(1f, size - insetTop - insetBot), 0f, 1f);
+
+                    float lum;
+                    if (pressed)
+                    {
+                        lum = 0.72f + v * 0.16f;
+                    }
+                    else
+                    {
+                        float top = primary ? 1.24f : 1.16f;
+                        float mid = primary ? 1.00f : 0.94f;
+                        float bot = primary ? 0.78f : 0.74f;
+                        float gloss = v < 0.38f
+                            ? Mathf.Lerp(top, mid, v / 0.38f)
+                            : Mathf.Lerp(mid, bot, (v - 0.38f) / 0.62f);
+                        lum = gloss + (hovered ? 0.10f : 0f);
+                    }
+
+                    // Crisp metallic rim border & subtle top specular glass highlight
+                    if (sd > -1.35f)
+                    {
+                        float bLum = (primary || hovered) ? 1.38f : 1.18f;
+                        if (pressed) bLum = 0.88f;
+                        float mix = v < 0.5f ? 1f : Mathf.Lerp(1f, 0.72f, (v - 0.5f) * 2f);
+                        float r = Math.Clamp(bLum * mix, 0f, 1f);
+                        float g = Math.Clamp(bLum * mix * ((primary || hovered) ? 0.96f : 0.99f), 0f, 1f);
+                        float b = Math.Clamp(bLum * mix * ((primary || hovered) ? 0.84f : 1.02f), 0f, 1f);
+                        img.SetPixel(x, y, new Color(r, g, b, aa));
+                    }
+                    else if (!pressed && sd > -2.5f && v < 0.35f)
+                    {
+                        float rim = Math.Clamp(lum + 0.22f * (1f - v / 0.35f), 0f, 1f);
+                        img.SetPixel(x, y, new Color(rim, rim, rim, aa));
+                    }
+                    else
+                    {
+                        float c = Math.Clamp(lum, 0f, 1f);
+                        img.SetPixel(x, y, new Color(c, c, c, aa));
+                    }
+                }
+            }
+            return ImageTexture.CreateFromImage(img);
+        }
+
+        private static StyleBoxTexture MakeModernButtonStyle(Color tint, bool primary = false, bool hovered = false, bool pressed = false, int padH = 14, int padV = 8)
+        {
+            ImageTexture tex;
+            if (pressed)
+                tex = _btnTexPressed ??= BuildModernButtonTexture(64, false, false, true);
+            else if (primary && hovered)
+                tex = _btnTexPrimaryHover ??= BuildModernButtonTexture(64, true, true, false);
+            else if (primary)
+                tex = _btnTexPrimary ??= BuildModernButtonTexture(64, true, false, false);
+            else if (hovered)
+                tex = _btnTexHover ??= BuildModernButtonTexture(64, false, true, false);
+            else
+                tex = _btnTexNormal ??= BuildModernButtonTexture(64, false, false, false);
+
+            Color mod = tint;
+            mod.A = Math.Clamp(tint.A < 0.92f ? 0.96f : tint.A, 0.85f, 1f);
+            return new StyleBoxTexture
+            {
+                Texture = tex,
+                TextureMarginLeft = 16,
+                TextureMarginRight = 16,
+                TextureMarginTop = 16,
+                TextureMarginBottom = 16,
+                AxisStretchHorizontal = StyleBoxTexture.AxisStretchMode.Stretch,
+                AxisStretchVertical = StyleBoxTexture.AxisStretchMode.Stretch,
+                ModulateColor = mod,
+                ContentMarginLeft = padH,
+                ContentMarginRight = padH,
+                ContentMarginTop = padV,
+                ContentMarginBottom = padV
+            };
+        }
+
         private Button MakeAppleButton(string text, Color accentBg, int minHeight = 48, int fontSize = 15, bool primary = false, Texture2D? icon = null, int iconSize = 20)
         {
             var btn = new Button
@@ -4548,13 +4714,13 @@ namespace ForsakenLords.UI
             };
             btn.AddThemeFontOverride("font", _fontBold);
             btn.AddThemeFontSizeOverride("font_size", fontSize);
-            btn.AddThemeColorOverride("font_color", new Color(0.98f, 0.96f, 0.92f));
+            btn.AddThemeColorOverride("font_color", new Color(0.99f, 0.97f, 0.93f));
+            btn.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.72f));
+            btn.AddThemeConstantOverride("shadow_offset_y", 1);
             btn.AddThemeColorOverride("font_disabled_color", new Color(0.55f, 0.58f, 0.66f));
-            Color border = primary ? accentBg.Lightened(0.42f) : new Color(1f, 1f, 1f, 0.14f);
-            Color hBorder = primary ? new Color(1f, 0.92f, 0.62f, 0.92f) : new Color(1f, 1f, 1f, 0.28f);
-            btn.AddThemeStyleboxOverride("normal", MakeAppleBtnBox(accentBg, border, primary ? 2 : 1, 14, 8, 12));
-            btn.AddThemeStyleboxOverride("hover", MakeAppleBtnBox(accentBg.Lightened(0.10f), hBorder, primary ? 2 : 1, 14, 8, 12));
-            btn.AddThemeStyleboxOverride("pressed", MakeAppleBtnBox(accentBg.Darkened(0.14f), border, 1, 14, 8, 12));
+            btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(accentBg, primary, false, false, 14, 8));
+            btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(accentBg.Lightened(0.08f), primary, true, false, 14, 8));
+            btn.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(accentBg.Darkened(0.10f), primary, false, true, 14, 8));
             btn.AddThemeStyleboxOverride("disabled", MakeAppleBtnBox(new Color(0.14f, 0.15f, 0.19f, 0.72f), new Color(1f, 1f, 1f, 0.05f), 1, 14, 8, 12));
 
             if (icon != null)
@@ -4633,29 +4799,28 @@ namespace ForsakenLords.UI
                 bool active = i == activeIdx;
                 if (active)
                 {
-                    b.AddThemeStyleboxOverride("normal", MakeAppleBtnBox(activeTint, activeTint.Lightened(0.32f), 1, 10, 6, 9));
-                    b.AddThemeStyleboxOverride("hover", MakeAppleBtnBox(activeTint.Lightened(0.08f), activeTint.Lightened(0.42f), 1, 10, 6, 9));
-                    b.AddThemeStyleboxOverride("pressed", MakeAppleBtnBox(activeTint.Darkened(0.08f), activeTint.Lightened(0.24f), 1, 10, 6, 9));
-                    b.AddThemeColorOverride("font_color", new Color(0.08f, 0.08f, 0.10f));
+                    b.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(activeTint, true, false, false, 10, 6));
+                    b.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(activeTint.Lightened(0.08f), true, true, false, 10, 6));
+                    b.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(activeTint.Darkened(0.08f), true, false, true, 10, 6));
+                    b.AddThemeColorOverride("font_color", new Color(0.09f, 0.08f, 0.06f));
                 }
                 else
                 {
                     b.AddThemeStyleboxOverride("normal", MakeAppleBtnBox(Colors.Transparent, Colors.Transparent, 0, 10, 6, 9));
-                    b.AddThemeStyleboxOverride("hover", MakeAppleBtnBox(new Color(1f, 1f, 1f, 0.08f), Colors.Transparent, 0, 10, 6, 9));
-                    b.AddThemeStyleboxOverride("pressed", MakeAppleBtnBox(new Color(1f, 1f, 1f, 0.14f), Colors.Transparent, 0, 10, 6, 9));
-                    b.AddThemeColorOverride("font_color", new Color(0.76f, 0.80f, 0.88f));
+                    b.AddThemeStyleboxOverride("hover", MakeAppleBtnBox(new Color(1f, 1f, 1f, 0.09f), Colors.Transparent, 0, 10, 6, 9));
+                    b.AddThemeStyleboxOverride("pressed", MakeAppleBtnBox(new Color(1f, 1f, 1f, 0.15f), Colors.Transparent, 0, 10, 6, 9));
+                    b.AddThemeColorOverride("font_color", new Color(0.80f, 0.84f, 0.90f));
                 }
             }
         }
 
         private static void ApplyToggleStyle(Button btn, Color baseTint, bool selected)
         {
-            Color bg = selected ? baseTint.Lightened(0.18f) : new Color(baseTint.R * 0.36f + 0.05f, baseTint.G * 0.36f + 0.05f, baseTint.B * 0.36f + 0.07f, 0.92f);
-            Color border = selected ? new Color(1f, 0.86f, 0.38f, 1f) : new Color(1f, 1f, 1f, 0.12f);
-            btn.AddThemeStyleboxOverride("normal", MakeAppleBtnBox(bg, border, selected ? 2 : 1, 12, 6, 10));
-            btn.AddThemeStyleboxOverride("hover", MakeAppleBtnBox(bg.Lightened(0.10f), border.Lightened(0.15f), selected ? 2 : 1, 12, 6, 10));
-            btn.AddThemeStyleboxOverride("pressed", MakeAppleBtnBox(bg.Darkened(0.12f), border, selected ? 2 : 1, 12, 6, 10));
-            btn.AddThemeColorOverride("font_color", selected ? new Color(1f, 0.98f, 0.92f) : new Color(0.80f, 0.84f, 0.90f));
+            Color bg = selected ? baseTint.Lightened(0.22f) : new Color(baseTint.R * 0.42f + 0.08f, baseTint.G * 0.42f + 0.08f, baseTint.B * 0.42f + 0.10f, 0.95f);
+            btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(bg, selected, false, false, 12, 6));
+            btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(bg.Lightened(0.10f), selected, true, false, 12, 6));
+            btn.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(bg.Darkened(0.10f), selected, false, true, 12, 6));
+            btn.AddThemeColorOverride("font_color", selected ? new Color(1f, 0.97f, 0.84f) : new Color(0.84f, 0.88f, 0.94f));
             btn.Modulate = Colors.White;
         }
 
@@ -5137,34 +5302,34 @@ namespace ForsakenLords.UI
             var btnCol = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             btnCol.AddThemeConstantOverride("separation", 9);
 
-            var campBtn = MakeButton("CAMPAIGN", new Color(0.88f, 0.64f, 0.22f), 52, 17, SpriteVault.IconCmdCrown, 20);
-            campBtn.CustomMinimumSize = new Vector2(292, 52);
+            var campBtn = MakeAppleButton("CAMPAIGN", new Color(0.78f, 0.56f, 0.14f), 54, 17, primary: true, SpriteVault.IconCmdCrown, 22);
+            campBtn.CustomMinimumSize = new Vector2(304, 54);
             campBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
             campBtn.Pressed += () => { if (_onOpenCampaign != null) _onOpenCampaign(); };
             btnCol.AddChild(campBtn); _titlePrimaryBtns.Add(campBtn);
 
-            var playBattleBtn = MakeButton("PLAY BATTLE", new Color(0.92f, 0.36f, 0.28f), 52, 17, SpriteVault.IconCmdAttack, 20);
-            playBattleBtn.CustomMinimumSize = new Vector2(292, 52);
+            var playBattleBtn = MakeAppleButton("PLAY BATTLE", new Color(0.80f, 0.24f, 0.20f), 54, 17, primary: true, SpriteVault.IconCmdAttack, 22);
+            playBattleBtn.CustomMinimumSize = new Vector2(304, 54);
             playBattleBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
             playBattleBtn.Pressed += () => { if (_battleSetupModal != null) OpenTopModal(_battleSetupModal); };
             btnCol.AddChild(playBattleBtn); _titlePrimaryBtns.Add(playBattleBtn);
 
-            var loreBtn = MakeButton("MANUAL & LORE", new Color(0.54f, 0.36f, 0.78f), 50, 16, SpriteVault.IconStatMagic, 19);
-            loreBtn.CustomMinimumSize = new Vector2(292, 50);
+            var loreBtn = MakeAppleButton("MANUAL & LORE", new Color(0.42f, 0.24f, 0.64f), 52, 16, primary: false, SpriteVault.IconStatMagic, 21);
+            loreBtn.CustomMinimumSize = new Vector2(304, 52);
             loreBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
             loreBtn.Pressed += () => ShowLoreCodex(0);
             btnCol.AddChild(loreBtn); _titlePrimaryBtns.Add(loreBtn);
 
-            var extraBtn = MakeButton("WORKSHOP & EXTRAS", new Color(0.26f, 0.48f, 0.56f), 48, 15, SpriteVault.IconDutyBuild, 18);
-            extraBtn.CustomMinimumSize = new Vector2(292, 48);
+            var extraBtn = MakeAppleButton("WORKSHOP & EXTRAS", new Color(0.18f, 0.38f, 0.48f), 50, 15, primary: false, SpriteVault.IconDutyBuild, 20);
+            extraBtn.CustomMinimumSize = new Vector2(304, 50);
             extraBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
             extraBtn.Pressed += () => { if (_workshopModal != null) OpenTopModal(_workshopModal); };
             btnCol.AddChild(extraBtn); _titlePrimaryBtns.Add(extraBtn);
 
             if (!IsWeb)
             {
-                var exitBtn = MakeButton("EXIT GAME", new Color(0.50f, 0.22f, 0.22f), 44, 14);
-                exitBtn.CustomMinimumSize = new Vector2(292, 44);
+                var exitBtn = MakeAppleButton("EXIT GAME", new Color(0.44f, 0.16f, 0.16f), 46, 15);
+                exitBtn.CustomMinimumSize = new Vector2(304, 46);
                 exitBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
                 exitBtn.Pressed += () => OnExitGame?.Invoke();
                 btnCol.AddChild(exitBtn); _titlePrimaryBtns.Add(exitBtn);
@@ -6847,30 +7012,9 @@ namespace ForsakenLords.UI
             return MakePanelStyle(new Color(0.07f, 0.08f, 0.11f, 0.92f), new Color(0.76f, 0.62f, 0.32f), 2, padH, padV);
         }
 
-        private static StyleBox MakeOrnateButtonStyle(Color tint, bool hovered = false, bool pressed = false, int padH = 8, int padV = 5)
+        private static StyleBoxTexture MakeOrnateButtonStyle(Color tint, bool hovered = false, bool pressed = false, int padH = 8, int padV = 5)
         {
-            if (SpriteVault.UiBtnBevel != null)
-            {
-                Color mod = pressed ? tint.Darkened(0.24f) : (hovered ? tint.Lightened(0.22f) : tint);
-                mod.A = 1f;
-                return new StyleBoxTexture
-                {
-                    Texture = SpriteVault.UiBtnBevel,
-                    TextureMarginLeft = 12,
-                    TextureMarginRight = 12,
-                    TextureMarginTop = 12,
-                    TextureMarginBottom = 12,
-                    AxisStretchHorizontal = StyleBoxTexture.AxisStretchMode.Stretch,
-                    AxisStretchVertical = StyleBoxTexture.AxisStretchMode.Stretch,
-                    ModulateColor = mod,
-                    ContentMarginLeft = padH,
-                    ContentMarginRight = padH,
-                    ContentMarginTop = padV,
-                    ContentMarginBottom = padV
-                };
-            }
-            Color bg = pressed ? tint.Darkened(0.20f) : (hovered ? tint.Lightened(0.14f) : tint);
-            return MakePanelStyle(bg, hovered ? new Color(1f, 0.86f, 0.42f) : new Color(0.76f, 0.62f, 0.34f, 0.72f), hovered ? 2 : 1, padH, padV);
+            return MakeModernButtonStyle(tint, primary: false, hovered: hovered, pressed: pressed, padH: padH, padV: padV);
         }
 
         private static StyleBoxFlat MakePanelStyle(Color bg, Color border, int borderWidth = 2, int padH = 8, int padV = 5) => new()
