@@ -116,6 +116,8 @@ namespace ForsakenLords.Core
         // Militia Call to Arms & Brood Queen Creep Node
         public float MilitiaTimer { get; set; }
         public float CreepNodeCooldown { get; set; }
+        public bool AutoCastEnabled { get; set; } = true;
+        public float PendingIncomingDamage { get; set; }
         public bool IsMilitia => Type == UnitType.Peasant && !IsHero && MilitiaTimer > 0f;
 
         public bool IsAlive => State != UnitState.Dead && Hp > 0f;

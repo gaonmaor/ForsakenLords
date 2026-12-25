@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.83.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.84.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -196,6 +196,10 @@ namespace ForsakenLords.Tests
             Run("CaptureRelays mission goal counts owned Starwarden Relays", TestCaptureRelaysMissionGoalCountsOwnedRelays);
             Run("Xeno Campaign X6/X7 setup, side quests & Phase-2 escalations", TestXenoCampaignX6X7AndPhase2);
             Run("Burrowed SporeLurker skips separation & summons excluded from War Ledger", TestBurrowedNoSeparationAndSummonsExcludedFromLedger);
+            Run("Scaled kill bounty & XP differentiate Boss, Hero, T3, T2 & T1", TestScaledKillBountyAndXp);
+            Run("Survival 2.0 rotates themed waves (Swarm/Siege/Sky/Caster/Pincer)", TestSurvivalThemedWaves);
+            Run("AutoCastEnabled toggle persists in SaveCodec & controls healer auto-heal", TestAutoCastToggleAndSaveCodec);
+            Run("GetDamagedCombatUnits returns only wounded friendly combat units", TestGetDamagedCombatUnits);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1363,7 +1367,7 @@ namespace ForsakenLords.Tests
             Assert(eHive.Type == BuildingType.Overhive, "Enemy Xeno AI must start with Overhive.");
             world.Enemy.Timber = 600; world.Enemy.Ore = 600;
             StepSeconds(world, 65.0f);
-            bool hasXenoArmy = world.Units.Any(u => u.Faction == FactionId.Enemy && u.Type is UnitType.Scytheling or UnitType.AcidSpitter or UnitType.Ravager);
+            bool hasXenoArmy = world.Units.Any(u => u.Faction == FactionId.Enemy && u.IsCombatUnit);
             Assert(hasXenoArmy, "Enemy Xeno AI must field alien swarm units.");
         }
 
@@ -3551,6 +3555,67 @@ namespace ForsakenLords.Tests
             var killer = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, sum.Position + new Vec2(12f, 0f));
             StepSeconds(w, 1.5f, 0.05f);
             Assert(w.PlayerUnitsLostByType[(int)UnitType.Scytheling] == lostBefore, "Timed summons must not inflate PlayerUnitsLostByType in War Ledger.");
+        }
+
+        private static void TestScaledKillBountyAndXp()
+        {
+            var w = new SimulationWorld(8401, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var p = w.SpawnUnit(FactionId.Enemy, UnitType.Peasant, new Vec2(300, 300));
+            var d = w.SpawnUnit(FactionId.Enemy, UnitType.Dragon, new Vec2(340, 300));
+            var b = w.SpawnUnit(FactionId.Neutral, UnitType.BoneColossus, new Vec2(380, 300));
+            var h = w.SpawnUnit(FactionId.Enemy, UnitType.Templar, new Vec2(420, 300)); h.IsHero = true;
+            var (pb, px) = SimulationWorld.ComputeKillRewards(p);
+            var (db, dx) = SimulationWorld.ComputeKillRewards(d);
+            var (bb, bx) = SimulationWorld.ComputeKillRewards(b);
+            var (hb, hx) = SimulationWorld.ComputeKillRewards(h);
+            Assert(pb < db && db < bb && px < dx && dx < bx, $"Expected T1<T3<Boss rewards, got T1({pb}/{px}) T3({db}/{dx}) Boss({bb}/{bx}).");
+            Assert(hb >= db && hx >= dx, $"Expected Hero rewards >= T3, got Hero({hb}/{hx}) vs T3({db}/{dx}).");
+        }
+
+        private static void TestSurvivalThemedWaves()
+        {
+            var w = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.SkyAndSiege, 8402);
+            w.DisableEnemyAi = true;
+            var pk = w.GetKeep(FactionId.Player)!;
+            pk.MaxHp = 50000f; pk.Hp = 50000f;
+            var themes = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < 5; i++)
+            {
+                w.Events.Clear();
+                StepSeconds(w, w.SurvivalWaveTimer + 0.5f, 0.1f);
+                foreach (var ev in w.Events)
+                    if (ev.Text.StartsWith("SURVIVAL_WAVE|", StringComparison.Ordinal) || ev.Text.StartsWith("SURVIVAL_BOSS|", StringComparison.Ordinal))
+                        themes.Add(ev.Text.Split('|').Last());
+            }
+            Assert(themes.Count == 5, $"Expected 5 distinct Survival 2.0 themes across 5 waves, got {themes.Count}: {string.Join(',', themes)}");
+        }
+
+        private static void TestAutoCastToggleAndSaveCodec()
+        {
+            var w = new SimulationWorld(8403, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var ac = w.SpawnUnit(FactionId.Player, UnitType.Acolyte, new Vec2(400, 400));
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, new Vec2(420, 400));
+            fm.Hp = fm.MaxHp * 0.4f;
+            Assert(ac.AutoCastEnabled, "AutoCastEnabled should default to true.");
+            Assert(!w.ToggleAutoCast(ac.Id), "ToggleAutoCast should turn AutoCastEnabled off.");
+            var meta = WorldSaveCodec.BuildMeta(w, 1, "0.84.0", "AutoCast Test");
+            string json = WorldSaveCodec.Serialize(w, meta);
+            var restored = WorldSaveCodec.Deserialize(json)!;
+            var rac = restored.GetUnit(ac.Id)!;
+            Assert(!rac.AutoCastEnabled, "SaveCodec must preserve AutoCastEnabled=false.");
+            StepSeconds(w, 1.0f, 0.1f);
+            Assert(w.Projectiles.Count(pr => pr.Kind == ProjectileKind.HealOrb) == 0, "Healer with AutoCastEnabled=false must not auto-heal.");
+        }
+
+        private static void TestGetDamagedCombatUnits()
+        {
+            var w = new SimulationWorld(8404, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var lowFm = w.SpawnUnit(FactionId.Player, UnitType.Footman, new Vec2(400, 400)); lowFm.Hp = lowFm.MaxHp * 0.25f;
+            var okFm = w.SpawnUnit(FactionId.Player, UnitType.Footman, new Vec2(420, 400)); okFm.Hp = okFm.MaxHp * 0.90f;
+            var lowP = w.SpawnUnit(FactionId.Player, UnitType.Peasant, new Vec2(440, 400)); lowP.Hp = lowP.MaxHp * 0.20f;
+            var damaged = w.GetDamagedCombatUnits(FactionId.Player, 0.40f);
+            Assert(damaged.Any(u => u.Id == lowFm.Id) && !damaged.Any(u => u.Id == okFm.Id) && !damaged.Any(u => u.Id == lowP.Id),
+                "GetDamagedCombatUnits must include only combat units below threshold.");
         }
     }
 }

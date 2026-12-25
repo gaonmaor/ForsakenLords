@@ -270,6 +270,7 @@ namespace ForsakenLords.UI
         public event Action<int>? OnCastUnitSpecial1;
         public event Action<int>? OnCastUnitSpecial2;
         public event Action<int>? OnToggleBurrow;
+        public event Action<int>? OnToggleAutoCast;
         public event Action? OnSkipCutscene;
         public event Action? OnSnapAlert;
         public event Action? OnToggleZones;
@@ -2290,6 +2291,8 @@ namespace ForsakenLords.UI
                         }
                         if (u.Type == UnitType.SporeLurker)
                             AddCmdTile(u.IsBurrowed ? "Unburrow" : "Burrow", SpriteVault.IconCmdHold, u.IsBurrowed ? new Color(0.84f, 0.36f, 0.96f) : new Color(0.46f, 0.86f, 0.28f), () => OnToggleBurrow?.Invoke(u.Id), "Burrow [B]: stealth, +30% range, +35% dmg, +3 HP/s regen (immobile).");
+                        if (u.CanHeal)
+                            AddCmdTile(u.AutoCastEnabled ? "Heal:ON" : "Heal:OFF", SpriteVault.IconStatMagic, u.AutoCastEnabled ? new Color(0.30f, 0.86f, 0.56f) : new Color(0.46f, 0.46f, 0.52f), () => OnToggleAutoCast?.Invoke(u.Id), "Toggle autonomous healing spell casting on nearby wounded allies.");
                         if (u.IsWorker)
                         {
                             AddCmdTile("Timber", SpriteVault.IconTimber, u.AssignedDuty == WorkerDuty.GatherTimber ? new Color(0.50f, 0.86f, 0.52f) : new Color(0.46f, 0.62f, 0.48f), () => OnSetWorkerDuty?.Invoke(u.Id, WorkerDuty.GatherTimber), "Gather Timber");

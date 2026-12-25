@@ -388,6 +388,7 @@ namespace ForsakenLords.Core
                     }
                     if (u.MilitiaTimer > 0f) w.WriteNumber("mil", u.MilitiaTimer);
                     if (u.CreepNodeCooldown > 0f) w.WriteNumber("cncd", u.CreepNodeCooldown);
+                    if (!u.AutoCastEnabled) w.WriteBoolean("ac", false);
                     w.WriteBoolean("hmp", u.HoldManualPosition);
                     w.WriteNumber("tal1", (int)u.TalentTier1);
                     w.WriteNumber("tal2", (int)u.TalentTier2);
@@ -856,6 +857,7 @@ namespace ForsakenLords.Core
                     }
                     if (ue.TryGetProperty("mil", out var milEl)) u.MilitiaTimer = (float)milEl.GetDouble();
                     if (ue.TryGetProperty("cncd", out var cncdEl)) u.CreepNodeCooldown = (float)cncdEl.GetDouble();
+                    if (ue.TryGetProperty("ac", out var acEl)) u.AutoCastEnabled = acEl.GetBoolean();
                     world.Units.Add(u);
                 }
 

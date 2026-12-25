@@ -77,6 +77,9 @@ namespace ForsakenLords.Core
 
         // Camp tracking for Relic drops
         private readonly List<(Vec2 Center, bool Rewarded)> _campStates = new();
+        // Reusable spatial-hash buckets for smooth O(N) soft separation
+        private readonly Dictionary<int, List<int>> _sepBuckets = new();
+        private readonly List<List<int>> _sepPool = new();
 
         public int ActiveMissionId { get; private set; }
         public string ActiveMissionTitle { get; private set; } = "";
@@ -4121,32 +4124,68 @@ namespace ForsakenLords.Core
             var pKeep = GetKeep(FactionId.Player);
             var eKeep = GetKeep(FactionId.Enemy);
             if (pKeep == null || eKeep == null) return;
-            Vec2 spawn = eKeep.Center + new Vec2(-80f, 80f);
-            int count = 3 + SurvivalWave;
+            Vec2 spawnA = eKeep.Center + new Vec2(-80f, 80f);
+            Vec2 spawnB = new(Math.Clamp(Map.WorldWidth - eKeep.Center.X + 40f, 96f, Map.WorldWidth - 96f),
+                Math.Clamp(eKeep.Center.Y + 120f, 96f, Map.WorldHeight - 96f));
+            int themeIdx = (SurvivalWave - 1) % 5;
+            string themeName = themeIdx switch
+            {
+                0 => "Swarm Rush",
+                1 => "Siege Column",
+                2 => "Sky Raid",
+                3 => "Caster Coven",
+                _ => "Dual-Lane Pincer"
+            };
+            bool isXeno = Enemy.Race == RaceId.XenoHive;
+            int count = themeIdx == 0 ? (4 + SurvivalWave) : (themeIdx == 2 ? Math.Max(2, 2 + SurvivalWave / 2) : (3 + SurvivalWave));
             for (int i = 0; i < count; i++)
             {
                 UnitType ut;
-                if (Enemy.Race == RaceId.XenoHive)
-                    ut = (SurvivalWave >= 3 && i % 4 == 0) ? UnitType.Ravager : (i % 3 == 0 ? UnitType.AcidSpitter : UnitType.Scytheling);
-                else
-                    ut = (SurvivalWave >= 3 && i % 4 == 0) ? UnitType.KnightRider : (i % 3 == 0 ? UnitType.Archer : UnitType.Footman);
-                var eu = SpawnUnit(FactionId.Enemy, ut, spawn + new Vec2((i % 4 - 1.5f) * 30f, (i / 4) * 28f));
+                if (themeIdx == 1) // Siege Column
+                {
+                    if (isXeno) ut = i % 3 == 0 ? UnitType.SporeLurker : (i % 3 == 1 ? UnitType.BileBomber : UnitType.Ravager);
+                    else ut = i == 0 ? UnitType.Catapult : (i % 3 == 1 ? UnitType.Ballista : UnitType.Footman);
+                }
+                else if (themeIdx == 2) // Sky Raid
+                {
+                    if (isXeno) ut = UnitType.Mutalisk;
+                    else ut = (SurvivalWave >= 4 && i == 0) ? UnitType.Dragon : UnitType.GryphonRider;
+                }
+                else if (themeIdx == 3) // Caster Coven
+                {
+                    if (isXeno) ut = i == 0 ? UnitType.BroodQueen : (i % 3 == 1 ? UnitType.Cerebrate : UnitType.AcidSpitter);
+                    else ut = i == 0 ? UnitType.Warlock : (i % 3 == 1 ? UnitType.Acolyte : UnitType.Spellbow);
+                }
+                else if (themeIdx == 4) // Dual-Lane Pincer
+                {
+                    if (isXeno) ut = i % 4 == 0 ? UnitType.Ravager : (i % 2 == 0 ? UnitType.Scytheling : UnitType.AcidSpitter);
+                    else ut = i % 4 == 0 ? UnitType.KnightRider : (i % 2 == 0 ? UnitType.Footman : UnitType.Archer);
+                }
+                else // Swarm Rush
+                {
+                    if (isXeno) ut = (SurvivalWave >= 3 && i % 5 == 0) ? UnitType.Ravager : UnitType.Scytheling;
+                    else ut = (SurvivalWave >= 3 && i % 5 == 0) ? UnitType.KnightRider : UnitType.Footman;
+                }
+                Vec2 sp = (themeIdx == 4 && i % 2 == 1) ? spawnB : spawnA;
+                var eu = SpawnUnit(FactionId.Enemy, ut, sp + new Vec2((i % 4 - 1.5f) * 30f, (i / 4) * 28f));
                 IssueUnitAttackMove(eu.Id, pKeep.Center);
             }
             if (isBossWave)
             {
-                UnitType bossType = Enemy.Race == RaceId.XenoHive ? UnitType.HiveLeviathan : UnitType.Champion;
-                var boss = SpawnUnit(FactionId.Enemy, bossType, spawn);
+                UnitType bossType = isXeno
+                    ? ((SurvivalWave % 10 == 0) ? UnitType.HiveLeviathan : UnitType.BroodQueen)
+                    : ((SurvivalWave % 10 == 0) ? UnitType.Dragon : UnitType.Champion);
+                var boss = SpawnUnit(FactionId.Enemy, bossType, spawnA);
                 boss.MaxHp = MathF.Round(boss.MaxHp * (1.35f + SurvivalWave * 0.08f));
                 boss.Hp = boss.MaxHp;
                 boss.AttackDamage = MathF.Round(boss.AttackDamage * 1.30f);
-                boss.Name = Enemy.Race == RaceId.XenoHive ? $"Apex Titan W{SurvivalWave}" : $"Dreadlord W{SurvivalWave}";
+                boss.Name = isXeno ? $"Apex Titan W{SurvivalWave}" : $"Dreadlord W{SurvivalWave}";
                 IssueUnitAttackMove(boss.Id, pKeep.Center);
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, spawn, FactionId.Enemy, SurvivalWave, $"SURVIVAL_BOSS|{SurvivalWave}"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, spawnA, FactionId.Enemy, SurvivalWave, $"SURVIVAL_BOSS|{SurvivalWave}|{themeName}"));
             }
             else
             {
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, spawn, FactionId.Enemy, SurvivalWave, $"SURVIVAL_WAVE|{SurvivalWave}"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, spawnA, FactionId.Enemy, SurvivalWave, $"SURVIVAL_WAVE|{SurvivalWave}|{themeName}"));
             }
             SurvivalScore += 100 * SurvivalWave;
             Player.Ore += 45 + SurvivalWave * 10;
@@ -5326,9 +5365,29 @@ namespace ForsakenLords.Core
             return anchor + ComputeFormationOffset(squad.Formation, idx, Math.Max(1, squad.MemberIds.Count), towardEnemy, GetUnitFormationRoleTier(u));
         }
 
+        public bool ToggleAutoCast(int unitId)
+        {
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive) return false;
+            u.AutoCastEnabled = !u.AutoCastEnabled;
+            return u.AutoCastEnabled;
+        }
+
+        public List<UnitEntity> GetDamagedCombatUnits(FactionId faction, float hpThreshold = 0.40f)
+        {
+            var list = new List<UnitEntity>();
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && !u.IsHiddenInside && u.Faction == faction && u.IsCombatUnit && u.HpRatio < hpThreshold)
+                    list.Add(u);
+            }
+            return list;
+        }
+
         private bool TryHealAlly(UnitEntity healer)
         {
-            if (healer.HealCooldownTimer > 0f) return false;
+            if (!healer.AutoCastEnabled || healer.HealCooldownTimer > 0f) return false;
             UnitEntity? mostWounded = null;
             float lowestRatio = 0.86f;
             float r2 = healer.Spec.HealRange * healer.Spec.HealRange;
@@ -5789,6 +5848,7 @@ namespace ForsakenLords.Core
             if (target.Hp <= 0f)
             {
                 target.Hp = 0f;
+                target.PendingIncomingDamage = 0f;
                 target.State = UnitState.Dead;
                 RemoveUnitFromSquad(target);
 
@@ -5808,17 +5868,15 @@ namespace ForsakenLords.Core
                     GetFaction(target.Faction).FallenHeroes.Add(rec);
                 }
 
+                var (bounty, xp) = ComputeKillRewards(target);
                 if (attackerFaction == FactionId.Player && target.Faction != FactionId.Player)
                 {
-                    int bounty = target.Faction == FactionId.Neutral ? 18 : 14;
-                    int xp = target.Faction == FactionId.Neutral ? 45 : (target.Spec.Tier >= 2 ? 55 : 32);
                     Player.Ore += bounty;
                     AwardHeroXp(target.Position, FactionId.Player, xp);
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, target.Position, FactionId.Player, bounty, $"+{bounty}O"));
                 }
                 else if (attackerFaction == FactionId.Enemy && target.Faction != FactionId.Enemy)
                 {
-                    int xp = target.Spec.Tier >= 2 ? 60 : 38;
                     AwardHeroXp(target.Position, FactionId.Enemy, xp);
                 }
                 if (target.Faction == FactionId.Enemy && attackerFaction == FactionId.Player) EnemiesSlainCount++;
@@ -5929,12 +5987,39 @@ namespace ForsakenLords.Core
             AlertTimer = 6.0f;
         }
 
+        public static (int BountyOre, int HeroXp) ComputeKillRewards(UnitEntity target)
+        {
+            if (IsNeutralBoss(target.Type)) return (55, 135);
+            if (target.IsHero) return (42, 110);
+            int bounty;
+            int xp;
+            if (target.Type is UnitType.Dragon or UnitType.HiveLeviathan or UnitType.BroodQueen or UnitType.Cerebrate or UnitType.Champion or UnitType.Catapult)
+            {
+                bounty = 36; xp = 85;
+            }
+            else if (target.Spec.Tier >= 2 || target.Spec.IsMounted || target.Spec.IsSiege || target.Spec.IsFlying)
+            {
+                bounty = 20; xp = 52;
+            }
+            else
+            {
+                bounty = 10; xp = 28;
+            }
+            if (target.Faction == FactionId.Neutral) { bounty += 4; xp += 10; }
+            return (bounty, xp);
+        }
+
         private void SpawnProjectile(ProjectileKind kind, FactionId faction, Vec2 pos, int targetUnitId, int targetBuildingId,
             Vec2 fallback, float speed, float amount, bool appliesSlow = false, int shooterUnitId = -1, float splashRadius = 0f, float buildingDamageMult = 1.0f)
         {
             float amt = amount;
             if (kind == ProjectileKind.ArcaneBolt || kind == ProjectileKind.FrostBolt)
                 amt *= 1f + GetFaction(faction).ArcaneUpgradeLevel * 0.25f;
+            if (kind != ProjectileKind.HealOrb && targetUnitId >= 0)
+            {
+                var ptu = GetUnit(targetUnitId);
+                if (ptu != null && ptu.IsAlive) ptu.PendingIncomingDamage += amt;
+            }
             Projectiles.Add(new ProjectileEntity
             {
                 Id = _nextId++, Kind = kind, Faction = faction, StartPos = pos, Position = pos,
@@ -5951,10 +6036,16 @@ namespace ForsakenLords.Core
             {
                 var p = Projectiles[i];
                 p.LifeRemaining -= dt;
-                if (p.LifeRemaining <= 0f) { Projectiles.RemoveAt(i); continue; }
+                UnitEntity? tu = p.TargetUnitId >= 0 ? GetUnit(p.TargetUnitId) : null;
+                if (p.LifeRemaining <= 0f)
+                {
+                    if (p.Kind != ProjectileKind.HealOrb && tu != null)
+                        tu.PendingIncomingDamage = Math.Max(0f, tu.PendingIncomingDamage - p.Amount);
+                    Projectiles.RemoveAt(i);
+                    continue;
+                }
 
                 Vec2 dest = p.FallbackTarget;
-                UnitEntity? tu = p.TargetUnitId >= 0 ? GetUnit(p.TargetUnitId) : null;
                 BuildingEntity? tb = p.TargetBuildingId >= 0 ? GetBuilding(p.TargetBuildingId) : null;
                 if (tu != null && tu.IsAlive) dest = tu.Position;
                 else if (tb != null && tb.IsAlive) dest = tb.Center;
@@ -5964,6 +6055,8 @@ namespace ForsakenLords.Core
                 float step = p.Speed * dt;
                 if (dist <= step + 8f)
                 {
+                    if (p.Kind != ProjectileKind.HealOrb && tu != null)
+                        tu.PendingIncomingDamage = Math.Max(0f, tu.PendingIncomingDamage - p.Amount);
                     if (p.Kind == ProjectileKind.HealOrb)
                     {
                         if (tu != null && tu.IsAlive)
@@ -6063,32 +6156,66 @@ namespace ForsakenLords.Core
             }
         }
 
+        private static int SepCellKey(int cx, int cy) => (cx * 73856093) ^ (cy * 19349663);
+
         private void ApplySoftSeparation(float dt)
         {
+            const float cellSize = 64f;
+            foreach (var kv in _sepBuckets) { kv.Value.Clear(); _sepPool.Add(kv.Value); }
+            _sepBuckets.Clear();
+
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.IsHiddenInside || u.IsBurrowed) continue;
+                int key = SepCellKey((int)MathF.Floor(u.Position.X / cellSize), (int)MathF.Floor(u.Position.Y / cellSize));
+                if (!_sepBuckets.TryGetValue(key, out var list))
+                {
+                    if (_sepPool.Count > 0) { list = _sepPool[^1]; _sepPool.RemoveAt(_sepPool.Count - 1); }
+                    else list = new List<int>(8);
+                    _sepBuckets[key] = list;
+                }
+                list.Add(i);
+            }
+
             for (int i = 0; i < Units.Count; i++)
             {
                 var a = Units[i];
                 if (!a.IsAlive || a.IsHiddenInside || a.IsBurrowed) continue;
                 bool aFly = a.Spec.IsFlying;
-                Vec2 push = Vec2.Zero;
                 float ra = a.Spec.Radius;
-                for (int j = 0; j < Units.Count; j++)
+                int cx = (int)MathF.Floor(a.Position.X / cellSize);
+                int cy = (int)MathF.Floor(a.Position.Y / cellSize);
+                Vec2 push = Vec2.Zero;
+                for (int dy = -1; dy <= 1; dy++)
                 {
-                    if (i == j) continue;
-                    var b = Units[j];
-                    if (!b.IsAlive || b.IsHiddenInside || b.IsBurrowed || b.Spec.IsFlying != aFly) continue;
-                    float minDist = ra + b.Spec.Radius + 2f;
-                    Vec2 diff = a.Position - b.Position;
-                    float d2 = diff.LengthSquared();
-                    if (d2 > 0.01f && d2 < minDist * minDist)
+                    for (int dx = -1; dx <= 1; dx++)
                     {
-                        float d = MathF.Sqrt(d2);
-                        push += (diff / d) * ((minDist - d) * 3.5f);
+                        if (!_sepBuckets.TryGetValue(SepCellKey(cx + dx, cy + dy), out var bucket)) continue;
+                        for (int k = 0; k < bucket.Count; k++)
+                        {
+                            int j = bucket[k];
+                            if (i == j) continue;
+                            var b = Units[j];
+                            if (b.Spec.IsFlying != aFly) continue;
+                            float minDist = ra + b.Spec.Radius + 2f;
+                            Vec2 diff = a.Position - b.Position;
+                            float d2 = diff.LengthSquared();
+                            if (d2 > 0.01f && d2 < minDist * minDist)
+                            {
+                                float d = MathF.Sqrt(d2);
+                                push += (diff / d) * ((minDist - d) * 3.2f);
+                            }
+                        }
                     }
                 }
-                if (push.LengthSquared() > 0.1f)
+                float pLen = push.Length();
+                if (pLen > 0.3f)
                 {
-                    Vec2 next = a.Position + push * dt;
+                    float heavyWeight = (a.HoldManualPosition || a.State == UnitState.Combat || a.Spec.IsSiege
+                        || a.Type is UnitType.HiveLeviathan or UnitType.Ravager or UnitType.Dragon) ? 0.28f : 1.0f;
+                    if (pLen > 55f) push = push * (55f / pLen);
+                    Vec2 next = a.Position + push * (dt * heavyWeight);
                     a.Position = aFly
                         ? new Vec2(Math.Clamp(next.X, 24f, Map.WorldWidth - 24f), Math.Clamp(next.Y, 24f, Map.WorldHeight - 24f))
                         : ClampWalkable(a.Position, next);
@@ -6113,6 +6240,7 @@ namespace ForsakenLords.Core
             }
             else MoveDirect(u, destination, dt);
 
+            if (u.State == UnitState.Combat) { u.StuckTimer = 0f; u.LastProgressPos = u.Position; return; }
             if (Vec2.Distance(u.Position, u.LastProgressPos) < 4f)
             {
                 u.StuckTimer += dt;
@@ -7914,7 +8042,9 @@ namespace ForsakenLords.Core
                 float bonus = 0f;
                 if (attacker != null && attacker.IsCombatUnit)
                 {
-                    if (u.HpRatio < 0.45f) bonus += 45f; // Focus-fire wounded enemies!
+                    if (attacker.Spec.AttackRange > 52f && u.PendingIncomingDamage > 0f && u.Hp - u.PendingIncomingDamage <= 0f)
+                        bonus -= 220f; // Overkill prevention: prefer next healthy target
+                    else if (u.HpRatio < 0.45f) bonus += 45f; // Focus-fire wounded enemies!
                     if (u.Type is UnitType.Acolyte or UnitType.Warlock or UnitType.BroodQueen or UnitType.Cerebrate or UnitType.Spellbow)
                         bonus += 35f; // Prioritize healers & casters
                     else if (u.Spec.IsSiege)

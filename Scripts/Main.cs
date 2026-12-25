@@ -341,6 +341,28 @@ namespace ForsakenLords
                         GetViewport().SetInputAsHandled();
                     }
                     break;
+                case Key.I:
+                    {
+                        var wounded = _world.GetDamagedCombatUnits(_localFaction, 0.40f);
+                        if (wounded.Count > 0)
+                        {
+                            _selectedUnitIds.Clear();
+                            for (int i = 0; i < wounded.Count; i++) _selectedUnitIds.Add(wounded[i].Id);
+                            _selectedUnitId = wounded[0].Id;
+                            _selectedBuildingId = -1;
+                            _selectedSquadId = -1;
+                            _hud.UpdateSelection(_selectedUnitId, -1, -1, _selectedUnitIds);
+                            _camera.FocusWorldPosition(new Vector2(wounded[0].Position.X, wounded[0].Position.Y));
+                            _audio.PlaySelectUnit();
+                            _hud.ShowToast($"Selected {wounded.Count} wounded unit{(wounded.Count == 1 ? "" : "s")} (<40% HP) [I]", new Color(0.98f, 0.62f, 0.34f));
+                        }
+                        else
+                        {
+                            _hud.ShowToast("No wounded combat units (<40% HP)", new Color(0.76f, 0.88f, 0.78f));
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
                 case Key.L:
                     if (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0)
                     {
@@ -1654,6 +1676,14 @@ namespace ForsakenLords
                 _renderer.PendingMoveMode = true;
                 _audio.PlayUiClick();
                 _hud.SetModeBanner($"Tap map to move {sq.Name}");
+            };
+            _hud.OnToggleAutoCast += uid =>
+            {
+                if (_world == null) return;
+                bool on = _world.ToggleAutoCast(uid);
+                _audio.PlayUiClick();
+                _hud.ShowToast(on ? "Auto-Heal Enabled" : "Auto-Heal Disabled", on ? new Color(0.36f, 0.90f, 0.58f) : new Color(0.84f, 0.74f, 0.48f));
+                _hud.UpdateSelection(_selectedUnitId, _selectedBuildingId, _selectedSquadId, _selectedUnitIds);
             };
             _hud.OnToggleBurrow += uid =>
             {
