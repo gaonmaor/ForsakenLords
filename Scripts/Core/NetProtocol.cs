@@ -32,7 +32,10 @@ namespace ForsakenLords.Core
         ToggleAutoTrain = 21,
         ToggleAutoRepair = 22,
         EvolveByBuildingType = 23,
-        CrossTrainUnit = 24
+        CrossTrainUnit = 24,
+        ToggleAutoCast = 25,
+        HoldPosition = 26,
+        Stop = 27
     }
 
     public sealed class NetCommandMsg
@@ -69,6 +72,33 @@ namespace ForsakenLords.Core
         public int Rank { get; set; }
         public bool IsHero { get; set; }
         public int HeroLevel { get; set; }
+        public bool IsBurrowed { get; set; }
+        public float FacingAngle { get; set; }
+        public int VeterancyRank { get; set; }
+        public float ShieldHp { get; set; }
+        public float MilitiaTimer { get; set; }
+        public bool AutoCastEnabled { get; set; } = true;
+        public bool IsSummoned { get; set; }
+        public int CarriedResourceKind { get; set; }
+        public int CarriedAmount { get; set; }
+    }
+
+    public sealed class NetBeaconState
+    {
+        public int Id { get; set; }
+        public int Owner { get; set; }
+        public int CapturingFaction { get; set; } = -1;
+        public float CaptureProgress { get; set; }
+    }
+
+    public sealed class NetCreepNodeState
+    {
+        public int Id { get; set; }
+        public int Faction { get; set; }
+        public float X { get; set; }
+        public float Y { get; set; }
+        public float Hp { get; set; }
+        public float MaxHp { get; set; }
     }
 
     public sealed class NetBuildingState
@@ -102,9 +132,13 @@ namespace ForsakenLords.Core
         public int EnemyPopUsed { get; set; }
         public int EnemyPopCap { get; set; }
         public int EnemyKeepTier { get; set; } = 1;
+        public bool PlayerAutoRepair { get; set; } = true;
+        public bool EnemyAutoRepair { get; set; } = true;
         public List<NetUnitState> Units { get; } = new();
         public List<NetBuildingState> Buildings { get; } = new();
         public List<NetProjectileState> Projectiles { get; } = new();
+        public List<NetBeaconState> Beacons { get; } = new();
+        public List<NetCreepNodeState> CreepNodes { get; } = new();
     }
 
     /// <summary>
@@ -186,6 +220,14 @@ namespace ForsakenLords.Core
                     w.WriteNumber("r", u.Rank);
                     w.WriteBoolean("h", u.IsHero);
                     w.WriteNumber("hl", u.HeroLevel);
+                    if (u.IsBurrowed) w.WriteBoolean("bur", true);
+                    w.WriteNumber("fa", MathF.Round(u.FacingAngle, 2));
+                    if (u.VeterancyRank > 0) w.WriteNumber("vr", u.VeterancyRank);
+                    if (u.ShieldHp > 0.1f) w.WriteNumber("sh", MathF.Round(u.ShieldHp, 1));
+                    if (u.MilitiaTimer > 0.1f) w.WriteNumber("mil", MathF.Round(u.MilitiaTimer, 1));
+                    if (!u.AutoCastEnabled) w.WriteBoolean("ac", false);
+                    if (u.IsSummoned) w.WriteBoolean("sum", true);
+                    if (u.CarriedAmount > 0) { w.WriteNumber("ck", u.CarriedResourceKind); w.WriteNumber("ca", u.CarriedAmount); }
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -224,6 +266,34 @@ namespace ForsakenLords.Core
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
+                w.WriteBoolean("par", s.PlayerAutoRepair);
+                w.WriteBoolean("ear", s.EnemyAutoRepair);
+                w.WriteStartArray("cb");
+                for (int i = 0; i < s.Beacons.Count; i++)
+                {
+                    var cb = s.Beacons[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("id", cb.Id);
+                    w.WriteNumber("ow", cb.Owner);
+                    w.WriteNumber("cf", cb.CapturingFaction);
+                    w.WriteNumber("cp", MathF.Round(cb.CaptureProgress, 2));
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+                w.WriteStartArray("cn");
+                for (int i = 0; i < s.CreepNodes.Count; i++)
+                {
+                    var cn = s.CreepNodes[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("id", cn.Id);
+                    w.WriteNumber("f", cn.Faction);
+                    w.WriteNumber("x", MathF.Round(cn.X, 1));
+                    w.WriteNumber("y", MathF.Round(cn.Y, 1));
+                    w.WriteNumber("hp", MathF.Round(cn.Hp, 1));
+                    w.WriteNumber("mhp", MathF.Round(cn.MaxHp, 1));
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
                 w.WriteEndObject();
             }
             return Encoding.UTF8.GetString(ms.ToArray());
@@ -249,7 +319,9 @@ namespace ForsakenLords.Core
                 EnemyOre = r.GetProperty("eo").GetInt32(),
                 EnemyPopUsed = r.GetProperty("epu").GetInt32(),
                 EnemyPopCap = r.GetProperty("epc").GetInt32(),
-                EnemyKeepTier = r.GetProperty("ekt").GetInt32()
+                EnemyKeepTier = r.GetProperty("ekt").GetInt32(),
+                PlayerAutoRepair = !r.TryGetProperty("par", out var parEl) || parEl.GetBoolean(),
+                EnemyAutoRepair = !r.TryGetProperty("ear", out var earEl) || earEl.GetBoolean()
             };
             foreach (var eu in r.GetProperty("u").EnumerateArray())
             {
@@ -265,7 +337,16 @@ namespace ForsakenLords.Core
                     State = eu.GetProperty("s").GetInt32(),
                     Rank = eu.GetProperty("r").GetInt32(),
                     IsHero = eu.GetProperty("h").GetBoolean(),
-                    HeroLevel = eu.GetProperty("hl").GetInt32()
+                    HeroLevel = eu.GetProperty("hl").GetInt32(),
+                    IsBurrowed = eu.TryGetProperty("bur", out var bEl) && bEl.GetBoolean(),
+                    FacingAngle = eu.TryGetProperty("fa", out var faEl) ? (float)faEl.GetDouble() : 0f,
+                    VeterancyRank = eu.TryGetProperty("vr", out var vrEl) ? vrEl.GetInt32() : 0,
+                    ShieldHp = eu.TryGetProperty("sh", out var shEl) ? (float)shEl.GetDouble() : 0f,
+                    MilitiaTimer = eu.TryGetProperty("mil", out var milEl) ? (float)milEl.GetDouble() : 0f,
+                    AutoCastEnabled = !eu.TryGetProperty("ac", out var acEl) || acEl.GetBoolean(),
+                    IsSummoned = eu.TryGetProperty("sum", out var sumEl) && sumEl.GetBoolean(),
+                    CarriedResourceKind = eu.TryGetProperty("ck", out var ckEl) ? ckEl.GetInt32() : 0,
+                    CarriedAmount = eu.TryGetProperty("ca", out var caEl) ? caEl.GetInt32() : 0
                 });
             }
             foreach (var eb in r.GetProperty("b").EnumerateArray())
@@ -300,6 +381,30 @@ namespace ForsakenLords.Core
                     });
                 }
             }
+            if (r.TryGetProperty("cb", out var cba))
+            {
+                foreach (var eb in cba.EnumerateArray())
+                    s.Beacons.Add(new NetBeaconState
+                    {
+                        Id = eb.GetProperty("id").GetInt32(),
+                        Owner = eb.GetProperty("ow").GetInt32(),
+                        CapturingFaction = eb.GetProperty("cf").GetInt32(),
+                        CaptureProgress = (float)eb.GetProperty("cp").GetDouble()
+                    });
+            }
+            if (r.TryGetProperty("cn", out var cna))
+            {
+                foreach (var en in cna.EnumerateArray())
+                    s.CreepNodes.Add(new NetCreepNodeState
+                    {
+                        Id = en.GetProperty("id").GetInt32(),
+                        Faction = en.GetProperty("f").GetInt32(),
+                        X = (float)en.GetProperty("x").GetDouble(),
+                        Y = (float)en.GetProperty("y").GetDouble(),
+                        Hp = (float)en.GetProperty("hp").GetDouble(),
+                        MaxHp = (float)en.GetProperty("mhp").GetDouble()
+                    });
+            }
             return s;
         }
 
@@ -320,8 +425,21 @@ namespace ForsakenLords.Core
                 EnemyOre = w.Enemy.Ore,
                 EnemyPopUsed = w.Enemy.PopUsed,
                 EnemyPopCap = w.Enemy.PopCap,
-                EnemyKeepTier = w.Enemy.KeepTier
+                EnemyKeepTier = w.Enemy.KeepTier,
+                PlayerAutoRepair = w.Player.AutoRepairEnabled,
+                EnemyAutoRepair = w.Enemy.AutoRepairEnabled
             };
+            for (int i = 0; i < w.ControlBeacons.Count; i++)
+            {
+                var cb = w.ControlBeacons[i];
+                s.Beacons.Add(new NetBeaconState { Id = cb.Id, Owner = (int)cb.Owner, CapturingFaction = (int)cb.CapturingFaction, CaptureProgress = cb.CaptureProgress });
+            }
+            for (int i = 0; i < w.CreepNodes.Count; i++)
+            {
+                var cn = w.CreepNodes[i];
+                if (!cn.IsAlive) continue;
+                s.CreepNodes.Add(new NetCreepNodeState { Id = cn.Id, Faction = (int)cn.Faction, X = cn.Position.X, Y = cn.Position.Y, Hp = cn.Hp, MaxHp = cn.MaxHp });
+            }
             for (int i = 0; i < w.Units.Count; i++)
             {
                 var u = w.Units[i];
@@ -338,7 +456,16 @@ namespace ForsakenLords.Core
                     State = (int)u.State,
                     Rank = (int)u.Rank,
                     IsHero = u.IsHero,
-                    HeroLevel = u.HeroLevel
+                    HeroLevel = u.HeroLevel,
+                    IsBurrowed = u.IsBurrowed,
+                    FacingAngle = u.FacingAngle,
+                    VeterancyRank = u.VeterancyRank,
+                    ShieldHp = u.ShieldHp,
+                    MilitiaTimer = u.MilitiaTimer,
+                    AutoCastEnabled = u.AutoCastEnabled,
+                    IsSummoned = u.IsSummoned,
+                    CarriedResourceKind = (int)u.CarriedResourceKind,
+                    CarriedAmount = u.CarriedAmount
                 });
             }
             for (int i = 0; i < w.Buildings.Count; i++)
@@ -411,6 +538,15 @@ namespace ForsakenLords.Core
                     existing.Rank = (OfficerRank)su.Rank;
                     existing.IsHero = su.IsHero;
                     existing.HeroLevel = su.HeroLevel;
+                    existing.IsBurrowed = su.IsBurrowed;
+                    existing.FacingAngle = su.FacingAngle;
+                    existing.VeterancyRank = su.VeterancyRank;
+                    existing.ShieldHp = su.ShieldHp;
+                    existing.MilitiaTimer = su.MilitiaTimer;
+                    existing.AutoCastEnabled = su.AutoCastEnabled;
+                    existing.IsSummoned = su.IsSummoned;
+                    existing.CarriedResourceKind = (TileKind)su.CarriedResourceKind;
+                    existing.CarriedAmount = su.CarriedAmount;
                 }
                 else
                 {
@@ -428,7 +564,16 @@ namespace ForsakenLords.Core
                         State = (UnitState)su.State,
                         Rank = (OfficerRank)su.Rank,
                         IsHero = su.IsHero,
-                        HeroLevel = su.HeroLevel
+                        HeroLevel = su.HeroLevel,
+                        IsBurrowed = su.IsBurrowed,
+                        FacingAngle = su.FacingAngle,
+                        VeterancyRank = su.VeterancyRank,
+                        ShieldHp = su.ShieldHp,
+                        MilitiaTimer = su.MilitiaTimer,
+                        AutoCastEnabled = su.AutoCastEnabled,
+                        IsSummoned = su.IsSummoned,
+                        CarriedResourceKind = (TileKind)su.CarriedResourceKind,
+                        CarriedAmount = su.CarriedAmount
                     });
                 }
             }
@@ -474,6 +619,31 @@ namespace ForsakenLords.Core
             for (int i = w.Buildings.Count - 1; i >= 0; i--)
                 if (!seenBldgs.Contains(w.Buildings[i].Id)) w.Buildings.RemoveAt(i);
 
+            w.Player.AutoRepairEnabled = s.PlayerAutoRepair;
+            w.Enemy.AutoRepairEnabled = s.EnemyAutoRepair;
+            for (int i = 0; i < s.Beacons.Count; i++)
+            {
+                var sb = s.Beacons[i];
+                for (int j = 0; j < w.ControlBeacons.Count; j++)
+                {
+                    if (w.ControlBeacons[j].Id == sb.Id)
+                    {
+                        w.ControlBeacons[j].Owner = (FactionId)sb.Owner;
+                        w.ControlBeacons[j].CapturingFaction = (FactionId)sb.CapturingFaction;
+                        w.ControlBeacons[j].CaptureProgress = sb.CaptureProgress;
+                        break;
+                    }
+                }
+            }
+            if (s.CreepNodes.Count > 0 || w.CreepNodes.Count > 0)
+            {
+                w.CreepNodes.Clear();
+                for (int i = 0; i < s.CreepNodes.Count; i++)
+                {
+                    var sn = s.CreepNodes[i];
+                    w.CreepNodes.Add(new CreepNodeEntity { Id = sn.Id, Faction = (FactionId)sn.Faction, Position = new Vec2(sn.X, sn.Y), Hp = sn.Hp, MaxHp = sn.MaxHp });
+                }
+            }
             w.Projectiles.Clear();
             for (int i = 0; i < s.Projectiles.Count; i++)
             {
@@ -531,7 +701,10 @@ namespace ForsakenLords.Core
                         return u != null && u.Faction == senderFaction && w.OrderWorkerToGatherTile(u.Id, new Int2((int)cmd.X, (int)cmd.Y));
                     }
                 case NetCmdKind.SquadOrder:
-                    return w.IssueSquadOrder(cmd.EntityId, (SquadOrderType)cmd.IntArg, new Vec2(cmd.X, cmd.Y));
+                    {
+                        var sq = w.GetSquad(cmd.EntityId);
+                        return sq != null && sq.Faction == senderFaction && w.IssueSquadOrder(sq.Id, (SquadOrderType)cmd.IntArg, new Vec2(cmd.X, cmd.Y));
+                    }
                 case NetCmdKind.ResearchUpgrade:
                     return w.ResearchUpgrade(senderFaction, (UpgradeKind)cmd.IntArg);
                 case NetCmdKind.CastSkill:
@@ -613,6 +786,23 @@ namespace ForsakenLords.Core
                         if (ut is UnitType.Berserker or UnitType.Crossbowman or UnitType.Warlock)
                             return w.OrderForgeSpecialist(senderFaction, ut, cmd.EntityId, out _, out _);
                         return w.OrderCrossTrain(senderFaction, ut, cmd.EntityId, out _, out _);
+                    }
+                case NetCmdKind.ToggleAutoCast:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        if (u == null || u.Faction != senderFaction) return false;
+                        w.ToggleAutoCast(u.Id);
+                        return true;
+                    }
+                case NetCmdKind.HoldPosition:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.IssueGroupHold(new[] { u.Id }) > 0;
+                    }
+                case NetCmdKind.Stop:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.IssueGroupStop(new[] { u.Id }) > 0;
                     }
                 default:
                     return false;

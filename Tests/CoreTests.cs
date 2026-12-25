@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.87.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.90.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -201,6 +201,9 @@ namespace ForsakenLords.Tests
             Run("AutoCastEnabled toggle persists in SaveCodec & controls healer auto-heal", TestAutoCastToggleAndSaveCodec);
             Run("GetDamagedCombatUnits returns only wounded friendly combat units", TestGetDamagedCombatUnits);
             Run("BossesSlainCount increments when player defeats Neutral World Boss", TestBossesSlainCountIncrementsOnBossKill);
+            Run("LAN SquadOrder rejects cross-faction squad hijack", TestLanSquadOrderFactionGuard);
+            Run("LAN v0.90 snapshot syncs Burrow, Facing, Beacons, CreepNodes & ToggleAutoCast", TestLanV90SnapshotRoundTrip);
+            Run("SaveCodec v0.90 persists War Ledger, BossesSlain & WaypointQueue", TestSaveCodecV90WarLedgerAndWaypoints);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3630,6 +3633,52 @@ namespace ForsakenLords.Tests
             int b0 = w.BossesSlainCount;
             StepSeconds(w, 2.0f, 0.05f);
             Assert(w.BossesSlainCount == b0 + 1, $"Expected BossesSlainCount {b0 + 1}, got {w.BossesSlainCount}.");
+        }
+
+        private static void TestLanSquadOrderFactionGuard()
+        {
+            var w = new SimulationWorld(9001, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var lt = w.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(90, 0));
+            Assert(w.PromoteToLieutenant(lt.Id, out _), "Host promotes lieutenant.");
+            var cmd = new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = lt.SquadId, IntArg = (int)SquadOrderType.HoldZone, X = 1200f, Y = 1200f };
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Enemy, cmd), "Cross-faction SquadOrder MUST be rejected.");
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Player, cmd), "Owning-faction SquadOrder must succeed.");
+        }
+
+        private static void TestLanV90SnapshotRoundTrip()
+        {
+            var host = new SimulationWorld(9002, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var pk = host.GetKeep(FactionId.Player)!;
+            var lurk = host.SpawnUnit(FactionId.Player, UnitType.SporeLurker, pk.Center + new Vec2(80, 0));
+            lurk.IsBurrowed = true; lurk.FacingAngle = 1.25f; lurk.VeterancyRank = 2; lurk.AutoCastEnabled = false;
+            host.ControlBeacons[0].Owner = FactionId.Player; host.ControlBeacons[0].CaptureProgress = 0.75f;
+            host.CreepNodes.Add(new CreepNodeEntity { Id = 777, Faction = FactionId.Player, Position = pk.Center + new Vec2(120, 40), Hp = 180f, MaxHp = 220f });
+            string json = NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host));
+            var client = new SimulationWorld(9002, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            NetProtocol.ApplySnapshot(client, NetProtocol.DeserializeSnapshot(json)!);
+            var cl = client.GetUnit(lurk.Id)!;
+            Assert(cl.IsBurrowed && MathF.Abs(cl.FacingAngle - 1.25f) < 0.05f && cl.VeterancyRank == 2 && !cl.AutoCastEnabled, "Snapshot must preserve v0.90 unit flags.");
+            Assert(client.ControlBeacons[0].Owner == FactionId.Player, "Snapshot must sync Starwarden Relay owner.");
+            Assert(client.CreepNodes.Count == 1 && client.CreepNodes[0].Id == 777, "Snapshot must sync CreepNodes.");
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.ToggleAutoCast, EntityId = lurk.Id }), "ToggleAutoCast command must execute.");
+            Assert(lurk.AutoCastEnabled, "ToggleAutoCast must flip AutoCastEnabled.");
+        }
+
+        private static void TestSaveCodecV90WarLedgerAndWaypoints()
+        {
+            var w = new SimulationWorld(9003, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, pk.Center + new Vec2(90, 0));
+            fm.WaypointQueue.Add((new Vec2(450, 450), true));
+            fm.WaypointQueue.Add((new Vec2(620, 620), false));
+            w.PlayerUnitsTrainedByType[(int)UnitType.Footman] = 7;
+            w.PlayerKillsByType[(int)UnitType.Footman] = 13;
+            var meta = WorldSaveCodec.BuildMeta(w, 1, "0.90.0", "Ledger Save Test");
+            var restored = WorldSaveCodec.Deserialize(WorldSaveCodec.Serialize(w, meta))!;
+            var rfm = restored.GetUnit(fm.Id)!;
+            Assert(restored.PlayerUnitsTrainedByType[(int)UnitType.Footman] == 7 && restored.PlayerKillsByType[(int)UnitType.Footman] == 13, "War Ledger arrays must round-trip.");
+            Assert(rfm.WaypointQueue.Count == 2 && rfm.WaypointQueue[0].AttackMove && !rfm.WaypointQueue[1].AttackMove, "WaypointQueue must round-trip.");
         }
     }
 }

@@ -395,7 +395,13 @@ namespace ForsakenLords.Core
             public int NextSquadNumber;
             public int NameCursor;
             public Vec2 LastAlertPosition;
+            public AlertCategory LastAlertCategory;
             public float AlertTimer;
+            public AiCounterFocus EnemyCounterFocus;
+            public float EnemyMacroTimer, EnemyScoutTimer, EnemyCounterTimer, EnemyTacticsTimer, EnemyHarassTimer, EnemyCreepTimer, EnemyBeaconTimer;
+            public int BossesSlainCount, BeaconsCapturedCount, RelicsCollectedCount;
+            public float TotalDamageDealt;
+            public int[]? PlayerUnitsTrained, PlayerUnitsLost, PlayerKills;
         }
 
         internal SimulationWorld(WorldMap map, int seed, MapPreset preset, SkirmishDifficulty difficulty, string customMapCode)
@@ -469,7 +475,23 @@ namespace ForsakenLords.Core
                 NextSquadNumber = _nextSquadNumber,
                 NameCursor = _nameCursor,
                 LastAlertPosition = LastAlertPosition,
-                AlertTimer = AlertTimer
+                LastAlertCategory = LastAlertCategory,
+                AlertTimer = AlertTimer,
+                EnemyCounterFocus = EnemyCounterFocus,
+                EnemyMacroTimer = _enemyMacroTimer,
+                EnemyScoutTimer = _enemyScoutTimer,
+                EnemyCounterTimer = _enemyCounterTimer,
+                EnemyTacticsTimer = _enemyTacticsTimer,
+                EnemyHarassTimer = _enemyHarassTimer,
+                EnemyCreepTimer = _enemyCreepTimer,
+                EnemyBeaconTimer = _enemyBeaconTimer,
+                BossesSlainCount = BossesSlainCount,
+                BeaconsCapturedCount = BeaconsCapturedCount,
+                RelicsCollectedCount = RelicsCollectedCount,
+                TotalDamageDealt = TotalDamageDealt,
+                PlayerUnitsTrained = (int[])PlayerUnitsTrainedByType.Clone(),
+                PlayerUnitsLost = (int[])PlayerUnitsLostByType.Clone(),
+                PlayerKills = (int[])PlayerKillsByType.Clone()
             };
             st.CampStates.AddRange(_campStates);
             return st;
@@ -504,7 +526,23 @@ namespace ForsakenLords.Core
             _nextSquadNumber = Math.Max(1, st.NextSquadNumber);
             _nameCursor = st.NameCursor;
             LastAlertPosition = st.LastAlertPosition;
+            LastAlertCategory = st.LastAlertCategory;
             AlertTimer = st.AlertTimer;
+            EnemyCounterFocus = st.EnemyCounterFocus;
+            _enemyMacroTimer = st.EnemyMacroTimer;
+            _enemyScoutTimer = st.EnemyScoutTimer;
+            _enemyCounterTimer = st.EnemyCounterTimer;
+            _enemyTacticsTimer = st.EnemyTacticsTimer;
+            _enemyHarassTimer = st.EnemyHarassTimer;
+            _enemyCreepTimer = st.EnemyCreepTimer;
+            _enemyBeaconTimer = st.EnemyBeaconTimer;
+            BossesSlainCount = st.BossesSlainCount;
+            BeaconsCapturedCount = st.BeaconsCapturedCount;
+            RelicsCollectedCount = st.RelicsCollectedCount;
+            TotalDamageDealt = st.TotalDamageDealt;
+            if (st.PlayerUnitsTrained != null) Array.Copy(st.PlayerUnitsTrained, PlayerUnitsTrainedByType, Math.Min(st.PlayerUnitsTrained.Length, PlayerUnitsTrainedByType.Length));
+            if (st.PlayerUnitsLost != null) Array.Copy(st.PlayerUnitsLost, PlayerUnitsLostByType, Math.Min(st.PlayerUnitsLost.Length, PlayerUnitsLostByType.Length));
+            if (st.PlayerKills != null) Array.Copy(st.PlayerKills, PlayerKillsByType, Math.Min(st.PlayerKills.Length, PlayerKillsByType.Length));
         }
 
         public void ApplyCampaignMission(int missionId, SkirmishDifficulty? difficultyOverride = null, int priorArcMasteryCount = 0)

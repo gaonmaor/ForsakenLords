@@ -187,7 +187,23 @@ namespace ForsakenLords.Core
                 w.WriteNumber("nc", st.NameCursor);
                 w.WriteNumber("alx", st.LastAlertPosition.X);
                 w.WriteNumber("aly", st.LastAlertPosition.Y);
+                w.WriteNumber("alc", (int)st.LastAlertCategory);
                 w.WriteNumber("alt", st.AlertTimer);
+                w.WriteNumber("ecf", (int)st.EnemyCounterFocus);
+                w.WriteNumber("emt", st.EnemyMacroTimer);
+                w.WriteNumber("est", st.EnemyScoutTimer);
+                w.WriteNumber("ect", st.EnemyCounterTimer);
+                w.WriteNumber("ett", st.EnemyTacticsTimer);
+                w.WriteNumber("eht", st.EnemyHarassTimer);
+                w.WriteNumber("ecrt", st.EnemyCreepTimer);
+                w.WriteNumber("ebt", st.EnemyBeaconTimer);
+                w.WriteNumber("bsc", st.BossesSlainCount);
+                w.WriteNumber("bcc", st.BeaconsCapturedCount);
+                w.WriteNumber("rcc", st.RelicsCollectedCount);
+                w.WriteNumber("tdd", st.TotalDamageDealt);
+                if (st.PlayerUnitsTrained != null) { w.WriteStartArray("lut"); for (int i = 0; i < st.PlayerUnitsTrained.Length; i++) w.WriteNumberValue(st.PlayerUnitsTrained[i]); w.WriteEndArray(); }
+                if (st.PlayerUnitsLost != null) { w.WriteStartArray("lul"); for (int i = 0; i < st.PlayerUnitsLost.Length; i++) w.WriteNumberValue(st.PlayerUnitsLost[i]); w.WriteEndArray(); }
+                if (st.PlayerKills != null) { w.WriteStartArray("luk"); for (int i = 0; i < st.PlayerKills.Length; i++) w.WriteNumberValue(st.PlayerKills[i]); w.WriteEndArray(); }
 
                 w.WriteStartArray("camps");
                 for (int i = 0; i < st.CampStates.Count; i++)
@@ -389,6 +405,17 @@ namespace ForsakenLords.Core
                     if (u.MilitiaTimer > 0f) w.WriteNumber("mil", u.MilitiaTimer);
                     if (u.CreepNodeCooldown > 0f) w.WriteNumber("cncd", u.CreepNodeCooldown);
                     if (!u.AutoCastEnabled) w.WriteBoolean("ac", false);
+                    if (u.WaypointQueue.Count > 0)
+                    {
+                        w.WriteStartArray("wpq");
+                        for (int wi = 0; wi < u.WaypointQueue.Count; wi++)
+                        {
+                            w.WriteNumberValue(u.WaypointQueue[wi].Pos.X);
+                            w.WriteNumberValue(u.WaypointQueue[wi].Pos.Y);
+                            w.WriteNumberValue(u.WaypointQueue[wi].AttackMove ? 1 : 0);
+                        }
+                        w.WriteEndArray();
+                    }
                     w.WriteBoolean("hmp", u.HoldManualPosition);
                     w.WriteNumber("tal1", (int)u.TalentTier1);
                     w.WriteNumber("tal2", (int)u.TalentTier2);
@@ -718,8 +745,27 @@ namespace ForsakenLords.Core
                     NextSquadNumber = we.GetProperty("nsn").GetInt32(),
                     NameCursor = we.GetProperty("nc").GetInt32(),
                     LastAlertPosition = new Vec2((float)we.GetProperty("alx").GetDouble(), (float)we.GetProperty("aly").GetDouble()),
-                    AlertTimer = (float)we.GetProperty("alt").GetDouble()
+                    LastAlertCategory = we.TryGetProperty("alc", out var alcEl) ? (AlertCategory)alcEl.GetInt32() : AlertCategory.BaseBuilding,
+                    AlertTimer = (float)we.GetProperty("alt").GetDouble(),
+                    EnemyCounterFocus = we.TryGetProperty("ecf", out var ecfEl) ? (AiCounterFocus)ecfEl.GetInt32() : AiCounterFocus.None,
+                    EnemyMacroTimer = we.TryGetProperty("emt", out var emtEl) ? (float)emtEl.GetDouble() : 2.0f,
+                    EnemyScoutTimer = we.TryGetProperty("est", out var estEl) ? (float)estEl.GetDouble() : 18f,
+                    EnemyCounterTimer = we.TryGetProperty("ect", out var ectEl) ? (float)ectEl.GetDouble() : 5f,
+                    EnemyTacticsTimer = we.TryGetProperty("ett", out var ettEl) ? (float)ettEl.GetDouble() : 2.2f,
+                    EnemyHarassTimer = we.TryGetProperty("eht", out var ehtEl) ? (float)ehtEl.GetDouble() : 52f,
+                    EnemyCreepTimer = we.TryGetProperty("ecrt", out var ecrtEl) ? (float)ecrtEl.GetDouble() : 26f,
+                    EnemyBeaconTimer = we.TryGetProperty("ebt", out var ebtEl) ? (float)ebtEl.GetDouble() : 65f,
+                    BossesSlainCount = we.TryGetProperty("bsc", out var bscEl) ? bscEl.GetInt32() : 0,
+                    BeaconsCapturedCount = we.TryGetProperty("bcc", out var bccEl) ? bccEl.GetInt32() : 0,
+                    RelicsCollectedCount = we.TryGetProperty("rcc", out var rccEl) ? rccEl.GetInt32() : 0,
+                    TotalDamageDealt = we.TryGetProperty("tdd", out var tddEl) ? (float)tddEl.GetDouble() : 0f
                 };
+                if (we.TryGetProperty("lut", out var lutEl) && lutEl.ValueKind == JsonValueKind.Array)
+                { var a = new int[lutEl.GetArrayLength()]; int idx = 0; foreach (var x in lutEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerUnitsTrained = a; }
+                if (we.TryGetProperty("lul", out var lulEl) && lulEl.ValueKind == JsonValueKind.Array)
+                { var a = new int[lulEl.GetArrayLength()]; int idx = 0; foreach (var x in lulEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerUnitsLost = a; }
+                if (we.TryGetProperty("luk", out var lukEl) && lukEl.ValueKind == JsonValueKind.Array)
+                { var a = new int[lukEl.GetArrayLength()]; int idx = 0; foreach (var x in lukEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerKills = a; }
                 foreach (var ce in we.GetProperty("camps").EnumerateArray())
                     st.CampStates.Add((new Vec2((float)ce[0].GetDouble(), (float)ce[1].GetDouble()), ce[2].GetBoolean()));
                 if (we.TryGetProperty("tl", out var tlEl) && tlEl.ValueKind == JsonValueKind.Array)
@@ -858,6 +904,19 @@ namespace ForsakenLords.Core
                     if (ue.TryGetProperty("mil", out var milEl)) u.MilitiaTimer = (float)milEl.GetDouble();
                     if (ue.TryGetProperty("cncd", out var cncdEl)) u.CreepNodeCooldown = (float)cncdEl.GetDouble();
                     if (ue.TryGetProperty("ac", out var acEl)) u.AutoCastEnabled = acEl.GetBoolean();
+                    if (ue.TryGetProperty("wpq", out var wpqEl) && wpqEl.ValueKind == JsonValueKind.Array)
+                    {
+                        var enumer = wpqEl.EnumerateArray();
+                        while (enumer.MoveNext())
+                        {
+                            float wx = (float)enumer.Current.GetDouble();
+                            if (!enumer.MoveNext()) break;
+                            float wy = (float)enumer.Current.GetDouble();
+                            if (!enumer.MoveNext()) break;
+                            bool wam = enumer.Current.GetInt32() != 0;
+                            u.WaypointQueue.Add((new Vec2(wx, wy), wam));
+                        }
+                    }
                     world.Units.Add(u);
                 }
 
