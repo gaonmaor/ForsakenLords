@@ -2345,7 +2345,7 @@ namespace ForsakenLords.UI
                             {
                                 bool rc = u.CreepNodeCooldown <= 0.1f;
                                 string clbl = rc ? "Creep\nNode" : $"Node\n{(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
-                                AddCmdTile(clbl, SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), "Plant Bio-Creep Node (22s CD): extends Xeno Creep aura & grants fog vision.");
+                                AddCmdTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), "Plant Bio-Creep Node (22s CD): extends Xeno Creep aura & grants fog vision.");
                             }
                         }
                         if (_world.IsUnitNearMerchant(u) && u.Faction == LocalFaction)
@@ -2439,7 +2439,7 @@ namespace ForsakenLords.UI
                             AddCmdTile($"Peasant\n{GameCatalog.Peasant.TrainCostOre} O", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Peasant));
                             AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.50f, 0.62f, 0.74f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-training Peasants");
                             bool bellReady = pf.CallToArmsCooldown <= 0.1f;
-                            AddCmdTile(bellReady ? "Militia\nBell" : $"Bell\n{(int)MathF.Ceiling(pf.CallToArmsCooldown)}s", SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), "Call to Arms (75s CD): arms nearby Peasants as Militia for 35s (+40 HP, +2 Armor).");
+                            AddCmdTile(bellReady ? "Militia\nBell" : $"Bell\n{(int)MathF.Ceiling(pf.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), "Call to Arms (75s CD): arms nearby Peasants as Militia for 35s (+40 HP, +2 Armor).");
                             AddCmdTile("Repair\nAll", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), "Send up to 2 nearest Peasants to repair your most damaged structure.");
                             AddCmdTile(pf.AutoRepairEnabled ? "AutoRep:\nOn" : "AutoRep:\nOff", SpriteVault.IconStatArmor, pf.AutoRepairEnabled ? new Color(0.44f, 0.84f, 0.58f) : new Color(0.50f, 0.50f, 0.56f), () => OnToggleAutoRepair?.Invoke(), "Toggle automatic Peasant repair for damaged buildings (<75% HP).");
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);

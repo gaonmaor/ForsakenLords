@@ -2894,9 +2894,17 @@ namespace ForsakenLords.Rendering
                 float pulse = 0.92f + 0.08f * MathF.Sin(_animTime * 3.0f + cn.PulsePhase);
                 VisualCraft.DrawSoftGlow(ci, cp, cn.CreepRadius * 0.78f * pulse, new Color(0.36f, 0.08f, 0.42f, 0.28f));
                 ci.DrawArc(cp, cn.CreepRadius * 0.94f * pulse, 0, Mathf.Tau, 32, new Color(0.66f, 0.22f, 0.78f, 0.34f), 2.0f);
-                ci.DrawCircle(cp, 17f * pulse, new Color(0.26f, 0.08f, 0.30f, 0.92f));
-                ci.DrawCircle(cp + new Vector2(0, -2), 11f * pulse, new Color(0.56f, 0.22f, 0.68f, 0.96f));
-                ci.DrawCircle(cp + new Vector2(-2, -4), 4.6f * pulse, new Color(0.62f, 1f, 0.38f, 0.90f));
+                if (SpriteVault.PropBioCreepNode != null)
+                {
+                    float sz = 58f * pulse;
+                    ci.DrawTextureRect(SpriteVault.PropBioCreepNode, new Rect2(cp.X - sz * 0.5f, cp.Y - sz * 0.58f, sz, sz), false);
+                }
+                else
+                {
+                    ci.DrawCircle(cp, 17f * pulse, new Color(0.26f, 0.08f, 0.30f, 0.92f));
+                    ci.DrawCircle(cp + new Vector2(0, -2), 11f * pulse, new Color(0.56f, 0.22f, 0.68f, 0.96f));
+                    ci.DrawCircle(cp + new Vector2(-2, -4), 4.6f * pulse, new Color(0.62f, 1f, 0.38f, 0.90f));
+                }
                 for (int ti = 0; ti < 5; ti++)
                 {
                     float ta = cn.PulsePhase + ti * (MathF.Tau / 5f) + 0.14f * MathF.Sin(_animTime * 2.1f + ti);
@@ -2929,13 +2937,20 @@ namespace ForsakenLords.Rendering
                     ci.DrawArc(bp, cb.Radius - 6f, -MathF.PI * 0.5f, -MathF.PI * 0.5f + cb.CaptureProgress * Mathf.Tau, 40, new Color(capCol.R, capCol.G, capCol.B, 0.90f), 4.2f);
                 }
                 VisualCraft.DrawSoftGlow(ci, bp, 58f * pulse, new Color(baseCol.R, baseCol.G, baseCol.B, 0.30f));
-                // Ancient stone obelisk base & levitating crystal
-                ci.DrawCircle(bp, 18f, new Color(0.14f, 0.16f, 0.22f, 0.92f));
-                ci.DrawArc(bp, 18f, 0, Mathf.Tau, 20, new Color(0.66f, 0.72f, 0.82f, 0.78f), 2.0f);
-                float bob = MathF.Sin(_animTime * 3.2f + cb.PulsePhase) * 3.5f;
-                Vector2 top = bp + new Vector2(0, -18f + bob);
-                Vector2[] crystal = { top + new Vector2(0, -11), top + new Vector2(8, 0), top + new Vector2(0, 11), top + new Vector2(-8, 0) };
-                ci.DrawColoredPolygon(crystal, new Color(baseCol.R, baseCol.G, baseCol.B, 0.96f));
+                if (SpriteVault.PropStarwardenRelay != null)
+                {
+                    float rsz = 76f;
+                    ci.DrawTextureRect(SpriteVault.PropStarwardenRelay, new Rect2(bp.X - rsz * 0.5f, bp.Y - rsz * 0.68f, rsz, rsz), false);
+                }
+                else
+                {
+                    ci.DrawCircle(bp, 18f, new Color(0.14f, 0.16f, 0.22f, 0.92f));
+                    ci.DrawArc(bp, 18f, 0, Mathf.Tau, 20, new Color(0.66f, 0.72f, 0.82f, 0.78f), 2.0f);
+                    float bob = MathF.Sin(_animTime * 3.2f + cb.PulsePhase) * 3.5f;
+                    Vector2 top = bp + new Vector2(0, -18f + bob);
+                    Vector2[] crystal = { top + new Vector2(0, -11), top + new Vector2(8, 0), top + new Vector2(0, 11), top + new Vector2(-8, 0) };
+                    ci.DrawColoredPolygon(crystal, new Color(baseCol.R, baseCol.G, baseCol.B, 0.96f));
+                }
                 if (_fontBold != null)
                 {
                     string lbl = cb.Owner == FactionId.Player ? "RELAY [+8O/+5T]" : (cb.Owner == FactionId.Enemy ? "HOSTILE RELAY" : cb.Label.ToUpperInvariant());

@@ -183,6 +183,9 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PropLandmarkRuinedCastle { get; private set; }
         public static Texture2D? PropLandmarkVarionStatue { get; private set; }
         public static Texture2D? PropLandmarkCrashedPod { get; private set; }
+        public static Texture2D? PropStarwardenRelay { get; private set; }
+        public static Texture2D? PropBioCreepNode { get; private set; }
+        public static Texture2D? PropStarwardenObelisk { get; private set; }
         public static Texture2D? PropObsidianSpire { get; private set; }
         public static Texture2D? PropLavaVent { get; private set; }
         public static Texture2D? PropAshTree { get; private set; }
@@ -263,6 +266,10 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PortraitKael { get; private set; }
         public static Texture2D? PortraitKraxthul { get; private set; }
         public static Texture2D? PortraitVexara { get; private set; }
+        public static Texture2D? PortraitForestGolem { get; private set; }
+        public static Texture2D? PortraitEmberDrake { get; private set; }
+        public static Texture2D? PortraitVoidStalker { get; private set; }
+        public static Texture2D? PortraitBoneColossus { get; private set; }
         public static Texture2D? IconRelicFrost { get; private set; }
         public static Texture2D? IconRelicChalice { get; private set; }
         public static Texture2D? IconRelicTomeStrength { get; private set; }
@@ -286,6 +293,11 @@ namespace ForsakenLords.Rendering
         public static Texture2D? IconUpgArcane { get; private set; }
         public static Texture2D? IconUpgSanctuary { get; private set; }
         public static Texture2D? IconUpgMasonry { get; private set; }
+        public static Texture2D? IconCmdMilitiaBell { get; private set; }
+        public static Texture2D? IconUpgAxes { get; private set; }
+        public static Texture2D? IconUpgBarding { get; private set; }
+        public static Texture2D? IconUpgScales { get; private set; }
+        public static Texture2D? IconUpgSiege { get; private set; }
         public static Texture2D? IconCmdAssign { get; private set; }
         public static Texture2D? IconCmdLeave { get; private set; }
         public static Texture2D? IconCmdEvolve { get; private set; }
@@ -464,6 +476,9 @@ namespace ForsakenLords.Rendering
             PropLandmarkRuinedCastle = LoadTex("res://Assets/Sprites/props/prop_landmark_ruined_castle.png");
             PropLandmarkVarionStatue = LoadTex("res://Assets/Sprites/props/prop_landmark_varion_statue.png");
             PropLandmarkCrashedPod = LoadTex("res://Assets/Sprites/props/prop_landmark_crashed_pod.png");
+            PropStarwardenRelay = LoadTex("res://Assets/Sprites/props/prop_starwarden_relay.png");
+            PropBioCreepNode = LoadTex("res://Assets/Sprites/props/prop_bio_creep_node.png");
+            PropStarwardenObelisk = LoadTex("res://Assets/Sprites/props/prop_starwarden_obelisk.png");
             PropObsidianSpire = LoadTex("res://Assets/Sprites/props/prop_obsidian_spire.png");
             PropLavaVent = LoadTex("res://Assets/Sprites/props/prop_lava_vent.png");
             PropAshTree = LoadTex("res://Assets/Sprites/props/prop_ash_tree.png");
@@ -542,6 +557,10 @@ namespace ForsakenLords.Rendering
             PortraitKael = LoadTex("res://Assets/Sprites/portraits/portrait_kael.png");
             PortraitKraxthul = LoadTex("res://Assets/Sprites/portraits/portrait_kraxthul.png");
             PortraitVexara = LoadTex("res://Assets/Sprites/portraits/portrait_vexara.png");
+            PortraitForestGolem = LoadTex("res://Assets/Sprites/portraits/portrait_forest_golem.png");
+            PortraitEmberDrake = LoadTex("res://Assets/Sprites/portraits/portrait_ember_drake.png");
+            PortraitVoidStalker = LoadTex("res://Assets/Sprites/portraits/portrait_void_stalker.png");
+            PortraitBoneColossus = LoadTex("res://Assets/Sprites/portraits/portrait_bone_colossus.png");
             IconRelicFrost = LoadTex("res://Assets/Sprites/ui/icon_relic_frost.png");
             IconRelicChalice = LoadTex("res://Assets/Sprites/ui/icon_relic_chalice.png");
             IconRelicTomeStrength = LoadTex("res://Assets/Sprites/ui/icon_relic_tome_strength.png");
@@ -567,6 +586,11 @@ namespace ForsakenLords.Rendering
             IconUpgArcane = LoadTex("res://Assets/Sprites/ui/icon_upg_arcane.png") ?? IconRelicFrost;
             IconUpgSanctuary = LoadTex("res://Assets/Sprites/ui/icon_upg_sanctuary.png") ?? IconRelicChalice;
             IconUpgMasonry = LoadTex("res://Assets/Sprites/ui/icon_upg_masonry.png") ?? IconDutyBuild;
+            IconCmdMilitiaBell = LoadTex("res://Assets/Sprites/ui/icon_cmd_militia_bell.png") ?? IconCmdCrown;
+            IconUpgAxes = LoadTex("res://Assets/Sprites/ui/icon_upg_axes.png") ?? IconTimber;
+            IconUpgBarding = LoadTex("res://Assets/Sprites/ui/icon_upg_barding.png") ?? IconUpgArmor;
+            IconUpgScales = LoadTex("res://Assets/Sprites/ui/icon_upg_scales.png") ?? IconStatMagic;
+            IconUpgSiege = LoadTex("res://Assets/Sprites/ui/icon_upg_siege.png") ?? IconStatRanged;
             IconCmdAssign = LoadTex("res://Assets/Sprites/ui/icon_cmd_assign.png") ?? IconCmdRally;
             IconCmdLeave = LoadTex("res://Assets/Sprites/ui/icon_cmd_leave.png") ?? IconCmdHold;
             IconCmdEvolve = LoadTex("res://Assets/Sprites/ui/icon_cmd_evolve.png") ?? IconRelicCrown;
@@ -656,7 +680,7 @@ namespace ForsakenLords.Rendering
                 LandmarkKind.RuinedCastle => PropLandmarkRuinedCastle,
                 LandmarkKind.VarionStatue => PropLandmarkVarionStatue,
                 LandmarkKind.CrashedPod => PropLandmarkCrashedPod,
-                LandmarkKind.StarwardenObelisk => PropRuinedPillar,
+                LandmarkKind.StarwardenObelisk => PropStarwardenObelisk ?? PropRuinedPillar,
                 _ => null
             };
         }
@@ -687,6 +711,10 @@ namespace ForsakenLords.Rendering
                 if (speaker.Contains("Kael", System.StringComparison.OrdinalIgnoreCase)) return PortraitKael ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Krax", System.StringComparison.OrdinalIgnoreCase)) return PortraitKraxthul ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Vex", System.StringComparison.OrdinalIgnoreCase)) return PortraitVexara ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Golem", System.StringComparison.OrdinalIgnoreCase)) return PortraitForestGolem ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Drake", System.StringComparison.OrdinalIgnoreCase)) return PortraitEmberDrake ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Stalker", System.StringComparison.OrdinalIgnoreCase)) return PortraitVoidStalker ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Colossus", System.StringComparison.OrdinalIgnoreCase)) return PortraitBoneColossus ?? ForUnitType(fallbackUnit);
             }
             return ForUnitType(fallbackUnit);
         }
@@ -746,10 +774,10 @@ namespace ForsakenLords.Rendering
                 UpgradeKind.ArcaneMastery => IconUpgArcane ?? IconRelicFrost,
                 UpgradeKind.SacredVigor => IconUpgSanctuary ?? IconRelicChalice,
                 UpgradeKind.FortifiedMasonry => IconUpgMasonry ?? IconDutyBuild,
-                UpgradeKind.TimberAxes => IconTimber ?? IconDutyBuild,
-                UpgradeKind.WarBarding => IconCmdMove ?? IconUpgArmor,
-                UpgradeKind.DragonfireScale => IconStatMagic ?? IconRelicFang,
-                UpgradeKind.SiegeEngineering => IconStatRanged ?? IconUpgWeapon,
+                UpgradeKind.TimberAxes => IconUpgAxes ?? IconTimber ?? IconDutyBuild,
+                UpgradeKind.WarBarding => IconUpgBarding ?? IconCmdMove ?? IconUpgArmor,
+                UpgradeKind.DragonfireScale => IconUpgScales ?? IconStatMagic ?? IconRelicFang,
+                UpgradeKind.SiegeEngineering => IconUpgSiege ?? IconStatRanged ?? IconUpgWeapon,
                 UpgradeKind.BattleTactics => IconCmdCrown ?? IconRelicCrown,
                 UpgradeKind.KeepTierUpgrade => IconRelicCrown ?? BldKeep,
                 _ => IconUpgWeapon
@@ -973,7 +1001,6 @@ namespace ForsakenLords.Rendering
                         UnitType.Ravager => UnitXenoRavager,
                         UnitType.Mutalisk => UnitXenoMutalisk,
                         UnitType.Cerebrate => UnitXenoCerebrate,
-                        UnitType.BileBomber => UnitXenoBileBomber,
                         UnitType.SporeLurker => UnitXenoSporeLurker,
                         _ => null
                     };
