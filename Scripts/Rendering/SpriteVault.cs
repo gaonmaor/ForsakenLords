@@ -163,6 +163,12 @@ namespace ForsakenLords.Rendering
         public static Texture2D? BldXenoSporeNestT2 { get; private set; }
         public static Texture2D? BldXenoEvoChamberT2 { get; private set; }
         public static Texture2D? BldXenoBioSpireT2 { get; private set; }
+        public static Texture2D? BldHovelT2 { get; private set; }
+        public static Texture2D? BldLumberMillT2 { get; private set; }
+        public static Texture2D? BldArcaneSanctumT2 { get; private set; }
+        public static Texture2D? BldAltarT2 { get; private set; }
+        public static Texture2D? BldXenoBroodPitT2 { get; private set; }
+        public static Texture2D? BldXenoAbyssalDenT2 { get; private set; }
         public static Texture2D? BldKeepT3 { get; private set; }
         public static Texture2D? BldXenoOverhiveT2 { get; private set; }
         public static Texture2D? BldXenoOverhiveT3 { get; private set; }
@@ -520,6 +526,12 @@ namespace ForsakenLords.Rendering
             BldXenoSporeNestT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_spore_nest_t2.png");
             BldXenoEvoChamberT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_evo_chamber_t2.png");
             BldXenoBioSpireT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_bio_spire_t2.png");
+            BldHovelT2 = LoadTex("res://Assets/Sprites/buildings/bld_hovel_t2.png");
+            BldLumberMillT2 = LoadTex("res://Assets/Sprites/buildings/bld_lumber_mill_t2.png");
+            BldArcaneSanctumT2 = LoadTex("res://Assets/Sprites/buildings/bld_arcane_sanctum_t2.png");
+            BldAltarT2 = LoadTex("res://Assets/Sprites/buildings/bld_altar_t2.png");
+            BldXenoBroodPitT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_brood_pit_t2.png");
+            BldXenoAbyssalDenT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_abyssal_den_t2.png");
             BldKeepT3 = LoadTex("res://Assets/Sprites/buildings/bld_keep_t3.png");
             BldXenoOverhiveT2 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_overhive_t2.png");
             BldXenoOverhiveT3 = LoadTex("res://Assets/Sprites/buildings/bld_xeno_overhive_t3.png");
@@ -1342,6 +1354,12 @@ namespace ForsakenLords.Rendering
                     BuildingType.SporeNest => BldXenoSporeNestT2,
                     BuildingType.EvoChamber => BldXenoEvoChamberT2,
                     BuildingType.BioSpire => BldXenoBioSpireT2,
+                    BuildingType.Hovel => BldHovelT2,
+                    BuildingType.LumberMill => BldLumberMillT2,
+                    BuildingType.ArcaneSanctum => BldArcaneSanctumT2,
+                    BuildingType.AltarOfLords => BldAltarT2,
+                    BuildingType.BroodPit => BldXenoBroodPitT2,
+                    BuildingType.AbyssalDen => BldXenoAbyssalDenT2,
                     _ => null
                 };
                 if (t2 != null) return t2;

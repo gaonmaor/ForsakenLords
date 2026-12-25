@@ -40,12 +40,13 @@ Write-Host "====================================================================
 Copy-Item "$ProjectDir\Assets\Sprites\ui\wonky_wolf_logo.png" "$ProjectDir\ForsakenLords.web\wwwroot\wonky_wolf_splash.png" -Force
 Copy-Item "$ProjectDir\icon.png" "$ProjectDir\ForsakenLords.web\wwwroot\favicon.png" -Force
 
-Write-Host "[0/2] Staging browser-native Web Audio assets (52+ WAV SFX + 5 MP3 music + 163 MP3 voices)..." -ForegroundColor Yellow
+Write-Host "[0/2] Staging browser-native Web Audio assets (75 WAV SFX + 20 MP3 music + 5 MP3 ambience + 370 MP3 voices)..." -ForegroundColor Yellow
 $webAudioRoot  = "$ProjectDir\ForsakenLords.web\wwwroot\audio"
 $webSfxDir     = "$webAudioRoot\sfx"
 $webMusicDir   = "$webAudioRoot\music"
+$webAmbDir     = "$webAudioRoot\ambience"
 $webVoiceDir   = "$webAudioRoot\voices"
-New-Item -ItemType Directory -Force -Path $webSfxDir, $webMusicDir, $webVoiceDir | Out-Null
+New-Item -ItemType Directory -Force -Path $webSfxDir, $webMusicDir, $webAmbDir, $webVoiceDir | Out-Null
 
 # Copy 32 uncompressed 16-bit PCM WAV SFX (zero QOA, universal browser decode)
 Get-ChildItem "$ProjectDir\Assets\Audio\Sfx\*.wav" | ForEach-Object {
@@ -68,6 +69,18 @@ Get-ChildItem "$ProjectDir\Assets\Audio\Music\*.ogg" | ForEach-Object {
         Write-Host "  Transcoding $($_.Name) -> $($_.BaseName).mp3 (128k 44.1kHz stereo)..." -ForegroundColor DarkCyan
         & $ffmpegPath -y -loglevel error -i $_.FullName -codec:a libmp3lame -b:a 128k -ar 44100 -ac 2 $mp3Out
         if ($LASTEXITCODE -ne 0) { throw "FFmpeg failed transcoding $($_.Name) (exit $LASTEXITCODE)" }
+    }
+}
+
+# Transcode all ambient biome OGG loops to universal 96 kbps stereo MP3
+if (Test-Path "$ProjectDir\Assets\Audio\Ambience") {
+    Get-ChildItem "$ProjectDir\Assets\Audio\Ambience\*.ogg" | ForEach-Object {
+        $mp3Out = Join-Path $webAmbDir ($_.BaseName + ".mp3")
+        if ((-not (Test-Path $mp3Out)) -or ((Get-Item $mp3Out).LastWriteTimeUtc -lt $_.LastWriteTimeUtc)) {
+            Write-Host "  Transcoding ambience $($_.Name) -> $($_.BaseName).mp3 (96k stereo)..." -ForegroundColor DarkCyan
+            & $ffmpegPath -y -loglevel error -i $_.FullName -codec:a libmp3lame -b:a 96k -ar 44100 -ac 2 $mp3Out
+            if ($LASTEXITCODE -ne 0) { throw "FFmpeg failed transcoding ambience $($_.Name) (exit $LASTEXITCODE)" }
+        }
     }
 }
 
@@ -114,15 +127,10 @@ foreach ($f in (Get-ChildItem $appBundle -Recurse -File)) {
     Copy-Item $f.FullName $dst -Force
 }
 
-if (-not (Test-Path "$appBundle\audio\music\music_title.mp3")) {
-    Write-Host "  Mirroring wwwroot/audio into AppBundle and web_stage..." -ForegroundColor DarkCyan
-    New-Item -ItemType Directory -Force -Path "$appBundle\audio", "$stageDir\audio" | Out-Null
-    Copy-Item "$webAudioRoot\*" "$appBundle\audio" -Recurse -Force
-    Copy-Item "$webAudioRoot\*" "$stageDir\audio" -Recurse -Force
-} elseif (-not (Test-Path "$stageDir\audio\music\music_title.mp3")) {
-    New-Item -ItemType Directory -Force -Path "$stageDir\audio" | Out-Null
-    Copy-Item "$webAudioRoot\*" "$stageDir\audio" -Recurse -Force
-}
+Write-Host "  Mirroring fresh wwwroot/audio into AppBundle and web_stage..." -ForegroundColor DarkCyan
+New-Item -ItemType Directory -Force -Path "$appBundle\audio", "$stageDir\audio" | Out-Null
+Copy-Item "$webAudioRoot\*" "$appBundle\audio" -Recurse -Force
+Copy-Item "$webAudioRoot\*" "$stageDir\audio" -Recurse -Force
 
 $py = (Get-ChildItem "$ShortSdk\packs\Microsoft.NET.Runtime.Emscripten.*.Python.win-x64\*\tools\python.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
 if (-not $py) { $py = "python" }
@@ -146,11 +154,15 @@ with zipfile.ZipFile(out_zip, 'r') as zf:
     for m in ('music_title', 'music_peacetime', 'music_night', 'music_battle', 'music_xeno'):
         assert f'audio/music/{m}.mp3' in names, f'Missing audio/music/{m}.mp3 in ZIP!'
     assert 'audio/sfx/sfx_sword_hit_1.wav' in names and 'audio/sfx/sfx_select_unit.wav' in names, 'Missing core SFX wavs in ZIP!'
+    music_count = sum(1 for n in names if n.startswith('audio/music/') and n.endswith('.mp3'))
+    amb_count = sum(1 for n in names if n.startswith('audio/ambience/') and n.endswith('.mp3'))
     sfx_count = sum(1 for n in names if n.startswith('audio/sfx/') and n.endswith('.wav'))
-    assert sfx_count >= 52, f'Expected >= 52 SFX wavs in ZIP, found {sfx_count}'
     voice_count = sum(1 for n in names if n.startswith('audio/voices/') and n.endswith('.mp3'))
-    assert voice_count >= 160, f'Expected >= 160 voice mp3s in ZIP, found {voice_count}'
-    print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + 5 music mp3s + {voice_count} voice mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
+    assert music_count >= 20, f'Expected >= 20 music mp3s in ZIP, found {music_count}'
+    assert amb_count >= 5, f'Expected >= 5 ambience mp3s in ZIP, found {amb_count}'
+    assert sfx_count >= 75, f'Expected >= 75 SFX wavs in ZIP, found {sfx_count}'
+    assert voice_count >= 370, f'Expected >= 370 voice mp3s in ZIP, found {voice_count}'
+    print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + {music_count} music mp3s + {amb_count} ambience mp3s + {voice_count} voice mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
 "@
 & $py -c $pyScript
 if ($LASTEXITCODE -ne 0) { throw "POSIX ZIP packaging failed!" }
