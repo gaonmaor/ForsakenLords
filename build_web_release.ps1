@@ -122,6 +122,8 @@ foreach ($f in (Get-ChildItem $appBundle -Recurse -File)) {
         if (Test-Path $orig) { continue }
     }
     $rel = $f.FullName.Substring($appBundle.Length).TrimStart('\')
+    # Skip flattened duplicate .mp3/.wav at AppBundle root — index.html fetches strictly from audio/...
+    if ((-not $rel.Contains('\')) -and ($f.Extension -in ".mp3", ".wav")) { continue }
     $dst = Join-Path $stageDir $rel
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
     Copy-Item $f.FullName $dst -Force
@@ -162,6 +164,7 @@ with zipfile.ZipFile(out_zip, 'r') as zf:
     assert amb_count >= 5, f'Expected >= 5 ambience mp3s in ZIP, found {amb_count}'
     assert sfx_count >= 75, f'Expected >= 75 SFX wavs in ZIP, found {sfx_count}'
     assert voice_count >= 427, f'Expected >= 427 voice mp3s in ZIP, found {voice_count}'
+    assert len(names) < 1000, f'ZIP has {len(names)} files — exceeds itch.io 1000-file limit!'
     print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + {music_count} music mp3s + {amb_count} ambience mp3s + {voice_count} voice mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
 "@
 & $py -c $pyScript
