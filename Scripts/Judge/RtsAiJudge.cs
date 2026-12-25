@@ -788,7 +788,7 @@ namespace ForsakenLords.Judge
                     world.Map.PaintTileBrush(30, 19, TileKind.OreVein, 1);
                     world.Map.PaintTileBrush(27, 25, TileKind.Water, 1);
                     string code = world.Map.EncodeCustomMapCode();
-                    _mapEditorVerified = code.StartsWith("FLMAP1:", StringComparison.Ordinal) && code.Length > 15;
+                    _mapEditorVerified = (code.StartsWith("FLMAP2:", StringComparison.Ordinal) || code.StartsWith("FLMAP1:", StringComparison.Ordinal)) && code.Length > 15;
                     hud.SetMapEditorCode(code);
                     camera.Zoom = new Vector2(0.86f, 0.86f);
                     camera.FocusWorldPosition(new Vector2(27 * WorldMap.TileSize, 22 * WorldMap.TileSize));

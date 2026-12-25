@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v0.75.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v0.76.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -187,6 +187,8 @@ namespace ForsakenLords.Tests
             Run("Survival War Blessings draft at wave 3 and apply unit buffs", TestSurvivalBlessingsDraftAtWave3AndApplyBuffs);
             Run("War Ledger tracks per-unit trained, kills, losses & ranks top classes", TestWarLedgerTracksPerUnitTelemetryAndTopEntries);
             Run("Starwarden Relay capture increments BeaconsCapturedCount ledger metric", TestRelayCaptureIncrementsBeaconLedgerMetric);
+            Run("Map Editor 2.0 FLMAP2 encodes objective stamps & supports 20-step Undo", TestMapEditorV2Flmap2AndUndoStack);
+            Run("Replay Fog perspective toggle switches between Player and Enemy vision", TestReplayFogPerspectiveSwitch);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1688,7 +1690,7 @@ namespace ForsakenLords.Tests
             Assert(!map.PaintTileBrush(map.PlayerKeepTile.X, map.PlayerKeepTile.Y, TileKind.Water, 0), "Spawn tile must be protected.");
             Assert(map.PaintTileBrush(24, 20, TileKind.OreVein, 1), "Painting OreVein should mutate tiles.");
             string code = map.EncodeCustomMapCode();
-            Assert(code.StartsWith("FLMAP1:2:5555:", StringComparison.Ordinal) && code.Contains(",O;"), $"Unexpected code: {code}");
+            Assert(code.StartsWith("FLMAP2:2:5555:", StringComparison.Ordinal) && code.Contains(",O;"), $"Unexpected code: {code}");
             var restored = new WorldMap(WorldMap.DefaultWidth, WorldMap.DefaultHeight);
             Assert(restored.TryApplyCustomMapCode(code, out int s, out MapPreset p) && s == 5555 && p == MapPreset.CrownBasin, "Restore failed.");
             Assert(restored.GetTile(24, 20) == TileKind.OreVein, "Restored map must preserve painted OreVein.");
@@ -3389,6 +3391,38 @@ namespace ForsakenLords.Tests
             champ.Hp = 2000f; champ.MaxHp = 2000f; champ.HoldManualPosition = true;
             StepSeconds(w, 7.5f, 0.1f);
             Assert(w.BeaconsCapturedCount == 1, $"Expected BeaconsCapturedCount=1, got {w.BeaconsCapturedCount}.");
+        }
+
+        private static void TestMapEditorV2Flmap2AndUndoStack()
+        {
+            var m = new WorldMap(88, 60);
+            m.GenerateSkirmishMap(1337, MapPreset.TwinFords);
+            m.PushEditorUndo();
+            var orig = m.GetTile(20, 20);
+            m.PaintTileBrush(20, 20, TileKind.Water, 0);
+            Assert(m.GetTile(20, 20) == TileKind.Water && m.EditorUndoCount == 1, "PaintTileBrush & Undo snapshot failed.");
+            Assert(m.UndoEditorStroke() && m.GetTile(20, 20) == orig, "UndoEditorStroke must restore prior tile state.");
+            Assert(m.StampObjective(24, 24, 2), "StampObjective should record Starwarden Relay stamp.");
+            string code = m.EncodeCustomMapCode();
+            Assert(code.StartsWith("FLMAP2:", StringComparison.Ordinal), $"Expected FLMAP2: prefix, got {code}.");
+            var m2 = new WorldMap(88, 60);
+            Assert(m2.TryApplyCustomMapCode(code, out int s, out MapPreset mp) && s == 1337 && mp == MapPreset.TwinFords && m2.CustomObjectives.Count == 1 && m2.CustomObjectives[0].Kind == 2,
+                "FLMAP2 round-trip must restore objective stamps.");
+            Assert(m2.TryApplyCustomMapCode("FLMAP1:0:1337:14,14,O;", out int s1, out MapPreset mp1) && s1 == 1337 && mp1 == MapPreset.TwinFords,
+                "FLMAP1 backward compatibility must still decode.");
+        }
+
+        private static void TestReplayFogPerspectiveSwitch()
+        {
+            var w = new SimulationWorld(7602, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var ek = w.GetKeep(FactionId.Enemy)!;
+            w.UpdateFogOfWar(FactionId.Player);
+            Assert(w.Map.GetFog(pk.TileOrigin.X + 1, pk.TileOrigin.Y + 1) == FogState.Visible, "Player perspective reveals Player Keep.");
+            w.UpdateFogOfWar(FactionId.Enemy);
+            Assert(w.Map.GetFog(ek.TileOrigin.X + 1, ek.TileOrigin.Y + 1) == FogState.Visible
+                && w.Map.GetFog(pk.TileOrigin.X + 1, pk.TileOrigin.Y + 1) != FogState.Visible,
+                "Enemy perspective reveals Enemy Keep and hides Player Keep.");
         }
     }
 }

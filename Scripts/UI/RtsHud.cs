@@ -316,6 +316,9 @@ namespace ForsakenLords.UI
         public event Action? OnReplayCycleSpeed;
         public event Action<float>? OnReplaySeek;
         public event Action? OnReplayNextBookmark;
+        public event Action? OnReplayCycleFog;
+        public event Action? OnMapEditorUndo;
+        public event Action<byte>? OnMapEditorStampSelect;
         public event Action? OnExitReplay;
         public event Action? OnOpenMapEditor;
         public event Action<TileKind, int>? OnMapEditorBrushChanged;
@@ -556,6 +559,10 @@ namespace ForsakenLords.UI
         private Button _compactIdleBtn = null!;
         private Label? _compactIdleBtnLbl;
         private PanelContainer _replayBar = null!;
+        private Button _replayFogBtn = null!;
+        private ColorRect _replayVsPlayer = null!;
+        private ColorRect _replayVsEnemy = null!;
+        private Label _replayVsLabel = null!;
         private Label _replayEconLbl = null!;
         private Label _replayTimeLbl = null!;
         private Button _replayPlayBtn = null!;
@@ -1142,6 +1149,22 @@ namespace ForsakenLords.UI
             _replaySpeedBtn.Text = $"{speed:0.#}×";
             _replayEventBtn.Text = bookmarkCount > 0 ? $"★ EVENT ({bookmarkCount})" : "★ EVENT";
             _replayEventBtn.Disabled = bookmarkCount == 0;
+            if (_replayVsPlayer != null && _replayVsEnemy != null && _replayVsLabel != null)
+            {
+                int pArmy = 0, eArmy = 0;
+                for (int i = 0; i < world.Units.Count; i++)
+                {
+                    var u = world.Units[i];
+                    if (!u.IsAlive || u.IsHiddenInside || u.IsWorker) continue;
+                    int val = u.IsHero ? 6 : Math.Max(1, u.Spec.Tier + 1);
+                    if (u.Faction == FactionId.Player) pArmy += val;
+                    else if (u.Faction == FactionId.Enemy) eArmy += val;
+                }
+                int tot = Math.Max(1, pArmy + eArmy);
+                _replayVsPlayer.SizeFlagsStretchRatio = Math.Max(0.08f, (float)pArmy / tot);
+                _replayVsEnemy.SizeFlagsStretchRatio = Math.Max(0.08f, (float)eArmy / tot);
+                _replayVsLabel.Text = $"ARMY POWER  {pArmy}  vs  {eArmy}";
+            }
             _syncingReplaySlider = true;
             _replaySlider.MaxValue = Math.Max(1f, dur);
             _replaySlider.Value = Math.Clamp(cur, 0f, Math.Max(1f, dur));
@@ -1159,6 +1182,12 @@ namespace ForsakenLords.UI
                 SetActiveBrush(_activeEditorBrush, _activeEditorRadius);
             }
             ApplyResponsiveBottomLayout();
+        }
+
+        public void SetReplayFogModeLabel(int mode)
+        {
+            if (_replayFogBtn == null) return;
+            _replayFogBtn.Text = mode switch { 1 => "FOG: P1", 2 => "FOG: P2", _ => "FOG: ALL" };
         }
 
         public void SetActiveBrush(TileKind kind, int radius)
@@ -3269,7 +3298,7 @@ namespace ForsakenLords.UI
             _replayBar = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _replayBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.78f, 0.96f, 0.98f), 44, 18, 12));
             _replayBar.AnchorLeft = 0; _replayBar.AnchorRight = 1; _replayBar.AnchorTop = 1; _replayBar.AnchorBottom = 1;
-            _replayBar.OffsetLeft = 10; _replayBar.OffsetRight = -10; _replayBar.OffsetTop = -114; _replayBar.OffsetBottom = -8;
+            _replayBar.OffsetLeft = 10; _replayBar.OffsetRight = -10; _replayBar.OffsetTop = -140; _replayBar.OffsetBottom = -8;
             var rpBox = new VBoxContainer(); rpBox.AddThemeConstantOverride("separation", 6);
             var rpInfo = new HBoxContainer(); rpInfo.AddThemeConstantOverride("separation", 12);
             _replayEconLbl = MakeStatLabel("REPLAY THEATER", new Color(0.96f, 0.88f, 0.54f));
@@ -3278,6 +3307,15 @@ namespace ForsakenLords.UI
             _replayTimeLbl = MakeStatLabel("00:00 / 00:00", new Color(0.80f, 0.92f, 1f));
             _replayTimeLbl.AddThemeFontSizeOverride("font_size", 13);
             rpInfo.AddChild(_replayEconLbl); rpInfo.AddChild(_replayTimeLbl); rpBox.AddChild(rpInfo);
+            var vsWrap = new HBoxContainer { CustomMinimumSize = new Vector2(0, 12), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            vsWrap.AddThemeConstantOverride("separation", 2);
+            _replayVsPlayer = new ColorRect { Color = new Color(0.26f, 0.62f, 0.98f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.5f, CustomMinimumSize = new Vector2(0, 10) };
+            _replayVsEnemy = new ColorRect { Color = new Color(0.94f, 0.28f, 0.24f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.5f, CustomMinimumSize = new Vector2(0, 10) };
+            _replayVsLabel = new Label { Text = "ARMY POWER  0  vs  0", HorizontalAlignment = HorizontalAlignment.Center };
+            _replayVsLabel.AddThemeFontOverride("font", _fontBold); _replayVsLabel.AddThemeFontSizeOverride("font_size", 10);
+            _replayVsLabel.AddThemeColorOverride("font_color", new Color(0.94f, 0.92f, 0.84f));
+            vsWrap.AddChild(_replayVsPlayer); vsWrap.AddChild(_replayVsEnemy);
+            rpBox.AddChild(vsWrap); rpBox.AddChild(_replayVsLabel);
             var rpCtrls = new HBoxContainer(); rpCtrls.AddThemeConstantOverride("separation", 8);
             _replayPlayBtn = MakeButton("||", new Color(0.32f, 0.62f, 0.36f), 44, 14); _replayPlayBtn.CustomMinimumSize = new Vector2(56, 44);
             _replayPlayBtn.Pressed += () => OnReplayPlayPause?.Invoke();
@@ -3288,9 +3326,11 @@ namespace ForsakenLords.UI
             _replaySlider.ValueChanged += v => { if (!_syncingReplaySlider) OnReplaySeek?.Invoke((float)v); };
             _replayEventBtn = MakeButton("★ EVENT", new Color(0.86f, 0.64f, 0.24f), 44, 12); _replayEventBtn.CustomMinimumSize = new Vector2(118, 44);
             _replayEventBtn.Pressed += () => OnReplayNextBookmark?.Invoke();
+            _replayFogBtn = MakeButton("FOG: ALL", new Color(0.42f, 0.38f, 0.62f), 44, 12); _replayFogBtn.CustomMinimumSize = new Vector2(96, 44);
+            _replayFogBtn.Pressed += () => OnReplayCycleFog?.Invoke();
             var rpExit = MakeButton("EXIT REPLAY", new Color(0.72f, 0.36f, 0.34f), 44, 12); rpExit.CustomMinimumSize = new Vector2(120, 44);
             rpExit.Pressed += () => OnExitReplay?.Invoke();
-            rpCtrls.AddChild(_replayPlayBtn); rpCtrls.AddChild(_replaySpeedBtn); rpCtrls.AddChild(_replaySlider); rpCtrls.AddChild(_replayEventBtn); rpCtrls.AddChild(rpExit);
+            rpCtrls.AddChild(_replayPlayBtn); rpCtrls.AddChild(_replaySpeedBtn); rpCtrls.AddChild(_replaySlider); rpCtrls.AddChild(_replayFogBtn); rpCtrls.AddChild(_replayEventBtn); rpCtrls.AddChild(rpExit);
             rpBox.AddChild(rpCtrls);
             _replayBar.AddChild(rpBox);
             _hudLayer.AddChild(_replayBar);
@@ -3320,12 +3360,20 @@ namespace ForsakenLords.UI
             _editorBrushSizeBtn.Pressed += () => { int nr = (_activeEditorRadius + 1) % 3; SetActiveBrush(_activeEditorBrush, nr); OnMapEditorBrushChanged?.Invoke(_activeEditorBrush, nr); };
             var edPreset = MakeButton("PRESET", new Color(0.32f, 0.48f, 0.64f), 44, 12); edPreset.CustomMinimumSize = new Vector2(86, 44);
             edPreset.Pressed += () => OnMapEditorPresetCycle?.Invoke();
-            var edSeed = MakeButton("NEW SEED", new Color(0.54f, 0.44f, 0.72f), 44, 12); edSeed.CustomMinimumSize = new Vector2(102, 44);
+            var edSeed = MakeButton("NEW SEED", new Color(0.54f, 0.44f, 0.72f), 44, 12); edSeed.CustomMinimumSize = new Vector2(96, 44);
             edSeed.Pressed += () => OnMapEditorNewSeed?.Invoke();
-            edRow1.AddChild(_editorBrushSizeBtn); edRow1.AddChild(edPreset); edRow1.AddChild(edSeed);
+            var edUndo = MakeButton("UNDO", new Color(0.62f, 0.48f, 0.26f), 44, 12); edUndo.CustomMinimumSize = new Vector2(72, 44);
+            edUndo.Pressed += () => OnMapEditorUndo?.Invoke();
+            var edHeal = MakeButton("+HEAL", new Color(0.22f, 0.58f, 0.52f), 44, 11); edHeal.CustomMinimumSize = new Vector2(68, 44);
+            edHeal.Pressed += () => OnMapEditorStampSelect?.Invoke(0);
+            var edShop = MakeButton("+SHOP", new Color(0.66f, 0.52f, 0.22f), 44, 11); edShop.CustomMinimumSize = new Vector2(68, 44);
+            edShop.Pressed += () => OnMapEditorStampSelect?.Invoke(1);
+            var edRelay = MakeButton("+RELAY", new Color(0.26f, 0.56f, 0.76f), 44, 11); edRelay.CustomMinimumSize = new Vector2(74, 44);
+            edRelay.Pressed += () => OnMapEditorStampSelect?.Invoke(2);
+            edRow1.AddChild(_editorBrushSizeBtn); edRow1.AddChild(edPreset); edRow1.AddChild(edSeed); edRow1.AddChild(edUndo); edRow1.AddChild(edHeal); edRow1.AddChild(edShop); edRow1.AddChild(edRelay);
             edBox.AddChild(edRow1);
             var edRow2 = new HBoxContainer(); edRow2.AddThemeConstantOverride("separation", 6);
-            _editorCodeEdit = new LineEdit { Text = "", PlaceholderText = "FLMAP1:... or numeric seed", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
+            _editorCodeEdit = new LineEdit { Text = "", PlaceholderText = "FLMAP2:... or numeric seed", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
             _editorCodeEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.56f, 0.72f, 0.54f, 0.80f), 1, 10, 6));
             _editorCodeEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 10, 6));
             var edCopy = MakeButton("COPY", new Color(0.36f, 0.56f, 0.68f), 44, 12); edCopy.CustomMinimumSize = new Vector2(78, 44);

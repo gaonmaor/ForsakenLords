@@ -28,6 +28,46 @@ namespace ForsakenLords.Core
         public List<Int2> ChangedTiles { get; } = new();
         public List<Int2> DepletedForestTiles { get; } = new();
         public List<Int2> DepletedOreTiles { get; } = new();
+        public List<(Int2 Tile, byte Kind)> CustomObjectives { get; } = new();
+        private readonly List<(TileKind[] Tiles, int[] Resources, List<(Int2 Tile, byte Kind)> Objectives)> _editorUndoStack = new();
+        public int EditorUndoCount => _editorUndoStack.Count;
+
+        public void PushEditorUndo()
+        {
+            var tCopy = new TileKind[Tiles.Length];
+            var rCopy = new int[TileResource.Length];
+            Array.Copy(Tiles, tCopy, Tiles.Length);
+            Array.Copy(TileResource, rCopy, TileResource.Length);
+            var oCopy = new List<(Int2 Tile, byte Kind)>(CustomObjectives);
+            _editorUndoStack.Add((tCopy, rCopy, oCopy));
+            if (_editorUndoStack.Count > 20) _editorUndoStack.RemoveAt(0);
+        }
+
+        public bool UndoEditorStroke()
+        {
+            if (_editorUndoStack.Count == 0) return false;
+            var snap = _editorUndoStack[^1];
+            _editorUndoStack.RemoveAt(_editorUndoStack.Count - 1);
+            Array.Copy(snap.Tiles, Tiles, Math.Min(snap.Tiles.Length, Tiles.Length));
+            Array.Copy(snap.Resources, TileResource, Math.Min(snap.Resources.Length, TileResource.Length));
+            CustomObjectives.Clear();
+            CustomObjectives.AddRange(snap.Objectives);
+            TerrainDirty = true;
+            FullTerrainRebuildNeeded = true;
+            return true;
+        }
+
+        public bool StampObjective(int tx, int ty, byte kind)
+        {
+            if (tx <= 2 || ty <= 2 || tx >= Width - 3 || ty >= Height - 3) return false;
+            PushEditorUndo();
+            for (int i = CustomObjectives.Count - 1; i >= 0; i--)
+                if (Math.Abs(CustomObjectives[i].Tile.X - tx) <= 2 && Math.Abs(CustomObjectives[i].Tile.Y - ty) <= 2)
+                    CustomObjectives.RemoveAt(i);
+            if (CustomObjectives.Count >= 8) CustomObjectives.RemoveAt(0);
+            CustomObjectives.Add((new Int2(tx, ty), kind));
+            return true;
+        }
         public bool FogDirty { get; set; } = true;
 
         public MapPreset Preset { get; private set; } = MapPreset.TwinFords;
@@ -254,6 +294,8 @@ namespace ForsakenLords.Core
             ChangedTiles.Clear();
             DepletedForestTiles.Clear();
             DepletedOreTiles.Clear();
+            CustomObjectives.Clear();
+            _editorUndoStack.Clear();
 
             for (int x = 0; x < Width; x++) { SetTile(x, 0, TileKind.Stone); SetTile(x, Height - 1, TileKind.Stone); }
             for (int y = 0; y < Height; y++) { SetTile(0, y, TileKind.Stone); SetTile(Width - 1, y, TileKind.Stone); }
@@ -739,7 +781,7 @@ namespace ForsakenLords.Core
             var baseMap = new WorldMap(Width, Height);
             baseMap.GenerateSkirmishMap(Seed, Preset);
             var sb = new System.Text.StringBuilder(256);
-            sb.Append($"FLMAP1:{(int)Preset}:{Seed}:");
+            sb.Append($"FLMAP2:{(int)Preset}:{Seed}:");
             for (int y = 2; y < Height - 2; y++)
             {
                 for (int x = 2; x < Width - 2; x++)
@@ -755,6 +797,16 @@ namespace ForsakenLords.Core
                         sb.Append(';');
                     }
                 }
+            }
+            sb.Append('|');
+            for (int i = 0; i < CustomObjectives.Count; i++)
+            {
+                sb.Append(CustomObjectives[i].Tile.X.ToString("X"));
+                sb.Append(',');
+                sb.Append(CustomObjectives[i].Tile.Y.ToString("X"));
+                sb.Append(',');
+                sb.Append(CustomObjectives[i].Kind);
+                sb.Append(';');
             }
             return sb.ToString();
         }
@@ -775,7 +827,9 @@ namespace ForsakenLords.Core
                 return true;
             }
 
-            if (!trimmed.StartsWith("FLMAP1:", StringComparison.Ordinal)) return false;
+            bool isV2 = trimmed.StartsWith("FLMAP2:", StringComparison.Ordinal);
+            bool isV1 = trimmed.StartsWith("FLMAP1:", StringComparison.Ordinal);
+            if (!isV1 && !isV2) return false;
             var parts = trimmed.Split(':', 4);
             if (parts.Length < 4) return false;
             if (!int.TryParse(parts[1], out int pInt) || pInt < 0 || pInt > 3) return false;
@@ -784,9 +838,17 @@ namespace ForsakenLords.Core
             parsedSeed = Math.Clamp(sInt, 1, 9999999);
             GenerateSkirmishMap(parsedSeed, parsedPreset);
 
-            if (!string.IsNullOrEmpty(parts[3]))
+            string tileSection = parts[3];
+            string objSection = "";
+            if (isV2)
             {
-                var edits = parts[3].Split(';', StringSplitOptions.RemoveEmptyEntries);
+                int sep = parts[3].IndexOf('|');
+                if (sep >= 0) { tileSection = parts[3].Substring(0, sep); objSection = parts[3].Substring(sep + 1); }
+            }
+
+            if (!string.IsNullOrEmpty(tileSection))
+            {
+                var edits = tileSection.Split(';', StringSplitOptions.RemoveEmptyEntries);
                 for (int i = 0; i < edits.Length; i++)
                 {
                     var tok = edits[i].Split(',');
@@ -794,6 +856,19 @@ namespace ForsakenLords.Core
                     if (!int.TryParse(tok[0], System.Globalization.NumberStyles.HexNumber, null, out int tx)) continue;
                     if (!int.TryParse(tok[1], System.Globalization.NumberStyles.HexNumber, null, out int ty)) continue;
                     PaintTileBrush(tx, ty, CodeToTile(tok[2][0]), 0);
+                }
+            }
+            if (!string.IsNullOrEmpty(objSection))
+            {
+                var objs = objSection.Split(';', StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < objs.Length; i++)
+                {
+                    var tok = objs[i].Split(',');
+                    if (tok.Length != 3) continue;
+                    if (!int.TryParse(tok[0], System.Globalization.NumberStyles.HexNumber, null, out int tx)) continue;
+                    if (!int.TryParse(tok[1], System.Globalization.NumberStyles.HexNumber, null, out int ty)) continue;
+                    if (!byte.TryParse(tok[2], out byte okind)) continue;
+                    CustomObjectives.Add((new Int2(tx, ty), okind));
                 }
             }
             TerrainDirty = true;

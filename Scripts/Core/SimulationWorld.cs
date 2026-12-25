@@ -1362,6 +1362,16 @@ namespace ForsakenLords.Core
             ControlBeacons.Add(new ControlBeaconEntity { Id = _nextId++, Label = "North Relay", Position = Map.TileToWorldCenter(b2.X, b2.Y), PulsePhase = 2.1f });
             ControlBeacons.Add(new ControlBeaconEntity { Id = _nextId++, Label = "South Relay", Position = Map.TileToWorldCenter(b3.X, b3.Y), PulsePhase = 4.2f });
 
+            // Apply custom Map Editor 2.0 objective stamps
+            for (int oi = 0; oi < Map.CustomObjectives.Count; oi++)
+            {
+                var (ot, okind) = Map.CustomObjectives[oi];
+                Vec2 wp = Map.TileToWorldCenter(ot.X, ot.Y);
+                if (okind == 0) Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.HealingFountain, Position = wp, Radius = 145f });
+                else if (okind == 1) Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.MerchantCamp, Position = wp, Radius = 195f });
+                else ControlBeacons.Add(new ControlBeaconEntity { Id = _nextId++, Label = $"Custom Relay {oi + 1}", Position = wp, PulsePhase = oi * 1.1f });
+            }
+
             // Apply Swarm Rush doctrine starting Overhive Larva bonus
             if (Player.Race == RaceId.XenoHive && Player.Doctrine == CommanderDoctrine.SwarmSurge)
             {
@@ -7571,7 +7581,7 @@ namespace ForsakenLords.Core
             }
         }
 
-        public void UpdateFogOfWar()
+        public void UpdateFogOfWar(FactionId fogFaction = FactionId.Player)
         {
             float nightScale = 1f - NightFactor * 0.20f;
             Map.BeginFogUpdate();
@@ -7584,18 +7594,18 @@ namespace ForsakenLords.Core
                 return;
             }
             for (int i = 0; i < Buildings.Count; i++)
-                if (Buildings[i].IsAlive && Buildings[i].Faction == FactionId.Player)
+                if (Buildings[i].IsAlive && Buildings[i].Faction == fogFaction)
                     Map.RevealCircle(Buildings[i].Center, Buildings[i].Spec.VisionTiles * nightScale);
             for (int i = 0; i < CreepNodes.Count; i++)
-                if (CreepNodes[i].IsAlive && CreepNodes[i].Faction == FactionId.Player)
+                if (CreepNodes[i].IsAlive && CreepNodes[i].Faction == fogFaction)
                     Map.RevealCircle(CreepNodes[i].Position, CreepNodes[i].VisionTiles * nightScale);
             for (int i = 0; i < ControlBeacons.Count; i++)
-                if (ControlBeacons[i].Owner == FactionId.Player)
+                if (ControlBeacons[i].Owner == fogFaction)
                     Map.RevealCircle(ControlBeacons[i].Position, ControlBeacons[i].VisionTiles * nightScale);
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (u.IsAlive && !u.IsHiddenInside && u.Faction == FactionId.Player)
+                if (u.IsAlive && !u.IsHiddenInside && u.Faction == fogFaction)
                 {
                     float vs = (u.Type == UnitType.Archer || u.Type == UnitType.Spellbow || u.HeroLineage == HeroLineage.Shadowstalker) ? 0.96f : nightScale;
                     float elevBonus = (!u.Spec.IsFlying && Map.GetElevationAt(u.Position) >= 2) ? 1.5f : 0f;

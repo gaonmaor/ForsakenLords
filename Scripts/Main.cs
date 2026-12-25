@@ -32,6 +32,9 @@ namespace ForsakenLords
         private bool _inMapEditor;
         private TileKind _editorBrush = TileKind.Forest;
         private int _editorBrushRadius = 1;
+        private int _editorStampKind = -1; // -1 = terrain brush, 0=Heal, 1=Shop, 2=Relay
+        private bool _editorDragging;
+        private int _replayFogMode; // 0 = ALL, 1 = P1, 2 = P2
         private readonly ReplayRecorder _replayRecorder = new();
         private ReplayPlayer? _replayPlayer;
         private MatchReplayData? _lastReplayData;
@@ -262,6 +265,12 @@ namespace ForsakenLords
             if (_splash.IsPlaying) return;
             if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
 
+            if (_inMapEditor && key.Keycode == Key.Z && key.CtrlPressed && _world != null)
+            {
+                if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (key.Keycode == Key.Escape)
             {
                 if (_inMapEditor) { ExitMapEditorToTitle(); GetViewport().SetInputAsHandled(); return; }
@@ -823,6 +832,30 @@ namespace ForsakenLords
                 _hud.ShowToast($"★ {bm.Label}", new Color(1f, 0.86f, 0.34f));
             };
             _hud.OnExitReplay += ExitReplayToTitle;
+            _hud.OnReplayCycleFog += () =>
+            {
+                _replayFogMode = (_replayFogMode + 1) % 3;
+                _hud.SetReplayFogModeLabel(_replayFogMode);
+                if (_world != null)
+                {
+                    if (_replayFogMode == 0) _world.Map.RevealAll();
+                    else _world.UpdateFogOfWar(_replayFogMode == 1 ? FactionId.Player : FactionId.Enemy);
+                }
+                _audio.PlayUiClick();
+            };
+            _hud.OnMapEditorUndo += () =>
+            {
+                if (!_inMapEditor || _world == null) return;
+                if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
+                else _hud.ShowToast("Nothing to undo", new Color(0.76f, 0.78f, 0.84f));
+            };
+            _hud.OnMapEditorStampSelect += kind =>
+            {
+                _editorStampKind = _editorStampKind == kind ? -1 : kind;
+                string nm = kind == 0 ? "Healing Fountain" : (kind == 1 ? "Merchant Camp" : "Starwarden Relay");
+                _hud.ShowToast(_editorStampKind >= 0 ? $"Stamp Mode: {nm} (tap map)" : "Stamp Mode Off (terrain brush)", new Color(0.56f, 0.90f, 1f));
+                _audio.PlayUiClick();
+            };
             _hud.OnOpenMapEditor += OpenMapEditor;
             _hud.OnStartSurvival += StartSurvivalMatch;
             _hud.OnStartTutorial += StartTutorialMatch;
@@ -1085,16 +1118,21 @@ namespace ForsakenLords
                     }
                 }
             };
-            _hud.OnMapEditorBrushChanged += (kind, rad) => { _editorBrush = kind; _editorBrushRadius = rad; };
+            _hud.OnMapEditorBrushChanged += (kind, rad) => { _editorBrush = kind; _editorBrushRadius = rad; _editorStampKind = -1; };
             _hud.OnMapEditorPresetCycle += () =>
             {
                 if (!_inMapEditor || _world == null) return;
                 var next = (MapPreset)(((int)_world.Map.Preset + 1) % 4);
-                _world.Map.GenerateSkirmishMap(_world.Map.Seed, next);
+                var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+                var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
+                _world = new SimulationWorld(_world.Map.Seed, next, SkirmishDifficulty.Lord, pRace, eRace) { DisableEnemyAi = true };
                 _world.Map.RevealAll();
                 _renderer.BindWorld(_world);
+                _hud.BindWorld(_world, _camera);
+                _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+                _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
                 _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
-                _hud.ShowToast($"Preset: {next}", new Color(0.56f, 0.90f, 1f));
+                _hud.ShowToast($"Preset: {next} ({_world.Map.Width}×{_world.Map.Height})", new Color(0.56f, 0.90f, 1f));
             };
             _hud.OnMapEditorNewSeed += () =>
             {
@@ -1978,13 +2016,25 @@ namespace ForsakenLords
             if (_inReplayMode && _replayPlayer != null && _world != null)
             {
                 _replayPlayer.Step((float)delta, _world);
+                if (_replayFogMode == 0) _world.Map.RevealAll();
+                else _world.UpdateFogOfWar(_replayFogMode == 1 ? FactionId.Player : FactionId.Enemy);
                 _hud.UpdateReplayBar(_replayPlayer.CurrentTime, _replayPlayer.Duration, _replayPlayer.Playing, _replayPlayer.Speed, _world, _replayPlayer.Data.Bookmarks.Count);
                 _hud.Refresh(0f, false);
                 return;
             }
             if (_inMapEditor && _world != null)
             {
-                _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
+                Vector2 mWorld = _camera.ScreenToWorld(GetViewport().GetMousePosition());
+                _renderer.CursorWorldPos = mWorld;
+                bool mouseDown = Godot.Input.IsMouseButtonPressed(MouseButton.Left) && _editorStampKind < 0 && GetViewport().GuiGetHoveredControl() == null;
+                if (mouseDown)
+                {
+                    if (!_editorDragging) { _world.Map.PushEditorUndo(); _editorDragging = true; }
+                    Int2 dtile = _world.Map.WorldToTile(new Vec2(mWorld.X, mWorld.Y));
+                    if (_world.Map.PaintTileBrush(dtile.X, dtile.Y, _editorBrush, _editorBrushRadius))
+                        _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                }
+                else _editorDragging = false;
                 _hud.Refresh(0f, false);
                 return;
             }
@@ -2162,6 +2212,18 @@ namespace ForsakenLords
             if (_inMapEditor && _world != null)
             {
                 Int2 tile = _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y));
+                if (_editorStampKind >= 0)
+                {
+                    if (_world.Map.StampObjective(tile.X, tile.Y, (byte)_editorStampKind))
+                    {
+                        _audio.PlayBuildPlace();
+                        _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                        string nm = _editorStampKind == 0 ? "Healing Fountain" : (_editorStampKind == 1 ? "Merchant Camp" : "Starwarden Relay");
+                        _hud.ShowToast($"Stamped {nm}!", new Color(0.56f, 0.94f, 0.62f));
+                    }
+                    return;
+                }
+                _world.Map.PushEditorUndo();
                 if (_world.Map.PaintTileBrush(tile.X, tile.Y, _editorBrush, _editorBrushRadius))
                 {
                     _audio.PlayUiClick();
