@@ -40,7 +40,11 @@ Write-Host "====================================================================
 Copy-Item "$ProjectDir\Assets\Sprites\ui\wonky_wolf_logo.png" "$ProjectDir\ForsakenLords.web\wwwroot\wonky_wolf_splash.png" -Force
 Copy-Item "$ProjectDir\icon.png" "$ProjectDir\ForsakenLords.web\wwwroot\favicon.png" -Force
 
-Write-Host "[0/2] Staging browser-native Web Audio assets (76 WAV SFX + 20 MP3 music + 5 MP3 ambience + 427 MP3 voices)..." -ForegroundColor Yellow
+$sfxCount = (Get-ChildItem "$ProjectDir\Assets\Audio\Sfx\*.wav" -ErrorAction SilentlyContinue).Count
+$musCount = (Get-ChildItem "$ProjectDir\Assets\Audio\Music\*.ogg" -ErrorAction SilentlyContinue).Count
+$ambCount = (Get-ChildItem "$ProjectDir\Assets\Audio\Ambience\*.ogg" -ErrorAction SilentlyContinue).Count
+$voiCount = (Get-ChildItem "$ProjectDir\Assets\Audio\Voices\*.ogg" -ErrorAction SilentlyContinue).Count
+Write-Host "[0/2] Staging browser-native Web Audio assets ($sfxCount WAV SFX + $musCount MP3 music + $ambCount MP3 ambience + $voiCount MP3 voices)..." -ForegroundColor Yellow
 $webAudioRoot  = "$ProjectDir\ForsakenLords.web\wwwroot\audio"
 $webSfxDir     = "$webAudioRoot\sfx"
 $webMusicDir   = "$webAudioRoot\music"

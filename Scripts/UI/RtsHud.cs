@@ -382,6 +382,9 @@ namespace ForsakenLords.UI
             public Button Button = null!;
             public TextureRect Icon = null!;
             public Label CostLabel = null!;
+            public HBoxContainer CostRow = null!;
+            public Label? TimberLabel;
+            public Label? OreLabel;
         }
 
         private sealed class TrainBtnRefs
@@ -397,6 +400,9 @@ namespace ForsakenLords.UI
             public Button Button = null!;
             public Label TitleLabel = null!;
             public Label SubLabel = null!;
+            public HBoxContainer CostRow = null!;
+            public Label? TimberLabel;
+            public Label? OreLabel;
             public ProgressBar ProgBar = null!;
         }
 
@@ -435,6 +441,63 @@ namespace ForsakenLords.UI
         private readonly Button[] _pinBtns = new Button[4];
         private string _ironTechSelectedDetail = "Tap any building node above to inspect its role, prerequisites & unlocked units.";
         private bool _techTreeFitPhone = true;
+
+        private static HBoxContainer MakeCostIconRow(int timber, int ore, Font? font, int iconPx, int fontSize, bool centered, out Label? timberLbl, out Label? oreLbl)
+        {
+            var row = new HBoxContainer
+            {
+                Alignment = centered ? BoxContainer.AlignmentMode.Center : BoxContainer.AlignmentMode.Begin,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            row.AddThemeConstantOverride("separation", 3);
+            timberLbl = null;
+            oreLbl = null;
+            if (timber > 0)
+            {
+                if (SpriteVault.IconTimber != null)
+                {
+                    row.AddChild(new TextureRect
+                    {
+                        Texture = SpriteVault.IconTimber,
+                        CustomMinimumSize = new Vector2(iconPx, iconPx),
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                        MouseFilter = Control.MouseFilterEnum.Ignore
+                    });
+                }
+                timberLbl = new Label { Text = timber.ToString(), MouseFilter = Control.MouseFilterEnum.Ignore };
+                if (font != null) timberLbl.AddThemeFontOverride("font", font);
+                timberLbl.AddThemeFontSizeOverride("font_size", fontSize);
+                timberLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.96f, 0.72f));
+                row.AddChild(timberLbl);
+            }
+            if (timber > 0 && ore > 0)
+            {
+                row.AddChild(new Control { CustomMinimumSize = new Vector2(3, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
+            }
+            if (ore > 0)
+            {
+                if (SpriteVault.IconOre != null)
+                {
+                    row.AddChild(new TextureRect
+                    {
+                        Texture = SpriteVault.IconOre,
+                        CustomMinimumSize = new Vector2(iconPx, iconPx),
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                        MouseFilter = Control.MouseFilterEnum.Ignore
+                    });
+                }
+                oreLbl = new Label { Text = ore.ToString(), MouseFilter = Control.MouseFilterEnum.Ignore };
+                if (font != null) oreLbl.AddThemeFontOverride("font", font);
+                oreLbl.AddThemeFontSizeOverride("font_size", fontSize);
+                oreLbl.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.48f));
+                row.AddChild(oreLbl);
+            }
+            return row;
+        }
 
         private static string FormatCost(int timber, int ore)
         {
@@ -2875,6 +2938,8 @@ namespace ForsakenLords.UI
                 {
                     bool laterMission = reqMsg.Contains("later campaign", StringComparison.OrdinalIgnoreCase);
                     string shortReq = laterMission ? "LOCKED" : GameCatalog.GetBuildingRequirementText(card.Type);
+                    card.CostRow.Visible = false;
+                    card.CostLabel.Visible = true;
                     card.CostLabel.Text = shortReq.Length > 14 ? shortReq.Replace("Need Stronghold", "T2") : shortReq;
                     card.CostLabel.AddThemeColorOverride("font_color", laterMission ? new Color(1f, 0.62f, 0.42f) : new Color(0.90f, 0.66f, 0.50f));
                     card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} T • {spec.CostOre} O";
@@ -2882,8 +2947,18 @@ namespace ForsakenLords.UI
                 }
                 else
                 {
-                    card.CostLabel.Text = FormatCost(spec.CostTimber, spec.CostOre);
-                    card.CostLabel.AddThemeColorOverride("font_color", canAfford ? new Color(0.95f, 0.88f, 0.52f) : new Color(1f, 0.42f, 0.38f));
+                    card.CostLabel.Visible = false;
+                    card.CostRow.Visible = true;
+                    if (card.TimberLabel != null)
+                    {
+                        card.TimberLabel.Text = spec.CostTimber.ToString();
+                        card.TimberLabel.AddThemeColorOverride("font_color", p.Timber >= spec.CostTimber ? new Color(0.84f, 0.96f, 0.72f) : new Color(1f, 0.40f, 0.36f));
+                    }
+                    if (card.OreLabel != null)
+                    {
+                        card.OreLabel.Text = spec.CostOre.ToString();
+                        card.OreLabel.AddThemeColorOverride("font_color", p.Ore >= spec.CostOre ? new Color(1f, 0.88f, 0.48f) : new Color(1f, 0.40f, 0.36f));
+                    }
                     card.Button.TooltipText = $"{spec.Name}\nCost: {FormatCost(spec.CostTimber, spec.CostOre)}";
                     if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
                 }
@@ -2955,6 +3030,7 @@ namespace ForsakenLords.UI
                 {
                     int pct = (int)MathF.Round(activeB.UpgradeRatio * 100f);
                     tc.TitleLabel.Text = $"{upgName} {curLv + 1}/{maxLv}";
+                    tc.CostRow.Visible = false; tc.SubLabel.Visible = true;
                     tc.SubLabel.Text = $"{pct}% • {activeB.UpgradeTimer:F1}s";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.44f));
                     tc.Button.Modulate = new Color(1.06f, 0.96f, 0.78f);
@@ -2964,6 +3040,7 @@ namespace ForsakenLords.UI
                 else if (curLv >= maxLv)
                 {
                     tc.TitleLabel.Text = $"{upgName} MAX";
+                    tc.CostRow.Visible = false; tc.SubLabel.Visible = true;
                     tc.SubLabel.Text = $"Lv.{maxLv}/{maxLv}";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.68f));
                     tc.Button.Modulate = new Color(0.86f, 0.94f, 0.86f);
@@ -2973,6 +3050,7 @@ namespace ForsakenLords.UI
                 else if (!hasBldg)
                 {
                     tc.TitleLabel.Text = $"{upgName} {curLv}/{maxLv}";
+                    tc.CostRow.Visible = false; tc.SubLabel.Visible = true;
                     tc.SubLabel.Text = $"Need {GameCatalog.GetBuilding(reqBt).ShortName}";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(0.82f, 0.56f, 0.48f));
                     tc.Button.Modulate = new Color(0.58f, 0.56f, 0.62f);
@@ -2983,8 +3061,17 @@ namespace ForsakenLords.UI
                 {
                     bool afford = p.Timber >= ut && p.Ore >= uo;
                     tc.TitleLabel.Text = $"{upgName} {curLv}/{maxLv}";
-                    tc.SubLabel.Text = FormatCost(ut, uo);
-                    tc.SubLabel.AddThemeColorOverride("font_color", afford ? new Color(0.95f, 0.88f, 0.52f) : new Color(1f, 0.44f, 0.38f));
+                    tc.SubLabel.Visible = false; tc.CostRow.Visible = true;
+                    if (tc.TimberLabel != null)
+                    {
+                        tc.TimberLabel.Text = ut.ToString();
+                        tc.TimberLabel.AddThemeColorOverride("font_color", p.Timber >= ut ? new Color(0.84f, 0.96f, 0.72f) : new Color(1f, 0.42f, 0.36f));
+                    }
+                    if (tc.OreLabel != null)
+                    {
+                        tc.OreLabel.Text = uo.ToString();
+                        tc.OreLabel.AddThemeColorOverride("font_color", p.Ore >= uo ? new Color(1f, 0.88f, 0.48f) : new Color(1f, 0.42f, 0.36f));
+                    }
                     tc.Button.Modulate = afford ? Colors.White : new Color(0.68f, 0.64f, 0.64f);
                     tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
                     tc.ProgBar.Value = 0f;
@@ -5096,10 +5183,12 @@ namespace ForsakenLords.UI
             nameLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.94f, 0.88f));
             vb.AddChild(nameLbl);
 
-            var costLbl = new Label { Text = FormatCost(spec.CostTimber, spec.CostOre), HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            var costLbl = new Label { Text = "", Visible = false, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
             costLbl.AddThemeFontOverride("font", _fontSemi); costLbl.AddThemeFontSizeOverride("font_size", 10);
             costLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.88f, 0.52f));
             vb.AddChild(costLbl);
+            var costRow = MakeCostIconRow(spec.CostTimber, spec.CostOre, _fontSemi, 11, 10, true, out Label? tLbl, out Label? oLbl);
+            vb.AddChild(costRow);
 
             btn.AddChild(vb);
             int tier = GameCatalog.GetBuildingVisualTier(bt);
@@ -5117,7 +5206,7 @@ namespace ForsakenLords.UI
             btn.AddChild(tierBadge);
             BuildingType captured = bt;
             btn.Pressed += () => OnSelectPlaceBuilding?.Invoke(captured);
-            _buildCards.Add(new BuildCardRefs { Type = bt, Button = btn, Icon = icon, CostLabel = costLbl });
+            _buildCards.Add(new BuildCardRefs { Type = bt, Button = btn, Icon = icon, CostLabel = costLbl, CostRow = costRow, TimberLabel = tLbl, OreLabel = oLbl });
             return btn;
         }
 
@@ -5158,7 +5247,10 @@ namespace ForsakenLords.UI
             var sub = new Label { Text = "", MouseFilter = Control.MouseFilterEnum.Ignore };
             sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 10);
             sub.AddThemeColorOverride("font_color", new Color(0.95f, 0.88f, 0.52f));
-            txtCol.AddChild(title); txtCol.AddChild(sub);
+            var (baseUt, baseUo) = GameCatalog.GetUpgradeCost(kind, 0);
+            var techCostRow = MakeCostIconRow(Math.Max(1, baseUt), Math.Max(1, baseUo), _fontSemi, 10, 10, false, out Label? tTimber, out Label? tOre);
+            techCostRow.Visible = false;
+            txtCol.AddChild(title); txtCol.AddChild(sub); txtCol.AddChild(techCostRow);
             row.AddChild(txtCol);
             vb.AddChild(row);
 
@@ -5170,7 +5262,7 @@ namespace ForsakenLords.UI
             btn.AddChild(vb);
             UpgradeKind captured = kind;
             btn.Pressed += () => OnResearchUpgrade?.Invoke(captured);
-            _techCards.Add(new TechCardRefs { Kind = kind, Button = btn, TitleLabel = title, SubLabel = sub, ProgBar = bar });
+            _techCards.Add(new TechCardRefs { Kind = kind, Button = btn, TitleLabel = title, SubLabel = sub, CostRow = techCostRow, TimberLabel = tTimber, OreLabel = tOre, ProgBar = bar });
             return btn;
         }
 

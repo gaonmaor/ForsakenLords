@@ -10,8 +10,8 @@ using Godot;
 namespace ForsakenLords.Judge
 {
     /// <summary>
-    /// Debug-only automated 34-second 60 FPS gameplay trailer choreographer for v1.0.2.
-    /// Launch with: godot --resolution 1920x1080 --write-movie store_kit/video/ForsakenLords_v1.0.2_Trailer_Raw.avi --fixed-fps 60 -- --store-trailer
+    /// Debug-only automated 34-second 60 FPS gameplay trailer choreographer for v1.14.0.
+    /// Launch with: godot --resolution 1920x1080 --write-movie store_kit/video/ForsakenLords_v1.14.0_Trailer_Raw.avi --fixed-fps 60 -- --store-trailer
     /// </summary>
     public sealed class TrailerDirector : IDisposable
     {
@@ -58,7 +58,7 @@ namespace ForsakenLords.Judge
             _time = 0f;
             _beat = -1;
             BuildOverlay(rootNode);
-            GD.Print("[TrailerDirector] Active — choreographing 34s 60 FPS v1.0.2 gameplay trailer...");
+            GD.Print("[TrailerDirector] Active — choreographing 34s 60 FPS v1.14.0 gameplay trailer...");
         }
 
         private void BuildOverlay(Node rootNode)
@@ -176,13 +176,13 @@ namespace ForsakenLords.Judge
             sub.AddThemeColorOverride("font_color", new Color(0.96f, 0.90f, 0.78f));
             vb.AddChild(sub);
 
-            var tag = new Label { Text = "IRON CROWN  •  XENO HIVE  •  14-MISSION CAMPAIGN  •  LAN PVP  •  427 VOICES", HorizontalAlignment = HorizontalAlignment.Center };
+            var tag = new Label { Text = "IRON CROWN  •  XENO HIVE  •  16-MISSION CAMPAIGN  •  LAN PVP  •  453 VOICES", HorizontalAlignment = HorizontalAlignment.Center };
             tag.AddThemeFontOverride("font", boldFont);
             tag.AddThemeFontSizeOverride("font_size", 24);
             tag.AddThemeColorOverride("font_color", new Color(1.0f, 0.62f, 0.28f));
             vb.AddChild(tag);
 
-            var cta = new Label { Text = "v1.0.2  •  Touch-First Autonomous RTS  •  Play Free on Web, Android & Windows", HorizontalAlignment = HorizontalAlignment.Center };
+            var cta = new Label { Text = "v1.14.0  •  Touch-First Autonomous RTS  •  Play Free on Web, Android & Windows", HorizontalAlignment = HorizontalAlignment.Center };
             cta.AddThemeFontOverride("font", semiFont);
             cta.AddThemeFontSizeOverride("font_size", 24);
             cta.AddThemeColorOverride("font_color", new Color(0.90f, 0.94f, 1.0f));
@@ -285,6 +285,8 @@ namespace ForsakenLords.Judge
                 plasma.TowerMode = TowerUpgradeMode.BioPlasma;
                 var levi = world.SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, xHive.Center + new Vec2(-78f, 44f));
                 levi.VeterancyRank = 3; levi.KillCount = 12;
+                world.SpawnUnit(FactionId.Enemy, UnitType.VoidStinger, xHive.Center + new Vec2(-114f, 18f));
+                world.SpawnUnit(FactionId.Enemy, UnitType.Broodlord, xHive.Center + new Vec2(-22f, -68f));
                 var bq = world.SpawnUnit(FactionId.Enemy, UnitType.BroodQueen, xHive.Center + new Vec2(-36f, -16f));
                 bq.CastAnimTimer = 0.45f;
                 world.SpawnUnit(FactionId.Enemy, UnitType.BileBomber, xHive.Center + new Vec2(-102f, 68f));
@@ -292,6 +294,7 @@ namespace ForsakenLords.Judge
                 world.ToggleBurrow(lurk.Id);
                 world.SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, xHive.Center + new Vec2(28f, -28f));
                 world.SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, xHive.Center + new Vec2(-48f, -38f));
+                world.SpawnUnit(FactionId.Player, UnitType.RoyalGuard, _arena + new Vec2(-106f, 0f));
                 world.SpawnUnit(FactionId.Player, UnitType.KnightRider, _arena + new Vec2(-132f, -20f));
                 world.SpawnUnit(FactionId.Player, UnitType.PaladinRider, _arena + new Vec2(-148f, 20f));
                 world.SpawnUnit(FactionId.Player, UnitType.GryphonRider, _arena + new Vec2(-120f, -58f));
@@ -349,7 +352,7 @@ namespace ForsakenLords.Judge
             else if (_beat == 3 && _time >= 22.0f)
             {
                 _beat = 4; _beatStart = 22.0f; _beatEnd = 28.5f;
-                SetCaption("14-MISSION STORY  •  HEROES  •  ENDLESS SURVIVAL");
+                SetCaption("16-MISSION STORY  •  453 VOICES  •  ENDLESS SURVIVAL");
                 _heroArena = keep.Center + new Vec2(290f, -150f);
                 var hWar = world.SpawnUnit(FactionId.Player, UnitType.Templar, _heroArena + new Vec2(-36f, -8f));
                 var hArc = world.SpawnUnit(FactionId.Player, UnitType.Spellbow, _heroArena + new Vec2(-92f, 22f));

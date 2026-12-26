@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.13.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.14.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -27,6 +27,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.11.0` | Queued units lacked visual icon strip & `TRAIN` queue icons initially pushed row 3 slightly down on 720p | `_keepQueueIconRow` sat on its own vertical row inside `TRAIN` | Raised queue cap to **`6`** (single crisp row), added clickable tap-to-cancel portrait queue strips inline in `TRAIN` (`kr` row) & building `Action` dock (`100%` refund, LAN-synced) | CoreTests `TestQueueCap6AndCancelAnySlotRefunds` + Judge `80_desktop_queue_icons.png` & `81_phone_land_queue_icons.png` |
 | `v1.12.0` | Dojos (`ActiveTraineeIds`) & Xeno `TRAIN` bar didn't show queued trainee icons / aggregate queue count | Only `b.TrainQueue` populated the icon strip | Added `SyncDojoQueueIconStrip`, Xeno aggregate `Q: N` counter, and `82_desktop_mastery_aura.png` verifying 6-rune Mastery Aura + Dojo trainee icons | Judge `82_desktop_mastery_aura.png` |
 | `v1.13.0` | Dojo trainees (`ActiveTraineeIds`) couldn't be cancelled from their icon strip; Xeno `Spawning Pool` 6-unit queue lacked dedicated Judge coverage | Dojo slots rendered as static `PanelContainer` without `CancelDojoTrainee` command | Added `SimulationWorld.CancelDojoTrainee` (100% Ore/Timber refund, releases unit Idle at door), LAN `NetCmdKind.CancelDojoTrainee = 28`, clickable Dojo cancel buttons, and Xeno 6-queue Judge shot | CoreTests `TestCancelDojoTraineeRefundsAndReleasesWorker` + Judge `83_xeno_queue_icons.png` |
+| `v1.14.0` | Uppercase `O` in `20 O`/`140 O` serif card costs still resembled `0` at small phone DPI; trailer & web log text carried stale `v1.0.2`/`427` numbers | Text-only cost labels on `BUILD` & `TECH` cards; static `Write-Host` string in `build_web_release.ps1` | Added inline `SpriteVault.IconTimber` + `IconOre` resource cost chips with per-resource affordability tinting on `BUILD` & `TECH` cards, dynamic web audio staging counts, and updated `TrailerDirector.cs` (`16-mission`, `453` voices, `Bulwark`/`Void Stinger`/`Broodlord`) | CoreTests `TestInlineResourceIconCostChipsGuard` + Judge `62_phone_land_build_drawer_open.png` & `67_phone_land_tab_tech.png` |
 
 ---
 
@@ -53,7 +54,7 @@ Every release must pass **`0` clips, `0` overlaps, `0` hidden footers, `0` bad H
 - [x] **Balance Tuning Pass (30 → 50-match tourney):** Expanded to 50 matches across all 5 maps × 10 tactical compositions — **Iron Crown 28 (56%) vs Xeno Hive 22 (44%)** (`v1.8.0`).
 
 ### Priority P2 — Visuals, UX & Store Polish
-- [ ] **Fresh itch.io Store Trailer & Screenshots:** Re-record a short 1080p60 trailer featuring `Sunshield Bulwark vs Void Stinger`, `Xeno Bio-Creep`, the new compact `CMD`/3-col `DUTY` UI, and the `Tech Tree FIT` mobile view; refresh live itch.io screenshot gallery.
+- [x] **Fresh itch.io Store Trailer & Screenshots:** Rendered fresh 34s 720p60 H.264 trailer (`store_kit/video/ForsakenLords_v1.14.0_Trailer_720p60.mp4`, 51.1 MB) featuring `Sunshield Bulwark`, `Void Stinger`, `Spore Broodlord`, `16-Mission Campaign` & `453` voices + refreshed `BUILD`/`TECH` inline icon screenshots (`v1.14.0`).
 - [x] **Compact `CMD` Drawer Notification Dots & Tab Memory:** Added live zero-shift `•` badges on `DUTY`, `TRAIN`, and `TECH` (`v1.8.0`) plus cross-match `_savedDrawerTab` persistence (`v1.10.0`).
 - [x] **Large-Screen Minimap & Replay Upgrades:** Scaled minimap to `244×172` on `>= 1760px` displays and added color-coded `ReplayBookmarkTrack` diamond markers below the Replay Theater scrub bar (`v1.9.0`).
 - [x] **Zero-Warning Release Build:** Eliminated Release warnings (`_judge`/`_trailer`/`runJudge` + `CS8602` in `RtsHud.cs`) (`v1.8.0`).
