@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..82)
-            if (_stage >= 38 && _stage <= 88)
+            if (_stage >= 38 && _stage <= 89)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1676,6 +1676,10 @@ namespace ForsakenLords.Judge
                     w = 1280; h = 720; tag = "Desktop_HeroAscendHint_1280x720"; shotName = "89_desktop_hero_hint.png";
                     touch = false;
                     requiredVisibleButtons = new[] { "Need Altar", "HIDE" };
+                    break;
+                case 89:
+                    w = 915; h = 412; tag = "PhoneLand_KeepQuickMenu_915x412"; shotName = "90_phone_land_keep_quick_menu.png";
+                    requiredVisibleButtons = new[] { "Peasant", "Bell", "Repair", "Rally", "CMD", "HIDE HUD" };
                     break;
             }
 
@@ -2146,6 +2150,25 @@ namespace ForsakenLords.Judge
                             hud.Refresh(1f, false);
                         }
                         break;
+                    case 89:
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var kqm = new SimulationWorld(13600, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                        var kqk = kqm.GetKeep(FactionId.Player);
+                        if (kqk != null)
+                        {
+                            kqm.Player.Timber = 500; kqm.Player.Ore = 500;
+                            renderer.BindWorld(kqm);
+                            hud.BindWorld(kqm, camera);
+                            hud.UpdateSelection(-1, kqk.Id, -1);
+                            camera.FocusWorldPosition(new Vector2(kqk.Center.X, kqk.Center.Y));
+                            hud.Refresh(1f, false);
+                            hud.ShowBuildingQuickMenu(new Vector2(455f, 128f), kqk);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2169,7 +2192,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 88)
+                if (_stage > 89)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);

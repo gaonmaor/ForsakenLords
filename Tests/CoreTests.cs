@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.35.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.36.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -259,6 +259,7 @@ namespace ForsakenLords.Tests
             Run("v1.32.0 Static guard: Long-press floating unit/tower quick menu & phone auto-dock", TestQuickUnitPopupAndAutoDockGuard);
             Run("v1.34.0 Static guard: Hero-ascension discoverability hints & Xeno quick menu coverage", TestHeroAscendHintDiscoverabilityGuard);
             Run("v1.35.0 Static guard: Floating Quick Menu full magic (Skill1/Skill2/Hero/Creep) & cooldown parity", TestQuickMenuFullMagicAndCooldownParityGuard);
+            Run("v1.36.0 Static guard: Keep/Overhive macro quick menu & v1.36.0 TrailerDirector parity", TestBuildingQuickMenuKeepMacroAndTrailerGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4611,7 +4612,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 88") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 89") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -4632,6 +4633,24 @@ namespace ForsakenLords.Tests
                 && qm.Contains("CreepNodeCooldown") && qm.Contains("OnCastUnitSpecial2")
                 && judge.Contains("\"SLAM\", \"STORM\""),
                 "ShowUnitQuickMenu must expose full magic parity (SpecialSkill1 + SpecialSkill2 + Hero Skill/Ult + BroodQueen Creep) with live cooldowns & tinting.");
+        }
+
+        private static void TestBuildingQuickMenuKeepMacroAndTrailerGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string trailer = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "TrailerDirector.cs"));
+            int bIdx = hud.IndexOf("public bool ShowBuildingQuickMenu(", StringComparison.Ordinal);
+            int bEnd = hud.IndexOf("private static void SetButtonLabelText(", StringComparison.Ordinal);
+            Assert(bIdx > 0 && bEnd > bIdx, "Could not slice ShowBuildingQuickMenu.");
+            string bqm = hud.Substring(bIdx, bEnd - bIdx);
+            Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
+                && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
+                && bqm.Contains("Math.Min(4, cnt)")
+                && trailer.Contains("v1.36.0") && !trailer.Contains("v1.14.0")
+                && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
+                "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
     }
 }

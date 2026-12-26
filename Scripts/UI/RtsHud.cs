@@ -2218,12 +2218,24 @@ namespace ForsakenLords.UI
                     AddQuickPopupTile(mLbl, mode == TowerUpgradeMode.HeavyCannon ? SpriteVault.IconUpgWeapon : SpriteVault.IconUpgArcane, mCol, () => OnUpgradeTower?.Invoke(bId, mCap), tt, to);
                 }
             }
+            if (b.Type == BuildingType.Keep)
+            {
+                var pfK = _world.GetFaction(LocalFaction);
+                bool bellReady = pfK.CallToArmsCooldown <= 0.1f;
+                AddQuickPopupTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre);
+                AddQuickPopupTile(bellReady ? "Bell" : $"Bell {(int)MathF.Ceiling(pfK.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke());
+                AddQuickPopupTile("Repair", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke());
+            }
+            else if (b.Type == BuildingType.Overhive)
+            {
+                AddQuickPopupTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.64f, 0.44f, 0.88f), () => OnQueuePeasant?.Invoke(), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre);
+            }
             if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Stables or BuildingType.SiegeWorkshop or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen)
                 AddQuickPopupTile("Rally", SpriteVault.IconCmdRally, new Color(0.92f, 0.74f, 0.30f), () => OnBeginSetRally?.Invoke(b.Id));
 
             int cnt = _quickUnitGrid.GetChildCount();
             if (cnt == 0) return false;
-            _quickUnitGrid.Columns = Math.Min(3, cnt);
+            _quickUnitGrid.Columns = Math.Min(4, cnt);
             PositionQuickPopupNextTo(screenPos);
             return true;
         }
