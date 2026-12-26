@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.16.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.17.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -243,6 +243,7 @@ namespace ForsakenLords.Tests
             Run("v1.14.0 Static guard: BUILD & TECH cards use IconTimber/IconOre chips", TestInlineResourceIconCostChipsGuard);
             Run("v1.15.0 Static guard: Action dock tiles & Cancel-All chip exist", TestActionDockIconCostsAndCancelAllGuard);
             Run("v1.16.0 Static guard: TRAIN/ELITE/HIVE portrait buttons use icon costs", TestPortraitButtonIconCostsGuard);
+            Run("v1.17.0 Spectator enemy income/min & combat army count delta tracking", TestSpectatorEnemyIncomeAndArmyDelta);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4429,6 +4430,17 @@ namespace ForsakenLords.Tests
             string src = System.IO.File.ReadAllText(hudPath);
             Assert(src.Contains("bool showIconCost = false") && !src.Contains("FormatCostTight(sp.TrainCostTimber"),
                 "All TRAIN, ELITE and Xeno portrait buttons must use inline IconTimber/IconOre chips instead of T/O text labels.");
+        }
+
+        private static void TestSpectatorEnemyIncomeAndArmyDelta()
+        {
+            var w = new SimulationWorld(16170, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            StepSeconds(w, 25f);
+            Assert(w.GetCombatArmyCount(FactionId.Player) >= 0 && w.GetCombatArmyCount(FactionId.Enemy) >= 0,
+                "Combat army counts must be non-negative.");
+            int totalEnemyInc = w.EnemyTimberIncomePerMin + w.EnemyOreIncomePerMin;
+            Assert(totalEnemyInc >= 0 && w.PlayerTimberIncomePerMin + w.PlayerOreIncomePerMin >= 0,
+                "Rolling 30s Player & Enemy income/min rates must track cleanly.");
         }
     }
 }

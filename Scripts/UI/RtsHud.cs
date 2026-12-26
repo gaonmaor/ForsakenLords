@@ -2813,9 +2813,17 @@ namespace ForsakenLords.UI
             }
             if (_spectatorModeActive && _spectatorLbl != null)
             {
-                string pt = _world.Player.Race == RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
-                string et = _world.Enemy.Race == RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
-                _spectatorLbl.Text = $"SPECTATING  •  {pt}: {_world.Player.Timber} T / {_world.Player.Ore} O ({_world.Player.PopUsed}/{_world.Player.PopCap})   vs   {et}: {_world.Enemy.Timber} T / {_world.Enemy.Ore} O ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})";
+                string pt = _world.Player.Race == RaceId.XenoHive ? "Xeno" : "Crown";
+                string et = _world.Enemy.Race == RaceId.XenoHive ? "Xeno" : "Crown";
+                int pArmy = _world.GetCombatArmyCount(FactionId.Player);
+                int eArmy = _world.GetCombatArmyCount(FactionId.Enemy);
+                int aDelta = pArmy - eArmy;
+                string aTag = aDelta == 0 ? "EVEN" : (aDelta > 0 ? $"+{aDelta} {pt}" : $"+{-aDelta} {et}");
+                int pInc = _world.PlayerTimberIncomePerMin + _world.PlayerOreIncomePerMin;
+                int eInc = _world.EnemyTimberIncomePerMin + _world.EnemyOreIncomePerMin;
+                int iDelta = pInc - eInc;
+                string iTag = iDelta >= 0 ? $"+{iDelta}/m" : $"{iDelta}/m";
+                _spectatorLbl.Text = $"LIVE  •  {pt}: {_world.Player.Timber} T / {_world.Player.Ore} O  Army {pArmy} ({_world.Player.PopUsed}/{_world.Player.PopCap})  {pInc}/m   |   {et}: {_world.Enemy.Timber} T / {_world.Enemy.Ore} O  Army {eArmy} ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})  {eInc}/m   •  Δ {aTag} / {iTag}";
             }
             if (_dutyIdleLbl != null)
             {
@@ -4730,7 +4738,7 @@ namespace ForsakenLords.UI
             _spectatorBanner = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _spectatorBanner.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.76f, 0.60f, 0.96f, 0.98f), 20, 14, 6));
             _spectatorBanner.AnchorLeft = 0.5f; _spectatorBanner.AnchorRight = 0.5f; _spectatorBanner.AnchorTop = 0; _spectatorBanner.AnchorBottom = 0;
-            _spectatorBanner.OffsetLeft = -330; _spectatorBanner.OffsetRight = 330; _spectatorBanner.OffsetTop = 72; _spectatorBanner.OffsetBottom = 128;
+            _spectatorBanner.OffsetLeft = -420; _spectatorBanner.OffsetRight = 420; _spectatorBanner.OffsetTop = 72; _spectatorBanner.OffsetBottom = 128;
             var spRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; spRow.AddThemeConstantOverride("separation", 10);
             _spectatorLbl = MakeStatLabel("SPECTATING LAN MATCH", new Color(0.92f, 0.86f, 1f));
             _spectatorLbl.AddThemeFontSizeOverride("font_size", 12);

@@ -108,13 +108,18 @@ namespace ForsakenLords.Core
         public int TotalOreHarvested { get; private set; }
         private readonly List<(float Time, int Amount)> _playerTimberSamples = new();
         private readonly List<(float Time, int Amount)> _playerOreSamples = new();
-        private void RecordPlayerIncome(int timber, int ore)
+        private readonly List<(float Time, int Amount)> _enemyTimberSamples = new();
+        private readonly List<(float Time, int Amount)> _enemyOreSamples = new();
+        private void RecordPlayerIncome(int timber, int ore) => RecordFactionIncome(FactionId.Player, timber, ore);
+        private void RecordFactionIncome(FactionId faction, int timber, int ore)
         {
-            if (timber > 0) _playerTimberSamples.Add((ElapsedTime, timber));
-            if (ore > 0) _playerOreSamples.Add((ElapsedTime, ore));
+            var tList = faction == FactionId.Player ? _playerTimberSamples : _enemyTimberSamples;
+            var oList = faction == FactionId.Player ? _playerOreSamples : _enemyOreSamples;
+            if (timber > 0) tList.Add((ElapsedTime, timber));
+            if (ore > 0) oList.Add((ElapsedTime, ore));
             float cutoff = ElapsedTime - 30f;
-            while (_playerTimberSamples.Count > 0 && _playerTimberSamples[0].Time < cutoff) _playerTimberSamples.RemoveAt(0);
-            while (_playerOreSamples.Count > 0 && _playerOreSamples[0].Time < cutoff) _playerOreSamples.RemoveAt(0);
+            while (tList.Count > 0 && tList[0].Time < cutoff) tList.RemoveAt(0);
+            while (oList.Count > 0 && oList[0].Time < cutoff) oList.RemoveAt(0);
         }
         private int ComputeIncomePerMin(List<(float Time, int Amount)> samples)
         {
@@ -130,6 +135,18 @@ namespace ForsakenLords.Core
         }
         public int PlayerTimberIncomePerMin => ComputeIncomePerMin(_playerTimberSamples);
         public int PlayerOreIncomePerMin => ComputeIncomePerMin(_playerOreSamples);
+        public int EnemyTimberIncomePerMin => ComputeIncomePerMin(_enemyTimberSamples);
+        public int EnemyOreIncomePerMin => ComputeIncomePerMin(_enemyOreSamples);
+        public int GetCombatArmyCount(FactionId faction)
+        {
+            int c = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == faction && u.IsCombatUnit) c++;
+            }
+            return c;
+        }
         public int PeakArmySize { get; private set; }
         public int[] PlayerUnitsTrainedByType { get; } = new int[36];
         public int[] PlayerUnitsLostByType { get; } = new int[36];
@@ -4218,7 +4235,8 @@ namespace ForsakenLords.Core
                         var fs = GetFaction(cb.Owner);
                         fs.Ore += 8;
                         fs.Timber += 5;
-                        if (cb.Owner == FactionId.Player) { TotalOreHarvested += 8; TotalTimberHarvested += 5; RecordPlayerIncome(5, 8); }
+                        if (cb.Owner == FactionId.Player) { TotalOreHarvested += 8; TotalTimberHarvested += 5; }
+                        RecordFactionIncome(cb.Owner, 5, 8);
                         Events.Add(new SimEvent(SimEventKind.ResourceDeposit, cb.Position, cb.Owner, 8f, "+8O +5T"));
                     }
                 }
@@ -5084,8 +5102,8 @@ namespace ForsakenLords.Core
                 if (Vec2.Distance(u.Position, dropOff.Center) <= Math.Max(dropOff.WidthTiles, dropOff.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
                 {
                     FactionState fs = GetFaction(u.Faction);
-                    if (u.CarriedResourceKind == TileKind.Forest) { fs.Timber += u.CarriedAmount; if (u.Faction == FactionId.Player) { TotalTimberHarvested += u.CarriedAmount; RecordPlayerIncome(u.CarriedAmount, 0); } }
-                    else { fs.Ore += u.CarriedAmount; if (u.Faction == FactionId.Player) { TotalOreHarvested += u.CarriedAmount; RecordPlayerIncome(0, u.CarriedAmount); } }
+                    if (u.CarriedResourceKind == TileKind.Forest) { fs.Timber += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalTimberHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, u.CarriedAmount, 0); }
+                    else { fs.Ore += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalOreHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, 0, u.CarriedAmount); }
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, dropOff.Center, u.Faction, u.CarriedAmount,
                         u.CarriedResourceKind == TileKind.Forest ? $"+{u.CarriedAmount}T" : $"+{u.CarriedAmount}O"));
                     u.CarriedAmount = 0; u.State = UnitState.Gathering;
