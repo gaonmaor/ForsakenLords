@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.2.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.3.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -229,6 +229,9 @@ namespace ForsakenLords.Tests
             Run("v1.1.4 Neutral monsters (DireWolf, Basilisk, MagmaBehemoth) valid & balanced", TestNewNeutralMonstersValid);
             Run("v1.1.4 Sunken Citadel 5th map deterministic with valid A* path", TestSunkenCitadelMapWalkable);
             Run("v1.1.6 20-match competitive Iron Crown vs Xeno Hive balance tournament", TestCompetitiveBalanceTournament20Matches);
+            Run("v1.3.0 M1 Lumber & Steel starter onboarding & victory flow", TestM1StarterOnboardingFlow);
+            Run("v1.3.0 X1 First Hatching starter onboarding & victory flow", TestX1StarterOnboardingFlow);
+            Run("v1.3.0 UiScalePolicy real-device landscape/portrait/tablet matrix", TestUiScalePolicyRealDeviceMatrix);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4127,6 +4130,69 @@ namespace ForsakenLords.Tests
             float crownPct = crownWins / 20f * 100f;
             Console.WriteLine($"  [TOURNAMENT] 20 matches: Iron Crown {crownWins} ({crownPct:F0}%) vs Xeno Hive {xenoWins} ({100f - crownPct:F0}%)");
             Assert(crownWins >= 6 && xenoWins >= 6, $"Tournament imbalanced! Iron Crown {crownWins} vs Xeno Hive {xenoWins} (target 40%-60%, min 30%-70%).");
+        }
+
+        private static void TestM1StarterOnboardingFlow()
+        {
+            var m = CampaignCatalog.GetMission(1);
+            Assert(m != null && m.GentleStarterMission && m.MaxKeepTierAllowed == 1, "M1 must be a gentle Tier-1 starter mission.");
+            var w = new SimulationWorld(m!.Seed, m.Preset, m.Difficulty, m.PlayerRace, m.EnemyRace);
+            w.ApplyCampaignMission(m!.Id);
+            Assert(w.DisableEnemyAi, "M1 gentle starter must have DisableEnemyAi enabled.");
+            Assert((w.ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.Hovel)) != 0
+                && (w.ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.LumberMill)) != 0
+                && (w.ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.Barracks)) != 0,
+                "M1 must allow Hovel, LumberMill, and Barracks.");
+            Assert((w.ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.DragonRoost)) == 0
+                && (w.ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SiegeWorkshop)) == 0,
+                "M1 must lock advanced Tier 2/3 buildings.");
+            var enemyKeep = w.GetKeep(FactionId.Enemy);
+            Assert(enemyKeep != null, "M1 must spawn a starter raider outpost Keep.");
+            Assert(w.GetActiveHeroes(FactionId.Player).Any(h => h.CampaignHeroId == CampaignHeroId.Aldric), "M1 must spawn Cmdr. Aldric.");
+            enemyKeep!.Hp = 1f;
+            var striker = w.SpawnUnit(FactionId.Player, UnitType.Footman, enemyKeep.Center + new Vec2(-42f, 0f));
+            w.IssueUnitAttackBuilding(striker.Id, enemyKeep.Id);
+            StepSeconds(w, 8f, 0.1f);
+            Assert(w.Status == MatchStatus.Victory, $"M1 must reach Victory once the starter outpost falls (got {w.Status}).");
+        }
+
+        private static void TestX1StarterOnboardingFlow()
+        {
+            var m = CampaignCatalog.GetMission(9);
+            Assert(m != null && m.GentleStarterMission && m.MaxKeepTierAllowed == 1, "X1 must be a gentle Tier-1 starter mission.");
+            var w = new SimulationWorld(m!.Seed, m.Preset, m.Difficulty, m.PlayerRace, m.EnemyRace);
+            w.ApplyCampaignMission(m!.Id);
+            Assert(w.DisableEnemyAi, "X1 gentle starter must have DisableEnemyAi enabled.");
+            Assert((w.ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.BroodPit)) != 0
+                && (w.ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SpawningPool)) != 0,
+                "X1 must allow BroodPit and SpawningPool.");
+            Assert((w.ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.AbyssalDen)) == 0
+                && (w.ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.BioSpire)) == 0,
+                "X1 must lock advanced Tier 2/3 Xeno buildings.");
+            var enemyKeep = w.GetKeep(FactionId.Enemy);
+            Assert(enemyKeep != null, "X1 must spawn a starter scout camp Keep.");
+            Assert(w.GetActiveHeroes(FactionId.Player).Any(h => h.CampaignHeroId == CampaignHeroId.Kraxthul), "X1 must spawn Elder Krax'thul.");
+            enemyKeep!.Hp = 1f;
+            var striker = w.SpawnUnit(FactionId.Player, UnitType.Scytheling, enemyKeep.Center + new Vec2(-42f, 0f));
+            w.IssueUnitAttackBuilding(striker.Id, enemyKeep.Id);
+            StepSeconds(w, 8f, 0.1f);
+            Assert(w.Status == MatchStatus.Victory, $"X1 must reach Victory once the scout camp falls (got {w.Status}).");
+        }
+
+        private static void TestUiScalePolicyRealDeviceMatrix()
+        {
+            var androidPhone = UiScalePolicy.Compute(2400f, 1080f, 410f, true, false, 100, 0);
+            Assert(androidPhone.Tier == UiLayoutTier.Phone && !androidPhone.IsPortrait && androidPhone.IsCompactHud, "2400x1080 Android must be Phone landscape compact.");
+            Assert(androidPhone.LogicalHeight >= 320f && androidPhone.LogicalWidth >= 680f, $"Android logical vp too cramped: {androidPhone.LogicalWidth}x{androidPhone.LogicalHeight}");
+
+            var iphoneShort = UiScalePolicy.Compute(844f, 390f, 96f, false, true, 100, 0);
+            Assert(iphoneShort.Tier == UiLayoutTier.Phone && iphoneShort.LogicalHeight >= 320f, $"iPhone web logical vp collapsed: {iphoneShort.LogicalWidth}x{iphoneShort.LogicalHeight}");
+
+            var phonePort = UiScalePolicy.Compute(430f, 932f, 96f, false, true, 100, 0);
+            Assert(phonePort.Tier == UiLayoutTier.Phone && phonePort.IsPortrait && phonePort.LogicalWidth >= 420f, $"Portrait web logical width collapsed: {phonePort.LogicalWidth}");
+
+            var smallTab = UiScalePolicy.Compute(1024f, 600f, 160f, false, true, 100, 0);
+            Assert(smallTab.Tier == UiLayoutTier.Tablet && smallTab.MinTouchHeight >= 46, $"Small tablet tier/touch invalid: {smallTab.Tier}, {smallTab.MinTouchHeight}");
         }
     }
 }

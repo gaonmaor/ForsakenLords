@@ -7,6 +7,7 @@ using System.Text.Json;
 using ForsakenLords.Audio;
 using ForsakenLords.Core;
 using ForsakenLords.Input;
+using ForsakenLords.Persistence;
 using ForsakenLords.Rendering;
 using ForsakenLords.UI;
 using Godot;
@@ -93,6 +94,19 @@ namespace ForsakenLords.Judge
         private bool _newUnitsSpritesLoaded;
         private bool _campaign16Verified;
         private SimulationWorld? _showcaseWorld;
+        // Judge v4 real multi-resolution viewport QA fields
+        private int _multiResClips;
+        private int _multiResOverlaps;
+        private int _multiResHiddenFooters;
+        private int _multiResBadHScrolls;
+        private readonly List<string> _multiResIssueSamples = new();
+        private readonly List<string> _multiResTested = new();
+        private bool _multiResSetupDone;
+        private bool _multiResAudited;
+        private Window.ContentScaleModeEnum _origScaleMode;
+        private Vector2I _origWindowSize;
+        private float _origScaleFactor = 1f;
+        private bool _origViewportSaved;
 
         private readonly string _shotsDir;
         private readonly string _telemetryPath;
@@ -208,7 +222,7 @@ namespace ForsakenLords.Judge
             if (_stressWorld != null) SnapshotAiMetrics(_stressWorld);
 
             // Strict safety ceiling so judge always completes cleanly
-            if (_wallTime > 85f && _stage < 99)
+            if (_wallTime > 120f && _stage < 99)
             {
                 FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 return;
@@ -1386,7 +1400,7 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 37: Sunken Citadel + Alchemist Sapper + New Monsters -> Shot 38 -> Finalize
+            // STAGE 37: Sunken Citadel + Alchemist Sapper + New Monsters -> Shot 38 -> Judge v4 Multi-Res QA
             if (_stage == 37)
             {
                 if (_stageWallTimer > 0.30f && !_shots.Contains("38_sunken_citadel_sapper_monsters.png"))
@@ -1397,9 +1411,272 @@ namespace ForsakenLords.Judge
                 }
                 if (_shots.Contains("38_sunken_citadel_sapper_monsters.png") && _stageWallTimer > 0.70f)
                 {
+                    _stage = 38;
+                    _stageWallTimer = 0f;
+                    _multiResSetupDone = false;
+                    _multiResAudited = false;
+                    return;
+                }
+            }
+
+            // Judge v4 REAL MULTI-RESOLUTION QA PASSES (Stages 38..47)
+            if (_stage >= 38 && _stage <= 47)
+            {
+                RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
+                return;
+            }
+        }
+
+        private void ApplyJudgeViewport(Node rootNode, RtsHud hud, int w, int h, bool isTouchDevice, bool portrait)
+        {
+            var win = rootNode.GetTree().Root;
+            if (!_origViewportSaved)
+            {
+                _origViewportSaved = true;
+                _origScaleMode = win.ContentScaleMode;
+                _origWindowSize = DisplayServer.WindowGetSize();
+                _origScaleFactor = win.ContentScaleFactor;
+            }
+            win.ContentScaleMode = Window.ContentScaleModeEnum.Disabled;
+            win.ContentScaleFactor = 1.0f;
+            win.Mode = Window.ModeEnum.Windowed;
+            DisplayServer.WindowSetSize(new Vector2I(w, h));
+            var dec = UiScalePolicy.Compute(w, h, isTouchDevice ? 160f : 96f, false, isTouchDevice, 100, 0);
+            // Keep exact logical viewport dimensions w x h while passing the true tier/compact decision
+            var exactDec = new UiLayoutDecision(dec.Tier, 1.0f, w, h, dec.MinTouchHeight, dec.ModalPadH, dec.ModalPadV, portrait, dec.IsCompactHud);
+            hud.ApplyLayoutProfile(exactDec, 0);
+            hud.RefreshResponsiveLayoutForJudge();
+        }
+
+        private void RestoreJudgeViewport(Node rootNode)
+        {
+            if (!_origViewportSaved) return;
+            var win = rootNode.GetTree().Root;
+            win.ContentScaleMode = _origScaleMode;
+            win.ContentScaleFactor = _origScaleFactor;
+            if (_origWindowSize.X > 0 && _origWindowSize.Y > 0)
+                DisplayServer.WindowSetSize(_origWindowSize);
+        }
+
+        private void RunMultiResStage(Node rootNode, RtsHud hud, CameraTouchController camera, WorldRenderer renderer, SimulationWorld world, RtsAudioEngine audio)
+        {
+            string shotName = "";
+            string tag = "";
+            int w = 915, h = 412;
+            bool touch = true, portrait = false;
+            string[] requiredVisibleButtons = Array.Empty<string>();
+            bool checkTitleOverlap = false;
+            bool allowTechHScroll = false;
+
+            switch (_stage)
+            {
+                case 38:
+                    w = 915; h = 412; tag = "PhoneLand_Title_915x412"; shotName = "39_phone_land_title.png";
+                    checkTitleOverlap = true;
+                    break;
+                case 39:
+                    w = 915; h = 412; tag = "PhoneLand_BriefingM1_915x412"; shotName = "40_phone_land_briefing_m1.png";
+                    requiredVisibleButtons = new[] { "LAUNCH MISSION", "BACK" };
+                    break;
+                case 40:
+                    w = 915; h = 412; tag = "PhoneLand_Campaign_915x412"; shotName = "41_phone_land_campaign.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    break;
+                case 41:
+                    w = 915; h = 412; tag = "PhoneLand_BattleSetup_915x412"; shotName = "42_phone_land_battle_setup.png";
+                    requiredVisibleButtons = new[] { "LAUNCH SKIRMISH", "BACK" };
+                    break;
+            // Add slightly tighter topBar / popup check inside PhoneLand_HUD too
+            case 42:
+                    w = 915; h = 412; tag = "PhoneLand_HUD_915x412"; shotName = "43_phone_land_hud.png";
+                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
+                    break;
+                case 43:
+                    w = 844; h = 390; tag = "iPhoneShort_BriefingM1_844x390"; shotName = "44_iphone_short_briefing.png";
+                    requiredVisibleButtons = new[] { "LAUNCH MISSION", "BACK" };
+                    break;
+                case 44:
+                    w = 430; h = 932; portrait = true; tag = "PhonePortrait_Title_430x932"; shotName = "45_phone_portrait_title.png";
+                    checkTitleOverlap = true;
+                    break;
+                case 45:
+                    w = 430; h = 932; portrait = true; tag = "PhonePortrait_BriefingM1_430x932"; shotName = "46_phone_portrait_briefing.png";
+                    requiredVisibleButtons = new[] { "LAUNCH MISSION", "BACK" };
+                    break;
+                case 46:
+                    w = 1024; h = 600; tag = "Tablet_HUD_1024x600"; shotName = "47_tablet_hud.png";
+                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
+                    break;
+                case 47:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_BriefingM1_1280x720"; shotName = "48_desktop_briefing_m1.png";
+                    requiredVisibleButtons = new[] { "LAUNCH MISSION", "BACK" };
+                    break;
+            }
+
+            if (!_multiResSetupDone)
+            {
+                _multiResSetupDone = true;
+                _multiResAudited = false;
+                hud.HideAllModalsForJudge();
+                ApplyJudgeViewport(rootNode, hud, w, h, touch, portrait);
+                switch (_stage)
+                {
+                    case 38:
+                    case 44:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        break;
+                    case 39:
+                    case 43:
+                    case 45:
+                    case 47:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowBriefingModalForJudge(1);
+                        break;
+                    case 40:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowCampaignModal(new PlayerProfileData());
+                        break;
+                    case 41:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowBattleSetupModal();
+                        break;
+                    case 42:
+                    case 46:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SelectTab(0);
+                        if (_showcaseWorld != null)
+                        {
+                            renderer.BindWorld(_showcaseWorld);
+                            hud.BindWorld(_showcaseWorld, camera);
+                        }
+                        hud.Refresh(1f, false);
+                        break;
+                }
+                hud.RefreshResponsiveLayoutForJudge();
+                _multiResTested.Add(tag);
+                return;
+            }
+
+            // Re-assert responsive layout once Godot settles window size on the next frame
+            if (_stageWallTimer > 0.25f && !_multiResAudited)
+            {
+                hud.RefreshResponsiveLayoutForJudge();
+                _multiResAudited = true;
+                AuditViewportLayoutHealth(rootNode, hud, tag, requiredVisibleButtons, checkTitleOverlap, allowTechHScroll);
+                AuditButtonTextOverflow(rootNode, tag);
+                QueueShot(shotName, 0.22f);
+                return;
+            }
+
+            if (_shots.Contains(shotName) && _stageWallTimer > 0.65f)
+            {
+                _stage++;
+                _stageWallTimer = 0f;
+                _multiResSetupDone = false;
+                _multiResAudited = false;
+                if (_stage > 47)
+                {
+                    RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }
             }
+        }
+
+        private void AuditViewportLayoutHealth(Node root, RtsHud hud, string tag, string[] requiredVisibleButtons, bool checkTitleOverlap, bool allowTechHScroll)
+        {
+            var vp = root.GetViewport().GetVisibleRect().Size;
+            var vpRect = new Rect2(Vector2.Zero, vp);
+            var foundReq = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            var stack = new Stack<Node>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                var n = stack.Pop();
+                if (n is CanvasItem ci && !ci.Visible) continue;
+                if (n is ScrollContainer sc && sc.IsVisibleInTree())
+                {
+                    if (!allowTechHScroll && sc.HorizontalScrollMode != ScrollContainer.ScrollMode.Disabled)
+                    {
+                        var hb = sc.GetHScrollBar();
+                        if (hb != null && hb.Visible)
+                        {
+                            _multiResBadHScrolls++;
+                            if (_multiResIssueSamples.Count < 16)
+                                _multiResIssueSamples.Add($"[{tag}] Unexpected HScrollBar visible ({sc.GetGlobalRect().Size.X:F0}px in vp {vp.X:F0}x{vp.Y:F0})");
+                        }
+                    }
+                    // Do not check scrolled children of ScrollContainers against viewport bounds — only check the ScrollContainer frame & pinned controls outside it!
+                    var sr = sc.GetGlobalRect();
+                    if (sr.Position.X < -3f || sr.Position.Y < -3f || sr.End.X > vp.X + 3f || sr.End.Y > vp.Y + 3f)
+                    {
+                        _multiResClips++;
+                        if (_multiResIssueSamples.Count < 16)
+                            _multiResIssueSamples.Add($"[{tag}] ScrollClip rect=({sr.Position.X:F0},{sr.Position.Y:F0}->{sr.End.X:F0},{sr.End.Y:F0}) vp={vp.X:F0}x{vp.Y:F0}");
+                    }
+                    continue;
+                }
+                if (n is Button btn && btn.IsVisibleInTree())
+                {
+                    var br = btn.GetGlobalRect();
+                    string txt = (btn.FindChild("BtnLabel", true, false) as Label)?.Text ?? btn.Text ?? "";
+                    string cleanTxt = txt.Trim();
+                    foreach (var req in requiredVisibleButtons)
+                        if (cleanTxt.Equals(req, StringComparison.OrdinalIgnoreCase) || cleanTxt.Contains(req, StringComparison.OrdinalIgnoreCase))
+                            foundReq.Add(req);
+
+                    if (br.Size.X > 4f && br.Size.Y > 4f)
+                    {
+                        if (br.Position.X < -2.5f || br.Position.Y < -2.5f || br.End.X > vp.X + 2.5f || br.End.Y > vp.Y + 2.5f)
+                        {
+                            _multiResClips++;
+                            if (_multiResIssueSamples.Count < 16)
+                                _multiResIssueSamples.Add($"[{tag}] ButtonClip '{cleanTxt}' rect=({br.Position.X:F0},{br.Position.Y:F0}->{br.End.X:F0},{br.End.Y:F0}) vp={vp.X:F0}x{vp.Y:F0}");
+                        }
+                    }
+                }
+                int cc = n.GetChildCount();
+                for (int i = 0; i < cc; i++) stack.Push(n.GetChild(i));
+            }
+
+            foreach (var req in requiredVisibleButtons)
+            {
+                if (!foundReq.Contains(req))
+                {
+                    _multiResHiddenFooters++;
+                    if (_multiResIssueSamples.Count < 16)
+                        _multiResIssueSamples.Add($"[{tag}] Hidden/ScrolledFooter button missing outside scroll: '{req}' (vp={vp.X:F0}x{vp.Y:F0})");
+                }
+            }
+
+            if (checkTitleOverlap)
+            {
+                var (menuHost, bottomBar, statsPill, hasStats) = hud.GetTitleAuditRects();
+                if (menuHost.Size.X > 2f && bottomBar.Size.X > 2f && menuHost.Intersects(bottomBar))
+                {
+                    _multiResOverlaps++;
+                    if (_multiResIssueSamples.Count < 16)
+                        _multiResIssueSamples.Add($"[{tag}] TitleOverlap menuHost({menuHost.Position.X:F0},{menuHost.Position.Y:F0}->{menuHost.End.X:F0},{menuHost.End.Y:F0}) vs bottomBar({bottomBar.Position.X:F0},{bottomBar.Position.Y:F0}->{bottomBar.End.X:F0},{bottomBar.End.Y:F0})");
+                }
+                if (hasStats && menuHost.Size.X > 2f && statsPill.Intersects(menuHost))
+                {
+                    _multiResOverlaps++;
+                    if (_multiResIssueSamples.Count < 16)
+                        _multiResIssueSamples.Add($"[{tag}] TitleOverlap statsPill({statsPill.Position.X:F0},{statsPill.Position.Y:F0}->{statsPill.End.X:F0},{statsPill.End.Y:F0}) vs menuHost({menuHost.Position.X:F0},{menuHost.Position.Y:F0}->{menuHost.End.X:F0},{menuHost.End.Y:F0})");
+                }
+                if (hasStats && bottomBar.Size.X > 2f && statsPill.Intersects(bottomBar))
+                {
+                    _multiResOverlaps++;
+                    if (_multiResIssueSamples.Count < 16)
+                        _multiResIssueSamples.Add($"[{tag}] TitleOverlap statsPill vs bottomBar");
+                }
+            }
+            GD.Print($"[RtsAiJudge] MultiRes Audit {tag} actualVp={vp.X:F0}x{vp.Y:F0} reqFound={foundReq.Count}/{requiredVisibleButtons.Length} clips={_multiResClips} overlaps={_multiResOverlaps} hiddenFooters={_multiResHiddenFooters}");
         }
 
         private void AuditButtonTextOverflow(Node root, string screenTag)
@@ -1589,7 +1866,7 @@ namespace ForsakenLords.Judge
             int sAudio = Math.Clamp((audio.LoadedMusicCount >= 22 ? 4 : (audio.LoadedMusicCount >= 20 ? 3 : 2)) + (audio.LoadedSfxCount >= 75 ? 4 : 3) + (audio.LoadedAmbienceCount >= 5 ? 1 : 0) + (audio.LoadedVoiceCount >= 441 ? 4 : (audio.LoadedVoiceCount >= 427 ? 3 : 2)) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 3 : 1) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 2 : 1) + (aiGateOk ? 2 : 0), 0, 15);
             int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (_campaign16Verified ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0), 0, 15);
-            int sHud = Math.Clamp((!_hudHasOverlap ? 4 : 0) + (_hudMinBtnHeight >= 44f ? 3 : 2) + (!_hudCompactOverlap ? 2 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0) + (_buttonTextOverflows == 0 ? 2 : 0), 0, 15);
+            int sHud = Math.Clamp((!_hudHasOverlap ? 3 : 0) + (_hudMinBtnHeight >= 44f ? 2 : 1) + (!_hudCompactOverlap ? 1 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0) + (_buttonTextOverflows == 0 ? 2 : 0) + ((_multiResClips == 0 && _multiResOverlaps == 0 && _multiResHiddenFooters == 0 && _multiResBadHScrolls == 0) ? 3 : 0), 0, 15);
             int sPerf = Math.Clamp((fps >= 90f ? 4 : (fps >= 60f ? 3 : 1)) + (_calderaAvgFps >= 90f ? 3 : (_calderaAvgFps >= 60f ? 2 : 0)) + (p99Ms <= 28f ? 2 : 1) + (_startBootMs <= 500f ? 1 : 0), 0, 10);
             int totalScore = sVisual + sAnim + sAudio + sEcon + sCombat + sHud + sPerf;
             string tier = totalScore >= 92 ? "S-Tier (Genre Benchmark)" : (totalScore >= 84 ? "A-Tier (Classic RTS Quality)" : (totalScore >= 72 ? "B-Tier (Strong Indie RTS)" : "C-Tier (Early Access)"));
@@ -1654,6 +1931,12 @@ namespace ForsakenLords.Judge
                 HudBuildIconsValid = _hudBuildIconsValid,
                 ButtonTextOverflows = _buttonTextOverflows,
                 ButtonOverflowSamples = _buttonOverflowSamples.ToArray(),
+                MultiResViewportsTested = _multiResTested.ToArray(),
+                MultiResClips = _multiResClips,
+                MultiResOverlaps = _multiResOverlaps,
+                MultiResHiddenFooters = _multiResHiddenFooters,
+                MultiResBadHScrolls = _multiResBadHScrolls,
+                MultiResIssueSamples = _multiResIssueSamples.ToArray(),
                 AaaUiArtLoaded = _aaaUiArtLoaded,
                 NewUnitsSpritesLoaded = _newUnitsSpritesLoaded,
                 Campaign16Verified = _campaign16Verified,
@@ -1706,6 +1989,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine("| :--- | :--- |");
             sb.AppendLine($"| Frame Pacing | Avg `{telemetry.AvgFrameMs} ms` (`{telemetry.AvgFps} FPS`), P95 `{telemetry.P95FrameMs} ms`, P99 `{telemetry.P99FrameMs} ms` |");
             sb.AppendLine($"| HUD Audit | `{telemetry.HudButtonCount}` buttons, Min Height `{telemetry.HudMinButtonHeightPx} px`, Overlap `{telemetry.HudOverlapDetected}`, Text Overflows `{telemetry.ButtonTextOverflows}`, Build Icons Valid `{telemetry.HudBuildIconsValid}` |");
+            sb.AppendLine($"| Multi-Res QA (`Judge v4`) | Tested `{telemetry.MultiResViewportsTested.Length}` screens (`915×412`, `844×390`, `430×932`, `1024×600`, `1280×720`) • Clips `{telemetry.MultiResClips}`, Overlaps `{telemetry.MultiResOverlaps}`, Hidden Footers `{telemetry.MultiResHiddenFooters}`, Bad HScrolls `{telemetry.MultiResBadHScrolls}` |");
             sb.AppendLine($"| AAA UI & v1.1.4 Content | 15/15 UI Kit `{telemetry.AaaUiArtLoaded}`, 14/14 New Sprites `{telemetry.NewUnitsSpritesLoaded}`, 16-Mission Arcs `{telemetry.Campaign16Verified}` |");
             sb.AppendLine($"| Economy & Base | Peak `{telemetry.PeakTimber} T / {telemetry.PeakOre} O`, `{telemetry.BuildingsPlaced}` placed, Max Pop `{telemetry.MaxPopUsed}`, Enemy Bldgs `{telemetry.EnemyBuildingsCount}`, Enemy Hero `{telemetry.EnemyHeroActive}` |");
             sb.AppendLine($"| Living World & Weather | Decor Props `{telemetry.DecorPropsPlaced}`, Stumps `{telemetry.StumpsCreated}`, Weather Particles `{telemetry.WeatherParticlesRendered}` |");
@@ -1749,6 +2033,13 @@ namespace ForsakenLords.Judge
                 if (sPerf < 10) sb.AppendLine($"- Raise Frame Pacing ({sPerf}/10): tighten P99 spikes or boot latency.");
             }
             sb.AppendLine();
+            if (_multiResIssueSamples.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("### Detected Multi-Resolution Layout Issues (`Judge v4`)");
+                foreach (var iss in _multiResIssueSamples)
+                    sb.AppendLine($"- `{iss}`");
+            }
             if (_buttonOverflowSamples.Count > 0)
             {
                 sb.AppendLine();

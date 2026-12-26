@@ -328,6 +328,11 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PortraitVenomMatriarch { get; private set; }
         public static Texture2D? PortraitBroodSovereign { get; private set; }
         public static Texture2D? PortraitElderCerebrate { get; private set; }
+        public static Texture2D? PortraitSapper { get; private set; }
+        public static Texture2D? PortraitBroodlord { get; private set; }
+        public static Texture2D? PortraitDireWolf { get; private set; }
+        public static Texture2D? PortraitCrystalBasilisk { get; private set; }
+        public static Texture2D? PortraitMagmaBehemoth { get; private set; }
         public static Texture2D? BldScaffoldCrown { get; private set; }
         public static Texture2D? BldXenoCocoon { get; private set; }
         public static Texture2D? PropRubbleCrown { get; private set; }
@@ -724,6 +729,11 @@ namespace ForsakenLords.Rendering
             PortraitVenomMatriarch = LoadTex("res://Assets/Sprites/portraits/portrait_venom_matriarch.png");
             PortraitBroodSovereign = LoadTex("res://Assets/Sprites/portraits/portrait_brood_sovereign.png");
             PortraitElderCerebrate = LoadTex("res://Assets/Sprites/portraits/portrait_elder_cerebrate.png");
+            PortraitSapper = LoadTex("res://Assets/Sprites/portraits/portrait_sapper.png");
+            PortraitBroodlord = LoadTex("res://Assets/Sprites/portraits/portrait_broodlord.png");
+            PortraitDireWolf = LoadTex("res://Assets/Sprites/portraits/portrait_dire_wolf.png");
+            PortraitCrystalBasilisk = LoadTex("res://Assets/Sprites/portraits/portrait_crystal_basilisk.png");
+            PortraitMagmaBehemoth = LoadTex("res://Assets/Sprites/portraits/portrait_magma_behemoth.png");
             BldScaffoldCrown = LoadTex("res://Assets/Sprites/buildings/bld_scaffold_crown.png");
             BldXenoCocoon = LoadTex("res://Assets/Sprites/buildings/bld_xeno_cocoon.png");
             PropRubbleCrown = LoadTex("res://Assets/Sprites/props/prop_rubble_crown.png");
@@ -918,6 +928,24 @@ namespace ForsakenLords.Rendering
             };
         }
 
+        public static Texture2D? ForUnitPortrait(UnitType type)
+        {
+            EnsureLoaded();
+            return type switch
+            {
+                UnitType.Sapper => PortraitSapper,
+                UnitType.Broodlord => PortraitBroodlord,
+                UnitType.DireWolf => PortraitDireWolf,
+                UnitType.CrystalBasilisk => PortraitCrystalBasilisk,
+                UnitType.MagmaBehemoth => PortraitMagmaBehemoth,
+                UnitType.ForestGolem => PortraitForestGolem,
+                UnitType.EmberDrake => PortraitEmberDrake,
+                UnitType.VoidStalker => PortraitVoidStalker,
+                UnitType.BoneColossus => PortraitBoneColossus,
+                _ => null
+            };
+        }
+
         public static Texture2D? ForSpeakerPortrait(string speaker, UnitType fallbackUnit)
         {
             EnsureLoaded();
@@ -930,6 +958,11 @@ namespace ForsakenLords.Rendering
                 if (speaker.Contains("Kael", System.StringComparison.OrdinalIgnoreCase)) return PortraitKael ?? PortraitDreadlord ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Krax", System.StringComparison.OrdinalIgnoreCase)) return PortraitKraxthul ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Vex", System.StringComparison.OrdinalIgnoreCase)) return PortraitVexara ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Sapper", System.StringComparison.OrdinalIgnoreCase)) return PortraitSapper ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Broodlord", System.StringComparison.OrdinalIgnoreCase)) return PortraitBroodlord ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Dire Wolf", System.StringComparison.OrdinalIgnoreCase) || speaker.Contains("DireWolf", System.StringComparison.OrdinalIgnoreCase)) return PortraitDireWolf ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Basilisk", System.StringComparison.OrdinalIgnoreCase)) return PortraitCrystalBasilisk ?? ForUnitType(fallbackUnit);
+                if (speaker.Contains("Magma", System.StringComparison.OrdinalIgnoreCase)) return PortraitMagmaBehemoth ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Golem", System.StringComparison.OrdinalIgnoreCase)) return PortraitForestGolem ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Drake", System.StringComparison.OrdinalIgnoreCase)) return PortraitEmberDrake ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Stalker", System.StringComparison.OrdinalIgnoreCase)) return PortraitVoidStalker ?? ForUnitType(fallbackUnit);
@@ -939,7 +972,7 @@ namespace ForsakenLords.Rendering
                 if (speaker.Contains("Sovereign", System.StringComparison.OrdinalIgnoreCase)) return PortraitBroodSovereign ?? ForUnitType(fallbackUnit);
                 if (speaker.Contains("Cerebrate", System.StringComparison.OrdinalIgnoreCase)) return PortraitElderCerebrate ?? ForUnitType(fallbackUnit);
             }
-            return ForUnitType(fallbackUnit);
+            return ForUnitPortrait(fallbackUnit) ?? ForUnitType(fallbackUnit);
         }
 
         public static Texture2D? ForHeroPortrait(HeroLineage lineage)
