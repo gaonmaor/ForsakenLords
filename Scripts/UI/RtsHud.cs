@@ -424,6 +424,7 @@ namespace ForsakenLords.UI
         private string _activeLoreVoiceId = "lore_chronicle_intro";
         private Button? _loreListenBtn;
         private Button? _loreCloseBtn;
+        private Button? _loreZoomBtn;
         private VBoxContainer? _loreBoxRef;
         private Label? _loreSubLbl;
         private Button? _pauseResumeBtn;
@@ -431,6 +432,21 @@ namespace ForsakenLords.UI
         private HBoxContainer? _pinStrip;
         private readonly Button[] _pinBtns = new Button[4];
         private string _ironTechSelectedDetail = "Tap any building node above to inspect its role, prerequisites & unlocked units.";
+        private bool _techTreeFitPhone = true;
+
+        private static string FormatCost(int timber, int ore)
+        {
+            if (timber > 0 && ore > 0) return $"{timber} T • {ore} O";
+            if (ore > 0) return $"{ore} O";
+            return $"{timber} T";
+        }
+
+        private static string FormatCostTight(int timber, int ore)
+        {
+            if (timber > 0 && ore > 0) return $"{timber} T·{ore} O";
+            if (ore > 0) return $"{ore} O";
+            return $"{timber} T";
+        }
         private string _xenoTechSelectedDetail = "Tap any bio-structure node above to inspect its morph cost, creep bonus & evolutions.";
         private Label? _docDescLbl;
         private Label? _battleSummaryLbl;
@@ -1216,7 +1232,7 @@ namespace ForsakenLords.UI
             float vpH = Math.Max(320f, vpNow.Y);
             bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
             bool shortPhone = vpH < 520f;
-            float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 260f, 440f) : Math.Clamp(vpW * 0.395f, 410f, 512f);
+            float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 260f, 440f) : Math.Clamp(vpW * 0.365f, 396f, 480f);
 
             // Responsive Minimap, PinStrip & TopBar — ZERO overlap and MENU strictly inside viewport!
             int mmW = vpW < 980f ? 156 : (vpW < 1180f ? 184 : 208);
@@ -1317,7 +1333,7 @@ namespace ForsakenLords.UI
                 _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 1;
                 _drawerPanel.OffsetLeft = 124;
                 _drawerPanel.OffsetRight = -10;
-                _drawerPanel.OffsetTop = shortPhone ? -246 : -282;
+                _drawerPanel.OffsetTop = shortPhone ? -230 : -244;
                 _drawerPanel.OffsetBottom = -8;
                 _contextPanel.OffsetLeft = 124;
                 _contextPanel.OffsetRight = -10;
@@ -1327,7 +1343,7 @@ namespace ForsakenLords.UI
                 _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 0;
                 _drawerPanel.OffsetLeft = 10;
                 _drawerPanel.OffsetRight = 10 + drawerW;
-                _drawerPanel.OffsetTop = -282;
+                _drawerPanel.OffsetTop = -238;
                 _drawerPanel.OffsetBottom = -8;
                 _contextPanel.OffsetLeft = 10 + drawerW + 10;
                 _contextPanel.OffsetRight = -10;
@@ -2665,8 +2681,9 @@ namespace ForsakenLords.UI
             }
             if (_armyBtn != null)
             {
+                bool phoneOpenDrawer = (_compactHudMode || GetViewport().GetVisibleRect().Size.X < 1040f) && !_drawerCollapsed;
                 int armyCnt = _world.GetCombatUnits(LocalFaction).Count;
-                _armyBtn.Visible = armyCnt > 0 && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
+                _armyBtn.Visible = armyCnt > 0 && !phoneOpenDrawer && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
                 if (_armyBtnLbl != null) _armyBtnLbl.Text = $"ARMY ×{armyCnt}";
                 else _armyBtn.Text = $"ARMY ×{armyCnt}";
             }
@@ -2780,9 +2797,9 @@ namespace ForsakenLords.UI
                 }
                 else
                 {
-                    card.CostLabel.Text = $"{spec.CostTimber}T • {spec.CostOre}O";
+                    card.CostLabel.Text = FormatCost(spec.CostTimber, spec.CostOre);
                     card.CostLabel.AddThemeColorOverride("font_color", canAfford ? new Color(0.95f, 0.88f, 0.52f) : new Color(1f, 0.42f, 0.38f));
-                    card.Button.TooltipText = $"{spec.Name}\nCost: {spec.CostTimber}T • {spec.CostOre}O";
+                    card.Button.TooltipText = $"{spec.Name}\nCost: {FormatCost(spec.CostTimber, spec.CostOre)}";
                     if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
                 }
             }
@@ -2880,7 +2897,7 @@ namespace ForsakenLords.UI
                 {
                     bool afford = p.Timber >= ut && p.Ore >= uo;
                     tc.TitleLabel.Text = $"{upgName} {curLv}/{maxLv}";
-                    tc.SubLabel.Text = $"{ut}T • {uo}O";
+                    tc.SubLabel.Text = FormatCost(ut, uo);
                     tc.SubLabel.AddThemeColorOverride("font_color", afford ? new Color(0.95f, 0.88f, 0.52f) : new Color(1f, 0.44f, 0.38f));
                     tc.Button.Modulate = afford ? Colors.White : new Color(0.68f, 0.64f, 0.64f);
                     tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
@@ -3436,7 +3453,7 @@ namespace ForsakenLords.UI
                             var evType = b.Spec.EvolvesTo.Value;
                             AddCmdTile(GameCatalog.GetUnit(evType).Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(b.Type), GameCatalog.GetUnitTooltip(evType));
                             if (b.Type == BuildingType.Barracks && pf.KeepTier >= 2)
-                                AddCmdTile($"Bulwark\n{GameCatalog.RoyalGuard.TrainCostTimber}T • {GameCatalog.RoyalGuard.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), GameCatalog.GetUnitTooltip(UnitType.RoyalGuard));
+                                AddCmdTile($"Bulwark\n{FormatCost(GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), GameCatalog.GetUnitTooltip(UnitType.RoyalGuard));
                         }
                         if (b.Type == BuildingType.Blacksmith)
                         {
@@ -3448,9 +3465,9 @@ namespace ForsakenLords.UI
                         }
                         else if (b.Type == BuildingType.SiegeWorkshop)
                         {
-                            AddCmdTile($"Ballista\n{GameCatalog.Ballista.TrainCostTimber}T • {GameCatalog.Ballista.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Ballista));
-                            AddCmdTile($"Sapper\n{GameCatalog.Sapper.TrainCostTimber}T • {GameCatalog.Sapper.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Sapper));
-                            AddCmdTile($"Trebuchet\n{GameCatalog.Catapult.TrainCostTimber}T • {GameCatalog.Catapult.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Catapult));
+                            AddCmdTile($"Ballista\n{FormatCost(GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Ballista));
+                            AddCmdTile($"Sapper\n{FormatCost(GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Sapper));
+                            AddCmdTile($"Trebuchet\n{FormatCost(GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Catapult));
                             AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);
                         }
                         else if (b.Type == BuildingType.Stables)
@@ -3458,16 +3475,16 @@ namespace ForsakenLords.UI
                             AddCmdTile($"Sunlance\n{GameCatalog.KnightRider.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.GetUnitTooltip(UnitType.KnightRider));
                             AddCmdTile($"Windstrider\n{GameCatalog.HorseArcher.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.GetUnitTooltip(UnitType.HorseArcher));
                             AddCmdTile($"Dawnstrider\n{GameCatalog.PaladinRider.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.GetUnitTooltip(UnitType.PaladinRider));
-                            AddCmdTile($"Griffin\n{GameCatalog.GryphonRider.TrainCostTimber}T • {GameCatalog.GryphonRider.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.GryphonRider));
+                            AddCmdTile($"Griffin\n{FormatCost(GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.GryphonRider));
                         }
                         else if (b.Type == BuildingType.DragonRoost)
                         {
-                            AddCmdTile($"Emberwyrm\n{GameCatalog.Dragon.TrainCostTimber}T • {GameCatalog.Dragon.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Dragon));
+                            AddCmdTile($"Emberwyrm\n{FormatCost(GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Dragon));
                         }
                         else if (b.Type == BuildingType.Overhive)
                         {
                             AddCmdTile($"Drone\n{GameCatalog.Drone.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.GetUnitTooltip(UnitType.Drone));
-                            AddCmdTile($"Synapse\n{GameCatalog.Cerebrate.TrainCostTimber}T • {GameCatalog.Cerebrate.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.GetUnitTooltip(UnitType.Cerebrate));
+                            AddCmdTile($"Synapse\n{FormatCost(GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.GetUnitTooltip(UnitType.Cerebrate));
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
                             if (pf.FallenHeroes.Count > 0)
                             {
@@ -3478,26 +3495,26 @@ namespace ForsakenLords.UI
                         else if (b.Type == BuildingType.SpawningPool)
                         {
                             AddCmdTile($"Scytheling\n{GameCatalog.Scytheling.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), GameCatalog.GetUnitTooltip(UnitType.Scytheling));
-                            AddCmdTile($"Bile Bomb\n{GameCatalog.BileBomber.TrainCostTimber}T • {GameCatalog.BileBomber.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), GameCatalog.GetUnitTooltip(UnitType.BileBomber));
-                            AddCmdTile($"Ravager\n{GameCatalog.Ravager.TrainCostTimber}T • {GameCatalog.Ravager.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.GetUnitTooltip(UnitType.Ravager));
+                            AddCmdTile($"Bile Bomb\n{FormatCost(GameCatalog.BileBomber.TrainCostTimber, GameCatalog.BileBomber.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), GameCatalog.GetUnitTooltip(UnitType.BileBomber));
+                            AddCmdTile($"Ravager\n{FormatCost(GameCatalog.Ravager.TrainCostTimber, GameCatalog.Ravager.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.GetUnitTooltip(UnitType.Ravager));
                             if (pf.KeepTier >= 2)
-                                AddCmdTile($"V.Stinger\n{GameCatalog.VoidStinger.TrainCostTimber}T • {GameCatalog.VoidStinger.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.GetUnitTooltip(UnitType.VoidStinger));
+                                AddCmdTile($"V.Stinger\n{FormatCost(GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.GetUnitTooltip(UnitType.VoidStinger));
                             AddUpgradeCmdTile(UpgradeKind.BattleTactics);
                         }
                         else if (b.Type == BuildingType.SporeNest)
                         {
-                            AddCmdTile($"Spitter\n{GameCatalog.AcidSpitter.TrainCostTimber}T • {GameCatalog.AcidSpitter.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.GetUnitTooltip(UnitType.AcidSpitter));
-                            AddCmdTile($"Lurker\n{GameCatalog.SporeLurker.TrainCostTimber}T • {GameCatalog.SporeLurker.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), GameCatalog.GetUnitTooltip(UnitType.SporeLurker));
+                            AddCmdTile($"Spitter\n{FormatCost(GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.GetUnitTooltip(UnitType.AcidSpitter));
+                            AddCmdTile($"Lurker\n{FormatCost(GameCatalog.SporeLurker.TrainCostTimber, GameCatalog.SporeLurker.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), GameCatalog.GetUnitTooltip(UnitType.SporeLurker));
                         }
                         else if (b.Type == BuildingType.BioSpire)
                         {
-                            AddCmdTile($"Vesperwing\n{GameCatalog.Mutalisk.TrainCostTimber}T • {GameCatalog.Mutalisk.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
+                            AddCmdTile($"Vesperwing\n{FormatCost(GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
                         }
                         else if (b.Type == BuildingType.AbyssalDen)
                         {
-                            AddCmdTile($"Queen\n{GameCatalog.BroodQueen.TrainCostTimber}T • {GameCatalog.BroodQueen.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), GameCatalog.GetUnitTooltip(UnitType.BroodQueen));
-                            AddCmdTile($"Broodlord\n{GameCatalog.Broodlord.TrainCostTimber}T • {GameCatalog.Broodlord.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), GameCatalog.GetUnitTooltip(UnitType.Broodlord));
-                            AddCmdTile($"Leviathan\n{GameCatalog.HiveLeviathan.TrainCostTimber}T • {GameCatalog.HiveLeviathan.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan));
+                            AddCmdTile($"Queen\n{FormatCost(GameCatalog.BroodQueen.TrainCostTimber, GameCatalog.BroodQueen.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), GameCatalog.GetUnitTooltip(UnitType.BroodQueen));
+                            AddCmdTile($"Broodlord\n{FormatCost(GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), GameCatalog.GetUnitTooltip(UnitType.Broodlord));
+                            AddCmdTile($"Leviathan\n{FormatCost(GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan));
                         }
                         if (b.TowerMode == TowerUpgradeMode.None && b.PendingTowerUpgrade == TowerUpgradeMode.None)
                         {
@@ -3508,10 +3525,10 @@ namespace ForsakenLords.UI
                                 var (tt, to) = GameCatalog.GetTowerUpgradeCost(mode);
                                 string mLbl = mode switch
                                 {
-                                    TowerUpgradeMode.ArcaneFrost => $"Frost\n{tt}T {to}O",
-                                    TowerUpgradeMode.HeavyCannon => $"Cannon\n{tt}T {to}O",
-                                    TowerUpgradeMode.VenomAcid => $"Venom\n{tt}T {to}O",
-                                    TowerUpgradeMode.BioPlasma => $"Plasma\n{tt}T {to}O",
+                                    TowerUpgradeMode.ArcaneFrost => $"Frost\n{tt} T • {to} O",
+                                    TowerUpgradeMode.HeavyCannon => $"Cannon\n{tt} T • {to} O",
+                                    TowerUpgradeMode.VenomAcid => $"Venom\n{tt} T • {to} O",
+                                    TowerUpgradeMode.BioPlasma => $"Plasma\n{tt} T • {to} O",
                                     _ => mode.ToString()
                                 };
                                 Color mCol = mode switch
@@ -3570,19 +3587,19 @@ namespace ForsakenLords.UI
             float vpW = MathF.Max(480f, vp.X);
             float vpH = MathF.Max(320f, vp.Y);
             float availW = MathF.Max(260f, vpW - (_contextPanel.OffsetLeft - _contextPanel.OffsetRight) - 118f);
-            float tileStep = large ? 94f : 74f;
+            float tileStep = large ? 78f : 66f;
             int perRow = Math.Max(1, (int)MathF.Floor((availW + 6f) / tileStep));
             bool twoRows = n > perRow;
             int top;
             if (vpH < 520f)
             {
-                // Keep 60%+ of battlefield open on short phone landscape screens
-                top = hasRelics ? (twoRows ? -224 : -178) : (twoRows ? -198 : -154);
+                // Keep 65%+ of battlefield open on short phone landscape screens
+                top = hasRelics ? (twoRows ? -194 : -154) : (twoRows ? -172 : -132);
             }
             else if (large)
-                top = hasRelics ? (twoRows ? -326 : -262) : (twoRows ? -286 : -224);
+                top = hasRelics ? (twoRows ? -268 : -214) : (twoRows ? -232 : -182);
             else
-                top = hasRelics ? (twoRows ? -298 : -254) : (twoRows ? -258 : -216);
+                top = hasRelics ? (twoRows ? -246 : -204) : (twoRows ? -212 : -174);
             _contextPanel.OffsetTop = top;
         }
 
@@ -3606,7 +3623,7 @@ namespace ForsakenLords.UI
             };
             RaceId uRace = _world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown;
             string uName = GameCatalog.GetUpgradeShortName(kind, uRace);
-            AddCmdTile(active ? $"{uName}..." : $"{uName}\n{t}T • {o}O",
+            AddCmdTile(active ? $"{uName}..." : $"{uName}\n{FormatCost(t, o)}",
                 SpriteVault.ForUpgrade(kind), col, () => OnResearchUpgrade?.Invoke(kind), GameCatalog.GetUpgradeTooltip(kind, lv, uRace));
         }
 
@@ -3738,21 +3755,21 @@ namespace ForsakenLords.UI
             if (_minimapFrame != null)
                 _minimapFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 34 : 28, 12, 12, panelTex));
             if (_drawerPanel != null)
-                _drawerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, 16, 14, panelTex));
+                _drawerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, 12, 9, panelTex));
             if (_contextPanel != null)
-                _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, 18, 12, panelTex));
+                _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, 12, 8, panelTex));
             if (_portraitFrame != null)
-                _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(xeno ? new Color(0.92f, 1.0f, 0.92f, 1f) : new Color(1f, 0.94f, 0.80f, 1f), 20, 8, 8, panelTex));
+                _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(xeno ? new Color(0.92f, 1.0f, 0.92f, 1f) : new Color(1f, 0.94f, 0.80f, 1f), 20, 6, 6, panelTex));
             SwitchDrawerTab(_activeTab);
         }
 
         private void AddCmdTile(string label, Texture2D? icon, Color tint, Action onPress, string tooltip = "")
         {
             bool large = IsLargeTouchActionMode;
-            int tileW = large ? 92 : 74;
-            int tileH = large ? 78 : 62;
-            int iconSz = large ? 34 : 26;
-            int fontSz = large ? 12 : 11;
+            int tileW = large ? 76 : 64;
+            int tileH = large ? 62 : 52;
+            int iconSz = large ? 26 : 22;
+            int fontSz = large ? 11 : 10;
 
             var btn = new Button
             {
@@ -4312,9 +4329,9 @@ namespace ForsakenLords.UI
 
             // Bottom-Left Command Drawer (ornate carved stone & gold 9-slice frame)
             _drawerPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
-            _drawerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.84f, 0.88f, 0.98f), 44, 16, 15));
+            _drawerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.84f, 0.88f, 0.98f), 44, 12, 9));
             _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 0; _drawerPanel.AnchorTop = 1; _drawerPanel.AnchorBottom = 1;
-            _drawerPanel.OffsetLeft = 8; _drawerPanel.OffsetRight = 520; _drawerPanel.OffsetTop = -282; _drawerPanel.OffsetBottom = -8;
+            _drawerPanel.OffsetLeft = 8; _drawerPanel.OffsetRight = 480; _drawerPanel.OffsetTop = -238; _drawerPanel.OffsetBottom = -8;
             _hudLayer.AddChild(_drawerPanel);
 
             // Compact Phone Mode collapsible Command Drawer toggle (48px thumb target)
@@ -4485,7 +4502,7 @@ namespace ForsakenLords.UI
             _mapEditorBar.AddChild(edBox);
             _hudLayer.AddChild(_mapEditorBar);
 
-            var dBox = new VBoxContainer(); dBox.AddThemeConstantOverride("separation", 6); _drawerPanel.AddChild(dBox);
+            var dBox = new VBoxContainer(); dBox.AddThemeConstantOverride("separation", 4); _drawerPanel.AddChild(dBox);
             var tabRow = new HBoxContainer(); tabRow.AddThemeConstantOverride("separation", 3); dBox.AddChild(tabRow);
             _tabBuildBtn = MakeTabBtn(tabRow, "BUILD", 0, SpriteVault.IconDutyBuild);
             _tabTrainBtn = MakeTabBtn(tabRow, "TRAIN", 1, SpriteVault.IconCmdAttack);
@@ -4500,9 +4517,9 @@ namespace ForsakenLords.UI
             _tabBuild = _buildGrid; dBox.AddChild(_tabBuild);
 
             // Illustrated Train Tab (Supply/Farm bar + Peasant + AUTO + Tier 1 + Tier 2/3 with live counts!)
-            var trainVBox = new VBoxContainer(); trainVBox.AddThemeConstantOverride("separation", 4);
+            var trainVBox = new VBoxContainer(); trainVBox.AddThemeConstantOverride("separation", 2);
             var supPanel = new PanelContainer();
-            supPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.92f), new Color(0.62f, 0.50f, 0.24f, 0.72f), 1, 7, 3));
+            supPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.92f), new Color(0.62f, 0.50f, 0.24f, 0.72f), 1, 7, 1));
             _trainSupplyLbl = new Label
             {
                 Text = "Alive: 8 • Cap: 11 • +3 Free (1 Hovel)",
@@ -4580,8 +4597,8 @@ namespace ForsakenLords.UI
             foreach (var (lbl, ut, col) in xRoster)
             {
                 var sp = GameCatalog.GetUnit(ut);
-                string xTpl = $"{lbl}{{C}}\n{sp.TrainCostOre}O•{sp.TrainCostTimber}T";
-                var xb = MakePortraitButton(xTpl.Replace("{C}", ""), ut, col, 60, 9, xTpl);
+                string xTpl = $"{lbl}{{C}}\n{FormatCostTight(sp.TrainCostTimber, sp.TrainCostOre)}";
+                var xb = MakePortraitButton(xTpl.Replace("{C}", ""), ut, col, 52, 9, xTpl);
                 xb.AddThemeConstantOverride("icon_max_width", 20);
                 xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
@@ -4603,7 +4620,7 @@ namespace ForsakenLords.UI
             foreach (var (lbl, ft, col) in new[] { ("Ironbrk", UnitType.Berserker, new Color(0.84f, 0.44f, 0.34f)), ("Arbalest", UnitType.Crossbowman, new Color(0.46f, 0.72f, 0.52f)), ("Pyro", UnitType.Warlock, new Color(0.92f, 0.54f, 0.24f)), ("Bulwark", UnitType.RoyalGuard, new Color(0.92f, 0.76f, 0.32f)) })
             {
                 var sp = GameCatalog.GetUnit(ft);
-                string fTpl = $"{lbl}{{C}}\n{sp.TrainCostOre}O•{sp.TrainCostTimber}T";
+                string fTpl = $"{lbl}{{C}}\n{FormatCostTight(sp.TrainCostTimber, sp.TrainCostOre)}";
                 var fBtn = MakePortraitButton(fTpl.Replace("{C}", ""), ft, col, 44, 10, fTpl);
                 fBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capFt = ft;
@@ -4622,32 +4639,32 @@ namespace ForsakenLords.UI
             eliteVBox.AddChild(forgeRow);
 
             var legRow = new HBoxContainer(); legRow.AddThemeConstantOverride("separation", 4);
-            var bTpl = "Ballista{C}\n85T•95O";
-            var ballBtn = MakePortraitButton(bTpl.Replace("{C}", ""), UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 46, 10, bTpl);
+            var bTpl = "Ballista{C}\n85 T·95 O";
+            var ballBtn = MakePortraitButton(bTpl.Replace("{C}", ""), UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 44, 10, bTpl);
             ballBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             ballBtn.Pressed += () => OnQueueBallista?.Invoke();
             legRow.AddChild(ballBtn);
 
-            var sTpl = "Sapper{C}\n55T•85O";
-            var sapBtn = MakePortraitButton(sTpl.Replace("{C}", ""), UnitType.Sapper, new Color(0.96f, 0.62f, 0.22f), 46, 10, sTpl);
+            var sTpl = "Sapper{C}\n55 T·85 O";
+            var sapBtn = MakePortraitButton(sTpl.Replace("{C}", ""), UnitType.Sapper, new Color(0.96f, 0.62f, 0.22f), 44, 10, sTpl);
             sapBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             sapBtn.Pressed += () => OnQueueSapper?.Invoke();
             legRow.AddChild(sapBtn);
 
-            var tTpl = "Trebuchet{C}\n115T•125O";
-            var trebBtn = MakePortraitButton(tTpl.Replace("{C}", ""), UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 46, 10, tTpl);
+            var tTpl = "Trebuchet{C}\n115 T·125 O";
+            var trebBtn = MakePortraitButton(tTpl.Replace("{C}", ""), UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 44, 10, tTpl);
             trebBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             trebBtn.Pressed += () => OnQueueCatapult?.Invoke();
             legRow.AddChild(trebBtn);
 
-            var gTpl = "Griffin{C}\n95T•115O";
-            var grifBtn = MakePortraitButton(gTpl.Replace("{C}", ""), UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 46, 10, gTpl);
+            var gTpl = "Griffin{C}\n95 T·115 O";
+            var grifBtn = MakePortraitButton(gTpl.Replace("{C}", ""), UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 44, 10, gTpl);
             grifBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             grifBtn.Pressed += () => OnQueueGryphon?.Invoke();
             legRow.AddChild(grifBtn);
 
-            var dTpl = "Dragon{C}\n110T•145O";
-            var drgBtn = MakePortraitButton(dTpl.Replace("{C}", ""), UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 46, 10, dTpl);
+            var dTpl = "Dragon{C}\n110 T·145 O";
+            var drgBtn = MakePortraitButton(dTpl.Replace("{C}", ""), UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 44, 10, dTpl);
             drgBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             drgBtn.Pressed += () => OnQueueDragon?.Invoke();
             legRow.AddChild(drgBtn);
@@ -4672,18 +4689,18 @@ namespace ForsakenLords.UI
             xApexRow.AddThemeConstantOverride("v_separation", 6);
             (string lbl, UnitType ut, Color col)[] xApex =
             {
-                ("Bile Bomber [SIEGE]", UnitType.BileBomber, new Color(0.56f, 0.90f, 0.22f)),
-                ("Spore Lurker [BURROW]", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
-                ("Void Stinger [CHAOS]", UnitType.VoidStinger, new Color(0.58f, 0.28f, 0.94f)),
-                ("Broodlord [AIR SIEGE]", UnitType.Broodlord, new Color(0.62f, 0.92f, 0.28f)),
-                ("Synapse Lord [PSIONIC]", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
-                ("Hive Leviathan [T3]", UnitType.HiveLeviathan, new Color(0.86f, 0.34f, 0.28f)),
+                ("Bile Bomb [SGE]", UnitType.BileBomber, new Color(0.56f, 0.90f, 0.22f)),
+                ("Lurker [BUR]", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
+                ("V.Stinger [CHA]", UnitType.VoidStinger, new Color(0.58f, 0.28f, 0.94f)),
+                ("Broodlord [AIR]", UnitType.Broodlord, new Color(0.62f, 0.92f, 0.28f)),
+                ("Synapse [PSI]", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
+                ("Leviathan [T3]", UnitType.HiveLeviathan, new Color(0.86f, 0.34f, 0.28f)),
             };
             foreach (var (lbl, ut, col) in xApex)
             {
                 var sp = GameCatalog.GetUnit(ut);
-                string aTpl = $"{lbl}{{C}}\n{sp.TrainCostOre} O • {sp.TrainCostTimber} T";
-                var ab = MakePortraitButton(aTpl.Replace("{C}", ""), ut, col, 58, 11, aTpl);
+                string aTpl = $"{lbl}{{C}}\n{FormatCost(sp.TrainCostTimber, sp.TrainCostOre)}";
+                var ab = MakePortraitButton(aTpl.Replace("{C}", ""), ut, col, 52, 10, aTpl);
                 ab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 ab.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
@@ -4713,10 +4730,10 @@ namespace ForsakenLords.UI
             techGrid.AddChild(MakeHeroReviveCard());
             _tabTech = techGrid; dBox.AddChild(_tabTech);
 
-            // Duties Tab (with hand-painted Timber / Ore / Build icons + Lazy/Idle Workers bar!)
-            var dutyVBox = new VBoxContainer(); dutyVBox.AddThemeConstantOverride("separation", 3);
+            // Duties Tab (3-column cards fit comfortably on phones with full 44px thumb buttons!)
+            var dutyVBox = new VBoxContainer(); dutyVBox.AddThemeConstantOverride("separation", 6);
             var idleCard = new PanelContainer();
-            idleCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.06f, 0.04f, 0.92f), new Color(0.92f, 0.72f, 0.22f, 0.80f), 1, 8, 2));
+            idleCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.06f, 0.04f, 0.92f), new Color(0.92f, 0.72f, 0.22f, 0.80f), 1, 8, 3));
             var idleRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             idleRow.AddThemeConstantOverride("separation", 6);
             _dutyIdleLbl = MakeStatLabel("All workers are busy!", new Color(0.58f, 0.94f, 0.68f));
@@ -4731,29 +4748,32 @@ namespace ForsakenLords.UI
             idleRow.AddChild(_dutyIdleLbl); idleRow.AddChild(_dutyFindIdleBtn); idleRow.AddChild(_dutyWorkAllBtn);
             idleCard.AddChild(idleRow);
             dutyVBox.AddChild(idleCard);
-            _timberDutyLbl = AddDutyRow(dutyVBox, "Timber", WorkerDuty.GatherTimber, new Color(0.58f, 0.92f, 0.52f), SpriteVault.IconTimber);
-            _oreDutyLbl = AddDutyRow(dutyVBox, "Ore", WorkerDuty.MineOre, new Color(1f, 0.84f, 0.34f), SpriteVault.IconOre);
-            _buildDutyLbl = AddDutyRow(dutyVBox, "Build / Repair", WorkerDuty.BuildAndRepair, new Color(0.76f, 0.86f, 0.98f), SpriteVault.IconDutyBuild);
+            var dutyGrid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            dutyGrid.AddThemeConstantOverride("h_separation", 6); dutyGrid.AddThemeConstantOverride("v_separation", 4);
+            _timberDutyLbl = AddDutyCard(dutyGrid, "Timber", WorkerDuty.GatherTimber, new Color(0.58f, 0.92f, 0.52f), SpriteVault.IconTimber);
+            _oreDutyLbl = AddDutyCard(dutyGrid, "Ore", WorkerDuty.MineOre, new Color(1f, 0.84f, 0.34f), SpriteVault.IconOre);
+            _buildDutyLbl = AddDutyCard(dutyGrid, "Build / Fix", WorkerDuty.BuildAndRepair, new Color(0.76f, 0.86f, 0.98f), SpriteVault.IconDutyBuild);
+            dutyVBox.AddChild(dutyGrid);
             _tabDuties = dutyVBox; dBox.AddChild(_tabDuties);
 
             SwitchDrawerTab(0);
 
-            // Bottom-Right Context Selection & Command Dock (ornate stone frame + 58×58 animated portrait!)
+            // Bottom-Right Context Selection & Command Dock (compact ornate frame + 46×46 portrait!)
             _contextPanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, GrowVertical = Control.GrowDirection.Begin };
-            _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.82f, 0.98f), 44, 18, 12));
+            _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.92f, 0.88f, 0.82f, 0.98f), 44, 12, 8));
             _contextPanel.AnchorLeft = 0; _contextPanel.AnchorRight = 1; _contextPanel.AnchorTop = 1; _contextPanel.AnchorBottom = 1;
-            _contextPanel.OffsetLeft = 528; _contextPanel.OffsetRight = -8; _contextPanel.OffsetTop = -216; _contextPanel.OffsetBottom = -8;
+            _contextPanel.OffsetLeft = 498; _contextPanel.OffsetRight = -8; _contextPanel.OffsetTop = -174; _contextPanel.OffsetBottom = -8;
             _hudLayer.AddChild(_contextPanel);
 
-            var ctxRow = new HBoxContainer(); ctxRow.AddThemeConstantOverride("separation", 10); _contextPanel.AddChild(ctxRow);
-            _portraitFrame = new PanelContainer { CustomMinimumSize = new Vector2(74, 74), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-            _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.98f, 0.90f, 0.74f, 1f), 20, 8, 8));
+            var ctxRow = new HBoxContainer(); ctxRow.AddThemeConstantOverride("separation", 8); _contextPanel.AddChild(ctxRow);
+            _portraitFrame = new PanelContainer { CustomMinimumSize = new Vector2(60, 60), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.98f, 0.90f, 0.74f, 1f), 20, 6, 6));
             _contextPortrait = new TextureRect
             {
-                CustomMinimumSize = new Vector2(56, 56),
+                CustomMinimumSize = new Vector2(46, 46),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                PivotOffset = new Vector2(28, 28),
+                PivotOffset = new Vector2(23, 23),
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             _portraitFrame.AddChild(_contextPortrait);
@@ -4822,30 +4842,30 @@ namespace ForsakenLords.UI
             var spec = GameCatalog.GetBuilding(bt);
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(76, 74),
+                CustomMinimumSize = new Vector2(68, 60),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 FocusMode = Control.FocusModeEnum.None,
                 ClipContents = true
             };
-            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.62f, 0.66f, 0.74f), false, false, 4, 3));
-            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(new Color(1f, 0.90f, 0.62f), true, false, 4, 3));
-            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(new Color(0.76f, 0.66f, 0.42f), false, true, 4, 3));
+            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.62f, 0.66f, 0.74f), false, false, 3, 2));
+            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(new Color(1f, 0.90f, 0.62f), true, false, 3, 2));
+            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(new Color(0.76f, 0.66f, 0.42f), false, true, 3, 2));
 
             var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center, ClipContents = true };
             vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            vb.OffsetLeft = 2; vb.OffsetRight = -2; vb.OffsetTop = 2; vb.OffsetBottom = -2;
+            vb.OffsetLeft = 2; vb.OffsetRight = -2; vb.OffsetTop = 1; vb.OffsetBottom = -1;
             vb.AddThemeConstantOverride("separation", 0);
 
             var iconHost = new Control
             {
-                CustomMinimumSize = new Vector2(36, 36),
+                CustomMinimumSize = new Vector2(28, 28),
                 SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
                 MouseFilter = Control.MouseFilterEnum.Ignore
             };
             var icon = new TextureRect
             {
                 Texture = SpriteVault.ForBuilding(bt),
-                CustomMinimumSize = new Vector2(36, 36),
+                CustomMinimumSize = new Vector2(28, 28),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 MouseFilter = Control.MouseFilterEnum.Ignore
@@ -4855,12 +4875,12 @@ namespace ForsakenLords.UI
             vb.AddChild(iconHost);
 
             var nameLbl = new Label { Text = spec.ShortName, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-            nameLbl.AddThemeFontOverride("font", _fontBold); nameLbl.AddThemeFontSizeOverride("font_size", 12);
+            nameLbl.AddThemeFontOverride("font", _fontBold); nameLbl.AddThemeFontSizeOverride("font_size", 11);
             nameLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.94f, 0.88f));
             vb.AddChild(nameLbl);
 
-            var costLbl = new Label { Text = $"{spec.CostTimber}T • {spec.CostOre} O", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-            costLbl.AddThemeFontOverride("font", _fontSemi); costLbl.AddThemeFontSizeOverride("font_size", 11);
+            var costLbl = new Label { Text = FormatCost(spec.CostTimber, spec.CostOre), HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            costLbl.AddThemeFontOverride("font", _fontSemi); costLbl.AddThemeFontSizeOverride("font_size", 10);
             costLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.88f, 0.52f));
             vb.AddChild(costLbl);
 
@@ -5014,8 +5034,8 @@ namespace ForsakenLords.UI
         {
             var spec = GameCatalog.GetUnit(ut);
             string tag = ut switch { UnitType.KnightRider => "CAV", UnitType.HorseArcher => "RNG", UnitType.PaladinRider => "H", _ => "M" };
-            string tpl = $"{label}{{C}} [{tag}]\n{spec.TrainCostOre} O • {spec.TrainCostTimber} T";
-            var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 52, 10, tpl);
+            string tpl = $"{label}{{C}} [{tag}]\n{FormatCost(spec.TrainCostTimber, spec.TrainCostOre)}";
+            var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 44, 10, tpl);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => OnOrderMountCavalry?.Invoke(ut);
             row.AddChild(b);
@@ -5034,8 +5054,8 @@ namespace ForsakenLords.UI
         {
             var spec = GameCatalog.GetUnit(ut);
             string tag = ut switch { UnitType.Footman => "M", UnitType.Archer => "R", UnitType.Acolyte => "H", _ => "" };
-            string tpl = $"{label}{{C}} [{tag}]\n{spec.TrainCostOre} O • {spec.TrainCostTimber} T";
-            var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 46, 10, tpl);
+            string tpl = $"{label}{{C}} [{tag}]\n{FormatCost(spec.TrainCostTimber, spec.TrainCostOre)}";
+            var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 44, 10, tpl);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => OnEvolveByBuildingType?.Invoke(bt); row.AddChild(b);
         }
@@ -5046,33 +5066,47 @@ namespace ForsakenLords.UI
             string mode = ut switch { UnitType.Warden => "HYB", UnitType.Templar => "H", UnitType.Spellbow => "FRS", _ => "3A" };
             string tpl = ut == UnitType.Champion
                 ? $"Archon{{C}} [{mode}]\nAll 3 Arts"
-                : $"{label}{{C}} [{mode}]\n{spec.TrainCostOre} O • {spec.TrainCostTimber} T";
-            var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 46, 10, tpl);
+                : $"{label}{{C}} [{mode}]\n{FormatCost(spec.TrainCostTimber, spec.TrainCostOre)}";
+            var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 44, 10, tpl);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => OnCrossTrainUnit?.Invoke(ut); row.AddChild(b);
         }
 
-        private Label AddDutyRow(VBoxContainer box, string title, WorkerDuty duty, Color tint, Texture2D? icon = null)
+        private Label AddDutyCard(GridContainer grid, string title, WorkerDuty duty, Color tint, Texture2D? icon = null)
         {
-            var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; row.AddThemeConstantOverride("separation", 8);
+            var card = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.075f, 0.115f, 0.94f), new Color(tint.R * 0.65f, tint.G * 0.65f, tint.B * 0.65f, 0.65f), 1, 8, 6));
+            var vb = new VBoxContainer(); vb.AddThemeConstantOverride("separation", 6);
+            var hdr = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; hdr.AddThemeConstantOverride("separation", 6);
             if (icon != null)
             {
-                row.AddChild(new TextureRect
+                hdr.AddChild(new TextureRect
                 {
                     Texture = icon,
-                    CustomMinimumSize = new Vector2(28, 28),
+                    CustomMinimumSize = new Vector2(24, 24),
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                     MouseFilter = Control.MouseFilterEnum.Ignore
                 });
             }
-            var lbl = MakeStatLabel(title, tint); lbl.CustomMinimumSize = new Vector2(124, 0);
-            var minus = MakeButton("−", new Color(0.76f, 0.50f, 0.48f), 44, 18); minus.CustomMinimumSize = new Vector2(60, 44);
+            var lbl = MakeStatLabel(title, tint); lbl.AddThemeFontSizeOverride("font_size", 12);
+            lbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            var val = MakeStatLabel("0/0", Colors.White); val.AddThemeFontSizeOverride("font_size", 13);
+            val.HorizontalAlignment = HorizontalAlignment.Right;
+            ApplyTabularFont(val);
+            hdr.AddChild(lbl); hdr.AddChild(val);
+            vb.AddChild(hdr);
+            var btns = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; btns.AddThemeConstantOverride("separation", 6);
+            var minus = MakeButton("−", new Color(0.76f, 0.50f, 0.48f), 44, 18);
+            minus.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             minus.Pressed += () => OnAdjustDuty?.Invoke(duty, -1);
-            var val = MakeStatLabel("0/0", Colors.White); val.CustomMinimumSize = new Vector2(64, 0); val.HorizontalAlignment = HorizontalAlignment.Center;
-            var plus = MakeButton("+", new Color(0.50f, 0.80f, 0.56f), 44, 18); plus.CustomMinimumSize = new Vector2(60, 44);
+            var plus = MakeButton("+", new Color(0.50f, 0.80f, 0.56f), 44, 18);
+            plus.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             plus.Pressed += () => OnAdjustDuty?.Invoke(duty, 1);
-            row.AddChild(lbl); row.AddChild(minus); row.AddChild(val); row.AddChild(plus); box.AddChild(row);
+            btns.AddChild(minus); btns.AddChild(plus);
+            vb.AddChild(btns);
+            card.AddChild(vb);
+            grid.AddChild(card);
             return val;
         }
 
@@ -6423,6 +6457,8 @@ namespace ForsakenLords.UI
             public Font? FontBold { get; set; }
             public Font? FontSemi { get; set; }
             public Color BgColor { get; set; } = new(0.035f, 0.045f, 0.075f, 0.96f);
+            public Vector2 LogicalSize { get; set; } = new(868, 376);
+            public float Zoom { get; set; } = 1f;
             public event Action<string>? OnSelectDetail;
 
             private const float NodeW = 148f;
@@ -6441,10 +6477,11 @@ namespace ForsakenLords.UI
                 else if (@event is InputEventScreenTouch st && st.Pressed)
                     hit = st.Position;
                 if (!hit.HasValue) return;
+                Vector2 lp = hit.Value / MathF.Max(0.1f, Zoom);
                 for (int i = 0; i < Nodes.Count; i++)
                 {
                     Rect2 nr = new(Nodes[i].Pos - new Vector2(NodeW * 0.5f, NodeH * 0.5f), new Vector2(NodeW, NodeH));
-                    if (nr.HasPoint(hit.Value))
+                    if (nr.HasPoint(lp))
                     {
                         SelectedIndex = i;
                         OnSelectDetail?.Invoke(Nodes[i].Detail);
@@ -6457,12 +6494,14 @@ namespace ForsakenLords.UI
 
             public override void _Draw()
             {
-                DrawRect(new Rect2(Vector2.Zero, Size), BgColor);
-                float colW = Size.X / Math.Max(1, TierLabels.Length);
+                DrawSetTransform(Vector2.Zero, 0f, new Vector2(Zoom, Zoom));
+                Vector2 sz = LogicalSize;
+                DrawRect(new Rect2(Vector2.Zero, sz), BgColor);
+                float colW = sz.X / Math.Max(1, TierLabels.Length);
                 for (int t = 0; t < TierLabels.Length; t++)
                 {
                     Color band = (t & 1) == 0 ? new Color(1f, 1f, 1f, 0.025f) : new Color(0f, 0f, 0f, 0.14f);
-                    DrawRect(new Rect2(t * colW, 0, colW, Size.Y), band);
+                    DrawRect(new Rect2(t * colW, 0, colW, sz.Y), band);
                     DrawRect(new Rect2(t * colW, 0, colW, 24f), new Color(0.10f, 0.12f, 0.18f, 0.85f));
                     if (FontBold != null)
                         DrawString(FontBold, new Vector2(t * colW + 10f, 16f), TierLabels[t], HorizontalAlignment.Left, colW - 20f, 11, new Color(0.92f, 0.82f, 0.48f));
@@ -6512,7 +6551,8 @@ namespace ForsakenLords.UI
                         DrawString(FontSemi, new Vector2(tx, r.Position.Y + 50f), n.CostText, HorizontalAlignment.Left, tw, 9, new Color(0.96f, 0.82f, 0.36f));
                     }
                 }
-                DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.76f, 0.62f, 0.30f, 0.52f), false, 1.5f);
+                DrawRect(new Rect2(Vector2.Zero, sz), new Color(0.76f, 0.62f, 0.30f, 0.52f), false, 1.5f);
+                DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
             }
         }
 
@@ -6570,11 +6610,16 @@ namespace ForsakenLords.UI
             _loreListenBtn = MakeAppleButton("LISTEN TO CHRONICLE", new Color(0.46f, 0.28f, 0.68f), 46, 14, primary: true, SpriteVault.IconStatMagic, 18);
             _loreListenBtn.CustomMinimumSize = new Vector2(236, 46);
             _loreListenBtn.Pressed += () => OnPlayLoreVoice?.Invoke(_activeLoreVoiceId);
+            _loreZoomBtn = MakeAppleButton("ZOOM: FIT", new Color(0.24f, 0.34f, 0.50f), 46, 13);
+            _loreZoomBtn.CustomMinimumSize = new Vector2(138, 46);
+            _loreZoomBtn.Visible = false;
+            _loreZoomBtn.Pressed += () => { _techTreeFitPhone = !_techTreeFitPhone; PopulateLoreCodex(); };
             var closeBtn = MakeAppleButton("CLOSE", new Color(0.18f, 0.20f, 0.26f), 46, 14);
             closeBtn.CustomMinimumSize = new Vector2(150, 46);
             closeBtn.Pressed += () => CloseLoreCodex();
             _loreCloseBtn = closeBtn;
             footRow.AddChild(_loreListenBtn);
+            footRow.AddChild(_loreZoomBtn);
             footRow.AddChild(closeBtn);
             box.AddChild(footRow);
         }
@@ -6609,6 +6654,13 @@ namespace ForsakenLords.UI
                 _loreScroll.HorizontalScrollMode = (_activeLoreTab == 1 || _activeLoreTab == 2)
                     ? ScrollContainer.ScrollMode.Auto
                     : ScrollContainer.ScrollMode.Disabled;
+            if (_loreZoomBtn != null)
+            {
+                Vector2 zVp = GetViewport().GetVisibleRect().Size;
+                bool showZoom = (_activeLoreTab == 1 || _activeLoreTab == 2) && (zVp.X < 980f || zVp.Y < 540f);
+                _loreZoomBtn.Visible = showZoom;
+                _loreZoomBtn.Text = _techTreeFitPhone ? "ZOOM: 100%" : "ZOOM: FIT";
+            }
             int manualCols = GetViewport().GetVisibleRect().Size.X < 680f ? 1 : 2;
             if (_activeLoreTab == 0) // HOW TO PLAY
             {
@@ -6648,33 +6700,43 @@ namespace ForsakenLords.UI
             else if (_activeLoreTab == 1) // IRON CROWN INTERACTIVE DAG TECH TREE
             {
                 _activeLoreVoiceId = "lore_iron_crown_prologue";
+                Vector2 vpSz = GetViewport().GetVisibleRect().Size;
+                bool isCompactTree = vpSz.X < 980f || vpSz.Y < 540f;
+                float fitH = MathF.Max(148f, vpSz.Y - 224f);
+                float fitScale = Math.Clamp(MathF.Min((vpSz.X - 88f) / 868f, fitH / 376f), 0.44f, 1f);
+                float activeZoom = isCompactTree && _techTreeFitPhone ? fitScale : 1f;
+
                 var tree = new TechTreeCanvas
                 {
-                    CustomMinimumSize = new Vector2(868, 376),
+                    LogicalSize = new Vector2(868, 376),
+                    CustomMinimumSize = new Vector2(868, 376) * activeZoom,
+                    Zoom = activeZoom,
                     FontBold = _fontBold,
                     FontSemi = _fontSemi,
                     TierLabels = new[] { "TIER 0 • BASE", "TIER 1 • DOJOS", "TIER 2 • SPECIALISTS", "TIER 3 • APEX" },
                     BgColor = new Color(0.032f, 0.044f, 0.078f, 0.98f)
                 };
                 Color gold = new(0.96f, 0.82f, 0.36f), steel = new(0.48f, 0.74f, 0.96f), arc = new(0.62f, 0.56f, 1f), fire = new(1f, 0.52f, 0.22f);
-                tree.Nodes.Add(new TechNode { Label = "KEEP (T1→T3)", SubLabel = "Peasant • Rally", CostText = "Base / 120T 140O", Pos = new(108, 200), Icon = SpriteVault.BldKeepT2 ?? SpriteVault.BldKeep, Accent = gold, Detail = "Keep (T1) -> Stronghold (T2) -> Grand Citadel (T3). Trains Peasants, accepts resources, and unlocks Tier 2 & 3 buildings." });
-                tree.Nodes.Add(new TechNode { Label = "HOVEL", SubLabel = "+6 Pop Cap", CostText = "45T • 20O", Pos = new(324, 64), Icon = SpriteVault.BldHovel, Accent = gold, Detail = "Hovel — Provides +6 population slots and benefits from Fortified Masonry HP upgrades." });
-                tree.Nodes.Add(new TechNode { Label = "LUMBER MILL", SubLabel = "Timber • Masonry", CostText = "65T • 35O", Pos = new(324, 132), Icon = SpriteVault.BldLumberMill, Accent = gold, Detail = "Lumber Mill — Timber drop-off; unlocks Arcane Sanctum, Keen Axes, and Fortified Masonry upgrades." });
-                tree.Nodes.Add(new TechNode { Label = "BARRACKS", SubLabel = "Shield • Bulwark", CostText = "90T • 60O", Pos = new(324, 200), Icon = SpriteVault.BldBarracks, Accent = steel, Detail = "Barracks — Combat Dojo. Evolves Peasants into Shieldguards, teaches Combat art, and trains T3 Sunshield Bulwarks (Keep T2+, reflects 22% melee!)." });
-                tree.Nodes.Add(new TechNode { Label = "ARCHERY", SubLabel = "Longbowman", CostText = "100T • 55O", Pos = new(324, 268), Icon = SpriteVault.BldArcheryRange, Accent = steel, Detail = "Archery Range — Ranged Dojo. Evolves Peasants into Longbowmen (anti-air) and teaches the Archery art." });
-                tree.Nodes.Add(new TechNode { Label = "SANCTUM", SubLabel = "Sunpriest", CostText = "105T • 80O", Pos = new(324, 336), Icon = SpriteVault.BldArcaneSanctum, Accent = arc, Detail = "Arcane Sanctum — Trains Sunpriests (heal + Sunfire), teaches Arcane art, and researches Arcane Mastery." });
-                tree.Nodes.Add(new TechNode { Label = "WATCHTOWER", SubLabel = "Frost / Cannon", CostText = "55T • 45O", Pos = new(540, 74), Icon = SpriteVault.BldWatchtower, Accent = steel, Detail = "Watchtower — Upgrades into Arcane Frost Spire (AoE slow) or Heavy Cannon Bastion (high armor-piercing damage)." });
-                tree.Nodes.Add(new TechNode { Label = "STABLES", SubLabel = "Mounted Cavalry", CostText = "120T • 85O", Pos = new(540, 152), Icon = SpriteVault.BldStables, Accent = gold, Detail = "Warhorse Stables — Mounts Shieldguard→Sunlance, Longbowman→Windstrider, Sunpriest→Dawnstrider & Stormrider Captain." });
-                tree.Nodes.Add(new TechNode { Label = "BLACKSMITH", SubLabel = "Ballista • Arms", CostText = "110T • 90O", Pos = new(540, 232), Icon = SpriteVault.BldBlacksmith, Accent = fire, Detail = "Blacksmith — Researches Weapons/Armor, crafts Ironbolt Ballistas, and trains Ironbreaker, Arbalest & Pyromancer." });
-                tree.Nodes.Add(new TechNode { Label = "ALTAR", SubLabel = "3 Heroes • Vigor", CostText = "130T • 110O", Pos = new(540, 310), Icon = SpriteVault.BldAltar, Accent = arc, Detail = "Altar of Lords — Ascends up to 3 Heroes, revives fallen Heroes keeping Relics, and researches Sacred Vigor." });
-                tree.Nodes.Add(new TechNode { Label = "FOUNDRY", SubLabel = "Sapper • Trebuchet", CostText = "140T • 125O", Pos = new(756, 134), Icon = SpriteVault.BldSiegeWorkshop, Accent = fire, Detail = "Siege Foundry (Requires Keep T2 + Blacksmith) — Builds Ballistas, Alchemist Sappers (2.8× fire splash), Brimstone Trebuchets & Torsion Guild." });
-                tree.Nodes.Add(new TechNode { Label = "WYRMSPIRE", SubLabel = "Dragon • Griffin", CostText = "160T • 140O", Pos = new(756, 252), Icon = SpriteVault.BldDragonRoost, Accent = fire, Detail = "Wyrmspire (Requires Keep T2 + Altar) — Hatches flying Emberwyrm Dragons, Skyclaw Griffins & Volcanic Scales." });
+                tree.Nodes.Add(new TechNode { Label = "KEEP (T1→T3)", SubLabel = "Peasant • Rally", CostText = "Base / 120 T 140 O", Pos = new(108, 200), Icon = SpriteVault.BldKeepT2 ?? SpriteVault.BldKeep, Accent = gold, Detail = "Keep (T1) -> Stronghold (T2) -> Grand Citadel (T3). Trains Peasants, accepts resources, and unlocks Tier 2 & 3 buildings." });
+                tree.Nodes.Add(new TechNode { Label = "HOVEL", SubLabel = "+6 Pop Cap", CostText = "45 T • 20 O", Pos = new(324, 64), Icon = SpriteVault.BldHovel, Accent = gold, Detail = "Hovel — Provides +6 population slots and benefits from Fortified Masonry HP upgrades." });
+                tree.Nodes.Add(new TechNode { Label = "LUMBER MILL", SubLabel = "Timber • Masonry", CostText = "65 T • 35 O", Pos = new(324, 132), Icon = SpriteVault.BldLumberMill, Accent = gold, Detail = "Lumber Mill — Timber drop-off; unlocks Arcane Sanctum, Keen Axes, and Fortified Masonry upgrades." });
+                tree.Nodes.Add(new TechNode { Label = "BARRACKS", SubLabel = "Shield • Bulwark", CostText = "90 T • 60 O", Pos = new(324, 200), Icon = SpriteVault.BldBarracks, Accent = steel, Detail = "Barracks — Combat Dojo. Evolves Peasants into Shieldguards, teaches Combat art, and trains T3 Sunshield Bulwarks (Keep T2+, reflects 22% melee!)." });
+                tree.Nodes.Add(new TechNode { Label = "ARCHERY", SubLabel = "Longbowman", CostText = "100 T • 55 O", Pos = new(324, 268), Icon = SpriteVault.BldArcheryRange, Accent = steel, Detail = "Archery Range — Ranged Dojo. Evolves Peasants into Longbowmen (anti-air) and teaches the Archery art." });
+                tree.Nodes.Add(new TechNode { Label = "SANCTUM", SubLabel = "Sunpriest", CostText = "105 T • 80 O", Pos = new(324, 336), Icon = SpriteVault.BldArcaneSanctum, Accent = arc, Detail = "Arcane Sanctum — Trains Sunpriests (heal + Sunfire), teaches Arcane art, and researches Arcane Mastery." });
+                tree.Nodes.Add(new TechNode { Label = "WATCHTOWER", SubLabel = "Frost / Cannon", CostText = "55 T • 45 O", Pos = new(540, 74), Icon = SpriteVault.BldWatchtower, Accent = steel, Detail = "Watchtower — Upgrades into Arcane Frost Spire (AoE slow) or Heavy Cannon Bastion (high armor-piercing damage)." });
+                tree.Nodes.Add(new TechNode { Label = "STABLES", SubLabel = "Mounted Cavalry", CostText = "120 T • 85 O", Pos = new(540, 152), Icon = SpriteVault.BldStables, Accent = gold, Detail = "Warhorse Stables — Mounts Shieldguard→Sunlance, Longbowman→Windstrider, Sunpriest→Dawnstrider & Stormrider Captain." });
+                tree.Nodes.Add(new TechNode { Label = "BLACKSMITH", SubLabel = "Ballista • Arms", CostText = "110 T • 90 O", Pos = new(540, 232), Icon = SpriteVault.BldBlacksmith, Accent = fire, Detail = "Blacksmith — Researches Weapons/Armor, crafts Ironbolt Ballistas, and trains Ironbreaker, Arbalest & Pyromancer." });
+                tree.Nodes.Add(new TechNode { Label = "ALTAR", SubLabel = "3 Heroes • Vigor", CostText = "130 T • 110 O", Pos = new(540, 310), Icon = SpriteVault.BldAltar, Accent = arc, Detail = "Altar of Lords — Ascends up to 3 Heroes, revives fallen Heroes keeping Relics, and researches Sacred Vigor." });
+                tree.Nodes.Add(new TechNode { Label = "FOUNDRY", SubLabel = "Sapper • Trebuchet", CostText = "140 T • 125 O", Pos = new(756, 134), Icon = SpriteVault.BldSiegeWorkshop, Accent = fire, Detail = "Siege Foundry (Requires Keep T2 + Blacksmith) — Builds Ballistas, Alchemist Sappers (2.8× fire splash), Brimstone Trebuchets & Torsion Guild." });
+                tree.Nodes.Add(new TechNode { Label = "WYRMSPIRE", SubLabel = "Dragon • Griffin", CostText = "160 T • 140 O", Pos = new(756, 252), Icon = SpriteVault.BldDragonRoost, Accent = fire, Detail = "Wyrmspire (Requires Keep T2 + Altar) — Hatches flying Emberwyrm Dragons, Skyclaw Griffins & Volcanic Scales." });
 
                 tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(0,6),(3,7),(3,8),(3,9),(8,10),(9,11) });
                 var detailLbl = new Label { Text = _ironTechSelectedDetail, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 detailLbl.AddThemeFontOverride("font", _fontBold); detailLbl.AddThemeFontSizeOverride("font_size", 12); detailLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.88f, 0.48f));
                 tree.OnSelectDetail += msg => { _ironTechSelectedDetail = msg; detailLbl.Text = msg; };
-                _loreContentBox.AddChild(tree);
+                var treeCenter = new CenterContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                treeCenter.AddChild(tree);
+                _loreContentBox.AddChild(treeCenter);
 
                 var detailBar = new PanelContainer();
                 detailBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.10f, 0.16f, 0.94f), new Color(0.96f, 0.82f, 0.36f, 0.52f), 1, 10, 6));
@@ -6713,9 +6775,17 @@ namespace ForsakenLords.UI
             else if (_activeLoreTab == 2) // XENO HIVE INTERACTIVE DAG TECH TREE
             {
                 _activeLoreVoiceId = "lore_xeno_hive_prologue";
+                Vector2 vpSz = GetViewport().GetVisibleRect().Size;
+                bool isCompactTree = vpSz.X < 980f || vpSz.Y < 540f;
+                float fitH = MathF.Max(148f, vpSz.Y - 224f);
+                float fitScale = Math.Clamp(MathF.Min((vpSz.X - 88f) / 868f, fitH / 356f), 0.44f, 1f);
+                float activeZoom = isCompactTree && _techTreeFitPhone ? fitScale : 1f;
+
                 var tree = new TechTreeCanvas
                 {
-                    CustomMinimumSize = new Vector2(868, 356),
+                    LogicalSize = new Vector2(868, 356),
+                    CustomMinimumSize = new Vector2(868, 356) * activeZoom,
+                    Zoom = activeZoom,
                     FontBold = _fontBold,
                     FontSemi = _fontSemi,
                     TierLabels = new[] { "TIER 0 • HIVE", "TIER 1 • BROOD", "TIER 2 • LAIR", "TIER 3 • APEX" },
@@ -6723,20 +6793,22 @@ namespace ForsakenLords.UI
                 };
                 Color bio = new(0.76f, 0.44f, 0.98f), acid = new(0.46f, 0.96f, 0.48f), apex = new(1f, 0.40f, 0.56f);
                 tree.Nodes.Add(new TechNode { Label = "OVERHIVE", SubLabel = "Drone • Larva ×2", CostText = "Base / Lair → Apex", Pos = new(108, 178), Icon = SpriteVault.BldXenoOverhiveT2 ?? SpriteVault.BldXenoOverhive, Accent = bio, Detail = "Overhive (T1) -> Lair (T2) -> Apex Overhive (T3). Spawns Drones with Larva speed boost, spreads Bio-Creep & ascends Xeno Heroes." });
-                tree.Nodes.Add(new TechNode { Label = "BROOD PIT", SubLabel = "+6 Pop • Creep", CostText = "40T • 20O", Pos = new(324, 68), Icon = SpriteVault.BldXenoBroodPit, Accent = bio, Detail = "Brood Pit — Drone morphs permanently into a living sac adding +6 Population cap and pulsing Bio-Creep." });
-                tree.Nodes.Add(new TechNode { Label = "SPAWNING POOL", SubLabel = "Scythe • Stinger", CostText = "85T • 55O", Pos = new(324, 152), Icon = SpriteVault.BldXenoSpawningPool, Accent = acid, Detail = "Spawning Pool — Hatches swift Scythelings, Bile Bombers (3× structure detonation), Ravagers & Lair T2 Void Stinger Chaos assassins." });
-                tree.Nodes.Add(new TechNode { Label = "SPORE NEST", SubLabel = "Spitter • Lurker", CostText = "95T • 60O", Pos = new(324, 238), Icon = SpriteVault.BldXenoSporeNest, Accent = acid, Detail = "Spore Nest — Hatches anti-air Acid Spitters and Tier 2 ambushing Spore Lurkers ([B] Burrow)." });
-                tree.Nodes.Add(new TechNode { Label = "EVO CHAMBER", SubLabel = "Bio-Upgrades", CostText = "95T • 75O", Pos = new(324, 318), Icon = SpriteVault.BldXenoEvoChamber, Accent = bio, Detail = "Evolution Chamber — Researches sharp Chitin/Claw weapons, Carapace armor, and Hive brood upgrades." });
-                tree.Nodes.Add(new TechNode { Label = "SPINE CRAWLER", SubLabel = "Venom Upgrade", CostText = "55T • 45O", Pos = new(540, 102), Icon = SpriteVault.BldXenoSpineCrawler, Accent = acid, Detail = "Spine Crawler — Living ground defense tentacle. Upgrades into dripping Venom Acid Crown against heavy armor." });
-                tree.Nodes.Add(new TechNode { Label = "SPORE CANNON", SubLabel = "Anti-Air Plasma", CostText = "65T • 50O", Pos = new(540, 198), Icon = SpriteVault.BldXenoSporeCannon, Accent = acid, Detail = "Spore Cannon — Priority anti-air spire (1.6× Air bonus). Upgrades into Bio-Plasma Spire (1.85× vs Dragons/Griffins)." });
-                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesper • Stinger", CostText = "135T • 115O", Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Lair T2) — Hatches flying Vesperwings (bouncing Bio-Glaive) & swift Void Stinger Chaos backline assassins." });
-                tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Brood • Lev", CostText = "155T • 135O", Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Lair T2) — Hatches Brood Queens, flying Spore Broodlords (spawn Scythelings!) & colossal Hive Leviathans." });
+                tree.Nodes.Add(new TechNode { Label = "BROOD PIT", SubLabel = "+6 Pop • Creep", CostText = "40 T • 20 O", Pos = new(324, 68), Icon = SpriteVault.BldXenoBroodPit, Accent = bio, Detail = "Brood Pit — Drone morphs permanently into a living sac adding +6 Population cap and pulsing Bio-Creep." });
+                tree.Nodes.Add(new TechNode { Label = "SPAWNING POOL", SubLabel = "Scythe • Stinger", CostText = "85 T • 55 O", Pos = new(324, 152), Icon = SpriteVault.BldXenoSpawningPool, Accent = acid, Detail = "Spawning Pool — Hatches swift Scythelings, Bile Bombers (3× structure detonation), Ravagers & Lair T2 Void Stinger Chaos assassins." });
+                tree.Nodes.Add(new TechNode { Label = "SPORE NEST", SubLabel = "Spitter • Lurker", CostText = "95 T • 60 O", Pos = new(324, 238), Icon = SpriteVault.BldXenoSporeNest, Accent = acid, Detail = "Spore Nest — Hatches anti-air Acid Spitters and Tier 2 ambushing Spore Lurkers ([B] Burrow)." });
+                tree.Nodes.Add(new TechNode { Label = "EVO CHAMBER", SubLabel = "Bio-Upgrades", CostText = "95 T • 75 O", Pos = new(324, 318), Icon = SpriteVault.BldXenoEvoChamber, Accent = bio, Detail = "Evolution Chamber — Researches sharp Chitin/Claw weapons, Carapace armor, and Hive brood upgrades." });
+                tree.Nodes.Add(new TechNode { Label = "SPINE CRAWLER", SubLabel = "Venom Upgrade", CostText = "55 T • 45 O", Pos = new(540, 102), Icon = SpriteVault.BldXenoSpineCrawler, Accent = acid, Detail = "Spine Crawler — Living ground defense tentacle. Upgrades into dripping Venom Acid Crown against heavy armor." });
+                tree.Nodes.Add(new TechNode { Label = "SPORE CANNON", SubLabel = "Anti-Air Plasma", CostText = "65 T • 50 O", Pos = new(540, 198), Icon = SpriteVault.BldXenoSporeCannon, Accent = acid, Detail = "Spore Cannon — Priority anti-air spire (1.6× Air bonus). Upgrades into Bio-Plasma Spire (1.85× vs Dragons/Griffins)." });
+                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesper • Stinger", CostText = "135 T • 115 O", Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Lair T2) — Hatches flying Vesperwings (bouncing Bio-Glaive) & swift Void Stinger Chaos backline assassins." });
+                tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Brood • Lev", CostText = "155 T • 135 O", Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Lair T2) — Hatches Brood Queens, flying Spore Broodlords (spawn Scythelings!) & colossal Hive Leviathans." });
 
                 tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(3,6),(2,7),(3,8) });
                 var detailLbl = new Label { Text = _xenoTechSelectedDetail, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 detailLbl.AddThemeFontOverride("font", _fontBold); detailLbl.AddThemeFontSizeOverride("font_size", 12); detailLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.96f, 0.60f));
                 tree.OnSelectDetail += msg => { _xenoTechSelectedDetail = msg; detailLbl.Text = msg; };
-                _loreContentBox.AddChild(tree);
+                var treeCenter = new CenterContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                treeCenter.AddChild(tree);
+                _loreContentBox.AddChild(treeCenter);
 
                 var detailBar = new PanelContainer();
                 detailBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.10f, 0.05f, 0.14f, 0.94f), new Color(0.76f, 0.44f, 0.98f, 0.56f), 1, 10, 6));
@@ -6750,7 +6822,7 @@ namespace ForsakenLords.UI
                 ruleCard.AddChild(rl);
                 _loreContentBox.AddChild(ruleCard);
             }
-            else if (_activeLoreTab == 3) // 32-UNIT FILTERABLE BESTIARY WITH STAT BARS & COUNTERS
+            else if (_activeLoreTab == 3) // 39-UNIT FILTERABLE BESTIARY WITH STAT BARS & COUNTERS
             {
                 _activeLoreVoiceId = "lore_caldera_finale";
                 var filterRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -7093,11 +7165,20 @@ namespace ForsakenLords.UI
             _pauseTabTray = CreateSegmentedControl(PauseTabLabels, SelectPauseTab, out _pauseTabBtns, 46, 14);
             rootBox.AddChild(_pauseTabTray);
 
-            // Pinned quick-resume bar strictly outside scroll container so RESUME is always 1-tap visible
+            // Pinned quick-action bar strictly outside scroll container so RESUME & END GAME are always 1-tap visible
+            var pinnedTopRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            pinnedTopRow.AddThemeConstantOverride("separation", 10);
             var resume = MakeAppleButton("RESUME MATCH", new Color(0.20f, 0.50f, 0.28f), 44, 15, primary: true);
+            resume.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             resume.Pressed += () => OnResumeMatch?.Invoke();
             _pauseResumeBtn = resume;
-            rootBox.AddChild(resume);
+            var endGame = MakeAppleButton("END GAME", new Color(0.56f, 0.18f, 0.18f), 44, 15);
+            endGame.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            endGame.TooltipText = "End the current match and return to the Main Menu";
+            endGame.Pressed += () => OnReturnToTitle?.Invoke();
+            pinnedTopRow.AddChild(resume);
+            pinnedTopRow.AddChild(endGame);
+            rootBox.AddChild(pinnedTopRow);
 
             var tabStack = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             tabStack.AddThemeConstantOverride("separation", 10);
@@ -7133,22 +7214,17 @@ namespace ForsakenLords.UI
             actionsCard.AddChild(actionsGrid);
             tabGame.AddChild(actionsCard);
 
-            tabGame.AddChild(MakeAppleDivider());
-
-            var navExitRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            navExitRow.AddThemeConstantOverride("separation", 10);
-            var menu = MakeAppleButton("MAIN MENU", new Color(0.22f, 0.24f, 0.30f), 48, 15);
-            menu.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            menu.Pressed += () => OnReturnToTitle?.Invoke();
-            navExitRow.AddChild(menu);
             if (!IsWeb)
             {
-                var exit = MakeAppleButton("EXIT GAME", new Color(0.46f, 0.16f, 0.16f), 48, 15);
+                tabGame.AddChild(MakeAppleDivider());
+                var navExitRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                navExitRow.AddThemeConstantOverride("separation", 10);
+                var exit = MakeAppleButton("EXIT TO DESKTOP", new Color(0.42f, 0.16f, 0.16f), 48, 15);
                 exit.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 exit.Pressed += () => OnExitGame?.Invoke();
                 navExitRow.AddChild(exit);
+                tabGame.AddChild(navExitRow);
             }
-            tabGame.AddChild(navExitRow);
             tabStack.AddChild(tabGame);
 
             // TAB 1: AUDIO (spacious sliders with hairline dividers)

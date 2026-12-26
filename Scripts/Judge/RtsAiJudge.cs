@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v5 EXHAUSTIVE MULTI-RESOLUTION & ALL-MODAL QA PASSES (Stages 38..63)
-            if (_stage >= 38 && _stage <= 63)
+            // Judge v5 EXHAUSTIVE MULTI-RESOLUTION & ALL-MODAL QA PASSES (Stages 38..70)
+            if (_stage >= 38 && _stage <= 70)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1521,7 +1521,7 @@ namespace ForsakenLords.Judge
                     break;
                 case 50:
                     w = 915; h = 412; tag = "PhoneLand_PauseGame_915x412"; shotName = "51_phone_land_pause_game.png";
-                    requiredVisibleButtons = new[] { "RESUME" };
+                    requiredVisibleButtons = new[] { "RESUME", "END GAME" };
                     break;
                 case 51:
                     w = 915; h = 412; tag = "PhoneLand_PauseDisplay_915x412"; shotName = "52_phone_land_pause_display.png";
@@ -1571,6 +1571,35 @@ namespace ForsakenLords.Judge
                     break;
                 case 63:
                     w = 915; h = 412; tag = "PhoneLand_TechTree_915x412"; shotName = "64_phone_land_tech_tree.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    allowTechHScroll = true;
+                    break;
+                case 64:
+                    w = 915; h = 412; tag = "PhoneLand_TabTrain_915x412"; shotName = "65_phone_land_tab_train.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 65:
+                    w = 915; h = 412; tag = "PhoneLand_TabElite_915x412"; shotName = "66_phone_land_tab_elite.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 66:
+                    w = 915; h = 412; tag = "PhoneLand_TabTech_915x412"; shotName = "67_phone_land_tab_tech.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 67:
+                    w = 915; h = 412; tag = "PhoneLand_TabDuty_915x412"; shotName = "68_phone_land_tab_duty.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 68:
+                    w = 915; h = 412; tag = "PhoneLand_XenoTrain_915x412"; shotName = "69_phone_land_xeno_train.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 69:
+                    w = 915; h = 412; tag = "PhoneLand_XenoHive_915x412"; shotName = "70_phone_land_xeno_hive.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 70:
+                    w = 915; h = 412; tag = "PhoneLand_XenoTechTreeFit_915x412"; shotName = "71_phone_land_xeno_tech_fit.png";
                     requiredVisibleButtons = new[] { "CLOSE" };
                     allowTechHScroll = true;
                     break;
@@ -1736,7 +1765,48 @@ namespace ForsakenLords.Judge
                     case 63:
                         renderer.IsTitleDiorama = true;
                         hud.ShowTitleScreen();
-                        hud.ShowLoreCodex(1); // Iron Crown Tech Tree DAG
+                        hud.ShowLoreCodex(1); // Iron Crown Tech Tree DAG (FIT on phone!)
+                        break;
+                    case 64:
+                    case 65:
+                    case 66:
+                    case 67:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        if (_showcaseWorld != null)
+                        {
+                            renderer.BindWorld(_showcaseWorld);
+                            hud.BindWorld(_showcaseWorld, camera);
+                        }
+                        hud.SelectTab(_stage - 63); // 1=TRAIN, 2=ELITE, 3=TECH, 4=DUTY
+                        hud.SetDrawerCollapsedForJudge(false);
+                        hud.Refresh(1f, false);
+                        break;
+                    case 68:
+                    case 69:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var xtw = new SimulationWorld(14002, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+                        var xtk = xtw.GetKeep(FactionId.Player);
+                        if (xtk != null)
+                        {
+                            xtw.Player.KeepTier = 2;
+                            renderer.BindWorld(xtw);
+                            hud.BindWorld(xtw, camera);
+                            camera.FocusWorldPosition(new Vector2(xtk.Center.X + 40f, xtk.Center.Y));
+                        }
+                        hud.SelectTab(_stage == 68 ? 1 : 2); // Xeno TRAIN / HIVE
+                        hud.SetDrawerCollapsedForJudge(false);
+                        hud.Refresh(1f, false);
+                        break;
+                    case 70:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowLoreCodex(2); // Xeno Hive Tech Tree DAG (FIT on phone!)
                         break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
@@ -1761,7 +1831,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 63)
+                if (_stage > 70)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
