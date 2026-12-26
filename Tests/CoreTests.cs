@@ -271,6 +271,7 @@ namespace ForsakenLords.Tests
             Run("v1.44.0 Xeno AI: BroodQueen macro runs while supply-capped or Ore-poor", TestBroodQueenMacroRunsWhenSupplyCapped);
             Run("v1.44.0 Static guard: Dojo Cancel ALL, Quick Menu affordability & Judge 92-93", TestDojoCancelAllAndV144QuickMenuParityGuard);
             Run("v1.45.0 Enemy AI: Hero HealingSalve auto-use & training/retreat recall protection", TestEnemyAiTacticsSalveAndTrainingGuard);
+            Run("v1.45.0 Static guard: TechTrees use live GameCatalog costs/PopBonus, clear Spectator & Hero pill", TestTechTreeLiveCatalogAndHudClarityGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4942,6 +4943,25 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("UnitType.Broodlord or UnitType.BroodQueen") && sim.Contains("UnitType.GryphonRider"),
                 "Tactical Retreat must protect expensive Broodlord and GryphonRider units.");
+        }
+
+        private static void TestTechTreeLiveCatalogAndHudClarityGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string core = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "CoreTypes.cs"));
+
+            Assert(hud.Contains("CostTimber = GameCatalog.Hovel.CostTimber")
+                && hud.Contains("CostTimber = GameCatalog.Stables.CostTimber")
+                && hud.Contains("CostTimber = GameCatalog.BroodPit.CostTimber")
+                && hud.Contains("CostTimber = GameCatalog.AbyssalDen.CostTimber")
+                && !hud.Contains("+6 Pop Cap") && !hud.Contains("+6 Pop • Creep") && !hud.Contains("(+6 Pop)"),
+                "Both Tech Trees and tooltips must source exact costs & PopBonus from GameCatalog (no stale +6 Pop or drifted numbers).");
+            Assert(hud.Contains("Timb / {_world.Player.Ore} Ore") && hud.Contains("pill.CustomMinimumSize = new Vector2(184, 44);"),
+                "Spectator banner must use unambiguous Timb/Ore with leader tag and Hero pill must be >=184px wide.");
+            Assert(core.Contains("} / {GetHeroUltName(") && core.Contains("\"Warhorn / Banner\""),
+                "Hero & Commander magic summaries must space slashes cleanly.");
         }
     }
 }

@@ -1446,8 +1446,8 @@ namespace ForsakenLords.Core
 
         public static string GetUnitMagicShortTag(UnitEntity u)
         {
-            if (u.IsHero) return $"{GetHeroSkillName(u.HeroLineage)}/{GetHeroUltName(u.HeroLineage)}";
-            if (u.IsCommander) return "Warhorn/Banner";
+            if (u.IsHero) return $"{GetHeroSkillName(u.HeroLineage)} / {GetHeroUltName(u.HeroLineage)}";
+            if (u.IsCommander) return "Warhorn / Banner";
             if (u.Type == UnitType.Dragon) return "Fire Breath";
             if (u.Type == UnitType.Ballista) return "Siege 2.75×";
             if (u.Type == UnitType.Catapult) return "Siege 3.2×";
