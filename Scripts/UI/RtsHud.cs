@@ -601,6 +601,12 @@ namespace ForsakenLords.UI
         private PanelContainer? _portraitFrame;
         private RaceId? _hudChromeRace;
         private Button _drawerToggleBtn = null!;
+        private Button? _toolsToggleBtn;
+        private Button? _ctxHideBtn;
+        private Button? _bannerCancelBtn;
+        private bool _toolsHidden;
+        private bool _autoHiddenForPlacement;
+        private bool _hasContextSelection;
         private Button _compactIdleBtn = null!;
         private Label? _compactIdleBtnLbl;
         private PanelContainer _replayBar = null!;
@@ -1279,7 +1285,7 @@ namespace ForsakenLords.UI
             if (_replayModeActive || _editorModeActive || _spectatorModeActive)
             {
                 _drawerPanel.Visible = false;
-                _contextPanel.Visible = false;
+                SetContextSelectionVisible(false);
                 if (_pinStrip != null) _pinStrip.Visible = false;
                 if (_armyBtn != null) _armyBtn.Visible = false;
                 if (_drawerToggleBtn != null) _drawerToggleBtn.Visible = false;
@@ -1299,7 +1305,11 @@ namespace ForsakenLords.UI
                 _drawerToggleBtn.AddThemeFontSizeOverride("font_size", 14);
             }
             if (_compactIdleBtn != null)
-                _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && _lastIdleCount > 0;
+            {
+                _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && _lastIdleCount > 0 && !_toolsHidden && !_autoHiddenForPlacement;
+                _compactIdleBtn.OffsetTop = -164; _compactIdleBtn.OffsetBottom = -120;
+            }
+            ApplyToolsVisibility();
 
             if (phoneMode && _drawerCollapsed)
             {
@@ -1323,6 +1333,111 @@ namespace ForsakenLords.UI
             if (_world != null && _hudLayer != null && _hudLayer.Visible)
                 RefreshContextDock(true);
             AutoFitContextDockHeight();
+            ApplyOverlaySafeZones(vpW, vpH, shortPhone, mmH);
+        }
+
+        private void ApplyOverlaySafeZones(float vpW, float vpH, bool shortPhone, int mmH)
+        {
+            if (_missionPill != null)
+            {
+                float halfW = MathF.Min(250f, MathF.Max(140f, (vpW - 220f) * 0.5f));
+                _missionPill.OffsetLeft = -halfW;
+                _missionPill.OffsetRight = halfW;
+                _missionPill.OffsetTop = shortPhone ? 56f : 66f;
+                _missionPill.OffsetBottom = shortPhone ? 76f : 88f;
+            }
+            if (_bannerPanel != null)
+            {
+                float halfW = vpW < 980f ? MathF.Min(215f, (vpW - 40f) * 0.5f) : 238f;
+                _bannerPanel.OffsetLeft = -halfW;
+                _bannerPanel.OffsetRight = halfW;
+                _bannerPanel.OffsetTop = shortPhone ? 79f : 92f;
+                _bannerPanel.OffsetBottom = shortPhone ? 117f : 136f;
+                if (_bannerCancelBtn != null)
+                {
+                    _bannerCancelBtn.CustomMinimumSize = shortPhone ? new Vector2(74, 30) : new Vector2(86, 36);
+                    _bannerCancelBtn.AddThemeFontSizeOverride("font_size", shortPhone ? 11 : 12);
+                }
+            }
+            if (_heroStrip != null)
+            {
+                bool bannerPush = _bannerPanel != null && _bannerPanel.Visible && vpW < 1040f;
+                _heroStrip.Position = new Vector2(10f, bannerPush ? (shortPhone ? 122f : 140f) : (shortPhone ? 58f : 72f));
+            }
+            if (_armyBtn != null)
+            {
+                int armyTop = 6 + mmH + (shortPhone ? 46 : 56);
+                int armyH = shortPhone ? 34 : 44;
+                _armyBtn.OffsetLeft = shortPhone ? -114 : -124;
+                _armyBtn.OffsetRight = -8;
+                _armyBtn.OffsetTop = armyTop;
+                _armyBtn.OffsetBottom = armyTop + armyH;
+            }
+        }
+
+        private void ApplyToolsVisibility()
+        {
+            float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            float vpH = Math.Max(320f, GetViewport().GetVisibleRect().Size.Y);
+            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
+            bool shortPhone = vpH < 520f;
+            bool hideAll = _toolsHidden || _autoHiddenForPlacement;
+            bool inSpecial = _replayModeActive || _editorModeActive || _spectatorModeActive;
+
+            if (_drawerPanel != null)
+                _drawerPanel.Visible = !inSpecial && !hideAll && !(phoneMode && _drawerCollapsed);
+            if (_contextPanel != null)
+                _contextPanel.Visible = !inSpecial && !hideAll && _hasContextSelection;
+
+            if (_drawerToggleBtn != null)
+            {
+                _drawerToggleBtn.Visible = !inSpecial && phoneMode && !hideAll;
+                _drawerToggleBtn.Text = _drawerCollapsed ? "CMD ▲" : "CMD ▼";
+            }
+            if (_toolsToggleBtn != null)
+            {
+                _toolsToggleBtn.Visible = !inSpecial;
+                _toolsToggleBtn.Text = hideAll ? "SHOW HUD ▲" : "HIDE HUD ▼";
+                _toolsToggleBtn.CustomMinimumSize = shortPhone ? new Vector2(108, 44) : new Vector2(118, 44);
+                _toolsToggleBtn.AddThemeFontSizeOverride("font_size", shortPhone ? 11 : 12);
+                if (hideAll)
+                {
+                    _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0;
+                    _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = shortPhone ? 118 : 128;
+                    _toolsToggleBtn.OffsetTop = -54; _toolsToggleBtn.OffsetBottom = -10;
+                }
+                else if (phoneMode)
+                {
+                    _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0;
+                    _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 116;
+                    _toolsToggleBtn.OffsetTop = -114; _toolsToggleBtn.OffsetBottom = -70;
+                }
+                else
+                {
+                    _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0;
+                    _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 124;
+                    _toolsToggleBtn.OffsetTop = -330; _toolsToggleBtn.OffsetBottom = -288;
+                }
+            }
+        }
+
+        public void SetToolsHidden(bool hidden)
+        {
+            _toolsHidden = hidden;
+            _autoHiddenForPlacement = false;
+            ApplyToolsVisibility();
+        }
+
+        public void SetToolsHiddenForJudge(bool hidden) => SetToolsHidden(hidden);
+
+        private void SetContextSelectionVisible(bool hasSelection)
+        {
+            _hasContextSelection = hasSelection;
+            if (_contextPanel != null)
+            {
+                bool inSpecial = _replayModeActive || _editorModeActive || _spectatorModeActive;
+                _contextPanel.Visible = hasSelection && !inSpecial && !_toolsHidden && !_autoHiddenForPlacement;
+            }
         }
 
         public override void _Process(double delta)
@@ -2443,9 +2558,18 @@ namespace ForsakenLords.UI
             if (show) _modeBanner.Text = text!;
             if (_toastLane != null)
             {
-                _toastLane.OffsetTop = show ? 138f : 72f;
-                _toastLane.OffsetBottom = show ? 256f : 190f;
+                _toastLane.OffsetTop = show ? 142f : 72f;
+                _toastLane.OffsetBottom = show ? 260f : 190f;
             }
+            Vector2 vp = GetViewport().GetVisibleRect().Size;
+            bool compactView = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vp.X < 1100f || vp.Y < 560f;
+            if (show && compactView && !_toolsHidden)
+                _autoHiddenForPlacement = true;
+            else if (!show)
+                _autoHiddenForPlacement = false;
+            ApplyToolsVisibility();
+            int mmH = vp.Y < 520f ? 106 : (vp.X < 1180f ? 128 : 152);
+            ApplyOverlaySafeZones(Math.Max(480f, vp.X), Math.Max(320f, vp.Y), vp.Y < 520f, mmH);
         }
 
         public void UpdateSelection(int unitId, int buildingId, int squadId, IReadOnlyList<int>? multiIds = null)
@@ -2964,7 +3088,7 @@ namespace ForsakenLords.UI
                         lead ??= mu;
                         counts[mu.Type] = counts.TryGetValue(mu.Type, out int c) ? c + 1 : 1;
                     }
-                    _contextPanel.Visible = true;
+                    SetContextSelectionVisible(true);
                     _contextPortrait.Texture = lead != null ? SpriteVault.ForUnit(lead) : SpriteVault.UnitFootman;
                     _contextTitle.Text = $"WARBAND ×{_selectedUnitIds.Count}";
                     var parts = new List<string>();
@@ -3005,7 +3129,7 @@ namespace ForsakenLords.UI
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
-                    _contextPanel.Visible = true;
+                    SetContextSelectionVisible(true);
                     _contextPortrait.Texture = lt != null ? SpriteVault.ForUnit(lt) : SpriteVault.UnitLieutenant;
                     string coTag = FormatCompanyNumberTag(sq.Id);
                     _contextTitle.Text = (lt?.IsCommander == true ? "CMDR " : "") + $"{coTag}{sq.Name.ToUpperInvariant()}";
@@ -3074,7 +3198,7 @@ namespace ForsakenLords.UI
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
-                    _contextPanel.Visible = true;
+                    SetContextSelectionVisible(true);
                     _contextPortrait.Texture = u.IsHero
                         ? (SpriteVault.ForCampaignHero(u.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(u.HeroLineage))
                         : (SpriteVault.ForUnitPortrait(u.Type) ?? SpriteVault.ForUnit(u));
@@ -3253,7 +3377,7 @@ namespace ForsakenLords.UI
                     }
                     _lastContextKey = key;
 
-                    _contextPanel.Visible = true;
+                    SetContextSelectionVisible(true);
                     _contextPortrait.Texture = SpriteVault.ForBuilding(b.Type);
                     _contextTitle.Text = b.Type == BuildingType.Keep || b.Type == BuildingType.Overhive
                         ? GameCatalog.GetKeepTierName(_world.GetFaction(b.Faction).KeepTier, _world.GetFaction(b.Faction).Race).ToUpperInvariant()
@@ -3398,7 +3522,7 @@ namespace ForsakenLords.UI
             }
 
             _lastContextKey = key;
-            _contextPanel.Visible = false;
+            SetContextSelectionVisible(false);
         }
 
         private void AutoFitContextDockHeight()
@@ -4075,12 +4199,15 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_pinStrip);
 
             _bannerPanel = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
-            _bannerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.96f, 0.84f, 0.62f, 0.98f), 22, 16, 8));
+            _bannerPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.94f), new Color(0.96f, 0.80f, 0.34f, 0.88f), 1, 10, 4));
             _bannerPanel.AnchorLeft = 0.5f; _bannerPanel.AnchorRight = 0.5f; _bannerPanel.AnchorTop = 0; _bannerPanel.AnchorBottom = 0;
-            _bannerPanel.OffsetLeft = -240; _bannerPanel.OffsetRight = 240; _bannerPanel.OffsetTop = 72; _bannerPanel.OffsetBottom = 132;
-            var bRow = new HBoxContainer(); bRow.AddThemeConstantOverride("separation", 10);
-            _modeBanner = MakeStatLabel("", new Color(1f, 0.92f, 0.56f)); _modeBanner.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            var cBtn = MakeButton("CANCEL", new Color(0.84f, 0.40f, 0.38f), 44, 12); cBtn.Pressed += () => OnCancelModes?.Invoke();
+            _bannerPanel.OffsetLeft = -215; _bannerPanel.OffsetRight = 215; _bannerPanel.OffsetTop = 80; _bannerPanel.OffsetBottom = 118;
+            var bRow = new HBoxContainer(); bRow.AddThemeConstantOverride("separation", 8);
+            _modeBanner = MakeStatLabel("", new Color(1f, 0.92f, 0.56f)); _modeBanner.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; _modeBanner.ClipText = true;
+            var cBtn = MakeButton("CANCEL", new Color(0.84f, 0.40f, 0.38f), 32, 11);
+            cBtn.CustomMinimumSize = new Vector2(76, 32);
+            _bannerCancelBtn = cBtn;
+            cBtn.Pressed += () => OnCancelModes?.Invoke();
             bRow.AddChild(_modeBanner); bRow.AddChild(cBtn); _bannerPanel.AddChild(bRow); _hudLayer.AddChild(_bannerPanel);
 
             // Top-center non-blocking Event Toast Lane (promotions, ascensions, upgrades, Dreadlord warnings)
@@ -4092,9 +4219,9 @@ namespace ForsakenLords.UI
 
             // Compact top-center Campaign Objective Pill (only shown during Campaign missions)
             _missionPill = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
-            _missionPill.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.84f, 0.72f, 0.34f, 0.94f), 10, 12, 3));
+            _missionPill.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.88f), new Color(0.88f, 0.72f, 0.32f, 0.75f), 1, 10, 2));
             _missionPill.AnchorLeft = 0.5f; _missionPill.AnchorRight = 0.5f; _missionPill.AnchorTop = 0; _missionPill.AnchorBottom = 0;
-            _missionPill.OffsetLeft = -270; _missionPill.OffsetRight = 270; _missionPill.OffsetTop = 52; _missionPill.OffsetBottom = 76;
+            _missionPill.OffsetLeft = -240; _missionPill.OffsetRight = 240; _missionPill.OffsetTop = 66; _missionPill.OffsetBottom = 88;
             _missionPillLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
             _missionPillLbl.AddThemeFontOverride("font", _fontBold);
             _missionPillLbl.AddThemeFontSizeOverride("font_size", 11);
@@ -4162,6 +4289,26 @@ namespace ForsakenLords.UI
             _drawerToggleBtn.OffsetLeft = 10; _drawerToggleBtn.OffsetRight = 116; _drawerToggleBtn.OffsetTop = -58; _drawerToggleBtn.OffsetBottom = -10;
             _drawerToggleBtn.Pressed += () => { _drawerCollapsed = !_drawerCollapsed; ApplyResponsiveBottomLayout(); };
             _hudLayer.AddChild(_drawerToggleBtn);
+
+            // Global SHOW / HIDE HUD Tools toggle — works on Phone, Tablet & Desktop!
+            _toolsToggleBtn = MakeButton("HIDE HUD ▼", new Color(0.32f, 0.42f, 0.58f), 42, 12);
+            _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0; _toolsToggleBtn.AnchorTop = 1; _toolsToggleBtn.AnchorBottom = 1;
+            _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 124; _toolsToggleBtn.OffsetTop = -330; _toolsToggleBtn.OffsetBottom = -288;
+            _toolsToggleBtn.TooltipText = "Show / Hide bottom toolbars to view the full battlefield";
+            _toolsToggleBtn.Pressed += () =>
+            {
+                if (_toolsHidden || _autoHiddenForPlacement)
+                {
+                    _toolsHidden = false;
+                    _autoHiddenForPlacement = false;
+                }
+                else
+                {
+                    _toolsHidden = true;
+                }
+                ApplyToolsVisibility();
+            };
+            _hudLayer.AddChild(_toolsToggleBtn);
 
             // Compact Phone Mode pulsing Lazy-Worker pill (sits cleanly above CMD ▲ when drawer is collapsed)
             _compactIdleBtn = MakeButton("Zzz ×0", new Color(0.96f, 0.70f, 0.16f), 48, 12, SpriteVault.UnitPeasant ?? SpriteVault.IconTimber, 18);
@@ -4572,7 +4719,15 @@ namespace ForsakenLords.UI
             _contextTitle.AddThemeFontSizeOverride("font_size", 16);
             _contextTitle.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.44f));
             _contextSub = MakeStatLabel("", new Color(0.82f, 0.84f, 0.88f));
-            ctxHeader.AddChild(_contextTitle); ctxHeader.AddChild(_contextSub); ctxVBox.AddChild(ctxHeader);
+            ctxHeader.AddChild(_contextTitle);
+            ctxHeader.AddChild(_contextSub);
+            ctxHeader.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+            _ctxHideBtn = MakeButton("HIDE ▼", new Color(0.32f, 0.38f, 0.50f), 44, 11);
+            _ctxHideBtn.CustomMinimumSize = new Vector2(74, 44);
+            _ctxHideBtn.TooltipText = "Hide bottom dock to see the battlefield";
+            _ctxHideBtn.Pressed += () => SetToolsHidden(true);
+            ctxHeader.AddChild(_ctxHideBtn);
+            ctxVBox.AddChild(ctxHeader);
 
             _unitStatsRow = new HBoxContainer { Visible = false };
             _unitStatsRow.AddThemeConstantOverride("separation", 5);

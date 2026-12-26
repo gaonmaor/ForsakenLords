@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v5 EXHAUSTIVE MULTI-RESOLUTION & ALL-MODAL QA PASSES (Stages 38..57)
-            if (_stage >= 38 && _stage <= 57)
+            // Judge v5 EXHAUSTIVE MULTI-RESOLUTION & ALL-MODAL QA PASSES (Stages 38..59)
+            if (_stage >= 38 && _stage <= 59)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1550,6 +1550,14 @@ namespace ForsakenLords.Judge
                     w = 430; h = 932; portrait = true; tag = "PhonePortrait_Campaign_430x932"; shotName = "58_phone_portrait_campaign.png";
                     requiredVisibleButtons = new[] { "CLOSE" };
                     break;
+                case 58:
+                    w = 915; h = 412; tag = "PhoneLand_PlacingHovel_915x412"; shotName = "59_phone_land_placing_hovel.png";
+                    requiredVisibleButtons = new[] { "CANCEL", "SHOW HUD" };
+                    break;
+                case 59:
+                    w = 915; h = 412; tag = "PhoneLand_ToolsHidden_915x412"; shotName = "60_phone_land_tools_hidden.png";
+                    requiredVisibleButtons = new[] { "SHOW HUD" };
+                    break;
             }
 
             if (!_multiResSetupDone)
@@ -1633,6 +1641,8 @@ namespace ForsakenLords.Judge
                     case 54:
                         renderer.IsTitleDiorama = false;
                         hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
                         var xw = new SimulationWorld(14001, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
                         var xk = xw.GetKeep(FactionId.Player);
                         if (xk != null)
@@ -1644,6 +1654,25 @@ namespace ForsakenLords.Judge
                             hud.UpdateSelection(bl.Id, -1, -1);
                             camera.FocusWorldPosition(new Vector2(xk.Center.X + 80f, xk.Center.Y));
                         }
+                        hud.Refresh(1f, false);
+                        break;
+                    case 58:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        if (_showcaseWorld != null)
+                        {
+                            renderer.BindWorld(_showcaseWorld);
+                            hud.BindWorld(_showcaseWorld, camera);
+                        }
+                        hud.SetToolsHiddenForJudge(false);
+                        hud.SetModeBanner("Tap map to place Hovel (45 T • 20 O)");
+                        hud.Refresh(1f, false);
+                        break;
+                    case 59:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(true);
                         hud.Refresh(1f, false);
                         break;
                 }
@@ -1669,7 +1698,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 57)
+                if (_stage > 59)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
