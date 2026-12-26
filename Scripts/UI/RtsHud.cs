@@ -828,6 +828,7 @@ namespace ForsakenLords.UI
         private ScrollContainer? _loreScrollContainerRef;
         private PanelContainer? _loreFrameRef;
         private GridContainer? _setupMapGrid;
+        private GridContainer? _setupLaunchGrid;
         private Button? _setupPlayBtn;
         private Button? _setupLanBtn;
         private Button? _setupBackBtn;
@@ -1193,15 +1194,18 @@ namespace ForsakenLords.UI
             }
             if (_setupMapGrid != null)
                 _setupMapGrid.Columns = vpW < 640f ? 2 : 3;
+            if (_setupLaunchGrid != null)
+                _setupLaunchGrid.Columns = vpW < 560f ? 2 : 4;
             if (_setupPlayBtn != null)
             {
-                ResizeIconButton(_setupPlayBtn, phone ? 156 : 196, phone ? 40 : 48, phone ? 13 : 15, phone ? 16 : 19);
-                ResizeIconButton(_survivalTitleBtn, phone ? 116 : 148, phone ? 40 : 46, phone ? 12 : 14, phone ? 15 : 18);
-                ResizeIconButton(_setupLanBtn, phone ? 118 : 148, phone ? 40 : 46, phone ? 12 : 14, phone ? 15 : 18);
+                bool narrow = vpW < 560f;
+                ResizeIconButton(_setupPlayBtn, narrow ? 132 : (phone ? 148 : 162), phone ? 40 : 46, narrow ? 12 : (phone ? 12 : 14), narrow ? 14 : (phone ? 15 : 17));
+                ResizeIconButton(_survivalTitleBtn, narrow ? 112 : (phone ? 114 : 118), phone ? 40 : 46, narrow ? 12 : (phone ? 12 : 13), narrow ? 14 : (phone ? 15 : 16));
+                ResizeIconButton(_setupLanBtn, narrow ? 118 : (phone ? 118 : 124), phone ? 40 : 46, narrow ? 12 : (phone ? 12 : 13), narrow ? 14 : (phone ? 15 : 16));
                 if (_setupBackBtn != null)
                 {
-                    _setupBackBtn.CustomMinimumSize = phone ? new Vector2(88, 40) : new Vector2(112, 46);
-                    _setupBackBtn.AddThemeFontSizeOverride("font_size", phone ? 13 : 14);
+                    _setupBackBtn.CustomMinimumSize = new Vector2(narrow ? 92 : (phone ? 84 : 88), phone ? 40 : 46);
+                    _setupBackBtn.AddThemeFontSizeOverride("font_size", narrow ? 12 : (phone ? 12 : 13));
                 }
             }
             if (_endTitle != null)
@@ -6621,6 +6625,15 @@ namespace ForsakenLords.UI
             AddMapBtn(mapGrid, "CROWN BASIN", MapPreset.CrownBasin);
             AddMapBtn(mapGrid, "CALDERA", MapPreset.ObsidianCaldera);
             AddMapBtn(mapGrid, "SUNKEN CITADEL", MapPreset.SunkenCitadel);
+            var rndMapBtn = MakeAppleButton("RANDOM MAP", new Color(0.28f, 0.36f, 0.50f), 48, 13, primary: false, SpriteVault.IconStatMagic, 16);
+            rndMapBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            rndMapBtn.Pressed += () =>
+            {
+                MapPreset[] allMaps = { MapPreset.TwinFords, MapPreset.ShatteredHighland, MapPreset.CrownBasin, MapPreset.ObsidianCaldera, MapPreset.SunkenCitadel };
+                var pick = allMaps[System.Random.Shared.Next(allMaps.Length)];
+                OnSelectMapPreset?.Invoke(pick);
+            };
+            mapGrid.AddChild(rndMapBtn);
             mapGroup.AddChild(mapGrid);
             tabMatch.AddChild(mapGroup);
 
@@ -6736,21 +6749,27 @@ namespace ForsakenLords.UI
 
             rootBox.AddChild(MakeAppleDivider());
 
-            var launchRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
-            launchRow.AddThemeConstantOverride("h_separation", 8); launchRow.AddThemeConstantOverride("v_separation", 6);
-            var playBtn = MakeAppleButton("LAUNCH SKIRMISH", new Color(0.84f, 0.28f, 0.22f), 48, 15, primary: true, SpriteVault.IconCmdAttack, 19);
-            playBtn.CustomMinimumSize = new Vector2(196, 48);
+            var launchRow = new GridContainer { Columns = 4, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            _setupLaunchGrid = launchRow;
+            launchRow.AddThemeConstantOverride("h_separation", 8);
+            launchRow.AddThemeConstantOverride("v_separation", 6);
+            var playBtn = MakeAppleButton("LAUNCH SKIRMISH", new Color(0.84f, 0.28f, 0.22f), 46, 13, primary: true, SpriteVault.IconCmdAttack, 17);
+            playBtn.CustomMinimumSize = new Vector2(152, 46);
+            playBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             playBtn.Pressed += () => { CloseTopModal(_battleSetupModal); OnStartMatch?.Invoke(); };
             _setupPlayBtn = playBtn;
-            _survivalTitleBtn = MakeAppleButton("SURVIVAL", new Color(0.52f, 0.24f, 0.66f), 46, 14, primary: false, SpriteVault.IconStatMagic, 18);
-            _survivalTitleBtn.CustomMinimumSize = new Vector2(148, 46);
+            _survivalTitleBtn = MakeAppleButton("SURVIVAL", new Color(0.52f, 0.24f, 0.66f), 46, 13, primary: false, SpriteVault.IconStatMagic, 16);
+            _survivalTitleBtn.CustomMinimumSize = new Vector2(106, 46);
+            _survivalTitleBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _survivalTitleBtn.Pressed += () => { CloseTopModal(_battleSetupModal); OnStartSurvival?.Invoke(); };
-            var lanBtn = MakeAppleButton("MULTIPLAYER", new Color(0.22f, 0.42f, 0.72f), 46, 14, primary: false, SpriteVault.IconCmdRally, 18);
-            lanBtn.CustomMinimumSize = new Vector2(148, 46);
+            var lanBtn = MakeAppleButton("MULTIPLAYER", new Color(0.22f, 0.42f, 0.72f), 46, 13, primary: false, SpriteVault.IconCmdRally, 16);
+            lanBtn.CustomMinimumSize = new Vector2(118, 46);
+            lanBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             lanBtn.Pressed += () => { ShowLanModal(); };
             _setupLanBtn = lanBtn;
-            var backBtn = MakeAppleButton("BACK", new Color(0.18f, 0.20f, 0.26f), 46, 14);
-            backBtn.CustomMinimumSize = new Vector2(112, 46);
+            var backBtn = MakeAppleButton("BACK", new Color(0.18f, 0.20f, 0.26f), 46, 13);
+            backBtn.CustomMinimumSize = new Vector2(78, 46);
+            backBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             backBtn.Pressed += () => CloseTopModal(_battleSetupModal);
             _setupBackBtn = backBtn;
             launchRow.AddChild(playBtn); launchRow.AddChild(_survivalTitleBtn); launchRow.AddChild(lanBtn); launchRow.AddChild(backBtn);
