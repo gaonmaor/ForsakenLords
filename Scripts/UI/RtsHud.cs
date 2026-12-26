@@ -3614,7 +3614,7 @@ namespace ForsakenLords.UI
                     {
                         if (b.Type == BuildingType.Keep)
                         {
-                            AddCmdTile($"Peasant\n{GameCatalog.Peasant.TrainCostOre} O", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Peasant));
+                            AddCmdTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Peasant), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre);
                             AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.50f, 0.62f, 0.74f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-training Peasants");
                             AddCmdTile(bellReady ? "Militia\nBell" : $"Bell\n{(int)MathF.Ceiling(pf.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), "Call to Arms (75s CD): arms nearby Peasants as Militia for 35s (+40 HP, +2 Armor).");
                             AddCmdTile("Repair\nAll", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), "Send up to 2 nearest Peasants to repair your most damaged structure.");
@@ -3626,68 +3626,68 @@ namespace ForsakenLords.UI
                             var evType = b.Spec.EvolvesTo.Value;
                             AddCmdTile(GameCatalog.GetUnit(evType).Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(b.Type), GameCatalog.GetUnitTooltip(evType));
                             if (b.Type == BuildingType.Barracks && pf.KeepTier >= 2)
-                                AddCmdTile($"Bulwark\n{FormatCost(GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), GameCatalog.GetUnitTooltip(UnitType.RoyalGuard));
+                                AddCmdTile("Bulwark", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), GameCatalog.GetUnitTooltip(UnitType.RoyalGuard), GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre);
                         }
                         if (b.Type == BuildingType.Blacksmith)
                         {
-                            AddCmdTile($"Ironbreak\n{GameCatalog.Berserker.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.GetUnitTooltip(UnitType.Berserker));
-                            AddCmdTile($"Arbalest\n{GameCatalog.Crossbowman.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.GetUnitTooltip(UnitType.Crossbowman));
-                            AddCmdTile($"Pyromancr\n{GameCatalog.Warlock.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.GetUnitTooltip(UnitType.Warlock));
+                            AddCmdTile("Ironbreak", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.GetUnitTooltip(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre);
+                            AddCmdTile("Arbalest", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.GetUnitTooltip(UnitType.Crossbowman), GameCatalog.Crossbowman.TrainCostTimber, GameCatalog.Crossbowman.TrainCostOre);
+                            AddCmdTile("Pyromancr", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.GetUnitTooltip(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
                             AddUpgradeCmdTile(UpgradeKind.Weapons);
                             AddUpgradeCmdTile(UpgradeKind.Armor);
                         }
                         else if (b.Type == BuildingType.SiegeWorkshop)
                         {
-                            AddCmdTile($"Ballista\n{FormatCost(GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Ballista));
-                            AddCmdTile($"Sapper\n{FormatCost(GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Sapper));
-                            AddCmdTile($"Trebuchet\n{FormatCost(GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Catapult));
+                            AddCmdTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Ballista), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre);
+                            AddCmdTile("Sapper", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Sapper), GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre);
+                            AddCmdTile("Trebuchet", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Catapult), GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre);
                             AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);
                         }
                         else if (b.Type == BuildingType.Stables)
                         {
-                            AddCmdTile($"Sunlance\n{GameCatalog.KnightRider.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.GetUnitTooltip(UnitType.KnightRider));
-                            AddCmdTile($"Windstrider\n{GameCatalog.HorseArcher.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.GetUnitTooltip(UnitType.HorseArcher));
-                            AddCmdTile($"Dawnstrider\n{GameCatalog.PaladinRider.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.GetUnitTooltip(UnitType.PaladinRider));
-                            AddCmdTile($"Griffin\n{FormatCost(GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.GryphonRider));
+                            AddCmdTile("Sunlance", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.GetUnitTooltip(UnitType.KnightRider), GameCatalog.KnightRider.TrainCostTimber, GameCatalog.KnightRider.TrainCostOre);
+                            AddCmdTile("Windstrider", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.GetUnitTooltip(UnitType.HorseArcher), GameCatalog.HorseArcher.TrainCostTimber, GameCatalog.HorseArcher.TrainCostOre);
+                            AddCmdTile("Dawnstrider", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.GetUnitTooltip(UnitType.PaladinRider), GameCatalog.PaladinRider.TrainCostTimber, GameCatalog.PaladinRider.TrainCostOre);
+                            AddCmdTile("Griffin", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.GryphonRider), GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre);
                         }
                         else if (b.Type == BuildingType.DragonRoost)
                         {
-                            AddCmdTile($"Emberwyrm\n{FormatCost(GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Dragon));
+                            AddCmdTile("Emberwyrm", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Dragon), GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre);
                         }
                         else if (b.Type == BuildingType.Overhive)
                         {
-                            AddCmdTile($"Drone\n{GameCatalog.Drone.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.GetUnitTooltip(UnitType.Drone));
-                            AddCmdTile($"Synapse\n{FormatCost(GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.GetUnitTooltip(UnitType.Cerebrate));
+                            AddCmdTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.GetUnitTooltip(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre);
+                            AddCmdTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.GetUnitTooltip(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre);
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
                             if (pf.FallenHeroes.Count > 0)
                             {
                                 var fh = pf.FallenHeroes[0];
-                                AddCmdTile($"Revive\n{fh.ReviveCostOre} O", SpriteVault.IconCmdCrown, new Color(0.86f, 0.42f, 0.94f), () => OnReviveHero?.Invoke(0), $"Revive {fh.Name} (Lv.{fh.Level})");
+                                AddCmdTile("Revive", SpriteVault.IconCmdCrown, new Color(0.86f, 0.42f, 0.94f), () => OnReviveHero?.Invoke(0), $"Revive {fh.Name} (Lv.{fh.Level})", 0, fh.ReviveCostOre);
                             }
                         }
                         else if (b.Type == BuildingType.SpawningPool)
                         {
-                            AddCmdTile($"Scytheling\n{GameCatalog.Scytheling.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), GameCatalog.GetUnitTooltip(UnitType.Scytheling));
-                            AddCmdTile($"Bile Bomb\n{FormatCost(GameCatalog.BileBomber.TrainCostTimber, GameCatalog.BileBomber.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), GameCatalog.GetUnitTooltip(UnitType.BileBomber));
-                            AddCmdTile($"Ravager\n{FormatCost(GameCatalog.Ravager.TrainCostTimber, GameCatalog.Ravager.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.GetUnitTooltip(UnitType.Ravager));
+                            AddCmdTile("Scytheling", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), GameCatalog.GetUnitTooltip(UnitType.Scytheling), GameCatalog.Scytheling.TrainCostTimber, GameCatalog.Scytheling.TrainCostOre);
+                            AddCmdTile("Bile Bomb", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), GameCatalog.GetUnitTooltip(UnitType.BileBomber), GameCatalog.BileBomber.TrainCostTimber, GameCatalog.BileBomber.TrainCostOre);
+                            AddCmdTile("Ravager", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.GetUnitTooltip(UnitType.Ravager), GameCatalog.Ravager.TrainCostTimber, GameCatalog.Ravager.TrainCostOre);
                             if (pf.KeepTier >= 2)
-                                AddCmdTile($"V.Stinger\n{FormatCost(GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.GetUnitTooltip(UnitType.VoidStinger));
+                                AddCmdTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.GetUnitTooltip(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre);
                             AddUpgradeCmdTile(UpgradeKind.BattleTactics);
                         }
                         else if (b.Type == BuildingType.SporeNest)
                         {
-                            AddCmdTile($"Spitter\n{FormatCost(GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.GetUnitTooltip(UnitType.AcidSpitter));
-                            AddCmdTile($"Lurker\n{FormatCost(GameCatalog.SporeLurker.TrainCostTimber, GameCatalog.SporeLurker.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), GameCatalog.GetUnitTooltip(UnitType.SporeLurker));
+                            AddCmdTile("Spitter", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.GetUnitTooltip(UnitType.AcidSpitter), GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre);
+                            AddCmdTile("Lurker", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), GameCatalog.GetUnitTooltip(UnitType.SporeLurker), GameCatalog.SporeLurker.TrainCostTimber, GameCatalog.SporeLurker.TrainCostOre);
                         }
                         else if (b.Type == BuildingType.BioSpire)
                         {
-                            AddCmdTile($"Vesperwing\n{FormatCost(GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
+                            AddCmdTile("Vesperwing", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.GetUnitTooltip(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre);
                         }
                         else if (b.Type == BuildingType.AbyssalDen)
                         {
-                            AddCmdTile($"Queen\n{FormatCost(GameCatalog.BroodQueen.TrainCostTimber, GameCatalog.BroodQueen.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), GameCatalog.GetUnitTooltip(UnitType.BroodQueen));
-                            AddCmdTile($"Broodlord\n{FormatCost(GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), GameCatalog.GetUnitTooltip(UnitType.Broodlord));
-                            AddCmdTile($"Leviathan\n{FormatCost(GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre)}", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan));
+                            AddCmdTile("Queen", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), GameCatalog.GetUnitTooltip(UnitType.BroodQueen), GameCatalog.BroodQueen.TrainCostTimber, GameCatalog.BroodQueen.TrainCostOre);
+                            AddCmdTile("Broodlord", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), GameCatalog.GetUnitTooltip(UnitType.Broodlord), GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre);
+                            AddCmdTile("Leviathan", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan), GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre);
                         }
                         if (b.TowerMode == TowerUpgradeMode.None && b.PendingTowerUpgrade == TowerUpgradeMode.None)
                         {
@@ -3698,10 +3698,10 @@ namespace ForsakenLords.UI
                                 var (tt, to) = GameCatalog.GetTowerUpgradeCost(mode);
                                 string mLbl = mode switch
                                 {
-                                    TowerUpgradeMode.ArcaneFrost => $"Frost\n{tt} T • {to} O",
-                                    TowerUpgradeMode.HeavyCannon => $"Cannon\n{tt} T • {to} O",
-                                    TowerUpgradeMode.VenomAcid => $"Venom\n{tt} T • {to} O",
-                                    TowerUpgradeMode.BioPlasma => $"Plasma\n{tt} T • {to} O",
+                                    TowerUpgradeMode.ArcaneFrost => "Frost",
+                                    TowerUpgradeMode.HeavyCannon => "Cannon",
+                                    TowerUpgradeMode.VenomAcid => "Venom",
+                                    TowerUpgradeMode.BioPlasma => "Plasma",
                                     _ => mode.ToString()
                                 };
                                 Color mCol = mode switch
@@ -3714,7 +3714,7 @@ namespace ForsakenLords.UI
                                 };
                                 int bIdCap = b.Id;
                                 TowerUpgradeMode mCap = mode;
-                                AddCmdTile(mLbl, mode == TowerUpgradeMode.HeavyCannon ? SpriteVault.IconUpgWeapon : SpriteVault.IconUpgArcane, mCol, () => OnUpgradeTower?.Invoke(bIdCap, mCap), GameCatalog.GetTowerUpgradeTooltip(mode));
+                                AddCmdTile(mLbl, mode == TowerUpgradeMode.HeavyCannon ? SpriteVault.IconUpgWeapon : SpriteVault.IconUpgArcane, mCol, () => OnUpgradeTower?.Invoke(bIdCap, mCap), GameCatalog.GetTowerUpgradeTooltip(mode), tt, to);
                             }
                         }
                         else if (b.Type == BuildingType.EvoChamber)
@@ -3796,8 +3796,8 @@ namespace ForsakenLords.UI
             };
             RaceId uRace = _world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown;
             string uName = GameCatalog.GetUpgradeShortName(kind, uRace);
-            AddCmdTile(active ? $"{uName}..." : $"{uName}\n{FormatCost(t, o)}",
-                SpriteVault.ForUpgrade(kind), col, () => OnResearchUpgrade?.Invoke(kind), GameCatalog.GetUpgradeTooltip(kind, lv, uRace));
+            AddCmdTile(active ? $"{uName}..." : uName,
+                SpriteVault.ForUpgrade(kind), col, () => OnResearchUpgrade?.Invoke(kind), GameCatalog.GetUpgradeTooltip(kind, lv, uRace), active ? 0 : t, active ? 0 : o);
         }
 
         private PanelContainer MakeStatChip(Texture2D? icon, string text, Color textColor, string tooltip = "")
@@ -3936,12 +3936,12 @@ namespace ForsakenLords.UI
             SwitchDrawerTab(_activeTab);
         }
 
-        private void AddCmdTile(string label, Texture2D? icon, Color tint, Action onPress, string tooltip = "")
+        private void AddCmdTile(string label, Texture2D? icon, Color tint, Action onPress, string tooltip = "", int costTimber = 0, int costOre = 0)
         {
             bool large = IsLargeTouchActionMode;
-            int tileW = large ? 76 : 64;
+            int tileW = large ? 78 : 66;
             int tileH = large ? 62 : 52;
-            int iconSz = large ? 26 : 22;
+            int iconSz = large ? 24 : 20;
             int fontSz = large ? 11 : 10;
 
             var btn = new Button
@@ -3957,8 +3957,8 @@ namespace ForsakenLords.UI
 
             var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
             vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            vb.OffsetLeft = 5; vb.OffsetRight = -5; vb.OffsetTop = 5; vb.OffsetBottom = -5;
-            vb.AddThemeConstantOverride("separation", large ? 2 : 1);
+            vb.OffsetLeft = 4; vb.OffsetRight = -4; vb.OffsetTop = 3; vb.OffsetBottom = -3;
+            vb.AddThemeConstantOverride("separation", large ? 1 : 0);
 
             if (icon != null)
             {
@@ -3989,6 +3989,22 @@ namespace ForsakenLords.UI
             lbl.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.92f));
             lbl.AddThemeConstantOverride("shadow_offset_y", 1);
             vb.AddChild(lbl);
+
+            if (costTimber > 0 || costOre > 0)
+            {
+                var cRow = MakeCostIconRow(costTimber, costOre, _fontSemi, large ? 11 : 10, large ? 10 : 9, true, out Label? tLbl, out Label? oLbl);
+                if (_world != null)
+                {
+                    var pfCost = _world.GetFaction(LocalFaction);
+                    if (tLbl != null && pfCost.Timber < costTimber)
+                        tLbl.AddThemeColorOverride("font_color", new Color(1f, 0.42f, 0.36f));
+                    if (oLbl != null && pfCost.Ore < costOre)
+                        oLbl.AddThemeColorOverride("font_color", new Color(1f, 0.42f, 0.36f));
+                    if (pfCost.Timber < costTimber || pfCost.Ore < costOre)
+                        btn.Modulate = new Color(0.76f, 0.70f, 0.70f);
+                }
+                vb.AddChild(cRow);
+            }
 
             btn.AddChild(vb);
             btn.Pressed += onPress;
@@ -4162,6 +4178,35 @@ namespace ForsakenLords.UI
                     else OnCancelQueue?.Invoke(bIdCap);
                 };
                 row.AddChild(slot);
+            }
+            if (b.TrainQueue.Count >= 2)
+            {
+                var clearAll = new Button
+                {
+                    Text = "×",
+                    CustomMinimumSize = new Vector2(iconPx + 2, iconPx + 4),
+                    FocusMode = Control.FocusModeEnum.None,
+                    TooltipText = $"Cancel ALL {b.TrainQueue.Count} queued units (100% refund)"
+                };
+                clearAll.SetMeta("compact_chip", true);
+                clearAll.AddThemeFontOverride("font", _fontBold);
+                clearAll.AddThemeFontSizeOverride("font_size", 13);
+                clearAll.AddThemeColorOverride("font_color", new Color(1f, 0.78f, 0.72f));
+                clearAll.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.28f, 0.10f, 0.10f, 0.94f), new Color(0.88f, 0.36f, 0.32f, 0.88f), 1, 1, 1));
+                clearAll.AddThemeStyleboxOverride("hover", MakePanelStyle(new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(1f, 0.50f, 0.42f), 2, 1, 1));
+                int qCount = b.TrainQueue.Count;
+                clearAll.Pressed += () =>
+                {
+                    if (OnCancelQueueAt != null)
+                    {
+                        for (int k = qCount - 1; k >= 0; k--) OnCancelQueueAt.Invoke(bIdCap, k);
+                    }
+                    else
+                    {
+                        for (int k = 0; k < qCount; k++) OnCancelQueue?.Invoke(bIdCap);
+                    }
+                };
+                row.AddChild(clearAll);
             }
         }
 

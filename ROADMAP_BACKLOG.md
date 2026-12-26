@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.14.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.15.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -28,6 +28,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.12.0` | Dojos (`ActiveTraineeIds`) & Xeno `TRAIN` bar didn't show queued trainee icons / aggregate queue count | Only `b.TrainQueue` populated the icon strip | Added `SyncDojoQueueIconStrip`, Xeno aggregate `Q: N` counter, and `82_desktop_mastery_aura.png` verifying 6-rune Mastery Aura + Dojo trainee icons | Judge `82_desktop_mastery_aura.png` |
 | `v1.13.0` | Dojo trainees (`ActiveTraineeIds`) couldn't be cancelled from their icon strip; Xeno `Spawning Pool` 6-unit queue lacked dedicated Judge coverage | Dojo slots rendered as static `PanelContainer` without `CancelDojoTrainee` command | Added `SimulationWorld.CancelDojoTrainee` (100% Ore/Timber refund, releases unit Idle at door), LAN `NetCmdKind.CancelDojoTrainee = 28`, clickable Dojo cancel buttons, and Xeno 6-queue Judge shot | CoreTests `TestCancelDojoTraineeRefundsAndReleasesWorker` + Judge `83_xeno_queue_icons.png` |
 | `v1.14.0` | Uppercase `O` in `20 O`/`140 O` serif card costs still resembled `0` at small phone DPI; trailer & web log text carried stale `v1.0.2`/`427` numbers | Text-only cost labels on `BUILD` & `TECH` cards; static `Write-Host` string in `build_web_release.ps1` | Added inline `SpriteVault.IconTimber` + `IconOre` resource cost chips with per-resource affordability tinting on `BUILD` & `TECH` cards, dynamic web audio staging counts, and updated `TrailerDirector.cs` (`16-mission`, `453` voices, `Bulwark`/`Void Stinger`/`Broodlord`) | CoreTests `TestInlineResourceIconCostChipsGuard` + Judge `62_phone_land_build_drawer_open.png` & `67_phone_land_tab_tech.png` |
+| `v1.15.0` | Selected-building `Action` dock tiles still rendered text `210 T • 240 O` / `45 O` beside the new icon-based `BUILD` cards; full 6-unit queues lacked 1-tap `Cancel All` | `AddCmdTile` lacked optional `costTimber`/`costOre` icon row; `SyncQueueIconStrip` had only per-slot cancel buttons | Extended `AddCmdTile` with inline `IconTimber`/`IconOre` cost chips + per-resource red affordability tint across Iron Crown, Xeno Hive, Tower & Upgrade tiles; added 1-tap `×` `Cancel ALL` chip when `TrainQueue.Count >= 2` | CoreTests `TestActionDockIconCostsAndCancelAllGuard` + Judge `72_desktop_hud_1280x720.png` & `83_xeno_queue_icons.png` |
 
 ---
 

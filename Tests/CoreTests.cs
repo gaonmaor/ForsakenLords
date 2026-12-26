@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.14.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.15.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -241,6 +241,7 @@ namespace ForsakenLords.Tests
             Run("v1.11.0 Production queue cap 6 & cancel-any-slot 100% refund", TestQueueCap6AndCancelAnySlotRefunds);
             Run("v1.13.0 Dojo trainee tap-to-cancel refunds 100% & releases unit", TestCancelDojoTraineeRefundsAndReleasesWorker);
             Run("v1.14.0 Static guard: BUILD & TECH cards use IconTimber/IconOre chips", TestInlineResourceIconCostChipsGuard);
+            Run("v1.15.0 Static guard: Action dock tiles & Cancel-All chip exist", TestActionDockIconCostsAndCancelAllGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4409,6 +4410,15 @@ namespace ForsakenLords.Tests
             string src = System.IO.File.ReadAllText(hudPath);
             Assert(src.Contains("MakeCostIconRow(") && src.Contains("SpriteVault.IconTimber") && src.Contains("SpriteVault.IconOre"),
                 "RtsHud must render inline SpriteVault.IconTimber / IconOre chips on BUILD & TECH cards so O is never mistaken for 0.");
+        }
+
+        private static void TestActionDockIconCostsAndCancelAllGuard()
+        {
+            string hudPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Scripts", "UI", "RtsHud.cs"));
+            if (!System.IO.File.Exists(hudPath)) return;
+            string src = System.IO.File.ReadAllText(hudPath);
+            Assert(src.Contains("int costTimber = 0, int costOre = 0") && src.Contains("Cancel ALL {b.TrainQueue.Count}"),
+                "AddCmdTile must support inline Timber/Ore icon cost rows and SyncQueueIconStrip must include the 1-tap Cancel-All button.");
         }
     }
 }
