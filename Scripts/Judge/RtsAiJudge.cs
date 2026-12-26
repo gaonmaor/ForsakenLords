@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..81)
-            if (_stage >= 38 && _stage <= 81)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..82)
+            if (_stage >= 38 && _stage <= 82)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1646,6 +1646,10 @@ namespace ForsakenLords.Judge
                     break;
                 case 81:
                     w = 1280; h = 720; touch = false; tag = "Desktop_MasteryAura_1280x720"; shotName = "82_desktop_mastery_aura.png";
+                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
+                    break;
+                case 82:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_XenoQueueIcons6_1280x720"; shotName = "83_xeno_queue_icons.png";
                     requiredVisibleButtons = new[] { "MENU", "CAMP" };
                     break;
             }
@@ -1963,6 +1967,37 @@ namespace ForsakenLords.Judge
                         hud.SetDrawerCollapsedForJudge(false);
                         hud.Refresh(1f, false);
                         break;
+                    case 82:
+                        renderer.IsTitleDiorama = false;
+                        renderer.CosmeticHeroAura = 0;
+                        renderer.CosmeticKeepBanner = 0;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var xqw = new SimulationWorld(16131, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+                        var xqk = xqw.GetKeep(FactionId.Player);
+                        if (xqk != null)
+                        {
+                            xqw.Player.KeepTier = 2; xqw.Player.Timber = 1200; xqw.Player.Ore = 1200;
+                            xqw.SpawnBuilding(FactionId.Player, BuildingType.BroodPit, new Int2(xqk.TileOrigin.X + 4, xqk.TileOrigin.Y - 3), true);
+                            xqw.SpawnBuilding(FactionId.Player, BuildingType.BroodPit, new Int2(xqk.TileOrigin.X + 6, xqk.TileOrigin.Y - 3), true);
+                            var sp = xqw.SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(xqk.TileOrigin.X + 4, xqk.TileOrigin.Y + 2), true);
+                            xqw.RefreshPopulation();
+                            xqw.QueueBuildingUnit(sp.Id, UnitType.Scytheling);
+                            xqw.QueueBuildingUnit(sp.Id, UnitType.BileBomber);
+                            xqw.QueueBuildingUnit(sp.Id, UnitType.Ravager);
+                            xqw.QueueBuildingUnit(sp.Id, UnitType.VoidStinger);
+                            xqw.QueueBuildingUnit(sp.Id, UnitType.Scytheling);
+                            xqw.QueueBuildingUnit(sp.Id, UnitType.BileBomber);
+                            renderer.BindWorld(xqw);
+                            hud.BindWorld(xqw, camera);
+                            hud.UpdateSelection(-1, sp.Id, -1); // Shows Xeno Chitin 6-slot queue!
+                            camera.FocusWorldPosition(new Vector2(xqk.Center.X + 40f, xqk.Center.Y));
+                        }
+                        hud.SelectTab(1); // Xeno TRAIN showing Q: 6!
+                        hud.SetDrawerCollapsedForJudge(false);
+                        hud.Refresh(1f, false);
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -1986,7 +2021,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 81)
+                if (_stage > 82)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);

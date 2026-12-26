@@ -279,6 +279,7 @@ namespace ForsakenLords.UI
         public event Action? OnQueuePeasant;
         public event Action<int>? OnCancelQueue;
         public event Action<int, int>? OnCancelQueueAt;
+        public event Action<int, int>? OnCancelDojoTrainee;
         public event Action? OnToggleAutoTrain;
         public event Action? OnCallToArms;
         public event Action? OnRepairAll;
@@ -821,7 +822,15 @@ namespace ForsakenLords.UI
             {
                 count++;
                 float h = b.Size.Y > 1f ? b.Size.Y : b.CustomMinimumSize.Y;
-                if (h > 0f && h < minH) minH = h;
+                // Inline queue-cancel portrait chips are intentionally compact (user-requested smaller icons).
+                if (b.HasMeta("compact_chip"))
+                {
+                    if (h > 0f && h < 24f && h < minH) minH = h;
+                }
+                else if (h > 0f && h < minH)
+                {
+                    minH = h;
+                }
             }
             for (int i = 0; i < node.GetChildCount(); i++) ScanButtons(node.GetChild(i), ref count, ref minH);
         }
@@ -4040,6 +4049,7 @@ namespace ForsakenLords.UI
                         : $"Queued #{i + 1}: {GameCatalog.GetUnit(ut).Name} (tap to cancel, 100% refund)",
                     ClipContents = true
                 };
+                slot.SetMeta("compact_chip", true);
                 Color border = activeSlot ? new Color(1f, 0.84f, 0.30f, 0.98f) : new Color(0.56f, 0.62f, 0.74f, 0.82f);
                 Color bg = activeSlot ? new Color(0.18f, 0.16f, 0.08f, 0.96f) : new Color(0.06f, 0.08f, 0.12f, 0.94f);
                 slot.AddThemeStyleboxOverride("normal", MakePanelStyle(bg, border, activeSlot ? 2 : 1, 1, 1));
@@ -4085,34 +4095,45 @@ namespace ForsakenLords.UI
 
             foreach (Node ch in row.GetChildren()) ch.QueueFree();
             int show = Math.Min(b.ActiveTraineeIds.Count, GameCatalog.MaxDojoQueue);
+            int bIdCap = b.Id;
             for (int i = 0; i < show; i++)
             {
                 var tr = _world.GetUnit(b.ActiveTraineeIds[i]);
                 if (tr == null) continue;
+                int uIdCap = tr.Id;
                 UnitType ut = tr.TrainingTargetType ?? tr.Type;
                 bool activeSlot = tr.State == UnitState.TrainingInside;
-                var slot = new PanelContainer
+                var slot = new Button
                 {
                     CustomMinimumSize = new Vector2(iconPx + 4, iconPx + 4),
+                    FocusMode = Control.FocusModeEnum.None,
+                    ClipContents = true,
                     TooltipText = activeSlot
-                        ? $"Training #{i + 1}: {GameCatalog.GetUnit(ut).Name}"
-                        : $"Walking in #{i + 1}: → {GameCatalog.GetUnit(ut).Name}"
+                        ? $"Training #{i + 1}: {GameCatalog.GetUnit(ut).Name} (tap to cancel & refund 100%)"
+                        : $"Walking in #{i + 1}: → {GameCatalog.GetUnit(ut).Name} (tap to cancel & refund 100%)"
                 };
+                slot.SetMeta("compact_chip", true);
                 Color border = activeSlot ? new Color(1f, 0.84f, 0.30f, 0.98f) : new Color(0.46f, 0.68f, 0.92f, 0.78f);
                 Color bg = activeSlot ? new Color(0.18f, 0.16f, 0.08f, 0.96f) : new Color(0.06f, 0.08f, 0.12f, 0.88f);
-                slot.AddThemeStyleboxOverride("panel", MakePanelStyle(bg, border, activeSlot ? 2 : 1, 2, 2));
+                slot.AddThemeStyleboxOverride("normal", MakePanelStyle(bg, border, activeSlot ? 2 : 1, 1, 1));
+                slot.AddThemeStyleboxOverride("hover", MakePanelStyle(new Color(0.36f, 0.14f, 0.14f, 0.96f), new Color(1f, 0.42f, 0.36f), 2, 1, 1));
+                slot.AddThemeStyleboxOverride("pressed", MakePanelStyle(new Color(0.46f, 0.16f, 0.16f, 0.98f), new Color(1f, 0.56f, 0.46f), 2, 1, 1));
                 var tex = SpriteVault.ForUnitPortrait(ut) ?? SpriteVault.ForUnitType(ut);
                 if (tex != null)
                 {
-                    slot.AddChild(new TextureRect
+                    var trImg = new TextureRect
                     {
                         Texture = tex,
                         ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                         StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                         Modulate = activeSlot ? Colors.White : new Color(0.76f, 0.84f, 0.96f, 0.85f),
                         MouseFilter = Control.MouseFilterEnum.Ignore
-                    });
+                    };
+                    trImg.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+                    trImg.OffsetLeft = 2; trImg.OffsetRight = -2; trImg.OffsetTop = 2; trImg.OffsetBottom = -2;
+                    slot.AddChild(trImg);
                 }
+                slot.Pressed += () => OnCancelDojoTrainee?.Invoke(bIdCap, uIdCap);
                 row.AddChild(slot);
             }
         }

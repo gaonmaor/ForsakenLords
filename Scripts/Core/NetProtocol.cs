@@ -35,7 +35,8 @@ namespace ForsakenLords.Core
         CrossTrainUnit = 24,
         ToggleAutoCast = 25,
         HoldPosition = 26,
-        Stop = 27
+        Stop = 27,
+        CancelDojoTrainee = 28
     }
 
     public sealed class NetCommandMsg
@@ -774,6 +775,12 @@ namespace ForsakenLords.Core
                         var b = w.GetBuilding(cmd.EntityId);
                         if (b == null || b.Faction != senderFaction) return false;
                         return w.CancelTrainQueueItem(b.Id, cmd.IntArg);
+                    }
+                case NetCmdKind.CancelDojoTrainee:
+                    {
+                        var b = w.GetBuilding(cmd.EntityId);
+                        if (b == null || b.Faction != senderFaction) return false;
+                        return w.CancelDojoTrainee(b.Id, cmd.IntArg);
                     }
                 case NetCmdKind.ToggleBurrow:
                     {

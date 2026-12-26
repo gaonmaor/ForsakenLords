@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.12.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.13.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -26,6 +26,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.8.0` | Longest endgame briefings (`M8`, `X8`) unverified on shortest phone (`844×390`) | Judge only checked starter `M1`/`X1` briefings | Added `M8`/`X8` endgame checks on `844×390` + live tab `•` badges + 50-match tourney | Judge `78_iphone_short_briefing_m8.png`, `79_iphone_short_briefing_x8.png` (`reqFound=2/2`, `0` clips) |
 | `v1.11.0` | Queued units lacked visual icon strip & `TRAIN` queue icons initially pushed row 3 slightly down on 720p | `_keepQueueIconRow` sat on its own vertical row inside `TRAIN` | Raised queue cap to **`6`** (single crisp row), added clickable tap-to-cancel portrait queue strips inline in `TRAIN` (`kr` row) & building `Action` dock (`100%` refund, LAN-synced) | CoreTests `TestQueueCap6AndCancelAnySlotRefunds` + Judge `80_desktop_queue_icons.png` & `81_phone_land_queue_icons.png` |
 | `v1.12.0` | Dojos (`ActiveTraineeIds`) & Xeno `TRAIN` bar didn't show queued trainee icons / aggregate queue count | Only `b.TrainQueue` populated the icon strip | Added `SyncDojoQueueIconStrip`, Xeno aggregate `Q: N` counter, and `82_desktop_mastery_aura.png` verifying 6-rune Mastery Aura + Dojo trainee icons | Judge `82_desktop_mastery_aura.png` |
+| `v1.13.0` | Dojo trainees (`ActiveTraineeIds`) couldn't be cancelled from their icon strip; Xeno `Spawning Pool` 6-unit queue lacked dedicated Judge coverage | Dojo slots rendered as static `PanelContainer` without `CancelDojoTrainee` command | Added `SimulationWorld.CancelDojoTrainee` (100% Ore/Timber refund, releases unit Idle at door), LAN `NetCmdKind.CancelDojoTrainee = 28`, clickable Dojo cancel buttons, and Xeno 6-queue Judge shot | CoreTests `TestCancelDojoTraineeRefundsAndReleasesWorker` + Judge `83_xeno_queue_icons.png` |
 
 ---
 

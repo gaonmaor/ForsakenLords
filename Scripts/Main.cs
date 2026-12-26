@@ -1889,6 +1889,21 @@ namespace ForsakenLords
                     _hud.ShowToast("Queued unit canceled (100% refunded)", new Color(0.95f, 0.84f, 0.42f));
                 }
             };
+            _hud.OnCancelDojoTrainee += (bid, uid) =>
+            {
+                if (_world == null) return;
+                if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CancelDojoTrainee, EntityId = bid, TargetId = uid });
+                    _audio.PlayUiClick();
+                    return;
+                }
+                if (_world.CancelDojoTrainee(bid, uid))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast("Training canceled (100% refunded)", new Color(0.95f, 0.84f, 0.42f));
+                }
+            };
             _hud.OnBeginSetRally += bid =>
             {
                 if (_world == null) return;

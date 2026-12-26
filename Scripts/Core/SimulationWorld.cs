@@ -1967,6 +1967,37 @@ namespace ForsakenLords.Core
             return true;
         }
 
+        public bool CancelDojoTrainee(int buildingId, int unitId)
+        {
+            var b = GetBuilding(buildingId);
+            if (b == null || !b.IsAlive) return false;
+            if (!b.ActiveTraineeIds.Remove(unitId)) return false;
+            var u = GetUnit(unitId);
+            if (u == null || !u.IsAlive) return false;
+            if (u.TrainingTargetType.HasValue)
+            {
+                var fs = GetFaction(u.Faction);
+                var targetSpec = GameCatalog.GetUnit(u.TrainingTargetType.Value);
+                fs.Ore += targetSpec.TrainCostOre;
+                fs.Timber += targetSpec.TrainCostTimber;
+            }
+            u.TrainingBuildingId = -1;
+            u.TrainingTargetType = null;
+            u.TrainingTimer = 0f;
+            u.TrainingTotalTime = 0f;
+            u.State = UnitState.Idle;
+            u.Velocity = Vec2.Zero;
+            u.Path.Clear();
+            Vec2 doorPt = NearestPointAroundBuilding(b, b.RallyPoint);
+            Int2 doorTile = Map.WorldToTile(doorPt);
+            if (!Map.IsWalkable(doorTile.X, doorTile.Y)) doorTile = Map.FindNearestWalkableTile(doorTile.X, doorTile.Y, 6);
+            u.Position = Map.TileToWorldCenter(doorTile.X, doorTile.Y);
+            u.LastProgressPos = u.Position;
+            RefreshPopulation();
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, b.Center, b.Faction, 0f, "CANCEL_DOJO"));
+            return true;
+        }
+
         public bool QueueBallista(FactionId faction)
         {
             var foundry = GetLeastBusyQueueBuilding(faction, BuildingType.SiegeWorkshop);

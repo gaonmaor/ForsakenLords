@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.12.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.13.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -239,6 +239,7 @@ namespace ForsakenLords.Tests
             Run("v1.7.1 All 39 units & 21 buildings catalog + portraits guard", TestAll39UnitsAnd21BuildingsCatalogGuard);
             Run("v1.8.0 All 16 campaign missions integrity, tech gates & spawns", TestAll16CampaignMissionsIntegrityGuard);
             Run("v1.11.0 Production queue cap 6 & cancel-any-slot 100% refund", TestQueueCap6AndCancelAnySlotRefunds);
+            Run("v1.13.0 Dojo trainee tap-to-cancel refunds 100% & releases unit", TestCancelDojoTraineeRefundsAndReleasesWorker);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4381,6 +4382,23 @@ namespace ForsakenLords.Tests
             Assert(w.CancelTrainQueueItem(keep.Id, 0), "Canceling active slot #0 must succeed.");
             Assert(keep.TrainQueue.Count == 4 && keep.CurrentTrainTimer > 0f,
                 "Canceling active slot #0 must shift next queued unit timer cleanly.");
+        }
+
+        private static void TestCancelDojoTraineeRefundsAndReleasesWorker()
+        {
+            var w = new SimulationWorld(16130, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var keep = w.GetKeep(FactionId.Player)!;
+            w.Player.Ore = 600; w.Player.Timber = 600;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 2), true);
+            var p1 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-34, 18));
+            var p2 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-54, 24));
+            Assert(w.SendUnitToBuilding(p1.Id, bar.Id) && w.SendUnitToBuilding(p2.Id, bar.Id), "Sending 2 Peasants to Barracks must succeed.");
+            int oreMid = w.Player.Ore, timMid = w.Player.Timber;
+            Assert(w.CancelDojoTrainee(bar.Id, p1.Id), "Canceling dojo trainee p1 must succeed.");
+            Assert(w.Player.Ore == oreMid + GameCatalog.Footman.TrainCostOre && w.Player.Timber == timMid + GameCatalog.Footman.TrainCostTimber,
+                "Canceling dojo trainee must refund 100% Ore & Timber.");
+            Assert(p1.State == UnitState.Idle && p1.TrainingBuildingId == -1 && bar.ActiveTraineeIds.Count == 1 && bar.ActiveTraineeIds[0] == p2.Id,
+                "Canceled trainee must return Idle while remaining trainee stays queued.");
         }
     }
 }
