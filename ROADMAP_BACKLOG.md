@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.17.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.18.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -31,6 +31,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.15.0` | Selected-building `Action` dock tiles still rendered text `210 T • 240 O` / `45 O` beside the new icon-based `BUILD` cards; full 6-unit queues lacked 1-tap `Cancel All` | `AddCmdTile` lacked optional `costTimber`/`costOre` icon row; `SyncQueueIconStrip` had only per-slot cancel buttons | Extended `AddCmdTile` with inline `IconTimber`/`IconOre` cost chips + per-resource red affordability tint across Iron Crown, Xeno Hive, Tower & Upgrade tiles; added 1-tap `×` `Cancel ALL` chip when `TrainQueue.Count >= 2` | CoreTests `TestActionDockIconCostsAndCancelAllGuard` + Judge `72_desktop_hud_1280x720.png` & `83_xeno_queue_icons.png` |
 | `v1.16.0` | Remaining `TRAIN`, `ELITE`, `Xeno TRAIN` & `Xeno HIVE` drawer buttons still used `T`/`O` text labels (`10 T·30 O`, `45 O`) | `MakePortraitButton` rendered single flat `Button.Text` without icon cost row | Upgraded `MakePortraitButton` with `showIconCost` portrait + title + inline `IconTimber`/`IconOre` row & live per-resource affordability tinting across all Iron Crown & Xeno drawer buttons | CoreTests `TestPortraitButtonIconCostsGuard` + Judge `65_phone_land_tab_train.png`, `66_phone_land_tab_elite.png`, `69_phone_land_xeno_train.png`, `83_xeno_queue_icons.png` |
 | `v1.17.0` | Spectator / LAN Tournament banner lacked rolling income/min and combat army lead deltas | Only `Player` rolling income was sampled; `_spectatorLbl` omitted army count & rate lead | Added symmetric `RecordFactionIncome`, `EnemyTimberIncomePerMin`/`EnemyOreIncomePerMin`, `GetCombatArmyCount(FactionId)`, and live `Δ` army & income/min telemetry in `_spectatorLbl` | CoreTests `TestSpectatorEnemyIncomeAndArmyDelta` |
+| `v1.18.0` | Bestiary cards showed jammed `45O 0T`/`35O 15T` (`450 0T`!), Mercenary Guild / Hero / Cmdr / Revive tiles & Victory `HARVESTED` still used jammed `O`/`T` | Static guard didn't include `CostOre}O`/`CostTimber}T`/`Harvested}O`/`Harvested}T` | Replaced Bestiary costs with inline `IconTimber`/`IconOre` chips, converted Mercenary/Cmdr/Hero/Lieutenant/Revive tiles to `AddCmdTile` icon costs, spaced Victory `HARVESTED`, and hardened static guard | CoreTests `TestNoAmbiguousCostLabelsStaticGuard` + Judge `50_phone_land_bestiary.png` & `57_desktop_bestiary_portraits.png` |
 
 ---
 

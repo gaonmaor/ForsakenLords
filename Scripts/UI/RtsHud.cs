@@ -2626,7 +2626,7 @@ namespace ForsakenLords.UI
                 }
                 string diffTxt = world != null ? (world.Difficulty == SkirmishDifficulty.Squire ? "STORY ★" : (world.Difficulty == SkirmishDifficulty.Forsaken ? "FORSAKEN ★★★" : "VETERAN ★★")) : "VETERAN";
                 AddCell("TIME & DIFFICULTY", $"{timeStr} • {diffTxt}", new Color(0.98f, 0.88f, 0.48f));
-                AddCell("HARVESTED", world != null ? $"{world.TotalTimberHarvested}T / {world.TotalOreHarvested}O" : "—", new Color(0.56f, 0.94f, 0.62f));
+                AddCell("HARVESTED", world != null ? $"{world.TotalTimberHarvested} T / {world.TotalOreHarvested} O" : "—", new Color(0.56f, 0.94f, 0.62f));
                 AddCell("COMBAT LEDGER", world != null ? $"{world.EnemiesSlainCount} Slain • {world.BuildingsRazedCount} Razed" : "—", new Color(1f, 0.56f, 0.44f));
                 AddCell("PEAK ARMY & TRAINED", world != null ? $"Peak {world.PeakArmySize} • {world.UnitsTrainedCount} Built" : "—", new Color(0.58f, 0.86f, 1f));
                 var mvp = world != null ? world.GetHeroMvpSummary(LocalFaction) : (Name: "None", Level: 0, Kills: 0);
@@ -3418,12 +3418,12 @@ namespace ForsakenLords.UI
                         AddCmdTile("Recruit", SpriteVault.IconPop, new Color(0.50f, 0.80f, 0.52f), () => OnRecruitSquad?.Invoke(sq.Id), "Pull nearest free soldiers");
                         AddCmdTile(sq.AutoRecruit ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.52f, 0.52f, 0.58f), () => OnToggleAutoRecruit?.Invoke(sq.Id), "Toggle balanced auto-recruit");
                         if (lt != null && lt.Rank == OfficerRank.Lieutenant && cmdr == null)
-                            AddCmdTile($"Cmdr\n{GameCatalog.CommanderPromoteCostOre} O", SpriteVault.IconCmdCrown, new Color(0.96f, 0.78f, 0.34f), () => OnPromoteCommander?.Invoke(lt.Id), "Promote Lieutenant to Army Commander");
+                            AddCmdTile("Cmdr", SpriteVault.IconCmdCrown, new Color(0.96f, 0.78f, 0.34f), () => OnPromoteCommander?.Invoke(lt.Id), "Promote Lieutenant to Army Commander", 0, GameCatalog.CommanderPromoteCostOre);
                         else if (cmdr != null && !sq.AttachedToCommander)
                             AddCmdTile("Join Cmd", SpriteVault.IconCmdCrown, new Color(0.68f, 0.58f, 0.88f), () => OnReattachSquad?.Invoke(sq.Id), "Reattach company to Commander");
                     }
                     if (lt != null && lt.CanAscendToHero && canAscendMore)
-                        AddCmdTile($"Hero\n{GameCatalog.HeroAscendCostOre} O", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(lt.Id), $"Ascend to {GameCatalog.LineageForUnit(lt.Type)} Hero");
+                        AddCmdTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(lt.Id), $"Ascend to {GameCatalog.LineageForUnit(lt.Type)} Hero", 0, GameCatalog.HeroAscendCostOre);
                     if (lt != null && !lt.IsHero && lt.Disciplines != TrainingDiscipline.AllThree && GameCatalog.CountDisciplines(lt.Disciplines) == 2)
                         AddMissingDojoButtons(lt, compactChampionLabel: true);
                     AutoFitContextDockHeight();
@@ -3546,11 +3546,11 @@ namespace ForsakenLords.UI
                             var ms1 = SimulationWorld.GetMercenarySpec(MercenaryKind.FrostbowOutrider);
                             var ms2 = SimulationWorld.GetMercenarySpec(MercenaryKind.PowderSapper);
                             if (_world.MercenaryStock[0] > 0)
-                                AddCmdTile($"Sellswrd\n{ms0.CostOre}O ×{_world.MercenaryStock[0]}", SpriteVault.ForUnitType(ms0.BaseType), new Color(0.84f, 0.72f, 0.40f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.IroncladSellsword), "Mercenary Guild: Hire Ironclad Sellsword (+55 HP, +2 Armor, +4 Dmg).");
+                                AddCmdTile($"Sellswrd ×{_world.MercenaryStock[0]}", SpriteVault.ForUnitType(ms0.BaseType), new Color(0.84f, 0.72f, 0.40f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.IroncladSellsword), "Mercenary Guild: Hire Ironclad Sellsword (+55 HP, +2 Armor, +4 Dmg).", 0, ms0.CostOre);
                             if (_world.MercenaryStock[1] > 0)
-                                AddCmdTile($"Outrider\n{ms1.CostOre}O ×{_world.MercenaryStock[1]}", SpriteVault.ForUnitType(ms1.BaseType), new Color(0.46f, 0.80f, 0.92f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.FrostbowOutrider), "Mercenary Guild: Hire Frostbow Outrider (+25 HP, +4 Dmg).");
+                                AddCmdTile($"Outrider ×{_world.MercenaryStock[1]}", SpriteVault.ForUnitType(ms1.BaseType), new Color(0.46f, 0.80f, 0.92f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.FrostbowOutrider), "Mercenary Guild: Hire Frostbow Outrider (+25 HP, +4 Dmg).", 0, ms1.CostOre);
                             if (_world.MercenaryStock[2] > 0)
-                                AddCmdTile($"Sapper\n{ms2.CostOre}O ×{_world.MercenaryStock[2]}", SpriteVault.ForUnitType(ms2.BaseType), new Color(0.96f, 0.56f, 0.28f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.PowderSapper), "Mercenary Guild: Hire Powder Sapper (+35 HP, +8 Dmg).");
+                                AddCmdTile($"Sapper ×{_world.MercenaryStock[2]}", SpriteVault.ForUnitType(ms2.BaseType), new Color(0.96f, 0.56f, 0.28f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.PowderSapper), "Mercenary Guild: Hire Powder Sapper (+35 HP, +8 Dmg).", 0, ms2.CostOre);
                         }
                         if (!u.IsHero && !u.IsSummoned)
                         {
@@ -3570,7 +3570,7 @@ namespace ForsakenLords.UI
                                     LieutenantArchetype.GrandChampionOfficer => "Archon",
                                     _ => "Captain"
                                 };
-                                AddCmdTile($"{ltShort}\n{GameCatalog.LieutenantPromoteCostOre} O", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.34f), () => OnPromoteUnit?.Invoke(u.Id), $"Promote to {GameCatalog.GetLieutenantArchetypeName(targetArch)}");
+                                AddCmdTile(ltShort, SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.34f), () => OnPromoteUnit?.Invoke(u.Id), $"Promote to {GameCatalog.GetLieutenantArchetypeName(targetArch)}", 0, GameCatalog.LieutenantPromoteCostOre);
                             }
                             if (u.SquadId >= 0)
                             {
@@ -3596,7 +3596,7 @@ namespace ForsakenLords.UI
                             }
                         }
                         if (u.CanAscendToHero && canAscendMore)
-                            AddCmdTile($"Hero\n{GameCatalog.HeroAscendCostOre} O", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), $"Ascend veteran to {GameCatalog.LineageForUnit(u.Type)} Hero");
+                            AddCmdTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), $"Ascend veteran to {GameCatalog.LineageForUnit(u.Type)} Hero", 0, GameCatalog.HeroAscendCostOre);
                     }
                     AutoFitContextDockHeight();
                     return;
@@ -3754,7 +3754,7 @@ namespace ForsakenLords.UI
                             if (pf.FallenHeroes.Count > 0)
                             {
                                 var fh = pf.FallenHeroes[0];
-                                AddCmdTile($"Revive\n{fh.ReviveCostOre} O", SpriteVault.IconCmdCrown, new Color(0.92f, 0.70f, 0.34f), () => OnReviveHero?.Invoke(0), $"Revive {fh.Name} (Lv.{fh.Level})");
+                                AddCmdTile("Revive", SpriteVault.IconCmdCrown, new Color(0.92f, 0.70f, 0.34f), () => OnReviveHero?.Invoke(0), $"Revive {fh.Name} (Lv.{fh.Level})", 0, fh.ReviveCostOre);
                             }
                         }
                         if (b.TrainQueue.Count > 0)
@@ -7306,9 +7306,17 @@ namespace ForsakenLords.UI
                     var head = new HBoxContainer();
                     var nm = new Label { Text = spec.Name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                     nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 14); nm.AddThemeColorOverride("font_color", acc.Lightened(0.12f));
-                    var cost = new Label { Text = isBoss ? "BOSS" : $"{spec.TrainCostOre}O {spec.TrainCostTimber}T" };
-                    cost.AddThemeFontOverride("font", _fontBold); cost.AddThemeFontSizeOverride("font_size", 11); cost.AddThemeColorOverride("font_color", new Color(0.96f, 0.86f, 0.48f));
-                    head.AddChild(nm); head.AddChild(cost);
+                    head.AddChild(nm);
+                    if (isBoss)
+                    {
+                        var bossTag = new Label { Text = "BOSS" };
+                        bossTag.AddThemeFontOverride("font", _fontBold); bossTag.AddThemeFontSizeOverride("font_size", 11); bossTag.AddThemeColorOverride("font_color", new Color(1f, 0.56f, 0.40f));
+                        head.AddChild(bossTag);
+                    }
+                    else
+                    {
+                        head.AddChild(MakeCostIconRow(spec.TrainCostTimber, spec.TrainCostOre, _fontBold, 12, 11, false, out _, out _));
+                    }
                     string dtTag = GameCatalog.GetDamageTypeName(GameCatalog.GetUnitSpecDamageType(spec));
                     string atTag = GameCatalog.GetArmorTypeName(GameCatalog.GetUnitSpecArmorType(spec));
                     var rt = new Label { Text = $"{info.RoleTag}  •  {dtTag} / {atTag}" };

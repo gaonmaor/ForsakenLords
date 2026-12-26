@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.17.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.18.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -4290,7 +4290,7 @@ namespace ForsakenLords.Tests
             Assert(repoRoot != null, "Could not locate repository root for RtsHud static guard.");
             string hudPath = System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs");
             string[] lines = System.IO.File.ReadAllLines(hudPath);
-            string[] bannedTokens = { "T•{", "O•{", "}T • {", "}T•{", "}O•{", "T {to}O", ".Ore}O", "\"45T • 20O\"", "\"120T • 85O\"", "\"160T • 140O\"", "\"85T•95O\"", "\"110T•145O\"" };
+            string[] bannedTokens = { "T•{", "O•{", "}T • {", "}T•{", "}O•{", "T {to}O", ".Ore}O", "CostOre}O", "CostTimber}T", "Harvested}O", "Harvested}T", "\"45T • 20O\"", "\"120T • 85O\"", "\"160T • 140O\"", "\"85T•95O\"", "\"110T•145O\"" };
             for (int i = 0; i < lines.Length; i++)
             {
                 string line = lines[i];
