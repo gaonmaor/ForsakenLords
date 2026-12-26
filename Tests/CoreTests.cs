@@ -273,6 +273,7 @@ namespace ForsakenLords.Tests
             Run("v1.45.0 Enemy AI: Hero HealingSalve auto-use & training/retreat recall protection", TestEnemyAiTacticsSalveAndTrainingGuard);
             Run("v1.45.0 Static guard: TechTrees use live GameCatalog costs/PopBonus, clear Spectator & Hero pill", TestTechTreeLiveCatalogAndHudClarityGuard);
             Run("v1.45.0 Static guard: 1280x720 top-bar crowding guard, Victory Timb/Ore, passive tags & Judge 94", TestTopBarStressAndPassiveTagsGuard);
+            Run("v1.45.0 Static guard: BioSpire VoidStinger parity & full Quick Menu PopCap dimming", TestBioSpireAndFullQuickMenuPopCapGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4984,6 +4985,33 @@ namespace ForsakenLords.Tests
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
             Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 94") && judge.Contains("if (_stage > 94)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
+        }
+
+        private static void TestBioSpireAndFullQuickMenuPopCapGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+
+            int bIdx = hud.IndexOf("public bool ShowBuildingQuickMenu(", StringComparison.Ordinal);
+            int bEnd = hud.IndexOf("private static void SetButtonLabelText(", StringComparison.Ordinal);
+            string bqm = hud.Substring(bIdx, bEnd - bIdx);
+            Assert(bqm.Contains("else if (b.Type == BuildingType.BioSpire)") && bqm.Substring(bqm.IndexOf("BuildingType.BioSpire", StringComparison.Ordinal)).Contains("UnitType.VoidStinger"),
+                "BioSpire Quick Menu must include Void Stinger matching SimulationWorld.cs.");
+
+            int dIdx = hud.IndexOf("else if (b.Type == BuildingType.BioSpire)", bEnd, StringComparison.Ordinal);
+            int dEnd = hud.IndexOf("else if (b.Type == BuildingType.AbyssalDen)", dIdx, StringComparison.Ordinal);
+            string bioDock = hud.Substring(dIdx, dEnd - dIdx);
+            Assert(bioDock.Contains("UnitType.VoidStinger"),
+                "BioSpire Action Dock must include Void Stinger matching SimulationWorld.cs.");
+
+            // Confirm popFull dimming covers all unit-spawning production halls (not just Keep/Overhive)
+            foreach (string hall in new[] { "BuildingType.SiegeWorkshop", "BuildingType.DragonRoost", "BuildingType.SpawningPool", "BuildingType.SporeNest", "BuildingType.BioSpire", "BuildingType.AbyssalDen" })
+            {
+                int hPos = bqm.IndexOf(hall, StringComparison.Ordinal);
+                Assert(hPos >= 0 && bqm.Substring(hPos, Math.Min(350, bqm.Length - hPos)).Contains("bool popFull = pfK.PopFree <= 0;"),
+                    $"ShowBuildingQuickMenu {hall} must dim unit-spawning tiles when PopCap is full.");
+            }
         }
     }
 }
