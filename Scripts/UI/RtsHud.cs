@@ -3998,7 +3998,7 @@ namespace ForsakenLords.UI
                     {
                         if (parts.Count >= 3) { parts.Add("…"); break; }
                         string sn = GameCatalog.GetUnit(kv.Key).Name;
-                        if (sn.Length > 10) sn = sn[..10];
+                        if (sn.Length > 12) sn = sn[..12];
                         parts.Add($"{kv.Value}× {sn}");
                     }
                     _contextSub.Text = string.Join(" • ", parts);
@@ -4265,6 +4265,8 @@ namespace ForsakenLords.UI
                             else
                             {
                                 var pSquads = _world.GetFactionSquads(LocalFaction);
+                                if (pSquads.Count < 4)
+                                    AddCmdTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), "Start a new Company led by this soldier");
                                 int addedAssign = 0;
                                 for (int si = 0; si < pSquads.Count && addedAssign < 2; si++)
                                 {

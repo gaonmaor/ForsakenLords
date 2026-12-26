@@ -2080,8 +2080,10 @@ namespace ForsakenLords
             };
             _hud.OnFormCompanyFromSelection += () =>
             {
-                if (_world == null || _selectedUnitIds.Count == 0) return;
-                var sq = _world.FormCompanyFromUnits(_localFaction, _selectedUnitIds, out int cnt);
+                if (_world == null) return;
+                IReadOnlyList<int> srcIds = _selectedUnitIds.Count > 0 ? _selectedUnitIds : (_selectedUnitId >= 0 ? new[] { _selectedUnitId } : Array.Empty<int>());
+                if (srcIds.Count == 0) return;
+                var sq = _world.FormCompanyFromUnits(_localFaction, srcIds, out int cnt);
                 if (sq != null)
                 {
                     Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];

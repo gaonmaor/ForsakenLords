@@ -2097,21 +2097,6 @@ namespace ForsakenLords.Core
             return DispatchTrainee(b, targetType, UnitType.Peasant);
         }
 
-        private void CountActiveDutyWorkers(FactionId faction, out int timber, out int ore, out int build, out bool anyBuildWork)
-        {
-            timber = 0; ore = 0; build = 0;
-            anyBuildWork = FindBuildingNeedingWork(faction, GetKeep(faction)?.Center ?? Vec2.Zero) != null;
-            for (int i = 0; i < Units.Count; i++)
-            {
-                var u = Units[i];
-                if (!u.IsAlive || u.Faction != faction || !u.IsWorker) continue;
-                if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
-                if (u.AssignedDuty == WorkerDuty.GatherTimber) timber++;
-                else if (u.AssignedDuty == WorkerDuty.MineOre) ore++;
-                else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && anyBuildWork) build++;
-            }
-        }
-
         private static bool IsWorkerEligibleForDojo(UnitEntity u, FactionState fs, int tCount, int oCount, int bCount, bool anyBuildWork)
         {
             if (!u.IsAlive || !u.IsWorker || u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside)
