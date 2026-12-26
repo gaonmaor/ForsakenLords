@@ -1290,6 +1290,14 @@ namespace ForsakenLords.Core
             return r;
         }
 
+        public float GetEffectiveUnitRange(UnitEntity u)
+        {
+            if (u.Spec.AttackRange <= 0f) return 0f;
+            FactionState fs = GetFaction(u.Faction);
+            float mult = (u.Spec.IsSiege ? (1f + fs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
+            return u.Spec.AttackRange * mult;
+        }
+
         public SquadEntity? GetSquad(int id)
         {
             for (int i = 0; i < Squads.Count; i++)
@@ -5043,10 +5051,9 @@ namespace ForsakenLords.Core
             {
                 Vec2 gt = u.AttackGroundTarget.Value;
                 var atkFs = GetFaction(u.Faction);
-                float rangeMult = (u.Spec.IsSiege ? (1f + atkFs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
                 float dist = Vec2.Distance(u.Position, gt);
                 u.FacingAngle = MathF.Atan2(gt.Y - u.Position.Y, gt.X - u.Position.X);
-                if (dist <= u.Spec.AttackRange * rangeMult)
+                if (dist <= GetEffectiveUnitRange(u))
                 {
                     u.Velocity = Vec2.Zero;
                     u.State = UnitState.Combat;
@@ -5403,10 +5410,9 @@ namespace ForsakenLords.Core
             {
                 Vec2 gt = u.AttackGroundTarget.Value;
                 var atkFs = GetFaction(u.Faction);
-                float rangeMult = (u.Spec.IsSiege ? (1f + atkFs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
                 float dist = Vec2.Distance(u.Position, gt);
                 u.FacingAngle = MathF.Atan2(gt.Y - u.Position.Y, gt.X - u.Position.X);
-                if (dist <= u.Spec.AttackRange * rangeMult)
+                if (dist <= GetEffectiveUnitRange(u))
                 {
                     u.Velocity = Vec2.Zero;
                     u.State = UnitState.Combat;
@@ -7345,36 +7351,7 @@ namespace ForsakenLords.Core
 
         private void UpdateEnemyXenoProduction(BuildingEntity eKeep, int oreReserve)
         {
-            RefreshPopulation();
-            if (Enemy.PopUsed >= Enemy.PopCap || Enemy.Ore < oreReserve + 35) return;
-            if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null)
-            {
-                int roll = _rng.Next(3);
-                if (roll == 0 && QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord)) { }
-                else if (!QueueXenoUnit(FactionId.Enemy, UnitType.BroodQueen))
-                    QueueXenoUnit(FactionId.Enemy, UnitType.HiveLeviathan);
-            }
-            if (EnemyCounterFocus == AiCounterFocus.AntiAir && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null)
-                QueueXenoUnit(FactionId.Enemy, UnitType.Mutalisk);
-            if (EnemyCounterFocus == AiCounterFocus.AntiTurret && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
-                QueueXenoUnit(FactionId.Enemy, UnitType.BileBomber);
-            if (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Cerebrate) < 2)
-                QueueXenoUnit(FactionId.Enemy, UnitType.Cerebrate);
-            if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && _rng.Next(4) == 0)
-                QueueXenoUnit(FactionId.Enemy, UnitType.VoidStinger);
-            if (GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)
-            {
-                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0) QueueXenoUnit(FactionId.Enemy, UnitType.SporeLurker);
-                else QueueXenoUnit(FactionId.Enemy, UnitType.AcidSpitter);
-            }
-            if (GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
-            {
-                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0) QueueXenoUnit(FactionId.Enemy, UnitType.Ravager);
-                else QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
-                if (Enemy.Ore >= oreReserve + 180 && Enemy.PopUsed < Enemy.PopCap)
-                    QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
-            }
-            // Brood Queen autonomous macro: Inject Larva & Transfuse
+            // Brood Queen autonomous macro ALWAYS runs (even when supply-capped or saving Ore for Tech/Hive!)
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
@@ -7403,6 +7380,36 @@ namespace ForsakenLords.Core
                         else if (u.State == UnitState.Idle) AssignPath(u, _enemyRallyPos);
                     }
                 }
+            }
+
+            RefreshPopulation();
+            if (Enemy.PopUsed >= Enemy.PopCap || Enemy.Ore < oreReserve + 35) return;
+            if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null)
+            {
+                int roll = _rng.Next(3);
+                if (roll == 0 && QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord)) { }
+                else if (!QueueXenoUnit(FactionId.Enemy, UnitType.BroodQueen))
+                    QueueXenoUnit(FactionId.Enemy, UnitType.HiveLeviathan);
+            }
+            if (EnemyCounterFocus == AiCounterFocus.AntiAir && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null)
+                QueueXenoUnit(FactionId.Enemy, UnitType.Mutalisk);
+            if (EnemyCounterFocus == AiCounterFocus.AntiTurret && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
+                QueueXenoUnit(FactionId.Enemy, UnitType.BileBomber);
+            if (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Cerebrate) < 2)
+                QueueXenoUnit(FactionId.Enemy, UnitType.Cerebrate);
+            if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && _rng.Next(4) == 0)
+                QueueXenoUnit(FactionId.Enemy, UnitType.VoidStinger);
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)
+            {
+                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0) QueueXenoUnit(FactionId.Enemy, UnitType.SporeLurker);
+                else QueueXenoUnit(FactionId.Enemy, UnitType.AcidSpitter);
+            }
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
+            {
+                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0) QueueXenoUnit(FactionId.Enemy, UnitType.Ravager);
+                else QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
+                if (Enemy.Ore >= oreReserve + 180 && Enemy.PopUsed < Enemy.PopCap)
+                    QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
             }
         }
 

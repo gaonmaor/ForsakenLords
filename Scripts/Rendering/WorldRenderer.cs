@@ -4432,6 +4432,19 @@ namespace ForsakenLords.Rendering
             Vector2 p = new(u.Position.X, u.Position.Y);
             float r = u.Spec.Radius;
 
+            // Tactical attack-range ring for a single selected ranged / siege / burrowed friendly unit
+            if (!IsTitleDiorama && _world != null && u.IsAlive && !u.IsHiddenInside && u.Id == SelectedUnitId && SelectedUnitIds.Count <= 1 && u.Faction == LocalFaction)
+            {
+                float uRange = _world.GetEffectiveUnitRange(u);
+                if (uRange >= 150f)
+                {
+                    Color urCol = u.IsBurrowed ? new Color(0.76f, 0.42f, 0.96f)
+                        : (u.Spec.IsSiege ? new Color(1.0f, 0.64f, 0.24f) : new Color(0.46f, 0.88f, 0.96f));
+                    DrawCircle(p, uRange, new Color(urCol.R, urCol.G, urCol.B, 0.045f));
+                    DrawArc(p, uRange, 0f, Mathf.Tau, 52, new Color(urCol.R, urCol.G, urCol.B, 0.42f), 1.6f);
+                }
+            }
+
             // Clear RTS faction rings: Enemy=Crimson, Player=Company Color (Gold outer when selected), Assignable pulse when assigning!
             int selUnitSquadId = (SelectedUnitId >= 0 && _world != null) ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
             Color coCol = SquadColors[0];

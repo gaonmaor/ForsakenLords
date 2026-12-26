@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.43.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.44.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -268,6 +268,8 @@ namespace ForsakenLords.Tests
             Run("v1.42.0 Static guard: Full 13-building production parity in floating Building Quick Menu", TestFullBuildingQuickMenuParityGuard);
             Run("v1.43.0 Condensed: Effective tower range, range ring, T2 tier-gates, charge ring, double-tap & Judge 90-91", TestCondensedV143TactileCommandAndTierGatesGuard);
             Run("v1.43.0 Static guard: Zero missing WebAssembly font glyphs across Scripts/", TestZeroMissingWasmFontGlyphsGuard);
+            Run("v1.44.0 Xeno AI: BroodQueen macro runs while supply-capped or Ore-poor", TestBroodQueenMacroRunsWhenSupplyCapped);
+            Run("v1.44.0 Static guard: Dojo Cancel ALL, Quick Menu affordability & Judge 92-93", TestDojoCancelAllAndV144QuickMenuParityGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4620,7 +4622,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 91") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 93") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -4783,7 +4785,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 91)"),
+                && judge.Contains("if (_stage > 93)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -4831,6 +4833,82 @@ namespace ForsakenLords.Tests
                         throw new InvalidOperationException($"Missing WebAssembly font glyph U+{(int)ch:X4} found in {System.IO.Path.GetRelativePath(repoRoot!, file)}.");
                 }
             }
+        }
+
+        private static void TestBroodQueenMacroRunsWhenSupplyCapped()
+        {
+            var world = new SimulationWorld(14401, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = false };
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            eKeep.LarvaCharges = 1;
+            var queen = world.SpawnUnit(FactionId.Enemy, UnitType.BroodQueen, eKeep.Center + new Vec2(96f, 0f));
+            queen.SpecialSkill2Cooldown = 0f;
+            world.Enemy.Ore = 0;
+            world.Enemy.Timber = 0;
+            world.RefreshPopulation();
+            int needPop = world.Enemy.PopCap - world.Enemy.PopUsed;
+            for (int i = 0; i < needPop; i++)
+                world.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, eKeep.Center + new Vec2(120f, 30f));
+            world.RefreshPopulation();
+            Assert(world.Enemy.PopUsed >= world.Enemy.PopCap, "Expected Enemy supply-capped.");
+
+            // Step through AI production cadence (~3.5s)
+            for (int t = 0; t < 45; t++)
+            {
+                world.Step(0.1f);
+                if (eKeep.LarvaCharges > 1 || queen.SpecialSkill2Cooldown > 0f) break;
+            }
+            Assert(eKeep.LarvaCharges > 1 || queen.SpecialSkill2Cooldown > 0f,
+                "Enemy BroodQueen must still cast Inject Larva even while supply-capped and at 0 Ore.");
+        }
+
+        private static void TestDojoCancelAllAndV144QuickMenuParityGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            int dIdx = hud.IndexOf("private void SyncDojoQueueIconStrip(", StringComparison.Ordinal);
+            int dEnd = hud.IndexOf("private void RefreshBuildingProgressBar(", StringComparison.Ordinal);
+            string dojoStrip = hud.Substring(dIdx, dEnd - dIdx);
+            Assert(dojoStrip.Contains("if (b.ActiveTraineeIds.Count >= 2)") && dojoStrip.Contains("Cancel ALL") && dojoStrip.Contains("OnCancelDojoTrainee?.Invoke(bIdCap, snapshotIds[k])"),
+                "SyncDojoQueueIconStrip must provide a 1-tap Cancel ALL chip when 2+ trainees are queued.");
+
+            int bIdx = hud.IndexOf("public bool ShowBuildingQuickMenu(", StringComparison.Ordinal);
+            int bEnd = hud.IndexOf("private static void SetButtonLabelText(", StringComparison.Ordinal);
+            string bqm = hud.Substring(bIdx, bEnd - bIdx);
+            Assert(bqm.Contains("pfK.PopFree <= 0") && bqm.Contains("CountAvailableWorkersForDojo(LocalFaction)")
+                && bqm.Contains("GameCatalog.GetKeepTierName("),
+                "ShowBuildingQuickMenu must dim Keep/Overhive workers at PopCap, dim Dojo evolutions at 0 free Peasants, and show tier-aware Keep/Lair/Overhive titles.");
+            int bwIdx = hud.IndexOf("public void BindWorld(", StringComparison.Ordinal);
+            string bwBody = hud.Substring(bwIdx, Math.Min(450, hud.Length - bwIdx));
+            Assert(hud.Contains("public void ClearSubtitle()") && bwBody.Contains("ClearSubtitle();"),
+                "BindWorld must call ClearSubtitle() to prevent stale subtitles leaking across matches.");
+            Assert(hud.Contains("float tileW = hasBothCosts ? 68f : (hasAnyCost ? 58f : 52f);"),
+                "AddQuickPopupTile must widen dual-cost tiles so costs like '90 / 140' never clip.");
+            Assert(hud.Contains("public void ShowTitleScreen()\r\n        {\r\n            ClearSubtitle();")
+                || hud.Contains("public void ShowTitleScreen()\n        {\n            ClearSubtitle();"),
+                "ShowTitleScreen must call ClearSubtitle() so voice subtitles never leak onto the Title Screen.");
+
+            string renderer = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(renderer.Contains("_world.GetEffectiveUnitRange(u)"),
+                "WorldRenderer must draw tactical range rings for selected ranged/siege/burrowed units using GetEffectiveUnitRange(u).");
+
+            var rw = new SimulationWorld(14408, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var rk = rw.GetKeep(FactionId.Player)!;
+            var cat = rw.SpawnUnit(FactionId.Player, UnitType.Catapult, rk.Center + new Vec2(80f, 0f));
+            float catBase = cat.Spec.AttackRange;
+            Assert(MathF.Abs(rw.GetEffectiveUnitRange(cat) - catBase) < 0.05f, "Base Catapult effective range mismatch.");
+            rw.Player.SiegeEngineeringLevel = 2;
+            Assert(MathF.Abs(rw.GetEffectiveUnitRange(cat) - catBase * 1.44f) < 0.05f, "SiegeEngineering Lv.2 Catapult range bonus mismatch.");
+            var lurk = rw.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, rk.Center + new Vec2(120f, 0f));
+            lurk.IsBurrowed = true;
+            Assert(MathF.Abs(rw.GetEffectiveUnitRange(lurk) - lurk.Spec.AttackRange * 1.30f) < 0.05f, "Burrowed SporeLurker range bonus mismatch.");
+
+            Assert(judge.Contains("93_phone_land_barracks_evolving.png")
+                && judge.Contains("94_phone_land_overhive_quick_menu.png")
+                && judge.Contains("_stage <= 93") && judge.Contains("if (_stage > 93)"),
+                "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
     }
 }

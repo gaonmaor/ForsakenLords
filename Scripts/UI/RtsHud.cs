@@ -1922,11 +1922,19 @@ namespace ForsakenLords.UI
             _toasts.Clear();
         }
 
+        public void ClearSubtitle()
+        {
+            _subtitleTimer = 0f;
+            if (_subtitlePanel != null) _subtitlePanel.Visible = false;
+            if (_subtitleLbl != null) _subtitleLbl.Text = "";
+        }
+
         public void BindWorld(SimulationWorld world, Camera2D camera)
         {
             _world = world;
             ClearToasts();
             HideRadialWheel();
+            ClearSubtitle();
             _hidContextForQuickPopup = false;
             _longPressRing?.SetState(false, Vector2.Zero, 0f, false);
             _minimap.Bind(world, camera);
@@ -2079,19 +2087,25 @@ namespace ForsakenLords.UI
             }
         }
 
-        private void AddQuickPopupTile(string label, Texture2D? icon, Color tint, Action onPress, int costTimber = 0, int costOre = 0)
+        private void AddQuickPopupTile(string label, Texture2D? icon, Color tint, Action onPress, int costTimber = 0, int costOre = 0, bool dimmed = false, string? tooltip = null)
         {
             if (_quickUnitGrid == null) return;
+            bool hasBothCosts = costTimber > 0 && costOre > 0;
+            bool hasAnyCost = costTimber > 0 || costOre > 0;
+            float tileW = hasBothCosts ? 68f : (hasAnyCost ? 58f : 52f);
+            float tileH = hasAnyCost ? 52f : 46f;
+            Color effTint = dimmed ? new Color(tint.R * 0.55f, tint.G * 0.55f, tint.B * 0.55f, 0.90f) : tint;
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(52, 46),
+                CustomMinimumSize = new Vector2(tileW, tileH),
                 FocusMode = Control.FocusModeEnum.None,
-                TooltipText = label,
-                ClipContents = true
+                TooltipText = string.IsNullOrWhiteSpace(tooltip) ? label : tooltip,
+                ClipContents = true,
+                Modulate = dimmed ? new Color(0.76f, 0.78f, 0.84f, 0.88f) : Colors.White
             };
-            btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(tint, false, false, false, 6, 3));
-            btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(tint.Lightened(0.10f), false, true, false, 6, 3));
-            btn.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(tint.Darkened(0.10f), false, false, true, 6, 3));
+            btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(effTint, false, false, false, 6, 3));
+            btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(effTint.Lightened(0.10f), false, true, false, 6, 3));
+            btn.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(effTint.Darkened(0.10f), false, false, true, 6, 3));
             var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
             vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             vb.OffsetLeft = 2; vb.OffsetRight = -2; vb.OffsetTop = 2; vb.OffsetBottom = -2;
@@ -2263,7 +2277,9 @@ namespace ForsakenLords.UI
         {
             if (_quickUnitPopup == null || _quickUnitGrid == null || _quickUnitTitle == null || _world == null) return false;
             foreach (Node ch in _quickUnitGrid.GetChildren()) { _quickUnitGrid.RemoveChild(ch); ch.QueueFree(); }
-            _quickUnitTitle.Text = b.Spec.ShortName.ToUpperInvariant();
+            _quickUnitTitle.Text = b.Type == BuildingType.Keep || b.Type == BuildingType.Overhive
+                ? GameCatalog.GetKeepTierName(_world.GetFaction(b.Faction).KeepTier, _world.GetFaction(b.Faction).Race).ToUpperInvariant()
+                : (b.TowerMode != TowerUpgradeMode.None ? GameCatalog.GetTowerUpgradeName(b.TowerMode).ToUpperInvariant() : b.Spec.ShortName.ToUpperInvariant());
 
             if (b.TowerMode == TowerUpgradeMode.None && b.PendingTowerUpgrade == TowerUpgradeMode.None)
             {
@@ -2296,22 +2312,26 @@ namespace ForsakenLords.UI
             if (b.Type == BuildingType.Keep)
             {
                 bool bellReady = pfK.CallToArmsCooldown <= 0.1f;
-                AddQuickPopupTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre);
+                bool popFull = pfK.PopFree <= 0;
+                AddQuickPopupTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre, popFull, popFull ? "Population Full — build a Hovel (+5 Pop)" : "Train Peasant (+1 Pop)");
                 AddQuickPopupTile(bellReady ? "Bell" : $"Bell {(int)MathF.Ceiling(pfK.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke());
                 AddQuickPopupTile("Repair", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke());
             }
             else if (b.Type == BuildingType.Overhive)
             {
-                AddQuickPopupTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre);
+                bool popFull = pfK.PopFree <= 0;
+                AddQuickPopupTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre, popFull, popFull ? "Population Full — morph a Brood Pit (+6 Pop)" : "Spawn Drone (+1 Pop)");
                 if (pfK.KeepTier >= 2)
-                    AddQuickPopupTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre);
+                    AddQuickPopupTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre, popFull, popFull ? "Population Full — morph a Brood Pit (+6 Pop)" : "Spawn Synapse");
             }
             else if (b.Spec.EvolvesTo.HasValue)
             {
                 var evType = b.Spec.EvolvesTo.Value;
                 var evSpec = GameCatalog.GetUnit(evType);
                 var btCap = b.Type;
-                AddQuickPopupTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(btCap), evSpec.TrainCostTimber, evSpec.TrainCostOre);
+                int availWorkers = _world.CountAvailableWorkersForDojo(LocalFaction);
+                bool noWorker = availWorkers == 0;
+                AddQuickPopupTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(btCap), evSpec.TrainCostTimber, evSpec.TrainCostOre, noWorker, noWorker ? "No free Peasant available! Train one at the Keep." : $"Evolves 1 Peasant -> {evSpec.Name} (net +0 Pop)");
                 if (b.Type == BuildingType.Barracks && pfK.KeepTier >= 2)
                 {
                     int bIdCap = b.Id;
@@ -2855,6 +2875,7 @@ namespace ForsakenLords.UI
 
         public void HideAllModalsForJudge()
         {
+            ClearSubtitle();
             HideRadialWheel();
             if (_campaignModal != null) _campaignModal.Visible = false;
             if (_briefingModal != null) _briefingModal.Visible = false;
@@ -3047,6 +3068,7 @@ namespace ForsakenLords.UI
 
         public void ShowTitleScreen()
         {
+            ClearSubtitle();
             _activeTopModal = null;
             _restorePauseOnModalClose = false;
             _titleOverlay.Visible = true;
@@ -4934,6 +4956,29 @@ namespace ForsakenLords.UI
                 }
                 slot.Pressed += () => OnCancelDojoTrainee?.Invoke(bIdCap, uIdCap);
                 row.AddChild(slot);
+            }
+            if (b.ActiveTraineeIds.Count >= 2)
+            {
+                var clearAll = new Button
+                {
+                    Text = "×",
+                    CustomMinimumSize = new Vector2(iconPx + 2, iconPx + 4),
+                    FocusMode = Control.FocusModeEnum.None,
+                    TooltipText = $"Cancel ALL {b.ActiveTraineeIds.Count} evolving trainees (100% refund & release Peasants)"
+                };
+                clearAll.SetMeta("compact_chip", true);
+                clearAll.AddThemeFontOverride("font", _fontBold);
+                clearAll.AddThemeFontSizeOverride("font_size", 13);
+                clearAll.AddThemeColorOverride("font_color", new Color(1f, 0.78f, 0.72f));
+                clearAll.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.28f, 0.10f, 0.10f, 0.94f), new Color(0.88f, 0.36f, 0.32f, 0.88f), 1, 1, 1));
+                clearAll.AddThemeStyleboxOverride("hover", MakePanelStyle(new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(1f, 0.50f, 0.42f), 2, 1, 1));
+                var snapshotIds = b.ActiveTraineeIds.ToArray();
+                clearAll.Pressed += () =>
+                {
+                    for (int k = snapshotIds.Length - 1; k >= 0; k--)
+                        OnCancelDojoTrainee?.Invoke(bIdCap, snapshotIds[k]);
+                };
+                row.AddChild(clearAll);
             }
         }
 
