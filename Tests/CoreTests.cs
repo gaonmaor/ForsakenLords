@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.36.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.37.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -260,6 +260,7 @@ namespace ForsakenLords.Tests
             Run("v1.34.0 Static guard: Hero-ascension discoverability hints & Xeno quick menu coverage", TestHeroAscendHintDiscoverabilityGuard);
             Run("v1.35.0 Static guard: Floating Quick Menu full magic (Skill1/Skill2/Hero/Creep) & cooldown parity", TestQuickMenuFullMagicAndCooldownParityGuard);
             Run("v1.36.0 Static guard: Keep/Overhive macro quick menu & v1.36.0 TrailerDirector parity", TestBuildingQuickMenuKeepMacroAndTrailerGuard);
+            Run("v1.37.0 Static guard: Escape dismisses quick menu & Codex documents Quick Menus / Hero hints", TestEscapeQuickMenuAndCodexSyncGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4651,6 +4652,19 @@ namespace ForsakenLords.Tests
                 && trailer.Contains("v1.36.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
+        }
+
+        private static void TestEscapeQuickMenuAndCodexSyncGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            string lore = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "LoreCatalog.cs"));
+            Assert(hud.Contains("public bool IsRadialOrQuickMenuOpen =>")
+                && main.Contains("if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel();")
+                && lore.Contains("Quick Menu") && lore.Contains("touch-scroll") && lore.Contains("Need Altar"),
+                "Escape must dismiss open floating Quick Menu / Radial Wheel before Pause, and HowToPlayCards must document Quick Menus, touch-scrolling, and Hero ascension hints.");
         }
     }
 }

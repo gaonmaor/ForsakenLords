@@ -388,7 +388,7 @@ namespace ForsakenLords.Core
             {
                 Title = "Touch & Mouse Controls",
                 Badge = "GESTURES & SHORTCUTS",
-                Summary = "Tap a unit or building to select it. Tap ground to smart-move or double-tap to interact (collect Ore, enter a Dojo, attack foes). Long-press ground for the radial wheel.",
+                Summary = "Tap a unit or building to select it (auto-opens the Action Dock on phones). Double-tap to interact (collect Ore, enter a Dojo, attack foes). Long-press any friendly unit, tower, or Keep for its compact floating Quick Menu, or long-press ground for the radial wheel. Drag inside any menu or codex to touch-scroll.",
                 Controls = "WASD Pan • A-Move [V] • Patrol [L] • Shift+R-Click Queue • Form [O] • Army [F6] • Ping [K] • Idle [Tab/.]",
                 UnitIcon = UnitType.Footman
             },
@@ -396,8 +396,8 @@ namespace ForsakenLords.Core
             {
                 Title = "Unit Commands & Magics",
                 Badge = "DEFEND • PATROL • ATTACK • SPELLS",
-                Summary = "Select any unit or squad to open its Action Dock at the bottom-right: Move, A-Move (Attack), Defend (Hold position), Patrol, and Stop. Casters, Officers, Dragons & Heroes show their active Magic, Heal toggle, Bombard, Burrow & Creep Node tiles right in the same dock!",
-                Controls = "Long-press ground for Radial Wheel (A-Move / Move / Patrol / Hold / Stop / Rally / Skill) • Heroes: [Q] Skill, [E] Ult, [C/N] Items",
+                Summary = "Select any unit or squad to open its Action Dock: Move, A-Move (Attack), Defend (Hold position), Patrol, and Stop. Casters, Officers, Dragons & Heroes show active Magic, Heal toggle, Bombard, Burrow & Creep Node tiles — plus live cooldowns inside the long-press Quick Menu!",
+                Controls = "Long-press unit/tower/Keep for Quick Menu (incl. STORM / Banner / Frost / Cannon / Peasant / Bell) • Heroes: [Q] Skill, [E] Ult, [C/N] Items",
                 UnitIcon = UnitType.Acolyte
             },
             new()
@@ -428,7 +428,7 @@ namespace ForsakenLords.Core
             {
                 Title = "Heroes, Talents & Relics",
                 Badge = "LEVEL 1–10 • MAX 3 HEROES",
-                Summary = "Ascend up to 3 fully trained units into Heroes at the Altar or Overhive. Earn XP from battles, pick Lv.3 & Lv.6 Talents, cast Skills & Ultimates, and equip up to 4 Relics each. Fallen Heroes revive keeping gear.",
+                Summary = "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore). Combat units display a dimmed 'Need Altar' / 'Need Hive' / 'Need T2+' hint tile until ready. Earn XP, pick Lv.3 & Lv.6 Talents, cast Skills & Ultimates, and equip up to 4 Relics each. Fallen Heroes revive keeping gear.",
                 Controls = "F1–F3 Select Heroes • [Q] Hero Skill • [E] Ultimate • [C/N] Use Consumables • Hero Strip on left edge",
                 UnitIcon = UnitType.Templar
             },

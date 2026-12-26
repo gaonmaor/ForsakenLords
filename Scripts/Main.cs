@@ -357,6 +357,7 @@ namespace ForsakenLords
             }
             if (key.Keycode == Key.Escape)
             {
+                if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel(); GetViewport().SetInputAsHandled(); return; }
                 if (_inMapEditor) { ExitMapEditorToTitle(); GetViewport().SetInputAsHandled(); return; }
                 if (_inReplayMode) { ExitReplayToTitle(); GetViewport().SetInputAsHandled(); return; }
                 HandleBackOrMenuAction();

@@ -2015,6 +2015,8 @@ namespace ForsakenLords.UI
             _radialOverlay.Visible = true;
         }
 
+        public bool IsRadialOrQuickMenuOpen => _radialOverlay != null && _radialOverlay.Visible;
+
         public void HideRadialWheel()
         {
             if (_radialOverlay != null) _radialOverlay.Visible = false;
