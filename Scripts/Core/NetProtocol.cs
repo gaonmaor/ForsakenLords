@@ -46,7 +46,8 @@ namespace ForsakenLords.Core
         SetBuildingRally = 35,
         GatherToSquad = 36,
         CompanyAction = 37,
-        CommanderAction = 38
+        CommanderAction = 38,
+        RelicAction = 39
     }
 
     public sealed class NetCommandMsg
@@ -985,6 +986,18 @@ namespace ForsakenLords.Core
                             default:
                                 return false;
                         }
+                    }
+                case NetCmdKind.RelicAction:
+                    {
+                        if (cmd.IntArg == 0)
+                        {
+                            var u = w.GetUnit(cmd.EntityId);
+                            return u != null && u.Faction == senderFaction && w.DropHeroRelic(u.Id, cmd.TargetId);
+                        }
+                        int slot = cmd.IntArg - 1;
+                        var src = w.GetUnit(cmd.EntityId);
+                        var dst = w.GetUnit(cmd.TargetId);
+                        return src != null && dst != null && src.Faction == senderFaction && dst.Faction == senderFaction && w.TransferHeroRelic(src.Id, slot, dst.Id);
                     }
                 default:
                     return false;

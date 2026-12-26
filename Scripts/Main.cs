@@ -499,11 +499,19 @@ namespace ForsakenLords
                         _audio.PlayUiClick();
                         _hud.ShowToast($"Formation: {GameCatalog.GetFormationName(_groupFormation)}", new Color(0.56f, 0.92f, 1f));
                     }
-                    else if (_selectedSquadId >= 0 && _world.CycleSquadFormation(_selectedSquadId))
+                    else if (_selectedSquadId >= 0)
                     {
-                        var fsq = _world.GetSquad(_selectedSquadId);
-                        _audio.PlayUiClick();
-                        _hud.ShowToast($"Formation: {GameCatalog.GetFormationName(fsq?.Formation ?? FormationKind.Line)}", new Color(0.56f, 0.92f, 1f));
+                        if (IsLanClient)
+                        {
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CycleFormation, EntityId = _selectedSquadId });
+                            _audio.PlayUiClick();
+                        }
+                        else if (_world.CycleSquadFormation(_selectedSquadId))
+                        {
+                            var fsq = _world.GetSquad(_selectedSquadId);
+                            _audio.PlayUiClick();
+                            _hud.ShowToast($"Formation: {GameCatalog.GetFormationName(fsq?.Formation ?? FormationKind.Line)}", new Color(0.56f, 0.92f, 1f));
+                        }
                     }
                     GetViewport().SetInputAsHandled();
                     break;
@@ -714,12 +722,21 @@ namespace ForsakenLords
                         }
                         if (selU != null && !selU.IsHero && GameCatalog.HasSpecialSkill1(selU))
                         {
-                            if (_world.CastUnitSpecial1(selU.Id)) PlaySpecialVoice(selU, 1);
+                            if (IsLanClient)
+                            {
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = selU.Id, IntArg = 0 });
+                                PlaySpecialVoice(selU, 1);
+                            }
+                            else if (_world.CastUnitSpecial1(selU.Id)) PlaySpecialVoice(selU, 1);
                         }
                         else
                         {
                             var hero = GetActiveHotkeyHero();
-                            if (hero != null && _world.CastHeroSkill(hero.Id)) _audio.PlayOrderAttack();
+                            if (hero != null)
+                            {
+                                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 2 }); _audio.PlayOrderAttack(); }
+                                else if (_world.CastHeroSkill(hero.Id)) _audio.PlayOrderAttack();
+                            }
                         }
                         GetViewport().SetInputAsHandled();
                         break;
@@ -734,24 +751,43 @@ namespace ForsakenLords
                         }
                         if (selU != null && !selU.IsHero && GameCatalog.HasSpecialSkill2(selU))
                         {
-                            if (_world.CastUnitSpecial2(selU.Id)) PlaySpecialVoice(selU, 2);
+                            if (IsLanClient)
+                            {
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = selU.Id, IntArg = 1 });
+                                PlaySpecialVoice(selU, 2);
+                            }
+                            else if (_world.CastUnitSpecial2(selU.Id)) PlaySpecialVoice(selU, 2);
                         }
                         else
                         {
                             var hero = GetActiveHotkeyHero();
-                            if (hero != null && _world.CastHeroUltimate(hero.Id)) _audio.PlayOrderAttack();
+                            if (hero != null)
+                            {
+                                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 3 }); _audio.PlayOrderAttack(); }
+                                else if (_world.CastHeroUltimate(hero.Id)) _audio.PlayOrderAttack();
+                            }
                         }
                         GetViewport().SetInputAsHandled();
                         break;
                     }
                 case Key.P:
-                    if (_world.QueuePeasantAtAnyKeep(_localFaction))
                     {
-                        _audio.PlayUiClick();
-                        _hud.ShowToast("Peasant queued at Keep", new Color(0.55f, 0.94f, 0.48f));
+                        var kp = _world.GetKeep(_localFaction);
+                        if (IsLanClient && kp != null)
+                        {
+                            var ut = kp.Type == BuildingType.Overhive ? UnitType.Drone : UnitType.Peasant;
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, EntityId = kp.Id, IntArg = (int)ut });
+                            _audio.PlayUiClick();
+                        }
+                        else if (_world.QueuePeasantAtAnyKeep(_localFaction))
+                        {
+                            _audio.PlayUiClick();
+                            string msg = kp?.Type == BuildingType.Overhive ? "Drone queued at Overhive" : "Peasant queued at Keep";
+                            _hud.ShowToast(msg, new Color(0.55f, 0.94f, 0.48f));
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
                     }
-                    GetViewport().SetInputAsHandled();
-                    break;
                 case Key.B:
                     if (_selectedUnitId >= 0 && _world.GetUnit(_selectedUnitId) is { IsAlive: true, Type: UnitType.SporeLurker } lurk)
                     {
@@ -776,7 +812,12 @@ namespace ForsakenLords
                         if (hero != null && slot < hero.Consumables.Count)
                         {
                             var ck = hero.Consumables[slot];
-                            if (_world.UseHeroConsumable(hero.Id, slot))
+                            if (IsLanClient)
+                            {
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.UseConsumable, EntityId = hero.Id, IntArg = slot });
+                                _audio.PlayUiClick();
+                            }
+                            else if (_world.UseHeroConsumable(hero.Id, slot))
                             {
                                 _audio.PlayUiClick();
                                 _hud.ShowToast($"Used {GameCatalog.GetConsumableName(ck)}!", new Color(0.46f, 0.96f, 0.62f));
@@ -1294,7 +1335,9 @@ namespace ForsakenLords
             };
             _hud.OnDropHeroRelic += (hid, slot) =>
             {
-                if (_world != null && _world.DropHeroRelic(hid, slot))
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.RelicAction, EntityId = hid, TargetId = slot, IntArg = 0 }); _audio.PlayUiClick(); return; }
+                if (_world.DropHeroRelic(hid, slot))
                 {
                     _audio.PlayUiClick();
                     _hud.ShowToast("Dropped relic on the ground", new Color(0.98f, 0.84f, 0.36f));
@@ -1302,8 +1345,10 @@ namespace ForsakenLords
             };
             _hud.OnTransferHeroRelic += (fromId, slot, toId) =>
             {
-                var dst = _world?.GetUnit(toId);
-                if (_world != null && _world.TransferHeroRelic(fromId, slot, toId))
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.RelicAction, EntityId = fromId, TargetId = toId, IntArg = slot + 1 }); _audio.PlayUiClick(); return; }
+                var dst = _world.GetUnit(toId);
+                if (_world.TransferHeroRelic(fromId, slot, toId))
                 {
                     _audio.PlayUiClick();
                     _hud.ShowToast($"Passed relic -> {dst?.Name ?? "ally Hero"}!", new Color(1f, 0.88f, 0.34f));

@@ -281,6 +281,7 @@ namespace ForsakenLords.Tests
             Run("v1.46.0 Static guard: Dual CMD/HUD toggles replacing HIDE HUD + Judge 96", TestCmdAndHudDualToggleButtonsGuard);
             Run("v1.47.0 Enemy AI Hero auto-talents & full LAN Company/Commander parity", TestEnemyAiHeroAutoTalentsAndLanCompanyParity);
             Run("v1.47.0 Static guard: Subtitle dock clearance & _localFaction building click/place", TestSubtitleClearsExpandedDocksAndBuildingClickLocalFactionGuard);
+            Run("v1.47.0 LAN hotkeys/RelicAction parity & clear Timb/Ore floating harvest popups", TestLanHotkeysRelicSyncAndFloatingHarvestLabels);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5282,6 +5283,38 @@ namespace ForsakenLords.Tests
                 && main.Contains("if (bld.Faction != _localFaction)")
                 && main.Contains("_world.PlaceBuilding(_localFaction, bt, origin"),
                 "Voice subtitles must float dynamically above expanded Hero/Company docks with bounded height (never self-referencing Size.Y), and building placement/click checks must use _localFaction.");
+        }
+
+        private static void TestLanHotkeysRelicSyncAndFloatingHarvestLabels()
+        {
+            var world = new SimulationWorld(14704, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            world.Enemy.KeepTier = 2; world.Enemy.Ore = 900; world.Enemy.Timber = 900;
+            world.SpawnBuilding(FactionId.Enemy, BuildingType.AltarOfLords, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y), true);
+
+            var h1 = world.SpawnUnit(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-80f, 0f));
+            var h2 = world.SpawnUnit(FactionId.Enemy, UnitType.Spellbow, eKeep.Center + new Vec2(-110f, 0f));
+            Assert(world.AscendToHero(h1.Id) && world.AscendToHero(h2.Id), "Enemy Heroes ascension failed for RelicAction test.");
+            h1.Relics.Add(RelicKind.CrownOfValor);
+            int dropBefore = world.RelicDrops.Count;
+
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.RelicAction, EntityId = h1.Id, TargetId = h2.Id, IntArg = 1 }), "LAN Transfer relic failed.");
+            Assert(h1.Relics.Count == 0 && h2.Relics.Count == 1 && h2.Relics[0] == RelicKind.CrownOfValor, "Relic transfer did not move CrownOfValor to h2.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.RelicAction, EntityId = h2.Id, TargetId = 0, IntArg = 0 }), "LAN Drop relic failed.");
+            Assert(h2.Relics.Count == 0 && world.RelicDrops.Count == dropBefore + 1, "Relic drop did not spawn ground relic.");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(main.Contains("NetCmdKind.RelicAction")
+                && main.Contains("Drone queued at Overhive")
+                && main.Contains("Kind = NetCmdKind.CycleFormation, EntityId = _selectedSquadId")
+                && main.Contains("Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 2")
+                && main.Contains("Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 3")
+                && wr.Contains("string unitSuffix = isTimber ? \" Timb\" : \" Ore\";")
+                && !wr.Contains("string unitSuffix = isTimber ? \" T\" : \" O\";"),
+                "Main.cs must forward hotkeys & RelicAction from LAN clients, and WorldRenderer must use unambiguous Timb/Ore floating deposit popups.");
         }
     }
 }

@@ -698,10 +698,9 @@ namespace ForsakenLords.Rendering
                         {
                             bool isTimber = ev.Text.EndsWith('T');
                             Color rc = isTimber ? new Color(0.55f, 0.92f, 0.45f) : new Color(1f, 0.84f, 0.35f);
-                            string unitSuffix = isTimber ? " T" : " O";
-                            string rawNum = ev.Text.Replace("+", "").Replace("T", "").Replace("O", "").Replace(" CAMP", "").Trim();
+                            string unitSuffix = isTimber ? " Timb" : " Ore";
                             string displayText = ev.Text.Contains("CAMP")
-                                ? $"+{(int)ev.Value} O CAMP"
+                                ? $"+{(int)ev.Value} Ore CAMP"
                                 : $"+{(int)ev.Value}{unitSuffix}";
                             bool coalesced = false;
                             // Coalesce rapid identical Keep/bounty resource-deposit popups within 0.35s
@@ -726,7 +725,6 @@ namespace ForsakenLords.Rendering
                             if (!coalesced)
                                 SpawnFloatingText(p + new Vector2(0, -20), displayText, rc, 1.15f);
                             SpawnBurst(p + new Vector2(0, -10), rc, 5, 44f, 2.5f, 0.48f);
-                            _ = rawNum;
                             break;
                         }
                     case SimEventKind.Heal:
