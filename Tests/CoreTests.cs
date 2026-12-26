@@ -4506,7 +4506,7 @@ namespace ForsakenLords.Tests
             Assert(repoRoot != null, "Could not locate repository root.");
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(src.Contains("public void ClearToasts()") && src.Contains("ClearToasts();")
-                && src.Contains("pillVis ? (shortPhone ? 84f : 96f)") && !src.Contains("_toastLane.OffsetTop = show ? 142f : 72f;"),
+                && src.Contains("pillVis ? (shortPhone ? 90f : 104f)") && !src.Contains("_toastLane.OffsetTop = show ? 142f : 72f;"),
                 "RtsHud must clear stale toasts on BindWorld and compute _toastLane.OffsetTop below _missionPill & _bannerPanel via ApplyOverlaySafeZones.");
         }
 
@@ -5355,6 +5355,8 @@ namespace ForsakenLords.Tests
             Assert(repoRoot != null, "Could not locate repository root.");
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
             Assert(main.Contains("NetCmdKind.BuyMerchantItem"), "Main.cs must forward NetCmdKind.BuyMerchantItem from LAN clients.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("pillVis ? (shortPhone ? 90f : 104f)"), "Toast lane must clear expanded _missionPill height (90px short phone / 104px desktop).");
         }
     }
 }

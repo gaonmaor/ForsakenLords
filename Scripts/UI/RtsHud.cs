@@ -1707,7 +1707,7 @@ namespace ForsakenLords.UI
                 bool pillVis = _missionPill != null && _missionPill.Visible;
                 float top = bannerVis
                     ? (shortPhone ? 124f : 142f)
-                    : (pillVis ? (shortPhone ? 84f : 96f) : (shortPhone ? 60f : 72f));
+                    : (pillVis ? (shortPhone ? 90f : 104f) : (shortPhone ? 60f : 72f));
                 _toastLane.OffsetTop = top;
                 _toastLane.OffsetBottom = top + 118f;
             }
@@ -1965,6 +1965,12 @@ namespace ForsakenLords.UI
         public void ShowToast(string text, Color accentColor)
         {
             if (_toastLane == null || string.IsNullOrWhiteSpace(text)) return;
+            if (_missionPill != null && _missionPill.Visible)
+            {
+                Vector2 vpNow = GetViewport().GetVisibleRect().Size;
+                int mmHNow = vpNow.Y < 520f ? 106 : (vpNow.X < 1180f ? 128 : (vpNow.X >= 1760f ? 172 : 152));
+                ApplyOverlaySafeZones(Math.Max(480f, vpNow.X), Math.Max(320f, vpNow.Y), vpNow.Y < 520f, mmHNow);
+            }
             while (_toasts.Count >= 3)
             {
                 _toasts[0].Panel.QueueFree();
