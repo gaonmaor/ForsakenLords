@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.39.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.40.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -263,6 +263,7 @@ namespace ForsakenLords.Tests
             Run("v1.37.0 Static guard: Escape dismisses quick menu & Codex documents Quick Menus / Hero hints", TestEscapeQuickMenuAndCodexSyncGuard);
             Run("v1.38.0 Static guard: Android Back dismisses quick menu & HOW TO COMMAND modal synced", TestBackButtonAndQuickHelpSyncGuard);
             Run("v1.39.0 Static guard: Quick Menu Hero consumables & 453-voice metadata parity", TestQuickMenuHeroConsumablesAndVoiceCountGuard);
+            Run("v1.40.0 Static guard: PlayerProfileStore uses source-generated JsonSerializerContext (AOT/WASM safe)", TestPlayerProfileAotTrimSafeGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4697,6 +4698,19 @@ namespace ForsakenLords.Tests
             Assert(qm.Contains("OnUseHeroConsumable") && qm.Contains("u.Consumables") && qm.Contains("Math.Min(cnt, 9)")
                 && audio.Contains("453 voiced unit/hero/cutscene lines"),
                 "ShowUnitQuickMenu must expose Hero consumables (Salve/Portal/Scroll) in up to 9 columns, and RtsAudioEngine metadata must match 453 voices.");
+        }
+
+        private static void TestPlayerProfileAotTrimSafeGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string profile = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Persistence", "PlayerProfile.cs"));
+            Assert(profile.Contains("[JsonSerializable(typeof(PlayerProfileData))]")
+                && profile.Contains("PlayerProfileJsonContext.Default.PlayerProfileData")
+                && !profile.Contains("JsonSerializer.Deserialize<PlayerProfileData>")
+                && !profile.Contains("JsonSerializer.Serialize(Data);")
+                && profile.Contains("string escaped = EscapeJsString(json);"),
+                "PlayerProfileStore must use source-generated PlayerProfileJsonContext (no reflection JSON) and EscapeJsString in Save() for WebAssembly AOT safety.");
         }
     }
 }

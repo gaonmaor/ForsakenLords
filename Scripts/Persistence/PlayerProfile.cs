@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ForsakenLords.Core;
 using Godot;
 
@@ -172,6 +173,9 @@ namespace ForsakenLords.Persistence
         };
     }
 
+    [JsonSerializable(typeof(PlayerProfileData))]
+    internal sealed partial class PlayerProfileJsonContext : JsonSerializerContext { }
+
     /// <summary>
     /// Atomic JSON persistence matching Wyrm-Morph / Immune Vector reliability:
     /// Desktop/Android writes user://profile.json via .tmp rename + .bak recovery.
@@ -191,7 +195,7 @@ namespace ForsakenLords.Persistence
         private static PlayerProfileData? TryParseProfile(string? json)
         {
             if (string.IsNullOrWhiteSpace(json) || json.Length >= 65536) return null;
-            try { return JsonSerializer.Deserialize<PlayerProfileData>(json); }
+            try { return JsonSerializer.Deserialize(json, PlayerProfileJsonContext.Default.PlayerProfileData); }
             catch { return null; }
         }
 
@@ -381,10 +385,10 @@ namespace ForsakenLords.Persistence
         {
             try
             {
-                string json = JsonSerializer.Serialize(Data);
+                string json = JsonSerializer.Serialize(Data, PlayerProfileJsonContext.Default.PlayerProfileData);
                 if (IsWeb)
                 {
-                    string escaped = json.Replace("\\", "\\\\").Replace("'", "\\'");
+                    string escaped = EscapeJsString(json);
                     JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SaveKey}','{escaped}');");
                     return;
                 }
