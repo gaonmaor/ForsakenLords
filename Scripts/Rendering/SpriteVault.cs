@@ -73,6 +73,12 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitNeutralMagmaBehemothBack { get; private set; }
         public static Texture2D? UnitNeutralMagmaBehemothWindup { get; private set; }
         public static Texture2D? UnitNeutralMagmaBehemothAttack { get; private set; }
+        public static Texture2D? UnitRoyalGuard { get; private set; }
+        public static Texture2D? UnitRoyalGuardBack { get; private set; }
+        public static Texture2D? UnitRoyalGuardAttack { get; private set; }
+        public static Texture2D? UnitXenoVoidStinger { get; private set; }
+        public static Texture2D? UnitXenoVoidStingerBack { get; private set; }
+        public static Texture2D? UnitXenoVoidStingerAttack { get; private set; }
         public static Texture2D? UnitXenoBroodQueenCast { get; private set; }
         public static Texture2D? UnitXenoLeviathanAttack { get; private set; }
         public static Texture2D? UnitXenoDroneBack { get; private set; }
@@ -363,6 +369,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PortraitSporeLurker { get; private set; }
         public static Texture2D? PortraitBroodQueen { get; private set; }
         public static Texture2D? PortraitHiveLeviathan { get; private set; }
+        public static Texture2D? PortraitRoyalGuard { get; private set; }
+        public static Texture2D? PortraitVoidStinger { get; private set; }
         public static Texture2D? BldScaffoldCrown { get; private set; }
         public static Texture2D? BldXenoCocoon { get; private set; }
         public static Texture2D? PropRubbleCrown { get; private set; }
@@ -510,6 +518,12 @@ namespace ForsakenLords.Rendering
             UnitNeutralMagmaBehemothBack = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth_back.png");
             UnitNeutralMagmaBehemothWindup = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth_windup.png");
             UnitNeutralMagmaBehemothAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth_attack.png");
+            UnitRoyalGuard = LoadTex("res://Assets/Sprites/units/unit_royal_guard.png");
+            UnitRoyalGuardBack = LoadTex("res://Assets/Sprites/units/unit_royal_guard_back.png");
+            UnitRoyalGuardAttack = LoadTex("res://Assets/Sprites/units/unit_royal_guard_attack.png");
+            UnitXenoVoidStinger = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger.png");
+            UnitXenoVoidStingerBack = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger_back.png");
+            UnitXenoVoidStingerAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_void_stinger_attack.png");
             UnitXenoBroodQueenCast = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_cast.png");
             UnitXenoLeviathanAttack = LoadTex("res://Assets/Sprites/units/unit_xeno_leviathan_attack.png");
             UnitXenoDroneBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_back.png");
@@ -794,6 +808,8 @@ namespace ForsakenLords.Rendering
             PortraitSporeLurker = LoadTex("res://Assets/Sprites/portraits/portrait_spore_lurker.png");
             PortraitBroodQueen = LoadTex("res://Assets/Sprites/portraits/portrait_brood_queen.png");
             PortraitHiveLeviathan = LoadTex("res://Assets/Sprites/portraits/portrait_hive_leviathan.png");
+            PortraitRoyalGuard = LoadTex("res://Assets/Sprites/portraits/portrait_royal_guard.png");
+            PortraitVoidStinger = LoadTex("res://Assets/Sprites/portraits/portrait_void_stinger.png");
             BldScaffoldCrown = LoadTex("res://Assets/Sprites/buildings/bld_scaffold_crown.png");
             BldXenoCocoon = LoadTex("res://Assets/Sprites/buildings/bld_xeno_cocoon.png");
             PropRubbleCrown = LoadTex("res://Assets/Sprites/props/prop_rubble_crown.png");
@@ -956,6 +972,8 @@ namespace ForsakenLords.Rendering
             UnitType.DireWolf => UnitNeutralDireWolf ?? UnitXenoScytheling ?? UnitFootman,
             UnitType.CrystalBasilisk => UnitNeutralCrystalBasilisk ?? UnitNeutralForestGolem ?? UnitArcher,
             UnitType.MagmaBehemoth => UnitNeutralMagmaBehemoth ?? UnitNeutralBoneColossus ?? UnitNeutralForestGolem,
+            UnitType.RoyalGuard => UnitRoyalGuard ?? UnitTemplar ?? UnitFootman,
+            UnitType.VoidStinger => UnitXenoVoidStinger ?? UnitXenoScytheling ?? UnitXenoRavager,
             _ => UnitPeasant
         };
 
@@ -1026,6 +1044,8 @@ namespace ForsakenLords.Rendering
                 UnitType.DireWolf => PortraitDireWolf,
                 UnitType.CrystalBasilisk => PortraitCrystalBasilisk,
                 UnitType.MagmaBehemoth => PortraitMagmaBehemoth,
+                UnitType.RoyalGuard => PortraitRoyalGuard,
+                UnitType.VoidStinger => PortraitVoidStinger,
                 UnitType.ForestGolem => PortraitForestGolem,
                 UnitType.EmberDrake => PortraitEmberDrake,
                 UnitType.VoidStalker => PortraitVoidStalker,
@@ -1219,6 +1239,18 @@ namespace ForsakenLords.Rendering
                 if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f) return UnitXenoBroodlordAttack ?? UnitXenoBroodlord;
                 if (inWindupPose) return UnitXenoBroodlordDown ?? UnitXenoBroodlord;
                 return UnitXenoBroodlord;
+            }
+            if (u.Type == UnitType.RoyalGuard)
+            {
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitRoyalGuardAttack ?? UnitRoyalGuard;
+                if (facingNorth && UnitRoyalGuardBack != null) return UnitRoyalGuardBack;
+                return UnitRoyalGuard;
+            }
+            if (u.Type == UnitType.VoidStinger)
+            {
+                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitXenoVoidStingerAttack ?? UnitXenoVoidStinger;
+                if (facingNorth && UnitXenoVoidStingerBack != null) return UnitXenoVoidStingerBack;
+                return UnitXenoVoidStinger;
             }
 
             // Emberwyrm Dragon: upstroke / downstroke flight cycle + roaring fire-breath pose

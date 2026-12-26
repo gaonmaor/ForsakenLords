@@ -1697,6 +1697,21 @@ namespace ForsakenLords
                     _hud.ShowToast(hasFoundry ? "Need 55T • 85O & free Pop" : "Build a Siege Foundry first!", new Color(1f, 0.46f, 0.36f));
                 }
             };
+            _hud.OnQueueUnitAtBuilding += (buildingId, unitType) =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, IntArg = (int)unitType }); _audio.PlayUiClick(); return; }
+                var sp = GameCatalog.GetUnit(unitType);
+                if (_world.QueueBuildingUnit(buildingId, unitType))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Training {sp.Name}!", new Color(0.96f, 0.84f, 0.36f));
+                }
+                else
+                {
+                    _hud.ShowToast($"Need Keep T2+, {sp.TrainCostTimber}T • {sp.TrainCostOre}O & free Pop", new Color(1f, 0.46f, 0.36f));
+                }
+            };
             _hud.OnQueueCatapult += () =>
             {
                 if (_world == null) return;

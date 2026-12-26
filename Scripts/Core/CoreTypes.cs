@@ -113,7 +113,9 @@ namespace ForsakenLords.Core
         Broodlord = 33,
         DireWolf = 34,
         CrystalBasilisk = 35,
-        MagmaBehemoth = 36
+        MagmaBehemoth = 36,
+        RoyalGuard = 37,
+        VoidStinger = 38
     }
 
     public enum TowerUpgradeMode : byte
@@ -757,6 +759,25 @@ namespace ForsakenLords.Core
             SplashRadius = 64f, SelfRegen = 3.0f, Style = CombatStyle.Melee
         };
 
+        // v1.5.0 Signature Elite Frontline & Bio-Assassin
+        public static readonly UnitSpec RoyalGuard = new()
+        {
+            Type = UnitType.RoyalGuard, Name = "Sunshield Bulwark", Tier = 3,
+            MaxHp = 430f, AttackDamage = 28f, Armor = 8f, AttackRange = 34f, AttackCooldown = 1.25f,
+            MoveSpeed = 104f, Radius = 13.5f, VisionTiles = 9f,
+            TrainCostOre = 130, TrainCostTimber = 85, TrainTime = 8.5f,
+            Style = CombatStyle.Melee, TrainedAt = BuildingType.Barracks
+        };
+
+        public static readonly UnitSpec VoidStinger = new()
+        {
+            Type = UnitType.VoidStinger, Name = "Void Stinger", Tier = 2,
+            MaxHp = 195f, AttackDamage = 24f, Armor = 2f, AttackRange = 32f, AttackCooldown = 0.78f,
+            MoveSpeed = 148f, Radius = 12f, VisionTiles = 10f,
+            TrainCostOre = 95, TrainCostTimber = 65, TrainTime = 6.2f,
+            SelfRegen = 2.8f, IsXeno = true, Style = CombatStyle.Melee, TrainedAt = BuildingType.SpawningPool
+        };
+
         public static readonly BuildingSpec Keep = new()
         {
             Type = BuildingType.Keep, Name = "Keep", ShortName = "Keep",
@@ -956,6 +977,8 @@ namespace ForsakenLords.Core
             UnitType.DireWolf => DireWolf,
             UnitType.CrystalBasilisk => CrystalBasilisk,
             UnitType.MagmaBehemoth => MagmaBehemoth,
+            UnitType.RoyalGuard => RoyalGuard,
+            UnitType.VoidStinger => VoidStinger,
             _ => Peasant
         };
 
@@ -987,12 +1010,12 @@ namespace ForsakenLords.Core
 
         public static HeroLineage LineageForUnit(UnitType type) => type switch
         {
-            UnitType.Footman or UnitType.Templar or UnitType.Champion or UnitType.KnightRider or UnitType.PaladinRider or UnitType.Berserker => HeroLineage.Warlord,
+            UnitType.Footman or UnitType.Templar or UnitType.Champion or UnitType.KnightRider or UnitType.PaladinRider or UnitType.Berserker or UnitType.RoyalGuard => HeroLineage.Warlord,
             UnitType.Archer or UnitType.Warden or UnitType.HorseArcher or UnitType.Crossbowman => HeroLineage.Shadowstalker,
             UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock => HeroLineage.Archmage,
             UnitType.Ravager or UnitType.HiveLeviathan or UnitType.Broodlord => HeroLineage.ApexBehemoth,
             UnitType.AcidSpitter or UnitType.SporeLurker or UnitType.BroodQueen => HeroLineage.VenomMatriarch,
-            UnitType.Mutalisk => HeroLineage.BroodSovereign,
+            UnitType.Mutalisk or UnitType.VoidStinger => HeroLineage.BroodSovereign,
             UnitType.Cerebrate => HeroLineage.ElderCerebrate,
             _ => HeroLineage.FolkSovereign
         };
@@ -1374,6 +1397,8 @@ namespace ForsakenLords.Core
                 UnitType.DireWolf => "Swift forest predator: hunts in packs around borderland timberlines.",
                 UnitType.CrystalBasilisk => "Armored frost-spit guardian: chills invaders protecting highland Relic shrines.",
                 UnitType.MagmaBehemoth => "Volcanic titan mini-boss: telegraphs devastating Molten Slams across the crater floor.",
+                UnitType.RoyalGuard => "Gilded royal defender (Barracks, Keep T2+): 430 HP, 8 Armor, Sunshield reflects 22% of melee damage back to attackers!",
+                UnitType.VoidStinger => "Stealthy bio-assassin (Spawning Pool, Lair T2+): ultra-fast Chaos stinger blades shred Unarmored & Light backlines (+35%).",
                 _ => s.Name
             };
             return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostOre} O • {s.TrainCostTimber} T\n{role}";
@@ -1755,7 +1780,7 @@ namespace ForsakenLords.Core
 
         public static DamageType GetUnitDamageType(UnitEntity u)
         {
-            if (u.IsHero || u.Faction == FactionId.Neutral) return DamageType.Chaos;
+            if (u.IsHero || u.Faction == FactionId.Neutral || u.Type == UnitType.VoidStinger) return DamageType.Chaos;
             if (u.Spec.IsSiege || u.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan or UnitType.Sapper or UnitType.Broodlord) return DamageType.Siege;
             if (u.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen) return DamageType.Magic;
             if (u.Spec.IsRanged) return DamageType.Pierce;
@@ -1773,6 +1798,7 @@ namespace ForsakenLords.Core
 
         public static DamageType GetUnitSpecDamageType(UnitSpec spec)
         {
+            if (spec.Type == UnitType.VoidStinger) return DamageType.Chaos;
             if (spec.IsSiege || spec.Type is UnitType.BileBomber or UnitType.SporeLurker or UnitType.HiveLeviathan or UnitType.Sapper or UnitType.Broodlord) return DamageType.Siege;
             if (spec.Type is UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock or UnitType.Dragon or UnitType.GryphonRider or UnitType.Cerebrate or UnitType.BroodQueen) return DamageType.Magic;
             if (spec.IsRanged) return DamageType.Pierce;

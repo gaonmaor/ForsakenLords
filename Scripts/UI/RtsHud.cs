@@ -289,6 +289,7 @@ namespace ForsakenLords.UI
         public event Action<UnitType>? OnOrderForgeSpecialist;
         public event Action? OnQueueBallista;
         public event Action? OnQueueSapper;
+        public event Action<int, UnitType>? OnQueueUnitAtBuilding;
         public event Action? OnQueueCatapult;
         public event Action? OnQueueGryphon;
         public event Action? OnQueueDragon;
@@ -1311,17 +1312,23 @@ namespace ForsakenLords.UI
             }
             ApplyToolsVisibility();
 
-            if (phoneMode && _drawerCollapsed)
+            if (phoneMode)
             {
-                _drawerPanel.Visible = false;
+                _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 1;
+                _drawerPanel.OffsetLeft = 124;
+                _drawerPanel.OffsetRight = -10;
+                _drawerPanel.OffsetTop = shortPhone ? -246 : -282;
+                _drawerPanel.OffsetBottom = -8;
                 _contextPanel.OffsetLeft = 124;
                 _contextPanel.OffsetRight = -10;
             }
             else
             {
-                _drawerPanel.Visible = true;
+                _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 0;
                 _drawerPanel.OffsetLeft = 10;
                 _drawerPanel.OffsetRight = 10 + drawerW;
+                _drawerPanel.OffsetTop = -282;
+                _drawerPanel.OffsetBottom = -8;
                 _contextPanel.OffsetLeft = 10 + drawerW + 10;
                 _contextPanel.OffsetRight = -10;
             }
@@ -1334,6 +1341,7 @@ namespace ForsakenLords.UI
                 RefreshContextDock(true);
             AutoFitContextDockHeight();
             ApplyOverlaySafeZones(vpW, vpH, shortPhone, mmH);
+            ApplyToolsVisibility();
         }
 
         private void ApplyOverlaySafeZones(float vpW, float vpH, bool shortPhone, int mmH)
@@ -1362,7 +1370,11 @@ namespace ForsakenLords.UI
             if (_heroStrip != null)
             {
                 bool bannerPush = _bannerPanel != null && _bannerPanel.Visible && vpW < 1040f;
-                _heroStrip.Position = new Vector2(10f, bannerPush ? (shortPhone ? 122f : 140f) : (shortPhone ? 58f : 72f));
+                bool pillPush = _missionPill != null && _missionPill.Visible && vpW < 1080f;
+                float hy = bannerPush
+                    ? (shortPhone ? 122f : 140f)
+                    : (pillPush ? (shortPhone ? 80f : 92f) : (shortPhone ? 58f : 72f));
+                _heroStrip.Position = new Vector2(10f, hy);
             }
             if (_armyBtn != null)
             {
@@ -1386,8 +1398,10 @@ namespace ForsakenLords.UI
 
             if (_drawerPanel != null)
                 _drawerPanel.Visible = !inSpecial && !hideAll && !(phoneMode && _drawerCollapsed);
+            // On phone/compact screens, drawer (BUILD/TRAIN/etc.) and selection dock are mutually exclusive
+            // so the right selection panel NEVER hides part of the Build menu!
             if (_contextPanel != null)
-                _contextPanel.Visible = !inSpecial && !hideAll && _hasContextSelection;
+                _contextPanel.Visible = !inSpecial && !hideAll && _hasContextSelection && !(phoneMode && !_drawerCollapsed);
 
             if (_drawerToggleBtn != null)
             {
@@ -1429,14 +1443,23 @@ namespace ForsakenLords.UI
         }
 
         public void SetToolsHiddenForJudge(bool hidden) => SetToolsHidden(hidden);
+        public void SetDrawerCollapsedForJudge(bool collapsed) { _drawerCollapsed = collapsed; ApplyResponsiveBottomLayout(); }
+        public (bool DrawerVis, Rect2 DrawerRect, bool CtxVis, Rect2 CtxRect, bool HideVis, Rect2 HideRect, bool CmdVis, Rect2 CmdRect) GetBottomDockAuditRects() => (
+            _drawerPanel != null && _drawerPanel.IsVisibleInTree(), _drawerPanel?.GetGlobalRect() ?? new Rect2(),
+            _contextPanel != null && _contextPanel.IsVisibleInTree(), _contextPanel?.GetGlobalRect() ?? new Rect2(),
+            _toolsToggleBtn != null && _toolsToggleBtn.IsVisibleInTree(), _toolsToggleBtn?.GetGlobalRect() ?? new Rect2(),
+            _drawerToggleBtn != null && _drawerToggleBtn.IsVisibleInTree(), _drawerToggleBtn?.GetGlobalRect() ?? new Rect2()
+        );
 
         private void SetContextSelectionVisible(bool hasSelection)
         {
             _hasContextSelection = hasSelection;
             if (_contextPanel != null)
             {
+                float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+                bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
                 bool inSpecial = _replayModeActive || _editorModeActive || _spectatorModeActive;
-                _contextPanel.Visible = hasSelection && !inSpecial && !_toolsHidden && !_autoHiddenForPlacement;
+                _contextPanel.Visible = hasSelection && !inSpecial && !_toolsHidden && !_autoHiddenForPlacement && !(phoneMode && !_drawerCollapsed);
             }
         }
 
@@ -1898,6 +1921,7 @@ namespace ForsakenLords.UI
             if (_replayBar != null) _replayBar.Visible = active;
             if (active) { _editorModeActive = false; if (_mapEditorBar != null) _mapEditorBar.Visible = false; }
             ApplyResponsiveBottomLayout();
+            ApplyToolsVisibility();
         }
 
         public void UpdateReplayBar(float cur, float dur, bool playing, float speed, SimulationWorld world, int bookmarkCount)
@@ -1944,6 +1968,7 @@ namespace ForsakenLords.UI
                 SetActiveBrush(_activeEditorBrush, _activeEditorRadius);
             }
             ApplyResponsiveBottomLayout();
+            ApplyToolsVisibility();
         }
 
         public void SetReplayFogModeLabel(int mode)
@@ -2688,6 +2713,12 @@ namespace ForsakenLords.UI
                         pText += _world.SideQuestCompleted ? "  |  ★ BONUS CLEARED!" : $"  |  ★ {_world.SideQuestTitle}";
                     _missionPillLbl.Text = pText;
                 }
+                Vector2 vpNow = GetViewport().GetVisibleRect().Size;
+                if (_heroStrip != null && vpNow.X < 1080f)
+                {
+                    bool bp = _bannerPanel != null && _bannerPanel.Visible;
+                    _heroStrip.Position = new Vector2(10f, bp ? (vpNow.Y < 520f ? 122f : 140f) : (showPill ? (vpNow.Y < 520f ? 80f : 92f) : (vpNow.Y < 520f ? 58f : 72f)));
+                }
             }
             RefreshBlessingOverlay();
             _alertBtn.Visible = _world.AlertTimer > 0.1f;
@@ -3089,7 +3120,7 @@ namespace ForsakenLords.UI
                         counts[mu.Type] = counts.TryGetValue(mu.Type, out int c) ? c + 1 : 1;
                     }
                     SetContextSelectionVisible(true);
-                    _contextPortrait.Texture = lead != null ? SpriteVault.ForUnit(lead) : SpriteVault.UnitFootman;
+                    _contextPortrait.Texture = lead != null ? (SpriteVault.ForUnitPortrait(lead.Type) ?? SpriteVault.ForUnit(lead)) : SpriteVault.UnitFootman;
                     _contextTitle.Text = $"WARBAND ×{_selectedUnitIds.Count}";
                     var parts = new List<string>();
                     foreach (var kv in counts)
@@ -3130,7 +3161,7 @@ namespace ForsakenLords.UI
                     _lastContextKey = key;
 
                     SetContextSelectionVisible(true);
-                    _contextPortrait.Texture = lt != null ? SpriteVault.ForUnit(lt) : SpriteVault.UnitLieutenant;
+                    _contextPortrait.Texture = lt != null ? (SpriteVault.ForUnitPortrait(lt.Type) ?? SpriteVault.ForUnit(lt)) : SpriteVault.UnitLieutenant;
                     string coTag = FormatCompanyNumberTag(sq.Id);
                     _contextTitle.Text = (lt?.IsCommander == true ? "CMDR " : "") + $"{coTag}{sq.Name.ToUpperInvariant()}";
                     _contextSub.Text = $"{sq.MemberIds.Count + 1}/{GameCatalog.MaxSquadMembers + 1} • {FormatSquadOrder(sq.Order)}";
@@ -3404,6 +3435,8 @@ namespace ForsakenLords.UI
                         {
                             var evType = b.Spec.EvolvesTo.Value;
                             AddCmdTile(GameCatalog.GetUnit(evType).Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(b.Type), GameCatalog.GetUnitTooltip(evType));
+                            if (b.Type == BuildingType.Barracks && pf.KeepTier >= 2)
+                                AddCmdTile($"Bulwark\n{GameCatalog.RoyalGuard.TrainCostTimber}T • {GameCatalog.RoyalGuard.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), GameCatalog.GetUnitTooltip(UnitType.RoyalGuard));
                         }
                         if (b.Type == BuildingType.Blacksmith)
                         {
@@ -3447,6 +3480,8 @@ namespace ForsakenLords.UI
                             AddCmdTile($"Scytheling\n{GameCatalog.Scytheling.TrainCostOre} O", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), GameCatalog.GetUnitTooltip(UnitType.Scytheling));
                             AddCmdTile($"Bile Bomb\n{GameCatalog.BileBomber.TrainCostTimber}T • {GameCatalog.BileBomber.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), GameCatalog.GetUnitTooltip(UnitType.BileBomber));
                             AddCmdTile($"Ravager\n{GameCatalog.Ravager.TrainCostTimber}T • {GameCatalog.Ravager.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.GetUnitTooltip(UnitType.Ravager));
+                            if (pf.KeepTier >= 2)
+                                AddCmdTile($"V.Stinger\n{GameCatalog.VoidStinger.TrainCostTimber}T • {GameCatalog.VoidStinger.TrainCostOre}O", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.GetUnitTooltip(UnitType.VoidStinger));
                             AddUpgradeCmdTile(UpgradeKind.BattleTactics);
                         }
                         else if (b.Type == BuildingType.SporeNest)
@@ -7370,10 +7405,10 @@ namespace ForsakenLords.UI
             _root.AddChild(_endModal);
 
             var center = new CenterContainer(); _endModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(680, 560) };
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(780, 560) };
             card.AddThemeStyleboxOverride("panel", MakeAppleSheetStyle(24, 20));
             center.AddChild(card);
-            RegisterResponsiveModal(card, new Vector2(680, 560), 24, 20);
+            RegisterResponsiveModal(card, new Vector2(780, 560), 24, 20);
 
             var endRootBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
             endRootBox.AddThemeConstantOverride("separation", 8); card.AddChild(endRootBox);

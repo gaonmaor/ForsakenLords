@@ -494,6 +494,8 @@ namespace ForsakenLords.Core
             UnitType.BoneColossus => new("NEUTRAL BOSS • TITAN", "All Ground Forces", "Frost & Kiting", "Towering bone giant guarding the richest Vault relics."),
             UnitType.Sapper => new("T2 SIEGE • DEMOLITIONIST", "Buildings & Clusters", "Snipers & Air", "Volatile alchemist tossing fire flasks for 2.8× siege splash."),
             UnitType.Broodlord => new("T3 AIR • SIEGE MONARCH", "Towers & Ground Lines", "Anti-Air & Gryphons", "Living bio-bomber hatching temporary Scythelings on impact."),
+            UnitType.RoyalGuard => new("T3 TANK • SUNSHIELD", "Melee Swarms & Ravagers", "Magic & Siege", "430 HP, 8 Armor; Sunshield reflects 22% melee damage."),
+            UnitType.VoidStinger => new("T2 ASSASSIN • CHAOS", "Archers, Casters & Workers", "Heavy Tanks & Towers", "Swift leaping venom stalker (+35% vs Light/Unarmored)."),
             UnitType.DireWolf => new("NEUTRAL • PACK HUNTER", "Unarmored Scouts", "Armored Infantry", "Swift timberline predator guarding early frontier camps."),
             UnitType.CrystalBasilisk => new("NEUTRAL • FROST GUARDIAN", "Melee Chargers", "Siege & Magic", "Armored crystal lizard exhaling slowing frost shards."),
             UnitType.MagmaBehemoth => new("NEUTRAL BOSS • VOLCANIC", "Clustered Ground", "Ranged & Flying", "Basalt colossus unleashing telegraphed Molten Slams."),

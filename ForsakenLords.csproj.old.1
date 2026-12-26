@@ -1,0 +1,52 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>ForsakenLords</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <NoWarn>$(NoWarn);CA1051;CA1304;CA1305;CA1310;CA1311;CA1822;CA5394</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests/**;ForsakenLords.web/**;Tools/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TwoDogWeb)' == 'true'">
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease' And '$(RuntimeIdentifier)' == 'win-x64'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EnableUnsafeBinaryFormatterSerialization>false</EnableUnsafeBinaryFormatterSerialization>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <_EnableConsumingManagedCodeFromNativeHosting>true</_EnableConsumingManagedCodeFromNativeHosting>
+  </PropertyGroup>
+  <ItemGroup>
+    <TrimmerRootAssembly Include="ForsakenLords" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'ExportRelease' And '$(RuntimeIdentifier)' == 'win-x64'">
+    <TrimmerRootAssembly Include="GodotSharp" />
+  </ItemGroup>
+  <Target Name="EnableGodotNativeHosting" BeforeTargets="GenerateRuntimeConfigurationFiles;PrepareForILLink" Condition="'$(Configuration)' == 'ExportRelease' And '$(RuntimeIdentifier)' == 'win-x64'">
+    <ItemGroup>
+      <RuntimeHostConfigurationOption Remove="System.Runtime.InteropServices.EnableConsumingManagedCodeFromNativeHosting" />
+      <RuntimeHostConfigurationOption Include="System.Runtime.InteropServices.EnableConsumingManagedCodeFromNativeHosting" Value="true" Trim="true" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup Condition="'$(TwoDogWeb)' == 'true'">
+    <PackageReference Include="2dog.godotsharp" Version="$(TwoDogVersion)" />
+  </ItemGroup>
+  <Target Name="StripAndroidStaticArchives" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' != '' And $(RuntimeIdentifier.StartsWith('android-'))">
+    <ItemGroup>
+      <_AndroidStaticArchives Include="$(PublishDir)**\*.a" />
+      <_AndroidStaticArchives Include="$(OutDir)**\*.a" />
+    </ItemGroup>
+    <Delete Files="@(_AndroidStaticArchives)" />
+  </Target>
+</Project>

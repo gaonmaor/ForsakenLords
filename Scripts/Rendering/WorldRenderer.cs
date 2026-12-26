@@ -2397,6 +2397,8 @@ namespace ForsakenLords.Rendering
                     UnitType.BoneColossus => 104f,
                     UnitType.MagmaBehemoth => 106f,
                     UnitType.Broodlord => 102f,
+            UnitType.RoyalGuard => 74f,
+            UnitType.VoidStinger => 66f,
                     UnitType.CrystalBasilisk => 82f,
                     UnitType.DireWolf => 58f,
                     UnitType.Sapper => 60f,

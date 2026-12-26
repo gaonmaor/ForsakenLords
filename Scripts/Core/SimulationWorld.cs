@@ -1713,14 +1713,15 @@ namespace ForsakenLords.Core
             var b = GetBuilding(buildingId);
             if (b == null || !b.IsAlive || !b.IsConstructed) return false;
             bool validPair = (b.Type == BuildingType.Keep && unitType == UnitType.Peasant)
+                || (b.Type == BuildingType.Barracks && unitType == UnitType.RoyalGuard && GetFaction(b.Faction).KeepTier >= 2)
                 || (b.Type == BuildingType.Blacksmith && unitType == UnitType.Ballista)
                 || (b.Type == BuildingType.SiegeWorkshop && (unitType == UnitType.Ballista || unitType == UnitType.Sapper || unitType == UnitType.Catapult))
                 || (b.Type == BuildingType.Stables && unitType == UnitType.GryphonRider && GetFaction(b.Faction).KeepTier >= 2)
                 || (b.Type == BuildingType.DragonRoost && unitType == UnitType.Dragon)
                 || (b.Type == BuildingType.Overhive && (unitType == UnitType.Drone || (unitType == UnitType.Cerebrate && GetFaction(b.Faction).KeepTier >= 2)))
-                || (b.Type == BuildingType.SpawningPool && (unitType == UnitType.Scytheling || unitType == UnitType.BileBomber || (unitType == UnitType.Ravager && GetFaction(b.Faction).KeepTier >= 2)))
+                || (b.Type == BuildingType.SpawningPool && (unitType == UnitType.Scytheling || unitType == UnitType.BileBomber || (unitType is UnitType.Ravager or UnitType.VoidStinger && GetFaction(b.Faction).KeepTier >= 2)))
                 || (b.Type == BuildingType.SporeNest && (unitType == UnitType.AcidSpitter || (unitType == UnitType.SporeLurker && GetFaction(b.Faction).KeepTier >= 2)))
-                || (b.Type == BuildingType.BioSpire && unitType == UnitType.Mutalisk)
+                || (b.Type == BuildingType.BioSpire && (unitType == UnitType.Mutalisk || unitType == UnitType.VoidStinger))
                 || (b.Type == BuildingType.AbyssalDen && (unitType == UnitType.BroodQueen || unitType == UnitType.HiveLeviathan || unitType == UnitType.Broodlord));
             if (!validPair) return false;
 
@@ -6073,6 +6074,16 @@ namespace ForsakenLords.Core
                     else if (atkElev < tgtElev && atkUnit.Spec.IsRanged) rawDamage *= 0.82f;
                     if (IsNight && (target.IsSleeping || atkUnit.HeroLineage == HeroLineage.Shadowstalker || (atkUnit.Type == UnitType.SporeLurker && atkUnit.IsBurrowed) || atkUnit.HasRelic(RelicKind.CloakOfShadows)))
                     { rawDamage *= 1.20f; nightAmbushBonus = true; }
+                    if (atkUnit.Type == UnitType.VoidStinger)
+                    {
+                        var tgtArm = GameCatalog.GetUnitArmorType(target);
+                        if (tgtArm is ArmorType.Unarmored or ArmorType.Light) rawDamage *= 1.35f;
+                    }
+                    if (target.Type == UnitType.RoyalGuard && !atkUnit.Spec.IsRanged && atkUnit.Faction != target.Faction && atkUnit.IsAlive)
+                    {
+                        float thorn = MathF.Max(2f, rawDamage * 0.22f);
+                        atkUnit.Hp = MathF.Max(1f, atkUnit.Hp - thorn);
+                    }
                     if (atkUnit.Type == UnitType.Crossbowman) armorPierce = 0.40f; // Ignores 60% of armor!
                     else if (atkUnit.Type == UnitType.SporeLurker) armorPierce = 0.50f; // Ignores 50% of armor!
                     if (target.Spec.IsFlying)
@@ -7259,6 +7270,8 @@ namespace ForsakenLords.Core
                 QueueXenoUnit(FactionId.Enemy, UnitType.BileBomber);
             if (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Cerebrate) < 2)
                 QueueXenoUnit(FactionId.Enemy, UnitType.Cerebrate);
+            if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && _rng.Next(4) == 0)
+                QueueXenoUnit(FactionId.Enemy, UnitType.VoidStinger);
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)
             {
                 if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0) QueueXenoUnit(FactionId.Enemy, UnitType.SporeLurker);

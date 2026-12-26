@@ -1180,6 +1180,8 @@ namespace ForsakenLords.Audio
                 UnitType.GryphonRider => "griffin",
                 UnitType.Catapult => "catapult",
                 UnitType.Sapper => "sapper",
+                UnitType.RoyalGuard => "footman",
+                UnitType.VoidStinger => "ravager",
                 _ => "footman"
             };
         }

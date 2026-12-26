@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v5 EXHAUSTIVE MULTI-RESOLUTION & ALL-MODAL QA PASSES (Stages 38..59)
-            if (_stage >= 38 && _stage <= 59)
+            // Judge v5 EXHAUSTIVE MULTI-RESOLUTION & ALL-MODAL QA PASSES (Stages 38..61)
+            if (_stage >= 38 && _stage <= 61)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1558,6 +1558,13 @@ namespace ForsakenLords.Judge
                     w = 915; h = 412; tag = "PhoneLand_ToolsHidden_915x412"; shotName = "60_phone_land_tools_hidden.png";
                     requiredVisibleButtons = new[] { "SHOW HUD" };
                     break;
+                case 60:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_V150Duel_1280x720"; shotName = "61_v150_bulwark_vs_stinger.png";
+                    break;
+                case 61:
+                    w = 915; h = 412; tag = "PhoneLand_BuildDrawerOpen_915x412"; shotName = "62_phone_land_build_drawer_open.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
             }
 
             if (!_multiResSetupDone)
@@ -1675,6 +1682,43 @@ namespace ForsakenLords.Judge
                         hud.SetToolsHiddenForJudge(true);
                         hud.Refresh(1f, false);
                         break;
+                    case 60:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var dw = new SimulationWorld(15050, MapPreset.CrownBasin, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                        dw.ApplyMutators(BattleMutator.FoglessWar);
+                        dw.UpdateFogOfWar();
+                        Vec2 dCenter = new(dw.Map.WorldWidth * 0.5f, dw.Map.WorldHeight * 0.5f);
+                        var rg1 = dw.SpawnUnit(FactionId.Player, UnitType.RoyalGuard, dCenter + new Vec2(-60f, 8f));
+                        dw.SpawnUnit(FactionId.Player, UnitType.RoyalGuard, dCenter + new Vec2(-105f, -35f));
+                        var vs1 = dw.SpawnUnit(FactionId.Enemy, UnitType.VoidStinger, dCenter + new Vec2(35f, 8f));
+                        dw.SpawnUnit(FactionId.Enemy, UnitType.VoidStinger, dCenter + new Vec2(80f, -32f));
+                        rg1.AttackAnimTimer = 0.28f; vs1.AttackAnimTimer = 0.28f;
+                        renderer.BindWorld(dw);
+                        hud.BindWorld(dw, camera);
+                        hud.UpdateSelection(rg1.Id, -1, -1);
+                        camera.Zoom = new Vector2(1.18f, 1.18f);
+                        camera.FocusWorldPosition(new Vector2(dCenter.X, dCenter.Y));
+                        hud.Refresh(1f, false);
+                        break;
+                    case 61:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        hud.SelectTab(0); // BUILD tab
+                        if (_showcaseWorld != null)
+                        {
+                            renderer.BindWorld(_showcaseWorld);
+                            hud.BindWorld(_showcaseWorld, camera);
+                            var bk = _showcaseWorld.GetKeep(FactionId.Player);
+                            if (bk != null) hud.UpdateSelection(-1, bk.Id, -1);
+                        }
+                        hud.SetDrawerCollapsedForJudge(false); // OPEN drawer with building selected!
+                        hud.Refresh(1f, false);
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -1698,7 +1742,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 59)
+                if (_stage > 61)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
@@ -1773,6 +1817,25 @@ namespace ForsakenLords.Judge
                 }
             }
 
+            if (_stage == 61)
+            {
+                var (dVis, dRect, cVis, cRect, hVis, hRect, cmdVis, cmdRect) = hud.GetBottomDockAuditRects();
+                if (dVis && cVis && dRect.Intersects(cRect))
+                {
+                    _multiResOverlaps++;
+                    _multiResIssueSamples.Add($"[{tag}] Drawer overlaps ContextPanel! d={dRect.Position}->{dRect.End} c={cRect.Position}->{cRect.End}");
+                }
+                if (dVis && hVis && dRect.Intersects(hRect))
+                {
+                    _multiResOverlaps++;
+                    _multiResIssueSamples.Add($"[{tag}] Drawer overlaps HIDE HUD button!");
+                }
+                if (dVis && cmdVis && dRect.Intersects(cmdRect))
+                {
+                    _multiResOverlaps++;
+                    _multiResIssueSamples.Add($"[{tag}] Drawer overlaps CMD button!");
+                }
+            }
             if (checkTitleOverlap)
             {
                 var (menuHost, bottomBar, statsPill, hasStats) = hud.GetTitleAuditRects();

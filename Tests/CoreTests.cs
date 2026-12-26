@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.4.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.5.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -138,7 +138,7 @@ namespace ForsakenLords.Tests
             Run("Neutral boss monsters spawn & guard all 6 expanded camps", TestNeutralBossMonstersSpawnAndGuardCamps);
             Run("Ten new world items, instant tomes, Scroll of Protection & Shrine of Fury", TestTenNewWorldItemsTomesAndShrineOfFury);
             Run("Larger 88x60 & 96x64 maps round-trip cleanly through SaveCodec v2", TestLargerMapSaveLoadRoundTrip);
-            Run("Field Manual tactical info covers all 37 units with zero third-party names", TestManualUnitTacticalInfoCoversAll32Units);
+            Run("Field Manual tactical info covers all 39 units with zero third-party names", TestManualUnitTacticalInfoCoversAll32Units);
             Run("Field Manual How-To-Play guide cards & 16 relics integrity check", TestManualHowToPlayCardsAndRelicCoverage);
             Run("Hero consumable cap (2) & SaveCodec v2 round-trip", TestHeroConsumableCapAndSaveRoundTrip);
             Run("Hero relic Drop & Transfer cleanly update stats with pickup grace", TestHeroRelicDropAndTransferPreservesStats);
@@ -232,6 +232,8 @@ namespace ForsakenLords.Tests
             Run("v1.3.0 M1 Lumber & Steel starter onboarding & victory flow", TestM1StarterOnboardingFlow);
             Run("v1.3.0 X1 First Hatching starter onboarding & victory flow", TestX1StarterOnboardingFlow);
             Run("v1.3.0 UiScalePolicy real-device landscape/portrait/tablet matrix", TestUiScalePolicyRealDeviceMatrix);
+            Run("v1.5.0 Sunshield Bulwark (RoyalGuard) T2+ Barracks & melee reflect", TestRoyalGuardSunshieldReflect);
+            Run("v1.5.0 Void Stinger Chaos assassin shreds unarmored/light backline", TestVoidStingerChaosAssassin);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -2583,7 +2585,7 @@ namespace ForsakenLords.Tests
         private static void TestManualUnitTacticalInfoCoversAll32Units()
         {
             var all = Enum.GetValues<UnitType>();
-            Assert(all.Length == 37, $"Expected 37 UnitTypes, got {all.Length}");
+            Assert(all.Length == 39, $"Expected 39 UnitTypes, got {all.Length}");
             foreach (var ut in all)
             {
                 var info = LoreCatalog.GetUnitTacticalInfo(ut);
@@ -4193,6 +4195,36 @@ namespace ForsakenLords.Tests
 
             var smallTab = UiScalePolicy.Compute(1024f, 600f, 160f, false, true, 100, 0);
             Assert(smallTab.Tier == UiLayoutTier.Tablet && smallTab.MinTouchHeight >= 46, $"Small tablet tier/touch invalid: {smallTab.Tier}, {smallTab.MinTouchHeight}");
+        }
+
+        private static void TestRoyalGuardSunshieldReflect()
+        {
+            var w = new SimulationWorld(15001, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var keep = w.GetKeep(FactionId.Player)!;
+            w.Player.KeepTier = 2; w.Player.Timber = 600; w.Player.Ore = 600;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            Assert(w.QueueBuildingUnit(bar.Id, UnitType.RoyalGuard), "Keep T2+ Barracks must queue RoyalGuard.");
+            var guard = w.SpawnUnit(FactionId.Player, UnitType.RoyalGuard, keep.Center + new Vec2(120f, 0f));
+            var enemy = w.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, guard.Position + new Vec2(24f, 0f));
+            float startEnemyHp = enemy.Hp;
+            StepSeconds(w, 3.0f, 0.05f);
+            Assert(enemy.Hp < startEnemyHp - 10f, "Sunshield Bulwark must fight and reflect melee damage.");
+            Assert(guard.Spec.MaxHp >= 420f && guard.Spec.Armor >= 7.5f, "Sunshield Bulwark must be heavy frontline tank.");
+        }
+
+        private static void TestVoidStingerChaosAssassin()
+        {
+            var w = new SimulationWorld(15002, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = w.GetKeep(FactionId.Player)!;
+            w.Player.KeepTier = 2; w.Player.Timber = 600; w.Player.Ore = 600;
+            var pool = w.SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(ov.TileOrigin.X + 4, ov.TileOrigin.Y - 2), true);
+            Assert(w.QueueBuildingUnit(pool.Id, UnitType.VoidStinger), "Lair T2+ SpawningPool must queue VoidStinger.");
+            var stinger = w.SpawnUnit(FactionId.Player, UnitType.VoidStinger, ov.Center + new Vec2(140f, 0f));
+            Assert(GameCatalog.GetUnitDamageType(stinger) == DamageType.Chaos, "VoidStinger must deal Chaos damage.");
+            var archer = w.SpawnUnit(FactionId.Enemy, UnitType.Archer, stinger.Position + new Vec2(22f, 0f));
+            w.IssueUnitAttackUnit(stinger.Id, archer.Id);
+            StepSeconds(w, 4.0f, 0.05f);
+            Assert(!archer.IsAlive, $"VoidStinger should swiftly assassinate Unarmored Longbowman (HP left {archer.Hp:F1}).");
         }
     }
 }
