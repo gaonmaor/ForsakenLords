@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.21.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.22.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -35,6 +35,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.19.0` | New Spectator `Δ` strip & Xeno 6-queue `[×]` Cancel-All on shortest `844×390` phone lacked dedicated visual Judge checks; `ITCH_STORE_PAGE.md` was stale at `v1.9.0` | Added stages `83` & `84` to Judge v6 (`86` shots / `47` checks) and updated `ITCH_STORE_PAGE.md` to `v1.19.0` | Visually verifies `84_desktop_spectator_delta.png` & `85_iphone_short_xeno_queue.png` (`0` clips/overlaps/overflows) | Judge `84_desktop_spectator_delta.png` & `85_iphone_short_xeno_queue.png` |
 | `v1.20.0` | Interactive Tech Tree DAG nodes still drew `T`/`O` text labels; `1920×1080` Action dock stretched across empty dead width | `TechNode` held only string `CostText`; `_contextPanel` spanned `drawerW..vpW` on Full HD+ | Upgraded both Iron Crown & Xeno `TechTreeCanvas` DAGs to draw inline `IconTimber`/`IconOre` textures; capped `_contextPanel` right-aligned (`max 920px`) on `>= 1520px` displays for even more open battlefield | CoreTests `TestTechTreeIconCostsAndWideCapGuard` + Judge `64_phone_land_tech_tree.png`, `71_phone_land_xeno_tech_fit.png`, `73_desktop_hud_1920x1080.png`, `75_desktop_tech_tree_1920x1080.png` |
 | `v1.21.0` | Desktop `BattleSetup` modal wrapped `BACK` onto an orphan 2nd row and left an empty 6th slot in the `3×2` map grid | Footer button widths summed to `628px` (> `~600px` card width); 5 maps in a 3-col grid | Tightened footer buttons (`546px` total, crisp single row!) and added a 6th **`RANDOM MAP`** button for balanced `3×2` symmetry + quick skirmish variety | CoreTests `TestBattleSetupSymmetryGuard` + Judge `34_battle_setup_ai_styles.png` |
+| `v1.22.0` | Desktop `Save / Load` modal showed `SLOT 3` half-clipped in scroll area; Google Play & Steam packaging prep lacked a dedicated release checklist | Modal card height was `500px` with `10px` list gap | Raised `Save / Load` desktop card height to `588px` (`8px` gap) so all 4 slots (`AUTO-SAVE`, `SLOT 1–3`) display unclipped; added `store_kit/RELEASE_CHECKLIST.md` | Judge `22_save_load_modal.png` & `53_phone_land_save_load.png` |
 
 ---
 
@@ -68,7 +69,7 @@ Every release must pass **`0` clips, `0` overlaps, `0` hidden footers, `0` bad H
 
 ### Priority P3 — Long-Term Vision
 - [ ] **LAN Tournament / Spectator Polish:** Spectator unit-count / income delta strip and optional 2-v-2 AI co-op skirmish slots.
-- [ ] **Google Play / Steam Packaging Prep:** Dedicated release signing keystore workflow (never committed), store metadata validation, privacy/offline manifest check.
+- [x] **Google Play / Steam Packaging Prep:** Documented non-secret release checklist (`store_kit/RELEASE_CHECKLIST.md`) covering AAB signing, offline-first permissions, SteamPipe excludes, and pre-flight gates (`v1.22.0`).
 
 ---
 

@@ -7515,10 +7515,10 @@ namespace ForsakenLords.UI
             _root.AddChild(_saveLoadModal);
 
             var center = new CenterContainer(); _saveLoadModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(690, 500) };
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(690, 588) };
             card.AddThemeStyleboxOverride("panel", MakeAppleSheetStyle(24, 20));
             center.AddChild(card);
-            RegisterResponsiveModal(card, new Vector2(690, 500), 24, 20);
+            RegisterResponsiveModal(card, new Vector2(690, 588), 24, 20);
 
             var rootBox = new VBoxContainer();
             rootBox.AddThemeConstantOverride("separation", 10);
@@ -7532,7 +7532,7 @@ namespace ForsakenLords.UI
             rootBox.AddChild(_saveLoadHintLbl);
 
             _saveLoadListBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            _saveLoadListBox.AddThemeConstantOverride("separation", 10);
+            _saveLoadListBox.AddThemeConstantOverride("separation", 8);
             rootBox.AddChild(WrapScrollableBody(_saveLoadListBox));
 
             rootBox.AddChild(MakeAppleDivider());
