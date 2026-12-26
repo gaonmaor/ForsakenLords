@@ -1296,7 +1296,14 @@ namespace ForsakenLords
             };
             _hud.OnBuyMerchantItem += (hid, item) =>
             {
-                if (_world != null && _world.BuyMerchantItem(hid, item))
+                if (_world == null) return;
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.BuyMerchantItem, EntityId = hid, IntArg = (int)item });
+                    _audio.PlayUiClick();
+                    return;
+                }
+                if (_world.BuyMerchantItem(hid, item))
                 {
                     _audio.PlayUiClick();
                     string extra = item == MerchantItemKind.OrbOfVenom ? " (equipped)" : " [C/N to use]";

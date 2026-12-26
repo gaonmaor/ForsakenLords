@@ -282,6 +282,7 @@ namespace ForsakenLords.Tests
             Run("v1.47.0 Enemy AI Hero auto-talents & full LAN Company/Commander parity", TestEnemyAiHeroAutoTalentsAndLanCompanyParity);
             Run("v1.47.0 Static guard: Subtitle dock clearance & _localFaction building click/place", TestSubtitleClearsExpandedDocksAndBuildingClickLocalFactionGuard);
             Run("v1.47.0 LAN hotkeys/RelicAction parity & clear Timb/Ore floating harvest popups", TestLanHotkeysRelicSyncAndFloatingHarvestLabels);
+            Run("v1.47.0 Merchant full-bag zero-charge fix, LAN buy parity & AI Merchant/TownPortal", TestMerchantBuyFullBagNoChargeLanParityAndAiShop);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5315,6 +5316,45 @@ namespace ForsakenLords.Tests
                 && wr.Contains("string unitSuffix = isTimber ? \" Timb\" : \" Ore\";")
                 && !wr.Contains("string unitSuffix = isTimber ? \" T\" : \" O\";"),
                 "Main.cs must forward hotkeys & RelicAction from LAN clients, and WorldRenderer must use unambiguous Timb/Ore floating deposit popups.");
+        }
+
+        private static void TestMerchantBuyFullBagNoChargeLanParityAndAiShop()
+        {
+            var world = new SimulationWorld(14705, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown);
+            var shop = world.Shrines.Find(s => s.Kind == ShrineKind.MerchantCamp);
+            Assert(shop != null, "Expected MerchantCamp shrine on TwinFords.");
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            world.Enemy.KeepTier = 2; world.Enemy.Ore = 500;
+            world.SpawnBuilding(FactionId.Enemy, BuildingType.AltarOfLords, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y), true);
+
+            var eh = world.SpawnUnit(FactionId.Enemy, UnitType.Templar, shop!.Position + new Vec2(30f, 0f));
+            Assert(world.AscendToHero(eh.Id), "Enemy Hero ascension failed for Merchant test.");
+            eh.Position = shop.Position + new Vec2(30f, 0f);
+            world.Enemy.Ore = 500;
+
+            // LAN client (FactionId.Enemy) can buy OrbOfVenom
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.BuyMerchantItem, EntityId = eh.Id, IntArg = (int)MerchantItemKind.OrbOfVenom }), "LAN BuyMerchantItem OrbOfVenom failed.");
+            Assert(eh.HasVenomOrb, "Expected Enemy Hero to receive OrbOfVenom.");
+
+            // Fill consumables bag and ensure attempting another purchase returns false WITHOUT charging Ore!
+            while (eh.Consumables.Count < GameCatalog.MaxConsumablesPerHero)
+                eh.Consumables.Add(HeroConsumableKind.HealingSalve);
+            int oreBefore = world.Enemy.Ore;
+            Assert(!world.BuyMerchantItem(eh.Id, MerchantItemKind.HealingSalve), "Expected BuyMerchantItem to fail when bag is full.");
+            Assert(world.Enemy.Ore == oreBefore, $"Full-bag purchase must NOT deduct Ore (before={oreBefore}, after={world.Enemy.Ore}).");
+
+            // AI auto-buys HealingSalve when standing near Merchant with spare Ore & empty bag
+            eh.Consumables.Clear();
+            eh.HasVenomOrb = true;
+            world.Enemy.Ore = 300;
+            eh.Position = shop.Position + new Vec2(30f, 0f);
+            for (int i = 0; i < 35; i++) world.Step(0.1f);
+            Assert(eh.Consumables.Contains(HeroConsumableKind.HealingSalve), "Expected Enemy AI Hero near Merchant with spare Ore to buy HealingSalve.");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            Assert(main.Contains("NetCmdKind.BuyMerchantItem"), "Main.cs must forward NetCmdKind.BuyMerchantItem from LAN clients.");
         }
     }
 }

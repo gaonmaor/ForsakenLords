@@ -47,7 +47,8 @@ namespace ForsakenLords.Core
         GatherToSquad = 36,
         CompanyAction = 37,
         CommanderAction = 38,
-        RelicAction = 39
+        RelicAction = 39,
+        BuyMerchantItem = 40
     }
 
     public sealed class NetCommandMsg
@@ -998,6 +999,11 @@ namespace ForsakenLords.Core
                         var src = w.GetUnit(cmd.EntityId);
                         var dst = w.GetUnit(cmd.TargetId);
                         return src != null && dst != null && src.Faction == senderFaction && dst.Faction == senderFaction && w.TransferHeroRelic(src.Id, slot, dst.Id);
+                    }
+                case NetCmdKind.BuyMerchantItem:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.BuyMerchantItem(u.Id, (MerchantItemKind)cmd.IntArg);
                     }
                 default:
                     return false;

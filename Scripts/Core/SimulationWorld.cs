@@ -1083,7 +1083,7 @@ namespace ForsakenLords.Core
         public bool BuyMerchantItem(int heroUnitId, MerchantItemKind item)
         {
             var h = GetUnit(heroUnitId);
-            if (h == null || !h.IsAlive || !h.IsHero || h.Faction != FactionId.Player) return false;
+            if (h == null || !h.IsAlive || !h.IsHero) return false;
             MapShrineEntity? shop = null;
             for (int i = 0; i < Shrines.Count; i++)
             {
@@ -1092,27 +1092,27 @@ namespace ForsakenLords.Core
             }
             if (shop == null) return false;
             if (item == MerchantItemKind.OrbOfVenom && h.HasVenomOrb) return false;
+            if (item != MerchantItemKind.OrbOfVenom && h.Consumables.Count >= GameCatalog.MaxConsumablesPerHero) return false;
+            var fs = GetFaction(h.Faction);
             int cost = GameCatalog.GetMerchantItemCost(item);
-            if (Player.Ore < cost) return false;
-            Player.Ore -= cost;
+            if (fs.Ore < cost) return false;
+            fs.Ore -= cost;
 
             if (item == MerchantItemKind.HealingSalve)
             {
-                if (h.Consumables.Count >= GameCatalog.MaxConsumablesPerHero) return false;
                 h.Consumables.Add(HeroConsumableKind.HealingSalve);
-                Events.Add(new SimEvent(SimEventKind.RelicCollected, h.Position, FactionId.Player, 0f, "Healing Salve"));
+                Events.Add(new SimEvent(SimEventKind.RelicCollected, h.Position, h.Faction, 0f, "Healing Salve"));
             }
             else if (item == MerchantItemKind.TownPortal)
             {
-                if (h.Consumables.Count >= GameCatalog.MaxConsumablesPerHero) return false;
                 h.Consumables.Add(HeroConsumableKind.TownPortal);
-                Events.Add(new SimEvent(SimEventKind.RelicCollected, h.Position, FactionId.Player, 0f, "Town Portal"));
+                Events.Add(new SimEvent(SimEventKind.RelicCollected, h.Position, h.Faction, 0f, "Town Portal"));
             }
             else if (item == MerchantItemKind.OrbOfVenom)
             {
                 h.HasVenomOrb = true;
                 h.AttackDamage += 8f;
-                Events.Add(new SimEvent(SimEventKind.RelicCollected, h.Position, FactionId.Player, 0f, "Orb of Venom"));
+                Events.Add(new SimEvent(SimEventKind.RelicCollected, h.Position, h.Faction, 0f, "Orb of Venom"));
             }
             return true;
         }
@@ -7767,6 +7767,16 @@ namespace ForsakenLords.Core
                     {
                         int salveIdx = u.Consumables.IndexOf(HeroConsumableKind.HealingSalve);
                         if (salveIdx >= 0) UseHeroConsumable(u.Id, salveIdx);
+                    }
+                    if (u.HpRatio < 0.20f && Vec2.Distance(u.Position, eKeep.Center) > 420f && u.Consumables.Count > 0)
+                    {
+                        int tpIdx = u.Consumables.IndexOf(HeroConsumableKind.TownPortal);
+                        if (tpIdx >= 0 && UseHeroConsumable(u.Id, tpIdx)) continue;
+                    }
+                    if (Enemy.Ore >= 165 && (!u.HasVenomOrb || u.Consumables.Count < 2))
+                    {
+                        if (!u.HasVenomOrb) BuyMerchantItem(u.Id, MerchantItemKind.OrbOfVenom);
+                        else if (u.Consumables.Count < 2) BuyMerchantItem(u.Id, MerchantItemKind.HealingSalve);
                     }
                     if (u.Hp < u.MaxHp * 0.28f && Vec2.Distance(u.Position, eKeep.Center) > 220f)
                     {
