@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.24.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.25.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -248,6 +248,7 @@ namespace ForsakenLords.Tests
             Run("v1.21.0 Static guard: BattleSetup 3x2 map grid & single-row footer", TestBattleSetupSymmetryGuard);
             Run("v1.23.0 Static guard: toast lane safe-zone below pill & ClearToasts on BindWorld", TestToastLaneSafeZoneAndClearGuard);
             Run("v1.24.0 Static guard: Merchant icon costs, Ironbreaker label & special-mode HIDE HUD", TestMerchantIconCostsAndSpecialHudGuard);
+            Run("v1.25.0 Touch scroll, unit Defend/Stop/Magic summary & 5-map SunkenCitadel clamp guard", TestTouchScrollUnitCommandsAndMapPreset5Guard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4484,6 +4485,20 @@ namespace ForsakenLords.Tests
                 && src.Contains("costOre: 45") && src.Contains("costOre: 65") && src.Contains("costOre: 80")
                 && src.Contains("(\"Ironbreaker\", UnitType.Berserker"),
                 "RtsHud must hide _toolsToggleBtn in special modes, render Merchant costs as IconOre chips, and label Ironbreaker cleanly.");
+        }
+
+        private static void TestTouchScrollUnitCommandsAndMapPreset5Guard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            Assert(hud.Contains("RegisterTouchScroll(") && hud.Contains("InputEventScreenDrag") && hud.Contains("OnHoldUnit") && hud.Contains("OnStopUnit") && hud.Contains("GetUnitCommandSummary(ut)"),
+                "RtsHud must handle touch-drag scrolling, expose Defend/Stop on single units, and show unit commands & magics in Bestiary.");
+            Assert(!hud.Contains("LastMapPreset, 0, 3") && !hud.Contains("meta.MapPreset, 0, 3") && !main.Contains("LastMapPreset, 0, 3"),
+                "All MapPreset clamps must allow SunkenCitadel (0..4).");
+            Assert(GameCatalog.GetUnitCommandSummary(UnitType.Dragon).Contains("DragonFire") && GameCatalog.GetUnitCommandSummary(UnitType.Acolyte).Contains("Aegis Ward"),
+                "GetUnitCommandSummary must list unit magics cleanly.");
         }
     }
 }

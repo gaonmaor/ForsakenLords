@@ -394,6 +394,14 @@ namespace ForsakenLords.Core
             },
             new()
             {
+                Title = "Unit Commands & Magics",
+                Badge = "DEFEND • PATROL • ATTACK • SPELLS",
+                Summary = "Select any unit or squad to open its Action Dock at the bottom-right: Move, A-Move (Attack), Defend (Hold position), Patrol, and Stop. Casters, Officers, Dragons & Heroes show their active Magic, Heal toggle, Bombard, Burrow & Creep Node tiles right in the same dock!",
+                Controls = "Long-press ground for Radial Wheel (A-Move / Move / Patrol / Hold / Stop / Rally / Skill) • Heroes: [Q] Skill, [E] Ult, [C/N] Items",
+                UnitIcon = UnitType.Acolyte
+            },
+            new()
+            {
                 Title = "Economy & Living Structures",
                 Badge = "TIMBER • ORE • POP",
                 Summary = "Iron Crown Peasants gather Timber and Ore and construct stone halls; Hovels raise population cap. Xeno Drones sacrifice their carapace to morph into living self-healing buildings atop Bio-Creep.",

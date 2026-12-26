@@ -1404,6 +1404,45 @@ namespace ForsakenLords.Core
             return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostOre} O • {s.TrainCostTimber} T\n{role}";
         }
 
+        public static string GetUnitCommandSummary(UnitType type)
+        {
+            string cmds = type switch
+            {
+                UnitType.Peasant => "Move • Timber / Ore / Build • Auto • Enter Dojo",
+                UnitType.Drone => "Move • Timber / Ore • Morph Building • Auto",
+                UnitType.Ballista or UnitType.Catapult or UnitType.Sapper => "Move • A-Move • Defend • Patrol • Stop • Bombard Ground",
+                UnitType.SporeLurker => "Move • A-Move • Defend • Patrol • Stop • Burrow [B]",
+                UnitType.BroodQueen => "Move • A-Move • Defend • Patrol • Stop • Plant Creep Node",
+                _ => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop"
+            };
+            string magic = type switch
+            {
+                UnitType.Acolyte => "Sunfire Orb • Aegis Ward • Auto-Heal",
+                UnitType.Templar => "Holy Smite (AoE+Heal) • Holy Mend",
+                UnitType.Spellbow => "Frost Arrows (Slow 2.8s)",
+                UnitType.Warden => "Blade + Crossbow Hybrid",
+                UnitType.Champion => "Archon Slam • Astral Storm • Cleave • FrostBolt",
+                UnitType.PaladinRider => "Mounted Holy Mend • Self-Regen",
+                UnitType.Dragon => "DragonFire Splash (1.65× Siege) • Flying",
+                UnitType.GryphonRider => "Chain Lightning • Flying",
+                UnitType.Warlock => "Meteor AoE • Ignite Blast",
+                UnitType.Berserker => "Bloodlust Cleave",
+                UnitType.RoyalGuard => "Sunshield (22% Melee Reflect)",
+                UnitType.Sapper => "Fire Flask (2.8× Siege Splash)",
+                UnitType.BileBomber => "Detonate (3× Bldg Splash)",
+                UnitType.SporeLurker => "Burrow Stealth • +30% Rng • Siege Spines",
+                UnitType.AcidSpitter => "Corrosive Acid Slow",
+                UnitType.Mutalisk => "Bouncing Bio-Glaive • Flying",
+                UnitType.Cerebrate => "Bile Nova • Spawn Broodlings",
+                UnitType.BroodQueen => "Transfuse Heal • Inject Larva • Creep Node",
+                UnitType.Broodlord => "Siege Bombard • Hatch Scytheling • Flying",
+                UnitType.HiveLeviathan => "Tectonic Gore • 2.4× Siege",
+                UnitType.VoidStinger => "Stealth Chaos Assassin (+35% vs Light)",
+                _ => ""
+            };
+            return string.IsNullOrEmpty(magic) ? $"CMDS: {cmds}" : $"CMDS: {cmds}\nMAGIC: {magic}";
+        }
+
         public static string GetUnitMagicShortTag(UnitEntity u)
         {
             if (u.IsHero) return $"{GetHeroSkillName(u.HeroLineage)}/{GetHeroUltName(u.HeroLineage)}";

@@ -359,6 +359,8 @@ namespace ForsakenLords.UI
         public event Action<CommanderDoctrine>? OnSelectDoctrine;
         public event Action<int>? OnBeginAttackMoveUnit;
         public event Action<int>? OnBeginPatrolUnit;
+        public event Action<int>? OnHoldUnit;
+        public event Action<int>? OnStopUnit;
         public event Action<int>? OnBeginBombardUnit;
         public event Action? OnSelectAllArmy;
         public event Action? OnGroupAttackMove;
@@ -429,6 +431,15 @@ namespace ForsakenLords.UI
         private PanelContainer _loreCodexModal = null!;
         private VBoxContainer _loreContentBox = null!;
         private ScrollContainer _loreScroll = null!;
+        private readonly List<ScrollContainer> _touchScrolls = new();
+        private static readonly List<Control> _touchSliders = new();
+        private bool _touchScrollActive;
+        private int _touchScrollFinger = -1;
+        private ScrollContainer? _touchScrollTarget;
+        private bool _touchScrollDragging;
+        private float _touchScrollAccumDist;
+        private Vector2 _touchScrollFrac;
+        private Vector2 _touchScrollVel;
         private readonly Button[] _loreTabBtns = new Button[6];
         private int _activeLoreTab;
         private int _manualBestiaryFilter;
@@ -1063,7 +1074,154 @@ namespace ForsakenLords.UI
             scroll.Theme = GetSleekScrollTheme();
         }
 
-        private static ScrollContainer WrapScrollableBody(Control body)
+        private void RegisterTouchScroll(ScrollContainer scroll)
+        {
+            if (!_touchScrolls.Contains(scroll))
+                _touchScrolls.Add(scroll);
+        }
+
+        private static bool IsPointOnVisibleTouchSlider(Vector2 screenPos)
+        {
+            for (int i = _touchSliders.Count - 1; i >= 0; i--)
+            {
+                var sl = _touchSliders[i];
+                if (!GodotObject.IsInstanceValid(sl)) { _touchSliders.RemoveAt(i); continue; }
+                if (!sl.IsVisibleInTree()) continue;
+                if (sl.GetGlobalRect().GrowIndividual(8f, 12f, 8f, 12f).HasPoint(screenPos))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool CanScrollContainerScroll(ScrollContainer sc)
+        {
+            var vb = sc.GetVScrollBar();
+            bool canV = sc.VerticalScrollMode != ScrollContainer.ScrollMode.Disabled && vb != null && vb.MaxValue > vb.Page + 1.0;
+            var hb = sc.GetHScrollBar();
+            bool canH = sc.HorizontalScrollMode != ScrollContainer.ScrollMode.Disabled && hb != null && hb.MaxValue > hb.Page + 1.0;
+            return canV || canH;
+        }
+
+        private ScrollContainer? FindTopTouchScrollAt(Vector2 screenPos)
+        {
+            ScrollContainer? best = null;
+            int bestDepth = -1;
+            int bestOrder = -1;
+            for (int i = _touchScrolls.Count - 1; i >= 0; i--)
+            {
+                var sc = _touchScrolls[i];
+                if (!GodotObject.IsInstanceValid(sc)) { _touchScrolls.RemoveAt(i); continue; }
+                if (!sc.IsVisibleInTree()) continue;
+                if (!sc.GetGlobalRect().HasPoint(screenPos)) continue;
+                if (!CanScrollContainerScroll(sc)) continue;
+
+                // Prefer modal/overlay higher in draw order, then deeper nested scroll
+                int order = 0;
+                int depth = 0;
+                Node? cur = sc;
+                while (cur != null)
+                {
+                    depth++;
+                    if (cur is Control c && c.GetParent() == _root)
+                        order = c.GetIndex() + 10;
+                    cur = cur.GetParent();
+                }
+                if (order > bestOrder || (order == bestOrder && depth > bestDepth))
+                {
+                    best = sc;
+                    bestOrder = order;
+                    bestDepth = depth;
+                }
+            }
+            return best;
+        }
+
+        private void ApplyTouchScrollDelta(ScrollContainer sc, Vector2 scrollDelta)
+        {
+            if (sc.VerticalScrollMode != ScrollContainer.ScrollMode.Disabled)
+            {
+                _touchScrollFrac.Y += scrollDelta.Y;
+                int dy = (int)MathF.Truncate(_touchScrollFrac.Y);
+                if (dy != 0)
+                {
+                    _touchScrollFrac.Y -= dy;
+                    var vb = sc.GetVScrollBar();
+                    int maxV = vb != null ? Math.Max(0, (int)Math.Ceiling(vb.MaxValue - vb.Page)) : int.MaxValue;
+                    sc.ScrollVertical = Math.Clamp(sc.ScrollVertical + dy, 0, maxV);
+                }
+            }
+            if (sc.HorizontalScrollMode != ScrollContainer.ScrollMode.Disabled)
+            {
+                _touchScrollFrac.X += scrollDelta.X;
+                int dx = (int)MathF.Truncate(_touchScrollFrac.X);
+                if (dx != 0)
+                {
+                    _touchScrollFrac.X -= dx;
+                    var hb = sc.GetHScrollBar();
+                    int maxH = hb != null ? Math.Max(0, (int)Math.Ceiling(hb.MaxValue - hb.Page)) : int.MaxValue;
+                    sc.ScrollHorizontal = Math.Clamp(sc.ScrollHorizontal + dx, 0, maxH);
+                }
+            }
+        }
+
+        public override void _Input(InputEvent @event)
+        {
+            if (@event is InputEventScreenTouch st)
+            {
+                if (st.Pressed)
+                {
+                    if (!_touchScrollActive && !IsPointOnVisibleTouchSlider(st.Position))
+                    {
+                        var sc = FindTopTouchScrollAt(st.Position);
+                        if (sc != null)
+                        {
+                            _touchScrollActive = true;
+                            _touchScrollFinger = st.Index;
+                            _touchScrollTarget = sc;
+                            _touchScrollDragging = false;
+                            _touchScrollAccumDist = 0f;
+                            _touchScrollFrac = Vector2.Zero;
+                            _touchScrollVel = Vector2.Zero;
+                        }
+                    }
+                }
+                else if (_touchScrollActive && st.Index == _touchScrollFinger)
+                {
+                    bool wasDragging = _touchScrollDragging;
+                    _touchScrollActive = false;
+                    _touchScrollFinger = -1;
+                    _touchScrollDragging = false;
+                    if (wasDragging)
+                        GetViewport().SetInputAsHandled();
+                }
+            }
+            else if (@event is InputEventScreenDrag sd && _touchScrollActive && sd.Index == _touchScrollFinger)
+            {
+                if (_touchScrollTarget == null || !GodotObject.IsInstanceValid(_touchScrollTarget) || !_touchScrollTarget.IsVisibleInTree())
+                {
+                    _touchScrollActive = false;
+                    _touchScrollTarget = null;
+                    _touchScrollDragging = false;
+                    return;
+                }
+                _touchScrollAccumDist += MathF.Abs(sd.Relative.X) + MathF.Abs(sd.Relative.Y);
+                if (_touchScrollAccumDist >= 8f)
+                    _touchScrollDragging = true;
+                if (_touchScrollDragging)
+                {
+                    Vector2 delta = -sd.Relative;
+                    ApplyTouchScrollDelta(_touchScrollTarget, delta);
+                    float dt = MathF.Max(0.012f, (float)GetProcessDeltaTime());
+                    Vector2 instVel = delta / dt;
+                    instVel.X = Math.Clamp(instVel.X, -2200f, 2200f);
+                    instVel.Y = Math.Clamp(instVel.Y, -2200f, 2200f);
+                    _touchScrollVel = _touchScrollVel.Lerp(instVel, 0.55f);
+                    GetViewport().SetInputAsHandled();
+                }
+            }
+        }
+
+        private ScrollContainer WrapScrollableBody(Control body)
         {
             body.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             var scroll = new ScrollContainer
@@ -1075,6 +1233,7 @@ namespace ForsakenLords.UI
                 FollowFocus = true
             };
             ApplySleekScrollbarTheme(scroll);
+            RegisterTouchScroll(scroll);
             scroll.AddChild(body);
             return scroll;
         }
@@ -1692,6 +1851,19 @@ namespace ForsakenLords.UI
                 _compactIdleBtn.Modulate = new Color(1f + ip * 0.16f, 0.90f + ip * 0.12f, 0.52f + ip * 0.20f);
             }
             float dt = (float)delta;
+            if (!_touchScrollActive && _touchScrollTarget != null && _touchScrollVel.LengthSquared() > 25f)
+            {
+                if (!GodotObject.IsInstanceValid(_touchScrollTarget) || !_touchScrollTarget.IsVisibleInTree())
+                {
+                    _touchScrollTarget = null;
+                    _touchScrollVel = Vector2.Zero;
+                }
+                else
+                {
+                    ApplyTouchScrollDelta(_touchScrollTarget, _touchScrollVel * dt);
+                    _touchScrollVel *= MathF.Exp(-7.5f * dt);
+                }
+            }
             for (int i = _toasts.Count - 1; i >= 0; i--)
             {
                 var te = _toasts[i];
@@ -1881,7 +2053,7 @@ namespace ForsakenLords.UI
             }
             if (_battleSummaryLbl != null)
             {
-                string mapName = (MapPreset)Math.Clamp(profile.LastMapPreset, 0, 3) switch
+                string mapName = (MapPreset)Math.Clamp(profile.LastMapPreset, 0, 4) switch
                 {
                     MapPreset.ShatteredHighland => "Highland",
                     MapPreset.CrownBasin => "Crown Basin",
@@ -2446,9 +2618,16 @@ namespace ForsakenLords.UI
                 {
                     string pR = meta.PlayerRace == (int)RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
                     string eR = meta.EnemyRace == (int)RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
-                    string mName = ((MapPreset)Math.Clamp(meta.MapPreset, 0, 3)).ToString();
+                    string mName = (MapPreset)Math.Clamp(meta.MapPreset, 0, 4) switch
+                    {
+                        MapPreset.ShatteredHighland => "Shattered Highland",
+                        MapPreset.CrownBasin => "Crown Basin",
+                        MapPreset.ObsidianCaldera => "Obsidian Caldera",
+                        MapPreset.SunkenCitadel => "Sunken Citadel",
+                        _ => "Twin Fords"
+                    };
                     string tStr = $"{(int)(meta.ElapsedSec / 60f):00}:{(int)(meta.ElapsedSec % 60f):00}";
-                    detail = $"{pR} vs {eR}  •  {mName}  •  {tStr}  •  {meta.AliveUnits} units  •  {meta.Timestamp}";
+                    detail = $"{pR} vs {eR}  •  {mName}  •  {tStr}  •  {meta.AliveUnits} units\nSaved {meta.Timestamp}";
                 }
                 else
                 {
@@ -3487,7 +3666,9 @@ namespace ForsakenLords.UI
                         if (u.IsCombatUnit)
                         {
                             AddCmdTile("A-Move", SpriteVault.IconCmdAttack, new Color(0.92f, 0.44f, 0.32f), () => OnBeginAttackMoveUnit?.Invoke(u.Id), "Attack-Move [V]: engage hostiles along the path.");
+                            AddCmdTile("Defend", SpriteVault.IconCmdHold, new Color(0.46f, 0.68f, 0.90f), () => OnHoldUnit?.Invoke(u.Id), "Defend / Hold Position: guard this spot without chasing.");
                             AddCmdTile("Patrol", SpriteVault.IconCmdHunt, new Color(0.36f, 0.78f, 0.98f), () => OnBeginPatrolUnit?.Invoke(u.Id), "Patrol [L]: loop between here and tapped point, engaging hostiles.");
+                            AddCmdTile("Stop", SpriteVault.IconCmdLeave, new Color(0.76f, 0.40f, 0.40f), () => OnStopUnit?.Invoke(u.Id), "Stop: cancel current order immediately.");
                         }
                         if (u.CanAttackGround)
                             AddCmdTile("Bombard", SpriteVault.IconCmdAttack, new Color(1.0f, 0.62f, 0.20f), () => OnBeginBombardUnit?.Invoke(u.Id), "Bombard Ground: shell ground area with splash (hits burrowed units & fog).");
@@ -6179,6 +6360,7 @@ namespace ForsakenLords.UI
                 CustomMinimumSize = new Vector2(minWidth, minHeight)
             };
             StyleGoldSlider(slider);
+            _touchSliders.Add(slider);
             return slider;
         }
 
@@ -7098,6 +7280,7 @@ namespace ForsakenLords.UI
             frame.AddThemeStyleboxOverride("panel", MakeAppleGroupCardStyle(14, 12));
             _loreScroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             ApplySleekScrollbarTheme(_loreScroll);
+            RegisterTouchScroll(_loreScroll);
             _loreScrollContainerRef = _loreScroll;
             _loreContentBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _loreContentBox.AddThemeConstantOverride("separation", 8);
@@ -7398,7 +7581,9 @@ namespace ForsakenLords.UI
                     counters.AddThemeFontOverride("font", _fontBold); counters.AddThemeFontSizeOverride("font_size", 11); counters.AddThemeColorOverride("font_color", new Color(0.62f, 0.96f, 0.68f));
                     var note = new Label { Text = info.AbilityNote, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                     note.AddThemeFontOverride("font", _fontSemi); note.AddThemeFontSizeOverride("font_size", 11); note.AddThemeColorOverride("font_color", new Color(0.84f, 0.86f, 0.92f));
-                    col.AddChild(head); col.AddChild(rt); col.AddChild(bars); col.AddChild(counters); col.AddChild(note);
+                    var cmdLbl = new Label { Text = GameCatalog.GetUnitCommandSummary(ut), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                    cmdLbl.AddThemeFontOverride("font", _fontBold); cmdLbl.AddThemeFontSizeOverride("font_size", 10); cmdLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.88f, 1f));
+                    col.AddChild(head); col.AddChild(rt); col.AddChild(bars); col.AddChild(counters); col.AddChild(note); col.AddChild(cmdLbl);
                     row.AddChild(col); card.AddChild(row);
                     grid.AddChild(card);
                 }
@@ -7641,6 +7826,7 @@ namespace ForsakenLords.UI
             mBox.AddChild(_medalsStatsLbl);
             var mScroll = new ScrollContainer { CustomMinimumSize = new Vector2(560, 310), SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             ApplySleekScrollbarTheme(mScroll);
+            RegisterTouchScroll(mScroll);
             _medalsGrid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _medalsGrid.AddThemeConstantOverride("h_separation", 10); _medalsGrid.AddThemeConstantOverride("v_separation", 8);
             mScroll.AddChild(_medalsGrid);
@@ -8099,6 +8285,7 @@ namespace ForsakenLords.UI
                 HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
             };
             ApplySleekScrollbarTheme(cScroll);
+            RegisterTouchScroll(cScroll);
             cMissions.AddChild(cScroll);
             _campaignListBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _campaignListBox.AddThemeConstantOverride("separation", 8);
@@ -8268,6 +8455,7 @@ namespace ForsakenLords.UI
             chatCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.09f, 0.94f), new Color(0.42f, 0.56f, 0.72f, 0.70f), 1, 8, 6));
             var chatScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 74), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             ApplySleekScrollbarTheme(chatScroll);
+            RegisterTouchScroll(chatScroll);
             _lanChatLog = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _lanChatLog.AddThemeConstantOverride("separation", 2);
             chatScroll.AddChild(_lanChatLog); chatCard.AddChild(chatScroll); lBox.AddChild(chatCard);

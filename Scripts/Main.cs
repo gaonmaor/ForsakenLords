@@ -249,7 +249,7 @@ namespace ForsakenLords
 
         private void InitTitleDiorama()
         {
-            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 3);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
             _world = new SimulationWorld(seed: 1337, preset: preset, difficulty: SkirmishDifficulty.Lord);
             _world.SimSpeed = 0.6f;
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
@@ -979,7 +979,7 @@ namespace ForsakenLords
             _hud.OnHostLanMatch += port =>
             {
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
-                var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 3);
+                var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
                 _lan.HostMatch(port, pRace, preset);
             };
             _hud.OnJoinLanMatch += (ip, port) =>
@@ -1133,6 +1133,25 @@ namespace ForsakenLords
                 var leadH = _world.GetUnit(_selectedUnitIds[0]);
                 if (leadH != null) _audio.PlayUnitOrderVoice(leadH, "hold");
                 _hud.ShowToast($"Holding position ({n} units)", new Color(0.56f, 0.88f, 1f));
+            };
+            _hud.OnHoldUnit += uid =>
+            {
+                if (_world == null) return;
+                int n = _world.IssueGroupHold(new[] { uid });
+                if (n <= 0) return;
+                _audio.PlayOrderMove();
+                var u = _world.GetUnit(uid);
+                if (u != null) _audio.PlayUnitOrderVoice(u, "hold");
+                _hud.ShowToast(u != null ? $"{u.DisplayName}: Defending" : "Holding position", new Color(0.56f, 0.88f, 1f));
+            };
+            _hud.OnStopUnit += uid =>
+            {
+                if (_world == null) return;
+                int n = _world.IssueGroupStop(new[] { uid });
+                if (n <= 0) return;
+                _audio.PlayUiClick();
+                var u = _world.GetUnit(uid);
+                _hud.ShowToast(u != null ? $"{u.DisplayName}: Stopped" : "Stopped", new Color(0.86f, 0.88f, 0.94f));
             };
             _hud.OnGroupStop += () =>
             {
@@ -2027,7 +2046,7 @@ namespace ForsakenLords
         private void StartNewMatch()
         {
             _localFaction = FactionId.Player;
-            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 3);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
@@ -2086,7 +2105,7 @@ namespace ForsakenLords
         private void StartCustomMatch(string mapCode)
         {
             _localFaction = FactionId.Player;
-            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 3);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
@@ -2199,7 +2218,7 @@ namespace ForsakenLords
         {
             _inMatch = false; _inReplayMode = false; _inMapEditor = true; _pauseMenuOpen = false;
             _hud.SetReplayMode(false); _hud.SetSpectatorMode(false);
-            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 3);
+            var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
             _world = new SimulationWorld(1337, preset, SkirmishDifficulty.Lord, pRace, eRace, _profile.Data.CustomMapCode);
