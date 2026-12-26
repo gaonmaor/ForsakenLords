@@ -44,7 +44,9 @@ namespace ForsakenLords.Core
         AdjustWorkerDuty = 33,
         WorkAllIdle = 34,
         SetBuildingRally = 35,
-        GatherToSquad = 36
+        GatherToSquad = 36,
+        CompanyAction = 37,
+        CommanderAction = 38
     }
 
     public sealed class NetCommandMsg
@@ -918,9 +920,88 @@ namespace ForsakenLords.Core
                         var sq = w.GetSquad(cmd.EntityId);
                         return sq != null && sq.Faction == senderFaction && w.GatherNearbyToSquad(sq.Id) > 0;
                     }
+                case NetCmdKind.CompanyAction:
+                    {
+                        switch (cmd.IntArg)
+                        {
+                            case 0:
+                                {
+                                    var u = w.GetUnit(cmd.EntityId);
+                                    var sq = w.GetSquad(cmd.TargetId);
+                                    return u != null && u.Faction == senderFaction && sq != null && sq.Faction == senderFaction && w.AssignUnitToSquad(u.Id, sq.Id);
+                                }
+                            case 1:
+                                return w.FormCompanyFromUnits(senderFaction, ParseUnitIdsCsv(cmd.Text), out _) != null;
+                            case 2:
+                                {
+                                    var sq = w.GetSquad(cmd.TargetId);
+                                    return sq != null && sq.Faction == senderFaction && w.AssignUnitsToSquad(senderFaction, ParseUnitIdsCsv(cmd.Text), sq.Id) > 0;
+                                }
+                            case 3:
+                                return w.SplitUnitsFromCompanies(senderFaction, ParseUnitIdsCsv(cmd.Text)) > 0;
+                            case 4:
+                                {
+                                    var sq = w.GetSquad(cmd.EntityId);
+                                    return sq != null && sq.Faction == senderFaction && (w.SplitSquadHalf(sq.Id, out int moved) != null || moved > 0);
+                                }
+                            case 5:
+                                {
+                                    var u = w.GetUnit(cmd.EntityId);
+                                    return u != null && u.Faction == senderFaction && w.LeaveSquad(u.Id);
+                                }
+                            case 6:
+                                {
+                                    var u = w.GetUnit(cmd.EntityId);
+                                    return u != null && u.Faction == senderFaction && w.JoinNearestSquad(u.Id);
+                                }
+                            case 7:
+                                {
+                                    var sq = w.GetSquad(cmd.EntityId);
+                                    if (sq == null || sq.Faction != senderFaction) return false;
+                                    w.ToggleSquadAutoRecruit(sq.Id);
+                                    return true;
+                                }
+                            default:
+                                return false;
+                        }
+                    }
+                case NetCmdKind.CommanderAction:
+                    {
+                        switch (cmd.IntArg)
+                        {
+                            case 0:
+                                w.IssueCommanderDirective(senderFaction, (CommanderDirective)cmd.TargetId);
+                                return true;
+                            case 1:
+                                w.AttachAllSquadsToCommander(senderFaction);
+                                return true;
+                            case 2:
+                                {
+                                    var sq = w.GetSquad(cmd.EntityId);
+                                    if (sq == null || sq.Faction != senderFaction) return false;
+                                    w.ReattachSquadToCommander(sq.Id);
+                                    return true;
+                                }
+                            default:
+                                return false;
+                        }
+                    }
                 default:
                     return false;
             }
+        }
+
+        private static List<int> ParseUnitIdsCsv(string csv)
+        {
+            var result = new List<int>();
+            if (string.IsNullOrWhiteSpace(csv)) return result;
+            string[] parts = csv.Split(',');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (int.TryParse(parts[i], out int id) && id >= 0)
+                    result.Add(id);
+            }
+            return result;
         }
     }
 }

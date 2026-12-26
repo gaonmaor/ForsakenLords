@@ -2747,7 +2747,7 @@ namespace ForsakenLords.UI
             if (_replayBar == null || !_replayBar.Visible) return;
             string pTag = world.Player.Race == RaceId.XenoHive ? "Xeno" : "Crown";
             string eTag = world.Enemy.Race == RaceId.XenoHive ? "Xeno" : "Crown";
-            _replayEconLbl.Text = $"REPLAY  •  {pTag}: {world.Player.Timber} T / {world.Player.Ore} O ({world.Player.PopUsed}/{world.Player.PopCap})   vs   {eTag}: {world.Enemy.Timber} T / {world.Enemy.Ore} O ({world.Enemy.PopUsed}/{world.Enemy.PopCap})";
+            _replayEconLbl.Text = $"REPLAY  •  {pTag}: {world.Player.Timber} Timb / {world.Player.Ore} Ore ({world.Player.PopUsed}/{world.Player.PopCap})   vs   {eTag}: {world.Enemy.Timber} Timb / {world.Enemy.Ore} Ore ({world.Enemy.PopUsed}/{world.Enemy.PopCap})";
             _replayTimeLbl.Text = $"{(int)(cur / 60f):00}:{(int)(cur % 60f):00} / {(int)(dur / 60f):00}:{(int)(dur % 60f):00}";
             _replayPlayBtn.Text = playing ? "||" : "›";
             _replaySpeedBtn.Text = $"{speed:0.#}×";
@@ -3503,9 +3503,11 @@ namespace ForsakenLords.UI
             }
             if (_armyBtn != null)
             {
-                bool phoneOpenDrawer = (_compactHudMode || GetViewport().GetVisibleRect().Size.X < 1040f) && !_drawerCollapsed;
+                Vector2 vpArmy = GetViewport().GetVisibleRect().Size;
+                bool phoneOpenDrawer = (_compactHudMode || vpArmy.X < 1040f) && !_drawerCollapsed;
+                bool shortCtxOverlap = vpArmy.Y < 520f && _contextPanel != null && _contextPanel.Visible && (vpArmy.Y + _contextPanel.OffsetTop) < 198f;
                 int armyCnt = _world.GetCombatUnits(LocalFaction).Count;
-                _armyBtn.Visible = armyCnt > 0 && !phoneOpenDrawer && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
+                _armyBtn.Visible = armyCnt > 0 && !phoneOpenDrawer && !shortCtxOverlap && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
                 if (_armyBtnLbl != null) _armyBtnLbl.Text = $"ARMY ×{armyCnt}";
                 else _armyBtn.Text = $"ARMY ×{armyCnt}";
             }

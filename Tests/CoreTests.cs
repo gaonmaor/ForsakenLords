@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.46.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.47.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -279,6 +279,7 @@ namespace ForsakenLords.Tests
             Run("v1.45.0 Company formation, nearest-commander Gather, reassign, Split 1/2 & Judge 95", TestCompanyFormationGatherSplitAndReassignWorkflow);
             Run("v1.46.0 LAN parity: Ascend/Revive/Talent/Officer/Duty/WorkAll/Rally/Gather", TestLanClientFullHeroOfficerEconomyParity);
             Run("v1.46.0 Static guard: Dual CMD/HUD toggles replacing HIDE HUD + Judge 96", TestCmdAndHudDualToggleButtonsGuard);
+            Run("v1.47.0 Enemy AI Hero auto-talents & full LAN Company/Commander parity", TestEnemyAiHeroAutoTalentsAndLanCompanyParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5198,6 +5199,73 @@ namespace ForsakenLords.Tests
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
                 && judge.Contains("_stage <= 96") && judge.Contains("if (_stage > 96)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
+        }
+
+        private static void TestEnemyAiHeroAutoTalentsAndLanCompanyParity()
+        {
+            var world = new SimulationWorld(14701, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown);
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            world.Enemy.KeepTier = 2; world.Enemy.Ore = 900; world.Enemy.Timber = 900;
+            world.SpawnBuilding(FactionId.Enemy, BuildingType.AltarOfLords, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y), true);
+
+            // Spawn Enemy Archmage (ranged/caster lineage) and Warlord (melee lineage), both Lv.6 with no talents
+            var arch = world.SpawnUnit(FactionId.Enemy, UnitType.Spellbow, eKeep.Center + new Vec2(-80f, 10f));
+            arch.Disciplines = TrainingDiscipline.Arcane | TrainingDiscipline.Archery;
+            Assert(world.AscendToHero(arch.Id), "Enemy Archmage ascension failed.");
+            arch.HeroLineage = HeroLineage.Archmage;
+            arch.HeroLevel = 6; arch.TalentTier1 = HeroTalent.None; arch.TalentTier2 = HeroTalent.None;
+
+            var war = world.SpawnUnit(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-60f, 35f));
+            war.Disciplines = TrainingDiscipline.Combat | TrainingDiscipline.Archery;
+            Assert(world.AscendToHero(war.Id), "Enemy Warlord ascension failed.");
+            war.HeroLineage = HeroLineage.Warlord;
+            war.HeroLevel = 6; war.TalentTier1 = HeroTalent.None; war.TalentTier2 = HeroTalent.None;
+
+            // Step past the 2s AI tactics timer so UpdateEnemyTactics runs
+            for (int i = 0; i < 35; i++) world.Step(0.1f);
+            Assert(arch.TalentTier1 == HeroTalent.ArcaneSwiftness, $"Expected Enemy Archmage to pick ArcaneSwiftness, got {arch.TalentTier1}.");
+            Assert(arch.TalentTier2 != HeroTalent.None, "Expected Enemy Archmage to pick a Lv.6 Tier 2 talent.");
+            Assert(war.TalentTier1 == HeroTalent.VanguardMight, $"Expected Enemy Warlord to pick VanguardMight, got {war.TalentTier1}.");
+            Assert(war.TalentTier2 != HeroTalent.None, "Expected Enemy Warlord to pick a Lv.6 Tier 2 talent.");
+
+            // LAN CompanyAction (0..7) & CommanderAction (0..2) parity on Enemy faction
+            var f1 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-120f, 0f));
+            var f2 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-140f, 0f));
+            var f3 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-160f, 0f));
+            var f4 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-180f, 0f));
+            var f5 = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-200f, 0f));
+
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 1, Text = $"{f1.Id},{f2.Id},{f3.Id}" }), "LAN FormCompany failed.");
+            var sqs = world.GetFactionSquads(FactionId.Enemy);
+            Assert(sqs.Count > 0, "Expected formed company on Enemy faction.");
+            int sqId = sqs[sqs.Count - 1].Id;
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 0, EntityId = f4.Id, TargetId = sqId }), "LAN AssignUnitToSquad failed.");
+            Assert(f4.SquadId == sqId, "Expected f4 assigned to squad.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 2, TargetId = sqId, Text = $"{f5.Id}" }), "LAN AssignUnitsToSquad failed.");
+            Assert(f5.SquadId == sqId, "Expected f5 assigned to squad.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 7, EntityId = sqId }), "LAN ToggleSquadAutoRecruit failed.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 4, EntityId = sqId }), "LAN SplitSquadHalf failed.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 3, Text = $"{f5.Id}" }), "LAN SplitUnitsFromCompanies failed.");
+            Assert(f5.SquadId == -1, "Expected f5 detached by SplitUnitsFromCompanies.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 6, EntityId = f5.Id }), "LAN JoinNearestSquad failed.");
+            Assert(f5.SquadId >= 0, "Expected f5 rejoined nearest squad.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 5, EntityId = f5.Id }), "LAN LeaveSquad failed.");
+            Assert(f5.SquadId == -1, "Expected f5 left squad.");
+
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CommanderAction, IntArg = 0, TargetId = (int)CommanderDirective.GrandAssault }), "LAN CommanderDirective failed.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CommanderAction, IntArg = 1 }), "LAN AttachAllSquadsToCommander failed.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CommanderAction, IntArg = 2, EntityId = sqId }), "LAN ReattachSquadToCommander failed.");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            Assert(main.Contains("NetCmdKind.CompanyAction") && main.Contains("NetCmdKind.CommanderAction")
+                && !main.Contains("AttachAllSquadsToCommander(FactionId.Player)")
+                && !main.Contains("GetCommander(FactionId.Player)"),
+                "Main.cs must forward CompanyAction/CommanderAction from LAN clients and use _localFaction for Commander/Rally calls.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("Timb / {world.Player.Ore} Ore") && hud.Contains("shortCtxOverlap"),
+                "Replay econ banner must use unambiguous Timb / Ore labels and _armyBtn must hide under tall short-phone docks.");
         }
     }
 }

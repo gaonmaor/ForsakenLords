@@ -7735,6 +7735,19 @@ namespace ForsakenLords.Core
                 if (u.IsHero)
                 {
                     enemyHero = u;
+                    // Auto-pick Lv.3 & Lv.6 Talents so rival AI Heroes stay competitive
+                    if (u.HeroLevel >= 3 && u.TalentTier1 == HeroTalent.None)
+                    {
+                        HeroTalent t1 = (u.Spec.IsRanged || u.HeroLineage is HeroLineage.Archmage or HeroLineage.Shadowstalker or HeroLineage.VenomMatriarch or HeroLineage.ElderCerebrate)
+                            ? HeroTalent.ArcaneSwiftness
+                            : HeroTalent.VanguardMight;
+                        ChooseHeroTalent(u.Id, t1);
+                    }
+                    if (u.HeroLevel >= 6 && u.TalentTier2 == HeroTalent.None)
+                    {
+                        HeroTalent t2 = Enemy.AliveUnits >= 8 ? HeroTalent.WarcallerAura : HeroTalent.TitanResilience;
+                        ChooseHeroTalent(u.Id, t2);
+                    }
                     // Smart Enemy Hero AoE ability & Ultimate usage when engaged or pressured!
                     if (u.State == UnitState.Combat && (u.HeroSkillCooldown <= 0f || (u.HeroLevel >= 6 && u.HeroUltCooldown <= 0f)))
                     {
