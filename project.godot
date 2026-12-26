@@ -8,7 +8,7 @@ config_version=5
 
 config/name="Forsaken Lords"
 config/description="A touch-first fantasy RTS with autonomous squads, unit evolution, and hierarchical command by Wonky Wolf Games."
-config/version="1.38.0"
+config/version="1.39.0"
 run/main_scene="res://Main.tscn"
 run/max_fps.mobile=60
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")

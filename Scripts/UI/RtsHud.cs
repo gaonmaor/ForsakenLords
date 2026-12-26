@@ -2150,6 +2150,14 @@ namespace ForsakenLords.UI
                     string huLbl = huReady ? huName : $"{(huName.Length > 4 ? huName.Substring(0, 4) : huName)} {(int)MathF.Ceiling(u.HeroUltCooldown)}s";
                     AddQuickPopupTile(huLbl, SpriteVault.IconRelicCrown, huReady ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroUlt?.Invoke(u.Id));
                 }
+                for (int ci = 0; ci < u.Consumables.Count && ci < GameCatalog.MaxConsumablesPerHero; ci++)
+                {
+                    int slot = ci;
+                    var ck = u.Consumables[ci];
+                    Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.24f, 0.86f, 0.48f)
+                        : (ck == HeroConsumableKind.TownPortal ? new Color(0.34f, 0.72f, 0.98f) : new Color(0.96f, 0.78f, 0.30f));
+                    AddQuickPopupTile(GameCatalog.GetConsumableShort(ck), SpriteVault.ForConsumable(ck), cCol, () => OnUseHeroConsumable?.Invoke(u.Id, slot));
+                }
             }
             else
             {
@@ -2183,7 +2191,7 @@ namespace ForsakenLords.UI
                 AddQuickPopupTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), 0, GameCatalog.HeroAscendCostOre);
 
             int cnt = _quickUnitGrid.GetChildCount();
-            _quickUnitGrid.Columns = Math.Max(1, Math.Min(cnt, 8));
+            _quickUnitGrid.Columns = Math.Max(1, Math.Min(cnt, 9));
             PositionQuickPopupNextTo(screenPos);
         }
 

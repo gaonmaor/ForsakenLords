@@ -9,7 +9,7 @@ namespace ForsakenLords.Audio
     /// <summary>
     /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 77-SFX / 365-Voice Engine for Forsaken Lords.
     /// Loads 20 seamless orchestral/sci-fi OGG Vorbis themes, 5 seamless ambient biome loops, 77 mastered SFX,
-    /// and 427 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
+    /// and 453 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
     /// WebAssembly bridges identical mastered assets directly to Web Audio API (window.__flWebAudio).
     /// </summary>
     public partial class RtsAudioEngine : Node
@@ -174,7 +174,7 @@ namespace ForsakenLords.Audio
             "sfx_wonky_wolf_howl"
         };
 
-        // 427 mastered Gemini TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
+        // 453 mastered Gemini TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
         private static readonly string[] VoiceIds =
         {
             "acolyte_attack", "acolyte_attack_2", "acolyte_cast_sunfire", "acolyte_cast_ward",

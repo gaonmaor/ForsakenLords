@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.38.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.39.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -262,6 +262,7 @@ namespace ForsakenLords.Tests
             Run("v1.36.0 Static guard: Keep/Overhive macro quick menu & v1.36.0 TrailerDirector parity", TestBuildingQuickMenuKeepMacroAndTrailerGuard);
             Run("v1.37.0 Static guard: Escape dismisses quick menu & Codex documents Quick Menus / Hero hints", TestEscapeQuickMenuAndCodexSyncGuard);
             Run("v1.38.0 Static guard: Android Back dismisses quick menu & HOW TO COMMAND modal synced", TestBackButtonAndQuickHelpSyncGuard);
+            Run("v1.39.0 Static guard: Quick Menu Hero consumables & 453-voice metadata parity", TestQuickMenuHeroConsumablesAndVoiceCountGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4682,6 +4683,20 @@ namespace ForsakenLords.Tests
                 && hud.Contains("new Vector2(720, 560)")
                 && hud.Contains("Need Altar") && !hud.Contains("switch to Compact Phone HUD from PAUSE"),
                 "Android Back (HandleBackOrMenuAction) must dismiss floating Quick Menu / Radial Wheel first, and HOW TO COMMAND modal must document Quick Menus & Hero hints without stale Compact Phone HUD text.");
+        }
+
+        private static void TestQuickMenuHeroConsumablesAndVoiceCountGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string audio = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            int qmIdx = hud.IndexOf("public void ShowUnitQuickMenu(", StringComparison.Ordinal);
+            int qmEnd = hud.IndexOf("public bool ShowBuildingQuickMenu(", StringComparison.Ordinal);
+            string qm = hud.Substring(qmIdx, qmEnd - qmIdx);
+            Assert(qm.Contains("OnUseHeroConsumable") && qm.Contains("u.Consumables") && qm.Contains("Math.Min(cnt, 9)")
+                && audio.Contains("453 voiced unit/hero/cutscene lines"),
+                "ShowUnitQuickMenu must expose Hero consumables (Salve/Portal/Scroll) in up to 9 columns, and RtsAudioEngine metadata must match 453 voices.");
         }
     }
 }
