@@ -420,8 +420,8 @@ namespace ForsakenLords.Core
             {
                 Title = "Squads & Command Hierarchy",
                 Badge = "OFFICERS • COMMANDERS",
-                Summary = "Promote experienced soldiers into Lieutenants to lead 6-unit Companies with armor/speed auras. Promote a Lieutenant to Commander to dispatch global Directives across multiple squads.",
-                Controls = "C1–C4 quick-select Companies • ZONE shows squad radii • Guard, Hold Zone, Hunt Area & Attack Target",
+                Summary = "Double-tap any soldier to select all visible same-type troops, then tap New Co., ->Co.#, or Split! Use Gather on any officer or the ground radial wheel to pull nearby free combat units (never workers) under the nearest banner. Use Split 1/2 to divide a company in two. Dojos only auto-recruit idle or surplus Peasants beyond your DUTY quotas.",
+                Controls = "C1–C4 quick-select Companies • ZONE shows squad radii • Double-tap -> New Co. / ->Co.# / Split • Long-press ground -> GATHER",
                 UnitIcon = UnitType.Champion
             },
             new()

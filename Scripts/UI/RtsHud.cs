@@ -306,12 +306,16 @@ namespace ForsakenLords.UI
         public event Action<int>? OnBeginSetRally;
         public event Action<int>? OnBeginAssignToSquad;
         public event Action<int, int>? OnAssignUnitToSquad;
+        public event Action? OnFormCompanyFromSelection;
+        public event Action<int>? OnAssignSelectionToSquad;
+        public event Action? OnSplitSelectionFromCompanies;
+        public event Action<int>? OnGatherToSquad;
+        public event Action<int>? OnSplitSquadHalf;
         public event Action<int>? OnLeaveSquad;
         public event Action<int>? OnSelectSquad;
         public event Action<CommanderDirective>? OnCommanderDirective;
         public event Action? OnRallyAllSquads;
         public event Action<int>? OnReattachSquad;
-        public event Action<int>? OnRecruitSquad;
         public event Action<int>? OnToggleAutoRecruit;
         public event Action<int>? OnPromoteUnit;
         public event Action<int>? OnPromoteCommander;
@@ -2014,8 +2018,8 @@ namespace ForsakenLords.UI
             if (_radialOverlay == null || _radialMenuHost == null) return;
             _radialWorldPos = worldPos;
             Vector2 vp = GetViewport().GetVisibleRect().Size;
-            float cx = Math.Clamp(screenPos.X, 138f, Math.Max(138f, vp.X - 138f));
-            float cy = Math.Clamp(screenPos.Y, 184f, Math.Max(184f, vp.Y - 148f));
+            float cx = Math.Clamp(screenPos.X, 152f, Math.Max(152f, vp.X - 152f));
+            float cy = Math.Clamp(screenPos.Y, 184f, Math.Max(184f, vp.Y - 122f));
             _radialMenuHost.Position = new Vector2(cx, cy);
             _radialMenuHost.Visible = true;
             if (_quickUnitPopup != null) _quickUnitPopup.Visible = false;
@@ -2264,6 +2268,11 @@ namespace ForsakenLords.UI
             }
 
             BuildingType ascBt = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
+            if ((u.IsLieutenant || u.IsCommander) && u.SquadId >= 0)
+            {
+                int gSqId = u.SquadId;
+                AddQuickPopupTile("Gather", SpriteVault.IconCmdAssign, new Color(0.36f, 0.84f, 0.60f), () => OnGatherToSquad?.Invoke(gSqId));
+            }
             bool canAscendMore = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
             if (u.CanAscendToHero && canAscendMore)
                 AddQuickPopupTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), 0, GameCatalog.HeroAscendCostOre);
@@ -2331,7 +2340,7 @@ namespace ForsakenLords.UI
                 var btCap = b.Type;
                 int availWorkers = _world.CountAvailableWorkersForDojo(LocalFaction);
                 bool noWorker = availWorkers == 0;
-                AddQuickPopupTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(btCap), evSpec.TrainCostTimber, evSpec.TrainCostOre, noWorker, noWorker ? "No free Peasant available! Train one at the Keep." : $"Evolves 1 Peasant -> {evSpec.Name} (net +0 Pop)");
+                AddQuickPopupTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(btCap), evSpec.TrainCostTimber, evSpec.TrainCostOre, noWorker, noWorker ? "No idle or surplus Peasant! Train one at the Keep or lower DUTY targets." : $"Evolves 1 idle/surplus Peasant -> {evSpec.Name} (net +0 Pop)");
                 if (b.Type == BuildingType.Barracks && pfK.KeepTier >= 2)
                 {
                     int bIdCap = b.Id;
@@ -3967,6 +3976,20 @@ namespace ForsakenLords.UI
                         lead ??= mu;
                         counts[mu.Type] = counts.TryGetValue(mu.Type, out int c) ? c + 1 : 1;
                     }
+                    var pSquads = _world.GetFactionSquads(LocalFaction);
+                    int inSqCount = 0;
+                    bool hasCombat = false, anyInSquad = false;
+                    for (int wi = 0; wi < _selectedUnitIds.Count; wi++)
+                    {
+                        var wu = _world.GetUnit(_selectedUnitIds[wi]);
+                        if (wu == null || !wu.IsAlive) continue;
+                        if (!wu.IsWorker && wu.IsCombatUnit) hasCombat = true;
+                        if (!wu.IsLieutenant && wu.SquadId >= 0) { anyInSquad = true; inSqCount++; }
+                    }
+                    key += $"_sq{pSquads.Count}_in{inSqCount}";
+                    if (!force && key == _lastContextKey) return;
+                    _lastContextKey = key;
+
                     SetContextSelectionVisible(true);
                     _contextPortrait.Texture = lead != null ? (SpriteVault.ForUnitPortrait(lead.Type) ?? SpriteVault.ForUnit(lead)) : SpriteVault.UnitFootman;
                     _contextTitle.Text = $"WARBAND ×{_selectedUnitIds.Count}";
@@ -3990,8 +4013,24 @@ namespace ForsakenLords.UI
                     AddCmdTile("Move", SpriteVault.IconCmdMove, new Color(0.32f, 0.80f, 0.68f), () => OnBeginMoveUnit?.Invoke(_selectedUnitIds[0]), "Move entire selected warband in formation.");
                     AddCmdTile("A-Move\n[V]", SpriteVault.IconCmdAttack, new Color(0.92f, 0.40f, 0.30f), () => OnGroupAttackMove?.Invoke(), "Attack-Move entire selected group [V].");
                     AddCmdTile("Defend", SpriteVault.IconCmdHold, new Color(0.46f, 0.68f, 0.90f), () => OnGroupHold?.Invoke(), "Defend / Hold current positions.");
-                    AddCmdTile("Patrol\n[L]", SpriteVault.IconCmdHunt, new Color(0.36f, 0.78f, 0.98f), () => OnBeginPatrolUnit?.Invoke(_selectedUnitIds[0]), "Patrol back and forth between two points [L].");
                     AddCmdTile("Stop", SpriteVault.IconCmdLeave, new Color(0.76f, 0.40f, 0.40f), () => OnGroupStop?.Invoke(), "Cancel orders & stand ready.");
+                    if (hasCombat)
+                    {
+                        bool canFormNew = pSquads.Count < 4;
+                        AddCmdTile("New Co.", SpriteVault.IconCmdCrown, canFormNew ? new Color(0.94f, 0.76f, 0.32f) : new Color(0.44f, 0.44f, 0.48f), () => OnFormCompanyFromSelection?.Invoke(), canFormNew ? "Form a new Company from selected troops (workers excluded)" : "Max 4/4 companies active — assign to an existing Co. or Split", dimmed: !canFormNew);
+                        int addedAssign = 0;
+                        for (int si = 0; si < pSquads.Count && addedAssign < 2; si++)
+                        {
+                            var sq = pSquads[si];
+                            if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
+                            int sqIdCap = sq.Id;
+                            Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                            AddCmdTile($"->Co.{si + 1}", SpriteVault.IconCmdAssign, sc.Darkened(0.18f), () => OnAssignSelectionToSquad?.Invoke(sqIdCap), $"Assign all selected troops to {sq.Name}");
+                            addedAssign++;
+                        }
+                        if (anyInSquad)
+                            AddCmdTile("Split", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSelectionFromCompanies?.Invoke(), "Detach selected troops from their company");
+                    }
                     AddCmdTile("Form\n[O]", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnGroupCycleFormation?.Invoke(), "Cycle Line / Wedge / Box group formation [O].");
                     AddCmdTile("Pin 1", SpriteVault.IconCmdCrown, new Color(0.84f, 0.68f, 0.36f), () => OnTapControlGroupPin?.Invoke(0, true), "Bind group to Army Pin 1 [Ctrl+1].");
                     AutoFitContextDockHeight();
@@ -4044,6 +4083,9 @@ namespace ForsakenLords.UI
                         AddCmdTile("Creep", SpriteVault.IconCmdHunt, new Color(0.96f, 0.72f, 0.36f), () => OnCommanderDirective?.Invoke(CommanderDirective.CreepAndLevel), "Hunt neutral camps for relics & XP");
                         AddCmdTile("Expand", SpriteVault.IconDutyBuild, new Color(0.46f, 0.82f, 0.58f), () => OnCommanderDirective?.Invoke(CommanderDirective.ExpandAndFortify), "Hold expansion ore veins");
                         AddCmdTile("Assault", SpriteVault.IconCmdAttack, new Color(0.96f, 0.44f, 0.40f), () => OnCommanderDirective?.Invoke(CommanderDirective.GrandAssault), "Grand assault on enemy Keep");
+                        AddCmdTile("Gather", SpriteVault.IconPop, new Color(0.50f, 0.82f, 0.54f), () => OnGatherToSquad?.Invoke(sq.Id), "Gather all nearby free combat units (never workers) under this banner");
+                        if (sq.MemberIds.Count >= 2)
+                            AddCmdTile("Split 1/2", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSquadHalf?.Invoke(sq.Id), "Split half of this company into a new Company (or detach if 4/4)");
                         AddCmdTile("Rally All", SpriteVault.IconCmdCrown, new Color(0.84f, 0.68f, 0.36f), () => OnRallyAllSquads?.Invoke(), "Attach all squads to Commander");
                     }
                     else
@@ -4053,7 +4095,9 @@ namespace ForsakenLords.UI
                         AddCmdTile("Hunt", SpriteVault.IconCmdHunt, new Color(0.96f, 0.72f, 0.34f), () => OnBeginSquadOrder?.Invoke(sq.Id, SquadOrderType.HuntArea), "Patrol & hunt enemies");
                         AddCmdTile("Attack", SpriteVault.IconCmdAttack, new Color(0.96f, 0.44f, 0.40f), () => OnBeginSquadOrder?.Invoke(sq.Id, SquadOrderType.AttackTarget), "Attack target zone");
                         AddCmdTile("Assign", SpriteVault.IconCmdAssign, new Color(0.32f, 0.84f, 0.66f), () => OnBeginAssignToSquad?.Invoke(sq.Id), "Tap soldiers on map to assign");
-                        AddCmdTile("Recruit", SpriteVault.IconPop, new Color(0.50f, 0.80f, 0.52f), () => OnRecruitSquad?.Invoke(sq.Id), "Pull nearest free soldiers");
+                        AddCmdTile("Gather", SpriteVault.IconPop, new Color(0.50f, 0.82f, 0.54f), () => OnGatherToSquad?.Invoke(sq.Id), "Gather all nearby free combat units (never workers) under this banner");
+                        if (sq.MemberIds.Count >= 2)
+                            AddCmdTile("Split 1/2", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSquadHalf?.Invoke(sq.Id), "Split half of this company into a new Company (or detach if 4/4)");
                         AddCmdTile(sq.AutoRecruit ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.52f, 0.52f, 0.58f), () => OnToggleAutoRecruit?.Invoke(sq.Id), "Toggle balanced auto-recruit");
                         if (lt != null && lt.Rank == OfficerRank.Lieutenant && cmdr == null)
                             AddCmdTile("Cmdr", SpriteVault.IconCmdCrown, new Color(0.96f, 0.78f, 0.34f), () => OnPromoteCommander?.Invoke(lt.Id), "Promote Lieutenant to Army Commander", 0, GameCatalog.CommanderPromoteCostOre);
@@ -4253,7 +4297,9 @@ namespace ForsakenLords.UI
                     key += $"_{b.Type}_{b.IsConstructed}_{b.TrainQueue.Count}_{b.AutoTrainPeasants}_{b.ActiveUpgrade}_{b.TowerMode}_{b.PendingTowerUpgrade}_{b.ActiveTraineeIds.Count > 0}_{pf.PopCap}_{pf.PopFree > 0}_{availWorkers}_{pf.KeepTier}_{bellReady}_{pf.AutoRepairEnabled}_{pf.WeaponUpgradeLevel}_{pf.ArmorUpgradeLevel}_{pf.ArcaneUpgradeLevel}_{pf.SanctuaryUpgradeLevel}_{pf.MasonryUpgradeLevel}_{pf.TimberAxesLevel}_{pf.WarBardingLevel}_{pf.DragonScaleLevel}_{pf.SiegeEngineeringLevel}_{pf.BattleTacticsLevel}_{pf.FallenHeroes.Count}";
                     if (!force && key == _lastContextKey)
                     {
-                        _contextSub.Text = b.IsConstructed ? "" : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%");
+                        _contextSub.Text = b.IsConstructed
+                        ? (b.Spec.EvolvesTo.HasValue ? $"Idle/Surplus Peasants: {availWorkers}" : "")
+                        : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%");
                         RefreshBuildingProgressBar(b);
                         return;
                     }
@@ -4264,7 +4310,9 @@ namespace ForsakenLords.UI
                     _contextTitle.Text = b.Type == BuildingType.Keep || b.Type == BuildingType.Overhive
                         ? GameCatalog.GetKeepTierName(_world.GetFaction(b.Faction).KeepTier, _world.GetFaction(b.Faction).Race).ToUpperInvariant()
                         : (b.TowerMode != TowerUpgradeMode.None ? GameCatalog.GetTowerUpgradeName(b.TowerMode).ToUpperInvariant() : b.Spec.Name.ToUpperInvariant());
-                    _contextSub.Text = b.IsConstructed ? "" : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%");
+                    _contextSub.Text = b.IsConstructed
+                        ? (b.Spec.EvolvesTo.HasValue ? $"Idle/Surplus Peasants: {availWorkers}" : "")
+                        : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%");
                     RebuildBuildingStatChips(b);
                     _heroXpBar.Visible = false;
                     _heroXpLabel.Visible = false;
@@ -4287,9 +4335,9 @@ namespace ForsakenLords.UI
                             var evType = b.Spec.EvolvesTo.Value;
                             var evSpec = GameCatalog.GetUnit(evType);
                             if (availWorkers > 0)
-                                AddCmdTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(b.Type), $"{GameCatalog.GetUnitTooltip(evType)}\nEvolves 1 Peasant (0 extra Pop) • {availWorkers} ready", evSpec.TrainCostTimber, evSpec.TrainCostOre);
+                                AddCmdTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(b.Type), $"{GameCatalog.GetUnitTooltip(evType)}\nEvolves 1 idle/surplus Peasant (net +0 Pop) • {availWorkers} ready", evSpec.TrainCostTimber, evSpec.TrainCostOre);
                             else
-                                AddCmdTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.36f, 0.38f, 0.44f), () => OnEvolveByBuildingType?.Invoke(b.Type), "No free Peasant available — train a Peasant at your Keep first (Dojos evolve existing Peasants).", evSpec.TrainCostTimber, evSpec.TrainCostOre, dimmed: true);
+                                AddCmdTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.36f, 0.38f, 0.44f), () => OnEvolveByBuildingType?.Invoke(b.Type), "No idle or surplus Peasant! Train one at the Keep or lower DUTY targets.", evSpec.TrainCostTimber, evSpec.TrainCostOre, dimmed: true);
                             if (b.Type == BuildingType.Barracks && pf.KeepTier >= 2)
                                 AddCmdTile("Bulwark", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), GameCatalog.GetUnitTooltip(UnitType.RoyalGuard), GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre);
                         }
@@ -5381,15 +5429,16 @@ namespace ForsakenLords.UI
             var rStyle = new StyleBoxFlat { BgColor = new Color(0.04f, 0.05f, 0.09f, 0.56f), BorderColor = new Color(0.95f, 0.78f, 0.30f, 0.88f), BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2, CornerRadiusTopLeft = 112, CornerRadiusTopRight = 112, CornerRadiusBottomLeft = 112, CornerRadiusBottomRight = 112 };
             rRing.AddThemeStyleboxOverride("panel", rStyle);
             _radialMenuHost.AddChild(rRing);
-            // 6-wedge outer context ring (60° spacing) + center Skill/Burrow button
+            // 7-wedge outer context ring (51.4° spacing) + center Skill/Burrow button
             (string cmd, string lbl, Color col, Vector2 off)[] rItems =
             {
-                ("amove",  "A-MOVE", new Color(0.92f, 0.40f, 0.30f), new Vector2(-38, -124)),
-                ("move",   "MOVE",   new Color(0.28f, 0.82f, 0.66f), new Vector2(52, -74)),
-                ("patrol", "PATROL", new Color(0.32f, 0.74f, 0.94f), new Vector2(52, 26)),
-                ("hold",   "HOLD",   new Color(0.46f, 0.62f, 0.86f), new Vector2(-38, 76)),
-                ("stop",   "STOP",   new Color(0.70f, 0.42f, 0.40f), new Vector2(-128, 26)),
-                ("rally",  "RALLY",  new Color(0.92f, 0.72f, 0.28f), new Vector2(-128, -74)),
+                ("amove",  "A-MOVE", new Color(0.92f, 0.40f, 0.30f), new Vector2(-38, -122)),
+                ("move",   "MOVE",   new Color(0.28f, 0.82f, 0.66f), new Vector2(43, -85)),
+                ("patrol", "PATROL", new Color(0.32f, 0.74f, 0.94f), new Vector2(63, -2)),
+                ("gather", "GATHER", new Color(0.42f, 0.84f, 0.50f), new Vector2(7, 64)),
+                ("hold",   "HOLD",   new Color(0.46f, 0.62f, 0.86f), new Vector2(-83, 64)),
+                ("stop",   "STOP",   new Color(0.70f, 0.42f, 0.40f), new Vector2(-139, -2)),
+                ("rally",  "RALLY",  new Color(0.92f, 0.72f, 0.28f), new Vector2(-119, -85)),
                 ("skill",  "SKILL",  new Color(0.66f, 0.42f, 0.96f), new Vector2(-38, -24))
             };
             foreach (var (cmd, lbl, col, off) in rItems)

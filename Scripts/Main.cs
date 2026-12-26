@@ -1390,6 +1390,26 @@ namespace ForsakenLords
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(wp, new Color(1f, 0.86f, 0.34f));
                 }
+                else if (cmd == "gather")
+                {
+                    int g = _world.GatherNearbyCombatUnitsUnderNearestOfficer(_localFaction, dest, out var gSq);
+                    if (g > 0 && gSq != null)
+                    {
+                        Color sc = WorldRenderer.SquadColors[gSq.ColorIndex % WorldRenderer.SquadColors.Length];
+                        _audio.PlayOrderHorn();
+                        _renderer.SpawnCommandPing(wp, sc);
+                        _hud.ShowToast($"Gathered {g} troop{(g == 1 ? "" : "s")} under {gSq.Name}!", sc);
+                        SelectSquad(gSq.Id);
+                    }
+                    else if (gSq == null)
+                    {
+                        _hud.ShowToast("No open Company — select troops & tap New Co.!", new Color(1f, 0.72f, 0.34f));
+                    }
+                    else
+                    {
+                        _hud.ShowToast("No free combat units nearby (workers excluded).", new Color(0.84f, 0.86f, 0.92f));
+                    }
+                }
                 else if (cmd == "skill" && _selectedUnitId >= 0)
                 {
                     var su = _world.GetUnit(_selectedUnitId);
@@ -1724,7 +1744,10 @@ namespace ForsakenLords
                 }
                 else if (_world.CountAvailableWorkersForDojo(_localFaction) == 0)
                 {
-                    _hud.ShowToast("No free Peasant! Train one at the Keep (build Hovel if Pop Full).", new Color(1f, 0.56f, 0.34f));
+                    int totalW = _world.CountWorkers(_localFaction);
+                    _hud.ShowToast(totalW > 0
+                        ? "All Peasants are busy on DUTY! Train a Peasant at the Keep or lower DUTY targets."
+                        : "No free Peasant! Train one at the Keep (build Hovel if Pop Full).", new Color(1f, 0.56f, 0.34f));
                 }
                 else
                 {
@@ -2055,6 +2078,92 @@ namespace ForsakenLords
                     }
                 }
             };
+            _hud.OnFormCompanyFromSelection += () =>
+            {
+                if (_world == null || _selectedUnitIds.Count == 0) return;
+                var sq = _world.FormCompanyFromUnits(_localFaction, _selectedUnitIds, out int cnt);
+                if (sq != null)
+                {
+                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    _audio.PlayOrderHorn();
+                    _renderer.SpawnCommandPing(new Vector2(sq.ZoneCenter.X, sq.ZoneCenter.Y), sc);
+                    _hud.ShowToast($"Formed {sq.Name} ({cnt} troop{(cnt == 1 ? "" : "s")})!", sc);
+                    SelectSquad(sq.Id);
+                }
+                else
+                {
+                    _hud.ShowToast(_world.GetFactionSquads(_localFaction).Count >= 4
+                        ? "Max 4/4 Companies active — use ->Co.# or Split!"
+                        : "Select combat troops to form a Company (workers excluded).", new Color(1f, 0.66f, 0.34f));
+                }
+            };
+            _hud.OnAssignSelectionToSquad += sqId =>
+            {
+                if (_world == null || _selectedUnitIds.Count == 0) return;
+                int moved = _world.AssignUnitsToSquad(_localFaction, _selectedUnitIds, sqId);
+                var sq = _world.GetSquad(sqId);
+                if (moved > 0 && sq != null)
+                {
+                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    _audio.PlayOrderHorn();
+                    _hud.ShowToast($"Assigned {moved} troop{(moved == 1 ? "" : "s")} -> {sq.Name}", sc);
+                    SelectSquad(sq.Id);
+                }
+                else
+                {
+                    _hud.ShowToast(sq != null && sq.MemberIds.Count >= GameCatalog.MaxSquadMembers
+                        ? $"{sq.Name} is full ({GameCatalog.MaxSquadMembers + 1}/{GameCatalog.MaxSquadMembers + 1})."
+                        : "No eligible troops to assign.", new Color(1f, 0.66f, 0.34f));
+                }
+            };
+            _hud.OnSplitSelectionFromCompanies += () =>
+            {
+                if (_world == null || _selectedUnitIds.Count == 0) return;
+                int detached = _world.SplitUnitsFromCompanies(_localFaction, _selectedUnitIds);
+                if (detached > 0)
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Split {detached} troop{(detached == 1 ? "" : "s")} from company", new Color(0.86f, 0.88f, 0.94f));
+                    SyncSelectionToViews();
+                }
+            };
+            _hud.OnGatherToSquad += sqId =>
+            {
+                if (_world == null) return;
+                int added = _world.GatherNearbyToSquad(sqId);
+                var sq = _world.GetSquad(sqId);
+                if (added > 0 && sq != null)
+                {
+                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    _audio.PlayOrderHorn();
+                    _hud.ShowToast($"Gathered {added} troop{(added == 1 ? "" : "s")} under {sq.Name}!", sc);
+                    SyncSelectionToViews();
+                }
+                else
+                {
+                    _hud.ShowToast(sq != null && sq.MemberIds.Count >= GameCatalog.MaxSquadMembers
+                        ? $"{sq.Name} is full!"
+                        : "No free combat units nearby (workers excluded).", new Color(0.86f, 0.88f, 0.94f));
+                }
+            };
+            _hud.OnSplitSquadHalf += sqId =>
+            {
+                if (_world == null) return;
+                var newSq = _world.SplitSquadHalf(sqId, out int moved);
+                if (newSq != null)
+                {
+                    Color sc = WorldRenderer.SquadColors[newSq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    _audio.PlayOrderHorn();
+                    _hud.ShowToast($"Split off {newSq.Name} ({moved} troops)!", sc);
+                    SelectSquad(newSq.Id);
+                }
+                else if (moved > 0)
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Detached {moved} troops (4/4 Companies active)", new Color(0.86f, 0.88f, 0.94f));
+                    SyncSelectionToViews();
+                }
+            };
             _hud.OnLeaveSquad += uid =>
             {
                 if (_world?.LeaveSquad(uid) == true)
@@ -2081,7 +2190,6 @@ namespace ForsakenLords
             };
             _hud.OnRallyAllSquads += () => _world?.AttachAllSquadsToCommander(FactionId.Player);
             _hud.OnReattachSquad += sqId => _world?.ReattachSquadToCommander(sqId);
-            _hud.OnRecruitSquad += sqId => { if (_world != null && _world.RecruitNearestToSquad(sqId) > 0) _audio.PlayOrderHorn(); };
             _hud.OnToggleAutoRecruit += sqId => _world?.ToggleSquadAutoRecruit(sqId);
             _hud.OnPromoteUnit += uid => { if (_world != null && _world.PromoteToLieutenant(uid, out var sq) && sq != null) SelectSquad(sq.Id); };
             _hud.OnPromoteCommander += uid => { if (_world != null && _world.PromoteToCommander(uid, out _) && _world.GetUnit(uid)?.SquadId >= 0) SelectSquad(_world.GetUnit(uid)!.SquadId); };
@@ -3127,27 +3235,18 @@ namespace ForsakenLords
                 SyncSelectionToViews();
             }
 
-            // Touch double-tap on an already-selected friendly combat soldier selects its entire Company!
+            // Touch double-tap selects all visible same-type combat units (for easy New Co. / ->Co.# / Split!)
             if (fromTouchDoubleTap)
             {
                 UnitEntity? tappedSelf = FindUnitAt(worldPos, _localFaction, 40f);
-                if (tappedSelf != null && tappedSelf.IsCombatUnit && tappedSelf.SquadId >= 0
-                    && (_selectedUnitId == tappedSelf.Id || _selectedSquadId == tappedSelf.SquadId))
-                {
-                    SelectSquad(tappedSelf.SquadId);
-                    var sq = _world.GetSquad(tappedSelf.SquadId);
-                    if (sq != null) _hud.ShowToast($"Selected {sq.Name}", WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length]);
-                    _audio.PlaySelectUnit();
-                    return;
-                }
-                else if (tappedSelf != null && !tappedSelf.IsWorker && !tappedSelf.IsLieutenant && tappedSelf.SquadId < 0 && _selectedUnitId == tappedSelf.Id)
+                if (tappedSelf != null && tappedSelf.IsCombatUnit && !tappedSelf.IsWorker && !tappedSelf.IsLieutenant && _selectedUnitId == tappedSelf.Id && _selectedSquadId < 0)
                 {
                     Vector2 halfVp = (GetViewport().GetVisibleRect().Size / Math.Max(0.1f, _camera.Zoom.X)) * 0.55f;
                     var sameType = new List<int>();
                     for (int i = 0; i < _world.Units.Count; i++)
                     {
                         var c = _world.Units[i];
-                        if (!c.IsAlive || c.IsHiddenInside || c.Faction != _localFaction || c.Type != tappedSelf.Type) continue;
+                        if (!c.IsAlive || c.IsHiddenInside || c.Faction != _localFaction || c.Type != tappedSelf.Type || c.IsWorker || c.IsLieutenant) continue;
                         if (MathF.Abs(c.Position.X - _camera.Position.X) <= halfVp.X && MathF.Abs(c.Position.Y - _camera.Position.Y) <= halfVp.Y)
                             sameType.Add(c.Id);
                     }
@@ -3160,9 +3259,18 @@ namespace ForsakenLords
                         _selectedSquadId = -1;
                         SyncSelectionToViews();
                         _audio.PlaySelectUnit();
-                        _hud.ShowToast($"Selected ×{sameType.Count} {tappedSelf.Spec.Name}", new Color(0.46f, 0.88f, 1f));
+                        _hud.ShowToast($"Selected ×{sameType.Count} {tappedSelf.Spec.Name} • Tap New Co. / ->Co.# / Split", new Color(0.46f, 0.88f, 1f));
                         return;
                     }
+                }
+                else if (tappedSelf != null && tappedSelf.IsCombatUnit && tappedSelf.IsLieutenant && tappedSelf.SquadId >= 0
+                    && (_selectedUnitId == tappedSelf.Id || _selectedSquadId == tappedSelf.SquadId))
+                {
+                    SelectSquad(tappedSelf.SquadId);
+                    var sq = _world.GetSquad(tappedSelf.SquadId);
+                    if (sq != null) _hud.ShowToast($"Selected {sq.Name}", WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length]);
+                    _audio.PlaySelectUnit();
+                    return;
                 }
             }
 

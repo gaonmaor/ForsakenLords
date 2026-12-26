@@ -2097,17 +2097,79 @@ namespace ForsakenLords.Core
             return DispatchTrainee(b, targetType, UnitType.Peasant);
         }
 
-        public int CountAvailableWorkersForDojo(FactionId faction)
+        private void CountActiveDutyWorkers(FactionId faction, out int timber, out int ore, out int build, out bool anyBuildWork)
         {
-            int count = 0;
+            timber = 0; ore = 0; build = 0;
+            anyBuildWork = FindBuildingNeedingWork(faction, GetKeep(faction)?.Center ?? Vec2.Zero) != null;
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (u.IsAlive && u.Faction == faction && u.IsWorker
-                    && u.State != UnitState.EnteringTraining && u.State != UnitState.TrainingInside)
-                    count++;
+                if (!u.IsAlive || u.Faction != faction || !u.IsWorker) continue;
+                if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
+                if (u.AssignedDuty == WorkerDuty.GatherTimber) timber++;
+                else if (u.AssignedDuty == WorkerDuty.MineOre) ore++;
+                else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && anyBuildWork) build++;
             }
-            return count;
+        }
+
+        private static bool IsWorkerEligibleForDojo(UnitEntity u, FactionState fs, int tCount, int oCount, int bCount, bool anyBuildWork)
+        {
+            if (!u.IsAlive || !u.IsWorker || u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside)
+                return false;
+            if (u.State == UnitState.Idle || u.AssignedDuty == WorkerDuty.Auto) return true;
+            if (u.AssignedDuty == WorkerDuty.GatherTimber && tCount > fs.DesiredTimberWorkers) return true;
+            if (u.AssignedDuty == WorkerDuty.MineOre && oCount > fs.DesiredOreWorkers) return true;
+            if (u.AssignedDuty == WorkerDuty.BuildAndRepair && bCount > (anyBuildWork ? fs.DesiredBuilderWorkers : 0)) return true;
+            return false;
+        }
+
+        public int CountAvailableWorkersForDojo(FactionId faction)
+        {
+            FactionState fs = GetFaction(faction);
+            bool anyBuildWork = FindBuildingNeedingWork(faction, GetKeep(faction)?.Center ?? Vec2.Zero) != null;
+            int idleOrAuto = 0, tBusy = 0, oBusy = 0, bBusy = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.Faction != faction || !u.IsWorker) continue;
+                if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
+                if (u.State == UnitState.Idle || u.AssignedDuty == WorkerDuty.Auto) { idleOrAuto++; continue; }
+                if (u.AssignedDuty == WorkerDuty.GatherTimber) tBusy++;
+                else if (u.AssignedDuty == WorkerDuty.MineOre) oBusy++;
+                else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && anyBuildWork) bBusy++;
+            }
+            int surplusT = Math.Max(0, tBusy - fs.DesiredTimberWorkers);
+            int surplusO = Math.Max(0, oBusy - fs.DesiredOreWorkers);
+            int surplusB = Math.Max(0, bBusy - (anyBuildWork ? fs.DesiredBuilderWorkers : 0));
+            return idleOrAuto + surplusT + surplusO + surplusB;
+        }
+
+        private UnitEntity? FindAvailableWorkerForDojo(FactionId faction, Vec2 targetPos)
+        {
+            FactionState fs = GetFaction(faction);
+            bool anyBuildWork = FindBuildingNeedingWork(faction, GetKeep(faction)?.Center ?? Vec2.Zero) != null;
+            int tBusy = 0, oBusy = 0, bBusy = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.Faction != faction || !u.IsWorker) continue;
+                if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
+                if (u.State == UnitState.Idle || u.AssignedDuty == WorkerDuty.Auto) continue;
+                if (u.AssignedDuty == WorkerDuty.GatherTimber) tBusy++;
+                else if (u.AssignedDuty == WorkerDuty.MineOre) oBusy++;
+                else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && anyBuildWork) bBusy++;
+            }
+            UnitEntity? best = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.Faction != faction || !IsWorkerEligibleForDojo(u, fs, tBusy, oBusy, bBusy, anyBuildWork)) continue;
+                float bias = u.State == UnitState.Idle ? -600f : (u.AssignedDuty == WorkerDuty.Auto ? -400f : -120f);
+                float score = Vec2.Distance(u.Position, targetPos) + bias;
+                if (score < bestScore) { bestScore = score; best = u; }
+            }
+            return best;
         }
 
         public bool OrderEvolveByBuildingType(FactionId faction, BuildingType buildingType) =>
@@ -2134,7 +2196,7 @@ namespace ForsakenLords.Core
             FactionState fs = GetFaction(faction);
             if (fs.Ore < targetSpec.TrainCostOre || fs.Timber < targetSpec.TrainCostTimber) return false;
             if (best.ActiveTraineeIds.Count >= GameCatalog.MaxDojoQueue) return false;
-            UnitEntity? trainee = FindAvailableWorker(faction, best.Center, preferBuilders: false);
+            UnitEntity? trainee = FindAvailableWorkerForDojo(faction, best.Center);
             if (trainee == null) return false;
             if (SendUnitToBuilding(trainee.Id, best.Id))
             {
@@ -2417,7 +2479,7 @@ namespace ForsakenLords.Core
             if (fs.Ore < targetSpec.TrainCostOre || fs.Timber < targetSpec.TrainCostTimber) return false;
 
             UnitEntity? trainee = requiredFrom == UnitType.Peasant
-                ? FindAvailableWorker(b.Faction, b.Center, preferBuilders: false)
+                ? FindAvailableWorkerForDojo(b.Faction, b.Center)
                 : FindAvailableWarriorForEvolution(b.Faction, requiredFrom, b.Center);
             if (trainee == null) return false;
             return SendUnitToBuilding(trainee.Id, b.Id);
@@ -3690,6 +3752,163 @@ namespace ForsakenLords.Core
             u.HoldManualPosition = true;
             Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, $"{u.DisplayName}: Detached"));
             return true;
+        }
+
+        public SquadEntity? FormCompanyFromUnits(FactionId faction, IReadOnlyList<int> unitIds, out int assignedCount)
+        {
+            assignedCount = 0;
+            if (GetFactionSquads(faction).Count >= 4) return null;
+            var candidates = new List<UnitEntity>();
+            for (int i = 0; i < unitIds.Count; i++)
+            {
+                var u = GetUnit(unitIds[i]);
+                if (u == null || !u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.IsWorker || !u.IsCombatUnit || u.IsLieutenant) continue;
+                if (!candidates.Contains(u)) candidates.Add(u);
+            }
+            if (candidates.Count == 0) return null;
+
+            UnitEntity leader = candidates[0];
+            for (int i = 1; i < candidates.Count; i++)
+            {
+                var c = candidates[i];
+                if (c.Spec.Tier > leader.Spec.Tier || (c.Spec.Tier == leader.Spec.Tier && c.MaxHp > leader.MaxHp))
+                    leader = c;
+            }
+            RemoveUnitFromSquad(leader);
+            var squad = PromoteUnitInternal(leader);
+            assignedCount = 1;
+            for (int i = 0; i < candidates.Count && squad.MemberIds.Count < GameCatalog.MaxSquadMembers; i++)
+            {
+                var m = candidates[i];
+                if (m.Id == leader.Id) continue;
+                m.ManualMoveTarget = null;
+                m.HoldManualPosition = false;
+                AddUnitToSquad(m, squad);
+                assignedCount++;
+            }
+            Events.Add(new SimEvent(SimEventKind.Promoted, leader.Position, faction, 0f, $"Formed {squad.Name} ({assignedCount})"));
+            return squad;
+        }
+
+        public int AssignUnitsToSquad(FactionId faction, IReadOnlyList<int> unitIds, int targetSquadId)
+        {
+            var sq = GetSquad(targetSquadId);
+            if (sq == null || sq.Faction != faction) return 0;
+            int moved = 0;
+            for (int i = 0; i < unitIds.Count && sq.MemberIds.Count < GameCatalog.MaxSquadMembers; i++)
+            {
+                var u = GetUnit(unitIds[i]);
+                if (u == null || !u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.IsWorker || !u.IsCombatUnit || u.IsLieutenant) continue;
+                if (u.SquadId == sq.Id) continue;
+                u.ManualMoveTarget = null;
+                u.HoldManualPosition = false;
+                AddUnitToSquad(u, sq);
+                moved++;
+            }
+            if (moved > 0)
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, sq.ZoneCenter, faction, 0f, $"Assigned {moved} -> {sq.Name}"));
+            return moved;
+        }
+
+        public int SplitUnitsFromCompanies(FactionId faction, IReadOnlyList<int> unitIds)
+        {
+            int detached = 0;
+            for (int i = 0; i < unitIds.Count; i++)
+            {
+                var u = GetUnit(unitIds[i]);
+                if (u == null || u.Faction != faction || !u.IsAlive || u.IsLieutenant || u.SquadId < 0) continue;
+                if (LeaveSquad(u.Id)) detached++;
+            }
+            return detached;
+        }
+
+        public SquadEntity? SplitSquadHalf(int squadId, out int movedCount)
+        {
+            movedCount = 0;
+            var sq = GetSquad(squadId);
+            if (sq == null || sq.MemberIds.Count < 2) return null;
+            int splitCount = Math.Max(1, sq.MemberIds.Count / 2);
+            var halfIds = new List<int>(splitCount);
+            for (int i = sq.MemberIds.Count - splitCount; i < sq.MemberIds.Count; i++)
+                halfIds.Add(sq.MemberIds[i]);
+            if (GetFactionSquads(sq.Faction).Count < 4)
+                return FormCompanyFromUnits(sq.Faction, halfIds, out movedCount);
+            movedCount = SplitUnitsFromCompanies(sq.Faction, halfIds);
+            return null;
+        }
+
+        public int GatherNearbyToSquad(int squadId, float radius = 480f)
+        {
+            var sq = GetSquad(squadId);
+            if (sq == null) return 0;
+            var lt = GetUnit(sq.LieutenantUnitId);
+            Vec2 anchor = lt?.Position ?? sq.ZoneCenter;
+            float r2 = radius * radius;
+            var eligible = new List<(UnitEntity Unit, float DistSq)>();
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != sq.Faction || u.IsWorker || !u.IsCombatUnit || u.IsLieutenant || u.SquadId >= 0) continue;
+                float d2 = Vec2.DistanceSquared(anchor, u.Position);
+                if (d2 <= r2) eligible.Add((u, d2));
+            }
+            eligible.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+            int added = 0;
+            for (int i = 0; i < eligible.Count && sq.MemberIds.Count < GameCatalog.MaxSquadMembers; i++)
+            {
+                var u = eligible[i].Unit;
+                u.ManualMoveTarget = null;
+                u.HoldManualPosition = false;
+                AddUnitToSquad(u, sq);
+                added++;
+            }
+            if (added > 0)
+                Events.Add(new SimEvent(SimEventKind.SquadOrder, anchor, sq.Faction, 0f, $"{sq.Name}: Gathered {added}"));
+            return added;
+        }
+
+        public int GatherNearbyCombatUnitsUnderNearestOfficer(FactionId faction, Vec2 nearWorldPos, out SquadEntity? officerSquad, float radius = 480f)
+        {
+            officerSquad = null;
+            SquadEntity? best = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < Squads.Count; i++)
+            {
+                var sq = Squads[i];
+                if (sq.Faction != faction || sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
+                var lt = GetUnit(sq.LieutenantUnitId);
+                if (lt == null || !lt.IsAlive) continue;
+                float score = Vec2.Distance(nearWorldPos, lt.Position) - (lt.IsCommander ? 180f : 0f);
+                if (score < bestScore) { bestScore = score; best = sq; }
+            }
+            if (best == null) return 0;
+            officerSquad = best;
+            var leader = GetUnit(best.LieutenantUnitId);
+            Vec2 officerPos = leader?.Position ?? best.ZoneCenter;
+            float r2 = radius * radius;
+            var eligible = new List<(UnitEntity Unit, float DistSq)>();
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.IsWorker || !u.IsCombatUnit || u.IsLieutenant || u.SquadId >= 0) continue;
+                float dNear = Vec2.DistanceSquared(nearWorldPos, u.Position);
+                float dOff = Vec2.DistanceSquared(officerPos, u.Position);
+                float d2 = MathF.Min(dNear, dOff);
+                if (d2 <= r2) eligible.Add((u, d2));
+            }
+            eligible.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+            int added = 0;
+            for (int i = 0; i < eligible.Count && best.MemberIds.Count < GameCatalog.MaxSquadMembers; i++)
+            {
+                var u = eligible[i].Unit;
+                u.ManualMoveTarget = null;
+                u.HoldManualPosition = false;
+                AddUnitToSquad(u, best);
+                added++;
+            }
+            if (added > 0)
+                Events.Add(new SimEvent(SimEventKind.SquadOrder, officerPos, faction, 0f, $"{best.Name}: Gathered {added}"));
+            return added;
         }
 
         public void ToggleSquadAutoRecruit(int squadId)
@@ -8478,7 +8697,7 @@ namespace ForsakenLords.Core
             }
         }
 
-        private int CountWorkers(FactionId faction)
+        public int CountWorkers(FactionId faction)
         {
             int c = 0;
             for (int i = 0; i < Units.Count; i++) if (Units[i].IsAlive && Units[i].Faction == faction && Units[i].IsWorker) c++;

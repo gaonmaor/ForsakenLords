@@ -1,25 +1,25 @@
-# Forsaken Lords — Autonomous RTS Judge Report (`v1.44.0`)
+# Forsaken Lords — Autonomous RTS Judge Report (`v1.45.0`)
 
-> **Generated:** `2026-12-26 23:14:54` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `0.8 ms` | **Sim Elapsed:** `53.1s` | **Wall Runtime:** `74.4s`
+> **Generated:** `2026-12-26 23:39:34` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `0.8 ms` | **Sim Elapsed:** `53.7s` | **Wall Runtime:** `74.9s`
 
 ## Live Telemetry Summary
 
 | Metric | Value |
 | :--- | :--- |
-| Frame Pacing | Avg `9.35 ms` (`106.9 FPS`), P95 `14.19 ms`, P99 `24.47 ms` |
-| HUD Audit | `53` buttons, Min Height `44 px`, Overlap `False`, Text Overflows `0`, Build Icons Valid `True` |
-| Multi-Res QA (`Judge v6`) | Tested `57` screens (`844×390`, `915×412`, `430×932`, `1024×600`, `1280×720`, `1920×1080`) • Clips `0`, Overlaps `0`, Hidden Footers `0`, Bad HScrolls `0` |
+| Frame Pacing | Avg `9.33 ms` (`107.1 FPS`), P95 `14.46 ms`, P99 `24.97 ms` |
+| HUD Audit | `54` buttons, Min Height `44 px`, Overlap `False`, Text Overflows `0`, Build Icons Valid `True` |
+| Multi-Res QA (`Judge v6`) | Tested `58` screens (`844×390`, `915×412`, `430×932`, `1024×600`, `1280×720`, `1920×1080`) • Clips `0`, Overlaps `0`, Hidden Footers `0`, Bad HScrolls `0` |
 | AAA UI & v1.1.4 Content | 15/15 UI Kit `True`, 14/14 New Sprites `True`, 16-Mission Arcs `True` |
-| Economy & Base | Peak `1135 T / 1140 O`, `10` placed, Max Pop `38`, Enemy Bldgs `20`, Enemy Hero `True` |
-| Living World & Weather | Decor Props `729`, Stumps `0`, Weather Particles `74006` |
-| Combat & Heroes | Kills `27`, Losses `0`, Max Hero `Lv.9`, Skills `41`, Ults `6` |
-| Action Animations | Action Pose Frames `7167`, Slash Arcs `303`, Heal Beams `221`, Tree Shakes `79`, Corpses `0` |
-| Orchestral Audio | Loaded `22` Music / `78` SFX / `453` Voices; Played `6` Themes / `50` SFX |
+| Economy & Base | Peak `1214 T / 1352 O`, `10` placed, Max Pop `36`, Enemy Bldgs `21`, Enemy Hero `True` |
+| Living World & Weather | Decor Props `702`, Stumps `0`, Weather Particles `73212` |
+| Combat & Heroes | Kills `29`, Losses `1`, Max Hero `Lv.9`, Skills `34`, Ults `6` |
+| Action Animations | Action Pose Frames `9495`, Slash Arcs `497`, Heal Beams `220`, Tree Shakes `107`, Corpses `0` |
+| Orchestral Audio | Loaded `22` Music / `78` SFX / `453` Voices; Played `6` Themes / `49` SFX |
 | Compact Phone HUD | Overlap Detected: `False` |
 | Playable Xeno Hive Audit | Verified: `True` (Creep, Burrow, Bile Bomber, Hero & 5×2 TRAIN) |
-| Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `106`) |
+| Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `244`) |
 | Map Editor & Replay | Map Editor: `True` • Replay Theater: `True` • Menu Z-Order: `True` |
-| Strategic Rival AI | Style `Turtle`, Counter `None`, Real Produced `11`, Towers Up `3`, Scouts `3` |
+| Strategic Rival AI | Style `Turtle`, Counter `AntiArmor`, Real Produced `12`, Towers Up `3`, Scouts `3` |
 
 ## Comparative RTS Scorecard (`100 / 100` — S-Tier (Genre Benchmark))
 _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobile/Tablet-First)._
@@ -32,7 +32,7 @@ _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobil
 | Economy & Tech Depth | `15` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 5 maps |
 | Combat & Faction Asymmetry | `15` | 15 | 39 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |
 | Touch & Desktop HUD | `15` | 15 | Zero overlap, 0 text overflows, bespoke AAA plaques, Xeno chitin HUD |
-| Frame Pacing & Stability | `10` | 10 | Avg 106.9 FPS, P99 24.47 ms, Boot 0.8 ms |
+| Frame Pacing & Stability | `10` | 10 | Avg 107.1 FPS, P99 24.97 ms, Boot 0.8 ms |
 
 ### Next Polish Opportunities
 - Add cloud replay library & tournament brackets.
@@ -137,3 +137,4 @@ _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobil
 - `93_phone_land_barracks_evolving.png`
 - `94_phone_land_overhive_quick_menu.png`
 - `95_desktop_topbar_stress.png`
+- `96_phone_land_warband_company_dock.png`

@@ -275,6 +275,8 @@ namespace ForsakenLords.Tests
             Run("v1.45.0 Static guard: 1280x720 top-bar crowding guard, Victory Timb/Ore, passive tags & Judge 94", TestTopBarStressAndPassiveTagsGuard);
             Run("v1.45.0 Static guard: BioSpire VoidStinger parity & full Quick Menu PopCap dimming", TestBioSpireAndFullQuickMenuPopCapGuard);
             Run("v1.45.0 LAN parity: Hold/Stop/AutoCast/HeroSkill/HeroUlt forwarded & applied", TestLanClientHoldStopAutoCastHeroSync);
+            Run("v1.45.0 Dojos protect essential DUTY Peasants (only idle or surplus auto-recruited)", TestDojoProtectsDutyQuotaWorkersOnlyRecruitsIdleOrSurplus);
+            Run("v1.45.0 Company formation, nearest-commander Gather, reassign, Split 1/2 & Judge 95", TestCompanyFormationGatherSplitAndReassignWorkflow);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4627,7 +4629,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 94") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 95") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -4786,11 +4788,11 @@ namespace ForsakenLords.Tests
             Assert(cam.Contains("public bool TryGetLongPressProgress(")
                 && hud.Contains("class LongPressChargeOverlay") && hud.Contains("public void SetLongPressCharge(")
                 && main.Contains("_camera.TryGetLongPressProgress(") && main.Contains("_hud.SetLongPressCharge(")
-                && main.Contains("tappedSelf.SquadId < 0 && _selectedUnitId == tappedSelf.Id"),
+                && main.Contains("_selectedUnitId == tappedSelf.Id && _selectedSquadId < 0"),
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 94)"),
+                && judge.Contains("if (_stage > 95)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -4912,7 +4914,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 94") && judge.Contains("if (_stage > 94)"),
+                && judge.Contains("_stage <= 95") && judge.Contains("if (_stage > 95)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -4984,7 +4986,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{world.TotalTimberHarvested} Timb / {world.TotalOreHarvested} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 94") && judge.Contains("if (_stage > 94)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 95") && judge.Contains("if (_stage > 95)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5045,6 +5047,90 @@ namespace ForsakenLords.Tests
                 && main.Contains("Kind = NetCmdKind.CastSkill, EntityId = hid, IntArg = 2")
                 && main.Contains("Kind = NetCmdKind.CastSkill, EntityId = hid, IntArg = 3"),
                 "Main.cs must forward HoldPosition, Stop, ToggleAutoCast, HeroSkill, and HeroUlt from LAN clients to Host.");
+        }
+
+        private static void TestDojoProtectsDutyQuotaWorkersOnlyRecruitsIdleOrSurplus()
+        {
+            var world = new SimulationWorld(14521, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var kp = world.GetKeep(FactionId.Player)!;
+            var bar = world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y - 1), true);
+            world.Player.Timber = 500; world.Player.Ore = 500;
+            // Remove all existing workers and spawn exactly 2 Timber + 2 Ore matching quotas (2, 2, 0)
+            for (int i = world.Units.Count - 1; i >= 0; i--)
+                if (world.Units[i].Faction == FactionId.Player && world.Units[i].IsWorker) world.Units.RemoveAt(i);
+            world.Player.DesiredTimberWorkers = 2;
+            world.Player.DesiredOreWorkers = 2;
+            world.Player.DesiredBuilderWorkers = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                var wt = world.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(-40f, i * 16f));
+                wt.AssignedDuty = WorkerDuty.GatherTimber; wt.State = UnitState.Gathering;
+                var wo = world.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(40f, i * 16f));
+                wo.AssignedDuty = WorkerDuty.MineOre; wo.State = UnitState.Gathering;
+            }
+            Assert(world.CountAvailableWorkersForDojo(FactionId.Player) == 0, "Dojo must report 0 eligible Peasants when all workers match DUTY quotas.");
+            Assert(!world.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks, out _, out _), "Dojo must NOT pull essential DUTY-quota workers.");
+
+            // Add 1 surplus Timber worker -> eligible!
+            var surplus = world.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(-60f, 32f));
+            surplus.AssignedDuty = WorkerDuty.GatherTimber; surplus.State = UnitState.Gathering;
+            Assert(world.CountAvailableWorkersForDojo(FactionId.Player) == 1, "Surplus Timber worker above quota must be eligible.");
+
+            // Add 1 Idle worker -> Idle must be prioritized first!
+            var idleW = world.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(120f, 120f));
+            idleW.AssignedDuty = WorkerDuty.GatherTimber; idleW.State = UnitState.Idle;
+            Assert(world.CountAvailableWorkersForDojo(FactionId.Player) == 2, "Both Idle and surplus workers must count as eligible.");
+            Assert(world.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks, out var picked, out var dojo) && picked?.Id == idleW.Id && dojo?.Id == bar.Id,
+                "Dojo evolution must prioritize Idle Peasant first.");
+        }
+
+        private static void TestCompanyFormationGatherSplitAndReassignWorkflow()
+        {
+            var world = new SimulationWorld(14522, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var kp = world.GetKeep(FactionId.Player)!;
+            var worker = world.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(60f, 0f));
+            var f1 = world.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(70f, 0f));
+            var f2 = world.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(90f, 0f));
+            var f3 = world.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(110f, 0f));
+            var f4 = world.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(130f, 0f));
+            var f5 = world.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(150f, 0f));
+
+            // 1. FormCompanyFromUnits excludes worker!
+            var coNew = world.FormCompanyFromUnits(FactionId.Player, new[] { worker.Id, f1.Id, f2.Id }, out int formed);
+            Assert(coNew != null && formed == 2 && worker.SquadId == -1, "FormCompanyFromUnits must exclude workers and form a 2-unit Company.");
+
+            // 2. GatherNearbyCombatUnitsUnderNearestOfficer pulls free f3, f4 & f5 (NEVER worker!)
+            int gathered = world.GatherNearbyCombatUnitsUnderNearestOfficer(FactionId.Player, kp.Center + new Vec2(100f, 0f), out var gSq, 400f);
+            Assert(gathered == 3 && gSq != null && worker.SquadId == -1 && f3.SquadId == gSq.Id && f4.SquadId == gSq.Id && f5.SquadId == gSq.Id,
+                "Nearest officer Gather must pull nearby free combat units and NEVER workers.");
+
+            // 3. SplitSquadHalf splits company into a new company
+            int beforeCount = world.GetFactionSquads(FactionId.Player).Count;
+            var splitSq = world.SplitSquadHalf(coNew!.Id, out int splitMoved);
+            Assert(splitSq != null && splitMoved >= 2 && world.GetFactionSquads(FactionId.Player).Count == beforeCount + 1,
+                "SplitSquadHalf must divide members into a new Company when under 4/4 cap.");
+
+            // 4. AssignUnitsToSquad reassigns selected non-leader troop into coNew
+            var nonLeader = new[] { f1, f2, f3, f4, f5 };
+            UnitEntity? movePick = null;
+            foreach (var cand in nonLeader)
+                if (!cand.IsLieutenant && cand.SquadId != coNew.Id) { movePick = cand; break; }
+            Assert(movePick != null, "Expected a non-leader troop in another company to reassign.");
+            int reassigned = world.AssignUnitsToSquad(FactionId.Player, new[] { movePick!.Id }, coNew.Id);
+            Assert(reassigned == 1 && movePick.SquadId == coNew.Id, "AssignUnitsToSquad must reassign troops to target company.");
+
+            // 5. SplitUnitsFromCompanies detaches cleanly
+            int detached = world.SplitUnitsFromCompanies(FactionId.Player, new[] { movePick.Id });
+            Assert(detached == 1 && movePick.SquadId == -1, "SplitUnitsFromCompanies must detach selected non-leader units.");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
+            Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
+                "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 95") && judge.Contains("if (_stage > 95)"),
+                "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
     }
 }
