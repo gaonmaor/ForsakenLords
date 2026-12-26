@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.28.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.29.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -42,6 +42,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.26.0` | Bestiary `GetUnitCommandSummary` listed `Bombard Ground` on `Sapper` instead of `Dragon`, `HiveLeviathan` & `BileBomber` | Hand-written `switch` drifted from `UnitEntity.CanAttackGround` (`Entities.cs:125`) | Aligned `GetUnitCommandSummary` 100% identically with `CanAttackGround` (including `SporeLurker` `Bombard Ground • Burrow [B]`) and added exhaustive 39-unit parity test | CoreTests `TestCommandSummaryMatchesCanAttackGroundParity` |
 | `v1.27.0` | `WARBAND ×N` multi-selection lacked explicit `Move` button, called `Hold` instead of `Defend`, used mismatched `Stop` icon, and `_pendingMoveUnitId` only moved 1 unit | Single-unit and multi-unit docks evolved separately | Unified `WARBAND ×N` (`Move \| A-Move [V] \| Defend \| Patrol [L] \| Stop \| Form [O] \| Pin 1`) with matching icons & wired `IssueGroupMove` in `Main.cs` | CoreTests `TestWarbandActionDockParityGuard` |
 | `v1.28.0` | `Spore Broodlord` and `Hive Leviathan` fell through `PlayXenoCreatureBioCycle` to tiny high-pitched Drone chitters | Missing switch arms for `UnitType.Broodlord` & `UnitType.HiveLeviathan` in `RtsAudioEngine.cs` | Added bespoke deep-pitch wing-buzz/roar/hiss cycles for `Broodlord` (`0.68–0.78×`) & seismic titan roar cycles for `HiveLeviathan` (`0.56–0.70×`) | CoreTests `TestXenoApexBioAudioCycleGuard` |
+| `v1.29.0` | Xeno Hive Field Manual tab lacked a matching visual 3×2 specialist mutations portrait matrix below its Tech Tree DAG | Only Iron Crown had the portrait combination matrix | Added matching 3×2 `XENO SPECIALIST MUTATIONS & APEX STRAINS` portrait matrix (`Void Stinger`, `Spore Lurker`, `Bile Bomber`, `Vesperwing`, `Spore Broodlord`, `Hive Leviathan`) | CoreTests `TestXenoTechMatrixAndParityGuard` + Judge `71_phone_land_xeno_tech_fit.png` |
 
 ---
 

@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.28.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.29.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -252,6 +252,7 @@ namespace ForsakenLords.Tests
             Run("v1.26.0 Unit command summary Bombard parity matches CanAttackGround on all 39 units", TestCommandSummaryMatchesCanAttackGroundParity);
             Run("v1.27.0 Static guard: Warband & single-unit command docks unified (Move/A-Move/Defend/Patrol/Stop)", TestWarbandActionDockParityGuard);
             Run("v1.28.0 Static guard: Broodlord & HiveLeviathan bespoke deep-pitch bio-audio cycles", TestXenoApexBioAudioCycleGuard);
+            Run("v1.29.0 Static guard: Xeno Tech Tree 3x2 specialist mutations portrait matrix", TestXenoTechMatrixAndParityGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4535,6 +4536,15 @@ namespace ForsakenLords.Tests
             string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Audio", "RtsAudioEngine.cs"));
             Assert(aud.Contains("UnitType.Broodlord => mode == \"attack\"") && aud.Contains("UnitType.HiveLeviathan => mode == \"attack\""),
                 "PlayXenoCreatureBioCycle must give Broodlord & HiveLeviathan bespoke deep-pitch roar/wing cycles instead of Drone chitters.");
+        }
+
+        private static void TestXenoTechMatrixAndParityGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("XENO SPECIALIST MUTATIONS & APEX STRAINS") && hud.Contains("UnitType.VoidStinger") && hud.Contains("UnitType.Broodlord") && hud.Contains("UnitType.HiveLeviathan"),
+                "Xeno Hive Field Manual tab must include the 3x2 specialist mutations portrait matrix matching Iron Crown.");
         }
     }
 }

@@ -7505,6 +7505,35 @@ namespace ForsakenLords.UI
                 rl.AddThemeFontOverride("font", _fontBold); rl.AddThemeFontSizeOverride("font_size", 11); rl.AddThemeColorOverride("font_color", new Color(0.76f, 0.98f, 0.66f));
                 ruleCard.AddChild(rl);
                 _loreContentBox.AddChild(ruleCard);
+
+                // Visual 3x2 Xeno Specialist Mutations Matrix (matching Iron Crown Dojo Matrix)
+                var xMatTitle = new Label { Text = "XENO SPECIALIST MUTATIONS & APEX STRAINS" };
+                xMatTitle.AddThemeFontOverride("font", _fontBold); xMatTitle.AddThemeFontSizeOverride("font_size", 11); xMatTitle.AddThemeColorOverride("font_color", new Color(0.78f, 0.54f, 1f));
+                _loreContentBox.AddChild(xMatTitle);
+                var xGrid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                xGrid.AddThemeConstantOverride("h_separation", 6); xGrid.AddThemeConstantOverride("v_separation", 6);
+                (string formula, string result, UnitType ut)[] xMutations =
+                {
+                    ("Spawning Pool (T2+)", "Void Stinger (Chaos)", UnitType.VoidStinger),
+                    ("Spore Nest (T2)", "Spore Lurker ([B] Burrow)", UnitType.SporeLurker),
+                    ("Spawning Pool", "Bile Bomber (3× Siege)", UnitType.BileBomber),
+                    ("Bio-Spire (Lair T2)", "Vesperwing (Bio-Glaive)", UnitType.Mutalisk),
+                    ("Abyssal Den (T3)", "Spore Broodlord (Siege Air)", UnitType.Broodlord),
+                    ("Abyssal Den (T3)", "Hive Leviathan (Behemoth)", UnitType.HiveLeviathan)
+                };
+                foreach (var (fm, rs, ut) in xMutations)
+                {
+                    var cc = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    cc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.12f, 0.92f), new Color(0.72f, 0.42f, 0.96f, 0.48f), 1, 8, 5));
+                    var rr = new HBoxContainer(); rr.AddThemeConstantOverride("separation", 6);
+                    var ic = SpriteVault.ForUnitPortrait(ut) ?? SpriteVault.ForUnitType(ut);
+                    if (ic != null) rr.AddChild(new TextureRect { Texture = ic, CustomMinimumSize = new Vector2(36, 36), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
+                    var vc = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                    var fl = new Label { Text = fm }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.78f, 0.92f, 0.72f));
+                    var rLbl = new Label { Text = rs }; rLbl.AddThemeFontOverride("font", _fontBold); rLbl.AddThemeFontSizeOverride("font_size", 11); rLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.72f, 1f));
+                    vc.AddChild(fl); vc.AddChild(rLbl); rr.AddChild(vc); cc.AddChild(rr); xGrid.AddChild(cc);
+                }
+                _loreContentBox.AddChild(xGrid);
             }
             else if (_activeLoreTab == 3) // 39-UNIT FILTERABLE BESTIARY WITH STAT BARS & COUNTERS
             {
