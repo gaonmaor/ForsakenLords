@@ -3551,11 +3551,12 @@ namespace ForsakenLords.UI
                     _buildingProgRow.Visible = false;
                     ClearActions();
 
+                    AddCmdTile("Move", SpriteVault.IconCmdMove, new Color(0.32f, 0.80f, 0.68f), () => OnBeginMoveUnit?.Invoke(_selectedUnitIds[0]), "Move entire selected warband in formation.");
                     AddCmdTile("A-Move\n[V]", SpriteVault.IconCmdAttack, new Color(0.92f, 0.40f, 0.30f), () => OnGroupAttackMove?.Invoke(), "Attack-Move entire selected group [V].");
+                    AddCmdTile("Defend", SpriteVault.IconCmdHold, new Color(0.46f, 0.68f, 0.90f), () => OnGroupHold?.Invoke(), "Defend / Hold current positions.");
                     AddCmdTile("Patrol\n[L]", SpriteVault.IconCmdHunt, new Color(0.36f, 0.78f, 0.98f), () => OnBeginPatrolUnit?.Invoke(_selectedUnitIds[0]), "Patrol back and forth between two points [L].");
+                    AddCmdTile("Stop", SpriteVault.IconCmdLeave, new Color(0.76f, 0.40f, 0.40f), () => OnGroupStop?.Invoke(), "Cancel orders & stand ready.");
                     AddCmdTile("Form\n[O]", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnGroupCycleFormation?.Invoke(), "Cycle Line / Wedge / Box group formation [O].");
-                    AddCmdTile("Hold", SpriteVault.IconCmdHold, new Color(0.46f, 0.76f, 0.98f), () => OnGroupHold?.Invoke(), "Hold current positions.");
-                    AddCmdTile("Stop", SpriteVault.IconCmdGuard, new Color(0.62f, 0.64f, 0.72f), () => OnGroupStop?.Invoke(), "Cancel orders & stand ready.");
                     AddCmdTile("Pin 1", SpriteVault.IconCmdCrown, new Color(0.84f, 0.68f, 0.36f), () => OnTapControlGroupPin?.Invoke(0, true), "Bind group to Army Pin 1 [Ctrl+1].");
                     AutoFitContextDockHeight();
                     return;

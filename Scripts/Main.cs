@@ -2634,6 +2634,14 @@ namespace ForsakenLords
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
                 }
+                else if (_selectedUnitIds.Count > 1)
+                {
+                    _world.IssueGroupMove(_selectedUnitIds, new Vec2(worldPos.X, worldPos.Y), _groupFormation);
+                    _audio.PlayOrderMove();
+                    var leadMv = _world.GetUnit(_selectedUnitIds[0]);
+                    if (leadMv != null) _audio.PlayUnitOrderVoice(leadMv, "move");
+                    _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
+                }
                 else if (_world.IssueUnitMove(_pendingMoveUnitId, new Vec2(worldPos.X, worldPos.Y)))
                 {
                     _audio.PlayOrderMove();

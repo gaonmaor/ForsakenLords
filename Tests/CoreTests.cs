@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.26.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.27.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -250,6 +250,7 @@ namespace ForsakenLords.Tests
             Run("v1.24.0 Static guard: Merchant icon costs, Ironbreaker label & special-mode HIDE HUD", TestMerchantIconCostsAndSpecialHudGuard);
             Run("v1.25.0 Touch scroll, unit Defend/Stop/Magic summary & 5-map SunkenCitadel clamp guard", TestTouchScrollUnitCommandsAndMapPreset5Guard);
             Run("v1.26.0 Unit command summary Bombard parity matches CanAttackGround on all 39 units", TestCommandSummaryMatchesCanAttackGroundParity);
+            Run("v1.27.0 Static guard: Warband & single-unit command docks unified (Move/A-Move/Defend/Patrol/Stop)", TestWarbandActionDockParityGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4512,6 +4513,18 @@ namespace ForsakenLords.Tests
                 Assert(hasBombardText == u.CanAttackGround,
                     $"GetUnitCommandSummary Bombard mismatch for {ut}: summary={hasBombardText}, CanAttackGround={u.CanAttackGround}");
             }
+        }
+
+        private static void TestWarbandActionDockParityGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            Assert(hud.Contains("Move entire selected warband in formation.") && hud.Contains("Defend / Hold current positions.") && !hud.Contains("AddCmdTile(\"Hold\", SpriteVault.IconCmdHold, new Color(0.46f, 0.76f, 0.98f)"),
+                "WARBAND multi-selection must match single-unit Move/A-Move/Defend/Patrol/Stop naming.");
+            Assert(main.Contains("_world.IssueGroupMove(_selectedUnitIds,"),
+                "Pending Move command must move the entire selected warband when >1 units are selected.");
         }
     }
 }
