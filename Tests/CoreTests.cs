@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.15.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.16.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -242,6 +242,7 @@ namespace ForsakenLords.Tests
             Run("v1.13.0 Dojo trainee tap-to-cancel refunds 100% & releases unit", TestCancelDojoTraineeRefundsAndReleasesWorker);
             Run("v1.14.0 Static guard: BUILD & TECH cards use IconTimber/IconOre chips", TestInlineResourceIconCostChipsGuard);
             Run("v1.15.0 Static guard: Action dock tiles & Cancel-All chip exist", TestActionDockIconCostsAndCancelAllGuard);
+            Run("v1.16.0 Static guard: TRAIN/ELITE/HIVE portrait buttons use icon costs", TestPortraitButtonIconCostsGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4419,6 +4420,15 @@ namespace ForsakenLords.Tests
             string src = System.IO.File.ReadAllText(hudPath);
             Assert(src.Contains("int costTimber = 0, int costOre = 0") && src.Contains("Cancel ALL {b.TrainQueue.Count}"),
                 "AddCmdTile must support inline Timber/Ore icon cost rows and SyncQueueIconStrip must include the 1-tap Cancel-All button.");
+        }
+
+        private static void TestPortraitButtonIconCostsGuard()
+        {
+            string hudPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "Scripts", "UI", "RtsHud.cs"));
+            if (!System.IO.File.Exists(hudPath)) return;
+            string src = System.IO.File.ReadAllText(hudPath);
+            Assert(src.Contains("bool showIconCost = false") && !src.Contains("FormatCostTight(sp.TrainCostTimber"),
+                "All TRAIN, ELITE and Xeno portrait buttons must use inline IconTimber/IconOre chips instead of T/O text labels.");
         }
     }
 }

@@ -392,6 +392,9 @@ namespace ForsakenLords.UI
             public UnitType UnitType;
             public Button Button = null!;
             public string BaseTag = "";
+            public Label? TitleLabel;
+            public Label? TimberLabel;
+            public Label? OreLabel;
         }
 
         private sealed class TechCardRefs
@@ -2981,12 +2984,22 @@ namespace ForsakenLords.UI
                     var spec = GameCatalog.GetUnit(tb.UnitType);
                     bool canAfford = p.Timber >= spec.TrainCostTimber && p.Ore >= spec.TrainCostOre;
                     tb.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
-                    if (!string.IsNullOrEmpty(tb.BaseTag))
+                    if (tb.TitleLabel != null && !string.IsNullOrEmpty(tb.BaseTag))
+                    {
+                        int aliveCnt = _world.CountAliveUnitsOfType(LocalFaction, tb.UnitType);
+                        string cBadge = aliveCnt > 0 ? $" ×{aliveCnt}" : "";
+                        tb.TitleLabel.Text = tb.BaseTag.Replace("{C}", cBadge);
+                    }
+                    else if (!string.IsNullOrEmpty(tb.BaseTag))
                     {
                         int aliveCnt = _world.CountAliveUnitsOfType(LocalFaction, tb.UnitType);
                         string cBadge = aliveCnt > 0 ? $" ×{aliveCnt}" : "";
                         tb.Button.Text = tb.BaseTag.Replace("{C}", cBadge);
                     }
+                    if (tb.TimberLabel != null)
+                        tb.TimberLabel.AddThemeColorOverride("font_color", p.Timber >= spec.TrainCostTimber ? new Color(0.84f, 0.96f, 0.72f) : new Color(1f, 0.42f, 0.36f));
+                    if (tb.OreLabel != null)
+                        tb.OreLabel.AddThemeColorOverride("font_color", p.Ore >= spec.TrainCostOre ? new Color(1f, 0.88f, 0.48f) : new Color(1f, 0.42f, 0.36f));
                 }
             }
 
@@ -4880,7 +4893,7 @@ namespace ForsakenLords.UI
             trainVBox.AddChild(supPanel);
 
             var kr = new HBoxContainer(); kr.AddThemeConstantOverride("separation", 5);
-            var pb = MakePortraitButton($"Peasant ({GameCatalog.Peasant.TrainCostOre} O)", UnitType.Peasant, new Color(0.50f, 0.78f, 0.52f), 44, 11);
+            var pb = MakePortraitButton("Peasant", UnitType.Peasant, new Color(0.50f, 0.78f, 0.52f), 44, 11, "Peasant", showIconCost: true);
             pb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; pb.Pressed += () => OnQueuePeasant?.Invoke();
             _autoTrainBtn = MakeButton("AUTO: OFF", new Color(0.58f, 0.60f, 0.68f), 44, 11);
             _autoTrainBtn.CustomMinimumSize = new Vector2(82, 44);
@@ -4943,10 +4956,8 @@ namespace ForsakenLords.UI
             };
             foreach (var (lbl, ut, col) in xRoster)
             {
-                var sp = GameCatalog.GetUnit(ut);
-                string xTpl = $"{lbl}{{C}}\n{FormatCostTight(sp.TrainCostTimber, sp.TrainCostOre)}";
-                var xb = MakePortraitButton(xTpl.Replace("{C}", ""), ut, col, 52, 9, xTpl);
-                xb.AddThemeConstantOverride("icon_max_width", 20);
+                string xTpl = $"{lbl}{{C}}";
+                var xb = MakePortraitButton(lbl, ut, col, 52, 9, xTpl, showIconCost: true, compactPortrait: 20);
                 xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 xb.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
@@ -4966,9 +4977,8 @@ namespace ForsakenLords.UI
             var forgeRow = new HBoxContainer(); forgeRow.AddThemeConstantOverride("separation", 4);
             foreach (var (lbl, ft, col) in new[] { ("Ironbrk", UnitType.Berserker, new Color(0.84f, 0.44f, 0.34f)), ("Arbalest", UnitType.Crossbowman, new Color(0.46f, 0.72f, 0.52f)), ("Pyro", UnitType.Warlock, new Color(0.92f, 0.54f, 0.24f)), ("Bulwark", UnitType.RoyalGuard, new Color(0.92f, 0.76f, 0.32f)) })
             {
-                var sp = GameCatalog.GetUnit(ft);
-                string fTpl = $"{lbl}{{C}}\n{FormatCostTight(sp.TrainCostTimber, sp.TrainCostOre)}";
-                var fBtn = MakePortraitButton(fTpl.Replace("{C}", ""), ft, col, 44, 10, fTpl);
+                string fTpl = $"{lbl}{{C}}";
+                var fBtn = MakePortraitButton(lbl, ft, col, 44, 10, fTpl, showIconCost: true, compactPortrait: 20);
                 fBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capFt = ft;
                 fBtn.Pressed += () =>
@@ -4986,32 +4996,27 @@ namespace ForsakenLords.UI
             eliteVBox.AddChild(forgeRow);
 
             var legRow = new HBoxContainer(); legRow.AddThemeConstantOverride("separation", 4);
-            var bTpl = "Ballista{C}\n85 T·95 O";
-            var ballBtn = MakePortraitButton(bTpl.Replace("{C}", ""), UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 44, 10, bTpl);
+            var ballBtn = MakePortraitButton("Ballista", UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 44, 10, "Ballista{C}", showIconCost: true, compactPortrait: 20);
             ballBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             ballBtn.Pressed += () => OnQueueBallista?.Invoke();
             legRow.AddChild(ballBtn);
 
-            var sTpl = "Sapper{C}\n55 T·85 O";
-            var sapBtn = MakePortraitButton(sTpl.Replace("{C}", ""), UnitType.Sapper, new Color(0.96f, 0.62f, 0.22f), 44, 10, sTpl);
+            var sapBtn = MakePortraitButton("Sapper", UnitType.Sapper, new Color(0.96f, 0.62f, 0.22f), 44, 10, "Sapper{C}", showIconCost: true, compactPortrait: 20);
             sapBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             sapBtn.Pressed += () => OnQueueSapper?.Invoke();
             legRow.AddChild(sapBtn);
 
-            var tTpl = "Trebuchet{C}\n115 T·125 O";
-            var trebBtn = MakePortraitButton(tTpl.Replace("{C}", ""), UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 44, 10, tTpl);
+            var trebBtn = MakePortraitButton("Trebuchet", UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 44, 10, "Trebuchet{C}", showIconCost: true, compactPortrait: 20);
             trebBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             trebBtn.Pressed += () => OnQueueCatapult?.Invoke();
             legRow.AddChild(trebBtn);
 
-            var gTpl = "Griffin{C}\n95 T·115 O";
-            var grifBtn = MakePortraitButton(gTpl.Replace("{C}", ""), UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 44, 10, gTpl);
+            var grifBtn = MakePortraitButton("Griffin", UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 44, 10, "Griffin{C}", showIconCost: true, compactPortrait: 20);
             grifBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             grifBtn.Pressed += () => OnQueueGryphon?.Invoke();
             legRow.AddChild(grifBtn);
 
-            var dTpl = "Dragon{C}\n110 T·145 O";
-            var drgBtn = MakePortraitButton(dTpl.Replace("{C}", ""), UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 44, 10, dTpl);
+            var drgBtn = MakePortraitButton("Dragon", UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 44, 10, "Dragon{C}", showIconCost: true, compactPortrait: 20);
             drgBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             drgBtn.Pressed += () => OnQueueDragon?.Invoke();
             legRow.AddChild(drgBtn);
@@ -5045,9 +5050,8 @@ namespace ForsakenLords.UI
             };
             foreach (var (lbl, ut, col) in xApex)
             {
-                var sp = GameCatalog.GetUnit(ut);
-                string aTpl = $"{lbl}{{C}}\n{FormatCost(sp.TrainCostTimber, sp.TrainCostOre)}";
-                var ab = MakePortraitButton(aTpl.Replace("{C}", ""), ut, col, 52, 10, aTpl);
+                string aTpl = $"{lbl}{{C}}";
+                var ab = MakePortraitButton(lbl, ut, col, 52, 10, aTpl, showIconCost: true, compactPortrait: 20);
                 ab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 ab.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
@@ -5351,27 +5355,89 @@ namespace ForsakenLords.UI
             return _reviveCardBtn;
         }
 
-        private Button MakePortraitButton(string label, UnitType ut, Color col, int minH, int fontSize, string baseTag = "")
+        private Button MakePortraitButton(string label, UnitType ut, Color col, int minH, int fontSize, string baseTag = "", bool showIconCost = false, int compactPortrait = 24, string? subTextOverride = null)
         {
             var btn = new Button
             {
-                Text = label,
-                Icon = SpriteVault.ForUnitType(ut),
-                ExpandIcon = true,
+                Text = showIconCost ? "" : label,
+                Icon = showIconCost ? null : SpriteVault.ForUnitType(ut),
+                ExpandIcon = !showIconCost,
                 ClipText = true,
+                ClipContents = true,
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                 CustomMinimumSize = new Vector2(0, minH),
                 FocusMode = Control.FocusModeEnum.None,
                 Alignment = HorizontalAlignment.Center
             };
-            btn.AddThemeConstantOverride("icon_max_width", 24);
+            btn.AddThemeConstantOverride("icon_max_width", compactPortrait);
             btn.AddThemeFontOverride("font", _fontBold); btn.AddThemeFontSizeOverride("font_size", fontSize);
             btn.AddThemeColorOverride("font_color", new Color(0.96f, 0.94f, 0.88f));
-            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(col, false, false, 6, 3));
-            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(col, true, false, 6, 3));
-            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(col, false, true, 6, 3));
+            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(col, false, false, 4, 2));
+            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(col, true, false, 4, 2));
+            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(col, false, true, 4, 2));
             btn.TooltipText = GameCatalog.GetUnitTooltip(ut);
-            _trainBtns.Add(new TrainBtnRefs { UnitType = ut, Button = btn, BaseTag = baseTag });
+
+            Label? titleLbl = null;
+            Label? timberLbl = null;
+            Label? oreLbl = null;
+            if (showIconCost)
+            {
+                var spec = GameCatalog.GetUnit(ut);
+                var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+                row.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+                row.OffsetLeft = 3; row.OffsetRight = -3; row.OffsetTop = 2; row.OffsetBottom = -2;
+                row.AddThemeConstantOverride("separation", 3);
+                var pTex = SpriteVault.ForUnitType(ut);
+                if (pTex != null)
+                {
+                    row.AddChild(new TextureRect
+                    {
+                        Texture = pTex,
+                        CustomMinimumSize = new Vector2(compactPortrait, compactPortrait),
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                        MouseFilter = Control.MouseFilterEnum.Ignore
+                    });
+                }
+                var txtCol = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                txtCol.AddThemeConstantOverride("separation", 0);
+                titleLbl = new Label
+                {
+                    Text = label,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    ClipText = true,
+                    TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                };
+                titleLbl.AddThemeFontOverride("font", _fontBold);
+                titleLbl.AddThemeFontSizeOverride("font_size", fontSize);
+                titleLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.96f, 0.90f));
+                titleLbl.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.92f));
+                titleLbl.AddThemeConstantOverride("shadow_offset_y", 1);
+                txtCol.AddChild(titleLbl);
+                if (!string.IsNullOrEmpty(subTextOverride))
+                {
+                    var sub = new Label
+                    {
+                        Text = subTextOverride,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        MouseFilter = Control.MouseFilterEnum.Ignore
+                    };
+                    sub.AddThemeFontOverride("font", _fontSemi);
+                    sub.AddThemeFontSizeOverride("font_size", Math.Max(9, fontSize - 1));
+                    sub.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.48f));
+                    txtCol.AddChild(sub);
+                }
+                else
+                {
+                    txtCol.AddChild(MakeCostIconRow(spec.TrainCostTimber, spec.TrainCostOre, _fontSemi, 10, Math.Max(9, fontSize - 1), true, out timberLbl, out oreLbl));
+                }
+                row.AddChild(txtCol);
+                btn.AddChild(row);
+            }
+
+            _trainBtns.Add(new TrainBtnRefs { UnitType = ut, Button = btn, BaseTag = baseTag, TitleLabel = titleLbl, TimberLabel = timberLbl, OreLabel = oreLbl });
             return btn;
         }
 
@@ -5386,10 +5452,9 @@ namespace ForsakenLords.UI
 
         private void AddMountBtn(HBoxContainer row, string label, UnitType ut, Color col)
         {
-            var spec = GameCatalog.GetUnit(ut);
             string tag = ut switch { UnitType.KnightRider => "CAV", UnitType.HorseArcher => "RNG", UnitType.PaladinRider => "H", _ => "M" };
-            string tpl = $"{label}{{C}} [{tag}]\n{FormatCost(spec.TrainCostTimber, spec.TrainCostOre)}";
-            var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 44, 10, tpl);
+            string tpl = $"{label}{{C}} [{tag}]";
+            var b = MakePortraitButton($"{label} [{tag}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => OnOrderMountCavalry?.Invoke(ut);
             row.AddChild(b);
@@ -5406,22 +5471,18 @@ namespace ForsakenLords.UI
 
         private void AddEvolveBtn(HBoxContainer row, string label, UnitType ut, BuildingType bt, Color col)
         {
-            var spec = GameCatalog.GetUnit(ut);
             string tag = ut switch { UnitType.Footman => "M", UnitType.Archer => "R", UnitType.Acolyte => "H", _ => "" };
-            string tpl = $"{label}{{C}} [{tag}]\n{FormatCost(spec.TrainCostTimber, spec.TrainCostOre)}";
-            var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 44, 10, tpl);
+            string tpl = $"{label}{{C}} [{tag}]";
+            var b = MakePortraitButton($"{label} [{tag}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => OnEvolveByBuildingType?.Invoke(bt); row.AddChild(b);
         }
 
         private void AddCrossBtn(HBoxContainer row, string label, UnitType ut, Color col)
         {
-            var spec = GameCatalog.GetUnit(ut);
             string mode = ut switch { UnitType.Warden => "HYB", UnitType.Templar => "H", UnitType.Spellbow => "FRS", _ => "3A" };
-            string tpl = ut == UnitType.Champion
-                ? $"Archon{{C}} [{mode}]\nAll 3 Arts"
-                : $"{label}{{C}} [{mode}]\n{FormatCost(spec.TrainCostTimber, spec.TrainCostOre)}";
-            var b = MakePortraitButton(tpl.Replace("{C}", ""), ut, col, 44, 10, tpl);
+            string tpl = $"{label}{{C}} [{mode}]";
+            var b = MakePortraitButton($"{label} [{mode}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20, subTextOverride: ut == UnitType.Champion ? "All 3 Arts" : null);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => OnCrossTrainUnit?.Invoke(ut); row.AddChild(b);
         }
