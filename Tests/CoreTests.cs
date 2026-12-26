@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.44.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.45.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -270,6 +270,7 @@ namespace ForsakenLords.Tests
             Run("v1.43.0 Static guard: Zero missing WebAssembly font glyphs across Scripts/", TestZeroMissingWasmFontGlyphsGuard);
             Run("v1.44.0 Xeno AI: BroodQueen macro runs while supply-capped or Ore-poor", TestBroodQueenMacroRunsWhenSupplyCapped);
             Run("v1.44.0 Static guard: Dojo Cancel ALL, Quick Menu affordability & Judge 92-93", TestDojoCancelAllAndV144QuickMenuParityGuard);
+            Run("v1.45.0 Enemy AI: Hero HealingSalve auto-use & training/retreat recall protection", TestEnemyAiTacticsSalveAndTrainingGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4909,6 +4910,38 @@ namespace ForsakenLords.Tests
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
                 && judge.Contains("_stage <= 93") && judge.Contains("if (_stage > 93)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
+        }
+
+        private static void TestEnemyAiTacticsSalveAndTrainingGuard()
+        {
+            var world = new SimulationWorld(14501, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = false };
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            world.Enemy.KeepTier = 2; world.Enemy.Ore = 500; world.Enemy.Timber = 500;
+            world.SpawnBuilding(FactionId.Enemy, BuildingType.AltarOfLords, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y), true);
+            var hero = world.SpawnUnit(FactionId.Enemy, UnitType.Champion, eKeep.Center + new Vec2(-80f, 0f));
+            hero.Disciplines = TrainingDiscipline.AllThree;
+            Assert(world.AscendToHero(hero.Id), "Expected Enemy Champion to ascend to Hero.");
+            hero.Hp = hero.MaxHp * 0.30f;
+            hero.Consumables.Add(HeroConsumableKind.HealingSalve);
+            // Spawn a hostile unit near Keep and a Footman actively EnteringTraining toward a Barracks
+            var bar = world.SpawnBuilding(FactionId.Enemy, BuildingType.Barracks, new Int2(eKeep.TileOrigin.X + 4, eKeep.TileOrigin.Y + 4), true);
+            var trainee = world.SpawnUnit(FactionId.Enemy, UnitType.Peasant, eKeep.Center + new Vec2(-180f, 180f));
+            Assert(world.SendUnitToBuilding(trainee.Id, bar.Id), "Expected Peasant to enter training path to Barracks.");
+            world.SpawnUnit(FactionId.Player, UnitType.Footman, eKeep.Center + new Vec2(-140f, 0f));
+            float hpBefore = hero.Hp;
+            for (int t = 0; t < 40; t++)
+            {
+                world.Step(0.1f);
+                if (hero.Consumables.Count == 0) break;
+            }
+            Assert(hero.Consumables.Count == 0 && hero.Hp > hpBefore, "Enemy Hero carrying HealingSalve must auto-use it below 42% HP.");
+            Assert(trainee.State is UnitState.EnteringTraining or UnitState.TrainingInside, "Defense recall must NOT pull an Enemy unit out of training.");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("UnitType.Broodlord or UnitType.BroodQueen") && sim.Contains("UnitType.GryphonRider"),
+                "Tactical Retreat must protect expensive Broodlord and GryphonRider units.");
         }
     }
 }

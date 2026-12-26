@@ -7511,7 +7511,8 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < Units.Count && recalled < 10; i++)
                     {
                         var u = Units[i];
-                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero) continue;
+                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.IsHiddenInside) continue;
+                        if (u.State is UnitState.TrainingInside or UnitState.EnteringTraining or UnitState.Retreating) continue;
                         if (Vec2.Distance(u.Position, threatPos.Value) <= 1050f)
                         {
                             AssignPath(u, threatPos.Value);
@@ -7545,6 +7546,11 @@ namespace ForsakenLords.Core
                         else if (u.HeroSkillCooldown <= 0f && (closeFoes >= 2 || u.HpRatio < 0.60f))
                             CastHeroSkill(u.Id);
                     }
+                    if (u.HpRatio < 0.42f && u.Consumables.Count > 0)
+                    {
+                        int salveIdx = u.Consumables.IndexOf(HeroConsumableKind.HealingSalve);
+                        if (salveIdx >= 0) UseHeroConsumable(u.Id, salveIdx);
+                    }
                     if (u.Hp < u.MaxHp * 0.28f && Vec2.Distance(u.Position, eKeep.Center) > 220f)
                     {
                         Vec2 safeTarget = eKeep.Center;
@@ -7562,7 +7568,7 @@ namespace ForsakenLords.Core
                     }
                 }
                 else if (!keepUnderThreat && u.HpRatio < 0.35f && Vec2.Distance(u.Position, eKeep.Center) > 220f
-                    && u.Type is UnitType.Ballista or UnitType.Catapult or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.BroodQueen or UnitType.Acolyte)
+                    && u.Type is UnitType.Ballista or UnitType.Catapult or UnitType.Dragon or UnitType.GryphonRider or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BroodQueen or UnitType.Acolyte or UnitType.Warlock)
                 {
                     Vec2 safePt = eKeep.Center;
                     for (int s = 0; s < Shrines.Count; s++)
@@ -7663,7 +7669,7 @@ namespace ForsakenLords.Core
                         for (int i = 0; i < Units.Count && escorts < 3; i++)
                         {
                             var u = Units[i];
-                            if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.Spec.IsSiege) continue;
+                            if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.Spec.IsSiege || u.IsHiddenInside) continue;
                             if (u.State == UnitState.Idle && Vec2.Distance(u.Position, _enemyRallyPos) <= 360f)
                             {
                                 IssueUnitAttackMove(u.Id, campTarget.Value);
@@ -7685,7 +7691,8 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < Units.Count && sent < 3; i++)
                     {
                         var u = Units[i];
-                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero) continue;
+                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.IsHiddenInside) continue;
+                        if (u.State is UnitState.TrainingInside or UnitState.EnteringTraining or UnitState.Retreating) continue;
                         bool fast = u.Spec.IsMounted || u.Spec.IsFlying || u.Type == UnitType.Scytheling;
                         if (!fast || Vec2.Distance(u.Position, _enemyRallyPos) > 400f) continue;
                         IssueUnitAttackMove(u.Id, pWorker.Position);
@@ -7741,7 +7748,7 @@ namespace ForsakenLords.Core
                 {
                     var u = Units[i];
                     if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside) continue;
-                    if (u.State == UnitState.Retreating) continue;
+                    if (u.State is UnitState.TrainingInside or UnitState.EnteringTraining or UnitState.Retreating) continue;
                     if (Vec2.Distance(u.Position, _enemyRallyPos) > 420f) continue;
                     bool fastFlanker = !u.IsHero && (u.Spec.IsMounted || u.Spec.IsFlying || u.Type == UnitType.Scytheling);
                     if (flankWorker != null && fastFlanker && flankSent < 3 && _enemyAttackWaveCount >= 1)
