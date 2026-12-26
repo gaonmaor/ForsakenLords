@@ -2702,6 +2702,26 @@ namespace ForsakenLords.UI
                 _dutyFindIdleBtn.Modulate = idleCnt > 0 ? Colors.White : new Color(0.55f, 0.55f, 0.60f);
                 _dutyWorkAllBtn.Modulate = idleCnt > 0 ? Colors.White : new Color(0.55f, 0.55f, 0.60f);
             }
+            // Live subtle tab notification dots (zero width shift, only when tab is inactive)
+            SetTabBadge(_tabDutiesBtn, _activeTab != 4 && idleCnt > 0, "DUTY");
+            {
+                var kp = _world.GetKeep(LocalFaction);
+                bool trainReady = kp != null && kp.TrainQueue.Count == 0 && p.PopFree > 0 && p.Ore >= GameCatalog.GetUnit(p.Race == RaceId.XenoHive ? UnitType.Drone : UnitType.Peasant).TrainCostOre;
+                SetTabBadge(_tabTrainBtn, _activeTab != 1 && trainReady, "TRAIN");
+                bool techReady = false;
+                for (int tci = 0; tci < _techCards.Count && !techReady; tci++)
+                {
+                    var tk = _techCards[tci].Kind;
+                    int lv = p.GetUpgradeLevel(tk);
+                    if (lv >= GameCatalog.GetMaxUpgradeLevel(tk)) continue;
+                    if (_world.HasUpgradeInProgress(LocalFaction, tk)) continue;
+                    var reqB = GameCatalog.GetUpgradeRequiredBuilding(tk, p.Race);
+                    if (_world.GetBuildingOfType(LocalFaction, reqB, true) == null) continue;
+                    var (ut, uo) = GameCatalog.GetUpgradeCost(tk, lv);
+                    if (p.Timber >= ut && p.Ore >= uo) techReady = true;
+                }
+                SetTabBadge(_tabTechBtn, _activeTab != 3 && techReady, "TECH");
+            }
             if (_xenoSupplyLbl != null && p.Race == RaceId.XenoHive)
             {
                 var ovKeep = _world.GetKeep(LocalFaction);
@@ -5133,6 +5153,15 @@ namespace ForsakenLords.UI
             ApplyTabStyle(_tabDutiesBtn, tab == 4);
         }
 
+        private static void SetTabBadge(Button btn, bool activeBadge, string baseLabel)
+        {
+            var lbl = btn.GetChildCount() > 0 && btn.GetChild(0).GetChildCount() > 0
+                ? btn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel") : null;
+            if (lbl == null) return;
+            string desired = activeBadge ? $"{baseLabel} •" : baseLabel;
+            if (lbl.Text != desired) lbl.Text = desired;
+        }
+
         private static void ApplyTabStyle(Button btn, bool active)
         {
             Color bg = active ? new Color(0.86f, 0.68f, 0.28f) : new Color(0.28f, 0.32f, 0.42f);
@@ -7422,7 +7451,7 @@ namespace ForsakenLords.UI
 
         public void SyncMasteryArmory(PlayerProfileData profile)
         {
-            if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"★ {profile.CountTotalCampaignStars()}/42";
+            if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"★ {profile.CountTotalCampaignStars()}/48";
             if (_armoryAuraBtn != null) _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)}";
             if (_armoryBannerBtn != null) _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)}";
             if (_minimap != null) _minimap.ColorblindMode = profile.ColorblindMode;

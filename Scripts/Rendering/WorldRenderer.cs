@@ -4510,12 +4510,23 @@ namespace ForsakenLords.Rendering
                         ? new Color(0.56f, 0.96f, 0.34f, isSelected ? 0.80f : 0.46f)
                         : new Color(1.0f, 0.84f, 0.30f, isSelected ? 0.82f : 0.48f));
                 DrawArc(p + new Vector2(0, 3), hRad, 0, Mathf.Tau, 32, hRingCol, isSelected ? 2.6f : 1.9f);
-                Color hDotCol = xenoHeroAura ? new Color(0.76f, 0.36f, 1f, 0.90f) : new Color(1f, 0.94f, 0.56f, 0.92f);
-                for (int ri = 0; ri < 4; ri++)
+                bool hasCustomAura = u.Faction == LocalFaction && CosmeticHeroAura > 0;
+                Color hDotCol = hasCustomAura
+                    ? CosmeticHeroAura switch
+                    {
+                        1 => new Color(1f, 0.90f, 0.34f, 0.96f),
+                        2 => new Color(0.46f, 0.92f, 1f, 0.96f),
+                        _ => new Color(0.92f, 0.42f, 1f, 0.96f)
+                    }
+                    : (xenoHeroAura ? new Color(0.76f, 0.36f, 1f, 0.90f) : new Color(1f, 0.94f, 0.56f, 0.92f));
+                int runeCount = hasCustomAura ? 6 : 4;
+                for (int ri = 0; ri < runeCount; ri++)
                 {
-                    float a = _animTime * 1.4f + ri * (Mathf.Tau * 0.25f);
+                    float a = _animTime * (hasCustomAura ? 1.8f : 1.4f) + ri * (Mathf.Tau / runeCount);
                     Vector2 rp = p + new Vector2(MathF.Cos(a) * hRad, 3f + MathF.Sin(a) * (hRad * 0.82f));
-                    DrawCircle(rp, 2.8f, hDotCol);
+                    if (hasCustomAura) VisualCraft.DrawSoftGlow(this, rp, 10f, new Color(hDotCol.R, hDotCol.G, hDotCol.B, 0.62f));
+                    DrawCircle(rp, hasCustomAura ? 3.2f : 2.8f, hDotCol);
+                    if (hasCustomAura) DrawCircle(rp, 1.3f, Colors.White);
                 }
             }
 

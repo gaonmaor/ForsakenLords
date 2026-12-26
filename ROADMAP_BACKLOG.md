@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.7.1` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.8.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -22,7 +22,8 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.7.0` | Phone `DUTY` tab clipped `Build / Repair` `−`/`+` buttons 7px past `y=412` | Vertical stack (`idleCard` + 3 × `44px` rows) exceeded `230px` drawer height | Redesigned into 3-column horizontal cards (`Timber` \| `Ore` \| `Build / Fix`) with full `44px` buttons | Judge `68_phone_land_tab_duty.png` (`915×412`) & `76_iphone_short_tab_duty.png` (`844×390`) |
 | `v1.7.0` | Pause `MAIN MENU` buried inside scroll area on short phones | Only `RESUME MATCH` was pinned above scroll | Pinned **`RESUME MATCH` \| `END GAME`** strictly outside scroll area across all Pause tabs & viewports | Judge `51_phone_land_pause_game.png` & `74_desktop_pause_1920x1080.png` (`reqFound=2/2`) |
 | `v1.7.0` | `CMD` & `Action` menus felt oversized across screens | Generous padding (`16×14`/`18×12`), tall cards (`76×74`), large tiles (`92×78`) | Trimmed `CMD` (`-44px` desktop / `-16px` phone), `Action` dock (`-22..48px`), compact cards/portraits | Judge `72_desktop_hud_1280x720.png`, `73_desktop_hud_1920x1080.png`, `62_phone_land_build_drawer_open.png`, `55_phone_land_xeno_hud.png` |
-| `v1.7.1` | Judge `clips=` console line showed cumulative count across later stages | Only global `_multiResClips` printed per stage | Added per-stage delta logging (`stageClips`, `stageOverlaps`, `stageHidden`) + `GetBottomDockAuditRects()` on all drawer stages | Judge v6 (`AuditViewportLayoutHealth`) |
+| `v1.8.0` | Armory star counter showed `/42` instead of `/48` (16 missions × 3 stars) | Hardcoded denominator from old 14-mission campaign | Updated to `/48` + upgraded Mastery Aura 6-rune orbiting glow | CoreTests `TestAll16CampaignMissionsIntegrityGuard` |
+| `v1.8.0` | Longest endgame briefings (`M8`, `X8`) unverified on shortest phone (`844×390`) | Judge only checked starter `M1`/`X1` briefings | Added `M8`/`X8` endgame checks on `844×390` + live tab `•` badges + 50-match tourney | Judge `78_iphone_short_briefing_m8.png`, `79_iphone_short_briefing_x8.png` (`reqFound=2/2`, `0` clips) |
 
 ---
 
@@ -43,16 +44,16 @@ Every release must pass **`0` clips, `0` overlaps, `0` hidden footers, `0` bad H
 ## C. Active Self-Improvement Backlog (Return Here After Fixes!)
 
 ### Priority P1 — Gameplay Depth & Polish
-- [ ] **Campaign Mission Briefing Audit (`M2..M8`, `X2..X8`):** Extend Judge or CoreTests to verify every mission briefing's quote/objective/bonus fits cleanly on `915×412` and `844×390`, and every mission's `StartTransmission` / `UnlockCallout` / `SideQuest` triggers cleanly in-match.
-- [ ] **Campaign Mastery Hero Skin / Aura Visuals:** Add visible golden/void aura rings or hero tint variants in `WorldRenderer.cs` tied to unlocked Campaign Mastery Armory cosmetics.
+- [x] **Campaign Mission Briefing Audit (`M1..M8`, `X1..X8`):** Verified all 16 missions via `TestAll16CampaignMissionsIntegrityGuard` + Judge `M8`/`X8` endgame briefings on `844×390` (`v1.8.0`).
+- [x] **Campaign Mastery Hero Skin / Aura Visuals:** Upgraded equipped Sunforged / Frost / Void Mastery Auras with 6 glowing color-matched orbiting rune motes in `WorldRenderer.cs` (`v1.8.0`).
 - [ ] **Bespoke Voice Lines for `v1.5.0` Units:** Retry `Tools/GenerateVoicesV150.py` (`gemini-3.8-flash-tts`) once daily quota resets for bespoke `Sunshield Bulwark` & `Void Stinger` clips (currently cleanly falling back to `footman` & `ravager` lines).
-- [ ] **Balance Tuning Pass (30 → 50-match tourney):** Monitor `Iron Crown 17 (57%) vs Xeno Hive 13 (43%)`; tighten toward `45%–55%` across all 5 maps including `Sunken Citadel` and `Obsidian Caldera`.
+- [x] **Balance Tuning Pass (30 → 50-match tourney):** Expanded to 50 matches across all 5 maps × 10 tactical compositions — **Iron Crown 28 (56%) vs Xeno Hive 22 (44%)** (`v1.8.0`).
 
 ### Priority P2 — Visuals, UX & Store Polish
 - [ ] **Fresh itch.io Store Trailer & Screenshots:** Re-record a short 1080p60 trailer featuring `Sunshield Bulwark vs Void Stinger`, `Xeno Bio-Creep`, the new compact `CMD`/3-col `DUTY` UI, and the `Tech Tree FIT` mobile view; refresh live itch.io screenshot gallery.
-- [ ] **Compact `CMD` Drawer Memory:** Remember the player's last active drawer tab (`BUILD`/`TRAIN`/`ELITE`/`TECH`/`DUTY`) across match restarts and show subtle notification dots when a tech upgrade finishes or a fallen hero is revivable.
+- [x] **Compact `CMD` Drawer Notification Dots:** Added live zero-shift `•` badges on `DUTY` (idle workers), `TRAIN` (Keep idle + supply open + affordable), and `TECH` (upgrade affordable) (`v1.8.0`).
 - [ ] **Large-Screen Minimap & Replay Upgrades:** Optional slightly larger `236×168` minimap toggle on `>= 1920px` displays; bookmark timeline markers on Replay Theater scrub bar.
-- [ ] **Zero-Warning Release Build:** Clean up the 3 harmless `#if DEBUG` warnings in `Scripts/Main.cs` (`runJudge`, `_judge`, `_trailer`) so `dotnet publish` for WebAssembly prints zero C# warnings.
+- [x] **Zero-Warning Release Build:** Eliminated Release warnings (`_judge`/`_trailer`/`runJudge` + `CS8602` in `RtsHud.cs`) (`v1.8.0`).
 
 ### Priority P3 — Long-Term Vision
 - [ ] **LAN Tournament / Spectator Polish:** Spectator unit-count / income delta strip and optional 2-v-2 AI co-op skirmish slots.

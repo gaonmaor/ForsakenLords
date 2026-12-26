@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..76)
-            if (_stage >= 38 && _stage <= 76)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..78)
+            if (_stage >= 38 && _stage <= 78)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1627,6 +1627,14 @@ namespace ForsakenLords.Judge
                 case 76:
                     w = 844; h = 390; tag = "iPhoneShort_BuildDrawer_844x390"; shotName = "77_iphone_short_build_drawer.png";
                     requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 77:
+                    w = 844; h = 390; tag = "iPhoneShort_BriefingM8_844x390"; shotName = "78_iphone_short_briefing_m8.png";
+                    requiredVisibleButtons = new[] { "LAUNCH MISSION", "BACK" };
+                    break;
+                case 78:
+                    w = 844; h = 390; tag = "iPhoneShort_BriefingX8_844x390"; shotName = "79_iphone_short_briefing_x8.png";
+                    requiredVisibleButtons = new[] { "LAUNCH MISSION", "BACK" };
                     break;
             }
 
@@ -1878,6 +1886,16 @@ namespace ForsakenLords.Judge
                         hud.SetDrawerCollapsedForJudge(false);
                         hud.Refresh(1f, false);
                         break;
+                    case 77:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowBriefingModalForJudge(8); // M8 longest Iron Crown endgame briefing
+                        break;
+                    case 78:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowBriefingModalForJudge(16); // X8 longest Xeno Hive endgame briefing
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -1901,7 +1919,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 76)
+                if (_stage > 78)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);

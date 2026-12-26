@@ -25,8 +25,10 @@ namespace ForsakenLords
         private float _netSnapTimer;
         private float _autoSaveTimer = 120f;
         private StudioSplashOverlay _splash = null!;
+#pragma warning disable CS0169, CS0649
         private RtsAiJudge? _judge;
         private TrailerDirector? _trailer;
+#pragma warning restore CS0169, CS0649
 
         private bool _inMatch;
         private bool _inReplayMode;
@@ -216,7 +218,9 @@ namespace ForsakenLords
             GetViewport().SizeChanged += OnRootViewportResized;
             SyncSplashSize();
 
+#pragma warning disable CS0219
             bool skipSplash = false, autoStart = false, runJudge = false, runTrailer = false;
+#pragma warning restore CS0219
 #if DEBUG
             ulong readyStartUsec = Time.GetTicksUsec();
             foreach (var arg in OS.GetCmdlineUserArgs())

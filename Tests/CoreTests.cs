@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.7.1) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.8.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -228,7 +228,7 @@ namespace ForsakenLords.Tests
             Run("v1.1.4 Spore Broodlord flies & hatches temporary Scytheling", TestBroodlordSporeSpawn);
             Run("v1.1.4 Neutral monsters (DireWolf, Basilisk, MagmaBehemoth) valid & balanced", TestNewNeutralMonstersValid);
             Run("v1.1.4 Sunken Citadel 5th map deterministic with valid A* path", TestSunkenCitadelMapWalkable);
-            Run("v1.6.0 30-match competitive Iron Crown vs Xeno Hive balance tournament", TestCompetitiveBalanceTournament20Matches);
+            Run("v1.8.0 50-match competitive Iron Crown vs Xeno Hive balance tournament", TestCompetitiveBalanceTournament20Matches);
             Run("v1.3.0 M1 Lumber & Steel starter onboarding & victory flow", TestM1StarterOnboardingFlow);
             Run("v1.3.0 X1 First Hatching starter onboarding & victory flow", TestX1StarterOnboardingFlow);
             Run("v1.3.0 UiScalePolicy real-device landscape/portrait/tablet matrix", TestUiScalePolicyRealDeviceMatrix);
@@ -237,6 +237,7 @@ namespace ForsakenLords.Tests
             Run("v1.7.1 UiScalePolicy large-screen matrix (720p/1080p/1440p/4K)", TestUiScalePolicyLargeScreenMatrix);
             Run("v1.7.1 Static guard: unambiguous Timber/Ore cost labels in RtsHud", TestNoAmbiguousCostLabelsStaticGuard);
             Run("v1.7.1 All 39 units & 21 buildings catalog + portraits guard", TestAll39UnitsAnd21BuildingsCatalogGuard);
+            Run("v1.8.0 All 16 campaign missions integrity, tech gates & spawns", TestAll16CampaignMissionsIntegrityGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4110,7 +4111,19 @@ namespace ForsakenLords.Tests
                     new[] { UnitType.VoidStinger, UnitType.VoidStinger, UnitType.VoidStinger, UnitType.Ravager }),
                 ("V150_Siege_Skirmish",
                     new[] { UnitType.RoyalGuard, UnitType.Sapper, UnitType.Crossbowman, UnitType.KnightRider },
-                    new[] { UnitType.VoidStinger, UnitType.VoidStinger, UnitType.Broodlord, UnitType.AcidSpitter })
+                    new[] { UnitType.VoidStinger, UnitType.VoidStinger, UnitType.Broodlord, UnitType.AcidSpitter }),
+                ("Cavalry_Vs_Swarm",
+                    new[] { UnitType.KnightRider, UnitType.HorseArcher, UnitType.HorseArcher, UnitType.PaladinRider },
+                    new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.Scytheling, UnitType.Scytheling, UnitType.SporeLurker, UnitType.SporeLurker }),
+                ("Arcane_Vs_Psionic",
+                    new[] { UnitType.Templar, UnitType.Spellbow, UnitType.Spellbow, UnitType.Warlock },
+                    new[] { UnitType.Cerebrate, UnitType.BroodQueen, UnitType.Mutalisk, UnitType.AcidSpitter }),
+                ("Bulwark_Frontline",
+                    new[] { UnitType.RoyalGuard, UnitType.RoyalGuard, UnitType.Berserker, UnitType.Berserker, UnitType.Crossbowman },
+                    new[] { UnitType.Ravager, UnitType.Ravager, UnitType.VoidStinger, UnitType.VoidStinger, UnitType.AcidSpitter }),
+                ("Apex_Endgame",
+                    new[] { UnitType.Champion, UnitType.Dragon, UnitType.Catapult, UnitType.PaladinRider, UnitType.RoyalGuard },
+                    new[] { UnitType.HiveLeviathan, UnitType.Broodlord, UnitType.Cerebrate, UnitType.VoidStinger, UnitType.SporeLurker })
             };
 
             int crownWins = 0, xenoWins = 0;
@@ -4316,6 +4329,34 @@ namespace ForsakenLords.Tests
             if (System.IO.File.Exists(System.IO.Path.Combine(Environment.CurrentDirectory, "project.godot")))
                 return Environment.CurrentDirectory;
             return null;
+        }
+
+        private static void TestAll16CampaignMissionsIntegrityGuard()
+        {
+            Assert(CampaignCatalog.Missions.Length == 16, $"Expected 16 campaign missions, got {CampaignCatalog.Missions.Length}");
+            int crown = 0, xeno = 0;
+            var seenSeeds = new System.Collections.Generic.HashSet<int>();
+            for (int id = 1; id <= 16; id++)
+            {
+                var m = CampaignCatalog.GetMission(id);
+                Assert(m != null, $"Missing mission id={id}");
+                Assert(!string.IsNullOrWhiteSpace(m!.Title) && !string.IsNullOrWhiteSpace(m.Objective) && !string.IsNullOrWhiteSpace(m.Briefing),
+                    $"Mission {id} has empty title/objective/briefing.");
+                Assert(!string.IsNullOrWhiteSpace(m.StartTransmission) && !string.IsNullOrWhiteSpace(m.StoryPrologue) && !string.IsNullOrWhiteSpace(m.VictoryEpilogue),
+                    $"Mission {id} missing story prologue/transmission/epilogue.");
+                Assert(m.AllowedBuildingsMask != 0UL, $"Mission {id} has zero allowed buildings mask!");
+                Assert(seenSeeds.Add(m.Seed), $"Duplicate mission seed {m.Seed} on mission {id}!");
+                if (m.CampaignArc == "IronCrown") crown++;
+                else if (m.CampaignArc == "XenoHive") xeno++;
+                var sq = CampaignCatalog.GetSideQuest(id);
+                Assert(sq != null && sq.Kind != SideQuestKind.None && !string.IsNullOrWhiteSpace(sq.Title),
+                    $"Mission {id} missing valid side quest.");
+                var w = new SimulationWorld(m.Seed, m.Preset, m.Difficulty, m.PlayerRace, m.EnemyRace);
+                w.ApplyCampaignMission(id);
+                Assert(w.GetKeep(FactionId.Player) != null, $"Mission {id} failed to spawn Player Keep/Overhive.");
+                Assert(w.GetKeep(FactionId.Enemy) != null, $"Mission {id} failed to spawn Enemy Keep/Overhive.");
+            }
+            Assert(crown == 8 && xeno == 8, $"Expected 8 Iron Crown + 8 Xeno Hive missions, got {crown}+{xeno}");
         }
     }
 }
