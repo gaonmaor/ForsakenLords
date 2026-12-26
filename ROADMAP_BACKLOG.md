@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.22.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.23.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -36,6 +36,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.20.0` | Interactive Tech Tree DAG nodes still drew `T`/`O` text labels; `1920×1080` Action dock stretched across empty dead width | `TechNode` held only string `CostText`; `_contextPanel` spanned `drawerW..vpW` on Full HD+ | Upgraded both Iron Crown & Xeno `TechTreeCanvas` DAGs to draw inline `IconTimber`/`IconOre` textures; capped `_contextPanel` right-aligned (`max 920px`) on `>= 1520px` displays for even more open battlefield | CoreTests `TestTechTreeIconCostsAndWideCapGuard` + Judge `64_phone_land_tech_tree.png`, `71_phone_land_xeno_tech_fit.png`, `73_desktop_hud_1920x1080.png`, `75_desktop_tech_tree_1920x1080.png` |
 | `v1.21.0` | Desktop `BattleSetup` modal wrapped `BACK` onto an orphan 2nd row and left an empty 6th slot in the `3×2` map grid | Footer button widths summed to `628px` (> `~600px` card width); 5 maps in a 3-col grid | Tightened footer buttons (`546px` total, crisp single row!) and added a 6th **`RANDOM MAP`** button for balanced `3×2` symmetry + quick skirmish variety | CoreTests `TestBattleSetupSymmetryGuard` + Judge `34_battle_setup_ai_styles.png` |
 | `v1.22.0` | Desktop `Save / Load` modal showed `SLOT 3` half-clipped in scroll area; Google Play & Steam packaging prep lacked a dedicated release checklist | Modal card height was `500px` with `10px` list gap | Raised `Save / Load` desktop card height to `588px` (`8px` gap) so all 4 slots (`AUTO-SAVE`, `SLOT 1–3`) display unclipped; added `store_kit/RELEASE_CHECKLIST.md` | Judge `22_save_load_modal.png` & `53_phone_land_save_load.png` |
+| `v1.23.0` | Event toasts (`_toastLane`) overlapped `_missionPill` and stale Survival toasts bled into Tutorial start | `_toastLane.OffsetTop` hardcoded to `72f` when banner hidden; `BindWorld` didn't clear `_toasts` | Centralized `_toastLane.OffsetTop` inside `ApplyOverlaySafeZones` (clears both `_bannerPanel` and `_missionPill`), refreshed on pill visibility changes, and added `ClearToasts()` called from `BindWorld` | CoreTests `TestToastLaneSafeZoneAndClearGuard` + Judge `19_survival_and_shrines.png` & `20_radial_wheel_and_tutorial.png` |
 
 ---
 

@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.22.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.23.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -246,6 +246,7 @@ namespace ForsakenLords.Tests
             Run("v1.17.0 Spectator enemy income/min & combat army count delta tracking", TestSpectatorEnemyIncomeAndArmyDelta);
             Run("v1.20.0 Static guard: TechTreeCanvas icon costs & 1080p dock width cap", TestTechTreeIconCostsAndWideCapGuard);
             Run("v1.21.0 Static guard: BattleSetup 3x2 map grid & single-row footer", TestBattleSetupSymmetryGuard);
+            Run("v1.23.0 Static guard: toast lane safe-zone below pill & ClearToasts on BindWorld", TestToastLaneSafeZoneAndClearGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4461,6 +4462,16 @@ namespace ForsakenLords.Tests
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(src.Contains("RANDOM MAP") && src.Contains("_setupLaunchGrid.Columns = vpW < 560f ? 2 : 4;"),
                 "BattleSetup must keep a balanced 3x2 map grid with RANDOM MAP and responsive 4-col/2-col footer grid.");
+        }
+
+        private static void TestToastLaneSafeZoneAndClearGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(src.Contains("public void ClearToasts()") && src.Contains("ClearToasts();")
+                && src.Contains("pillVis ? (shortPhone ? 84f : 96f)") && !src.Contains("_toastLane.OffsetTop = show ? 142f : 72f;"),
+                "RtsHud must clear stale toasts on BindWorld and compute _toastLane.OffsetTop below _missionPill & _bannerPanel via ApplyOverlaySafeZones.");
         }
     }
 }

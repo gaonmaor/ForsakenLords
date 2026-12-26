@@ -1530,6 +1530,16 @@ namespace ForsakenLords.UI
                 _armyBtn.OffsetTop = armyTop;
                 _armyBtn.OffsetBottom = armyTop + armyH;
             }
+            if (_toastLane != null)
+            {
+                bool bannerVis = _bannerPanel != null && _bannerPanel.Visible;
+                bool pillVis = _missionPill != null && _missionPill.Visible;
+                float top = bannerVis
+                    ? (shortPhone ? 124f : 142f)
+                    : (pillVis ? (shortPhone ? 84f : 96f) : (shortPhone ? 60f : 72f));
+                _toastLane.OffsetTop = top;
+                _toastLane.OffsetBottom = top + 118f;
+            }
         }
 
         private void ApplyToolsVisibility()
@@ -1710,9 +1720,17 @@ namespace ForsakenLords.UI
             _toasts.Add(new ToastEntry { Panel = pc, Life = 2.85f, MaxLife = 2.85f });
         }
 
+        public void ClearToasts()
+        {
+            for (int i = 0; i < _toasts.Count; i++)
+                _toasts[i].Panel?.QueueFree();
+            _toasts.Clear();
+        }
+
         public void BindWorld(SimulationWorld world, Camera2D camera)
         {
             _world = world;
+            ClearToasts();
             _minimap.Bind(world, camera);
             if (_buildGrid != null && _builtRace != world.GetFaction(LocalFaction).Race)
                 RebuildBuildCards(world.GetFaction(LocalFaction).Race);
@@ -2728,11 +2746,6 @@ namespace ForsakenLords.UI
             bool show = !string.IsNullOrEmpty(text);
             _bannerPanel.Visible = show;
             if (show) _modeBanner.Text = text!;
-            if (_toastLane != null)
-            {
-                _toastLane.OffsetTop = show ? 142f : 72f;
-                _toastLane.OffsetBottom = show ? 260f : 190f;
-            }
             Vector2 vp = GetViewport().GetVisibleRect().Size;
             bool compactView = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vp.X < 1100f || vp.Y < 560f;
             if (show && compactView && !_toolsHidden)
@@ -2888,6 +2901,7 @@ namespace ForsakenLords.UI
             if (_missionPill != null)
             {
                 bool showPill = _world.ActiveMissionId > 0 || _world.IsSurvivalMode || _world.IsTutorialMode;
+                bool pillChanged = _missionPill.Visible != showPill;
                 _missionPill.Visible = showPill;
                 if (showPill)
                 {
@@ -2896,11 +2910,11 @@ namespace ForsakenLords.UI
                         pText += _world.SideQuestCompleted ? "  |  ★ BONUS CLEARED!" : $"  |  ★ {_world.SideQuestTitle}";
                     _missionPillLbl.Text = pText;
                 }
-                Vector2 vpNow = GetViewport().GetVisibleRect().Size;
-                if (_heroStrip != null && vpNow.X < 1080f)
+                if (pillChanged)
                 {
-                    bool bp = _bannerPanel != null && _bannerPanel.Visible;
-                    _heroStrip.Position = new Vector2(10f, bp ? (vpNow.Y < 520f ? 122f : 140f) : (showPill ? (vpNow.Y < 520f ? 80f : 92f) : (vpNow.Y < 520f ? 58f : 72f)));
+                    Vector2 vpNow = GetViewport().GetVisibleRect().Size;
+                    int mmHNow = vpNow.Y < 520f ? 106 : (vpNow.X < 1180f ? 128 : (vpNow.X >= 1760f ? 172 : 152));
+                    ApplyOverlaySafeZones(Math.Max(480f, vpNow.X), Math.Max(320f, vpNow.Y), vpNow.Y < 520f, mmHNow);
                 }
             }
             RefreshBlessingOverlay();
