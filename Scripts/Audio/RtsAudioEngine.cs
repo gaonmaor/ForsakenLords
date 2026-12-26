@@ -1233,6 +1233,14 @@ namespace ForsakenLords.Audio
                 UnitType.Mutalisk => mode == "attack"
                     ? (idx % 3) switch { 0 => ("sfx_xeno_screech", 1.16f), 1 => ("sfx_xeno_wing_buzz", 1.12f), _ => ("sfx_xeno_screech", 0.98f) }
                     : (idx % 3) switch { 0 => ("sfx_xeno_wing_buzz", 0.95f), 1 => ("sfx_xeno_wing_buzz", 1.14f), _ => ("sfx_xeno_chitter", 1.20f) },
+                UnitType.Broodlord => mode == "attack"
+                    ? (idx % 3) switch { 0 => ("sfx_xeno_ravager_roar", 0.72f), 1 => ("sfx_xeno_wing_buzz", 0.76f), _ => ("sfx_xeno_spitter_hiss", 0.70f) }
+                    : (consecutiveClicks >= 3 ? ("sfx_xeno_ravager_roar", 0.68f + idx * 0.05f)
+                        : (idx % 3) switch { 0 => ("sfx_xeno_wing_buzz", 0.74f), 1 => ("sfx_xeno_ravager_roar", 0.78f), _ => ("sfx_xeno_spitter_hiss", 0.72f) }),
+                UnitType.HiveLeviathan => mode == "attack"
+                    ? (idx % 3) switch { 0 => ("sfx_xeno_ravager_roar", 0.58f), 1 => ("sfx_xeno_ravager_roar", 0.66f), _ => ("sfx_xeno_screech", 0.60f) }
+                    : (consecutiveClicks >= 3 ? ("sfx_xeno_ravager_roar", 0.56f + idx * 0.05f)
+                        : (idx % 3) switch { 0 => ("sfx_xeno_ravager_roar", 0.62f), 1 => ("sfx_xeno_chitter", 0.64f), _ => ("sfx_xeno_ravager_roar", 0.70f) }),
                 UnitType.Scytheling => mode == "attack"
                     ? (idx % 3) switch { 0 => ("sfx_xeno_screech", 1.04f), 1 => ("sfx_xeno_chitter", 1.18f), _ => ("sfx_xeno_screech", 1.22f) }
                     : (consecutiveClicks >= 3 ? ("sfx_xeno_screech", 1.06f + idx * 0.08f)

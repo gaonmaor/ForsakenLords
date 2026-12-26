@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.27.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.28.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -41,6 +41,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.25.0` | Touch scrolling didn't work inside modals/codex (`emulate_mouse_from_touch=false`); players couldn't find Defend/Stop or unit magic list in Codex; `SunkenCitadel` clamped back to `Caldera` in 7 places; Save/Load slot wrapped after dangling `•` | `ScrollContainer` ignores `InputEventScreenDrag` without mouse emulation; Bestiary lacked `CMDS/MAGIC` row; `HowToPlayCards` lacked command/magic card; single-unit dock lacked `Defend`/`Stop`; 7 stale `Math.Clamp(..., 0, 3)` calls | Added universal touch-drag + inertia scroll controller (`_Input` + `_Process`) wired to every `ScrollContainer` (skipping `TouchGoldSlider`); added `Defend` & `Stop` tiles on single-unit selection; added `GetUnitCommandSummary` row on all 39 Bestiary cards + `Unit Commands & Magics` guide card; fixed all 7 `MapPreset` clamps to `0..4` and Save/Load timestamp newline | CoreTests `TestTouchScrollUnitCommandsAndMapPreset5Guard` + Judge `50_phone_land_bestiary.png`, `21_lore_codex_and_story.png`, `23_pause_saveload_zorder.png` & `38_sunken_citadel_sapper_monsters.png` |
 | `v1.26.0` | Bestiary `GetUnitCommandSummary` listed `Bombard Ground` on `Sapper` instead of `Dragon`, `HiveLeviathan` & `BileBomber` | Hand-written `switch` drifted from `UnitEntity.CanAttackGround` (`Entities.cs:125`) | Aligned `GetUnitCommandSummary` 100% identically with `CanAttackGround` (including `SporeLurker` `Bombard Ground • Burrow [B]`) and added exhaustive 39-unit parity test | CoreTests `TestCommandSummaryMatchesCanAttackGroundParity` |
 | `v1.27.0` | `WARBAND ×N` multi-selection lacked explicit `Move` button, called `Hold` instead of `Defend`, used mismatched `Stop` icon, and `_pendingMoveUnitId` only moved 1 unit | Single-unit and multi-unit docks evolved separately | Unified `WARBAND ×N` (`Move \| A-Move [V] \| Defend \| Patrol [L] \| Stop \| Form [O] \| Pin 1`) with matching icons & wired `IssueGroupMove` in `Main.cs` | CoreTests `TestWarbandActionDockParityGuard` |
+| `v1.28.0` | `Spore Broodlord` and `Hive Leviathan` fell through `PlayXenoCreatureBioCycle` to tiny high-pitched Drone chitters | Missing switch arms for `UnitType.Broodlord` & `UnitType.HiveLeviathan` in `RtsAudioEngine.cs` | Added bespoke deep-pitch wing-buzz/roar/hiss cycles for `Broodlord` (`0.68–0.78×`) & seismic titan roar cycles for `HiveLeviathan` (`0.56–0.70×`) | CoreTests `TestXenoApexBioAudioCycleGuard` |
 
 ---
 
