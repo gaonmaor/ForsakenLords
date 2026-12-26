@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.37.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.38.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -261,6 +261,7 @@ namespace ForsakenLords.Tests
             Run("v1.35.0 Static guard: Floating Quick Menu full magic (Skill1/Skill2/Hero/Creep) & cooldown parity", TestQuickMenuFullMagicAndCooldownParityGuard);
             Run("v1.36.0 Static guard: Keep/Overhive macro quick menu & v1.36.0 TrailerDirector parity", TestBuildingQuickMenuKeepMacroAndTrailerGuard);
             Run("v1.37.0 Static guard: Escape dismisses quick menu & Codex documents Quick Menus / Hero hints", TestEscapeQuickMenuAndCodexSyncGuard);
+            Run("v1.38.0 Static guard: Android Back dismisses quick menu & HOW TO COMMAND modal synced", TestBackButtonAndQuickHelpSyncGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4665,6 +4666,22 @@ namespace ForsakenLords.Tests
                 && main.Contains("if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel();")
                 && lore.Contains("Quick Menu") && lore.Contains("touch-scroll") && lore.Contains("Need Altar"),
                 "Escape must dismiss open floating Quick Menu / Radial Wheel before Pause, and HowToPlayCards must document Quick Menus, touch-scrolling, and Hero ascension hints.");
+        }
+
+        private static void TestBackButtonAndQuickHelpSyncGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            int bIdx = main.IndexOf("private void HandleBackOrMenuAction()", StringComparison.Ordinal);
+            Assert(bIdx > 0, "Could not locate HandleBackOrMenuAction.");
+            string hb = main.Substring(bIdx, Math.Min(260, main.Length - bIdx));
+            Assert(hb.Contains("IsRadialOrQuickMenuOpen")
+                && hud.Contains("TOUCH, QUICK MENUS & SMART COMMANDS")
+                && hud.Contains("new Vector2(720, 560)")
+                && hud.Contains("Need Altar") && !hud.Contains("switch to Compact Phone HUD from PAUSE"),
+                "Android Back (HandleBackOrMenuAction) must dismiss floating Quick Menu / Radial Wheel first, and HOW TO COMMAND modal must document Quick Menus & Hero hints without stale Compact Phone HUD text.");
         }
     }
 }

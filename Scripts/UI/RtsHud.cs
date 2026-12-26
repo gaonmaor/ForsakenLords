@@ -8392,39 +8392,39 @@ namespace ForsakenLords.UI
             _root.AddChild(_howToPlayModal);
 
             var center = new CenterContainer(); _howToPlayModal.AddChild(center);
-            var card = new PanelContainer { CustomMinimumSize = new Vector2(656, 486) };
-            card.AddThemeStyleboxOverride("panel", MakeAppleSheetStyle(24, 20));
+            var card = new PanelContainer { CustomMinimumSize = new Vector2(720, 560) };
+            card.AddThemeStyleboxOverride("panel", MakeAppleSheetStyle(22, 16));
             center.AddChild(card);
-            RegisterResponsiveModal(card, new Vector2(656, 486), 24, 20);
+            RegisterResponsiveModal(card, new Vector2(720, 560), 22, 16);
 
             var rootBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
-            rootBox.AddThemeConstantOverride("separation", 10); card.AddChild(rootBox);
+            rootBox.AddThemeConstantOverride("separation", 8); card.AddChild(rootBox);
             AddModalHeader(rootBox, "HOW TO COMMAND", "Touch-first RTS controls • Classic Command, Hybrid Dojos & Asymmetric Warfare", new Color(0.96f, 0.84f, 0.42f));
 
             var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            box.AddThemeConstantOverride("separation", 10);
+            box.AddThemeConstantOverride("separation", 7);
             (string head, string body, Color accent)[] sections =
             {
-                ("TOUCH & SMART COMMANDS",
-                 "Select any unit, then tap or right-click Ore, Trees, Dojos, Stables, or Enemies for instant smart actions. Double-tap on touch acts like Right-Click (Move / Rally / Smart Order). Drag to box-select squads, and switch to Compact Phone HUD from PAUSE.",
+                ("TOUCH, QUICK MENUS & SMART COMMANDS",
+                 "Tap any unit/building (auto-opens Action Dock on phones); double-tap to smart-gather, build, enter Dojos, or attack. Long-press any friendly unit, tower, or Keep for its floating Quick Menu (Move, Defend, Patrol, Magic + live CDs, Tower upgrades, Peasant/Bell/Repair/Rally). Drag inside menus/codex to touch-scroll.",
                  new Color(0.56f, 0.90f, 0.64f)),
                 ("HOTKEYS, SAVES & LAZY WORKERS",
                  "WASD/Arrows pan · 1–4 & Ctrl+1–4 Pins · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · O Formation · C/N Hero Items · K Ping · F4 LAN Ping · F5/F9 Save/Load · H Keep · [.] or Tab idle \"! Zzz\" · Space Alert · B Burrow · V Attack-Move · ` Pause.",
                  new Color(1f, 0.84f, 0.34f)),
-                ("FACTIONS, 4×3 TECH & CAMPAIGN",
-                 "Iron Crown evolves Peasants across Barracks, Archery, Sanctum, Stables & Wyrmspire into Combo Officers and Heroes. Xeno Hive morphs Drones directly into living buildings with Bio-Creep buffs & Overhive Larva (2× hatch). Includes 16-Mission Dual Campaign & LAN PvP.",
+                ("HEROES, FACTIONS & 16-MISSION STORY",
+                 "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore) — combat units show a dimmed 'Need Altar' / 'Need Hive' / 'Need T2+' hint tile until ready. Iron Crown cross-trains at Dojos; Xeno Hive morphs Drones on Bio-Creep with Overhive Larva (2× hatch). Includes LAN PvP & Survival 2.0.",
                  new Color(0.76f, 0.62f, 0.98f))
             };
             foreach (var (head, body, accent) in sections)
             {
                 var sec = new PanelContainer();
-                sec.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.88f), new Color(accent.R, accent.G, accent.B, 0.56f), 1, 14, 10));
+                sec.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.88f), new Color(accent.R, accent.G, accent.B, 0.56f), 1, 14, 8));
                 var sb = new VBoxContainer(); sb.AddThemeConstantOverride("separation", 3);
                 var hl = new Label { Text = head };
                 hl.AddThemeFontOverride("font", _fontBold); hl.AddThemeFontSizeOverride("font_size", 13);
                 hl.AddThemeColorOverride("font_color", accent);
                 var bl = new Label { Text = body, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                bl.AddThemeFontOverride("font", _fontSemi); bl.AddThemeFontSizeOverride("font_size", 14);
+                bl.AddThemeFontOverride("font", _fontSemi); bl.AddThemeFontSizeOverride("font_size", 13);
                 bl.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.94f));
                 sb.AddChild(hl); sb.AddChild(bl); sec.AddChild(sb); box.AddChild(sec);
             }

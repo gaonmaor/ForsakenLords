@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.37.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.38.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -51,6 +51,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.35.0` | Long-press floating Unit Quick Menu omitted `SpecialSkill2` (`STORM`, `Banner`, `Aegis`) and live cooldown readouts | `ShowUnitQuickMenu` only wired `SpecialSkill1` and static skill names | Upgraded `ShowUnitQuickMenu` with full `SpecialSkill2` parity (`OnCastUnitSpecial2`), live cooldown text & muted cooling tint across Hero Skill/Ult, `SpecialSkill1`, `SpecialSkill2` & `BroodQueen` Creep Node; Judge asserts `SLAM` + `STORM` on `86_phone_land_unit_quick_menu.png` | CoreTests `TestQuickMenuFullMagicAndCooldownParityGuard` + Judge `86_phone_land_unit_quick_menu.png` |
 | `v1.36.0` | Long-pressing `Keep` / `Overhive` only showed `Rally`, missing 1-thumb economy/defense macro; `TrailerDirector.cs` still carried stale `v1.14.0` text | `ShowBuildingQuickMenu` skipped `Keep` & `Overhive` worker/bell/repair actions | Added `Keep` (`Peasant 45 \| Bell \| Repair \| Rally`) and `Overhive` (`Drone 45 \| Rally`) single-row quick tiles (`Math.Min(4, cnt)`) and updated `TrailerDirector.cs` to `v1.36.0` (`Long-Press Quick Menus & Touch Scroll`) | CoreTests `TestBuildingQuickMenuKeepMacroAndTrailerGuard` + Judge `90_phone_land_keep_quick_menu.png` + fresh 34s `v1.36.0` 720p60 trailer (`41.9 MB`) |
 | `v1.37.0` | Pressing `Esc` with an open Quick Menu / Radial Wheel triggered Pause instead of closing the popup; `HOW TO PLAY` cards hadn't caught up with Quick Menus, touch-scroll, or `Need Altar` Hero hints | `Main.cs` `Key.Escape` didn't check `_radialOverlay.Visible`; `LoreCatalog.HowToPlayCards` pre-dated `v1.32.0–v1.36.0` | Added `RtsHud.IsRadialOrQuickMenuOpen`, `Escape` dismiss priority in `Main.cs`, and synced `HowToPlayCards` with long-press Unit/Tower/Keep Quick Menus, touch-scroll, live cooldowns & Hero ascension hints | CoreTests `TestEscapeQuickMenuAndCodexSyncGuard` + Judge `21_lore_codex_and_story.png` |
+| `v1.38.0` | Android Back (`HandleBackOrMenuAction`) bypassed open Quick Menu / Radial Wheel; in-game `?` `HOW TO COMMAND` modal still referenced stale `"Compact Phone HUD from PAUSE"` and omitted Quick Menus / Hero hints | `HandleBackOrMenuAction` omitted `IsRadialOrQuickMenuOpen`; quick-help copy wasn't synced with `v1.32.0–v1.37.0` | Dismissed `IsRadialOrQuickMenuOpen` inside `HandleBackOrMenuAction()` and updated `HOW TO COMMAND` (`TOUCH, QUICK MENUS & SMART COMMANDS`, `HEROES, FACTIONS & 16-MISSION STORY`) | CoreTests `TestBackButtonAndQuickHelpSyncGuard` + Judge `10_how_to_play_modal.png` |
 
 ---
 

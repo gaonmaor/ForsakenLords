@@ -875,6 +875,7 @@ namespace ForsakenLords
 
         private void HandleBackOrMenuAction()
         {
+            if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel(); return; }
             if (_hud.TryCloseTopModal()) return;
             if (!_inMatch || _world == null || _world.Status != MatchStatus.Playing) return;
             if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0 || _pendingAssignSquadId >= 0) { CancelPendingModes(); return; }
