@@ -1433,6 +1433,7 @@ namespace ForsakenLords.UI
                 if (_armyBtn != null) _armyBtn.Visible = false;
                 if (_drawerToggleBtn != null) _drawerToggleBtn.Visible = false;
                 if (_compactIdleBtn != null) _compactIdleBtn.Visible = false;
+                if (_toolsToggleBtn != null) _toolsToggleBtn.Visible = false;
                 if (_minimap != null)
                     _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : new Vector2(200, 140);
                 return;
@@ -3519,10 +3520,10 @@ namespace ForsakenLords.UI
                             }
                             if (_world.IsHeroNearMerchant(u))
                             {
-                                AddCmdTile("Salve\n45 O", SpriteVault.IconItemSalve ?? SpriteVault.IconRelicChalice, new Color(0.34f, 0.84f, 0.46f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.HealingSalve), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.HealingSalve));
-                                AddCmdTile("Portal\n65 O", SpriteVault.IconItemPortal ?? SpriteVault.IconCmdRally, new Color(0.42f, 0.72f, 0.96f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.TownPortal), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.TownPortal));
+                                AddCmdTile("Salve", SpriteVault.IconItemSalve ?? SpriteVault.IconRelicChalice, new Color(0.34f, 0.84f, 0.46f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.HealingSalve), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.HealingSalve), costOre: 45);
+                                AddCmdTile("Portal", SpriteVault.IconItemPortal ?? SpriteVault.IconCmdRally, new Color(0.42f, 0.72f, 0.96f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.TownPortal), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.TownPortal), costOre: 65);
                                 if (!u.HasVenomOrb)
-                                    AddCmdTile("Venom\n80 O", SpriteVault.IconRelicFang, new Color(0.56f, 0.90f, 0.26f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.OrbOfVenom), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.OrbOfVenom));
+                                    AddCmdTile("Venom", SpriteVault.IconRelicFang, new Color(0.56f, 0.90f, 0.26f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.OrbOfVenom), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.OrbOfVenom), costOre: 80);
                             }
                             for (int ci = 0; ci < u.Consumables.Count && ci < GameCatalog.MaxConsumablesPerHero; ci++)
                             {
@@ -5004,7 +5005,7 @@ namespace ForsakenLords.UI
             eliteVBox.AddChild(cavRow);
 
             var forgeRow = new HBoxContainer(); forgeRow.AddThemeConstantOverride("separation", 4);
-            foreach (var (lbl, ft, col) in new[] { ("Ironbrk", UnitType.Berserker, new Color(0.84f, 0.44f, 0.34f)), ("Arbalest", UnitType.Crossbowman, new Color(0.46f, 0.72f, 0.52f)), ("Pyro", UnitType.Warlock, new Color(0.92f, 0.54f, 0.24f)), ("Bulwark", UnitType.RoyalGuard, new Color(0.92f, 0.76f, 0.32f)) })
+            foreach (var (lbl, ft, col) in new[] { ("Ironbreaker", UnitType.Berserker, new Color(0.84f, 0.44f, 0.34f)), ("Arbalest", UnitType.Crossbowman, new Color(0.46f, 0.72f, 0.52f)), ("Pyro", UnitType.Warlock, new Color(0.92f, 0.54f, 0.24f)), ("Bulwark", UnitType.RoyalGuard, new Color(0.92f, 0.76f, 0.32f)) })
             {
                 string fTpl = $"{lbl}{{C}}";
                 var fBtn = MakePortraitButton(lbl, ft, col, 44, 10, fTpl, showIconCost: true, compactPortrait: 20);

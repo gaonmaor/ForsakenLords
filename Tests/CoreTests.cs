@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.23.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.24.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -247,6 +247,7 @@ namespace ForsakenLords.Tests
             Run("v1.20.0 Static guard: TechTreeCanvas icon costs & 1080p dock width cap", TestTechTreeIconCostsAndWideCapGuard);
             Run("v1.21.0 Static guard: BattleSetup 3x2 map grid & single-row footer", TestBattleSetupSymmetryGuard);
             Run("v1.23.0 Static guard: toast lane safe-zone below pill & ClearToasts on BindWorld", TestToastLaneSafeZoneAndClearGuard);
+            Run("v1.24.0 Static guard: Merchant icon costs, Ironbreaker label & special-mode HIDE HUD", TestMerchantIconCostsAndSpecialHudGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4293,7 +4294,7 @@ namespace ForsakenLords.Tests
             Assert(repoRoot != null, "Could not locate repository root for RtsHud static guard.");
             string hudPath = System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs");
             string[] lines = System.IO.File.ReadAllLines(hudPath);
-            string[] bannedTokens = { "T•{", "O•{", "}T • {", "}T•{", "}O•{", "T {to}O", ".Ore}O", "CostOre}O", "CostTimber}T", "Harvested}O", "Harvested}T", "\"45T • 20O\"", "\"120T • 85O\"", "\"160T • 140O\"", "\"85T•95O\"", "\"110T•145O\"" };
+            string[] bannedTokens = { "T•{", "O•{", "}T • {", "}T•{", "}O•{", "T {to}O", ".Ore}O", "CostOre}O", "CostTimber}T", "Harvested}O", "Harvested}T", "\"45T • 20O\"", "\"120T • 85O\"", "\"160T • 140O\"", "\"85T•95O\"", "\"110T•145O\"", "\\n45 O", "\\n65 O", "\\n80 O" };
             for (int i = 0; i < lines.Length; i++)
             {
                 string line = lines[i];
@@ -4472,6 +4473,17 @@ namespace ForsakenLords.Tests
             Assert(src.Contains("public void ClearToasts()") && src.Contains("ClearToasts();")
                 && src.Contains("pillVis ? (shortPhone ? 84f : 96f)") && !src.Contains("_toastLane.OffsetTop = show ? 142f : 72f;"),
                 "RtsHud must clear stale toasts on BindWorld and compute _toastLane.OffsetTop below _missionPill & _bannerPanel via ApplyOverlaySafeZones.");
+        }
+
+        private static void TestMerchantIconCostsAndSpecialHudGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(src.Contains("if (_toolsToggleBtn != null) _toolsToggleBtn.Visible = false;")
+                && src.Contains("costOre: 45") && src.Contains("costOre: 65") && src.Contains("costOre: 80")
+                && src.Contains("(\"Ironbreaker\", UnitType.Berserker"),
+                "RtsHud must hide _toolsToggleBtn in special modes, render Merchant costs as IconOre chips, and label Ironbreaker cleanly.");
         }
     }
 }

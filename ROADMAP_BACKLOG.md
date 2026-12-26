@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.23.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.24.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -37,6 +37,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.21.0` | Desktop `BattleSetup` modal wrapped `BACK` onto an orphan 2nd row and left an empty 6th slot in the `3×2` map grid | Footer button widths summed to `628px` (> `~600px` card width); 5 maps in a 3-col grid | Tightened footer buttons (`546px` total, crisp single row!) and added a 6th **`RANDOM MAP`** button for balanced `3×2` symmetry + quick skirmish variety | CoreTests `TestBattleSetupSymmetryGuard` + Judge `34_battle_setup_ai_styles.png` |
 | `v1.22.0` | Desktop `Save / Load` modal showed `SLOT 3` half-clipped in scroll area; Google Play & Steam packaging prep lacked a dedicated release checklist | Modal card height was `500px` with `10px` list gap | Raised `Save / Load` desktop card height to `588px` (`8px` gap) so all 4 slots (`AUTO-SAVE`, `SLOT 1–3`) display unclipped; added `store_kit/RELEASE_CHECKLIST.md` | Judge `22_save_load_modal.png` & `53_phone_land_save_load.png` |
 | `v1.23.0` | Event toasts (`_toastLane`) overlapped `_missionPill` and stale Survival toasts bled into Tutorial start | `_toastLane.OffsetTop` hardcoded to `72f` when banner hidden; `BindWorld` didn't clear `_toasts` | Centralized `_toastLane.OffsetTop` inside `ApplyOverlaySafeZones` (clears both `_bannerPanel` and `_missionPill`), refreshed on pill visibility changes, and added `ClearToasts()` called from `BindWorld` | CoreTests `TestToastLaneSafeZoneAndClearGuard` + Judge `19_survival_and_shrines.png` & `20_radial_wheel_and_tutorial.png` |
+| `v1.24.0` | Orphan `HIDE HUD ▼` button floated in Spectator mode; Hero Merchant Shop still showed `\n45 O`/`\n65 O`/`\n80 O` text; `ELITE` abbreviated `Ironbrk` | Early return in `ApplyResponsiveBottomLayout()` skipped `_toolsToggleBtn`; last 3 `AddCmdTile` callers lacked `costOre:` | Hidden `_toolsToggleBtn` in Spectator/Replay/Editor modes, converted Merchant tiles to inline `IconOre` chips (**100%** HUD icon cost coverage), and unabbreviated `Ironbreaker` | CoreTests `TestMerchantIconCostsAndSpecialHudGuard` + hardened `TestNoAmbiguousCostLabelsStaticGuard` + Judge `84_desktop_spectator_delta.png`, `66_phone_land_tab_elite.png` & `11_combo_dojo_and_champion.png` |
 
 ---
 
