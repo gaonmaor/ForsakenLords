@@ -8386,22 +8386,22 @@ namespace ForsakenLords.UI
             bRootBox.AddChild(new ColorRect { CustomMinimumSize = new Vector2(0, 1), Color = new Color(0.98f, 0.86f, 0.42f, 0.35f), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 
             var bBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            bBox.AddThemeConstantOverride("separation", 8);
+            bBox.AddThemeConstantOverride("separation", 5);
             var storyCard = new PanelContainer();
-            storyCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.86f), new Color(0.84f, 0.68f, 0.34f, 0.52f), 1, 12, 8));
+            storyCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.86f), new Color(0.84f, 0.68f, 0.34f, 0.52f), 1, 10, 6));
             _briefPrologueLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            _briefPrologueLbl.AddThemeFontOverride("font", _fontSemi); _briefPrologueLbl.AddThemeFontSizeOverride("font_size", 13);
+            _briefPrologueLbl.AddThemeFontOverride("font", _fontSemi); _briefPrologueLbl.AddThemeFontSizeOverride("font_size", 12);
             _briefPrologueLbl.AddThemeColorOverride("font_color", new Color(0.96f, 0.88f, 0.64f));
             storyCard.AddChild(_briefPrologueLbl);
             bBox.AddChild(storyCard);
             _briefBodyLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            _briefBodyLbl.AddThemeFontOverride("font", _fontSemi); _briefBodyLbl.AddThemeFontSizeOverride("font_size", 13);
+            _briefBodyLbl.AddThemeFontOverride("font", _fontSemi); _briefBodyLbl.AddThemeFontSizeOverride("font_size", 12);
             _briefBodyLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.90f, 0.86f)); bBox.AddChild(_briefBodyLbl);
             _briefUnlockLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            _briefUnlockLbl.AddThemeFontOverride("font", _fontBold); _briefUnlockLbl.AddThemeFontSizeOverride("font_size", 12);
+            _briefUnlockLbl.AddThemeFontOverride("font", _fontBold); _briefUnlockLbl.AddThemeFontSizeOverride("font_size", 11);
             _briefUnlockLbl.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.36f)); bBox.AddChild(_briefUnlockLbl);
             _briefObjLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            _briefObjLbl.AddThemeFontOverride("font", _fontBold); _briefObjLbl.AddThemeFontSizeOverride("font_size", 13);
+            _briefObjLbl.AddThemeFontOverride("font", _fontBold); _briefObjLbl.AddThemeFontSizeOverride("font_size", 12);
             _briefObjLbl.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.62f)); bBox.AddChild(_briefObjLbl);
             var bDiffRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center }; bDiffRow.AddThemeConstantOverride("h_separation", 8); bDiffRow.AddThemeConstantOverride("v_separation", 6);
             string[] bdLabels = { "STORY ★", "VETERAN ★★", "FORSAKEN ★★★" };
