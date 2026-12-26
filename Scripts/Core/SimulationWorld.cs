@@ -7141,8 +7141,8 @@ namespace ForsakenLords.Core
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.Faction != FactionId.Enemy || u.IsHero || u.IsHiddenInside || u.State == UnitState.Combat) continue;
-                if (u.Spec.IsSiege || u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
-                float score = u.IsWorker ? 500f : (u.Spec.IsMounted || u.Spec.IsFlying || u.Type == UnitType.Scytheling ? -200f : 0f);
+                if (u.Spec.IsSiege || u.State is UnitState.EnteringTraining or UnitState.TrainingInside or UnitState.Retreating) continue;
+                float score = u.IsWorker ? 500f : (u.Spec.IsMounted || u.Spec.IsFlying || u.Type is UnitType.Scytheling or UnitType.VoidStinger ? -200f : 0f);
                 score += Vec2.Distance(u.Position, eKeep.Center) * 0.25f;
                 if (score < bestScore) { bestScore = score; scout = u; }
             }
@@ -7463,6 +7463,8 @@ namespace ForsakenLords.Core
                     if (Enemy.SanctuaryUpgradeLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.SacredVigor);
                     else if (Enemy.BattleTacticsLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.BattleTactics);
                 }
+                if (GetBuildingOfType(FactionId.Enemy, BuildingType.DragonRoost, true) != null && Enemy.DragonScaleLevel < 1)
+                    ResearchUpgrade(FactionId.Enemy, UpgradeKind.DragonfireScale);
             }
         }
 
@@ -7496,19 +7498,28 @@ namespace ForsakenLords.Core
             // Keep at least 4 workers gathering; send spare Peasants into Dojos!
             if (curWorkers >= 5 && Enemy.PopUsed <= Enemy.PopCap)
             {
-                bool wantAir = EnemyCounterFocus == AiCounterFocus.AntiAir;
-                bool wantSwarm = EnemyCounterFocus == AiCounterFocus.AntiSwarm;
-                if (wantAir && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcheryRange, true) != null)
-                    OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.ArcheryRange);
-                else if (wantSwarm && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, true) != null)
-                    OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.ArcaneSanctum);
+                var eBar = GetBuildingOfType(FactionId.Enemy, BuildingType.Barracks, true);
+                if (Enemy.KeepTier >= 2 && Enemy.Ore >= Math.Max(140, oreReserve + 120) && Enemy.Timber >= 85
+                    && eBar != null && _rng.Next(4) == 0)
+                {
+                    QueueBuildingUnit(eBar.Id, UnitType.RoyalGuard);
+                }
                 else
                 {
-                    int roll = _enemyAttackWaveCount % 3;
-                    var dojo = roll == 0 ? BuildingType.Barracks : (roll == 1 ? BuildingType.ArcheryRange : BuildingType.ArcaneSanctum);
-                    if (GetBuildingOfType(FactionId.Enemy, dojo, true) != null) OrderEvolveByBuildingType(FactionId.Enemy, dojo);
-                    else if (GetBuildingOfType(FactionId.Enemy, BuildingType.Barracks, true) != null) OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.Barracks);
-                    else if (GetBuildingOfType(FactionId.Enemy, BuildingType.ArcheryRange, true) != null) OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.ArcheryRange);
+                    bool wantAir = EnemyCounterFocus == AiCounterFocus.AntiAir;
+                    bool wantSwarm = EnemyCounterFocus == AiCounterFocus.AntiSwarm;
+                    if (wantAir && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcheryRange, true) != null)
+                        OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.ArcheryRange);
+                    else if (wantSwarm && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, true) != null)
+                        OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.ArcaneSanctum);
+                    else
+                    {
+                        int roll = _enemyAttackWaveCount % 3;
+                        var dojo = roll == 0 ? BuildingType.Barracks : (roll == 1 ? BuildingType.ArcheryRange : BuildingType.ArcaneSanctum);
+                        if (GetBuildingOfType(FactionId.Enemy, dojo, true) != null) OrderEvolveByBuildingType(FactionId.Enemy, dojo);
+                        else if (GetBuildingOfType(FactionId.Enemy, BuildingType.Barracks, true) != null) OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.Barracks);
+                        else if (GetBuildingOfType(FactionId.Enemy, BuildingType.ArcheryRange, true) != null) OrderEvolveByBuildingType(FactionId.Enemy, BuildingType.ArcheryRange);
+                    }
                 }
             }
 

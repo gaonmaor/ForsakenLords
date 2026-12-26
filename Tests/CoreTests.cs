@@ -284,6 +284,7 @@ namespace ForsakenLords.Tests
             Run("v1.47.0 LAN hotkeys/RelicAction parity & clear Timb/Ore floating harvest popups", TestLanHotkeysRelicSyncAndFloatingHarvestLabels);
             Run("v1.47.0 Merchant full-bag zero-charge fix, LAN buy parity & AI Merchant/TownPortal", TestMerchantBuyFullBagNoChargeLanParityAndAiShop);
             Run("v1.47.0 LAN snapshot sync (Squads/Inventory/Rally/Duty) & UpdateArmyButtonVisibility", TestLanSnapshotFullCompanyInventoryRallyAndDutySync);
+            Run("v1.47.0 Static guard: AI scout retreating guard, VoidStinger scout, Bulwark & DragonScales", TestEnemyAiScoutGuardBulwarkAndDragonScalesGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5407,6 +5408,18 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("private void UpdateArmyButtonVisibility()")
                 && hud.Contains("_contextPanel.OffsetTop = top;\r\n            UpdateArmyButtonVisibility();") || hud.Contains("_contextPanel.OffsetTop = top;\n            UpdateArmyButtonVisibility();"),
                 "RtsHud must call UpdateArmyButtonVisibility() from AutoFitContextDockHeight() so ARMY hides cleanly under 2-row phone docks.");
+        }
+
+        private static void TestEnemyAiScoutGuardBulwarkAndDragonScalesGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("UnitState.EnteringTraining or UnitState.TrainingInside or UnitState.Retreating")
+                && sim.Contains("UnitType.Scytheling or UnitType.VoidStinger")
+                && sim.Contains("QueueBuildingUnit(eBar.Id, UnitType.RoyalGuard)")
+                && sim.Contains("ResearchUpgrade(FactionId.Enemy, UpgradeKind.DragonfireScale)"),
+                "Enemy AI must never pull retreating units as scouts, prefer VoidStinger scouts, train Sunshield Bulwarks at T2+, and research DragonScales.");
         }
     }
 }
