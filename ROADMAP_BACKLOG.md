@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.41.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.42.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -55,6 +55,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.39.0` | Long-pressing a Hero omitted equipped Consumables (`Salve`/`Portal`/`Scroll`) from the floating Quick Menu; stale `427` voice references remained in `RtsAudioEngine.cs` / `RtsAiJudge.cs` | `ShowUnitQuickMenu` didn't iterate `u.Consumables` and capped columns at `8` | Added Hero consumable quick-cast tiles inside `ShowUnitQuickMenu` (`Columns = Math.Min(cnt, 9)` for crisp 1-row fit) and updated stale `427` → `453` voice metadata | CoreTests `TestQuickMenuHeroConsumablesAndVoiceCountGuard` + Judge `86_phone_land_unit_quick_menu.png` |
 | `v1.40.0` | `PlayerProfileStore` triggered `ILLink IL2026` reflection JSON warnings during `.NET 10` WebAssembly AOT publishing (risking broken profile save/load on HTML5!) and `Save()` skipped `EscapeJsString` | Used reflection-based `JsonSerializer.Serialize(Data)` / `Deserialize<PlayerProfileData>(json)` | Added source-generated `[JsonSerializable(typeof(PlayerProfileData))]` `PlayerProfileJsonContext` for zero-reflection AOT/WASM-safe profile persistence + reused `EscapeJsString(json)` in `Save()` | CoreTests `TestPlayerProfileAotTrimSafeGuard` + clean WebAssembly ILLink check |
 | `v1.41.0` | Last remaining `IL2026` trim warning in `.NET 10` WASM (`RtsAiJudge.FinalizeAndQuit`); `ITCH_STORE_PAGE.md` HUD feature list lagged behind `v1.25–v1.40` | `RtsAiJudge.cs` telemetry `JsonSerializer.Serialize` wasn't guarded by `#if DEBUG`; store kit lacked Quick Menus / Hero hints / WASM-safe saves copy | Guarded `RtsAiJudge` telemetry JSON write with `#if DEBUG` (**0 `IL2026` warnings across entire Release/WASM build!**) and refreshed `ITCH_STORE_PAGE.md` | CoreTests `TestZeroReleaseReflectionJsonGuard` + 0-warning WASM publish |
+| `v1.42.0` | Long-pressing production halls (`Barracks`, `Blacksmith`, `Siege Foundry`, `Stables`, `Wyrmspire`, `Spawning Pool`, `Spore Nest`, `Bio-Spire`, `Abyssal Den`) only showed `Rally`; `Overhive` called `OnQueuePeasant` instead of `OnQueueXenoUnit(Drone)` | `ShowBuildingQuickMenu` only covered `Keep`, `Overhive`, and Towers | Added 1-tap unit train/evolve parity across ALL 12 Iron Crown & Xeno Hive production buildings (`Columns = Math.Min(5, cnt)`) + fixed `Overhive` to use `OnQueueXenoUnit?.Invoke(UnitType.Drone)` + `Synapse` | CoreTests `TestFullBuildingQuickMenuParityGuard` + Judge `90_phone_land_keep_quick_menu.png` |
 
 ---
 

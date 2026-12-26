@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.41.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.42.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -265,6 +265,7 @@ namespace ForsakenLords.Tests
             Run("v1.39.0 Static guard: Quick Menu Hero consumables & 453-voice metadata parity", TestQuickMenuHeroConsumablesAndVoiceCountGuard);
             Run("v1.40.0 Static guard: PlayerProfileStore uses source-generated JsonSerializerContext (AOT/WASM safe)", TestPlayerProfileAotTrimSafeGuard);
             Run("v1.41.0 Static guard: Zero unguarded reflection JsonSerializer calls in Release/WASM", TestZeroReleaseReflectionJsonGuard);
+            Run("v1.42.0 Static guard: Full 13-building production parity in floating Building Quick Menu", TestFullBuildingQuickMenuParityGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4652,7 +4653,7 @@ namespace ForsakenLords.Tests
             string bqm = hud.Substring(bIdx, bEnd - bIdx);
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
-                && bqm.Contains("Math.Min(4, cnt)")
+                && bqm.Contains("Math.Min(5, cnt)")
                 && trailer.Contains("v1.36.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
@@ -4722,6 +4723,24 @@ namespace ForsakenLords.Tests
             Assert(judge.Contains("#if DEBUG\n            File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));")
                 || judge.Contains("#if DEBUG\r\n            File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));"),
                 "RtsAiJudge telemetry JsonSerializer.Serialize must be guarded by #if DEBUG so Release/WebAssembly builds emit zero IL2026 trim warnings.");
+        }
+
+        private static void TestFullBuildingQuickMenuParityGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            int bIdx = hud.IndexOf("public bool ShowBuildingQuickMenu(", StringComparison.Ordinal);
+            int bEnd = hud.IndexOf("private static void SetButtonLabelText(", StringComparison.Ordinal);
+            string bqm = hud.Substring(bIdx, bEnd - bIdx);
+            string[] mustContain = {
+                "BuildingType.Keep", "BuildingType.Overhive", "OnQueueXenoUnit?.Invoke(UnitType.Drone)",
+                "b.Spec.EvolvesTo.HasValue", "BuildingType.Blacksmith", "BuildingType.SiegeWorkshop",
+                "BuildingType.Stables", "BuildingType.DragonRoost", "BuildingType.SpawningPool",
+                "BuildingType.SporeNest", "BuildingType.BioSpire", "BuildingType.AbyssalDen"
+            };
+            foreach (var tok in mustContain)
+                Assert(bqm.Contains(tok), $"ShowBuildingQuickMenu missing production parity token: {tok}");
         }
     }
 }

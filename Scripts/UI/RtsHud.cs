@@ -2228,9 +2228,9 @@ namespace ForsakenLords.UI
                     AddQuickPopupTile(mLbl, mode == TowerUpgradeMode.HeavyCannon ? SpriteVault.IconUpgWeapon : SpriteVault.IconUpgArcane, mCol, () => OnUpgradeTower?.Invoke(bId, mCap), tt, to);
                 }
             }
+            var pfK = _world.GetFaction(LocalFaction);
             if (b.Type == BuildingType.Keep)
             {
-                var pfK = _world.GetFaction(LocalFaction);
                 bool bellReady = pfK.CallToArmsCooldown <= 0.1f;
                 AddQuickPopupTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre);
                 AddQuickPopupTile(bellReady ? "Bell" : $"Bell {(int)MathF.Ceiling(pfK.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke());
@@ -2238,14 +2238,72 @@ namespace ForsakenLords.UI
             }
             else if (b.Type == BuildingType.Overhive)
             {
-                AddQuickPopupTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.64f, 0.44f, 0.88f), () => OnQueuePeasant?.Invoke(), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre);
+                AddQuickPopupTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre);
+                AddQuickPopupTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre);
+            }
+            else if (b.Spec.EvolvesTo.HasValue)
+            {
+                var evType = b.Spec.EvolvesTo.Value;
+                var btCap = b.Type;
+                AddQuickPopupTile(GameCatalog.GetUnit(evType).Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(btCap));
+                if (b.Type == BuildingType.Barracks && pfK.KeepTier >= 2)
+                {
+                    int bIdCap = b.Id;
+                    AddQuickPopupTile("Bulwark", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(bIdCap, UnitType.RoyalGuard), GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre);
+                }
+            }
+            else if (b.Type == BuildingType.Blacksmith)
+            {
+                AddQuickPopupTile("Ironbreak", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre);
+                AddQuickPopupTile("Arbalest", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.Crossbowman.TrainCostTimber, GameCatalog.Crossbowman.TrainCostOre);
+                AddQuickPopupTile("Pyromancr", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
+            }
+            else if (b.Type == BuildingType.SiegeWorkshop)
+            {
+                AddQuickPopupTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre);
+                AddQuickPopupTile("Sapper", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre);
+                AddQuickPopupTile("Trebuchet", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre);
+            }
+            else if (b.Type == BuildingType.Stables)
+            {
+                AddQuickPopupTile("Sunlance", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.KnightRider.TrainCostTimber, GameCatalog.KnightRider.TrainCostOre);
+                AddQuickPopupTile("Windstrdr", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.HorseArcher.TrainCostTimber, GameCatalog.HorseArcher.TrainCostOre);
+                AddQuickPopupTile("Dawnstrdr", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.PaladinRider.TrainCostTimber, GameCatalog.PaladinRider.TrainCostOre);
+                AddQuickPopupTile("Griffin", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre);
+            }
+            else if (b.Type == BuildingType.DragonRoost)
+            {
+                AddQuickPopupTile("Emberwyrm", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre);
+            }
+            else if (b.Type == BuildingType.SpawningPool)
+            {
+                AddQuickPopupTile("Scytheling", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), GameCatalog.Scytheling.TrainCostTimber, GameCatalog.Scytheling.TrainCostOre);
+                AddQuickPopupTile("Bile Bomb", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), GameCatalog.BileBomber.TrainCostTimber, GameCatalog.BileBomber.TrainCostOre);
+                AddQuickPopupTile("Ravager", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.Ravager.TrainCostTimber, GameCatalog.Ravager.TrainCostOre);
+                if (pfK.KeepTier >= 2)
+                    AddQuickPopupTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre);
+            }
+            else if (b.Type == BuildingType.SporeNest)
+            {
+                AddQuickPopupTile("Spitter", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre);
+                AddQuickPopupTile("Lurker", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), GameCatalog.SporeLurker.TrainCostTimber, GameCatalog.SporeLurker.TrainCostOre);
+            }
+            else if (b.Type == BuildingType.BioSpire)
+            {
+                AddQuickPopupTile("Vesperwng", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre);
+            }
+            else if (b.Type == BuildingType.AbyssalDen)
+            {
+                AddQuickPopupTile("Queen", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), GameCatalog.BroodQueen.TrainCostTimber, GameCatalog.BroodQueen.TrainCostOre);
+                AddQuickPopupTile("Broodlord", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre);
+                AddQuickPopupTile("Leviathan", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre);
             }
             if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Stables or BuildingType.SiegeWorkshop or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen)
                 AddQuickPopupTile("Rally", SpriteVault.IconCmdRally, new Color(0.92f, 0.74f, 0.30f), () => OnBeginSetRally?.Invoke(b.Id));
 
             int cnt = _quickUnitGrid.GetChildCount();
             if (cnt == 0) return false;
-            _quickUnitGrid.Columns = Math.Min(4, cnt);
+            _quickUnitGrid.Columns = Math.Min(5, cnt);
             PositionQuickPopupNextTo(screenPos);
             return true;
         }
