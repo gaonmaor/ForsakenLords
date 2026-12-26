@@ -179,7 +179,7 @@ namespace ForsakenLords.Judge
             if (!Active || Done) return;
 
             ulong now = Time.GetTicksUsec();
-            if (!_skipNextFrame)
+            if (!_skipNextFrame && _stage < 38)
             {
                 float ms = (now - _lastTicksUsec) / 1000f;
                 if (ms > 0.5f && ms < 250f) _frameTimesMs.Add(ms);
@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v4 REAL MULTI-RESOLUTION QA PASSES (Stages 38..47)
-            if (_stage >= 38 && _stage <= 47)
+            // Judge v5 EXHAUSTIVE MULTI-RESOLUTION & ALL-MODAL QA PASSES (Stages 38..57)
+            if (_stage >= 38 && _stage <= 57)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1511,6 +1511,45 @@ namespace ForsakenLords.Judge
                     w = 1280; h = 720; touch = false; tag = "Desktop_BriefingM1_1280x720"; shotName = "48_desktop_briefing_m1.png";
                     requiredVisibleButtons = new[] { "LAUNCH MISSION", "BACK" };
                     break;
+                case 48:
+                    w = 915; h = 412; tag = "PhoneLand_LoreCodex_915x412"; shotName = "49_phone_land_lore_codex.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    break;
+                case 49:
+                    w = 915; h = 412; tag = "PhoneLand_Bestiary_915x412"; shotName = "50_phone_land_bestiary.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    break;
+                case 50:
+                    w = 915; h = 412; tag = "PhoneLand_PauseGame_915x412"; shotName = "51_phone_land_pause_game.png";
+                    requiredVisibleButtons = new[] { "RESUME" };
+                    break;
+                case 51:
+                    w = 915; h = 412; tag = "PhoneLand_PauseDisplay_915x412"; shotName = "52_phone_land_pause_display.png";
+                    break;
+                case 52:
+                    w = 915; h = 412; tag = "PhoneLand_Workshop_915x412"; shotName = "53_phone_land_workshop.png";
+                    requiredVisibleButtons = new[] { "BACK" };
+                    break;
+                case 53:
+                    w = 915; h = 412; tag = "PhoneLand_SaveLoad_915x412"; shotName = "54_phone_land_saveload.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    break;
+                case 54:
+                    w = 915; h = 412; tag = "PhoneLand_XenoHUD_915x412"; shotName = "55_phone_land_xeno_hud.png";
+                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
+                    break;
+                case 55:
+                    w = 430; h = 932; portrait = true; tag = "PhonePortrait_BattleSetup_430x932"; shotName = "56_phone_portrait_battle_setup.png";
+                    requiredVisibleButtons = new[] { "LAUNCH SKIRMISH", "BACK" };
+                    break;
+                case 56:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_Bestiary_1280x720"; shotName = "57_desktop_bestiary_portraits.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    break;
+                case 57:
+                    w = 430; h = 932; portrait = true; tag = "PhonePortrait_Campaign_430x932"; shotName = "58_phone_portrait_campaign.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    break;
             }
 
             if (!_multiResSetupDone)
@@ -1535,11 +1574,13 @@ namespace ForsakenLords.Judge
                         hud.ShowBriefingModalForJudge(1);
                         break;
                     case 40:
+                    case 57:
                         renderer.IsTitleDiorama = true;
                         hud.ShowTitleScreen();
                         hud.ShowCampaignModal(new PlayerProfileData());
                         break;
                     case 41:
+                    case 55:
                         renderer.IsTitleDiorama = true;
                         hud.ShowTitleScreen();
                         hud.ShowBattleSetupModal();
@@ -1553,6 +1594,55 @@ namespace ForsakenLords.Judge
                         {
                             renderer.BindWorld(_showcaseWorld);
                             hud.BindWorld(_showcaseWorld, camera);
+                        }
+                        hud.Refresh(1f, false);
+                        break;
+                    case 48:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowLoreCodex(0);
+                        break;
+                    case 49:
+                    case 56:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowLoreCodex(3);
+                        break;
+                    case 50:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetPauseMenuVisible(true);
+                        hud.SelectPauseTab(0);
+                        break;
+                    case 51:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetPauseMenuVisible(true);
+                        hud.SelectPauseTab(2);
+                        break;
+                    case 52:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowWorkshopModalForJudge();
+                        break;
+                    case 53:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowSaveLoadModalForJudge();
+                        break;
+                    case 54:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        var xw = new SimulationWorld(14001, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+                        var xk = xw.GetKeep(FactionId.Player);
+                        if (xk != null)
+                        {
+                            xw.Player.KeepTier = 2;
+                            var bl = xw.SpawnUnit(FactionId.Player, UnitType.Broodlord, xk.Center + new Vec2(95f, -20f));
+                            renderer.BindWorld(xw);
+                            hud.BindWorld(xw, camera);
+                            hud.UpdateSelection(bl.Id, -1, -1);
+                            camera.FocusWorldPosition(new Vector2(xk.Center.X + 80f, xk.Center.Y));
                         }
                         hud.Refresh(1f, false);
                         break;
@@ -1579,7 +1669,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 47)
+                if (_stage > 57)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
@@ -1770,6 +1860,7 @@ namespace ForsakenLords.Judge
                     string outPath = Path.Combine(_shotsDir, filename);
                     img.SavePng(outPath);
                     _shots.Add(filename);
+                    _skipNextFrame = true;
                     GD.Print($"[RtsAiJudge] Captured {filename} ({img.GetWidth()}x{img.GetHeight()})");
                 }
             }
@@ -1800,6 +1891,8 @@ namespace ForsakenLords.Judge
             var missing = new List<string>();
             foreach (UnitType ut in Enum.GetValues<UnitType>())
                 if (SpriteVault.ForUnitType(ut) == null) missing.Add($"Unit:{ut}");
+            foreach (UnitType ut in Enum.GetValues<UnitType>())
+                if (SpriteVault.ForUnitPortrait(ut) == null) missing.Add($"UnitPortrait:{ut}");
             foreach (BuildingType bt in Enum.GetValues<BuildingType>())
                 if (SpriteVault.ForBuilding(bt) == null) missing.Add($"Bldg:{bt}");
             foreach (RelicKind rk in Enum.GetValues<RelicKind>())

@@ -67,8 +67,10 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitNeutralDireWolfBack { get; private set; }
         public static Texture2D? UnitNeutralDireWolfAttack { get; private set; }
         public static Texture2D? UnitNeutralCrystalBasilisk { get; private set; }
+        public static Texture2D? UnitNeutralCrystalBasiliskBack { get; private set; }
         public static Texture2D? UnitNeutralCrystalBasiliskAttack { get; private set; }
         public static Texture2D? UnitNeutralMagmaBehemoth { get; private set; }
+        public static Texture2D? UnitNeutralMagmaBehemothBack { get; private set; }
         public static Texture2D? UnitNeutralMagmaBehemothWindup { get; private set; }
         public static Texture2D? UnitNeutralMagmaBehemothAttack { get; private set; }
         public static Texture2D? UnitXenoBroodQueenCast { get; private set; }
@@ -333,6 +335,34 @@ namespace ForsakenLords.Rendering
         public static Texture2D? PortraitDireWolf { get; private set; }
         public static Texture2D? PortraitCrystalBasilisk { get; private set; }
         public static Texture2D? PortraitMagmaBehemoth { get; private set; }
+        public static Texture2D? PortraitPeasant { get; private set; }
+        public static Texture2D? PortraitFootman { get; private set; }
+        public static Texture2D? PortraitArcher { get; private set; }
+        public static Texture2D? PortraitAcolyte { get; private set; }
+        public static Texture2D? PortraitWarden { get; private set; }
+        public static Texture2D? PortraitTemplar { get; private set; }
+        public static Texture2D? PortraitSpellbow { get; private set; }
+        public static Texture2D? PortraitChampion { get; private set; }
+        public static Texture2D? PortraitKnightRider { get; private set; }
+        public static Texture2D? PortraitHorseArcher { get; private set; }
+        public static Texture2D? PortraitPaladinRider { get; private set; }
+        public static Texture2D? PortraitBallista { get; private set; }
+        public static Texture2D? PortraitDragon { get; private set; }
+        public static Texture2D? PortraitBerserker { get; private set; }
+        public static Texture2D? PortraitCrossbowman { get; private set; }
+        public static Texture2D? PortraitWarlock { get; private set; }
+        public static Texture2D? PortraitCatapult { get; private set; }
+        public static Texture2D? PortraitGryphonRider { get; private set; }
+        public static Texture2D? PortraitDrone { get; private set; }
+        public static Texture2D? PortraitScytheling { get; private set; }
+        public static Texture2D? PortraitAcidSpitter { get; private set; }
+        public static Texture2D? PortraitRavager { get; private set; }
+        public static Texture2D? PortraitMutalisk { get; private set; }
+        public static Texture2D? PortraitCerebrate { get; private set; }
+        public static Texture2D? PortraitBileBomber { get; private set; }
+        public static Texture2D? PortraitSporeLurker { get; private set; }
+        public static Texture2D? PortraitBroodQueen { get; private set; }
+        public static Texture2D? PortraitHiveLeviathan { get; private set; }
         public static Texture2D? BldScaffoldCrown { get; private set; }
         public static Texture2D? BldXenoCocoon { get; private set; }
         public static Texture2D? PropRubbleCrown { get; private set; }
@@ -474,8 +504,10 @@ namespace ForsakenLords.Rendering
             UnitNeutralDireWolfBack = LoadTex("res://Assets/Sprites/units/unit_neutral_dire_wolf_back.png");
             UnitNeutralDireWolfAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_dire_wolf_attack.png");
             UnitNeutralCrystalBasilisk = LoadTex("res://Assets/Sprites/units/unit_neutral_crystal_basilisk.png");
+            UnitNeutralCrystalBasiliskBack = LoadTex("res://Assets/Sprites/units/unit_neutral_crystal_basilisk_back.png");
             UnitNeutralCrystalBasiliskAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_crystal_basilisk_attack.png");
             UnitNeutralMagmaBehemoth = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth.png");
+            UnitNeutralMagmaBehemothBack = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth_back.png");
             UnitNeutralMagmaBehemothWindup = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth_windup.png");
             UnitNeutralMagmaBehemothAttack = LoadTex("res://Assets/Sprites/units/unit_neutral_magma_behemoth_attack.png");
             UnitXenoBroodQueenCast = LoadTex("res://Assets/Sprites/units/unit_xeno_brood_queen_cast.png");
@@ -734,6 +766,34 @@ namespace ForsakenLords.Rendering
             PortraitDireWolf = LoadTex("res://Assets/Sprites/portraits/portrait_dire_wolf.png");
             PortraitCrystalBasilisk = LoadTex("res://Assets/Sprites/portraits/portrait_crystal_basilisk.png");
             PortraitMagmaBehemoth = LoadTex("res://Assets/Sprites/portraits/portrait_magma_behemoth.png");
+            PortraitPeasant = LoadTex("res://Assets/Sprites/portraits/portrait_peasant.png");
+            PortraitFootman = LoadTex("res://Assets/Sprites/portraits/portrait_footman.png");
+            PortraitArcher = LoadTex("res://Assets/Sprites/portraits/portrait_archer.png");
+            PortraitAcolyte = LoadTex("res://Assets/Sprites/portraits/portrait_acolyte.png");
+            PortraitWarden = LoadTex("res://Assets/Sprites/portraits/portrait_warden.png");
+            PortraitTemplar = LoadTex("res://Assets/Sprites/portraits/portrait_templar.png");
+            PortraitSpellbow = LoadTex("res://Assets/Sprites/portraits/portrait_spellbow.png");
+            PortraitChampion = LoadTex("res://Assets/Sprites/portraits/portrait_champion.png");
+            PortraitKnightRider = LoadTex("res://Assets/Sprites/portraits/portrait_knight_rider.png");
+            PortraitHorseArcher = LoadTex("res://Assets/Sprites/portraits/portrait_horse_archer.png");
+            PortraitPaladinRider = LoadTex("res://Assets/Sprites/portraits/portrait_paladin_rider.png");
+            PortraitBallista = LoadTex("res://Assets/Sprites/portraits/portrait_ballista.png");
+            PortraitDragon = LoadTex("res://Assets/Sprites/portraits/portrait_dragon.png");
+            PortraitBerserker = LoadTex("res://Assets/Sprites/portraits/portrait_berserker.png");
+            PortraitCrossbowman = LoadTex("res://Assets/Sprites/portraits/portrait_crossbowman.png");
+            PortraitWarlock = LoadTex("res://Assets/Sprites/portraits/portrait_warlock.png");
+            PortraitCatapult = LoadTex("res://Assets/Sprites/portraits/portrait_catapult.png");
+            PortraitGryphonRider = LoadTex("res://Assets/Sprites/portraits/portrait_gryphon_rider.png");
+            PortraitDrone = LoadTex("res://Assets/Sprites/portraits/portrait_drone.png");
+            PortraitScytheling = LoadTex("res://Assets/Sprites/portraits/portrait_scytheling.png");
+            PortraitAcidSpitter = LoadTex("res://Assets/Sprites/portraits/portrait_acid_spitter.png");
+            PortraitRavager = LoadTex("res://Assets/Sprites/portraits/portrait_ravager.png");
+            PortraitMutalisk = LoadTex("res://Assets/Sprites/portraits/portrait_mutalisk.png");
+            PortraitCerebrate = LoadTex("res://Assets/Sprites/portraits/portrait_cerebrate.png");
+            PortraitBileBomber = LoadTex("res://Assets/Sprites/portraits/portrait_bile_bomber.png");
+            PortraitSporeLurker = LoadTex("res://Assets/Sprites/portraits/portrait_spore_lurker.png");
+            PortraitBroodQueen = LoadTex("res://Assets/Sprites/portraits/portrait_brood_queen.png");
+            PortraitHiveLeviathan = LoadTex("res://Assets/Sprites/portraits/portrait_hive_leviathan.png");
             BldScaffoldCrown = LoadTex("res://Assets/Sprites/buildings/bld_scaffold_crown.png");
             BldXenoCocoon = LoadTex("res://Assets/Sprites/buildings/bld_xeno_cocoon.png");
             PropRubbleCrown = LoadTex("res://Assets/Sprites/props/prop_rubble_crown.png");
@@ -933,6 +993,34 @@ namespace ForsakenLords.Rendering
             EnsureLoaded();
             return type switch
             {
+                UnitType.Peasant => PortraitPeasant,
+                UnitType.Footman => PortraitFootman,
+                UnitType.Archer => PortraitArcher,
+                UnitType.Acolyte => PortraitAcolyte,
+                UnitType.Warden => PortraitWarden,
+                UnitType.Templar => PortraitTemplar,
+                UnitType.Spellbow => PortraitSpellbow,
+                UnitType.Champion => PortraitChampion,
+                UnitType.KnightRider => PortraitKnightRider,
+                UnitType.HorseArcher => PortraitHorseArcher,
+                UnitType.PaladinRider => PortraitPaladinRider,
+                UnitType.Ballista => PortraitBallista,
+                UnitType.Dragon => PortraitDragon,
+                UnitType.Berserker => PortraitBerserker,
+                UnitType.Crossbowman => PortraitCrossbowman,
+                UnitType.Warlock => PortraitWarlock,
+                UnitType.Catapult => PortraitCatapult,
+                UnitType.GryphonRider => PortraitGryphonRider,
+                UnitType.Drone => PortraitDrone,
+                UnitType.Scytheling => PortraitScytheling,
+                UnitType.AcidSpitter => PortraitAcidSpitter,
+                UnitType.Ravager => PortraitRavager,
+                UnitType.Mutalisk => PortraitMutalisk,
+                UnitType.Cerebrate => PortraitCerebrate,
+                UnitType.BileBomber => PortraitBileBomber,
+                UnitType.SporeLurker => PortraitSporeLurker,
+                UnitType.BroodQueen => PortraitBroodQueen,
+                UnitType.HiveLeviathan => PortraitHiveLeviathan,
                 UnitType.Sapper => PortraitSapper,
                 UnitType.Broodlord => PortraitBroodlord,
                 UnitType.DireWolf => PortraitDireWolf,
@@ -1105,11 +1193,13 @@ namespace ForsakenLords.Rendering
             {
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralMagmaBehemothWindup ?? UnitNeutralMagmaBehemoth;
                 if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralMagmaBehemothAttack ?? UnitNeutralMagmaBehemoth;
+                if (facingNorth && UnitNeutralMagmaBehemothBack != null) return UnitNeutralMagmaBehemothBack;
                 return UnitNeutralMagmaBehemoth;
             }
             if (u.Type == UnitType.CrystalBasilisk)
             {
                 if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f) return UnitNeutralCrystalBasiliskAttack ?? UnitNeutralCrystalBasilisk;
+                if (facingNorth && UnitNeutralCrystalBasiliskBack != null) return UnitNeutralCrystalBasiliskBack;
                 return UnitNeutralCrystalBasilisk;
             }
             if (u.Type == UnitType.DireWolf)

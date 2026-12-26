@@ -197,6 +197,8 @@ namespace ForsakenLords.Rendering
         private ShaderMaterial? _terrainMat;
         private Image? _fogImage;
         private ImageTexture? _fogTex;
+        private byte[] _fogBytes = Array.Empty<byte>();
+        private float _fogSyncCooldown;
         private Sprite2D? _fogSprite;
         private ShaderMaterial? _fogMat;
         public event Action? OnThunderStrike;
@@ -1194,7 +1196,8 @@ namespace ForsakenLords.Rendering
                 {
                     ApplyIncrementalTerrainChanges();
                 }
-                if (_world.Map.FogDirty) SyncFogTexture();
+                if (_fogSyncCooldown > 0f) _fogSyncCooldown -= dt;
+            if (_world.Map.FogDirty && _fogSyncCooldown <= 0f) SyncFogTexture();
                 UpdateWeatherParticles(dt);
                 UpdateAmbientCritters(dt);
                 EmitAmbientUnitParticles(dt);
@@ -2872,13 +2875,22 @@ namespace ForsakenLords.Rendering
             if (_world == null || _fogImage == null || _fogTex == null) return;
             var map = _world.Map;
             map.FogDirty = false;
+            int total = map.Width * map.Height;
+            if (_fogBytes.Length != total) _fogBytes = new byte[total];
+            int idx = 0;
             for (int ty = 0; ty < map.Height; ty++)
                 for (int tx = 0; tx < map.Width; tx++)
                 {
-                    float v = map.GetFog(tx, ty) switch { FogState.Visible => 1.0f, FogState.Explored => 0.45f, _ => 0.0f };
-                    _fogImage.SetPixel(tx, ty, new Color(v, v, v, 1f));
+                    _fogBytes[idx++] = map.GetFog(tx, ty) switch
+                    {
+                        FogState.Visible => (byte)255,
+                        FogState.Explored => (byte)115,
+                        _ => (byte)0
+                    };
                 }
+            _fogImage.SetData(map.Width, map.Height, false, Image.Format.R8, _fogBytes);
             _fogTex.Update(_fogImage);
+            _fogSyncCooldown = 0.08f;
         }
 
         public override void _Draw()

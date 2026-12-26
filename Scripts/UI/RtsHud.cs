@@ -422,6 +422,10 @@ namespace ForsakenLords.UI
         private int _manualBestiaryFilter;
         private string _activeLoreVoiceId = "lore_chronicle_intro";
         private Button? _loreListenBtn;
+        private Button? _loreCloseBtn;
+        private VBoxContainer? _loreBoxRef;
+        private Label? _loreSubLbl;
+        private Button? _pauseResumeBtn;
         private Button? _manualBtn;
         private HBoxContainer? _pinStrip;
         private readonly Button[] _pinBtns = new Button[4];
@@ -1022,14 +1026,25 @@ namespace ForsakenLords.UI
             if (_loreFrameRef != null)
             {
                 float maxW = MathF.Max(280f, vpW - marginX * 2f - 36f);
-                float maxH = MathF.Max(130f, vpH - marginY * 2f - (phone ? 172f : 185f));
+                float maxH = MathF.Max(88f, vpH - marginY * 2f - (phone ? 216f : 210f));
                 _loreFrameRef.CustomMinimumSize = new Vector2(MathF.Min(900f, maxW), MathF.Min(412f, maxH));
+            }
+            if (_loreBoxRef != null)
+                _loreBoxRef.AddThemeConstantOverride("separation", phone ? 4 : 10);
+            if (_loreSubLbl != null)
+                _loreSubLbl.Visible = vpH >= 480f;
+            if (_loreListenBtn != null)
+                ResizeIconButton(_loreListenBtn, phone ? 186 : 236, phone ? 34 : 46, phone ? 11 : 14, phone ? 14 : 18);
+            if (_loreCloseBtn != null)
+            {
+                _loreCloseBtn.CustomMinimumSize = phone ? new Vector2(118, 34) : new Vector2(150, 46);
+                _loreCloseBtn.AddThemeFontSizeOverride("font_size", phone ? 12 : 14);
             }
             for (int i = 0; i < _loreTabBtns.Length; i++)
             {
                 if (_loreTabBtns[i] == null) continue;
-                _loreTabBtns[i].CustomMinimumSize = phone ? new Vector2(114, 34) : new Vector2(138, 44);
-                _loreTabBtns[i].AddThemeFontSizeOverride("font_size", phone ? 11 : 12);
+                _loreTabBtns[i].CustomMinimumSize = phone ? new Vector2(108, 32) : new Vector2(138, 44);
+                _loreTabBtns[i].AddThemeFontSizeOverride("font_size", phone ? 10 : 12);
             }
             if (_setupMapGrid != null)
                 _setupMapGrid.Columns = vpW < 640f ? 2 : 3;
@@ -1214,11 +1229,13 @@ namespace ForsakenLords.UI
                 _pinStrip.OffsetBottom = 6 + mmH + (shortPhone ? 42 : 50);
                 int pinW = Math.Max(32, (mmW - 12) / 4);
                 int pinH = shortPhone ? 34 : 44;
+                bool compactPin = vpW < 1000f;
                 for (int pi = 0; pi < _pinBtns.Length; pi++)
                     if (_pinBtns[pi] != null)
                     {
                         _pinBtns[pi].CustomMinimumSize = new Vector2(pinW, pinH);
                         _pinBtns[pi].AddThemeFontSizeOverride("font_size", vpW < 1180f ? 10 : 11);
+                        _pinBtns[pi].Text = compactPin ? FormatCompactPinLabel(_lastPinLabels[pi], pi) : _lastPinLabels[pi];
                     }
             }
             if (_topBar != null)
@@ -1423,17 +1440,32 @@ namespace ForsakenLords.UI
             _lastTrainCountKey = "";
         }
 
+        private readonly string[] _lastPinLabels = { "1", "2", "3", "4" };
+
         public void UpdateControlGroupPins(string[] labels, bool[] filled)
         {
+            float vpW = GetViewport().GetVisibleRect().Size.X;
+            bool compactPin = vpW < 1000f;
             for (int i = 0; i < 4; i++)
             {
                 var btn = _pinBtns[i];
                 if (btn == null) continue;
-                string txt = i < labels.Length ? labels[i] : $"{i + 1}";
+                string raw = i < labels.Length ? labels[i] : $"{i + 1}";
+                _lastPinLabels[i] = raw;
+                string txt = compactPin ? FormatCompactPinLabel(raw, i) : raw;
                 bool isFilled = i < filled.Length && filled[i];
                 btn.Text = txt;
                 ApplyToggleStyle(btn, isFilled ? new Color(0.40f, 0.62f, 0.86f) : new Color(0.20f, 0.24f, 0.34f), isFilled);
             }
+        }
+
+        private static string FormatCompactPinLabel(string raw, int index)
+        {
+            if (string.IsNullOrEmpty(raw)) return $"{index + 1}";
+            int colon = raw.IndexOf(':');
+            if (colon > 0 && colon + 1 < raw.Length)
+                return $"{raw[..colon]}{char.ToUpperInvariant(raw[colon + 1])}";
+            return raw.Length <= 2 ? raw : raw[..2];
         }
 
         public void AddMinimapPing(Vec2 worldPos, AlertCategory category = AlertCategory.BaseBuilding)
@@ -1963,6 +1995,9 @@ namespace ForsakenLords.UI
         }
 
         public void ShowBriefingModalForJudge(int missionId) => ShowBriefingModal(missionId, playVoice: false);
+        public void ShowWorkshopModalForJudge() { if (_workshopModal != null) OpenTopModal(_workshopModal, preservePauseReturn: false); }
+        public void ShowHowToPlayModalForJudge() { if (_howToPlayModal != null) OpenTopModal(_howToPlayModal, preservePauseReturn: false); }
+        public void ShowSaveLoadModalForJudge() => ShowSaveLoadModal(new SaveSlotMeta?[3], true);
 
         public void HideAllModalsForJudge()
         {
@@ -2226,6 +2261,7 @@ namespace ForsakenLords.UI
             if (_pauseHeaderLbl != null) _pauseHeaderLbl.Text = "SETTINGS";
             if (_pauseSubLbl != null) _pauseSubLbl.Text = "Audio, display & accessibility preferences";
             if (_pauseTabBtns.Length == 3) _pauseTabBtns[0].Visible = false;
+            if (_pauseResumeBtn != null) _pauseResumeBtn.Visible = false;
             if (_pauseDoneBtn != null) _pauseDoneBtn.Visible = true;
             SelectPauseTab(1);
             OpenTopModal(_pauseModal, preservePauseReturn: false);
@@ -2241,6 +2277,7 @@ namespace ForsakenLords.UI
                 if (_pauseHeaderLbl != null) _pauseHeaderLbl.Text = "PAUSED";
                 if (_pauseSubLbl != null) _pauseSubLbl.Text = "Match halted — quick actions & settings";
                 if (_pauseTabBtns.Length == 3) _pauseTabBtns[0].Visible = true;
+                if (_pauseResumeBtn != null) _pauseResumeBtn.Visible = true;
                 if (_pauseDoneBtn != null) _pauseDoneBtn.Visible = false;
                 if (_pauseRestartBtn != null && _world != null)
                 {
@@ -6293,8 +6330,10 @@ namespace ForsakenLords.UI
 
             var box = new VBoxContainer();
             box.AddThemeConstantOverride("separation", 10);
+            _loreBoxRef = box;
             card.AddChild(box);
-            AddModalHeader(box, "FIELD MANUAL & LORE CODEX", "Guides • Tech Trees • Bestiary • " + LoreCatalog.WorldName, new Color(0.98f, 0.85f, 0.44f));
+            var lHdr = AddModalHeader(box, "FIELD MANUAL & LORE CODEX", "Guides • Tech Trees • Bestiary • " + LoreCatalog.WorldName, new Color(0.98f, 0.85f, 0.44f));
+            _loreSubLbl = lHdr.Sub;
 
             var tabTray = new PanelContainer();
             tabTray.AddThemeStyleboxOverride("panel", MakeAppleBtnBox(new Color(0.036f, 0.042f, 0.064f, 0.96f), new Color(1f, 1f, 1f, 0.08f), 1, 5, 5, 12));
@@ -6333,6 +6372,7 @@ namespace ForsakenLords.UI
             var closeBtn = MakeAppleButton("CLOSE", new Color(0.18f, 0.20f, 0.26f), 46, 14);
             closeBtn.CustomMinimumSize = new Vector2(150, 46);
             closeBtn.Pressed += () => CloseLoreCodex();
+            _loreCloseBtn = closeBtn;
             footRow.AddChild(_loreListenBtn);
             footRow.AddChild(closeBtn);
             box.AddChild(footRow);
@@ -6514,7 +6554,17 @@ namespace ForsakenLords.UI
                 _activeLoreVoiceId = "lore_caldera_finale";
                 var filterRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
                 filterRow.AddThemeConstantOverride("separation", 8);
-                string[] fNames = { "ALL (32)", "IRON CROWN (18)", "XENO HIVE (10)", "BOSSES (4)" };
+                int totCnt = 0, crownCnt = 0, xenoCnt = 0, bossCnt = 0;
+                foreach (UnitType cu in Enum.GetValues<UnitType>())
+                {
+                    totCnt++;
+                    bool cb = cu is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus
+                        or UnitType.DireWolf or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth;
+                    if (cb) bossCnt++;
+                    else if (GameCatalog.GetUnit(cu).IsXeno) xenoCnt++;
+                    else crownCnt++;
+                }
+                string[] fNames = { $"ALL ({totCnt})", $"IRON CROWN ({crownCnt})", $"XENO HIVE ({xenoCnt})", $"BOSSES ({bossCnt})" };
                 for (int fi = 0; fi < 4; fi++)
                 {
                     int idx = fi;
@@ -6842,6 +6892,12 @@ namespace ForsakenLords.UI
             _pauseTabTray = CreateSegmentedControl(PauseTabLabels, SelectPauseTab, out _pauseTabBtns, 46, 14);
             rootBox.AddChild(_pauseTabTray);
 
+            // Pinned quick-resume bar strictly outside scroll container so RESUME is always 1-tap visible
+            var resume = MakeAppleButton("RESUME MATCH", new Color(0.20f, 0.50f, 0.28f), 44, 15, primary: true);
+            resume.Pressed += () => OnResumeMatch?.Invoke();
+            _pauseResumeBtn = resume;
+            rootBox.AddChild(resume);
+
             var tabStack = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             tabStack.AddThemeConstantOverride("separation", 10);
             rootBox.AddChild(WrapScrollableBody(tabStack));
@@ -6850,10 +6906,6 @@ namespace ForsakenLords.UI
             var tabGame = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             tabGame.AddThemeConstantOverride("separation", 12);
             _pauseTabPanels[0] = tabGame;
-
-            var resume = MakeAppleButton("RESUME MATCH", new Color(0.20f, 0.50f, 0.28f), 54, 17, primary: true);
-            resume.Pressed += () => OnResumeMatch?.Invoke();
-            tabGame.AddChild(resume);
 
             tabGame.AddChild(MakeAppleSectionLabel("Match Actions"));
             var actionsCard = new PanelContainer();

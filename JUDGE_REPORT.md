@@ -1,27 +1,27 @@
-# Forsaken Lords — Autonomous RTS Judge Report (`v1.3.0`)
+# Forsaken Lords — Autonomous RTS Judge Report (`v1.4.0`)
 
-> **Generated:** `2026-12-26 07:06:20` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `0.8 ms` | **Sim Elapsed:** `22.3s` | **Wall Runtime:** `43.6s`
+> **Generated:** `2026-12-26 07:32:56` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `0.9 ms` | **Sim Elapsed:** `28.9s` | **Wall Runtime:** `50.2s`
 
 ## Live Telemetry Summary
 
 | Metric | Value |
 | :--- | :--- |
-| Frame Pacing | Avg `9.94 ms` (`100.6 FPS`), P95 `15.15 ms`, P99 `38.11 ms` |
+| Frame Pacing | Avg `9.61 ms` (`104 FPS`), P95 `14.95 ms`, P99 `24.51 ms` |
 | HUD Audit | `47` buttons, Min Height `44 px`, Overlap `False`, Text Overflows `0`, Build Icons Valid `True` |
-| Multi-Res QA (`Judge v4`) | Tested `10` screens (`915×412`, `844×390`, `430×932`, `1024×600`, `1280×720`) • Clips `0`, Overlaps `0`, Hidden Footers `0`, Bad HScrolls `0` |
+| Multi-Res QA (`Judge v4`) | Tested `20` screens (`915×412`, `844×390`, `430×932`, `1024×600`, `1280×720`) • Clips `0`, Overlaps `0`, Hidden Footers `0`, Bad HScrolls `0` |
 | AAA UI & v1.1.4 Content | 15/15 UI Kit `True`, 14/14 New Sprites `True`, 16-Mission Arcs `True` |
-| Economy & Base | Peak `1135 T / 1150 O`, `10` placed, Max Pop `37`, Enemy Bldgs `21`, Enemy Hero `True` |
-| Living World & Weather | Decor Props `623`, Stumps `0`, Weather Particles `69206` |
-| Combat & Heroes | Kills `28`, Losses `3`, Max Hero `Lv.9`, Skills `40`, Ults `6` |
-| Action Animations | Action Pose Frames `7621`, Slash Arcs `1003`, Heal Beams `212`, Tree Shakes `93`, Corpses `0` |
+| Economy & Base | Peak `1135 T / 1253 O`, `10` placed, Max Pop `37`, Enemy Bldgs `20`, Enemy Hero `True` |
+| Living World & Weather | Decor Props `703`, Stumps `0`, Weather Particles `68374` |
+| Combat & Heroes | Kills `34`, Losses `0`, Max Hero `Lv.9`, Skills `41`, Ults `6` |
+| Action Animations | Action Pose Frames `7195`, Slash Arcs `419`, Heal Beams `231`, Tree Shakes `93`, Corpses `0` |
 | Orchestral Audio | Loaded `22` Music / `78` SFX / `441` Voices; Played `6` Themes / `50` SFX |
 | Compact Phone HUD | Overlap Detected: `False` |
 | Playable Xeno Hive Audit | Verified: `True` (Creep, Burrow, Bile Bomber, Hero & 5×2 TRAIN) |
-| Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `208`) |
+| Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `256`) |
 | Map Editor & Replay | Map Editor: `True` • Replay Theater: `True` • Menu Z-Order: `True` |
 | Strategic Rival AI | Style `Turtle`, Counter `AntiArmor`, Real Produced `12`, Towers Up `4`, Scouts `3` |
 
-## Comparative RTS Scorecard (`99 / 100` — S-Tier (Genre Benchmark))
+## Comparative RTS Scorecard (`100 / 100` — S-Tier (Genre Benchmark))
 _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobile/Tablet-First)._
 
 | Pillar | Score | Max | Benchmark Notes |
@@ -32,10 +32,12 @@ _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobil
 | Economy & Tech Depth | `15` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 5 maps |
 | Combat & Faction Asymmetry | `15` | 15 | 37 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |
 | Touch & Desktop HUD | `15` | 15 | Zero overlap, 0 text overflows, bespoke AAA plaques, Xeno chitin HUD |
-| Frame Pacing & Stability | `9` | 10 | Avg 100.6 FPS, P99 38.11 ms, Boot 0.8 ms |
+| Frame Pacing & Stability | `10` | 10 | Avg 104 FPS, P99 24.51 ms, Boot 0.9 ms |
 
 ### Next Polish Opportunities
-- Raise Frame Pacing (9/10): tighten P99 spikes or boot latency.
+- Add cloud replay library & tournament brackets.
+- Add custom hero skin cosmetics unlocked via Campaign mastery.
+- Publish dedicated Steam/Google Play store builds.
 
 
 ## Captured Screenshots (`judge_output/shots/`)
@@ -88,3 +90,13 @@ _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobil
 - `46_phone_portrait_briefing.png`
 - `47_tablet_hud.png`
 - `48_desktop_briefing_m1.png`
+- `49_phone_land_lore_codex.png`
+- `50_phone_land_bestiary.png`
+- `51_phone_land_pause_game.png`
+- `52_phone_land_pause_display.png`
+- `53_phone_land_workshop.png`
+- `54_phone_land_saveload.png`
+- `55_phone_land_xeno_hud.png`
+- `56_phone_portrait_battle_setup.png`
+- `57_desktop_bestiary_portraits.png`
+- `58_phone_portrait_campaign.png`
