@@ -283,6 +283,7 @@ namespace ForsakenLords.Tests
             Run("v1.47.0 Static guard: Subtitle dock clearance & _localFaction building click/place", TestSubtitleClearsExpandedDocksAndBuildingClickLocalFactionGuard);
             Run("v1.47.0 LAN hotkeys/RelicAction parity & clear Timb/Ore floating harvest popups", TestLanHotkeysRelicSyncAndFloatingHarvestLabels);
             Run("v1.47.0 Merchant full-bag zero-charge fix, LAN buy parity & AI Merchant/TownPortal", TestMerchantBuyFullBagNoChargeLanParityAndAiShop);
+            Run("v1.47.0 LAN snapshot sync (Squads/Inventory/Rally/Duty) & UpdateArmyButtonVisibility", TestLanSnapshotFullCompanyInventoryRallyAndDutySync);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5357,6 +5358,55 @@ namespace ForsakenLords.Tests
             Assert(main.Contains("NetCmdKind.BuyMerchantItem"), "Main.cs must forward NetCmdKind.BuyMerchantItem from LAN clients.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("pillVis ? (shortPhone ? 90f : 104f)"), "Toast lane must clear expanded _missionPill height (90px short phone / 104px desktop).");
+        }
+
+        private static void TestLanSnapshotFullCompanyInventoryRallyAndDutySync()
+        {
+            var host = new SimulationWorld(14707, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            var eKeep = host.GetKeep(FactionId.Enemy)!;
+            host.Enemy.KeepTier = 2; host.Enemy.Ore = 900; host.Enemy.Timber = 900;
+            host.Enemy.DesiredTimberWorkers = 4;
+            host.SpawnBuilding(FactionId.Enemy, BuildingType.AltarOfLords, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y), true);
+            var rp = eKeep.Center + new Vec2(-180f, 110f);
+            host.SetBuildingRallyPoint(eKeep.Id, rp);
+            eKeep.LarvaCharges = 2;
+
+            var lt = host.SpawnUnit(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-90f, 0f));
+            var m1 = host.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-115f, 0f));
+            var sq = host.FormCompanyFromUnits(FactionId.Enemy, new[] { lt.Id, m1.Id }, out _)!;
+            sq.Formation = FormationKind.Wedge;
+            sq.Order = SquadOrderType.HuntArea;
+            Assert(host.AscendToHero(lt.Id), "Host Hero ascension failed for snapshot test.");
+            lt.HasVenomOrb = true;
+            lt.Consumables.Add(HeroConsumableKind.HealingSalve);
+
+            var snap = NetProtocol.BuildSnapshot(host);
+            string json = NetProtocol.SerializeSnapshot(snap);
+            var decoded = NetProtocol.DeserializeSnapshot(json);
+            Assert(decoded != null, "Snapshot JSON round-trip failed.");
+
+            var client = new SimulationWorld(14707, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            NetProtocol.ApplySnapshot(client, decoded!);
+
+            Assert(client.Enemy.DesiredTimberWorkers == 4, "Snapshot did not sync Enemy.DesiredTimberWorkers.");
+            var cKeep = client.GetKeep(FactionId.Enemy)!;
+            Assert(Vec2.Distance(cKeep.RallyPoint, eKeep.RallyPoint) < 2f, "Snapshot did not sync Keep RallyPoint.");
+            Assert(cKeep.LarvaCharges == 2, "Snapshot did not sync LarvaCharges.");
+            var cLt = client.GetUnit(lt.Id)!;
+            Assert(cLt.SquadId == sq.Id && cLt.HasVenomOrb && cLt.Consumables.Contains(HeroConsumableKind.HealingSalve),
+                "Snapshot did not sync Hero SquadId, HasVenomOrb, or Consumables.");
+            var cSq = client.GetSquad(sq.Id)!;
+            Assert(cSq != null && cSq.Name == sq.Name && cSq.LieutenantUnitId == sq.LieutenantUnitId
+                && cSq.Formation == FormationKind.Wedge && cSq.Order == SquadOrderType.HuntArea
+                && cSq.MemberIds.Contains(m1.Id),
+                "Snapshot did not sync SquadEntity fields & MemberIds.");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("private void UpdateArmyButtonVisibility()")
+                && hud.Contains("_contextPanel.OffsetTop = top;\r\n            UpdateArmyButtonVisibility();") || hud.Contains("_contextPanel.OffsetTop = top;\n            UpdateArmyButtonVisibility();"),
+                "RtsHud must call UpdateArmyButtonVisibility() from AutoFitContextDockHeight() so ARMY hides cleanly under 2-row phone docks.");
         }
     }
 }

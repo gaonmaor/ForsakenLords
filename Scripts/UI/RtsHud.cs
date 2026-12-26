@@ -1770,6 +1770,20 @@ namespace ForsakenLords.UI
                     _toolsToggleBtn.OffsetTop = btnTop; _toolsToggleBtn.OffsetBottom = btnTop + 44f;
                 }
             }
+            UpdateArmyButtonVisibility();
+        }
+
+        private void UpdateArmyButtonVisibility()
+        {
+            if (_armyBtn == null || _world == null) return;
+            Vector2 vpArmy = GetViewport().GetVisibleRect().Size;
+            bool phoneOpenDrawer = (_compactHudMode || vpArmy.X < 1040f) && !_drawerCollapsed;
+            float armyBot = 6f + (vpArmy.Y < 520f ? 106f : (vpArmy.X < 1180f ? 128f : (vpArmy.X >= 1760f ? 172f : 152f))) + (vpArmy.Y < 520f ? 46f + 34f : 56f + 44f);
+            bool shortCtxOverlap = vpArmy.Y < 520f && _contextPanel != null && _contextPanel.Visible && (vpArmy.Y + _contextPanel.OffsetTop) < armyBot + 10f;
+            int armyCnt = _world.GetCombatUnits(LocalFaction).Count;
+            _armyBtn.Visible = armyCnt > 0 && !phoneOpenDrawer && !shortCtxOverlap && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
+            if (_armyBtnLbl != null) _armyBtnLbl.Text = $"ARMY ×{armyCnt}";
+            else _armyBtn.Text = $"ARMY ×{armyCnt}";
         }
 
         private void TriggerCmdToggle()
@@ -3511,16 +3525,7 @@ namespace ForsakenLords.UI
                 _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && idleCnt > 0 && !_toolsHidden && !_autoHiddenForPlacement && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
                 if (_compactIdleBtnLbl != null) _compactIdleBtnLbl.Text = $"Zzz ×{idleCnt}";
             }
-            if (_armyBtn != null)
-            {
-                Vector2 vpArmy = GetViewport().GetVisibleRect().Size;
-                bool phoneOpenDrawer = (_compactHudMode || vpArmy.X < 1040f) && !_drawerCollapsed;
-                bool shortCtxOverlap = vpArmy.Y < 520f && _contextPanel != null && _contextPanel.Visible && (vpArmy.Y + _contextPanel.OffsetTop) < 198f;
-                int armyCnt = _world.GetCombatUnits(LocalFaction).Count;
-                _armyBtn.Visible = armyCnt > 0 && !phoneOpenDrawer && !shortCtxOverlap && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
-                if (_armyBtnLbl != null) _armyBtnLbl.Text = $"ARMY ×{armyCnt}";
-                else _armyBtn.Text = $"ARMY ×{armyCnt}";
-            }
+            UpdateArmyButtonVisibility();
             if (_spectatorModeActive && _spectatorLbl != null)
             {
                 string pt = _world.Player.Race == RaceId.XenoHive ? "Xeno" : "Crown";
@@ -4580,6 +4585,7 @@ namespace ForsakenLords.UI
             else
                 top = hasRelics ? (twoRows ? -246 : -204) : (twoRows ? -212 : -174);
             _contextPanel.OffsetTop = top;
+            UpdateArmyButtonVisibility();
         }
 
         private void AddUpgradeCmdTile(UpgradeKind kind)

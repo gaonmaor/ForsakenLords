@@ -100,6 +100,26 @@ namespace ForsakenLords.Core
         public int TalentTier1 { get; set; }
         public int TalentTier2 { get; set; }
         public string RelicsCsv { get; set; } = "";
+        public int SquadId { get; set; } = -1;
+        public bool HasVenomOrb { get; set; }
+        public string ConsumablesCsv { get; set; } = "";
+    }
+
+    public sealed class NetSquadState
+    {
+        public int Id { get; set; }
+        public int Faction { get; set; }
+        public string Name { get; set; } = "Squad";
+        public int ColorIndex { get; set; }
+        public int LieutenantUnitId { get; set; } = -1;
+        public int Order { get; set; }
+        public int Formation { get; set; }
+        public float ZoneX { get; set; }
+        public float ZoneY { get; set; }
+        public float ZoneRadius { get; set; } = 220f;
+        public bool AutoRecruit { get; set; } = true;
+        public bool AttachedToCommander { get; set; } = true;
+        public string MembersCsv { get; set; } = "";
     }
 
     public sealed class NetBeaconState
@@ -133,6 +153,9 @@ namespace ForsakenLords.Core
         public float BuildProgress { get; set; }
         public bool IsMorphing { get; set; }
         public int TowerMode { get; set; }
+        public float RallyX { get; set; }
+        public float RallyY { get; set; }
+        public int LarvaCharges { get; set; }
     }
 
     public sealed class NetSnapshotMsg
@@ -151,6 +174,12 @@ namespace ForsakenLords.Core
         public int EnemyPopUsed { get; set; }
         public int EnemyPopCap { get; set; }
         public int EnemyKeepTier { get; set; } = 1;
+        public int PlayerDesiredT { get; set; } = 2;
+        public int PlayerDesiredO { get; set; } = 2;
+        public int PlayerDesiredB { get; set; } = 1;
+        public int EnemyDesiredT { get; set; } = 2;
+        public int EnemyDesiredO { get; set; } = 2;
+        public int EnemyDesiredB { get; set; } = 1;
         public bool PlayerAutoRepair { get; set; } = true;
         public bool EnemyAutoRepair { get; set; } = true;
         public int Weather { get; set; }
@@ -159,6 +188,7 @@ namespace ForsakenLords.Core
         public List<NetProjectileState> Projectiles { get; } = new();
         public List<NetBeaconState> Beacons { get; } = new();
         public List<NetCreepNodeState> CreepNodes { get; } = new();
+        public List<NetSquadState> Squads { get; } = new();
     }
 
     /// <summary>
@@ -254,6 +284,9 @@ namespace ForsakenLords.Core
                     if (u.TalentTier1 > 0) w.WriteNumber("t1", u.TalentTier1);
                     if (u.TalentTier2 > 0) w.WriteNumber("t2", u.TalentTier2);
                     if (!string.IsNullOrEmpty(u.RelicsCsv)) w.WriteString("rel", u.RelicsCsv);
+                    if (u.SquadId >= 0) w.WriteNumber("sq", u.SquadId);
+                    if (u.HasVenomOrb) w.WriteBoolean("vo", true);
+                    if (!string.IsNullOrEmpty(u.ConsumablesCsv)) w.WriteString("con", u.ConsumablesCsv);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -274,6 +307,8 @@ namespace ForsakenLords.Core
                     w.WriteNumber("bp", MathF.Round(b.BuildProgress, 2));
                     w.WriteBoolean("m", b.IsMorphing);
                     w.WriteNumber("tm", b.TowerMode);
+                    if (b.RallyX != 0f || b.RallyY != 0f) { w.WriteNumber("rx", MathF.Round(b.RallyX, 1)); w.WriteNumber("ry", MathF.Round(b.RallyY, 1)); }
+                    if (b.LarvaCharges > 0) w.WriteNumber("lv", b.LarvaCharges);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -294,7 +329,34 @@ namespace ForsakenLords.Core
                 w.WriteEndArray();
                 w.WriteBoolean("par", s.PlayerAutoRepair);
                 w.WriteBoolean("ear", s.EnemyAutoRepair);
+                w.WriteNumber("pdt", s.PlayerDesiredT);
+                w.WriteNumber("pdo", s.PlayerDesiredO);
+                w.WriteNumber("pdb", s.PlayerDesiredB);
+                w.WriteNumber("edt", s.EnemyDesiredT);
+                w.WriteNumber("edo", s.EnemyDesiredO);
+                w.WriteNumber("edb", s.EnemyDesiredB);
                 if (s.Weather > 0) w.WriteNumber("wth", s.Weather);
+                w.WriteStartArray("sq");
+                for (int i = 0; i < s.Squads.Count; i++)
+                {
+                    var sq = s.Squads[i];
+                    w.WriteStartObject();
+                    w.WriteNumber("id", sq.Id);
+                    w.WriteNumber("f", sq.Faction);
+                    w.WriteString("n", sq.Name);
+                    w.WriteNumber("ci", sq.ColorIndex);
+                    w.WriteNumber("lt", sq.LieutenantUnitId);
+                    w.WriteNumber("o", sq.Order);
+                    w.WriteNumber("fm", sq.Formation);
+                    w.WriteNumber("zx", MathF.Round(sq.ZoneX, 1));
+                    w.WriteNumber("zy", MathF.Round(sq.ZoneY, 1));
+                    w.WriteNumber("zr", MathF.Round(sq.ZoneRadius, 1));
+                    w.WriteBoolean("ar", sq.AutoRecruit);
+                    w.WriteBoolean("ac", sq.AttachedToCommander);
+                    if (!string.IsNullOrEmpty(sq.MembersCsv)) w.WriteString("mb", sq.MembersCsv);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
                 w.WriteStartArray("cb");
                 for (int i = 0; i < s.Beacons.Count; i++)
                 {
@@ -349,6 +411,12 @@ namespace ForsakenLords.Core
                 EnemyKeepTier = r.GetProperty("ekt").GetInt32(),
                 PlayerAutoRepair = !r.TryGetProperty("par", out var parEl) || parEl.GetBoolean(),
                 EnemyAutoRepair = !r.TryGetProperty("ear", out var earEl) || earEl.GetBoolean(),
+                PlayerDesiredT = r.TryGetProperty("pdt", out var pdtEl) ? pdtEl.GetInt32() : 2,
+                PlayerDesiredO = r.TryGetProperty("pdo", out var pdoEl) ? pdoEl.GetInt32() : 2,
+                PlayerDesiredB = r.TryGetProperty("pdb", out var pdbEl) ? pdbEl.GetInt32() : 1,
+                EnemyDesiredT = r.TryGetProperty("edt", out var edtEl) ? edtEl.GetInt32() : 2,
+                EnemyDesiredO = r.TryGetProperty("edo", out var edoEl) ? edoEl.GetInt32() : 2,
+                EnemyDesiredB = r.TryGetProperty("edb", out var edbEl) ? edbEl.GetInt32() : 1,
                 Weather = r.TryGetProperty("wth", out var wthEl) ? wthEl.GetInt32() : 0
             };
             foreach (var eu in r.GetProperty("u").EnumerateArray())
@@ -380,7 +448,10 @@ namespace ForsakenLords.Core
                     HeroXp = eu.TryGetProperty("hxp", out var hxpEl) ? hxpEl.GetInt32() : 0,
                     TalentTier1 = eu.TryGetProperty("t1", out var t1El) ? t1El.GetInt32() : 0,
                     TalentTier2 = eu.TryGetProperty("t2", out var t2El) ? t2El.GetInt32() : 0,
-                    RelicsCsv = eu.TryGetProperty("rel", out var relEl) ? (relEl.GetString() ?? "") : ""
+                    RelicsCsv = eu.TryGetProperty("rel", out var relEl) ? (relEl.GetString() ?? "") : "",
+                    SquadId = eu.TryGetProperty("sq", out var sqEl) ? sqEl.GetInt32() : -1,
+                    HasVenomOrb = eu.TryGetProperty("vo", out var voEl) && voEl.GetBoolean(),
+                    ConsumablesCsv = eu.TryGetProperty("con", out var conEl) ? (conEl.GetString() ?? "") : ""
                 });
             }
             foreach (var eb in r.GetProperty("b").EnumerateArray())
@@ -397,7 +468,10 @@ namespace ForsakenLords.Core
                     IsConstructed = eb.GetProperty("c").GetBoolean(),
                     BuildProgress = (float)eb.GetProperty("bp").GetDouble(),
                     IsMorphing = eb.GetProperty("m").GetBoolean(),
-                    TowerMode = eb.TryGetProperty("tm", out var tmp) ? tmp.GetInt32() : 0
+                    TowerMode = eb.TryGetProperty("tm", out var tmp) ? tmp.GetInt32() : 0,
+                    RallyX = eb.TryGetProperty("rx", out var rxEl) ? (float)rxEl.GetDouble() : 0f,
+                    RallyY = eb.TryGetProperty("ry", out var ryEl) ? (float)ryEl.GetDouble() : 0f,
+                    LarvaCharges = eb.TryGetProperty("lv", out var lvEl) ? lvEl.GetInt32() : 0
                 });
             }
             if (r.TryGetProperty("p", out var pa))
@@ -439,6 +513,26 @@ namespace ForsakenLords.Core
                         MaxHp = (float)en.GetProperty("mhp").GetDouble()
                     });
             }
+            if (r.TryGetProperty("sq", out var sqa))
+            {
+                foreach (var es in sqa.EnumerateArray())
+                    s.Squads.Add(new NetSquadState
+                    {
+                        Id = es.GetProperty("id").GetInt32(),
+                        Faction = es.GetProperty("f").GetInt32(),
+                        Name = es.TryGetProperty("n", out var nEl) ? (nEl.GetString() ?? "Squad") : "Squad",
+                        ColorIndex = es.TryGetProperty("ci", out var ciEl) ? ciEl.GetInt32() : 0,
+                        LieutenantUnitId = es.TryGetProperty("lt", out var ltEl) ? ltEl.GetInt32() : -1,
+                        Order = es.TryGetProperty("o", out var oEl) ? oEl.GetInt32() : 0,
+                        Formation = es.TryGetProperty("fm", out var fmEl) ? fmEl.GetInt32() : 0,
+                        ZoneX = es.TryGetProperty("zx", out var zxEl) ? (float)zxEl.GetDouble() : 0f,
+                        ZoneY = es.TryGetProperty("zy", out var zyEl) ? (float)zyEl.GetDouble() : 0f,
+                        ZoneRadius = es.TryGetProperty("zr", out var zrEl) ? (float)zrEl.GetDouble() : 220f,
+                        AutoRecruit = !es.TryGetProperty("ar", out var arEl) || arEl.GetBoolean(),
+                        AttachedToCommander = !es.TryGetProperty("ac", out var acEl) || acEl.GetBoolean(),
+                        MembersCsv = es.TryGetProperty("mb", out var mbEl) ? (mbEl.GetString() ?? "") : ""
+                    });
+            }
             return s;
         }
 
@@ -462,8 +556,34 @@ namespace ForsakenLords.Core
                 EnemyKeepTier = w.Enemy.KeepTier,
                 PlayerAutoRepair = w.Player.AutoRepairEnabled,
                 EnemyAutoRepair = w.Enemy.AutoRepairEnabled,
+                PlayerDesiredT = w.Player.DesiredTimberWorkers,
+                PlayerDesiredO = w.Player.DesiredOreWorkers,
+                PlayerDesiredB = w.Player.DesiredBuilderWorkers,
+                EnemyDesiredT = w.Enemy.DesiredTimberWorkers,
+                EnemyDesiredO = w.Enemy.DesiredOreWorkers,
+                EnemyDesiredB = w.Enemy.DesiredBuilderWorkers,
                 Weather = (int)w.CurrentWeather
             };
+            for (int i = 0; i < w.Squads.Count; i++)
+            {
+                var sq = w.Squads[i];
+                s.Squads.Add(new NetSquadState
+                {
+                    Id = sq.Id,
+                    Faction = (int)sq.Faction,
+                    Name = sq.Name,
+                    ColorIndex = sq.ColorIndex,
+                    LieutenantUnitId = sq.LieutenantUnitId,
+                    Order = (int)sq.Order,
+                    Formation = (int)sq.Formation,
+                    ZoneX = sq.ZoneCenter.X,
+                    ZoneY = sq.ZoneCenter.Y,
+                    ZoneRadius = sq.ZoneRadius,
+                    AutoRecruit = sq.AutoRecruit,
+                    AttachedToCommander = sq.AttachedToCommander,
+                    MembersCsv = FormatIntListCsv(sq.MemberIds)
+                });
+            }
             for (int i = 0; i < w.ControlBeacons.Count; i++)
             {
                 var cb = w.ControlBeacons[i];
@@ -506,7 +626,10 @@ namespace ForsakenLords.Core
                     HeroXp = u.HeroXp,
                     TalentTier1 = (int)u.TalentTier1,
                     TalentTier2 = (int)u.TalentTier2,
-                    RelicsCsv = u.Relics.Count > 0 ? string.Join(",", u.Relics.ConvertAll(rk => ((int)rk).ToString())) : ""
+                    RelicsCsv = u.Relics.Count > 0 ? string.Join(",", u.Relics.ConvertAll(rk => ((int)rk).ToString())) : "",
+                    SquadId = u.SquadId,
+                    HasVenomOrb = u.HasVenomOrb,
+                    ConsumablesCsv = FormatConsumablesCsv(u.Consumables)
                 });
             }
             for (int i = 0; i < w.Buildings.Count; i++)
@@ -525,7 +648,10 @@ namespace ForsakenLords.Core
                     IsConstructed = b.IsConstructed,
                     BuildProgress = b.BuildProgress,
                     IsMorphing = b.IsMorphing,
-                    TowerMode = (int)b.TowerMode
+                    TowerMode = (int)b.TowerMode,
+                    RallyX = b.RallyPoint.X,
+                    RallyY = b.RallyPoint.Y,
+                    LarvaCharges = b.LarvaCharges
                 });
             }
             for (int i = 0; i < w.Projectiles.Count; i++)
@@ -602,6 +728,14 @@ namespace ForsakenLords.Core
                     existing.HeroXp = su.HeroXp;
                     existing.TalentTier1 = (HeroTalent)su.TalentTier1;
                     existing.TalentTier2 = (HeroTalent)su.TalentTier2;
+                    existing.SquadId = su.SquadId;
+                    existing.HasVenomOrb = su.HasVenomOrb;
+                    existing.Consumables.Clear();
+                    if (!string.IsNullOrEmpty(su.ConsumablesCsv))
+                    {
+                        var cids = ParseUnitIdsCsv(su.ConsumablesCsv);
+                        for (int ci = 0; ci < cids.Count; ci++) existing.Consumables.Add((HeroConsumableKind)cids[ci]);
+                    }
                     existing.Relics.Clear();
                     if (!string.IsNullOrEmpty(su.RelicsCsv))
                         foreach (var tok in su.RelicsCsv.Split(','))
@@ -637,8 +771,15 @@ namespace ForsakenLords.Core
                         CampaignHeroId = (CampaignHeroId)su.CampaignHeroId,
                         HeroXp = su.HeroXp,
                         TalentTier1 = (HeroTalent)su.TalentTier1,
-                        TalentTier2 = (HeroTalent)su.TalentTier2
+                        TalentTier2 = (HeroTalent)su.TalentTier2,
+                        SquadId = su.SquadId,
+                        HasVenomOrb = su.HasVenomOrb
                     };
+                    if (!string.IsNullOrEmpty(su.ConsumablesCsv))
+                    {
+                        var cids = ParseUnitIdsCsv(su.ConsumablesCsv);
+                        for (int ci = 0; ci < cids.Count; ci++) nu.Consumables.Add((HeroConsumableKind)cids[ci]);
+                    }
                     if (!string.IsNullOrEmpty(su.RelicsCsv))
                         foreach (var tok in su.RelicsCsv.Split(','))
                             if (int.TryParse(tok, out int ri)) nu.Relics.Add((RelicKind)ri);
@@ -662,6 +803,8 @@ namespace ForsakenLords.Core
                     existing.BuildProgress = sb.BuildProgress;
                     existing.IsMorphing = sb.IsMorphing;
                     existing.TowerMode = (TowerUpgradeMode)sb.TowerMode;
+                    if (sb.RallyX != 0f || sb.RallyY != 0f) existing.RallyPoint = new Vec2(sb.RallyX, sb.RallyY);
+                    existing.LarvaCharges = sb.LarvaCharges;
                 }
                 else
                 {
@@ -680,7 +823,9 @@ namespace ForsakenLords.Core
                         IsConstructed = sb.IsConstructed,
                         BuildProgress = sb.BuildProgress,
                         IsMorphing = sb.IsMorphing,
-                        TowerMode = (TowerUpgradeMode)sb.TowerMode
+                        TowerMode = (TowerUpgradeMode)sb.TowerMode,
+                        RallyPoint = (sb.RallyX != 0f || sb.RallyY != 0f) ? new Vec2(sb.RallyX, sb.RallyY) : new Vec2((sb.TileX + bSpec.WidthTiles * 0.5f) * WorldMap.TileSize, (sb.TileY + bSpec.HeightTiles * 0.5f) * WorldMap.TileSize),
+                        LarvaCharges = sb.LarvaCharges
                     });
                 }
             }
@@ -689,6 +834,37 @@ namespace ForsakenLords.Core
 
             w.Player.AutoRepairEnabled = s.PlayerAutoRepair;
             w.Enemy.AutoRepairEnabled = s.EnemyAutoRepair;
+            w.Player.DesiredTimberWorkers = s.PlayerDesiredT;
+            w.Player.DesiredOreWorkers = s.PlayerDesiredO;
+            w.Player.DesiredBuilderWorkers = s.PlayerDesiredB;
+            w.Enemy.DesiredTimberWorkers = s.EnemyDesiredT;
+            w.Enemy.DesiredOreWorkers = s.EnemyDesiredO;
+            w.Enemy.DesiredBuilderWorkers = s.EnemyDesiredB;
+            if (s.Squads.Count > 0 || w.Squads.Count > 0)
+            {
+                w.Squads.Clear();
+                for (int i = 0; i < s.Squads.Count; i++)
+                {
+                    var nsq = s.Squads[i];
+                    var sq = new SquadEntity
+                    {
+                        Id = nsq.Id,
+                        Faction = (FactionId)nsq.Faction,
+                        Name = nsq.Name,
+                        ColorIndex = nsq.ColorIndex,
+                        LieutenantUnitId = nsq.LieutenantUnitId,
+                        Order = (SquadOrderType)nsq.Order,
+                        Formation = (FormationKind)nsq.Formation,
+                        ZoneCenter = new Vec2(nsq.ZoneX, nsq.ZoneY),
+                        ZoneRadius = nsq.ZoneRadius,
+                        AutoRecruit = nsq.AutoRecruit,
+                        AttachedToCommander = nsq.AttachedToCommander
+                    };
+                    var mIds = ParseUnitIdsCsv(nsq.MembersCsv);
+                    for (int mi = 0; mi < mIds.Count; mi++) sq.MemberIds.Add(mIds[mi]);
+                    w.Squads.Add(sq);
+                }
+            }
             for (int i = 0; i < s.Beacons.Count; i++)
             {
                 var sb = s.Beacons[i];
@@ -1008,6 +1184,30 @@ namespace ForsakenLords.Core
                 default:
                     return false;
             }
+        }
+
+        private static string FormatIntListCsv(List<int> ids)
+        {
+            if (ids.Count == 0) return "";
+            var sb = new StringBuilder(ids.Count * 4);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append(ids[i]);
+            }
+            return sb.ToString();
+        }
+
+        private static string FormatConsumablesCsv(List<HeroConsumableKind> items)
+        {
+            if (items.Count == 0) return "";
+            var sb = new StringBuilder(items.Count * 3);
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append((int)items[i]);
+            }
+            return sb.ToString();
         }
 
         private static List<int> ParseUnitIdsCsv(string csv)
