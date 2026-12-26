@@ -59,6 +59,39 @@ namespace ForsakenLords.Input
 
         public float ShakeScale { get; set; } = 1.0f;
 
+        public bool TryGetLongPressProgress(out Vector2 screenPos, out float progress)
+        {
+            screenPos = Vector2.Zero;
+            progress = 0f;
+            if (!InputEnabled) return false;
+            double nowSec = Time.GetTicksMsec() * 0.001;
+            if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchIsDragging && !_touchLongPressFired && !_lassoActive)
+            {
+                double elapsed = nowSec - _touchDownTimeSec;
+                if (elapsed >= 0.10 && elapsed < 0.42)
+                {
+                    screenPos = _touchStartPos;
+                    progress = (float)Math.Clamp((elapsed - 0.10) / 0.32, 0.0, 1.0);
+                    return true;
+                }
+            }
+            else if (_mousePanning && !_mouseRightLongPressFired)
+            {
+                Vector2 curMouse = GetViewport().GetMousePosition();
+                if (curMouse.DistanceTo(_mouseDownPos) < TapThresholdPx)
+                {
+                    double elapsed = nowSec - _mouseRightDownTimeSec;
+                    if (elapsed >= 0.10 && elapsed < 0.42)
+                    {
+                        screenPos = _mouseDownPos;
+                        progress = (float)Math.Clamp((elapsed - 0.10) / 0.32, 0.0, 1.0);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         public void AddShake(float intensity)
         {
             float scaled = intensity * Math.Clamp(ShakeScale, 0f, 1.5f);

@@ -251,7 +251,7 @@ namespace ForsakenLords.Core
             {
                 Title = "Battle Veterancy & Hero Ascension",
                 RoleTag = "ALL FACTIONS • LEGENDS OF WAR",
-                Lore = "Soldiers who survive bloodshed earn gleaming veteran stars (★/★★/★★★ at 2/5/10 kills). Fully trained veterans may ascend at the Altar or Overhive into one of three Heroes—gaining Levels 1–10, Talents, and Ultimates.",
+                Lore = "Soldiers who survive bloodshed earn gleaming veteran stars (*/**/*** at 2/5/10 kills). Fully trained veterans may ascend at the Altar or Overhive into one of three Heroes—gaining Levels 1–10, Talents, and Ultimates.",
                 Tip = "Pick Lv.3 & Lv.6 Hero Talents on the command dock, and revive fallen Heroes without losing Relics!",
                 UnitIcon = UnitType.Templar
             }
@@ -411,9 +411,9 @@ namespace ForsakenLords.Core
             new()
             {
                 Title = "Dojo Cross-Training & Evolution",
-                Badge = "TIER 1 → TIER 2 → ARCHON",
+                Badge = "TIER 1 -> TIER 2 -> ARCHON",
                 Summary = "Every Peasant is a blank slate. Send one to Barracks (Combat), Archery (Ranged), or Sanctum (Arcane). Combining 2 arts creates hybrid elites; mastering all 3 forges a Tri-Master Grand Archon.",
-                Controls = "Barracks+Archery → Bladewarden • Barracks+Sanctum → Dawnblade • Archery+Sanctum → Starweaver • Stables → Cavalry",
+                Controls = "Barracks+Archery -> Bladewarden • Barracks+Sanctum -> Dawnblade • Archery+Sanctum -> Starweaver • Stables -> Cavalry",
                 BuildingIcon = BuildingType.Barracks
             },
             new()
@@ -461,7 +461,7 @@ namespace ForsakenLords.Core
                 Title = "Mutators, Blessings & Armory",
                 Badge = "REPLAYABILITY • MASTERY",
                 Summary = "Toggle Skirmish Battle Mutators (Blood Moon, Rich Veins, Fogless, Heroic, Rapid Siege), pick 1 of 3 War Blessings every 3 Survival waves, review per-unit K/D in the War Ledger, and unlock Hero Auras & Keep Banners in Campaign.",
-                Controls = "Battle Setup → MUTATORS • Survival Wave 3/6/9 → Draft Card • Campaign Modal → Mastery Armory",
+                Controls = "Battle Setup -> MUTATORS • Survival Wave 3/6/9 -> Draft Card • Campaign Modal -> Mastery Armory",
                 UnitIcon = UnitType.Dragon
             }
         };

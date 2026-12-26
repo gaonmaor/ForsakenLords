@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.42.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.43.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -266,6 +266,8 @@ namespace ForsakenLords.Tests
             Run("v1.40.0 Static guard: PlayerProfileStore uses source-generated JsonSerializerContext (AOT/WASM safe)", TestPlayerProfileAotTrimSafeGuard);
             Run("v1.41.0 Static guard: Zero unguarded reflection JsonSerializer calls in Release/WASM", TestZeroReleaseReflectionJsonGuard);
             Run("v1.42.0 Static guard: Full 13-building production parity in floating Building Quick Menu", TestFullBuildingQuickMenuParityGuard);
+            Run("v1.43.0 Condensed: Effective tower range, range ring, T2 tier-gates, charge ring, double-tap & Judge 90-91", TestCondensedV143TactileCommandAndTierGatesGuard);
+            Run("v1.43.0 Static guard: Zero missing WebAssembly font glyphs across Scripts/", TestZeroMissingWasmFontGlyphsGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4618,7 +4620,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 89") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 91") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -4741,6 +4743,94 @@ namespace ForsakenLords.Tests
             };
             foreach (var tok in mustContain)
                 Assert(bqm.Contains(tok), $"ShowBuildingQuickMenu missing production parity token: {tok}");
+        }
+
+        private static void TestCondensedV143TactileCommandAndTierGatesGuard()
+        {
+            var world = new SimulationWorld(14300, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var kp = world.GetKeep(FactionId.Player);
+            Assert(kp != null, "Missing Keep for tower range check.");
+            var wt = world.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(kp!.TileOrigin.X + 4, kp.TileOrigin.Y - 1), true);
+            float baseRange = wt.Spec.AttackRange;
+            Assert(MathF.Abs(world.GetEffectiveTowerRange(wt) - baseRange) < 0.01f, "Base Watchtower effective range mismatch.");
+            world.Player.MasonryUpgradeLevel = 1;
+            Assert(MathF.Abs(world.GetEffectiveTowerRange(wt) - baseRange * 1.15f) < 0.05f, "Masonry Lv.1 Watchtower range bonus mismatch.");
+            wt.TowerMode = TowerUpgradeMode.ArcaneFrost;
+            Assert(MathF.Abs(world.GetEffectiveTowerRange(wt) - baseRange * 1.15f * 1.25f) < 0.05f, "ArcaneFrost + Masonry Lv.1 Watchtower range bonus mismatch.");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string renderer = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Input", "CameraTouchController.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            Assert(renderer.Contains("_world.GetEffectiveTowerRange(b)"), "WorldRenderer must draw selected tower range using GetEffectiveTowerRange.");
+            int bIdx = hud.IndexOf("public bool ShowBuildingQuickMenu(", StringComparison.Ordinal);
+            int bEnd = hud.IndexOf("private static void SetButtonLabelText(", StringComparison.Ordinal);
+            string bqm = hud.Substring(bIdx, bEnd - bIdx);
+            Assert(bqm.Contains("if (pfK.KeepTier >= 2)")
+                && bqm.Contains("UnitType.Cerebrate") && bqm.Contains("UnitType.GryphonRider")
+                && bqm.Contains("UnitType.Ravager") && bqm.Contains("UnitType.SporeLurker")
+                && hud.Contains("\"Griffin T2\"") && hud.Contains("\"Synapse T2\"")
+                && hud.Contains("\"Ravager T2\"") && hud.Contains("\"Lurker T2\""),
+                "T2-gated units (Griffin, Synapse, Ravager, Lurker) must be gated in Building Quick Menu and show dimmed T2 hints in Action Dock.");
+            Assert(cam.Contains("public bool TryGetLongPressProgress(")
+                && hud.Contains("class LongPressChargeOverlay") && hud.Contains("public void SetLongPressCharge(")
+                && main.Contains("_camera.TryGetLongPressProgress(") && main.Contains("_hud.SetLongPressCharge(")
+                && main.Contains("tappedSelf.SquadId < 0 && _selectedUnitId == tappedSelf.Id"),
+                "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
+            Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
+                && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
+                && judge.Contains("if (_stage > 91)"),
+                "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
+            Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
+                && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
+                && hud.Contains("&& !_hidContextForQuickPopup")
+                && hud.Contains("_hidContextForQuickPopup"),
+                "Barracks progress label must not clip at 146px, subtitles must wrap cleanly, and tall docks must temporarily hide for overflowing quick popups.");
+
+            // Verify Barracks Peasant-evolution works at full PopCap without increasing total unit count, and fails cleanly with 0 Peasants.
+            var evoWorld = new SimulationWorld(14309, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var evoKeep = evoWorld.GetKeep(FactionId.Player)!;
+            var evoBar = evoWorld.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(evoKeep.TileOrigin.X + 4, evoKeep.TileOrigin.Y - 1), true);
+            evoWorld.Player.Timber = 500; evoWorld.Player.Ore = 500;
+            evoWorld.RefreshPopulation();
+            // Fill up to PopCap using dummy Footmen
+            int needPop = evoWorld.Player.PopCap - evoWorld.Player.PopUsed;
+            for (int pi = 0; pi < needPop; pi++)
+                evoWorld.SpawnUnit(FactionId.Player, UnitType.Footman, evoKeep.Center + new Vec2(90f, 0f));
+            evoWorld.RefreshPopulation();
+            Assert(evoWorld.Player.PopUsed == evoWorld.Player.PopCap, "Expected PopCap full for evolution check.");
+            int unitsBefore = evoWorld.Units.Count;
+            Assert(!evoWorld.QueuePeasant(evoKeep.Id), "Keep must reject new Peasant when PopCap is full.");
+            Assert(evoWorld.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks, out var dispW, out var dispB) && dispW != null && dispB != null && dispB.Id == evoBar.Id,
+                "Barracks evolution must succeed at full PopCap by evolving an existing Peasant (net +0 pop).");
+            Assert(evoWorld.Units.Count == unitsBefore, "Barracks evolution must NOT spawn an extra unit beyond existing Peasant.");
+            // Remove all workers and verify evolution fails cleanly
+            for (int i = evoWorld.Units.Count - 1; i >= 0; i--)
+                if (evoWorld.Units[i].Faction == FactionId.Player && evoWorld.Units[i].IsWorker) evoWorld.Units.RemoveAt(i);
+            Assert(evoWorld.CountAvailableWorkersForDojo(FactionId.Player) == 0, "Expected 0 free Peasants.");
+            Assert(!evoWorld.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks, out _, out _),
+                "Barracks evolution must refuse when 0 free Peasants remain.");
+        }
+
+        private static void TestZeroMissingWasmFontGlyphsGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            char[] forbidden = { '\u2605', '\u25B2', '\u25BC', '\u2192', '\u2713', '\u2715', '\u25A0', '\u25B6', '\u25CB', '\u0394' };
+            string scriptsDir = System.IO.Path.Combine(repoRoot!, "Scripts");
+            foreach (var file in System.IO.Directory.EnumerateFiles(scriptsDir, "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                string txt = System.IO.File.ReadAllText(file);
+                foreach (char ch in forbidden)
+                {
+                    if (txt.IndexOf(ch) >= 0)
+                        throw new InvalidOperationException($"Missing WebAssembly font glyph U+{(int)ch:X4} found in {System.IO.Path.GetRelativePath(repoRoot!, file)}.");
+                }
+            }
         }
     }
 }

@@ -1033,7 +1033,7 @@ namespace ForsakenLords
                 if (bm == null) return;
                 _replayPlayer.Seek(bm.TimeSec, _world);
                 _camera.FocusWorldPosition(new Vector2(bm.X, bm.Y));
-                _hud.ShowToast($"★ {bm.Label}", new Color(1f, 0.86f, 0.34f));
+                _hud.ShowToast($"* {bm.Label}", new Color(1f, 0.86f, 0.34f));
             };
             _hud.OnExitReplay += ExitReplayToTitle;
             _hud.OnReplayCycleFog += () =>
@@ -1613,7 +1613,14 @@ namespace ForsakenLords
                     return;
                 }
                 if (_world.QueuePeasantAtAnyKeep(_localFaction)) _audio.PlayUiClick();
-                else if (_world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
+                else if (_world.GetFaction(_localFaction).PopFree <= 0)
+                {
+                    var pf = _world.GetFaction(_localFaction);
+                    _audio.PlayHeraldVoice("pop_full");
+                    _hud.ShowToast(pf.Race == RaceId.XenoHive
+                        ? $"Population Full ({pf.PopUsed}/{pf.PopCap})! Morph a Brood Pit (+6 Pop)."
+                        : $"Population Full ({pf.PopUsed}/{pf.PopCap})! Build a Hovel (+5 Pop).", new Color(1f, 0.50f, 0.34f));
+                }
             };
             _hud.OnToggleAutoTrain += () =>
             {
@@ -1658,7 +1665,21 @@ namespace ForsakenLords
             {
                 if (_world == null) return;
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.EvolveByBuildingType, IntArg = (int)bt }); _audio.PlayOrderMove(); return; }
-                if (_world.OrderEvolveByBuildingType(_localFaction, bt)) _audio.PlayOrderMove();
+                if (_world.OrderEvolveByBuildingType(_localFaction, bt, out var worker, out var dojo) && worker != null && dojo != null)
+                {
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(new Vector2(worker.Position.X, worker.Position.Y), new Color(1f, 0.86f, 0.34f));
+                    _renderer.SpawnCommandPing(new Vector2(dojo.Center.X, dojo.Center.Y), new Color(1f, 0.86f, 0.34f));
+                    _hud.ShowToast($"Peasant -> {dojo.Spec.ShortName} ({GameCatalog.GetUnit(dojo.Spec.EvolvesTo!.Value).Name}) • Evolves 1 Peasant", new Color(1f, 0.86f, 0.38f));
+                }
+                else if (_world.CountAvailableWorkersForDojo(_localFaction) == 0)
+                {
+                    _hud.ShowToast("No free Peasant! Train one at the Keep (build Hovel if Pop Full).", new Color(1f, 0.56f, 0.34f));
+                }
+                else
+                {
+                    _hud.ShowToast("Not enough Timber / Ore or Dojo queue full (6/6).", new Color(1f, 0.56f, 0.34f));
+                }
             };
             _hud.OnCrossTrainUnit += ut =>
             {
@@ -1669,7 +1690,7 @@ namespace ForsakenLords
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(new Vector2(du.Position.X, du.Position.Y), new Color(1f, 0.86f, 0.34f));
                     _renderer.SpawnCommandPing(new Vector2(dj.Center.X, dj.Center.Y), new Color(1f, 0.86f, 0.34f));
-                    _hud.ShowToast($"{du.Spec.Name} → {dj.Spec.ShortName} ({GameCatalog.GetUnit(ut).Name})", new Color(1f, 0.86f, 0.38f));
+                    _hud.ShowToast($"{du.Spec.Name} -> {dj.Spec.ShortName} ({GameCatalog.GetUnit(ut).Name})", new Color(1f, 0.86f, 0.38f));
                 }
             };
             _hud.OnOrderMountCavalry += ut =>
@@ -1681,7 +1702,7 @@ namespace ForsakenLords
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(new Vector2(du.Position.X, du.Position.Y), new Color(0.46f, 0.86f, 1f));
                     _renderer.SpawnCommandPing(new Vector2(st.Center.X, st.Center.Y), new Color(0.46f, 0.86f, 1f));
-                    _hud.ShowToast($"{du.Spec.Name} → Stables ({GameCatalog.GetUnit(ut).Name})", new Color(0.54f, 0.90f, 1f));
+                    _hud.ShowToast($"{du.Spec.Name} -> Stables ({GameCatalog.GetUnit(ut).Name})", new Color(0.54f, 0.90f, 1f));
                 }
                 else
                 {
@@ -1698,7 +1719,7 @@ namespace ForsakenLords
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(new Vector2(du.Position.X, du.Position.Y), new Color(1f, 0.62f, 0.26f));
                     _renderer.SpawnCommandPing(new Vector2(fg.Center.X, fg.Center.Y), new Color(1f, 0.62f, 0.26f));
-                    _hud.ShowToast($"{du.Spec.Name} → Blacksmith ({GameCatalog.GetUnit(ut).Name})", new Color(1f, 0.72f, 0.32f));
+                    _hud.ShowToast($"{du.Spec.Name} -> Blacksmith ({GameCatalog.GetUnit(ut).Name})", new Color(1f, 0.72f, 0.32f));
                 }
                 else
                 {
@@ -1811,7 +1832,7 @@ namespace ForsakenLords
                     _renderer.SpawnCommandPing(new Vector2(u.Position.X, u.Position.Y), new Color(1f, 0.86f, 0.34f));
                     var b = _world.GetBuilding(u.TrainingBuildingId);
                     if (b != null) _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
-                    _hud.ShowToast($"{u.Spec.Name} → {GameCatalog.GetBuilding(bt).ShortName}", new Color(1f, 0.86f, 0.38f));
+                    _hud.ShowToast($"{u.Spec.Name} -> {GameCatalog.GetBuilding(bt).ShortName}", new Color(1f, 0.86f, 0.38f));
                 }
                 else if (u != null)
                 {
@@ -1841,7 +1862,7 @@ namespace ForsakenLords
                 if (_world.StartTowerUpgrade(buildingId, mode, _localFaction))
                 {
                     _audio.PlayUiClick();
-                    _hud.ShowToast($"Upgrading → {GameCatalog.GetTowerUpgradeName(mode)}", new Color(0.52f, 0.94f, 1f));
+                    _hud.ShowToast($"Upgrading -> {GameCatalog.GetTowerUpgradeName(mode)}", new Color(0.52f, 0.94f, 1f));
                 }
                 else
                 {
@@ -1974,7 +1995,7 @@ namespace ForsakenLords
                     {
                         Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
                         _renderer.SpawnCommandPing(new Vector2(u.Position.X, u.Position.Y), sc);
-                        _hud.ShowToast($"{u.DisplayName} → {sq.Name}", sc);
+                        _hud.ShowToast($"{u.DisplayName} -> {sq.Name}", sc);
                     }
                 }
             };
@@ -2317,6 +2338,19 @@ namespace ForsakenLords
 
         public override void _Process(double delta)
         {
+            if (_inMatch && !_inReplayMode && !_inMapEditor && !_pauseMenuOpen && _world != null && !_lan.IsSpectator && !_hud.IsRadialOrQuickMenuOpen
+                && _camera.TryGetLongPressProgress(out Vector2 lpScreen, out float lpProg))
+            {
+                Vector2 wp = _camera.ScreenToWorld(lpScreen);
+                bool onEntity = FindUnitAt(wp, _localFaction, 42f) != null
+                    || (FindBuildingAt(wp) is { IsConstructed: true } lb && lb.Faction == _localFaction);
+                _hud.SetLongPressCharge(true, lpScreen, lpProg, onEntity);
+            }
+            else
+            {
+                _hud.SetLongPressCharge(false, Vector2.Zero, 0f, false);
+            }
+
             bool xenoMusic = _world != null && (_world.Player.Race == RaceId.XenoHive || (_world.Enemy.Race == RaceId.XenoHive && _world.GetBuildingOfType(FactionId.Enemy, BuildingType.Overhive, false) != null));
             bool bossActive = false;
             if (_inMatch && _world != null && _world.Status == MatchStatus.Playing)
@@ -2586,7 +2620,7 @@ namespace ForsakenLords
                 int newMedals = _profile.Data.EvaluateAchievements();
                 _profile.Save();
                 if (newMedals > 0)
-                    _hud.ShowToast($"★ {newMedals} New Medal{(newMedals == 1 ? "" : "s")} Unlocked!", new Color(1f, 0.88f, 0.30f));
+                    _hud.ShowToast($"* {newMedals} New Medal{(newMedals == 1 ? "" : "s")} Unlocked!", new Color(1f, 0.88f, 0.30f));
                 _hud.ShowEndModal(_world.Status, _world.ElapsedTime, _world.ActiveMissionId, _world);
             }
         }
@@ -2759,7 +2793,7 @@ namespace ForsakenLords
                         Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
                         _audio.PlayOrderHorn();
                         _renderer.SpawnCommandPing(new Vector2(pick.Position.X, pick.Position.Y), sc);
-                        _hud.ShowToast($"{pick.Spec.Name} → {sq.Name}", sc);
+                        _hud.ShowToast($"{pick.Spec.Name} -> {sq.Name}", sc);
                         if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) CancelPendingModes();
                         else _hud.SetModeBanner($"Tap soldiers to assign to {sq.Name} ({sq.MemberIds.Count}/{GameCatalog.MaxSquadMembers})");
                     }
@@ -2897,7 +2931,7 @@ namespace ForsakenLords
                             {
                                 _audio.PlayBuildClick();
                                 _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
-                                _hud.ShowToast($"Peasant → {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                                _hud.ShowToast($"Peasant -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
                                 return;
                             }
                         }
@@ -2946,7 +2980,7 @@ namespace ForsakenLords
                         _audio.PlayUnitOrderVoice(selU, resKind == TileKind.OreVein ? "ore" : "timber");
                         Color col = resKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
                         _renderer.SpawnCommandPing(worldPos, col);
-                        _hud.ShowToast($"{selU.DisplayName} → {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
+                        _hud.ShowToast($"{selU.DisplayName} -> {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
                         return;
                     }
                 }
@@ -3049,6 +3083,30 @@ namespace ForsakenLords
                     if (sq != null) _hud.ShowToast($"Selected {sq.Name}", WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length]);
                     _audio.PlaySelectUnit();
                     return;
+                }
+                else if (tappedSelf != null && !tappedSelf.IsWorker && !tappedSelf.IsLieutenant && tappedSelf.SquadId < 0 && _selectedUnitId == tappedSelf.Id)
+                {
+                    Vector2 halfVp = (GetViewport().GetVisibleRect().Size / Math.Max(0.1f, _camera.Zoom.X)) * 0.55f;
+                    var sameType = new List<int>();
+                    for (int i = 0; i < _world.Units.Count; i++)
+                    {
+                        var c = _world.Units[i];
+                        if (!c.IsAlive || c.IsHiddenInside || c.Faction != _localFaction || c.Type != tappedSelf.Type) continue;
+                        if (MathF.Abs(c.Position.X - _camera.Position.X) <= halfVp.X && MathF.Abs(c.Position.Y - _camera.Position.Y) <= halfVp.Y)
+                            sameType.Add(c.Id);
+                    }
+                    if (sameType.Count >= 2)
+                    {
+                        _selectedUnitIds.Clear();
+                        _selectedUnitIds.AddRange(sameType);
+                        _selectedUnitId = tappedSelf.Id;
+                        _selectedBuildingId = -1;
+                        _selectedSquadId = -1;
+                        SyncSelectionToViews();
+                        _audio.PlaySelectUnit();
+                        _hud.ShowToast($"Selected ×{sameType.Count} {tappedSelf.Spec.Name}", new Color(0.46f, 0.88f, 1f));
+                        return;
+                    }
                 }
             }
 
@@ -3162,7 +3220,7 @@ namespace ForsakenLords
                                 _audio.PlayBuildClick();
                                 _audio.PlayUnitOrderVoice(selU, bld.IsConstructed ? "repair" : "build");
                                 _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
-                                _hud.ShowToast($"Peasant → {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                                _hud.ShowToast($"Peasant -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
                                 return;
                             }
                             if (TrySmartTrainAtBuilding(selU.Id, bld)) return;
@@ -3182,7 +3240,7 @@ namespace ForsakenLords
                             _audio.PlayUnitOrderVoice(selU, resKind == TileKind.OreVein ? "ore" : "timber");
                             Color col = resKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
                             _renderer.SpawnCommandPing(worldPos, col);
-                            _hud.ShowToast($"{selU.DisplayName} → {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
+                            _hud.ShowToast($"{selU.DisplayName} -> {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
                             return;
                         }
                     }
@@ -3280,7 +3338,7 @@ namespace ForsakenLords
                 Color col = rKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
                 _audio.PlayOrderMove();
                 _renderer.SpawnCommandPing(worldPos, col);
-                _hud.ShowToast($"Workers → {(rKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
+                _hud.ShowToast($"Workers -> {(rKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
             }
         }
 
@@ -3295,7 +3353,7 @@ namespace ForsakenLords
                 _audio.PlayOrderMove();
                 _audio.PlayUnitOrderVoice(u, b.Type == BuildingType.Stables ? "mount" : "train");
                 _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
-                _hud.ShowToast($"{u.Spec.Name} → {b.Spec.ShortName} ({resSpec.Name})", new Color(1f, 0.86f, 0.38f));
+                _hud.ShowToast($"{u.Spec.Name} -> {b.Spec.ShortName} ({resSpec.Name})", new Color(1f, 0.86f, 0.38f));
                 return true;
             }
             _hud.ShowToast($"Need {resSpec.TrainCostTimber}T • {resSpec.TrainCostOre}O for {resSpec.Name}", new Color(1f, 0.46f, 0.36f));

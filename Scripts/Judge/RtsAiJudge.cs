@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..82)
-            if (_stage >= 38 && _stage <= 89)
+            if (_stage >= 38 && _stage <= 91)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1680,6 +1680,14 @@ namespace ForsakenLords.Judge
                 case 89:
                     w = 915; h = 412; tag = "PhoneLand_KeepQuickMenu_915x412"; shotName = "90_phone_land_keep_quick_menu.png";
                     requiredVisibleButtons = new[] { "Peasant", "Bell", "Repair", "Rally", "CMD", "HIDE HUD" };
+                    break;
+                case 90:
+                    w = 915; h = 412; tag = "PhoneLand_SpawningPoolQuickMenu_915x412"; shotName = "91_phone_land_spawning_pool_quick_menu.png";
+                    requiredVisibleButtons = new[] { "Scytheling", "Ravager", "V.Stinger", "Rally", "CMD", "HIDE HUD" };
+                    break;
+                case 91:
+                    w = 915; h = 412; tag = "PhoneLand_HeroConsumablesQuickMenu_915x412"; shotName = "92_phone_land_hero_consumables_quick_menu.png";
+                    requiredVisibleButtons = new[] { "SALVE", "PORTAL", "CMD", "HIDE HUD" };
                     break;
             }
 
@@ -2169,6 +2177,52 @@ namespace ForsakenLords.Judge
                             hud.ShowBuildingQuickMenu(new Vector2(455f, 128f), kqk);
                         }
                         break;
+                    case 90:
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var spm = new SimulationWorld(14300, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+                        var spk = spm.GetKeep(FactionId.Player);
+                        if (spk != null)
+                        {
+                            spm.Player.KeepTier = 2; spm.Player.Timber = 900; spm.Player.Ore = 900;
+                            var sp = spm.SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(spk.TileOrigin.X + 4, spk.TileOrigin.Y), true);
+                            renderer.BindWorld(spm);
+                            hud.BindWorld(spm, camera);
+                            hud.UpdateSelection(-1, sp.Id, -1);
+                            camera.FocusWorldPosition(new Vector2(sp.Center.X, sp.Center.Y));
+                            hud.Refresh(1f, false);
+                            hud.ShowBuildingQuickMenu(new Vector2(455f, 128f), sp);
+                        }
+                        break;
+                    case 91:
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var hcm = new SimulationWorld(14301, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                        var hck = hcm.GetKeep(FactionId.Player);
+                        if (hck != null)
+                        {
+                            hcm.Player.KeepTier = 2; hcm.Player.Timber = 900; hcm.Player.Ore = 900;
+                            hcm.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(hck.TileOrigin.X - 3, hck.TileOrigin.Y), true);
+                            var hc = hcm.SpawnUnit(FactionId.Player, UnitType.Champion, new Vec2(hck.Center.X + 86f, hck.Center.Y - 22f));
+                            hc.Disciplines = TrainingDiscipline.AllThree;
+                            hcm.AscendToHero(hc.Id);
+                            hc.HeroLevel = 7;
+                            hc.Consumables.Add(HeroConsumableKind.HealingSalve);
+                            hc.Consumables.Add(HeroConsumableKind.TownPortal);
+                            renderer.BindWorld(hcm);
+                            hud.BindWorld(hcm, camera);
+                            hud.UpdateSelection(hc.Id, -1, -1);
+                            camera.FocusWorldPosition(new Vector2(hc.Position.X, hc.Position.Y));
+                            hud.Refresh(1f, false);
+                            hud.ShowUnitQuickMenu(new Vector2(455f, 160f), hc);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2192,7 +2246,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 89)
+                if (_stage > 91)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);

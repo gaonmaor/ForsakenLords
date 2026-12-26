@@ -1281,6 +1281,15 @@ namespace ForsakenLords.Core
             return null;
         }
 
+        public float GetEffectiveTowerRange(BuildingEntity b)
+        {
+            if (b.Spec.AttackRange <= 0f) return 0f;
+            FactionState tFs = GetFaction(b.Faction);
+            float r = b.Spec.AttackRange * (1f + tFs.MasonryUpgradeLevel * 0.15f);
+            if (b.TowerMode == TowerUpgradeMode.ArcaneFrost) r *= 1.25f;
+            return r;
+        }
+
         public SquadEntity? GetSquad(int id)
         {
             for (int i = 0; i < Squads.Count; i++)
@@ -2080,8 +2089,26 @@ namespace ForsakenLords.Core
             return DispatchTrainee(b, targetType, UnitType.Peasant);
         }
 
-        public bool OrderEvolveByBuildingType(FactionId faction, BuildingType buildingType)
+        public int CountAvailableWorkersForDojo(FactionId faction)
         {
+            int count = 0;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u.IsAlive && u.Faction == faction && u.IsWorker
+                    && u.State != UnitState.EnteringTraining && u.State != UnitState.TrainingInside)
+                    count++;
+            }
+            return count;
+        }
+
+        public bool OrderEvolveByBuildingType(FactionId faction, BuildingType buildingType) =>
+            OrderEvolveByBuildingType(faction, buildingType, out _, out _);
+
+        public bool OrderEvolveByBuildingType(FactionId faction, BuildingType buildingType, out UnitEntity? dispatchedPeasant, out BuildingEntity? dojo)
+        {
+            dispatchedPeasant = null;
+            dojo = null;
             BuildingEntity? best = null;
             int minQueue = int.MaxValue;
             for (int i = 0; i < Buildings.Count; i++)
@@ -2093,7 +2120,21 @@ namespace ForsakenLords.Core
                     best = b;
                 }
             }
-            return best != null && OrderEvolveUnit(best.Id);
+            if (best == null || !best.Spec.EvolvesTo.HasValue) return false;
+            UnitType targetType = best.Spec.EvolvesTo.Value;
+            UnitSpec targetSpec = GameCatalog.GetUnit(targetType);
+            FactionState fs = GetFaction(faction);
+            if (fs.Ore < targetSpec.TrainCostOre || fs.Timber < targetSpec.TrainCostTimber) return false;
+            if (best.ActiveTraineeIds.Count >= GameCatalog.MaxDojoQueue) return false;
+            UnitEntity? trainee = FindAvailableWorker(faction, best.Center, preferBuilders: false);
+            if (trainee == null) return false;
+            if (SendUnitToBuilding(trainee.Id, best.Id))
+            {
+                dispatchedPeasant = trainee;
+                dojo = best;
+                return true;
+            }
+            return false;
         }
 
         // Direct Dojo Sending (any specific unit -> Barracks / Archery / Sanctum / Stables)
@@ -2252,7 +2293,7 @@ namespace ForsakenLords.Core
             u.State = UnitState.EnteringTraining;
             if (!b.ActiveTraineeIds.Contains(u.Id)) b.ActiveTraineeIds.Add(u.Id);
             AssignPath(u, NearestPointAroundBuilding(b, u.Position));
-            Events.Add(new SimEvent(SimEventKind.OrderIssued, b.Center, u.Faction, 0f, $"{u.Spec.Name} → {b.Spec.ShortName}"));
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, b.Center, u.Faction, 0f, $"{u.Spec.Name} -> {b.Spec.ShortName}"));
             return true;
         }
 
@@ -3629,7 +3670,7 @@ namespace ForsakenLords.Core
             if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) return false;
             u.ManualMoveTarget = null;
             AddUnitToSquad(u, sq);
-            Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, $"{u.DisplayName} → {sq.Name}"));
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, $"{u.DisplayName} -> {sq.Name}"));
             return true;
         }
 
@@ -4743,7 +4784,7 @@ namespace ForsakenLords.Core
                     if (b.AttackCooldownTimer <= 0f)
                     {
                         FactionState tFs = GetFaction(b.Faction);
-                        float tRange = b.Spec.AttackRange * (1f + tFs.MasonryUpgradeLevel * 0.15f);
+                        float tRange = GetEffectiveTowerRange(b);
                         float tDmg = b.Spec.AttackDamage * (1f + tFs.MasonryUpgradeLevel * 0.20f);
                         float tCd = b.Spec.AttackCooldown;
                         bool isCrawler = b.Type == BuildingType.SpineCrawler;
@@ -4754,7 +4795,7 @@ namespace ForsakenLords.Core
                         float airMult = isSporeAa ? 1.60f : 1.0f;
 
                         if (b.TowerMode == TowerUpgradeMode.ArcaneFrost)
-                        { tRange *= 1.25f; tDmg *= 1.35f; pk = ProjectileKind.FrostBolt; tSlow = true; }
+                        { tDmg *= 1.35f; pk = ProjectileKind.FrostBolt; tSlow = true; }
                         else if (b.TowerMode == TowerUpgradeMode.HeavyCannon)
                         { tDmg *= 1.65f; tCd *= 1.18f; pk = ProjectileKind.CannonBall; tSplash = 58f; }
                         else if (b.TowerMode == TowerUpgradeMode.VenomAcid)
@@ -5299,7 +5340,7 @@ namespace ForsakenLords.Core
                     }
                     else u.State = UnitState.Idle;
                     string evoMsg = isMount
-                        ? $"Mounted → {spec.Name}!"
+                        ? $"Mounted -> {spec.Name}!"
                         : (evolved == UnitType.Champion
                             ? "Tri-Master: Grand Archon!"
                             : (u.IsLieutenant ? $"{GameCatalog.GetLieutenantArchetypeName(u.LtArchetype)} Ready!" : $"Evolved: {spec.Name}"));
@@ -6272,7 +6313,7 @@ namespace ForsakenLords.Core
                 atk.AttackDamage = MathF.Round(atk.AttackDamage * 1.10f);
                 atk.Armor += 1f;
                 atk.HealFlashTimer = 0.55f;
-                Events.Add(new SimEvent(SimEventKind.Promoted, atk.Position, atk.Faction, targetRank, $"VETERAN {new string('★', targetRank)}"));
+                Events.Add(new SimEvent(SimEventKind.Promoted, atk.Position, atk.Faction, targetRank, $"VETERAN {new string('*', targetRank)}"));
             }
         }
 

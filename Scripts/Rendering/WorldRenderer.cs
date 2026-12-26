@@ -3099,7 +3099,7 @@ namespace ForsakenLords.Rendering
                 ci.DrawColoredPolygon(new[] { qp + new Vector2(0, -ds - 14f), qp + new Vector2(ds, -14f), qp + new Vector2(0, ds - 14f), qp + new Vector2(-ds, -14f) }, new Color(1f, 0.86f, 0.24f, 0.90f));
                 ci.DrawArc(qp, 42f + qpPulse * 12f, 0, Mathf.Tau, 28, new Color(1f, 0.86f, 0.30f, 0.55f), 2.0f);
                 if (_fontBold != null)
-                    ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "★ BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f));
+                    ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "* BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f));
             }
             for (int i = 0; i < _world.Shrines.Count; i++)
             {
@@ -4234,6 +4234,23 @@ namespace ForsakenLords.Rendering
                 }
             }
 
+            // Selected defensive tower attack-range ring (matches SimulationWorld.GetEffectiveTowerRange!)
+            if (b.Id == SelectedBuildingId && b.Faction == LocalFaction && b.IsConstructed && b.Spec.AttackRange > 0f && _world != null)
+            {
+                float tRange = _world.GetEffectiveTowerRange(b);
+                Color ringCol = b.TowerMode switch
+                {
+                    TowerUpgradeMode.ArcaneFrost => new Color(0.38f, 0.84f, 1.0f),
+                    TowerUpgradeMode.HeavyCannon => new Color(1.0f, 0.62f, 0.24f),
+                    TowerUpgradeMode.VenomAcid => new Color(0.46f, 0.94f, 0.34f),
+                    TowerUpgradeMode.BioPlasma => new Color(0.54f, 0.96f, 0.72f),
+                    _ => b.Type == BuildingType.SpineCrawler ? new Color(0.46f, 0.94f, 0.34f)
+                        : (b.Type == BuildingType.SporeCannon ? new Color(0.54f, 0.96f, 0.72f) : new Color(1.0f, 0.86f, 0.36f))
+                };
+                ci.DrawCircle(c, tRange, new Color(ringCol.R, ringCol.G, ringCol.B, 0.06f));
+                ci.DrawArc(c, tRange, 0f, Mathf.Tau, 56, new Color(ringCol.R, ringCol.G, ringCol.B, 0.56f), 2.0f);
+            }
+
             // Animated rally point banner (Keep/Overhive rally turns gold/emerald on Ore/Timber!)
             if ((b.Id == SelectedBuildingId || b.Id == PendingRallyBuildingId) && b.Faction == LocalFaction && b.SupportsRallyPoint && b.IsConstructed)
             {
@@ -4388,7 +4405,7 @@ namespace ForsakenLords.Rendering
                         else if (tr.State == UnitState.EnteringTraining)
                         {
                             // Lift incoming badge clear of melee heads & HP bars in crowded brawls!
-                            DrawHouseProgressPill(ci, c.X, pillTopY - 22f, 118f, 0f, $"→ {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
+                            DrawHouseProgressPill(ci, c.X, pillTopY - 22f, 118f, 0f, $"-> {tName}{qTag}", new Color(0.95f, 0.78f, 0.30f), new Color(0.86f, 0.72f, 0.34f));
                         }
                     }
                 }
@@ -4966,7 +4983,7 @@ namespace ForsakenLords.Rendering
             // Golden Battle Veterancy Stars (1..3 kills thresholds: 2 / 5 / 10 kills)
             if (!IsTitleDiorama && !u.IsHero && u.VeterancyRank > 0 && _fontBold != null)
             {
-                string stars = new string('★', u.VeterancyRank);
+                string stars = new string('*', u.VeterancyRank);
                 ci.DrawString(_fontBold, new Vector2(pAir.X - u.VeterancyRank * 4.5f, pAir.Y - r - (u.IsLieutenant ? 30f : 22f)), stars, HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.26f));
             }
 
@@ -4976,7 +4993,7 @@ namespace ForsakenLords.Rendering
                 var dojo = _world.GetBuilding(u.TrainingBuildingId);
                 if (dojo != null && dojo.IsAlive)
                 {
-                    string badge = $"→ {dojo.Spec.ShortName}";
+                    string badge = $"-> {dojo.Spec.ShortName}";
                     float pw = MathF.Max(70f, badge.Length * 7.2f + 12f);
                     Rect2 pill = new(p.X - pw * 0.5f, p.Y - r - 48f, pw, 18f);
                     ci.DrawRect(pill, new Color(0.06f, 0.07f, 0.11f, 0.92f));
