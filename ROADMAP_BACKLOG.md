@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.10.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.11.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -24,6 +24,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.7.0` | `CMD` & `Action` menus felt oversized across screens | Generous padding (`16×14`/`18×12`), tall cards (`76×74`), large tiles (`92×78`) | Trimmed `CMD` (`-44px` desktop / `-16px` phone), `Action` dock (`-22..48px`), compact cards/portraits | Judge `72_desktop_hud_1280x720.png`, `73_desktop_hud_1920x1080.png`, `62_phone_land_build_drawer_open.png`, `55_phone_land_xeno_hud.png` |
 | `v1.8.0` | Armory star counter showed `/42` instead of `/48` (16 missions × 3 stars) | Hardcoded denominator from old 14-mission campaign | Updated to `/48` + upgraded Mastery Aura 6-rune orbiting glow | CoreTests `TestAll16CampaignMissionsIntegrityGuard` |
 | `v1.8.0` | Longest endgame briefings (`M8`, `X8`) unverified on shortest phone (`844×390`) | Judge only checked starter `M1`/`X1` briefings | Added `M8`/`X8` endgame checks on `844×390` + live tab `•` badges + 50-match tourney | Judge `78_iphone_short_briefing_m8.png`, `79_iphone_short_briefing_x8.png` (`reqFound=2/2`, `0` clips) |
+| `v1.11.0` | Queued units lacked visual icon strip & `TRAIN` queue icons initially pushed row 3 slightly down on 720p | `_keepQueueIconRow` sat on its own vertical row inside `TRAIN` | Raised queue cap to **`6`** (single crisp row), added clickable tap-to-cancel portrait queue strips inline in `TRAIN` (`kr` row) & building `Action` dock (`100%` refund, LAN-synced) | CoreTests `TestQueueCap6AndCancelAnySlotRefunds` + Judge `80_desktop_queue_icons.png` & `81_phone_land_queue_icons.png` |
 
 ---
 

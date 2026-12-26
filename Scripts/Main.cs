@@ -1874,6 +1874,21 @@ namespace ForsakenLords
                     _hud.ShowToast("Queue canceled (100% refunded)", new Color(0.95f, 0.84f, 0.42f));
                 }
             };
+            _hud.OnCancelQueueAt += (bid, idx) =>
+            {
+                if (_world == null) return;
+                if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CancelQueue, EntityId = bid, IntArg = idx });
+                    _audio.PlayUiClick();
+                    return;
+                }
+                if (_world.CancelTrainQueueItem(bid, idx))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast("Queued unit canceled (100% refunded)", new Color(0.95f, 0.84f, 0.42f));
+                }
+            };
             _hud.OnBeginSetRally += bid =>
             {
                 if (_world == null) return;

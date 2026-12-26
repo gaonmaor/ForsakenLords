@@ -278,6 +278,7 @@ namespace ForsakenLords.UI
         public event Action<BuildingType?>? OnSelectPlaceBuilding;
         public event Action? OnQueuePeasant;
         public event Action<int>? OnCancelQueue;
+        public event Action<int, int>? OnCancelQueueAt;
         public event Action? OnToggleAutoTrain;
         public event Action? OnCallToArms;
         public event Action? OnRepairAll;
@@ -592,6 +593,10 @@ namespace ForsakenLords.UI
         private Label _queueLabel = null!;
         private Label _trainSupplyLbl = null!;
         private ProgressBar _keepTrainBar = null!;
+        private HBoxContainer? _keepQueueIconRow;
+        private string _lastKeepQueueKey = "";
+        private HBoxContainer? _bldgQueueIconRow;
+        private string _lastBldgQueueKey = "";
         private readonly List<TechCardRefs> _techCards = new();
         private Button _reviveCardBtn = null!;
         private Label _reviveCardTitle = null!;
@@ -2913,6 +2918,7 @@ namespace ForsakenLords.UI
                     _keepTrainBar.Modulate = new Color(1f, 1f, 1f, 0.25f);
                     _keepTrainBar.Value = 0f;
                 }
+                SyncQueueIconStrip(_keepQueueIconRow, keep, 20, ref _lastKeepQueueKey);
             }
 
             // Organized 3×2 Building Tech Tree (Faction-aware names & prerequisites!)
@@ -3628,7 +3634,7 @@ namespace ForsakenLords.UI
                             }
                         }
                         if (b.TrainQueue.Count > 0)
-                            AddCmdTile($"✕ Cancel\n({b.TrainQueue.Count} Q)", SpriteVault.IconCmdLeave, new Color(0.88f, 0.34f, 0.30f), () => OnCancelQueue?.Invoke(b.Id), "Cancel last queued unit (100% resource refund)");
+                            AddCmdTile($"✕ Cancel\n({b.TrainQueue.Count}/{GameCatalog.MaxKeepQueue} Q)", SpriteVault.IconCmdLeave, new Color(0.88f, 0.34f, 0.30f), () => OnCancelQueue?.Invoke(b.Id), "Cancel last queued unit (100% resource refund)");
                         if (b.SupportsRallyPoint)
                             AddCmdTile("Rally", SpriteVault.IconCmdRally, new Color(0.38f, 0.68f, 0.94f), () => OnBeginSetRally?.Invoke(b.Id), "Set building rally point");
                     }
@@ -3998,12 +4004,70 @@ namespace ForsakenLords.UI
             }
         }
 
+        private void SyncQueueIconStrip(HBoxContainer? row, BuildingEntity b, int iconPx, ref string cacheKey)
+        {
+            if (row == null) return;
+            var sb = new System.Text.StringBuilder();
+            sb.Append(b.Id).Append(':').Append(b.TrainQueue.Count).Append(':');
+            for (int i = 0; i < b.TrainQueue.Count; i++)
+                sb.Append((int)b.TrainQueue[i]).Append(',');
+            string key = sb.ToString();
+            row.Visible = b.TrainQueue.Count > 0;
+            if (key == cacheKey) return;
+            cacheKey = key;
+
+            foreach (Node ch in row.GetChildren()) ch.QueueFree();
+            int show = Math.Min(b.TrainQueue.Count, GameCatalog.MaxKeepQueue);
+            int bIdCap = b.Id;
+            for (int i = 0; i < show; i++)
+            {
+                UnitType ut = b.TrainQueue[i];
+                int idxCap = i;
+                bool activeSlot = i == 0;
+                var slot = new Button
+                {
+                    CustomMinimumSize = new Vector2(iconPx + 4, iconPx + 4),
+                    FocusMode = Control.FocusModeEnum.None,
+                    TooltipText = activeSlot
+                        ? $"Training #{i + 1}: {GameCatalog.GetUnit(ut).Name} (tap to cancel, 100% refund)"
+                        : $"Queued #{i + 1}: {GameCatalog.GetUnit(ut).Name} (tap to cancel, 100% refund)",
+                    ClipContents = true
+                };
+                Color border = activeSlot ? new Color(1f, 0.84f, 0.30f, 0.98f) : new Color(0.56f, 0.62f, 0.74f, 0.82f);
+                Color bg = activeSlot ? new Color(0.18f, 0.16f, 0.08f, 0.96f) : new Color(0.06f, 0.08f, 0.12f, 0.94f);
+                slot.AddThemeStyleboxOverride("normal", MakePanelStyle(bg, border, activeSlot ? 2 : 1, 1, 1));
+                slot.AddThemeStyleboxOverride("hover", MakePanelStyle(new Color(0.36f, 0.14f, 0.14f, 0.96f), new Color(1f, 0.42f, 0.36f), 2, 1, 1));
+                slot.AddThemeStyleboxOverride("pressed", MakePanelStyle(new Color(0.46f, 0.16f, 0.16f, 0.98f), new Color(1f, 0.56f, 0.46f), 2, 1, 1));
+                var tex = SpriteVault.ForUnitPortrait(ut) ?? SpriteVault.ForUnitType(ut);
+                if (tex != null)
+                {
+                    var tr = new TextureRect
+                    {
+                        Texture = tex,
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        MouseFilter = Control.MouseFilterEnum.Ignore
+                    };
+                    tr.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+                    tr.OffsetLeft = 2; tr.OffsetRight = -2; tr.OffsetTop = 2; tr.OffsetBottom = -2;
+                    slot.AddChild(tr);
+                }
+                slot.Pressed += () =>
+                {
+                    if (OnCancelQueueAt != null) OnCancelQueueAt.Invoke(bIdCap, idxCap);
+                    else OnCancelQueue?.Invoke(bIdCap);
+                };
+                row.AddChild(slot);
+            }
+        }
+
         private void RefreshBuildingProgressBar(BuildingEntity b)
         {
             if (_world == null) { _buildingProgRow.Visible = false; return; }
             if (!b.IsConstructed)
             {
                 _buildingProgRow.Visible = true;
+                if (_bldgQueueIconRow != null) _bldgQueueIconRow.Visible = false;
                 _buildingProgLbl.Text = b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
                 _buildingProgBar.Value = b.BuildRatio * 100f;
                 return;
@@ -4012,10 +4076,12 @@ namespace ForsakenLords.UI
             {
                 string qn = b.TrainQueue[0] == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(b.TrainQueue[0]).Name.ToUpperInvariant();
                 _buildingProgRow.Visible = true;
-                _buildingProgLbl.Text = $"{qn} {(int)(b.KeepTrainRatio * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
+                _buildingProgLbl.Text = $"{qn} {(int)(b.KeepTrainRatio * 100)}% • {b.CurrentTrainTimer:F1}s  [{b.TrainQueue.Count}/{GameCatalog.MaxKeepQueue}]";
                 _buildingProgBar.Value = b.KeepTrainRatio * 100f;
+                SyncQueueIconStrip(_bldgQueueIconRow, b, 24, ref _lastBldgQueueKey);
                 return;
             }
+            if (_bldgQueueIconRow != null) _bldgQueueIconRow.Visible = false;
             if (b.PendingTowerUpgrade != TowerUpgradeMode.None)
             {
                 string tn = GameCatalog.GetTowerUpgradeName(b.PendingTowerUpgrade).ToUpperInvariant();
@@ -4609,13 +4675,15 @@ namespace ForsakenLords.UI
             _autoTrainBtn = MakeButton("AUTO: OFF", new Color(0.58f, 0.60f, 0.68f), 44, 11);
             _autoTrainBtn.CustomMinimumSize = new Vector2(82, 44);
             _autoTrainBtn.Pressed += () => OnToggleAutoTrain?.Invoke();
-            _queueLabel = MakeStatLabel("Q: 0/5", new Color(0.92f, 0.90f, 0.82f));
-            _queueLabel.CustomMinimumSize = new Vector2(124, 0);
+            _queueLabel = MakeStatLabel($"Q: 0/{GameCatalog.MaxKeepQueue}", new Color(0.92f, 0.90f, 0.82f));
+            _queueLabel.CustomMinimumSize = new Vector2(88, 0);
             _queueLabel.HorizontalAlignment = HorizontalAlignment.Right;
-            _queueLabel.AddThemeFontSizeOverride("font_size", 13);
+            _queueLabel.AddThemeFontSizeOverride("font_size", 11);
             _queueLabel.ClipText = true;
             ApplyTabularFont(_queueLabel);
-            kr.AddChild(pb); kr.AddChild(_autoTrainBtn); kr.AddChild(_queueLabel); trainVBox.AddChild(kr);
+            _keepQueueIconRow = new HBoxContainer { Visible = false, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            _keepQueueIconRow.AddThemeConstantOverride("separation", 2);
+            kr.AddChild(pb); kr.AddChild(_autoTrainBtn); kr.AddChild(_queueLabel); kr.AddChild(_keepQueueIconRow); trainVBox.AddChild(kr);
             _keepTrainBar = new ProgressBar { Visible = true, Modulate = new Color(1f, 1f, 1f, 0.25f), ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(0, 6), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _keepTrainBar.AddThemeStyleboxOverride("background", MakePanelStyle(new Color(0.08f, 0.10f, 0.14f), new Color(0.55f, 0.44f, 0.20f), 1, 0, 0));
             _keepTrainBar.AddThemeStyleboxOverride("fill", MakePanelStyle(new Color(0.32f, 0.90f, 0.48f), Colors.Transparent, 0, 0, 0));
@@ -4877,15 +4945,17 @@ namespace ForsakenLords.UI
             _heroXpBar.AddThemeStyleboxOverride("fill", MakePanelStyle(new Color(0.42f, 0.78f, 1.0f), Colors.Transparent, 0));
             xpRow.AddChild(_heroXpLabel); xpRow.AddChild(_heroXpBar); ctxVBox.AddChild(xpRow);
 
-            _buildingProgRow = new HBoxContainer { Visible = false }; _buildingProgRow.AddThemeConstantOverride("separation", 8);
-            _buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2(180, 0), ClipText = true };
+            _buildingProgRow = new HBoxContainer { Visible = false }; _buildingProgRow.AddThemeConstantOverride("separation", 6);
+            _buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2(146, 0), ClipText = true };
             ApplyTabularFont(_buildingProgLbl);
             _buildingProgLbl.AddThemeFontOverride("font", _fontTabular ?? _fontBold); _buildingProgLbl.AddThemeFontSizeOverride("font_size", 11);
             _buildingProgLbl.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.50f));
-            _buildingProgBar = new ProgressBar { ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(140, 10), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            _buildingProgBar = new ProgressBar { ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(68, 10), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
             _buildingProgBar.AddThemeStyleboxOverride("background", MakePanelStyle(new Color(0.10f, 0.10f, 0.14f), new Color(0.66f, 0.52f, 0.22f), 1, 0, 0));
             _buildingProgBar.AddThemeStyleboxOverride("fill", MakePanelStyle(new Color(0.36f, 0.88f, 0.54f), Colors.Transparent, 0, 0, 0));
-            _buildingProgRow.AddChild(_buildingProgLbl); _buildingProgRow.AddChild(_buildingProgBar); ctxVBox.AddChild(_buildingProgRow);
+            _bldgQueueIconRow = new HBoxContainer { Visible = false };
+            _bldgQueueIconRow.AddThemeConstantOverride("separation", 3);
+            _buildingProgRow.AddChild(_buildingProgLbl); _buildingProgRow.AddChild(_buildingProgBar); _buildingProgRow.AddChild(_bldgQueueIconRow); ctxVBox.AddChild(_buildingProgRow);
 
             _relicSocketRow = new HBoxContainer { Visible = false };
             _relicSocketRow.AddThemeConstantOverride("separation", 5);

@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.8.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.11.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -238,6 +238,7 @@ namespace ForsakenLords.Tests
             Run("v1.7.1 Static guard: unambiguous Timber/Ore cost labels in RtsHud", TestNoAmbiguousCostLabelsStaticGuard);
             Run("v1.7.1 All 39 units & 21 buildings catalog + portraits guard", TestAll39UnitsAnd21BuildingsCatalogGuard);
             Run("v1.8.0 All 16 campaign missions integrity, tech gates & spawns", TestAll16CampaignMissionsIntegrityGuard);
+            Run("v1.11.0 Production queue cap 6 & cancel-any-slot 100% refund", TestQueueCap6AndCancelAnySlotRefunds);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4357,6 +4358,29 @@ namespace ForsakenLords.Tests
                 Assert(w.GetKeep(FactionId.Enemy) != null, $"Mission {id} failed to spawn Enemy Keep/Overhive.");
             }
             Assert(crown == 8 && xeno == 8, $"Expected 8 Iron Crown + 8 Xeno Hive missions, got {crown}+{xeno}");
+        }
+
+        private static void TestQueueCap6AndCancelAnySlotRefunds()
+        {
+            Assert(GameCatalog.MaxKeepQueue == 6 && GameCatalog.MaxDojoQueue == 6,
+                $"Expected queue cap 6, got Keep={GameCatalog.MaxKeepQueue}, Dojo={GameCatalog.MaxDojoQueue}");
+            var w = new SimulationWorld(16110, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var keep = w.GetKeep(FactionId.Player)!;
+            w.Player.Ore = 1000; w.Player.Timber = 1000;
+            // Ensure enough supply for 6 queued Peasants
+            w.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 2), true);
+            w.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y - 2), true);
+            w.RefreshPopulation();
+            for (int i = 0; i < 6; i++)
+                Assert(w.QueuePeasant(keep.Id), $"QueuePeasant #{i + 1} should succeed up to cap 6.");
+            Assert(!w.QueuePeasant(keep.Id), "QueuePeasant #7 must be rejected at cap 6.");
+            int oreBefore = w.Player.Ore;
+            Assert(w.CancelTrainQueueItem(keep.Id, 2), "Canceling middle slot #2 must succeed.");
+            Assert(keep.TrainQueue.Count == 5 && w.Player.Ore == oreBefore + GameCatalog.Peasant.TrainCostOre,
+                "Canceling middle slot must refund 100% Ore and leave 5 queued.");
+            Assert(w.CancelTrainQueueItem(keep.Id, 0), "Canceling active slot #0 must succeed.");
+            Assert(keep.TrainQueue.Count == 4 && keep.CurrentTrainTimer > 0f,
+                "Canceling active slot #0 must shift next queued unit timer cleanly.");
         }
     }
 }

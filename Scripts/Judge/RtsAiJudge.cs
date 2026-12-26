@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..78)
-            if (_stage >= 38 && _stage <= 78)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..80)
+            if (_stage >= 38 && _stage <= 80)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1635,6 +1635,14 @@ namespace ForsakenLords.Judge
                 case 78:
                     w = 844; h = 390; tag = "iPhoneShort_BriefingX8_844x390"; shotName = "79_iphone_short_briefing_x8.png";
                     requiredVisibleButtons = new[] { "LAUNCH MISSION", "BACK" };
+                    break;
+                case 79:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_QueueIcons6_1280x720"; shotName = "80_desktop_queue_icons.png";
+                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
+                    break;
+                case 80:
+                    w = 915; h = 412; tag = "PhoneLand_QueueIcons6_915x412"; shotName = "81_phone_land_queue_icons.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
                     break;
             }
 
@@ -1896,6 +1904,30 @@ namespace ForsakenLords.Judge
                         hud.ShowTitleScreen();
                         hud.ShowBriefingModalForJudge(16); // X8 longest Xeno Hive endgame briefing
                         break;
+                    case 79:
+                    case 80:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var qw = new SimulationWorld(16111, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                        qw.Player.Timber = 900; qw.Player.Ore = 900;
+                        var qk = qw.GetKeep(FactionId.Player);
+                        if (qk != null)
+                        {
+                            qw.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(qk.TileOrigin.X + 4, qk.TileOrigin.Y + 2), true);
+                            qw.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(qk.TileOrigin.X + 4, qk.TileOrigin.Y - 2), true);
+                            qw.RefreshPopulation();
+                            for (int qi = 0; qi < GameCatalog.MaxKeepQueue; qi++) qw.QueuePeasant(qk.Id);
+                            renderer.BindWorld(qw);
+                            hud.BindWorld(qw, camera);
+                            hud.UpdateSelection(-1, qk.Id, -1);
+                            camera.FocusWorldPosition(new Vector2(qk.Center.X, qk.Center.Y));
+                        }
+                        hud.SelectTab(1); // TRAIN tab showing 6 mini queue icons!
+                        hud.SetDrawerCollapsedForJudge(_stage == 80); // Phone shows Action dock queue icons
+                        hud.Refresh(1f, false);
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -1919,7 +1951,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 78)
+                if (_stage > 80)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);

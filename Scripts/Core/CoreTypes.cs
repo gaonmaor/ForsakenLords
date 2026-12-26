@@ -383,8 +383,8 @@ namespace ForsakenLords.Core
         public const float LieutenantAuraArmorBonus = 0.12f;
         public const float LieutenantAuraSpeedMult = 1.09f;
         public const int MaxSquadMembers = 6;
-        public const int MaxDojoQueue = 4;
-        public const int MaxKeepQueue = 5;
+        public const int MaxDojoQueue = 6;
+        public const int MaxKeepQueue = 6;
         public const int DefaultAutoTrainTarget = 8;
         public const float DayCycleLength = 150f;
         public const int MaxUpgradeLevel = 3;
