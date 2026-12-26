@@ -367,6 +367,7 @@ namespace ForsakenLords.UI
         public event Action<int>? OnStopUnit;
         public event Action<int>? OnBeginBombardUnit;
         public event Action? OnSelectAllArmy;
+        public event Action? OnRequestUnitsCommandMenu;
         public event Action? OnGroupAttackMove;
         public event Action? OnGroupCycleFormation;
         public event Action? OnGroupHold;
@@ -713,6 +714,7 @@ namespace ForsakenLords.UI
         private bool _toolsHidden;
         private bool _autoHiddenForPlacement;
         private bool _hasContextSelection;
+        private bool _contextCollapsed;
         private Button _compactIdleBtn = null!;
         private Label? _compactIdleBtnLbl;
         private PanelContainer _replayBar = null!;
@@ -1610,12 +1612,11 @@ namespace ForsakenLords.UI
             if (_pinStrip != null) _pinStrip.Visible = true;
             if (_drawerToggleBtn != null)
             {
-                _drawerToggleBtn.Visible = phoneMode;
-                _drawerToggleBtn.Text = _drawerCollapsed ? "CMD +" : "CMD -";
-                _drawerToggleBtn.CustomMinimumSize = new Vector2(106, 54);
-                _drawerToggleBtn.OffsetRight = 116;
-                _drawerToggleBtn.OffsetTop = -64;
-                _drawerToggleBtn.AddThemeFontSizeOverride("font_size", 14);
+                bool drawerShowing = _drawerPanel.Visible;
+                _drawerToggleBtn.Visible = true;
+                _drawerToggleBtn.Text = drawerShowing ? "HUD -" : "HUD +";
+                _drawerToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(106, 54) : new Vector2(88, 44);
+                _drawerToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 14 : 12);
             }
             if (_compactIdleBtn != null)
             {
@@ -1722,53 +1723,110 @@ namespace ForsakenLords.UI
             bool inSpecial = _replayModeActive || _editorModeActive || _spectatorModeActive;
 
             if (_drawerPanel != null)
-                _drawerPanel.Visible = !inSpecial && !hideAll && !(phoneMode && _drawerCollapsed);
+                _drawerPanel.Visible = !inSpecial && !hideAll && !_drawerCollapsed;
             // On phone/compact screens, drawer (BUILD/TRAIN/etc.) and selection dock are mutually exclusive
             // so the right selection panel NEVER hides part of the Build menu!
             if (_contextPanel != null)
-                _contextPanel.Visible = !inSpecial && !hideAll && _hasContextSelection && !(phoneMode && !_drawerCollapsed) && !_hidContextForQuickPopup;
+                _contextPanel.Visible = !inSpecial && !hideAll && _hasContextSelection && !_contextCollapsed && !(phoneMode && !_drawerCollapsed) && !_hidContextForQuickPopup;
+
+            bool drawerVis = _drawerPanel != null && _drawerPanel.Visible;
+            bool ctxVis = _contextPanel != null && _contextPanel.Visible;
 
             if (_drawerToggleBtn != null)
             {
-                _drawerToggleBtn.Visible = !inSpecial && phoneMode && !hideAll;
-                _drawerToggleBtn.Text = _drawerCollapsed ? "CMD +" : "CMD -";
+                _drawerToggleBtn.Visible = !inSpecial;
+                _drawerToggleBtn.Text = drawerVis ? "HUD -" : "HUD +";
+                _drawerToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(106, 54) : new Vector2(88, 44);
+                _drawerToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 14 : 12);
+                _drawerToggleBtn.AnchorLeft = 0; _drawerToggleBtn.AnchorRight = 0;
+                if (phoneMode)
+                {
+                    _drawerToggleBtn.OffsetLeft = 10; _drawerToggleBtn.OffsetRight = 116;
+                    _drawerToggleBtn.OffsetTop = -64; _drawerToggleBtn.OffsetBottom = -10;
+                }
+                else
+                {
+                    float btnTop = drawerVis ? -288f : -54f;
+                    _drawerToggleBtn.OffsetLeft = 10; _drawerToggleBtn.OffsetRight = 98;
+                    _drawerToggleBtn.OffsetTop = btnTop; _drawerToggleBtn.OffsetBottom = btnTop + 44f;
+                }
             }
             if (_toolsToggleBtn != null)
             {
                 _toolsToggleBtn.Visible = !inSpecial;
-                _toolsToggleBtn.Text = hideAll ? "SHOW HUD" : "HIDE HUD";
-                _toolsToggleBtn.CustomMinimumSize = shortPhone ? new Vector2(108, 44) : new Vector2(118, 44);
-                _toolsToggleBtn.AddThemeFontSizeOverride("font_size", shortPhone ? 11 : 12);
-                if (hideAll)
+                _toolsToggleBtn.Text = ctxVis ? "CMD -" : "CMD +";
+                _toolsToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(106, 44) : new Vector2(88, 44);
+                _toolsToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 13 : 12);
+                _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0;
+                if (phoneMode)
                 {
-                    _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0;
-                    _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = shortPhone ? 118 : 128;
-                    _toolsToggleBtn.OffsetTop = -54; _toolsToggleBtn.OffsetBottom = -10;
-                }
-                else if (phoneMode)
-                {
-                    _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0;
                     _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 116;
                     _toolsToggleBtn.OffsetTop = -114; _toolsToggleBtn.OffsetBottom = -70;
                 }
                 else
                 {
-                    _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0;
-                    _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 124;
-                    _toolsToggleBtn.OffsetTop = -330; _toolsToggleBtn.OffsetBottom = -288;
+                    float btnTop = drawerVis ? -288f : -54f;
+                    _toolsToggleBtn.OffsetLeft = 104; _toolsToggleBtn.OffsetRight = 192;
+                    _toolsToggleBtn.OffsetTop = btnTop; _toolsToggleBtn.OffsetBottom = btnTop + 44f;
                 }
             }
         }
 
+        private void TriggerCmdToggle()
+        {
+            float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
+            bool ctxShowing = _contextPanel != null && _contextPanel.Visible;
+            if (ctxShowing)
+            {
+                _contextCollapsed = true;
+                _hidContextForQuickPopup = false;
+                ApplyToolsVisibility();
+                return;
+            }
+            _contextCollapsed = false;
+            _toolsHidden = false;
+            _autoHiddenForPlacement = false;
+            _hidContextForQuickPopup = false;
+            if (phoneMode) _drawerCollapsed = true;
+            if (!_hasContextSelection)
+                OnRequestUnitsCommandMenu?.Invoke();
+            ApplyResponsiveBottomLayout();
+        }
+
+        public void TriggerCmdToggleForJudge() => TriggerCmdToggle();
+
         public void SetToolsHidden(bool hidden)
         {
-            _toolsHidden = hidden;
-            _autoHiddenForPlacement = false;
-            ApplyToolsVisibility();
+            float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
+            if (hidden)
+            {
+                _toolsHidden = true;
+                _autoHiddenForPlacement = false;
+                _drawerCollapsed = true;
+                _contextCollapsed = true;
+                ApplyToolsVisibility();
+            }
+            else
+            {
+                _toolsHidden = false;
+                _autoHiddenForPlacement = false;
+                _contextCollapsed = false;
+                if (!phoneMode) _drawerCollapsed = false;
+                ApplyResponsiveBottomLayout();
+            }
         }
 
         public void SetToolsHiddenForJudge(bool hidden) => SetToolsHidden(hidden);
-        public void SetDrawerCollapsedForJudge(bool collapsed) { _drawerCollapsed = collapsed; ApplyResponsiveBottomLayout(); }
+        public void SetDrawerCollapsedForJudge(bool collapsed)
+        {
+            float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
+            _drawerCollapsed = collapsed;
+            if (!collapsed && phoneMode) _contextCollapsed = true;
+            ApplyResponsiveBottomLayout();
+        }
         public (bool DrawerVis, Rect2 DrawerRect, bool CtxVis, Rect2 CtxRect, bool HideVis, Rect2 HideRect, bool CmdVis, Rect2 CmdRect) GetBottomDockAuditRects() => (
             _drawerPanel != null && _drawerPanel.IsVisibleInTree(), _drawerPanel?.GetGlobalRect() ?? new Rect2(),
             _contextPanel != null && _contextPanel.IsVisibleInTree(), _contextPanel?.GetGlobalRect() ?? new Rect2(),
@@ -1784,7 +1842,7 @@ namespace ForsakenLords.UI
                 float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
                 bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
                 bool inSpecial = _replayModeActive || _editorModeActive || _spectatorModeActive;
-                _contextPanel.Visible = hasSelection && !inSpecial && !_toolsHidden && !_autoHiddenForPlacement && !(phoneMode && !_drawerCollapsed) && !_hidContextForQuickPopup;
+                _contextPanel.Visible = hasSelection && !inSpecial && !_toolsHidden && !_autoHiddenForPlacement && !_contextCollapsed && !(phoneMode && !_drawerCollapsed) && !_hidContextForQuickPopup;
             }
         }
 
@@ -1940,6 +1998,8 @@ namespace ForsakenLords.UI
             HideRadialWheel();
             ClearSubtitle();
             _hidContextForQuickPopup = false;
+            _contextCollapsed = false;
+            _toolsHidden = false;
             _longPressRing?.SetState(false, Vector2.Zero, 0f, false);
             _minimap.Bind(world, camera);
             if (_buildGrid != null && _builtRace != world.GetFaction(LocalFaction).Race)
@@ -3371,11 +3431,14 @@ namespace ForsakenLords.UI
             if (multiIds != null)
                 for (int i = 0; i < multiIds.Count; i++) _selectedUnitIds.Add(multiIds[i]);
             bool hasSel = unitId >= 0 || buildingId >= 0 || squadId >= 0 || _selectedUnitIds.Count > 0;
-            float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
-            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
-            if (hasSel && phoneMode && !_drawerCollapsed)
+            if (hasSel)
             {
-                _drawerCollapsed = true;
+                _contextCollapsed = false;
+                _toolsHidden = false;
+                float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+                bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
+                if (phoneMode && !_drawerCollapsed)
+                    _drawerCollapsed = true;
                 ApplyToolsVisibility();
             }
             RefreshContextDock(force: true);
@@ -5480,32 +5543,37 @@ namespace ForsakenLords.UI
             _drawerPanel.OffsetLeft = 8; _drawerPanel.OffsetRight = 480; _drawerPanel.OffsetTop = -238; _drawerPanel.OffsetBottom = -8;
             _hudLayer.AddChild(_drawerPanel);
 
-            // Compact Phone Mode collapsible Command Drawer toggle (48px thumb target)
-            _drawerToggleBtn = MakeButton("CMD +", new Color(0.86f, 0.64f, 0.24f), 48, 13);
-            _drawerToggleBtn.Visible = false;
+            // Dedicated HUD Macro Menu toggle (Build / Train / Elite / Tech / Duty)
+            _drawerToggleBtn = MakeButton("HUD +", new Color(0.86f, 0.64f, 0.24f), 48, 13);
+            _drawerToggleBtn.Visible = true;
             _drawerToggleBtn.AnchorLeft = 0; _drawerToggleBtn.AnchorRight = 0; _drawerToggleBtn.AnchorTop = 1; _drawerToggleBtn.AnchorBottom = 1;
-            _drawerToggleBtn.OffsetLeft = 10; _drawerToggleBtn.OffsetRight = 116; _drawerToggleBtn.OffsetTop = -58; _drawerToggleBtn.OffsetBottom = -10;
-            _drawerToggleBtn.Pressed += () => { _drawerCollapsed = !_drawerCollapsed; ApplyResponsiveBottomLayout(); };
-            _hudLayer.AddChild(_drawerToggleBtn);
-
-            // Global SHOW / HIDE HUD Tools toggle — works on Phone, Tablet & Desktop!
-            _toolsToggleBtn = MakeButton("HIDE HUD", new Color(0.32f, 0.42f, 0.58f), 42, 12);
-            _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0; _toolsToggleBtn.AnchorTop = 1; _toolsToggleBtn.AnchorBottom = 1;
-            _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 124; _toolsToggleBtn.OffsetTop = -330; _toolsToggleBtn.OffsetBottom = -288;
-            _toolsToggleBtn.TooltipText = "Show / Hide bottom toolbars to view the full battlefield";
-            _toolsToggleBtn.Pressed += () =>
+            _drawerToggleBtn.OffsetLeft = 10; _drawerToggleBtn.OffsetRight = 116; _drawerToggleBtn.OffsetTop = -64; _drawerToggleBtn.OffsetBottom = -10;
+            _drawerToggleBtn.TooltipText = "Show / Hide Build, Train, Elite, Tech & Duty HUD menu";
+            _drawerToggleBtn.Pressed += () =>
             {
-                if (_toolsHidden || _autoHiddenForPlacement)
+                bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || GetViewport().GetVisibleRect().Size.X < 1040f;
+                bool drawerShowing = _drawerPanel.Visible;
+                if (drawerShowing)
                 {
-                    _toolsHidden = false;
-                    _autoHiddenForPlacement = false;
+                    _drawerCollapsed = true;
                 }
                 else
                 {
-                    _toolsHidden = true;
+                    _drawerCollapsed = false;
+                    _toolsHidden = false;
+                    _autoHiddenForPlacement = false;
+                    if (phoneMode) _contextCollapsed = true;
                 }
-                ApplyToolsVisibility();
+                ApplyResponsiveBottomLayout();
             };
+            _hudLayer.AddChild(_drawerToggleBtn);
+
+            // Dedicated CMD Unit & Selection Commands toggle (auto-selects army/units if none selected!)
+            _toolsToggleBtn = MakeButton("CMD +", new Color(0.28f, 0.48f, 0.72f), 44, 12);
+            _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0; _toolsToggleBtn.AnchorTop = 1; _toolsToggleBtn.AnchorBottom = 1;
+            _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 116; _toolsToggleBtn.OffsetTop = -114; _toolsToggleBtn.OffsetBottom = -70;
+            _toolsToggleBtn.TooltipText = "Show / Hide Unit & Selection Commands menu (auto-selects units if none selected)";
+            _toolsToggleBtn.Pressed += TriggerCmdToggle;
             _hudLayer.AddChild(_toolsToggleBtn);
 
             // Compact Phone Mode pulsing Lazy-Worker pill (sits cleanly above CMD + when drawer is collapsed)
@@ -5934,8 +6002,8 @@ namespace ForsakenLords.UI
             ctxHeader.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
             _ctxHideBtn = MakeButton("HIDE", new Color(0.32f, 0.38f, 0.50f), 44, 11);
             _ctxHideBtn.CustomMinimumSize = new Vector2(74, 44);
-            _ctxHideBtn.TooltipText = "Hide bottom dock to see the battlefield";
-            _ctxHideBtn.Pressed += () => SetToolsHidden(true);
+            _ctxHideBtn.TooltipText = "Collapse Unit Commands panel";
+            _ctxHideBtn.Pressed += () => { _contextCollapsed = true; ApplyToolsVisibility(); };
             ctxHeader.AddChild(_ctxHideBtn);
             ctxVBox.AddChild(ctxHeader);
 
@@ -8696,7 +8764,7 @@ namespace ForsakenLords.UI
             (string head, string body, Color accent)[] sections =
             {
                 ("TOUCH, QUICK MENUS & SMART COMMANDS",
-                 "Tap any unit/building (auto-opens Action Dock on phones); double-tap to smart-gather, build, enter Dojos, or attack. Long-press any friendly unit, tower, or Keep for its floating Quick Menu (Move, Defend, Patrol, Magic + live CDs, Tower upgrades, Peasant/Bell/Repair/Rally). Drag inside menus/codex to touch-scroll.",
+                 "Use bottom-left CMD to open/hide Unit Commands (auto-selects your army if nothing is selected) and HUD to open/hide Build/Train/Elite/Tech/Duty. Tap any unit/building or double-tap ground to gather, build, enter Dojos, or attack. Long-press any friendly unit, tower, or Keep for its floating Quick Menu. Drag inside menus/codex to touch-scroll.",
                  new Color(0.56f, 0.90f, 0.64f)),
                 ("HOTKEYS, SAVES & LAZY WORKERS",
                  "WASD/Arrows pan · 1–4 & Ctrl+1–4 Pins · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · O Formation · C/N Hero Items · K Ping · F4 LAN Ping · F5/F9 Save/Load · H Keep · [.] or Tab idle \"! Zzz\" · Space Alert · B Burrow · V Attack-Move · ` Pause.",

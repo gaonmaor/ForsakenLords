@@ -36,7 +36,15 @@ namespace ForsakenLords.Core
         ToggleAutoCast = 25,
         HoldPosition = 26,
         Stop = 27,
-        CancelDojoTrainee = 28
+        CancelDojoTrainee = 28,
+        AscendHero = 29,
+        ReviveHero = 30,
+        ChooseHeroTalent = 31,
+        PromoteOfficer = 32,
+        AdjustWorkerDuty = 33,
+        WorkAllIdle = 34,
+        SetBuildingRally = 35,
+        GatherToSquad = 36
     }
 
     public sealed class NetCommandMsg
@@ -872,6 +880,43 @@ namespace ForsakenLords.Core
                     {
                         var u = w.GetUnit(cmd.EntityId);
                         return u != null && u.Faction == senderFaction && w.IssueGroupStop(new[] { u.Id }) > 0;
+                    }
+                case NetCmdKind.AscendHero:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.AscendToHero(u.Id);
+                    }
+                case NetCmdKind.ReviveHero:
+                    return w.ReviveFallenHero(senderFaction, cmd.IntArg);
+                case NetCmdKind.ChooseHeroTalent:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.ChooseHeroTalent(u.Id, (HeroTalent)cmd.IntArg);
+                    }
+                case NetCmdKind.PromoteOfficer:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        if (u == null || u.Faction != senderFaction) return false;
+                        return cmd.IntArg == 1
+                            ? w.PromoteToCommander(u.Id, out _)
+                            : w.PromoteToLieutenant(u.Id, out _);
+                    }
+                case NetCmdKind.AdjustWorkerDuty:
+                    w.AdjustDutyTarget(senderFaction, (WorkerDuty)cmd.IntArg, cmd.TargetId);
+                    return true;
+                case NetCmdKind.WorkAllIdle:
+                    return w.AssignAllIdleWorkersToAuto(senderFaction) > 0;
+                case NetCmdKind.SetBuildingRally:
+                    {
+                        var b = w.GetBuilding(cmd.EntityId);
+                        return b != null && b.Faction == senderFaction && w.SetBuildingRallyPoint(b.Id, new Vec2(cmd.X, cmd.Y));
+                    }
+                case NetCmdKind.GatherToSquad:
+                    {
+                        if (cmd.IntArg == 1)
+                            return w.GatherNearbyCombatUnitsUnderNearestOfficer(senderFaction, new Vec2(cmd.X, cmd.Y), out _) > 0;
+                        var sq = w.GetSquad(cmd.EntityId);
+                        return sq != null && sq.Faction == senderFaction && w.GatherNearbyToSquad(sq.Id) > 0;
                     }
                 default:
                     return false;

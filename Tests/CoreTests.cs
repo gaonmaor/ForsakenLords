@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.45.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.46.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -277,6 +277,8 @@ namespace ForsakenLords.Tests
             Run("v1.45.0 LAN parity: Hold/Stop/AutoCast/HeroSkill/HeroUlt forwarded & applied", TestLanClientHoldStopAutoCastHeroSync);
             Run("v1.45.0 Dojos protect essential DUTY Peasants (only idle or surplus auto-recruited)", TestDojoProtectsDutyQuotaWorkersOnlyRecruitsIdleOrSurplus);
             Run("v1.45.0 Company formation, nearest-commander Gather, reassign, Split 1/2 & Judge 95", TestCompanyFormationGatherSplitAndReassignWorkflow);
+            Run("v1.46.0 LAN parity: Ascend/Revive/Talent/Officer/Duty/WorkAll/Rally/Gather", TestLanClientFullHeroOfficerEconomyParity);
+            Run("v1.46.0 Static guard: Dual CMD/HUD toggles replacing HIDE HUD + Judge 96", TestCmdAndHudDualToggleButtonsGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4606,7 +4608,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
             Assert(hud.Contains("public void ShowUnitQuickMenu(") && hud.Contains("public bool ShowBuildingQuickMenu(")
-                && hud.Contains("if (hasSel && phoneMode && !_drawerCollapsed)") && hud.Contains("ZIndex = 200")
+                && hud.Contains("if (phoneMode && !_drawerCollapsed)") && hud.Contains("_contextCollapsed = false;") && hud.Contains("ZIndex = 200")
                 && hud.Contains("ctxTop - 8f") && hud.Contains("ctxPlannedH")
                 && hud.Contains("public bool HasQuickPopupDockOverlapForJudge()")
                 && hud.Contains("twoRows ? -214 : -132")
@@ -4629,7 +4631,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 95") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 96") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -4792,7 +4794,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 95)"),
+                && judge.Contains("if (_stage > 96)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -4914,7 +4916,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 95") && judge.Contains("if (_stage > 95)"),
+                && judge.Contains("_stage <= 96") && judge.Contains("if (_stage > 96)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -4986,7 +4988,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{world.TotalTimberHarvested} Timb / {world.TotalOreHarvested} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 95") && judge.Contains("if (_stage > 95)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 96") && judge.Contains("if (_stage > 96)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5129,8 +5131,73 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 95") && judge.Contains("if (_stage > 95)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 96") && judge.Contains("if (_stage > 96)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
+        }
+
+        private static void TestLanClientFullHeroOfficerEconomyParity()
+        {
+            var world = new SimulationWorld(14601, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            world.Enemy.KeepTier = 2; world.Enemy.Ore = 900; world.Enemy.Timber = 900;
+            world.SpawnBuilding(FactionId.Enemy, BuildingType.AltarOfLords, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y), true);
+
+            // Officer promotion (Lieutenant -> Commander)
+            var lt = world.SpawnUnit(FactionId.Enemy, UnitType.Warden, eKeep.Center + new Vec2(-80f, 0f));
+            lt.Disciplines = TrainingDiscipline.Combat | TrainingDiscipline.Archery;
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.PromoteOfficer, EntityId = lt.Id, IntArg = 0 }), "LAN Promote Lieutenant failed.");
+            Assert(lt.Rank == OfficerRank.Lieutenant && lt.SquadId >= 0, "LAN Lieutenant promotion did not assign SquadId.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.PromoteOfficer, EntityId = lt.Id, IntArg = 1 }), "LAN Promote Commander failed.");
+            Assert(lt.IsCommander, "LAN Commander promotion failed.");
+
+            // Gather nearby free combat unit
+            var freeF = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-110f, 10f));
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.GatherToSquad, EntityId = lt.SquadId, IntArg = 0 }), "LAN GatherToSquad failed.");
+            Assert(freeF.SquadId == lt.SquadId, "LAN GatherToSquad did not attach combat unit.");
+
+            // Hero ascension + Talent
+            var champ = world.SpawnUnit(FactionId.Enemy, UnitType.Champion, eKeep.Center + new Vec2(-60f, 40f));
+            champ.Disciplines = TrainingDiscipline.AllThree;
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.AscendHero, EntityId = champ.Id }), "LAN AscendHero failed.");
+            champ.HeroLevel = 3;
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.ChooseHeroTalent, EntityId = champ.Id, IntArg = (int)HeroTalent.VanguardMight }), "LAN ChooseHeroTalent failed.");
+            Assert(champ.TalentTier1 == HeroTalent.VanguardMight, "LAN ChooseHeroTalent did not apply talent.");
+
+            // Duty adjust + WorkAll + Building Rally
+            int beforeT = world.Enemy.DesiredTimberWorkers;
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.AdjustWorkerDuty, IntArg = (int)WorkerDuty.GatherTimber, TargetId = 1 }), "LAN AdjustWorkerDuty failed.");
+            Assert(world.Enemy.DesiredTimberWorkers == beforeT + 1, "LAN AdjustWorkerDuty did not bump DesiredTimberWorkers.");
+            var iw = world.SpawnUnit(FactionId.Enemy, UnitType.Peasant, eKeep.Center + new Vec2(-40f, 60f));
+            iw.State = UnitState.Idle;
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.WorkAllIdle }), "LAN WorkAllIdle failed.");
+            var rp = eKeep.Center + new Vec2(-160f, 120f);
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.SetBuildingRally, EntityId = eKeep.Id, X = rp.X, Y = rp.Y }), "LAN SetBuildingRally failed.");
+            Assert(Vec2.Distance(eKeep.RallyPoint, rp) < 36f && eKeep.RallyPoint != eKeep.Center, $"LAN SetBuildingRally did not move RallyPoint (got {eKeep.RallyPoint.X:F1},{eKeep.RallyPoint.Y:F1} vs {rp.X:F1},{rp.Y:F1}).");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            foreach (string tok in new[] { "NetCmdKind.AscendHero", "NetCmdKind.ReviveHero", "NetCmdKind.ChooseHeroTalent", "NetCmdKind.PromoteOfficer", "NetCmdKind.AdjustWorkerDuty", "NetCmdKind.WorkAllIdle", "NetCmdKind.SetBuildingRally", "NetCmdKind.GatherToSquad" })
+                Assert(main.Contains(tok), $"Main.cs must forward {tok} from LAN clients.");
+        }
+
+        private static void TestCmdAndHudDualToggleButtonsGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
+            Assert(hud.Contains("public event Action? OnRequestUnitsCommandMenu;")
+                && hud.Contains("private bool _contextCollapsed;")
+                && hud.Contains("\"HUD -\"") && hud.Contains("\"HUD +\"")
+                && hud.Contains("\"CMD -\"") && hud.Contains("\"CMD +\"")
+                && !hud.Contains("\"HIDE HUD\"") && !hud.Contains("\"SHOW HUD\"")
+                && hud.Contains("_contextCollapsed = false;")
+                && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
+                && judge.Contains("97_phone_land_cmd_units_toggle.png")
+                && judge.Contains("_stage <= 96") && judge.Contains("if (_stage > 96)"),
+                "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
     }
 }

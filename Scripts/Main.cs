@@ -1126,6 +1126,7 @@ namespace ForsakenLords
                 _hud.SetModeBanner("Tap ground to Bombard with splash");
             };
             _hud.OnSelectAllArmy += SelectAllCombatArmy;
+            _hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;
             _hud.OnGroupAttackMove += () =>
             {
                 if (_world == null || _selectedUnitIds.Count == 0) return;
@@ -1209,7 +1210,14 @@ namespace ForsakenLords
             };
             _hud.OnChooseHeroTalent += (hid, tal) =>
             {
-                if (_world != null && _world.ChooseHeroTalent(hid, tal))
+                if (_world == null) return;
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ChooseHeroTalent, EntityId = hid, IntArg = (int)tal });
+                    _audio.PlayUiClick();
+                    return;
+                }
+                if (_world.ChooseHeroTalent(hid, tal))
                 {
                     _audio.PlayUiClick();
                     _hud.ShowToast($"Talent: {GameCatalog.GetTalentName(tal)}!", new Color(1f, 0.86f, 0.34f));
@@ -1386,12 +1394,23 @@ namespace ForsakenLords
                 else if (cmd == "rally")
                 {
                     var kp = _selectedBuildingId >= 0 ? _world.GetBuilding(_selectedBuildingId) : _world.GetKeep(_localFaction);
-                    if (kp != null) _world.SetBuildingRallyPoint(kp.Id, dest);
+                    if (kp != null)
+                    {
+                        if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SetBuildingRally, EntityId = kp.Id, X = dest.X, Y = dest.Y });
+                        else _world.SetBuildingRallyPoint(kp.Id, dest);
+                    }
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(wp, new Color(1f, 0.86f, 0.34f));
                 }
                 else if (cmd == "gather")
                 {
+                    if (IsLanClient)
+                    {
+                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.GatherToSquad, IntArg = 1, X = dest.X, Y = dest.Y });
+                        _audio.PlayOrderHorn();
+                        _renderer.SpawnCommandPing(wp, new Color(0.42f, 0.86f, 0.56f));
+                        return;
+                    }
                     int g = _world.GatherNearbyCombatUnitsUnderNearestOfficer(_localFaction, dest, out var gSq);
                     if (g > 0 && gSq != null)
                     {
@@ -1942,8 +1961,18 @@ namespace ForsakenLords
                     _hud.ShowToast("Need more resources!", new Color(1f, 0.44f, 0.36f));
                 }
             };
-            _hud.OnReviveHero += idx => _world?.ReviveFallenHero(_localFaction, idx);
-            _hud.OnAdjustDuty += (duty, delta) => _world?.AdjustDutyTarget(_localFaction, duty, delta);
+            _hud.OnReviveHero += idx =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ReviveHero, IntArg = idx }); _audio.PlayUiClick(); return; }
+                _world.ReviveFallenHero(_localFaction, idx);
+            };
+            _hud.OnAdjustDuty += (duty, delta) =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AdjustWorkerDuty, IntArg = (int)duty, TargetId = delta }); _audio.PlayUiClick(); return; }
+                _world.AdjustDutyTarget(_localFaction, duty, delta);
+            };
             _hud.OnBeginSquadOrder += (sqId, order) =>
             {
                 if (_world == null) return;
@@ -2132,6 +2161,12 @@ namespace ForsakenLords
             _hud.OnGatherToSquad += sqId =>
             {
                 if (_world == null) return;
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.GatherToSquad, EntityId = sqId, IntArg = 0 });
+                    _audio.PlayOrderHorn();
+                    return;
+                }
                 int added = _world.GatherNearbyToSquad(sqId);
                 var sq = _world.GetSquad(sqId);
                 if (added > 0 && sq != null)
@@ -2193,9 +2228,24 @@ namespace ForsakenLords
             _hud.OnRallyAllSquads += () => _world?.AttachAllSquadsToCommander(FactionId.Player);
             _hud.OnReattachSquad += sqId => _world?.ReattachSquadToCommander(sqId);
             _hud.OnToggleAutoRecruit += sqId => _world?.ToggleSquadAutoRecruit(sqId);
-            _hud.OnPromoteUnit += uid => { if (_world != null && _world.PromoteToLieutenant(uid, out var sq) && sq != null) SelectSquad(sq.Id); };
-            _hud.OnPromoteCommander += uid => { if (_world != null && _world.PromoteToCommander(uid, out _) && _world.GetUnit(uid)?.SquadId >= 0) SelectSquad(_world.GetUnit(uid)!.SquadId); };
-            _hud.OnAscendHero += uid => { if (_world?.AscendToHero(uid) == true) { _profile.Data.TotalHeroesAscended++; _profile.Save(); SelectUnit(uid); } };
+            _hud.OnPromoteUnit += uid =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.PromoteOfficer, EntityId = uid, IntArg = 0 }); _audio.PlayOrderHorn(); return; }
+                if (_world.PromoteToLieutenant(uid, out var sq) && sq != null) SelectSquad(sq.Id);
+            };
+            _hud.OnPromoteCommander += uid =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.PromoteOfficer, EntityId = uid, IntArg = 1 }); _audio.PlayOrderHorn(); return; }
+                if (_world.PromoteToCommander(uid, out _) && _world.GetUnit(uid)?.SquadId >= 0) SelectSquad(_world.GetUnit(uid)!.SquadId);
+            };
+            _hud.OnAscendHero += uid =>
+            {
+                if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AscendHero, EntityId = uid }); _audio.PlayOrderHorn(); return; }
+                if (_world.AscendToHero(uid)) { _profile.Data.TotalHeroesAscended++; _profile.Save(); SelectUnit(uid); }
+            };
             _hud.OnJoinNearestSquad += uid => _world?.JoinNearestSquad(uid);
             _hud.OnMinimapJump += pos => _camera.FocusWorldPosition(pos);
             _hud.OnMinimapOrder += pos => HandleSmartCommand(pos, fromTouchDoubleTap: false);
@@ -2203,6 +2253,7 @@ namespace ForsakenLords
             _hud.OnAssignAllIdleToWork += () =>
             {
                 if (_world == null) return;
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkAllIdle }); _audio.PlayOrderMove(); return; }
                 int woken = _world.AssignAllIdleWorkersToAuto(_localFaction);
                 if (woken > 0)
                 {
@@ -2929,7 +2980,14 @@ namespace ForsakenLords
 
             if (_pendingRallyBuildingId >= 0)
             {
-                if (_world.SetBuildingRallyPoint(_pendingRallyBuildingId, new Vec2(worldPos.X, worldPos.Y)))
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SetBuildingRally, EntityId = _pendingRallyBuildingId, X = worldPos.X, Y = worldPos.Y });
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.86f, 0.34f));
+                    _hud.ShowToast("Rally Point Set", new Color(0.54f, 0.88f, 1f));
+                }
+                else if (_world.SetBuildingRallyPoint(_pendingRallyBuildingId, new Vec2(worldPos.X, worldPos.Y)))
                 {
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.86f, 0.34f));
@@ -2948,7 +3006,7 @@ namespace ForsakenLords
                 for (int i = 0; i < _world.Units.Count; i++)
                 {
                     var u = _world.Units[i];
-                    if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Player || !u.IsCombatUnit || u.IsLieutenant) continue;
+                    if (!u.IsAlive || u.IsHiddenInside || u.Faction != _localFaction || !u.IsCombatUnit || u.IsLieutenant) continue;
                     float d = Vec2.Distance(aTap, u.Position);
                     if (d < pDist) { pDist = d; pick = u; }
                 }
@@ -3672,6 +3730,48 @@ namespace ForsakenLords
             if (alreadyAllSelected)
                 _camera.FocusWorldPosition(new Vector2(sum.X / army.Count, sum.Y / army.Count));
             _hud.ShowToast($"Army selected ({army.Count} units)", new Color(0.56f, 0.96f, 0.68f));
+        }
+
+        private void SelectDefaultUnitsForCommandMenu()
+        {
+            if (_world == null || !_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen) return;
+            var army = _world.GetCombatUnits(_localFaction);
+            if (army.Count == 1)
+            {
+                SelectUnit(army[0].Id);
+                _audio.PlaySelectUnit();
+                return;
+            }
+            if (army.Count > 1)
+            {
+                _selectedUnitIds.Clear();
+                for (int i = 0; i < army.Count; i++)
+                    _selectedUnitIds.Add(army[i].Id);
+                _selectedUnitId = army[0].Id;
+                _selectedBuildingId = -1;
+                _selectedSquadId = -1;
+                SyncSelectionToViews();
+                _audio.PlaySelectUnit();
+                return;
+            }
+            for (int i = 0; i < _world.Units.Count; i++)
+            {
+                var u = _world.Units[i];
+                if (u.IsAlive && !u.IsHiddenInside && u.Faction == _localFaction)
+                {
+                    SelectUnit(u.Id);
+                    _audio.PlaySelectUnit();
+                    return;
+                }
+            }
+            var keep = _world.GetKeep(_localFaction);
+            if (keep != null)
+            {
+                SelectBuilding(keep.Id);
+                _audio.PlaySelectUnit();
+                return;
+            }
+            _hud.ShowToast("No units available to command.", new Color(0.92f, 0.78f, 0.42f));
         }
 
         public bool BindControlGroup(int idx)

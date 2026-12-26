@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..95)
-            if (_stage >= 38 && _stage <= 95)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..96)
+            if (_stage >= 38 && _stage <= 96)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1552,18 +1552,18 @@ namespace ForsakenLords.Judge
                     break;
                 case 58:
                     w = 915; h = 412; tag = "PhoneLand_PlacingHovel_915x412"; shotName = "59_phone_land_placing_hovel.png";
-                    requiredVisibleButtons = new[] { "CANCEL", "SHOW HUD" };
+                    requiredVisibleButtons = new[] { "CANCEL", "CMD", "HUD" };
                     break;
                 case 59:
                     w = 915; h = 412; tag = "PhoneLand_ToolsHidden_915x412"; shotName = "60_phone_land_tools_hidden.png";
-                    requiredVisibleButtons = new[] { "SHOW HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 60:
                     w = 1280; h = 720; touch = false; tag = "Desktop_V150Duel_1280x720"; shotName = "61_v150_bulwark_vs_stinger.png";
                     break;
                 case 61:
                     w = 915; h = 412; tag = "PhoneLand_BuildDrawerOpen_915x412"; shotName = "62_phone_land_build_drawer_open.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 62:
                     w = 915; h = 412; tag = "PhoneLand_BriefingX1_915x412"; shotName = "63_phone_land_briefing_x1.png";
@@ -1576,27 +1576,27 @@ namespace ForsakenLords.Judge
                     break;
                 case 64:
                     w = 915; h = 412; tag = "PhoneLand_TabTrain_915x412"; shotName = "65_phone_land_tab_train.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 65:
                     w = 915; h = 412; tag = "PhoneLand_TabElite_915x412"; shotName = "66_phone_land_tab_elite.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 66:
                     w = 915; h = 412; tag = "PhoneLand_TabTech_915x412"; shotName = "67_phone_land_tab_tech.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 67:
                     w = 915; h = 412; tag = "PhoneLand_TabDuty_915x412"; shotName = "68_phone_land_tab_duty.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 68:
                     w = 915; h = 412; tag = "PhoneLand_XenoTrain_915x412"; shotName = "69_phone_land_xeno_train.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 69:
                     w = 915; h = 412; tag = "PhoneLand_XenoHive_915x412"; shotName = "70_phone_land_xeno_hive.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 70:
                     w = 915; h = 412; tag = "PhoneLand_XenoTechTreeFit_915x412"; shotName = "71_phone_land_xeno_tech_fit.png";
@@ -1605,11 +1605,11 @@ namespace ForsakenLords.Judge
                     break;
                 case 71:
                     w = 1280; h = 720; touch = false; tag = "Desktop_HUD_1280x720"; shotName = "72_desktop_hud_1280x720.png";
-                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
+                    requiredVisibleButtons = new[] { "MENU", "CAMP", "CMD", "HUD" };
                     break;
                 case 72:
                     w = 1920; h = 1080; touch = false; tag = "Desktop_FullHD_1920x1080"; shotName = "73_desktop_hud_1920x1080.png";
-                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
+                    requiredVisibleButtons = new[] { "MENU", "CAMP", "CMD", "HUD" };
                     break;
                 case 73:
                     w = 1920; h = 1080; touch = false; tag = "Desktop_Pause_1920x1080"; shotName = "74_desktop_pause_1920x1080.png";
@@ -1622,11 +1622,11 @@ namespace ForsakenLords.Judge
                     break;
                 case 75:
                     w = 844; h = 390; tag = "iPhoneShort_TabDuty_844x390"; shotName = "76_iphone_short_tab_duty.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 76:
                     w = 844; h = 390; tag = "iPhoneShort_BuildDrawer_844x390"; shotName = "77_iphone_short_build_drawer.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 77:
                     w = 844; h = 390; tag = "iPhoneShort_BriefingM8_844x390"; shotName = "78_iphone_short_briefing_m8.png";
@@ -1642,7 +1642,7 @@ namespace ForsakenLords.Judge
                     break;
                 case 80:
                     w = 915; h = 412; tag = "PhoneLand_QueueIcons6_915x412"; shotName = "81_phone_land_queue_icons.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 81:
                     w = 1280; h = 720; touch = false; tag = "Desktop_MasteryAura_1280x720"; shotName = "82_desktop_mastery_aura.png";
@@ -1658,19 +1658,19 @@ namespace ForsakenLords.Judge
                     break;
                 case 84:
                     w = 844; h = 390; tag = "iPhoneShort_XenoQueue6_844x390"; shotName = "85_iphone_short_xeno_queue.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 85:
                     w = 915; h = 412; tag = "PhoneLand_UnitQuickMenu_915x412"; shotName = "86_phone_land_unit_quick_menu.png";
-                    requiredVisibleButtons = new[] { "SLAM", "STORM", "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "SLAM", "STORM", "CMD", "HUD" };
                     break;
                 case 86:
                     w = 915; h = 412; tag = "PhoneLand_TowerQuickMenu_915x412"; shotName = "87_phone_land_tower_quick_menu.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
                     break;
                 case 87:
                     w = 915; h = 412; tag = "PhoneLand_XenoQuickMenu_915x412"; shotName = "88_phone_land_xeno_quick_menu.png";
-                    requiredVisibleButtons = new[] { "Burrow", "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "Burrow", "CMD", "HUD" };
                     break;
                 case 88:
                     w = 1280; h = 720; tag = "Desktop_HeroAscendHint_1280x720"; shotName = "89_desktop_hero_hint.png";
@@ -1679,23 +1679,23 @@ namespace ForsakenLords.Judge
                     break;
                 case 89:
                     w = 915; h = 412; tag = "PhoneLand_KeepQuickMenu_915x412"; shotName = "90_phone_land_keep_quick_menu.png";
-                    requiredVisibleButtons = new[] { "Peasant", "Bell", "Repair", "Rally", "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "Peasant", "Bell", "Repair", "Rally", "CMD", "HUD" };
                     break;
                 case 90:
                     w = 915; h = 412; tag = "PhoneLand_SpawningPoolQuickMenu_915x412"; shotName = "91_phone_land_spawning_pool_quick_menu.png";
-                    requiredVisibleButtons = new[] { "Scytheling", "Ravager", "V.Stinger", "Rally", "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "Scytheling", "Ravager", "V.Stinger", "Rally", "CMD", "HUD" };
                     break;
                 case 91:
                     w = 915; h = 412; tag = "PhoneLand_HeroConsumablesQuickMenu_915x412"; shotName = "92_phone_land_hero_consumables_quick_menu.png";
-                    requiredVisibleButtons = new[] { "SALVE", "PORTAL", "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "SALVE", "PORTAL", "CMD", "HUD" };
                     break;
                 case 92:
                     w = 915; h = 412; tag = "PhoneLand_BarracksEvolving_915x412"; shotName = "93_phone_land_barracks_evolving.png";
-                    requiredVisibleButtons = new[] { "Shieldguard", "Rally", "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "Shieldguard", "Rally", "CMD", "HUD" };
                     break;
                 case 93:
                     w = 915; h = 412; tag = "PhoneLand_OverhiveQuickMenu_915x412"; shotName = "94_phone_land_overhive_quick_menu.png";
-                    requiredVisibleButtons = new[] { "Drone", "Synapse", "Rally", "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "Drone", "Synapse", "Rally", "CMD", "HUD" };
                     break;
                 case 94:
                     w = 1280; h = 720; touch = false; tag = "Desktop_TopBarStress_1280x720"; shotName = "95_desktop_topbar_stress.png";
@@ -1703,7 +1703,11 @@ namespace ForsakenLords.Judge
                     break;
                 case 95:
                     w = 915; h = 412; tag = "PhoneLand_WarbandCompanyDock_915x412"; shotName = "96_phone_land_warband_company_dock.png";
-                    requiredVisibleButtons = new[] { "New Co.", "Split", "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "New Co.", "Split", "CMD", "HUD" };
+                    break;
+                case 96:
+                    w = 915; h = 412; tag = "PhoneLand_CmdUnitsToggle_915x412"; shotName = "97_phone_land_cmd_units_toggle.png";
+                    requiredVisibleButtons = new[] { "CMD -", "HUD +", "Move", "Defend" };
                     break;
             }
 
@@ -2348,6 +2352,29 @@ namespace ForsakenLords.Judge
                             hud.Refresh(1f, false);
                         }
                         break;
+                    case 96:
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var cmw = new SimulationWorld(14606, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                        var cmk = cmw.GetKeep(FactionId.Player);
+                        if (cmk != null)
+                        {
+                            var c1 = cmw.SpawnUnit(FactionId.Player, UnitType.Footman, cmk.Center + new Vec2(84f, 0f));
+                            var c2 = cmw.SpawnUnit(FactionId.Player, UnitType.Archer, cmk.Center + new Vec2(112f, 0f));
+                            renderer.BindWorld(cmw);
+                            hud.BindWorld(cmw, camera);
+                            hud.SetDrawerCollapsedForJudge(false);
+                            hud.UpdateSelection(c1.Id, -1, -1, new List<int> { c1.Id, c2.Id });
+                            // Verify CMD toggle cleanly collapses and re-opens the Unit Commands menu
+                            hud.TriggerCmdToggleForJudge();
+                            hud.TriggerCmdToggleForJudge();
+                            camera.FocusWorldPosition(new Vector2(cmk.Center.X + 90f, cmk.Center.Y));
+                            hud.Refresh(1f, false);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2371,7 +2398,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 95)
+                if (_stage > 96)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
@@ -2465,23 +2492,38 @@ namespace ForsakenLords.Judge
                 _multiResIssueSamples.Add($"[{tag}] Stale Floating QuickPopup leaked across BindWorld()!");
             }
 
-            if (_stage is 61 or 64 or 65 or 66 or 67 or 68 or 69 or 71 or 72 or 75 or 76)
+            if (_stage is 61 or 64 or 65 or 66 or 67 or 68 or 69 or 71 or 72 or 75 or 76 or 96)
             {
-                var (dVis, dRect, cVis, cRect, hVis, hRect, cmdVis, cmdRect) = hud.GetBottomDockAuditRects();
+                var (dVis, dRect, cVis, cRect, cmdUnitVis, cmdUnitRect, hudBtnVis, hudBtnRect) = hud.GetBottomDockAuditRects();
                 if (dVis && cVis && dRect.Intersects(cRect))
                 {
                     _multiResOverlaps++;
                     _multiResIssueSamples.Add($"[{tag}] Drawer overlaps ContextPanel! d={dRect.Position}->{dRect.End} c={cRect.Position}->{cRect.End}");
                 }
-                if (dVis && hVis && dRect.Intersects(hRect))
-                {
-                    _multiResOverlaps++;
-                    _multiResIssueSamples.Add($"[{tag}] Drawer overlaps HIDE HUD button!");
-                }
-                if (dVis && cmdVis && dRect.Intersects(cmdRect))
+                if (dVis && cmdUnitVis && dRect.Intersects(cmdUnitRect))
                 {
                     _multiResOverlaps++;
                     _multiResIssueSamples.Add($"[{tag}] Drawer overlaps CMD button!");
+                }
+                if (dVis && hudBtnVis && dRect.Intersects(hudBtnRect))
+                {
+                    _multiResOverlaps++;
+                    _multiResIssueSamples.Add($"[{tag}] Drawer overlaps HUD button!");
+                }
+                if (cVis && cmdUnitVis && cRect.Intersects(cmdUnitRect))
+                {
+                    _multiResOverlaps++;
+                    _multiResIssueSamples.Add($"[{tag}] ContextPanel overlaps CMD button!");
+                }
+                if (cVis && hudBtnVis && cRect.Intersects(hudBtnRect))
+                {
+                    _multiResOverlaps++;
+                    _multiResIssueSamples.Add($"[{tag}] ContextPanel overlaps HUD button!");
+                }
+                if (_stage == 96 && (dVis || !cVis))
+                {
+                    _multiResHiddenFooters++;
+                    _multiResIssueSamples.Add($"[{tag}] Expected CMD open and HUD closed on phone! DrawerVis={dVis} CtxVis={cVis}");
                 }
                 if (_stage is 71 or 72)
                 {
