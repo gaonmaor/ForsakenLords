@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.19.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.20.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -244,6 +244,7 @@ namespace ForsakenLords.Tests
             Run("v1.15.0 Static guard: Action dock tiles & Cancel-All chip exist", TestActionDockIconCostsAndCancelAllGuard);
             Run("v1.16.0 Static guard: TRAIN/ELITE/HIVE portrait buttons use icon costs", TestPortraitButtonIconCostsGuard);
             Run("v1.17.0 Spectator enemy income/min & combat army count delta tracking", TestSpectatorEnemyIncomeAndArmyDelta);
+            Run("v1.20.0 Static guard: TechTreeCanvas icon costs & 1080p dock width cap", TestTechTreeIconCostsAndWideCapGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4441,6 +4442,15 @@ namespace ForsakenLords.Tests
             int totalEnemyInc = w.EnemyTimberIncomePerMin + w.EnemyOreIncomePerMin;
             Assert(totalEnemyInc >= 0 && w.PlayerTimberIncomePerMin + w.PlayerOreIncomePerMin >= 0,
                 "Rolling 30s Player & Enemy income/min rates must track cleanly.");
+        }
+
+        private static void TestTechTreeIconCostsAndWideCapGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(src.Contains("public int CostTimber;") && src.Contains("DrawTextureRect(SpriteVault.IconTimber") && src.Contains("Math.Clamp(vpW - drawerW - 220f, 700f, 920f)"),
+                "TechTreeCanvas must render IconTimber/IconOre inside node cards and 1080p+ desktops must cap Action dock width.");
         }
     }
 }

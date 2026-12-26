@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.19.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.20.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -33,6 +33,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.17.0` | Spectator / LAN Tournament banner lacked rolling income/min and combat army lead deltas | Only `Player` rolling income was sampled; `_spectatorLbl` omitted army count & rate lead | Added symmetric `RecordFactionIncome`, `EnemyTimberIncomePerMin`/`EnemyOreIncomePerMin`, `GetCombatArmyCount(FactionId)`, and live `Δ` army & income/min telemetry in `_spectatorLbl` | CoreTests `TestSpectatorEnemyIncomeAndArmyDelta` |
 | `v1.18.0` | Bestiary cards showed jammed `45O 0T`/`35O 15T` (`450 0T`!), Mercenary Guild / Hero / Cmdr / Revive tiles & Victory `HARVESTED` still used jammed `O`/`T` | Static guard didn't include `CostOre}O`/`CostTimber}T`/`Harvested}O`/`Harvested}T` | Replaced Bestiary costs with inline `IconTimber`/`IconOre` chips, converted Mercenary/Cmdr/Hero/Lieutenant/Revive tiles to `AddCmdTile` icon costs, spaced Victory `HARVESTED`, and hardened static guard | CoreTests `TestNoAmbiguousCostLabelsStaticGuard` + Judge `50_phone_land_bestiary.png` & `57_desktop_bestiary_portraits.png` |
 | `v1.19.0` | New Spectator `Δ` strip & Xeno 6-queue `[×]` Cancel-All on shortest `844×390` phone lacked dedicated visual Judge checks; `ITCH_STORE_PAGE.md` was stale at `v1.9.0` | Added stages `83` & `84` to Judge v6 (`86` shots / `47` checks) and updated `ITCH_STORE_PAGE.md` to `v1.19.0` | Visually verifies `84_desktop_spectator_delta.png` & `85_iphone_short_xeno_queue.png` (`0` clips/overlaps/overflows) | Judge `84_desktop_spectator_delta.png` & `85_iphone_short_xeno_queue.png` |
+| `v1.20.0` | Interactive Tech Tree DAG nodes still drew `T`/`O` text labels; `1920×1080` Action dock stretched across empty dead width | `TechNode` held only string `CostText`; `_contextPanel` spanned `drawerW..vpW` on Full HD+ | Upgraded both Iron Crown & Xeno `TechTreeCanvas` DAGs to draw inline `IconTimber`/`IconOre` textures; capped `_contextPanel` right-aligned (`max 920px`) on `>= 1520px` displays for even more open battlefield | CoreTests `TestTechTreeIconCostsAndWideCapGuard` + Judge `64_phone_land_tech_tree.png`, `71_phone_land_xeno_tech_fit.png`, `73_desktop_hud_1920x1080.png`, `75_desktop_tech_tree_1920x1080.png` |
 
 ---
 
