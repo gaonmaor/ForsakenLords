@@ -2320,7 +2320,7 @@ namespace ForsakenLords
                 _replayPlayer.Step((float)delta, _world);
                 if (_replayFogMode == 0) _world.Map.RevealAll();
                 else _world.UpdateFogOfWar(_replayFogMode == 1 ? FactionId.Player : FactionId.Enemy);
-                _hud.UpdateReplayBar(_replayPlayer.CurrentTime, _replayPlayer.Duration, _replayPlayer.Playing, _replayPlayer.Speed, _world, _replayPlayer.Data.Bookmarks.Count);
+                _hud.UpdateReplayBar(_replayPlayer.CurrentTime, _replayPlayer.Duration, _replayPlayer.Playing, _replayPlayer.Speed, _world, _replayPlayer.Data.Bookmarks.Count, _replayPlayer.Data.Bookmarks);
                 _hud.Refresh(0f, false);
                 return;
             }

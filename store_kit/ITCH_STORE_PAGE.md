@@ -10,7 +10,7 @@
   * Channel `html5` (`ForsakenLords_Web_HTML5.zip`)
   * Viewport dimensions: `1280 × 720`, **"Mobile friendly"** checked
   * **SharedArrayBuffer:** Leave **UNCHECKED** (single-threaded AOT WASM — works everywhere with zero header restrictions!)
-* **Release status:** `Released` *(`v1.7.0` — Sunshield & Void Stinger)*
+* **Release status:** `Released` *(`v1.9.0` — Mastery Auras & Mobile Polish)*
 * **Pricing:** `$0 or donate` → Uncheck "Accept donations" (**No payments — 100% Free**)
 * **Genre:** `Strategy`
 * **Tags (up to 10):** `rts`, `real-time-strategy`, `fantasy`, `sci-fi`, `base-building`, `mobile`, `android`, `dragons`, `aliens`, `singleplayer`
@@ -25,7 +25,7 @@
 
 **Forsaken Lords: Chronicles of the Shattered Crown** is a touch-first dark-fantasy sci-fi RTS crafted by **Wonky Wolf Games**. Built from the ground up for **phones, tablets, PC, and Web** — lead autonomous workers, hybrid dojo armies, mounted warsteed cavalry, siege engines, flying **Emberwyrm Dragons**, leveling **Heroes**, and the alien **Xeno Hive**!
 
-*Completely free (`v1.7.0`) — play right in your browser (HTML5/WebAssembly), or download the **Android APK** and **Windows 64-bit** builds!*
+*Completely free (`v1.9.0`) — play right in your browser (HTML5/WebAssembly), or download the **Android APK** and **Windows 64-bit** builds!*
 
 ---
 
@@ -51,11 +51,11 @@ Read and listen to all **4 Chronicle Chapters**, **Faction Histories**, **Bestia
 
 ---
 
-### ✦ Orchestral Soundtrack, Voices & Craft (`v1.7.0`)
-* **22 Music Themes, 5 Ambient Biome Loops, 76 SFX & 441 Voiced Lines:** Original orchestral & creepy sci-fi tracks (including volcanic Caldera war marches and pulsing Xeno brood themes), per-species cycling alien bio-acoustics, Hero/Boss stingers, multi-phrase cycling unit catch phrases & playful poked humor lines across every hero/unit/action, roaring Dragons, and full Web Audio API bridging on HTML5!
+### ✦ Orchestral Soundtrack, Voices & Craft (`v1.9.0`)
+* **22 Music Themes, 5 Ambient Biome Loops, 76 SFX & 453 Voiced Lines:** Original orchestral & creepy sci-fi tracks (including volcanic Caldera war marches and pulsing Xeno brood themes), per-species cycling alien bio-acoustics, Hero/Boss stingers, multi-phrase cycling unit catch phrases & playful poked humor lines across every hero/unit/action (including bespoke Sunshield Bulwark voice lines!), roaring Dragons, and full Web Audio API bridging on HTML5!
 * **424 Painted Sprites & 39/39 Bespoke Portraits:** Hand-painted RGBA sprites for **39 units & monsters** (complete 360° directional combat art), **45 structure & evolved Tier-2/3 sprites**, **53 painterly portrait busts (`39/39` playable & monster units)**, **16 unique Relic icons**, construction scaffolding, Xeno morphing cocoons, animated critters, stone/chitin collapse rubble, blast craters, and zero-alloc soft Fog-of-War (**100+ FPS desktop / ~24 ms P99**)!
-* **Post-Match War Ledger, Armory & 16 Commander Medals:** Review per-unit Trained/Kills/Losses/K-D tables, War Timeline graphs, **Campaign Mastery Armory** hero auras & banners, and **16 unlockable Medals**!
-* **True Mobile-First Touch HUD:** Global **`HIDE HUD ▼` / `SHOW HUD ▲`** toggle (`44px` touch buttons), mutually exclusive phone Build drawer, auto-hide docks during building placement, **Tech Tree `FIT / 100%` zoom toggle**, smart single-tap / double-tap / right-click commands, **6-wedge Touch Radial Wheel**, **Patrol (`L`)**, **Shift-queued waypoints**, **Attack-Move (`V`)**, **Colorblind Palette**, **HUD Text Scale (`100%/115%/130%`)**, **Voice Subtitles**, and **Screen Shake %**!
+* **Post-Match War Ledger, Armory & 16 Commander Medals:** Review per-unit Trained/Kills/Losses/K-D tables, War Timeline graphs, **Campaign Mastery Armory** (48 stars, 6-rune glowing Hero Auras & banners), **Replay Theater bookmark diamond timeline markers**, and **16 unlockable Medals**!
+* **True Mobile-First & Large-Screen HUD:** Global **`HIDE HUD ▼` / `SHOW HUD ▲`** toggle (`44px`), mutually exclusive phone Build drawer, compact **`CMD` & 3-col `DUTY`** cards, live tab notification dots (`•`), pinned **`END GAME`** Pause exit, **Tech Tree `FIT / 100%` zoom**, **244×172 Full HD minimap**, smart single-tap / double-tap / right-click commands, **6-wedge Touch Radial Wheel**, **Colorblind Palette**, **HUD Text Scale**, **Voice Subtitles**, and **Screen Shake %**!
 
 ---
 

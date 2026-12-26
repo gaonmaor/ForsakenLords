@@ -307,7 +307,12 @@ namespace ForsakenLords.Audio
             "hero_camp_bram_select_2", "hero_camp_bram_move_2", "hero_camp_bram_attack_2", "hero_camp_bram_poked_2",
             "hero_camp_kael_select_2", "hero_camp_kael_move_2", "hero_camp_kael_attack_2", "hero_camp_kael_poked_2",
             "hero_camp_kraxthul_select_2", "hero_camp_kraxthul_move_2", "hero_camp_kraxthul_attack_2", "hero_camp_kraxthul_poked_2",
-            "hero_camp_vexara_select_2", "hero_camp_vexara_move_2", "hero_camp_vexara_attack_2", "hero_camp_vexara_poked_2"
+            "hero_camp_vexara_select_2", "hero_camp_vexara_move_2", "hero_camp_vexara_attack_2", "hero_camp_vexara_poked_2",
+            // v1.9.0 bespoke Sunshield Bulwark (RoyalGuard) voice lines (12 lines -> 453 total!)
+            "royalguard_select_0", "royalguard_select_1", "royalguard_select_2",
+            "royalguard_move_0", "royalguard_move_1", "royalguard_move_2",
+            "royalguard_attack_0", "royalguard_attack_1", "royalguard_attack_2",
+            "royalguard_poked_0", "royalguard_poked_1", "royalguard_poked_2"
         };
 
         private static readonly Dictionary<string, string[]> VoicePoolMap = new()
@@ -326,6 +331,10 @@ namespace ForsakenLords.Audio
             ["footman_attack"] = new[] { "footman_attack_1", "footman_attack_2", "footman_attack_3" },
             ["footman_siege"] = new[] { "footman_siege", "footman_siege_2" },
             ["footman_poked"] = new[] { "footman_poked_1", "footman_poked_2", "footman_poked_3" },
+            ["royalguard_select"] = new[] { "royalguard_select_0", "royalguard_select_1", "royalguard_select_2" },
+            ["royalguard_move"] = new[] { "royalguard_move_0", "royalguard_move_1", "royalguard_move_2" },
+            ["royalguard_attack"] = new[] { "royalguard_attack_0", "royalguard_attack_1", "royalguard_attack_2" },
+            ["royalguard_poked"] = new[] { "royalguard_poked_0", "royalguard_poked_1", "royalguard_poked_2" },
             ["archer_select"] = new[] { "archer_select_1", "archer_select_2", "archer_select_3" },
             ["archer_move"] = new[] { "archer_move_1", "archer_move_2", "archer_move_3" },
             ["archer_attack"] = new[] { "archer_attack_1", "archer_attack_2", "archer_attack_3" },
@@ -1180,7 +1189,7 @@ namespace ForsakenLords.Audio
                 UnitType.GryphonRider => "griffin",
                 UnitType.Catapult => "catapult",
                 UnitType.Sapper => "sapper",
-                UnitType.RoyalGuard => "footman",
+                UnitType.RoyalGuard => "royalguard",
                 UnitType.VoidStinger => "ravager",
                 _ => "footman"
             };

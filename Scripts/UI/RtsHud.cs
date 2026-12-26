@@ -636,6 +636,47 @@ namespace ForsakenLords.UI
         private Button _replayPlayBtn = null!;
         private Button _replaySpeedBtn = null!;
         private HSlider _replaySlider = null!;
+        private ReplayBookmarkTrack? _replayBookmarkTrack;
+
+        private sealed partial class ReplayBookmarkTrack : Control
+        {
+            private readonly List<(float Ratio, Color Col)> _marks = new();
+
+            public void SetMarks(IReadOnlyList<ReplayBookmark>? bookmarks, float duration)
+            {
+                _marks.Clear();
+                if (bookmarks != null && duration > 0.5f)
+                {
+                    for (int i = 0; i < bookmarks.Count; i++)
+                    {
+                        var b = bookmarks[i];
+                        float ratio = Math.Clamp(b.TimeSec / duration, 0f, 1f);
+                        string lbl = b.Label ?? "";
+                        Color c = lbl.Contains("Hero", StringComparison.OrdinalIgnoreCase) ? new Color(1f, 0.86f, 0.30f)
+                            : (lbl.Contains("Destroyed", StringComparison.OrdinalIgnoreCase) || lbl.Contains("Fell", StringComparison.OrdinalIgnoreCase) || lbl.Contains("Boss", StringComparison.OrdinalIgnoreCase)
+                                ? new Color(1f, 0.38f, 0.34f)
+                                : new Color(0.42f, 0.88f, 1f));
+                        _marks.Add((ratio, c));
+                    }
+                }
+                QueueRedraw();
+            }
+
+            public override void _Draw()
+            {
+                float w = Size.X;
+                float h = Size.Y;
+                if (w < 8f) return;
+                DrawRect(new Rect2(0, h * 0.5f - 1f, w, 2f), new Color(0.32f, 0.38f, 0.48f, 0.65f));
+                for (int i = 0; i < _marks.Count; i++)
+                {
+                    float x = 8f + _marks[i].Ratio * MathF.Max(1f, w - 16f);
+                    Color c = _marks[i].Col;
+                    Vector2[] dia = { new(x, 0), new(x + 4f, h * 0.5f), new(x, h), new(x - 4f, h * 0.5f) };
+                    DrawColoredPolygon(dia, c);
+                }
+            }
+        }
         private bool _syncingReplaySlider;
         private Button _replayEventBtn = null!;
         private PanelContainer _mapEditorBar = null!;
@@ -1235,8 +1276,8 @@ namespace ForsakenLords.UI
             float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 260f, 440f) : Math.Clamp(vpW * 0.365f, 396f, 480f);
 
             // Responsive Minimap, PinStrip & TopBar — ZERO overlap and MENU strictly inside viewport!
-            int mmW = vpW < 980f ? 156 : (vpW < 1180f ? 184 : 208);
-            int mmH = shortPhone ? 106 : (vpW < 1180f ? 128 : 152);
+            int mmW = vpW < 980f ? 156 : (vpW < 1180f ? 184 : (vpW >= 1760f ? 244 : 208));
+            int mmH = shortPhone ? 106 : (vpW < 1180f ? 128 : (vpW >= 1760f ? 172 : 152));
             if (_minimapFrame != null)
             {
                 _minimapFrame.OffsetLeft = -(mmW + 8);
@@ -1351,7 +1392,7 @@ namespace ForsakenLords.UI
 
             if (_minimap != null)
             {
-                _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : new Vector2(200, 140);
+                _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : (vpW >= 1760f ? new Vector2(236, 164) : new Vector2(200, 140));
             }
             if (_world != null && _hudLayer != null && _hudLayer.Visible)
                 RefreshContextDock(true);
@@ -1940,12 +1981,12 @@ namespace ForsakenLords.UI
             ApplyToolsVisibility();
         }
 
-        public void UpdateReplayBar(float cur, float dur, bool playing, float speed, SimulationWorld world, int bookmarkCount)
+        public void UpdateReplayBar(float cur, float dur, bool playing, float speed, SimulationWorld world, int bookmarkCount, IReadOnlyList<ReplayBookmark>? bookmarks = null)
         {
             if (_replayBar == null || !_replayBar.Visible) return;
             string pTag = world.Player.Race == RaceId.XenoHive ? "Xeno" : "Crown";
             string eTag = world.Enemy.Race == RaceId.XenoHive ? "Xeno" : "Crown";
-            _replayEconLbl.Text = $"REPLAY  •  {pTag}: {world.Player.Timber}T/{world.Player.Ore}O ({world.Player.PopUsed}/{world.Player.PopCap})   vs   {eTag}: {world.Enemy.Timber}T/{world.Enemy.Ore}O ({world.Enemy.PopUsed}/{world.Enemy.PopCap})";
+            _replayEconLbl.Text = $"REPLAY  •  {pTag}: {world.Player.Timber} T / {world.Player.Ore} O ({world.Player.PopUsed}/{world.Player.PopCap})   vs   {eTag}: {world.Enemy.Timber} T / {world.Enemy.Ore} O ({world.Enemy.PopUsed}/{world.Enemy.PopCap})";
             _replayTimeLbl.Text = $"{(int)(cur / 60f):00}:{(int)(cur % 60f):00} / {(int)(dur / 60f):00}:{(int)(dur % 60f):00}";
             _replayPlayBtn.Text = playing ? "||" : "▶";
             _replaySpeedBtn.Text = $"{speed:0.#}×";
@@ -1971,6 +2012,7 @@ namespace ForsakenLords.UI
             _replaySlider.MaxValue = Math.Max(1f, dur);
             _replaySlider.Value = Math.Clamp(cur, 0f, Math.Max(1f, dur));
             _syncingReplaySlider = false;
+            _replayBookmarkTrack?.SetMarks(bookmarks, dur);
         }
 
         public void SetMapEditorMode(bool active)
@@ -2609,7 +2651,7 @@ namespace ForsakenLords.UI
             else if (!show)
                 _autoHiddenForPlacement = false;
             ApplyToolsVisibility();
-            int mmH = vp.Y < 520f ? 106 : (vp.X < 1180f ? 128 : 152);
+            int mmH = vp.Y < 520f ? 106 : (vp.X < 1180f ? 128 : (vp.X >= 1760f ? 172 : 152));
             ApplyOverlaySafeZones(Math.Max(480f, vp.X), Math.Max(320f, vp.Y), vp.Y < 520f, mmH);
         }
 
@@ -2691,7 +2733,7 @@ namespace ForsakenLords.UI
             {
                 string pt = _world.Player.Race == RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
                 string et = _world.Enemy.Race == RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
-                _spectatorLbl.Text = $"SPECTATING  •  {pt}: {_world.Player.Timber}T/{_world.Player.Ore}O ({_world.Player.PopUsed}/{_world.Player.PopCap})   vs   {et}: {_world.Enemy.Timber}T/{_world.Enemy.Ore}O ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})";
+                _spectatorLbl.Text = $"SPECTATING  •  {pt}: {_world.Player.Timber} T / {_world.Player.Ore} O ({_world.Player.PopUsed}/{_world.Player.PopCap})   vs   {et}: {_world.Enemy.Timber} T / {_world.Enemy.Ore} O ({_world.Enemy.PopUsed}/{_world.Enemy.PopCap})";
             }
             if (_dutyIdleLbl != null)
             {
@@ -4451,8 +4493,13 @@ namespace ForsakenLords.UI
             _replayPlayBtn.Pressed += () => OnReplayPlayPause?.Invoke();
             _replaySpeedBtn = MakeButton("1×", new Color(0.34f, 0.48f, 0.68f), 44, 13); _replaySpeedBtn.CustomMinimumSize = new Vector2(58, 44);
             _replaySpeedBtn.Pressed += () => OnReplayCycleSpeed?.Invoke();
-            _replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 180, 40);
+            var sliderCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            sliderCol.AddThemeConstantOverride("separation", 2);
+            _replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 180, 32);
             _replaySlider.ValueChanged += v => { if (!_syncingReplaySlider) OnReplaySeek?.Invoke((float)v); };
+            _replayBookmarkTrack = new ReplayBookmarkTrack { CustomMinimumSize = new Vector2(180, 8), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            sliderCol.AddChild(_replaySlider);
+            sliderCol.AddChild(_replayBookmarkTrack);
             _replayEventBtn = MakeButton("★ EVENT", new Color(0.86f, 0.64f, 0.24f), 44, 12); _replayEventBtn.CustomMinimumSize = new Vector2(106, 44);
             _replayEventBtn.TooltipText = "Jump to the next major battle, boss, or capture event bookmark.";
             _replayEventBtn.Pressed += () => OnReplayNextBookmark?.Invoke();
@@ -4463,7 +4510,7 @@ namespace ForsakenLords.UI
             _replayFogBtn.Pressed += () => OnReplayCycleFog?.Invoke();
             var rpExit = MakeButton("EXIT REPLAY", new Color(0.72f, 0.36f, 0.34f), 44, 12); rpExit.CustomMinimumSize = new Vector2(114, 44);
             rpExit.Pressed += () => OnExitReplay?.Invoke();
-            rpCtrls.AddChild(_replayPlayBtn); rpCtrls.AddChild(_replaySpeedBtn); rpCtrls.AddChild(_replaySlider); rpCtrls.AddChild(_replayFollowBtn); rpCtrls.AddChild(_replayFogBtn); rpCtrls.AddChild(_replayEventBtn); rpCtrls.AddChild(rpExit);
+            rpCtrls.AddChild(_replayPlayBtn); rpCtrls.AddChild(_replaySpeedBtn); rpCtrls.AddChild(sliderCol); rpCtrls.AddChild(_replayFollowBtn); rpCtrls.AddChild(_replayFogBtn); rpCtrls.AddChild(_replayEventBtn); rpCtrls.AddChild(rpExit);
             rpBox.AddChild(rpCtrls);
             _replayBar.AddChild(rpBox);
             _hudLayer.AddChild(_replayBar);
