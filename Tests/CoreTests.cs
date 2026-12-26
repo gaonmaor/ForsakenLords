@@ -272,6 +272,7 @@ namespace ForsakenLords.Tests
             Run("v1.44.0 Static guard: Dojo Cancel ALL, Quick Menu affordability & Judge 92-93", TestDojoCancelAllAndV144QuickMenuParityGuard);
             Run("v1.45.0 Enemy AI: Hero HealingSalve auto-use & training/retreat recall protection", TestEnemyAiTacticsSalveAndTrainingGuard);
             Run("v1.45.0 Static guard: TechTrees use live GameCatalog costs/PopBonus, clear Spectator & Hero pill", TestTechTreeLiveCatalogAndHudClarityGuard);
+            Run("v1.45.0 Static guard: 1280x720 top-bar crowding guard, Victory Timb/Ore, passive tags & Judge 94", TestTopBarStressAndPassiveTagsGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4624,7 +4625,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 93") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 94") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -4787,7 +4788,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 93)"),
+                && judge.Contains("if (_stage > 94)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -4909,7 +4910,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 93") && judge.Contains("if (_stage > 93)"),
+                && judge.Contains("_stage <= 94") && judge.Contains("if (_stage > 94)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -4962,6 +4963,27 @@ namespace ForsakenLords.Tests
                 "Spectator banner must use unambiguous Timb/Ore with leader tag and Hero pill must be >=184px wide.");
             Assert(core.Contains("} / {GetHeroUltName(") && core.Contains("\"Warhorn / Banner\""),
                 "Hero & Commander magic summaries must space slashes cleanly.");
+        }
+
+        private static void TestTopBarStressAndPassiveTagsGuard()
+        {
+            var world = new SimulationWorld(14509, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var kp = world.GetKeep(FactionId.Player)!;
+            Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.Broodlord, kp.Center)) == "Broodling Spawn", "Broodlord passive tag mismatch.");
+            Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.Sapper, kp.Center)) == "2.8× Fire Splash", "Sapper passive tag mismatch.");
+            Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.RoyalGuard, kp.Center)) == "22% Reflect", "RoyalGuard passive tag mismatch.");
+            Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.VoidStinger, kp.Center)) == "Chaos Ambush", "VoidStinger passive tag mismatch.");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
+                && hud.Contains("{world.TotalTimberHarvested} Timb / {world.TotalOreHarvested} Ore"),
+                "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 94") && judge.Contains("if (_stage > 94)"),
+                "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
     }
 }

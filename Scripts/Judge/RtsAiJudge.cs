@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..93)
-            if (_stage >= 38 && _stage <= 93)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..94)
+            if (_stage >= 38 && _stage <= 94)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1696,6 +1696,10 @@ namespace ForsakenLords.Judge
                 case 93:
                     w = 915; h = 412; tag = "PhoneLand_OverhiveQuickMenu_915x412"; shotName = "94_phone_land_overhive_quick_menu.png";
                     requiredVisibleButtons = new[] { "Drone", "Synapse", "Rally", "CMD", "HIDE HUD" };
+                    break;
+                case 94:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_TopBarStress_1280x720"; shotName = "95_desktop_topbar_stress.png";
+                    requiredVisibleButtons = new[] { "MENU", "?", "BOX", "IDLE", "C4", "CAMP" };
                     break;
             }
 
@@ -2277,6 +2281,42 @@ namespace ForsakenLords.Judge
                             hud.ShowBuildingQuickMenu(new Vector2(455f, 130f), ohk);
                         }
                         break;
+                    case 94:
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var stm = new SimulationWorld(14504, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                        var stk = stm.GetKeep(FactionId.Player);
+                        if (stk != null)
+                        {
+                            stm.Player.KeepTier = 2; stm.Player.Timber = 999; stm.Player.Ore = 999;
+                            for (int hi = 0; hi < 3; hi++)
+                                stm.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(stk.TileOrigin.X - 3 - hi * 2, stk.TileOrigin.Y + 3), true);
+                            for (int li = 0; li < 4; li++)
+                            {
+                                var lt = stm.SpawnUnit(FactionId.Player, UnitType.Warden, stk.Center + new Vec2(90f + li * 26f, -30f));
+                                lt.Disciplines = TrainingDiscipline.Combat | TrainingDiscipline.Archery;
+                                stm.PromoteToLieutenant(lt.Id, out _);
+                            }
+                            var cmdU = stm.SpawnUnit(FactionId.Player, UnitType.Champion, stk.Center + new Vec2(120f, 36f));
+                            cmdU.Disciplines = TrainingDiscipline.AllThree;
+                            stm.PromoteToCommander(cmdU.Id, out _);
+                            // Trigger a real !WRK attack alert, then ensure 2 idle Peasants stay visible for IDLE badge
+                            var wVictim = stm.SpawnUnit(FactionId.Player, UnitType.Peasant, stk.Center + new Vec2(-80f, 40f));
+                            stm.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, wVictim.Position + new Vec2(20f, 0f));
+                            for (int si = 0; si < 10; si++) stm.Step(0.1f);
+                            var idle1 = stm.SpawnUnit(FactionId.Player, UnitType.Peasant, stk.Center + new Vec2(-110f, 60f));
+                            var idle2 = stm.SpawnUnit(FactionId.Player, UnitType.Peasant, stk.Center + new Vec2(-130f, 60f));
+                            idle1.State = UnitState.Idle; idle1.ManualDutyOverride = true;
+                            idle2.State = UnitState.Idle; idle2.ManualDutyOverride = true;
+                            renderer.BindWorld(stm);
+                            hud.BindWorld(stm, camera);
+                            camera.FocusWorldPosition(new Vector2(stk.Center.X, stk.Center.Y));
+                            hud.Refresh(1f, false);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2300,7 +2340,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 93)
+                if (_stage > 94)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);

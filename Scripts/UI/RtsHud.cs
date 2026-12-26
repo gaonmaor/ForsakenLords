@@ -1571,7 +1571,7 @@ namespace ForsakenLords.UI
                 _portraitFrame.CustomMinimumSize = shortPhone ? new Vector2(54, 54) : new Vector2(74, 74);
             if (_contextPortrait != null)
                 _contextPortrait.CustomMinimumSize = shortPhone ? new Vector2(40, 40) : new Vector2(56, 56);
-            if (_popWell != null) _popWell.CustomMinimumSize = new Vector2(vpW < 1040f ? 78 : 112, 0);
+            if (_popWell != null) _popWell.CustomMinimumSize = new Vector2(vpW < 1040f ? 78 : 96, 0);
             if (_campTopBtn != null) _campTopBtn.CustomMinimumSize = new Vector2(vpW < 980f ? 48 : 50, shortPhone ? 36 : 44);
             if (_menuTopBtn != null) _menuTopBtn.CustomMinimumSize = new Vector2(vpW < 980f ? 48 : 50, shortPhone ? 36 : 44);
 
@@ -3233,7 +3233,7 @@ namespace ForsakenLords.UI
                 }
                 string diffTxt = world != null ? (world.Difficulty == SkirmishDifficulty.Squire ? "STORY *" : (world.Difficulty == SkirmishDifficulty.Forsaken ? "FORSAKEN ***" : "VETERAN **")) : "VETERAN";
                 AddCell("TIME & DIFFICULTY", $"{timeStr} • {diffTxt}", new Color(0.98f, 0.88f, 0.48f));
-                AddCell("HARVESTED", world != null ? $"{world.TotalTimberHarvested} T / {world.TotalOreHarvested} O" : "—", new Color(0.56f, 0.94f, 0.62f));
+                AddCell("HARVESTED", world != null ? $"{world.TotalTimberHarvested} Timb / {world.TotalOreHarvested} Ore" : "—", new Color(0.56f, 0.94f, 0.62f));
                 AddCell("COMBAT LEDGER", world != null ? $"{world.EnemiesSlainCount} Slain • {world.BuildingsRazedCount} Razed" : "—", new Color(1f, 0.56f, 0.44f));
                 AddCell("PEAK ARMY & TRAINED", world != null ? $"Peak {world.PeakArmySize} • {world.UnitsTrainedCount} Built" : "—", new Color(0.58f, 0.86f, 1f));
                 var mvp = world != null ? world.GetHeroMvpSummary(LocalFaction) : (Name: "None", Level: 0, Kills: 0);
@@ -3523,7 +3523,7 @@ namespace ForsakenLords.UI
                 _alertBtn.Text = tag;
                 _alertBtn.TooltipText = tip;
                 _alertBtn.Modulate = col;
-                _alertBtn.CustomMinimumSize = new Vector2(54, 44);
+                _alertBtn.CustomMinimumSize = new Vector2(46, 44);
             }
             _zonesBtn.Text = showZones ? "ZONE" : "ZONE ×";
 
@@ -3546,6 +3546,14 @@ namespace ForsakenLords.UI
                     Color sc = WorldRenderer.SquadColors[squads[ci].ColorIndex % WorldRenderer.SquadColors.Length];
                     _coBtns[ci].Modulate = squads[ci].Id == _selectedSquadId ? sc.Lightened(0.28f) : sc;
                 }
+            }
+            if (_dayNightWell != null)
+            {
+                int visibleCos = 0;
+                for (int ci = 0; ci < _coBtns.Length; ci++) if (_coBtns[ci].Visible) visibleCos++;
+                int crowdedCount = (_cmdBtn.Visible ? 1 : 0) + visibleCos + (_alertBtn.Visible ? 1 : 0) + (_idleBtn != null && _idleBtn.Visible ? 1 : 0);
+                float vpW = GetViewport().GetVisibleRect().Size.X;
+                _dayNightWell.Visible = vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5);
             }
 
             // Live affordability & tech-tree dependency lock tinting on Build Sprite Cards
@@ -5173,7 +5181,7 @@ namespace ForsakenLords.UI
             ApplyTabularFont(_resPop);
             _popWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_popWell);
-            _dayNightWell = MakeStatWell(SpriteVault.IconSun, "DAY • CLEAR", new Color(1f, 0.90f, 0.50f), out _dayNightLbl, out _dayNightIcon, 96);
+            _dayNightWell = MakeStatWell(SpriteVault.IconSun, "DAY • CLEAR", new Color(1f, 0.90f, 0.50f), out _dayNightLbl, out _dayNightIcon, 82);
             topRow.AddChild(_dayNightWell);
             _timerWell = MakeStatWell(null, "00:00", new Color(0.86f, 0.86f, 0.92f), out _timerLabel, out _, 46);
             topRow.AddChild(_timerWell);
@@ -5229,7 +5237,7 @@ namespace ForsakenLords.UI
             _alertBtn.Pressed += () => OnSnapAlert?.Invoke(); topRow.AddChild(_alertBtn);
             _idleBtn = MakeButton("IDLE ×0", new Color(0.82f, 0.54f, 0.12f), 44, 11, SpriteVault.UnitPeasant ?? SpriteVault.IconTimber, 18);
             _idleBtn.Visible = false;
-            _idleBtn.CustomMinimumSize = new Vector2(76, 44);
+            _idleBtn.CustomMinimumSize = new Vector2(68, 44);
             _idleBtn.TooltipText = "Lazy Peasants/Drones — Click or press [.] / [Tab] to find";
             _idleBtn.Pressed += () => OnCycleIdleWorker?.Invoke();
             var icCenter = _idleBtn.GetChildCount() > 0 ? _idleBtn.GetChild(0) : null;
