@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.25.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.26.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -249,6 +249,7 @@ namespace ForsakenLords.Tests
             Run("v1.23.0 Static guard: toast lane safe-zone below pill & ClearToasts on BindWorld", TestToastLaneSafeZoneAndClearGuard);
             Run("v1.24.0 Static guard: Merchant icon costs, Ironbreaker label & special-mode HIDE HUD", TestMerchantIconCostsAndSpecialHudGuard);
             Run("v1.25.0 Touch scroll, unit Defend/Stop/Magic summary & 5-map SunkenCitadel clamp guard", TestTouchScrollUnitCommandsAndMapPreset5Guard);
+            Run("v1.26.0 Unit command summary Bombard parity matches CanAttackGround on all 39 units", TestCommandSummaryMatchesCanAttackGroundParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4499,6 +4500,18 @@ namespace ForsakenLords.Tests
                 "All MapPreset clamps must allow SunkenCitadel (0..4).");
             Assert(GameCatalog.GetUnitCommandSummary(UnitType.Dragon).Contains("DragonFire") && GameCatalog.GetUnitCommandSummary(UnitType.Acolyte).Contains("Aegis Ward"),
                 "GetUnitCommandSummary must list unit magics cleanly.");
+        }
+
+        private static void TestCommandSummaryMatchesCanAttackGroundParity()
+        {
+            foreach (UnitType ut in Enum.GetValues<UnitType>())
+            {
+                var u = new UnitEntity { Type = ut, Hp = 100f, State = UnitState.Idle };
+                string summary = GameCatalog.GetUnitCommandSummary(ut);
+                bool hasBombardText = summary.Contains("Bombard Ground", StringComparison.Ordinal);
+                Assert(hasBombardText == u.CanAttackGround,
+                    $"GetUnitCommandSummary Bombard mismatch for {ut}: summary={hasBombardText}, CanAttackGround={u.CanAttackGround}");
+            }
         }
     }
 }

@@ -1410,9 +1410,10 @@ namespace ForsakenLords.Core
             {
                 UnitType.Peasant => "Move • Timber / Ore / Build • Auto • Enter Dojo",
                 UnitType.Drone => "Move • Timber / Ore • Morph Building • Auto",
-                UnitType.Ballista or UnitType.Catapult or UnitType.Sapper => "Move • A-Move • Defend • Patrol • Stop • Bombard Ground",
-                UnitType.SporeLurker => "Move • A-Move • Defend • Patrol • Stop • Burrow [B]",
-                UnitType.BroodQueen => "Move • A-Move • Defend • Patrol • Stop • Plant Creep Node",
+                UnitType.Ballista or UnitType.Catapult or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.BileBomber
+                    => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop • Bombard Ground",
+                UnitType.SporeLurker => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop • Bombard Ground • Burrow [B]",
+                UnitType.BroodQueen => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop • Plant Creep Node",
                 _ => "Move • A-Move [V] • Defend (Hold) • Patrol [L] • Stop"
             };
             string magic = type switch
