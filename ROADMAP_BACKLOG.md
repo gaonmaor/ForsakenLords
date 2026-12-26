@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.30.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.31.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -44,6 +44,7 @@ Every bug discovered by player screenshots, live testing, or Judge runs MUST sta
 | `v1.28.0` | `Spore Broodlord` and `Hive Leviathan` fell through `PlayXenoCreatureBioCycle` to tiny high-pitched Drone chitters | Missing switch arms for `UnitType.Broodlord` & `UnitType.HiveLeviathan` in `RtsAudioEngine.cs` | Added bespoke deep-pitch wing-buzz/roar/hiss cycles for `Broodlord` (`0.68–0.78×`) & seismic titan roar cycles for `HiveLeviathan` (`0.56–0.70×`) | CoreTests `TestXenoApexBioAudioCycleGuard` |
 | `v1.29.0` | Xeno Hive Field Manual tab lacked a matching visual 3×2 specialist mutations portrait matrix below its Tech Tree DAG | Only Iron Crown had the portrait combination matrix | Added matching 3×2 `XENO SPECIALIST MUTATIONS & APEX STRAINS` portrait matrix (`Void Stinger`, `Spore Lurker`, `Bile Bomber`, `Vesperwing`, `Spore Broodlord`, `Hive Leviathan`) | CoreTests `TestXenoTechMatrixAndParityGuard` + Judge `71_phone_land_xeno_tech_fit.png` |
 | `v1.30.0` | `M8` / `X8` endgame briefings peeked top 3px of `BONUS` above `LAUNCH MISSION` on shortest `844×390` phones | Generous `8px` vertical gap & `13px` fonts inside `_briefScrollRef` | Tightened briefing vertical spacing (`5px`), story card padding (`10, 6`), and body/objective fonts (`12px`/`11px`) so `OBJECTIVE` & `★ BONUS` read cleanly unclipped on `844×390` | CoreTests `TestCompactBriefingSpacingGuard` + Judge `78_iphone_short_briefing_m8.png` & `79_iphone_short_briefing_x8.png` |
+| `v1.31.0` | Floating `Zzz ×4` stayed visible alongside `IDLE ×4` when HUD was hidden or placing; Main-Menu `SETTINGS` still showed the red `END GAME` bar | `Refresh()` line 3003 omitted `!_toolsHidden && !_autoHiddenForPlacement`; `OpenSettingsFromTitle()` only hid `_pauseResumeBtn`, not the whole `pinnedTopRow` | Guarded `_compactIdleBtn.Visible` inside `Refresh()` and hid `_pausePinnedRow` in Settings-only mode (`DONE` remains pinned below) | CoreTests `TestCompactIdleBtnRespectsHideHudGuard` & `TestSettingsHidesEndGameRowGuard` + Judge `59_phone_land_placing_hovel.png` & `60_phone_land_tools_hidden.png` |
 
 ---
 

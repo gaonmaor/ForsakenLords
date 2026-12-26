@@ -450,6 +450,7 @@ namespace ForsakenLords.UI
         private VBoxContainer? _loreBoxRef;
         private Label? _loreSubLbl;
         private Button? _pauseResumeBtn;
+        private HBoxContainer? _pausePinnedRow;
         private Button? _manualBtn;
         private HBoxContainer? _pinStrip;
         private readonly Button[] _pinBtns = new Button[4];
@@ -2747,6 +2748,7 @@ namespace ForsakenLords.UI
             if (_pauseSubLbl != null) _pauseSubLbl.Text = "Audio, display & accessibility preferences";
             if (_pauseTabBtns.Length == 3) _pauseTabBtns[0].Visible = false;
             if (_pauseResumeBtn != null) _pauseResumeBtn.Visible = false;
+            if (_pausePinnedRow != null) _pausePinnedRow.Visible = false;
             if (_pauseDoneBtn != null) _pauseDoneBtn.Visible = true;
             SelectPauseTab(1);
             OpenTopModal(_pauseModal, preservePauseReturn: false);
@@ -2763,6 +2765,7 @@ namespace ForsakenLords.UI
                 if (_pauseSubLbl != null) _pauseSubLbl.Text = "Match halted — quick actions & settings";
                 if (_pauseTabBtns.Length == 3) _pauseTabBtns[0].Visible = true;
                 if (_pauseResumeBtn != null) _pauseResumeBtn.Visible = true;
+                if (_pausePinnedRow != null) _pausePinnedRow.Visible = true;
                 if (_pauseDoneBtn != null) _pauseDoneBtn.Visible = false;
                 if (_pauseRestartBtn != null && _world != null)
                 {
@@ -3000,7 +3003,7 @@ namespace ForsakenLords.UI
             if (_compactIdleBtn != null)
             {
                 bool phoneMode = _compactHudMode || GetViewport().GetVisibleRect().Size.X < 1040f;
-                _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && idleCnt > 0 && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
+                _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && idleCnt > 0 && !_toolsHidden && !_autoHiddenForPlacement && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
                 if (_compactIdleBtnLbl != null) _compactIdleBtnLbl.Text = $"Zzz ×{idleCnt}";
             }
             if (_armyBtn != null)
@@ -7891,6 +7894,7 @@ namespace ForsakenLords.UI
 
             // Pinned quick-action bar strictly outside scroll container so RESUME & END GAME are always 1-tap visible
             var pinnedTopRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            _pausePinnedRow = pinnedTopRow;
             pinnedTopRow.AddThemeConstantOverride("separation", 10);
             var resume = MakeAppleButton("RESUME MATCH", new Color(0.20f, 0.50f, 0.28f), 44, 15, primary: true);
             resume.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;

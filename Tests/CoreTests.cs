@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.30.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.31.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -254,6 +254,8 @@ namespace ForsakenLords.Tests
             Run("v1.28.0 Static guard: Broodlord & HiveLeviathan bespoke deep-pitch bio-audio cycles", TestXenoApexBioAudioCycleGuard);
             Run("v1.29.0 Static guard: Xeno Tech Tree 3x2 specialist mutations portrait matrix", TestXenoTechMatrixAndParityGuard);
             Run("v1.30.0 Static guard: Compact briefing spacing fits OBJECTIVE & BONUS cleanly on 844x390", TestCompactBriefingSpacingGuard);
+            Run("v1.31.0 Static guard: Refresh hides floating Zzz button when HUD hidden or placing", TestCompactIdleBtnRespectsHideHudGuard);
+            Run("v1.31.0 Static guard: Main-menu Settings hides pinned RESUME/END GAME row", TestSettingsHidesEndGameRowGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4555,6 +4557,25 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("bBox.AddThemeConstantOverride(\"separation\", 5);") && hud.Contains("_briefObjLbl.AddThemeFontSizeOverride(\"font_size\", 12);"),
                 "Campaign briefing modal must keep compact spacing so OBJECTIVE & BONUS fit cleanly on 844x390.");
+        }
+
+        private static void TestCompactIdleBtnRespectsHideHudGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("idleCnt > 0 && !_toolsHidden && !_autoHiddenForPlacement && !_replayModeActive"),
+                "Refresh() must keep _compactIdleBtn hidden when HUD is hidden or during placement.");
+        }
+
+        private static void TestSettingsHidesEndGameRowGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("if (_pausePinnedRow != null) _pausePinnedRow.Visible = false;")
+                && hud.Contains("if (_pausePinnedRow != null) _pausePinnedRow.Visible = true;"),
+                "Opening Settings from Main Menu must hide the entire RESUME MATCH / END GAME pinned bar.");
         }
     }
 }
