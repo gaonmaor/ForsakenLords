@@ -280,6 +280,7 @@ namespace ForsakenLords.Tests
             Run("v1.46.0 LAN parity: Ascend/Revive/Talent/Officer/Duty/WorkAll/Rally/Gather", TestLanClientFullHeroOfficerEconomyParity);
             Run("v1.46.0 Static guard: Dual CMD/HUD toggles replacing HIDE HUD + Judge 96", TestCmdAndHudDualToggleButtonsGuard);
             Run("v1.47.0 Enemy AI Hero auto-talents & full LAN Company/Commander parity", TestEnemyAiHeroAutoTalentsAndLanCompanyParity);
+            Run("v1.47.0 Static guard: Subtitle dock clearance & _localFaction building click/place", TestSubtitleClearsExpandedDocksAndBuildingClickLocalFactionGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5266,6 +5267,21 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("Timb / {world.Player.Ore} Ore") && hud.Contains("shortCtxOverlap"),
                 "Replay econ banner must use unambiguous Timb / Ore labels and _armyBtn must hide under tall short-phone docks.");
+        }
+
+        private static void TestSubtitleClearsExpandedDocksAndBuildingClickLocalFactionGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            Assert(hud.Contains("private void PositionSubtitleAboveDocks()")
+                && hud.Contains("dockTop - 10f")
+                && hud.Contains("Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 14f, 34f, 72f)")
+                && !hud.Contains("MathF.Max(34f, _subtitlePanel.Size.Y)")
+                && main.Contains("if (bld.Faction != _localFaction)")
+                && main.Contains("_world.PlaceBuilding(_localFaction, bt, origin"),
+                "Voice subtitles must float dynamically above expanded Hero/Company docks with bounded height (never self-referencing Size.Y), and building placement/click checks must use _localFaction.");
         }
     }
 }

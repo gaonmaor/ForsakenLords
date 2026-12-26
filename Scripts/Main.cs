@@ -2948,7 +2948,7 @@ namespace ForsakenLords
                     CancelPendingModes();
                     return;
                 }
-                if (_world.PlaceBuilding(FactionId.Player, bt, origin, out _))
+                if (_world.PlaceBuilding(_localFaction, bt, origin, out _))
                 {
                     _audio.PlayBuildPlace();
                     _renderer.SpawnCommandPing(worldPos, new Color(0.45f, 1f, 0.56f));
@@ -3188,7 +3188,7 @@ namespace ForsakenLords
             BuildingEntity? bld = FindBuildingAt(worldPos);
             if (bld != null)
             {
-                if (bld.Faction != FactionId.Player)
+                if (bld.Faction != _localFaction)
                 {
                     if (_selectedSquadId >= 0)
                     {

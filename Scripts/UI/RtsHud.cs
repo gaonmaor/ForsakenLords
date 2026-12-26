@@ -1892,7 +1892,11 @@ namespace ForsakenLords.UI
             {
                 _subtitleTimer -= (float)delta;
                 if (_subtitleTimer <= 0f) _subtitlePanel.Visible = false;
-                else _subtitlePanel.Modulate = new Color(1f, 1f, 1f, Math.Clamp(_subtitleTimer * 1.4f, 0f, 1f));
+                else
+                {
+                    _subtitlePanel.Modulate = new Color(1f, 1f, 1f, Math.Clamp(_subtitleTimer * 1.4f, 0f, 1f));
+                    PositionSubtitleAboveDocks();
+                }
             }
             // Subtle animated bob on active build menu card icon & context portrait
             for (int i = 0; i < _buildCards.Count; i++)
@@ -8841,6 +8845,28 @@ namespace ForsakenLords.UI
             _subtitleTimer = duration;
             _subtitlePanel.Modulate = Colors.White;
             _subtitlePanel.Visible = true;
+            PositionSubtitleAboveDocks();
+        }
+
+        private void PositionSubtitleAboveDocks()
+        {
+            if (_subtitlePanel == null || _subtitleLbl == null) return;
+            float vpH = Math.Max(320f, GetViewport().GetVisibleRect().Size.Y);
+            float dockTop = vpH;
+            if (_drawerPanel != null && _drawerPanel.Visible && _drawerPanel.Size.Y > 4f)
+                dockTop = MathF.Min(dockTop, _drawerPanel.Position.Y);
+            if (_contextPanel != null && _contextPanel.Visible && _contextPanel.Size.Y > 4f)
+                dockTop = MathF.Min(dockTop, _contextPanel.Position.Y);
+            float subH = Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 14f, 34f, 72f);
+            float bot = dockTop >= vpH - 4f ? (vpH - 24f) : MathF.Min(vpH - 222f, dockTop - 10f);
+            float targetOffBot = bot - vpH;
+            float targetOffTop = targetOffBot - subH;
+            if (MathF.Abs(_subtitlePanel.OffsetBottom - targetOffBot) > 0.5f
+                || MathF.Abs(_subtitlePanel.OffsetTop - targetOffTop) > 0.5f)
+            {
+                _subtitlePanel.OffsetBottom = targetOffBot;
+                _subtitlePanel.OffsetTop = targetOffTop;
+            }
         }
 
         public void ShowMedalsSummary(PlayerProfileData profile)
