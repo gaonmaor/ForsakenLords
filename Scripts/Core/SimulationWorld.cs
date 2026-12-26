@@ -1252,7 +1252,7 @@ namespace ForsakenLords.Core
 
         public bool IsHeroNearMerchant(UnitEntity u)
         {
-            if (!u.IsAlive || !u.IsHero || u.Faction != FactionId.Player) return false;
+            if (!u.IsAlive || !u.IsHero) return false;
             for (int i = 0; i < Shrines.Count; i++)
                 if (Shrines[i].Kind == ShrineKind.MerchantCamp && Vec2.Distance(u.Position, Shrines[i].Position) <= 195f) return true;
             return false;

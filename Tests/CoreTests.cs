@@ -285,6 +285,7 @@ namespace ForsakenLords.Tests
             Run("v1.47.0 Merchant full-bag zero-charge fix, LAN buy parity & AI Merchant/TownPortal", TestMerchantBuyFullBagNoChargeLanParityAndAiShop);
             Run("v1.47.0 LAN snapshot sync (Squads/Inventory/Rally/Duty) & UpdateArmyButtonVisibility", TestLanSnapshotFullCompanyInventoryRallyAndDutySync);
             Run("v1.47.0 Static guard: AI scout retreating guard, VoidStinger scout, Bulwark & DragonScales", TestEnemyAiScoutGuardBulwarkAndDragonScalesGuard);
+            Run("v1.47.0 IsHeroNearMerchant works for LAN client/Enemy Heroes & clean Ore tooltip labels", TestIsHeroNearMerchantLanSymmetricAndCleanOreLabels);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5420,6 +5421,25 @@ namespace ForsakenLords.Tests
                 && sim.Contains("QueueBuildingUnit(eBar.Id, UnitType.RoyalGuard)")
                 && sim.Contains("ResearchUpgrade(FactionId.Enemy, UpgradeKind.DragonfireScale)"),
                 "Enemy AI must never pull retreating units as scouts, prefer VoidStinger scouts, train Sunshield Bulwarks at T2+, and research DragonScales.");
+        }
+
+        private static void TestIsHeroNearMerchantLanSymmetricAndCleanOreLabels()
+        {
+            var w = new SimulationWorld(14709, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            var shop = w.Shrines.Find(s => s.Kind == ShrineKind.MerchantCamp)!;
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            w.Enemy.KeepTier = 2; w.Enemy.Ore = 500;
+            w.SpawnBuilding(FactionId.Enemy, BuildingType.AltarOfLords, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y), true);
+            var eh = w.SpawnUnit(FactionId.Enemy, UnitType.Templar, shop.Position + new Vec2(30f, 0f));
+            Assert(w.AscendToHero(eh.Id), "Enemy Hero ascension failed.");
+            eh.Position = shop.Position + new Vec2(30f, 0f);
+            Assert(w.IsHeroNearMerchant(eh), "IsHeroNearMerchant must return true for LAN client / Enemy Heroes near MerchantCamp.");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("{fh.ReviveCostOre} Ore • L{fh.Level}") && hud.Contains("{spec.CostTimber} Timb • {spec.CostOre} Ore"),
+                "Revive card & locked build tooltip must use unambiguous Timb / Ore labels.");
         }
     }
 }

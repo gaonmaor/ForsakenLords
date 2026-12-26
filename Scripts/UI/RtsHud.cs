@@ -3677,7 +3677,7 @@ namespace ForsakenLords.UI
                     card.CostLabel.Visible = true;
                     card.CostLabel.Text = shortReq.Length > 14 ? shortReq.Replace("Need Stronghold", "T2") : shortReq;
                     card.CostLabel.AddThemeColorOverride("font_color", laterMission ? new Color(1f, 0.62f, 0.42f) : new Color(0.90f, 0.66f, 0.50f));
-                    card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} T • {spec.CostOre} O";
+                    card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} Timb • {spec.CostOre} Ore";
                     if (!isActive) card.Button.Modulate = new Color(0.58f, 0.54f, 0.62f);
                 }
                 else
@@ -3832,7 +3832,7 @@ namespace ForsakenLords.UI
                 var fh = p.FallenHeroes[0];
                 bool canRev = hasAltar && p.Ore >= fh.ReviveCostOre;
                 _reviveCardTitle.Text = $"Revive {fh.Name}";
-                _reviveCardSub.Text = $"{fh.ReviveCostOre} O • L{fh.Level}";
+                _reviveCardSub.Text = $"{fh.ReviveCostOre} Ore • L{fh.Level}";
                 _reviveCardSub.AddThemeColorOverride("font_color", canRev ? new Color(1f, 0.88f, 0.42f) : new Color(1f, 0.46f, 0.40f));
                 _reviveCardBtn.Modulate = canRev ? new Color(1.06f, 0.92f, 0.66f) : new Color(0.68f, 0.62f, 0.62f);
                 _reviveCardBtn.TooltipText = $"Revive fallen Hero {fh.Name} (Lv.{fh.Level} {fh.Lineage}) keeping level & relics.";
