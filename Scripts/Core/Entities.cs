@@ -130,7 +130,8 @@ namespace ForsakenLords.Core
         public bool IsLieutenant => Rank == OfficerRank.Lieutenant || Rank == OfficerRank.Commander;
         public bool IsCommander => Rank == OfficerRank.Commander;
         public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && !IsSummoned && !Spec.IsSiege && Type != UnitType.BileBomber && (!Spec.IsFlying || Type == UnitType.Cerebrate) && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Type is UnitType.Ravager or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.HiveLeviathan);
-        public bool CanAscendToHero => IsAlive && !IsHero && !IsSummoned && !IsWorker && !Spec.IsSiege && Type != UnitType.BileBomber && (!Spec.IsFlying || Type is UnitType.Mutalisk or UnitType.Cerebrate) && Spec.Tier >= 2 && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Spec.IsXeno);
+        public bool IsHeroAscendCandidate => IsAlive && !IsHero && !IsSummoned && !IsWorker && !Spec.IsSiege && Type != UnitType.BileBomber && (!Spec.IsFlying || Type is UnitType.Mutalisk or UnitType.Cerebrate);
+        public bool CanAscendToHero => IsHeroAscendCandidate && Spec.Tier >= 2 && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Spec.IsXeno);
         public bool CanHeal => GameCatalog.GetUnit(Type).CanHeal;
         public bool IsShielded => ShieldHp > 0.5f && ShieldTimer > 0f;
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;

@@ -1919,6 +1919,7 @@ namespace ForsakenLords.UI
         {
             _world = world;
             ClearToasts();
+            HideRadialWheel();
             _minimap.Bind(world, camera);
             if (_buildGrid != null && _builtRace != world.GetFaction(LocalFaction).Race)
                 RebuildBuildCards(world.GetFaction(LocalFaction).Race);
@@ -2102,6 +2103,9 @@ namespace ForsakenLords.UI
                 return false;
             return _quickUnitPopup.GetGlobalRect().Intersects(_contextPanel.GetGlobalRect());
         }
+
+        public bool IsQuickPopupVisibleForJudge() =>
+            _radialOverlay != null && _radialOverlay.IsVisibleInTree() && _quickUnitPopup != null && _quickUnitPopup.IsVisibleInTree();
 
         public void ShowUnitQuickMenu(Vector2 screenPos, UnitEntity u)
         {
@@ -2674,6 +2678,7 @@ namespace ForsakenLords.UI
 
         public void HideAllModalsForJudge()
         {
+            HideRadialWheel();
             if (_campaignModal != null) _campaignModal.Visible = false;
             if (_briefingModal != null) _briefingModal.Visible = false;
             if (_battleSetupModal != null) _battleSetupModal.Visible = false;
@@ -3711,12 +3716,14 @@ namespace ForsakenLords.UI
         private void RefreshContextDock(bool force)
         {
             if (_world == null) return;
-            BuildingType ascBt = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
-            var altar = _world.GetBuildingOfType(LocalFaction, ascBt, true);
-            bool canAscendMore = altar != null && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
+            RaceId locRace = _world.GetFaction(LocalFaction).Race;
+            BuildingType ascBt = locRace == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
+            bool hasAltar = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null;
+            int heroCount = _world.CountTotalHeroes(LocalFaction);
+            bool canAscendMore = hasAltar && heroCount < GameCatalog.MaxHeroesPerPlayer;
             var cmdr = _world.GetCommander(LocalFaction);
 
-            string key = $"u{_selectedUnitId}_m{_selectedUnitIds.Count}_b{_selectedBuildingId}_s{_selectedSquadId}_c{canAscendMore}";
+            string key = $"u{_selectedUnitId}_m{_selectedUnitIds.Count}_b{_selectedBuildingId}_s{_selectedSquadId}_c{canAscendMore}_a{hasAltar}_h{heroCount}";
             if (_selectedUnitIds.Count > 1 && _selectedSquadId < 0)
             {
                 _selectedUnitIds.RemoveAll(id => { var cu = _world.GetUnit(id); return cu == null || !cu.IsAlive || cu.IsHiddenInside; });
@@ -3830,8 +3837,8 @@ namespace ForsakenLords.UI
                         else if (cmdr != null && !sq.AttachedToCommander)
                             AddCmdTile("Join Cmd", SpriteVault.IconCmdCrown, new Color(0.68f, 0.58f, 0.88f), () => OnReattachSquad?.Invoke(sq.Id), "Reattach company to Commander");
                     }
-                    if (lt != null && lt.CanAscendToHero && canAscendMore)
-                        AddCmdTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(lt.Id), $"Ascend to {GameCatalog.LineageForUnit(lt.Type)} Hero", 0, GameCatalog.HeroAscendCostOre);
+                    if (lt != null)
+                        AddHeroAscendOrHintTile(lt, canAscendMore, hasAltar, heroCount, locRace);
                     if (lt != null && !lt.IsHero && lt.Disciplines != TrainingDiscipline.AllThree && GameCatalog.CountDisciplines(lt.Disciplines) == 2)
                         AddMissingDojoButtons(lt, compactChampionLabel: true);
                     AutoFitContextDockHeight();
@@ -4005,8 +4012,7 @@ namespace ForsakenLords.UI
                                     AddCmdTile("Join", SpriteVault.IconCmdAssign, new Color(0.50f, 0.76f, 0.94f), () => OnJoinNearestSquad?.Invoke(u.Id), "Join nearest open company");
                             }
                         }
-                        if (u.CanAscendToHero && canAscendMore)
-                            AddCmdTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), $"Ascend veteran to {GameCatalog.LineageForUnit(u.Type)} Hero", 0, GameCatalog.HeroAscendCostOre);
+                        AddHeroAscendOrHintTile(u, canAscendMore, hasAltar, heroCount, locRace);
                     }
                     AutoFitContextDockHeight();
                     return;
@@ -4367,7 +4373,38 @@ namespace ForsakenLords.UI
             SwitchDrawerTab(_activeTab);
         }
 
-        private void AddCmdTile(string label, Texture2D? icon, Color tint, Action onPress, string tooltip = "", int costTimber = 0, int costOre = 0)
+        private void AddHeroAscendOrHintTile(UnitEntity u, bool canAscendMore, bool hasAltar, int heroCount, RaceId race)
+        {
+            if (u.CanAscendToHero && canAscendMore)
+            {
+                AddCmdTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), $"Ascend veteran to {GameCatalog.LineageForUnit(u.Type)} Hero", 0, GameCatalog.HeroAscendCostOre);
+                return;
+            }
+            if (!u.IsHeroAscendCandidate) return;
+            string reqLabel, toastMsg;
+            if (!hasAltar)
+            {
+                reqLabel = race == RaceId.XenoHive ? "Need Hive" : "Need Altar";
+                toastMsg = race == RaceId.XenoHive
+                    ? "Morph an Overhive to ascend T2+ Xeno veterans into Heroes (100 Ore, max 3)."
+                    : "Build an Altar of Lords and cross-train to T2+ to ascend Heroes (100 Ore, max 3).";
+            }
+            else if (heroCount >= GameCatalog.MaxHeroesPerPlayer)
+            {
+                reqLabel = $"Max {GameCatalog.MaxHeroesPerPlayer}/{GameCatalog.MaxHeroesPerPlayer}";
+                toastMsg = $"Hero cap reached ({GameCatalog.MaxHeroesPerPlayer}/{GameCatalog.MaxHeroesPerPlayer}). Revive fallen Heroes at the {(race == RaceId.XenoHive ? "Overhive" : "Altar of Lords")}.";
+            }
+            else
+            {
+                reqLabel = "Need T2+";
+                toastMsg = race == RaceId.XenoHive
+                    ? "Only Tier 2+ Xeno strains can ascend to Hero (100 Ore)."
+                    : "Cross-train at a 2nd Dojo (or mount at Stables) to reach T2+, then ascend to Hero (100 Ore).";
+            }
+            AddCmdTile(reqLabel, SpriteVault.IconRelicCrown, new Color(0.36f, 0.38f, 0.44f), () => ShowToast(toastMsg, new Color(0.98f, 0.84f, 0.36f)), toastMsg, 0, 0, dimmed: true);
+        }
+
+        private void AddCmdTile(string label, Texture2D? icon, Color tint, Action onPress, string tooltip = "", int costTimber = 0, int costOre = 0, bool dimmed = false)
         {
             bool large = IsLargeTouchActionMode;
             int tileW = large ? 78 : 66;
@@ -4437,6 +4474,8 @@ namespace ForsakenLords.UI
                 vb.AddChild(cRow);
             }
 
+            if (dimmed)
+                btn.Modulate = new Color(0.76f, 0.76f, 0.82f, 0.88f);
             btn.AddChild(vb);
             btn.Pressed += onPress;
             _contextActions.AddChild(btn);

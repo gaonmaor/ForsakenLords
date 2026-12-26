@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..82)
-            if (_stage >= 38 && _stage <= 86)
+            if (_stage >= 38 && _stage <= 88)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1667,6 +1667,15 @@ namespace ForsakenLords.Judge
                 case 86:
                     w = 915; h = 412; tag = "PhoneLand_TowerQuickMenu_915x412"; shotName = "87_phone_land_tower_quick_menu.png";
                     requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 87:
+                    w = 915; h = 412; tag = "PhoneLand_XenoQuickMenu_915x412"; shotName = "88_phone_land_xeno_quick_menu.png";
+                    requiredVisibleButtons = new[] { "Burrow", "CMD", "HIDE HUD" };
+                    break;
+                case 88:
+                    w = 1280; h = 720; tag = "Desktop_HeroAscendHint_1280x720"; shotName = "89_desktop_hero_hint.png";
+                    touch = false;
+                    requiredVisibleButtons = new[] { "Need Altar", "HIDE" };
                     break;
             }
 
@@ -2098,6 +2107,45 @@ namespace ForsakenLords.Judge
                             hud.ShowBuildingQuickMenu(new Vector2(455f, 128f), wt);
                         }
                         break;
+                    case 87:
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var xqm = new SimulationWorld(13400, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+                        var xqlk = xqm.GetKeep(FactionId.Player);
+                        if (xqlk != null)
+                        {
+                            xqm.Player.KeepTier = 2; xqm.Player.Timber = 900; xqm.Player.Ore = 900;
+                            var lurker = xqm.SpawnUnit(FactionId.Player, UnitType.SporeLurker, new Vec2(xqlk.Center.X + 76f, xqlk.Center.Y - 24f));
+                            renderer.BindWorld(xqm);
+                            hud.BindWorld(xqm, camera);
+                            hud.UpdateSelection(lurker.Id, -1, -1);
+                            camera.FocusWorldPosition(new Vector2(lurker.Position.X, lurker.Position.Y));
+                            hud.Refresh(1f, false);
+                            hud.ShowUnitQuickMenu(new Vector2(455f, 160f), lurker);
+                        }
+                        break;
+                    case 88:
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var hhm = new SimulationWorld(13401, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                        var hhk = hhm.GetKeep(FactionId.Player);
+                        if (hhk != null)
+                        {
+                            hhm.Player.Timber = 450; hhm.Player.Ore = 450;
+                            var sg = hhm.SpawnUnit(FactionId.Player, UnitType.Footman, new Vec2(hhk.Center.X + 82f, hhk.Center.Y));
+                            renderer.BindWorld(hhm);
+                            hud.BindWorld(hhm, camera);
+                            hud.UpdateSelection(sg.Id, -1, -1);
+                            camera.FocusWorldPosition(new Vector2(sg.Position.X, sg.Position.Y));
+                            hud.Refresh(1f, false);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2121,7 +2169,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 86)
+                if (_stage > 88)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
@@ -2170,6 +2218,11 @@ namespace ForsakenLords.Judge
                 {
                     var br = btn.GetGlobalRect();
                     string txt = (btn.FindChild("BtnLabel", true, false) as Label)?.Text ?? btn.Text ?? "";
+                    if (string.IsNullOrWhiteSpace(txt))
+                    {
+                        foreach (var ch in btn.FindChildren("*", "Label", true, false))
+                            if (ch is Label cl && !string.IsNullOrWhiteSpace(cl.Text)) { txt = cl.Text; break; }
+                    }
                     string cleanTxt = txt.Trim();
                     foreach (var req in requiredVisibleButtons)
                         if (cleanTxt.Equals(req, StringComparison.OrdinalIgnoreCase) || cleanTxt.Contains(req, StringComparison.OrdinalIgnoreCase))
@@ -2203,6 +2256,11 @@ namespace ForsakenLords.Judge
             {
                 _multiResOverlaps++;
                 _multiResIssueSamples.Add($"[{tag}] Floating QuickPopup overlaps ContextPanel!");
+            }
+            if (_stage == 88 && hud.IsQuickPopupVisibleForJudge())
+            {
+                _multiResOverlaps++;
+                _multiResIssueSamples.Add($"[{tag}] Stale Floating QuickPopup leaked across BindWorld()!");
             }
 
             if (_stage is 61 or 64 or 65 or 66 or 67 or 68 or 69 or 71 or 72 or 75 or 76)

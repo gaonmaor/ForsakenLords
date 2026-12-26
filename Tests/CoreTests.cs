@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.33.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.34.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -257,6 +257,7 @@ namespace ForsakenLords.Tests
             Run("v1.31.0 Static guard: Refresh hides floating Zzz button when HUD hidden or placing", TestCompactIdleBtnRespectsHideHudGuard);
             Run("v1.31.0 Static guard: Main-menu Settings hides pinned RESUME/END GAME row", TestSettingsHidesEndGameRowGuard);
             Run("v1.32.0 Static guard: Long-press floating unit/tower quick menu & phone auto-dock", TestQuickUnitPopupAndAutoDockGuard);
+            Run("v1.34.0 Static guard: Hero-ascension discoverability hints & Xeno quick menu coverage", TestHeroAscendHintDiscoverabilityGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4592,6 +4593,26 @@ namespace ForsakenLords.Tests
                 && hud.Contains("twoRows ? -214 : -132")
                 && main.Contains("_hud.ShowUnitQuickMenu(screenPos, lpUnit);"),
                 "Long-pressing a unit/tower must pop the topmost compact icon menu (ZIndex=200) clearing the true expanded _contextPanel top with continuous per-frame clamp and matching 2-row phone dock height (-214).");
+        }
+
+        private static void TestHeroAscendHintDiscoverabilityGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string entities = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "Entities.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
+            Assert(entities.Contains("public bool IsHeroAscendCandidate =>")
+                && hud.Contains("private void AddHeroAscendOrHintTile(")
+                && hud.Contains("ClearToasts();\n            HideRadialWheel();") || hud.Contains("ClearToasts();\r\n            HideRadialWheel();"),
+                "BindWorld must call HideRadialWheel() to prevent stale quick-popups from leaking across matches.");
+            Assert(entities.Contains("public bool IsHeroAscendCandidate =>")
+                && hud.Contains("private void AddHeroAscendOrHintTile(")
+                && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
+                && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
+                && judge.Contains("_stage <= 88") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("IsQuickPopupVisibleForJudge()"),
+                "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
     }
 }
