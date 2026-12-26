@@ -2775,9 +2775,16 @@ namespace ForsakenLords.UI
             {
                 var ovKeep = _world.GetKeep(LocalFaction);
                 int larva = ovKeep != null ? ovKeep.LarvaCharges : 0;
+                int xQueued = 0;
+                for (int bi = 0; bi < _world.Buildings.Count; bi++)
+                {
+                    var bb = _world.Buildings[bi];
+                    if (bb.IsAlive && bb.Faction == LocalFaction) xQueued += bb.TrainQueue.Count;
+                }
+                string qTag = xQueued > 0 ? $"  •  Q: {xQueued}" : "";
                 _xenoSupplyLbl.Text = p.PopFree > 0
-                    ? $"Brood: {p.PopUsed}/{p.PopCap} (+{p.PopFree})  •  Larva: {larva}/{(larva > 3 ? 4 : 3)} (2× Hatch)"
-                    : $"BROOD FULL ({p.PopUsed}/{p.PopCap}) — Morph Brood Pit!  •  Larva: {larva}/{(larva > 3 ? 4 : 3)}";
+                    ? $"Brood: {p.PopUsed}/{p.PopCap} (+{p.PopFree}){qTag}  •  Larva: {larva}/{(larva > 3 ? 4 : 3)} (2×)"
+                    : $"BROOD FULL ({p.PopUsed}/{p.PopCap}){qTag} — Morph Brood Pit!  •  Larva: {larva}/{(larva > 3 ? 4 : 3)}";
                 _xenoSupplyLbl.AddThemeColorOverride("font_color", p.PopFree == 0 ? new Color(1f, 0.42f, 0.36f) : new Color(0.76f, 0.98f, 0.54f));
             }
             if (_xenoHiveStatusLbl != null && p.Race == RaceId.XenoHive)
@@ -4061,6 +4068,55 @@ namespace ForsakenLords.UI
             }
         }
 
+        private void SyncDojoQueueIconStrip(HBoxContainer? row, BuildingEntity b, int iconPx, ref string cacheKey)
+        {
+            if (row == null || _world == null) return;
+            var sb = new System.Text.StringBuilder();
+            sb.Append("D:").Append(b.Id).Append(':').Append(b.ActiveTraineeIds.Count).Append(':');
+            for (int i = 0; i < b.ActiveTraineeIds.Count; i++)
+            {
+                var tr = _world.GetUnit(b.ActiveTraineeIds[i]);
+                if (tr != null) sb.Append(tr.Id).Append('.').Append((int)(tr.TrainingTargetType ?? tr.Type)).Append('.').Append((int)tr.State).Append(',');
+            }
+            string key = sb.ToString();
+            row.Visible = b.ActiveTraineeIds.Count > 0;
+            if (key == cacheKey) return;
+            cacheKey = key;
+
+            foreach (Node ch in row.GetChildren()) ch.QueueFree();
+            int show = Math.Min(b.ActiveTraineeIds.Count, GameCatalog.MaxDojoQueue);
+            for (int i = 0; i < show; i++)
+            {
+                var tr = _world.GetUnit(b.ActiveTraineeIds[i]);
+                if (tr == null) continue;
+                UnitType ut = tr.TrainingTargetType ?? tr.Type;
+                bool activeSlot = tr.State == UnitState.TrainingInside;
+                var slot = new PanelContainer
+                {
+                    CustomMinimumSize = new Vector2(iconPx + 4, iconPx + 4),
+                    TooltipText = activeSlot
+                        ? $"Training #{i + 1}: {GameCatalog.GetUnit(ut).Name}"
+                        : $"Walking in #{i + 1}: → {GameCatalog.GetUnit(ut).Name}"
+                };
+                Color border = activeSlot ? new Color(1f, 0.84f, 0.30f, 0.98f) : new Color(0.46f, 0.68f, 0.92f, 0.78f);
+                Color bg = activeSlot ? new Color(0.18f, 0.16f, 0.08f, 0.96f) : new Color(0.06f, 0.08f, 0.12f, 0.88f);
+                slot.AddThemeStyleboxOverride("panel", MakePanelStyle(bg, border, activeSlot ? 2 : 1, 2, 2));
+                var tex = SpriteVault.ForUnitPortrait(ut) ?? SpriteVault.ForUnitType(ut);
+                if (tex != null)
+                {
+                    slot.AddChild(new TextureRect
+                    {
+                        Texture = tex,
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        Modulate = activeSlot ? Colors.White : new Color(0.76f, 0.84f, 0.96f, 0.85f),
+                        MouseFilter = Control.MouseFilterEnum.Ignore
+                    });
+                }
+                row.AddChild(slot);
+            }
+        }
+
         private void RefreshBuildingProgressBar(BuildingEntity b)
         {
             if (_world == null) { _buildingProgRow.Visible = false; return; }
@@ -4100,6 +4156,7 @@ namespace ForsakenLords.UI
             }
             if (b.ActiveTraineeIds.Count > 0)
             {
+                SyncDojoQueueIconStrip(_bldgQueueIconRow, b, 24, ref _lastBldgQueueKey);
                 var tr = _world.GetUnit(b.ActiveTraineeIds[0]);
                 if (tr != null && tr.TrainingTargetType.HasValue)
                 {
@@ -4108,14 +4165,14 @@ namespace ForsakenLords.UI
                     {
                         float pct = 1f - Math.Clamp(tr.TrainingTimer / tr.TrainingTotalTime, 0f, 1f);
                         _buildingProgRow.Visible = true;
-                        _buildingProgLbl.Text = $"TRAINING {tn} {(int)(pct * 100)}% • {tr.TrainingTimer:F1}s";
+                        _buildingProgLbl.Text = $"TRAINING {tn} {(int)(pct * 100)}% • {tr.TrainingTimer:F1}s  [{b.ActiveTraineeIds.Count}/{GameCatalog.MaxDojoQueue}]";
                         _buildingProgBar.Value = pct * 100f;
                         return;
                     }
                     if (tr.State == UnitState.EnteringTraining)
                     {
                         _buildingProgRow.Visible = true;
-                        _buildingProgLbl.Text = $"INCOMING → {tn}";
+                        _buildingProgLbl.Text = $"INCOMING → {tn}  [{b.ActiveTraineeIds.Count}/{GameCatalog.MaxDojoQueue}]";
                         _buildingProgBar.Value = 0f;
                         return;
                     }

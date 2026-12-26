@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..80)
-            if (_stage >= 38 && _stage <= 80)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..81)
+            if (_stage >= 38 && _stage <= 81)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1643,6 +1643,10 @@ namespace ForsakenLords.Judge
                 case 80:
                     w = 915; h = 412; tag = "PhoneLand_QueueIcons6_915x412"; shotName = "81_phone_land_queue_icons.png";
                     requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 81:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_MasteryAura_1280x720"; shotName = "82_desktop_mastery_aura.png";
+                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
                     break;
             }
 
@@ -1928,6 +1932,37 @@ namespace ForsakenLords.Judge
                         hud.SetDrawerCollapsedForJudge(_stage == 80); // Phone shows Action dock queue icons
                         hud.Refresh(1f, false);
                         break;
+                    case 81:
+                        renderer.IsTitleDiorama = false;
+                        renderer.CosmeticHeroAura = 1; // Sunforged Gold 6-rune aura
+                        renderer.CosmeticKeepBanner = 1;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var mw = new SimulationWorld(16120, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                        var mk = mw.GetKeep(FactionId.Player);
+                        if (mk != null)
+                        {
+                            var bar = mw.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(mk.TileOrigin.X + 4, mk.TileOrigin.Y + 2), true);
+                            var p1 = mw.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-34, 18));
+                            var p2 = mw.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-54, 24));
+                            var p3 = mw.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-74, 28));
+                            mw.SendUnitToBuilding(p1.Id, bar.Id);
+                            mw.SendUnitToBuilding(p2.Id, bar.Id);
+                            mw.SendUnitToBuilding(p3.Id, bar.Id);
+                            var mh = mw.SpawnUnit(FactionId.Player, UnitType.Champion, mk.Center + new Vec2(90, -25));
+                            mw.Player.Ore = 900;
+                            mw.AscendToHero(mh.Id);
+                            mh.CampaignHeroId = CampaignHeroId.Aldric;
+                            renderer.BindWorld(mw);
+                            hud.BindWorld(mw, camera);
+                            hud.UpdateSelection(-1, bar.Id, -1); // Shows Dojo Trainee Queue Icons!
+                            camera.FocusWorldPosition(new Vector2(mk.Center.X + 60f, mk.Center.Y));
+                        }
+                        hud.SelectTab(1);
+                        hud.SetDrawerCollapsedForJudge(false);
+                        hud.Refresh(1f, false);
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -1951,7 +1986,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 80)
+                if (_stage > 81)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
