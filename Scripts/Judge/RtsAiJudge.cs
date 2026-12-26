@@ -1662,7 +1662,7 @@ namespace ForsakenLords.Judge
                     break;
                 case 85:
                     w = 915; h = 412; tag = "PhoneLand_UnitQuickMenu_915x412"; shotName = "86_phone_land_unit_quick_menu.png";
-                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    requiredVisibleButtons = new[] { "SLAM", "STORM", "CMD", "HIDE HUD" };
                     break;
                 case 86:
                     w = 915; h = 412; tag = "PhoneLand_TowerQuickMenu_915x412"; shotName = "87_phone_land_tower_quick_menu.png";

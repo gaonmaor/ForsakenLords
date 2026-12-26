@@ -2137,16 +2137,43 @@ namespace ForsakenLords.UI
                 AddQuickPopupTile(u.AutoCastEnabled ? "Heal:ON" : "Heal:OFF", SpriteVault.IconStatMagic, u.AutoCastEnabled ? new Color(0.30f, 0.86f, 0.56f) : new Color(0.46f, 0.46f, 0.52f), () => OnToggleAutoCast?.Invoke(u.Id));
             if (u.IsHero)
             {
-                AddQuickPopupTile(GameCatalog.GetHeroSkillName(u.HeroLineage), SpriteVault.IconStatMagic, new Color(0.44f, 0.74f, 0.98f), () => OnCastHeroSkill?.Invoke(u.Id));
+                bool hsReady = u.HeroSkillCooldown <= 0.1f;
+                string hsName = GameCatalog.GetHeroSkillName(u.HeroLineage);
+                string hsLbl = hsReady ? hsName : $"{(hsName.Length > 4 ? hsName.Substring(0, 4) : hsName)} {(int)MathF.Ceiling(u.HeroSkillCooldown)}s";
+                AddQuickPopupTile(hsLbl, SpriteVault.IconStatMagic, hsReady ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroSkill?.Invoke(u.Id));
                 if (u.HeroLevel >= 6)
-                    AddQuickPopupTile(GameCatalog.GetHeroUltName(u.HeroLineage), SpriteVault.IconRelicCrown, new Color(0.98f, 0.68f, 0.28f), () => OnCastHeroUlt?.Invoke(u.Id));
+                {
+                    bool huReady = u.HeroUltCooldown <= 0.1f;
+                    string huName = GameCatalog.GetHeroUltName(u.HeroLineage);
+                    string huLbl = huReady ? huName : $"{(huName.Length > 4 ? huName.Substring(0, 4) : huName)} {(int)MathF.Ceiling(u.HeroUltCooldown)}s";
+                    AddQuickPopupTile(huLbl, SpriteVault.IconRelicCrown, huReady ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroUlt?.Invoke(u.Id));
+                }
             }
-            else if (GameCatalog.HasSpecialSkill1(u))
+            else
             {
-                AddQuickPopupTile(GameCatalog.GetSpecialSkill1Name(u), SpriteVault.IconStatMagic, new Color(0.46f, 0.74f, 0.98f), () => OnCastUnitSpecial1?.Invoke(u.Id));
+                if (GameCatalog.HasSpecialSkill1(u))
+                {
+                    bool r1 = u.SpecialSkill1Cooldown <= 0.1f;
+                    string n1 = GameCatalog.GetSpecialSkill1Name(u);
+                    string lbl1 = r1 ? n1 : $"{(n1.Length > 4 ? n1.Substring(0, 4) : n1)} {(int)MathF.Ceiling(u.SpecialSkill1Cooldown)}s";
+                    Color c1 = u.IsCommander ? new Color(0.96f, 0.72f, 0.24f) : (u.Type == UnitType.Acolyte ? new Color(0.98f, 0.54f, 0.22f) : new Color(0.46f, 0.74f, 0.98f));
+                    AddQuickPopupTile(lbl1, SpriteVault.IconStatMagic, r1 ? c1 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial1?.Invoke(u.Id));
+                }
+                if (GameCatalog.HasSpecialSkill2(u))
+                {
+                    bool r2 = u.SpecialSkill2Cooldown <= 0.1f;
+                    string n2 = GameCatalog.GetSpecialSkill2Name(u);
+                    string lbl2 = r2 ? n2 : $"{(n2.Length > 4 ? n2.Substring(0, 4) : n2)} {(int)MathF.Ceiling(u.SpecialSkill2Cooldown)}s";
+                    Color c2 = u.IsCommander ? new Color(0.92f, 0.52f, 0.28f) : new Color(0.42f, 0.86f, 0.96f);
+                    AddQuickPopupTile(lbl2, u.IsCommander ? SpriteVault.IconRelicCrown : SpriteVault.IconStatArmor, r2 ? c2 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial2?.Invoke(u.Id));
+                }
+                if (u.Type == UnitType.BroodQueen)
+                {
+                    bool rc = u.CreepNodeCooldown <= 0.1f;
+                    string clbl = rc ? "Creep" : $"Node {(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
+                    AddQuickPopupTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id));
+                }
             }
-            if (u.Type == UnitType.BroodQueen)
-                AddQuickPopupTile("Creep", SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, new Color(0.72f, 0.30f, 0.94f), () => OnPlantCreepNode?.Invoke(u.Id));
 
             BuildingType ascBt = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
             bool canAscendMore = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;

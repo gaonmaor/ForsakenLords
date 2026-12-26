@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.34.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.35.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -258,6 +258,7 @@ namespace ForsakenLords.Tests
             Run("v1.31.0 Static guard: Main-menu Settings hides pinned RESUME/END GAME row", TestSettingsHidesEndGameRowGuard);
             Run("v1.32.0 Static guard: Long-press floating unit/tower quick menu & phone auto-dock", TestQuickUnitPopupAndAutoDockGuard);
             Run("v1.34.0 Static guard: Hero-ascension discoverability hints & Xeno quick menu coverage", TestHeroAscendHintDiscoverabilityGuard);
+            Run("v1.35.0 Static guard: Floating Quick Menu full magic (Skill1/Skill2/Hero/Creep) & cooldown parity", TestQuickMenuFullMagicAndCooldownParityGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4613,6 +4614,24 @@ namespace ForsakenLords.Tests
                 && judge.Contains("_stage <= 88") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
+        }
+
+        private static void TestQuickMenuFullMagicAndCooldownParityGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
+            int qmIdx = hud.IndexOf("public void ShowUnitQuickMenu(", StringComparison.Ordinal);
+            int qmEnd = hud.IndexOf("public bool ShowBuildingQuickMenu(", StringComparison.Ordinal);
+            Assert(qmIdx > 0 && qmEnd > qmIdx, "Could not slice ShowUnitQuickMenu.");
+            string qm = hud.Substring(qmIdx, qmEnd - qmIdx);
+            Assert(qm.Contains("HasSpecialSkill1") && qm.Contains("HasSpecialSkill2")
+                && qm.Contains("HeroSkillCooldown") && qm.Contains("HeroUltCooldown")
+                && qm.Contains("SpecialSkill1Cooldown") && qm.Contains("SpecialSkill2Cooldown")
+                && qm.Contains("CreepNodeCooldown") && qm.Contains("OnCastUnitSpecial2")
+                && judge.Contains("\"SLAM\", \"STORM\""),
+                "ShowUnitQuickMenu must expose full magic parity (SpecialSkill1 + SpecialSkill2 + Hero Skill/Ult + BroodQueen Creep) with live cooldowns & tinting.");
         }
     }
 }
