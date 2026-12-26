@@ -578,6 +578,7 @@ namespace ForsakenLords.UI
         private Control _tabTrain = null!;
         private Control _tabXenoTrain = null!;
         private int _activeTab;
+        private static int _savedDrawerTab;
         private Control _tabElite = null!;
         private Control _tabTech = null!;
         private Control _tabDuties = null!;
@@ -2406,6 +2407,7 @@ namespace ForsakenLords.UI
             _titleOverlay.Visible = false;
             if (_titleMenuChrome != null) _titleMenuChrome.Visible = true;
             _hudLayer.Visible = true;
+            if (_drawerPanel != null) SwitchDrawerTab(_savedDrawerTab);
             _pauseModal.Visible = false;
             _howToPlayModal.Visible = false;
             _endModal.Visible = false;
@@ -5179,7 +5181,8 @@ namespace ForsakenLords.UI
 
         private void SwitchDrawerTab(int tab)
         {
-            _activeTab = tab;
+            _activeTab = Math.Clamp(tab, 0, 4);
+            _savedDrawerTab = _activeTab;
             bool isXeno = _world?.GetFaction(LocalFaction).Race == RaceId.XenoHive;
             _tabBuild.Visible = tab == 0;
             _tabTrain.Visible = tab == 1 && !isXeno;

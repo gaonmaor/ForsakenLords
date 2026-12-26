@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
 >
-> **Current Version:** `v1.9.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+> **Current Version:** `v1.10.0` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
 
 ---
 
@@ -46,12 +46,12 @@ Every release must pass **`0` clips, `0` overlaps, `0` hidden footers, `0` bad H
 ### Priority P1 — Gameplay Depth & Polish
 - [x] **Campaign Mission Briefing Audit (`M1..M8`, `X1..X8`):** Verified all 16 missions via `TestAll16CampaignMissionsIntegrityGuard` + Judge `M8`/`X8` endgame briefings on `844×390` (`v1.8.0`).
 - [x] **Campaign Mastery Hero Skin / Aura Visuals:** Upgraded equipped Sunforged / Frost / Void Mastery Auras with 6 glowing color-matched orbiting rune motes in `WorldRenderer.cs` (`v1.8.0`).
-- [x] **Bespoke Voice Lines for `Sunshield Bulwark` (`RoyalGuard`):** Generated & wired 12 cycling `gemini-3.8-flash-tts` clips (`select`/`move`/`attack`/`poked`, **453 total voices**!) (`v1.9.0`). Next: generate bespoke `Void Stinger` alien clicks/hisses when adding more Xeno bio-SFX.
+- [x] **Bespoke Voice Lines for `Sunshield Bulwark` & `Void Stinger`:** Generated & wired 12 cycling `gemini-3.8-flash-tts` clips for `RoyalGuard` (**453 total voices**!) (`v1.9.0`) + bespoke eerie high-pitch assassin bio-click/hiss/screech cycle for `VoidStinger` in `PlayXenoCreatureBioCycle` (`v1.10.0`).
 - [x] **Balance Tuning Pass (30 → 50-match tourney):** Expanded to 50 matches across all 5 maps × 10 tactical compositions — **Iron Crown 28 (56%) vs Xeno Hive 22 (44%)** (`v1.8.0`).
 
 ### Priority P2 — Visuals, UX & Store Polish
 - [ ] **Fresh itch.io Store Trailer & Screenshots:** Re-record a short 1080p60 trailer featuring `Sunshield Bulwark vs Void Stinger`, `Xeno Bio-Creep`, the new compact `CMD`/3-col `DUTY` UI, and the `Tech Tree FIT` mobile view; refresh live itch.io screenshot gallery.
-- [x] **Compact `CMD` Drawer Notification Dots:** Added live zero-shift `•` badges on `DUTY` (idle workers), `TRAIN` (Keep idle + supply open + affordable), and `TECH` (upgrade affordable) (`v1.8.0`).
+- [x] **Compact `CMD` Drawer Notification Dots & Tab Memory:** Added live zero-shift `•` badges on `DUTY`, `TRAIN`, and `TECH` (`v1.8.0`) plus cross-match `_savedDrawerTab` persistence (`v1.10.0`).
 - [x] **Large-Screen Minimap & Replay Upgrades:** Scaled minimap to `244×172` on `>= 1760px` displays and added color-coded `ReplayBookmarkTrack` diamond markers below the Replay Theater scrub bar (`v1.9.0`).
 - [x] **Zero-Warning Release Build:** Eliminated Release warnings (`_judge`/`_trailer`/`runJudge` + `CS8602` in `RtsHud.cs`) (`v1.8.0`).
 

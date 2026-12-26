@@ -1226,6 +1226,10 @@ namespace ForsakenLords.Audio
                 UnitType.BileBomber => mode == "attack"
                     ? (idx % 3) switch { 0 => ("sfx_xeno_bomber_bubble", 1.05f), 1 => ("sfx_xeno_screech", 1.18f), _ => ("sfx_xeno_bomber_bubble", 0.88f) }
                     : (idx % 3) switch { 0 => ("sfx_xeno_bomber_bubble", 0.92f), 1 => ("sfx_xeno_chitter", 1.14f), _ => ("sfx_xeno_bomber_bubble", 1.12f) },
+                UnitType.VoidStinger => mode == "attack"
+                    ? (idx % 3) switch { 0 => ("sfx_xeno_screech", 1.32f), 1 => ("sfx_xeno_spitter_hiss", 1.36f), _ => ("sfx_xeno_wing_buzz", 1.28f) }
+                    : (consecutiveClicks >= 3 ? ("sfx_xeno_screech", 1.38f + idx * 0.08f)
+                        : (idx % 3) switch { 0 => ("sfx_xeno_wing_buzz", 1.30f), 1 => ("sfx_xeno_spitter_hiss", 1.26f), _ => ("sfx_xeno_chitter", 1.38f) }),
                 UnitType.Mutalisk => mode == "attack"
                     ? (idx % 3) switch { 0 => ("sfx_xeno_screech", 1.16f), 1 => ("sfx_xeno_wing_buzz", 1.12f), _ => ("sfx_xeno_screech", 0.98f) }
                     : (idx % 3) switch { 0 => ("sfx_xeno_wing_buzz", 0.95f), 1 => ("sfx_xeno_wing_buzz", 1.14f), _ => ("sfx_xeno_chitter", 1.20f) },
