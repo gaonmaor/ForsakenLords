@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..82)
-            if (_stage >= 38 && _stage <= 85)
+            if (_stage >= 38 && _stage <= 86)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1662,6 +1662,10 @@ namespace ForsakenLords.Judge
                     break;
                 case 85:
                     w = 915; h = 412; tag = "PhoneLand_UnitQuickMenu_915x412"; shotName = "86_phone_land_unit_quick_menu.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 86:
+                    w = 915; h = 412; tag = "PhoneLand_TowerQuickMenu_915x412"; shotName = "87_phone_land_tower_quick_menu.png";
                     requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
                     break;
             }
@@ -2074,6 +2078,26 @@ namespace ForsakenLords.Judge
                             hud.ShowUnitQuickMenu(new Vector2(455f, 165f), champ);
                         }
                         break;
+                    case 86:
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var twm = new SimulationWorld(13300, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                        var twk = twm.GetKeep(FactionId.Player);
+                        if (twk != null)
+                        {
+                            twm.Player.KeepTier = 2; twm.Player.Timber = 900; twm.Player.Ore = 900;
+                            var wt = twm.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(twk.TileOrigin.X + 4, twk.TileOrigin.Y - 1), true);
+                            renderer.BindWorld(twm);
+                            hud.BindWorld(twm, camera);
+                            hud.UpdateSelection(-1, wt.Id, -1);
+                            camera.FocusWorldPosition(new Vector2(wt.Center.X, wt.Center.Y));
+                            hud.Refresh(1f, false);
+                            hud.ShowBuildingQuickMenu(new Vector2(455f, 128f), wt);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2097,7 +2121,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 85)
+                if (_stage > 86)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
@@ -2173,6 +2197,12 @@ namespace ForsakenLords.Judge
                     if (_multiResIssueSamples.Count < 16)
                         _multiResIssueSamples.Add($"[{tag}] Hidden/ScrolledFooter button missing outside scroll: '{req}' (vp={vp.X:F0}x{vp.Y:F0})");
                 }
+            }
+
+            if (hud.HasQuickPopupDockOverlapForJudge())
+            {
+                _multiResOverlaps++;
+                _multiResIssueSamples.Add($"[{tag}] Floating QuickPopup overlaps ContextPanel!");
             }
 
             if (_stage is 61 or 64 or 65 or 66 or 67 or 68 or 69 or 71 or 72 or 75 or 76)

@@ -1844,6 +1844,17 @@ namespace ForsakenLords.UI
                 float s = 1f + MathF.Sin(_uiAnimTime * 3.0f) * 0.03f;
                 _contextPortrait.Scale = new Vector2(s, s);
             }
+            if (_radialOverlay != null && _radialOverlay.Visible && _quickUnitPopup != null && _quickUnitPopup.Visible && _contextPanel != null && _contextPanel.Visible)
+            {
+                Rect2 ctxR = _contextPanel.GetGlobalRect();
+                Rect2 qpR = _quickUnitPopup.GetGlobalRect();
+                if (qpR.End.Y > ctxR.Position.Y - 8f && qpR.End.X > ctxR.Position.X && qpR.Position.X < ctxR.End.X)
+                {
+                    float safeY = MathF.Max(54f, ctxR.Position.Y - qpR.Size.Y - 8f);
+                    if (MathF.Abs(_quickUnitPopup.Position.Y - safeY) > 0.5f)
+                        _quickUnitPopup.Position = new Vector2(_quickUnitPopup.Position.X, safeY);
+                }
+            }
             if (_idleBtn != null && _idleBtn.Visible)
             {
                 float ip = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 6.0f);
@@ -2071,13 +2082,25 @@ namespace ForsakenLords.UI
             float px = screenPos.X + 34f;
             if (px + sz.X > maxRight) px = screenPos.X - sz.X - 34f;
             px = Math.Clamp(px, 10f, Math.Max(10f, maxRight - sz.X));
-            float maxBottom = (_contextPanel != null && _contextPanel.Visible)
-                ? MathF.Min(vp.Y - 12f, _contextPanel.Position.Y - 6f)
-                : vp.Y - 12f;
-            float py = Math.Clamp(screenPos.Y - sz.Y * 0.5f, 58f, Math.Max(58f, maxBottom - sz.Y));
+            float maxBottom = vp.Y - 12f;
+            if (_contextPanel != null && _contextPanel.Visible)
+            {
+                float ctxH = MathF.Max(_contextPanel.Size.Y, _contextPanel.GetCombinedMinimumSize().Y);
+                float ctxPlannedH = MathF.Max(ctxH, MathF.Abs(_contextPanel.OffsetTop - _contextPanel.OffsetBottom));
+                float ctxTop = MathF.Min(_contextPanel.GlobalPosition.Y, vp.Y + _contextPanel.OffsetBottom - ctxPlannedH);
+                maxBottom = MathF.Min(maxBottom, ctxTop - 8f);
+            }
+            float py = Math.Clamp(screenPos.Y - sz.Y * 0.5f, 54f, Math.Max(54f, maxBottom - sz.Y));
             _quickUnitPopup.Position = new Vector2(px, py);
             _hudLayer?.MoveChild(_radialOverlay, _hudLayer.GetChildCount() - 1);
             _radialOverlay.Visible = true;
+        }
+
+        public bool HasQuickPopupDockOverlapForJudge()
+        {
+            if (_radialOverlay == null || !_radialOverlay.IsVisibleInTree() || _quickUnitPopup == null || !_quickUnitPopup.IsVisibleInTree() || _contextPanel == null || !_contextPanel.IsVisibleInTree())
+                return false;
+            return _quickUnitPopup.GetGlobalRect().Intersects(_contextPanel.GetGlobalRect());
         }
 
         public void ShowUnitQuickMenu(Vector2 screenPos, UnitEntity u)
@@ -4174,8 +4197,8 @@ namespace ForsakenLords.UI
             int top;
             if (vpH < 520f)
             {
-                // Keep 65%+ of battlefield open on short phone landscape screens
-                top = hasRelics ? (twoRows ? -194 : -154) : (twoRows ? -172 : -132);
+                // Keep 65%+ of battlefield open while preventing 2-row phone docks from jumping upward
+                top = hasRelics ? (twoRows ? -236 : -154) : (twoRows ? -214 : -132);
             }
             else if (large)
                 top = hasRelics ? (twoRows ? -268 : -214) : (twoRows ? -232 : -182);

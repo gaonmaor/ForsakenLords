@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.32.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.33.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -4587,8 +4587,11 @@ namespace ForsakenLords.Tests
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
             Assert(hud.Contains("public void ShowUnitQuickMenu(") && hud.Contains("public bool ShowBuildingQuickMenu(")
                 && hud.Contains("if (hasSel && phoneMode && !_drawerCollapsed)") && hud.Contains("ZIndex = 200")
+                && hud.Contains("ctxTop - 8f") && hud.Contains("ctxPlannedH")
+                && hud.Contains("public bool HasQuickPopupDockOverlapForJudge()")
+                && hud.Contains("twoRows ? -214 : -132")
                 && main.Contains("_hud.ShowUnitQuickMenu(screenPos, lpUnit);"),
-                "Long-pressing a unit/tower must pop the topmost compact icon menu (ZIndex=200) and phone tap selection must auto-open the Action Dock.");
+                "Long-pressing a unit/tower must pop the topmost compact icon menu (ZIndex=200) clearing the true expanded _contextPanel top with continuous per-frame clamp and matching 2-row phone dock height (-214).");
         }
     }
 }
