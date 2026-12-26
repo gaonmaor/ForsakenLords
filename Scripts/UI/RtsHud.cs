@@ -4600,14 +4600,23 @@ namespace ForsakenLords.UI
             eliteVBox.AddChild(cavRow);
 
             var forgeRow = new HBoxContainer(); forgeRow.AddThemeConstantOverride("separation", 4);
-            foreach (var (lbl, ft, col) in new[] { ("Ironbrk", UnitType.Berserker, new Color(0.84f, 0.44f, 0.34f)), ("Arbalest", UnitType.Crossbowman, new Color(0.46f, 0.72f, 0.52f)), ("Pyro", UnitType.Warlock, new Color(0.92f, 0.54f, 0.24f)) })
+            foreach (var (lbl, ft, col) in new[] { ("Ironbrk", UnitType.Berserker, new Color(0.84f, 0.44f, 0.34f)), ("Arbalest", UnitType.Crossbowman, new Color(0.46f, 0.72f, 0.52f)), ("Pyro", UnitType.Warlock, new Color(0.92f, 0.54f, 0.24f)), ("Bulwark", UnitType.RoyalGuard, new Color(0.92f, 0.76f, 0.32f)) })
             {
                 var sp = GameCatalog.GetUnit(ft);
                 string fTpl = $"{lbl}{{C}}\n{sp.TrainCostOre}O•{sp.TrainCostTimber}T";
                 var fBtn = MakePortraitButton(fTpl.Replace("{C}", ""), ft, col, 44, 10, fTpl);
                 fBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capFt = ft;
-                fBtn.Pressed += () => OnOrderForgeSpecialist?.Invoke(capFt);
+                fBtn.Pressed += () =>
+                {
+                    if (capFt == UnitType.RoyalGuard)
+                    {
+                        var bar = _world?.GetBuildingOfType(LocalFaction, BuildingType.Barracks, true);
+                        if (bar != null) OnQueueUnitAtBuilding?.Invoke(bar.Id, UnitType.RoyalGuard);
+                        else ShowToast("Build a Barracks & Keep T2+ first!", new Color(1f, 0.46f, 0.36f));
+                    }
+                    else OnOrderForgeSpecialist?.Invoke(capFt);
+                };
                 forgeRow.AddChild(fBtn);
             }
             eliteVBox.AddChild(forgeRow);
@@ -4658,15 +4667,17 @@ namespace ForsakenLords.UI
             xStatusPanel.AddChild(_xenoHiveStatusLbl);
             xEliteVBox.AddChild(xStatusPanel);
 
-            var xApexRow = new GridContainer { Columns = 2 };
+            var xApexRow = new GridContainer { Columns = 3 };
             xApexRow.AddThemeConstantOverride("h_separation", 6);
             xApexRow.AddThemeConstantOverride("v_separation", 6);
             (string lbl, UnitType ut, Color col)[] xApex =
             {
                 ("Bile Bomber [SIEGE]", UnitType.BileBomber, new Color(0.56f, 0.90f, 0.22f)),
                 ("Spore Lurker [BURROW]", UnitType.SporeLurker, new Color(0.72f, 0.34f, 0.86f)),
+                ("Void Stinger [CHAOS]", UnitType.VoidStinger, new Color(0.58f, 0.28f, 0.94f)),
                 ("Broodlord [AIR SIEGE]", UnitType.Broodlord, new Color(0.62f, 0.92f, 0.28f)),
                 ("Synapse Lord [PSIONIC]", UnitType.Cerebrate, new Color(0.84f, 0.36f, 0.94f)),
+                ("Hive Leviathan [T3]", UnitType.HiveLeviathan, new Color(0.86f, 0.34f, 0.28f)),
             };
             foreach (var (lbl, ut, col) in xApex)
             {
@@ -6649,14 +6660,14 @@ namespace ForsakenLords.UI
                 tree.Nodes.Add(new TechNode { Label = "KEEP (T1→T3)", SubLabel = "Peasant • Rally", CostText = "Base / 120T 140O", Pos = new(108, 200), Icon = SpriteVault.BldKeepT2 ?? SpriteVault.BldKeep, Accent = gold, Detail = "Keep (T1) -> Stronghold (T2) -> Grand Citadel (T3). Trains Peasants, accepts resources, and unlocks Tier 2 & 3 buildings." });
                 tree.Nodes.Add(new TechNode { Label = "HOVEL", SubLabel = "+6 Pop Cap", CostText = "45T • 20O", Pos = new(324, 64), Icon = SpriteVault.BldHovel, Accent = gold, Detail = "Hovel — Provides +6 population slots and benefits from Fortified Masonry HP upgrades." });
                 tree.Nodes.Add(new TechNode { Label = "LUMBER MILL", SubLabel = "Timber • Masonry", CostText = "65T • 35O", Pos = new(324, 132), Icon = SpriteVault.BldLumberMill, Accent = gold, Detail = "Lumber Mill — Timber drop-off; unlocks Arcane Sanctum, Keen Axes, and Fortified Masonry upgrades." });
-                tree.Nodes.Add(new TechNode { Label = "BARRACKS", SubLabel = "Shieldguard", CostText = "90T • 60O", Pos = new(324, 200), Icon = SpriteVault.BldBarracks, Accent = steel, Detail = "Barracks — Combat Dojo. Evolves Peasants into Shieldguards and teaches the Combat art for T2 hybrids." });
+                tree.Nodes.Add(new TechNode { Label = "BARRACKS", SubLabel = "Shield • Bulwark", CostText = "90T • 60O", Pos = new(324, 200), Icon = SpriteVault.BldBarracks, Accent = steel, Detail = "Barracks — Combat Dojo. Evolves Peasants into Shieldguards, teaches Combat art, and trains T3 Sunshield Bulwarks (Keep T2+, reflects 22% melee!)." });
                 tree.Nodes.Add(new TechNode { Label = "ARCHERY", SubLabel = "Longbowman", CostText = "100T • 55O", Pos = new(324, 268), Icon = SpriteVault.BldArcheryRange, Accent = steel, Detail = "Archery Range — Ranged Dojo. Evolves Peasants into Longbowmen (anti-air) and teaches the Archery art." });
                 tree.Nodes.Add(new TechNode { Label = "SANCTUM", SubLabel = "Sunpriest", CostText = "105T • 80O", Pos = new(324, 336), Icon = SpriteVault.BldArcaneSanctum, Accent = arc, Detail = "Arcane Sanctum — Trains Sunpriests (heal + Sunfire), teaches Arcane art, and researches Arcane Mastery." });
                 tree.Nodes.Add(new TechNode { Label = "WATCHTOWER", SubLabel = "Frost / Cannon", CostText = "55T • 45O", Pos = new(540, 74), Icon = SpriteVault.BldWatchtower, Accent = steel, Detail = "Watchtower — Upgrades into Arcane Frost Spire (AoE slow) or Heavy Cannon Bastion (high armor-piercing damage)." });
                 tree.Nodes.Add(new TechNode { Label = "STABLES", SubLabel = "Mounted Cavalry", CostText = "120T • 85O", Pos = new(540, 152), Icon = SpriteVault.BldStables, Accent = gold, Detail = "Warhorse Stables — Mounts Shieldguard→Sunlance, Longbowman→Windstrider, Sunpriest→Dawnstrider & Stormrider Captain." });
                 tree.Nodes.Add(new TechNode { Label = "BLACKSMITH", SubLabel = "Ballista • Arms", CostText = "110T • 90O", Pos = new(540, 232), Icon = SpriteVault.BldBlacksmith, Accent = fire, Detail = "Blacksmith — Researches Weapons/Armor, crafts Ironbolt Ballistas, and trains Ironbreaker, Arbalest & Pyromancer." });
                 tree.Nodes.Add(new TechNode { Label = "ALTAR", SubLabel = "3 Heroes • Vigor", CostText = "130T • 110O", Pos = new(540, 310), Icon = SpriteVault.BldAltar, Accent = arc, Detail = "Altar of Lords — Ascends up to 3 Heroes, revives fallen Heroes keeping Relics, and researches Sacred Vigor." });
-                tree.Nodes.Add(new TechNode { Label = "FOUNDRY", SubLabel = "Trebuchet (T3)", CostText = "140T • 125O", Pos = new(756, 134), Icon = SpriteVault.BldSiegeWorkshop, Accent = fire, Detail = "Siege Foundry (Requires Keep T2 + Blacksmith) — Constructs extreme-range Brimstone Trebuchets & Torsion Guild." });
+                tree.Nodes.Add(new TechNode { Label = "FOUNDRY", SubLabel = "Sapper • Trebuchet", CostText = "140T • 125O", Pos = new(756, 134), Icon = SpriteVault.BldSiegeWorkshop, Accent = fire, Detail = "Siege Foundry (Requires Keep T2 + Blacksmith) — Builds Ballistas, Alchemist Sappers (2.8× fire splash), Brimstone Trebuchets & Torsion Guild." });
                 tree.Nodes.Add(new TechNode { Label = "WYRMSPIRE", SubLabel = "Dragon • Griffin", CostText = "160T • 140O", Pos = new(756, 252), Icon = SpriteVault.BldDragonRoost, Accent = fire, Detail = "Wyrmspire (Requires Keep T2 + Altar) — Hatches flying Emberwyrm Dragons, Skyclaw Griffins & Volcanic Scales." });
 
                 tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(0,6),(3,7),(3,8),(3,9),(8,10),(9,11) });
@@ -6690,7 +6701,7 @@ namespace ForsakenLords.UI
                     var cc = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                     cc.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.08f, 0.14f, 0.92f), new Color(0.68f, 0.76f, 0.94f, 0.44f), 1, 8, 5));
                     var rr = new HBoxContainer(); rr.AddThemeConstantOverride("separation", 6);
-                    var ic = SpriteVault.ForUnitType(ut);
+                    var ic = SpriteVault.ForUnitPortrait(ut) ?? SpriteVault.ForUnitType(ut);
                     if (ic != null) rr.AddChild(new TextureRect { Texture = ic, CustomMinimumSize = new Vector2(36, 36), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
                     var vc = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                     var fl = new Label { Text = fm }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.76f, 0.84f, 0.96f));
@@ -6713,13 +6724,13 @@ namespace ForsakenLords.UI
                 Color bio = new(0.76f, 0.44f, 0.98f), acid = new(0.46f, 0.96f, 0.48f), apex = new(1f, 0.40f, 0.56f);
                 tree.Nodes.Add(new TechNode { Label = "OVERHIVE", SubLabel = "Drone • Larva ×2", CostText = "Base / Lair → Apex", Pos = new(108, 178), Icon = SpriteVault.BldXenoOverhiveT2 ?? SpriteVault.BldXenoOverhive, Accent = bio, Detail = "Overhive (T1) -> Lair (T2) -> Apex Overhive (T3). Spawns Drones with Larva speed boost, spreads Bio-Creep & ascends Xeno Heroes." });
                 tree.Nodes.Add(new TechNode { Label = "BROOD PIT", SubLabel = "+6 Pop • Creep", CostText = "40T • 20O", Pos = new(324, 68), Icon = SpriteVault.BldXenoBroodPit, Accent = bio, Detail = "Brood Pit — Drone morphs permanently into a living sac adding +6 Population cap and pulsing Bio-Creep." });
-                tree.Nodes.Add(new TechNode { Label = "SPAWNING POOL", SubLabel = "Scythe • Bomber", CostText = "85T • 55O", Pos = new(324, 152), Icon = SpriteVault.BldXenoSpawningPool, Accent = acid, Detail = "Spawning Pool — Hatches swift melee Scythelings and volatile Bile Bombers (3× structure detonation)." });
+                tree.Nodes.Add(new TechNode { Label = "SPAWNING POOL", SubLabel = "Scythe • Stinger", CostText = "85T • 55O", Pos = new(324, 152), Icon = SpriteVault.BldXenoSpawningPool, Accent = acid, Detail = "Spawning Pool — Hatches swift Scythelings, Bile Bombers (3× structure detonation), Ravagers & Lair T2 Void Stinger Chaos assassins." });
                 tree.Nodes.Add(new TechNode { Label = "SPORE NEST", SubLabel = "Spitter • Lurker", CostText = "95T • 60O", Pos = new(324, 238), Icon = SpriteVault.BldXenoSporeNest, Accent = acid, Detail = "Spore Nest — Hatches anti-air Acid Spitters and Tier 2 ambushing Spore Lurkers ([B] Burrow)." });
                 tree.Nodes.Add(new TechNode { Label = "EVO CHAMBER", SubLabel = "Bio-Upgrades", CostText = "95T • 75O", Pos = new(324, 318), Icon = SpriteVault.BldXenoEvoChamber, Accent = bio, Detail = "Evolution Chamber — Researches sharp Chitin/Claw weapons, Carapace armor, and Hive brood upgrades." });
                 tree.Nodes.Add(new TechNode { Label = "SPINE CRAWLER", SubLabel = "Venom Upgrade", CostText = "55T • 45O", Pos = new(540, 102), Icon = SpriteVault.BldXenoSpineCrawler, Accent = acid, Detail = "Spine Crawler — Living ground defense tentacle. Upgrades into dripping Venom Acid Crown against heavy armor." });
                 tree.Nodes.Add(new TechNode { Label = "SPORE CANNON", SubLabel = "Anti-Air Plasma", CostText = "65T • 50O", Pos = new(540, 198), Icon = SpriteVault.BldXenoSporeCannon, Accent = acid, Detail = "Spore Cannon — Priority anti-air spire (1.6× Air bonus). Upgrades into Bio-Plasma Spire (1.85× vs Dragons/Griffins)." });
-                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesperwing • Syn", CostText = "135T • 115O", Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Lair T2) — Hatches flying Vesperwings (bouncing Bio-Glaive) & Synapse Lord casters (Bile Nova)." });
-                tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Leviathan", CostText = "155T • 135O", Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Lair T2) — Hatches Brood Queens (Transfuse/Inject Larva) & colossal Hive Leviathans (Tectonic Gore)." });
+                tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesper • Stinger", CostText = "135T • 115O", Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Lair T2) — Hatches flying Vesperwings (bouncing Bio-Glaive) & swift Void Stinger Chaos backline assassins." });
+                tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Brood • Lev", CostText = "155T • 135O", Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Lair T2) — Hatches Brood Queens, flying Spore Broodlords (spawn Scythelings!) & colossal Hive Leviathans." });
 
                 tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(3,6),(2,7),(3,8) });
                 var detailLbl = new Label { Text = _xenoTechSelectedDetail, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };

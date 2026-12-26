@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v5 EXHAUSTIVE MULTI-RESOLUTION & ALL-MODAL QA PASSES (Stages 38..61)
-            if (_stage >= 38 && _stage <= 61)
+            // Judge v5 EXHAUSTIVE MULTI-RESOLUTION & ALL-MODAL QA PASSES (Stages 38..63)
+            if (_stage >= 38 && _stage <= 63)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1564,6 +1564,15 @@ namespace ForsakenLords.Judge
                 case 61:
                     w = 915; h = 412; tag = "PhoneLand_BuildDrawerOpen_915x412"; shotName = "62_phone_land_build_drawer_open.png";
                     requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 62:
+                    w = 915; h = 412; tag = "PhoneLand_BriefingX1_915x412"; shotName = "63_phone_land_briefing_x1.png";
+                    requiredVisibleButtons = new[] { "LAUNCH MISSION", "BACK" };
+                    break;
+                case 63:
+                    w = 915; h = 412; tag = "PhoneLand_TechTree_915x412"; shotName = "64_phone_land_tech_tree.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    allowTechHScroll = true;
                     break;
             }
 
@@ -1719,6 +1728,16 @@ namespace ForsakenLords.Judge
                         hud.SetDrawerCollapsedForJudge(false); // OPEN drawer with building selected!
                         hud.Refresh(1f, false);
                         break;
+                    case 62:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowBriefingModalForJudge(9); // X1 First Hatching
+                        break;
+                    case 63:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowLoreCodex(1); // Iron Crown Tech Tree DAG
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -1742,7 +1761,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 61)
+                if (_stage > 63)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);

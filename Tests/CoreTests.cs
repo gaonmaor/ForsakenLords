@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.5.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.6.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -228,7 +228,7 @@ namespace ForsakenLords.Tests
             Run("v1.1.4 Spore Broodlord flies & hatches temporary Scytheling", TestBroodlordSporeSpawn);
             Run("v1.1.4 Neutral monsters (DireWolf, Basilisk, MagmaBehemoth) valid & balanced", TestNewNeutralMonstersValid);
             Run("v1.1.4 Sunken Citadel 5th map deterministic with valid A* path", TestSunkenCitadelMapWalkable);
-            Run("v1.1.6 20-match competitive Iron Crown vs Xeno Hive balance tournament", TestCompetitiveBalanceTournament20Matches);
+            Run("v1.6.0 30-match competitive Iron Crown vs Xeno Hive balance tournament", TestCompetitiveBalanceTournament20Matches);
             Run("v1.3.0 M1 Lumber & Steel starter onboarding & victory flow", TestM1StarterOnboardingFlow);
             Run("v1.3.0 X1 First Hatching starter onboarding & victory flow", TestX1StarterOnboardingFlow);
             Run("v1.3.0 UiScalePolicy real-device landscape/portrait/tablet matrix", TestUiScalePolicyRealDeviceMatrix);
@@ -4101,10 +4101,17 @@ namespace ForsakenLords.Tests
                     new[] { UnitType.Broodlord, UnitType.Mutalisk, UnitType.Mutalisk, UnitType.HiveLeviathan }),
                 ("Combined_Arms",
                     new[] { UnitType.Footman, UnitType.Footman, UnitType.Archer, UnitType.Acolyte, UnitType.Templar, UnitType.Ballista, UnitType.Sapper },
-                    new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.Scytheling, UnitType.AcidSpitter, UnitType.BroodQueen, UnitType.Ravager, UnitType.SporeLurker })
+                    new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.Scytheling, UnitType.AcidSpitter, UnitType.BroodQueen, UnitType.Ravager, UnitType.SporeLurker }),
+                ("V150_Royal_Vs_Stinger",
+                    new[] { UnitType.RoyalGuard, UnitType.RoyalGuard, UnitType.Archer, UnitType.Archer, UnitType.Acolyte },
+                    new[] { UnitType.VoidStinger, UnitType.VoidStinger, UnitType.VoidStinger, UnitType.Ravager }),
+                ("V150_Siege_Skirmish",
+                    new[] { UnitType.RoyalGuard, UnitType.Sapper, UnitType.Crossbowman, UnitType.KnightRider },
+                    new[] { UnitType.VoidStinger, UnitType.VoidStinger, UnitType.Broodlord, UnitType.AcidSpitter })
             };
 
             int crownWins = 0, xenoWins = 0;
+            int totalBouts = maps.Length * bouts.Length;
             for (int mi = 0; mi < maps.Length; mi++)
             {
                 for (int bi = 0; bi < bouts.Length; bi++)
@@ -4129,9 +4136,9 @@ namespace ForsakenLords.Tests
                     if (cHp >= xHp) crownWins++; else xenoWins++;
                 }
             }
-            float crownPct = crownWins / 20f * 100f;
-            Console.WriteLine($"  [TOURNAMENT] 20 matches: Iron Crown {crownWins} ({crownPct:F0}%) vs Xeno Hive {xenoWins} ({100f - crownPct:F0}%)");
-            Assert(crownWins >= 6 && xenoWins >= 6, $"Tournament imbalanced! Iron Crown {crownWins} vs Xeno Hive {xenoWins} (target 40%-60%, min 30%-70%).");
+            float crownPct = crownWins / (float)totalBouts * 100f;
+            Console.WriteLine($"  [TOURNAMENT] {totalBouts} matches: Iron Crown {crownWins} ({crownPct:F0}%) vs Xeno Hive {xenoWins} ({100f - crownPct:F0}%)");
+            Assert(crownWins >= totalBouts * 3 / 10 && xenoWins >= totalBouts * 3 / 10, $"Tournament imbalanced! Iron Crown {crownWins} vs Xeno Hive {xenoWins} (target 40%-60%, min 30%-70%).");
         }
 
         private static void TestM1StarterOnboardingFlow()
