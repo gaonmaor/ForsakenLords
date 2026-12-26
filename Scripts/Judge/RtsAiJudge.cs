@@ -2656,7 +2656,9 @@ namespace ForsakenLords.Judge
                 ScreenshotsCaptured = _shots.OrderBy(x => x).ToArray()
             };
 
+#if DEBUG
             File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));
+#endif
 
             var sb = new StringBuilder();
             sb.AppendLine($"# Forsaken Lords — Autonomous RTS Judge Report (`v{telemetry.Version}`)");

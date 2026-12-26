@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.40.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.41.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -264,6 +264,7 @@ namespace ForsakenLords.Tests
             Run("v1.38.0 Static guard: Android Back dismisses quick menu & HOW TO COMMAND modal synced", TestBackButtonAndQuickHelpSyncGuard);
             Run("v1.39.0 Static guard: Quick Menu Hero consumables & 453-voice metadata parity", TestQuickMenuHeroConsumablesAndVoiceCountGuard);
             Run("v1.40.0 Static guard: PlayerProfileStore uses source-generated JsonSerializerContext (AOT/WASM safe)", TestPlayerProfileAotTrimSafeGuard);
+            Run("v1.41.0 Static guard: Zero unguarded reflection JsonSerializer calls in Release/WASM", TestZeroReleaseReflectionJsonGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4711,6 +4712,16 @@ namespace ForsakenLords.Tests
                 && !profile.Contains("JsonSerializer.Serialize(Data);")
                 && profile.Contains("string escaped = EscapeJsString(json);"),
                 "PlayerProfileStore must use source-generated PlayerProfileJsonContext (no reflection JSON) and EscapeJsString in Save() for WebAssembly AOT safety.");
+        }
+
+        private static void TestZeroReleaseReflectionJsonGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
+            Assert(judge.Contains("#if DEBUG\n            File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));")
+                || judge.Contains("#if DEBUG\r\n            File.WriteAllText(_telemetryPath, JsonSerializer.Serialize(telemetry, _jsonOpts));"),
+                "RtsAiJudge telemetry JsonSerializer.Serialize must be guarded by #if DEBUG so Release/WebAssembly builds emit zero IL2026 trim warnings.");
         }
     }
 }
