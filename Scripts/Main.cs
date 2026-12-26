@@ -102,6 +102,21 @@ namespace ForsakenLords
             _camera.OnWorldLongPress += (screenPos, worldPos) =>
             {
                 if (!_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen || _world == null || _lan.IsSpectator) return;
+                var lpUnit = FindUnitAt(worldPos, _localFaction, 42f);
+                if (lpUnit != null)
+                {
+                    SelectUnit(lpUnit.Id);
+                    _audio.PlaySelectUnit();
+                    _hud.ShowUnitQuickMenu(screenPos, lpUnit);
+                    return;
+                }
+                var lpBld = FindBuildingAt(worldPos);
+                if (lpBld != null && lpBld.Faction == _localFaction && lpBld.IsConstructed)
+                {
+                    SelectBuilding(lpBld.Id);
+                    _audio.PlaySelectBuilding();
+                    if (_hud.ShowBuildingQuickMenu(screenPos, lpBld)) return;
+                }
                 bool hasUnit = _selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedSquadId >= 0;
                 bool hasSkill = false;
                 bool isLurker = false;

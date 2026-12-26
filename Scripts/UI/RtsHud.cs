@@ -787,6 +787,9 @@ namespace ForsakenLords.UI
         private readonly List<int> _selectedUnitIds = new();
         private Control? _radialOverlay;
         private Control? _radialMenuHost;
+        private PanelContainer? _quickUnitPopup;
+        private Label? _quickUnitTitle;
+        private GridContainer? _quickUnitGrid;
         private Vector2 _radialWorldPos;
         private Button? _radialSkillBtn;
         private Button? _radialHoldBtn;
@@ -1985,6 +1988,9 @@ namespace ForsakenLords.UI
             float cx = Math.Clamp(screenPos.X, 138f, Math.Max(138f, vp.X - 138f));
             float cy = Math.Clamp(screenPos.Y, 184f, Math.Max(184f, vp.Y - 148f));
             _radialMenuHost.Position = new Vector2(cx, cy);
+            _radialMenuHost.Visible = true;
+            if (_quickUnitPopup != null) _quickUnitPopup.Visible = false;
+            _hudLayer?.MoveChild(_radialOverlay, _hudLayer.GetChildCount() - 1);
             if (_radialSkillBtn != null)
             {
                 SetButtonLabelText(_radialSkillBtn, isLurker ? "BURROW" : "SKILL");
@@ -2000,6 +2006,172 @@ namespace ForsakenLords.UI
         public void HideRadialWheel()
         {
             if (_radialOverlay != null) _radialOverlay.Visible = false;
+            if (_quickUnitPopup != null) _quickUnitPopup.Visible = false;
+        }
+
+        private void AddQuickPopupTile(string label, Texture2D? icon, Color tint, Action onPress, int costTimber = 0, int costOre = 0)
+        {
+            if (_quickUnitGrid == null) return;
+            var btn = new Button
+            {
+                CustomMinimumSize = new Vector2(52, 46),
+                FocusMode = Control.FocusModeEnum.None,
+                TooltipText = label,
+                ClipContents = true
+            };
+            btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(tint, false, false, false, 6, 3));
+            btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(tint.Lightened(0.10f), false, true, false, 6, 3));
+            btn.AddThemeStyleboxOverride("pressed", MakeModernButtonStyle(tint.Darkened(0.10f), false, false, true, 6, 3));
+            var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+            vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            vb.OffsetLeft = 2; vb.OffsetRight = -2; vb.OffsetTop = 2; vb.OffsetBottom = -2;
+            vb.AddThemeConstantOverride("separation", 0);
+            if (icon != null)
+            {
+                vb.AddChild(new TextureRect
+                {
+                    Texture = icon,
+                    CustomMinimumSize = new Vector2(20, 20),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter,
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                });
+            }
+            var lbl = new Label
+            {
+                Text = label,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            lbl.AddThemeFontOverride("font", _fontBold);
+            lbl.AddThemeFontSizeOverride("font_size", 10);
+            lbl.AddThemeColorOverride("font_color", new Color(0.99f, 0.97f, 0.92f));
+            vb.AddChild(lbl);
+            if (costTimber > 0 || costOre > 0)
+                vb.AddChild(MakeCostIconRow(costTimber, costOre, _fontSemi, 9, 8, true, out _, out _));
+            btn.AddChild(vb);
+            btn.Pressed += () => { HideRadialWheel(); onPress(); };
+            _quickUnitGrid.AddChild(btn);
+        }
+
+        private void PositionQuickPopupNextTo(Vector2 screenPos)
+        {
+            if (_quickUnitPopup == null || _radialOverlay == null || _radialMenuHost == null) return;
+            _radialMenuHost.Visible = false;
+            _quickUnitPopup.Visible = true;
+            _quickUnitPopup.ResetSize();
+            Vector2 sz = _quickUnitPopup.GetCombinedMinimumSize();
+            Vector2 vp = GetViewport().GetVisibleRect().Size;
+            float maxRight = vp.X - 10f;
+            if (_minimap != null && _minimap.IsVisibleInTree() && screenPos.Y < 190f)
+                maxRight = MathF.Min(maxRight, _minimap.GlobalPosition.X - 10f);
+            float px = screenPos.X + 34f;
+            if (px + sz.X > maxRight) px = screenPos.X - sz.X - 34f;
+            px = Math.Clamp(px, 10f, Math.Max(10f, maxRight - sz.X));
+            float maxBottom = (_contextPanel != null && _contextPanel.Visible)
+                ? MathF.Min(vp.Y - 12f, _contextPanel.Position.Y - 6f)
+                : vp.Y - 12f;
+            float py = Math.Clamp(screenPos.Y - sz.Y * 0.5f, 58f, Math.Max(58f, maxBottom - sz.Y));
+            _quickUnitPopup.Position = new Vector2(px, py);
+            _hudLayer?.MoveChild(_radialOverlay, _hudLayer.GetChildCount() - 1);
+            _radialOverlay.Visible = true;
+        }
+
+        public void ShowUnitQuickMenu(Vector2 screenPos, UnitEntity u)
+        {
+            if (_quickUnitPopup == null || _quickUnitGrid == null || _quickUnitTitle == null || _world == null) return;
+            foreach (Node ch in _quickUnitGrid.GetChildren()) { _quickUnitGrid.RemoveChild(ch); ch.QueueFree(); }
+            _quickUnitTitle.Text = u.IsHero ? $"{u.DisplayName.ToUpperInvariant()} (LV.{u.HeroLevel})" : u.DisplayName.ToUpperInvariant();
+
+            AddQuickPopupTile("Move", SpriteVault.IconCmdMove, new Color(0.32f, 0.80f, 0.68f), () => OnBeginMoveUnit?.Invoke(u.Id));
+            if (u.IsWorker)
+            {
+                AddQuickPopupTile("Timber", SpriteVault.IconTimber, new Color(0.46f, 0.82f, 0.48f), () => OnSetWorkerDuty?.Invoke(u.Id, WorkerDuty.GatherTimber));
+                AddQuickPopupTile("Ore", SpriteVault.IconOre, new Color(0.94f, 0.76f, 0.30f), () => OnSetWorkerDuty?.Invoke(u.Id, WorkerDuty.MineOre));
+                AddQuickPopupTile("Build", SpriteVault.IconDutyBuild, new Color(0.48f, 0.74f, 0.96f), () => OnSetWorkerDuty?.Invoke(u.Id, WorkerDuty.BuildAndRepair));
+                if (u.AssignedDuty != WorkerDuty.Auto)
+                    AddQuickPopupTile("Auto", SpriteVault.IconCmdEvolve, new Color(0.62f, 0.58f, 0.78f), () => OnSetWorkerDuty?.Invoke(u.Id, WorkerDuty.Auto));
+            }
+            else if (u.IsCombatUnit)
+            {
+                AddQuickPopupTile("A-Move", SpriteVault.IconCmdAttack, new Color(0.92f, 0.42f, 0.30f), () => OnBeginAttackMoveUnit?.Invoke(u.Id));
+                AddQuickPopupTile("Defend", SpriteVault.IconCmdHold, new Color(0.46f, 0.68f, 0.90f), () => OnHoldUnit?.Invoke(u.Id));
+                AddQuickPopupTile("Patrol", SpriteVault.IconCmdHunt, new Color(0.36f, 0.78f, 0.98f), () => OnBeginPatrolUnit?.Invoke(u.Id));
+                AddQuickPopupTile("Stop", SpriteVault.IconCmdLeave, new Color(0.76f, 0.40f, 0.40f), () => OnStopUnit?.Invoke(u.Id));
+            }
+            if (u.CanAttackGround)
+                AddQuickPopupTile("Bombard", SpriteVault.IconCmdAttack, new Color(1.0f, 0.62f, 0.20f), () => OnBeginBombardUnit?.Invoke(u.Id));
+            if (u.Type == UnitType.SporeLurker)
+                AddQuickPopupTile(u.IsBurrowed ? "Rise" : "Burrow", SpriteVault.IconCmdHold, new Color(0.66f, 0.42f, 0.94f), () => OnToggleBurrow?.Invoke(u.Id));
+            if (u.CanHeal)
+                AddQuickPopupTile(u.AutoCastEnabled ? "Heal:ON" : "Heal:OFF", SpriteVault.IconStatMagic, u.AutoCastEnabled ? new Color(0.30f, 0.86f, 0.56f) : new Color(0.46f, 0.46f, 0.52f), () => OnToggleAutoCast?.Invoke(u.Id));
+            if (u.IsHero)
+            {
+                AddQuickPopupTile(GameCatalog.GetHeroSkillName(u.HeroLineage), SpriteVault.IconStatMagic, new Color(0.44f, 0.74f, 0.98f), () => OnCastHeroSkill?.Invoke(u.Id));
+                if (u.HeroLevel >= 6)
+                    AddQuickPopupTile(GameCatalog.GetHeroUltName(u.HeroLineage), SpriteVault.IconRelicCrown, new Color(0.98f, 0.68f, 0.28f), () => OnCastHeroUlt?.Invoke(u.Id));
+            }
+            else if (GameCatalog.HasSpecialSkill1(u))
+            {
+                AddQuickPopupTile(GameCatalog.GetSpecialSkill1Name(u), SpriteVault.IconStatMagic, new Color(0.46f, 0.74f, 0.98f), () => OnCastUnitSpecial1?.Invoke(u.Id));
+            }
+            if (u.Type == UnitType.BroodQueen)
+                AddQuickPopupTile("Creep", SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, new Color(0.72f, 0.30f, 0.94f), () => OnPlantCreepNode?.Invoke(u.Id));
+
+            BuildingType ascBt = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
+            bool canAscendMore = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
+            if (u.CanAscendToHero && canAscendMore)
+                AddQuickPopupTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), 0, GameCatalog.HeroAscendCostOre);
+
+            int cnt = _quickUnitGrid.GetChildCount();
+            _quickUnitGrid.Columns = Math.Max(1, Math.Min(cnt, 8));
+            PositionQuickPopupNextTo(screenPos);
+        }
+
+        public bool ShowBuildingQuickMenu(Vector2 screenPos, BuildingEntity b)
+        {
+            if (_quickUnitPopup == null || _quickUnitGrid == null || _quickUnitTitle == null || _world == null) return false;
+            foreach (Node ch in _quickUnitGrid.GetChildren()) { _quickUnitGrid.RemoveChild(ch); ch.QueueFree(); }
+            _quickUnitTitle.Text = b.Spec.ShortName.ToUpperInvariant();
+
+            if (b.TowerMode == TowerUpgradeMode.None && b.PendingTowerUpgrade == TowerUpgradeMode.None)
+            {
+                var tModes = GameCatalog.GetTowerUpgradeModes(b.Type);
+                for (int ti = 0; ti < tModes.Length; ti++)
+                {
+                    var mode = tModes[ti];
+                    var (tt, to) = GameCatalog.GetTowerUpgradeCost(mode);
+                    string mLbl = mode switch
+                    {
+                        TowerUpgradeMode.ArcaneFrost => "Frost",
+                        TowerUpgradeMode.HeavyCannon => "Cannon",
+                        TowerUpgradeMode.VenomAcid => "Venom",
+                        TowerUpgradeMode.BioPlasma => "Plasma",
+                        _ => mode.ToString()
+                    };
+                    Color mCol = mode switch
+                    {
+                        TowerUpgradeMode.ArcaneFrost => new Color(0.32f, 0.72f, 0.96f),
+                        TowerUpgradeMode.HeavyCannon => new Color(0.86f, 0.56f, 0.24f),
+                        TowerUpgradeMode.VenomAcid => new Color(0.42f, 0.88f, 0.26f),
+                        _ => new Color(0.34f, 0.92f, 0.62f)
+                    };
+                    int bId = b.Id;
+                    TowerUpgradeMode mCap = mode;
+                    AddQuickPopupTile(mLbl, mode == TowerUpgradeMode.HeavyCannon ? SpriteVault.IconUpgWeapon : SpriteVault.IconUpgArcane, mCol, () => OnUpgradeTower?.Invoke(bId, mCap), tt, to);
+                }
+            }
+            if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Stables or BuildingType.SiegeWorkshop or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen)
+                AddQuickPopupTile("Rally", SpriteVault.IconCmdRally, new Color(0.92f, 0.74f, 0.30f), () => OnBeginSetRally?.Invoke(b.Id));
+
+            int cnt = _quickUnitGrid.GetChildCount();
+            if (cnt == 0) return false;
+            _quickUnitGrid.Columns = Math.Min(3, cnt);
+            PositionQuickPopupNextTo(screenPos);
+            return true;
         }
 
         private static void SetButtonLabelText(Button btn, string text)
@@ -2946,6 +3118,14 @@ namespace ForsakenLords.UI
             _selectedUnitIds.Clear();
             if (multiIds != null)
                 for (int i = 0; i < multiIds.Count; i++) _selectedUnitIds.Add(multiIds[i]);
+            bool hasSel = unitId >= 0 || buildingId >= 0 || squadId >= 0 || _selectedUnitIds.Count > 0;
+            float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
+            if (hasSel && phoneMode && !_drawerCollapsed)
+            {
+                _drawerCollapsed = true;
+                ApplyToolsVisibility();
+            }
             RefreshContextDock(force: true);
         }
 
@@ -4858,7 +5038,7 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_lassoVisual);
 
             // Radial Thumb Command Wheel (opens on Long-Press)
-            _radialOverlay = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _radialOverlay = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, ZAsRelative = false, ZIndex = 200 };
             _radialOverlay.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             var rDismiss = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Modulate = new Color(1, 1, 1, 0) };
             rDismiss.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -4893,6 +5073,22 @@ namespace ForsakenLords.UI
                 else if (cmd == "amove") _radialAmoveBtn = rb;
                 _radialMenuHost.AddChild(rb);
             }
+            // Compact floating Quick-Action Popup (opens right next to long-pressed Unit or Tower!)
+            _quickUnitPopup = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _quickUnitPopup.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.045f, 0.055f, 0.095f, 0.96f), new Color(0.95f, 0.78f, 0.30f, 0.94f), 2, 8, 6));
+            var qpV = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            qpV.AddThemeConstantOverride("separation", 5);
+            _quickUnitTitle = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _quickUnitTitle.AddThemeFontOverride("font", _fontTitle);
+            _quickUnitTitle.AddThemeFontSizeOverride("font_size", 11);
+            _quickUnitTitle.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
+            qpV.AddChild(_quickUnitTitle);
+            _quickUnitGrid = new GridContainer { Columns = 3, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _quickUnitGrid.AddThemeConstantOverride("h_separation", 4);
+            _quickUnitGrid.AddThemeConstantOverride("v_separation", 4);
+            qpV.AddChild(_quickUnitGrid);
+            _quickUnitPopup.AddChild(qpV);
+            _radialOverlay.AddChild(_quickUnitPopup);
             _hudLayer.AddChild(_radialOverlay);
 
             // Bottom-Left Command Drawer (ornate carved stone & gold 9-slice frame)
