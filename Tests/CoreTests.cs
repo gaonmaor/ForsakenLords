@@ -274,6 +274,7 @@ namespace ForsakenLords.Tests
             Run("v1.45.0 Static guard: TechTrees use live GameCatalog costs/PopBonus, clear Spectator & Hero pill", TestTechTreeLiveCatalogAndHudClarityGuard);
             Run("v1.45.0 Static guard: 1280x720 top-bar crowding guard, Victory Timb/Ore, passive tags & Judge 94", TestTopBarStressAndPassiveTagsGuard);
             Run("v1.45.0 Static guard: BioSpire VoidStinger parity & full Quick Menu PopCap dimming", TestBioSpireAndFullQuickMenuPopCapGuard);
+            Run("v1.45.0 LAN parity: Hold/Stop/AutoCast/HeroSkill/HeroUlt forwarded & applied", TestLanClientHoldStopAutoCastHeroSync);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5012,6 +5013,38 @@ namespace ForsakenLords.Tests
                 Assert(hPos >= 0 && bqm.Substring(hPos, Math.Min(350, bqm.Length - hPos)).Contains("bool popFull = pfK.PopFree <= 0;"),
                     $"ShowBuildingQuickMenu {hall} must dim unit-spawning tiles when PopCap is full.");
             }
+        }
+
+        private static void TestLanClientHoldStopAutoCastHeroSync()
+        {
+            var world = new SimulationWorld(14512, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown) { DisableEnemyAi = true };
+            var eKeep = world.GetKeep(FactionId.Enemy)!;
+            world.Enemy.KeepTier = 2; world.Enemy.Ore = 600; world.Enemy.Timber = 600;
+            world.SpawnBuilding(FactionId.Enemy, BuildingType.AltarOfLords, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y), true);
+            var champ = world.SpawnUnit(FactionId.Enemy, UnitType.Champion, eKeep.Center + new Vec2(-80f, 0f));
+            champ.Disciplines = TrainingDiscipline.AllThree;
+            Assert(world.AscendToHero(champ.Id), "Expected Enemy Champion to ascend for LAN test.");
+            champ.HeroLevel = 6;
+            champ.HeroSkillCooldown = 0f;
+            champ.HeroUltCooldown = 0f;
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.HoldPosition, EntityId = champ.Id }), "LAN HoldPosition failed.");
+            Assert(champ.HoldManualPosition, "HoldPosition must set HoldManualPosition.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.Stop, EntityId = champ.Id }), "LAN Stop failed.");
+            Assert(!champ.HoldManualPosition, "Stop must clear HoldManualPosition.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = champ.Id, IntArg = 2 }), "LAN HeroSkill (IntArg=2) failed.");
+            Assert(champ.HeroSkillCooldown > 0f, "LAN HeroSkill must trigger cooldown.");
+            Assert(NetProtocol.ApplyCommandToWorld(world, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = champ.Id, IntArg = 3 }), "LAN HeroUlt (IntArg=3) failed.");
+            Assert(champ.HeroUltCooldown > 0f, "LAN HeroUlt must trigger cooldown.");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            Assert(main.Contains("Kind = NetCmdKind.HoldPosition")
+                && main.Contains("Kind = NetCmdKind.Stop")
+                && main.Contains("Kind = NetCmdKind.ToggleAutoCast")
+                && main.Contains("Kind = NetCmdKind.CastSkill, EntityId = hid, IntArg = 2")
+                && main.Contains("Kind = NetCmdKind.CastSkill, EntityId = hid, IntArg = 3"),
+                "Main.cs must forward HoldPosition, Stop, ToggleAutoCast, HeroSkill, and HeroUlt from LAN clients to Host.");
         }
     }
 }

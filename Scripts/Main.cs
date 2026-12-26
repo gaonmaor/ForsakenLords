@@ -1145,6 +1145,14 @@ namespace ForsakenLords
             _hud.OnGroupHold += () =>
             {
                 if (_world == null || _selectedUnitIds.Count == 0) return;
+                if (IsLanClient)
+                {
+                    foreach (var uid in _selectedUnitIds)
+                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.HoldPosition, EntityId = uid });
+                    _audio.PlayOrderMove();
+                    _hud.ShowToast($"Holding position ({_selectedUnitIds.Count} units)", new Color(0.56f, 0.88f, 1f));
+                    return;
+                }
                 int n = _world.IssueGroupHold(_selectedUnitIds);
                 _audio.PlayOrderMove();
                 var leadH = _world.GetUnit(_selectedUnitIds[0]);
@@ -1154,6 +1162,13 @@ namespace ForsakenLords
             _hud.OnHoldUnit += uid =>
             {
                 if (_world == null) return;
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.HoldPosition, EntityId = uid });
+                    _audio.PlayOrderMove();
+                    _hud.ShowToast("Holding position", new Color(0.56f, 0.88f, 1f));
+                    return;
+                }
                 int n = _world.IssueGroupHold(new[] { uid });
                 if (n <= 0) return;
                 _audio.PlayOrderMove();
@@ -1164,6 +1179,13 @@ namespace ForsakenLords
             _hud.OnStopUnit += uid =>
             {
                 if (_world == null) return;
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.Stop, EntityId = uid });
+                    _audio.PlayUiClick();
+                    _hud.ShowToast("Stopped", new Color(0.86f, 0.88f, 0.94f));
+                    return;
+                }
                 int n = _world.IssueGroupStop(new[] { uid });
                 if (n <= 0) return;
                 _audio.PlayUiClick();
@@ -1173,6 +1195,14 @@ namespace ForsakenLords
             _hud.OnGroupStop += () =>
             {
                 if (_world == null || _selectedUnitIds.Count == 0) return;
+                if (IsLanClient)
+                {
+                    foreach (var uid in _selectedUnitIds)
+                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.Stop, EntityId = uid });
+                    _audio.PlayUiClick();
+                    _hud.ShowToast($"Stopped ({_selectedUnitIds.Count} units)", new Color(0.86f, 0.88f, 0.94f));
+                    return;
+                }
                 int n = _world.IssueGroupStop(_selectedUnitIds);
                 _audio.PlayUiClick();
                 _hud.ShowToast($"Stopped ({n} units)", new Color(0.86f, 0.88f, 0.94f));
@@ -1561,8 +1591,28 @@ namespace ForsakenLords
                 var h = _world?.GetUnit(hid);
                 if (h != null && h.IsAlive) { _camera.FocusWorldPosition(new Vector2(h.Position.X, h.Position.Y)); SelectUnit(h.Id); }
             };
-            _hud.OnCastHeroSkill += hid => _world?.CastHeroSkill(hid);
-            _hud.OnCastHeroUlt += hid => _world?.CastHeroUltimate(hid);
+            _hud.OnCastHeroSkill += hid =>
+            {
+                if (_world == null) return;
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hid, IntArg = 2 });
+                    _audio.PlayUiClick();
+                    return;
+                }
+                _world.CastHeroSkill(hid);
+            };
+            _hud.OnCastHeroUlt += hid =>
+            {
+                if (_world == null) return;
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hid, IntArg = 3 });
+                    _audio.PlayUiClick();
+                    return;
+                }
+                _world.CastHeroUltimate(hid);
+            };
             _hud.OnCastUnitSpecial1 += uid =>
             {
                 if (_world == null) return;
@@ -1902,6 +1952,12 @@ namespace ForsakenLords
             _hud.OnToggleAutoCast += uid =>
             {
                 if (_world == null) return;
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleAutoCast, EntityId = uid });
+                    _audio.PlayUiClick();
+                    return;
+                }
                 bool on = _world.ToggleAutoCast(uid);
                 _audio.PlayUiClick();
                 _hud.ShowToast(on ? "Auto-Heal Enabled" : "Auto-Heal Disabled", on ? new Color(0.36f, 0.90f, 0.58f) : new Color(0.84f, 0.74f, 0.48f));

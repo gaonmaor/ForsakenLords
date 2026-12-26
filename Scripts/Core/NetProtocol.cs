@@ -768,7 +768,13 @@ namespace ForsakenLords.Core
                     {
                         var u = w.GetUnit(cmd.EntityId);
                         if (u == null || u.Faction != senderFaction) return false;
-                        return cmd.IntArg == 1 ? w.CastUnitSpecial2(u.Id) : w.CastUnitSpecial1(u.Id);
+                        return cmd.IntArg switch
+                        {
+                            1 => w.CastUnitSpecial2(u.Id),
+                            2 => w.CastHeroSkill(u.Id),
+                            3 => w.CastHeroUltimate(u.Id),
+                            _ => w.CastUnitSpecial1(u.Id)
+                        };
                     }
                 case NetCmdKind.CancelQueue:
                     {
