@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v5 EXHAUSTIVE MULTI-RESOLUTION & ALL-MODAL QA PASSES (Stages 38..70)
-            if (_stage >= 38 && _stage <= 70)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..76)
+            if (_stage >= 38 && _stage <= 76)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1602,6 +1602,31 @@ namespace ForsakenLords.Judge
                     w = 915; h = 412; tag = "PhoneLand_XenoTechTreeFit_915x412"; shotName = "71_phone_land_xeno_tech_fit.png";
                     requiredVisibleButtons = new[] { "CLOSE" };
                     allowTechHScroll = true;
+                    break;
+                case 71:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_HUD_1280x720"; shotName = "72_desktop_hud_1280x720.png";
+                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
+                    break;
+                case 72:
+                    w = 1920; h = 1080; touch = false; tag = "Desktop_FullHD_1920x1080"; shotName = "73_desktop_hud_1920x1080.png";
+                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
+                    break;
+                case 73:
+                    w = 1920; h = 1080; touch = false; tag = "Desktop_Pause_1920x1080"; shotName = "74_desktop_pause_1920x1080.png";
+                    requiredVisibleButtons = new[] { "RESUME", "END GAME" };
+                    break;
+                case 74:
+                    w = 1920; h = 1080; touch = false; tag = "Desktop_TechTree_1920x1080"; shotName = "75_desktop_tech_tree_1920x1080.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    allowTechHScroll = false;
+                    break;
+                case 75:
+                    w = 844; h = 390; tag = "iPhoneShort_TabDuty_844x390"; shotName = "76_iphone_short_tab_duty.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
+                    break;
+                case 76:
+                    w = 844; h = 390; tag = "iPhoneShort_BuildDrawer_844x390"; shotName = "77_iphone_short_build_drawer.png";
+                    requiredVisibleButtons = new[] { "CMD", "HIDE HUD" };
                     break;
             }
 
@@ -1808,6 +1833,51 @@ namespace ForsakenLords.Judge
                         hud.ShowTitleScreen();
                         hud.ShowLoreCodex(2); // Xeno Hive Tech Tree DAG (FIT on phone!)
                         break;
+                    case 71:
+                    case 72:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        hud.SelectTab(0);
+                        if (_showcaseWorld != null)
+                        {
+                            renderer.BindWorld(_showcaseWorld);
+                            hud.BindWorld(_showcaseWorld, camera);
+                            var dk = _showcaseWorld.GetKeep(FactionId.Player);
+                            if (dk != null) hud.UpdateSelection(-1, dk.Id, -1);
+                        }
+                        hud.SetDrawerCollapsedForJudge(false);
+                        hud.Refresh(1f, false);
+                        break;
+                    case 73:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetPauseMenuVisible(true);
+                        hud.SelectPauseTab(0);
+                        break;
+                    case 74:
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        hud.ShowLoreCodex(1); // Full HD 100% Iron Crown Tech DAG
+                        break;
+                    case 75:
+                    case 76:
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        if (_showcaseWorld != null)
+                        {
+                            renderer.BindWorld(_showcaseWorld);
+                            hud.BindWorld(_showcaseWorld, camera);
+                            var sk = _showcaseWorld.GetKeep(FactionId.Player);
+                            if (sk != null) hud.UpdateSelection(-1, sk.Id, -1);
+                        }
+                        hud.SelectTab(_stage == 75 ? 4 : 0); // DUTY / BUILD on shortest phone
+                        hud.SetDrawerCollapsedForJudge(false);
+                        hud.Refresh(1f, false);
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -1831,7 +1901,7 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 70)
+                if (_stage > 76)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
@@ -1844,6 +1914,9 @@ namespace ForsakenLords.Judge
             var vp = root.GetViewport().GetVisibleRect().Size;
             var vpRect = new Rect2(Vector2.Zero, vp);
             var foundReq = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int clipsBefore = _multiResClips;
+            int overlapsBefore = _multiResOverlaps;
+            int hiddenBefore = _multiResHiddenFooters;
 
             var stack = new Stack<Node>();
             stack.Push(root);
@@ -1906,7 +1979,7 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            if (_stage == 61)
+            if (_stage is 61 or 64 or 65 or 66 or 67 or 68 or 69 or 71 or 72 or 75 or 76)
             {
                 var (dVis, dRect, cVis, cRect, hVis, hRect, cmdVis, cmdRect) = hud.GetBottomDockAuditRects();
                 if (dVis && cVis && dRect.Intersects(cRect))
@@ -1923,6 +1996,29 @@ namespace ForsakenLords.Judge
                 {
                     _multiResOverlaps++;
                     _multiResIssueSamples.Add($"[{tag}] Drawer overlaps CMD button!");
+                }
+                if (_stage is 71 or 72)
+                {
+                    // Large-screen play guard: both docks MUST be visible side-by-side leaving generous open battlefield!
+                    if (!dVis || !cVis)
+                    {
+                        _multiResHiddenFooters++;
+                        _multiResIssueSamples.Add($"[{tag}] Large-screen play degraded: DrawerVis={dVis} CtxVis={cVis} (both expected side-by-side!)");
+                    }
+                    else if (dRect.End.X > cRect.Position.X + 1f)
+                    {
+                        _multiResOverlaps++;
+                        _multiResIssueSamples.Add($"[{tag}] Large-screen docks collide horizontally: drawerEnd={dRect.End.X:F0} ctxStart={cRect.Position.X:F0}");
+                    }
+                    float minOpenRatio = _stage == 72 ? 0.62f : 0.52f;
+                    float openTop = MathF.Min(dVis ? dRect.Position.Y : vp.Y, cVis ? cRect.Position.Y : vp.Y);
+                    float usableTop = 64f;
+                    float openFrac = (openTop - usableTop) / MathF.Max(1f, vp.Y);
+                    if (openFrac < minOpenRatio)
+                    {
+                        _multiResOverlaps++;
+                        _multiResIssueSamples.Add($"[{tag}] Large-screen battlefield too cramped: openFrac={openFrac:P0} < {minOpenRatio:P0}");
+                    }
                 }
             }
             if (checkTitleOverlap)
@@ -1947,7 +2043,10 @@ namespace ForsakenLords.Judge
                         _multiResIssueSamples.Add($"[{tag}] TitleOverlap statsPill vs bottomBar");
                 }
             }
-            GD.Print($"[RtsAiJudge] MultiRes Audit {tag} actualVp={vp.X:F0}x{vp.Y:F0} reqFound={foundReq.Count}/{requiredVisibleButtons.Length} clips={_multiResClips} overlaps={_multiResOverlaps} hiddenFooters={_multiResHiddenFooters}");
+            int sClips = _multiResClips - clipsBefore;
+            int sOverlaps = _multiResOverlaps - overlapsBefore;
+            int sHidden = _multiResHiddenFooters - hiddenBefore;
+            GD.Print($"[RtsAiJudge] MultiRes Audit {tag} actualVp={vp.X:F0}x{vp.Y:F0} reqFound={foundReq.Count}/{requiredVisibleButtons.Length} stageClips={sClips} stageOverlaps={sOverlaps} stageHidden={sHidden} (totClips={_multiResClips})");
         }
 
         private void AuditButtonTextOverflow(Node root, string screenTag)
@@ -2263,7 +2362,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine("| :--- | :--- |");
             sb.AppendLine($"| Frame Pacing | Avg `{telemetry.AvgFrameMs} ms` (`{telemetry.AvgFps} FPS`), P95 `{telemetry.P95FrameMs} ms`, P99 `{telemetry.P99FrameMs} ms` |");
             sb.AppendLine($"| HUD Audit | `{telemetry.HudButtonCount}` buttons, Min Height `{telemetry.HudMinButtonHeightPx} px`, Overlap `{telemetry.HudOverlapDetected}`, Text Overflows `{telemetry.ButtonTextOverflows}`, Build Icons Valid `{telemetry.HudBuildIconsValid}` |");
-            sb.AppendLine($"| Multi-Res QA (`Judge v4`) | Tested `{telemetry.MultiResViewportsTested.Length}` screens (`915×412`, `844×390`, `430×932`, `1024×600`, `1280×720`) • Clips `{telemetry.MultiResClips}`, Overlaps `{telemetry.MultiResOverlaps}`, Hidden Footers `{telemetry.MultiResHiddenFooters}`, Bad HScrolls `{telemetry.MultiResBadHScrolls}` |");
+            sb.AppendLine($"| Multi-Res QA (`Judge v6`) | Tested `{telemetry.MultiResViewportsTested.Length}` screens (`844×390`, `915×412`, `430×932`, `1024×600`, `1280×720`, `1920×1080`) • Clips `{telemetry.MultiResClips}`, Overlaps `{telemetry.MultiResOverlaps}`, Hidden Footers `{telemetry.MultiResHiddenFooters}`, Bad HScrolls `{telemetry.MultiResBadHScrolls}` |");
             sb.AppendLine($"| AAA UI & v1.1.4 Content | 15/15 UI Kit `{telemetry.AaaUiArtLoaded}`, 14/14 New Sprites `{telemetry.NewUnitsSpritesLoaded}`, 16-Mission Arcs `{telemetry.Campaign16Verified}` |");
             sb.AppendLine($"| Economy & Base | Peak `{telemetry.PeakTimber} T / {telemetry.PeakOre} O`, `{telemetry.BuildingsPlaced}` placed, Max Pop `{telemetry.MaxPopUsed}`, Enemy Bldgs `{telemetry.EnemyBuildingsCount}`, Enemy Hero `{telemetry.EnemyHeroActive}` |");
             sb.AppendLine($"| Living World & Weather | Decor Props `{telemetry.DecorPropsPlaced}`, Stumps `{telemetry.StumpsCreated}`, Weather Particles `{telemetry.WeatherParticlesRendered}` |");
@@ -2285,7 +2384,7 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Animation Choreography | `{sAnim}` | 15 | Directional poses, windups, Dragon flight, wheeled siege, slash/cast FX |");
             sb.AppendLine($"| Orchestral Audio & Voices | `{sAudio}` | 15 | {audio.LoadedMusicCount} SF2/Sci-Fi themes (Crown + creepy Xeno), {audio.LoadedSfxCount} SFX, {audio.LoadedVoiceCount} TTS voices |");
             sb.AppendLine($"| Economy & Tech Depth | `{sEcon}` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 5 maps |");
-            sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | 37 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |");
+            sb.AppendLine($"| Combat & Faction Asymmetry | `{sCombat}` | 15 | 39 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |");
             sb.AppendLine($"| Touch & Desktop HUD | `{sHud}` | 15 | Zero overlap, {telemetry.ButtonTextOverflows} text overflows, bespoke AAA plaques, Xeno chitin HUD |");
             sb.AppendLine($"| Frame Pacing & Stability | `{sPerf}` | 10 | Avg {telemetry.AvgFps} FPS, P99 {telemetry.P99FrameMs} ms, Boot {telemetry.BootTimeMs} ms |");
             sb.AppendLine();

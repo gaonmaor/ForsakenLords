@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.6.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.7.1) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -234,6 +234,9 @@ namespace ForsakenLords.Tests
             Run("v1.3.0 UiScalePolicy real-device landscape/portrait/tablet matrix", TestUiScalePolicyRealDeviceMatrix);
             Run("v1.5.0 Sunshield Bulwark (RoyalGuard) T2+ Barracks & melee reflect", TestRoyalGuardSunshieldReflect);
             Run("v1.5.0 Void Stinger Chaos assassin shreds unarmored/light backline", TestVoidStingerChaosAssassin);
+            Run("v1.7.1 UiScalePolicy large-screen matrix (720p/1080p/1440p/4K)", TestUiScalePolicyLargeScreenMatrix);
+            Run("v1.7.1 Static guard: unambiguous Timber/Ore cost labels in RtsHud", TestNoAmbiguousCostLabelsStaticGuard);
+            Run("v1.7.1 All 39 units & 21 buildings catalog + portraits guard", TestAll39UnitsAnd21BuildingsCatalogGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4232,6 +4235,87 @@ namespace ForsakenLords.Tests
             w.IssueUnitAttackUnit(stinger.Id, archer.Id);
             StepSeconds(w, 4.0f, 0.05f);
             Assert(!archer.IsAlive, $"VoidStinger should swiftly assassinate Unarmored Longbowman (HP left {archer.Hp:F1}).");
+        }
+
+        private static void TestUiScalePolicyLargeScreenMatrix()
+        {
+            (float W, float H, string Name)[] screens =
+            {
+                (1280f, 720f, "720p"),
+                (1920f, 1080f, "1080p"),
+                (2560f, 1440f, "1440p"),
+                (3840f, 2160f, "4K")
+            };
+            int[] sliders = { 80, 100, 130 };
+            foreach (var s in screens)
+            {
+                foreach (var pct in sliders)
+                {
+                    var d = UiScalePolicy.Compute(s.W, s.H, 96f, false, false, pct, 0);
+                    Assert(d.Tier == UiLayoutTier.Desktop, $"{s.Name} @ {pct}% degraded to {d.Tier}!");
+                    Assert(!d.IsPortrait, $"{s.Name} @ {pct}% wrongly set portrait!");
+                    // At 130% zoom on 720p, logical width drops below 1040px so compact drawer safely prevents overlap.
+                    if (pct <= 100 || d.LogicalWidth >= 1040f)
+                        Assert(!d.IsCompactHud, $"{s.Name} @ {pct}% (effW={d.LogicalWidth:F0}) wrongly degraded to compact HUD!");
+                    else
+                        Assert(d.IsCompactHud, $"{s.Name} @ {pct}% (effW={d.LogicalWidth:F0}) should switch compact to avoid dock overlap!");
+                    Assert(d.LogicalHeight >= 540f && d.LogicalWidth >= 960f, $"{s.Name} @ {pct}% logical viewport shrunk: {d.LogicalWidth}x{d.LogicalHeight}");
+                    Assert(d.ContentScale >= 0.85f && d.ContentScale <= 2.2f, $"{s.Name} @ {pct}% scale out of range: {d.ContentScale}");
+                }
+            }
+        }
+
+        private static void TestNoAmbiguousCostLabelsStaticGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root for RtsHud static guard.");
+            string hudPath = System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs");
+            string[] lines = System.IO.File.ReadAllLines(hudPath);
+            string[] bannedTokens = { "T•{", "O•{", "}T • {", "}T•{", "}O•{", "T {to}O", "\"45T • 20O\"", "\"120T • 85O\"", "\"160T • 140O\"", "\"85T•95O\"", "\"110T•145O\"" };
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i];
+                if (line.TrimStart().StartsWith("//")) continue;
+                foreach (var tok in bannedTokens)
+                    Assert(!line.Contains(tok, StringComparison.Ordinal),
+                        $"Ambiguous cost token '{tok}' regressed at RtsHud.cs:{i + 1}: {line.Trim()}");
+            }
+        }
+
+        private static void TestAll39UnitsAnd21BuildingsCatalogGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root for catalog portrait guard.");
+            var units = Enum.GetValues<UnitType>();
+            Assert(units.Length >= 39, $"Expected >= 39 UnitTypes, got {units.Length}");
+            foreach (var ut in units)
+            {
+                var spec = GameCatalog.GetUnit(ut);
+                Assert(!string.IsNullOrWhiteSpace(spec.Name) && spec.MaxHp > 0f, $"Invalid UnitSpec for {ut}");
+                string tip = GameCatalog.GetUnitTooltip(ut);
+                Assert(!string.IsNullOrWhiteSpace(tip), $"Empty tooltip for {ut}");
+            }
+            var buildings = Enum.GetValues<BuildingType>();
+            Assert(buildings.Length >= 21, $"Expected >= 21 BuildingTypes, got {buildings.Length}");
+            foreach (var bt in buildings)
+            {
+                var spec = GameCatalog.GetBuilding(bt);
+                Assert(!string.IsNullOrWhiteSpace(spec.Name) && spec.MaxHp > 0f, $"Invalid BuildingSpec for {bt}");
+            }
+            string portraitDir = System.IO.Path.Combine(repoRoot!, "Assets", "Sprites", "portraits");
+            int portraitCount = System.IO.Directory.GetFiles(portraitDir, "*.png").Length;
+            Assert(portraitCount >= 53, $"Expected >= 53 portrait PNGs in Assets/Sprites/portraits, got {portraitCount}");
+        }
+
+        private static string? FindRepoRoot()
+        {
+            var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+            for (int i = 0; i < 8 && dir != null; i++, dir = dir.Parent)
+                if (System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "project.godot")))
+                    return dir.FullName;
+            if (System.IO.File.Exists(System.IO.Path.Combine(Environment.CurrentDirectory, "project.godot")))
+                return Environment.CurrentDirectory;
+            return null;
         }
     }
 }

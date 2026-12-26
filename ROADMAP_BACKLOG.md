@@ -1,0 +1,70 @@
+# Forsaken Lords — Living Roadmap, Regression Ledger & Backlog
+
+> **Purpose:** Single source of truth so every bug fix earns a permanent automated regression guard (CoreTests and/or Judge v6), large-screen play never degrades, and ongoing self-improvement tasks are never lost when jumping onto urgent fixes.
+>
+> **Current Version:** `v1.7.1` | **Live itch.io:** https://gaonmaor.itch.io/forsaken-lords | **Repo:** https://github.com/gaonmaor/ForsakenLords
+
+---
+
+## A. Resolved Failures & Permanent Regression Guards
+
+Every bug discovered by player screenshots, live testing, or Judge runs MUST stay paired with an automated check below:
+
+| Version | Failure / Symptom | Root Cause | Fix Summary | Permanent Guard |
+| :--- | :--- | :--- | :--- | :--- |
+| `v1.3.0` | Phone Briefing modal (`M1: Lumber & Steel`) clipped `LAUNCH MISSION` / `BACK` footer | `ScrollContainer` `CustomMinimumSize.Y` exceeded short viewport height (`412px`) | Bounded scroll height `MathF.Min(minH, h - chromeReserve)` + pinned footers + thin gold scrollbars | Judge `40_phone_land_briefing_m1.png`, `44_iphone_short_briefing.png`, `46_phone_portrait_briefing.png`, `63_phone_land_briefing_x1.png` (`reqFound=2/2`, `hiddenFooters=0`) |
+| `v1.3.0` | Title screen clipped `TUTORIAL` right edge & stats pill overlapped buttons on phone landscape | Fixed desktop bottom bar width | Responsive wrapping title bar + safe stats pill placement | Judge `39_phone_land_title.png`, `45_phone_portrait_title.png` (`checkTitleOverlap=true`, `clips=0`, `overlaps=0`) |
+| `v1.4.0` | `P99` frame spike (`38.11 ms`) | `SyncFogTexture()` called `SetPixel` 6,144× per frame across managed→native boundary | Reusable `byte[] _fogBytes` + `SetData(...)` + `0.08s` throttle (**~24 ms P99, 104+ FPS**) | Judge Frame Pacing pillar (`p99Ms <= 28f`, `fps >= 90f`) |
+| `v1.4.0` | Bottom toolbars obscured battlefield & building placement on touch/desktop | No global hide/show toggle; docks stayed open while placing buildings | Added `44px` `HIDE HUD ▼` / `SHOW HUD ▲` toggle + `HIDE ▼` dock toggle + auto-hide during placement | Judge `59_phone_land_placing_hovel.png` (`CANCEL`, `SHOW HUD`), `60_phone_land_tools_hidden.png` (`SHOW HUD`) |
+| `v1.5.0` | Right selection menu hid part of the Build drawer on phones | Both `_drawerPanel` (`384px`) and `_contextPanel` displayed side-by-side at `vpW < 1040f` | Mutually exclusive bottom sheets on phone; open `CMD` drawer spans `OffsetLeft=124..OffsetRight=-10` | Judge `62_phone_land_build_drawer_open.png` & `77_iphone_short_build_drawer.png` (`GetBottomDockAuditRects()` zero-intersection check) |
+| `v1.6.0` | Unreferenced orphan voice clips & stray `ForsakenLords.csproj.old.1` | Leftover scratch files after interrupted exports | Deleted stray `.old` & orphan `.ogg` files; added `Bulwark`/`Void Stinger`/`Leviathan` to ELITE quick-train | CoreTests `TestAll39UnitsAnd21BuildingsCatalogGuard` |
+| `v1.7.0` | Cost labels like `20O`/`140O` visually read like `200`/`1400`, inconsistent `O•T` vs `T•O` order | Jammed uppercase `O` right after digits in button templates | Standardized `FormatCost` / `FormatCostTight` (`Timber T • Ore O`) across HUD & Tech DAGs | CoreTests `TestNoAmbiguousCostLabelsStaticGuard` |
+| `v1.7.0` | Phone `DUTY` tab clipped `Build / Repair` `−`/`+` buttons 7px past `y=412` | Vertical stack (`idleCard` + 3 × `44px` rows) exceeded `230px` drawer height | Redesigned into 3-column horizontal cards (`Timber` \| `Ore` \| `Build / Fix`) with full `44px` buttons | Judge `68_phone_land_tab_duty.png` (`915×412`) & `76_iphone_short_tab_duty.png` (`844×390`) |
+| `v1.7.0` | Pause `MAIN MENU` buried inside scroll area on short phones | Only `RESUME MATCH` was pinned above scroll | Pinned **`RESUME MATCH` \| `END GAME`** strictly outside scroll area across all Pause tabs & viewports | Judge `51_phone_land_pause_game.png` & `74_desktop_pause_1920x1080.png` (`reqFound=2/2`) |
+| `v1.7.0` | `CMD` & `Action` menus felt oversized across screens | Generous padding (`16×14`/`18×12`), tall cards (`76×74`), large tiles (`92×78`) | Trimmed `CMD` (`-44px` desktop / `-16px` phone), `Action` dock (`-22..48px`), compact cards/portraits | Judge `72_desktop_hud_1280x720.png`, `73_desktop_hud_1920x1080.png`, `62_phone_land_build_drawer_open.png`, `55_phone_land_xeno_hud.png` |
+| `v1.7.1` | Judge `clips=` console line showed cumulative count across later stages | Only global `_multiResClips` printed per stage | Added per-stage delta logging (`stageClips`, `stageOverlaps`, `stageHidden`) + `GetBottomDockAuditRects()` on all drawer stages | Judge v6 (`AuditViewportLayoutHealth`) |
+
+---
+
+## B. Multi-Resolution & Large-Screen Guardrails
+
+Every release must pass **`0` clips, `0` overlaps, `0` hidden footers, `0` bad HScrolls, `0` text overflows** across:
+
+- **Large Screens (Desktop / 1080p / QHD / 4K):**
+  - `1280×720` (`Desktop_HUD_1280x720`): `CMD` drawer & `Action` dock side-by-side (`drawer.End.X < ctx.Position.X`), open battlefield ≥ 52% viewport height.
+  - `1920×1080` (`Desktop_FullHD_1920x1080`): side-by-side docks, open battlefield ≥ 62% height, Pause modal has pinned `RESUME MATCH` + `END GAME` + `EXIT TO DESKTOP`, Tech DAG stays crisp at **100% scale** (never mobile-shrunk).
+  - `2560×1440` & `3840×2160`: `UiScalePolicy` MUST stay `UiLayoutTier.Desktop`, `IsCompactHud == false`, logical height `>= 720`.
+- **Tablet:** `1024×600` (`Tablet_HUD_1024x600`): clean top bar (`MENU`, `CAMP`), `46px+` touch targets.
+- **Phone Landscape:** `915×412` & `844×390`: ALL 7 drawer tabs (`BUILD`, `TRAIN`, `ELITE`, `TECH`, `DUTY`, Xeno `TRAIN`, Xeno `HIVE`), `M1`/`X1` briefings, Tech Tree `FIT / 100%` toggle, `Pause`, `Workshop`, `Save/Load`, `LoreCodex`, `Bestiary`.
+- **Phone Portrait:** `430×932`: `Title`, `Briefing M1`, `Campaign`, `BattleSetup`.
+
+---
+
+## C. Active Self-Improvement Backlog (Return Here After Fixes!)
+
+### Priority P1 — Gameplay Depth & Polish
+- [ ] **Campaign Mission Briefing Audit (`M2..M8`, `X2..X8`):** Extend Judge or CoreTests to verify every mission briefing's quote/objective/bonus fits cleanly on `915×412` and `844×390`, and every mission's `StartTransmission` / `UnlockCallout` / `SideQuest` triggers cleanly in-match.
+- [ ] **Campaign Mastery Hero Skin / Aura Visuals:** Add visible golden/void aura rings or hero tint variants in `WorldRenderer.cs` tied to unlocked Campaign Mastery Armory cosmetics.
+- [ ] **Bespoke Voice Lines for `v1.5.0` Units:** Retry `Tools/GenerateVoicesV150.py` (`gemini-3.8-flash-tts`) once daily quota resets for bespoke `Sunshield Bulwark` & `Void Stinger` clips (currently cleanly falling back to `footman` & `ravager` lines).
+- [ ] **Balance Tuning Pass (30 → 50-match tourney):** Monitor `Iron Crown 17 (57%) vs Xeno Hive 13 (43%)`; tighten toward `45%–55%` across all 5 maps including `Sunken Citadel` and `Obsidian Caldera`.
+
+### Priority P2 — Visuals, UX & Store Polish
+- [ ] **Fresh itch.io Store Trailer & Screenshots:** Re-record a short 1080p60 trailer featuring `Sunshield Bulwark vs Void Stinger`, `Xeno Bio-Creep`, the new compact `CMD`/3-col `DUTY` UI, and the `Tech Tree FIT` mobile view; refresh live itch.io screenshot gallery.
+- [ ] **Compact `CMD` Drawer Memory:** Remember the player's last active drawer tab (`BUILD`/`TRAIN`/`ELITE`/`TECH`/`DUTY`) across match restarts and show subtle notification dots when a tech upgrade finishes or a fallen hero is revivable.
+- [ ] **Large-Screen Minimap & Replay Upgrades:** Optional slightly larger `236×168` minimap toggle on `>= 1920px` displays; bookmark timeline markers on Replay Theater scrub bar.
+- [ ] **Zero-Warning Release Build:** Clean up the 3 harmless `#if DEBUG` warnings in `Scripts/Main.cs` (`runJudge`, `_judge`, `_trailer`) so `dotnet publish` for WebAssembly prints zero C# warnings.
+
+### Priority P3 — Long-Term Vision
+- [ ] **LAN Tournament / Spectator Polish:** Spectator unit-count / income delta strip and optional 2-v-2 AI co-op skirmish slots.
+- [ ] **Google Play / Steam Packaging Prep:** Dedicated release signing keystore workflow (never committed), store metadata validation, privacy/offline manifest check.
+
+---
+
+## D. Build & Release Invariants (Do Not Break)
+- Keep `ForsakenLords.csproj` main `<TargetFramework>net8.0</TargetFramework>` and `TwoDogWeb` conditional `<TargetFramework>net10.0</TargetFramework>`.
+- Set `$env:UseSharedCompilation = "false"` when running `build_windows_release.ps1` / Godot headless exports to prevent Roslyn `VBCSCompiler` exit hangs.
+- Keep `Scripts/Core/*.cs` 100% pure C# (zero `Godot`, zero `System.Linq`, zero reflection JSON).
+- Keep WebAssembly HTML5 zip strictly `< 1000` files (`itch.io` limit).
+- Never print, log, or commit `GEMINI_API_KEY` or `ITCH_API_KEY`.
+- Zero third-party game/franchise/unit names in player-facing text, tooltips, lore, or store docs.
+- Always run `dotnet build` (`0/0`), `CoreTests` (`100%`), `Judge v6` (`0` clips/overlaps/hidden footers/overflows, `100/100`), **visually inspect new screenshots via `read_file`**, then publish & verify `butler status gaonmaor/forsaken-lords`.
