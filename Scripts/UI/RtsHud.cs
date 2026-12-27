@@ -3008,7 +3008,7 @@ namespace ForsakenLords.UI
 
         public bool IsCutsceneVisible => _cutsceneOverlay != null && _cutsceneOverlay.Visible;
 
-        public void ShowCutsceneLine(string speaker, string title, UnitType portrait, FactionId faction, string dialogue, float durationSec = 7.8f)
+        public void ShowCutsceneLine(string speaker, string title, UnitType portrait, FactionId faction, string dialogue, float durationSec = 7.8f, bool hideHud = true)
         {
             if (_cutsceneOverlay == null) return;
             _cineSpeakerLbl.Text = string.IsNullOrWhiteSpace(title) ? speaker : $"{speaker}  •  {title}";
@@ -3024,7 +3024,7 @@ namespace ForsakenLords.UI
             _cineDialogueLbl.VisibleCharacters = 0;
             _cineTimer = Math.Max(3.5f, durationSec);
             LayoutCutsceneBar();
-            if (_hudLayer != null) _hudLayer.Visible = false;
+            if (_hudLayer != null && hideHud) _hudLayer.Visible = false;
             _cutsceneOverlay.MoveToFront();
             _cutsceneOverlay.Visible = true;
         }
@@ -4057,7 +4057,8 @@ namespace ForsakenLords.UI
                     card.CostLabel.Visible = true;
                     card.CostLabel.Text = shortReq.Length > 14 ? shortReq.Replace("Need Stronghold", "T2") : shortReq;
                     card.CostLabel.AddThemeColorOverride("font_color", laterMission ? new Color(1f, 0.62f, 0.42f) : new Color(0.90f, 0.66f, 0.50f));
-                    card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} Timb • {spec.CostOre} Ore";
+                    string unlockTip = GameCatalog.GetBuildingUnlocksSummary(card.Type);
+                    card.Button.TooltipText = $"{spec.Name} — LOCKED ({reqMsg})\nCost: {spec.CostTimber} Timb • {spec.CostOre} Ore{(unlockTip.Length > 0 ? $"\nUnlocks: {unlockTip}" : "")}";
                     if (!isActive) card.Button.Modulate = new Color(0.58f, 0.54f, 0.62f);
                 }
                 else
@@ -4079,6 +4080,8 @@ namespace ForsakenLords.UI
                     if (spec.IsDropOff) extraTip += "\nResource Drop-off";
                     if (spec.SelfRegen > 0f) extraTip += $"\nSelf-Heal: {spec.SelfRegen:0.#}/s";
                     if (spec.AttackDamage > 0f) extraTip += $"\nDefense: {spec.AttackDamage:0} DMG • {spec.AttackRange:0} RNG";
+                    string unlockInfo = GameCatalog.GetBuildingUnlocksSummary(card.Type);
+                    if (unlockInfo.Length > 0) extraTip += $"\nUnlocks: {unlockInfo}";
                     card.Button.TooltipText = $"{spec.Name}\nCost: {FormatCost(spec.CostTimber, spec.CostOre)}\nHP: {spec.MaxHp:0} • Build: {spec.BuildTime:0}s{extraTip}";
                     if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
                 }
@@ -4517,7 +4520,17 @@ namespace ForsakenLords.UI
                 {
                     int xorIds = 0;
                     for (int xi = 0; xi < _selectedUnitIds.Count; xi++) xorIds ^= _selectedUnitIds[xi] * (xi + 17);
-                    key = $"grp{_selectedUnitIds.Count}_{xorIds}";
+                    var pSquads = _world.GetFactionSquads(LocalFaction);
+                    int inSqCount = 0;
+                    bool hasCombat = false, anyInSquad = false;
+                    for (int wi = 0; wi < _selectedUnitIds.Count; wi++)
+                    {
+                        var wu = _world.GetUnit(_selectedUnitIds[wi]);
+                        if (wu == null || !wu.IsAlive) continue;
+                        if (!wu.IsWorker && wu.IsCombatUnit) hasCombat = true;
+                        if (!wu.IsLieutenant && wu.SquadId >= 0) { anyInSquad = true; inSqCount++; }
+                    }
+                    key = $"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -4530,19 +4543,6 @@ namespace ForsakenLords.UI
                         lead ??= mu;
                         counts[mu.Type] = counts.TryGetValue(mu.Type, out int c) ? c + 1 : 1;
                     }
-                    var pSquads = _world.GetFactionSquads(LocalFaction);
-                    int inSqCount = 0;
-                    bool hasCombat = false, anyInSquad = false;
-                    for (int wi = 0; wi < _selectedUnitIds.Count; wi++)
-                    {
-                        var wu = _world.GetUnit(_selectedUnitIds[wi]);
-                        if (wu == null || !wu.IsAlive) continue;
-                        if (!wu.IsWorker && wu.IsCombatUnit) hasCombat = true;
-                        if (!wu.IsLieutenant && wu.SquadId >= 0) { anyInSquad = true; inSqCount++; }
-                    }
-                    key += $"_sq{pSquads.Count}_in{inSqCount}";
-                    if (!force && key == _lastContextKey) return;
-                    _lastContextKey = key;
 
                     SetContextSelectionVisible(true);
                     _contextPortrait.Texture = lead != null ? (SpriteVault.ForUnitPortrait(lead.Type) ?? SpriteVault.ForUnit(lead)) : SpriteVault.UnitFootman;
@@ -4618,7 +4618,7 @@ namespace ForsakenLords.UI
                             if (score < bestScore) { bestScore = score; mergeTarget = cand; }
                         }
                     }
-                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{mergeTarget?.Id ?? -1}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}";
+                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{cmdr?.Directive}_{mergeTarget?.Id ?? -1}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -4654,10 +4654,13 @@ namespace ForsakenLords.UI
                         AddCmdTile(s2Ready ? (isXCmdr ? "Hive\nCall" : "Banner") : $"{(isXCmdr ? "Call" : "Ban")} {(int)MathF.Ceiling(lt.SpecialSkill2Cooldown)}s", SpriteVault.IconRelicCrown,
                             s2Ready ? (isXCmdr ? new Color(0.76f, 0.38f, 0.92f) : new Color(0.92f, 0.52f, 0.28f)) : new Color(0.46f, 0.46f, 0.52f),
                             () => OnCastUnitSpecial2?.Invoke(cid), GameCatalog.GetSpecialSkill2Tooltip(lt));
-                        AddCmdTile("Defend", SpriteVault.IconCmdGuard, new Color(0.46f, 0.72f, 0.96f), () => OnCommanderDirective?.Invoke(CommanderDirective.DefendRealm), "All squads guard camp");
-                        AddCmdTile("Creep", SpriteVault.IconCmdHunt, new Color(0.96f, 0.72f, 0.36f), () => OnCommanderDirective?.Invoke(CommanderDirective.CreepAndLevel), "Hunt neutral camps for relics & XP");
-                        AddCmdTile("Expand", SpriteVault.IconDutyBuild, new Color(0.46f, 0.82f, 0.58f), () => OnCommanderDirective?.Invoke(CommanderDirective.ExpandAndFortify), "Hold expansion ore veins");
-                        AddCmdTile("Assault", SpriteVault.IconCmdAttack, new Color(0.96f, 0.44f, 0.40f), () => OnCommanderDirective?.Invoke(CommanderDirective.GrandAssault), "Grand assault on enemy Keep");
+                        var curDir = cmdr?.Directive ?? CommanderDirective.DefendRealm;
+                        AddCmdTile(curDir == CommanderDirective.DefendRealm ? "* Defend" : "Defend", SpriteVault.IconCmdGuard, curDir == CommanderDirective.DefendRealm ? new Color(0.58f, 0.86f, 1.0f) : new Color(0.46f, 0.72f, 0.96f), () => OnCommanderDirective?.Invoke(CommanderDirective.DefendRealm), "All squads guard camp");
+                        AddCmdTile(curDir == CommanderDirective.CreepAndLevel ? "* Creep" : "Creep", SpriteVault.IconCmdHunt, curDir == CommanderDirective.CreepAndLevel ? new Color(1.0f, 0.86f, 0.48f) : new Color(0.96f, 0.72f, 0.36f), () => OnCommanderDirective?.Invoke(CommanderDirective.CreepAndLevel), "Hunt neutral camps for relics & XP");
+                        AddCmdTile(curDir == CommanderDirective.ExpandAndFortify ? "* Expand" : "Expand", SpriteVault.IconDutyBuild, curDir == CommanderDirective.ExpandAndFortify ? new Color(0.58f, 0.96f, 0.70f) : new Color(0.46f, 0.82f, 0.58f), () => OnCommanderDirective?.Invoke(CommanderDirective.ExpandAndFortify), "Hold expansion ore veins");
+                        AddCmdTile(curDir == CommanderDirective.GrandAssault ? "* Assault" : "Assault", SpriteVault.IconCmdAttack, curDir == CommanderDirective.GrandAssault ? new Color(1.0f, 0.58f, 0.52f) : new Color(0.96f, 0.44f, 0.40f), () => OnCommanderDirective?.Invoke(CommanderDirective.GrandAssault), "Grand assault on enemy Keep");
+                        AddCmdTile("Assign", SpriteVault.IconCmdAssign, new Color(0.32f, 0.84f, 0.66f), () => OnBeginAssignToSquad?.Invoke(sq.Id), "Tap soldiers on map to assign");
+                        AddCmdTile(sq.AutoRecruit ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.52f, 0.52f, 0.58f), () => OnToggleAutoRecruit?.Invoke(sq.Id), "Toggle balanced auto-recruit");
                         AddCmdTile("Gather", SpriteVault.IconPop, new Color(0.50f, 0.82f, 0.54f), () => OnGatherToSquad?.Invoke(sq.Id), "Gather all nearby free combat units (never workers) under this banner");
                         if (sq.MemberIds.Count >= 2)
                             AddCmdTile("Split 1/2", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSquadHalf?.Invoke(sq.Id), "Split half of this company into a new Company (or detach if 4/4)");

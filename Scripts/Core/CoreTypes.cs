@@ -1538,6 +1538,32 @@ namespace ForsakenLords.Core
             return $"Need {GetBuilding(reqB!.Value).ShortName}";
         }
 
+        public static string GetBuildingUnlocksSummary(BuildingType bt) => bt switch
+        {
+            BuildingType.Keep => "Peasants, Call to Arms, Keep Tier upgrades",
+            BuildingType.Hovel => "+5 Pop (+7 with Masonry)",
+            BuildingType.LumberMill => "Timber Drop-off, Masonry, Keen Axes; unlocks Sanctum",
+            BuildingType.Barracks => "Shieldguard, Officer Dojo, Sunshield Bulwark (T2), War Drums",
+            BuildingType.ArcheryRange => "Longbowman, Ranged Dojo",
+            BuildingType.Watchtower => "Base Defense (upgrades to Frost / Cannon)",
+            BuildingType.Blacksmith => "Weapons/Armor/Siege tech, Ballista, Ironbreaker, Arbalest, Pyromancer",
+            BuildingType.Stables => "Mounted Cavalry, Stormrider, Skyclaw Griffin (T2)",
+            BuildingType.ArcaneSanctum => "Sunpriest, Arcane Dojo, Arcane Mastery",
+            BuildingType.AltarOfLords => "Hero Ascension (max 3), Hero Revival, Sacred Vigor",
+            BuildingType.SiegeWorkshop => "Sapper, Trebuchet",
+            BuildingType.DragonRoost => "Emberwyrm Dragon, Volcanic Scales",
+            BuildingType.Overhive => "Drones, Larva Inject, Hive Tier upgrades, Hero Ascend/Revive (T2)",
+            BuildingType.BroodPit => "+5 Pop Supply, Bio-Creep",
+            BuildingType.SpawningPool => "Scytheling, Bile Bomber, Ravager (T2), Adrenal Glands",
+            BuildingType.SpineCrawler => "Living Bio-Defense (upgrades to Venom Spire)",
+            BuildingType.SporeNest => "Acid Spitter, Spore Lurker (T2), Synapse Lord (T2)",
+            BuildingType.EvoChamber => "Claws, Bio-Carapace, Venom & Siege Upgrades",
+            BuildingType.SporeCannon => "Anti-Air Defense (upgrades to Bio-Plasma Spire)",
+            BuildingType.BioSpire => "Vesperwing, Void Stinger (Air/Assassin)",
+            BuildingType.AbyssalDen => "Brood Queen, Spore Broodlord, Hive Leviathan",
+            _ => ""
+        };
+
         public static BuildingType GetUpgradeRequiredBuilding(UpgradeKind kind) => GetUpgradeRequiredBuilding(kind, RaceId.IronCrown);
 
         public static BuildingType GetUpgradeRequiredBuilding(UpgradeKind kind, RaceId race)

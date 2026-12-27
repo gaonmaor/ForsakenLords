@@ -3079,7 +3079,9 @@ namespace ForsakenLords
                                 var portrait = Enum.IsDefined((UnitType)(int)MathF.Round(ev.Value))
                                     ? (UnitType)(int)MathF.Round(ev.Value)
                                     : UnitType.Footman;
-                                _hud.ShowCutsceneLine(parts[0], parts[1], portrait, ev.Faction, parts[4]);
+                                bool gentleMidTip = (_world.ActiveMissionId == 1 || _world.ActiveMissionId == 9) && parts[3] != "1";
+                                float lineDur = string.IsNullOrEmpty(parts[2]) ? 4.8f : 7.8f;
+                                _hud.ShowCutsceneLine(parts[0], parts[1], portrait, ev.Faction, parts[4], lineDur, hideHud: !gentleMidTip);
                                 _audio.PlayCinematicVoice(parts[2]);
                                 if (parts[3] == "1" && _judge?.Active != true)
                                 {

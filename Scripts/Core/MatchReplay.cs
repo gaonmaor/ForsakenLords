@@ -197,6 +197,7 @@ namespace ForsakenLords.Core
         public static MatchReplayData? Deserialize(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) return null;
+            static float Fin(double v) => double.IsFinite(v) ? (float)v : 0f;
             try
             {
                 using var doc = JsonDocument.Parse(json);
@@ -213,7 +214,7 @@ namespace ForsakenLords.Core
                         CustomMapCode = h.TryGetProperty("mc", out var mcp) ? (mcp.GetString() ?? "") : "",
                         PlayerRace = h.GetProperty("pr").GetInt32(),
                         EnemyRace = h.GetProperty("er").GetInt32(),
-                        DurationSec = (float)h.GetProperty("d").GetDouble(),
+                        DurationSec = Math.Max(0f, Fin(h.GetProperty("d").GetDouble())),
                         WinnerStatus = h.GetProperty("w").GetInt32(),
                         Difficulty = h.TryGetProperty("df", out var dfp) ? dfp.GetInt32() : 1,
                         MissionId = h.TryGetProperty("mid", out var midp) ? midp.GetInt32() : 0,
@@ -226,10 +227,10 @@ namespace ForsakenLords.Core
                     {
                         data.Bookmarks.Add(new ReplayBookmark
                         {
-                            TimeSec = (float)eb.GetProperty("t").GetDouble(),
+                            TimeSec = Math.Max(0f, Fin(eb.GetProperty("t").GetDouble())),
                             Label = eb.GetProperty("l").GetString() ?? "",
-                            X = (float)eb.GetProperty("x").GetDouble(),
-                            Y = (float)eb.GetProperty("y").GetDouble()
+                            X = Fin(eb.GetProperty("x").GetDouble()),
+                            Y = Fin(eb.GetProperty("y").GetDouble())
                         });
                     }
                 }

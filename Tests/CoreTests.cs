@@ -429,6 +429,7 @@ namespace ForsakenLords.Tests
             Run("v1.55.0 M7: 44px touch controls, Replay/Editor cutscene guard & Lore subtitles", TestV155M7TouchAndSubtitles);
             Run("v1.55.0 M8 Wave-19: LAN command bugs, Android Back, Replay LocalFaction, Unicode & TopBar portrait", TestV155M8Wave19Fixes);
             Run("v1.56.0 M1: Full LAN snapshot parity (Cmdr, Duty, Patrol, Alert, Depleted) & 3 new LAN cmds", TestV156M1LanFullParity);
+            Run("v1.56.0 M2: Build unlocks tooltips, Replay NaN guard, Cmdr highlight/cache & non-blocking M1/X1 tips", TestV156M2UxTooltipsAndReplayGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9284,6 +9285,35 @@ namespace ForsakenLords.Tests
             Assert(client.Map.Tiles[depIdx] == TileKind.Dirt && client.Map.TileResource[depIdx] == 0, "Snapshot must sync depleted resource tiles to client map.");
             // Ensure BuildSnapshot did NOT clear WorldRenderer's transient ChangedTiles on host
             Assert(host.Map.DepletedForestTiles.Count > 0, "BuildSnapshot must NOT consume transient DepletedForestTiles.");
+        }
+
+        private static void TestV156M2UxTooltipsAndReplayGuards()
+        {
+            // 1. Every buildable structure has a non-empty unlock summary
+            foreach (var bt in GameCatalog.BuildableList)
+                Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetBuildingUnlocksSummary(bt)), $"Missing unlock summary for {bt}");
+            foreach (var bt in GameCatalog.XenoBuildableList)
+                Assert(!string.IsNullOrWhiteSpace(GameCatalog.GetBuildingUnlocksSummary(bt)), $"Missing Xeno unlock summary for {bt}");
+
+            // 2. MatchReplayCodec.Deserialize must sanitize negative / overflowed durations & bookmark coords
+            string badReplay = "{\"h\":{\"v\":\"1.56.0\",\"ts\":\"t\",\"sd\":1,\"mp\":0,\"pr\":0,\"er\":1,\"d\":-50,\"w\":0},\"bm\":[{\"t\":1e309,\"l\":\"x\",\"x\":1e309,\"y\":-1e309}],\"f\":[\"" +
+                NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(new SimulationWorld(1, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true })).Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"]}";
+            var rep = MatchReplayCodec.Deserialize(badReplay);
+            Assert(rep != null && float.IsFinite(rep.Header.DurationSec) && rep.Header.DurationSec == 0f
+                && rep.Bookmarks.Count == 1 && float.IsFinite(rep.Bookmarks[0].TimeSec) && rep.Bookmarks[0].TimeSec == 0f
+                && float.IsFinite(rep.Bookmarks[0].X) && float.IsFinite(rep.Bookmarks[0].Y),
+                "MatchReplayCodec.Deserialize must sanitize negative & non-finite floats.");
+
+            // 3. Static checks for multi-select cache fix, Commander directive highlight & non-blocking M1/X1 tips
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(hud.Contains("key = $\"grp{_selectedUnitIds.Count}_{xorIds}_sq{pSquads.Count}_in{inSqCount}\";")
+                && hud.Contains("curDir == CommanderDirective.GrandAssault ? \"* Assault\" : \"Assault\"")
+                && hud.Contains("GetBuildingUnlocksSummary(card.Type)")
+                && hud.Contains("if (_hudLayer != null && hideHud) _hudLayer.Visible = false;")
+                && main.Contains("hideHud: !gentleMidTip"),
+                "RtsHud/Main must carry v1.56.0 M2 UX cache, directive highlight, unlock tooltips & non-blocking M1/X1 tips.");
         }
     }
 }
