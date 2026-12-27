@@ -144,6 +144,11 @@ namespace ForsakenLords.Core
         public float PatrolAY { get; set; }
         public float PatrolBX { get; set; }
         public float PatrolBY { get; set; }
+        public bool IsSleeping { get; set; }
+        public bool HasAttackGround { get; set; }
+        public float AttackGroundX { get; set; }
+        public float AttackGroundY { get; set; }
+        public string WaypointsCsv { get; set; } = "";
     }
 
     public sealed class NetCommanderState
@@ -171,6 +176,7 @@ namespace ForsakenLords.Core
         public float ZoneRadius { get; set; } = 220f;
         public bool AutoRecruit { get; set; } = true;
         public bool AttachedToCommander { get; set; } = true;
+        public bool IsRetreating { get; set; }
         public string MembersCsv { get; set; } = "";
     }
 
@@ -443,6 +449,13 @@ namespace ForsakenLords.Core
                         w.WriteNumber("pbx", MathF.Round(u.PatrolBX, 1));
                         w.WriteNumber("pby", MathF.Round(u.PatrolBY, 1));
                     }
+                    if (u.IsSleeping) w.WriteBoolean("slp", true);
+                    if (u.HasAttackGround)
+                    {
+                        w.WriteNumber("agx", MathF.Round(u.AttackGroundX, 1));
+                        w.WriteNumber("agy", MathF.Round(u.AttackGroundY, 1));
+                    }
+                    if (!string.IsNullOrEmpty(u.WaypointsCsv)) w.WriteString("wp", u.WaypointsCsv);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -585,6 +598,7 @@ namespace ForsakenLords.Core
                     w.WriteNumber("zr", MathF.Round(sq.ZoneRadius, 1));
                     w.WriteBoolean("ar", sq.AutoRecruit);
                     w.WriteBoolean("ac", sq.AttachedToCommander);
+                    if (sq.IsRetreating) w.WriteBoolean("ret", true);
                     if (!string.IsNullOrEmpty(sq.MembersCsv)) w.WriteString("mb", sq.MembersCsv);
                     w.WriteEndObject();
                 }
@@ -767,7 +781,12 @@ namespace ForsakenLords.Core
                     PatrolAX = eu.TryGetProperty("pax", out var paxEl) ? (float)paxEl.GetDouble() : 0f,
                     PatrolAY = eu.TryGetProperty("pay", out var payEl) ? (float)payEl.GetDouble() : 0f,
                     PatrolBX = eu.TryGetProperty("pbx", out var pbxEl) ? (float)pbxEl.GetDouble() : 0f,
-                    PatrolBY = eu.TryGetProperty("pby", out var pbyEl) ? (float)pbyEl.GetDouble() : 0f
+                    PatrolBY = eu.TryGetProperty("pby", out var pbyEl) ? (float)pbyEl.GetDouble() : 0f,
+                    IsSleeping = eu.TryGetProperty("slp", out var slpEl) && slpEl.GetBoolean(),
+                    HasAttackGround = eu.TryGetProperty("agx", out var agxEl) && eu.TryGetProperty("agy", out var agyEl),
+                    AttackGroundX = eu.TryGetProperty("agx", out var agxv) ? (float)agxv.GetDouble() : 0f,
+                    AttackGroundY = eu.TryGetProperty("agy", out var agyv) ? (float)agyv.GetDouble() : 0f,
+                    WaypointsCsv = eu.TryGetProperty("wp", out var wpEl) ? (wpEl.GetString() ?? "") : ""
                 });
             }
             foreach (var eb in r.GetProperty("b").EnumerateArray())
@@ -860,6 +879,7 @@ namespace ForsakenLords.Core
                         ZoneRadius = es.TryGetProperty("zr", out var zrEl) ? (float)zrEl.GetDouble() : 220f,
                         AutoRecruit = !es.TryGetProperty("ar", out var arEl) || arEl.GetBoolean(),
                         AttachedToCommander = !es.TryGetProperty("ac", out var acEl) || acEl.GetBoolean(),
+                        IsRetreating = es.TryGetProperty("ret", out var retEl) && retEl.GetBoolean(),
                         MembersCsv = es.TryGetProperty("mb", out var mbEl) ? (mbEl.GetString() ?? "") : ""
                     });
             }
@@ -969,6 +989,7 @@ namespace ForsakenLords.Core
                     ZoneRadius = sq.ZoneRadius,
                     AutoRecruit = sq.AutoRecruit,
                     AttachedToCommander = sq.AttachedToCommander,
+                    IsRetreating = sq.IsRetreating,
                     MembersCsv = FormatIntListCsv(sq.MemberIds)
                 });
             }
@@ -1047,7 +1068,12 @@ namespace ForsakenLords.Core
                     PatrolAX = u.PatrolAnchorA?.X ?? 0f,
                     PatrolAY = u.PatrolAnchorA?.Y ?? 0f,
                     PatrolBX = u.PatrolAnchorB?.X ?? 0f,
-                    PatrolBY = u.PatrolAnchorB?.Y ?? 0f
+                    PatrolBY = u.PatrolAnchorB?.Y ?? 0f,
+                    IsSleeping = u.IsSleeping,
+                    HasAttackGround = u.AttackGroundTarget.HasValue,
+                    AttackGroundX = u.AttackGroundTarget?.X ?? 0f,
+                    AttackGroundY = u.AttackGroundTarget?.Y ?? 0f,
+                    WaypointsCsv = FormatWaypointsCsv(u.WaypointQueue)
                 });
             }
             for (int i = 0; i < w.Buildings.Count; i++)
@@ -1194,6 +1220,9 @@ namespace ForsakenLords.Core
                     existing.IsPatrolling = su.IsPatrolling;
                     existing.PatrolAnchorA = su.IsPatrolling ? new Vec2(su.PatrolAX, su.PatrolAY) : null;
                     existing.PatrolAnchorB = su.IsPatrolling ? new Vec2(su.PatrolBX, su.PatrolBY) : null;
+                    existing.IsSleeping = su.IsSleeping;
+                    existing.AttackGroundTarget = su.HasAttackGround ? new Vec2(su.AttackGroundX, su.AttackGroundY) : null;
+                    ApplyWaypointsCsv(su.WaypointsCsv, existing.WaypointQueue);
                     existing.Consumables.Clear();
                     if (!string.IsNullOrEmpty(su.ConsumablesCsv))
                     {
@@ -1263,8 +1292,11 @@ namespace ForsakenLords.Core
                         ManualDutyOverride = su.ManualDutyOverride,
                         IsPatrolling = su.IsPatrolling,
                         PatrolAnchorA = su.IsPatrolling ? new Vec2(su.PatrolAX, su.PatrolAY) : null,
-                        PatrolAnchorB = su.IsPatrolling ? new Vec2(su.PatrolBX, su.PatrolBY) : null
+                        PatrolAnchorB = su.IsPatrolling ? new Vec2(su.PatrolBX, su.PatrolBY) : null,
+                        IsSleeping = su.IsSleeping,
+                        AttackGroundTarget = su.HasAttackGround ? new Vec2(su.AttackGroundX, su.AttackGroundY) : null
                     };
+                    ApplyWaypointsCsv(su.WaypointsCsv, nu.WaypointQueue);
                     if (su.AttackDamage > 0f) nu.AttackDamage = su.AttackDamage;
                     if (su.AttackDamage > 0f || su.Armor != 0f) nu.Armor = su.Armor;
                     if (!string.IsNullOrEmpty(su.ConsumablesCsv))
@@ -1479,7 +1511,8 @@ namespace ForsakenLords.Core
                         ZoneCenter = new Vec2(nsq.ZoneX, nsq.ZoneY),
                         ZoneRadius = nsq.ZoneRadius,
                         AutoRecruit = nsq.AutoRecruit,
-                        AttachedToCommander = nsq.AttachedToCommander
+                        AttachedToCommander = nsq.AttachedToCommander,
+                        IsRetreating = nsq.IsRetreating
                     };
                     var mIds = ParseUnitIdsCsv(nsq.MembersCsv);
                     for (int mi = 0; mi < mIds.Count; mi++) sq.MemberIds.Add(mIds[mi]);
@@ -1980,6 +2013,42 @@ namespace ForsakenLords.Core
             fs.DragonScaleLevel = u[7];
             fs.SiegeEngineeringLevel = u[8];
             fs.BattleTacticsLevel = u[9];
+        }
+
+        private static string FormatWaypointsCsv(List<(Vec2 Pos, bool AttackMove)> wps)
+        {
+            if (wps.Count == 0) return "";
+            var sb = new StringBuilder(wps.Count * 16);
+            int max = Math.Min(wps.Count, 8);
+            for (int i = 0; i < max; i++)
+            {
+                if (i > 0) sb.Append(';');
+                var (pos, am) = wps[i];
+                sb.Append(((int)MathF.Round(pos.X)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(',');
+                sb.Append(((int)MathF.Round(pos.Y)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(',');
+                sb.Append(am ? '1' : '0');
+            }
+            return sb.ToString();
+        }
+
+        private static void ApplyWaypointsCsv(string csv, List<(Vec2 Pos, bool AttackMove)> dst)
+        {
+            dst.Clear();
+            if (string.IsNullOrEmpty(csv)) return;
+            var parts = csv.Split(';');
+            for (int i = 0; i < parts.Length && i < 8; i++)
+            {
+                var tok = parts[i].Split(',');
+                if (tok.Length >= 3
+                    && float.TryParse(tok[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x)
+                    && float.TryParse(tok[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y)
+                    && float.IsFinite(x) && float.IsFinite(y))
+                {
+                    dst.Add((new Vec2(x, y), tok[2] == "1"));
+                }
+            }
         }
 
         private static void CopyFallenHeroesToNet(List<FallenHeroRecord> src, List<NetFallenHeroState> dst)

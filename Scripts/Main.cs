@@ -3310,15 +3310,31 @@ namespace ForsakenLords
 
             if (_pendingAttackMoveUnitId >= 0)
             {
-                if (IsLanClient)
+                bool shiftQueue = Godot.Input.IsKeyPressed(Key.Shift);
+                var amDest = new Vec2(worldPos.X, worldPos.Y);
+                if (shiftQueue)
                 {
-                    if (_selectedUnitIds.Count > 1) SendLanGroupCommand(NetCmdKind.AttackMove, _selectedUnitIds, new Vec2(worldPos.X, worldPos.Y));
+                    if (IsLanClient)
+                    {
+                        if (_selectedUnitIds.Count > 1)
+                            for (int qi = 0; qi < _selectedUnitIds.Count; qi++)
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.EnqueueWaypoint, EntityId = _selectedUnitIds[qi], X = amDest.X, Y = amDest.Y, IntArg = 1 });
+                        else _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.EnqueueWaypoint, EntityId = _pendingAttackMoveUnitId, X = amDest.X, Y = amDest.Y, IntArg = 1 });
+                    }
+                    else if (_selectedUnitIds.Count > 1)
+                        for (int qi = 0; qi < _selectedUnitIds.Count; qi++) _world.EnqueueUnitWaypoint(_selectedUnitIds[qi], amDest, attackMove: true);
+                    else _world.EnqueueUnitWaypoint(_pendingAttackMoveUnitId, amDest, attackMove: true);
+                    _hud.ShowToast("Attack-Move waypoint queued", new Color(1f, 0.56f, 0.36f));
+                }
+                else if (IsLanClient)
+                {
+                    if (_selectedUnitIds.Count > 1) SendLanGroupCommand(NetCmdKind.AttackMove, _selectedUnitIds, amDest);
                     else _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackMove, EntityId = _pendingAttackMoveUnitId, X = worldPos.X, Y = worldPos.Y });
                 }
                 else if (_selectedUnitIds.Count > 1)
-                    _world.IssueGroupAttackMove(_selectedUnitIds, new Vec2(worldPos.X, worldPos.Y), _groupFormation);
+                    _world.IssueGroupAttackMove(_selectedUnitIds, amDest, _groupFormation);
                 else
-                    _world.IssueUnitAttackMove(_pendingAttackMoveUnitId, new Vec2(worldPos.X, worldPos.Y));
+                    _world.IssueUnitAttackMove(_pendingAttackMoveUnitId, amDest);
                 _audio.PlayOrderMove();
                 var amU = _world.GetUnit(_selectedUnitIds.Count > 1 ? _selectedUnitIds[0] : _pendingAttackMoveUnitId);
                 if (amU != null) _audio.PlayUnitOrderVoice(amU, "attack");

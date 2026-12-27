@@ -435,6 +435,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M5: Hero CD parity (<=0.05s, [Q]/[E], Squad tiles), Key.M group & balance", TestV156M5HeroCdAndBalance);
             Run("v1.56.0 M6: Per-faction alerts, LAN Shift-queue, lineage CD bars & boss pacing", TestV156M6PerFactionAlertsShiftLanAndPacing);
             Run("v1.56.0 M7: Wave-22 P0/P1 (Death VFX, AutoCast, Queen, Save, HeroWrap, Proj arcs)", TestV156M7Wave22CoreAndUxFixes);
+            Run("v1.56.0 M8: LAN visual parity (Waypoints, Sleep, AttackGround, Retreat, BldType)", TestV156M8LanVisualParityAndShiftAttackMove);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9471,6 +9472,37 @@ namespace ForsakenLords.Tests
             NetProtocol.ApplySnapshot(wNet, snap, snapPositions: true);
             Assert(wNet.Projectiles.Count >= 1 && MathF.Abs(wNet.Projectiles[0].StartPos.X - 100f) < 1f,
                 "LAN snapshot must preserve projectile StartPos for client ballistic arcs.");
+        }
+
+        private static void TestV156M8LanVisualParityAndShiftAttackMove()
+        {
+            var w = new SimulationWorld(15608, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var u = w.SpawnUnit(FactionId.Player, UnitType.Catapult, pk.Center + new Vec2(90f, 0f));
+            w.IssueUnitMove(u.Id, pk.Center + new Vec2(160f, 0f));
+            w.EnqueueUnitWaypoint(u.Id, new Vec2(620f, 440f), attackMove: true);
+            w.EnqueueUnitWaypoint(u.Id, new Vec2(720f, 500f), attackMove: false);
+            u.IsSleeping = true;
+            u.AttackGroundTarget = new Vec2(512f, 384f);
+            var sq = w.Squads.FirstOrDefault(s => s.Faction == FactionId.Player);
+            if (sq == null)
+            {
+                var lt = w.SpawnUnit(FactionId.Player, UnitType.Footman, pk.Center + new Vec2(120f, 0f));
+                w.PromoteToLieutenant(lt.Id, out _);
+                sq = w.Squads.First(s => s.Faction == FactionId.Player);
+            }
+            sq.IsRetreating = true;
+
+            var snap = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(w)))!;
+            var wNet = new SimulationWorld(15608, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            NetProtocol.ApplySnapshot(wNet, snap, snapPositions: true);
+            var uNet = wNet.GetUnit(u.Id);
+            Assert(uNet != null && uNet.IsSleeping && uNet.AttackGroundTarget.HasValue
+                && MathF.Abs(uNet.AttackGroundTarget.Value.X - 512f) < 1f
+                && uNet.WaypointQueue.Count == 2 && uNet.WaypointQueue[0].AttackMove && !uNet.WaypointQueue[1].AttackMove,
+                "LAN snapshot must preserve IsSleeping, AttackGroundTarget, and WaypointQueue.");
+            var sqNet = wNet.Squads.FirstOrDefault(s => s.Id == sq.Id);
+            Assert(sqNet != null && sqNet.IsRetreating, "LAN snapshot must preserve Squad.IsRetreating.");
         }
     }
 }
