@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using ForsakenLords.Core;
 using Godot;
 
@@ -934,13 +935,14 @@ namespace ForsakenLords.Rendering
                         }
                     case SimEventKind.UnitDied:
                         {
-                            bool isXenoDeath = ev.Text.Contains("Scytheling") || ev.Text.Contains("AcidSpitter") || ev.Text.Contains("Ravager")
-                                || ev.Text.Contains("Mutalisk") || ev.Text.Contains("Cerebrate") || ev.Text.Contains("Drone")
-                                || ev.Text.Contains("BileBomber") || ev.Text.Contains("SporeLurker") || ev.Text.Contains("BroodQueen")
-                                || ev.Text.Contains("HiveLeviathan") || ev.Text.Contains("VoidStinger") || ev.Text.Contains("Broodlord");
-                            bool isSiegeDeath = ev.Text.Contains("Ballista") || ev.Text.Contains("Catapult");
-                            bool isStoneBone = ev.Text.Contains("Golem") || ev.Text.Contains("Colossus");
-                            bool isDragonDeath = ev.Text.Contains("Dragon") || ev.Text.Contains("EmberDrake");
+                            ParseUnitDiedMeta(ev.Text, out UnitType dut, out _, out _, out _, out _);
+                            bool isXenoDeath = dut is UnitType.Scytheling or UnitType.AcidSpitter or UnitType.Ravager
+                                or UnitType.Mutalisk or UnitType.Cerebrate or UnitType.Drone
+                                or UnitType.BileBomber or UnitType.SporeLurker or UnitType.BroodQueen
+                                or UnitType.HiveLeviathan or UnitType.VoidStinger or UnitType.Broodlord;
+                            bool isSiegeDeath = dut is UnitType.Ballista or UnitType.Catapult;
+                            bool isStoneBone = dut is UnitType.ForestGolem or UnitType.BoneColossus or UnitType.MagmaBehemoth;
+                            bool isDragonDeath = dut is UnitType.Dragon or UnitType.EmberDrake;
                             if (isXenoDeath)
                             {
                                 SpawnBurst(p + new Vector2(0, -6), new Color(0.46f, 0.96f, 0.24f), 9, 80f, 3.6f, 0.54f);
@@ -964,26 +966,29 @@ namespace ForsakenLords.Rendering
             }
         }
 
+        private static void ParseUnitDiedMeta(string meta, out UnitType ut, out OfficerRank rank, out HeroLineage lineage, out float facing, out LieutenantArchetype ltArch)
+        {
+            ut = UnitType.Footman;
+            rank = OfficerRank.Soldier;
+            lineage = HeroLineage.None;
+            facing = 0f;
+            ltArch = LieutenantArchetype.None;
+            if (string.IsNullOrEmpty(meta)) return;
+            var p = meta.Split('|');
+            if (p.Length >= 4)
+            {
+                if (int.TryParse(p[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int ui) && Enum.IsDefined((UnitType)ui)) ut = (UnitType)ui;
+                if (int.TryParse(p[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int ri) && Enum.IsDefined((OfficerRank)ri)) rank = (OfficerRank)ri;
+                if (int.TryParse(p[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int li) && Enum.IsDefined((HeroLineage)li)) lineage = (HeroLineage)li;
+                if (float.TryParse(p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedFacing) && float.IsFinite(parsedFacing)) facing = parsedFacing;
+                if (p.Length >= 5 && int.TryParse(p[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int ai) && Enum.IsDefined((LieutenantArchetype)ai)) ltArch = (LieutenantArchetype)ai;
+            }
+        }
+
         private void SpawnCorpseFromEvent(Vector2 pos, FactionId faction, string meta)
         {
             if (_spriteLayer == null || _corpses.Count > 24) return;
-            UnitType ut = UnitType.Footman;
-            OfficerRank rank = OfficerRank.Soldier;
-            HeroLineage lineage = HeroLineage.None;
-            LieutenantArchetype ltArch = LieutenantArchetype.None;
-            float facing = 0f;
-            if (!string.IsNullOrEmpty(meta))
-            {
-                var p = meta.Split('|');
-                if (p.Length >= 4)
-                {
-                    if (int.TryParse(p[0], out int ui)) ut = (UnitType)ui;
-                    if (int.TryParse(p[1], out int ri)) rank = (OfficerRank)ri;
-                    if (int.TryParse(p[2], out int li)) lineage = (HeroLineage)li;
-                    if (float.TryParse(p[3], out float parsedFacing)) facing = parsedFacing;
-                    if (p.Length >= 5 && int.TryParse(p[4], out int ai)) ltArch = (LieutenantArchetype)ai;
-                }
-            }
+            ParseUnitDiedMeta(meta, out UnitType ut, out OfficerRank rank, out HeroLineage lineage, out float facing, out LieutenantArchetype ltArch);
 
             Texture2D? tex = SpriteVault.ForCorpse(ut, rank, lineage, ltArch);
             if (tex == null) return;
@@ -5363,7 +5368,11 @@ namespace ForsakenLords.Rendering
             Vector2 pos = new(p.Position.X, p.Position.Y);
             Vec2 liveTarget = ResolveLiveTarget(p, world);
             Vector2 d = new Vector2(p.Velocity.X, p.Velocity.Y).Normalized();
-            if (d.LengthSquared() < 0.01f) d = Vector2.Right;
+            if (d.LengthSquared() < 0.01f)
+            {
+                Vector2 toTarget = new Vector2(liveTarget.X - p.Position.X, liveTarget.Y - p.Position.Y);
+                d = toTarget.LengthSquared() > 1f ? toTarget.Normalized() : Vector2.Right;
+            }
             switch (p.Kind)
             {
                 case ProjectileKind.Arrow:

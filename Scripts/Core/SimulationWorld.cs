@@ -467,7 +467,7 @@ namespace ForsakenLords.Core
         private float _fogUpdateTimer;
         private float _dutyRebalanceTimer;
         private float _autoRepairTimer = 2.0f;
-        private float _exhaustionAlertCooldown;
+        private readonly float[] _exhaustionAlertCooldown = new float[2];
         private bool _inOnHitSplash;
         private bool _inThorns;
         private float _enemyBeaconTimer = 65f;
@@ -628,6 +628,9 @@ namespace ForsakenLords.Core
             public Vec2 LastAlertPosition;
             public AlertCategory LastAlertCategory;
             public float AlertTimer;
+            public Vec2 EnemyLastAlertPosition;
+            public AlertCategory EnemyLastAlertCategory;
+            public float EnemyAlertTimer;
             public AiCounterFocus EnemyCounterFocus;
             public float EnemyMacroTimer, EnemyScoutTimer, EnemyCounterTimer, EnemyTacticsTimer, EnemyHarassTimer, EnemyCreepTimer, EnemyBeaconTimer;
             public int BossesSlainCount, BeaconsCapturedCount, RelicsCollectedCount;
@@ -715,6 +718,9 @@ namespace ForsakenLords.Core
                 LastAlertPosition = LastAlertPosition,
                 LastAlertCategory = LastAlertCategory,
                 AlertTimer = AlertTimer,
+                EnemyLastAlertPosition = _lastAlertPos[1],
+                EnemyLastAlertCategory = _lastAlertCat[1],
+                EnemyAlertTimer = _alertTimerByFaction[1],
                 EnemyCounterFocus = EnemyCounterFocus,
                 EnemyMacroTimer = _enemyMacroTimer,
                 EnemyScoutTimer = _enemyScoutTimer,
@@ -781,6 +787,9 @@ namespace ForsakenLords.Core
             LastAlertPosition = st.LastAlertPosition;
             LastAlertCategory = st.LastAlertCategory;
             AlertTimer = st.AlertTimer;
+            _lastAlertPos[1] = st.EnemyLastAlertPosition;
+            _lastAlertCat[1] = st.EnemyLastAlertCategory;
+            _alertTimerByFaction[1] = Math.Max(0f, st.EnemyAlertTimer);
             EnemyCounterFocus = st.EnemyCounterFocus;
             _enemyMacroTimer = st.EnemyMacroTimer;
             _enemyScoutTimer = st.EnemyScoutTimer;
@@ -2319,7 +2328,9 @@ namespace ForsakenLords.Core
 
         private void CheckResourceExhaustionAlert(FactionId faction, Int2 depletedTile, TileKind kind)
         {
-            if (faction != FactionId.Player || _exhaustionAlertCooldown > 0f) return;
+            if (faction is not (FactionId.Player or FactionId.Enemy)) return;
+            int fi = AlertIdx(faction);
+            if (_exhaustionAlertCooldown[fi] > 0f) return;
             int remaining = 0;
             for (int dy = -7; dy <= 7; dy++)
             {
@@ -2331,7 +2342,7 @@ namespace ForsakenLords.Core
                 }
             }
             if (remaining >= 2) return;
-            _exhaustionAlertCooldown = 12f;
+            _exhaustionAlertCooldown[fi] = 12f;
             Vec2 pos = Map.TileToWorldCenter(depletedTile.X, depletedTile.Y);
             TriggerAlert(pos, AlertCategory.Workers, faction);
             Events.Add(new SimEvent(SimEventKind.OrderIssued, pos, faction, 0f,
@@ -4611,7 +4622,8 @@ namespace ForsakenLords.Core
             if (dt <= 0f) return;
 
             ElapsedTime += dt;
-            if (_exhaustionAlertCooldown > 0f) _exhaustionAlertCooldown = Math.Max(0f, _exhaustionAlertCooldown - dt);
+            for (int fi = 0; fi < 2; fi++)
+                if (_exhaustionAlertCooldown[fi] > 0f) _exhaustionAlertCooldown[fi] = Math.Max(0f, _exhaustionAlertCooldown[fi] - dt);
             if (Player.CallToArmsCooldown > 0f) Player.CallToArmsCooldown = Math.Max(0f, Player.CallToArmsCooldown - dt);
             if (Enemy.CallToArmsCooldown > 0f) Enemy.CallToArmsCooldown = Math.Max(0f, Enemy.CallToArmsCooldown - dt);
             for (int fi = 0; fi < 2; fi++)
@@ -6382,8 +6394,8 @@ namespace ForsakenLords.Core
 
             if (u.CanHeal && TryHealAlly(u)) return;
 
-            // Sunpriest proactive Aegis Ward on wounded unshielded ally (respects AutoCastEnabled)
-            if (u.Type == UnitType.Acolyte && !u.IsHero && (u.AutoCastEnabled || u.Faction == FactionId.Enemy) && u.SpecialSkill2Cooldown <= 0f)
+            // Sunpriest proactive Aegis Ward on wounded unshielded ally (respects AutoCastEnabled for both Player & LAN Client!)
+            if (u.Type == UnitType.Acolyte && !u.IsHero && u.AutoCastEnabled && u.SpecialSkill2Cooldown <= 0f)
             {
                 for (int ai = 0; ai < Units.Count; ai++)
                 {
@@ -6446,8 +6458,8 @@ namespace ForsakenLords.Core
             if (hostile != null && Vec2.Distance(hostile.Position, squad?.ZoneCenter ?? u.Position) <= leashRadius + 140f)
             {
                 float hDist = Vec2.Distance(u.Position, hostile.Position);
-                bool allowAutoCast = u.AutoCastEnabled || u.Faction == FactionId.Enemy;
-                // Smart Hero auto-cast during combat (respects AutoCastEnabled toggle!)
+                bool allowAutoCast = u.AutoCastEnabled;
+                // Smart Hero auto-cast during combat (respects AutoCastEnabled toggle for both Player & LAN Client!)
                 if (allowAutoCast && u.IsHero && hDist <= 185f)
                 {
                     if (u.HeroLevel >= 6 && u.HeroUltCooldown <= 0f) CastHeroUltimate(u.Id);
@@ -6475,9 +6487,10 @@ namespace ForsakenLords.Core
                     }
                     else if (u.Type == UnitType.BroodQueen)
                     {
+                        bool castTransfuse = false;
                         if (u.SpecialSkill1Cooldown <= 0f)
                         {
-                            // Only auto-cast Transfuse on meaningfully wounded ally/hive (<78% HP)
+                            // Only auto-cast Transfuse on meaningfully wounded ally or organic Hive building (<85% HP)
                             bool needHeal = false;
                             float r2 = 240f * 240f;
                             for (int bi = 0; bi < Units.Count; bi++)
@@ -6486,9 +6499,18 @@ namespace ForsakenLords.Core
                                 if (a.IsAlive && !a.IsHiddenInside && a.Faction == u.Faction && a.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, a.Position) <= r2)
                                 { needHeal = true; break; }
                             }
-                            if (needHeal) CastUnitSpecial1(u.Id);
+                            if (!needHeal)
+                            {
+                                for (int bi = 0; bi < Buildings.Count; bi++)
+                                {
+                                    var hb = Buildings[bi];
+                                    if (hb.IsAlive && hb.Faction == u.Faction && hb.Spec.IsOrganic && hb.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, hb.Center) <= r2)
+                                    { needHeal = true; break; }
+                                }
+                            }
+                            if (needHeal) castTransfuse = CastUnitSpecial1(u.Id);
                         }
-                        else if (u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);
+                        if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);
                     }
                     else if (u.Type == UnitType.HiveLeviathan && hDist <= 130f && u.SpecialSkill1Cooldown <= 0f)
                     {
@@ -7120,7 +7142,7 @@ namespace ForsakenLords.Core
                     AwardKillVeterancy(killer);
                 }
                 Events.Add(new SimEvent(SimEventKind.UnitDied, target.Position, target.Faction, target.Id,
-                    $"{(int)target.Type}|{(int)target.Rank}|{(int)target.HeroLineage}|{target.FacingAngle:F2}|{(int)target.LtArchetype}"));
+                    string.Create(CultureInfo.InvariantCulture, $"{(int)target.Type}|{(int)target.Rank}|{(int)target.HeroLineage}|{target.FacingAngle:F2}|{(int)target.LtArchetype}")));
             }
         }
 
@@ -7160,7 +7182,7 @@ namespace ForsakenLords.Core
             u.State = UnitState.Dead;
             RemoveUnitFromSquad(u);
             Events.Add(new SimEvent(SimEventKind.UnitDied, u.Position, u.Faction, u.Id,
-                $"{(int)u.Type}|{(int)u.Rank}|{(int)u.HeroLineage}|{u.FacingAngle:F2}|{(int)u.LtArchetype}"));
+                string.Create(CultureInfo.InvariantCulture, $"{(int)u.Type}|{(int)u.Rank}|{(int)u.HeroLineage}|{u.FacingAngle:F2}|{(int)u.LtArchetype}")));
             RefreshPopulation();
         }
 
@@ -8346,7 +8368,7 @@ namespace ForsakenLords.Core
                     {
                         var hb = Buildings[h];
                         if (hb.IsAlive && hb.IsConstructed && hb.Faction == FactionId.Enemy && hb.Type == BuildingType.Overhive
-                            && hb.LarvaCharges < 4 && Vec2.Distance(u.Position, hb.Center) <= 320f)
+                            && hb.LarvaCharges < 4 && Vec2.Distance(u.Position, hb.Center) <= 680f)
                         { hasNeedHive = true; break; }
                     }
                 }

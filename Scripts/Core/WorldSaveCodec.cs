@@ -194,6 +194,10 @@ namespace ForsakenLords.Core
                 w.WriteNumber("aly", st.LastAlertPosition.Y);
                 w.WriteNumber("alc", (int)st.LastAlertCategory);
                 w.WriteNumber("alt", st.AlertTimer);
+                w.WriteNumber("ealx", st.EnemyLastAlertPosition.X);
+                w.WriteNumber("ealy", st.EnemyLastAlertPosition.Y);
+                w.WriteNumber("ealc", (int)st.EnemyLastAlertCategory);
+                w.WriteNumber("ealt", st.EnemyAlertTimer);
                 w.WriteNumber("ecf", (int)st.EnemyCounterFocus);
                 w.WriteNumber("emt", st.EnemyMacroTimer);
                 w.WriteNumber("est", st.EnemyScoutTimer);
@@ -264,6 +268,12 @@ namespace ForsakenLords.Core
                 w.WriteEndArray();
                 WriteInt2List(w, "nc", map.NeutralCampTiles);
                 WriteInt2List(w, "eo", map.ExpansionOreTiles);
+                if (map.DepletedTileIndices.Count > 0)
+                {
+                    w.WriteStartArray("dt");
+                    for (int i = 0; i < map.DepletedTileIndices.Count; i++) w.WriteNumberValue(map.DepletedTileIndices[i]);
+                    w.WriteEndArray();
+                }
                 w.WriteStartArray("lm");
                 for (int i = 0; i < map.Landmarks.Count; i++)
                 {
@@ -689,6 +699,15 @@ namespace ForsakenLords.Core
                 }
                 ReadInt2List(me, "nc", map.NeutralCampTiles);
                 ReadInt2List(me, "eo", map.ExpansionOreTiles);
+                map.DepletedTileIndices.Clear();
+                if (me.TryGetProperty("dt", out var dtArr))
+                {
+                    foreach (var dEl in dtArr.EnumerateArray())
+                    {
+                        int di = dEl.GetInt32();
+                        if (di >= 0 && di < map.Tiles.Length) map.DepletedTileIndices.Add(di);
+                    }
+                }
                 map.Landmarks.Clear();
                 if (me.TryGetProperty("lm", out var lmArr))
                 {
@@ -791,6 +810,9 @@ namespace ForsakenLords.Core
                     LastAlertPosition = new Vec2((float)we.GetProperty("alx").GetDouble(), (float)we.GetProperty("aly").GetDouble()),
                     LastAlertCategory = we.TryGetProperty("alc", out var alcEl) ? (AlertCategory)alcEl.GetInt32() : AlertCategory.BaseBuilding,
                     AlertTimer = (float)we.GetProperty("alt").GetDouble(),
+                    EnemyLastAlertPosition = (we.TryGetProperty("ealx", out var ealxEl) && we.TryGetProperty("ealy", out var ealyEl)) ? new Vec2((float)ealxEl.GetDouble(), (float)ealyEl.GetDouble()) : Vec2.Zero,
+                    EnemyLastAlertCategory = we.TryGetProperty("ealc", out var ealcEl) ? (AlertCategory)ealcEl.GetInt32() : AlertCategory.BaseBuilding,
+                    EnemyAlertTimer = we.TryGetProperty("ealt", out var ealtEl) ? (float)ealtEl.GetDouble() : 0f,
                     EnemyCounterFocus = we.TryGetProperty("ecf", out var ecfEl) ? (AiCounterFocus)ecfEl.GetInt32() : AiCounterFocus.None,
                     EnemyMacroTimer = we.TryGetProperty("emt", out var emtEl) ? (float)emtEl.GetDouble() : 2.0f,
                     EnemyScoutTimer = we.TryGetProperty("est", out var estEl) ? (float)estEl.GetDouble() : 18f,

@@ -434,6 +434,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M4: Faction death VFX, Projectile arcs/trails, Night/Storm floor & Trackpad tap", TestV156M4VfxAndErgonomics);
             Run("v1.56.0 M5: Hero CD parity (<=0.05s, [Q]/[E], Squad tiles), Key.M group & balance", TestV156M5HeroCdAndBalance);
             Run("v1.56.0 M6: Per-faction alerts, LAN Shift-queue, lineage CD bars & boss pacing", TestV156M6PerFactionAlertsShiftLanAndPacing);
+            Run("v1.56.0 M7: Wave-22 P0/P1 (Death VFX, AutoCast, Queen, Save, HeroWrap, Proj arcs)", TestV156M7Wave22CoreAndUxFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9342,7 +9343,7 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
-            Assert(sim.Contains("bool allowAutoCast = u.AutoCastEnabled || u.Faction == FactionId.Enemy;")
+            Assert(sim.Contains("bool allowAutoCast = u.AutoCastEnabled;")
                 && sim.Contains("!u.HoldManualPosition && u.Type != UnitType.BileBomber")
                 && sim.Contains("(u.Hp + u.ShieldHp) - estIncoming <= 0f")
                 && aud.Contains("if (ev.Faction != LocalFaction) break;")
@@ -9419,6 +9420,57 @@ namespace ForsakenLords.Tests
             Assert((x7 != null && x7.CutsceneBeats.Any(b => b.SpawnAction == "X7_CROWN_ARMADA" && b.TriggerTimeSec >= 100f))
                 || (x8 != null && x8.CutsceneBeats.Any(b => b.SpawnAction == "X7_CROWN_ARMADA" && b.TriggerTimeSec >= 100f)),
                 "Xeno late-game scripted armada must give >= 100s prep window.");
+        }
+
+        private static void TestV156M7Wave22CoreAndUxFixes()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sw = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(wr.Contains("ParseUnitDiedMeta(") && wr.Contains("CultureInfo.InvariantCulture")
+                && !wr.Contains("ev.Text.Contains(\"Scytheling\")")
+                && wr.Contains("toTarget.LengthSquared() > 1f ? toTarget.Normalized() : Vector2.Right"),
+                "WorldRenderer must parse numeric UnitDied enum IDs with InvariantCulture and orient LAN projectiles toward target.");
+            Assert(sw.Contains("CultureInfo.InvariantCulture, $\"{(int)target.Type}")
+                && !sw.Contains("u.AutoCastEnabled || u.Faction == FactionId.Enemy")
+                && sw.Contains("if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);")
+                && sw.Contains("hb.LarvaCharges < 4 && Vec2.Distance(u.Position, hb.Center) <= 680f"),
+                "SimulationWorld must respect LAN AutoCastEnabled, avoid starving BroodQueen Inject Larva, and sync AI queen range 680f.");
+            Assert(hud.Contains("bool portraitHeroWrap =")
+                && hud.Contains("_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Warlock)")
+                && hud.Contains("_world.IsHeroReviveUnlockedInCampaign(LocalFaction)"),
+                "RtsHud must wrap portrait Hero Strip cleanly and gate campaign units/revive in building docks & quick menus.");
+
+            var w = new SimulationWorld(15607, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var ek = w.GetKeep(FactionId.Enemy)!;
+            var atk = w.SpawnUnit(FactionId.Player, UnitType.Footman, ek.Center + new Vec2(-42f, 0f));
+            w.IssueUnitAttackBuilding(atk.Id, ek.Id);
+            StepSeconds(w, 2.0f, 0.1f);
+            w.Map.DepletedTileIndices.Add(17);
+            string savedJson = WorldSaveCodec.Serialize(w, new SaveSlotMeta { Slot = 1, Label = "M7Test" });
+            var wLoaded = WorldSaveCodec.Deserialize(savedJson);
+            Assert(wLoaded != null && wLoaded.GetAlertState(FactionId.Enemy).Timer > 0.5f && wLoaded.Map.DepletedTileIndices.Contains(17),
+                "WorldSaveCodec must persist Enemy per-faction alert state and DepletedTileIndices.");
+
+            // BroodQueen AutoCast OFF must not cast Transfuse/InjectLarva on FactionId.Enemy (LAN Client)
+            var q = w.SpawnUnit(FactionId.Enemy, UnitType.BroodQueen, ek.Center + new Vec2(75f, 0f));
+            q.AutoCastEnabled = false;
+            ek.LarvaCharges = 0;
+            var wAlly = w.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, q.Position + new Vec2(20f, 0f));
+            wAlly.Hp = wAlly.MaxHp * 0.4f;
+            StepSeconds(w, 1.0f, 0.1f);
+            Assert(q.SpecialSkill1Cooldown <= 0.01f && q.SpecialSkill2Cooldown <= 0.01f,
+                "LAN Client Enemy BroodQueen with AutoCastEnabled=false must NOT auto-cast.");
+
+            // Projectile StartPos roundtrip in LAN snapshot
+            var proj = new ProjectileEntity { Id = 1, Kind = ProjectileKind.Boulder, Faction = FactionId.Player, StartPos = new Vec2(100f, 200f), Position = new Vec2(200f, 200f), FallbackTarget = new Vec2(300f, 200f), LifeRemaining = 1f };
+            w.Projectiles.Add(proj);
+            var snap = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(w)))!;
+            var wNet = new SimulationWorld(15607, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            NetProtocol.ApplySnapshot(wNet, snap, snapPositions: true);
+            Assert(wNet.Projectiles.Count >= 1 && MathF.Abs(wNet.Projectiles[0].StartPos.X - 100f) < 1f,
+                "LAN snapshot must preserve projectile StartPos for client ballistic arcs.");
         }
     }
 }

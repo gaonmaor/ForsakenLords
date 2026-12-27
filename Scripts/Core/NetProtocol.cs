@@ -78,6 +78,9 @@ namespace ForsakenLords.Core
         public float Y { get; set; }
         public float Tx { get; set; }
         public float Ty { get; set; }
+        public float Sx { get; set; }
+        public float Sy { get; set; }
+        public bool HasStart { get; set; }
     }
 
     public sealed class NetUnitState
@@ -482,6 +485,11 @@ namespace ForsakenLords.Core
                     w.WriteNumber("y", MathF.Round(p.Y, 1));
                     w.WriteNumber("tx", MathF.Round(p.Tx, 1));
                     w.WriteNumber("ty", MathF.Round(p.Ty, 1));
+                    if (p.HasStart)
+                    {
+                        w.WriteNumber("sx", MathF.Round(p.Sx, 1));
+                        w.WriteNumber("sy", MathF.Round(p.Sy, 1));
+                    }
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -804,7 +812,10 @@ namespace ForsakenLords.Core
                         X = (float)ep.GetProperty("x").GetDouble(),
                         Y = (float)ep.GetProperty("y").GetDouble(),
                         Tx = (float)ep.GetProperty("tx").GetDouble(),
-                        Ty = (float)ep.GetProperty("ty").GetDouble()
+                        Ty = (float)ep.GetProperty("ty").GetDouble(),
+                        HasStart = ep.TryGetProperty("sx", out var sxEl) && ep.TryGetProperty("sy", out var syEl),
+                        Sx = ep.TryGetProperty("sx", out var sxv) ? (float)sxv.GetDouble() : 0f,
+                        Sy = ep.TryGetProperty("sy", out var syv) ? (float)syv.GetDouble() : 0f
                     });
                 }
             }
@@ -1082,7 +1093,10 @@ namespace ForsakenLords.Core
                     X = p.Position.X,
                     Y = p.Position.Y,
                     Tx = p.FallbackTarget.X,
-                    Ty = p.FallbackTarget.Y
+                    Ty = p.FallbackTarget.Y,
+                    Sx = p.StartPos.X,
+                    Sy = p.StartPos.Y,
+                    HasStart = true
                 });
             }
             return s;
@@ -1504,7 +1518,7 @@ namespace ForsakenLords.Core
                     Id = 900000 + i,
                     Kind = (ProjectileKind)sp.Kind,
                     Faction = (FactionId)sp.Faction,
-                    StartPos = new Vec2(sp.X, sp.Y),
+                    StartPos = sp.HasStart ? new Vec2(sp.Sx, sp.Sy) : new Vec2(sp.X, sp.Y),
                     Position = new Vec2(sp.X, sp.Y),
                     FallbackTarget = new Vec2(sp.Tx, sp.Ty),
                     LifeRemaining = 0.25f

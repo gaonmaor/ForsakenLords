@@ -1727,7 +1727,7 @@ namespace ForsakenLords.UI
             {
                 _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && _lastIdleCount > 0 && !_toolsHidden && !_autoHiddenForPlacement;
                 _compactIdleBtn.OffsetLeft = 10; _compactIdleBtn.OffsetRight = 106;
-                _compactIdleBtn.OffsetTop = -152; _compactIdleBtn.OffsetBottom = -110;
+                _compactIdleBtn.OffsetTop = -154; _compactIdleBtn.OffsetBottom = -110;
             }
             ApplyToolsVisibility();
 
@@ -1819,29 +1819,29 @@ namespace ForsakenLords.UI
                     _bannerPanel.OffsetRight = bpHalfW;
                 }
                 _bannerPanel.OffsetTop = shortPhone ? 79f : 92f;
-                _bannerPanel.OffsetBottom = shortPhone ? 117f : 136f;
+                _bannerPanel.OffsetBottom = shortPhone ? 127f : 144f;
                 if (_bannerCancelBtn != null)
                 {
-                    _bannerCancelBtn.CustomMinimumSize = shortPhone ? new Vector2(74, 30) : new Vector2(86, 36);
+                    _bannerCancelBtn.CustomMinimumSize = shortPhone ? new Vector2(78, 44) : new Vector2(88, 44);
                     _bannerCancelBtn.AddThemeFontSizeOverride("font_size", shortPhone ? 11 : 12);
                 }
             }
             if (_heroStrip != null)
             {
-                float heroRowW = _heroStrip.Visible ? MathF.Max(310f, _heroStrip.GetCombinedMinimumSize().X) : 0f;
+                float heroRowW = _heroStrip.Visible ? MathF.Max(268f, _heroStrip.GetCombinedMinimumSize().X) : 0f;
                 bool bannerPush = _bannerPanel != null && _bannerPanel.Visible && (vpW < 1040f || 10f + heroRowW > (vpW * 0.5f - bpHalfW - 6f));
                 bool pillPush = _missionPill != null && _missionPill.Visible && (vpW < 1080f || 10f + heroRowW > (vpW * 0.5f - mpHalfW - 6f));
                 float hy = bannerPush
-                    ? (shortPhone ? 122f : 140f)
+                    ? (shortPhone ? 132f : 148f)
                     : (pillPush ? (shortPhone ? 80f : 92f) : (shortPhone ? 58f : 72f));
                 _heroStrip.Position = new Vector2(10f, hy);
-                _heroStrip.Scale = (portraitSafe && heroRowW > 268f) ? new Vector2(268f / heroRowW, 268f / heroRowW) : Vector2.One;
+                _heroStrip.Scale = (portraitSafe && heroRowW > 268f) ? new Vector2(MathF.Max(0.86f, 268f / heroRowW), MathF.Max(0.86f, 268f / heroRowW)) : Vector2.One;
             }
             if (_armyBtn != null)
             {
                 bool portraitArmy = GetViewport().GetVisibleRect().Size.X < 520f;
                 int armyTop = portraitArmy ? 204 : (6 + mmH + (shortPhone ? 46 : 56));
-                int armyH = (portraitArmy || shortPhone) ? 34 : 44;
+                int armyH = 44;
                 _armyBtn.OffsetLeft = (portraitArmy || shortPhone) ? -114 : -124;
                 _armyBtn.OffsetRight = -8;
                 _armyBtn.OffsetTop = armyTop;
@@ -2743,24 +2743,33 @@ namespace ForsakenLords.UI
             }
             else if (b.Type == BuildingType.Blacksmith)
             {
-                AddQuickPopupTile("Ironbreak", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre);
-                AddQuickPopupTile("Arbalest", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.Crossbowman.TrainCostTimber, GameCatalog.Crossbowman.TrainCostOre);
-                AddQuickPopupTile("Pyromancr", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Berserker))
+                    AddQuickPopupTile("Ironbreak", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre);
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Crossbowman))
+                    AddQuickPopupTile("Arbalest", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.Crossbowman.TrainCostTimber, GameCatalog.Crossbowman.TrainCostOre);
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Warlock))
+                    AddQuickPopupTile("Pyromancr", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
             }
             else if (b.Type == BuildingType.SiegeWorkshop)
             {
                 bool popFull = pfK.PopFree <= 0;
                 string pfTip = $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)";
-                AddQuickPopupTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ballista));
-                AddQuickPopupTile("Sapper", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Sapper));
-                AddQuickPopupTile("Trebuchet", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Catapult));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Ballista))
+                    AddQuickPopupTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ballista));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Sapper))
+                    AddQuickPopupTile("Sapper", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Sapper));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Catapult))
+                    AddQuickPopupTile("Trebuchet", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Catapult));
             }
             else if (b.Type == BuildingType.Stables)
             {
-                AddQuickPopupTile("Sunlance", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.KnightRider.TrainCostTimber, GameCatalog.KnightRider.TrainCostOre);
-                AddQuickPopupTile("Windstrdr", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.HorseArcher.TrainCostTimber, GameCatalog.HorseArcher.TrainCostOre);
-                AddQuickPopupTile("Dawnstrdr", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.PaladinRider.TrainCostTimber, GameCatalog.PaladinRider.TrainCostOre);
-                if (pfK.KeepTier >= 2)
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.KnightRider))
+                    AddQuickPopupTile("Sunlance", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.KnightRider.TrainCostTimber, GameCatalog.KnightRider.TrainCostOre);
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.HorseArcher))
+                    AddQuickPopupTile("Windstrdr", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.HorseArcher.TrainCostTimber, GameCatalog.HorseArcher.TrainCostOre);
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.PaladinRider))
+                    AddQuickPopupTile("Dawnstrdr", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.PaladinRider.TrainCostTimber, GameCatalog.PaladinRider.TrainCostOre);
+                if (pfK.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.GryphonRider))
                 {
                     bool popFull = pfK.PopFree <= 0;
                     AddQuickPopupTile("Griffin", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre, popFull, popFull ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.GryphonRider));
@@ -2769,34 +2778,41 @@ namespace ForsakenLords.UI
             else if (b.Type == BuildingType.DragonRoost)
             {
                 bool popFull = pfK.PopFree <= 0;
-                AddQuickPopupTile("Emberwyrm", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre, popFull, popFull ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.Dragon));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Dragon))
+                    AddQuickPopupTile("Emberwyrm", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre, popFull, popFull ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.Dragon));
             }
             else if (b.Type == BuildingType.SpawningPool)
             {
                 bool popFull = pfK.PopFree <= 0;
                 string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
                 AddQuickPopupTile("Scytheling", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), GameCatalog.Scytheling.TrainCostTimber, GameCatalog.Scytheling.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Scytheling));
-                AddQuickPopupTile("Bile Bomb", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), GameCatalog.BileBomber.TrainCostTimber, GameCatalog.BileBomber.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.BileBomber));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.BileBomber))
+                    AddQuickPopupTile("Bile Bomb", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), GameCatalog.BileBomber.TrainCostTimber, GameCatalog.BileBomber.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.BileBomber));
                 if (pfK.KeepTier >= 2)
                 {
-                    AddQuickPopupTile("Ravager", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.Ravager.TrainCostTimber, GameCatalog.Ravager.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ravager));
-                    AddQuickPopupTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger));
+                    if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Ravager))
+                        AddQuickPopupTile("Ravager", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.Ravager.TrainCostTimber, GameCatalog.Ravager.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ravager));
+                    if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.VoidStinger))
+                        AddQuickPopupTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger));
                 }
             }
             else if (b.Type == BuildingType.SporeNest)
             {
                 bool popFull = pfK.PopFree <= 0;
                 string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
-                AddQuickPopupTile("Spitter", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.AcidSpitter));
-                if (pfK.KeepTier >= 2)
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.AcidSpitter))
+                    AddQuickPopupTile("Spitter", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.AcidSpitter));
+                if (pfK.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.SporeLurker))
                     AddQuickPopupTile("Lurker", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), GameCatalog.SporeLurker.TrainCostTimber, GameCatalog.SporeLurker.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.SporeLurker));
             }
             else if (b.Type == BuildingType.BioSpire)
             {
                 bool popFull = pfK.PopFree <= 0;
                 string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
-                AddQuickPopupTile("Vesperwng", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
-                AddQuickPopupTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Mutalisk))
+                    AddQuickPopupTile("Vesperwng", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.VoidStinger))
+                    AddQuickPopupTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger));
             }
             else if (b.Type == BuildingType.AbyssalDen)
             {
@@ -4337,13 +4353,16 @@ namespace ForsakenLords.UI
         {
             if (_world == null) return;
             var heroes = _world.GetActiveHeroes(LocalFaction);
-            string hKey = "";
+            bool portraitHeroWrap = GetViewport().GetVisibleRect().Size.X < 520f;
+            string hKey = portraitHeroWrap ? "P|" : "L|";
             for (int i = 0; i < heroes.Count; i++)
             {
                 var h = heroes[i];
                 bool skReady = h.HeroSkillCooldown <= 0.05f;
                 bool uReady = h.HeroUltCooldown <= 0.05f;
-                hKey += $"{h.Id}_{h.HeroLevel}_{h.Relics.Count}_{h.Consumables.Count}_{skReady}_{h.HeroLevel >= 6}_{uReady}|";
+                string cKey = "";
+                for (int ci = 0; ci < h.Consumables.Count && ci < 2; ci++) cKey += (int)h.Consumables[ci];
+                hKey += $"{h.Id}_{h.HeroLevel}_{h.Relics.Count}_{cKey}_{skReady}_{h.HeroLevel >= 6}_{uReady}|";
             }
             if (hKey == _lastHeroKey && _heroRefs.Count == heroes.Count)
             {
@@ -4378,8 +4397,12 @@ namespace ForsakenLords.UI
             for (int i = 0; i < heroes.Count; i++)
             {
                 var h = heroes[i];
+                var entryBox = new VBoxContainer();
+                entryBox.AddThemeConstantOverride("separation", 3);
                 var row = new HBoxContainer();
                 row.AddThemeConstantOverride("separation", 4);
+                var actionRow = portraitHeroWrap ? new HBoxContainer() : row;
+                if (portraitHeroWrap) actionRow.AddThemeConstantOverride("separation", 4);
                 var portrait = SpriteVault.ForCampaignHero(h.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(h.HeroLineage);
                 if (portrait != null)
                 {
@@ -4404,14 +4427,14 @@ namespace ForsakenLords.UI
                 string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
                 var skBtn = MakeButton(skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
                     skReady ? new Color(0.28f, 0.56f, 0.84f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
-                skBtn.CustomMinimumSize = new Vector2(74, 44);
+                skBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 64 : 74, 44);
                 skBtn.TooltipText = $"{skName} [Q] — {GameCatalog.GetUnitMagicSummary(h)}";
                 var bar = new ColorRect { Visible = !skReady, Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                 bar.AnchorLeft = 0; bar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f); bar.AnchorTop = 1; bar.AnchorBottom = 1;
                 bar.OffsetTop = -4; bar.OffsetBottom = 0;
                 skBtn.AddChild(bar);
                 skBtn.Pressed += () => OnCastHeroSkill?.Invoke(hid);
-                row.AddChild(skBtn);
+                actionRow.AddChild(skBtn);
 
                 Button? uBtn = null;
                 ColorRect? uBar = null;
@@ -4422,14 +4445,14 @@ namespace ForsakenLords.UI
                     string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
                     uBtn = MakeButton(uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
                         uReady ? new Color(0.84f, 0.52f, 0.16f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
-                    uBtn.CustomMinimumSize = new Vector2(78, 44);
+                    uBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 68 : 78, 44);
                     uBtn.TooltipText = $"{uName} [E] — Ultimate";
                     uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                     uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / GameCatalog.GetHeroUltBaseCooldown(h.HeroLineage), 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
                     uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
                     uBtn.AddChild(uBar);
                     uBtn.Pressed += () => OnCastHeroUlt?.Invoke(hid);
-                    row.AddChild(uBtn);
+                    actionRow.AddChild(uBtn);
                 }
                 for (int ci = 0; ci < h.Consumables.Count && ci < 2; ci++)
                 {
@@ -4437,14 +4460,20 @@ namespace ForsakenLords.UI
                     int slotIdx = ci;
                     Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.22f, 0.62f, 0.34f)
                         : (ck == HeroConsumableKind.TownPortal ? new Color(0.24f, 0.52f, 0.80f) : new Color(0.60f, 0.40f, 0.78f));
-                    var cBtn = MakeButton(GameCatalog.GetConsumableShort(ck), cCol, 44, 12, SpriteVault.ForConsumable(ck), 20);
-                    cBtn.CustomMinimumSize = new Vector2(MathF.Max(cBtn.CustomMinimumSize.X, 90f), 44);
+                    var cBtn = MakeButton(portraitHeroWrap ? "" : GameCatalog.GetConsumableShort(ck), cCol, 44, 12, SpriteVault.ForConsumable(ck), 20);
+                    cBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 46 : MathF.Max(cBtn.CustomMinimumSize.X, 90f), 44);
                     cBtn.TooltipText = $"{GameCatalog.GetConsumableName(ck)}: {GameCatalog.GetConsumableSummary(ck)}";
                     cBtn.Pressed += () => OnUseHeroConsumable?.Invoke(hid, slotIdx);
-                    row.AddChild(cBtn);
+                    actionRow.AddChild(cBtn);
                 }
                 _heroRefs.Add(new HeroStripRefs { HeroId = hid, Pill = pill, SkillBtn = skBtn, SkillBar = bar, UltBtn = uBtn, UltBar = uBar });
-                _heroStrip.AddChild(row);
+                if (portraitHeroWrap)
+                {
+                    entryBox.AddChild(row);
+                    entryBox.AddChild(actionRow);
+                    _heroStrip.AddChild(entryBox);
+                }
+                else _heroStrip.AddChild(row);
             }
         }
 
@@ -4974,9 +5003,12 @@ namespace ForsakenLords.UI
                         }
                         if (b.Type == BuildingType.Blacksmith)
                         {
-                            AddCmdTile("Ironbreaker", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.GetUnitTooltip(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre);
-                            AddCmdTile("Arbalest", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.GetUnitTooltip(UnitType.Crossbowman), GameCatalog.Crossbowman.TrainCostTimber, GameCatalog.Crossbowman.TrainCostOre);
-                            AddCmdTile("Pyromancer", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.GetUnitTooltip(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Berserker))
+                                AddCmdTile("Ironbreaker", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.GetUnitTooltip(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Crossbowman))
+                                AddCmdTile("Arbalest", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.GetUnitTooltip(UnitType.Crossbowman), GameCatalog.Crossbowman.TrainCostTimber, GameCatalog.Crossbowman.TrainCostOre);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Warlock))
+                                AddCmdTile("Pyromancer", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.GetUnitTooltip(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
                             AddUpgradeCmdTile(UpgradeKind.Weapons);
                             AddUpgradeCmdTile(UpgradeKind.Armor);
                             AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);
@@ -4985,18 +5017,24 @@ namespace ForsakenLords.UI
                         {
                             bool popFull = pf.PopFree <= 0;
                             string pfTip = $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)";
-                            AddCmdTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ballista), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre, dimmed: popFull);
-                            AddCmdTile("Sapper", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Sapper), GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre, dimmed: popFull);
-                            AddCmdTile("Trebuchet", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Catapult), GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre, dimmed: popFull);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Ballista))
+                                AddCmdTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ballista), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre, dimmed: popFull);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Sapper))
+                                AddCmdTile("Sapper", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Sapper), GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre, dimmed: popFull);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Catapult))
+                                AddCmdTile("Trebuchet", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Catapult), GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre, dimmed: popFull);
                         }
                         else if (b.Type == BuildingType.Stables)
                         {
-                            AddCmdTile("Sunlance", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.GetUnitTooltip(UnitType.KnightRider), GameCatalog.KnightRider.TrainCostTimber, GameCatalog.KnightRider.TrainCostOre);
-                            AddCmdTile("Windstrider", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.GetUnitTooltip(UnitType.HorseArcher), GameCatalog.HorseArcher.TrainCostTimber, GameCatalog.HorseArcher.TrainCostOre);
-                            AddCmdTile("Dawnstrider", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.GetUnitTooltip(UnitType.PaladinRider), GameCatalog.PaladinRider.TrainCostTimber, GameCatalog.PaladinRider.TrainCostOre);
-                            if (pf.KeepTier >= 2)
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.KnightRider))
+                                AddCmdTile("Sunlance", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.GetUnitTooltip(UnitType.KnightRider), GameCatalog.KnightRider.TrainCostTimber, GameCatalog.KnightRider.TrainCostOre);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.HorseArcher))
+                                AddCmdTile("Windstrider", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.GetUnitTooltip(UnitType.HorseArcher), GameCatalog.HorseArcher.TrainCostTimber, GameCatalog.HorseArcher.TrainCostOre);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.PaladinRider))
+                                AddCmdTile("Dawnstrider", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.GetUnitTooltip(UnitType.PaladinRider), GameCatalog.PaladinRider.TrainCostTimber, GameCatalog.PaladinRider.TrainCostOre);
+                            if (pf.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.GryphonRider))
                                 AddCmdTile("Griffin", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), pf.PopFree <= 0 ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.GryphonRider), GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre, dimmed: pf.PopFree <= 0);
-                            else
+                            else if (_world.ActiveMissionId <= 0 || _world.ActiveMaxKeepTier >= 2)
                                 AddCmdTile("Griffin T2", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Upgrade Keep to Stronghold (T2) to train Skyclaw Griffin.", new Color(0.98f, 0.84f, 0.36f)), "Requires Keep Tier 2 (Stronghold).", dimmed: true);
                             AddUpgradeCmdTile(UpgradeKind.WarBarding);
                         }
@@ -5011,12 +5049,12 @@ namespace ForsakenLords.UI
                             string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
                             AddCmdTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre, dimmed: popFull);
                             AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.46f, 0.72f, 0.58f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-spawning Drones");
-                            if (pf.KeepTier >= 2)
+                            if (pf.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Cerebrate))
                                 AddCmdTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre, dimmed: popFull);
-                            else
+                            else if (_world.ActiveMissionId <= 0 || _world.ActiveMaxKeepTier >= 2)
                                 AddCmdTile("Synapse T2", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Evolve Overhive to Lair (T2) to hatch Synapse Lord.", new Color(0.84f, 0.48f, 0.98f)), "Requires Overhive Tier 2 (Lair).", dimmed: true);
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
-                            if (pf.FallenHeroes.Count > 0)
+                            if (pf.FallenHeroes.Count > 0 && _world.IsHeroReviveUnlockedInCampaign(LocalFaction))
                             {
                                 var fh = pf.FallenHeroes[0];
                                 AddCmdTile("Revive", SpriteVault.IconCmdCrown, new Color(0.86f, 0.42f, 0.94f), () => OnReviveHero?.Invoke(0), $"Revive {fh.Name} (Lv.{fh.Level})", 0, fh.ReviveCostOre);
@@ -5027,13 +5065,16 @@ namespace ForsakenLords.UI
                             bool popFull = pf.PopFree <= 0;
                             string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
                             AddCmdTile("Scytheling", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Scytheling), GameCatalog.Scytheling.TrainCostTimber, GameCatalog.Scytheling.TrainCostOre, dimmed: popFull);
-                            AddCmdTile("Bile Bomb", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.BileBomber), GameCatalog.BileBomber.TrainCostTimber, GameCatalog.BileBomber.TrainCostOre, dimmed: popFull);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.BileBomber))
+                                AddCmdTile("Bile Bomb", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.BileBomber), GameCatalog.BileBomber.TrainCostTimber, GameCatalog.BileBomber.TrainCostOre, dimmed: popFull);
                             if (pf.KeepTier >= 2)
                             {
-                                AddCmdTile("Ravager", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ravager), GameCatalog.Ravager.TrainCostTimber, GameCatalog.Ravager.TrainCostOre, dimmed: popFull);
-                                AddCmdTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, dimmed: popFull);
+                                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Ravager))
+                                    AddCmdTile("Ravager", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ravager), GameCatalog.Ravager.TrainCostTimber, GameCatalog.Ravager.TrainCostOre, dimmed: popFull);
+                                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.VoidStinger))
+                                    AddCmdTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, dimmed: popFull);
                             }
-                            else
+                            else if (_world.ActiveMissionId <= 0 || _world.ActiveMaxKeepTier >= 2)
                             {
                                 AddCmdTile("Ravager T2", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Evolve Overhive to Lair (T2) to hatch Ravager & Void Stinger.", new Color(0.84f, 0.48f, 0.98f)), "Requires Overhive Tier 2 (Lair).", dimmed: true);
                             }
@@ -5043,10 +5084,11 @@ namespace ForsakenLords.UI
                         {
                             bool popFull = pf.PopFree <= 0;
                             string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
-                            AddCmdTile("Spitter", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.AcidSpitter), GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre, dimmed: popFull);
-                            if (pf.KeepTier >= 2)
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.AcidSpitter))
+                                AddCmdTile("Spitter", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.AcidSpitter), GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre, dimmed: popFull);
+                            if (pf.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.SporeLurker))
                                 AddCmdTile("Lurker", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.SporeLurker), GameCatalog.SporeLurker.TrainCostTimber, GameCatalog.SporeLurker.TrainCostOre, dimmed: popFull);
-                            else
+                            else if (_world.ActiveMissionId <= 0 || _world.ActiveMaxKeepTier >= 2)
                                 AddCmdTile("Lurker T2", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Evolve Overhive to Lair (T2) to hatch Spore Lurker.", new Color(0.84f, 0.48f, 0.98f)), "Requires Overhive Tier 2 (Lair).", dimmed: true);
                         }
                         else if (b.Type == BuildingType.BioSpire)
@@ -6074,7 +6116,7 @@ namespace ForsakenLords.UI
             var bRow = new HBoxContainer(); bRow.AddThemeConstantOverride("separation", 8);
             _modeBanner = MakeStatLabel("", new Color(1f, 0.92f, 0.56f)); _modeBanner.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; _modeBanner.ClipText = true;
             var cBtn = MakeButton("CANCEL", new Color(0.84f, 0.40f, 0.38f), 32, 11);
-            cBtn.CustomMinimumSize = new Vector2(76, 32);
+            cBtn.CustomMinimumSize = new Vector2(82, 44);
             _bannerCancelBtn = cBtn;
             cBtn.Pressed += () => OnCancelModes?.Invoke();
             bRow.AddChild(_modeBanner); bRow.AddChild(cBtn); _bannerPanel.AddChild(bRow); _hudLayer.AddChild(_bannerPanel);

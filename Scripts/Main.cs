@@ -3421,12 +3421,20 @@ namespace ForsakenLords
                 {
                     if (IsLanClient)
                     {
+                        if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers)
+                        {
+                            _renderer.SpawnFloatingText(worldPos, "Company full", new Color(1f, 0.44f, 0.36f), 0.9f);
+                            CancelPendingModes();
+                            return;
+                        }
                         _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 0, EntityId = pick.Id, TargetId = sq.Id });
                         Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
                         _audio.PlayOrderHorn();
                         _renderer.SpawnCommandPing(new Vector2(pick.Position.X, pick.Position.Y), sc);
                         _hud.ShowToast($"{pick.Spec.Name} -> {sq.Name}", sc);
-                        CancelPendingModes();
+                        int estCnt = sq.MemberIds.Count + 1;
+                        if (estCnt >= GameCatalog.MaxSquadMembers) CancelPendingModes();
+                        else _hud.SetModeBanner($"Tap soldiers to assign to {sq.Name} ({estCnt}/{GameCatalog.MaxSquadMembers})");
                         return;
                     }
                     if (_world.AssignUnitToSquad(pick.Id, sq.Id))
@@ -3986,6 +3994,30 @@ namespace ForsakenLords
                             if (firstU != null) _audio.PlayUnitOrderVoice(firstU, "siege");
                             _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
                             _hud.ShowToast($"{n} units sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                            return;
+                        }
+                    }
+                    if (!fromTouchDoubleTap && Godot.Input.IsKeyPressed(Key.Shift))
+                    {
+                        if (IsLanClient)
+                        {
+                            SendLanGroupCommand(NetCmdKind.EnqueueWaypoint, _selectedUnitIds, new Vec2(worldPos.X, worldPos.Y));
+                            _audio.PlayOrderMove();
+                            if (firstU != null) _audio.PlayUnitOrderVoice(firstU, "move");
+                            _renderer.SpawnCommandPing(worldPos, new Color(0.36f, 0.96f, 0.62f));
+                            _hud.ShowToast($"Waypoint queued ({_selectedUnitIds.Count} units)", new Color(0.48f, 0.96f, 0.68f));
+                            return;
+                        }
+                        int queued = 0;
+                        var destV = new Vec2(worldPos.X, worldPos.Y);
+                        for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                            if (_world.EnqueueUnitWaypoint(_selectedUnitIds[gi], destV, attackMove: false)) queued++;
+                        if (queued > 0)
+                        {
+                            _audio.PlayOrderMove();
+                            if (firstU != null) _audio.PlayUnitOrderVoice(firstU, "move");
+                            _renderer.SpawnCommandPing(worldPos, new Color(0.36f, 0.96f, 0.62f));
+                            _hud.ShowToast($"Waypoint queued ({queued} units)", new Color(0.48f, 0.96f, 0.68f));
                             return;
                         }
                     }
