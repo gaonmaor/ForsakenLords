@@ -59,6 +59,7 @@ function Invoke-GodotExport {
     # Launch with file redirection (not PS pipeline) so inherited adb/gradle handles cannot deadlock stdout.
     $argStr = "--headless --path `"$ProjectDir`" $ModeFlag `"Android`" `"$OutApk`""
     $proc = Start-Process -FilePath $GodotExe -ArgumentList $argStr -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru -NoNewWindow
+    $null = $proc.Handle
     $done = $proc.WaitForExit(480000)
     if (-not $done) {
         try { $proc.Kill() } catch {}
