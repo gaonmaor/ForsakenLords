@@ -381,6 +381,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 AwardHeroXp & Enemy mounted promo skip hidden; ArcaneSurge syncs HeroXpNext", TestHiddenHeroXpAndArcaneSurgeXpNext);
             Run("v1.51.0 Enemy Commander targets Player Keep in LAN, ignores Player alert & keeps retreat", TestCommanderLanFactionAndRetreatHysteresis);
             Run("v1.51.0 Building upgrades un-nested from Tower if-block & every tech mapped to host", TestBuildingUpgradeTilesNotSwallowedAndAllMapped);
+            Run("v1.51.0 Overhive & LAN Client AutoTrain work; Xeno/LAN pop & income tooltips accurate", TestOverhiveAndLanAutoTrainParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7632,6 +7633,31 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("AddUpgradeCmdTile(UpgradeKind.DragonfireScale);"), "DragonfireScale tile missing.");
             Assert(hud.Contains("AddUpgradeCmdTile(UpgradeKind.BattleTactics);"), "BattleTactics tile missing.");
             Assert(hud.Contains("AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);"), "SiegeEngineering tile missing.");
+        }
+
+        private static void TestOverhiveAndLanAutoTrainParity()
+        {
+            var w = new SimulationWorld(seed: 271, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = w.GetKeep(FactionId.Player)!;
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            Assert(ov.Type == BuildingType.Overhive, "Xeno Player Keep must be Overhive.");
+            Assert(w.ToggleAutoTrain(ov.Id) && ov.AutoTrainPeasants, "ToggleAutoTrain must work on constructed Overhive.");
+
+            // Unfinished Overhive must reject ToggleAutoTrain
+            var ov2 = w.SpawnBuilding(FactionId.Player, BuildingType.Overhive, new Int2(ov.TileOrigin.X + 6, ov.TileOrigin.Y), constructed: false);
+            Assert(!w.ToggleAutoTrain(ov2.Id), "ToggleAutoTrain must reject unconstructed Overhive.");
+
+            // LAN Client (FactionId.Enemy) Keep auto-train must enqueue Peasants when toggled ON
+            w.Enemy.Ore = 500; w.Enemy.Timber = 500;
+            eKeep.AutoTrainTarget = 25;
+            Assert(w.ToggleAutoTrain(eKeep.Id), "ToggleAutoTrain must succeed on Enemy Keep.");
+            StepSeconds(w, 0.3f);
+            Assert(eKeep.TrainQueue.Count > 0, "Enemy/LAN Client Keep with AutoTrainPeasants=true must auto-enqueue a Peasant.");
+
+            // Static HUD checks: Overhive Auto tile, faction-aware pop tooltip, LAN income
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("Toggle auto-spawning Drones"), "Overhive must expose Auto:On/Off tile.");
+            Assert(hud.Contains("EnemyTimberIncomePerMin") && hud.Contains("Brood Pits"), "HUD tooltips must show LAN income & Xeno Brood Pits.");
         }
     }
 }

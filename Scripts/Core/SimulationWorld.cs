@@ -2133,7 +2133,7 @@ namespace ForsakenLords.Core
         public bool ToggleAutoTrain(int keepId)
         {
             var keep = GetBuilding(keepId);
-            if (keep == null || keep.Type != BuildingType.Keep) return false;
+            if (keep == null || !keep.IsAlive || !keep.IsConstructed || keep.Type is not (BuildingType.Keep or BuildingType.Overhive)) return false;
             keep.AutoTrainPeasants = !keep.AutoTrainPeasants;
             return keep.AutoTrainPeasants;
         }
@@ -4939,7 +4939,7 @@ namespace ForsakenLords.Core
                         RefreshPopulation();
                     }
                 }
-                else if (b.Type is BuildingType.Keep or BuildingType.Overhive && b.AutoTrainPeasants && b.Faction == FactionId.Player && CountWorkers(b.Faction) < b.AutoTrainTarget)
+                else if (b.Type is BuildingType.Keep or BuildingType.Overhive && b.AutoTrainPeasants && CountWorkers(b.Faction) < b.AutoTrainTarget)
                 {
                     TryEnqueuePeasant(b);
                 }

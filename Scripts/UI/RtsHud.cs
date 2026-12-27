@@ -3490,18 +3490,19 @@ namespace ForsakenLords.UI
                 ApplyFactionHudChrome(p.Race);
             _resTimber.Text = $"{p.Timber}";
             _resOre.Text = $"{p.Ore}";
-            if (_timberWell != null) _timberWell.TooltipText = LocalFaction == FactionId.Player
-                ? $"Timber: {p.Timber}\nIncome: ~{_world.PlayerTimberIncomePerMin}/min (30s avg)"
-                : $"Timber: {p.Timber}";
-            if (_oreWell != null) _oreWell.TooltipText = LocalFaction == FactionId.Player
-                ? $"Ore: {p.Ore}\nIncome: ~{_world.PlayerOreIncomePerMin}/min (30s avg)"
-                : $"Ore: {p.Ore}";
+            int tInc = LocalFaction == FactionId.Player ? _world.PlayerTimberIncomePerMin : _world.EnemyTimberIncomePerMin;
+            int oInc = LocalFaction == FactionId.Player ? _world.PlayerOreIncomePerMin : _world.EnemyOreIncomePerMin;
+            if (_timberWell != null) _timberWell.TooltipText = $"Timber: {p.Timber}\nIncome: ~{tInc}/min (30s avg)";
+            if (_oreWell != null) _oreWell.TooltipText = $"Ore: {p.Ore}\nIncome: ~{oInc}/min (30s avg)";
             _resPop.Text = p.PopFree > 0 ? $"{p.PopUsed}/{p.PopCap} (+{p.PopFree})" : $"{p.PopUsed}/{p.PopCap} FULL";
             Color popCol = p.PopFree == 0 ? new Color(1f, 0.36f, 0.32f)
                 : (p.PopFree == 1 ? new Color(1f, 0.80f, 0.30f) : new Color(0.90f, 0.96f, 1f));
             _resPop.AddThemeColorOverride("font_color", popCol);
             string hovelBonus = p.MasonryUpgradeLevel >= 2 ? " (+2 Masonry)" : "";
-            _popWell.TooltipText = $"Population — Alive: {p.AliveUnits} • Queued: {p.QueuedUnits}\nLimit: {p.PopCap} (Keep +6, {p.ConstructedHovels} Hovels{hovelBonus})\nFree Recruit Slots: {p.PopFree}";
+            string baseName = p.Race == RaceId.XenoHive ? "Overhive" : "Keep";
+            string houseName = p.Race == RaceId.XenoHive ? "Brood Pits" : "Hovels";
+            int basePop = 6 + (p.KeepTier - 1) * 3;
+            _popWell.TooltipText = $"Population — Alive: {p.AliveUnits} • Queued: {p.QueuedUnits}\nLimit: {p.PopCap} ({baseName} +{basePop}, {p.ConstructedHovels} {houseName}{hovelBonus})\nFree Recruit Slots: {p.PopFree}";
             string tod = _world.IsNight ? "NIGHT" : "DAY";
             string wn = GameCatalog.GetWeatherName(_world.CurrentWeather);
             _dayNightLbl.Text = $"{tod} • {wn}";
@@ -4501,6 +4502,7 @@ namespace ForsakenLords.UI
                             bool popFull = pf.PopFree <= 0;
                             string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
                             AddCmdTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre, dimmed: popFull);
+                            AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.46f, 0.72f, 0.58f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-spawning Drones");
                             if (pf.KeepTier >= 2)
                                 AddCmdTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre, dimmed: popFull);
                             else
