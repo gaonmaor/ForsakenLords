@@ -457,6 +457,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M12: GZip compressed replay codec & CampaignPlaytestJudge pure-C# guard", TestV156M12CompressedReplayAndCampaignJudgeGuard);
             Run("v1.57.0 M1: Objective Relic full-bag anti-softlock & Enemy AI Ore/Timber rebalance", TestV157M1ObjectiveRelicAndAiBalance);
             Run("v1.57.0 M4: Story AI tower gate, Survival W2 blessing, non-blocking banter & M1/M6/M7/X1/X5 speakers", TestV157M4Wave24CampaignAndStoryPolish);
+            Run("v1.57.0 M5: RebalanceWorkerDuties Ore-starvation rebalance & alternating Auto assignment", TestV157M5OreStarvationRebalanceFix);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9636,6 +9637,30 @@ namespace ForsakenLords.Tests
             var x5 = CampaignCatalog.GetMission(13)!;
             Assert(m6.CutsceneBeats.Length >= 3 && m7.CutsceneBeats.Length >= 3 && x5.CutsceneBeats.Length >= 3,
                 "M6, M7, and X5 must each have 3 cutscene beats with 2nd speaker banter.");
+        }
+
+        private static void TestV157M5OreStarvationRebalanceFix()
+        {
+            var w = new SimulationWorld(seed: 511) { DisableEnemyAi = true };
+            var keep = w.GetKeep(FactionId.Player)!;
+            // Remove existing player workers and leave 3 Auto peasants with 1200 Timber vs 20 Ore
+            for (int i = w.Units.Count - 1; i >= 0; i--)
+                if (w.Units[i].Faction == FactionId.Player && w.Units[i].IsWorker)
+                    w.Units.RemoveAt(i);
+            w.Player.Timber = 1200;
+            w.Player.Ore = 20;
+            w.Player.DesiredTimberWorkers = 3;
+            w.Player.DesiredOreWorkers = 2;
+            var p1 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, keep.Center + new Vec2(60, 0));
+            var p2 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, keep.Center + new Vec2(75, 0));
+            var p3 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, keep.Center + new Vec2(90, 0));
+            p1.AssignedDuty = WorkerDuty.GatherTimber; p1.ManualDutyOverride = false;
+            p2.AssignedDuty = WorkerDuty.GatherTimber; p2.ManualDutyOverride = false;
+            p3.AssignedDuty = WorkerDuty.GatherTimber; p3.ManualDutyOverride = true; // Must stay locked!
+            StepSeconds(w, 1.5f, 0.25f);
+            Assert(p3.AssignedDuty == WorkerDuty.GatherTimber, "ManualDutyOverride worker must NOT be reassigned by Ore-starvation rebalance.");
+            int oreMiners = (p1.AssignedDuty == WorkerDuty.MineOre ? 1 : 0) + (p2.AssignedDuty == WorkerDuty.MineOre ? 1 : 0);
+            Assert(oreMiners >= 1, $"Ore-starved faction (1200T/20O) must shift at least 1 non-manual Timber worker to MineOre (got {oreMiners}).");
         }
     }
 }

@@ -7781,13 +7781,34 @@ namespace ForsakenLords.Core
                 else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && anyBuildWork) bCur++;
                 else u.AssignedDuty = WorkerDuty.Auto;
             }
+            bool oreStarved = fs.Ore < 120 && fs.Timber > fs.Ore + 350;
             foreach (var u in pool)
             {
                 if (u.AssignedDuty != WorkerDuty.Auto || u.ManualDutyOverride) continue;
                 if (bCur < bTgt) { u.AssignedDuty = WorkerDuty.BuildAndRepair; bCur++; }
-                else if (tCur < tTgt) { u.AssignedDuty = WorkerDuty.GatherTimber; tCur++; }
+                else if (oreStarved && oCur < Math.Max(oTgt, 2)) { u.AssignedDuty = WorkerDuty.MineOre; oCur++; }
+                else if (tCur < tTgt && oCur < oTgt)
+                {
+                    if (oCur <= tCur) { u.AssignedDuty = WorkerDuty.MineOre; oCur++; }
+                    else { u.AssignedDuty = WorkerDuty.GatherTimber; tCur++; }
+                }
                 else if (oCur < oTgt) { u.AssignedDuty = WorkerDuty.MineOre; oCur++; }
-                else { u.AssignedDuty = tCur <= oCur ? WorkerDuty.GatherTimber : WorkerDuty.MineOre; if (u.AssignedDuty == WorkerDuty.GatherTimber) tCur++; else oCur++; }
+                else if (tCur < tTgt) { u.AssignedDuty = WorkerDuty.GatherTimber; tCur++; }
+                else { u.AssignedDuty = (oreStarved || oCur <= tCur) ? WorkerDuty.MineOre : WorkerDuty.GatherTimber; if (u.AssignedDuty == WorkerDuty.GatherTimber) tCur++; else oCur++; }
+            }
+            // Shift surplus non-manual Timber workers onto Ore when floating heavy Timber with starved Ore (never breaks ManualDutyOverride or drops Timber to 0)
+            if (oreStarved && tCur > 1)
+            {
+                int maxShift = Math.Min(tCur - 1, Math.Max(1, pool.Count / 3));
+                int shifted = 0;
+                for (int i = pool.Count - 1; i >= 0 && shifted < maxShift; i--)
+                {
+                    var u = pool[i];
+                    if (u.ManualDutyOverride || u.AssignedDuty != WorkerDuty.GatherTimber) continue;
+                    u.AssignedDuty = WorkerDuty.MineOre;
+                    u.TargetTile = null;
+                    tCur--; oCur++; shifted++;
+                }
             }
             for (int i = pool.Count - 1; i >= 0; i--)
             {

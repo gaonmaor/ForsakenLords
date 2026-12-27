@@ -354,6 +354,19 @@ namespace ForsakenLords.Core
                     break;
                 }
             }
+            // Macro expansion: add a 2nd Barracks / SpawningPool once floating surplus resources
+            if (fs.Ore > 350 && fs.Timber > 250)
+            {
+                BuildingType macroBt = isXeno ? BuildingType.SpawningPool : BuildingType.Barracks;
+                int existingCount = 0;
+                for (int bi = 0; bi < w.Buildings.Count; bi++)
+                {
+                    var bd = w.Buildings[bi];
+                    if (bd.IsAlive && bd.Faction == FactionId.Player && bd.Type == macroBt) existingCount++;
+                }
+                if (existingCount == 1 && w.IsBuildingUnlockedInCampaign(FactionId.Player, macroBt) && TryBotPlaceBuilding(w, keep, macroBt))
+                    tel.BuildingsBuilt++;
+            }
 
             // Research upgrades (including Keep/Overhive tier up when allowed)
             UpgradeKind[] upgs =
@@ -500,10 +513,29 @@ namespace ForsakenLords.Core
                 return;
             }
 
+            // Bonus Side-Quest: send Hero + up to 2 escorts ONLY on siege goals when we have a healthy 8+ army (never derail CollectRelics or split small early squads!)
+            if (w.SideQuestActive && !w.SideQuestCompleted
+                && w.ActiveMissionGoalKind is MissionGoalKind.DestroyStronghold or MissionGoalKind.DestroyStructures
+                && armyIds.Count >= 8)
+            {
+                var sqSquad = new List<int>(3);
+                for (int hi = 0; hi < armyIds.Count && sqSquad.Count < 3; hi++)
+                {
+                    var hu = w.GetUnit(armyIds[hi]);
+                    if (hu != null && (hu.IsHero || sqSquad.Count > 0))
+                        sqSquad.Add(hu.Id);
+                }
+                if (sqSquad.Count > 0)
+                {
+                    w.IssueGroupAttackMove(sqSquad, w.SideQuestTargetPos, FormationKind.Wedge);
+                    for (int ri = 0; ri < sqSquad.Count; ri++) armyIds.Remove(sqSquad[ri]);
+                }
+            }
+
             int pushThreshold = w.ActiveMissionId is 1 or 9 ? 4
                 : (w.ActiveMissionGoalKind == MissionGoalKind.SurviveTimer ? 999
                 : (w.ActiveMissionId == 2 ? 7 : (w.ActiveMissionId == 8 ? 10 : 6)));
-            bool readyToPush = armyIds.Count >= pushThreshold;
+            bool readyToPush = armyIds.Count >= pushThreshold || (w.ActiveMissionGoalKind != MissionGoalKind.SurviveTimer && w.ElapsedTime >= 115f && armyIds.Count >= 4);
             if (!readyToPush) return;
 
             if (w.ActiveMissionGoalKind == MissionGoalKind.CollectRelics)
