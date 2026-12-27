@@ -303,6 +303,7 @@ namespace ForsakenLords.Input
                         OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, sd.Position));
                         GetViewport().SetInputAsHandled();
                     }
+                    GetViewport().SetInputAsHandled();
                     return;
                 }
                 OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, sd.Position));
@@ -323,6 +324,7 @@ namespace ForsakenLords.Input
                         OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));
                         GetViewport().SetInputAsHandled();
                     }
+                    GetViewport().SetInputAsHandled();
                     return;
                 }
                 OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));

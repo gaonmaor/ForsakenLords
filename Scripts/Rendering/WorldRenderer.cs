@@ -779,10 +779,11 @@ namespace ForsakenLords.Rendering
                         break;
                     case SimEventKind.HeroAscended:
                     case SimEventKind.HeroLevelUp:
+                        bool isEnemyHero = ev.Faction != LocalFaction;
                         SpawnFloatingText(p + new Vector2(0, -60), ev.Kind == SimEventKind.HeroLevelUp ? ev.Text : "ASCENDED!", new Color(1f, 0.94f, 0.45f), 1.45f, 17);
-                        SpawnBurst(p + new Vector2(0, -12), ev.Faction == FactionId.Enemy ? new Color(1f, 0.30f, 0.24f) : new Color(1f, 0.88f, 0.30f), 22, 115f, 4.4f, 0.85f);
-                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 120f, Color = ev.Faction == FactionId.Enemy ? new Color(1f, 0.26f, 0.24f) : new Color(1f, 0.88f, 0.32f), Life = 0.70f, MaxLife = 0.70f });
-                        _pillars.Add(new LightPillarFx { Pos = p, Color = ev.Faction == FactionId.Enemy ? new Color(1f, 0.28f, 0.26f) : new Color(1f, 0.88f, 0.36f), Width = 48f, Life = 1.0f, MaxLife = 1.0f });
+                        SpawnBurst(p + new Vector2(0, -12), isEnemyHero ? new Color(1f, 0.30f, 0.24f) : new Color(1f, 0.88f, 0.30f), 22, 115f, 4.4f, 0.85f);
+                        _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = 120f, Color = isEnemyHero ? new Color(1f, 0.26f, 0.24f) : new Color(1f, 0.88f, 0.32f), Life = 0.70f, MaxLife = 0.70f });
+                        _pillars.Add(new LightPillarFx { Pos = p, Color = isEnemyHero ? new Color(1f, 0.28f, 0.26f) : new Color(1f, 0.88f, 0.36f), Width = 48f, Life = 1.0f, MaxLife = 1.0f });
                         break;
                     case SimEventKind.HeroAbilityCast:
                         if (ev.Text == "FIREBREATH" || ev.Text == "SUNFIRE_HIT")

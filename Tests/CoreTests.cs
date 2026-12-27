@@ -394,6 +394,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M1 All HeroAbilityCast abilities map to bespoke voices and SFX", TestAllHeroAbilityCastVoicesAndSfxGuard);
             Run("v1.52.0 M2 All UpgradeComplete events use faction-aware GetUpgradeShortName", TestAllUpgradeCompleteToastsFactionAware);
             Run("v1.52.0 M3 NetProtocol enum/building ownership & IssueUnitAttackUnit Dojo guard", TestNetProtocolEnumAndOrderSafetyGuards);
+            Run("v1.52.0 M4 Hold-drag pre-threshold input swallow & LAN HeroAscended FX parity", TestHoldDragSwallowAndLanHeroFxGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7993,6 +7994,24 @@ namespace ForsakenLords.Tests
             bool ok = w.IssueUnitAttackUnit(foot.Id, enemyFly.Id);
             Assert(!ok && foot.State == UnitState.EnteringTraining && foot.TrainingBuildingId == pKeep.Id,
                 "Rejected IssueUnitAttackUnit (melee vs flying) must NOT cancel pending Dojo walk.");
+        }
+
+        private static void TestHoldDragSwallowAndLanHeroFxGuard()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("bool isEnemyHero = ev.Faction != LocalFaction;"),
+                "WorldRenderer HeroAscended/HeroLevelUp FX must use LocalFaction parity for LAN clients.");
+
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            int handles = 0;
+            int idx = 0;
+            while ((idx = cam.IndexOf("GetViewport().SetInputAsHandled();", idx, StringComparison.Ordinal)) >= 0)
+            {
+                handles++;
+                idx += 10;
+            }
+            Assert(handles >= 8, $"CameraTouchController should swallow post-hold pre-drag wobble (found {handles} SetInputAsHandled calls).");
         }
     }
 }
