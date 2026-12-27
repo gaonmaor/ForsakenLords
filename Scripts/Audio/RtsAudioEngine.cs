@@ -1026,9 +1026,9 @@ namespace ForsakenLords.Audio
                             break;
                         }
                         _combatHeat = Math.Min(1f, _combatHeat + 0.35f);
-                        if (ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER"))
+                        if (ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER") || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("RALLY"))
                             PlayThrottled("sfx_commander_horn", -4.0f, 0.35f, 0.03f);
-                        else if (ev.Text.Contains("ARCHON_SLAM"))
+                        else if (ev.Text.Contains("ARCHON_SLAM") || ev.Text.Contains("CHITIN_SLAM") || ev.Text.Contains("QUAKE_SLAM") || ev.Text.Contains("MOLTEN_SLAM"))
                             PlayThrottled("sfx_champion_slam", -4.5f, 0.25f, 0.04f);
                         else if (ev.Text.Contains("HOLY_SMITE"))
                         {
@@ -1037,13 +1037,15 @@ namespace ForsakenLords.Audio
                         }
                         else if (ev.Text.Contains("ASTRAL_STORM"))
                             PlayThrottled("sfx_frost_cast", -5.0f, 0.25f, 0.04f);
-                        else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL"))
+                        else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")
+                            || ev.Text.Contains("ACID_VOLLEY") || ev.Text.Contains("GLAIVE_STORM") || ev.Text.Contains("PSIONIC_BILE")
+                            || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD") || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL"))
                             PlayThrottled("sfx_cerebrate_call", -4.5f, 0.30f, 0.05f);
                         else if (ev.Text.Contains("TECTONIC_GORE"))
                             PlayThrottled("sfx_champion_slam", -3.5f, 0.30f, 0.04f);
-                        else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA") || ev.Text.Contains("HIVE_PULSE"))
+                        else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA") || ev.Text.Contains("HIVE_PULSE") || ev.Text.Contains("CREEP_NODE"))
                             PlayThrottled("sfx_hivemind_pulse", -5.5f, 0.30f, 0.05f);
-                        else if (ev.Text.Contains("METEOR") || ev.Text.Contains("IGNITE"))
+                        else if (ev.Text.Contains("METEOR") || ev.Text.Contains("IGNITE") || ev.Text.Contains("MAGMA_NOVA"))
                             PlayThrottled("sfx_mage_fireball", -4.5f, 0.25f, 0.04f);
                         else if (ev.Text.Contains("FIREBREATH"))
                             PlayThrottled("sfx_dragon_fire", -9.0f, 0.35f, 0.07f);
@@ -1055,25 +1057,38 @@ namespace ForsakenLords.Audio
                             if (ev.Text.Contains("AVATAR")) PlayVoiceId("hero_warlord_ult", 0f);
                             else if (ev.Text.Contains("CLEAVE")) PlayVoiceId("hero_warlord_skill", -0.5f);
                             else if (ev.Text.Contains("BARRAGE")) PlayVoiceId("hero_shadowstalker_ult", 0f);
-                            else if (ev.Text.Contains("VOLLEY")) PlayVoiceId("hero_shadowstalker_skill", -0.5f);
+                            else if (ev.Text.Contains("VOLLEY") && !ev.Text.Contains("ACID_VOLLEY")) PlayVoiceId("hero_shadowstalker_skill", -0.5f);
                             else if (ev.Text.Contains("STARFALL")) PlayVoiceId("hero_archmage_ult", 0f);
-                            else if (ev.Text.Contains("NOVA")) PlayVoiceId("hero_archmage_skill", -0.5f);
+                            else if (ev.Text.Contains("NOVA") && !ev.Text.Contains("BILE_NOVA") && !ev.Text.Contains("MAGMA_NOVA")) PlayVoiceId("hero_archmage_skill", -0.5f);
+                            else if (ev.Text.Contains("RALLY")) PlayVoiceId("officer_cast_warcry", -0.5f);
+                            else if (ev.Text.Contains("CALL BANNER")) PlayVoiceId("officer_cast_banner", -0.5f);
                             else if (ev.Text.Contains("ARCHON_SLAM")) PlayVoiceId("champion_cast_slam", -0.5f);
                             else if (ev.Text.Contains("ASTRAL_STORM")) PlayVoiceId("champion_cast_storm", -0.5f);
                             else if (ev.Text.Contains("WARHORN")) PlayVoiceId("officer_cast_warcry", -0.5f);
                             else if (ev.Text.Contains("WAR_BANNER")) PlayVoiceId("officer_cast_banner", -0.5f);
                             else if (ev.Text.Contains("HOLY_SMITE")) PlayVoiceId("templar_cast_smite", -0.5f);
-                            else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("HIVE_PULSE")) PlayVoiceId("cerebrate_cast_nova", -0.5f);
-                            else if (ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")) PlayVoiceId("cerebrate_cast_swarm", -0.5f);
+                            else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("HIVE_PULSE")
+                                || ev.Text.Contains("CHITIN_SLAM") || ev.Text.Contains("ACID_VOLLEY")
+                                || ev.Text.Contains("GLAIVE_STORM") || ev.Text.Contains("PSIONIC_BILE"))
+                                PlayVoiceId("cerebrate_cast_nova", -0.5f);
+                            else if (ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")
+                                || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD")
+                                || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL"))
+                                PlayVoiceId("cerebrate_cast_swarm", -0.5f);
                         }
                         else if (ev.Faction != LocalFaction && _clock - _lastDreadlordVoiceTime > 14f && _clock - _lastVoiceTime > 2.0f
                             && (!cameraWorldPos.HasValue || Vec2.Distance(cameraWorldPos.Value, ev.Position) <= 950f)
-                            && (ev.Text.Contains("AVATAR") || ev.Text.Contains("CLEAVE") || ev.Text.Contains("BARRAGE") || ev.Text.Contains("STARFALL") || ev.Text.Contains("NOVA")))
+                            && (ev.Text.Contains("AVATAR") || ev.Text.Contains("CLEAVE") || ev.Text.Contains("BARRAGE") || ev.Text.Contains("STARFALL") || ev.Text.Contains("NOVA")
+                                || ev.Text.Contains("RALLY") || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("CHITIN_SLAM")
+                                || ev.Text.Contains("ACID_VOLLEY") || ev.Text.Contains("GLAIVE_STORM") || ev.Text.Contains("PSIONIC_BILE")
+                                || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD") || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL")))
                         {
                             _lastDreadlordVoiceTime = _clock;
                             string dlLine = ev.Text.Contains("AVATAR") || ev.Text.Contains("STARFALL") || ev.Text.Contains("BARRAGE")
+                                || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD")
+                                || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL")
                                 ? "dreadlord_skill_1"
-                                : (ev.Text.Contains("CLEAVE") ? "dreadlord_attack_1" : "dreadlord_move_1");
+                                : (ev.Text.Contains("CLEAVE") || ev.Text.Contains("CHITIN_SLAM") || ev.Text.Contains("SOUL_CLEAVE") ? "dreadlord_attack_1" : "dreadlord_move_1");
                             PlayVoiceId(dlLine, -0.8f);
                         }
                         break;

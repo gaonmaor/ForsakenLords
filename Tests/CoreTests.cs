@@ -391,6 +391,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 AscendToHero rejects hidden Dojo trainee & ApplyDamageToUnit ignores hidden", TestAscendToHeroAndDamageHiddenGuards);
             Run("v1.51.0 CanSendUnitToBuilding skips Militia, Projectiles stop tracking hidden & Broodlings snap", TestMilitiaDojoProjectileHiddenAndBroodlingSnap);
             Run("v1.51.1 Phone _contextPanel resets right anchor, BOX button on phone & snappy hold-drag", TestPhoneCmdAnchorResetAndBoxSelectGuard);
+            Run("v1.52.0 M1 All HeroAbilityCast abilities map to bespoke voices and SFX", TestAllHeroAbilityCastVoicesAndSfxGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7913,6 +7914,26 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("103_phone_land_1920_to_phone_cmd.png") && judge.Contains("_stage <= 102") && judge.Contains("if (_stage > 102)"),
                 "Judge v6 must regression-test direct 1920x1080 -> 915x412 CMD dock visibility.");
+        }
+
+        private static void TestAllHeroAbilityCastVoicesAndSfxGuard()
+        {
+            string audio = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string[] mustRoute =
+            {
+                "CALL BANNER", "RALLY", "CHITIN_SLAM", "ACID_VOLLEY",
+                "GLAIVE_STORM", "PSIONIC_BILE", "APEX FRENZY",
+                "PLAGUE CLOUD", "BROOD SURGE", "SWARM CALL",
+                "CREEP_NODE", "QUAKE_SLAM", "MOLTEN_SLAM", "MAGMA_NOVA"
+            };
+            foreach (string token in mustRoute)
+                Assert(audio.Contains($"ev.Text.Contains(\"{token}\")"),
+                    $"RtsAudioEngine HeroAbilityCast must explicitly route SFX/voice for '{token}'.");
+
+            Assert(audio.Contains("ev.Text.Contains(\"VOLLEY\") && !ev.Text.Contains(\"ACID_VOLLEY\")"),
+                "ACID_VOLLEY must not collide with Shadowstalker VOLLEY voice line.");
+            Assert(audio.Contains("ev.Text.Contains(\"NOVA\") && !ev.Text.Contains(\"BILE_NOVA\") && !ev.Text.Contains(\"MAGMA_NOVA\")"),
+                "BILE_NOVA/MAGMA_NOVA must not collide with Archmage NOVA voice line.");
         }
     }
 }
