@@ -331,6 +331,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Relic tooltip-vs-sim parity: Chalice +6 HP/s, TomeOfWisdom Ult CD & BannerOfHaste", TestRelicTooltipSimParity);
             Run("v1.50.0 Hidden Officers/Heroes inside Dojos do not project ghost auras", TestHiddenUnitsDoNotProjectGhostAuras);
             Run("v1.50.0 Multi-Overhive Inject Larva picks non-full hive & Xeno summons snap walkable", TestMultiOverhiveInjectLarvaAndWalkableSummons);
+            Run("v1.50.0 Multi-Overhive train consumes expansion Larva & Oathguard summons snap walkable", TestMultiOverhiveLarvaConsumeAndOathguardSnap);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6597,6 +6598,37 @@ namespace ForsakenLords.Tests
                 {
                     var bt = w.Map.WorldToTile(u.Position);
                     Assert(w.Map.IsWalkable(bt.X, bt.Y), $"Summoned Broodling spawned on unwalkable tile {bt.X},{bt.Y}!");
+                }
+            }
+        }
+
+        private static void TestMultiOverhiveLarvaConsumeAndOathguardSnap()
+        {
+            var w = new SimulationWorld(seed: 182, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            w.Player.Ore = 500; w.Player.Timber = 500;
+            var ov1 = w.GetKeep(FactionId.Player)!;
+            ov1.LarvaCharges = 0; // Main Overhive empty!
+            var ov2 = w.SpawnBuilding(FactionId.Player, BuildingType.Overhive, new Int2(ov1.TileOrigin.X + 8, ov1.TileOrigin.Y), constructed: true);
+            ov2.LarvaCharges = 3;
+            Assert(w.QueueBuildingUnit(ov1.Id, UnitType.Drone), "Queue Drone at empty main Overhive.");
+            Assert(ov2.LarvaCharges == 2 && MathF.Abs(ov1.CurrentTrainTotal - GameCatalog.Drone.TrainTime * 0.5f) < 0.05f,
+                $"ComputeNextTrainTime must consume expansion Overhive Larva! ov2={ov2.LarvaCharges}, total={ov1.CurrentTrainTotal:F2}");
+
+            var cw = new SimulationWorld(seed: 183) { DisableEnemyAi = true };
+            var kp = cw.GetKeep(FactionId.Player)!;
+            Int2 ct = cw.Map.FindNearestWalkableTile(kp.TileOrigin.X + 7, kp.TileOrigin.Y + 7, 8);
+            cw.Map.PaintTileBrush(ct.X - 1, ct.Y + 1, TileKind.Water, 0);
+            cw.Map.PaintTileBrush(ct.X, ct.Y + 1, TileKind.Water, 0);
+            cw.Map.PaintTileBrush(ct.X + 1, ct.Y + 1, TileKind.Water, 0);
+            var h = cw.SpawnUnit(FactionId.Player, UnitType.Peasant, cw.Map.TileToWorldCenter(ct.X, ct.Y));
+            h.IsHero = true; h.HeroLineage = HeroLineage.FolkSovereign; h.HeroLevel = 6;
+            Assert(cw.CastHeroUltimate(h.Id), "FolkSovereign CALL BANNER must succeed.");
+            foreach (var u in cw.Units)
+            {
+                if (u.IsSummoned && u.Name == "Oathguard")
+                {
+                    var ot = cw.Map.WorldToTile(u.Position);
+                    Assert(cw.Map.IsWalkable(ot.X, ot.Y), $"Summoned Oathguard spawned on unwalkable tile {ot.X},{ot.Y}!");
                 }
             }
         }

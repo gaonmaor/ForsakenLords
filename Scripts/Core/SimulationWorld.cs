@@ -1801,8 +1801,14 @@ namespace ForsakenLords.Core
             if (fs.Doctrine == CommanderDoctrine.SkyAndSiege && (spec.IsSiege || spec.IsFlying)) trainTime *= 0.85f;
             if (spec.IsXeno)
             {
-                var ov = GetBuildingOfType(fs.Id, BuildingType.Overhive, requireConstructed: true);
-                if (ov != null && ov.LarvaCharges > 0)
+                BuildingEntity? ov = null;
+                for (int i = 0; i < Buildings.Count; i++)
+                {
+                    var b = Buildings[i];
+                    if (!b.IsAlive || !b.IsConstructed || b.Faction != fs.Id || b.Type != BuildingType.Overhive || b.LarvaCharges <= 0) continue;
+                    if (ov == null || b.LarvaCharges > ov.LarvaCharges) ov = b;
+                }
+                if (ov != null)
                 {
                     ov.LarvaCharges--;
                     trainTime *= 0.50f; // Larva hatch charge cuts Xeno spawn time in half!
@@ -2869,7 +2875,7 @@ namespace ForsakenLords.Core
                     h.CastAnimTimer = 0.62f;
                     for (int i = 0; i < 3; i++)
                     {
-                        var s = SpawnUnit(h.Faction, UnitType.Footman, h.Position + new Vec2((i - 1) * 32f, 24f));
+                        var s = SpawnUnit(h.Faction, UnitType.Footman, SnapWalkableWorldPos(h.Position + new Vec2((i - 1) * 32f, 24f), 4));
                         s.IsSummoned = true;
                         s.SummonLifeRemaining = 28f;
                         s.Name = "Oathguard";
