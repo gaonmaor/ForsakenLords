@@ -716,7 +716,7 @@ namespace ForsakenLords.Core
             return s;
         }
 
-        public static void ApplySnapshot(SimulationWorld w, NetSnapshotMsg s)
+        public static void ApplySnapshot(SimulationWorld w, NetSnapshotMsg s, bool snapPositions = false)
         {
             w.ElapsedTime = s.ElapsedTime;
             w.Status = (MatchStatus)s.Status;
@@ -753,7 +753,7 @@ namespace ForsakenLords.Core
                     }
                     Vec2 targetPos = new(su.X, su.Y);
                     float d = Vec2.Distance(existing.Position, targetPos);
-                    existing.Position = d > 1f && d < 120f ? Vec2.Lerp(existing.Position, targetPos, 0.55f) : targetPos;
+                    existing.Position = (!snapPositions && d > 1f && d < 120f) ? Vec2.Lerp(existing.Position, targetPos, 0.55f) : targetPos;
                     existing.Hp = su.Hp;
                     existing.MaxHp = su.MaxHp;
                     existing.State = (UnitState)su.State;

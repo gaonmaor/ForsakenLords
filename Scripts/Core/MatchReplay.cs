@@ -86,10 +86,13 @@ namespace ForsakenLords.Core
                 {
                     if (_data.Bookmarks.Count < 48)
                     {
+                        string label = ev.Kind == SimEventKind.BuildingDestroyed
+                            ? $"{GameCatalog.GetBuilding((BuildingType)(int)ev.Value).ShortName} Razed"
+                            : (string.IsNullOrWhiteSpace(ev.Text) ? ev.Kind.ToString() : ev.Text);
                         _data.Bookmarks.Add(new ReplayBookmark
                         {
                             TimeSec = world.ElapsedTime,
-                            Label = string.IsNullOrWhiteSpace(ev.Text) ? ev.Kind.ToString() : ev.Text,
+                            Label = label,
                             X = ev.Position.X,
                             Y = ev.Position.Y
                         });
@@ -253,7 +256,7 @@ namespace ForsakenLords.Core
                 else break;
             }
             var a = Data.Frames[idx];
-            NetProtocol.ApplySnapshot(world, a);
+            NetProtocol.ApplySnapshot(world, a, snapPositions: true);
 
             if (idx + 1 < Data.Frames.Count)
             {

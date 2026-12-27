@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.48.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.49.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -300,6 +300,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 Destroyed Dojo releases trapped trainees & clears queues + Patrol clears A-Move", TestDestroyedDojoReleasesTraineesAndPatrolClearsAMove);
             Run("v1.48.0 Killed en-route trainee immediately unblocks Dojo FIFO queue", TestDeadTraineeUnblocksDojoFifoQueue);
             Run("v1.48.0 IssueSquadMove & IssueSquadAttackTarget clear stale transient flags", TestSquadMoveAndFocusClearTransientOrders);
+            Run("v1.49.0 Replay Theater labels razed buildings & snaps unit positions on Seek", TestReplayBookmarksAndSeekSnap);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5798,6 +5799,29 @@ namespace ForsakenLords.Tests
             Assert(w.IssueSquadAttackTarget(sq.Id, ek.Center, targetBuildingId: ek.Id), "IssueSquadAttackTarget failed.");
             Assert(!lt.IsPatrolling && !lt.HoldManualPosition && lt.AttackMoveTarget == null && lt.WaypointQueue.Count == 0,
                 "IssueSquadAttackTarget must clear stale Patrol/Hold/A-Move/WaypointQueue.");
+        }
+        private static void TestReplayBookmarksAndSeekSnap()
+        {
+            var w = new SimulationWorld(14901, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var rec = new ReplayRecorder();
+            rec.Begin(w, "1.49.0");
+            var pk = w.GetKeep(FactionId.Player)!;
+            var u = w.SpawnUnit(FactionId.Player, UnitType.Footman, pk.Center + new Vec2(50, 0));
+            Vec2 recordedPos = u.Position;
+            rec.RecordTick(w, 2.5f, new System.Collections.Generic.List<SimEvent>
+            {
+                new(SimEventKind.BuildingDestroyed, pk.Center, FactionId.Enemy, (float)BuildingType.SporeNest, "3x3")
+            });
+            var data = rec.FinalizeMatch(w);
+            Assert(data.Bookmarks.Count == 1 && data.Bookmarks[0].Label.Contains("Razed") && !data.Bookmarks[0].Label.Contains("3x3"),
+                $"Replay bookmark must name the razed building, not '3x3'! got '{data.Bookmarks[0].Label}'");
+
+            // Move existing unit slightly and confirm Seek snaps directly to the captured frame instead of 55% lerping
+            u.Position = recordedPos + new Vec2(60, 0);
+            var player = new ReplayPlayer(data);
+            player.Seek(data.Frames[data.Frames.Count - 1].ElapsedTime, w);
+            Assert(Vec2.Distance(u.Position, recordedPos) < 0.5f,
+                $"ReplayPlayer.Seek must snap unit positions exactly (no LAN lerp smear)! got {u.Position.X},{u.Position.Y} vs {recordedPos.X},{recordedPos.Y}");
         }
     }
 }
