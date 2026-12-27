@@ -69,11 +69,20 @@ namespace ForsakenLords.Core
             }
         }
 
-        // Alert notification for quick-snap button
-        public Vec2 LastAlertPosition { get; private set; }
-        public AlertCategory LastAlertCategory { get; private set; } = AlertCategory.BaseBuilding;
-        public float AlertTimer { get; private set; }
-        private readonly float[] _alertCategoryCooldown = new float[6];
+        // Per-faction alert notification for quick-snap button & Commanders (0 = Player, 1 = Enemy)
+        private readonly Vec2[] _lastAlertPos = new Vec2[2];
+        private readonly AlertCategory[] _lastAlertCat = { AlertCategory.BaseBuilding, AlertCategory.BaseBuilding };
+        private readonly float[] _alertTimerByFaction = new float[2];
+        private readonly float[,] _alertCategoryCooldown = new float[2, 6];
+        private static int AlertIdx(FactionId f) => f == FactionId.Enemy ? 1 : 0;
+        public Vec2 LastAlertPosition { get => _lastAlertPos[0]; private set => _lastAlertPos[0] = value; }
+        public AlertCategory LastAlertCategory { get => _lastAlertCat[0]; private set => _lastAlertCat[0] = value; }
+        public float AlertTimer { get => _alertTimerByFaction[0]; private set => _alertTimerByFaction[0] = value; }
+        public (float Timer, Vec2 Position, AlertCategory Category) GetAlertState(FactionId faction)
+        {
+            int fi = AlertIdx(faction);
+            return (_alertTimerByFaction[fi], _lastAlertPos[fi], _lastAlertCat[fi]);
+        }
 
         // Camp tracking for Relic drops
         private readonly List<(Vec2 Center, bool Rewarded)> _campStates = new();
@@ -227,10 +236,13 @@ namespace ForsakenLords.Core
             }
         }
         public void ApplySyncedAlert(Vec2 pos, AlertCategory category, float timer)
+            => ApplySyncedAlert(FactionId.Player, pos, category, timer);
+        public void ApplySyncedAlert(FactionId faction, Vec2 pos, AlertCategory category, float timer)
         {
-            LastAlertPosition = pos;
-            LastAlertCategory = category;
-            AlertTimer = Math.Max(0f, timer);
+            int fi = AlertIdx(faction);
+            _lastAlertPos[fi] = pos;
+            _lastAlertCat[fi] = category;
+            _alertTimerByFaction[fi] = Math.Max(0f, timer);
         }
         private readonly List<(float Time, int Amount)> _playerTimberSamples = new();
         private readonly List<(float Time, int Amount)> _playerOreSamples = new();
@@ -2321,7 +2333,7 @@ namespace ForsakenLords.Core
             if (remaining >= 2) return;
             _exhaustionAlertCooldown = 12f;
             Vec2 pos = Map.TileToWorldCenter(depletedTile.X, depletedTile.Y);
-            TriggerAlert(pos, AlertCategory.Workers);
+            TriggerAlert(pos, AlertCategory.Workers, faction);
             Events.Add(new SimEvent(SimEventKind.OrderIssued, pos, faction, 0f,
                 kind == TileKind.OreVein ? "ORE_DEPLETED" : "TIMBER_DEPLETED"));
         }
@@ -4599,12 +4611,15 @@ namespace ForsakenLords.Core
             if (dt <= 0f) return;
 
             ElapsedTime += dt;
-            if (AlertTimer > 0f) AlertTimer = Math.Max(0f, AlertTimer - dt);
             if (_exhaustionAlertCooldown > 0f) _exhaustionAlertCooldown = Math.Max(0f, _exhaustionAlertCooldown - dt);
             if (Player.CallToArmsCooldown > 0f) Player.CallToArmsCooldown = Math.Max(0f, Player.CallToArmsCooldown - dt);
             if (Enemy.CallToArmsCooldown > 0f) Enemy.CallToArmsCooldown = Math.Max(0f, Enemy.CallToArmsCooldown - dt);
-            for (int ac = 0; ac < _alertCategoryCooldown.Length; ac++)
-                if (_alertCategoryCooldown[ac] > 0f) _alertCategoryCooldown[ac] = Math.Max(0f, _alertCategoryCooldown[ac] - dt);
+            for (int fi = 0; fi < 2; fi++)
+            {
+                if (_alertTimerByFaction[fi] > 0f) _alertTimerByFaction[fi] = Math.Max(0f, _alertTimerByFaction[fi] - dt);
+                for (int ac = 0; ac < 6; ac++)
+                    if (_alertCategoryCooldown[fi, ac] > 0f) _alertCategoryCooldown[fi, ac] = Math.Max(0f, _alertCategoryCooldown[fi, ac] - dt);
+            }
 
             UpdateAuras(dt);
             UpdateBuildings(dt);
@@ -4683,8 +4698,10 @@ namespace ForsakenLords.Core
                     switch (cmdr.Directive)
                     {
                         case CommanderDirective.DefendRealm:
-                            if (cmdr.Faction == FactionId.Player && AlertTimer > 0.5f)
-                                IssueSquadOrder(sq.Id, SquadOrderType.HuntArea, LastAlertPosition, 210f, manualOverride: false);
+                            var (fAlertT, fAlertPos, fAlertCat) = GetAlertState(cmdr.Faction);
+                            bool isBaseDefenseAlert = fAlertCat is AlertCategory.Keep or AlertCategory.Expansion or AlertCategory.BaseBuilding or AlertCategory.Workers;
+                            if (fAlertT > 0.5f && isBaseDefenseAlert)
+                                IssueSquadOrder(sq.Id, SquadOrderType.HuntArea, fAlertPos, 210f, manualOverride: false);
                             else
                             {
                                 var threat = FindNearestHostileUnit(cmdr.Faction, keep.Center, 420f);
@@ -7009,11 +7026,11 @@ namespace ForsakenLords.Core
             }
 
             if (target.IsWorker && target.FleeTimer <= 0f) target.FleeTimer = 2.6f;
-            if (target.Faction == FactionId.Player)
+            if (target.Faction is FactionId.Player or FactionId.Enemy)
             {
-                if (target.IsHero && target.Hp < target.MaxHp * 0.72f) TriggerAlert(target.Position, AlertCategory.Hero);
-                else if (target.IsWorker) TriggerAlert(target.Position, AlertCategory.Workers);
-                else TriggerAlert(target.Position, AlertCategory.Army);
+                if (target.IsHero && target.Hp < target.MaxHp * 0.72f) TriggerAlert(target.Position, AlertCategory.Hero, target.Faction);
+                else if (target.IsWorker) TriggerAlert(target.Position, AlertCategory.Workers, target.Faction);
+                else TriggerAlert(target.Position, AlertCategory.Army, target.Faction);
             }
             string dmgTag = dmg >= 14f
                 ? (nightAmbushBonus ? "AMBUSH" : (highGroundBonus ? "HIGH_GROUND" : ""))
@@ -7154,15 +7171,15 @@ namespace ForsakenLords.Core
             target.HitFlashTimer = 0.14f;
             if (target.Spec.IsOrganic)
                 Events.Add(new SimEvent(SimEventKind.Damage, target.Center, target.Faction, rawDamage, "XENO_BLEED"));
-            if (target.Faction == FactionId.Player)
+            if (target.Faction is FactionId.Player or FactionId.Enemy)
             {
-                var primaryKeep = GetKeep(FactionId.Player);
+                var primaryKeep = GetKeep(target.Faction);
                 AlertCategory bCat = AlertCategory.BaseBuilding;
                 if (target.Type is BuildingType.Keep or BuildingType.Overhive)
                     bCat = (primaryKeep == null || target.Id == primaryKeep.Id || Vec2.Distance(target.Center, primaryKeep.Center) < 260f) ? AlertCategory.Keep : AlertCategory.Expansion;
                 else if (primaryKeep != null && Vec2.Distance(target.Center, primaryKeep.Center) > 480f)
                     bCat = AlertCategory.Expansion;
-                TriggerAlert(target.Center, bCat);
+                TriggerAlert(target.Center, bCat, target.Faction);
             }
             Events.Add(new SimEvent(SimEventKind.Damage, target.Center, attackerFaction, rawDamage));
             if (target.Hp <= 0f)
@@ -7218,9 +7235,10 @@ namespace ForsakenLords.Core
             }
         }
 
-        private void TriggerAlert(Vec2 pos, AlertCategory category = AlertCategory.BaseBuilding)
+        private void TriggerAlert(Vec2 pos, AlertCategory category = AlertCategory.BaseBuilding, FactionId faction = FactionId.Player)
         {
-            int idx = Math.Clamp((int)category, 0, _alertCategoryCooldown.Length - 1);
+            int fi = AlertIdx(faction);
+            int idx = Math.Clamp((int)category, 0, 5);
             float cd = category switch
             {
                 AlertCategory.Keep or AlertCategory.Hero => 7f,
@@ -7237,18 +7255,18 @@ namespace ForsakenLords.Core
                 AlertCategory.Army => "ARMY",
                 _ => "BASE"
             };
-            if (_alertCategoryCooldown[idx] <= 0.05f)
+            if (_alertCategoryCooldown[fi, idx] <= 0.05f)
             {
-                _alertCategoryCooldown[idx] = cd;
-                Events.Add(new SimEvent(SimEventKind.UnderAttack, pos, FactionId.Player, (float)category, tag));
+                _alertCategoryCooldown[fi, idx] = cd;
+                Events.Add(new SimEvent(SimEventKind.UnderAttack, pos, faction, (float)category, tag));
             }
-            bool higherOrReady = AlertTimer <= 3.0f || category is AlertCategory.Keep or AlertCategory.Hero or AlertCategory.Workers;
+            bool higherOrReady = _alertTimerByFaction[fi] <= 3.0f || category is AlertCategory.Keep or AlertCategory.Hero or AlertCategory.Workers;
             if (higherOrReady)
             {
-                LastAlertPosition = pos;
-                LastAlertCategory = category;
+                _lastAlertPos[fi] = pos;
+                _lastAlertCat[fi] = category;
             }
-            AlertTimer = 6.0f;
+            _alertTimerByFaction[fi] = 6.0f;
         }
 
         public static (int BountyOre, int HeroXp) ComputeKillRewards(UnitEntity target)

@@ -1020,6 +1020,32 @@ namespace ForsakenLords.Core
             _ => HeroLineage.FolkSovereign
         };
 
+        public static float GetHeroSkillBaseCooldown(HeroLineage lineage) => lineage switch
+        {
+            HeroLineage.Warlord => 8.5f,
+            HeroLineage.Shadowstalker => 8.0f,
+            HeroLineage.Archmage => 9.5f,
+            HeroLineage.FolkSovereign => 10.5f,
+            HeroLineage.ApexBehemoth => 8.5f,
+            HeroLineage.VenomMatriarch => 8.0f,
+            HeroLineage.BroodSovereign => 8.5f,
+            HeroLineage.ElderCerebrate => 9.0f,
+            _ => 9.0f
+        };
+
+        public static float GetHeroUltBaseCooldown(HeroLineage lineage) => lineage switch
+        {
+            HeroLineage.Warlord => 28f,
+            HeroLineage.Shadowstalker => 24f,
+            HeroLineage.Archmage => 26f,
+            HeroLineage.FolkSovereign => 30f,
+            HeroLineage.ApexBehemoth => 26f,
+            HeroLineage.VenomMatriarch => 25f,
+            HeroLineage.BroodSovereign => 24f,
+            HeroLineage.ElderCerebrate => 28f,
+            _ => 28f
+        };
+
         public static string GetHeroSkillName(HeroLineage lineage) => lineage switch
         {
             HeroLineage.Warlord => "CLEAVE",

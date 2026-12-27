@@ -417,7 +417,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "High Marshal of Valenreach", PortraitUnit = UnitType.Champion, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m7_finale", Dialogue = "Every banner of Valenreach stands beside us atop the Caldera. Strike for the Shattered Crown!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 60.0f, SpeakerName = "INFESTED KAEL", SpeakerTitle = "Herald of the Abyss", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_m7_corrupted", FocusEnemyBase = true, SpawnAction = "M7_KRAXTHUL_FINALE", Dialogue = "Steel failed me... now the Overhive grants eternity! Kneel before the Abyss!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 105.0f, SpeakerName = "INFESTED KAEL", SpeakerTitle = "Herald of the Abyss", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_m7_corrupted", FocusEnemyBase = true, SpawnAction = "M7_KRAXTHUL_FINALE", Dialogue = "Steel failed me... now the Overhive grants eternity! Kneel before the Abyss!" }
                 }
             },
 
@@ -634,7 +634,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Apex Will", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x6_relays", Dialogue = "Three Starwarden Relays crown these cliffs. Bind them to our creep — and blind the Iron Crown forever!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Warden of the Sky-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_lyra_x6_counter", FocusMidMap = true, SpawnAction = "X6_RELAY_GUARD", Dialogue = "Do not let their spores touch the Starwarden crystals! Knights, retake the ridges!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 95.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Warden of the Sky-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_lyra_x6_counter", FocusMidMap = true, SpawnAction = "X6_RELAY_GUARD", Dialogue = "Do not let their spores touch the Starwarden crystals! Knights, retake the ridges!" }
                 }
             },
             new()
@@ -666,7 +666,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.HiveLeviathan, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x7_eclipse", Dialogue = "The last mortal bastion burns beneath the ash cloud. Let our Leviathans crack the Citadel gates!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 58.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Grand Marshal of Valenreach", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_x7_laststand", FocusEnemyBase = true, SpawnAction = "X7_CROWN_ARMADA", Dialogue = "Hold the ramparts until the last blade breaks! For Valenreach — unleash everything!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 105.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Grand Marshal of Valenreach", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_x7_laststand", FocusEnemyBase = true, SpawnAction = "X7_CROWN_ARMADA", Dialogue = "Hold the ramparts until the last blade breaks! For Valenreach — unleash everything!" }
                 }
             }
         };

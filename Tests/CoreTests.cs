@@ -433,6 +433,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M3: AutoCast gate, BroodQueen range, Hold/Kite, Overkill shield, X6 AA & Faction alerts", TestV156M3CombatAndCampaignPolish);
             Run("v1.56.0 M4: Faction death VFX, Projectile arcs/trails, Night/Storm floor & Trackpad tap", TestV156M4VfxAndErgonomics);
             Run("v1.56.0 M5: Hero CD parity (<=0.05s, [Q]/[E], Squad tiles), Key.M group & balance", TestV156M5HeroCdAndBalance);
+            Run("v1.56.0 M6: Per-faction alerts, LAN Shift-queue, lineage CD bars & boss pacing", TestV156M6PerFactionAlertsShiftLanAndPacing);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9380,6 +9381,44 @@ namespace ForsakenLords.Tests
                 && hud.Contains("[E] — ")
                 && main.Contains("if (_selectedUnitIds.Count > 1 && _selectedSquadId < 0)"),
                 "RtsHud & Main must unify Hero CD thresholds (<=0.05f), expose Hero tiles in Squad dock, and support Key.M group move.");
+        }
+
+        private static void TestV156M6PerFactionAlertsShiftLanAndPacing()
+        {
+            var w = new SimulationWorld(15606, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var ek = w.GetKeep(FactionId.Enemy)!;
+            var atk = w.SpawnUnit(FactionId.Player, UnitType.Footman, ek.Center + new Vec2(-42f, 0f));
+            w.IssueUnitAttackBuilding(atk.Id, ek.Id);
+            StepSeconds(w, 2.5f, 0.1f);
+            var (et, epos, ecat) = w.GetAlertState(FactionId.Enemy);
+            var (_, _, pcat) = w.GetAlertState(FactionId.Player);
+            Assert(et > 1f && ecat == AlertCategory.Keep && Vec2.Distance(epos, ek.Center) < 1f && pcat != AlertCategory.Keep,
+                $"Enemy Keep damage must trigger Enemy Keep alert independently of Player (et={et}, ecat={ecat}, pcat={pcat}).");
+
+            var snap = NetProtocol.BuildSnapshot(w);
+            var w2 = new SimulationWorld(15606, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            NetProtocol.ApplySnapshot(w2, NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(snap))!, snapPositions: true);
+            Assert(w2.GetAlertState(FactionId.Enemy).Timer > 1f && w2.GetAlertState(FactionId.Enemy).Category == AlertCategory.Keep,
+                "LAN snapshot must preserve Enemy faction alert state.");
+
+            var pf = w.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, ek.Center + new Vec2(90f, 0f));
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.EnqueueWaypoint, EntityId = pf.Id, X = ek.Center.X + 160f, Y = ek.Center.Y + 40f, IntArg = 1 }),
+                "NetCmdKind.EnqueueWaypoint must queue waypoint for owner.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.EnqueueWaypoint, EntityId = pf.Id, X = 100f, Y = 100f }),
+                "NetCmdKind.EnqueueWaypoint must reject foreign unit.");
+
+            Assert(GameCatalog.GetHeroSkillBaseCooldown(HeroLineage.FolkSovereign) == 10.5f
+                && GameCatalog.GetHeroUltBaseCooldown(HeroLineage.Shadowstalker) == 24f,
+                "Hero lineage base cooldown helpers must match SimulationWorld values.");
+
+            var m8 = CampaignCatalog.GetMission(8);
+            Assert(m8 != null && m8.CutsceneBeats.Any(b => b.SpawnAction == "M7_KRAXTHUL_FINALE" && b.TriggerTimeSec >= 100f),
+                "Late-game scripted boss finale must give >= 100s prep window.");
+            var x8 = CampaignCatalog.GetMission(16);
+            var x7 = CampaignCatalog.GetMission(15);
+            Assert((x7 != null && x7.CutsceneBeats.Any(b => b.SpawnAction == "X7_CROWN_ARMADA" && b.TriggerTimeSec >= 100f))
+                || (x8 != null && x8.CutsceneBeats.Any(b => b.SpawnAction == "X7_CROWN_ARMADA" && b.TriggerTimeSec >= 100f)),
+                "Xeno late-game scripted armada must give >= 100s prep window.");
         }
     }
 }

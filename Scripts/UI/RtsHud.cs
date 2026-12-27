@@ -3986,10 +3986,11 @@ namespace ForsakenLords.UI
                 }
             }
             RefreshBlessingOverlay();
-            _alertBtn.Visible = _world.AlertTimer > 0.1f;
+            var (alertTimer, _, alertCat) = _world.GetAlertState(LocalFaction);
+            _alertBtn.Visible = alertTimer > 0.1f;
             if (_alertBtn.Visible)
             {
-                var (tag, tip, col) = _world.LastAlertCategory switch
+                var (tag, tip, col) = alertCat switch
                 {
                     AlertCategory.Keep => ("!KEEP", p.Race == RaceId.XenoHive ? "Jump to Overhive under siege" : "Jump to Keep under siege", new Color(1f, 0.20f, 0.22f)),
                     AlertCategory.Workers => ("!WRK", p.Race == RaceId.XenoHive ? "Jump to Drones under attack" : "Jump to Peasants under attack", new Color(1f, 0.78f, 0.20f)),
@@ -4357,7 +4358,7 @@ namespace ForsakenLords.UI
                     string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
                     rf.SkillBtn.Text = skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s";
                     rf.SkillBar.Visible = !skReady;
-                    if (!skReady) rf.SkillBar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / 10f, 0.06f, 0.96f);
+                    if (!skReady) rf.SkillBar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f);
                     if (rf.UltBtn != null && rf.UltBar != null && h.HeroLevel >= 6)
                     {
                         bool uReady = h.HeroUltCooldown <= 0.05f;
@@ -4365,7 +4366,7 @@ namespace ForsakenLords.UI
                         string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
                         rf.UltBtn.Text = uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s";
                         rf.UltBar.Visible = !uReady;
-                        if (!uReady) rf.UltBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / 30f, 0.06f, 0.96f);
+                        if (!uReady) rf.UltBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / GameCatalog.GetHeroUltBaseCooldown(h.HeroLineage), 0.06f, 0.96f);
                     }
                 }
                 return;
@@ -4406,7 +4407,7 @@ namespace ForsakenLords.UI
                 skBtn.CustomMinimumSize = new Vector2(74, 44);
                 skBtn.TooltipText = $"{skName} [Q] — {GameCatalog.GetUnitMagicSummary(h)}";
                 var bar = new ColorRect { Visible = !skReady, Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
-                bar.AnchorLeft = 0; bar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / 10f, 0.06f, 0.96f); bar.AnchorTop = 1; bar.AnchorBottom = 1;
+                bar.AnchorLeft = 0; bar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f); bar.AnchorTop = 1; bar.AnchorBottom = 1;
                 bar.OffsetTop = -4; bar.OffsetBottom = 0;
                 skBtn.AddChild(bar);
                 skBtn.Pressed += () => OnCastHeroSkill?.Invoke(hid);
@@ -4424,7 +4425,7 @@ namespace ForsakenLords.UI
                     uBtn.CustomMinimumSize = new Vector2(78, 44);
                     uBtn.TooltipText = $"{uName} [E] — Ultimate";
                     uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
-                    uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / 30f, 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
+                    uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / GameCatalog.GetHeroUltBaseCooldown(h.HeroLineage), 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
                     uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
                     uBtn.AddChild(uBar);
                     uBtn.Pressed += () => OnCastHeroUlt?.Invoke(hid);

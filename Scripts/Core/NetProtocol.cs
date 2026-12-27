@@ -55,7 +55,8 @@ namespace ForsakenLords.Core
         WorkerReturnResources = 44,
         SetWorkerDuty = 45,
         SendUnitToBuilding = 46,
-        AssignWorkersToTile = 47
+        AssignWorkersToTile = 47,
+        EnqueueWaypoint = 48
     }
 
     public sealed class NetCommandMsg
@@ -285,6 +286,10 @@ namespace ForsakenLords.Core
         public float AlertX { get; set; }
         public float AlertY { get; set; }
         public int AlertCategory { get; set; }
+        public float EnemyAlertTimer { get; set; }
+        public float EnemyAlertX { get; set; }
+        public float EnemyAlertY { get; set; }
+        public int EnemyAlertCategory { get; set; }
         public string DepletedTilesCsv { get; set; } = "";
         public List<NetCommanderState> Commanders { get; } = new();
         public List<NetFallenHeroState> PlayerFallenHeroes { get; } = new();
@@ -507,6 +512,13 @@ namespace ForsakenLords.Core
                     w.WriteNumber("aly", MathF.Round(s.AlertY, 1));
                     w.WriteNumber("alc", s.AlertCategory);
                 }
+                if (s.EnemyAlertTimer > 0.05f)
+                {
+                    w.WriteNumber("ealt", MathF.Round(s.EnemyAlertTimer, 2));
+                    w.WriteNumber("ealx", MathF.Round(s.EnemyAlertX, 1));
+                    w.WriteNumber("ealy", MathF.Round(s.EnemyAlertY, 1));
+                    w.WriteNumber("ealc", s.EnemyAlertCategory);
+                }
                 if (!string.IsNullOrEmpty(s.DepletedTilesCsv)) w.WriteString("dt", s.DepletedTilesCsv);
                 if (s.Commanders.Count > 0)
                 {
@@ -648,6 +660,10 @@ namespace ForsakenLords.Core
                 AlertX = r.TryGetProperty("alx", out var alxEl) ? (float)alxEl.GetDouble() : 0f,
                 AlertY = r.TryGetProperty("aly", out var alyEl) ? (float)alyEl.GetDouble() : 0f,
                 AlertCategory = r.TryGetProperty("alc", out var alcEl) ? alcEl.GetInt32() : 0,
+                EnemyAlertTimer = r.TryGetProperty("ealt", out var ealtEl) ? (float)ealtEl.GetDouble() : 0f,
+                EnemyAlertX = r.TryGetProperty("ealx", out var ealxEl) ? (float)ealxEl.GetDouble() : 0f,
+                EnemyAlertY = r.TryGetProperty("ealy", out var ealyEl) ? (float)ealyEl.GetDouble() : 0f,
+                EnemyAlertCategory = r.TryGetProperty("ealc", out var ealcEl) ? ealcEl.GetInt32() : 0,
                 DepletedTilesCsv = r.TryGetProperty("dt", out var dtEl) ? (dtEl.GetString() ?? "") : ""
             };
             if (r.TryGetProperty("cmd", out var cmdArr))
@@ -887,6 +903,10 @@ namespace ForsakenLords.Core
                 AlertX = w.LastAlertPosition.X,
                 AlertY = w.LastAlertPosition.Y,
                 AlertCategory = (int)w.LastAlertCategory,
+                EnemyAlertTimer = w.GetAlertState(FactionId.Enemy).Timer,
+                EnemyAlertX = w.GetAlertState(FactionId.Enemy).Position.X,
+                EnemyAlertY = w.GetAlertState(FactionId.Enemy).Position.Y,
+                EnemyAlertCategory = (int)w.GetAlertState(FactionId.Enemy).Category,
                 DepletedTilesCsv = FormatIntListCsv(w.Map.DepletedTileIndices)
             };
             for (int i = 0; i < w.Commanders.Count; i++)
@@ -1365,7 +1385,8 @@ namespace ForsakenLords.Core
             }
             if (!string.IsNullOrEmpty(s.PlayerLedgerCsv)) w.ApplySyncedWarLedgerCsv(FactionId.Player, s.PlayerLedgerCsv);
             if (!string.IsNullOrEmpty(s.EnemyLedgerCsv)) w.ApplySyncedWarLedgerCsv(FactionId.Enemy, s.EnemyLedgerCsv);
-            w.ApplySyncedAlert(new Vec2(s.AlertX, s.AlertY), Enum.IsDefined((AlertCategory)s.AlertCategory) ? (AlertCategory)s.AlertCategory : AlertCategory.BaseBuilding, s.AlertTimer);
+            w.ApplySyncedAlert(FactionId.Player, new Vec2(s.AlertX, s.AlertY), Enum.IsDefined((AlertCategory)s.AlertCategory) ? (AlertCategory)s.AlertCategory : AlertCategory.BaseBuilding, s.AlertTimer);
+            w.ApplySyncedAlert(FactionId.Enemy, new Vec2(s.EnemyAlertX, s.EnemyAlertY), Enum.IsDefined((AlertCategory)s.EnemyAlertCategory) ? (AlertCategory)s.EnemyAlertCategory : AlertCategory.BaseBuilding, s.EnemyAlertTimer);
             if (!string.IsNullOrEmpty(s.DepletedTilesCsv))
             {
                 var dtIdx = ParseUnitIdsCsv(s.DepletedTilesCsv);
@@ -1867,6 +1888,11 @@ namespace ForsakenLords.Core
                         if (gx < 0 || gy < 0) return false;
                         w.AssignWorkersToResourceTile(senderFaction, new Int2(gx, gy));
                         return true;
+                    }
+                case NetCmdKind.EnqueueWaypoint:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.EnqueueUnitWaypoint(u.Id, new Vec2(cmd.X, cmd.Y), cmd.IntArg != 0);
                     }
                 default:
                     return false;

@@ -605,8 +605,9 @@ namespace ForsakenLords
                 case Key.Space:
                     {
                         if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); break; }
-                        if (_world.AlertTimer > 0f && _world.LastAlertPosition.LengthSquared() > 1f)
-                            _camera.FocusWorldPosition(new Vector2(_world.LastAlertPosition.X, _world.LastAlertPosition.Y));
+                        var (alT, alPos, _) = _world.GetAlertState(_localFaction);
+                        if (alT > 0f && alPos.LengthSquared() > 1f)
+                            _camera.FocusWorldPosition(new Vector2(alPos.X, alPos.Y));
                         else
                         {
                             var k = _world.GetKeep(_localFaction);
@@ -761,7 +762,7 @@ namespace ForsakenLords
                             var hero = GetActiveHotkeyHero();
                             if (hero != null)
                             {
-                                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 2 }); _audio.PlayOrderAttack(); }
+                                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 2 }); if (hero.HeroSkillCooldown <= 0.05f) _audio.PlayOrderAttack(); }
                                 else if (_world.CastHeroSkill(hero.Id)) _audio.PlayOrderAttack();
                             }
                         }
@@ -790,7 +791,7 @@ namespace ForsakenLords
                             var hero = GetActiveHotkeyHero();
                             if (hero != null)
                             {
-                                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 3 }); _audio.PlayOrderAttack(); }
+                                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 3 }); if (hero.HeroUltCooldown <= 0.05f) _audio.PlayOrderAttack(); }
                                 else if (_world.CastHeroUltimate(hero.Id)) _audio.PlayOrderAttack();
                             }
                         }
@@ -1854,7 +1855,7 @@ namespace ForsakenLords
                 if (u != null && _world.CastUnitSpecial2(uid)) PlaySpecialVoice(u, 2);
             };
             _renderer.OnThunderStrike += () => _audio.PlayThunderStrike();
-            _hud.OnSnapAlert += () => { if (_world != null) _camera.FocusWorldPosition(new Vector2(_world.LastAlertPosition.X, _world.LastAlertPosition.Y)); };
+            _hud.OnSnapAlert += () => { if (_world != null) { var al = _world.GetAlertState(_localFaction); _camera.FocusWorldPosition(new Vector2(al.Position.X, al.Position.Y)); } };
             _hud.OnToggleZones += () => _renderer.ShowAllZones = !_renderer.ShowAllZones;
             _hud.OnSelectPlaceBuilding += bt =>
             {
@@ -4148,12 +4149,23 @@ namespace ForsakenLords
                         }
                     }
 
-                    if (!IsLanClient && !fromTouchDoubleTap && Godot.Input.IsKeyPressed(Key.Shift) && _world.EnqueueUnitWaypoint(selU.Id, new Vec2(worldPos.X, worldPos.Y), attackMove: false))
+                    if (!fromTouchDoubleTap && Godot.Input.IsKeyPressed(Key.Shift))
                     {
-                        _audio.PlayOrderMove();
-                        _audio.PlayUnitOrderVoice(selU, "move");
-                        _renderer.SpawnCommandPing(worldPos, new Color(0.36f, 0.96f, 0.62f));
-                        _hud.ShowToast($"Waypoint queued ({selU.WaypointQueue.Count})", new Color(0.48f, 0.96f, 0.68f));
+                        if (IsLanClient)
+                        {
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.EnqueueWaypoint, EntityId = selU.Id, X = worldPos.X, Y = worldPos.Y, IntArg = 0 });
+                            _audio.PlayOrderMove();
+                            _audio.PlayUnitOrderVoice(selU, "move");
+                            _renderer.SpawnCommandPing(worldPos, new Color(0.36f, 0.96f, 0.62f));
+                            _hud.ShowToast("Waypoint queued", new Color(0.48f, 0.96f, 0.68f));
+                        }
+                        else if (_world.EnqueueUnitWaypoint(selU.Id, new Vec2(worldPos.X, worldPos.Y), attackMove: false))
+                        {
+                            _audio.PlayOrderMove();
+                            _audio.PlayUnitOrderVoice(selU, "move");
+                            _renderer.SpawnCommandPing(worldPos, new Color(0.36f, 0.96f, 0.62f));
+                            _hud.ShowToast($"Waypoint queued ({selU.WaypointQueue.Count})", new Color(0.48f, 0.96f, 0.68f));
+                        }
                     }
                     else if (IsLanClient)
                     {
