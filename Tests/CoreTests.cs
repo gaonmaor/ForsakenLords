@@ -337,6 +337,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 GetEffectiveUnitRange includes Astral/GrandChampion aura & hidden Hero Relic guard", TestUnifiedUnitRangeAndHiddenHeroRelicGuards);
             Run("v1.50.0 CallToArms skips Dojo trainees, keeps carried resources & guards hidden Officers", TestCallToArmsAndOfficerHiddenGuards);
             Run("v1.50.0 Dojo evolution preserves Veterancy stars & IronVanguard + cancel en-route keeps pos", TestDojoEvolutionPreservesVeterancyAndDoctrine);
+            Run("v1.50.0 Building Quick Menu rejects unfinished/enemy & IsUnitNearMerchant skips hidden", TestBuildingQuickMenuAndMerchantGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6760,6 +6761,24 @@ namespace ForsakenLords.Tests
             float docHp = MathF.Round(GameCatalog.Footman.MaxHp * 1.15f);
             Assert(p.Type == UnitType.Footman && p.MaxHp >= docHp - 1f,
                 $"IronVanguard evolution lost +15% HP! hp={p.MaxHp:F0}/{docHp:F0}");
+        }
+
+        private static void TestBuildingQuickMenuAndMerchantGuards()
+        {
+            string? repoRoot = FindRepoRoot();
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("if (!b.IsAlive || !b.IsConstructed || b.Faction != LocalFaction) return false;"),
+                "ShowBuildingQuickMenu must reject unfinished, destroyed, or enemy buildings.");
+
+            var w = new SimulationWorld(seed: 190) { DisableEnemyAi = true };
+            var merch = w.Shrines.Find(s => s.Kind == ShrineKind.MerchantCamp);
+            if (merch != null)
+            {
+                var u = w.SpawnUnit(FactionId.Player, UnitType.Footman, merch.Position + new Vec2(30, 0));
+                Assert(w.IsUnitNearMerchant(u), "Live visible unit beside Merchant should match.");
+                u.State = UnitState.TrainingInside;
+                Assert(!w.IsUnitNearMerchant(u), "Hidden unit inside Dojo must not match IsUnitNearMerchant.");
+            }
         }
     }
 }

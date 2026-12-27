@@ -4436,6 +4436,7 @@ namespace ForsakenLords.Core
 
         public bool IsUnitNearMerchant(UnitEntity u)
         {
+            if (!u.IsAlive || u.IsHiddenInside) return false;
             for (int i = 0; i < Shrines.Count; i++)
                 if (Shrines[i].Kind == ShrineKind.MerchantCamp && Vec2.Distance(u.Position, Shrines[i].Position) <= 215f) return true;
             return false;

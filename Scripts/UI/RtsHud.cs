@@ -2380,6 +2380,7 @@ namespace ForsakenLords.UI
         public bool ShowBuildingQuickMenu(Vector2 screenPos, BuildingEntity b)
         {
             if (_quickUnitPopup == null || _quickUnitGrid == null || _quickUnitTitle == null || _world == null) return false;
+            if (!b.IsAlive || !b.IsConstructed || b.Faction != LocalFaction) return false;
             foreach (Node ch in _quickUnitGrid.GetChildren()) { _quickUnitGrid.RemoveChild(ch); ch.QueueFree(); }
             _quickUnitTitle.Text = b.Type == BuildingType.Keep || b.Type == BuildingType.Overhive
                 ? GameCatalog.GetKeepTierName(_world.GetFaction(b.Faction).KeepTier, _world.GetFaction(b.Faction).Race).ToUpperInvariant()
