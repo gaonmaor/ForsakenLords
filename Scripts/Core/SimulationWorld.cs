@@ -1010,8 +1010,10 @@ namespace ForsakenLords.Core
                         if (u.IsHero && u.HeroLevel < 10)
                         {
                             u.HeroLevel++;
+                            u.HeroXpNext = 100 + (u.HeroLevel - 1) * 85;
                             u.MaxHp = MathF.Round(u.MaxHp * 1.14f);
                             u.AttackDamage = MathF.Round(u.AttackDamage * 1.12f);
+                            Events.Add(new SimEvent(SimEventKind.HeroLevelUp, u.Position, u.Faction, u.HeroLevel, $"LV.{u.HeroLevel}!"));
                         }
                         u.Hp = u.MaxHp;
                     }
@@ -4413,7 +4415,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || !u.IsHero || u.Faction != attackerFaction || u.HeroLevel >= 10) continue;
+                if (!u.IsAlive || u.IsHiddenInside || !u.IsHero || u.Faction != attackerFaction || u.HeroLevel >= 10) continue;
                 if (Vec2.Distance(u.Position, pos) <= 440f)
                 {
                     float mult = 1f + u.CountRelic(RelicKind.CrownOfValor) * 0.25f + GetFaction(attackerFaction).SanctuaryUpgradeLevel * 0.15f + ((Mutators & BattleMutator.HeroicAwakening) != 0 ? 0.40f : 0f);
@@ -7837,7 +7839,7 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < Units.Count; i++)
                     {
                         var u = Units[i];
-                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.Spec.IsMounted || u.IsLieutenant) continue;
+                        if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Enemy || !u.Spec.IsMounted || u.IsLieutenant) continue;
                         if (!u.IsHero) { pick = u; break; }
                         pick ??= u;
                     }

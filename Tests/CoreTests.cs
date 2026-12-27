@@ -378,6 +378,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Merchant tiles use live GameCatalog costs & dim when bag full / Ore low", TestMerchantTilesLiveCostAndDimGuard);
             Run("v1.51.0 HireMercenary tiles dim cleanly when Pop full or Ore low", TestHireMercenaryDimGuard);
             Run("v1.51.0 Hidden Hero inside Dojo cannot auto-collect Relic drops", TestHiddenHeroCannotAutoPickupRelicDrop);
+            Run("v1.51.0 AwardHeroXp & Enemy mounted promo skip hidden; ArcaneSurge syncs HeroXpNext", TestHiddenHeroXpAndArcaneSurgeXpNext);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7542,6 +7543,30 @@ namespace ForsakenLords.Tests
             w.RelicDrops.Add(drop);
             StepSeconds(w, 0.2f);
             Assert(!drop.Collected && hero.Relics.Count == 0, "Hidden Hero inside Dojo must not auto-pickup Relic drops.");
+        }
+
+        private static void TestHiddenHeroXpAndArcaneSurgeXpNext()
+        {
+            var w = new SimulationWorld(seed: 257) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y), constructed: true);
+            var h = w.SpawnUnit(FactionId.Player, UnitType.Champion, bar.Center);
+            h.IsHero = true; h.HeroLineage = HeroLineage.Warlord; h.HeroLevel = 2; h.HeroXp = 0; h.HeroXpNext = 185;
+            h.State = UnitState.TrainingInside; h.TrainingBuildingId = bar.Id; h.TrainingTargetType = UnitType.Warden; h.TrainingTimer = 5f;
+            var fo = w.SpawnUnit(FactionId.Enemy, UnitType.Archer, bar.Center + new Vec2(30, 0));
+            fo.Hp = 1f;
+            var pAtt = w.SpawnUnit(FactionId.Player, UnitType.Footman, fo.Position + new Vec2(16, 0));
+            pAtt.AttackCooldownTimer = 0f;
+            w.IssueUnitAttackUnit(pAtt.Id, fo.Id);
+            StepSeconds(w, 0.2f);
+            Assert(h.HeroXp == 0, $"Hidden Hero inside Dojo must not gain XP (got {h.HeroXp}).");
+
+            // ArcaneSurge updates HeroXpNext matching AwardHeroXp formula
+            h.State = UnitState.Idle;
+            w.PendingBlessingChoices.Clear();
+            w.PendingBlessingChoices.Add(SurvivalBlessingKind.ArcaneSurge);
+            Assert(w.ApplySurvivalBlessing(SurvivalBlessingKind.ArcaneSurge), "ApplySurvivalBlessing ArcaneSurge must succeed.");
+            Assert(h.HeroLevel == 3 && h.HeroXpNext == 100 + 2 * 85, $"ArcaneSurge must sync HeroXpNext to 270 (got Lv.{h.HeroLevel}, XpNext={h.HeroXpNext}).");
         }
     }
 }
