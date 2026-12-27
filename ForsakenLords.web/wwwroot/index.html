@@ -61,6 +61,7 @@
             let ctx = null, masterGain = null, tabSuspended = false, activeSfx = 0;
             let musicNode = null, musicGainNode = null, musicId = null, pendingMusic = null;
             let voiceNode = null;
+            let narrationNode = null;
             let sfxPlayedCount = 0, musicStartedCount = 0, voicesPlayedCount = 0;
             const buffers = new Map();
             const rawCache = new Map();
@@ -321,12 +322,17 @@
                         console.warn('[FL Audio] initVoices error:', err);
                     }
                 },
-                playVoice(id, gain) {
+                playVoice(id, gain, isNarration) {
                     try {
                         if (tabSuspended || document.hidden) return;
                         const c = ensureCtx(); if (!c) return;
+                        const useNarr = !!isNarration;
                         const stopCurrent = () => {
-                            if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; }
+                            if (useNarr) {
+                                if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; }
+                            } else {
+                                if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; }
+                            }
                         };
                         const startBuf = buf => {
                             stopCurrent();
@@ -335,9 +341,12 @@
                             const gn = c.createGain();
                             gn.gain.value = Math.max(0.01, Math.min(1.5, gain || 0.85));
                             src.connect(gn); gn.connect(masterGain);
-                            voiceNode = src;
+                            if (useNarr) narrationNode = src; else voiceNode = src;
                             voicesPlayedCount++;
-                            src.onended = () => { if (voiceNode === src) voiceNode = null; };
+                            src.onended = () => {
+                                if (useNarr) { if (narrationNode === src) narrationNode = null; }
+                                else { if (voiceNode === src) voiceNode = null; }
+                            };
                             src.start();
                         };
                         const buf = buffers.get(id);
@@ -360,6 +369,12 @@
                                 if (!tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 350) startBuf(buf);
                             }).catch(() => { });
                         }
+                    } catch (_) { }
+                },
+                stopVoice() {
+                    try {
+                        if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; }
+                        if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; }
                     } catch (_) { }
                 },
                 register(id, b64, rate, channels) {
@@ -475,13 +490,22 @@
                             ambGainNode.gain.setTargetAtTime(Math.max(0.001, gain), c.currentTime, 0.25);
                             return;
                         }
-                        if (ambNode) { try { ambNode.stop(); } catch (_) { } ambNode = null; }
+                        if (ambNode) {
+                            const oldNode = ambNode, oldGain = ambGainNode;
+                            try {
+                                if (oldGain) oldGain.gain.setTargetAtTime(0.0001, c.currentTime, 0.35);
+                                oldNode.stop(c.currentTime + 1.4);
+                            } catch (_) { try { oldNode.stop(); } catch (__) { } }
+                            ambNode = null; ambGainNode = null;
+                        }
                         const src = c.createBufferSource();
                         src.buffer = buffers.get(id);
                         src.loop = true;
                         const g = c.createGain();
-                        g.gain.value = Math.max(0.001, gain);
-                        src.connect(g); g.connect(c.destination);
+                        const tgt = Math.max(0.001, gain);
+                        g.gain.setValueAtTime(0.0001, c.currentTime);
+                        g.gain.linearRampToValueAtTime(tgt, c.currentTime + 1.4);
+                        src.connect(g); g.connect(masterGain);
                         src.start(0);
                         ambNode = src; ambGainNode = g; ambId = id;
                     } catch (_) { }

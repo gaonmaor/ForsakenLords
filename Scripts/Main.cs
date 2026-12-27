@@ -1593,6 +1593,11 @@ namespace ForsakenLords
                                 _world.ToggleBurrow(su.Id);
                             _audio.PlayUiClick();
                         }
+                        else if (IsLanClient)
+                        {
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = su.Id, IntArg = su.IsHero ? 2 : 0 });
+                            _audio.PlayUiClick();
+                        }
                         else if (su.IsHero) _world.CastHeroSkill(su.Id);
                         else _world.CastUnitSpecial1(su.Id);
                     }
@@ -1602,7 +1607,7 @@ namespace ForsakenLords
             _hud.OnMapEditorPresetCycle += () =>
             {
                 if (!_inMapEditor || _world == null) return;
-                var next = (MapPreset)(((int)_world.Map.Preset + 1) % 4);
+                var next = (MapPreset)(((int)_world.Map.Preset + 1) % 5);
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
                 var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
                 _world = new SimulationWorld(_world.Map.Seed, next, SkirmishDifficulty.Lord, pRace, eRace) { DisableEnemyAi = true };

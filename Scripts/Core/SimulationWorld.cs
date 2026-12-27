@@ -3029,6 +3029,7 @@ namespace ForsakenLords.Core
 
         public bool ReviveFallenHero(FactionId faction, int fallenIndex)
         {
+            if (ActiveMissionId > 0 && !IsHeroReviveUnlockedInCampaign(faction)) return false;
             FactionState fs = GetFaction(faction);
             var altar = fs.Race == RaceId.XenoHive
                 ? GetBuildingOfType(faction, BuildingType.Overhive, requireConstructed: true)
@@ -4240,14 +4241,18 @@ namespace ForsakenLords.Core
             else if (src.MemberIds.Count == 0 && src.LieutenantUnitId >= 0)
             {
                 var oldLt = GetUnit(src.LieutenantUnitId);
-                if (oldLt != null && oldLt.IsAlive && dst.MemberIds.Count < GameCatalog.MaxSquadMembers)
+                if (oldLt == null || !oldLt.IsAlive)
+                {
+                    Squads.Remove(src);
+                }
+                else if (dst.MemberIds.Count < GameCatalog.MaxSquadMembers)
                 {
                     oldLt.SquadId = dst.Id;
                     oldLt.Rank = OfficerRank.Soldier;
                     if (!dst.MemberIds.Contains(oldLt.Id)) dst.MemberIds.Add(oldLt.Id);
                     moved++;
+                    Squads.Remove(src);
                 }
-                Squads.Remove(src);
             }
             else if (src.MemberIds.Count == 1 && src.MemberIds[0] == src.LieutenantUnitId && dst.MemberIds.Count < GameCatalog.MaxSquadMembers)
             {
@@ -4667,7 +4672,13 @@ namespace ForsakenLords.Core
                             if (cmdr.Faction == FactionId.Player && AlertTimer > 0.5f)
                                 IssueSquadOrder(sq.Id, SquadOrderType.HuntArea, LastAlertPosition, 210f, manualOverride: false);
                             else
-                                IssueSquadOrder(sq.Id, SquadOrderType.GuardCamp, keep.Center, 230f, manualOverride: false);
+                            {
+                                var threat = FindNearestHostileUnit(cmdr.Faction, keep.Center, 420f);
+                                if (threat != null)
+                                    IssueSquadOrder(sq.Id, SquadOrderType.HuntArea, threat.Position, 210f, manualOverride: false);
+                                else
+                                    IssueSquadOrder(sq.Id, SquadOrderType.GuardCamp, keep.Center, 230f, manualOverride: false);
+                            }
                             break;
 
                         case CommanderDirective.CreepAndLevel:
@@ -7536,11 +7547,35 @@ namespace ForsakenLords.Core
                         else
                         {
                             AssignPath(u, destination);
+                            if (u.Path.Count == 0 && !u.Spec.IsFlying)
+                            {
+                                // Unreachable destination: release move order instead of stalling forever
+                                u.ManualMoveTarget = null;
+                                u.AttackMoveTarget = null;
+                                u.State = UnitState.Idle;
+                                u.Velocity = Vec2.Zero;
+                            }
                         }
                     }
                     else
                     {
                         AssignPath(u, destination);
+                        if (!u.Spec.IsFlying && u.Path.Count > 0)
+                        {
+                            // Inject a short perpendicular detour waypoint to slip past choke crowds
+                            Vec2 dir = destination - u.Position;
+                            float dLen = dir.Length();
+                            if (dLen > 1f)
+                            {
+                                float sign = ((u.Id + u.StuckRetries) & 1) == 0 ? 1f : -1f;
+                                Vec2 perp = new Vec2(-dir.Y / dLen, dir.X / dLen) * (sign * WorldMap.TileSize * 1.15f);
+                                Vec2 detour = ClampWalkable(u.Position, u.Position + perp);
+                                if (Vec2.Distance(detour, u.Position) > 8f)
+                                {
+                                    u.Path.Insert(Math.Min(u.PathIndex, u.Path.Count), detour);
+                                }
+                            }
+                        }
                     }
                 }
             }

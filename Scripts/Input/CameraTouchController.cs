@@ -373,18 +373,22 @@ namespace ForsakenLords.Input
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (@event is InputEventMouseButton mb && (mb.ButtonIndex == MouseButton.Left || mb.ButtonIndex == MouseButton.Right) && !mb.Pressed && _holdDragLasso)
+            if (@event is InputEventMouseButton mb && (mb.ButtonIndex == MouseButton.Left || mb.ButtonIndex == MouseButton.Right) && !mb.Pressed && (_holdDragLasso || (mb.ButtonIndex == MouseButton.Right && (_mousePanning || _mouseRightLongPressFired))))
             {
+                bool hadLasso = _holdDragLasso;
                 _holdDragLasso = false;
                 _lassoActive = false;
                 _mouseLeftDown = false;
                 _mousePanning = false;
                 _mouseLeftLongPressFired = false;
                 _mouseRightLongPressFired = false;
-                Rect2 wr = MakeWorldRect(_lassoStartScreen, mb.Position);
-                OnLassoUpdate?.Invoke(null);
-                if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
-                GetViewport().SetInputAsHandled();
+                if (hadLasso)
+                {
+                    Rect2 wr = MakeWorldRect(_lassoStartScreen, mb.Position);
+                    OnLassoUpdate?.Invoke(null);
+                    if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
+                    GetViewport().SetInputAsHandled();
+                }
             }
         }
 

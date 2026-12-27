@@ -92,6 +92,10 @@ namespace ForsakenLords.Audio
         private AudioStreamPlayer? _musicDeckA;
         private AudioStreamPlayer? _musicDeckB;
         private AudioStreamPlayer? _ambiencePlayer;
+        private AudioStreamPlayer? _ambiencePlayerB;
+        private bool _ambActiveIsA = true;
+        private float _ambCrossfade = 1f;
+        private const float AmbCrossfadeSeconds = 1.6f;
         private AudioStreamPlayer? _voicePlayer;
         private AudioStreamPlayer? _narrationPlayer;
         private string _activeAmbienceId = "";
@@ -477,11 +481,13 @@ namespace ForsakenLords.Audio
                 _musicDeckA = new AudioStreamPlayer { VolumeDb = -80f };
                 _musicDeckB = new AudioStreamPlayer { VolumeDb = -80f };
                 _ambiencePlayer = new AudioStreamPlayer { VolumeDb = -80f };
+                _ambiencePlayerB = new AudioStreamPlayer { VolumeDb = -80f };
                 _voicePlayer = new AudioStreamPlayer { VolumeDb = -2f };
                 _narrationPlayer = new AudioStreamPlayer { VolumeDb = -1f };
                 AddChild(_musicDeckA);
                 AddChild(_musicDeckB);
                 AddChild(_ambiencePlayer);
+                AddChild(_ambiencePlayerB);
                 AddChild(_voicePlayer);
                 AddChild(_narrationPlayer);
             }
@@ -581,6 +587,7 @@ namespace ForsakenLords.Audio
             _musicDuckCurrent += (duckTarget - _musicDuckCurrent) * Math.Min(1f, dt * 8f);
             if (_combatHeat > 0f) _combatHeat = Math.Max(0f, _combatHeat - dt / 12.0f);
             if (_crossfade < 1f) _crossfade = Math.Min(1f, _crossfade + dt / CrossfadeSeconds);
+            if (_ambCrossfade < 1f) _ambCrossfade = Math.Min(1f, _ambCrossfade + dt / AmbCrossfadeSeconds);
         }
 
         public float CombatHeat => _combatHeat;
@@ -603,6 +610,7 @@ namespace ForsakenLords.Audio
                 if (_musicDeckA != null) _musicDeckA.StreamPaused = muted;
                 if (_musicDeckB != null) _musicDeckB.StreamPaused = muted;
                 if (_ambiencePlayer != null) _ambiencePlayer.StreamPaused = muted;
+                if (_ambiencePlayerB != null) _ambiencePlayerB.StreamPaused = muted;
                 if (_voicePlayer != null) _voicePlayer.StreamPaused = muted;
                 if (_narrationPlayer != null) _narrationPlayer.StreamPaused = muted;
             }
@@ -787,7 +795,7 @@ namespace ForsakenLords.Audio
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (ev.Text == "HEAL") { if (!culled) PlayThrottled("sfx_heal", -10f + spDb, 0.22f, 0.06f); }
-                            else if (ev.Text == "ACID" || ev.Text == "ACID_HIT")
+                            else if (ev.Text == "ACID" || ev.Text == "ACID_HIT" || ev.Text.StartsWith("BIOGLAIVE|", StringComparison.Ordinal))
                             {
                                 _combatHeat = Math.Min(1f, _combatHeat + 0.12f);
                                 if (!culled) PlayThrottled("sfx_xeno_acid_spit", -7.0f + spDb, 0.16f, 0.10f);
@@ -1531,7 +1539,9 @@ namespace ForsakenLords.Audio
             if (!inMatch || _suspended || (MusicMuted && SfxMuted) || _ambienceVolume <= 0.005f)
             {
                 if (_ambiencePlayer.Playing) _ambiencePlayer.Stop();
+                if (_ambiencePlayerB != null && _ambiencePlayerB.Playing) _ambiencePlayerB.Stop();
                 _activeAmbienceId = "";
+                _ambCrossfade = 1f;
                 return;
             }
             string desired = (weather is WeatherKind.Rain or WeatherKind.Storm) ? "amb_rain_storm"
@@ -1540,22 +1550,48 @@ namespace ForsakenLords.Audio
                 : isNight ? "amb_night_crickets" : "amb_day_forest";
             if (_activeAmbienceId != desired && _ambienceTracks.TryGetValue(desired, out var stream))
             {
+                bool firstStart = string.IsNullOrEmpty(_activeAmbienceId);
                 _activeAmbienceId = desired;
-                _ambiencePlayer.Stream = stream;
-                _ambiencePlayer.Play();
+                if (!firstStart && _ambiencePlayerB != null)
+                {
+                    _ambActiveIsA = !_ambActiveIsA;
+                    _ambCrossfade = 0f;
+                    var inP = _ambActiveIsA ? _ambiencePlayer : _ambiencePlayerB;
+                    inP.Stream = stream;
+                    inP.VolumeDb = -80f;
+                    inP.Play();
+                }
+                else
+                {
+                    _ambActiveIsA = true;
+                    _ambCrossfade = 1f;
+                    _ambiencePlayer.Stream = stream;
+                    _ambiencePlayer.Play();
+                }
             }
-            float baseDb = paused ? -26f : -16f;
-            _ambiencePlayer.VolumeDb = baseDb + Mathf.LinearToDb(_ambienceVolume);
+            float targetLin = MathF.Pow(10f, (paused ? -26f : -16f) / 20f) * _ambienceVolume;
+            float fadeIn = Math.Clamp(_ambCrossfade, 0f, 1f);
+            float fadeOut = 1f - fadeIn;
+            var actP = _ambActiveIsA ? _ambiencePlayer : (_ambiencePlayerB ?? _ambiencePlayer);
+            var oldP = _ambActiveIsA ? _ambiencePlayerB : _ambiencePlayer;
+            actP.VolumeDb = targetLin * fadeIn > 0.0005f ? Mathf.LinearToDb(targetLin * fadeIn) : -80f;
+            if (oldP != null && oldP != actP && oldP.Playing)
+            {
+                if (fadeOut <= 0.005f) oldP.Stop();
+                else oldP.VolumeDb = targetLin * fadeOut > 0.0005f ? Mathf.LinearToDb(targetLin * fadeOut) : -80f;
+            }
         }
 
         public void StopVoice()
         {
             _webVoiceDuckTimer = 0f;
-            if (!IsWeb)
+            if (IsWeb)
             {
-                if (_voicePlayer != null && _voicePlayer.Playing) _voicePlayer.Stop();
-                if (_narrationPlayer != null && _narrationPlayer.Playing) _narrationPlayer.Stop();
+                JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopVoice&&window.__flWebAudio.stopVoice();");
+                return;
             }
+            if (_voicePlayer != null && _voicePlayer.Playing) _voicePlayer.Stop();
+            if (_narrationPlayer != null && _narrationPlayer.Playing) _narrationPlayer.Stop();
         }
 
         private void PlayVoiceId(string id, float volumeDb, bool isNarration = false)
@@ -1569,7 +1605,8 @@ namespace ForsakenLords.Audio
                 _webVoiceDuckTimer = longNarration ? 9.5f : 3.2f; // Smooth -6 dB music ducking scaled to clip length
                 float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * effVol, 0.05f, 1.35f);
                 string g = gain.ToString("F3", CultureInfo.InvariantCulture);
-                JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playVoice('{id}',{g});");
+                string narrFlag = longNarration ? "true" : "false";
+                JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playVoice('{id}',{g},{narrFlag});");
                 return;
             }
             var player = isNarration ? (_narrationPlayer ?? _voicePlayer) : _voicePlayer;

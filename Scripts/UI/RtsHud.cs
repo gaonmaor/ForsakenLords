@@ -1686,7 +1686,6 @@ namespace ForsakenLords.UI
                 _contextActions.AddThemeConstantOverride("h_separation", phoneMode ? 6 : 4);
                 _contextActions.AddThemeConstantOverride("v_separation", phoneMode ? 6 : 5);
             }
-            if (_contextTitle != null) _contextTitle.AddThemeFontSizeOverride("font_size", phoneMode ? 18 : 16);
             if (_contextSub != null) _contextSub.AddThemeFontSizeOverride("font_size", phoneMode ? 14 : 13);
 
             bool curLarge = IsLargeTouchActionMode;
@@ -1778,19 +1777,41 @@ namespace ForsakenLords.UI
 
         private void ApplyOverlaySafeZones(float vpW, float vpH, bool shortPhone, int mmH)
         {
+            float realVpW = GetViewport().GetVisibleRect().Size.X;
+            bool portraitSafe = realVpW > 10f && realVpW < 520f;
             float mpHalfW = MathF.Min(250f, MathF.Max(140f, (vpW - 220f) * 0.5f));
             if (_missionPill != null)
             {
-                _missionPill.OffsetLeft = -mpHalfW;
-                _missionPill.OffsetRight = mpHalfW;
+                if (portraitSafe)
+                {
+                    _missionPill.AnchorLeft = 0f; _missionPill.AnchorRight = 1f;
+                    _missionPill.OffsetLeft = 8f;
+                    _missionPill.OffsetRight = -148f; // stay clear of 132px minimap + 16px margin
+                }
+                else
+                {
+                    _missionPill.AnchorLeft = 0.5f; _missionPill.AnchorRight = 0.5f;
+                    _missionPill.OffsetLeft = -mpHalfW;
+                    _missionPill.OffsetRight = mpHalfW;
+                }
                 _missionPill.OffsetTop = shortPhone ? 56f : 66f;
                 _missionPill.OffsetBottom = shortPhone ? 76f : 88f;
             }
             float bpHalfW = vpW < 980f ? MathF.Min(215f, (vpW - 40f) * 0.5f) : 238f;
             if (_bannerPanel != null)
             {
-                _bannerPanel.OffsetLeft = -bpHalfW;
-                _bannerPanel.OffsetRight = bpHalfW;
+                if (portraitSafe)
+                {
+                    _bannerPanel.AnchorLeft = 0f; _bannerPanel.AnchorRight = 1f;
+                    _bannerPanel.OffsetLeft = 8f;
+                    _bannerPanel.OffsetRight = -148f; // stay clear of 132px minimap + 16px margin
+                }
+                else
+                {
+                    _bannerPanel.AnchorLeft = 0.5f; _bannerPanel.AnchorRight = 0.5f;
+                    _bannerPanel.OffsetLeft = -bpHalfW;
+                    _bannerPanel.OffsetRight = bpHalfW;
+                }
                 _bannerPanel.OffsetTop = shortPhone ? 79f : 92f;
                 _bannerPanel.OffsetBottom = shortPhone ? 117f : 136f;
                 if (_bannerCancelBtn != null)
@@ -4560,7 +4581,27 @@ namespace ForsakenLords.UI
                 else
                 {
                     var lt = _world.GetUnit(sq.LieutenantUnitId);
-                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}";
+                    SquadEntity? mergeTarget = null;
+                    if (lt?.IsCommander != true)
+                    {
+                        var sibsForKey = _world.GetFactionSquads(LocalFaction);
+                        int needSlots = sq.MemberIds.Count + (lt != null && lt.IsAlive ? 1 : 0);
+                        float bestScore = float.MaxValue;
+                        for (int si = 0; si < sibsForKey.Count; si++)
+                        {
+                            var cand = sibsForKey[si];
+                            if (cand.Id == sq.Id) continue;
+                            int free = GameCatalog.MaxSquadMembers - cand.MemberIds.Count;
+                            if (free <= 0) continue;
+                            var cLt = _world.GetUnit(cand.LieutenantUnitId);
+                            bool isCmdrSq = cLt?.IsCommander == true;
+                            float dist = lt != null && cLt != null ? Vec2.Distance(lt.Position, cLt.Position) : 0f;
+                            // Prefer non-Commander siblings with enough room for all troops, then nearest
+                            float score = (isCmdrSq ? 100000f : 0f) + (free >= needSlots ? 0f : 20000f) + dist - free * 10f;
+                            if (score < bestScore) { bestScore = score; mergeTarget = cand; }
+                        }
+                    }
+                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{mergeTarget?.Id ?? -1}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -4615,17 +4656,12 @@ namespace ForsakenLords.UI
                         AddCmdTile("Gather", SpriteVault.IconPop, new Color(0.50f, 0.82f, 0.54f), () => OnGatherToSquad?.Invoke(sq.Id), "Gather all nearby free combat units (never workers) under this banner");
                         if (sq.MemberIds.Count >= 2)
                             AddCmdTile("Split 1/2", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSquadHalf?.Invoke(sq.Id), "Split half of this company into a new Company (or detach if 4/4)");
-                        var sibs = _world.GetFactionSquads(LocalFaction);
-                        SquadEntity? mergeTarget = null;
-                        for (int si = 0; si < sibs.Count; si++)
-                        {
-                            if (sibs[si].Id != sq.Id && sibs[si].MemberIds.Count < GameCatalog.MaxSquadMembers)
-                            { mergeTarget = sibs[si]; break; }
-                        }
                         if (mergeTarget != null && lt?.IsCommander != true)
                         {
                             int srcIdCap = sq.Id, dstIdCap = mergeTarget.Id;
-                            AddCmdTile("Merge", SpriteVault.IconCmdAssign, new Color(0.40f, 0.78f, 0.58f), () => OnMergeSquad?.Invoke(srcIdCap, dstIdCap), $"Merge this company into {mergeTarget.Name}");
+                            string dstTag = FormatCompanyNumberTag(mergeTarget.Id).Trim();
+                            if (string.IsNullOrEmpty(dstTag)) dstTag = mergeTarget.Name;
+                            AddCmdTile($"Merge\n-> {dstTag}", SpriteVault.IconCmdAssign, new Color(0.40f, 0.78f, 0.58f), () => OnMergeSquad?.Invoke(srcIdCap, dstIdCap), $"Merge this company into {mergeTarget.Name}");
                         }
                         AddCmdTile(sq.AutoRecruit ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.52f, 0.52f, 0.58f), () => OnToggleAutoRecruit?.Invoke(sq.Id), "Toggle balanced auto-recruit");
                         if (lt != null && lt.Rank == OfficerRank.Lieutenant && cmdr == null)

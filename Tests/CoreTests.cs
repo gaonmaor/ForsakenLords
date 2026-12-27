@@ -424,6 +424,7 @@ namespace ForsakenLords.Tests
             Run("v1.55.0 M2 Wave-16b: Overlap tiebreak nudge, ambience mute, subtitle dock clamp & 44px touch targets", TestV155M2Wave16bPolish);
             Run("v1.55.0 M3 Wave-16c: BioGlaive bounce arc VFX, MergeSquadInto & 430px Cutscene Judge stage", TestV155M3Wave16cBioGlaiveAndMergeSquad);
             Run("v1.55.0 M4: LAN MergeSquad, Narration player, AttackGround Siege/Burrow & 44px touch", TestV155M4LanMergeNarrationAttackGroundAnd44px);
+            Run("v1.55.0 M5 Wave-17: Lt orphan, Revive gate, Cmdr defense, A* detour, WebAudio & Portrait safe zones", TestV155M5Wave17Fixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9064,6 +9065,61 @@ namespace ForsakenLords.Tests
                 && hud.Contains("var sendBtn = MakeButton(\"SEND\", new Color(0.28f, 0.52f, 0.80f), 44, 12); sendBtn.CustomMinimumSize = new Vector2(72, 44);")
                 && hud.Contains("LayoutCutsceneBar();"),
                 "RtsHud must keep CMD/briefing/LAN chat buttons >= 44px and dynamically relayout cutscene bar.");
+        }
+
+        private static void TestV155M5Wave17Fixes()
+        {
+            // 1. MergeSquadInto must NOT orphan a living Lieutenant when target squad is full
+            var w = new SimulationWorld(seed: 151, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var ltA = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(80, 0));
+            var sqDst = w.FormCompanyFromUnits(FactionId.Player, new[] { ltA.Id }, out _)!;
+            for (int i = 0; i < GameCatalog.MaxSquadMembers; i++)
+            {
+                var m = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(90 + (i % 4) * 10, 10 + (i / 4) * 10));
+                w.AssignUnitToSquad(m.Id, sqDst.Id);
+            }
+            var ltB = w.SpawnUnit(FactionId.Player, UnitType.Archer, pKeep.Center + new Vec2(160, 0));
+            var sqSrc = w.FormCompanyFromUnits(FactionId.Player, new[] { ltB.Id }, out _)!;
+            int moved = w.MergeSquadInto(sqSrc.Id, sqDst.Id);
+            Assert(moved == 0 && w.GetSquad(sqSrc.Id) != null && ltB.SquadId == sqSrc.Id && ltB.Rank == OfficerRank.Lieutenant,
+                "MergeSquadInto must keep source squad intact rather than orphaning a living Lt when dst is full.");
+
+            // 2. ReviveFallenHero must enforce campaign unlock gate
+            var cw = SimulationWorld.CreateCampaignWorld(1);
+            var ck = cw.GetKeep(FactionId.Player)!;
+            cw.Player.Timber = 2000; cw.Player.Ore = 2000;
+            cw.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(ck.TileOrigin.X + 4, ck.TileOrigin.Y), true);
+            cw.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Test", BaseType = UnitType.Footman, Lineage = HeroLineage.Warlord, Level = 2 });
+            if (!cw.IsHeroReviveUnlockedInCampaign(FactionId.Player))
+                Assert(!cw.ReviveFallenHero(FactionId.Player, 0), "ReviveFallenHero must respect campaign revive lock.");
+
+            // 3. Static checks across Sim, Audio, Web, HUD, Main & Camera
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("FindNearestHostileUnit(cmdr.Faction, keep.Center, 420f)")
+                && sim.Contains("short perpendicular detour waypoint")
+                && sim.Contains("if (ActiveMissionId > 0 && !IsHeroReviveUnlockedInCampaign(faction)) return false;"),
+                "SimulationWorld must guard ReviveFallenHero, defend non-player CmdrKeep, and detour at chokes.");
+
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            Assert(aud.Contains("BIOGLAIVE|") && aud.Contains("_ambiencePlayerB") && aud.Contains("stopVoice()")
+                && html.Contains("narrationNode") && html.Contains("stopVoice()") && html.Contains("src.connect(g); g.connect(masterGain);"),
+                "Audio & WebAudio must handle BIOGLAIVE SFX, ambience crossfade through masterGain, narrationNode & stopVoice().");
+
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("OffsetRight = -148f; // stay clear of 132px minimap")
+                && hud.Contains("Merge\\n-> {dstTag}")
+                && !hud.Contains("if (_contextTitle != null) _contextTitle.AddThemeFontSizeOverride(\"font_size\", phoneMode ? 18 : 16);"),
+                "RtsHud must protect portrait minimap from pill/banner, keep portrait _contextTitle size, and label Merge target.");
+
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            Assert(main.Contains("((int)_world.Map.Preset + 1) % 5")
+                && main.Contains("IntArg = su.IsHero ? 2 : 0")
+                && cam.Contains("mb.ButtonIndex == MouseButton.Right && (_mousePanning || _mouseRightLongPressFired)"),
+                "Main/Camera must cycle all 5 map presets, LAN-sync radial skill, and clear right-drag state on release.");
         }
     }
 }
