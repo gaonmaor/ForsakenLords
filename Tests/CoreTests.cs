@@ -311,6 +311,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Map Editor touch-scroll & compact Replay Theater fit on 844x390", TestMapEditorAndReplayMobileFitGuard);
             Run("v1.49.0 Survival waves snap ground spawns to walkable tiles & avoid OrderIssued spam", TestSurvivalWavesSpawnWalkableNoSpam);
             Run("v1.49.0 Xeno Commander War Banner summons Scytheling Broodguards (faction pure)", TestXenoCommanderWarBannerSummonsBroodguards);
+            Run("v1.49.0 TownPortal teleports allies spawned AFTER Hero, keeps scroll if no Keep & clears Patrol", TestTownPortalMidLoopAndNoKeepGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4672,7 +4673,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 97") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 99") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -4835,7 +4836,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 97)"),
+                && judge.Contains("if (_stage > 99)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -4957,7 +4958,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 97") && judge.Contains("if (_stage > 97)"),
+                && judge.Contains("_stage <= 99") && judge.Contains("if (_stage > 99)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5032,7 +5033,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{world.TotalTimberHarvested} Timb / {world.TotalOreHarvested} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 97") && judge.Contains("if (_stage > 97)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 99") && judge.Contains("if (_stage > 99)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5175,7 +5176,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 97") && judge.Contains("if (_stage > 97)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 99") && judge.Contains("if (_stage > 99)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5240,7 +5241,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 97") && judge.Contains("if (_stage > 97)"),
+                && judge.Contains("_stage <= 99") && judge.Contains("if (_stage > 99)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -6064,6 +6065,10 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("_replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 120, 32);")
                 && hud.Contains("var rpExit = MakeButton(\"EXIT\""),
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
+            Assert(judge.Contains("99_iphone_short_map_editor.png") && judge.Contains("100_iphone_short_replay_theater.png")
+                && judge.Contains("_stage <= 99") && judge.Contains("if (_stage > 99)"),
+                "Judge v6 must audit Map Editor and Replay Theater on 844x390 phones (stages 98-99).");
         }
 
         private static void TestSurvivalWavesSpawnWalkableNoSpam()
@@ -6118,6 +6123,39 @@ namespace ForsakenLords.Tests
             Assert(sawPulse, "Xeno Commander Skill1 must emit HIVE_PULSE instead of medieval WARHORN.");
             Assert(GameCatalog.GetSpecialSkill1Name(cmdr) == "HIVE PULSE" && GameCatalog.GetSpecialSkill2Name(cmdr) == "HIVE CALL",
                 "Xeno Commander skill labels must read HIVE PULSE / HIVE CALL.");
+        }
+
+        private static void TestTownPortalMidLoopAndNoKeepGuard()
+        {
+            var w = new SimulationWorld(seed: 162) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            Vec2 farPos = new(pKeep.Center.X + 680f, pKeep.Center.Y - 420f);
+            Int2 ft = w.Map.WorldToTile(farPos);
+            if (!w.Map.IsWalkable(ft.X, ft.Y)) ft = w.Map.FindNearestWalkableTile(ft.X, ft.Y, 8);
+            farPos = w.Map.TileToWorldCenter(ft.X, ft.Y);
+
+            // Spawn Hero FIRST, then ally AFTER so old bug (comparing against mutated h.Position) left ally behind!
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Champion, farPos);
+            hero.IsHero = true;
+            hero.Consumables.Add(HeroConsumableKind.TownPortal);
+            var allyAfter = w.SpawnUnit(FactionId.Player, UnitType.Footman, farPos + new Vec2(24f, 0f));
+            allyAfter.IsPatrolling = true;
+            allyAfter.PatrolAnchorA = farPos;
+            allyAfter.PatrolAnchorB = farPos + new Vec2(90f, 0f);
+            allyAfter.WaypointQueue.Add((farPos + new Vec2(120f, 0f), false));
+
+            Assert(w.UseHeroConsumable(hero.Id, 0), "TownPortal must succeed with Keep alive.");
+            Assert(Vec2.Distance(hero.Position, pKeep.Center) < 180f, "Hero must arrive near Keep.");
+            Assert(Vec2.Distance(allyAfter.Position, pKeep.Center) < 180f,
+                $"Ally spawned AFTER Hero must ALSO teleport to Keep (departPos bug)! dist={Vec2.Distance(allyAfter.Position, pKeep.Center):F0}");
+            Assert(!allyAfter.IsPatrolling && allyAfter.WaypointQueue.Count == 0,
+                "TownPortal must clear stale Patrol & WaypointQueue so troops don't march back into danger.");
+
+            // Destroy Keep and confirm TownPortal does NOT consume the scroll!
+            hero.Consumables.Add(HeroConsumableKind.TownPortal);
+            pKeep.Hp = 0f;
+            Assert(!w.UseHeroConsumable(hero.Id, 0), "TownPortal must fail cleanly when Keep is destroyed.");
+            Assert(hero.Consumables.Count == 1, "TownPortal must NOT consume scroll when Keep is gone!");
         }
     }
 }

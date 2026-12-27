@@ -5720,7 +5720,7 @@ namespace ForsakenLords.UI
             _mapEditorBar = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
             _mapEditorBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.84f, 0.90f, 0.86f, 0.98f), 44, 18, 10));
             _mapEditorBar.AnchorLeft = 0; _mapEditorBar.AnchorRight = 1; _mapEditorBar.AnchorTop = 1; _mapEditorBar.AnchorBottom = 1;
-            _mapEditorBar.OffsetLeft = 10; _mapEditorBar.OffsetRight = -10; _mapEditorBar.OffsetTop = -126; _mapEditorBar.OffsetBottom = -8;
+            _mapEditorBar.OffsetLeft = 10; _mapEditorBar.OffsetRight = -10; _mapEditorBar.OffsetTop = -134; _mapEditorBar.OffsetBottom = -8;
             var edBox = new VBoxContainer(); edBox.AddThemeConstantOverride("separation", 6);
             var edRow1Scroll = new ScrollContainer
             {

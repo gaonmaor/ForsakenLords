@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..97)
-            if (_stage >= 38 && _stage <= 97)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..99)
+            if (_stage >= 38 && _stage <= 99)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1712,6 +1712,15 @@ namespace ForsakenLords.Judge
                 case 97:
                     w = 915; h = 412; tag = "PhoneLand_HoldDragBoxSelect_915x412"; shotName = "98_phone_land_hold_drag_box_select.png";
                     requiredVisibleButtons = new[] { "CMD +", "HUD +" };
+                    break;
+                case 98:
+                    w = 844; h = 390; tag = "iPhoneShort_MapEditor_844x390"; shotName = "99_iphone_short_map_editor.png";
+                    requiredVisibleButtons = new[] { "COPY", "LOAD", "PLAY MAP", "BACK" };
+                    allowTechHScroll = true;
+                    break;
+                case 99:
+                    w = 844; h = 390; tag = "iPhoneShort_ReplayTheater_844x390"; shotName = "100_iphone_short_replay_theater.png";
+                    requiredVisibleButtons = new[] { "FOLLOW: ON", "FOG: ALL", "EXIT" };
                     break;
             }
 
@@ -2402,6 +2411,23 @@ namespace ForsakenLords.Judge
                             hud.Refresh(1f, false);
                         }
                         break;
+                    case 98:
+                        hud.SetLassoRect(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        hud.SetMapEditorMode(true);
+                        hud.SetMapEditorCode("FLMAP2:TwinFords:1490");
+                        break;
+                    case 99:
+                        hud.SetMapEditorMode(false);
+                        hud.ShowGameplayHud();
+                        hud.SetReplayMode(true);
+                        hud.UpdateReplayBar(42f, 120f, false, 1f, world, 2, new List<ReplayBookmark>
+                        {
+                            new ReplayBookmark { TimeSec = 24f, Label = "Hero Ascended" },
+                            new ReplayBookmark { TimeSec = 76f, Label = "Barracks Razed" }
+                        });
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2425,9 +2451,11 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage == 97) hud.SetLassoRect(null);
-                if (_stage > 97)
+                if (_stage == 98) hud.SetLassoRect(null);
+                if (_stage > 99)
                 {
+                    hud.SetMapEditorMode(false);
+                    hud.SetReplayMode(false);
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
                 }

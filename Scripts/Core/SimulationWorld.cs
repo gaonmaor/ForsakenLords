@@ -1122,6 +1122,39 @@ namespace ForsakenLords.Core
             var h = GetUnit(heroUnitId);
             if (h == null || !h.IsAlive || !h.IsHero || slotIdx < 0 || slotIdx >= h.Consumables.Count) return false;
             var item = h.Consumables[slotIdx];
+            if (item == HeroConsumableKind.TownPortal)
+            {
+                var kp = GetKeep(h.Faction);
+                if (kp == null) return false;
+                h.Consumables.RemoveAt(slotIdx);
+                Vec2 departPos = h.Position;
+                Vec2 dest = kp.Center + new Vec2(h.Faction == FactionId.Player ? 72f : -72f, 52f);
+                float r2 = 195f * 195f;
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var u = Units[i];
+                    if (!u.IsAlive || u.IsHiddenInside || u.Faction != h.Faction) continue;
+                    // Compare against departPos (NOT h.Position, which moves when u.Id == h.Id!)
+                    if (u.Id == h.Id || Vec2.DistanceSquared(departPos, u.Position) <= r2)
+                    {
+                        Vec2 rawTp = dest + new Vec2((float)(_rng.NextDouble() - 0.5) * 64f, (float)(_rng.NextDouble() - 0.5) * 64f);
+                        if (!u.Spec.IsFlying)
+                        {
+                            Int2 tpTile = Map.WorldToTile(rawTp);
+                            if (!Map.IsWalkable(tpTile.X, tpTile.Y)) tpTile = Map.FindNearestWalkableTile(tpTile.X, tpTile.Y, 6);
+                            rawTp = Map.TileToWorldCenter(tpTile.X, tpTile.Y);
+                        }
+                        u.Position = rawTp;
+                        u.Path.Clear();
+                        ClearTransientOrders(u);
+                        u.HealFlashTimer = 0.65f;
+                    }
+                }
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, departPos, h.Faction, 110f, "TOWN_PORTAL_DEPART"));
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, h.Faction, 130f, "TOWN_PORTAL!"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, dest, h.Faction, 0f, "CONSUMABLE_USED"));
+                return true;
+            }
             h.Consumables.RemoveAt(slotIdx);
 
             if (item == HeroConsumableKind.HealingSalve)
@@ -1130,34 +1163,11 @@ namespace ForsakenLords.Core
                 for (int i = 0; i < Units.Count; i++)
                 {
                     var u = Units[i];
-                    if (u.IsAlive && u.Faction == h.Faction && Vec2.DistanceSquared(h.Position, u.Position) <= r2)
+                    if (u.IsAlive && !u.IsHiddenInside && u.Faction == h.Faction && Vec2.DistanceSquared(h.Position, u.Position) <= r2)
                     { u.Hp = Math.Min(u.MaxHp, u.Hp + 180f); u.HealFlashTimer = 0.65f; }
                 }
                 Events.Add(new SimEvent(SimEventKind.Heal, h.Position, h.Faction, 180f, "+180 SALVE"));
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, h.Position, h.Faction, 0f, "CONSUMABLE_USED"));
-                return true;
-            }
-            if (item == HeroConsumableKind.TownPortal)
-            {
-                var kp = GetKeep(h.Faction);
-                if (kp == null) return false;
-                Vec2 departPos = h.Position;
-                Vec2 dest = kp.Center + new Vec2(h.Faction == FactionId.Player ? 72f : -72f, 52f);
-                float r2 = 195f * 195f;
-                for (int i = 0; i < Units.Count; i++)
-                {
-                    var u = Units[i];
-                    if (!u.IsAlive || u.IsHiddenInside || u.Faction != h.Faction) continue;
-                    if (u.Id == h.Id || Vec2.DistanceSquared(h.Position, u.Position) <= r2)
-                    {
-                        u.Position = dest + new Vec2((float)(_rng.NextDouble() - 0.5) * 64f, (float)(_rng.NextDouble() - 0.5) * 64f);
-                        u.Path.Clear(); u.ManualMoveTarget = null; u.AttackMoveTarget = null;
-                        u.HealFlashTimer = 0.65f;
-                    }
-                }
-                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, departPos, h.Faction, 110f, "TOWN_PORTAL_DEPART"));
-                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, h.Faction, 130f, "TOWN_PORTAL!"));
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, dest, h.Faction, 0f, "CONSUMABLE_USED"));
                 return true;
             }
             if (item == HeroConsumableKind.ScrollOfProtection)
@@ -4429,7 +4439,14 @@ namespace ForsakenLords.Core
 
             fs.Ore -= spec.CostOre;
             MercenaryStock[idx]--;
-            var merc = SpawnUnit(buyer.Faction, spec.BaseType, buyer.Position + new Vec2(28f, 18f));
+            Vec2 rawMercPos = buyer.Position + new Vec2(28f, 18f);
+            if (!GameCatalog.GetUnit(spec.BaseType).IsFlying)
+            {
+                Int2 mt = Map.WorldToTile(rawMercPos);
+                if (!Map.IsWalkable(mt.X, mt.Y)) mt = Map.FindNearestWalkableTile(mt.X, mt.Y, 6);
+                rawMercPos = Map.TileToWorldCenter(mt.X, mt.Y);
+            }
+            var merc = SpawnUnit(buyer.Faction, spec.BaseType, rawMercPos);
             merc.Name = spec.Name;
             if (kind == MercenaryKind.IroncladSellsword) { merc.MaxHp += 55f; merc.Hp = merc.MaxHp; merc.Armor += 2f; merc.AttackDamage += 4f; }
             else if (kind == MercenaryKind.FrostbowOutrider) { merc.MaxHp += 25f; merc.Hp = merc.MaxHp; merc.AttackDamage += 4f; }
