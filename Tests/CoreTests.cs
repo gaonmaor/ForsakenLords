@@ -353,6 +353,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Auto-Repair does not permanently hijack timber Peasant as Manual builder", TestAutoRepairResumesTimberWithoutHijack);
             Run("v1.50.0 UnitEntity.IsBoss matches SimulationWorld.IsNeutralBoss (includes MagmaBehemoth)", TestIsBossParityMagmaBehemoth);
             Run("v1.50.0 Crown AI builder clears transient orders & Xeno AI Hero skips hidden units", TestCrownAiBuilderAndXenoHeroHiddenGuards);
+            Run("v1.50.0 MountCavalry, ForgeSpecialist & CrossTrain reject enemy/hidden preferredUnitId", TestPreferredUnitFactionAndHiddenGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7093,6 +7094,48 @@ namespace ForsakenLords.Tests
             string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Audio", "RtsAudioEngine.cs"));
             Assert(aud.Contains("22 seamless orchestral/sci-fi OGG Vorbis themes") && aud.Contains("78 mastered SFX"),
                 "RtsAudioEngine doc header must match 22 themes / 78 SFX / 453 voices.");
+        }
+
+        private static void TestPreferredUnitFactionAndHiddenGuards()
+        {
+            var w = new SimulationWorld(seed: 199) { DisableEnemyAi = true };
+            w.Player.Ore = 600; w.Player.Timber = 600;
+            var kp = w.GetKeep(FactionId.Player)!;
+            var stables = w.SpawnBuilding(FactionId.Player, BuildingType.Stables, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y), constructed: true);
+            w.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y + 3), constructed: true);
+            w.SpawnBuilding(FactionId.Player, BuildingType.ArcheryRange, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y + 6), constructed: true);
+
+            // Hide all starter player non-worker units inside a fake training state so fallback doesn't mask preferredUnitId rejection.
+            foreach (var u in w.Units)
+            {
+                if (u.Faction == FactionId.Player && u.Type != UnitType.Peasant)
+                    u.State = UnitState.TrainingInside;
+            }
+
+            var enemyFm = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, kp.Center + new Vec2(90, 0));
+            Assert(!w.OrderMountCavalry(FactionId.Player, UnitType.KnightRider, enemyFm.Id, out var mDisp, out _),
+                "OrderMountCavalry must reject hostile enemy preferredUnitId.");
+            Assert(mDisp == null && enemyFm.State != UnitState.EnteringTraining, "Enemy Footman must never mount at player Stables.");
+            Assert(!w.OrderForgeSpecialist(FactionId.Player, UnitType.Berserker, enemyFm.Id, out var fDisp, out _),
+                "OrderForgeSpecialist must reject hostile enemy preferredUnitId.");
+            Assert(fDisp == null && enemyFm.State != UnitState.EnteringTraining, "Enemy Footman must never enter player Blacksmith.");
+            Assert(!w.OrderCrossTrain(FactionId.Player, UnitType.Warden, enemyFm.Id, out var cDisp, out _),
+                "OrderCrossTrain must reject hostile enemy preferredUnitId.");
+            Assert(cDisp == null && enemyFm.State != UnitState.EnteringTraining, "Enemy Footman must never enter player ArcheryRange.");
+
+            // Friendly hidden/entering Footman must also be rejected without hijacking.
+            var hiddenFm = w.SpawnUnit(FactionId.Player, UnitType.Footman, stables.Center + new Vec2(30, 0));
+            hiddenFm.State = UnitState.TrainingInside;
+            hiddenFm.TrainingBuildingId = stables.Id;
+            Assert(!w.OrderMountCavalry(FactionId.Player, UnitType.KnightRider, hiddenFm.Id, out var hmDisp, out _),
+                "OrderMountCavalry must reject hidden TrainingInside preferredUnitId.");
+            Assert(hmDisp == null && hiddenFm.State == UnitState.TrainingInside, "Hidden Footman must stay inside Dojo.");
+            Assert(!w.OrderForgeSpecialist(FactionId.Player, UnitType.Berserker, hiddenFm.Id, out var hfDisp, out _),
+                "OrderForgeSpecialist must reject hidden TrainingInside preferredUnitId.");
+            Assert(hfDisp == null && hiddenFm.State == UnitState.TrainingInside, "Hidden Footman must not be hijacked to Blacksmith.");
+            Assert(!w.OrderCrossTrain(FactionId.Player, UnitType.Warden, hiddenFm.Id, out var hcDisp, out _),
+                "OrderCrossTrain must reject hidden TrainingInside preferredUnitId.");
+            Assert(hcDisp == null && hiddenFm.State == UnitState.TrainingInside, "Hidden Footman must not be hijacked to ArcheryRange.");
         }
     }
 }

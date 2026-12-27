@@ -2293,7 +2293,8 @@ namespace ForsakenLords.Core
             if (preferredUnitId >= 0)
             {
                 var pref = GetUnit(preferredUnitId);
-                if (pref != null && GameCatalog.CanMountAtStables(pref) && GameCatalog.ResolveMountedType(pref.Type) == targetMountedType
+                if (pref != null && pref.Faction == faction && !pref.IsHiddenInside && pref.State != UnitState.EnteringTraining
+                    && GameCatalog.CanMountAtStables(pref) && GameCatalog.ResolveMountedType(pref.Type) == targetMountedType
                     && SendUnitToBuilding(pref.Id, stables.Id))
                 {
                     dispatchedUnit = pref;
@@ -2335,7 +2336,8 @@ namespace ForsakenLords.Core
             if (preferredUnitId >= 0)
             {
                 var pref = GetUnit(preferredUnitId);
-                if (pref != null && GameCatalog.CanForgeSpecialize(pref) && GameCatalog.ResolveForgeSpecialist(pref.Type) == targetType
+                if (pref != null && pref.Faction == faction && !pref.IsHiddenInside && pref.State != UnitState.EnteringTraining
+                    && GameCatalog.CanForgeSpecialize(pref) && GameCatalog.ResolveForgeSpecialist(pref.Type) == targetType
                     && SendUnitToBuilding(pref.Id, forge.Id))
                 {
                     dispatchedUnit = pref;
@@ -2451,7 +2453,7 @@ namespace ForsakenLords.Core
             if (preferredUnitId >= 0)
             {
                 var pref = GetUnit(preferredUnitId);
-                if (pref != null && pref.IsAlive && pref.Faction == faction && !pref.IsHero && !pref.IsSummoned)
+                if (pref != null && pref.IsAlive && !pref.IsHiddenInside && pref.State != UnitState.EnteringTraining && pref.Faction == faction && !pref.IsHero && !pref.IsSummoned)
                 {
                     foreach (var (fromType, dojoType) in routes)
                     {
