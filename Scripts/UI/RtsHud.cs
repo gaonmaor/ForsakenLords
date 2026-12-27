@@ -4292,10 +4292,15 @@ namespace ForsakenLords.UI
                             }
                             if (_world.IsHeroNearMerchant(u))
                             {
-                                AddCmdTile("Salve", SpriteVault.IconItemSalve ?? SpriteVault.IconRelicChalice, new Color(0.34f, 0.84f, 0.46f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.HealingSalve), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.HealingSalve), costOre: 45);
-                                AddCmdTile("Portal", SpriteVault.IconItemPortal ?? SpriteVault.IconCmdRally, new Color(0.42f, 0.72f, 0.96f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.TownPortal), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.TownPortal), costOre: 65);
+                                bool bagFull = u.Consumables.Count >= GameCatalog.MaxConsumablesPerHero;
+                                int sCost = GameCatalog.GetMerchantItemCost(MerchantItemKind.HealingSalve);
+                                int pCost = GameCatalog.GetMerchantItemCost(MerchantItemKind.TownPortal);
+                                int vCost = GameCatalog.GetMerchantItemCost(MerchantItemKind.OrbOfVenom);
+                                int curOre = _world.GetFaction(LocalFaction).Ore;
+                                AddCmdTile("Salve", SpriteVault.IconItemSalve ?? SpriteVault.IconRelicChalice, new Color(0.34f, 0.84f, 0.46f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.HealingSalve), bagFull ? "Consumable bag full (2/2)" : GameCatalog.GetMerchantItemTooltip(MerchantItemKind.HealingSalve), costOre: sCost, dimmed: bagFull || curOre < sCost);
+                                AddCmdTile("Portal", SpriteVault.IconItemPortal ?? SpriteVault.IconCmdRally, new Color(0.42f, 0.72f, 0.96f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.TownPortal), bagFull ? "Consumable bag full (2/2)" : GameCatalog.GetMerchantItemTooltip(MerchantItemKind.TownPortal), costOre: pCost, dimmed: bagFull || curOre < pCost);
                                 if (!u.HasVenomOrb)
-                                    AddCmdTile("Venom", SpriteVault.IconRelicFang, new Color(0.56f, 0.90f, 0.26f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.OrbOfVenom), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.OrbOfVenom), costOre: 80);
+                                    AddCmdTile("Venom", SpriteVault.IconRelicFang, new Color(0.56f, 0.90f, 0.26f), () => OnBuyMerchantItem?.Invoke(u.Id, MerchantItemKind.OrbOfVenom), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.OrbOfVenom), costOre: vCost, dimmed: curOre < vCost);
                             }
                             for (int ci = 0; ci < u.Consumables.Count && ci < GameCatalog.MaxConsumablesPerHero; ci++)
                             {
@@ -4336,15 +4341,18 @@ namespace ForsakenLords.UI
                         }
                         if (_world.IsUnitNearMerchant(u) && u.Faction == LocalFaction)
                         {
+                            var mFs = _world.GetFaction(LocalFaction);
+                            bool mPopFull = mFs.PopUsed >= mFs.PopCap;
+                            string mPfTip = mFs.Race == RaceId.XenoHive ? "Population Full — morph a Brood Pit to hire mercenaries." : "Population Full — build a Hovel to hire mercenaries.";
                             var ms0 = SimulationWorld.GetMercenarySpec(MercenaryKind.IroncladSellsword);
                             var ms1 = SimulationWorld.GetMercenarySpec(MercenaryKind.FrostbowOutrider);
                             var ms2 = SimulationWorld.GetMercenarySpec(MercenaryKind.PowderSapper);
                             if (_world.MercenaryStock[0] > 0)
-                                AddCmdTile($"Sellsword ×{_world.MercenaryStock[0]}", SpriteVault.ForUnitType(ms0.BaseType), new Color(0.84f, 0.72f, 0.40f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.IroncladSellsword), "Mercenary Guild: Hire Ironclad Sellsword (+55 HP, +2 Armor, +4 Dmg).", 0, ms0.CostOre);
+                                AddCmdTile($"Sellsword ×{_world.MercenaryStock[0]}", SpriteVault.ForUnitType(ms0.BaseType), new Color(0.84f, 0.72f, 0.40f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.IroncladSellsword), mPopFull ? mPfTip : "Mercenary Guild: Hire Ironclad Sellsword (+55 HP, +2 Armor, +4 Dmg).", 0, ms0.CostOre, dimmed: mPopFull || mFs.Ore < ms0.CostOre);
                             if (_world.MercenaryStock[1] > 0)
-                                AddCmdTile($"Outrider ×{_world.MercenaryStock[1]}", SpriteVault.ForUnitType(ms1.BaseType), new Color(0.46f, 0.80f, 0.92f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.FrostbowOutrider), "Mercenary Guild: Hire Frostbow Outrider (+25 HP, +4 Dmg).", 0, ms1.CostOre);
+                                AddCmdTile($"Outrider ×{_world.MercenaryStock[1]}", SpriteVault.ForUnitType(ms1.BaseType), new Color(0.46f, 0.80f, 0.92f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.FrostbowOutrider), mPopFull ? mPfTip : "Mercenary Guild: Hire Frostbow Outrider (+25 HP, +4 Dmg).", 0, ms1.CostOre, dimmed: mPopFull || mFs.Ore < ms1.CostOre);
                             if (_world.MercenaryStock[2] > 0)
-                                AddCmdTile($"Sapper ×{_world.MercenaryStock[2]}", SpriteVault.ForUnitType(ms2.BaseType), new Color(0.96f, 0.56f, 0.28f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.PowderSapper), "Mercenary Guild: Hire Powder Sapper (+35 HP, +8 Dmg).", 0, ms2.CostOre);
+                                AddCmdTile($"Sapper ×{_world.MercenaryStock[2]}", SpriteVault.ForUnitType(ms2.BaseType), new Color(0.96f, 0.56f, 0.28f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.PowderSapper), mPopFull ? mPfTip : "Mercenary Guild: Hire Powder Sapper (+35 HP, +8 Dmg).", 0, ms2.CostOre, dimmed: mPopFull || mFs.Ore < ms2.CostOre);
                         }
                         if (!u.IsHero && !u.IsSummoned)
                         {

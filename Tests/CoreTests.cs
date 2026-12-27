@@ -375,6 +375,8 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Projectiles ignore hidden Dojo trainees & camp Relics snap walkable", TestProjectileHiddenGuardAndCampRelicSnap);
             Run("v1.51.0 Splash projectile kills credit ShooterUnitId KillCount & Veterancy", TestSplashProjectileShooterAttribution);
             Run("v1.51.0 Hero & Special AoE skills credit caster KillCount & Veterancy", TestHeroAndSpecialAoeKillAttribution);
+            Run("v1.51.0 Merchant tiles use live GameCatalog costs & dim when bag full / Ore low", TestMerchantTilesLiveCostAndDimGuard);
+            Run("v1.51.0 HireMercenary tiles dim cleanly when Pop full or Ore low", TestHireMercenaryDimGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4618,7 +4620,7 @@ namespace ForsakenLords.Tests
             Assert(repoRoot != null, "Could not locate repository root.");
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(src.Contains("if (_toolsToggleBtn != null) _toolsToggleBtn.Visible = false;")
-                && src.Contains("costOre: 45") && src.Contains("costOre: 65") && src.Contains("costOre: 80")
+                && src.Contains("costOre: sCost") && src.Contains("costOre: pCost") && src.Contains("costOre: vCost")
                 && src.Contains("(\"Ironbreaker\", UnitType.Berserker"),
                 "RtsHud must hide _toolsToggleBtn in special modes, render Merchant costs as IconOre chips, and label Ironbreaker cleanly.");
         }
@@ -7497,6 +7499,30 @@ namespace ForsakenLords.Tests
             fo1.Hp = 10f;
             Assert(w.CastHeroSkill(hero.Id), "Warlord Hero Cleave must succeed.");
             Assert(!fo1.IsAlive && hero.KillCount >= 1, $"Warlord Cleave kill must credit hero.KillCount (kills={hero.KillCount}).");
+        }
+
+        private static void TestMerchantTilesLiveCostAndDimGuard()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(!hud.Contains("costOre: 45") && !hud.Contains("costOre: 65") && !hud.Contains("costOre: 80"),
+                "Merchant tiles must not hardcode costOre literals.");
+            Assert(hud.Contains("GameCatalog.GetMerchantItemCost(MerchantItemKind.HealingSalve)")
+                && hud.Contains("dimmed: bagFull || curOre < sCost")
+                && hud.Contains("dimmed: bagFull || curOre < pCost")
+                && hud.Contains("dimmed: curOre < vCost"),
+                "Merchant tiles must use live GameCatalog costs and dim when bag full or Ore low.");
+        }
+
+        private static void TestHireMercenaryDimGuard()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("bool mPopFull = mFs.PopUsed >= mFs.PopCap;")
+                && hud.Contains("dimmed: mPopFull || mFs.Ore < ms0.CostOre")
+                && hud.Contains("dimmed: mPopFull || mFs.Ore < ms1.CostOre")
+                && hud.Contains("dimmed: mPopFull || mFs.Ore < ms2.CostOre"),
+                "HireMercenary tiles must dim when Pop is full or Ore is insufficient.");
         }
     }
 }
