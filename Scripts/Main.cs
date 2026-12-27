@@ -37,6 +37,9 @@ namespace ForsakenLords
         private int _editorBrushRadius = 1;
         private int _editorStampKind = -1; // -1 = terrain brush, 0=Heal, 1=Shop, 2=Relay
         private bool _editorDragging;
+        private int _editorTouchId = -1;
+        private bool _editorTouchDown;
+        private Vector2 _editorTouchPos;
         private int _replayFogMode; // 0 = ALL, 1 = P1, 2 = P2
         private readonly ReplayRecorder _replayRecorder = new();
         private ReplayPlayer? _replayPlayer;
@@ -364,6 +367,34 @@ namespace ForsakenLords
         public override void _UnhandledInput(InputEvent @event)
         {
             if (_splash.IsPlaying) return;
+            if (_inMapEditor && _world != null && _editorStampKind < 0)
+            {
+                if (@event is InputEventScreenTouch est)
+                {
+                    if (est.Pressed && _editorTouchId < 0 && GetViewport().GuiGetHoveredControl() == null)
+                    {
+                        _editorTouchId = est.Index;
+                        _editorTouchDown = true;
+                        _editorTouchPos = est.Position;
+                    }
+                    else if (!est.Pressed && est.Index == _editorTouchId)
+                    {
+                        _editorTouchId = -1;
+                        _editorTouchDown = false;
+                    }
+                    else if (est.Pressed && est.Index != _editorTouchId)
+                    {
+                        // 2nd finger down -> release paint stroke so pinch/pan takes over cleanly
+                        _editorTouchId = -1;
+                        _editorTouchDown = false;
+                    }
+                }
+                else if (@event is InputEventScreenDrag esd && _editorTouchDown && esd.Index == _editorTouchId)
+                {
+                    _editorTouchPos = esd.Position;
+                    GetViewport().SetInputAsHandled();
+                }
+            }
             if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
 
             if (_inMapEditor && key.Keycode == Key.Z && key.CtrlPressed && _world != null)
@@ -1671,7 +1702,7 @@ namespace ForsakenLords
                 string finalCode = !string.IsNullOrWhiteSpace(code) ? code.Trim() : (_world?.Map.EncodeCustomMapCode() ?? "");
                 _profile.Data.CustomMapCode = finalCode;
                 _profile.Save();
-                _inMapEditor = false; _editorDragging = false; _editorStampKind = -1;
+                _inMapEditor = false; _editorDragging = false; _editorTouchDown = false; _editorTouchId = -1; _editorStampKind = -1;
                 _hud.SetMapEditorMode(false);
                 StartCustomMatch(finalCode);
             };
@@ -2834,7 +2865,7 @@ namespace ForsakenLords
 
         private void ExitMapEditorToTitle()
         {
-            _inMapEditor = false; _editorDragging = false; _editorStampKind = -1;
+            _inMapEditor = false; _editorDragging = false; _editorTouchDown = false; _editorTouchId = -1; _editorStampKind = -1;
             CancelPendingModes();
             _localFaction = FactionId.Player;
             _renderer.LocalFaction = FactionId.Player;
@@ -3024,9 +3055,10 @@ namespace ForsakenLords
             }
             if (_inMapEditor && _world != null)
             {
-                Vector2 mWorld = _camera.ScreenToWorld(GetViewport().GetMousePosition());
+                Vector2 ptrScreen = _editorTouchDown ? _editorTouchPos : GetViewport().GetMousePosition();
+                Vector2 mWorld = _camera.ScreenToWorld(ptrScreen);
                 _renderer.CursorWorldPos = mWorld;
-                bool mouseDown = Godot.Input.IsMouseButtonPressed(MouseButton.Left) && _editorStampKind < 0 && GetViewport().GuiGetHoveredControl() == null;
+                bool mouseDown = (_editorTouchDown || Godot.Input.IsMouseButtonPressed(MouseButton.Left)) && _editorStampKind < 0 && GetViewport().GuiGetHoveredControl() == null;
                 if (mouseDown)
                 {
                     if (!_editorDragging) { _world.Map.PushEditorUndo(); _editorDragging = true; }

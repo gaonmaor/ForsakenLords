@@ -464,6 +464,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M9: Story-tier campaign fairness (M6/M8 Squire pacing, half enemy bonus on Story)", TestV157M9StoryFairness);
             Run("v1.57.0 M10: Wave-26 fixes (Over-fog RELIC beacon, Minimap beacon, Broodlord fly, Drone VFX, MMB & Back/Esc)", TestV157M10Wave26PolishFixes);
             Run("v1.57.0 M11: Ranged parity (Longbowman vs Acid Spitter) & 4-unit Alpha Brood starter parity", TestV157M11RangedAndStarterParity);
+            Run("v1.57.0 M12: Map Editor continuous single-finger touch stroke painting", TestV157M12MapEditorTouchPaint);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9777,6 +9778,15 @@ namespace ForsakenLords.Tests
                 playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown);
             int pCombat = xw.GetCombatArmyCount(FactionId.Player);
             Assert(pCombat == 4, $"Xeno Alpha Brood starter should match Iron Crown 1st Vanguard (4 combat units, got {pCombat}).");
+        }
+
+        private static void TestV157M12MapEditorTouchPaint()
+        {
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("_editorTouchDown") && main.Contains("InputEventScreenDrag esd && _editorTouchDown")
+                && main.Contains("bool mouseDown = (_editorTouchDown || Godot.Input.IsMouseButtonPressed(MouseButton.Left))"),
+                "Main.cs Map Editor must support continuous single-finger touch painting while deferring 2-finger pinch/pan.");
         }
     }
 }
