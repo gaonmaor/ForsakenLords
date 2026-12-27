@@ -334,6 +334,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Multi-Overhive train consumes expansion Larva & Oathguard summons snap walkable", TestMultiOverhiveLarvaConsumeAndOathguardSnap);
             Run("v1.50.0 IssueRepairAll skips Militia defenders & Xeno HUD sums all Overhive Larva", TestRepairAllSkipsMilitiaAndMultiOverhiveHud);
             Run("v1.50.0 Auto-worker keeps Ore target & RapidSiege boosts Iron Crown Peasant build speed", TestAutoWorkerKeepsOreAndRapidSiegeBuildSpeed);
+            Run("v1.50.0 GetEffectiveUnitRange includes Astral/GrandChampion aura & hidden Hero Relic guard", TestUnifiedUnitRangeAndHiddenHeroRelicGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6677,6 +6678,26 @@ namespace ForsakenLords.Tests
             StepSeconds(fastW, 1.0f);
             Assert(fb.BuildProgress > nb.BuildProgress * 1.8f,
                 $"RapidSiege must accelerate Iron Crown Peasant build speed 2x (normal={nb.BuildProgress:F2}, rapid={fb.BuildProgress:F2}).");
+        }
+
+        private static void TestUnifiedUnitRangeAndHiddenHeroRelicGuards()
+        {
+            var w = new SimulationWorld(seed: 187) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var arch = w.SpawnUnit(FactionId.Player, UnitType.Archer, kp.Center + new Vec2(100, 0));
+            float baseRng = w.GetEffectiveUnitRange(arch);
+            arch.ActiveSquadAura = LieutenantArchetype.AstralRanger;
+            Assert(MathF.Abs((w.GetEffectiveUnitRange(arch) - baseRng) - 28f) < 0.01f,
+                "GetEffectiveUnitRange must include +28f AstralRanger/GrandChampion ranged aura bonus!");
+
+            var h1 = w.SpawnUnit(FactionId.Player, UnitType.Champion, kp.Center + new Vec2(130, 0));
+            h1.IsHero = true; h1.Relics.Add(RelicKind.CrownOfValor);
+            var h2 = w.SpawnUnit(FactionId.Player, UnitType.Champion, kp.Center + new Vec2(160, 0));
+            h2.IsHero = true;
+            h1.State = UnitState.TrainingInside;
+            Assert(!w.DropHeroRelic(h1.Id, 0), "Hidden Hero inside Dojo must not drop Relic.");
+            Assert(!w.TransferHeroRelic(h1.Id, 0, h2.Id), "Hidden Hero inside Dojo must not transfer Relic.");
+            Assert(!w.IsHeroNearMerchant(h1), "Hidden Hero inside Dojo must not shop at Merchant.");
         }
     }
 }

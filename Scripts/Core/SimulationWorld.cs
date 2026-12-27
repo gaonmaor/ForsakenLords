@@ -1210,7 +1210,7 @@ namespace ForsakenLords.Core
         public bool DropHeroRelic(int heroUnitId, int slotIdx)
         {
             var h = GetUnit(heroUnitId);
-            if (h == null || !h.IsAlive || !h.IsHero || slotIdx < 0 || slotIdx >= h.Relics.Count) return false;
+            if (h == null || !h.IsAlive || h.IsHiddenInside || !h.IsHero || slotIdx < 0 || slotIdx >= h.Relics.Count) return false;
             var relic = h.Relics[slotIdx];
             h.Relics.RemoveAt(slotIdx);
             ApplyRelicFlatStats(h, relic, -1);
@@ -1232,7 +1232,7 @@ namespace ForsakenLords.Core
             if (fromHeroId == toHeroId) return false;
             var src = GetUnit(fromHeroId);
             var dst = GetUnit(toHeroId);
-            if (src == null || !src.IsAlive || !src.IsHero || dst == null || !dst.IsAlive || !dst.IsHero) return false;
+            if (src == null || !src.IsAlive || src.IsHiddenInside || !src.IsHero || dst == null || !dst.IsAlive || dst.IsHiddenInside || !dst.IsHero) return false;
             if (src.Faction != dst.Faction || slotIdx < 0 || slotIdx >= src.Relics.Count) return false;
             if (dst.Relics.Count >= GameCatalog.MaxRelicsPerHero) return false;
             var relic = src.Relics[slotIdx];
@@ -1269,7 +1269,7 @@ namespace ForsakenLords.Core
 
         public bool IsHeroNearMerchant(UnitEntity u)
         {
-            if (!u.IsAlive || !u.IsHero) return false;
+            if (!u.IsAlive || u.IsHiddenInside || !u.IsHero) return false;
             for (int i = 0; i < Shrines.Count; i++)
                 if (Shrines[i].Kind == ShrineKind.MerchantCamp && Vec2.Distance(u.Position, Shrines[i].Position) <= 195f) return true;
             return false;
@@ -1312,7 +1312,8 @@ namespace ForsakenLords.Core
             if (u.Spec.AttackRange <= 0f) return 0f;
             FactionState fs = GetFaction(u.Faction);
             float mult = (u.Spec.IsSiege ? (1f + fs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
-            return u.Spec.AttackRange * mult;
+            float auraBonus = (u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)) ? 28f : 0f;
+            return u.Spec.AttackRange * mult + auraBonus;
         }
 
         public SquadEntity? GetSquad(int id)
@@ -6089,9 +6090,7 @@ namespace ForsakenLords.Core
             }
 
             var atkFs = GetFaction(u.Faction);
-            float siegeRangeMult = (u.Spec.IsSiege ? (1f + atkFs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
-            float auraRangeBonus = (u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)) ? 28f : 0f;
-            float effectiveRange = u.Spec.AttackRange * siegeRangeMult + auraRangeBonus;
+            float effectiveRange = GetEffectiveUnitRange(u);
             if (dist <= effectiveRange + target.Spec.Radius)
             {
                 u.Velocity = Vec2.Zero;
@@ -6291,11 +6290,9 @@ namespace ForsakenLords.Core
             float dist = Vec2.Distance(u.Position, target.Center);
             u.FacingAngle = MathF.Atan2(target.Center.Y - u.Position.Y, target.Center.X - u.Position.X);
             var bAtkFs = GetFaction(u.Faction);
-            float bSiegeRangeMult = (u.Spec.IsSiege ? (1f + bAtkFs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
-            float bAuraRangeBonus = (u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)) ? 28f : 0f;
             float bSiegeDmgMult = (u.Spec.IsSiege ? (1f + bAtkFs.SiegeEngineeringLevel * 0.30f) : 1f)
                 * ((bAtkFs.Doctrine == CommanderDoctrine.SkyAndSiege && (u.Spec.IsSiege || u.Spec.IsFlying)) ? 1.20f : 1f);
-            if (dist <= u.Spec.AttackRange * bSiegeRangeMult + bAuraRangeBonus + bRadius + 10f)
+            if (dist <= GetEffectiveUnitRange(u) + bRadius + 10f)
             {
                 u.Velocity = Vec2.Zero;
                 if (u.AttackCooldownTimer <= 0f)
