@@ -2005,6 +2005,7 @@ namespace ForsakenLords.Core
         {
             var b = GetBuilding(buildingId);
             if (b == null || !b.IsAlive || !b.IsConstructed) return false;
+            if (!IsUnitUnlockedInCampaign(b.Faction, unitType)) return false;
             bool validPair = (b.Type == BuildingType.Keep && unitType == UnitType.Peasant)
                 || (b.Type == BuildingType.Barracks && unitType == UnitType.RoyalGuard && GetFaction(b.Faction).KeepTier >= 2)
                 || (b.Type == BuildingType.Blacksmith && unitType == UnitType.Ballista)
@@ -3922,6 +3923,7 @@ namespace ForsakenLords.Core
         public bool ResearchUpgrade(FactionId faction, UpgradeKind kind)
         {
             if (kind == UpgradeKind.None) return false;
+            if (!IsUpgradeUnlockedInCampaign(faction, kind)) return false;
             FactionState fs = GetFaction(faction);
             int maxT = faction == FactionId.Player ? ActiveMaxKeepTier : ActiveEnemyMaxKeepTier;
             if (kind == UpgradeKind.KeepTierUpgrade && ActiveMissionId > 0 && fs.KeepTier >= maxT)

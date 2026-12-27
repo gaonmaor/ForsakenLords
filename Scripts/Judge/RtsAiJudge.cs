@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..102)
-            if (_stage >= 38 && _stage <= 111)
+            if (_stage >= 38 && _stage <= 112)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1769,6 +1769,10 @@ namespace ForsakenLords.Judge
                 case 111:
                     w = 915; h = 412; tag = "PhoneLand_X1SurpriseBuild_915x412"; shotName = "112_phone_land_x1_surprise_build.png";
                     requiredVisibleButtons = new[] { "BUILD", "TRAIN", "DUTY" };
+                    break;
+                case 112:
+                    w = 915; h = 412; tag = "PhoneLand_XenoTechRedesign_915x412"; shotName = "113_phone_land_xeno_tech_redesign.png";
+                    requiredVisibleButtons = new[] { "BUILD", "TECH", "NEED EVO" };
                     break;
             }
 
@@ -2696,6 +2700,25 @@ namespace ForsakenLords.Judge
                             camera.Zoom = new Vector2(1.08f, 1.08f);
                         }
                         break;
+                    case 112:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var xt112w = new SimulationWorld(seed: 347, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+                            xt112w.Player.Timber = 900; xt112w.Player.Ore = 900;
+                            xt112w.Map.RevealAll(); xt112w.Map.FogDirty = true;
+                            renderer.BindWorld(xt112w); hud.BindWorld(xt112w, camera);
+                            hud.SetDrawerCollapsedForJudge(false);
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.SwitchDrawerTabForJudge(3);
+                            hud.Refresh(1f, false);
+                            var xt112k = xt112w.GetKeep(FactionId.Player);
+                            if (xt112k != null) camera.FocusWorldPosition(new Vector2(xt112k.Center.X, xt112k.Center.Y));
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2721,7 +2744,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 111)
+                if (_stage > 112)
                 {
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);

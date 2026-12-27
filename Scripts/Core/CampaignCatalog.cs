@@ -252,7 +252,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = CrownM3Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM3Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 5, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Stables (Cavalry), Blacksmith (Weapons/Armor), Stronghold T2",
+                UnlockCallout = "NEW UNLOCKS: Stables (Cavalry & Griffins), Blacksmith, Bulwark & Stronghold T2",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Templar, Name = "Cmdr. Aldric", Level = 2, OffsetX = 115f, OffsetY = -35f },
@@ -344,7 +344,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = CrownM6Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = XenoX5Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 6, CampBossPool = CampsT2Plus, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Siege Foundry (Ballistas, Sappers & Trebuchets)",
+                UnlockCallout = "NEW UNLOCKS: Siege Foundry (Sappers & Trebuchets)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Bram, Faction = FactionId.Player, BaseType = UnitType.KnightRider, Name = "Marshal Bram", Level = 4, OffsetX = 125f, OffsetY = -18f }
@@ -375,7 +375,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = CrownM7Mask, MaxKeepTierAllowed = 3,
                 EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
                 MaxNeutralCamps = 6, CampBossPool = CampsEndgame, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Wyrmspire (Emberwyrm Dragons & Skyclaw Griffins), Citadel T3",
+                UnlockCallout = "NEW UNLOCKS: Wyrmspire (Emberwyrm Dragons & Volcanic Scales), Citadel T3",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Templar, Name = "Cmdr. Aldric", Level = 5, OffsetX = 115f, OffsetY = -30f }
@@ -502,7 +502,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = XenoX3Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM3Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 5, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Spore Nest (Acid Spitter & Burrowing Lurker), Hive Lair T2",
+                UnlockCallout = "NEW UNLOCKS: Spore Nest (Spitter & Lurker), Ravager, Synapse Lord & Hive Lair T2",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 2, OffsetX = 120f, OffsetY = -20f }
@@ -532,7 +532,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = XenoX4Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM4Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 6, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Evolution Chamber, Synapse Lords & Xeno Hero Ascension",
+                UnlockCallout = "NEW UNLOCKS: Evolution Chamber (Bio-Upgrades) & Xeno Hero Ascension",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 3, OffsetX = 120f, OffsetY = -20f }

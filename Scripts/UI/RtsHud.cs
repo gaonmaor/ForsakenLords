@@ -2026,7 +2026,10 @@ namespace ForsakenLords.UI
             if (_techDetailIcon != null)
                 _techDetailIcon.CustomMinimumSize = phoneMode ? new Vector2(28, 28) : new Vector2(36, 36);
             if (_techDetailActionBtn != null)
-                _techDetailActionBtn.CustomMinimumSize = phoneMode ? new Vector2(78, 34) : new Vector2(104, 42);
+            {
+                _techDetailActionBtn.CustomMinimumSize = phoneMode ? new Vector2(96, 34) : new Vector2(114, 42);
+                _techDetailActionBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 9 : 10);
+            }
             if (_keepTrainBar != null)
                 _keepTrainBar.CustomMinimumSize = new Vector2(0, phoneMode ? 4 : 6);
         }
@@ -6715,8 +6718,21 @@ namespace ForsakenLords.UI
             }
             else if (!hasBldg)
             {
-                _techDetailTitle.Text = $"{upgName} (Lv.{curLv}/{maxLv})  •  {ut} Timb / {uo} Ore  •  Needs {bName}";
-                _techDetailActionBtn.Text = $"NEED {bName.ToUpperInvariant()}";
+                string needTag = reqBt switch
+                {
+                    BuildingType.EvoChamber => "EVO",
+                    BuildingType.Overhive => "HIVE",
+                    BuildingType.DragonRoost => "SPIRE",
+                    BuildingType.SiegeWorkshop => "FOUNDRY",
+                    BuildingType.AltarOfLords => "ALTAR",
+                    BuildingType.Blacksmith => "FORGE",
+                    BuildingType.LumberMill => "MILL",
+                    BuildingType.ArcaneSanctum => "SANCTUM",
+                    BuildingType.SpawningPool => "POOL",
+                    _ => bName.ToUpperInvariant()
+                };
+                _techDetailTitle.Text = $"{upgName} (Lv.{curLv}/{maxLv})  •  {ut} Timb / {uo} Ore  •  Needs {GameCatalog.GetBuilding(reqBt).Name}";
+                _techDetailActionBtn.Text = $"NEED {needTag}";
                 _techDetailActionBtn.Disabled = true;
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.88f, 0.78f));
                 _techDetailActionBtn.Modulate = new Color(0.94f, 0.84f, 0.80f);
