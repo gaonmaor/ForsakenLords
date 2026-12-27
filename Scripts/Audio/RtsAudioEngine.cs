@@ -112,6 +112,12 @@ namespace ForsakenLords.Audio
         private string _activeMusicId = "";
         private string _webMusicId = "";
         private bool _xenoMode;
+        /// <summary>True strictly when the LOCAL player's faction is Xeno Hive (decoupled from enemy Xeno music!).</summary>
+        public bool LocalRaceIsXeno
+        {
+            get => _xenoMode;
+            set => _xenoMode = value;
+        }
         private float _lastWebMusicGain = -1f;
         private float _lastWebAmbGain = -1f;
         private float _crossfade = 1.0f;
@@ -643,7 +649,6 @@ namespace ForsakenLords.Audio
         public void SetMusicState(bool inMatch, bool paused, bool splashPlaying, float nightFactor = 0f, float externalHeat = 0f, bool xenoActive = false, bool bossActive = false, bool dramaActive = false, MatchStatus matchStatus = MatchStatus.Playing, MapPreset preset = MapPreset.TwinFords)
         {
             if (_suspended) return;
-            _xenoMode = xenoActive;
             float heat = Math.Max(_combatHeat, externalHeat);
             string desiredId;
             if (!inMatch)
@@ -939,12 +944,12 @@ namespace ForsakenLords.Audio
                         else if (ev.Text == "XENO_BROOD_QUEEN")
                         {
                             PlayThrottled("sfx_xeno_screech", -4.5f, 0.35f, 0.04f);
-                            if (ev.Faction == LocalFaction && _xenoMode) PlayVoiceId("hivemind_brood_queen", -0.6f);
+                            if (ev.Faction == LocalFaction && _xenoMode) { _lastReadyVoiceTime = _clock; PlayVoiceId("hivemind_brood_queen", -0.6f); }
                         }
                         else if (ev.Text == "XENO_LEVIATHAN")
                         {
                             PlayThrottled("sfx_xeno_ravager_roar", -3.0f, 0.40f, 0.04f);
-                            if (ev.Faction == LocalFaction && _xenoMode) PlayVoiceId("hivemind_leviathan", -0.4f);
+                            if (ev.Faction == LocalFaction && _xenoMode) { _lastReadyVoiceTime = _clock; PlayVoiceId("hivemind_leviathan", -0.4f); }
                         }
                         else if (ev.Text == "XENO_SPAWN")
                             PlayThrottled("sfx_xeno_screech", -8.0f, 0.35f, 0.10f);
@@ -986,7 +991,16 @@ namespace ForsakenLords.Audio
                     case SimEventKind.Promoted:
                         if (ev.Text.StartsWith("VETERAN", StringComparison.Ordinal))
                         {
-                            PlayThrottled("sfx_veteran_rankup", -5.5f, 0.45f, 0.04f);
+                            PlayThrottled(_xenoMode && ev.Faction == LocalFaction ? "sfx_xeno_ravager_roar" : "sfx_veteran_rankup", -5.5f, 0.45f, 0.05f);
+                        }
+                        else if (_xenoMode && ev.Faction == LocalFaction)
+                        {
+                            bool isCmdrPromo = ev.Text.Contains("Commander") || ev.Text.Contains("Cmdr") || ev.Text.Contains("Sovereign");
+                            bool isCompanyFormed = ev.Text.StartsWith("Formed ", StringComparison.Ordinal);
+                            PlayThrottled("sfx_hivemind_pulse", -5.5f, 0.30f, 0.04f);
+                            PlayThrottled(isCmdrPromo ? "sfx_cerebrate_call" : "sfx_xeno_ravager_roar", -6.5f, 0.35f, 0.06f);
+                            PlayVoiceId(isCmdrPromo ? "hivemind_tier_up"
+                                : (isCompanyFormed ? PickVoice("cerebrate_select", "cerebrate_select_1") : "hivemind_evo_done"), -0.8f);
                         }
                         else
                         {
@@ -1040,16 +1054,30 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.HeroAscended:
-                        PlayThrottled("sfx_hero_ascend", -4f, 0.40f, 0.03f);
-                        if (ev.Faction != LocalFaction && ev.Text.Contains("DREADLORD")) PlayDreadlordTaunt();
-                        else if (ev.Faction == LocalFaction)
+                        if (ev.Faction == LocalFaction && _xenoMode)
                         {
-                            string hv = ev.Text.Contains("Archmage") ? "hero_archmage_ready"
-                                : ev.Text.Contains("Shadowstalker") ? "hero_shadowstalker_ready"
-                                : ev.Text.Contains("Warlord") ? "hero_warlord_ready"
-                                : "";
-                            if (!string.IsNullOrEmpty(hv) && HasVoiceClip(hv)) PlayVoiceId(hv, -0.5f);
-                            else PlayHeraldVoice("hero_ascended");
+                            PlayThrottled("sfx_cerebrate_call", -4.5f, 0.40f, 0.04f);
+                            PlayThrottled("sfx_xeno_ravager_roar", -6.0f, 0.40f, 0.05f);
+                            PlayHeraldVoice("hero_ascended");
+                        }
+                        else if (ev.Faction != LocalFaction && ev.Text.Contains("AWAKENS"))
+                        {
+                            PlayThrottled("sfx_cerebrate_call", -5.0f, 0.45f, 0.05f);
+                            PlayThrottled("sfx_xeno_ravager_roar", -6.0f, 0.45f, 0.06f);
+                        }
+                        else
+                        {
+                            PlayThrottled("sfx_hero_ascend", -4f, 0.40f, 0.03f);
+                            if (ev.Faction != LocalFaction && ev.Text.Contains("DREADLORD")) PlayDreadlordTaunt();
+                            else if (ev.Faction == LocalFaction)
+                            {
+                                string hv = ev.Text.Contains("Archmage") ? "hero_archmage_ready"
+                                    : ev.Text.Contains("Shadowstalker") ? "hero_shadowstalker_ready"
+                                    : ev.Text.Contains("Warlord") ? "hero_warlord_ready"
+                                    : "";
+                                if (!string.IsNullOrEmpty(hv) && HasVoiceClip(hv)) PlayVoiceId(hv, -0.5f);
+                                else PlayHeraldVoice("hero_ascended");
+                            }
                         }
                         break;
                     case SimEventKind.HeroAbilityCast:
@@ -1080,7 +1108,7 @@ namespace ForsakenLords.Audio
                         }
                         _combatHeat = Math.Min(1f, _combatHeat + 0.35f);
                         if (ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER") || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("RALLY"))
-                            PlayThrottled("sfx_commander_horn", -4.0f, 0.35f, 0.03f);
+                            PlayThrottled(_xenoMode && ev.Faction == LocalFaction ? "sfx_cerebrate_call" : "sfx_commander_horn", -4.0f, 0.35f, 0.03f);
                         else if (ev.Text.Contains("ARCHON_SLAM") || ev.Text.Contains("CHITIN_SLAM") || ev.Text.Contains("QUAKE_SLAM") || ev.Text.Contains("MOLTEN_SLAM"))
                             PlayThrottled("sfx_champion_slam", -4.5f, 0.25f, 0.04f);
                         else if (ev.Text.Contains("HOLY_SMITE"))
@@ -1111,27 +1139,35 @@ namespace ForsakenLords.Audio
 
                         if (ev.Faction == LocalFaction && _clock - _lastVoiceTime > 1.0f)
                         {
-                            if (ev.Text.Contains("AVATAR")) PlayVoiceId("hero_warlord_ult", 0f);
-                            else if (ev.Text.Contains("CLEAVE")) PlayVoiceId("hero_warlord_skill", -0.5f);
-                            else if (ev.Text.Contains("BARRAGE")) PlayVoiceId("hero_shadowstalker_ult", 0f);
-                            else if (ev.Text.Contains("VOLLEY") && !ev.Text.Contains("ACID_VOLLEY")) PlayVoiceId("hero_shadowstalker_skill", -0.5f);
-                            else if (ev.Text.Contains("STARFALL")) PlayVoiceId("hero_archmage_ult", 0f);
-                            else if (ev.Text.Contains("NOVA") && !ev.Text.Contains("BILE_NOVA") && !ev.Text.Contains("MAGMA_NOVA")) PlayVoiceId("hero_archmage_skill", -0.5f);
-                            else if (ev.Text.Contains("RALLY")) PlayVoiceId("officer_cast_warcry", -0.5f);
-                            else if (ev.Text.Contains("CALL BANNER")) PlayVoiceId("officer_cast_banner", -0.5f);
-                            else if (ev.Text.Contains("ARCHON_SLAM")) PlayVoiceId("champion_cast_slam", -0.5f);
-                            else if (ev.Text.Contains("ASTRAL_STORM")) PlayVoiceId("champion_cast_storm", -0.5f);
-                            else if (ev.Text.Contains("WARHORN")) PlayVoiceId("officer_cast_warcry", -0.5f);
-                            else if (ev.Text.Contains("WAR_BANNER")) PlayVoiceId("officer_cast_banner", -0.5f);
-                            else if (ev.Text.Contains("HOLY_SMITE")) PlayVoiceId("templar_cast_smite", -0.5f);
-                            else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("HIVE_PULSE")
-                                || ev.Text.Contains("CHITIN_SLAM") || ev.Text.Contains("ACID_VOLLEY")
-                                || ev.Text.Contains("GLAIVE_STORM") || ev.Text.Contains("PSIONIC_BILE"))
-                                PlayVoiceId("cerebrate_cast_nova", -0.5f);
-                            else if (ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")
-                                || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD")
-                                || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL"))
-                                PlayVoiceId("cerebrate_cast_swarm", -0.5f);
+                            if (_xenoMode)
+                            {
+                                if (ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")
+                                    || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD")
+                                    || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL")
+                                    || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("WAR_BANNER"))
+                                    PlayVoiceId("cerebrate_cast_swarm", -0.5f);
+                                else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("HIVE_PULSE")
+                                    || ev.Text.Contains("CHITIN_SLAM") || ev.Text.Contains("ACID_VOLLEY")
+                                    || ev.Text.Contains("GLAIVE_STORM") || ev.Text.Contains("PSIONIC_BILE")
+                                    || ev.Text.Contains("RALLY") || ev.Text.Contains("WARHORN"))
+                                    PlayVoiceId("cerebrate_cast_nova", -0.5f);
+                            }
+                            else
+                            {
+                                if (ev.Text.Contains("AVATAR")) PlayVoiceId("hero_warlord_ult", 0f);
+                                else if (ev.Text.Contains("CLEAVE")) PlayVoiceId("hero_warlord_skill", -0.5f);
+                                else if (ev.Text.Contains("BARRAGE")) PlayVoiceId("hero_shadowstalker_ult", 0f);
+                                else if (ev.Text.Contains("VOLLEY") && !ev.Text.Contains("ACID_VOLLEY")) PlayVoiceId("hero_shadowstalker_skill", -0.5f);
+                                else if (ev.Text.Contains("STARFALL")) PlayVoiceId("hero_archmage_ult", 0f);
+                                else if (ev.Text.Contains("NOVA") && !ev.Text.Contains("BILE_NOVA") && !ev.Text.Contains("MAGMA_NOVA")) PlayVoiceId("hero_archmage_skill", -0.5f);
+                                else if (ev.Text.Contains("RALLY")) PlayVoiceId("officer_cast_warcry", -0.5f);
+                                else if (ev.Text.Contains("CALL BANNER")) PlayVoiceId("officer_cast_banner", -0.5f);
+                                else if (ev.Text.Contains("ARCHON_SLAM")) PlayVoiceId("champion_cast_slam", -0.5f);
+                                else if (ev.Text.Contains("ASTRAL_STORM")) PlayVoiceId("champion_cast_storm", -0.5f);
+                                else if (ev.Text.Contains("WARHORN")) PlayVoiceId("officer_cast_warcry", -0.5f);
+                                else if (ev.Text.Contains("WAR_BANNER")) PlayVoiceId("officer_cast_banner", -0.5f);
+                                else if (ev.Text.Contains("HOLY_SMITE")) PlayVoiceId("templar_cast_smite", -0.5f);
+                            }
                         }
                         else if (ev.Faction != LocalFaction && _clock - _lastDreadlordVoiceTime > 14f && _clock - _lastVoiceTime > 2.0f
                             && (!cameraWorldPos.HasValue || Vec2.Distance(cameraWorldPos.Value, ev.Position) <= 950f)
@@ -1141,12 +1177,24 @@ namespace ForsakenLords.Audio
                                 || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD") || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL")))
                         {
                             _lastDreadlordVoiceTime = _clock;
-                            string dlLine = ev.Text.Contains("AVATAR") || ev.Text.Contains("STARFALL") || ev.Text.Contains("BARRAGE")
-                                || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD")
+                            bool isEnemyXenoCast = ev.Text.Contains("CHITIN_SLAM") || ev.Text.Contains("ACID_VOLLEY")
+                                || ev.Text.Contains("GLAIVE_STORM") || ev.Text.Contains("PSIONIC_BILE")
+                                || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD")
                                 || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL")
-                                ? "dreadlord_skill_1"
-                                : (ev.Text.Contains("CLEAVE") || ev.Text.Contains("CHITIN_SLAM") || ev.Text.Contains("SOUL_CLEAVE") ? "dreadlord_attack_1" : "dreadlord_move_1");
-                            PlayVoiceId(dlLine, -0.8f);
+                                || ev.Text.Contains("BILE_NOVA");
+                            if (isEnemyXenoCast)
+                            {
+                                bool isUlt = ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD")
+                                    || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL");
+                                PlayVoiceId(isUlt ? "cerebrate_cast_swarm" : "cerebrate_cast_nova", -0.8f);
+                            }
+                            else
+                            {
+                                string dlLine = ev.Text.Contains("AVATAR") || ev.Text.Contains("STARFALL") || ev.Text.Contains("BARRAGE") || ev.Text.Contains("CALL BANNER")
+                                    ? "dreadlord_skill_1"
+                                    : (ev.Text.Contains("CLEAVE") || ev.Text.Contains("SOUL_CLEAVE") ? "dreadlord_attack_1" : "dreadlord_move_1");
+                                PlayVoiceId(dlLine, -0.8f);
+                            }
                         }
                         break;
                     case SimEventKind.HeroLevelUp:
@@ -1159,9 +1207,23 @@ namespace ForsakenLords.Audio
                         PlayThrottled("sfx_order_move", -8f, 0.15f, 0.05f);
                         break;
                     case SimEventKind.CommanderOrder:
-                        PlayThrottled("sfx_commander_directive", -6f, 0.30f, 0.03f);
-                        if (ev.Faction == LocalFaction)
-                            PlayVoiceId(ev.Text.Contains("Assault") ? "officer_order_assault" : "officer_order_hunt", -1f);
+                        if (_xenoMode && ev.Faction == LocalFaction)
+                        {
+                            PlayThrottled("sfx_cerebrate_call", -5.0f, 0.30f, 0.04f);
+                            if (ev.Text.Contains("Promoted"))
+                                PlayVoiceId("hivemind_tier_up", -0.6f);
+                            else if (ev.Text.Contains("Assault"))
+                                PlayVoiceId("cerebrate_cast_swarm", -0.8f);
+                            else
+                                PlayVoiceId(PickVoice("cerebrate_attack", "cerebrate_attack"), -0.8f);
+                        }
+                        else
+                        {
+                            PlayThrottled("sfx_commander_directive", -6f, 0.30f, 0.03f);
+                            if (ev.Faction == LocalFaction)
+                                PlayVoiceId(ev.Text.Contains("Promoted") ? "officer_ready_cmdr"
+                                    : (ev.Text.Contains("Assault") ? "officer_order_assault" : "officer_order_hunt"), -1f);
+                        }
                         break;
                     case SimEventKind.UnderAttack:
                         if (ev.Faction != LocalFaction) break;
@@ -1253,6 +1315,15 @@ namespace ForsakenLords.Audio
 
         public static string ResolveVoiceArchetype(UnitEntity u)
         {
+            if (u.Spec.IsXeno)
+            {
+                return u.Type switch
+                {
+                    UnitType.BroodQueen => "broodqueen",
+                    UnitType.HiveLeviathan => "leviathan",
+                    _ => "cerebrate"
+                };
+            }
             if (u.IsHero)
             {
                 return u.HeroLineage switch
@@ -1261,7 +1332,7 @@ namespace ForsakenLords.Audio
                     HeroLineage.Shadowstalker => "hero_shadowstalker",
                     HeroLineage.Archmage => "hero_archmage",
                     HeroLineage.ApexBehemoth or HeroLineage.VenomMatriarch or HeroLineage.BroodSovereign or HeroLineage.ElderCerebrate => "cerebrate",
-                    _ => u.Spec.IsXeno ? "cerebrate" : "officer"
+                    _ => "officer"
                 };
             }
             if (u.IsLieutenant) return "officer";

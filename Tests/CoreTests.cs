@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.59.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.60.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.59.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.60.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -476,6 +476,7 @@ namespace ForsakenLords.Tests
             Run("v1.58.0: All warriors participate on enemy focus & clear cluster without fleeing home", TestV158AllWarriorsParticipateOnEnemyFocusAndCluster);
             Run("v1.58.0: Direct player squad assault stays engaged instead of aborting back to Keep", TestV158SquadAttackTargetNeverAbortsHome);
             Run("v1.59.0: 3-tier difficulty calibration (casual Squire < gentle Lord < fair Forsaken + symmetric LAN PvP)", TestV159DifficultyCalibrationSkirmishAndCampaign);
+            Run("v1.60.0: Zero human voice leaks in Xeno Hive (Promoted, CommanderOrder, HeroAbilityCast, HeroAscended & LocalRaceIsXeno)", TestV160XenoZeroHumanVoiceLeaks);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10097,6 +10098,36 @@ namespace ForsakenLords.Tests
                 $"Combat scaling must ease Squire > Lord > Forsaken (hpSq={hpSq:F1}, hpLd={hpLd:F1}, hpFk={hpFk:F1}).");
             Assert(MathF.Abs(hpLan - hpFk) < 25f,
                 $"LAN PvP (disableEnemyAi=true) must stay symmetrical regardless of difficulty (hpLan={hpLan:F1}, hpFk={hpFk:F1}).");
+        }
+
+        private static void TestV160XenoZeroHumanVoiceLeaks()
+        {
+            string root = FindRepoRoot()!;
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            // 1. LocalRaceIsXeno decoupled from xenoMusic (SetMusicState must NOT overwrite _xenoMode!)
+            Assert(aud.Contains("public bool LocalRaceIsXeno") && !aud.Contains("_xenoMode = xenoActive;"),
+                "RtsAudioEngine must decouple LocalRaceIsXeno voice mode from xenoMusic so Crown vs Xeno keeps Herald voices and Xeno keeps Hive Mind voices.");
+            Assert(main.Contains("_audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;")
+                && main.Contains("_audio.LocalRaceIsXeno = _inMatch && localRace == RaceId.XenoHive;"),
+                "Main.cs must sync _audio.LocalRaceIsXeno on match start and every frame.");
+
+            // 2. Promoted, CommanderOrder, HeroAscended & HeroAbilityCast must branch on _xenoMode and never leak human officer/hero/dreadlord clips
+            Assert(aud.Contains("else if (_xenoMode && ev.Faction == LocalFaction)")
+                && aud.Contains("PlayVoiceId(isCmdrPromo ? \"hivemind_tier_up\""),
+                "SimEventKind.Promoted must play alien Hive Mind/Cerebrate voices when LocalRaceIsXeno is true.");
+            Assert(aud.Contains("case SimEventKind.CommanderOrder:") && aud.Contains("if (ev.Text.Contains(\"Promoted\"))\n                                PlayVoiceId(\"hivemind_tier_up\"".Replace("\n", "\r\n"))
+                || (aud.Contains("case SimEventKind.CommanderOrder:") && aud.Contains("PlayVoiceId(\"hivemind_tier_up\", -0.6f);")),
+                "SimEventKind.CommanderOrder must play alien voices (never officer_order_*) when LocalRaceIsXeno is true.");
+            Assert(aud.Contains("bool isEnemyXenoCast = ev.Text.Contains(\"CHITIN_SLAM\")"),
+                "Enemy Xeno Hero casts must route to Cerebrate alien voices instead of human Dreadlord Kael.");
+
+            // 3. ResolveVoiceArchetype must check u.Spec.IsXeno BEFORE u.IsLieutenant so Xeno officers never resolve to human "officer"
+            int idxXeno = aud.IndexOf("if (u.Spec.IsXeno)", aud.IndexOf("ResolveVoiceArchetype(", StringComparison.Ordinal), StringComparison.Ordinal);
+            int idxLt = aud.IndexOf("if (u.IsLieutenant) return \"officer\";", aud.IndexOf("ResolveVoiceArchetype(", StringComparison.Ordinal), StringComparison.Ordinal);
+            Assert(idxXeno > 0 && idxLt > 0 && idxXeno < idxLt,
+                "ResolveVoiceArchetype must resolve Xeno units/officers to alien archetypes before checking u.IsLieutenant.");
         }
     }
 }

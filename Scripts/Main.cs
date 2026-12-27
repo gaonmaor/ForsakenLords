@@ -1814,6 +1814,7 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    if (_world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
                     _hud.ShowToast("Need resources, Hatchery tier, or Brood Pit!", new Color(1f, 0.46f, 0.64f));
                 }
             };
@@ -2802,6 +2803,7 @@ namespace ForsakenLords
             _renderer.LocalFaction = _localFaction;
             _hud.LocalFaction = _localFaction;
             _audio.LocalFaction = _localFaction;
+            _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
             _renderer.IsTitleDiorama = false;
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);
@@ -2849,6 +2851,7 @@ namespace ForsakenLords
             _renderer.LocalFaction = _localFaction;
             _hud.LocalFaction = _localFaction;
             _audio.LocalFaction = _localFaction;
+            _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
             _renderer.IsTitleDiorama = false;
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);
@@ -2922,6 +2925,7 @@ namespace ForsakenLords
             _renderer.LocalFaction = _localFaction;
             _hud.LocalFaction = _localFaction;
             _audio.LocalFaction = _localFaction;
+            _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
             _renderer.IsTitleDiorama = false;
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);
@@ -2975,6 +2979,7 @@ namespace ForsakenLords
                     : _world.Status);
             MatchStatus localStatus = ResolveLocalMatchStatus();
             RaceId localRace = _world?.GetFaction(_localFaction).Race ?? RaceId.IronCrown;
+            _audio.LocalRaceIsXeno = _inMatch && localRace == RaceId.XenoHive;
             bool dramaActive = (!_inMatch && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
             _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world?.Preset ?? MapPreset.TwinFords);
             _audio.UpdateAmbience(_inMatch, _pauseMenuOpen, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, localRace);
