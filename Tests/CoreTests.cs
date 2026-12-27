@@ -354,6 +354,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 UnitEntity.IsBoss matches SimulationWorld.IsNeutralBoss (includes MagmaBehemoth)", TestIsBossParityMagmaBehemoth);
             Run("v1.50.0 Crown AI builder clears transient orders & Xeno AI Hero skips hidden units", TestCrownAiBuilderAndXenoHeroHiddenGuards);
             Run("v1.50.0 MountCavalry, ForgeSpecialist & CrossTrain reject enemy/hidden preferredUnitId", TestPreferredUnitFactionAndHiddenGuards);
+            Run("v1.50.0 Fog-safe projectiles/dragon-breath, AudioEngine parity & ControlGroup hygiene", TestFogProjectilesAudioAndControlGroupGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7136,6 +7137,32 @@ namespace ForsakenLords.Tests
             Assert(!w.OrderCrossTrain(FactionId.Player, UnitType.Warden, hiddenFm.Id, out var hcDisp, out _),
                 "OrderCrossTrain must reject hidden TrainingInside preferredUnitId.");
             Assert(hcDisp == null && hiddenFm.State == UnitState.TrainingInside, "Hidden Footman must not be hijacked to ArcheryRange.");
+        }
+
+        private static void TestFogProjectilesAudioAndControlGroupGuards()
+        {
+            string root = FindRepoRoot();
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("if (pr.Faction != LocalFaction)") && wr.Contains("_world.Map.GetFog(prt.X, prt.Y) != FogState.Visible"),
+                "WorldRenderer must cull hostile/neutral projectiles outside visible fog.");
+            Assert(wr.Contains("if (dr == null || dr.Faction != LocalFaction)") && wr.Contains("DrawDragonBreathStream(ci, origin, db.Target"),
+                "WorldRenderer must cull hostile dragon breath streams outside visible fog.");
+
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(aud.Contains("_activeMusicId = \"\";\n                    _musicDeckA?.Stop();") || aud.Contains("_activeMusicId = \"\";\r\n                    _musicDeckA?.Stop();"),
+                "RtsAudioEngine MusicMuted setter must clear _activeMusicId on Desktop so unmuting resumes music.");
+            Assert(aud.Contains("if (_ambiencePlayer != null) _ambiencePlayer.StreamPaused = muted;") && aud.Contains("if (_voicePlayer != null) _voicePlayer.StreamPaused = muted;"),
+                "RtsAudioEngine SetMuted must pause ambience and voice players alongside music decks.");
+            Assert(!aud.Contains("if (!inMatch || _suspended || _ambienceVolume <= 0.005f || _musicMuted)"),
+                "RtsAudioEngine Web UpdateAmbience must match Desktop (governed by AmbienceVolume, not MusicMuted).");
+
+            string mn = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(mn.Contains("u.Faction == _localFaction) slot.UnitIds.Add(u.Id)") && mn.Contains("bb.Faction == _localFaction) { slot.Clear(); slot.BuildingId = bb.Id;") && mn.Contains("bsq.Faction == _localFaction) { slot.Clear(); slot.SquadId = bsq.Id;"),
+                "Main.BindControlGroup must reject enemy units/buildings/squads.");
+            Assert(mn.Contains("if (cg.BuildingId >= 0) { var bd = _world.GetBuilding(cg.BuildingId); if (bd == null || !bd.IsAlive) cg.BuildingId = -1; }"),
+                "Main.SyncControlGroupPinsToHud must clear destroyed pinned buildings.");
+            Assert(mn.Contains("if (cg.SquadId >= 0 && _world.GetSquad(cg.SquadId) == null) cg.SquadId = -1;"),
+                "Main.SyncControlGroupPinsToHud must clear deleted pinned squads.");
         }
     }
 }

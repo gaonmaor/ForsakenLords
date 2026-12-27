@@ -3077,23 +3077,36 @@ namespace ForsakenLords.Rendering
                 DrawUnitOverlay(ci, u);
             }
 
-            // 3. Projectiles with parabolic tangent pitch & volumetric trails
-            for (int i = 0; i < _world.Projectiles.Count; i++) DrawProjectile(ci, _world.Projectiles[i], _animTime, _world);
+            // 3. Projectiles with parabolic tangent pitch & volumetric trails (fog-safe for hostile/neutral shots)
+            for (int i = 0; i < _world.Projectiles.Count; i++)
+            {
+                var pr = _world.Projectiles[i];
+                if (pr.Faction != LocalFaction)
+                {
+                    Int2 prt = _world.Map.WorldToTile(pr.Position);
+                    if (_world.Map.GetFog(prt.X, prt.Y) != FogState.Visible) continue;
+                }
+                DrawProjectile(ci, pr, _animTime, _world);
+            }
 
-            // 3b. Volumetric Dragon Fire-Breath Streams!
+            // 3b. Volumetric Dragon Fire-Breath Streams! (fog-safe for hostile dragons)
             for (int i = 0; i < _dragonBreaths.Count; i++)
             {
                 var db = _dragonBreaths[i];
                 float a = Math.Clamp(db.Life / Math.Max(0.05f, db.MaxLife), 0f, 1f);
                 Vector2 origin = db.Origin;
-                if (db.ShooterId >= 0)
+                UnitEntity? dr = db.ShooterId >= 0 ? _world.GetUnit(db.ShooterId) : null;
+                if (dr != null && dr.IsAlive)
                 {
-                    var dr = _world.GetUnit(db.ShooterId);
-                    if (dr != null && dr.IsAlive)
-                    {
-                        float lift = _unitAnimStates.TryGetValue(dr.Id, out var ds) ? (30f + MathF.Sin(ds.WingPhase - 1.1f) * 8.5f) : 30f;
-                        origin = new Vector2(dr.Position.X + MathF.Cos(dr.FacingAngle) * 28f, dr.Position.Y - lift - 10f);
-                    }
+                    float lift = _unitAnimStates.TryGetValue(dr.Id, out var ds) ? (30f + MathF.Sin(ds.WingPhase - 1.1f) * 8.5f) : 30f;
+                    origin = new Vector2(dr.Position.X + MathF.Cos(dr.FacingAngle) * 28f, dr.Position.Y - lift - 10f);
+                }
+                if (dr == null || dr.Faction != LocalFaction)
+                {
+                    Int2 ot = _world.Map.WorldToTile(new Vec2(origin.X, origin.Y));
+                    Int2 tt = _world.Map.WorldToTile(new Vec2(db.Target.X, db.Target.Y));
+                    if (_world.Map.GetFog(ot.X, ot.Y) != FogState.Visible && _world.Map.GetFog(tt.X, tt.Y) != FogState.Visible)
+                        continue;
                 }
                 DrawDragonBreathStream(ci, origin, db.Target, a, _animTime + i * 2.1f);
             }

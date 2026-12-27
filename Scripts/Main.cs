@@ -2715,6 +2715,10 @@ namespace ForsakenLords
             _world = new SimulationWorld(1337, preset, SkirmishDifficulty.Lord, pRace, eRace, _profile.Data.CustomMapCode);
             _world.DisableEnemyAi = true;
             _world.Map.RevealAll();
+            _localFaction = FactionId.Player;
+            _renderer.LocalFaction = _localFaction;
+            _hud.LocalFaction = _localFaction;
+            _audio.LocalFaction = _localFaction;
             _renderer.IsTitleDiorama = false;
             _renderer.BindWorld(_world);
             _hud.BindWorld(_world, _camera);
@@ -4116,24 +4120,24 @@ namespace ForsakenLords
                 for (int i = 0; i < _selectedUnitIds.Count; i++)
                 {
                     var u = _world.GetUnit(_selectedUnitIds[i]);
-                    if (u != null && u.IsAlive) slot.UnitIds.Add(u.Id);
+                    if (u != null && u.IsAlive && u.Faction == _localFaction) slot.UnitIds.Add(u.Id);
                 }
                 if (slot.UnitIds.Count > 0) boundLabel = $"{slot.UnitIds.Count} units";
             }
             else if (_selectedUnitId >= 0)
             {
                 var bu = _world.GetUnit(_selectedUnitId);
-                if (bu != null && bu.IsAlive) { slot.Clear(); slot.UnitIds.Add(bu.Id); boundLabel = bu.DisplayName; }
+                if (bu != null && bu.IsAlive && bu.Faction == _localFaction) { slot.Clear(); slot.UnitIds.Add(bu.Id); boundLabel = bu.DisplayName; }
             }
             else if (_selectedBuildingId >= 0)
             {
                 var bb = _world.GetBuilding(_selectedBuildingId);
-                if (bb != null && bb.IsAlive) { slot.Clear(); slot.BuildingId = bb.Id; boundLabel = bb.Spec.Name; }
+                if (bb != null && bb.IsAlive && bb.Faction == _localFaction) { slot.Clear(); slot.BuildingId = bb.Id; boundLabel = bb.Spec.Name; }
             }
             else if (_selectedSquadId >= 0)
             {
                 var bsq = _world.GetSquad(_selectedSquadId);
-                if (bsq != null) { slot.Clear(); slot.SquadId = bsq.Id; boundLabel = bsq.Name; }
+                if (bsq != null && bsq.Faction == _localFaction) { slot.Clear(); slot.SquadId = bsq.Id; boundLabel = bsq.Name; }
             }
             if (string.IsNullOrEmpty(boundLabel)) return false;
             SyncControlGroupPinsToHud();
@@ -4199,7 +4203,7 @@ namespace ForsakenLords
                     if (snap)
                     {
                         var lt = _world.GetUnit(sq.LieutenantUnitId);
-                        var pos = lt != null && lt.IsAlive ? lt.Position : sq.ZoneCenter;
+                        var pos = lt != null && lt.IsAlive && !lt.IsHiddenInside ? lt.Position : sq.ZoneCenter;
                         _camera.FocusWorldPosition(new Vector2(pos.X, pos.Y));
                     }
                     return true;
@@ -4217,7 +4221,12 @@ namespace ForsakenLords
             for (int i = 0; i < 4; i++)
             {
                 var cg = _controlGroups[i];
-                if (_world != null) cg.UnitIds.RemoveAll(id => { var u = _world.GetUnit(id); return u == null || !u.IsAlive; });
+                if (_world != null)
+                {
+                    cg.UnitIds.RemoveAll(id => { var u = _world.GetUnit(id); return u == null || !u.IsAlive; });
+                    if (cg.BuildingId >= 0) { var bd = _world.GetBuilding(cg.BuildingId); if (bd == null || !bd.IsAlive) cg.BuildingId = -1; }
+                    if (cg.SquadId >= 0 && _world.GetSquad(cg.SquadId) == null) cg.SquadId = -1;
+                }
                 if (cg.UnitIds.Count > 1) { labels[i] = $"{i + 1}:×{cg.UnitIds.Count}"; filled[i] = true; }
                 else if (cg.UnitIds.Count == 1) { var u = _world?.GetUnit(cg.UnitIds[0]); labels[i] = u != null && u.IsHero ? $"{i + 1}:H" : $"{i + 1}:U"; filled[i] = true; }
                 else if (cg.BuildingId >= 0) { var b = _world?.GetBuilding(cg.BuildingId); labels[i] = b?.Type is BuildingType.Keep or BuildingType.Overhive ? $"{i + 1}:KP" : $"{i + 1}:B"; filled[i] = true; }
