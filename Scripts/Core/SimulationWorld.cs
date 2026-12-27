@@ -1889,7 +1889,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || !u.IsWorker) continue;
+                if (!u.IsAlive || u.IsHiddenInside || u.IsMilitia || u.Faction != faction || !u.IsWorker) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 candidates.Add((u, Vec2.DistanceSquared(u.Position, damaged.Center)));
             }

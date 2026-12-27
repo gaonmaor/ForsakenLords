@@ -332,6 +332,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Hidden Officers/Heroes inside Dojos do not project ghost auras", TestHiddenUnitsDoNotProjectGhostAuras);
             Run("v1.50.0 Multi-Overhive Inject Larva picks non-full hive & Xeno summons snap walkable", TestMultiOverhiveInjectLarvaAndWalkableSummons);
             Run("v1.50.0 Multi-Overhive train consumes expansion Larva & Oathguard summons snap walkable", TestMultiOverhiveLarvaConsumeAndOathguardSnap);
+            Run("v1.50.0 IssueRepairAll skips Militia defenders & Xeno HUD sums all Overhive Larva", TestRepairAllSkipsMilitiaAndMultiOverhiveHud);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6631,6 +6632,21 @@ namespace ForsakenLords.Tests
                     Assert(cw.Map.IsWalkable(ot.X, ot.Y), $"Summoned Oathguard spawned on unwalkable tile {ot.X},{ot.Y}!");
                 }
             }
+        }
+
+        private static void TestRepairAllSkipsMilitiaAndMultiOverhiveHud()
+        {
+            var w = new SimulationWorld(seed: 184) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            kp.Hp = kp.MaxHp * 0.5f;
+            foreach (var u in w.Units)
+                if (u.Faction == FactionId.Player && u.IsWorker) u.MilitiaTimer = 25f;
+            Assert(w.IssueRepairAll(FactionId.Player) == 0, "IssueRepairAll must NOT pull active Militia defenders off combat!");
+
+            string? repoRoot = FindRepoRoot();
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("if (bb.Type == BuildingType.Overhive && bb.IsConstructed)") && hud.Contains("Larva: {larva}/{larvaCap}"),
+                "Xeno supply & hive status labels must sum Larva charges across all constructed Overhives.");
         }
     }
 }

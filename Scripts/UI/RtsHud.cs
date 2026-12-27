@@ -3582,27 +3582,42 @@ namespace ForsakenLords.UI
             }
             if (_xenoSupplyLbl != null && p.Race == RaceId.XenoHive)
             {
-                var ovKeep = _world.GetKeep(LocalFaction);
-                int larva = ovKeep != null ? ovKeep.LarvaCharges : 0;
+                int larva = 0, larvaCap = 0;
                 int xQueued = 0;
                 for (int bi = 0; bi < _world.Buildings.Count; bi++)
                 {
                     var bb = _world.Buildings[bi];
-                    if (bb.IsAlive && bb.Faction == LocalFaction) xQueued += bb.TrainQueue.Count;
+                    if (!bb.IsAlive || bb.Faction != LocalFaction) continue;
+                    xQueued += bb.TrainQueue.Count;
+                    if (bb.Type == BuildingType.Overhive && bb.IsConstructed)
+                    {
+                        larva += bb.LarvaCharges;
+                        larvaCap += bb.LarvaCharges > 3 ? 4 : 3;
+                    }
                 }
+                if (larvaCap == 0) larvaCap = 3;
                 string qTag = xQueued > 0 ? $"  •  Q: {xQueued}" : "";
                 _xenoSupplyLbl.Text = p.PopFree > 0
-                    ? $"Brood: {p.PopUsed}/{p.PopCap} (+{p.PopFree}){qTag}  •  Larva: {larva}/{(larva > 3 ? 4 : 3)} (2×)"
-                    : $"BROOD FULL ({p.PopUsed}/{p.PopCap}){qTag} — Morph Brood Pit!  •  Larva: {larva}/{(larva > 3 ? 4 : 3)}";
+                    ? $"Brood: {p.PopUsed}/{p.PopCap} (+{p.PopFree}){qTag}  •  Larva: {larva}/{larvaCap} (2×)"
+                    : $"BROOD FULL ({p.PopUsed}/{p.PopCap}){qTag} — Morph Brood Pit!  •  Larva: {larva}/{larvaCap}";
                 _xenoSupplyLbl.AddThemeColorOverride("font_color", p.PopFree == 0 ? new Color(1f, 0.42f, 0.36f) : new Color(0.76f, 0.98f, 0.54f));
             }
             if (_xenoHiveStatusLbl != null && p.Race == RaceId.XenoHive)
             {
-                var ovKeep = _world.GetKeep(LocalFaction);
-                int larva = ovKeep != null ? ovKeep.LarvaCharges : 0;
-                float lt = ovKeep != null ? ovKeep.LarvaTimer : 0f;
+                int larva = 0, larvaCap = 0;
+                float lt = 999f;
+                for (int bi = 0; bi < _world.Buildings.Count; bi++)
+                {
+                    var bb = _world.Buildings[bi];
+                    if (!bb.IsAlive || !bb.IsConstructed || bb.Faction != LocalFaction || bb.Type != BuildingType.Overhive) continue;
+                    larva += bb.LarvaCharges;
+                    larvaCap += bb.LarvaCharges > 3 ? 4 : 3;
+                    if (bb.LarvaCharges < 3 && bb.LarvaTimer < lt) lt = bb.LarvaTimer;
+                }
+                if (larvaCap == 0) larvaCap = 3;
+                if (lt > 900f) lt = 0f;
                 string tierName = GameCatalog.GetKeepTierName(p.KeepTier, RaceId.XenoHive);
-                _xenoHiveStatusLbl.Text = $"{tierName}  •  Larva: {larva}/{(larva > 3 ? 4 : 3)} ({lt:F0}s)  •  Bio-Creep: +18% Spd, +2 HP/s";
+                _xenoHiveStatusLbl.Text = $"{tierName}  •  Larva: {larva}/{larvaCap} ({lt:F0}s)  •  Bio-Creep: +18% Spd, +2 HP/s";
             }
             if (_missionPill != null)
             {
