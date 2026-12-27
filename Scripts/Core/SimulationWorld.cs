@@ -282,6 +282,7 @@ namespace ForsakenLords.Core
         private float _dutyRebalanceTimer;
         private float _autoRepairTimer = 2.0f;
         private float _exhaustionAlertCooldown;
+        private bool _inOnHitSplash;
         private float _enemyBeaconTimer = 65f;
         private float _commanderTimer = 1.5f;
         private int _nextId = 1;
@@ -4230,7 +4231,7 @@ namespace ForsakenLords.Core
             for (int ac = 0; ac < _alertCategoryCooldown.Length; ac++)
                 if (_alertCategoryCooldown[ac] > 0f) _alertCategoryCooldown[ac] = Math.Max(0f, _alertCategoryCooldown[ac] - dt);
 
-            UpdateAuras();
+            UpdateAuras(dt);
             UpdateBuildings(dt);
 
             _dutyRebalanceTimer -= dt;
@@ -4809,7 +4810,7 @@ namespace ForsakenLords.Core
             }
         }
 
-        private void UpdateAuras()
+        private void UpdateAuras(float dt)
         {
             for (int i = 0; i < Units.Count; i++)
             {
@@ -4856,7 +4857,7 @@ namespace ForsakenLords.Core
                     if (isAldric && d2 <= campAuraR2)
                         a.BuffTimer = Math.Max(a.BuffTimer, 0.30f);
                     if (isKrax && d2 <= campAuraR2 && a.Spec.IsXeno && a.Hp < a.MaxHp)
-                        a.Hp = Math.Min(a.MaxHp, a.Hp + 0.08f);
+                        a.Hp = Math.Min(a.MaxHp, a.Hp + 4.8f * dt);
                 }
             }
         }
@@ -6237,7 +6238,7 @@ namespace ForsakenLords.Core
                     {
                         Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity));
                         ApplyDamageToUnit(target, dmg, u.Faction, frost, u.Id);
-                        DamageEnemiesInRadius(u.Faction, target.Position, u.Spec.SplashRadius, dmg * 0.45f, false, hitsAir: false, excludeUnitId: target.Id);
+                        DamageEnemiesInRadius(u.Faction, target.Position, u.Spec.SplashRadius, dmg * 0.45f, false, hitsAir: false, excludeUnitId: target.Id, attackerUnitId: u.Id);
                     }
                     else if (u.Type == UnitType.Ballista)
                     {
@@ -6251,7 +6252,7 @@ namespace ForsakenLords.Core
                         u.CastAnimTimer = 0.24f;
                         Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity));
                         ApplyDamageToUnit(target, dmg * 1.15f, u.Faction, frost, u.Id);
-                        DamageEnemiesInRadius(u.Faction, target.Position, 48f, dmg * 0.45f, false);
+                        DamageEnemiesInRadius(u.Faction, target.Position, 48f, dmg * 0.45f, false, attackerUnitId: u.Id);
                     }
                     else if (isTriMaster)
                     {
@@ -6290,7 +6291,7 @@ namespace ForsakenLords.Core
                         u.CastAnimTimer = 0.22f;
                         Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity));
                         ApplyDamageToUnit(target, dmg, u.Faction, frost, u.Id);
-                        DamageEnemiesInRadius(u.Faction, target.Position, 54f, dmg * 0.35f, false);
+                        DamageEnemiesInRadius(u.Faction, target.Position, 54f, dmg * 0.35f, false, attackerUnitId: u.Id);
                         if (u.AttackSwingParity == 0)
                         {
                             for (int ai = 0; ai < Units.Count; ai++)
@@ -6555,12 +6556,20 @@ namespace ForsakenLords.Core
                         target.SlowTimer = Math.Max(target.SlowTimer, 2.0f);
                     if (atk.HasRelic(RelicKind.VoidSymbioteCore))
                         target.SlowTimer = Math.Max(target.SlowTimer, 2.5f);
-                    if (atk.HasRelic(RelicKind.RunebladeOfDawn))
-                        DamageEnemiesInRadius(attackerFaction, target.Position, 54f, dmg * 0.35f, applySlow: false, hitsAir: false, excludeUnitId: target.Id, attackerUnitId: atk.Id);
-                    if (atk.HasVenomOrb)
+                    if (!_inOnHitSplash && (atk.HasRelic(RelicKind.RunebladeOfDawn) || atk.HasVenomOrb))
                     {
-                        target.SlowTimer = Math.Max(target.SlowTimer, 3.0f);
-                        DamageEnemiesInRadius(attackerFaction, target.Position, 44f, dmg * 0.35f, applySlow: true, hitsAir: true, excludeUnitId: target.Id, attackerUnitId: atk.Id);
+                        _inOnHitSplash = true;
+                        try
+                        {
+                            if (atk.HasRelic(RelicKind.RunebladeOfDawn))
+                                DamageEnemiesInRadius(attackerFaction, target.Position, 54f, dmg * 0.35f, applySlow: false, hitsAir: false, excludeUnitId: target.Id, attackerUnitId: atk.Id);
+                            if (atk.HasVenomOrb)
+                            {
+                                target.SlowTimer = Math.Max(target.SlowTimer, 3.0f);
+                                DamageEnemiesInRadius(attackerFaction, target.Position, 44f, dmg * 0.35f, applySlow: true, hitsAir: true, excludeUnitId: target.Id, attackerUnitId: atk.Id);
+                            }
+                        }
+                        finally { _inOnHitSplash = false; }
                     }
                 }
             }
@@ -6662,7 +6671,7 @@ namespace ForsakenLords.Core
         private void DetonateBileBomber(UnitEntity u, Vec2 blastPos, float unitDmg, float blastRadius)
         {
             Events.Add(new SimEvent(SimEventKind.AttackMagic, blastPos, u.Faction, 1.8f, "BILE_BURST"));
-            DamageEnemiesInRadius(u.Faction, blastPos, blastRadius, unitDmg, true, hitsAir: false);
+            DamageEnemiesInRadius(u.Faction, blastPos, blastRadius, unitDmg, true, hitsAir: false, attackerUnitId: u.Id);
             float bldgBlastDmg = unitDmg * u.Spec.BuildingDamageMult;
             for (int bi = 0; bi < Buildings.Count; bi++)
             {

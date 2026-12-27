@@ -398,6 +398,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M5 LAN client fog/Victory/alerts, Replay P2 fog/clamps & Xeno Lair T2 Hero UI", TestLanClientReplayAndXenoLairParityGuard);
             Run("v1.52.0 M6 Race building gate, Survival keep-raze wave fallback, Larva refund, Relic splash & save", TestRaceGateSurvivalLarvaAndRelicSplash);
             Run("v1.52.0 M7 LAN snapshot syncs 10 upgrades, Doctrine, FallenHeroes, RelicDrops, Mercs & Names", TestNetSnapshotFullFactionRelicFallenSync);
+            Run("v1.52.0 M8 On-hit splash recursion guard (Runeblade+Venom), dt-scaled Kraxthul aura & cleave credit", TestOnHitSplashRecursionAndKraxthulAuraDt);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8127,6 +8128,33 @@ namespace ForsakenLords.Tests
             var cu = client.GetUnit(u0.Id)!;
             Assert(cu.Name == "Capt. Rowan" && cu.ShieldTimer > 3f && cu.BossTelegraphTimer > 1f && cu.BossTelegraphRadius == 90f,
                 "LAN snapshot must sync Unit Name, ShieldTimer, and BossTelegraph.");
+        }
+
+        private static void TestOnHitSplashRecursionAndKraxthulAuraDt()
+        {
+            var w = new SimulationWorld(501, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Templar, pKeep.Center + new Vec2(120, 0));
+            hero.IsHero = true; hero.HeroLevel = 3; hero.AttackDamage = 20f;
+            hero.Relics.Add(RelicKind.RunebladeOfDawn);
+            hero.HasVenomOrb = true;
+            var e1 = w.SpawnUnit(FactionId.Enemy, UnitType.Ravager, hero.Position + new Vec2(25, 0));
+            var e2 = w.SpawnUnit(FactionId.Enemy, UnitType.Ravager, hero.Position + new Vec2(45, 0));
+            e1.MaxHp = 500f; e1.Hp = 500f; e2.MaxHp = 500f; e2.Hp = 500f;
+            hero.TargetUnitId = e1.Id; hero.State = UnitState.Combat;
+            // Would StackOverflowException without _inOnHitSplash guard!
+            StepSeconds(w, 1.5f);
+            Assert(e1.Hp < 500f && e2.Hp < 500f, "RunebladeOfDawn + OrbOfVenom splash must damage both adjacent enemies safely without recursion.");
+
+            // Kraxthul aura scales with dt (~4.8 HP/s on top of natural Xeno regen)
+            var krax = w.SpawnUnit(FactionId.Enemy, UnitType.Ravager, pKeep.Center + new Vec2(600, 600));
+            krax.IsHero = true;
+            krax.CampaignHeroId = CampaignHeroId.Kraxthul;
+            var ally = w.SpawnUnit(FactionId.Enemy, UnitType.Drone, krax.Position + new Vec2(24, 0));
+            ally.Hp = 20f; ally.MaxHp = 100f;
+            StepSeconds(w, 1.0f);
+            float healed = ally.Hp - 20f;
+            Assert(healed >= 4.2f && healed <= 8.5f, $"Kraxthul aura should heal ~4.8 HP/s dt-scaled + regen (got +{healed:0.00}).");
         }
     }
 }
