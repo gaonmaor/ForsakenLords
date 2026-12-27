@@ -366,6 +366,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Campaign Next Mission boundary fixed for 8+8 dual arcs (M7->M8, stops at M8/X8)", TestCampaignNextMissionArcBoundary);
             Run("v1.51.0 FLMAP2 decode caps CustomObjectives at 8 matching StampObjective & InjectLarva tooltip", TestFlmap2ObjectiveCapAndInjectLarvaTooltip);
             Run("v1.51.0 VoidStinger Chaos Ambush triggers +20% Night bonus & accurate tooltip", TestVoidStingerChaosAmbushNightParity);
+            Run("v1.51.0 Zero remaining ambiguous '} O' / '} T' cost labels across Core/UI/Main", TestZeroSpacedOTCostLabelsGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7320,6 +7321,28 @@ namespace ForsakenLords.Tests
                 $"VoidStinger command summary must match real mechanics (got '{cmd}').");
             Assert(tip.Contains("+20% Night Ambush") && !tip.Contains("Stealthy"),
                 $"VoidStinger tooltip must match real mechanics (got '{tip}').");
+        }
+
+        private static void TestZeroSpacedOTCostLabelsGuard()
+        {
+            string root = FindRepoRoot()!;
+            string unitTip = GameCatalog.GetUnitTooltip(UnitType.Ballista);
+            Assert(unitTip.Contains("85 Timb • 95 Ore"), $"GetUnitTooltip must show Timber first as 'Timb • Ore' (got '{unitTip}').");
+            var rx = new System.Text.RegularExpressions.Regex(@"\}\s+[OT]\b");
+            string[] files = {
+                System.IO.Path.Combine(root, "Scripts", "Core", "CoreTypes.cs"),
+                System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"),
+                System.IO.Path.Combine(root, "Scripts", "Core", "LoreCatalog.cs"),
+                System.IO.Path.Combine(root, "Scripts", "Core", "CampaignCatalog.cs"),
+                System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"),
+                System.IO.Path.Combine(root, "Scripts", "Main.cs")
+            };
+            foreach (var f in files)
+            {
+                string txt = System.IO.File.ReadAllText(f);
+                var m = rx.Match(txt);
+                Assert(!m.Success, $"Found ambiguous spaced 'O'/'T' cost label in {System.IO.Path.GetFileName(f)}: '{m.Value}'.");
+            }
         }
     }
 }

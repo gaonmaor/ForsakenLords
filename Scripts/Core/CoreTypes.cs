@@ -1411,7 +1411,7 @@ namespace ForsakenLords.Core
                 UnitType.VoidStinger => "Swift bio-assassin (Spawning Pool, Lair T2+): ultra-fast Chaos stinger blades shred Unarmored & Light backlines (+35%, +20% Night Ambush).",
                 _ => s.Name
             };
-            return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostOre} O • {s.TrainCostTimber} T\n{role}";
+            return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostTimber} Timb • {s.TrainCostOre} Ore\n{role}";
         }
 
         public static string GetUnitCommandSummary(UnitType type)
