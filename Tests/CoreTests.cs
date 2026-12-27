@@ -379,6 +379,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 HireMercenary tiles dim cleanly when Pop full or Ore low", TestHireMercenaryDimGuard);
             Run("v1.51.0 Hidden Hero inside Dojo cannot auto-collect Relic drops", TestHiddenHeroCannotAutoPickupRelicDrop);
             Run("v1.51.0 AwardHeroXp & Enemy mounted promo skip hidden; ArcaneSurge syncs HeroXpNext", TestHiddenHeroXpAndArcaneSurgeXpNext);
+            Run("v1.51.0 Enemy Commander targets Player Keep in LAN, ignores Player alert & keeps retreat", TestCommanderLanFactionAndRetreatHysteresis);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7567,6 +7568,43 @@ namespace ForsakenLords.Tests
             w.PendingBlessingChoices.Add(SurvivalBlessingKind.ArcaneSurge);
             Assert(w.ApplySurvivalBlessing(SurvivalBlessingKind.ArcaneSurge), "ApplySurvivalBlessing ArcaneSurge must succeed.");
             Assert(h.HeroLevel == 3 && h.HeroXpNext == 100 + 2 * 85, $"ArcaneSurge must sync HeroXpNext to 270 (got Lv.{h.HeroLevel}, XpNext={h.HeroXpNext}).");
+        }
+
+        private static void TestCommanderLanFactionAndRetreatHysteresis()
+        {
+            var w = new SimulationWorld(seed: 263) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            var eCmdUnit = w.SpawnUnit(FactionId.Enemy, UnitType.Champion, eKeep.Center + new Vec2(-40, 0));
+            eCmdUnit.Rank = OfficerRank.Commander;
+            var eCmd = new CommanderEntity { Id = 8801, Faction = FactionId.Enemy, CommanderUnitId = eCmdUnit.Id, Directive = CommanderDirective.GrandAssault };
+            w.Commanders.Add(eCmd);
+            var eLt = w.SpawnUnit(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-60, 0));
+            w.Enemy.Ore = Math.Max(w.Enemy.Ore, 500);
+            Assert(w.PromoteToLieutenant(eLt.Id, out var eSq) && eSq != null, "Enemy Lt promotion must succeed.");
+            eSq!.AttachedToCommander = true;
+            eSq.AutoRecruit = false;
+
+            StepSeconds(w, 2.7f);
+            Assert(Vec2.Distance(eSq.ZoneCenter, pKeep.Center) < 10f,
+                $"Enemy Commander GrandAssault must target Player Keep, not its own (got {eSq.ZoneCenter.X:0},{eSq.ZoneCenter.Y:0} vs pKeep {pKeep.Center.X:0},{pKeep.Center.Y:0}).");
+
+            // Enemy DefendRealm must ignore Player's AlertTimer/LastAlertPosition
+            eCmd.Directive = CommanderDirective.DefendRealm;
+            var raider = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, pKeep.Center + new Vec2(35, 0));
+            raider.AttackCooldownTimer = 0f;
+            w.IssueUnitAttackBuilding(raider.Id, pKeep.Id);
+            StepSeconds(w, 2.8f);
+            Assert(w.AlertTimer > 0.5f, "Attacking Player Keep must activate Player AlertTimer.");
+            Assert(Vec2.Distance(eSq.ZoneCenter, eKeep.Center) < 10f,
+                $"Enemy Commander DefendRealm must guard Enemy Keep and ignore Player alert (got {eSq.ZoneCenter.X:0},{eSq.ZoneCenter.Y:0}).");
+
+            // Commander directive auto-ticks must preserve IsRetreating hysteresis when squad HP < 30%
+            eCmd.Directive = CommanderDirective.GrandAssault;
+            StepSeconds(w, 2.7f);
+            eLt.Hp = eLt.MaxHp * 0.15f;
+            StepSeconds(w, 2.9f);
+            Assert(eSq.IsRetreating, "Attached squad below 30% HP must stay retreating across Commander auto-directive ticks.");
         }
     }
 }

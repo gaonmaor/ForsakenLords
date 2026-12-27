@@ -3724,7 +3724,7 @@ namespace ForsakenLords.Core
             if (squad == null) return false;
             squad.Order = order;
             squad.ZoneRadius = Math.Clamp(zoneRadius, 120f, 380f);
-            squad.IsRetreating = false;
+            if (manualOverride || squad.Order != order) squad.IsRetreating = false;
             if (manualOverride) squad.AttachedToCommander = false;
 
             if (order == SquadOrderType.GuardCamp)
@@ -4247,7 +4247,7 @@ namespace ForsakenLords.Core
                 if (cu == null || !cu.IsAlive) { Commanders.RemoveAt(i); continue; }
 
                 var keep = GetKeep(cmdr.Faction);
-                var enemyKeep = GetKeep(FactionId.Enemy);
+                var enemyKeep = GetKeep(cmdr.Faction == FactionId.Player ? FactionId.Enemy : FactionId.Player);
                 if (keep == null) continue;
 
                 int idx = 0;
@@ -4260,7 +4260,7 @@ namespace ForsakenLords.Core
                     switch (cmdr.Directive)
                     {
                         case CommanderDirective.DefendRealm:
-                            if (AlertTimer > 0.5f)
+                            if (cmdr.Faction == FactionId.Player && AlertTimer > 0.5f)
                                 IssueSquadOrder(sq.Id, SquadOrderType.HuntArea, LastAlertPosition, 210f, manualOverride: false);
                             else
                                 IssueSquadOrder(sq.Id, SquadOrderType.GuardCamp, keep.Center, 230f, manualOverride: false);
