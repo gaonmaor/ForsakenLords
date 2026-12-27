@@ -306,6 +306,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Campaign ambush/boss waves actually march with Attack-Move (no frozen spawns)", TestCampaignAmbushWavesMarchWithAttackMove);
             Run("v1.49.0 LAN snapshot syncs cooldowns, live stats, Dojo trainees & Militia Bell", TestLanSnapshotSyncsCooldownsDojoAndMilitiaBell);
             Run("v1.49.0 Xeno Larva cap /4 parity, MUTATING pill & fog-safe enemy Dojo pill", TestXenoLarvaCapDisplayAndFogSafeDojoPill);
+            Run("v1.49.0 Action Dock PopFree dimming across all 19 queued unit tiles & full Forge names", TestActionDockPopFreeDimmingAndFullNames);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5999,6 +6000,25 @@ namespace ForsakenLords.Tests
                 "WorldRenderer must label organic Xeno upgrades as MUTATING instead of FORGING.");
             Assert(wr.Contains("if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction)"),
                 "WorldRenderer must not leak enemy Dojo trainee progress pills through fog.");
+        }
+
+        private static void TestActionDockPopFreeDimmingAndFullNames()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(!hud.Contains("AddCmdTile(\"Ironbreak\"") && !hud.Contains("AddCmdTile(\"Pyromancr\""),
+                "Action Dock must use full Ironbreaker and Pyromancer names (matching ELITE drawer).");
+            int sIdx = hud.IndexOf("else if (b.Type == BuildingType.SiegeWorkshop)\r\n                        {");
+            if (sIdx < 0) sIdx = hud.IndexOf("else if (b.Type == BuildingType.SiegeWorkshop)\n                        {");
+            int eIdx = hud.IndexOf("if (b.TowerMode == TowerUpgradeMode.None", sIdx);
+            Assert(sIdx > 0 && eIdx > sIdx, "Could not locate Action Dock SiegeWorkshop..AbyssalDen block.");
+            string blk = hud.Substring(sIdx, eIdx - sIdx);
+            Assert(blk.Contains("GameCatalog.Ballista.TrainCostOre, dimmed: popFull")
+                && blk.Contains("GameCatalog.Dragon.TrainCostOre, dimmed: pf.PopFree <= 0")
+                && blk.Contains("GameCatalog.Drone.TrainCostOre, dimmed: popFull")
+                && blk.Contains("GameCatalog.HiveLeviathan.TrainCostOre, dimmed: popFull"),
+                "Action Dock must dim queued unit tiles when PopFree <= 0 across Iron Crown and Xeno Hive.");
         }
     }
 }

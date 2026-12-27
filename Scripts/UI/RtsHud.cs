@@ -4436,17 +4436,19 @@ namespace ForsakenLords.UI
                         }
                         if (b.Type == BuildingType.Blacksmith)
                         {
-                            AddCmdTile("Ironbreak", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.GetUnitTooltip(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre);
+                            AddCmdTile("Ironbreaker", SpriteVault.ForUnitType(UnitType.Berserker), new Color(0.84f, 0.44f, 0.34f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Berserker), GameCatalog.GetUnitTooltip(UnitType.Berserker), GameCatalog.Berserker.TrainCostTimber, GameCatalog.Berserker.TrainCostOre);
                             AddCmdTile("Arbalest", SpriteVault.ForUnitType(UnitType.Crossbowman), new Color(0.46f, 0.72f, 0.52f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Crossbowman), GameCatalog.GetUnitTooltip(UnitType.Crossbowman), GameCatalog.Crossbowman.TrainCostTimber, GameCatalog.Crossbowman.TrainCostOre);
-                            AddCmdTile("Pyromancr", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.GetUnitTooltip(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
+                            AddCmdTile("Pyromancer", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.GetUnitTooltip(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
                             AddUpgradeCmdTile(UpgradeKind.Weapons);
                             AddUpgradeCmdTile(UpgradeKind.Armor);
                         }
                         else if (b.Type == BuildingType.SiegeWorkshop)
                         {
-                            AddCmdTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Ballista), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre);
-                            AddCmdTile("Sapper", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Sapper), GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre);
-                            AddCmdTile("Trebuchet", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Catapult), GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre);
+                            bool popFull = pf.PopFree <= 0;
+                            string pfTip = "Population Full — build a Hovel (+5 Pop)";
+                            AddCmdTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ballista), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre, dimmed: popFull);
+                            AddCmdTile("Sapper", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Sapper), GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre, dimmed: popFull);
+                            AddCmdTile("Trebuchet", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Catapult), GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre, dimmed: popFull);
                             AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);
                         }
                         else if (b.Type == BuildingType.Stables)
@@ -4455,19 +4457,21 @@ namespace ForsakenLords.UI
                             AddCmdTile("Windstrider", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.GetUnitTooltip(UnitType.HorseArcher), GameCatalog.HorseArcher.TrainCostTimber, GameCatalog.HorseArcher.TrainCostOre);
                             AddCmdTile("Dawnstrider", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.GetUnitTooltip(UnitType.PaladinRider), GameCatalog.PaladinRider.TrainCostTimber, GameCatalog.PaladinRider.TrainCostOre);
                             if (pf.KeepTier >= 2)
-                                AddCmdTile("Griffin", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.GryphonRider), GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre);
+                                AddCmdTile("Griffin", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), pf.PopFree <= 0 ? "Population Full — build a Hovel (+5 Pop)" : GameCatalog.GetUnitTooltip(UnitType.GryphonRider), GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre, dimmed: pf.PopFree <= 0);
                             else
                                 AddCmdTile("Griffin T2", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Upgrade Keep to Stronghold (T2) to train Skyclaw Griffin.", new Color(0.98f, 0.84f, 0.36f)), "Requires Keep Tier 2 (Stronghold).", dimmed: true);
                         }
                         else if (b.Type == BuildingType.DragonRoost)
                         {
-                            AddCmdTile("Emberwyrm", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.GetUnitTooltip(UnitType.Dragon), GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre);
+                            AddCmdTile("Emberwyrm", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), pf.PopFree <= 0 ? "Population Full — build a Hovel (+5 Pop)" : GameCatalog.GetUnitTooltip(UnitType.Dragon), GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre, dimmed: pf.PopFree <= 0);
                         }
                         else if (b.Type == BuildingType.Overhive)
                         {
-                            AddCmdTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.GetUnitTooltip(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre);
+                            bool popFull = pf.PopFree <= 0;
+                            string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
+                            AddCmdTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre, dimmed: popFull);
                             if (pf.KeepTier >= 2)
-                                AddCmdTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.GetUnitTooltip(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre);
+                                AddCmdTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre, dimmed: popFull);
                             else
                                 AddCmdTile("Synapse T2", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Evolve Overhive to Lair (T2) to hatch Synapse Lord.", new Color(0.84f, 0.48f, 0.98f)), "Requires Overhive Tier 2 (Lair).", dimmed: true);
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
@@ -4479,12 +4483,14 @@ namespace ForsakenLords.UI
                         }
                         else if (b.Type == BuildingType.SpawningPool)
                         {
-                            AddCmdTile("Scytheling", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), GameCatalog.GetUnitTooltip(UnitType.Scytheling), GameCatalog.Scytheling.TrainCostTimber, GameCatalog.Scytheling.TrainCostOre);
-                            AddCmdTile("Bile Bomb", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), GameCatalog.GetUnitTooltip(UnitType.BileBomber), GameCatalog.BileBomber.TrainCostTimber, GameCatalog.BileBomber.TrainCostOre);
+                            bool popFull = pf.PopFree <= 0;
+                            string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
+                            AddCmdTile("Scytheling", SpriteVault.ForUnitType(UnitType.Scytheling), new Color(0.68f, 0.38f, 0.84f), () => OnQueueXenoUnit?.Invoke(UnitType.Scytheling), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Scytheling), GameCatalog.Scytheling.TrainCostTimber, GameCatalog.Scytheling.TrainCostOre, dimmed: popFull);
+                            AddCmdTile("Bile Bomb", SpriteVault.ForUnitType(UnitType.BileBomber), new Color(0.56f, 0.94f, 0.22f), () => OnQueueXenoUnit?.Invoke(UnitType.BileBomber), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.BileBomber), GameCatalog.BileBomber.TrainCostTimber, GameCatalog.BileBomber.TrainCostOre, dimmed: popFull);
                             if (pf.KeepTier >= 2)
                             {
-                                AddCmdTile("Ravager", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), GameCatalog.GetUnitTooltip(UnitType.Ravager), GameCatalog.Ravager.TrainCostTimber, GameCatalog.Ravager.TrainCostOre);
-                                AddCmdTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.GetUnitTooltip(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre);
+                                AddCmdTile("Ravager", SpriteVault.ForUnitType(UnitType.Ravager), new Color(0.84f, 0.32f, 0.42f), () => OnQueueXenoUnit?.Invoke(UnitType.Ravager), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ravager), GameCatalog.Ravager.TrainCostTimber, GameCatalog.Ravager.TrainCostOre, dimmed: popFull);
+                                AddCmdTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, dimmed: popFull);
                             }
                             else
                             {
@@ -4494,22 +4500,28 @@ namespace ForsakenLords.UI
                         }
                         else if (b.Type == BuildingType.SporeNest)
                         {
-                            AddCmdTile("Spitter", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), GameCatalog.GetUnitTooltip(UnitType.AcidSpitter), GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre);
+                            bool popFull = pf.PopFree <= 0;
+                            string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
+                            AddCmdTile("Spitter", SpriteVault.ForUnitType(UnitType.AcidSpitter), new Color(0.46f, 0.88f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.AcidSpitter), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.AcidSpitter), GameCatalog.AcidSpitter.TrainCostTimber, GameCatalog.AcidSpitter.TrainCostOre, dimmed: popFull);
                             if (pf.KeepTier >= 2)
-                                AddCmdTile("Lurker", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), GameCatalog.GetUnitTooltip(UnitType.SporeLurker), GameCatalog.SporeLurker.TrainCostTimber, GameCatalog.SporeLurker.TrainCostOre);
+                                AddCmdTile("Lurker", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.72f, 0.34f, 0.86f), () => OnQueueXenoUnit?.Invoke(UnitType.SporeLurker), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.SporeLurker), GameCatalog.SporeLurker.TrainCostTimber, GameCatalog.SporeLurker.TrainCostOre, dimmed: popFull);
                             else
                                 AddCmdTile("Lurker T2", SpriteVault.ForUnitType(UnitType.SporeLurker), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Evolve Overhive to Lair (T2) to hatch Spore Lurker.", new Color(0.84f, 0.48f, 0.98f)), "Requires Overhive Tier 2 (Lair).", dimmed: true);
                         }
                         else if (b.Type == BuildingType.BioSpire)
                         {
-                            AddCmdTile("Vesperwing", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.GetUnitTooltip(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre);
-                            AddCmdTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.GetUnitTooltip(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre);
+                            bool popFull = pf.PopFree <= 0;
+                            string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
+                            AddCmdTile("Vesperwing", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre, dimmed: popFull);
+                            AddCmdTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, dimmed: popFull);
                         }
                         else if (b.Type == BuildingType.AbyssalDen)
                         {
-                            AddCmdTile("Queen", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), GameCatalog.GetUnitTooltip(UnitType.BroodQueen), GameCatalog.BroodQueen.TrainCostTimber, GameCatalog.BroodQueen.TrainCostOre);
-                            AddCmdTile("Broodlord", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), GameCatalog.GetUnitTooltip(UnitType.Broodlord), GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre);
-                            AddCmdTile("Leviathan", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan), GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre);
+                            bool popFull = pf.PopFree <= 0;
+                            string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
+                            AddCmdTile("Queen", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.BroodQueen), GameCatalog.BroodQueen.TrainCostTimber, GameCatalog.BroodQueen.TrainCostOre, dimmed: popFull);
+                            AddCmdTile("Broodlord", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Broodlord), GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre, dimmed: popFull);
+                            AddCmdTile("Leviathan", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan), GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre, dimmed: popFull);
                         }
                         if (b.TowerMode == TowerUpgradeMode.None && b.PendingTowerUpgrade == TowerUpgradeMode.None)
                         {
