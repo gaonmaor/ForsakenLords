@@ -7895,6 +7895,7 @@ namespace ForsakenLords.Core
                         if (u.State is UnitState.TrainingInside or UnitState.EnteringTraining or UnitState.Retreating) continue;
                         if (Vec2.Distance(u.Position, threatPos.Value) <= 1050f)
                         {
+                            if (u.IsBurrowed) ToggleBurrow(u.Id);
                             ClearTransientOrders(u);
                             u.AttackMoveTarget = threatPos.Value;
                             u.State = UnitState.Moving;
@@ -7965,29 +7966,29 @@ namespace ForsakenLords.Core
                             if (Shrines[s].Kind == ShrineKind.HealingFountain && Vec2.Distance(Shrines[s].Position, u.Position) < Vec2.Distance(safeTarget, u.Position))
                                 safeTarget = Shrines[s].Position;
                         }
+                        ClearTransientOrders(u);
                         u.ManualMoveTarget = safeTarget;
-                        u.AttackMoveTarget = null;
                         u.State = UnitState.Retreating;
                         AssignPath(u, safeTarget);
                         EnemyRetreatsCount++;
                         continue;
                     }
                 }
-                else if (!keepUnderThreat && u.HpRatio < 0.35f && Vec2.Distance(u.Position, eKeep.Center) > 220f
+                else if (!keepUnderThreat && !u.IsBurrowed && u.HpRatio < 0.35f && Vec2.Distance(u.Position, eKeep.Center) > 220f
                     && u.Type is UnitType.Ballista or UnitType.Catapult or UnitType.Dragon or UnitType.GryphonRider or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BroodQueen or UnitType.Acolyte or UnitType.Warlock)
                 {
                     Vec2 safePt = eKeep.Center;
                     for (int s = 0; s < Shrines.Count; s++)
                         if (Shrines[s].Kind == ShrineKind.HealingFountain && Vec2.Distance(Shrines[s].Position, u.Position) < Vec2.Distance(safePt, u.Position))
                             safePt = Shrines[s].Position;
+                    ClearTransientOrders(u);
                     u.ManualMoveTarget = safePt;
-                    u.AttackMoveTarget = null;
                     u.State = UnitState.Retreating;
                     AssignPath(u, safePt);
                     EnemyRetreatsCount++;
                     continue;
                 }
-                else if (Vec2.Distance(u.Position, eKeep.Center) > 360f && u.State == UnitState.Combat)
+                else if (!u.IsBurrowed && Vec2.Distance(u.Position, eKeep.Center) > 360f && u.State == UnitState.Combat)
                 {
                     int nearAllies = 0, nearFoes = 0;
                     for (int j = 0; j < Units.Count; j++)
@@ -8002,8 +8003,8 @@ namespace ForsakenLords.Core
                     }
                     if (nearAllies <= 3 && nearFoes >= 6)
                     {
+                        ClearTransientOrders(u);
                         u.ManualMoveTarget = _enemyRallyPos;
-                        u.AttackMoveTarget = null;
                         u.State = UnitState.Retreating;
                         AssignPath(u, _enemyRallyPos);
                         EnemyRetreatsCount++;

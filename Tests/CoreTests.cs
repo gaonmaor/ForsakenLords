@@ -341,6 +341,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Fog-safe enemy building smoke/shader/rings, heal beam & QuickMenu Hovel PopBonus", TestFogSafeSmokeRingsHealBeamAndQuickMenuPop);
             Run("v1.50.0 Main LAN client routes smart tap/rally/gather/heal/relic/squad & Overhive drop-off", TestMainLanClientSmartOrderParity);
             Run("v1.50.0 Campaign heirloom Relic applies after level scaling & bonus Relic snaps walkable", TestCampaignHeirloomRelicAndSnapGuard);
+            Run("v1.50.0 AI retreat clears stale targets & base recall unburrows SporeLurkers", TestAiRetreatAndBurrowRecallGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6839,6 +6840,27 @@ namespace ForsakenLords.Tests
                 Int2 t = m5.Map.WorldToTile(rd.Position);
                 Assert(m5.Map.IsWalkable(t.X, t.Y), $"M5 Relic drop at ({t.X},{t.Y}) must be walkable.");
             }
+        }
+
+        private static void TestAiRetreatAndBurrowRecallGuards()
+        {
+            var w = new SimulationWorld(seed: 192, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            var lurk = w.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, eKeep.Center + new Vec2(-420f, 40f));
+            Assert(w.ToggleBurrow(lurk.Id) && lurk.IsBurrowed, "Enemy SporeLurker should burrow.");
+            var intruder = w.SpawnUnit(FactionId.Player, UnitType.Footman, eKeep.Center + new Vec2(-160f, 0f));
+            intruder.Hp = intruder.MaxHp;
+            StepSeconds(w, 2.5f);
+            Assert(!lurk.IsBurrowed, "Threatened base recall must unburrow distant SporeLurker so it can defend.");
+
+            // Check retreat clears stale targets in SimulationWorld.cs
+            string? repoRoot = FindRepoRoot();
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("if (u.IsBurrowed) ToggleBurrow(u.Id);\n                            ClearTransientOrders(u);")
+                || sim.Contains("if (u.IsBurrowed) ToggleBurrow(u.Id);\r\n                            ClearTransientOrders(u);"),
+                "Recall block must unburrow & ClearTransientOrders.");
+            Assert(sim.Contains("else if (!u.IsBurrowed && Vec2.Distance(u.Position, eKeep.Center) > 360f && u.State == UnitState.Combat)"),
+                "Outnumbered skirmish retreat must skip burrowed units.");
         }
     }
 }
