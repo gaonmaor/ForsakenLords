@@ -369,6 +369,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Zero remaining ambiguous '} O' / '} T' cost labels across Core/UI/Main", TestZeroSpacedOTCostLabelsGuard);
             Run("v1.51.0 Every Bestiary T1/T2/T3 badge matches GameCatalog.GetUnit().Tier", TestLoreCatalogTierBadgesMatchGameCatalog);
             Run("v1.51.0 FortifiedMasonry scales linearly & expansion Keep/Overhive inherits KeepTier HP", TestLinearMasonryAndExpansionKeepTierHp);
+            Run("v1.51.0 UpgradeComplete toasts use faction-authentic names for Xeno Hive", TestXenoUpgradeCompleteToastNames);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7384,6 +7385,22 @@ namespace ForsakenLords.Tests
             float expectedLv2 = MathF.Round(GameCatalog.Keep.MaxHp * 1.50f + 260f);
             Assert(w.Player.MasonryUpgradeLevel == 2 && MathF.Abs(exp.MaxHp - expectedLv2) <= 2f,
                 $"FortifiedMasonry Lv.2 must add linear +25% of base Spec.MaxHp (expected ~{expectedLv2}, got {exp.MaxHp}).");
+        }
+
+        private static void TestXenoUpgradeCompleteToastNames()
+        {
+            var w = new SimulationWorld(seed: 229, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var oh = w.GetKeep(FactionId.Player)!;
+            var pool = w.SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(oh.TileOrigin.X + 5, oh.TileOrigin.Y), constructed: true);
+            pool.ActiveUpgrade = UpgradeKind.Weapons;
+            pool.UpgradeTimer = 0.05f;
+            pool.UpgradeTotalTime = 1f;
+            StepSeconds(w, 0.2f);
+            string expected = $"{GameCatalog.GetUpgradeShortName(UpgradeKind.Weapons, RaceId.XenoHive)} Lv.1!";
+            bool found = false;
+            foreach (var ev in w.Events)
+                if (ev.Kind == SimEventKind.UpgradeComplete && ev.Text == expected) found = true;
+            Assert(found, $"Xeno Weapons completion toast must use '{expected}'.");
         }
     }
 }

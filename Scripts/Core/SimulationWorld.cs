@@ -4961,7 +4961,7 @@ namespace ForsakenLords.Core
                             for (int ui = 0; ui < Units.Count; ui++)
                                 if (Units[ui].IsAlive && Units[ui].Faction == b.Faction)
                                     Units[ui].AttackDamage *= ratio;
-                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.WeaponUpgradeLevel, $"Weapons Lv.{fs.WeaponUpgradeLevel}!"));
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.WeaponUpgradeLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.WeaponUpgradeLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.Armor)
                         {
@@ -4969,12 +4969,12 @@ namespace ForsakenLords.Core
                             for (int ui = 0; ui < Units.Count; ui++)
                                 if (Units[ui].IsAlive && Units[ui].Faction == b.Faction)
                                     Units[ui].Armor += 2f;
-                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.ArmorUpgradeLevel, $"Armor Lv.{fs.ArmorUpgradeLevel}!"));
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.ArmorUpgradeLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.ArmorUpgradeLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.ArcaneMastery)
                         {
                             fs.ArcaneUpgradeLevel++;
-                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.ArcaneUpgradeLevel, $"Arcane Magic Lv.{fs.ArcaneUpgradeLevel}!"));
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.ArcaneUpgradeLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.ArcaneUpgradeLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.SacredVigor)
                         {
@@ -5000,7 +5000,7 @@ namespace ForsakenLords.Core
                         else if (doneKind == UpgradeKind.TimberAxes)
                         {
                             fs.TimberAxesLevel++;
-                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.TimberAxesLevel, $"Keen Axes Lv.{fs.TimberAxesLevel}!"));
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.TimberAxesLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.TimberAxesLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.WarBarding)
                         {
@@ -5019,17 +5019,17 @@ namespace ForsakenLords.Core
                                     Units[ui].MaxHp += 60f;
                                     Units[ui].Hp += 60f;
                                 }
-                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.DragonScaleLevel, $"Volcanic Scales Lv.{fs.DragonScaleLevel}!"));
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.DragonScaleLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.DragonScaleLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.SiegeEngineering)
                         {
                             fs.SiegeEngineeringLevel++;
-                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.SiegeEngineeringLevel, $"Torsion Guild Lv.{fs.SiegeEngineeringLevel}!"));
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.SiegeEngineeringLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.SiegeEngineeringLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.BattleTactics)
                         {
                             fs.BattleTacticsLevel++;
-                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.BattleTacticsLevel, $"War Drums Lv.{fs.BattleTacticsLevel}!"));
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.BattleTacticsLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.BattleTacticsLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.KeepTierUpgrade)
                         {
