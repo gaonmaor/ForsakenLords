@@ -903,6 +903,7 @@ namespace ForsakenLords.Core
                     if (!int.TryParse(tok[1], System.Globalization.NumberStyles.HexNumber, null, out int ty)) continue;
                     if (!byte.TryParse(tok[2], out byte okind)) continue;
                     if (!InBounds(tx, ty) || okind > 2) continue;
+                    if (CustomObjectives.Count >= 8) break;
                     CustomObjectives.Add((new Int2(tx, ty), okind));
                 }
             }

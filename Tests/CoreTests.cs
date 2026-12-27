@@ -364,6 +364,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 BuyMerchantItem & UseHeroConsumable reject hidden Heroes inside Dojos", TestHiddenHeroMerchantAndConsumableGuards);
             Run("v1.50.0 NetProtocol.ApplyCommandToWorld rejects null/NaN/Infinity coordinates", TestNetProtocolFiniteCoordGuard);
             Run("v1.50.0 Campaign Next Mission boundary fixed for 8+8 dual arcs (M7->M8, stops at M8/X8)", TestCampaignNextMissionArcBoundary);
+            Run("v1.51.0 FLMAP2 decode caps CustomObjectives at 8 matching StampObjective & InjectLarva tooltip", TestFlmap2ObjectiveCapAndInjectLarvaTooltip);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7291,6 +7292,19 @@ namespace ForsakenLords.Tests
                 "RtsHud.PopulateCampaignList must default xenoUnlocked floor to mission 9 (X1).");
             Assert(mn.Contains("_world.ActiveMissionId != 8 && _world.ActiveMissionId < CampaignCatalog.Missions.Length"),
                 "Main.OnNextMission must guard the Iron Crown M8 / Xeno X8 arc boundaries.");
+        }
+
+        private static void TestFlmap2ObjectiveCapAndInjectLarvaTooltip()
+        {
+            var m = new WorldMap(64, 44);
+            var sb = new System.Text.StringBuilder("FLMAP2:0:1234:|");
+            for (int i = 0; i < 15; i++) sb.Append($"{(5 + i * 3):X},{(10 + (i % 4) * 3):X},0;");
+            Assert(m.TryApplyCustomMapCode(sb.ToString(), out _, out _), "FLMAP2 decode must succeed.");
+            Assert(m.CustomObjectives.Count == 8, $"TryApplyCustomMapCode must cap CustomObjectives at 8 matching StampObjective (got {m.CustomObjectives.Count}).");
+
+            var bq = new UnitEntity { Id = 1, Type = UnitType.BroodQueen, Faction = FactionId.Player };
+            string tip = GameCatalog.GetSpecialSkill2Tooltip(bq);
+            Assert(tip.Contains("an Overhive below 4"), $"BroodQueen Inject Larva tooltip must reflect multi-Overhive targeting (got '{tip}').");
         }
     }
 }

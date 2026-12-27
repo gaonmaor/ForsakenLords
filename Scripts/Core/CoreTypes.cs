@@ -1111,7 +1111,7 @@ namespace ForsakenLords.Core
                 UnitType.Acolyte => "Aegis Ward (14s CD): Shields up to 4 allies (+48 Shield, 8.5s) & heals +18 HP.",
                 UnitType.Warlock => "Ignite (14s CD): Explosive 130px fire ring dealing 38 AoE damage around self.",
                 UnitType.Cerebrate => "Spawn Broodlings (16s CD): Summons 2 rapid Scytheling broodlings (22s).",
-                UnitType.BroodQueen => "Inject Larva (18s CD): Restores +2 Larva charges to your Overhive (max 4).",
+                UnitType.BroodQueen => "Inject Larva (18s CD): Restores +2 Larva charges to an Overhive below 4.",
                 _ => ""
             };
         }
