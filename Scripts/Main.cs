@@ -3413,39 +3413,44 @@ namespace ForsakenLords
                     }
                     if (_selectedUnitIds.Count > 1)
                     {
-                        if (IsLanClient)
+                        _selectedUnitIds.RemoveAll(id => { var cu = _world.GetUnit(id); return cu == null || !cu.IsAlive || cu.IsHiddenInside; });
+                        if (_selectedUnitIds.Count == 1) _selectedUnitId = _selectedUnitIds[0];
+                        if (_selectedUnitIds.Count > 1)
                         {
-                            int sent = 0;
-                            for (int i = 0; i < _selectedUnitIds.Count; i++)
+                            if (IsLanClient)
                             {
-                                var mu = _world.GetUnit(_selectedUnitIds[i]);
-                                if (mu != null && mu.IsAlive && mu.IsCombatUnit && SimulationWorld.CanAttackUnit(mu, enemy))
+                                int sent = 0;
+                                for (int i = 0; i < _selectedUnitIds.Count; i++)
                                 {
-                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackUnit, EntityId = mu.Id, TargetId = enemy.Id });
-                                    sent++;
+                                    var mu = _world.GetUnit(_selectedUnitIds[i]);
+                                    if (mu != null && mu.IsAlive && !mu.IsHiddenInside && mu.IsCombatUnit && SimulationWorld.CanAttackUnit(mu, enemy))
+                                    {
+                                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackUnit, EntityId = mu.Id, TargetId = enemy.Id });
+                                        sent++;
+                                    }
+                                }
+                                if (sent > 0)
+                                {
+                                    _audio.PlayOrderAttack();
+                                    _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                    _hud.ShowToast($"{sent} units attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                                    return;
                                 }
                             }
-                            if (sent > 0)
+                            else
                             {
-                                _audio.PlayOrderAttack();
-                                _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
-                                _hud.ShowToast($"{sent} units attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
-                                return;
+                                int issued = _world.IssueGroupAttackUnit(_selectedUnitIds, enemy.Id);
+                                if (issued > 0)
+                                {
+                                    _audio.PlayOrderAttack();
+                                    _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                    _hud.ShowToast($"{issued} units attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                                    return;
+                                }
                             }
+                            _hud.ShowToast(enemy.Spec.IsFlying ? "Melee units cannot hit flying units" : "Selected units cannot attack that target", new Color(1f, 0.56f, 0.34f));
+                            return;
                         }
-                        else
-                        {
-                            int issued = _world.IssueGroupAttackUnit(_selectedUnitIds, enemy.Id);
-                            if (issued > 0)
-                            {
-                                _audio.PlayOrderAttack();
-                                _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
-                                _hud.ShowToast($"{issued} units attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
-                                return;
-                            }
-                        }
-                        _hud.ShowToast("Melee units cannot hit flying Dragons", new Color(1f, 0.56f, 0.34f));
-                        return;
                     }
                     var selU = _world.GetUnit(_selectedUnitId);
                     if (selU != null && selU.IsAlive && selU.IsCombatUnit)
@@ -3482,7 +3487,7 @@ namespace ForsakenLords
                     if (_selectedSquadId >= 0)
                     {
                         if (IsLanClient)
-                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, X = bld.Center.X, Y = bld.Center.Y });
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, TargetId = bld.Id, IntArg = (int)SquadOrderType.AttackTarget, X = bld.Center.X, Y = bld.Center.Y });
                         else
                             _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
                         _audio.PlayOrderAttack();
@@ -3499,7 +3504,7 @@ namespace ForsakenLords
                             for (int i = 0; i < _selectedUnitIds.Count; i++)
                             {
                                 var mu = _world.GetUnit(_selectedUnitIds[i]);
-                                if (mu != null && mu.IsAlive && mu.IsCombatUnit)
+                                if (mu != null && mu.IsAlive && !mu.IsHiddenInside && mu.IsCombatUnit)
                                 {
                                     _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackBuilding, EntityId = mu.Id, TargetId = bld.Id });
                                     sent++;
@@ -3808,6 +3813,7 @@ namespace ForsakenLords
             if (_selectedUnitIds.Count > 1)
             {
                 _selectedUnitIds.RemoveAll(id => { var cu = _world.GetUnit(id); return cu == null || !cu.IsAlive || cu.IsHiddenInside; });
+                if (_selectedUnitIds.Count == 1) _selectedUnitId = _selectedUnitIds[0];
                 if (_selectedUnitIds.Count > 1)
                 {
                     var firstU = _world.GetUnit(_selectedUnitIds[0]);
@@ -3815,11 +3821,27 @@ namespace ForsakenLords
                     {
                         if (IsLanClient)
                         {
-                            SendLanGroupCommand(NetCmdKind.AttackUnit, _selectedUnitIds, new Vec2(hostileU.Position.X, hostileU.Position.Y), hostileU.Id);
-                            _audio.PlayOrderAttack();
-                            if (firstU != null) _audio.PlayUnitOrderVoice(firstU, "attack");
-                            _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f));
-                            _hud.ShowToast($"{_selectedUnitIds.Count} units attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                            int sent = 0;
+                            UnitEntity? voiceU = null;
+                            for (int i = 0; i < _selectedUnitIds.Count; i++)
+                            {
+                                var mu = _world.GetUnit(_selectedUnitIds[i]);
+                                if (mu != null && mu.IsAlive && !mu.IsHiddenInside && mu.IsCombatUnit && SimulationWorld.CanAttackUnit(mu, hostileU))
+                                {
+                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackUnit, EntityId = mu.Id, TargetId = hostileU.Id });
+                                    voiceU ??= mu;
+                                    sent++;
+                                }
+                            }
+                            if (sent > 0)
+                            {
+                                _audio.PlayOrderAttack();
+                                if (voiceU != null) _audio.PlayUnitOrderVoice(voiceU, "attack");
+                                _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                _hud.ShowToast($"{sent} units attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                                return;
+                            }
+                            _hud.ShowToast(hostileU.Spec.IsFlying ? "Melee units cannot hit flying units" : "Selected units cannot attack that target", new Color(1f, 0.56f, 0.34f));
                             return;
                         }
                         int n = _world.IssueGroupAttackUnit(_selectedUnitIds, hostileU.Id);
@@ -3831,16 +3853,34 @@ namespace ForsakenLords
                             _hud.ShowToast($"{n} units attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
                             return;
                         }
+                        _hud.ShowToast(hostileU.Spec.IsFlying ? "Melee units cannot hit flying units" : "Selected units cannot attack that target", new Color(1f, 0.56f, 0.34f));
+                        return;
                     }
                     if (bld != null && bld.Faction != _localFaction)
                     {
                         if (IsLanClient)
                         {
-                            SendLanGroupCommand(NetCmdKind.AttackBuilding, _selectedUnitIds, new Vec2(bld.Center.X, bld.Center.Y), bld.Id);
-                            _audio.PlayOrderAttack();
-                            if (firstU != null) _audio.PlayUnitOrderVoice(firstU, "siege");
-                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
-                            _hud.ShowToast($"{_selectedUnitIds.Count} units sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                            int sent = 0;
+                            UnitEntity? voiceU = null;
+                            for (int i = 0; i < _selectedUnitIds.Count; i++)
+                            {
+                                var mu = _world.GetUnit(_selectedUnitIds[i]);
+                                if (mu != null && mu.IsAlive && !mu.IsHiddenInside && mu.IsCombatUnit)
+                                {
+                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackBuilding, EntityId = mu.Id, TargetId = bld.Id });
+                                    voiceU ??= mu;
+                                    sent++;
+                                }
+                            }
+                            if (sent > 0)
+                            {
+                                _audio.PlayOrderAttack();
+                                if (voiceU != null) _audio.PlayUnitOrderVoice(voiceU, "siege");
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                                _hud.ShowToast($"{sent} units sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                                return;
+                            }
+                            _hud.ShowToast("Selected units cannot siege that building", new Color(1f, 0.56f, 0.34f));
                             return;
                         }
                         int n = _world.IssueGroupAttackBuilding(_selectedUnitIds, bld.Id);

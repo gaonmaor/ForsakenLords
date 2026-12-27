@@ -1708,7 +1708,11 @@ namespace ForsakenLords.UI
                 float phoneDrawerW = MathF.Max(180f, MathF.Min(rawW - 126f, 648f));
                 _drawerPanel.OffsetLeft = 116;
                 _drawerPanel.OffsetRight = 116 + phoneDrawerW;
-                _drawerPanel.OffsetTop = -180;
+                int visBld = 0;
+                if (_buildGrid != null)
+                    for (int bi = 0; bi < _buildCards.Count; bi++) if (_buildCards[bi].Button.Visible) visBld++;
+                bool needs3BuildRows = vpW < 520f && visBld > 8;
+                _drawerPanel.OffsetTop = needs3BuildRows ? -238 : -180;
                 _drawerPanel.OffsetBottom = -8;
                 // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
                 _contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;
@@ -1748,19 +1752,19 @@ namespace ForsakenLords.UI
 
         private void ApplyOverlaySafeZones(float vpW, float vpH, bool shortPhone, int mmH)
         {
+            float mpHalfW = MathF.Min(250f, MathF.Max(140f, (vpW - 220f) * 0.5f));
             if (_missionPill != null)
             {
-                float halfW = MathF.Min(250f, MathF.Max(140f, (vpW - 220f) * 0.5f));
-                _missionPill.OffsetLeft = -halfW;
-                _missionPill.OffsetRight = halfW;
+                _missionPill.OffsetLeft = -mpHalfW;
+                _missionPill.OffsetRight = mpHalfW;
                 _missionPill.OffsetTop = shortPhone ? 56f : 66f;
                 _missionPill.OffsetBottom = shortPhone ? 76f : 88f;
             }
+            float bpHalfW = vpW < 980f ? MathF.Min(215f, (vpW - 40f) * 0.5f) : 238f;
             if (_bannerPanel != null)
             {
-                float halfW = vpW < 980f ? MathF.Min(215f, (vpW - 40f) * 0.5f) : 238f;
-                _bannerPanel.OffsetLeft = -halfW;
-                _bannerPanel.OffsetRight = halfW;
+                _bannerPanel.OffsetLeft = -bpHalfW;
+                _bannerPanel.OffsetRight = bpHalfW;
                 _bannerPanel.OffsetTop = shortPhone ? 79f : 92f;
                 _bannerPanel.OffsetBottom = shortPhone ? 117f : 136f;
                 if (_bannerCancelBtn != null)
@@ -1771,8 +1775,9 @@ namespace ForsakenLords.UI
             }
             if (_heroStrip != null)
             {
-                bool bannerPush = _bannerPanel != null && _bannerPanel.Visible && vpW < 1040f;
-                bool pillPush = _missionPill != null && _missionPill.Visible && vpW < 1080f;
+                float heroRowW = _heroStrip.Visible ? MathF.Max(310f, _heroStrip.GetCombinedMinimumSize().X) : 0f;
+                bool bannerPush = _bannerPanel != null && _bannerPanel.Visible && (vpW < 1040f || 10f + heroRowW > (vpW * 0.5f - bpHalfW - 6f));
+                bool pillPush = _missionPill != null && _missionPill.Visible && (vpW < 1080f || 10f + heroRowW > (vpW * 0.5f - mpHalfW - 6f));
                 float hy = bannerPush
                     ? (shortPhone ? 122f : 140f)
                     : (pillPush ? (shortPhone ? 80f : 92f) : (shortPhone ? 58f : 72f));
@@ -1995,6 +2000,8 @@ namespace ForsakenLords.UI
                 tb.SetMeta("hide_icon", narrowPortrait);
                 SetChildIconsVisibleRecursive(tb, !narrowPortrait, narrowPortrait ? 0 : 4);
             }
+            if (_buildGrid != null)
+                _buildGrid.Columns = narrowPortrait ? 4 : 6;
             for (int i = 0; i < _buildCards.Count; i++)
             {
                 var bc = _buildCards[i];
@@ -6572,6 +6579,8 @@ namespace ForsakenLords.UI
             foreach (Node ch in _buildGrid.GetChildren()) ch.QueueFree();
             foreach (var bt in GameCatalog.GetBuildableList(race))
                 _buildGrid.AddChild(MakeBuildSpriteCard(bt));
+            float rvpW = GetViewport() != null ? GetViewport().GetVisibleRect().Size.X : 1280f;
+            ApplyDrawerCompactSizing(_compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || rvpW < 1040f);
         }
 
         private Button MakeBuildSpriteCard(BuildingType bt)

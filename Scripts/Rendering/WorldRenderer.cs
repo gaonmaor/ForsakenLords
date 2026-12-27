@@ -1371,7 +1371,7 @@ namespace ForsakenLords.Rendering
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != LocalFaction && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
+                if (b.Faction != LocalFaction && !IsBuildingFootprintVisible(b)) continue;
 
                 float t = _buildingSmokeTimers.TryGetValue(b.Id, out float prev) ? prev - dt : 0.2f;
                 if (t > 0f) { _buildingSmokeTimers[b.Id] = t; continue; }
@@ -3990,10 +3990,13 @@ namespace ForsakenLords.Rendering
                     {
                         ci.DrawCircle(c, rect.Size.X * 0.38f * pulse, new Color(0.32f, 0.10f, 0.38f, 0.92f));
                     }
-                    Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
-                    ci.DrawRect(pBar, new Color(0.08f, 0.04f, 0.10f, 0.92f));
-                    ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * b.BuildRatio, 5)), new Color(0.58f, 0.96f, 0.28f));
-                    ci.DrawRect(pBar, new Color(0.76f, 0.34f, 0.92f, 0.90f), false, 1.2f);
+                    if (b.Faction == LocalFaction || IsBuildingFootprintVisible(b))
+                    {
+                        Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
+                        ci.DrawRect(pBar, new Color(0.08f, 0.04f, 0.10f, 0.92f));
+                        ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * b.BuildRatio, 5)), new Color(0.58f, 0.96f, 0.28f));
+                        ci.DrawRect(pBar, new Color(0.76f, 0.34f, 0.92f, 0.90f), false, 1.2f);
+                    }
                 }
                 else
                 {
@@ -4011,10 +4014,13 @@ namespace ForsakenLords.Rendering
                     Vector2 lanternPos = new(rect.End.X - 4f, tl.Y - 4f + MathF.Sin(_animTime * 4.5f + b.Id) * 1.6f);
                     VisualCraft.DrawSoftGlow(ci, lanternPos, 24f + (_world?.NightFactor ?? 0f) * 18f, new Color(1f, 0.72f, 0.24f, 0.50f));
                     ci.DrawCircle(lanternPos, 2.6f, new Color(1f, 0.92f, 0.56f));
-                    Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
-                    ci.DrawRect(pBar, new Color(0.08f, 0.08f, 0.10f, 0.92f));
-                    ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * b.BuildRatio, 5)), new Color(0.98f, 0.78f, 0.24f));
-                    ci.DrawRect(pBar, new Color(0.86f, 0.72f, 0.34f, 0.85f), false, 1.2f);
+                    if (b.Faction == LocalFaction || IsBuildingFootprintVisible(b))
+                    {
+                        Rect2 pBar = new(tl.X + 6, rect.End.Y - 10, rect.Size.X - 12, 7);
+                        ci.DrawRect(pBar, new Color(0.08f, 0.08f, 0.10f, 0.92f));
+                        ci.DrawRect(new Rect2(pBar.Position + new Vector2(1, 1), new Vector2((pBar.Size.X - 2) * b.BuildRatio, 5)), new Color(0.98f, 0.78f, 0.24f));
+                        ci.DrawRect(pBar, new Color(0.86f, 0.72f, 0.34f, 0.85f), false, 1.2f);
+                    }
                 }
             }
             else
@@ -4401,7 +4407,7 @@ namespace ForsakenLords.Rendering
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != LocalFaction && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
+                if (b.Faction != LocalFaction && !IsBuildingFootprintVisible(b)) continue;
                 Vector2 c = new(b.Center.X, b.Center.Y);
                 if (c.X < camLeft || c.X > camRight) continue; // Skip half-clipped edge pills
 

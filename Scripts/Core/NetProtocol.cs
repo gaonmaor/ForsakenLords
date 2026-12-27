@@ -1374,7 +1374,18 @@ namespace ForsakenLords.Core
                     {
                         if (!Enum.IsDefined((SquadOrderType)cmd.IntArg)) return false;
                         var sq = w.GetSquad(cmd.EntityId);
-                        return sq != null && sq.Faction == senderFaction && w.IssueSquadOrder(sq.Id, (SquadOrderType)cmd.IntArg, new Vec2(cmd.X, cmd.Y));
+                        if (sq == null || sq.Faction != senderFaction) return false;
+                        var orderType = (SquadOrderType)cmd.IntArg;
+                        if (orderType == SquadOrderType.AttackTarget && cmd.TargetId > 0)
+                        {
+                            var tb = w.GetBuilding(cmd.TargetId);
+                            if (tb != null && tb.IsAlive && tb.Faction != senderFaction)
+                                return w.IssueSquadAttackTarget(sq.Id, tb.Center, targetBuildingId: tb.Id);
+                            var tu = w.GetUnit(cmd.TargetId);
+                            if (tu != null && tu.IsAlive && tu.Faction != senderFaction)
+                                return w.IssueSquadAttackTarget(sq.Id, tu.Position, targetUnitId: tu.Id);
+                        }
+                        return w.IssueSquadOrder(sq.Id, orderType, new Vec2(cmd.X, cmd.Y));
                     }
                 case NetCmdKind.ResearchUpgrade:
                     if ((uint)cmd.IntArg > 255 || !Enum.IsDefined((UpgradeKind)(byte)cmd.IntArg)) return false;

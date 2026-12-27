@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..102)
-            if (_stage >= 38 && _stage <= 112)
+            if (_stage >= 38 && _stage <= 113)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1773,6 +1773,10 @@ namespace ForsakenLords.Judge
                 case 112:
                     w = 915; h = 412; tag = "PhoneLand_XenoTechRedesign_915x412"; shotName = "113_phone_land_xeno_tech_redesign.png";
                     requiredVisibleButtons = new[] { "BUILD", "TECH", "NEED EVO" };
+                    break;
+                case 113:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_XenoBuild_430x932"; shotName = "114_phone_port_xeno_build.png";
+                    requiredVisibleButtons = new[] { "BUILD", "TRAIN", "TECH" };
                     break;
             }
 
@@ -2719,6 +2723,25 @@ namespace ForsakenLords.Judge
                             camera.Zoom = new Vector2(1.08f, 1.08f);
                         }
                         break;
+                    case 113:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var xb113w = new SimulationWorld(seed: 353, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+                            xb113w.Player.Timber = 900; xb113w.Player.Ore = 900;
+                            xb113w.Map.RevealAll(); xb113w.Map.FogDirty = true;
+                            renderer.BindWorld(xb113w); hud.BindWorld(xb113w, camera);
+                            hud.SetDrawerCollapsedForJudge(false);
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.SwitchDrawerTabForJudge(0);
+                            hud.Refresh(1f, false);
+                            var xb113k = xb113w.GetKeep(FactionId.Player);
+                            if (xb113k != null) camera.FocusWorldPosition(new Vector2(xb113k.Center.X, xb113k.Center.Y));
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2744,7 +2767,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 112)
+                if (_stage > 113)
                 {
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);
@@ -2761,10 +2784,11 @@ namespace ForsakenLords.Judge
             if (vp.X < 1040f && hud.GetDrawerRectForJudge().Size.Y > 1f && hud.GetBottomDockAuditRects().DrawerVis)
             {
                 var dr = hud.GetDrawerRectForJudge();
-                if (dr.Size.Y > 184f || (vp.X >= 840f && dr.Size.X > 664f))
+                float maxPhoneDrawerH = vp.X < 520f ? 240f : 184f;
+                if (dr.Size.Y > maxPhoneDrawerH || (vp.X >= 840f && dr.Size.X > 664f))
                 {
                     _multiResClips++;
-                    GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Phone HUD drawer too large ({dr.Size.X:0}x{dr.Size.Y:0}, max 664x184)!");
+                    GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Phone HUD drawer too large ({dr.Size.X:0}x{dr.Size.Y:0}, max 664x{maxPhoneDrawerH:0})!");
                 }
             }
             var (bDockDVis, _, bDockCVis, _, bDockCmdBtnVis, _, bDockHudBtnVis, _) = hud.GetBottomDockAuditRects();

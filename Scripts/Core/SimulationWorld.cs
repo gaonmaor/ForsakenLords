@@ -129,7 +129,7 @@ namespace ForsakenLords.Core
                 UnitType.PaladinRider => Has(BuildingType.Stables) && Has(BuildingType.ArcaneSanctum),
                 UnitType.Berserker => Has(BuildingType.Blacksmith),
                 UnitType.Crossbowman => Has(BuildingType.Blacksmith),
-                UnitType.Warlock => Has(BuildingType.Blacksmith),
+                UnitType.Warlock => Has(BuildingType.Blacksmith) && Has(BuildingType.ArcaneSanctum),
                 UnitType.Ballista => Has(BuildingType.Blacksmith) || Has(BuildingType.SiegeWorkshop),
                 UnitType.RoyalGuard => Has(BuildingType.Barracks) && maxT >= 2,
                 UnitType.Sapper => Has(BuildingType.SiegeWorkshop),
@@ -977,7 +977,7 @@ namespace ForsakenLords.Core
                 var hs = spec.HeroSpawns[hi];
                 var anchor = hs.Faction == FactionId.Player ? pKeep : eKeepForHero;
                 if (anchor == null) continue;
-                var hu = SpawnUnit(hs.Faction, hs.BaseType, anchor.Center + new Vec2(hs.OffsetX, hs.OffsetY));
+                var hu = SpawnCampaignUnitSafe(hs.Faction, hs.BaseType, anchor.Center + new Vec2(hs.OffsetX, hs.OffsetY));
                 hu.IsHero = true;
                 hu.CampaignHeroId = hs.HeroId;
                 hu.Name = hs.Name;
@@ -1034,8 +1034,10 @@ namespace ForsakenLords.Core
                             }
                             if (!occupied) { bPos = cand; pickedCamp = true; break; }
                         }
-                        if (!pickedCamp && Map.NeutralCampTiles.Count > 0)
-                            bPos = SnapWalkableWorldPos(Map.TileToWorldCenter(Map.NeutralCampTiles[0].X, Map.NeutralCampTiles[0].Y) + new Vec2(120f, -90f), 8);
+                        if (!pickedCamp)
+                            bPos = Map.NeutralCampTiles.Count > 0
+                                ? SnapWalkableWorldPos(Map.TileToWorldCenter(Map.NeutralCampTiles[0].X, Map.NeutralCampTiles[0].Y) + new Vec2(120f, -90f), 8)
+                                : SnapWalkableWorldPos(new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f), 8);
                         boss = SpawnUnit(FactionId.Neutral, sq.TargetBossType, bPos);
                     }
                     _sideQuestBossUnitId = boss.Id;
@@ -3769,7 +3771,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < unitIds.Count; i++)
             {
                 var u = GetUnit(unitIds[i]);
-                if (u == null || !u.IsAlive || !u.IsCombatUnit || !CanAttackUnit(u, target)) continue;
+                if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit || !CanAttackUnit(u, target)) continue;
                 if (IssueUnitAttackUnit(u.Id, targetUnitId)) issued++;
             }
             return issued;
@@ -3783,7 +3785,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < unitIds.Count; i++)
             {
                 var u = GetUnit(unitIds[i]);
-                if (u == null || !u.IsAlive || !u.IsCombatUnit) continue;
+                if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit) continue;
                 if (IssueUnitAttackBuilding(u.Id, targetBuildingId)) issued++;
             }
             return issued;
@@ -7560,6 +7562,8 @@ namespace ForsakenLords.Core
             {
                 _enemyIncomeTimer = 0f;
                 int inc = Difficulty switch { SkirmishDifficulty.Squire => 12, SkirmishDifficulty.Forsaken => 30, _ => 20 };
+                if (ActiveMissionId > 0 && ActiveMissionGoalKind == MissionGoalKind.SurviveTimer)
+                    inc = Math.Max(6, (int)MathF.Round(inc * 0.5f));
                 Enemy.Ore += inc; Enemy.Timber += inc;
             }
 
@@ -8540,8 +8544,10 @@ namespace ForsakenLords.Core
                 AiStrategyStyle.Turtle => 8,
                 _ => Difficulty switch { SkirmishDifficulty.Squire => 5, SkirmishDifficulty.Forsaken => 7, _ => 6 }
             };
+            // On SurviveTimer missions (M3/X3), scripted waves + Phase 2 own offensive pacing (no triple-stacking AI waves!)
+            bool suppressAiAssault = ActiveMissionId > 0 && ActiveMissionGoalKind == MissionGoalKind.SurviveTimer;
             int minAttackSize = Math.Min(12, baseMin + Math.Min(4, _enemyAttackWaveCount));
-            if (stagedCount >= minAttackSize)
+            if (!suppressAiAssault && stagedCount >= minAttackSize)
             {
                 _enemyAttackWaveCount++;
                 Vec2 attackTarget = pKeep.Center;
