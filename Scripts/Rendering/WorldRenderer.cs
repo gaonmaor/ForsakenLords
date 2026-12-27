@@ -533,7 +533,7 @@ namespace ForsakenLords.Rendering
                     Int2 tt = _world.Map.WorldToTile(new Vec2(tx, ty));
                     if (_world.Map.GetFog(tt.X, tt.Y) == FogState.Visible) return true;
                 }
-                else if (ev.Text.StartsWith("LIGHTNING|", StringComparison.Ordinal) && parts.Length >= 5
+                else if ((ev.Text.StartsWith("LIGHTNING|", StringComparison.Ordinal) || ev.Text.StartsWith("BIOGLAIVE|", StringComparison.Ordinal)) && parts.Length >= 5
                     && float.TryParse(parts[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float lx2)
                     && float.TryParse(parts[4], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float ly2))
                 {
@@ -655,6 +655,19 @@ namespace ForsakenLords.Rendering
                             {
                                 _lightningArcs.Add(new LightningArcFx { A = new Vector2(lx1, ly1 - 12f), B = new Vector2(lx2, ly2 - 12f), Life = 0.28f, MaxLife = 0.28f });
                                 SpawnBurst(new Vector2(lx2, ly2 - 10f), new Color(0.58f, 0.92f, 1f), 8, 92f, 3.2f, 0.34f);
+                            }
+                        }
+                        else if (ev.Text != null && ev.Text.StartsWith("BIOGLAIVE|", StringComparison.Ordinal))
+                        {
+                            var bp = ev.Text.Split('|');
+                            if (bp.Length >= 5
+                                && float.TryParse(bp[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float bx1)
+                                && float.TryParse(bp[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float by1)
+                                && float.TryParse(bp[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float bx2)
+                                && float.TryParse(bp[4], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float by2))
+                            {
+                                _lightningArcs.Add(new LightningArcFx { A = new Vector2(bx1, by1 - 12f), B = new Vector2(bx2, by2 - 12f), Life = 0.24f, MaxLife = 0.24f });
+                                SpawnBurst(new Vector2(bx2, by2 - 10f), new Color(0.54f, 1f, 0.28f), 7, 84f, 3.0f, 0.30f);
                             }
                         }
                         else if (ev.Text == "ACID" || ev.Text == "ACID_HIT")

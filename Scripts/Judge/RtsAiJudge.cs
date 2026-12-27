@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..102)
-            if (_stage >= 38 && _stage <= 114)
+            if (_stage >= 38 && _stage <= 115)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1781,6 +1781,10 @@ namespace ForsakenLords.Judge
                 case 114:
                     w = 430; h = 932; portrait = true; tag = "PhonePort_Tech_430x932"; shotName = "115_phone_port_tech_430x932.png";
                     requiredVisibleButtons = new[] { "BUILD", "TECH", "NEED MILL" };
+                    break;
+                case 115:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_Cutscene_430x932"; shotName = "116_phone_port_cutscene_430x932.png";
+                    requiredVisibleButtons = new[] { "SKIP" };
                     break;
             }
 
@@ -2765,6 +2769,13 @@ namespace ForsakenLords.Judge
                             camera.Zoom = new Vector2(1.08f, 1.08f);
                         }
                         break;
+                    case 115:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        hud.ShowCutsceneLine("CMDR. ALDRIC", "Vanguard Captain", UnitType.Champion, FactionId.Player, "Hold the bridge! Raise our shield wall before the next surge strikes!", 9f);
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2790,7 +2801,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 114)
+                if (_stage > 115)
                 {
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);

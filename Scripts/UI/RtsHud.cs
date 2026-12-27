@@ -325,6 +325,7 @@ namespace ForsakenLords.UI
         public event Action? OnSplitSelectionFromCompanies;
         public event Action<int>? OnGatherToSquad;
         public event Action<int>? OnSplitSquadHalf;
+        public event Action<int, int>? OnMergeSquad;
         public event Action<int>? OnLeaveSquad;
         public event Action<int>? OnSelectSquad;
         public event Action<CommanderDirective>? OnCommanderDirective;
@@ -606,6 +607,9 @@ namespace ForsakenLords.UI
         private Label _briefUnlockLbl = null!;
         private Label _briefObjLbl = null!;
         private Control _cutsceneOverlay = null!;
+        private PanelContainer _cineBotPanel = null!;
+        private HBoxContainer _cineRow = null!;
+        private Button _cineSkipBtn = null!;
         private PanelContainer _cinePortFrame = null!;
         private TextureRect _cinePortrait = null!;
         private Label _cineSpeakerLbl = null!;
@@ -2985,9 +2989,43 @@ namespace ForsakenLords.UI
             _cineTypeProgress = 0f;
             _cineDialogueLbl.VisibleCharacters = 0;
             _cineTimer = Math.Max(3.5f, durationSec);
+            LayoutCutsceneBar();
             if (_hudLayer != null) _hudLayer.Visible = false;
             _cutsceneOverlay.MoveToFront();
             _cutsceneOverlay.Visible = true;
+        }
+
+        private void LayoutCutsceneBar()
+        {
+            if (_cineBotPanel == null || _cineRow == null || _cinePortFrame == null || _cinePortrait == null || _cineSkipBtn == null) return;
+            float vpW = _root != null && _root.Size.X > 10f ? _root.Size.X : 1280f;
+            bool narrowPort = vpW < 560f;
+            if (narrowPort)
+            {
+                _cineBotPanel.OffsetLeft = 8; _cineBotPanel.OffsetRight = -8;
+                _cineBotPanel.OffsetTop = -148; _cineBotPanel.OffsetBottom = -10;
+                _cineBotPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.88f, 0.84f, 0.98f), 28, 10, 10));
+                _cineRow.AddThemeConstantOverride("separation", 10);
+                _cinePortFrame.CustomMinimumSize = new Vector2(58, 58);
+                _cinePortrait.CustomMinimumSize = new Vector2(46, 46);
+                _cineSpeakerLbl.AddThemeFontSizeOverride("font_size", 13);
+                _cineDialogueLbl.AddThemeFontSizeOverride("font_size", 13);
+                _cineSkipBtn.Text = "SKIP";
+                _cineSkipBtn.CustomMinimumSize = new Vector2(62, 46);
+            }
+            else
+            {
+                _cineBotPanel.OffsetLeft = 14; _cineBotPanel.OffsetRight = -14;
+                _cineBotPanel.OffsetTop = -126; _cineBotPanel.OffsetBottom = -12;
+                _cineBotPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.88f, 0.84f, 0.98f), 40, 18, 12));
+                _cineRow.AddThemeConstantOverride("separation", 14);
+                _cinePortFrame.CustomMinimumSize = new Vector2(82, 82);
+                _cinePortrait.CustomMinimumSize = new Vector2(68, 68);
+                _cineSpeakerLbl.AddThemeFontSizeOverride("font_size", 16);
+                _cineDialogueLbl.AddThemeFontSizeOverride("font_size", 16);
+                _cineSkipBtn.Text = "SKIP\n[SPACE]";
+                _cineSkipBtn.CustomMinimumSize = new Vector2(88, 50);
+            }
         }
 
         public void HideCutscene()
@@ -4571,6 +4609,18 @@ namespace ForsakenLords.UI
                         AddCmdTile("Gather", SpriteVault.IconPop, new Color(0.50f, 0.82f, 0.54f), () => OnGatherToSquad?.Invoke(sq.Id), "Gather all nearby free combat units (never workers) under this banner");
                         if (sq.MemberIds.Count >= 2)
                             AddCmdTile("Split 1/2", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSquadHalf?.Invoke(sq.Id), "Split half of this company into a new Company (or detach if 4/4)");
+                        var sibs = _world.GetFactionSquads(LocalFaction);
+                        SquadEntity? mergeTarget = null;
+                        for (int si = 0; si < sibs.Count; si++)
+                        {
+                            if (sibs[si].Id != sq.Id && sibs[si].MemberIds.Count < GameCatalog.MaxSquadMembers)
+                            { mergeTarget = sibs[si]; break; }
+                        }
+                        if (mergeTarget != null && lt?.IsCommander != true)
+                        {
+                            int srcIdCap = sq.Id, dstIdCap = mergeTarget.Id;
+                            AddCmdTile("Merge", SpriteVault.IconCmdAssign, new Color(0.40f, 0.78f, 0.58f), () => OnMergeSquad?.Invoke(srcIdCap, dstIdCap), $"Merge this company into {mergeTarget.Name}");
+                        }
                         AddCmdTile(sq.AutoRecruit ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, sq.AutoRecruit ? new Color(0.44f, 0.74f, 0.60f) : new Color(0.52f, 0.52f, 0.58f), () => OnToggleAutoRecruit?.Invoke(sq.Id), "Toggle balanced auto-recruit");
                         if (lt != null && lt.Rank == OfficerRank.Lieutenant && cmdr == null)
                             AddCmdTile("Cmdr", SpriteVault.IconCmdCrown, new Color(0.96f, 0.78f, 0.34f), () => OnPromoteCommander?.Invoke(lt.Id), "Promote Lieutenant to Army Commander", 0, GameCatalog.CommanderPromoteCostOre);
@@ -7905,26 +7955,26 @@ namespace ForsakenLords.UI
             _cutsceneOverlay.AddChild(topBar);
 
             // Bottom cinematic dialogue bar
-            var botPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
-            botPanel.AnchorLeft = 0f; botPanel.AnchorRight = 1f; botPanel.AnchorTop = 1f; botPanel.AnchorBottom = 1f;
-            botPanel.OffsetLeft = 14; botPanel.OffsetRight = -14;
-            botPanel.OffsetTop = -126; botPanel.OffsetBottom = -12;
-            botPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.88f, 0.84f, 0.98f), 40, 18, 12));
-            _cutsceneOverlay.AddChild(botPanel);
+            _cineBotPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+            _cineBotPanel.AnchorLeft = 0f; _cineBotPanel.AnchorRight = 1f; _cineBotPanel.AnchorTop = 1f; _cineBotPanel.AnchorBottom = 1f;
+            _cineBotPanel.OffsetLeft = 14; _cineBotPanel.OffsetRight = -14;
+            _cineBotPanel.OffsetTop = -126; _cineBotPanel.OffsetBottom = -12;
+            _cineBotPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.88f, 0.84f, 0.98f), 40, 18, 12));
+            _cutsceneOverlay.AddChild(_cineBotPanel);
 
-            var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            row.AddThemeConstantOverride("separation", 14);
-            botPanel.AddChild(row);
+            _cineRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            _cineRow.AddThemeConstantOverride("separation", 14);
+            _cineBotPanel.AddChild(_cineRow);
 
             _cinePortFrame = new PanelContainer { CustomMinimumSize = new Vector2(82, 82), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
             _cinePortFrame.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.98f), new Color(0.98f, 0.86f, 0.40f), 2, 6, 6));
             _cinePortrait = new TextureRect { CustomMinimumSize = new Vector2(68, 68), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
             _cinePortFrame.AddChild(_cinePortrait);
-            row.AddChild(_cinePortFrame);
+            _cineRow.AddChild(_cinePortFrame);
 
             var textCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
             textCol.AddThemeConstantOverride("separation", 4);
-            _cineSpeakerLbl = new Label { Text = "COMMANDER ALDRIC" };
+            _cineSpeakerLbl = new Label { Text = "COMMANDER ALDRIC", ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _cineSpeakerLbl.AddThemeFontOverride("font", _fontTitle);
             _cineSpeakerLbl.AddThemeFontSizeOverride("font_size", 16);
             _cineSpeakerLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.40f));
@@ -7934,13 +7984,13 @@ namespace ForsakenLords.UI
             _cineDialogueLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.94f, 0.90f));
             textCol.AddChild(_cineSpeakerLbl);
             textCol.AddChild(_cineDialogueLbl);
-            row.AddChild(textCol);
+            _cineRow.AddChild(textCol);
 
-            var skipBtn = MakeButton("SKIP\n[SPACE]", new Color(0.32f, 0.34f, 0.42f), 50, 11);
-            skipBtn.CustomMinimumSize = new Vector2(88, 50);
-            skipBtn.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-            skipBtn.Pressed += () => { HideCutscene(); OnSkipCutscene?.Invoke(); };
-            row.AddChild(skipBtn);
+            _cineSkipBtn = MakeButton("SKIP\n[SPACE]", new Color(0.32f, 0.34f, 0.42f), 50, 11);
+            _cineSkipBtn.CustomMinimumSize = new Vector2(88, 50);
+            _cineSkipBtn.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            _cineSkipBtn.Pressed += () => { HideCutscene(); OnSkipCutscene?.Invoke(); };
+            _cineRow.AddChild(_cineSkipBtn);
         }
 
         private void BuildTitleOverlay()

@@ -2370,6 +2370,28 @@ namespace ForsakenLords
                         : "No free combat units nearby (workers excluded).", new Color(0.86f, 0.88f, 0.94f));
                 }
             };
+            _hud.OnMergeSquad += (srcId, dstId) =>
+            {
+                if (_world == null) return;
+                if (IsLanClient)
+                {
+                    _hud.ShowToast("Merge Company unavailable for LAN clients.", new Color(0.95f, 0.80f, 0.45f));
+                    return;
+                }
+                int moved = _world.MergeSquadInto(srcId, dstId);
+                var dst = _world.GetSquad(dstId);
+                if (moved > 0 && dst != null)
+                {
+                    Color sc = WorldRenderer.SquadColors[dst.ColorIndex % WorldRenderer.SquadColors.Length];
+                    _audio.PlayOrderHorn();
+                    _hud.ShowToast($"Merged {moved} troop{(moved == 1 ? "" : "s")} into {dst.Name}!", sc);
+                    SelectSquad(dst.Id);
+                }
+                else
+                {
+                    _hud.ShowToast(dst != null ? $"{dst.Name} has no room." : "No valid target company.", new Color(0.86f, 0.88f, 0.94f));
+                }
+            };
             _hud.OnSplitSquadHalf += sqId =>
             {
                 if (_world == null) return;
@@ -3188,7 +3210,7 @@ namespace ForsakenLords
                 return;
             }
             if (_inReplayMode || _lan.IsSpectator) return;
-            if (!_inMatch || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
+            if (!_inMatch || _pauseMenuOpen || _world == null) return;
             _renderer.CursorWorldPos = worldPos;
 
             if (_placingBuilding.HasValue)

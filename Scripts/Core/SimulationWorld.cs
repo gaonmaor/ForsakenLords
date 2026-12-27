@@ -4213,6 +4213,60 @@ namespace ForsakenLords.Core
             return detached;
         }
 
+        public int MergeSquadInto(int sourceSquadId, int targetSquadId)
+        {
+            if (sourceSquadId == targetSquadId) return 0;
+            var src = GetSquad(sourceSquadId);
+            var dst = GetSquad(targetSquadId);
+            if (src == null || dst == null || src.Faction != dst.Faction) return 0;
+            var srcLeader = GetUnit(src.LieutenantUnitId);
+            if (srcLeader != null && srcLeader.Rank == OfficerRank.Commander) return 0; // never dissolve Commander's company
+            int moved = 0;
+            var copy = new List<int>(src.MemberIds);
+            for (int i = 0; i < copy.Count && dst.MemberIds.Count < GameCatalog.MaxSquadMembers; i++)
+            {
+                var u = GetUnit(copy[i]);
+                if (u == null || !u.IsAlive || u.IsWorker) continue;
+                if (u.Id == src.LieutenantUnitId && copy.Count > 1) continue; // move leader only if last member
+                src.MemberIds.Remove(u.Id);
+                u.SquadId = dst.Id;
+                if (!dst.MemberIds.Contains(u.Id)) dst.MemberIds.Add(u.Id);
+                if (u.Rank != OfficerRank.Commander && u.Id != dst.LieutenantUnitId)
+                    u.Rank = OfficerRank.Soldier;
+                moved++;
+            }
+            if (src.MemberIds.Count == 0 && src.LieutenantUnitId < 0)
+                Squads.Remove(src);
+            else if (src.MemberIds.Count == 0 && src.LieutenantUnitId >= 0)
+            {
+                var oldLt = GetUnit(src.LieutenantUnitId);
+                if (oldLt != null && oldLt.IsAlive && dst.MemberIds.Count < GameCatalog.MaxSquadMembers)
+                {
+                    oldLt.SquadId = dst.Id;
+                    oldLt.Rank = OfficerRank.Soldier;
+                    if (!dst.MemberIds.Contains(oldLt.Id)) dst.MemberIds.Add(oldLt.Id);
+                    moved++;
+                }
+                Squads.Remove(src);
+            }
+            else if (src.MemberIds.Count == 1 && src.MemberIds[0] == src.LieutenantUnitId && dst.MemberIds.Count < GameCatalog.MaxSquadMembers)
+            {
+                var oldLt = GetUnit(src.LieutenantUnitId);
+                if (oldLt != null && oldLt.IsAlive)
+                {
+                    src.MemberIds.Clear();
+                    oldLt.SquadId = dst.Id;
+                    oldLt.Rank = OfficerRank.Soldier;
+                    if (!dst.MemberIds.Contains(oldLt.Id)) dst.MemberIds.Add(oldLt.Id);
+                    moved++;
+                }
+                Squads.Remove(src);
+            }
+            if (moved > 0)
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, dst.ZoneCenter, dst.Faction, moved, $"Merged {moved} into {dst.Name}"));
+            return moved;
+        }
+
         public SquadEntity? SplitSquadHalf(int squadId, out int movedCount)
         {
             movedCount = 0;
@@ -7302,12 +7356,16 @@ namespace ForsakenLords.Core
                         else if (p.Kind == ProjectileKind.BioGlaive)
                         {
                             var bTargets = FindHostilesInRadius(p.Faction, dest, Math.Max(95f, p.SplashRadius), 3);
+                            Vec2 prevPt = dest;
                             int bounced = 0;
                             for (int bi = 0; bi < bTargets.Count && bounced < 2; bi++)
                             {
                                 var bt = bTargets[bi];
                                 if (tu != null && bt.Id == tu.Id) continue;
                                 ApplyDamageToUnit(bt, p.Amount * 0.60f, p.Faction, applySlow: false, p.ShooterUnitId);
+                                string bgMeta = string.Format(CultureInfo.InvariantCulture, "BIOGLAIVE|{0:F0}|{1:F0}|{2:F0}|{3:F0}", prevPt.X, prevPt.Y, bt.Position.X, bt.Position.Y);
+                                Events.Add(new SimEvent(SimEventKind.AttackMagic, prevPt, p.Faction, 0.8f, bgMeta));
+                                prevPt = bt.Position;
                                 bounced++;
                             }
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, 0.8f, "ACID_HIT"));
