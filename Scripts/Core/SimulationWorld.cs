@@ -1766,25 +1766,32 @@ namespace ForsakenLords.Core
             if (fs.Ore < spec.TrainCostOre || fs.Timber < spec.TrainCostTimber) return false;
             fs.Ore -= spec.TrainCostOre;
             fs.Timber -= spec.TrainCostTimber;
+            b.TrainQueue.Add(unitType);
+            if (b.TrainQueue.Count == 1)
+            {
+                float trainTime = ComputeNextTrainTime(fs, unitType);
+                b.CurrentTrainTotal = trainTime;
+                b.CurrentTrainTimer = trainTime;
+            }
+            RefreshPopulation();
+            return true;
+        }
+
+        private float ComputeNextTrainTime(FactionState fs, UnitType unitType)
+        {
+            UnitSpec spec = GameCatalog.GetUnit(unitType);
             float trainTime = spec.TrainTime;
             if (fs.Doctrine == CommanderDoctrine.SkyAndSiege && (spec.IsSiege || spec.IsFlying)) trainTime *= 0.85f;
             if (spec.IsXeno)
             {
-                var ov = GetBuildingOfType(b.Faction, BuildingType.Overhive, requireConstructed: true);
+                var ov = GetBuildingOfType(fs.Id, BuildingType.Overhive, requireConstructed: true);
                 if (ov != null && ov.LarvaCharges > 0)
                 {
                     ov.LarvaCharges--;
                     trainTime *= 0.50f; // Larva hatch charge cuts Xeno spawn time in half!
                 }
             }
-            b.TrainQueue.Add(unitType);
-            if (b.TrainQueue.Count == 1)
-            {
-                b.CurrentTrainTotal = trainTime;
-                b.CurrentTrainTimer = trainTime;
-            }
-            RefreshPopulation();
-            return true;
+            return trainTime;
         }
 
         public bool IsOnFriendlyCreep(FactionId faction, Vec2 pos)
@@ -1998,9 +2005,9 @@ namespace ForsakenLords.Core
             {
                 if (b.TrainQueue.Count > 0)
                 {
-                    var nextSpec = GameCatalog.GetUnit(b.TrainQueue[0]);
-                    b.CurrentTrainTotal = nextSpec.TrainTime;
-                    b.CurrentTrainTimer = nextSpec.TrainTime;
+                    float nextTime = ComputeNextTrainTime(fs, b.TrainQueue[0]);
+                    b.CurrentTrainTotal = nextTime;
+                    b.CurrentTrainTimer = nextTime;
                 }
                 else
                 {
@@ -4804,7 +4811,7 @@ namespace ForsakenLords.Core
                     }
                 }
 
-                if (b.TrainQueue.Count > 0 && b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen)
+                if (b.TrainQueue.Count > 0 && b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen)
                 {
                     b.CurrentTrainTimer -= dt * ((Mutators & BattleMutator.RapidSiege) != 0 ? 2.0f : 1.0f);
                     if (b.CurrentTrainTimer <= 0f)
@@ -4865,7 +4872,7 @@ namespace ForsakenLords.Core
                             TryAutoJoinSquad(u);
                         if (b.TrainQueue.Count > 0)
                         {
-                            b.CurrentTrainTotal = GameCatalog.GetUnit(b.TrainQueue[0]).TrainTime;
+                            b.CurrentTrainTotal = ComputeNextTrainTime(GetFaction(b.Faction), b.TrainQueue[0]);
                             b.CurrentTrainTimer = b.CurrentTrainTotal;
                         }
                         else { b.CurrentTrainTotal = 0f; b.CurrentTrainTimer = 0f; }

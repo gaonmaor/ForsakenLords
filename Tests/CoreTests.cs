@@ -302,6 +302,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 IssueSquadMove & IssueSquadAttackTarget clear stale transient flags", TestSquadMoveAndFocusClearTransientOrders);
             Run("v1.49.0 Replay Theater labels razed buildings & snaps unit positions on Seek", TestReplayBookmarksAndSeekSnap);
             Run("v1.49.0 Replay bookmark track red-tags Razed & Win64 script streams stdout", TestReplayBookmarkRedTagAndWin64Streaming);
+            Run("v1.49.0 Barracks Bulwark trains cleanly, LarvaCharges/SkyAndSiege apply on start & APK streams live", TestBarracksBulwarkLarvaAndApkStreaming);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5834,6 +5835,71 @@ namespace ForsakenLords.Tests
                 "ReplayBookmarkTrack must keep red color-coding for '{ShortName} Razed' bookmarks.");
             Assert(!win.Contains("$exportLog = & $GodotExe"),
                 "build_windows_release.ps1 must stream Godot output live instead of buffering 2>&1 (prevents PowerShell deadlock).");
+        }
+
+        private static void TestBarracksBulwarkLarvaAndApkStreaming()
+        {
+            // 1. Sunshield Bulwark (RoyalGuard) queued at a Tier-2 Barracks must finish training & spawn.
+            var w = new SimulationWorld(seed: 149);
+            w.Player.KeepTier = 2;
+            w.Player.Timber = 500;
+            w.Player.Ore = 500;
+            var keep = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(keep.TileOrigin.X + 4, keep.TileOrigin.Y + 0), constructed: true);
+            w.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(keep.TileOrigin.X + 0, keep.TileOrigin.Y + 4), constructed: true);
+            w.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(keep.TileOrigin.X + 2, keep.TileOrigin.Y + 4), constructed: true);
+            int beforeRg = 0;
+            for (int i = 0; i < w.Units.Count; i++) if (w.Units[i].Faction == FactionId.Player && w.Units[i].Type == UnitType.RoyalGuard) beforeRg++;
+            Assert(w.QueueBuildingUnit(bar.Id, UnitType.RoyalGuard), "QueueBuildingUnit must accept RoyalGuard at Tier-2 Barracks.");
+            Assert(bar.TrainQueue.Count == 1, "Barracks TrainQueue should contain the queued RoyalGuard.");
+            for (int s = 0; s < 400 && bar.TrainQueue.Count > 0; s++) w.Step(0.05f);
+            int afterRg = 0;
+            for (int i = 0; i < w.Units.Count; i++) if (w.Units[i].Faction == FactionId.Player && w.Units[i].Type == UnitType.RoyalGuard) afterRg++;
+            Assert(bar.TrainQueue.Count == 0 && afterRg == beforeRg + 1,
+                $"Barracks must finish training Sunshield Bulwark! queueLeft={bar.TrainQueue.Count}, before={beforeRg}, after={afterRg}");
+
+            // 2. Xeno LarvaCharges must be consumed ONLY when a queued unit starts at slot [0], giving BOTH units 0.5x time.
+            var xw = new SimulationWorld(seed: 150, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown);
+            xw.Player.Timber = 600;
+            xw.Player.Ore = 600;
+            var ov = xw.GetKeep(FactionId.Player)!;
+            ov.LarvaCharges = 2;
+            float baseDroneTime = GameCatalog.GetUnit(UnitType.Drone).TrainTime;
+            Assert(xw.QueueBuildingUnit(ov.Id, UnitType.Drone), "Queue 1st Drone.");
+            Assert(xw.QueueBuildingUnit(ov.Id, UnitType.Drone), "Queue 2nd Drone.");
+            Assert(ov.LarvaCharges == 1, $"2nd queued Drone must NOT burn a LarvaCharge before reaching slot [0]! left={ov.LarvaCharges}");
+            Assert(MathF.Abs(ov.CurrentTrainTotal - baseDroneTime * 0.5f) < 0.05f,
+                $"1st Drone should receive 0.5x LarvaCharge speed! got {ov.CurrentTrainTotal:F2} vs {baseDroneTime * 0.5f:F2}");
+            Assert(xw.CancelTrainQueueItem(ov.Id, 0), "Cancel 1st Drone to promote 2nd.");
+            Assert(ov.LarvaCharges == 0, $"2nd Drone promoted to slot [0] must consume remaining LarvaCharge! left={ov.LarvaCharges}");
+            Assert(MathF.Abs(ov.CurrentTrainTotal - baseDroneTime * 0.5f) < 0.05f,
+                $"2nd Drone must receive 0.5x LarvaCharge speed when promoted! got {ov.CurrentTrainTotal:F2} vs {baseDroneTime * 0.5f:F2}");
+
+            // 3. SkyAndSiege 0.85x discount must survive queue promotion after slot [0] cancel.
+            var sw = new SimulationWorld(seed: 151, playerDoctrine: CommanderDoctrine.SkyAndSiege);
+            sw.Player.Timber = 900;
+            sw.Player.Ore = 900;
+            var sKeep = sw.GetKeep(FactionId.Player)!;
+            sw.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(sKeep.TileOrigin.X + 0, sKeep.TileOrigin.Y + 4), constructed: true);
+            var foundry = sw.SpawnBuilding(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(sKeep.TileOrigin.X + 4, sKeep.TileOrigin.Y + 0), constructed: true);
+            float baseBalTime = GameCatalog.GetUnit(UnitType.Ballista).TrainTime;
+            Assert(sw.QueueBuildingUnit(foundry.Id, UnitType.Ballista) && sw.QueueBuildingUnit(foundry.Id, UnitType.Ballista), "Queue 2 Ballistas.");
+            Assert(sw.CancelTrainQueueItem(foundry.Id, 0), "Cancel 1st Ballista.");
+            Assert(MathF.Abs(foundry.CurrentTrainTotal - baseBalTime * 0.85f) < 0.05f,
+                $"Promoted Ballista must retain SkyAndSiege 0.85x speed! got {foundry.CurrentTrainTotal:F2} vs {baseBalTime * 0.85f:F2}");
+
+            // 3. Static guards: Barracks in HUD/WorldRenderer progress checks + live APK stdout streaming.
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string apk = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "setup_and_build_apk.ps1"));
+            const string pat = "BuildingType.Keep or BuildingType.Barracks or BuildingType.Blacksmith or BuildingType.SiegeWorkshop";
+            Assert(sim.Contains(pat), "SimulationWorld.UpdateBuildings must tick Barracks.TrainQueue.");
+            Assert(hud.Contains(pat), "RtsHud.RefreshBuildingProgressBar must display Barracks.TrainQueue.");
+            Assert(wr.Contains(pat), "WorldRenderer must render world-space progress pill for Barracks.TrainQueue.");
+            Assert(!apk.Contains("$exportLog ="), "setup_and_build_apk.ps1 must stream Godot output live (no buffered 2>&1 deadlock).");
         }
     }
 }

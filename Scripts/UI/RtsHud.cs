@@ -4432,7 +4432,7 @@ namespace ForsakenLords.UI
                             else
                                 AddCmdTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.36f, 0.38f, 0.44f), () => OnEvolveByBuildingType?.Invoke(b.Type), "No idle or surplus Peasant! Train one at the Keep or lower DUTY targets.", evSpec.TrainCostTimber, evSpec.TrainCostOre, dimmed: true);
                             if (b.Type == BuildingType.Barracks && pf.KeepTier >= 2)
-                                AddCmdTile("Bulwark", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), GameCatalog.GetUnitTooltip(UnitType.RoyalGuard), GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre);
+                                AddCmdTile("Bulwark", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), pf.PopFree <= 0 ? "Population Full — build a Hovel (+5 Pop)" : GameCatalog.GetUnitTooltip(UnitType.RoyalGuard), GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre, dimmed: pf.PopFree <= 0);
                         }
                         if (b.Type == BuildingType.Blacksmith)
                         {
@@ -5160,7 +5160,7 @@ namespace ForsakenLords.UI
                 _buildingProgBar.Value = b.BuildRatio * 100f;
                 return;
             }
-            if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen && b.TrainQueue.Count > 0)
+            if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen && b.TrainQueue.Count > 0)
             {
                 string qn = b.TrainQueue[0] == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(b.TrainQueue[0]).Name.ToUpperInvariant();
                 _buildingProgRow.Visible = true;

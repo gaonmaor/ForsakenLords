@@ -4343,12 +4343,12 @@ namespace ForsakenLords.Rendering
                 }
 
                 float pillTopY = tl.Y - 28f;
-                if (b.Type is BuildingType.Keep or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen && b.Faction == LocalFaction && b.TrainQueue.Count > 0)
+                if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.Blacksmith or BuildingType.SiegeWorkshop or BuildingType.Stables or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen && b.Faction == LocalFaction && b.TrainQueue.Count > 0)
                 {
                     float kpct = b.KeepTrainRatio;
                     UnitType qType = b.TrainQueue[0];
                     string qName = qType == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(qType).Name.ToUpperInvariant();
-                    Color qCol = qType == UnitType.Dragon ? new Color(1f, 0.50f, 0.18f) : (qType is UnitType.Ballista or UnitType.Catapult ? new Color(0.95f, 0.76f, 0.34f) : (qType == UnitType.GryphonRider ? new Color(0.42f, 0.86f, 1f) : new Color(0.32f, 0.92f, 0.50f)));
+                    Color qCol = qType == UnitType.Dragon ? new Color(1f, 0.50f, 0.18f) : (qType is UnitType.Ballista or UnitType.Catapult or UnitType.RoyalGuard ? new Color(0.95f, 0.76f, 0.34f) : (qType == UnitType.GryphonRider ? new Color(0.42f, 0.86f, 1f) : new Color(0.32f, 0.92f, 0.50f)));
                     string klbl = b.Type == BuildingType.Overhive
                         ? $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s [Q:{b.TrainQueue.Count}] [L:{b.LarvaCharges}/3]"
                         : $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";

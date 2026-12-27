@@ -54,18 +54,17 @@ function Invoke-GodotExport {
     param([string]$ModeFlag)
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
-    $exportLog = "`n" | & $GodotExe --headless --path $ProjectDir $ModeFlag "Android" $OutApk 2>&1
-    $exportExit = $LASTEXITCODE
-    $ErrorActionPreference = $prevEap
-
     $skipNextLine = $false
-    foreach ($line in $exportLog) {
-        $txt = "$line"
-        if ($txt -match 'export/android/shutdown_adb_on_exit') { $skipNextLine = $true; continue }
-        if ($skipNextLine -and $txt -match '^\s*at:\s*_EDITOR_GET') { $skipNextLine = $false; continue }
+    # Stream stdout live so Godot headless export cannot deadlock PowerShell 5.1 pipe buffers.
+    "`n" | & $GodotExe --headless --path $ProjectDir $ModeFlag "Android" $OutApk 2>&1 | ForEach-Object {
+        $txt = "$_"
+        if ($txt -match 'export/android/shutdown_adb_on_exit') { $skipNextLine = $true; return }
+        if ($skipNextLine -and $txt -match '^\s*at:\s*_EDITOR_GET') { $skipNextLine = $false; return }
         $skipNextLine = $false
         Write-Host $txt
     }
+    $exportExit = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
     return $exportExit
 }
 
