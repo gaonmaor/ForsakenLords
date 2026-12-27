@@ -6476,6 +6476,12 @@ namespace ForsakenLords.Core
                 target.Hp = 0f;
                 target.PendingIncomingDamage = 0f;
                 target.State = UnitState.Dead;
+                if (target.TrainingBuildingId >= 0)
+                {
+                    GetBuilding(target.TrainingBuildingId)?.ActiveTraineeIds.Remove(target.Id);
+                    target.TrainingBuildingId = -1;
+                    target.TrainingTargetType = null;
+                }
                 RemoveUnitFromSquad(target);
 
                 if (target.IsHero && !target.IsSummoned)
@@ -8292,7 +8298,27 @@ namespace ForsakenLords.Core
         private void CleanupDeadEntities()
         {
             for (int i = Units.Count - 1; i >= 0; i--) if (!Units[i].IsAlive) Units.RemoveAt(i);
-            for (int i = Buildings.Count - 1; i >= 0; i--) if (!Buildings[i].IsAlive) Buildings.RemoveAt(i);
+            for (int i = Buildings.Count - 1; i >= 0; i--)
+            {
+                var b = Buildings[i];
+                if (!b.IsAlive) { Buildings.RemoveAt(i); continue; }
+                for (int ti = b.ActiveTraineeIds.Count - 1; ti >= 0; ti--)
+                {
+                    var tr = GetUnit(b.ActiveTraineeIds[ti]);
+                    if (tr == null || !tr.IsAlive || tr.TrainingBuildingId != b.Id)
+                        b.ActiveTraineeIds.RemoveAt(ti);
+                }
+            }
+            for (int i = 0; i < Squads.Count; i++)
+            {
+                var sq = Squads[i];
+                for (int mi = sq.MemberIds.Count - 1; mi >= 0; mi--)
+                {
+                    var m = GetUnit(sq.MemberIds[mi]);
+                    if (m == null || !m.IsAlive)
+                        sq.MemberIds.RemoveAt(mi);
+                }
+            }
             for (int i = CreepNodes.Count - 1; i >= 0; i--) if (!CreepNodes[i].IsAlive) CreepNodes.RemoveAt(i);
         }
 

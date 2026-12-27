@@ -298,6 +298,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 Dojo dispatch & Company assign clear stale Patrol/Hold/A-Move flags", TestDojoAndSquadAssignClearPatrolHoldAttackMove);
             Run("v1.48.0 Burrow/Leave/Gather/Build/Attack clear stale transient flags via ClearTransientOrders", TestClearTransientOrdersAcrossAllUnitCommands);
             Run("v1.48.0 Destroyed Dojo releases trapped trainees & clears queues + Patrol clears A-Move", TestDestroyedDojoReleasesTraineesAndPatrolClearsAMove);
+            Run("v1.48.0 Killed en-route trainee immediately unblocks Dojo FIFO queue", TestDeadTraineeUnblocksDojoFifoQueue);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5609,6 +5610,7 @@ namespace ForsakenLords.Tests
         {
             var w = new SimulationWorld(14807, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
             var pk = w.GetKeep(FactionId.Player)!;
+            w.Units.RemoveAll(u => u.Faction == FactionId.Player && u.IsCombatUnit);
             var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y + 2), true);
             w.Units.RemoveAll(u => u.Faction == FactionId.Player && u.IsWorker);
             w.Player.DesiredTimberWorkers = 0;
@@ -5659,6 +5661,7 @@ namespace ForsakenLords.Tests
         {
             var w = new SimulationWorld(14814, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
             var pk = w.GetKeep(FactionId.Player)!;
+            w.Units.RemoveAll(u => u.Faction == FactionId.Player && u.IsCombatUnit);
             var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y + 2), true);
             w.Player.Timber = 400; w.Player.Ore = 400;
 
@@ -5717,6 +5720,7 @@ namespace ForsakenLords.Tests
         {
             var w = new SimulationWorld(14816, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
             var pk = w.GetKeep(FactionId.Player)!;
+            w.Units.RemoveAll(u => u.Faction == FactionId.Player && u.IsCombatUnit);
             var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y + 2), true);
             w.Player.Timber = 400; w.Player.Ore = 400;
 
@@ -5745,6 +5749,34 @@ namespace ForsakenLords.Tests
             Assert(f.IsPatrolling && f.PatrolAnchorB.HasValue && f.AttackMoveTarget.HasValue
                 && Vec2.Distance(f.AttackMoveTarget.Value, f.PatrolAnchorB.Value) < 1f,
                 "IssueUnitPatrol must replace stale AttackMoveTarget with the new patrol anchor B.");
+        }
+        private static void TestDeadTraineeUnblocksDojoFifoQueue()
+        {
+            var w = new SimulationWorld(14817, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            w.Units.RemoveAll(u => u.Faction == FactionId.Player && u.IsCombatUnit);
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y + 2), true);
+            w.Player.Timber = 400; w.Player.Ore = 400;
+
+            var p1 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(300, 0));
+            p1.Hp = 1f;
+            var p2 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(24, 0));
+            Assert(w.SendUnitToBuilding(p1.Id, bar.Id), "p1 send failed.");
+            Assert(w.SendUnitToBuilding(p2.Id, bar.Id), "p2 send failed.");
+            Assert(bar.ActiveTraineeIds.Count == 2 && bar.ActiveTraineeIds[0] == p1.Id, "Expected p1 at front of FIFO queue.");
+
+            // Kill p1 while walking to Barracks via an enemy attacker
+            var killer = w.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, p1.Position + new Vec2(12, 0));
+            killer.AttackDamage = 99f;
+            Assert(w.IssueUnitAttackUnit(killer.Id, p1.Id), "killer IssueUnitAttackUnit failed.");
+            for (int i = 0; i < 60 && p1.IsAlive; i++) w.Step(0.1f);
+            Assert(!p1.IsAlive, $"Expected p1 to die en route. hp={p1.Hp} st={p1.State} hid={p1.IsHiddenInside} kSt={killer.State} kTgt={killer.TargetUnitId} dist={Vec2.Distance(p1.Position, killer.Position):F1}");
+            Assert(!bar.ActiveTraineeIds.Contains(p1.Id) && bar.ActiveTraineeIds.Count == 1 && bar.ActiveTraineeIds[0] == p2.Id,
+                $"Dead trainee p1 must be purged from ActiveTraineeIds immediately! queue=[{string.Join(",", bar.ActiveTraineeIds)}]");
+
+            // Advance until p2 completes evolution to Footman!
+            for (int i = 0; i < 60 && p2.Type == UnitType.Peasant; i++) w.Step(0.25f);
+            Assert(p2.Type == UnitType.Footman, $"p2 must finish evolving once p1 dies! got {p2.Type} state={p2.State}");
         }
     }
 }
