@@ -345,6 +345,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 GatherNearby skips hidden Dojo officers & NetProtocol ChatPing clamps payload", TestOfficerGatherAndChatPingHardening);
             Run("v1.50.0 Xeno building req says Lair, RoyalGuard has Combat discipline & Replay snaps teleports", TestXenoReqTextRoyalGuardAndReplaySnap);
             Run("v1.50.0 Xeno upgrade names & tier tooltips consistent across Sim/Renderer/HUD", TestXenoUpgradeNameConsistency);
+            Run("v1.50.0 Live Keep/BroodPit PopBonus & tower mode chips + AI Queen multi-hive reserve", TestLiveBuildingStatChipsAndAiMultiHiveQueen);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6933,6 +6934,26 @@ namespace ForsakenLords.Tests
             Assert(sim.Contains("GetUpgradeShortName(kind, fs.Race)"), "SimulationWorld must pass fs.Race to GetUpgradeShortName.");
             Assert(wr.Contains("GetUpgradeShortName(b.ActiveUpgrade, b.Spec.IsOrganic ? RaceId.XenoHive : RaceId.IronCrown)"), "WorldRenderer pill must pass building race.");
             Assert(hud.Contains("GetUpgradeShortName(b.ActiveUpgrade, b.Spec.IsOrganic ? RaceId.XenoHive : RaceId.IronCrown)"), "RtsHud progress bar must pass building race.");
+        }
+
+        private static void TestLiveBuildingStatChipsAndAiMultiHiveQueen()
+        {
+            string? repoRoot = FindRepoRoot();
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("b.Type is BuildingType.Keep or BuildingType.Overhive ? (pf.KeepTier - 1) * 3 : 0"),
+                "Building stat chip must add KeepTier PopBonus (+3/tier) for Keep & Overhive.");
+            Assert(hud.Contains("b.Type is BuildingType.Hovel or BuildingType.BroodPit && pf.MasonryUpgradeLevel >= 2 ? 2 : 0"),
+                "Building stat chip must add Masonry Lv.2 +2 PopBonus for both Hovel & BroodPit.");
+            Assert(hud.Contains("_world.GetEffectiveTowerRange(b)"),
+                "Tower stat chip must use GetEffectiveTowerRange(b).");
+
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("Enemy.Ore >= oreReserve + 95 && Enemy.Timber >= 55"),
+                "Crown AI forge specialist spending must respect oreReserve.");
+            Assert(sim.Contains("Enemy.Ore >= oreReserve + 140 && Enemy.Timber >= 110"),
+                "Crown AI DragonRoost spending must respect oreReserve.");
+            Assert(sim.Contains("if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Enemy || u.Type != UnitType.BroodQueen) continue;"),
+                "Xeno AI BroodQueen macro must skip hidden units.");
         }
     }
 }

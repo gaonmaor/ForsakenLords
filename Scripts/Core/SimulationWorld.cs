@@ -7699,7 +7699,7 @@ namespace ForsakenLords.Core
 
             // Forge specialists & siege/air units using real paid queues
             var forge = GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, true);
-            if (forge != null && Enemy.Ore >= 95 && Enemy.Timber >= 55)
+            if (forge != null && Enemy.Ore >= oreReserve + 95 && Enemy.Timber >= 55)
             {
                 UnitType specUnit = EnemyCounterFocus == AiCounterFocus.AntiArmor ? UnitType.Crossbowman
                     : (EnemyCounterFocus == AiCounterFocus.AntiSwarm ? UnitType.Warlock : UnitType.Berserker);
@@ -7715,7 +7715,7 @@ namespace ForsakenLords.Core
                 }
                 else if (forge != null) QueueBallista(FactionId.Enemy);
             }
-            if (GetBuildingOfType(FactionId.Enemy, BuildingType.DragonRoost, true) != null && Enemy.Ore >= 140 && Enemy.Timber >= 110)
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.DragonRoost, true) != null && Enemy.Ore >= oreReserve + 140 && Enemy.Timber >= 110)
             {
                 if (EnemyCounterFocus == AiCounterFocus.AntiAir) QueueGryphon(FactionId.Enemy);
                 else if (!QueueDragon(FactionId.Enemy)) QueueGryphon(FactionId.Enemy);
@@ -7733,8 +7733,19 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.Faction != FactionId.Enemy || u.Type != UnitType.BroodQueen) continue;
-                if (u.SpecialSkill2Cooldown <= 0f && eKeep.LarvaCharges < 4 && Vec2.Distance(u.Position, eKeep.Center) <= 320f)
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Enemy || u.Type != UnitType.BroodQueen) continue;
+                bool hasNeedHive = false;
+                if (u.SpecialSkill2Cooldown <= 0f)
+                {
+                    for (int h = 0; h < Buildings.Count; h++)
+                    {
+                        var hb = Buildings[h];
+                        if (hb.IsAlive && hb.IsConstructed && hb.Faction == FactionId.Enemy && hb.Type == BuildingType.Overhive
+                            && hb.LarvaCharges < 4 && Vec2.Distance(u.Position, hb.Center) <= 320f)
+                        { hasNeedHive = true; break; }
+                    }
+                }
+                if (hasNeedHive)
                     CastUnitSpecial2(u.Id);
                 else if (u.SpecialSkill1Cooldown <= 0f)
                 {

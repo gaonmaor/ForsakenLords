@@ -4751,7 +4751,9 @@ namespace ForsakenLords.UI
             if (b.Type == BuildingType.Hovel || b.Type == BuildingType.Keep || b.Type == BuildingType.Overhive || b.Type == BuildingType.BroodPit)
             {
                 var pf = _world.GetFaction(b.Faction);
-                int bonus = b.Spec.PopBonus + (b.Type == BuildingType.Hovel && pf.MasonryUpgradeLevel >= 2 ? 2 : 0);
+                int bonus = b.Spec.PopBonus
+                    + (b.Type is BuildingType.Keep or BuildingType.Overhive ? (pf.KeepTier - 1) * 3 : 0)
+                    + (b.Type is BuildingType.Hovel or BuildingType.BroodPit && pf.MasonryUpgradeLevel >= 2 ? 2 : 0);
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconPop, $"+{bonus} Pop (Free: {pf.PopFree})", pf.PopFree == 0 ? new Color(1f, 0.42f, 0.36f) : new Color(0.72f, 0.96f, 0.78f),
                     $"Alive: {pf.AliveUnits} • Queued: {pf.QueuedUnits} • Cap: {pf.PopCap}"));
                 if (b.Type == BuildingType.Overhive)
@@ -4760,9 +4762,17 @@ namespace ForsakenLords.UI
             else if (b.Spec.AttackDamage > 0f)
             {
                 var pf = _world.GetFaction(b.Faction);
-                int dmg = (int)(b.Spec.AttackDamage * (1f + pf.MasonryUpgradeLevel * 0.20f));
-                int rng = (int)(b.Spec.AttackRange * (1f + pf.MasonryUpgradeLevel * 0.15f));
-                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatRanged, $"{dmg} ({rng})", new Color(1f, 0.88f, 0.52f), "Watchtower Bolt Damage & Range"));
+                int dmg = (int)(b.Spec.AttackDamage * (1f + pf.MasonryUpgradeLevel * 0.20f) * b.TowerMode switch
+                {
+                    TowerUpgradeMode.ArcaneFrost => 1.35f,
+                    TowerUpgradeMode.HeavyCannon => 1.65f,
+                    TowerUpgradeMode.VenomAcid => 1.50f,
+                    TowerUpgradeMode.BioPlasma => 1.45f,
+                    _ => 1.0f
+                });
+                int rng = (int)_world.GetEffectiveTowerRange(b);
+                string tLabel = b.TowerMode != TowerUpgradeMode.None ? GameCatalog.GetTowerUpgradeName(b.TowerMode) : b.Spec.Name;
+                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatRanged, $"{dmg} ({rng})", new Color(1f, 0.88f, 0.52f), $"{tLabel} Damage & Range"));
             }
         }
 
