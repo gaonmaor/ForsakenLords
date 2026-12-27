@@ -5079,16 +5079,16 @@ namespace ForsakenLords.UI
                 clearAll.AddThemeColorOverride("font_color", new Color(1f, 0.78f, 0.72f));
                 clearAll.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.28f, 0.10f, 0.10f, 0.94f), new Color(0.88f, 0.36f, 0.32f, 0.88f), 1, 1, 1));
                 clearAll.AddThemeStyleboxOverride("hover", MakePanelStyle(new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(1f, 0.50f, 0.42f), 2, 1, 1));
-                int qCount = b.TrainQueue.Count;
                 clearAll.Pressed += () =>
                 {
                     if (OnCancelQueueAt != null)
                     {
-                        for (int k = qCount - 1; k >= 0; k--) OnCancelQueueAt.Invoke(bIdCap, k);
+                        for (int k = b.TrainQueue.Count - 1; k >= 0; k--) OnCancelQueueAt.Invoke(bIdCap, k);
                     }
                     else
                     {
-                        for (int k = 0; k < qCount; k++) OnCancelQueue?.Invoke(bIdCap);
+                        int n = b.TrainQueue.Count;
+                        for (int k = 0; k < n; k++) OnCancelQueue?.Invoke(bIdCap);
                     }
                 };
                 row.AddChild(clearAll);

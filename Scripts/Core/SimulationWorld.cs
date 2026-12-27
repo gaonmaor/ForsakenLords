@@ -669,7 +669,7 @@ namespace ForsakenLords.Core
                 SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
                 SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
                 var ch = SpawnUnit(FactionId.Player, UnitType.Champion, pKeep.Center + new Vec2(160f, -20f));
-                RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.CrownOfValor, Position = ch.Position + new Vec2(45f, -15f) });
+                RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.CrownOfValor, Position = SnapWalkableWorldPos(ch.Position + new Vec2(45f, -15f), 6) });
             }
             if (pKeep != null && spec.BonusAirArmada && Player.Race == RaceId.IronCrown)
             {
@@ -764,6 +764,8 @@ namespace ForsakenLords.Core
                 hu.HeroXpNext = 100 + (hu.HeroLevel - 1) * 85;
                 float lvScale = 1f + (hu.HeroLevel - 1) * 0.12f;
                 hu.MaxHp = MathF.Round(hu.MaxHp * 2.0f * lvScale);
+                hu.AttackDamage = MathF.Round(hu.AttackDamage * 1.38f * lvScale);
+                hu.Armor += 1.5f;
                 if (hs.Faction == FactionId.Player && priorArcMasteryCount >= 2 && hu.Relics.Count < GameCatalog.MaxRelicsPerHero)
                 {
                     RelicKind heirloom = spec.PlayerRace == RaceId.XenoHive ? RelicKind.VoidSymbioteCore : RelicKind.CrownOfValor;
@@ -771,8 +773,6 @@ namespace ForsakenLords.Core
                     ApplyRelicFlatStats(hu, heirloom, +1);
                 }
                 hu.Hp = hu.MaxHp;
-                hu.AttackDamage = MathF.Round(hu.AttackDamage * 1.38f * lvScale);
-                hu.Armor += 1.5f;
                 if (hs.Faction == FactionId.Player && hu.SquadId < 0) TryAutoJoinSquad(hu);
             }
 

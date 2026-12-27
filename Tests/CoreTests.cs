@@ -340,6 +340,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Building Quick Menu rejects unfinished/enemy & IsUnitNearMerchant skips hidden", TestBuildingQuickMenuAndMerchantGuards);
             Run("v1.50.0 Fog-safe enemy building smoke/shader/rings, heal beam & QuickMenu Hovel PopBonus", TestFogSafeSmokeRingsHealBeamAndQuickMenuPop);
             Run("v1.50.0 Main LAN client routes smart tap/rally/gather/heal/relic/squad & Overhive drop-off", TestMainLanClientSmartOrderParity);
+            Run("v1.50.0 Campaign heirloom Relic applies after level scaling & bonus Relic snaps walkable", TestCampaignHeirloomRelicAndSnapGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6812,6 +6813,32 @@ namespace ForsakenLords.Tests
                 "HandleSmartCommand Rally Point must forward to LAN host.");
             Assert(main.Contains("Kind = NetCmdKind.GatherTile, EntityId = selU.Id, X = resTile.X, Y = resTile.Y"),
                 "HandleSmartCommand GatherTile must forward to LAN host.");
+        }
+
+        private static void TestCampaignHeirloomRelicAndSnapGuard()
+        {
+            var wBase = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Squire, priorArcMasteryCount: 0);
+            var wHeir = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Squire, priorArcMasteryCount: 2);
+            var hHeir = wHeir.GetActiveHeroes(FactionId.Player)[0];
+            Assert(hHeir.Relics.Count == 1 && hHeir.Relics[0] == RelicKind.CrownOfValor,
+                "Campaign Hero with priorArcMasteryCount >= 2 must receive CrownOfValor heirloom.");
+            float dmgWith = hHeir.AttackDamage;
+            float hpWith = hHeir.MaxHp;
+            Assert(wHeir.DropHeroRelic(hHeir.Id, 0), "Heirloom Relic must be droppable.");
+            // Match exact formula without Relic: base * 1.38 * lvScale
+            float lvScale = 1f + (hHeir.HeroLevel - 1) * 0.12f;
+            float expectedNoRelicDmg = MathF.Round(GameCatalog.GetUnit(hHeir.Type).AttackDamage * 1.38f * lvScale);
+            Assert(MathF.Abs(hHeir.AttackDamage - expectedNoRelicDmg) < 0.02f,
+                $"Dropping heirloom Relic left phantom dmg! got={hHeir.AttackDamage} expected={expectedNoRelicDmg} (with={dmgWith})");
+            Assert(hpWith > hHeir.MaxHp || hHeir.AttackDamage < dmgWith, "Relic drop must lower hero stats.");
+
+            // M5 BonusRelicSquad drop must sit on a walkable tile
+            var m5 = SimulationWorld.CreateCampaignWorld(5, SkirmishDifficulty.Lord);
+            foreach (var rd in m5.RelicDrops)
+            {
+                Int2 t = m5.Map.WorldToTile(rd.Position);
+                Assert(m5.Map.IsWalkable(t.X, t.Y), $"M5 Relic drop at ({t.X},{t.Y}) must be walkable.");
+            }
         }
     }
 }
