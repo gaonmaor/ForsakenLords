@@ -2977,8 +2977,9 @@ namespace ForsakenLords.Core
                 u.SpecialSkill1Cooldown = 9.5f * cdMult;
                 u.CastAnimTimer = 0.48f;
                 u.FacingAngle = MathF.Atan2(dest.Y - u.Position.Y, dest.X - u.Position.X);
+                float sunDmg = 30f * arcaneMult * (targetB != null ? 1.35f : 1f);
                 SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -10f),
-                    targetU?.Id ?? -1, targetB?.Id ?? -1, dest, 340f, 30f * arcaneMult,
+                    targetU?.Id ?? -1, targetB?.Id ?? -1, dest, 340f, sunDmg,
                     appliesSlow: false, shooterUnitId: u.Id, splashRadius: 62f, buildingDamageMult: 1.35f);
                 Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "SUNFIRE"));
                 return true;
@@ -6829,6 +6830,22 @@ namespace ForsakenLords.Core
                                 bounced++;
                             }
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, 0.8f, "ACID_HIT"));
+                        }
+
+                        // Attack-Ground siege bombardment (tu == null && tb == null) also splashes hostile buildings!
+                        if (tu == null && tb == null && p.SplashRadius > 1f
+                            && p.Kind is ProjectileKind.Boulder or ProjectileKind.SiegeBolt or ProjectileKind.DragonFire
+                                or ProjectileKind.BioPlasma or ProjectileKind.AcidGlob or ProjectileKind.CannonBall)
+                        {
+                            float bSplashDmg = p.Amount * 0.65f * Math.Max(1f, p.BuildingDamageMult);
+                            for (int bi = 0; bi < Buildings.Count; bi++)
+                            {
+                                var bd = Buildings[bi];
+                                if (!bd.IsAlive || !AreHostile(p.Faction, bd.Faction)) continue;
+                                float bRad = Math.Max(bd.WidthTiles, bd.HeightTiles) * WorldMap.TileSize * 0.5f;
+                                if (Vec2.Distance(dest, bd.Center) <= p.SplashRadius + bRad)
+                                    ApplyDamageToBuilding(bd, bSplashDmg, p.Faction);
+                            }
                         }
                     }
                     Projectiles.RemoveAt(i);

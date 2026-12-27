@@ -314,6 +314,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 TownPortal teleports allies spawned AFTER Hero, keeps scroll if no Keep & clears Patrol", TestTownPortalMidLoopAndNoKeepGuard);
             Run("v1.49.0 Company Assign/Gather clear Patrol/A-Move & targeted worker Build keeps exact site", TestCompanyGatherClearsOrdersAndWorkerKeepsBuildTarget);
             Run("v1.49.0 Crowded Attack-Move settles near goal & Xeno Turtle reserves tower Ore", TestStuckAttackMoveSettlesAndXenoTurtleReserve);
+            Run("v1.49.0 Attack-Ground siege bombardment splashes buildings & Sunfire deals 1.35x", TestAttackGroundSiegeAndSunfireDamageBuildings);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6201,6 +6202,31 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("else if (u.State == UnitState.Moving && u.AttackMoveTarget.HasValue && Vec2.Distance(u.Position, u.AttackMoveTarget.Value) < 96f)"),
                 "MoveAlongPath must settle stuck Attack-Move units within 96px of goal instead of looping A* forever.");
+        }
+
+        private static void TestAttackGroundSiegeAndSunfireDamageBuildings()
+        {
+            var w = new SimulationWorld(seed: 165) { DisableEnemyAi = true };
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            var eHut = w.SpawnBuilding(FactionId.Enemy, BuildingType.Hovel, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y), constructed: true);
+            float hpBefore = eHut.Hp;
+            var treb = w.SpawnUnit(FactionId.Player, UnitType.Catapult, eHut.Center + new Vec2(-220f, 0f));
+            Assert(w.IssueUnitAttackGround(treb.Id, eHut.Center), "Trebuchet must accept Attack-Ground on enemy Hovel.");
+            for (int s = 0; s < 80; s++) w.Step(0.05f);
+            Assert(eHut.Hp < hpBefore, $"Attack-Ground Boulder must splash hostile buildings! before={hpBefore:F0} after={eHut.Hp:F0}");
+
+            // Sunfire cast directly against a lone hostile building must deal 1.35x bonus damage (30 * 1.35 = 40.5)
+            var w2 = new SimulationWorld(seed: 166) { DisableEnemyAi = true };
+            w2.Units.RemoveAll(u => u.Faction == FactionId.Enemy);
+            var ek2 = w2.GetKeep(FactionId.Enemy)!;
+            var sunTarget = w2.SpawnBuilding(FactionId.Enemy, BuildingType.Barracks, new Int2(ek2.TileOrigin.X - 6, ek2.TileOrigin.Y), constructed: true);
+            float hpBeforeSun = sunTarget.Hp;
+            var priest = w2.SpawnUnit(FactionId.Player, UnitType.Acolyte, sunTarget.Center + new Vec2(-130f, 0f));
+            priest.SpecialSkill1Cooldown = 0f;
+            Assert(w2.CastUnitSpecial1(priest.Id), "Sunpriest Sunfire should cast at enemy Barracks.");
+            for (int s = 0; s < 40; s++) w2.Step(0.05f);
+            float dealt = hpBeforeSun - sunTarget.Hp;
+            Assert(dealt > 35f, $"Sunfire vs building should apply 1.35x bonus (~40 dmg), got {dealt:F1}");
         }
     }
 }
