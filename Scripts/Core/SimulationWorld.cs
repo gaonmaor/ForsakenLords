@@ -3356,10 +3356,17 @@ namespace ForsakenLords.Core
             return issued;
         }
 
+        private void CancelPendingDojoIfEntering(UnitEntity u)
+        {
+            if (u.State == UnitState.EnteringTraining && u.TrainingBuildingId >= 0)
+                CancelDojoTrainee(u.TrainingBuildingId, u.Id);
+        }
+
         public bool IssueUnitAttackMove(int unitId, Vec2 worldPos)
         {
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.State == UnitState.TrainingInside) return false;
+            CancelPendingDojoIfEntering(u);
             Vec2 clamped = new(Math.Clamp(worldPos.X, 96f, Map.WorldWidth - 96f), Math.Clamp(worldPos.Y, 96f, Map.WorldHeight - 96f));
             Vec2 goal = u.Spec.IsFlying ? clamped : Map.TileToWorldCenter(
                 Map.IsWalkable(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y) ? Map.WorldToTile(clamped).X : Map.FindNearestWalkableTile(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y, 6).X,
@@ -3382,6 +3389,7 @@ namespace ForsakenLords.Core
         {
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.State == UnitState.TrainingInside) return false;
+            CancelPendingDojoIfEntering(u);
             Vec2 clamped = new(Math.Clamp(worldPos.X, 96f, Map.WorldWidth - 96f), Math.Clamp(worldPos.Y, 96f, Map.WorldHeight - 96f));
             Vec2 goal = u.Spec.IsFlying ? clamped : Map.TileToWorldCenter(
                 Map.IsWalkable(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y) ? Map.WorldToTile(clamped).X : Map.FindNearestWalkableTile(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y, 6).X,
@@ -3474,7 +3482,7 @@ namespace ForsakenLords.Core
         public int IssueGroupAttackUnit(IReadOnlyList<int> unitIds, int targetUnitId)
         {
             var target = GetUnit(targetUnitId);
-            if (target == null || !target.IsAlive) return 0;
+            if (target == null || !target.IsAlive || target.IsHiddenInside) return 0;
             int issued = 0;
             for (int i = 0; i < unitIds.Count; i++)
             {
@@ -3571,6 +3579,7 @@ namespace ForsakenLords.Core
         {
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.State == UnitState.TrainingInside) return false;
+            CancelPendingDojoIfEntering(u);
             Vec2 clamped = new(Math.Clamp(worldPos.X, 96f, Map.WorldWidth - 96f), Math.Clamp(worldPos.Y, 96f, Map.WorldHeight - 96f));
             Vec2 goal;
             if (u.Spec.IsFlying)
@@ -4048,6 +4057,7 @@ namespace ForsakenLords.Core
             var target = GetUnit(targetUnitId);
             if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit) return false;
             if (target == null || !target.IsAlive || target.IsHiddenInside || !AreHostile(u.Faction, target.Faction)) return false;
+            CancelPendingDojoIfEntering(u);
             if (!CanAttackUnit(u, target)) return false;
 
             ClearTransientOrders(u);
@@ -4066,6 +4076,7 @@ namespace ForsakenLords.Core
             var target = GetBuilding(targetBuildingId);
             if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit) return false;
             if (target == null || !target.IsAlive || !AreHostile(u.Faction, target.Faction)) return false;
+            CancelPendingDojoIfEntering(u);
 
             ClearTransientOrders(u);
             u.TargetUnitId = -1;
@@ -4080,7 +4091,8 @@ namespace ForsakenLords.Core
         public bool IssueUnitAttackGround(int unitId, Vec2 worldPos)
         {
             var u = GetUnit(unitId);
-            if (u == null || !u.CanAttackGround) return false;
+            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.CanAttackGround) return false;
+            CancelPendingDojoIfEntering(u);
             Vec2 clamped = new(Math.Clamp(worldPos.X, 48f, Map.WorldWidth - 48f), Math.Clamp(worldPos.Y, 48f, Map.WorldHeight - 48f));
             u.TargetTile = null;
             u.TargetUnitId = -1;

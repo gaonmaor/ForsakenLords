@@ -384,6 +384,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Overhive & LAN Client AutoTrain work; Xeno/LAN pop & income tooltips accurate", TestOverhiveAndLanAutoTrainParity);
             Run("v1.51.0 Main Replay/Editor double-click/smart-cmd guards & LAN worker Build/Return cmds", TestLanWorkerBuildReturnAndReplayGuards);
             Run("v1.51.0 LAN WorldRenderer LocalFaction rings, Militia build guard & Ore skips LumberMill", TestRendererLocalFactionAndDropOffAndMilitia);
+            Run("v1.51.0 Move/Attack orders refund pending Dojo walk & AttackGround guards hidden/dead", TestDojoRedirectRefundAndAttackGroundGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7721,6 +7722,33 @@ namespace ForsakenLords.Tests
                 "WorldRenderer unit ring must use u.Faction != LocalFaction && u.Faction != FactionId.Neutral.");
             Assert(!wr.Contains("Color borderCol = b.Faction == FactionId.Enemy"),
                 "WorldRenderer building HP border must use b.Faction != LocalFaction && b.Faction != FactionId.Neutral.");
+        }
+
+        private static void TestDojoRedirectRefundAndAttackGroundGuard()
+        {
+            var w = new SimulationWorld(seed: 289) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 8, kp.TileOrigin.Y), constructed: true);
+            var wkr = w.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(-80, 0));
+            w.Player.Ore = 200; w.Player.Timber = 200;
+            Assert(w.SendUnitToBuilding(wkr.Id, bar.Id), "SendUnitToBuilding must succeed.");
+            Assert(wkr.State == UnitState.EnteringTraining && bar.ActiveTraineeIds.Contains(wkr.Id), "Unit must be EnteringTraining in Barracks.");
+            int oreAfterPay = w.Player.Ore;
+
+            // Issuing a manual Move cancels the pending Dojo walk, removes zombie queue entry & refunds 100%
+            Assert(w.IssueUnitMove(wkr.Id, kp.Center + new Vec2(-120, 40)), "IssueUnitMove must succeed.");
+            Assert(!bar.ActiveTraineeIds.Contains(wkr.Id) && wkr.TrainingBuildingId < 0,
+                "Redirecting an EnteringTraining unit must remove it from ActiveTraineeIds.");
+            Assert(w.Player.Ore == oreAfterPay + GameCatalog.Footman.TrainCostOre,
+                $"Redirecting must refund Footman Ore ({w.Player.Ore} vs {oreAfterPay + GameCatalog.Footman.TrainCostOre}).");
+
+            // AttackGround must reject dead or hidden units
+            var cat = w.SpawnUnit(FactionId.Player, UnitType.Catapult, kp.Center + new Vec2(60, 0));
+            cat.Hp = 0f;
+            Assert(!w.IssueUnitAttackGround(cat.Id, kp.Center + new Vec2(200, 0)), "Dead Catapult must reject AttackGround.");
+            var cat2 = w.SpawnUnit(FactionId.Player, UnitType.Catapult, kp.Center + new Vec2(60, 0));
+            cat2.State = UnitState.TrainingInside;
+            Assert(!w.IssueUnitAttackGround(cat2.Id, kp.Center + new Vec2(200, 0)), "Hidden Catapult must reject AttackGround.");
         }
     }
 }
