@@ -377,6 +377,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Hero & Special AoE skills credit caster KillCount & Veterancy", TestHeroAndSpecialAoeKillAttribution);
             Run("v1.51.0 Merchant tiles use live GameCatalog costs & dim when bag full / Ore low", TestMerchantTilesLiveCostAndDimGuard);
             Run("v1.51.0 HireMercenary tiles dim cleanly when Pop full or Ore low", TestHireMercenaryDimGuard);
+            Run("v1.51.0 Hidden Hero inside Dojo cannot auto-collect Relic drops", TestHiddenHeroCannotAutoPickupRelicDrop);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7523,6 +7524,24 @@ namespace ForsakenLords.Tests
                 && hud.Contains("dimmed: mPopFull || mFs.Ore < ms1.CostOre")
                 && hud.Contains("dimmed: mPopFull || mFs.Ore < ms2.CostOre"),
                 "HireMercenary tiles must dim when Pop is full or Ore is insufficient.");
+        }
+
+        private static void TestHiddenHeroCannotAutoPickupRelicDrop()
+        {
+            var w = new SimulationWorld(seed: 251) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y), constructed: true);
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Champion, bar.Center);
+            hero.IsHero = true; hero.HeroLineage = HeroLineage.Warlord;
+            hero.State = UnitState.TrainingInside;
+            hero.TrainingBuildingId = bar.Id;
+            hero.TrainingTargetType = UnitType.Warden;
+            hero.TrainingTimer = 5f; hero.TrainingTotalTime = 5f;
+            bar.ActiveTraineeIds.Add(hero.Id);
+            var drop = new RelicDropEntity { Id = 999201, Kind = RelicKind.CrownOfValor, Position = bar.Center };
+            w.RelicDrops.Add(drop);
+            StepSeconds(w, 0.2f);
+            Assert(!drop.Collected && hero.Relics.Count == 0, "Hidden Hero inside Dojo must not auto-pickup Relic drops.");
         }
     }
 }

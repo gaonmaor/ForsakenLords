@@ -4363,7 +4363,7 @@ namespace ForsakenLords.Core
                 for (int u = 0; u < Units.Count; u++)
                 {
                     var hero = Units[u];
-                    if (!hero.IsAlive || !hero.IsHero || (hero.Faction != FactionId.Player && hero.Faction != FactionId.Enemy))
+                    if (!hero.IsAlive || hero.IsHiddenInside || !hero.IsHero || (hero.Faction != FactionId.Player && hero.Faction != FactionId.Enemy))
                         continue;
                     if (hero.Id == drop.DroppedByUnitId && drop.DropIgnoreTimer > 0f) continue;
                     if (!instant && hero.Relics.Count >= GameCatalog.MaxRelicsPerHero) continue;
