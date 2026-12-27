@@ -1039,6 +1039,11 @@ namespace ForsakenLords.Core
                             already++;
                         }
                     }
+                    if (already == 0)
+                    {
+                        SpawnCampaignBuildingSafe(FactionId.Enemy, spec.GoalTargetBuilding, new Int2(eKeep.TileOrigin.X - 4, eKeep.TileOrigin.Y + 4), true);
+                        already = 1;
+                    }
                     MissionGoalTargetCount = Math.Max(1, already);
                 }
             }

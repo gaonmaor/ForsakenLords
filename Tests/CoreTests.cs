@@ -436,6 +436,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M6: Per-faction alerts, LAN Shift-queue, lineage CD bars & boss pacing", TestV156M6PerFactionAlertsShiftLanAndPacing);
             Run("v1.56.0 M7: Wave-22 P0/P1 (Death VFX, AutoCast, Queen, Save, HeroWrap, Proj arcs)", TestV156M7Wave22CoreAndUxFixes);
             Run("v1.56.0 M8: LAN visual parity (Waypoints, Sleep, AttackGround, Retreat, BldType)", TestV156M8LanVisualParityAndShiftAttackMove);
+            Run("v1.56.0 M9: Wave-23 (WebAmbience, voiceSeq, _ctxHeaderSpacer, edRow1Scroll, Alt+M, VFX)", TestV156M9Wave23WebAudioHudAndVfx);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9503,6 +9504,32 @@ namespace ForsakenLords.Tests
                 "LAN snapshot must preserve IsSleeping, AttackGroundTarget, and WaypointQueue.");
             var sqNet = wNet.Squads.FirstOrDefault(s => s.Id == sq.Id);
             Assert(sqNet != null && sqNet.IsRetreating, "LAN snapshot must preserve Squad.IsRetreating.");
+        }
+
+        private static void TestV156M9Wave23WebAudioHudAndVfx()
+        {
+            string root = FindRepoRoot()!;
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string webPs1 = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "build_web_release.ps1"));
+
+            Assert(html.Contains("pendingAmbience") && html.Contains("tryStartPendingAmbience()")
+                && html.Contains("voiceSeq") && html.Contains("music_victory_fanfare"),
+                "Web index.html must queue pendingAmbience, guard playVoice with voiceSeq, and avoid looping fanfare.");
+            Assert(aud.Contains("if (value) StopVoice();") && aud.Contains("music_victory_fanfare")
+                && aud.Contains("TOWN_PORTAL") && aud.Contains("furthestPos"),
+                "RtsAudioEngine must stop voices on SfxMuted, one-shot fanfares, avoid consumable double-SFX, and steal oldest pool slot.");
+            Assert(hud.Contains("_ctxHeaderSpacer.Visible = !portraitPhone;")
+                && hud.Contains("RegisterTouchScroll(edRow1Scroll);")
+                && hud.Contains("_world.IsHeroNearMerchant(u)"),
+                "RtsHud must hide portrait header spacer, touch-scroll edRow1Scroll, and include IsHeroNearMerchant in cache key.");
+            Assert(wr.Contains("ev.Text.Contains(\"ACID_VOLLEY\")") && wr.Contains("ev.Text.Contains(\"MAGMA_NOVA\")")
+                && main.Contains("_hud.SyncTitleConfig(_profile.Data);")
+                && webPs1.Contains("voice_count >= 453"),
+                "WorldRenderer, Main & build_web_release.ps1 must carry Wave-23 VFX, global Alt+M, and 453-voice check.");
         }
     }
 }

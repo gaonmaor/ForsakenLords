@@ -60,6 +60,7 @@
         (function () {
             let ctx = null, masterGain = null, tabSuspended = false, activeSfx = 0;
             let musicNode = null, musicGainNode = null, musicId = null, pendingMusic = null;
+            let pendingAmbience = null, voiceSeq = 0;
             let voiceNode = null;
             let narrationNode = null;
             let sfxPlayedCount = 0, musicStartedCount = 0, voicesPlayedCount = 0;
@@ -114,7 +115,7 @@
                 }
                 const src = c.createBufferSource();
                 src.buffer = buf;
-                src.loop = true;
+                src.loop = !(id === 'music_victory_fanfare' || id === 'music_defeat_elegy');
                 src.playbackRate.value = Math.max(0.5, Math.min(2.0, pitch || 1.0));
                 const gn = c.createGain();
                 const targetGain = Math.max(0.0001, gain);
@@ -131,6 +132,7 @@
             }
 
             function tryStartPendingMusic() {
+                tryStartPendingAmbience();
                 if (!pendingMusic || tabSuspended || document.hidden) return;
                 const c = ensureCtx();
                 if (!c || c.state !== 'running') return;
@@ -138,6 +140,19 @@
                     startMusic(pendingMusic.id, pendingMusic.gain, pendingMusic.pitch);
                 } else if (musicUrls.has(pendingMusic.id)) {
                     fetchAsset(pendingMusic.id, musicUrls.get(pendingMusic.id));
+                }
+            }
+
+            function tryStartPendingAmbience() {
+                if (!pendingAmbience || tabSuspended || document.hidden) return;
+                const c = ensureCtx();
+                if (!c || c.state !== 'running') return;
+                if (buffers.has(pendingAmbience.id) && window.__flWebAudio) {
+                    const pa = pendingAmbience;
+                    pendingAmbience = null;
+                    window.__flWebAudio.playAmbience(pa.id, pa.gain);
+                } else if (ambUrls.has(pendingAmbience.id)) {
+                    fetchAsset(pendingAmbience.id, ambUrls.get(pendingAmbience.id));
                 }
             }
 
@@ -150,6 +165,7 @@
                         rawCache.delete(id);
                         failed.delete(id);
                         if (pendingMusic && pendingMusic.id === id) tryStartPendingMusic();
+                        if (pendingAmbience && pendingAmbience.id === id) tryStartPendingAmbience();
                         resolve(buf);
                     };
                     const onErr = err => {
@@ -334,7 +350,9 @@
                                 if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; }
                             }
                         };
+                        const seq = ++voiceSeq;
                         const startBuf = buf => {
+                            if (seq !== voiceSeq) return;
                             stopCurrent();
                             const src = c.createBufferSource();
                             src.buffer = buf;
@@ -355,7 +373,7 @@
                             if (!url) return;
                             const t0 = performance.now();
                             fetchAsset(id, url).then(b => {
-                                if (b && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 900) {
+                                if (seq === voiceSeq && b && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 900) {
                                     startBuf(b);
                                 }
                             });
@@ -366,7 +384,7 @@
                         } else if (c.state === 'suspended') {
                             const t0 = performance.now();
                             c.resume().then(() => {
-                                if (!tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 350) startBuf(buf);
+                                if (seq === voiceSeq && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 350) startBuf(buf);
                             }).catch(() => { });
                         }
                     } catch (_) { }
@@ -485,7 +503,11 @@
                     try {
                         const c = ensureCtx(); if (!c) return;
                         if (!buffers.has(id) && ambUrls.has(id)) fetchAsset(id, ambUrls.get(id));
-                        if (tabSuspended || document.hidden || c.state !== 'running' || !buffers.has(id)) return;
+                        if (tabSuspended || document.hidden || c.state !== 'running' || !buffers.has(id)) {
+                            pendingAmbience = { id, gain };
+                            return;
+                        }
+                        pendingAmbience = null;
                         if (ambId === id && ambNode && ambGainNode) {
                             ambGainNode.gain.setTargetAtTime(Math.max(0.001, gain), c.currentTime, 0.25);
                             return;
@@ -512,6 +534,7 @@
                 },
                 stopAmbience() {
                     try {
+                        pendingAmbience = null;
                         if (ambNode) { ambNode.stop(); ambNode = null; ambGainNode = null; ambId = null; }
                     } catch (_) { }
                 },

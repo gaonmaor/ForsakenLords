@@ -749,6 +749,8 @@ namespace ForsakenLords.UI
         private Button _drawerToggleBtn = null!;
         private Button? _toolsToggleBtn;
         private Button? _ctxHideBtn;
+        private Control? _ctxHeaderSpacer;
+        private HBoxContainer? _ctxHeaderRow;
         private Button? _bannerCancelBtn;
         private bool _toolsHidden;
         private bool _autoHiddenForPlacement;
@@ -1679,6 +1681,8 @@ namespace ForsakenLords.UI
                 _contextSub.ClipText = true;
                 _contextSub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             }
+            if (_ctxHeaderSpacer != null) _ctxHeaderSpacer.Visible = !portraitPhone;
+            if (_ctxHeaderRow != null) _ctxHeaderRow.AddThemeConstantOverride("separation", portraitPhone ? 6 : 12);
             if (_ctxHideBtn != null)
                 _ctxHideBtn.CustomMinimumSize = new Vector2(portraitPhone ? 54 : 74, portraitPhone || shortPhone ? 36 : 44);
             if (_contextPortrait != null)
@@ -4754,7 +4758,7 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{(int)u.HealCooldownTimer}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.HeroSkillCooldown}_{(int)u.HeroUltCooldown}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{(int)u.HealCooldownTimer}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.HeroSkillCooldown}_{(int)u.HeroUltCooldown}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.IsHeroNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -6388,6 +6392,8 @@ namespace ForsakenLords.UI
             edRelay.Pressed += () => OnMapEditorStampSelect?.Invoke(2);
             edRow1.AddChild(_editorBrushSizeBtn); edRow1.AddChild(edPreset); edRow1.AddChild(edSeed); edRow1.AddChild(edUndo); edRow1.AddChild(edHeal); edRow1.AddChild(edShop); edRow1.AddChild(edRelay);
             edRow1Scroll.AddChild(edRow1);
+            ApplySleekScrollbarTheme(edRow1Scroll);
+            RegisterTouchScroll(edRow1Scroll);
             edBox.AddChild(edRow1Scroll);
             var edRow2 = new HBoxContainer(); edRow2.AddThemeConstantOverride("separation", 6);
             _editorCodeEdit = new LineEdit { Text = "", PlaceholderText = "FLMAP2:... or numeric seed", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
@@ -6763,13 +6769,15 @@ namespace ForsakenLords.UI
 
             var ctxVBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; ctxVBox.AddThemeConstantOverride("separation", 3); ctxRow.AddChild(ctxVBox);
             var ctxHeader = new HBoxContainer(); ctxHeader.AddThemeConstantOverride("separation", 12);
+            _ctxHeaderRow = ctxHeader;
             _contextTitle = new Label(); _contextTitle.AddThemeFontOverride("font", _fontTitle);
             _contextTitle.AddThemeFontSizeOverride("font_size", 16);
             _contextTitle.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.44f));
             _contextSub = MakeStatLabel("", new Color(0.82f, 0.84f, 0.88f));
             ctxHeader.AddChild(_contextTitle);
             ctxHeader.AddChild(_contextSub);
-            ctxHeader.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+            _ctxHeaderSpacer = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            ctxHeader.AddChild(_ctxHeaderSpacer);
             _ctxHideBtn = MakeButton("HIDE", new Color(0.32f, 0.38f, 0.50f), 44, 11);
             _ctxHideBtn.CustomMinimumSize = new Vector2(74, 44);
             _ctxHideBtn.TooltipText = "Collapse Unit Commands panel";

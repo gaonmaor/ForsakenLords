@@ -18,7 +18,16 @@ namespace ForsakenLords.Audio
         private const int SampleRate = 22050;
         private const float CrossfadeSeconds = 2.0f;
 
-        public bool SfxMuted { get; set; }
+        private bool _sfxMuted;
+        public bool SfxMuted
+        {
+            get => _sfxMuted;
+            set
+            {
+                _sfxMuted = value;
+                if (value) StopVoice();
+            }
+        }
         public float MusicVolume
         {
             get => _musicVolume;
@@ -534,7 +543,7 @@ namespace ForsakenLords.Audio
                     var ogg = GD.Load<AudioStreamOggVorbis>(path);
                     if (ogg != null)
                     {
-                        ogg.Loop = true;
+                        ogg.Loop = id is not ("music_victory_fanfare" or "music_defeat_elegy");
                         _musicTracks[id] = ogg;
                     }
                 }
@@ -1064,6 +1073,10 @@ namespace ForsakenLords.Audio
                             PlayThrottled("sfx_mage_fireball", -4.5f, 0.25f, 0.04f);
                         else if (ev.Text.Contains("FIREBREATH"))
                             PlayThrottled("sfx_dragon_fire", -9.0f, 0.35f, 0.07f);
+                        else if (ev.Text.Contains("TOWN_PORTAL") || ev.Text.Contains("WARD_SCROLL"))
+                        {
+                            // Handled by CONSUMABLE_USED SFX (avoid double-firing sfx_hero_skill)
+                        }
                         else
                             PlayThrottled(ev.Text.Contains("ULT") ? "sfx_hero_ult" : "sfx_hero_skill", ev.Text.Contains("ULT") ? -3f : -6f, 0.25f, 0.04f);
 
@@ -1332,9 +1345,9 @@ namespace ForsakenLords.Audio
             }
             if (u.Spec.IsXeno)
             {
-                _lastVoiceTime = _clock;
                 if (u.Type == UnitType.BroodQueen)
                 {
+                    _lastVoiceTime = _clock;
                     PlayThrottled("sfx_xeno_screech", -10f, 0.45f, 0.08f);
                     string id = consecutiveClicks >= 4
                         ? PickPokeVoice("broodqueen_poked", consecutiveClicks, "broodqueen_poked_1")
@@ -1343,6 +1356,7 @@ namespace ForsakenLords.Audio
                 }
                 else if (u.Type == UnitType.HiveLeviathan)
                 {
+                    _lastVoiceTime = _clock;
                     PlayThrottled("sfx_xeno_screech", -9f, 0.55f, 0.14f);
                     string id = consecutiveClicks >= 4
                         ? PickPokeVoice("leviathan_poked", consecutiveClicks, "leviathan_poked_1")
@@ -1661,16 +1675,20 @@ namespace ForsakenLords.Audio
             }
             if (!_clips.TryGetValue(id, out var wav)) return;
             float scaledDb = volumeDb + Mathf.LinearToDb(_sfxVolume);
+            int bestIdx = -1;
+            float furthestPos = -1f;
             for (int i = 0; i < _pool.Count; i++)
             {
-                if (!_pool[i].Playing)
-                {
-                    _pool[i].Stream = wav;
-                    _pool[i].VolumeDb = scaledDb;
-                    _pool[i].PitchScale = pitchScale;
-                    _pool[i].Play();
-                    return;
-                }
+                if (!_pool[i].Playing) { bestIdx = i; break; }
+                float pos = _pool[i].GetPlaybackPosition();
+                if (pos > furthestPos) { furthestPos = pos; bestIdx = i; }
+            }
+            if (bestIdx >= 0)
+            {
+                _pool[bestIdx].Stream = wav;
+                _pool[bestIdx].VolumeDb = scaledDb;
+                _pool[bestIdx].PitchScale = pitchScale;
+                _pool[bestIdx].Play();
             }
         }
 

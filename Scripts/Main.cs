@@ -388,22 +388,24 @@ namespace ForsakenLords
                 GetViewport().SetInputAsHandled();
                 return;
             }
+            // Global audio mute shortcut (works on Title, Pause, Replay, Editor & Match!)
+            if (key.AltPressed && key.Keycode == Key.M)
+            {
+                _profile.Data.MusicMuted = !_profile.Data.MusicMuted;
+                _profile.Data.SfxMuted = _profile.Data.MusicMuted;
+                _profile.Save();
+                _audio.MusicMuted = _profile.Data.MusicMuted;
+                _audio.SfxMuted = _profile.Data.SfxMuted;
+                _hud.SyncTitleConfig(_profile.Data);
+                _hud.ShowToast(_profile.Data.MusicMuted ? "Audio Muted [Alt+M]" : "Audio Restored [Alt+M]", new Color(0.92f, 0.86f, 0.56f));
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (!_inMatch || _inReplayMode || _inMapEditor || _lan.IsSpectator || _world == null || _world.Status != MatchStatus.Playing) return;
 
-            // Alt hotkeys for quick tactical actions & audio mute (never collide with W/A/S/D or plain unit keys)
+            // Alt hotkeys for quick tactical actions (never collide with W/A/S/D or plain unit keys)
             if (key.AltPressed)
             {
-                if (key.Keycode == Key.M)
-                {
-                    _profile.Data.MusicMuted = !_profile.Data.MusicMuted;
-                    _profile.Data.SfxMuted = _profile.Data.MusicMuted;
-                    _profile.Save();
-                    _audio.MusicMuted = _profile.Data.MusicMuted;
-                    _audio.SfxMuted = _profile.Data.SfxMuted;
-                    _hud.ShowToast(_profile.Data.MusicMuted ? "Audio Muted [Alt+M]" : "Audio Restored [Alt+M]", new Color(0.92f, 0.86f, 0.56f));
-                    GetViewport().SetInputAsHandled();
-                    return;
-                }
                 if (key.Keycode == Key.B)
                 {
                     if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CallToArms });

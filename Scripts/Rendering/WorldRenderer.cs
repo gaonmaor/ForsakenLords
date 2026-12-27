@@ -899,9 +899,19 @@ namespace ForsakenLords.Rendering
                         {
                             _hurricanes.Add(new BladeHurricaneFx { Pos = p, Radius = Math.Max(90f, ev.Value * 0.85f), Color = new Color(1f, 0.86f, 0.32f), Life = ev.Text.Contains("AVATAR") ? 0.95f : 0.55f, MaxLife = ev.Text.Contains("AVATAR") ? 0.95f : 0.55f });
                         }
+                        else if (ev.Text.Contains("ACID_VOLLEY"))
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(95f, ev.Value), Color = new Color(0.46f, 0.96f, 0.24f), Life = 0.52f, MaxLife = 0.52f });
+                            SpawnBurst(p, new Color(0.56f, 0.98f, 0.26f), 16, 128f, 3.8f, 0.48f);
+                        }
                         else if (ev.Text.Contains("VOLLEY") || ev.Text.Contains("BARRAGE"))
                         {
                             _arrowFans.Add(new ArrowFanFx { Pos = p, BaseAngle = (float)(_fxRng.NextDouble() * Math.PI * 2.0), Color = new Color(0.45f, 1f, 0.68f), Life = 0.55f, MaxLife = 0.55f });
+                        }
+                        else if (ev.Text.Contains("MAGMA_NOVA"))
+                        {
+                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(120f, ev.Value * 1.15f), Color = new Color(1f, 0.44f, 0.10f), Life = 0.65f, MaxLife = 0.65f });
+                            SpawnBurst(p, new Color(1f, 0.56f, 0.14f), 20, 140f, 4.2f, 0.58f, rise: true);
                         }
                         else if (ev.Text.Contains("NOVA"))
                         {
