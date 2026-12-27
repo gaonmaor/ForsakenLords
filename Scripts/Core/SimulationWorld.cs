@@ -8176,6 +8176,8 @@ namespace ForsakenLords.Core
         private bool TryStartEnemyBuilding(BuildingType type, Int2 origin, int dx, int dy)
         {
             var spec = GameCatalog.GetBuilding(type);
+            if (Enemy.Race == RaceId.XenoHive && spec.IsOrganic && type != BuildingType.BroodPit && CountWorkers(FactionId.Enemy) <= 2)
+                return false;
             if (Enemy.Timber < spec.CostTimber || Enemy.Ore < spec.CostOre) return false;
             if (!HasBuildingRequirement(FactionId.Enemy, type, out _)) return false;
             for (int r = 0; r <= 7; r++)

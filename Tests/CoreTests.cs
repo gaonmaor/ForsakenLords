@@ -469,6 +469,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M14: Compact Xeno hero skill short labels & over-fog TARGET beacon for DestroyStructures", TestV157M14XenoShortLabelsAndTargetBeacon);
             Run("v1.57.0 M15: Wave-28 fixes (Tutorial Keep defeat, Survival blessings/boss themes, sfx_arrow_hit, full labels & Minimap TARGET)", TestV157M15Wave28PolishAndMinimapTargets);
             Run("v1.57.0 M17: Xeno AI reserves Ore for Lair T2 + Hero ascension once SpawningPool completes", TestV157M17XenoAiLairHeroReserve);
+            Run("v1.57.0 M18: Xeno AI protects last 2 Drones from organic building morph starvation", TestV157M18XenoAiKeepsMinTwoDrones);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9866,6 +9867,14 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("EnemyStrategy != AiStrategyStyle.Rush && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null"),
                 "Non-Rush Xeno Rival AI must reserve Ore for Lair T2 + Hero once SpawningPool completes.");
+        }
+
+        private static void TestV157M18XenoAiKeepsMinTwoDrones()
+        {
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("Enemy.Race == RaceId.XenoHive && spec.IsOrganic && type != BuildingType.BroodPit && CountWorkers(FactionId.Enemy) <= 2"),
+                "TryStartEnemyBuilding must never morph the Xeno AI's last 2 Drones into non-supply buildings.");
         }
     }
 }
