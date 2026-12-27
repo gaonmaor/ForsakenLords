@@ -4861,7 +4861,7 @@ namespace ForsakenLords.Core
                         continue;
                     if (hero.Id == drop.DroppedByUnitId && drop.DropIgnoreTimer > 0f) continue;
                     if (drop.IsObjectiveRelic && hero.Faction != FactionId.Player) continue;
-                    if (!instant && hero.Relics.Count >= GameCatalog.MaxRelicsPerHero) continue;
+                    if (!instant && !drop.IsObjectiveRelic && hero.Relics.Count >= GameCatalog.MaxRelicsPerHero) continue;
                     if (Vec2.Distance(hero.Position, drop.Position) <= 58f)
                     {
                         drop.Collected = true;
@@ -7843,6 +7843,16 @@ namespace ForsakenLords.Core
             if (_enemyWorkerRebalanceTimer <= 0f)
             {
                 _enemyWorkerRebalanceTimer = 4.0f;
+                if (Enemy.Timber > Enemy.Ore + 400 && Enemy.Ore < 120 && Enemy.DesiredOreWorkers < 6)
+                {
+                    Enemy.DesiredOreWorkers++;
+                    Enemy.DesiredTimberWorkers = Math.Max(1, Enemy.DesiredTimberWorkers - 1);
+                }
+                else if (Enemy.Ore > Enemy.Timber + 400 && Enemy.Timber < 120 && Enemy.DesiredTimberWorkers < 6)
+                {
+                    Enemy.DesiredTimberWorkers++;
+                    Enemy.DesiredOreWorkers = Math.Max(1, Enemy.DesiredOreWorkers - 1);
+                }
                 RebalanceWorkerDuties(FactionId.Enemy);
             }
 

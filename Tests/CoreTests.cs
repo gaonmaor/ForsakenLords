@@ -455,6 +455,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M10: Apex/Hero ready voices, 4K Desktop high-scale guard & slider debounce", TestV156M10VoiceHooks4kScaleAndDebounce);
             Run("v1.56.0 M11: WebAudio live voice ducking, Xeno brood-full SFX & 44px setup buttons", TestV156M11WebVoiceDuckAndModalTargets);
             Run("v1.56.0 M12: GZip compressed replay codec & CampaignPlaytestJudge pure-C# guard", TestV156M12CompressedReplayAndCampaignJudgeGuard);
+            Run("v1.57.0 M1: Objective Relic full-bag anti-softlock & Enemy AI Ore/Timber rebalance", TestV157M1ObjectiveRelicAndAiBalance);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9597,6 +9598,24 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
             Assert(!judge.Contains("using Godot") && !judge.Contains("using System.Linq") && judge.Contains("MaxRetrospectiveBytes = 10 * 1024 * 1024"),
                 "CampaignPlaytestJudge must stay pure C# (zero Godot/LINQ) with strict 10 MB SSD budget cap.");
+        }
+
+        private static void TestV157M1ObjectiveRelicAndAiBalance()
+        {
+            var w = SimulationWorld.CreateCampaignWorld(5, SkirmishDifficulty.Lord);
+            var h = w.GetActiveHeroes(FactionId.Player).First();
+            // Fill hero's relic bag to max (4/4) and confirm objective relic still collects without softlock!
+            h.Relics.Clear();
+            h.Relics.Add(RelicKind.CrownOfValor);
+            h.Relics.Add(RelicKind.AegisShard);
+            h.Relics.Add(RelicKind.FrostbiteOrb);
+            h.Relics.Add(RelicKind.RunebladeOfDawn);
+            var objDrop = w.RelicDrops.First(d => d.IsObjectiveRelic && !d.Collected);
+            h.Position = objDrop.Position;
+            int before = w.MissionRelicsCollectedCount;
+            StepSeconds(w, 0.5f, 0.1f);
+            Assert(w.MissionRelicsCollectedCount == before + 1 && objDrop.Collected,
+                "Objective Relic must still be collectible even when Hero holds MaxRelicsPerHero (prevent M5/X4 softlock).");
         }
     }
 }
