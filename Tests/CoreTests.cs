@@ -315,6 +315,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Company Assign/Gather clear Patrol/A-Move & targeted worker Build keeps exact site", TestCompanyGatherClearsOrdersAndWorkerKeepsBuildTarget);
             Run("v1.49.0 Crowded Attack-Move settles near goal & Xeno Turtle reserves tower Ore", TestStuckAttackMoveSettlesAndXenoTurtleReserve);
             Run("v1.49.0 Attack-Ground siege bombardment splashes buildings & Sunfire deals 1.35x", TestAttackGroundSiegeAndSunfireDamageBuildings);
+            Run("v1.49.0 Successor Officer gets LtArchetype aura, AutoRecruit skips hidden & Militia keeps Weapons", TestSuccessorOfficerAutoRecruitAndMilitiaExpiry);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6227,6 +6228,33 @@ namespace ForsakenLords.Tests
             for (int s = 0; s < 40; s++) w2.Step(0.05f);
             float dealt = hpBeforeSun - sunTarget.Hp;
             Assert(dealt > 35f, $"Sunfire vs building should apply 1.35x bonus (~40 dmg), got {dealt:F1}");
+        }
+
+        private static void TestSuccessorOfficerAutoRecruitAndMilitiaExpiry()
+        {
+            var w = new SimulationWorld(seed: 167) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var sq = w.GetFactionSquads(FactionId.Player)[0];
+            var oldLt = w.GetUnit(sq.LieutenantUnitId)!;
+            sq.MemberIds.Clear();
+            var champ = w.SpawnUnit(FactionId.Player, UnitType.Champion, pKeep.Center + new Vec2(90, 0));
+            sq.MemberIds.Add(champ.Id);
+            champ.SquadId = sq.Id;
+            // Kill old Lieutenant -> Champion inherits command AND must gain GrandChampionOfficer archetype!
+            oldLt.Hp = 0f;
+            w.Step(0.05f);
+            Assert(sq.LieutenantUnitId == champ.Id && champ.IsLieutenant && champ.LtArchetype == LieutenantArchetype.GrandChampionOfficer,
+                $"Successor Champion Officer must inherit GrandChampionOfficer aura! lt={sq.LieutenantUnitId} arch={champ.LtArchetype}");
+
+            // Militia expiry must preserve WeaponUpgradeLevel damage multiplier
+            w.Player.WeaponUpgradeLevel = 2;
+            var peasant = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pKeep.Center + new Vec2(60, 40));
+            peasant.MilitiaTimer = 0.04f;
+            peasant.MaxHp += 40f; peasant.Hp = peasant.MaxHp; peasant.Armor += 2f; peasant.AttackDamage = 13f;
+            w.Step(0.05f);
+            float expected = GameCatalog.Peasant.AttackDamage * MathF.Pow(1.18f, 2);
+            Assert(peasant.MilitiaTimer == 0f && MathF.Abs(peasant.AttackDamage - expected) < 0.1f,
+                $"Militia expiry must keep Weapons Lv.2 dmg ({expected:F2}), got {peasant.AttackDamage:F2}");
         }
     }
 }

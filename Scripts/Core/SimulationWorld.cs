@@ -5115,6 +5115,7 @@ namespace ForsakenLords.Core
                         {
                             sq.MemberIds.RemoveAt(0);
                             successor.Rank = OfficerRank.Lieutenant;
+                            successor.LtArchetype = GameCatalog.ResolveLieutenantArchetype(successor);
                             if (string.IsNullOrEmpty(successor.Name)) successor.Name = NextOfficerName();
                             successor.MaxHp *= 1.15f;
                             successor.Hp = Math.Min(successor.MaxHp, successor.Hp * 1.15f);
@@ -5147,7 +5148,7 @@ namespace ForsakenLords.Core
                         for (int uIdx = 0; uIdx < Units.Count && sq.MemberIds.Count < GameCatalog.MaxSquadMembers; uIdx++)
                         {
                             var cand = Units[uIdx];
-                            if (!cand.IsAlive || cand.Faction != sq.Faction || !cand.IsCombatUnit || cand.IsLieutenant || cand.SquadId >= 0 || cand.ManualMoveTarget.HasValue || cand.HoldManualPosition || cand.AttackMoveTarget.HasValue) continue;
+                            if (!cand.IsAlive || cand.IsHiddenInside || cand.Faction != sq.Faction || !cand.IsCombatUnit || cand.IsLieutenant || cand.SquadId >= 0 || cand.ManualMoveTarget.HasValue || cand.HoldManualPosition || cand.AttackMoveTarget.HasValue) continue;
                             AddUnitToSquad(cand, sq);
                             break; // One balanced recruit per pass so sibling companies stay even
                         }
@@ -5218,7 +5219,7 @@ namespace ForsakenLords.Core
                         u.MaxHp = Math.Max(GameCatalog.Peasant.MaxHp, u.MaxHp - 40f);
                         u.Hp = Math.Clamp(u.Hp, 1f, u.MaxHp);
                         u.Armor = Math.Max(0f, u.Armor - 2f);
-                        u.AttackDamage = GameCatalog.Peasant.AttackDamage;
+                        u.AttackDamage = GameCatalog.Peasant.AttackDamage * MathF.Pow(1.18f, GetFaction(u.Faction).WeaponUpgradeLevel);
                         u.TargetUnitId = -1;
                         u.TargetBuildingId = -1;
                         u.State = UnitState.Idle;
