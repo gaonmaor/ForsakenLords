@@ -317,6 +317,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Attack-Ground siege bombardment splashes buildings & Sunfire deals 1.35x", TestAttackGroundSiegeAndSunfireDamageBuildings);
             Run("v1.49.0 Successor Officer gets LtArchetype aura, AutoRecruit skips hidden & Militia keeps Weapons", TestSuccessorOfficerAutoRecruitAndMilitiaExpiry);
             Run("v1.49.0 Revived Hero keeps VenomOrb +8 dmg & Stables evolution keeps Iron Barding", TestReviveVenomOrbAndStablesBarding);
+            Run("v1.49.0 Dropped Relics & midpoint Tomes always snap onto walkable tiles", TestDroppedRelicAlwaysWalkable);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6289,6 +6290,24 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("u.Armor = spec.Armor + fs.ArmorUpgradeLevel * 2f + (spec.IsMounted ? fs.WarBardingLevel * 3f : 0f);"),
                 "Stables dojo evolution must preserve Iron Barding (+3 Armor/lv) on mounted units.");
+        }
+
+        private static void TestDroppedRelicAlwaysWalkable()
+        {
+            var w = new SimulationWorld(seed: 169) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            // Paint solid Water right east of Hero so raw (+44, 0) would fall inside unwalkable water!
+            Int2 ht = w.Map.WorldToTile(pKeep.Center + new Vec2(100, 0));
+            if (!w.Map.IsWalkable(ht.X, ht.Y)) ht = w.Map.FindNearestWalkableTile(ht.X, ht.Y, 6);
+            w.Map.PaintTileBrush(ht.X + 2, ht.Y, TileKind.Water, 1);
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Champion, w.Map.TileToWorldCenter(ht.X, ht.Y));
+            hero.IsHero = true;
+            hero.Relics.Add(RelicKind.CrownOfValor);
+            Assert(w.DropHeroRelic(hero.Id, 0), "DropHeroRelic must succeed.");
+            Assert(w.RelicDrops.Count >= 1, "Dropped Relic must exist in world.");
+            var drop = w.RelicDrops[w.RelicDrops.Count - 1];
+            var dt = w.Map.WorldToTile(drop.Position);
+            Assert(w.Map.IsWalkable(dt.X, dt.Y), $"Dropped Relic landed on unwalkable tile {dt.X},{dt.Y}!");
         }
     }
 }

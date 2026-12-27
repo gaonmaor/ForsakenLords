@@ -396,7 +396,7 @@ namespace ForsakenLords.Core
                 }
                 else if (pKeep != null)
                 {
-                    RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = sq.RewardRelic.Value, Position = pKeep.Center + new Vec2(90f, 30f) });
+                    RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = sq.RewardRelic.Value, Position = SnapWalkableWorldPos(pKeep.Center + new Vec2(90f, 30f), 6) });
                 }
             }
             Events.Add(new SimEvent(SimEventKind.HeroAscended, SideQuestTargetPos, FactionId.Player, 0f, $"BONUS COMPLETE: {sq.Title} ({sq.RewardSummary})"));
@@ -1200,6 +1200,13 @@ namespace ForsakenLords.Core
                 hero.AttackDamage = Math.Max(1f, hero.AttackDamage + 12f * sign);
         }
 
+        private Vec2 SnapWalkableWorldPos(Vec2 pos, int maxRadius = 6)
+        {
+            Int2 t = Map.WorldToTile(pos);
+            if (!Map.IsWalkable(t.X, t.Y)) t = Map.FindNearestWalkableTile(t.X, t.Y, maxRadius);
+            return Map.TileToWorldCenter(t.X, t.Y);
+        }
+
         public bool DropHeroRelic(int heroUnitId, int slotIdx)
         {
             var h = GetUnit(heroUnitId);
@@ -1207,7 +1214,7 @@ namespace ForsakenLords.Core
             var relic = h.Relics[slotIdx];
             h.Relics.RemoveAt(slotIdx);
             ApplyRelicFlatStats(h, relic, -1);
-            Vec2 dropPos = h.Position + new Vec2(44f, 0f);
+            Vec2 dropPos = SnapWalkableWorldPos(h.Position + new Vec2(44f, 0f), 6);
             RelicDrops.Add(new RelicDropEntity
             {
                 Id = _nextId++,
@@ -8543,7 +8550,7 @@ namespace ForsakenLords.Core
                             var u = SpawnUnit(FactionId.Enemy, i % 2 == 0 ? UnitType.Footman : UnitType.Archer, eKeep.Center + new Vec2(-90f + i * 24f, 85f));
                             SendCampaignWaveAttackMove(u, pKeep.Center);
                         }
-                        RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.TomeOfStrength, Position = mid });
+                        RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.TomeOfStrength, Position = SnapWalkableWorldPos(mid, 8) });
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "MIDPOINT SURGE: Defend the pass! Tome revealed at the ford!"));
                     }
                     break;
@@ -8642,7 +8649,7 @@ namespace ForsakenLords.Core
                             var u = SpawnUnit(FactionId.Enemy, i == 0 ? UnitType.PaladinRider : UnitType.KnightRider, eKeep.Center + new Vec2(-95f + i * 28f, 90f));
                             SendCampaignWaveAttackMove(u, pKeep.Center);
                         }
-                        RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.TomeOfWisdom, Position = mid });
+                        RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.TomeOfWisdom, Position = SnapWalkableWorldPos(mid, 8) });
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "CRUSADE SURGE: Paladin relief column arrives!"));
                     }
                     break;
