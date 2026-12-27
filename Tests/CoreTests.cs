@@ -344,6 +344,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 AI retreat clears stale targets & base recall unburrows SporeLurkers", TestAiRetreatAndBurrowRecallGuards);
             Run("v1.50.0 GatherNearby skips hidden Dojo officers & NetProtocol ChatPing clamps payload", TestOfficerGatherAndChatPingHardening);
             Run("v1.50.0 Xeno building req says Lair, RoyalGuard has Combat discipline & Replay snaps teleports", TestXenoReqTextRoyalGuardAndReplaySnap);
+            Run("v1.50.0 Xeno upgrade names & tier tooltips consistent across Sim/Renderer/HUD", TestXenoUpgradeNameConsistency);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6917,6 +6918,21 @@ namespace ForsakenLords.Tests
             string mr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "MatchReplay.cs"));
             Assert(mr.Contains("if (d2 <= 320f * 320f)"),
                 "ReplayPlayer.Seek must skip interpolation on teleports (> 320px).");
+        }
+
+        private static void TestXenoUpgradeNameConsistency()
+        {
+            string tip = GameCatalog.GetUpgradeTooltip(UpgradeKind.KeepTierUpgrade, 0, RaceId.XenoHive);
+            Assert(tip.Contains("Hatchery -> Lair -> Overhive Apex"),
+                $"Xeno KeepTierUpgrade tooltip must match GetKeepTierName (got '{tip}').");
+
+            string? repoRoot = FindRepoRoot();
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(sim.Contains("GetUpgradeShortName(kind, fs.Race)"), "SimulationWorld must pass fs.Race to GetUpgradeShortName.");
+            Assert(wr.Contains("GetUpgradeShortName(b.ActiveUpgrade, b.Spec.IsOrganic ? RaceId.XenoHive : RaceId.IronCrown)"), "WorldRenderer pill must pass building race.");
+            Assert(hud.Contains("GetUpgradeShortName(b.ActiveUpgrade, b.Spec.IsOrganic ? RaceId.XenoHive : RaceId.IronCrown)"), "RtsHud progress bar must pass building race.");
         }
     }
 }

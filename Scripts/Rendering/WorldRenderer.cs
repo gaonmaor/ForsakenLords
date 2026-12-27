@@ -4393,7 +4393,7 @@ namespace ForsakenLords.Rendering
                 if (b.ActiveUpgrade != UpgradeKind.None && b.Faction == LocalFaction && b.IsConstructed)
                 {
                     float fp = b.UpgradeRatio;
-                    string uname = GameCatalog.GetUpgradeShortName(b.ActiveUpgrade).ToUpperInvariant();
+                    string uname = GameCatalog.GetUpgradeShortName(b.ActiveUpgrade, b.Spec.IsOrganic ? RaceId.XenoHive : RaceId.IronCrown).ToUpperInvariant();
                     Color barCol = b.ActiveUpgrade switch
                     {
                         UpgradeKind.Weapons => new Color(1f, 0.46f, 0.22f),

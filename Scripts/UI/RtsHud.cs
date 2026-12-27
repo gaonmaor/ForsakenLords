@@ -5209,7 +5209,7 @@ namespace ForsakenLords.UI
             }
             if (b.ActiveUpgrade != UpgradeKind.None)
             {
-                string un = GameCatalog.GetUpgradeShortName(b.ActiveUpgrade).ToUpperInvariant();
+                string un = GameCatalog.GetUpgradeShortName(b.ActiveUpgrade, b.Spec.IsOrganic ? RaceId.XenoHive : RaceId.IronCrown).ToUpperInvariant();
                 _buildingProgRow.Visible = true;
                 _buildingProgLbl.Text = $"{un} {(int)(b.UpgradeRatio * 100)}% • {b.UpgradeTimer:F1}s";
                 _buildingProgBar.Value = b.UpgradeRatio * 100f;

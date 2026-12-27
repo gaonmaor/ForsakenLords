@@ -3678,7 +3678,7 @@ namespace ForsakenLords.Core
             host.UpgradeTotalTime = GameCatalog.GetUpgradeTime(kind, curLv);
             host.UpgradeTimer = host.UpgradeTotalTime;
             host.WorkPulseTimer = 0.5f;
-            Events.Add(new SimEvent(SimEventKind.OrderIssued, host.Center, faction, 0f, $"Researching {GameCatalog.GetUpgradeShortName(kind)} Lv.{curLv + 1}..."));
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, host.Center, faction, 0f, $"Researching {GameCatalog.GetUpgradeShortName(kind, fs.Race)} Lv.{curLv + 1}..."));
             return true;
         }
 
