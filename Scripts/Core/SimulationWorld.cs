@@ -1849,6 +1849,7 @@ namespace ForsakenLords.Core
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.Type != UnitType.Peasant || u.IsHero || u.IsMilitia) continue;
+                if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 if (Vec2.DistanceSquared(u.Position, keep.Center) > r2) continue;
                 u.MilitiaTimer = 35f;
                 u.MaxHp += 40f;
@@ -1857,10 +1858,8 @@ namespace ForsakenLords.Core
                 u.Armor += 2f;
                 u.TargetTile = null;
                 u.TargetBuildingId = -1;
-                u.CarriedAmount = 0;
+                ClearTransientOrders(u);
                 u.State = UnitState.Idle;
-                u.HoldManualPosition = false;
-                u.Path.Clear();
                 armed++;
             }
             if (armed == 0) return 0;
@@ -2523,7 +2522,7 @@ namespace ForsakenLords.Core
         {
             squad = null;
             var u = GetUnit(unitId);
-            if (u == null || !u.IsAlive || !u.CanPromoteToLieutenant) return false;
+            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.CanPromoteToLieutenant) return false;
             FactionState fs = GetFaction(u.Faction);
             if (fs.Ore < GameCatalog.LieutenantPromoteCostOre) return false;
             fs.Ore -= GameCatalog.LieutenantPromoteCostOre;
@@ -2576,7 +2575,7 @@ namespace ForsakenLords.Core
         {
             cmdr = null;
             var u = GetUnit(unitId);
-            if (u == null || !u.IsAlive || u.Rank != OfficerRank.Lieutenant) return false;
+            if (u == null || !u.IsAlive || u.IsHiddenInside || u.Rank != OfficerRank.Lieutenant) return false;
             if (GetCommander(u.Faction) != null) return false;
             FactionState fs = GetFaction(u.Faction);
             if (fs.Ore < GameCatalog.CommanderPromoteCostOre) return false;

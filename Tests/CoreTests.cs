@@ -335,6 +335,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 IssueRepairAll skips Militia defenders & Xeno HUD sums all Overhive Larva", TestRepairAllSkipsMilitiaAndMultiOverhiveHud);
             Run("v1.50.0 Auto-worker keeps Ore target & RapidSiege boosts Iron Crown Peasant build speed", TestAutoWorkerKeepsOreAndRapidSiegeBuildSpeed);
             Run("v1.50.0 GetEffectiveUnitRange includes Astral/GrandChampion aura & hidden Hero Relic guard", TestUnifiedUnitRangeAndHiddenHeroRelicGuards);
+            Run("v1.50.0 CallToArms skips Dojo trainees, keeps carried resources & guards hidden Officers", TestCallToArmsAndOfficerHiddenGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6698,6 +6699,30 @@ namespace ForsakenLords.Tests
             Assert(!w.DropHeroRelic(h1.Id, 0), "Hidden Hero inside Dojo must not drop Relic.");
             Assert(!w.TransferHeroRelic(h1.Id, 0, h2.Id), "Hidden Hero inside Dojo must not transfer Relic.");
             Assert(!w.IsHeroNearMerchant(h1), "Hidden Hero inside Dojo must not shop at Merchant.");
+        }
+
+        private static void TestCallToArmsAndOfficerHiddenGuards()
+        {
+            var w = new SimulationWorld(seed: 188) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            foreach (var u in w.Units)
+                if (u.Faction == FactionId.Player && u.IsWorker) u.Hp = 0f; // Clear defaults cleanly
+            var trainee = w.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(90, 0));
+            trainee.State = UnitState.EnteringTraining;
+            var carrier = w.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(120, 0));
+            carrier.CarriedAmount = 12;
+            carrier.CarriedResourceKind = TileKind.OreVein;
+            int armed = w.TriggerCallToArms(FactionId.Player);
+            Assert(armed == 1, $"CallToArms must arm carrier and skip en-route Dojo trainee (got {armed}).");
+            Assert(!trainee.IsMilitia && carrier.IsMilitia, "Trainee must stay non-Militia; carrier becomes Militia.");
+            Assert(carrier.CarriedAmount == 12, "CallToArms must not silently delete carried Ore.");
+
+            w.Player.Ore = 500;
+            var lt = w.SpawnUnit(FactionId.Player, UnitType.Warden, kp.Center + new Vec2(150, 0));
+            lt.Rank = OfficerRank.Lieutenant;
+            lt.State = UnitState.TrainingInside;
+            Assert(!w.PromoteToCommander(lt.Id, out _), "Hidden Lieutenant inside Dojo must not promote to Commander.");
+            Assert(!w.PromoteToLieutenant(lt.Id, out _), "Hidden unit inside Dojo must not promote to Lieutenant.");
         }
     }
 }
