@@ -360,6 +360,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 MatchReplayCodec corrupt-JSON guard & WorldSaveCodec 40-slot ledger floor", TestReplayCorruptGuardAndSaveLedgerFloor);
             Run("v1.50.0 LAN stray-peer/chat/UDP guards & PlayerProfile NaN volume clamp", TestLanHardeningAndProfileNaNGuards);
             Run("v1.50.0 Campaign & Lore use canonical fantasy names (Starweavers / Griffins)", TestCanonicalFantasyNamesInCatalogs);
+            Run("v1.50.0 All 16 campaign scripted spawns snap ground units onto walkable tiles", TestCampaignScriptedSpawnsWalkable);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7229,6 +7230,20 @@ namespace ForsakenLords.Tests
                 "CampaignCatalog M4 UnlockCallout must use canonical Starweavers name.");
             Assert(!lore.Contains("Gryphons") && lore.Contains("Skyclaw Griffins"),
                 "LoreCatalog Broodlord counter must use canonical Skyclaw Griffins name.");
+        }
+
+        private static void TestCampaignScriptedSpawnsWalkable()
+        {
+            string root = FindRepoRoot();
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("private UnitEntity SpawnCampaignUnitSafe(FactionId faction, UnitType type, Vec2 desiredPos)")
+                && sim.Contains("spec.IsFlying ? desiredPos : SnapWalkableWorldPos(desiredPos, 10)"),
+                "Campaign director must route ground spawns through SpawnCampaignUnitSafe.");
+            int start = sim.IndexOf("if (beat.SpawnAction == \"M3_FLANK_SWARM\")", StringComparison.Ordinal);
+            int end = sim.IndexOf("case \"X8\":", start, StringComparison.Ordinal);
+            Assert(start > 0 && end > start, "Must locate campaign SpawnAction & Phase2 blocks.");
+            string block = sim.Substring(start, end - start + 700);
+            Assert(!block.Contains("SpawnUnit(FactionId."), "All scripted campaign spawns must use SpawnCampaignUnitSafe.");
         }
     }
 }

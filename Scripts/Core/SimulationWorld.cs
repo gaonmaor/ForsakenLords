@@ -8508,32 +8508,32 @@ namespace ForsakenLords.Core
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "HIVE MIND: Flanking Scytheling swarm inbound!"));
                 for (int i = 0; i < 4; i++)
                 {
-                    var u = SpawnUnit(FactionId.Enemy, UnitType.Scytheling, eKeep.Center + new Vec2(-130f + i * 20f, 120f));
+                    var u = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Scytheling, eKeep.Center + new Vec2(-130f + i * 20f, 120f));
                     SendCampaignWaveAttackMove(u, pKeep.Center);
                 }
             }
             else if (beat.SpawnAction == "M5_VEXARA_AMBUSH")
             {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Brood Matriarch Vex'ara emerges!"));
-                var vx = SpawnUnit(FactionId.Enemy, UnitType.Ravager, eKeep.Center + new Vec2(-115f, 110f));
+                var vx = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Ravager, eKeep.Center + new Vec2(-115f, 110f));
                 PromoteScriptedBoss(vx, CampaignHeroId.Vexara, "Vex'ara", 4, 2.2f, 1.45f, 3f);
                 SendCampaignWaveAttackMove(vx, pKeep.Center);
             }
             else if (beat.SpawnAction == "M6_GRIFFINS")
             {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "REINFORCEMENTS: 2 Skyclaw Griffins arrived!"));
-                SpawnUnit(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(120f, -70f));
-                SpawnUnit(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(155f, -50f));
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(120f, -70f));
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(155f, -50f));
             }
             else if (beat.SpawnAction == "M7_KRAXTHUL_FINALE")
             {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Elder Krax'thul & Vesperwing brood awakening!"));
-                var cer = SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-80f, 100f));
+                var cer = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-80f, 100f));
                 PromoteScriptedBoss(cer, CampaignHeroId.Kraxthul, "Elder Krax'thul", 6, 2.4f, 1.60f, 3f);
                 SendCampaignWaveAttackMove(cer, pKeep.Center);
                 for (int i = 0; i < 2; i++)
                 {
-                    var m = SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-110f + i * 35f, 80f));
+                    var m = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-110f + i * 35f, 80f));
                     SendCampaignWaveAttackMove(m, pKeep.Center);
                 }
             }
@@ -8541,16 +8541,16 @@ namespace ForsakenLords.Core
             {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "HIVE MIND: Bile Bomber assault brood reinforced!"));
                 for (int i = 0; i < 2; i++)
-                    SpawnUnit(FactionId.Player, UnitType.BileBomber, pKeep.Center + new Vec2(120f + i * 24f, 65f));
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.BileBomber, pKeep.Center + new Vec2(120f + i * 24f, 65f));
             }
             else if (beat.SpawnAction == "X5_DRAGONS")
             {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON CROWN: Dragonspire air sortie inbound!"));
-                var dr = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-95f, 90f));
+                var dr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-95f, 90f));
                 SendCampaignWaveAttackMove(dr, pKeep.Center);
                 for (int i = 0; i < 2; i++)
                 {
-                    var gr = SpawnUnit(FactionId.Enemy, UnitType.GryphonRider, eKeep.Center + new Vec2(-125f + i * 30f, 110f));
+                    var gr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.GryphonRider, eKeep.Center + new Vec2(-125f + i * 30f, 110f));
                     SendCampaignWaveAttackMove(gr, pKeep.Center);
                 }
             }
@@ -8560,20 +8560,20 @@ namespace ForsakenLords.Core
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, midPos, FactionId.Enemy, 0f, "IRON CROWN: Dawnstrider knights ride to retake the Relays!"));
                 for (int i = 0; i < 2; i++)
                 {
-                    var pr = SpawnUnit(FactionId.Enemy, UnitType.PaladinRider, eKeep.Center + new Vec2(-95f + i * 32f, 90f));
+                    var pr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.PaladinRider, eKeep.Center + new Vec2(-95f + i * 32f, 90f));
                     SendCampaignWaveAttackMove(pr, midPos);
                 }
-                var ly = SpawnUnit(FactionId.Enemy, UnitType.Spellbow, eKeep.Center + new Vec2(-115f, 115f));
+                var ly = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Spellbow, eKeep.Center + new Vec2(-115f, 115f));
                 PromoteScriptedBoss(ly, CampaignHeroId.Lyra, "Archmage Lyra", 5, 2.2f, 1.50f, 3f);
                 SendCampaignWaveAttackMove(ly, midPos);
             }
             else if (beat.SpawnAction == "X7_CROWN_ARMADA")
             {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON CROWN: Grand Armada unleashed in defense of Valenreach!"));
-                var d1 = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-85f, 80f));
-                var d2 = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-130f, 110f));
+                var d1 = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-85f, 80f));
+                var d2 = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-130f, 110f));
                 SendCampaignWaveAttackMove(d1, pKeep.Center); SendCampaignWaveAttackMove(d2, pKeep.Center);
-                var tr = SpawnUnit(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-105f, 130f));
+                var tr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-105f, 130f));
                 SendCampaignWaveAttackMove(tr, pKeep.Center);
             }
 
@@ -8582,6 +8582,13 @@ namespace ForsakenLords.Core
             int panFlag = (beat.FocusEnemyBase || beat.FocusMidMap) ? 1 : 0;
             Events.Add(new SimEvent(SimEventKind.CinematicLine, focusPos, beat.SpeakerFaction, (float)beat.PortraitUnit,
                 $"{beat.SpeakerName}|{beat.SpeakerTitle}|{beat.VoiceId}|{panFlag}|{beat.Dialogue}"));
+        }
+
+        private UnitEntity SpawnCampaignUnitSafe(FactionId faction, UnitType type, Vec2 desiredPos)
+        {
+            var spec = GameCatalog.GetUnit(type);
+            Vec2 pos = spec.IsFlying ? desiredPos : SnapWalkableWorldPos(desiredPos, 10);
+            return SpawnUnit(faction, type, pos);
         }
 
         private void UpdateCampaignPhase2(MissionSpec spec, BuildingEntity pKeep, BuildingEntity eKeep)
@@ -8602,12 +8609,12 @@ namespace ForsakenLords.Core
                     if (ElapsedTime >= 55f || BuildingsRazedCount >= 1)
                     {
                         _campaignPhase2Triggered = true;
-                        var cap = SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-80f, 80f));
+                        var cap = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-80f, 80f));
                         cap.Rank = OfficerRank.Lieutenant; cap.MaxHp = MathF.Round(cap.MaxHp * 1.45f); cap.Hp = cap.MaxHp;
                         SendCampaignWaveAttackMove(cap, pKeep.Center);
                         for (int i = 0; i < 2; i++)
                         {
-                            var s = SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-110f + i * 28f, 95f));
+                            var s = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-110f + i * 28f, 95f));
                             SendCampaignWaveAttackMove(s, pKeep.Center);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "RAIDER AMBUSH: Hold the bridge!"));
@@ -8619,7 +8626,7 @@ namespace ForsakenLords.Core
                         _campaignPhase2Triggered = true;
                         for (int i = 0; i < 4; i++)
                         {
-                            var u = SpawnUnit(FactionId.Enemy, i % 2 == 0 ? UnitType.Footman : UnitType.Archer, eKeep.Center + new Vec2(-90f + i * 24f, 85f));
+                            var u = SpawnCampaignUnitSafe(FactionId.Enemy, i % 2 == 0 ? UnitType.Footman : UnitType.Archer, eKeep.Center + new Vec2(-90f + i * 24f, 85f));
                             SendCampaignWaveAttackMove(u, pKeep.Center);
                         }
                         RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.TomeOfStrength, Position = SnapWalkableWorldPos(mid, 8) });
@@ -8630,11 +8637,11 @@ namespace ForsakenLords.Core
                     if (ElapsedTime >= 55f || eKeep.HpRatio < 0.78f)
                     {
                         _campaignPhase2Triggered = true;
-                        var bq = SpawnUnit(FactionId.Enemy, UnitType.BroodQueen, eKeep.Center + new Vec2(-85f, 95f));
+                        var bq = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.BroodQueen, eKeep.Center + new Vec2(-85f, 95f));
                         OrderPlantCreepNode(bq.Id);
                         for (int i = 0; i < 3; i++)
                         {
-                            var s = SpawnUnit(FactionId.Enemy, i == 0 ? UnitType.AcidSpitter : UnitType.Scytheling, eKeep.Center + new Vec2(-115f + i * 26f, 110f));
+                            var s = SpawnCampaignUnitSafe(FactionId.Enemy, i == 0 ? UnitType.AcidSpitter : UnitType.Scytheling, eKeep.Center + new Vec2(-115f + i * 26f, 110f));
                             SendCampaignWaveAttackMove(s, pKeep.Center);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "FIRST CONTACT: Brood Queen awakens & spreads Bio-Creep!"));
@@ -8644,11 +8651,11 @@ namespace ForsakenLords.Core
                     if (MissionTargetsDestroyedCount >= 1 || ElapsedTime >= 65f)
                     {
                         _campaignPhase2Triggered = true;
-                        var lk = SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, eKeep.Center + new Vec2(-90f, 85f));
+                        var lk = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.SporeLurker, eKeep.Center + new Vec2(-90f, 85f));
                         SendCampaignWaveAttackMove(lk, mid);
                         for (int i = 0; i < 2; i++)
                         {
-                            var bb = SpawnUnit(FactionId.Enemy, UnitType.BileBomber, eKeep.Center + new Vec2(-120f + i * 32f, 100f));
+                            var bb = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.BileBomber, eKeep.Center + new Vec2(-120f + i * 32f, 100f));
                             SendCampaignWaveAttackMove(bb, pKeep.Center);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "HIVE FURY: Bile Bombers & Spore Lurker counterattack!"));
@@ -8660,7 +8667,7 @@ namespace ForsakenLords.Core
                         _campaignPhase2Triggered = true;
                         for (int i = 0; i < 3; i++)
                         {
-                            var fl = SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-90f + i * 34f, 75f));
+                            var fl = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-90f + i * 34f, 75f));
                             SendCampaignWaveAttackMove(fl, pKeep.Center);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "SKY AMBUSH: Vesperwing flight sweeps from Dragonspire!"));
@@ -8672,7 +8679,7 @@ namespace ForsakenLords.Core
                         _campaignPhase2Triggered = true;
                         for (int i = 0; i < 3; i++)
                         {
-                            var u = SpawnUnit(FactionId.Enemy, i == 0 ? UnitType.Ravager : UnitType.Scytheling, eKeep.Center + new Vec2(-95f + i * 26f, 85f));
+                            var u = SpawnCampaignUnitSafe(FactionId.Enemy, i == 0 ? UnitType.Ravager : UnitType.Scytheling, eKeep.Center + new Vec2(-95f + i * 26f, 85f));
                             SendCampaignWaveAttackMove(u, mid);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "HIVE ALERT: Hunter brood contesting the remaining relics!"));
@@ -8682,11 +8689,11 @@ namespace ForsakenLords.Core
                     if (eKeep.HpRatio < 0.60f)
                     {
                         _campaignPhase2Triggered = true;
-                        var lev = SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, eKeep.Center + new Vec2(-70f, 95f));
+                        var lev = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.HiveLeviathan, eKeep.Center + new Vec2(-70f, 95f));
                         SendCampaignWaveAttackMove(lev, pKeep.Center);
                         for (int i = 0; i < 2; i++)
                         {
-                            var v = SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-110f + i * 40f, 70f));
+                            var v = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-110f + i * 40f, 70f));
                             SendCampaignWaveAttackMove(v, pKeep.Center);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "LAST STAND: Hive Leviathan & Vesperwings awaken!"));
@@ -8705,8 +8712,8 @@ namespace ForsakenLords.Core
                         _campaignPhase2Triggered = true;
                         for (int i = 0; i < 2; i++)
                         {
-                            var fm = SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-85f + i * 26f, 85f));
-                            var ar = SpawnUnit(FactionId.Enemy, UnitType.Archer, eKeep.Center + new Vec2(-115f + i * 26f, 105f));
+                            var fm = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-85f + i * 26f, 85f));
+                            var ar = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Archer, eKeep.Center + new Vec2(-115f + i * 26f, 105f));
                             SendCampaignWaveAttackMove(fm, pKeep.Center); SendCampaignWaveAttackMove(ar, pKeep.Center);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON CROWN: Frontier patrol probing the Hive!"));
@@ -8718,7 +8725,7 @@ namespace ForsakenLords.Core
                         _campaignPhase2Triggered = true;
                         for (int i = 0; i < 3; i++)
                         {
-                            var u = SpawnUnit(FactionId.Enemy, i == 0 ? UnitType.PaladinRider : UnitType.KnightRider, eKeep.Center + new Vec2(-95f + i * 28f, 90f));
+                            var u = SpawnCampaignUnitSafe(FactionId.Enemy, i == 0 ? UnitType.PaladinRider : UnitType.KnightRider, eKeep.Center + new Vec2(-95f + i * 28f, 90f));
                             SendCampaignWaveAttackMove(u, pKeep.Center);
                         }
                         RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.TomeOfWisdom, Position = SnapWalkableWorldPos(mid, 8) });
@@ -8731,7 +8738,7 @@ namespace ForsakenLords.Core
                         _campaignPhase2Triggered = true;
                         for (int i = 0; i < 2; i++)
                         {
-                            var gr = SpawnUnit(FactionId.Enemy, UnitType.GryphonRider, eKeep.Center + new Vec2(-85f + i * 38f, 80f));
+                            var gr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.GryphonRider, eKeep.Center + new Vec2(-85f + i * 38f, 80f));
                             SendCampaignWaveAttackMove(gr, mid);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "IRON CROWN: Skyclaw Griffins intercepting relic bearers!"));
@@ -8741,11 +8748,11 @@ namespace ForsakenLords.Core
                     if (MissionTargetsDestroyedCount >= 1 || ElapsedTime >= 60f)
                     {
                         _campaignPhase2Triggered = true;
-                        var cat = SpawnUnit(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-90f, 85f));
+                        var cat = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-90f, 85f));
                         SendCampaignWaveAttackMove(cat, mid);
                         for (int i = 0; i < 2; i++)
                         {
-                            var arb = SpawnUnit(FactionId.Enemy, UnitType.Crossbowman, eKeep.Center + new Vec2(-120f + i * 30f, 100f));
+                            var arb = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Crossbowman, eKeep.Center + new Vec2(-120f + i * 30f, 100f));
                             SendCampaignWaveAttackMove(arb, pKeep.Center);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON COUNTERFIRE: Trebuchet & Arbalests deploy!"));
@@ -8755,11 +8762,11 @@ namespace ForsakenLords.Core
                     if (eKeep.HpRatio < 0.60f)
                     {
                         _campaignPhase2Triggered = true;
-                        var dr = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-70f, 90f));
+                        var dr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-70f, 90f));
                         SendCampaignWaveAttackMove(dr, pKeep.Center);
                         for (int i = 0; i < 2; i++)
                         {
-                            var kn = SpawnUnit(FactionId.Enemy, UnitType.KnightRider, eKeep.Center + new Vec2(-110f + i * 34f, 105f));
+                            var kn = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.KnightRider, eKeep.Center + new Vec2(-110f + i * 34f, 105f));
                             SendCampaignWaveAttackMove(kn, pKeep.Center);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ROYAL LAST STAND: Sunlance Guard & Emberwyrm rally!"));
@@ -8771,10 +8778,10 @@ namespace ForsakenLords.Core
                         _campaignPhase2Triggered = true;
                         for (int i = 0; i < 2; i++)
                         {
-                            var pr = SpawnUnit(FactionId.Enemy, UnitType.PaladinRider, eKeep.Center + new Vec2(-90f + i * 30f, 88f));
+                            var pr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.PaladinRider, eKeep.Center + new Vec2(-90f + i * 30f, 88f));
                             SendCampaignWaveAttackMove(pr, mid);
                         }
-                        var gr = SpawnUnit(FactionId.Enemy, UnitType.GryphonRider, eKeep.Center + new Vec2(-75f, 65f));
+                        var gr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.GryphonRider, eKeep.Center + new Vec2(-75f, 65f));
                         SendCampaignWaveAttackMove(gr, mid);
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, mid, FactionId.Enemy, 0f, "RELAY COUNTERSTRIKE: Dawnstriders & Skyclaw Griffin rush the ridges!"));
                     }
@@ -8783,12 +8790,12 @@ namespace ForsakenLords.Core
                     if (eKeep.HpRatio < 0.55f)
                     {
                         _campaignPhase2Triggered = true;
-                        var ald = SpawnUnit(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-78f, 92f));
+                        var ald = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-78f, 92f));
                         PromoteScriptedBoss(ald, CampaignHeroId.Aldric, "Cmdr. Aldric", 6, 2.5f, 1.60f, 3f);
                         SendCampaignWaveAttackMove(ald, pKeep.Center);
-                        var dr = SpawnUnit(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-115f, 76f));
+                        var dr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-115f, 76f));
                         SendCampaignWaveAttackMove(dr, pKeep.Center);
-                        var cat = SpawnUnit(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-132f, 118f));
+                        var cat = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-132f, 118f));
                         SendCampaignWaveAttackMove(cat, pKeep.Center);
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ECLIPSE CLIMAX: Cmdr. Aldric leads the last Citadel defense!"));
                     }
