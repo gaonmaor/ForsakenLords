@@ -4081,7 +4081,7 @@ namespace ForsakenLords
                         {
                             if (!SimulationWorld.CanAttackUnit(selU, hostileU))
                             {
-                                _hud.ShowToast("Melee units cannot hit flying Dragons", new Color(1f, 0.56f, 0.34f));
+                                _hud.ShowToast("Melee units cannot hit flying targets", new Color(1f, 0.56f, 0.34f));
                                 return;
                             }
                             if (IsLanClient)

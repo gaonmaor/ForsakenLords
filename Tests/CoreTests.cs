@@ -431,6 +431,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M1: Full LAN snapshot parity (Cmdr, Duty, Patrol, Alert, Depleted) & 3 new LAN cmds", TestV156M1LanFullParity);
             Run("v1.56.0 M2: Build unlocks tooltips, Replay NaN guard, Cmdr highlight/cache & non-blocking M1/X1 tips", TestV156M2UxTooltipsAndReplayGuards);
             Run("v1.56.0 M3: AutoCast gate, BroodQueen range, Hold/Kite, Overkill shield, X6 AA & Faction alerts", TestV156M3CombatAndCampaignPolish);
+            Run("v1.56.0 M4: Faction death VFX, Projectile arcs/trails, Night/Storm floor & Trackpad tap", TestV156M4VfxAndErgonomics);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9324,7 +9325,7 @@ namespace ForsakenLords.Tests
             var ov = w.GetKeep(FactionId.Player)!;
             ov.LarvaCharges = 0;
             var farQueen = w.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ov.Center + new Vec2(900f, 0f));
-            Assert(!w.CastUnitSpecial2(farQueen.Id) && ov.LarvaCharges == 0, "BroodQueen INJECT_LARVA must fail when Overhive is >320f away.");
+            Assert(!w.CastUnitSpecial2(farQueen.Id) && ov.LarvaCharges == 0, "BroodQueen INJECT_LARVA must fail when Overhive is >680f away.");
             var nearQueen = w.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ov.Center + new Vec2(120f, 0f));
             Assert(w.CastUnitSpecial2(nearQueen.Id) && ov.LarvaCharges >= 2, "BroodQueen INJECT_LARVA must succeed within 320f.");
 
@@ -9345,6 +9346,24 @@ namespace ForsakenLords.Tests
                 && aud.Contains("if (ev.Faction != LocalFaction) break;")
                 && main.Contains("if (ev.Faction == _localFaction) _hud.AddMinimapPing(ev.Position, cat);"),
                 "SimulationWorld, RtsAudioEngine & Main must carry v1.56.0 M3 combat/alert fixes.");
+        }
+
+        private static void TestV156M4VfxAndErgonomics()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            Assert(wr.Contains("else if (ev.Text == \"TREBUCHET\")")
+                && wr.Contains("bool isXenoDeath")
+                && wr.Contains("Math.Max(0.36f, baseCol.R)")
+                && wr.Contains("if (_world.Map.GetFog(ltTile.X, ltTile.Y) == FogState.Visible)")
+                && wr.Contains("bool hostileCreep = cn.Faction != LocalFaction;")
+                && wr.Contains("Vector2 tang = new Vector2(d.X, d.Y - arcSlope).Normalized();")
+                && wr.Contains("ci.DrawLine(pos - d * 24f, pos, new Color(0.56f, 0.96f, 0.34f, 0.44f), 4.6f);")
+                && main.Contains("Melee units cannot hit flying targets")
+                && cam.Contains("else if (!_mouseLeftDragged)"),
+                "WorldRenderer, Main & CameraTouchController must carry v1.56.0 M4 VFX, readability & ergonomics.");
         }
     }
 }

@@ -592,6 +592,12 @@ namespace ForsakenLords.Rendering
                             SpawnBurst(p + new Vector2(0, -8f), new Color(1f, 0.78f, 0.30f), 9, 138f, 2.8f, 0.34f);
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = ev.Value > 1.2f ? 62f : 42f, Color = new Color(1f, 0.72f, 0.28f), Life = 0.36f, MaxLife = 0.36f });
                         }
+                        else if (ev.Text == "TREBUCHET")
+                        {
+                            // Heavy counterweight release dust plume & iron creak sparks
+                            SpawnBurst(p + new Vector2(0, -14f), new Color(0.82f, 0.76f, 0.64f, 0.78f), 10, 82f, 4.8f, 0.56f, rise: true);
+                            SpawnBurst(p + new Vector2(0, -10f), new Color(1f, 0.76f, 0.28f), 7, 108f, 2.8f, 0.34f);
+                        }
                         else if (ev.Text == "BOULDER_HIT")
                         {
                             // Trebuchet boulder crater: scorch patch, dust plume, rock shards & dual impact shockwaves!
@@ -927,9 +933,33 @@ namespace ForsakenLords.Rendering
                             break;
                         }
                     case SimEventKind.UnitDied:
-                        SpawnBurst(p + new Vector2(0, -6), new Color(0.88f, 0.32f, 0.28f), 10, 74f, 3.4f, 0.52f);
-                        SpawnCorpseFromEvent(p, ev.Faction, ev.Text);
-                        break;
+                        {
+                            bool isXenoDeath = ev.Text.Contains("Scytheling") || ev.Text.Contains("AcidSpitter") || ev.Text.Contains("Ravager")
+                                || ev.Text.Contains("Mutalisk") || ev.Text.Contains("Cerebrate") || ev.Text.Contains("Drone")
+                                || ev.Text.Contains("BileBomber") || ev.Text.Contains("SporeLurker") || ev.Text.Contains("BroodQueen")
+                                || ev.Text.Contains("HiveLeviathan") || ev.Text.Contains("VoidStinger") || ev.Text.Contains("Broodlord");
+                            bool isSiegeDeath = ev.Text.Contains("Ballista") || ev.Text.Contains("Catapult");
+                            bool isStoneBone = ev.Text.Contains("Golem") || ev.Text.Contains("Colossus");
+                            bool isDragonDeath = ev.Text.Contains("Dragon") || ev.Text.Contains("EmberDrake");
+                            if (isXenoDeath)
+                            {
+                                SpawnBurst(p + new Vector2(0, -6), new Color(0.46f, 0.96f, 0.24f), 9, 80f, 3.6f, 0.54f);
+                                SpawnBurst(p + new Vector2(0, -6), new Color(0.66f, 0.26f, 0.88f), 6, 62f, 3.2f, 0.48f);
+                            }
+                            else if (isSiegeDeath)
+                            {
+                                SpawnBurst(p + new Vector2(0, -6), new Color(0.56f, 0.38f, 0.20f), 10, 96f, 3.8f, 0.56f);
+                                SpawnBurst(p + new Vector2(0, -6), new Color(1f, 0.78f, 0.32f), 6, 112f, 2.6f, 0.36f);
+                            }
+                            else if (isStoneBone)
+                                SpawnBurst(p + new Vector2(0, -6), new Color(0.76f, 0.74f, 0.68f), 12, 86f, 4.2f, 0.58f);
+                            else if (isDragonDeath)
+                                SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.52f, 0.16f), 14, 98f, 4.4f, 0.60f, rise: true);
+                            else
+                                SpawnBurst(p + new Vector2(0, -6), new Color(0.88f, 0.32f, 0.28f), 10, 74f, 3.4f, 0.52f);
+                            SpawnCorpseFromEvent(p, ev.Faction, ev.Text);
+                            break;
+                        }
                 }
             }
         }
@@ -1204,7 +1234,9 @@ namespace ForsakenLords.Rendering
                         {
                             float bx = Math.Clamp(_world.Map.WorldWidth * 0.25f + (float)_fxRng.NextDouble() * _world.Map.WorldWidth * 0.5f, 120f, _world.Map.WorldWidth - 120f);
                             float by = Math.Clamp(_world.Map.WorldHeight * 0.20f + (float)_fxRng.NextDouble() * _world.Map.WorldHeight * 0.6f, 120f, _world.Map.WorldHeight - 120f);
-                            _lightningArcs.Add(new LightningArcFx { A = new Vector2(bx - 36f, by - 360f), B = new Vector2(bx, by), Life = 0.26f, MaxLife = 0.26f });
+                            Int2 ltTile = _world.Map.WorldToTile(new Vec2(bx, by));
+                            if (_world.Map.GetFog(ltTile.X, ltTile.Y) == FogState.Visible)
+                                _lightningArcs.Add(new LightningArcFx { A = new Vector2(bx - 36f, by - 360f), B = new Vector2(bx, by), Life = 0.26f, MaxLife = 0.26f });
                         }
                     }
                     if (_lightningAlpha > 0.01f)
@@ -1213,6 +1245,8 @@ namespace ForsakenLords.Rendering
                 else if (_world.CurrentWeather == WeatherKind.Misty && wi > 0.01f)
                     baseCol = baseCol.Lerp(new Color(0.84f, 0.90f, 0.94f), wi * 0.25f);
 
+                // Clamp Night x Storm luminance floor so dark Xeno/Crown silhouettes remain readable on mobile
+                baseCol = new Color(Math.Max(0.36f, baseCol.R), Math.Max(0.40f, baseCol.G), Math.Max(0.56f, baseCol.B), 1f);
                 _dayNightMod.Color = baseCol;
                 _currentWindGust = _world!.WindStrength * (0.76f + 0.34f * MathF.Sin(_animTime * 0.95f));
             }
@@ -2196,8 +2230,9 @@ namespace ForsakenLords.Rendering
                 float dirY = MathF.Sin(animSt.VisualFacing);
                 bool facingNorth = dirY < -0.32f;
                 bool movingEarly = u.Velocity.Length() > 5f;
-                bool isDragon = u.Type == UnitType.Dragon && !u.IsHero;
-                bool isGryphon = u.Type is UnitType.GryphonRider or UnitType.Mutalisk or UnitType.Cerebrate && !u.IsHero;
+                bool isDragon = u.Type is UnitType.Dragon or UnitType.EmberDrake;
+                bool isGryphon = u.Type is UnitType.GryphonRider or UnitType.Mutalisk;
+                bool isHoverPsi = u.Type == UnitType.Cerebrate;
                 bool isBallista = (u.Type == UnitType.Ballista || u.Type == UnitType.Catapult) && !u.IsHero;
                 bool isMounted = u.Spec.IsMounted;
 
@@ -2211,22 +2246,27 @@ namespace ForsakenLords.Rendering
                     }
                 }
 
+                if (isHoverPsi)
+                    animSt.WingPhase += dt * 3.8f;
+
                 if (isDragon || isGryphon)
                 {
                     animSt.WingPhase += dt * (movingEarly ? 9.2f : 6.4f);
                     int wingSign = MathF.Sin(animSt.WingPhase) >= 0f ? 1 : -1;
                     if (wingSign == 1 && animSt.LastWingSign == -1 && !u.IsHiddenInside)
                     {
-                        // Soft translucent wing-downdraft wind ring + dust puffs below each downstroke
+                        bool isXenoFlyer = u.Type == UnitType.Mutalisk;
+                        Color ringCol = isXenoFlyer ? new Color(0.68f, 0.92f, 0.72f, 0.20f) : new Color(0.96f, 0.88f, 0.72f, 0.24f);
                         _spellRings.Add(new SpellRingFx
                         {
                             Pos = curPos + new Vector2(6f, 14f),
                             MaxRadius = 52f,
-                            Color = new Color(0.96f, 0.88f, 0.72f, 0.24f),
+                            Color = ringCol,
                             Life = 0.44f,
                             MaxLife = 0.44f
                         });
-                        SpawnBurst(curPos + new Vector2(6f, 16f), new Color(0.82f, 0.72f, 0.56f, 0.40f), 4, 48f, 3.6f, 0.42f, rise: true);
+                        if (!isXenoFlyer)
+                            SpawnBurst(curPos + new Vector2(6f, 16f), new Color(0.82f, 0.72f, 0.56f, 0.40f), 4, 48f, 3.6f, 0.42f, rise: true);
                     }
                     animSt.LastWingSign = wingSign;
                 }
@@ -3059,8 +3099,9 @@ namespace ForsakenLords.Rendering
                 if (cn.Faction != LocalFaction && _world.Map.GetFog(cnt.X, cnt.Y) != FogState.Visible) continue;
                 Vector2 cp = new(cn.Position.X, cn.Position.Y);
                 float pulse = 0.92f + 0.08f * MathF.Sin(_animTime * 3.0f + cn.PulsePhase);
-                VisualCraft.DrawSoftGlow(ci, cp, cn.CreepRadius * 0.78f * pulse, new Color(0.36f, 0.08f, 0.42f, 0.28f));
-                ci.DrawArc(cp, cn.CreepRadius * 0.94f * pulse, 0, Mathf.Tau, 32, new Color(0.66f, 0.22f, 0.78f, 0.34f), 2.0f);
+                bool hostileCreep = cn.Faction != LocalFaction;
+                VisualCraft.DrawSoftGlow(ci, cp, cn.CreepRadius * 0.78f * pulse, hostileCreep ? new Color(0.56f, 0.10f, 0.28f, 0.28f) : new Color(0.36f, 0.08f, 0.42f, 0.28f));
+                ci.DrawArc(cp, cn.CreepRadius * 0.94f * pulse, 0, Mathf.Tau, 32, hostileCreep ? new Color(0.96f, 0.28f, 0.42f, 0.40f) : new Color(0.66f, 0.22f, 0.78f, 0.34f), 2.0f);
                 if (SpriteVault.PropBioCreepNode != null)
                 {
                     float sz = 58f * pulse;
@@ -5442,9 +5483,12 @@ namespace ForsakenLords.Rendering
                         float frac = Math.Clamp(doneDist / totalDist, 0f, 1f);
                         float peak = MathF.Min(92f, totalDist * 0.32f);
                         float arcH = MathF.Sin(frac * MathF.PI) * peak;
+                        float arcSlope = MathF.Cos(frac * MathF.PI) * MathF.PI * peak / totalDist;
+                        Vector2 tang = new Vector2(d.X, d.Y - arcSlope).Normalized();
                         Vector2 airPos = pos + new Vector2(0, -arcH);
                         VisualCraft.DrawDropShadow(ci, pos + new Vector2(0, 6f), 14f, 6.5f, 0.42f);
-                        ci.DrawCircle(airPos - d * 18f, 8.5f, new Color(0.22f, 0.16f, 0.14f, 0.42f));
+                        ci.DrawCircle(airPos - tang * 26f, 5.5f, new Color(0.26f, 0.20f, 0.16f, 0.26f));
+                        ci.DrawCircle(airPos - tang * 15f, 8.2f, new Color(0.22f, 0.16f, 0.14f, 0.44f));
                         VisualCraft.DrawSoftGlow(ci, airPos, 28f, new Color(1f, 0.46f, 0.10f, 0.72f));
                         ci.DrawCircle(airPos, 9.2f, new Color(0.30f, 0.24f, 0.20f));
                         ci.DrawCircle(airPos + new Vector2(-2.2f, -2.2f), 5.6f, new Color(1f, 0.62f, 0.18f, 0.92f));
@@ -5466,17 +5510,25 @@ namespace ForsakenLords.Rendering
                     }
                 case ProjectileKind.AcidGlob:
                     {
+                        float totalDist = Math.Max(40f, Vec2.Distance(p.StartPos, liveTarget));
+                        float doneDist = Vec2.Distance(p.StartPos, p.Position);
+                        float frac = Math.Clamp(doneDist / totalDist, 0f, 1f);
+                        float peak = totalDist > 120f ? MathF.Min(42f, totalDist * 0.14f) : 0f;
+                        float arcH = MathF.Sin(frac * MathF.PI) * peak;
+                        Vector2 airPos = pos + new Vector2(0, -arcH);
+                        if (peak > 4f) VisualCraft.DrawDropShadow(ci, pos + new Vector2(0, 5f), 7f, 3.5f, 0.34f);
                         float ps = 0.88f + 0.16f * MathF.Sin(animTime * 16f + p.Id);
-                        ci.DrawLine(pos - d * 20f, pos, new Color(0.32f, 0.90f, 0.20f, 0.48f), 6.2f);
-                        VisualCraft.DrawSoftGlow(ci, pos, 22f * ps, new Color(0.38f, 0.96f, 0.24f, 0.78f));
-                        ci.DrawCircle(pos, 6.0f * ps, new Color(0.46f, 1f, 0.28f));
-                        ci.DrawCircle(pos + new Vector2(-1.6f, -1.6f), 2.8f * ps, new Color(0.86f, 1f, 0.68f));
+                        ci.DrawLine(airPos - d * 20f, airPos, new Color(0.32f, 0.90f, 0.20f, 0.48f), 6.2f);
+                        VisualCraft.DrawSoftGlow(ci, airPos, 22f * ps, new Color(0.38f, 0.96f, 0.24f, 0.78f));
+                        ci.DrawCircle(airPos, 6.0f * ps, new Color(0.46f, 1f, 0.28f));
+                        ci.DrawCircle(airPos + new Vector2(-1.6f, -1.6f), 2.8f * ps, new Color(0.86f, 1f, 0.68f));
                         break;
                     }
                 case ProjectileKind.BioGlaive:
                     {
                         float spin = animTime * 16f + p.Id;
                         Vector2 arm = new Vector2(MathF.Cos(spin), MathF.Sin(spin)) * 10.5f;
+                        ci.DrawLine(pos - d * 24f, pos, new Color(0.56f, 0.96f, 0.34f, 0.44f), 4.6f);
                         VisualCraft.DrawSoftGlow(ci, pos, 20f, new Color(0.68f, 0.28f, 0.96f, 0.72f));
                         ci.DrawLine(pos - arm, pos + arm, new Color(0.46f, 1f, 0.34f, 0.95f), 3.6f);
                         ci.DrawLine(pos + new Vector2(-arm.Y, arm.X) * 0.7f, pos - new Vector2(-arm.Y, arm.X) * 0.7f, new Color(0.84f, 0.34f, 1f, 0.90f), 2.6f);
@@ -5485,10 +5537,17 @@ namespace ForsakenLords.Rendering
                     }
                 case ProjectileKind.CannonBall:
                     {
-                        ci.DrawLine(pos - d * 20f, pos, new Color(1f, 0.58f, 0.16f, 0.58f), 5.6f);
-                        VisualCraft.DrawSoftGlow(ci, pos, 20f, new Color(1f, 0.48f, 0.10f, 0.65f));
-                        ci.DrawCircle(pos, 6.4f, new Color(0.18f, 0.18f, 0.22f));
-                        ci.DrawCircle(pos + new Vector2(-1.8f, -1.8f), 2.6f, new Color(1f, 0.80f, 0.30f));
+                        float totalDist = Math.Max(40f, Vec2.Distance(p.StartPos, liveTarget));
+                        float doneDist = Vec2.Distance(p.StartPos, p.Position);
+                        float frac = Math.Clamp(doneDist / totalDist, 0f, 1f);
+                        float peak = MathF.Min(28f, totalDist * 0.12f);
+                        float arcH = MathF.Sin(frac * MathF.PI) * peak;
+                        Vector2 airPos = pos + new Vector2(0, -arcH);
+                        VisualCraft.DrawDropShadow(ci, pos + new Vector2(0, 5f), 8f, 3.8f, 0.36f);
+                        ci.DrawLine(airPos - d * 20f, airPos, new Color(1f, 0.58f, 0.16f, 0.58f), 5.6f);
+                        VisualCraft.DrawSoftGlow(ci, airPos, 20f, new Color(1f, 0.48f, 0.10f, 0.65f));
+                        ci.DrawCircle(airPos, 6.4f, new Color(0.18f, 0.18f, 0.22f));
+                        ci.DrawCircle(airPos + new Vector2(-1.8f, -1.8f), 2.6f, new Color(1f, 0.80f, 0.30f));
                         break;
                     }
                 case ProjectileKind.BioPlasma:

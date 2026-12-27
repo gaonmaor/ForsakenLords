@@ -610,7 +610,7 @@ namespace ForsakenLords.Input
                         if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
                         else OnWorldTap?.Invoke(ScreenToWorld(mb.Position));
                     }
-                    else if (!_mouseLeftDragged && !wasLongLeftHold)
+                    else if (!_mouseLeftDragged)
                     {
                         Vector2 world = ScreenToWorld(mb.Position);
                         double now = Time.GetTicksMsec() * 0.001;

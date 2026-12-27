@@ -3564,9 +3564,9 @@ namespace ForsakenLords.Core
 
                 if (u.Type == UnitType.BroodQueen)
                 {
-                    // INJECT_LARVA: grants +2 Larva charges to nearest constructed Overhive under cap (max 4) within 320f
+                    // INJECT_LARVA: grants +2 Larva charges to nearest constructed Overhive under cap (max 4) within 680f
                     BuildingEntity? ov = null;
-                    float bestD2 = 320f * 320f;
+                    float bestD2 = 680f * 680f;
                     for (int i = 0; i < Buildings.Count; i++)
                     {
                         var b = Buildings[i];
@@ -6466,7 +6466,7 @@ namespace ForsakenLords.Core
                             for (int bi = 0; bi < Units.Count; bi++)
                             {
                                 var a = Units[bi];
-                                if (a.IsAlive && !a.IsHiddenInside && a.Faction == u.Faction && a.HpRatio < 0.78f && Vec2.DistanceSquared(u.Position, a.Position) <= r2)
+                                if (a.IsAlive && !a.IsHiddenInside && a.Faction == u.Faction && a.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, a.Position) <= r2)
                                 { needHeal = true; break; }
                             }
                             if (needHeal) CastUnitSpecial1(u.Id);
