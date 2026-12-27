@@ -5329,7 +5329,7 @@ namespace ForsakenLords.Core
                     u.State = UnitState.Combat;
                     if (u.AttackCooldownTimer <= 0f)
                     {
-                        u.AttackCooldownTimer = u.Spec.AttackCooldown * (u.BuffTimer > 0f ? 0.80f : 1f);
+                        u.AttackCooldownTimer = ComputeEffectiveAttackCooldown(u);
                         u.AttackAnimTimer = 0.30f;
                         u.AttackSwingParity ^= 1;
                         float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f);
@@ -5687,7 +5687,7 @@ namespace ForsakenLords.Core
                     u.State = UnitState.Combat;
                     if (u.AttackCooldownTimer <= 0f)
                     {
-                        u.AttackCooldownTimer = u.Spec.AttackCooldown * (u.BuffTimer > 0f ? 0.80f : 1f);
+                        u.AttackCooldownTimer = ComputeEffectiveAttackCooldown(u);
                         u.AttackAnimTimer = 0.30f;
                         u.AttackSwingParity ^= 1;
                         float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f);
@@ -6039,6 +6039,15 @@ namespace ForsakenLords.Core
             return true;
         }
 
+        private static float ComputeEffectiveAttackCooldown(UnitEntity u)
+        {
+            float hasteMult = (u.ActiveSquadAura == LieutenantArchetype.VanguardCaptain || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer) ? 0.86f : 1f;
+            float bloodlustMult = (u.Type == UnitType.Berserker && u.HpRatio < 0.55f) ? 0.72f : 1f;
+            float buffMult = u.BuffTimer > 0f ? 0.80f : 1f;
+            float bannerMult = u.HasRelic(RelicKind.BannerOfHaste) ? 0.78f : 1f;
+            return u.Spec.AttackCooldown * hasteMult * bloodlustMult * buffMult * bannerMult;
+        }
+
         private void ExecuteCombatAgainstUnit(UnitEntity u, UnitEntity target, float dt)
         {
             if (!CanAttackUnit(u, target)) { u.State = UnitState.Idle; u.Velocity = Vec2.Zero; return; }
@@ -6068,9 +6077,7 @@ namespace ForsakenLords.Core
                 u.Velocity = Vec2.Zero;
                 if (u.AttackCooldownTimer <= 0f)
                 {
-                    float hasteMult = (u.ActiveSquadAura == LieutenantArchetype.VanguardCaptain || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer) ? 0.86f : 1f;
-                    float bloodlustMult = (u.Type == UnitType.Berserker && u.HpRatio < 0.55f) ? 0.72f : 1f;
-                    u.AttackCooldownTimer = u.Spec.AttackCooldown * hasteMult * bloodlustMult * (u.BuffTimer > 0f ? 0.80f : 1f);
+                    u.AttackCooldownTimer = ComputeEffectiveAttackCooldown(u);
                     u.AttackAnimTimer = 0.28f;
                     u.AttackSwingParity ^= 1;
                     bool auraFrost = u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer);
@@ -6265,14 +6272,15 @@ namespace ForsakenLords.Core
             u.FacingAngle = MathF.Atan2(target.Center.Y - u.Position.Y, target.Center.X - u.Position.X);
             var bAtkFs = GetFaction(u.Faction);
             float bSiegeRangeMult = (u.Spec.IsSiege ? (1f + bAtkFs.SiegeEngineeringLevel * 0.22f) : 1f) * (u.IsBurrowed ? 1.30f : 1f);
+            float bAuraRangeBonus = (u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)) ? 28f : 0f;
             float bSiegeDmgMult = (u.Spec.IsSiege ? (1f + bAtkFs.SiegeEngineeringLevel * 0.30f) : 1f)
                 * ((bAtkFs.Doctrine == CommanderDoctrine.SkyAndSiege && (u.Spec.IsSiege || u.Spec.IsFlying)) ? 1.20f : 1f);
-            if (dist <= u.Spec.AttackRange * bSiegeRangeMult + bRadius + 10f)
+            if (dist <= u.Spec.AttackRange * bSiegeRangeMult + bAuraRangeBonus + bRadius + 10f)
             {
                 u.Velocity = Vec2.Zero;
                 if (u.AttackCooldownTimer <= 0f)
                 {
-                    u.AttackCooldownTimer = u.Spec.AttackCooldown;
+                    u.AttackCooldownTimer = ComputeEffectiveAttackCooldown(u);
                     u.AttackAnimTimer = 0.28f;
                     u.AttackSwingParity ^= 1;
                     float chargeDmgMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.15f : 1f;

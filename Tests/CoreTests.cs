@@ -327,6 +327,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Touch hold-drag -> 2-finger pinch zoom clears long-press cleanly", TestTouchHoldDragPinchHandoffGuard);
             Run("v1.50.0 Weapons upgrade scales linearly matching SpawnUnit & Xeno Masonry says Brood Pit", TestLinearWeaponsUpgradeAndXenoMasonryLabel);
             Run("v1.50.0 BileBomber Attack-Ground hits buildings 3x, emits BILE_BURST & leaves squad", TestBileBomberUnifiedDetonation);
+            Run("v1.50.0 BannerOfHaste boosts attack speed & Building siege gets haste/buff/range aura", TestBannerOfHasteAndBuildingAttackParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6506,6 +6507,22 @@ namespace ForsakenLords.Tests
                 if (e.Kind == SimEventKind.UnitDied && e.Text.StartsWith($"{(int)UnitType.BileBomber}|")) sawDiedMeta = true;
             }
             Assert(sawBurst && sawDiedMeta, $"BileBomber must emit BILE_BURST ({sawBurst}) & structured UnitDied ({sawDiedMeta}).");
+        }
+
+        private static void TestBannerOfHasteAndBuildingAttackParity()
+        {
+            var w = new SimulationWorld(seed: 178) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var enemyBar = w.SpawnBuilding(FactionId.Enemy, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 10, pKeep.TileOrigin.Y), constructed: true);
+            var h = w.SpawnUnit(FactionId.Player, UnitType.Footman, enemyBar.Center + new Vec2(-64f, 0f));
+            h.IsHero = true;
+            h.BuffTimer = 10f;
+            h.Relics.Add(RelicKind.BannerOfHaste);
+            Assert(w.IssueUnitAttackBuilding(h.Id, enemyBar.Id), "Order attack building.");
+            w.Step(0.05f);
+            float expectedCd = h.Spec.AttackCooldown * 0.80f * 0.78f;
+            Assert(h.AttackCooldownTimer > 0f && h.AttackCooldownTimer <= expectedCd + 0.02f,
+                $"Hero with Buff + BannerOfHaste must apply both haste multipliers when sieging buildings (expected <= {expectedCd:F2}, got {h.AttackCooldownTimer:F2}).");
         }
     }
 }
