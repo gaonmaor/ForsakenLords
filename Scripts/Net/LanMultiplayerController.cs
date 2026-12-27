@@ -90,7 +90,7 @@ namespace ForsakenLords.Net
                             _udpBroadcast.SetBroadcastEnabled(true);
                             _udpBroadcast.SetDestAddress("255.255.255.255", DiscoveryPort);
                         }
-                        string ver = ProjectSettings.GetSetting("application/config/version", "0.58.0").AsString();
+                        string ver = ProjectSettings.GetSetting("application/config/version", "1.49.0").AsString();
                         string payload = $"FL_LAN|{ver}|{_hostRace}|{_hostPreset}|{_matchPort}";
                         _udpBroadcast.PutPacket(Encoding.UTF8.GetBytes(payload));
                     }
@@ -131,16 +131,33 @@ namespace ForsakenLords.Net
 
         public void SendChatPing(Vec2 pos, string text)
         {
-            if (!IsConnectedMatch) return;
-            OnChatPingReceived?.Invoke(pos.X, pos.Y, text);
-            if (IsHost && ConnectedPeerId > 0) RpcId(ConnectedPeerId, MethodName.RpcReceiveChatPing, pos.X, pos.Y, text);
-            else if (IsClient) RpcId(1, MethodName.RpcReceiveChatPing, pos.X, pos.Y, text);
+            if (!IsConnectedMatch || !float.IsFinite(pos.X) || !float.IsFinite(pos.Y)) return;
+            string clean = (text ?? "Ping!").Trim();
+            if (clean.Length > 80) clean = clean.Substring(0, 80);
+            OnChatPingReceived?.Invoke(pos.X, pos.Y, clean);
+            if (IsHost)
+            {
+                if (ConnectedPeerId > 0) RpcId(ConnectedPeerId, MethodName.RpcReceiveChatPing, pos.X, pos.Y, clean);
+                for (int i = 0; i < _spectatorPeerIds.Count; i++)
+                    RpcId(_spectatorPeerIds[i], MethodName.RpcReceiveChatPing, pos.X, pos.Y, clean);
+            }
+            else if (IsClient) RpcId(1, MethodName.RpcReceiveChatPing, pos.X, pos.Y, clean);
         }
 
         [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
         public void RpcReceiveChatPing(float x, float y, string text)
         {
-            OnChatPingReceived?.Invoke(x, y, text);
+            if (!float.IsFinite(x) || !float.IsFinite(y)) return;
+            int senderId = Multiplayer.GetRemoteSenderId();
+            if (IsHost && senderId != ConnectedPeerId) return;
+            string clean = (text ?? "Ping!").Trim();
+            if (clean.Length > 80) clean = clean.Substring(0, 80);
+            OnChatPingReceived?.Invoke(x, y, clean);
+            if (IsHost)
+            {
+                for (int i = 0; i < _spectatorPeerIds.Count; i++)
+                    RpcId(_spectatorPeerIds[i], MethodName.RpcReceiveChatPing, x, y, clean);
+            }
         }
 
         public void SendChatMessage(string text)
@@ -360,8 +377,19 @@ namespace ForsakenLords.Net
             SetStatus($"Peer #{id} disconnected.");
             IsConnectedMatch = false;
             IsInLobby = false;
+            LocalReady = false;
+            RivalReady = false;
             ConnectedPeerId = -1;
             OnPeerDisconnected?.Invoke();
+            if (!IsHost && _peer != null)
+            {
+                _peer.Close();
+                _peer = null;
+                if (!(OperatingSystem.IsBrowser() || OS.HasFeature("web")))
+                    Multiplayer.MultiplayerPeer = null;
+                IsClient = false;
+                IsSpectator = false;
+            }
         }
 
         private void HandleConnectedToServer()
@@ -415,6 +443,7 @@ namespace ForsakenLords.Net
         {
             if (!IsHost) return;
             if (Multiplayer.GetRemoteSenderId() != ConnectedPeerId) return;
+            if (string.IsNullOrEmpty(cmdJson) || cmdJson.Length > 4096) return;
             var cmd = NetProtocol.DeserializeCommand(cmdJson);
             if (cmd != null) OnClientCommandReceived?.Invoke(cmd);
         }

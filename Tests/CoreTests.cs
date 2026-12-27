@@ -323,6 +323,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 AI expansion checks all Keeps, scout skips busy workers & hero fallback safe", TestAiExpansionSpacingAndSafeHeroAscension);
             Run("v1.49.0 Fog-safe enemy building upgrade/tower/dojo FX & Xeno Turtle tech reserve", TestEnemyFogSafeBuildingFxAndXenoTurtleReserve);
             Run("v1.49.0 Xeno Hero & Commander magic tooltips match alien abilities (no Oathguard)", TestXenoHeroAndCommanderMagicTooltips);
+            Run("v1.50.0 LAN ping/disconnect/payload hardening & atomic replay save + profile clamps", TestLanHardeningAndAtomicReplaySaveGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6419,6 +6420,22 @@ namespace ForsakenLords.Tests
                 string tip = GameCatalog.GetUnitMagicSummary(h);
                 Assert(!tip.Contains("Oathguard") && !tip.Contains("Ally Heal"), $"Xeno Hero {h.HeroLineage} tooltip leaked FolkSovereign text: {tip}");
             }
+        }
+
+        private static void TestLanHardeningAndAtomicReplaySaveGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            string lan = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Net", "LanMultiplayerController.cs"));
+            Assert(lan.Contains("if (!float.IsFinite(x) || !float.IsFinite(y)) return;"), "RpcReceiveChatPing must reject NaN/Inf coords.");
+            Assert(lan.Contains("if (IsHost && senderId != ConnectedPeerId) return;"), "Host must only accept pings from connected rival.");
+            Assert(lan.Contains("cmdJson.Length > 4096"), "RpcSubmitCommand must guard against oversized payloads.");
+            Assert(lan.Contains("LocalReady = false;") && lan.Contains("RivalReady = false;"), "HandlePeerDisconnected must reset ready flags.");
+            string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Persistence", "PlayerProfile.cs"));
+            Assert(prof.Contains("parsed.LastAiStrategy = Math.Clamp(parsed.LastAiStrategy, -1, 4);"), "PlayerProfile must clamp LastAiStrategy.");
+            Assert(prof.Contains("parsed.LastDoctrine = Math.Clamp(parsed.LastDoctrine, 0, 4);"), "PlayerProfile must clamp LastDoctrine.");
+            Assert(prof.Contains("string tmp = path + \".tmp\";\n                File.WriteAllText(tmp, json);\n                File.Move(tmp, path, overwrite: true);")
+                || prof.Contains("string tmp = path + \".tmp\";\r\n                File.WriteAllText(tmp, json);\r\n                File.Move(tmp, path, overwrite: true);"),
+                "SaveLatestReplay must use atomic .tmp rename.");
         }
     }
 }

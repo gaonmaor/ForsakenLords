@@ -232,6 +232,8 @@ namespace ForsakenLords.Persistence
                     parsed.LastEnemyRace = Math.Clamp(parsed.LastEnemyRace, 0, 1);
                     parsed.LastMapPreset = Math.Clamp(parsed.LastMapPreset, 0, 4);
                     parsed.LastDifficulty = Math.Clamp(parsed.LastDifficulty, 0, 2);
+                    parsed.LastAiStrategy = Math.Clamp(parsed.LastAiStrategy, -1, 4);
+                    parsed.LastDoctrine = Math.Clamp(parsed.LastDoctrine, 0, 4);
                     if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 17)
                     {
                         var arr = new int[17];
@@ -266,7 +268,9 @@ namespace ForsakenLords.Persistence
                 string path = ReplayPath;
                 string? dir = Path.GetDirectoryName(path);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                File.WriteAllText(path, json);
+                string tmp = path + ".tmp";
+                File.WriteAllText(tmp, json);
+                File.Move(tmp, path, overwrite: true);
             }
             catch { /* keep gameplay uninterrupted */ }
         }
