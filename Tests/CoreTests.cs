@@ -303,6 +303,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Replay Theater labels razed buildings & snaps unit positions on Seek", TestReplayBookmarksAndSeekSnap);
             Run("v1.49.0 Replay bookmark track red-tags Razed & Win64 script streams stdout", TestReplayBookmarkRedTagAndWin64Streaming);
             Run("v1.49.0 Barracks Bulwark trains cleanly, LarvaCharges/SkyAndSiege apply on start & APK streams live", TestBarracksBulwarkLarvaAndApkStreaming);
+            Run("v1.49.0 Campaign ambush/boss waves actually march with Attack-Move (no frozen spawns)", TestCampaignAmbushWavesMarchWithAttackMove);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5900,6 +5901,41 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains(pat), "RtsHud.RefreshBuildingProgressBar must display Barracks.TrainQueue.");
             Assert(wr.Contains(pat), "WorldRenderer must render world-space progress pill for Barracks.TrainQueue.");
             Assert(!apk.Contains("$exportLog ="), "setup_and_build_apk.ps1 must stream Godot output live (no buffered 2>&1 deadlock).");
+        }
+
+        private static void TestCampaignAmbushWavesMarchWithAttackMove()
+        {
+            // Verify M8 Hive Leviathan phase-2 boss actually marches out with AttackMoveTarget set
+            var w = SimulationWorld.CreateCampaignWorld(8); // M8 Iron Crown finale
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            eKeep.Hp = eKeep.MaxHp * 0.50f;
+            w.Step(0.05f);
+            UnitEntity? lev = null;
+            for (int i = 0; i < w.Units.Count; i++)
+                if (w.Units[i].Faction == FactionId.Enemy && w.Units[i].Type == UnitType.HiveLeviathan) { lev = w.Units[i]; break; }
+            Assert(lev != null, "M8 phase-2 must spawn Hive Leviathan when Overhive drops below 60% HP.");
+            Assert(lev!.AttackMoveTarget.HasValue && lev.State == UnitState.Moving,
+                $"M8 Hive Leviathan must march with AttackMoveTarget! state={lev.State}, am={lev.AttackMoveTarget}");
+            Vec2 startPos = lev.Position;
+            for (int s = 0; s < 40; s++) w.Step(0.05f);
+            Assert(Vec2.Distance(lev.Position, startPos) > 15f && Vec2.Distance(lev.Position, pKeep.Center) < Vec2.Distance(startPos, pKeep.Center),
+                $"M8 Hive Leviathan must actually advance toward the Player Keep! start={startPos.X:F0},{startPos.Y:F0} now={lev.Position.X:F0},{lev.Position.Y:F0}");
+
+            // Static guard: zero bare AssignPath calls left inside campaign wave spawners or AI recall / BroodQueen creep spread
+            string? repoRoot = FindRepoRoot();
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            int evStart = sim.IndexOf("private void UpdateCampaignEvents()");
+            int evEnd = sim.IndexOf("public void PromoteScriptedBoss(");
+            Assert(evStart > 0 && evEnd > evStart, "Could not locate UpdateCampaignEvents..PromoteScriptedBoss block.");
+            string block = sim.Substring(evStart, evEnd - evStart);
+            Assert(!block.Contains("AssignPath("),
+                "Campaign ambush/boss spawns must use SendCampaignWaveAttackMove instead of bare AssignPath (which leaves units idle!).");
+            Assert(!sim.Contains("else if (u.State == UnitState.Idle) AssignPath(u, _enemyRallyPos);"),
+                "AI BroodQueen creep-spread march must set ManualMoveTarget & State=Moving.");
+            Assert(sim.Contains("ClearTransientOrders(u);\r\n                            u.AttackMoveTarget = threatPos.Value;\r\n                            u.State = UnitState.Moving;\r\n                            AssignPath(u, threatPos.Value);")
+                || sim.Contains("ClearTransientOrders(u);\n                            u.AttackMoveTarget = threatPos.Value;\n                            u.State = UnitState.Moving;\n                            AssignPath(u, threatPos.Value);"),
+                "AI emergency base-defense recall must set AttackMoveTarget & State=Moving.");
         }
     }
 }
