@@ -1096,6 +1096,8 @@ namespace ForsakenLords.Core
 
         public static bool ApplyCommandToWorld(SimulationWorld w, FactionId senderFaction, NetCommandMsg cmd)
         {
+            if (cmd == null) return false;
+            if (cmd.Kind != NetCmdKind.ChatPing && (!float.IsFinite(cmd.X) || !float.IsFinite(cmd.Y))) return false;
             switch (cmd.Kind)
             {
                 case NetCmdKind.PlaceBuilding:

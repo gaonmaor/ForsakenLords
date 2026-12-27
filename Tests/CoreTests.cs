@@ -362,6 +362,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Campaign & Lore use canonical fantasy names (Starweavers / Griffins)", TestCanonicalFantasyNamesInCatalogs);
             Run("v1.50.0 All 16 campaign scripted spawns snap ground units onto walkable tiles", TestCampaignScriptedSpawnsWalkable);
             Run("v1.50.0 BuyMerchantItem & UseHeroConsumable reject hidden Heroes inside Dojos", TestHiddenHeroMerchantAndConsumableGuards);
+            Run("v1.50.0 NetProtocol.ApplyCommandToWorld rejects null/NaN/Infinity coordinates", TestNetProtocolFiniteCoordGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7261,6 +7262,20 @@ namespace ForsakenLords.Tests
             Assert(w.Player.Ore == 500 && !hero.HasVenomOrb, "Hidden Hero merchant rejection must not charge Ore or grant orb.");
             Assert(!w.UseHeroConsumable(hero.Id, 0), "Hidden Hero must not trigger consumables from inside a Dojo.");
             Assert(hero.Consumables.Count == 1, "Hidden Hero consumable must not be consumed.");
+        }
+
+        private static void TestNetProtocolFiniteCoordGuard()
+        {
+            var w = new SimulationWorld(seed: 211) { DisableEnemyAi = true };
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, new Vec2(300, 300));
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, null!), "Null command must be rejected safely.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = fm.Id, X = float.NaN, Y = 300f }),
+                "NaN X coord must be rejected by ApplyCommandToWorld.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.AttackMove, EntityId = fm.Id, X = 300f, Y = float.PositiveInfinity }),
+                "Infinity Y coord must be rejected by ApplyCommandToWorld.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.PlaceBuilding, IntArg = (int)BuildingType.Hovel, X = float.NegativeInfinity, Y = 10f }),
+                "NegativeInfinity PlaceBuilding coord must be rejected.");
+            Assert(!fm.ManualMoveTarget.HasValue && !fm.AttackMoveTarget.HasValue, "Unit targets must remain clean after rejected NaN/Inf commands.");
         }
     }
 }
