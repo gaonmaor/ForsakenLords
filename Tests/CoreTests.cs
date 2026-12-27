@@ -318,6 +318,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Successor Officer gets LtArchetype aura, AutoRecruit skips hidden & Militia keeps Weapons", TestSuccessorOfficerAutoRecruitAndMilitiaExpiry);
             Run("v1.49.0 Revived Hero keeps VenomOrb +8 dmg & Stables evolution keeps Iron Barding", TestReviveVenomOrbAndStablesBarding);
             Run("v1.49.0 Dropped Relics & midpoint Tomes always snap onto walkable tiles", TestDroppedRelicAlwaysWalkable);
+            Run("v1.49.0 SunkenCitadel (preset 4) FLMAP2 custom map code round-trips & bounds stamps", TestSunkenCitadelCustomMapCodeRoundTrip);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6308,6 +6309,27 @@ namespace ForsakenLords.Tests
             var drop = w.RelicDrops[w.RelicDrops.Count - 1];
             var dt = w.Map.WorldToTile(drop.Position);
             Assert(w.Map.IsWalkable(dt.X, dt.Y), $"Dropped Relic landed on unwalkable tile {dt.X},{dt.Y}!");
+        }
+
+        private static void TestSunkenCitadelCustomMapCodeRoundTrip()
+        {
+            var src = new WorldMap(64, 44);
+            src.GenerateSkirmishMap(7711, MapPreset.SunkenCitadel);
+            src.PaintTileBrush(20, 18, TileKind.Forest, 1);
+            src.CustomObjectives.Add((new Int2(28, 22), 2)); // Relay stamp
+            string code = src.EncodeCustomMapCode();
+            Assert(code.StartsWith("FLMAP2:4:7711:"), $"Expected SunkenCitadel code prefix FLMAP2:4:7711:, got {code.Substring(0, Math.Min(20, code.Length))}");
+
+            var dst = new WorldMap(64, 44);
+            Assert(dst.TryApplyCustomMapCode(code, out int pSeed, out MapPreset pPreset),
+                "TryApplyCustomMapCode MUST accept SunkenCitadel (preset 4)!");
+            Assert(pSeed == 7711 && pPreset == MapPreset.SunkenCitadel, $"Wrong parsed header: seed={pSeed} preset={pPreset}");
+            Assert(dst.GetTile(20, 18) == TileKind.Forest, "Painted Forest tile must round-trip.");
+            Assert(dst.CustomObjectives.Count == 1 && dst.CustomObjectives[0].Tile.X == 28 && dst.CustomObjectives[0].Kind == 2,
+                "Objective stamp must round-trip.");
+            // Out-of-bounds stamp in hand-edited code must be ignored safely
+            Assert(dst.TryApplyCustomMapCode("FLMAP2:4:7711:|FF,FF,2;10,10,9;", out _, out _), "Malformed extra stamps should be skipped without crashing.");
+            Assert(dst.CustomObjectives.Count == 0, "Out-of-bounds / unknown-kind objective stamps must be filtered out.");
         }
     }
 }

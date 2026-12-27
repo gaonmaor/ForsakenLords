@@ -866,7 +866,7 @@ namespace ForsakenLords.Core
             if (!isV1 && !isV2) return false;
             var parts = trimmed.Split(':', 4);
             if (parts.Length < 4) return false;
-            if (!int.TryParse(parts[1], out int pInt) || pInt < 0 || pInt > 3) return false;
+            if (!int.TryParse(parts[1], out int pInt) || pInt < 0 || pInt > 4) return false;
             if (!int.TryParse(parts[2], out int sInt)) return false;
             parsedPreset = (MapPreset)pInt;
             parsedSeed = Math.Clamp(sInt, 1, 9999999);
@@ -902,6 +902,7 @@ namespace ForsakenLords.Core
                     if (!int.TryParse(tok[0], System.Globalization.NumberStyles.HexNumber, null, out int tx)) continue;
                     if (!int.TryParse(tok[1], System.Globalization.NumberStyles.HexNumber, null, out int ty)) continue;
                     if (!byte.TryParse(tok[2], out byte okind)) continue;
+                    if (!InBounds(tx, ty) || okind > 2) continue;
                     CustomObjectives.Add((new Int2(tx, ty), okind));
                 }
             }
