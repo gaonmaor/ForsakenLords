@@ -964,7 +964,10 @@ namespace ForsakenLords
 
         private void HandleBackOrMenuAction()
         {
+            if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); return; }
             if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel(); return; }
+            if (_inMapEditor) { ExitMapEditorToTitle(); return; }
+            if (_inReplayMode) { ExitReplayToTitle(); return; }
             if (_hud.TryCloseTopModal()) return;
             if (!_inMatch || _world == null || _world.Status != MatchStatus.Playing) return;
             if (HasPendingMode()) { CancelPendingModes(); return; }
@@ -1728,6 +1731,7 @@ namespace ForsakenLords
             };
             _hud.OnSetWorkerDuty += (uid, duty) =>
             {
+                if (IsLanClient) { _hud.ShowToast("Use DUTY sliders to manage workers in LAN.", new Color(0.95f, 0.80f, 0.45f)); return; }
                 var u = _world?.GetUnit(uid);
                 if (u == null || !u.IsAlive || !u.IsWorker) return;
                 u.AssignedDuty = duty;
@@ -2014,7 +2018,7 @@ namespace ForsakenLords
             _hud.OnQueueUnitAtBuilding += (buildingId, unitType) =>
             {
                 if (_world == null) return;
-                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, IntArg = (int)unitType }); _audio.PlayUiClick(); return; }
+                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.QueueUnit, EntityId = buildingId, IntArg = (int)unitType }); _audio.PlayUiClick(); return; }
                 var sp = GameCatalog.GetUnit(unitType);
                 if (_world.QueueBuildingUnit(buildingId, unitType))
                 {
@@ -2077,6 +2081,7 @@ namespace ForsakenLords
             _hud.OnSendUnitToBuilding += (uid, bt) =>
             {
                 if (_world == null) return;
+                if (IsLanClient) { _hud.ShowToast("Direct Dojo send unavailable on LAN client.", new Color(0.95f, 0.80f, 0.45f)); return; }
                 var u = _world.GetUnit(uid);
                 if (u != null && _world.SendUnitToDisciplineBuilding(uid, bt))
                 {
@@ -2228,7 +2233,7 @@ namespace ForsakenLords
                 if (_world == null) return;
                 if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
                 {
-                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CancelDojoTrainee, EntityId = bid, TargetId = uid });
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CancelDojoTrainee, EntityId = bid, IntArg = uid, TargetId = uid });
                     _audio.PlayUiClick();
                     return;
                 }
@@ -2763,6 +2768,8 @@ namespace ForsakenLords
             CancelPendingModes();
             _localFaction = FactionId.Player;
             _renderer.LocalFaction = FactionId.Player;
+            _hud.LocalFaction = FactionId.Player;
+            _audio.LocalFaction = FactionId.Player;
             _hud.SetReplayMode(false);
             _camera.InputEnabled = false;
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
@@ -2829,8 +2836,15 @@ namespace ForsakenLords
 
         private void RestartCurrentMode()
         {
+            if (_lan != null && _lan.IsConnectedMatch)
+            {
+                _hud.ShowToast("Cannot restart an active LAN match.", new Color(0.95f, 0.80f, 0.45f));
+                return;
+            }
             if (_world != null && _world.ActiveMissionId > 0)
                 StartCampaignMission(_world.ActiveMissionId);
+            else if (_world != null && _world.IsTutorialMode)
+                StartTutorialMatch();
             else if (_world != null && _world.IsSurvivalMode)
                 StartSurvivalMatch();
             else
@@ -3463,7 +3477,7 @@ namespace ForsakenLords
                     if (_selectedSquadId >= 0)
                     {
                         if (IsLanClient)
-                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, X = enemy.Position.X, Y = enemy.Position.Y });
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, TargetId = enemy.Id, X = enemy.Position.X, Y = enemy.Position.Y });
                         else
                             _world.IssueSquadAttackTarget(_selectedSquadId, enemy.Position, targetUnitId: enemy.Id);
                         _audio.PlayOrderAttack();
@@ -3836,7 +3850,7 @@ namespace ForsakenLords
                 if (bld != null && bld.Faction == _localFaction && ltId >= 0 && TrySmartTrainAtBuilding(ltId, bld)) return;
                 if (hostileU != null)
                 {
-                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, X = hostileU.Position.X, Y = hostileU.Position.Y });
+                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, TargetId = hostileU.Id, X = hostileU.Position.X, Y = hostileU.Position.Y });
                     else _world.IssueSquadAttackTarget(_selectedSquadId, hostileU.Position, targetUnitId: hostileU.Id);
                     _audio.PlayOrderAttack();
                     PlaySquadVoice(_selectedSquadId, "attack");
@@ -3846,7 +3860,7 @@ namespace ForsakenLords
                 }
                 if (bld != null && bld.Faction != _localFaction)
                 {
-                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, X = bld.Center.X, Y = bld.Center.Y });
+                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, TargetId = bld.Id, X = bld.Center.X, Y = bld.Center.Y });
                     else _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
                     _audio.PlayOrderAttack();
                     PlaySquadVoice(_selectedSquadId, "siege");
@@ -4151,7 +4165,7 @@ namespace ForsakenLords
 
         private bool TrySmartTrainAtBuilding(int unitId, BuildingEntity b)
         {
-            if (_world == null) return false;
+            if (_world == null || IsLanClient) return false;
             if (!_world.CanSendUnitToBuilding(unitId, b.Id, out UnitType resulting)) return false;
             var u = _world.GetUnit(unitId)!;
             var resSpec = GameCatalog.GetUnit(resulting);

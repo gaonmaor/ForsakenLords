@@ -3011,7 +3011,7 @@ namespace ForsakenLords.Core
                         UnitType.Ravager => "Apex Behemoth",
                         UnitType.AcidSpitter => "Venom Matriarch",
                         UnitType.Mutalisk => "Brood Sovereign",
-                        UnitType.Cerebrate => "Elder Cerebrate",
+                        UnitType.Cerebrate => "Elder Synapse",
                         _ => "Hive Alpha"
                     })
                     : NextOfficerName();
@@ -9436,7 +9436,7 @@ namespace ForsakenLords.Core
             u.Name = name;
             u.HeroLineage = GameCatalog.LineageForUnit(u.Type);
             u.HeroLevel = level;
-            u.HeroXpNext = 100 + (level - 1) * 75;
+            u.HeroXpNext = 100 + (level - 1) * 85;
             u.MaxHp = MathF.Round(u.MaxHp * hpMult);
             u.Hp = u.MaxHp;
             u.AttackDamage = MathF.Round(u.AttackDamage * dmgMult);

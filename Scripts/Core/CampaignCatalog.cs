@@ -502,7 +502,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = XenoX3Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM3Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 5, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Spore Nest (Spitter & Lurker), Ravager, Synapse Lord & Hive Lair T2",
+                UnlockCallout = "NEW UNLOCKS: Spore Nest (Spitter & Lurker), Ravager, Synapse Lord, Hive Lair T2 & Hero Ascension",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 2, OffsetX = 120f, OffsetY = -20f }
@@ -532,7 +532,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = XenoX4Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM4Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 6, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Evolution Chamber (Bio-Upgrades) & Xeno Hero Ascension",
+                UnlockCallout = "NEW UNLOCKS: Evolution Chamber (Bio-Carapace, Venom & Siege Upgrades)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 3, OffsetX = 120f, OffsetY = -20f }

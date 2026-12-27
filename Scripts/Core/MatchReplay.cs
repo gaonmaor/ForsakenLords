@@ -263,8 +263,9 @@ namespace ForsakenLords.Core
         public ReplayPlayer(MatchReplayData data)
         {
             Data = data;
-            float lastFrameT = data.Frames.Count > 0 ? data.Frames[data.Frames.Count - 1].ElapsedTime : 0f;
-            Duration = Math.Max(data.Header.DurationSec, lastFrameT);
+            float hdrDur = float.IsFinite(data.Header.DurationSec) && data.Header.DurationSec > 0f ? data.Header.DurationSec : 0f;
+            float lastFrameT = data.Frames.Count > 0 && float.IsFinite(data.Frames[data.Frames.Count - 1].ElapsedTime) ? data.Frames[data.Frames.Count - 1].ElapsedTime : 0f;
+            Duration = Math.Max(hdrDur, lastFrameT);
         }
 
         private readonly Dictionary<int, NetUnitState> _nextByIdCache = new();

@@ -427,6 +427,7 @@ namespace ForsakenLords.Tests
             Run("v1.55.0 M5 Wave-17: Lt orphan, Revive gate, Cmdr defense, A* detour, WebAudio & Portrait safe zones", TestV155M5Wave17Fixes);
             Run("v1.55.0 M6 Wave-18: Save .bak/bounds, Timeline sym, Fog footprints, Single crown, Colorblind ghost & AI Templar", TestV155M6Wave18Fixes);
             Run("v1.55.0 M7: 44px touch controls, Replay/Editor cutscene guard & Lore subtitles", TestV155M7TouchAndSubtitles);
+            Run("v1.55.0 M8 Wave-19: LAN command bugs, Android Back, Replay LocalFaction, Unicode & TopBar portrait", TestV155M8Wave19Fixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1764,7 +1765,7 @@ namespace ForsakenLords.Tests
             rec.Relics.AddRange(cer.Relics);
             world.Player.FallenHeroes.Add(rec);
             Assert(world.ReviveFallenHero(FactionId.Player, 0), "Fallen Xeno Hero must revive at Overhive.");
-            var revived = world.GetActiveHeroes(FactionId.Player).FirstOrDefault(h => h.Name == "Elder Cerebrate" && h.HeroLevel == 4);
+            var revived = world.GetActiveHeroes(FactionId.Player).FirstOrDefault(h => h.Name == "Elder Synapse" && h.HeroLevel == 4);
             Assert(revived != null && revived.HasRelic(RelicKind.CrownOfValor), "Revived Xeno Hero keeps level & Relic.");
         }
 
@@ -8316,7 +8317,7 @@ namespace ForsakenLords.Tests
             // 3. Static checks for all Wave-4 UI/input/lifecycle regression guards
             string root = FindRepoRoot()!;
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("ci == 0 || coVpW >= 1020f") && hud.Contains("float rawW = Math.Max(240f, vpNow.X);")
+            Assert(hud.Contains("ci == 0 ? !portraitTight : coVpW >= 1020f") && hud.Contains("float rawW = Math.Max(240f, vpNow.X);")
                 && hud.Contains("HideRadialWheel(bool restoreContext)") && hud.Contains("!phoneModeIdle && idleCnt > 0")
                 && hud.Contains("ApplyDrawerCompactSizing(_compactHudMode") && hud.Contains("SetLassoRect(null);"),
                 "RtsHud must enforce C2-C4 cap, unclamped portrait width, phone idle hide, HideRadialWheel(restoreContext), chrome re-sizing, and lasso reset.");
@@ -9193,6 +9194,39 @@ namespace ForsakenLords.Tests
             Assert(main.Contains("ShowLoreSubtitleIfEnabled(\"lore_survival_chronicle\")")
                 && main.Contains("ShowLoreSubtitleIfEnabled(id);"),
                 "Main must show subtitles for lore/chronicler voice lines when SubtitlesEnabled.");
+        }
+
+        private static void TestV155M8Wave19Fixes()
+        {
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("Kind = NetCmdKind.CancelDojoTrainee, EntityId = bid, IntArg = uid, TargetId = uid")
+                && main.Contains("Kind = NetCmdKind.QueueUnit, EntityId = buildingId, IntArg = (int)unitType")
+                && main.Contains("IntArg = (int)SquadOrderType.AttackTarget, TargetId = enemy.Id")
+                && main.Contains("IntArg = (int)SquadOrderType.AttackTarget, TargetId = hostileU.Id")
+                && main.Contains("IntArg = (int)SquadOrderType.AttackTarget, TargetId = bld.Id")
+                && main.Contains("if (_inMapEditor) { ExitMapEditorToTitle(); return; }")
+                && main.Contains("if (_world != null && _world.IsTutorialMode)\r\n                StartTutorialMatch();") || main.Contains("if (_world != null && _world.IsTutorialMode)\n                StartTutorialMatch();"),
+                "Main must fix LAN command fields, Android Back guards, and Tutorial restart.");
+            Assert(main.Contains("_hud.LocalFaction = FactionId.Player;\r\n            _audio.LocalFaction = FactionId.Player;")
+                || main.Contains("_hud.LocalFaction = FactionId.Player;\n            _audio.LocalFaction = FactionId.Player;"),
+                "ExitReplayToTitle must reset HUD and audio LocalFaction.");
+
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(!hud.Contains("\u2212")
+                && hud.Contains("RESTART TUTORIAL")
+                && hud.Contains("bool portraitTight = realCoW < 520f && (_alertBtn.Visible || _cmdBtn.Visible);"),
+                "RtsHud must avoid U+2212 tofu minus, show RESTART TUTORIAL, and keep portrait topBar MENU unclipped.");
+
+            string np = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "NetProtocol.cs"));
+            string mr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "MatchReplay.cs"));
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string cc = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignCatalog.cs"));
+            Assert(np.Contains("cmd.TargetId > 0 ? cmd.TargetId : cmd.IntArg")
+                && mr.Contains("float.IsFinite(data.Header.DurationSec)")
+                && sim.Contains("UnitType.Cerebrate => \"Elder Synapse\"")
+                && cc.Contains("Hive Lair T2 & Hero Ascension"),
+                "NetProtocol, MatchReplay, SimulationWorld & CampaignCatalog must carry Wave-19 fixes.");
         }
     }
 }

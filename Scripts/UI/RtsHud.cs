@@ -3626,7 +3626,7 @@ namespace ForsakenLords.UI
                 {
                     SetIconButtonLabel(_pauseRestartBtn, _world.ActiveMissionId > 0
                         ? "RESTART MISSION"
-                        : (_world.IsSurvivalMode ? "RESTART SURVIVAL" : "RESTART SKIRMISH"));
+                        : (_world.IsTutorialMode ? "RESTART TUTORIAL" : (_world.IsSurvivalMode ? "RESTART SURVIVAL" : "RESTART SKIRMISH")));
                 }
                 SelectPauseTab(0);
                 _pauseModal.MoveToFront();
@@ -4014,11 +4014,13 @@ namespace ForsakenLords.UI
             _cycleSpeedBtn.Modulate = Math.Abs(shownSpd - 1f) > 0.1f ? new Color(0.68f, 0.94f, 1f) : Colors.White;
 
             _cmdBtn.Visible = _world.GetCommander(LocalFaction) != null;
-            float coVpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            float realCoW = GetViewport().GetVisibleRect().Size.X;
+            float coVpW = Math.Max(480f, realCoW);
+            bool portraitTight = realCoW < 520f && (_alertBtn.Visible || _cmdBtn.Visible);
             var squads = _world.GetFactionSquads(LocalFaction);
             for (int ci = 0; ci < _coBtns.Length; ci++)
             {
-                bool vis = ci < squads.Count && (ci == 0 || coVpW >= 1020f);
+                bool vis = ci < squads.Count && (ci == 0 ? !portraitTight : coVpW >= 1020f);
                 _coBtns[ci].Visible = vis;
                 if (vis)
                 {
@@ -7194,7 +7196,7 @@ namespace ForsakenLords.UI
             hdr.AddChild(lbl); hdr.AddChild(val);
             vb.AddChild(hdr);
             var btns = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; btns.AddThemeConstantOverride("separation", 6);
-            var minus = MakeButton("−", new Color(0.76f, 0.50f, 0.48f), 44, 18);
+            var minus = MakeButton("-", new Color(0.76f, 0.50f, 0.48f), 44, 18);
             minus.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _drawerCompactBtns.Add((minus, 36f, 44f));
             minus.Pressed += () => OnAdjustDuty?.Invoke(duty, -1);

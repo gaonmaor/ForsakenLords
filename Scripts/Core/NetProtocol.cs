@@ -1414,7 +1414,7 @@ namespace ForsakenLords.Core
                     {
                         var b = w.GetBuilding(cmd.EntityId);
                         if (b == null || b.Faction != senderFaction) return false;
-                        return w.CancelDojoTrainee(b.Id, cmd.IntArg);
+                        return w.CancelDojoTrainee(b.Id, cmd.TargetId > 0 ? cmd.TargetId : cmd.IntArg);
                     }
                 case NetCmdKind.ToggleBurrow:
                     {
