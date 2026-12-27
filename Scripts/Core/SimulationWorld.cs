@@ -6398,7 +6398,7 @@ namespace ForsakenLords.Core
             else MoveAlongPath(u, NearestPointAroundBuilding(target, u.Position), dt);
         }
 
-        private void DamageEnemiesInRadius(FactionId myFaction, Vec2 center, float radius, float dmg, bool applySlow, bool hitsAir = true, int excludeUnitId = -1)
+        private void DamageEnemiesInRadius(FactionId myFaction, Vec2 center, float radius, float dmg, bool applySlow, bool hitsAir = true, int excludeUnitId = -1, int attackerUnitId = -1)
         {
             float r2 = radius * radius;
             for (int i = 0; i < Units.Count; i++)
@@ -6407,7 +6407,7 @@ namespace ForsakenLords.Core
                 if (!t.IsAlive || t.IsHiddenInside || t.Id == excludeUnitId || !AreHostile(myFaction, t.Faction)) continue;
                 if (!hitsAir && t.Spec.IsFlying) continue;
                 if (Vec2.DistanceSquared(center, t.Position) <= r2)
-                    ApplyDamageToUnit(t, dmg, myFaction, applySlow);
+                    ApplyDamageToUnit(t, dmg, myFaction, applySlow, attackerUnitId);
             }
         }
 
@@ -6808,19 +6808,19 @@ namespace ForsakenLords.Core
 
                         if (p.Kind == ProjectileKind.DragonFire && p.SplashRadius > 1f)
                         {
-                            DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.55f, applySlow: false, hitsAir: true, excludeUnitId: tu?.Id ?? -1);
+                            DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.55f, applySlow: false, hitsAir: true, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
                             Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, "FIREBREATH"));
                         }
                         else if (p.Kind == ProjectileKind.SunfireOrb)
                         {
                             if (p.SplashRadius > 1f)
-                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.60f, applySlow: false, hitsAir: true, excludeUnitId: tu?.Id ?? -1);
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.60f, applySlow: false, hitsAir: true, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
                             Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, "SUNFIRE_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.Boulder)
                         {
                             if (p.SplashRadius > 1f)
-                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.62f, applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1);
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.62f, applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, dest, p.Faction, 2.0f, "BOULDER_HIT"));
                             Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, "SUNFIRE_HIT"));
                         }
@@ -6844,26 +6844,26 @@ namespace ForsakenLords.Core
                         else if (p.Kind == ProjectileKind.SiegeBolt)
                         {
                             if (p.SplashRadius > 1f)
-                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * (tu != null ? 0.40f : 0.72f), applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1);
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * (tu != null ? 0.40f : 0.72f), applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, dest, p.Faction, tb != null ? 1.5f : 1.0f, "SIEGE_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.AcidGlob)
                         {
                             if (p.SplashRadius > 1f)
-                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.50f, applySlow: true, hitsAir: true, excludeUnitId: tu?.Id ?? -1);
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.50f, applySlow: true, hitsAir: true, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, p.SplashRadius, "ACID_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.CannonBall)
                         {
                             if (p.SplashRadius > 1f)
-                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.58f, applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1);
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.58f, applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, dest, p.Faction, 2.0f, "BOULDER_HIT"));
                             Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, "SUNFIRE_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.BioPlasma)
                         {
                             if (p.SplashRadius > 1f)
-                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.52f, applySlow: false, hitsAir: true, excludeUnitId: tu?.Id ?? -1);
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.52f, applySlow: false, hitsAir: true, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, p.SplashRadius, "ACID_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.BioGlaive)

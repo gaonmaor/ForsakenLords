@@ -373,6 +373,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Sapper 12-line voice cycling, Bulwark/Sapper ready cues & cooldown fix", TestSapperAndBulwarkVoicePoolWiring);
             Run("v1.51.0 All 453 voices reachable including Dreadlord move/attack/skill cues", TestAllDreadlordActionVoicesWired);
             Run("v1.51.0 Projectiles ignore hidden Dojo trainees & camp Relics snap walkable", TestProjectileHiddenGuardAndCampRelicSnap);
+            Run("v1.51.0 Splash projectile kills credit ShooterUnitId KillCount & Veterancy", TestSplashProjectileShooterAttribution);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7464,6 +7465,25 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk, Position = SnapWalkableWorldPos(center, 6) });"),
                 "CheckNeutralCampsCleared must snap dropped Relic positions onto walkable tiles.");
+        }
+
+        private static void TestSplashProjectileShooterAttribution()
+        {
+            var w = new SimulationWorld(seed: 239) { DisableEnemyAi = true };
+            var dragon = w.SpawnUnit(FactionId.Player, UnitType.Dragon, new Vec2(500, 500));
+            var primary = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, new Vec2(620, 500));
+            var bystander = w.SpawnUnit(FactionId.Enemy, UnitType.Archer, new Vec2(640, 500));
+            bystander.Hp = 5f;
+            w.Projectiles.Add(new ProjectileEntity
+            {
+                Id = 999101, Kind = ProjectileKind.DragonFire, Faction = FactionId.Player,
+                StartPos = dragon.Position, Position = primary.Position - new Vec2(4, 0),
+                TargetUnitId = primary.Id, ShooterUnitId = dragon.Id,
+                Speed = 400f, Amount = 40f, SplashRadius = 70f, LifeRemaining = 2f
+            });
+            StepSeconds(w, 0.1f);
+            Assert(!bystander.IsAlive && dragon.KillCount >= 1,
+                $"Dragon splash kill must credit dragon.KillCount (bystanderAlive={bystander.IsAlive}, kills={dragon.KillCount}).");
         }
     }
 }
