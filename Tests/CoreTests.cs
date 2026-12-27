@@ -5004,6 +5004,9 @@ namespace ForsakenLords.Tests
             Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.Sapper, kp.Center)) == "2.8× Fire Splash", "Sapper passive tag mismatch.");
             Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.RoyalGuard, kp.Center)) == "22% Reflect", "RoyalGuard passive tag mismatch.");
             Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.VoidStinger, kp.Center)) == "Chaos Ambush", "VoidStinger passive tag mismatch.");
+            Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.Warden, kp.Center)) == "Blade + Bolt", "Warden hybrid tag mismatch.");
+            Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.KnightRider, kp.Center)) == "Mounted Charge", "KnightRider tag mismatch.");
+            Assert(GameCatalog.GetUnitMagicShortTag(world.SpawnUnit(FactionId.Player, UnitType.HorseArcher, kp.Center)) == "Mounted Volley", "HorseArcher tag mismatch.");
 
             string? repoRoot = FindRepoRoot();
             Assert(repoRoot != null, "Could not locate repository root.");

@@ -1473,6 +1473,9 @@ namespace ForsakenLords.Core
             if (u.LtArchetype == LieutenantArchetype.RunebladeMarshal) return "Heal + Wave";
             if (u.LtArchetype == LieutenantArchetype.AstralRanger) return "Twin Frost";
             if (u.Type == UnitType.Templar) return "Smite + Mend";
+            if (u.Type == UnitType.Warden) return "Blade + Bolt";
+            if (u.Type == UnitType.KnightRider) return "Mounted Charge";
+            if (u.Type == UnitType.HorseArcher) return "Mounted Volley";
             if (u.Type == UnitType.PaladinRider) return "Holy Mend";
             if (u.Type == UnitType.Acolyte) return "Sunfire / Ward";
             if (u.Type == UnitType.Spellbow) return "Frost Slow";
