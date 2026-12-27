@@ -2915,12 +2915,12 @@ namespace ForsakenLords.Core
                     h.CastAnimTimer = 0.64f;
                     for (int i = 0; i < 4; i++)
                     {
-                        var sc = SpawnUnit(h.Faction, UnitType.Scytheling, h.Position + new Vec2((i - 1.5f) * 28f, 22f));
+                        var sc = SpawnUnit(h.Faction, UnitType.Scytheling, SnapWalkableWorldPos(h.Position + new Vec2((i - 1.5f) * 28f, 22f), 4));
                         sc.IsSummoned = true;
                         sc.SummonLifeRemaining = 26f;
                         sc.Name = "Apex Broodling";
                     }
-                    var bb = SpawnUnit(h.Faction, UnitType.BileBomber, h.Position + new Vec2(0f, -24f));
+                    var bb = SpawnUnit(h.Faction, UnitType.BileBomber, SnapWalkableWorldPos(h.Position + new Vec2(0f, -24f), 4));
                     bb.IsSummoned = true;
                     bb.SummonLifeRemaining = 22f;
                     bb.Name = "Hive Bomber";
@@ -3197,7 +3197,7 @@ namespace ForsakenLords.Core
                 u.CastAnimTimer = 0.56f;
                 for (int k = 0; k < 2; k++)
                 {
-                    var br = SpawnUnit(u.Faction, UnitType.Scytheling, u.Position + new Vec2(k == 0 ? -24f : 24f, 18f));
+                    var br = SpawnUnit(u.Faction, UnitType.Scytheling, SnapWalkableWorldPos(u.Position + new Vec2(k == 0 ? -24f : 24f, 18f), 4));
                     br.IsSummoned = true;
                     br.SummonLifeRemaining = 22f;
                     br.Name = "Broodling";
@@ -3209,9 +3209,17 @@ namespace ForsakenLords.Core
 
             if (u.Type == UnitType.BroodQueen)
             {
-                // INJECT_LARVA: grants +2 Larva charges to Overhive (capped at 4)
-                var ov = GetBuildingOfType(u.Faction, BuildingType.Overhive, requireConstructed: true);
-                if (ov == null || ov.LarvaCharges >= 4) return false;
+                // INJECT_LARVA: grants +2 Larva charges to nearest constructed Overhive under cap (max 4)
+                BuildingEntity? ov = null;
+                float bestD2 = float.MaxValue;
+                for (int i = 0; i < Buildings.Count; i++)
+                {
+                    var b = Buildings[i];
+                    if (!b.IsAlive || !b.IsConstructed || b.Faction != u.Faction || b.Type != BuildingType.Overhive || b.LarvaCharges >= 4) continue;
+                    float d2 = Vec2.DistanceSquared(u.Position, b.Center);
+                    if (d2 < bestD2) { bestD2 = d2; ov = b; }
+                }
+                if (ov == null) return false;
                 u.SpecialSkill2Cooldown = 18f * cdMult2;
                 u.CastAnimTimer = 0.52f;
                 ov.LarvaCharges = Math.Min(4, ov.LarvaCharges + 2);

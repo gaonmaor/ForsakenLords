@@ -330,6 +330,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 BannerOfHaste boosts attack speed & Building siege gets haste/buff/range aura", TestBannerOfHasteAndBuildingAttackParity);
             Run("v1.50.0 Relic tooltip-vs-sim parity: Chalice +6 HP/s, TomeOfWisdom Ult CD & BannerOfHaste", TestRelicTooltipSimParity);
             Run("v1.50.0 Hidden Officers/Heroes inside Dojos do not project ghost auras", TestHiddenUnitsDoNotProjectGhostAuras);
+            Run("v1.50.0 Multi-Overhive Inject Larva picks non-full hive & Xeno summons snap walkable", TestMultiOverhiveInjectLarvaAndWalkableSummons);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6571,6 +6572,33 @@ namespace ForsakenLords.Tests
             ally.BuffTimer = 0f;
             w.Step(0.05f);
             Assert(ally.BuffTimer == 0f, "Hero hidden inside Dojo must NOT project WarcallerAura.");
+        }
+
+        private static void TestMultiOverhiveInjectLarvaAndWalkableSummons()
+        {
+            var w = new SimulationWorld(seed: 181, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov1 = w.GetKeep(FactionId.Player)!;
+            ov1.LarvaCharges = 4; // Main Overhive already full!
+            var ov2 = w.SpawnBuilding(FactionId.Player, BuildingType.Overhive, new Int2(ov1.TileOrigin.X + 8, ov1.TileOrigin.Y), constructed: true);
+            ov2.LarvaCharges = 0;
+            var q = w.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ov2.Center + new Vec2(0, 64f));
+            Assert(w.CastUnitSpecial2(q.Id), "BroodQueen must inject into second non-full Overhive even when main Overhive is 4/4.");
+            Assert(ov2.LarvaCharges == 2 && ov1.LarvaCharges == 4, $"Expected ov2=2/ov1=4, got ov2={ov2.LarvaCharges}/ov1={ov1.LarvaCharges}");
+
+            // Paint solid Water right under Cerebrate's summon offset and verify Broodlings land walkable
+            Int2 ct = w.Map.FindNearestWalkableTile(ov2.TileOrigin.X + 6, ov2.TileOrigin.Y + 6, 8);
+            w.Map.PaintTileBrush(ct.X - 1, ct.Y + 1, TileKind.Water, 0);
+            w.Map.PaintTileBrush(ct.X + 1, ct.Y + 1, TileKind.Water, 0);
+            var cer = w.SpawnUnit(FactionId.Player, UnitType.Cerebrate, w.Map.TileToWorldCenter(ct.X, ct.Y));
+            Assert(w.CastUnitSpecial2(cer.Id), "Cerebrate Spawn Broodlings must succeed.");
+            foreach (var u in w.Units)
+            {
+                if (u.IsSummoned && u.Name == "Broodling")
+                {
+                    var bt = w.Map.WorldToTile(u.Position);
+                    Assert(w.Map.IsWalkable(bt.X, bt.Y), $"Summoned Broodling spawned on unwalkable tile {bt.X},{bt.Y}!");
+                }
+            }
         }
     }
 }
