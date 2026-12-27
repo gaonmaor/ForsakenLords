@@ -776,8 +776,8 @@ namespace ForsakenLords.Rendering
                         SpawnFloatingText(p + new Vector2(0, -36), ev.Text, isUlt ? new Color(1f, 0.86f, 0.32f) : new Color(0.75f, 0.94f, 1f), isUlt ? 1.65f : 1.35f, isUlt ? 20 : 16);
                         _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(80f, ev.Value), Color = isUlt ? new Color(1f, 0.72f, 0.24f) : new Color(0.45f, 0.88f, 1f), Life = isUlt ? 0.75f : 0.55f, MaxLife = isUlt ? 0.75f : 0.55f });
                         SpawnBurst(p, isUlt ? new Color(1f, 0.76f, 0.28f) : new Color(0.55f, 0.92f, 1f), isUlt ? 26 : 14, isUlt ? 150f : 120f, isUlt ? 4.4f : 3.6f, 0.62f);
-                        if (isUlt || ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER"))
-                            _pillars.Add(new LightPillarFx { Pos = p, Color = new Color(1f, 0.82f, 0.32f), Width = ev.Text.Contains("WARHORN") ? 54f : 62f, Life = 0.88f, MaxLife = 0.88f });
+                        if (isUlt || ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER") || ev.Text.Contains("HIVE_CALL"))
+                            _pillars.Add(new LightPillarFx { Pos = p, Color = ev.Text.Contains("HIVE_CALL") ? new Color(0.68f, 0.96f, 0.32f) : new Color(1f, 0.82f, 0.32f), Width = ev.Text.Contains("WARHORN") ? 54f : 62f, Life = 0.88f, MaxLife = 0.88f });
                         if (isUlt)
                             _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(136f, ev.Value * 1.45f), Color = new Color(1f, 0.90f, 0.46f), Life = 0.92f, MaxLife = 0.92f });
                         if (ev.Text.Contains("STARFALL") || ev.Text.Contains("ASTRAL_STORM"))

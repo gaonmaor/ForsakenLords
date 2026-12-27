@@ -310,6 +310,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Zero jammed digits+T/O cost labels across Main/HUD/Sim/Catalog/Lore", TestZeroJammedDigitTOLabelsGuard);
             Run("v1.49.0 Map Editor touch-scroll & compact Replay Theater fit on 844x390", TestMapEditorAndReplayMobileFitGuard);
             Run("v1.49.0 Survival waves snap ground spawns to walkable tiles & avoid OrderIssued spam", TestSurvivalWavesSpawnWalkableNoSpam);
+            Run("v1.49.0 Xeno Commander War Banner summons Scytheling Broodguards (faction pure)", TestXenoCommanderWarBannerSummonsBroodguards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6089,6 +6090,25 @@ namespace ForsakenLords.Tests
                 }
             }
             Assert(enemyCount >= 4, $"Expected >= 4 Survival wave enemies, got {enemyCount}");
+        }
+
+        private static void TestXenoCommanderWarBannerSummonsBroodguards()
+        {
+            var xw = new SimulationWorld(seed: 161, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown);
+            var ov = xw.GetKeep(FactionId.Player)!;
+            var cmdr = xw.SpawnUnit(FactionId.Player, UnitType.Ravager, ov.Center + new Vec2(90, 0));
+            cmdr.Rank = OfficerRank.Commander;
+            cmdr.SpecialSkill2Cooldown = 0f;
+            Assert(xw.CastUnitSpecial2(cmdr.Id), "Xeno Commander War Banner / Hive Call must cast cleanly.");
+            int brood = 0, foot = 0;
+            for (int i = 0; i < xw.Units.Count; i++)
+            {
+                var u = xw.Units[i];
+                if (!u.IsSummoned || u.Faction != FactionId.Player) continue;
+                if (u.Type == UnitType.Scytheling && u.Name == "Broodguard") brood++;
+                if (u.Type == UnitType.Footman) foot++;
+            }
+            Assert(brood == 2 && foot == 0, $"Xeno Commander must summon 2 Scytheling Broodguards (0 Footmen)! brood={brood}, foot={foot}");
         }
     }
 }

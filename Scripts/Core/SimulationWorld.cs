@@ -3093,14 +3093,18 @@ namespace ForsakenLords.Core
                 u.SpecialSkill2Cooldown = 28f * cdMult2;
                 u.CastAnimTimer = 0.62f;
                 HealAndBuffAllies(u.Faction, u.Position, 240f, 45f, 6f);
+                bool isXenoCmdr = ufs2.Race == RaceId.XenoHive;
                 for (int i = 0; i < 2; i++)
                 {
-                    var sg = SpawnUnit(u.Faction, UnitType.Footman, u.Position + new Vec2((i == 0 ? -30f : 30f), 20f));
+                    Vec2 sgPos = u.Position + new Vec2((i == 0 ? -30f : 30f), 20f);
+                    Int2 sgTile = Map.WorldToTile(sgPos);
+                    if (!Map.IsWalkable(sgTile.X, sgTile.Y)) sgTile = Map.FindNearestWalkableTile(sgTile.X, sgTile.Y, 4);
+                    var sg = SpawnUnit(u.Faction, isXenoCmdr ? UnitType.Scytheling : UnitType.Footman, Map.TileToWorldCenter(sgTile.X, sgTile.Y));
                     sg.IsSummoned = true;
                     sg.SummonLifeRemaining = 24f;
-                    sg.Name = "Oathguard";
+                    sg.Name = isXenoCmdr ? "Broodguard" : "Oathguard";
                 }
-                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 220f, "WAR_BANNER! [ULT]"));
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 220f, isXenoCmdr ? "HIVE_CALL! [ULT]" : "WAR_BANNER! [ULT]"));
                 return true;
             }
 
