@@ -4559,7 +4559,7 @@ namespace ForsakenLords.UI
                             }
                         }
                         if (b.TrainQueue.Count > 0)
-                            AddCmdTile($"× Cancel\n({b.TrainQueue.Count}/{GameCatalog.MaxKeepQueue} Q)", SpriteVault.IconCmdLeave, new Color(0.88f, 0.34f, 0.30f), () => OnCancelQueue?.Invoke(b.Id), "Cancel last queued unit (100% resource refund)");
+                            AddCmdTile($"Cancel\nQueue ({b.TrainQueue.Count})", SpriteVault.IconCmdLeave, new Color(0.88f, 0.34f, 0.30f), () => OnCancelQueue?.Invoke(b.Id), "Cancel last queued unit (100% resource refund)");
                         if (b.SupportsRallyPoint)
                             AddCmdTile("Rally", SpriteVault.IconCmdRally, new Color(0.38f, 0.68f, 0.94f), () => OnBeginSetRally?.Invoke(b.Id), "Set building rally point");
                     }

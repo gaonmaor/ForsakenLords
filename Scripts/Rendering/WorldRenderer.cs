@@ -454,17 +454,19 @@ namespace ForsakenLords.Rendering
             // Clean any raw [ULT] brackets from display text
             string clean = text.Replace(" [ULT]", "");
             if (_floats.Count > 55) _floats.RemoveAt(0);
-            // Anti-overlap stacker: bump vertically if another recent label sits nearby
+            // Anti-overlap stacker: bump vertically if another recent label sits nearby (width-aware for hero names)
             Vector2 p = pos;
-            for (int pass = 0; pass < 5; pass++)
+            float myHalfW = MathF.Max(60f, clean.Length * 4.2f);
+            for (int pass = 0; pass < 6; pass++)
             {
                 bool collided = false;
                 for (int i = 0; i < _floats.Count; i++)
                 {
                     var o = _floats[i];
-                    if (MathF.Abs(o.Position.X - p.X) < 115f && MathF.Abs(o.Position.Y - p.Y) < 23f)
+                    float minDx = myHalfW + MathF.Max(55f, o.Text.Length * 4.2f);
+                    if (MathF.Abs(o.Position.X - p.X) < minDx && MathF.Abs(o.Position.Y - p.Y) < 25f)
                     {
-                        p.Y = o.Position.Y - 23f;
+                        p.Y = o.Position.Y - 25f;
                         collided = true;
                     }
                 }
