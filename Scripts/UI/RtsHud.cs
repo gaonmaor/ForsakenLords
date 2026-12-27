@@ -16,6 +16,7 @@ namespace ForsakenLords.UI
         public bool ColorblindMode { get; set; }
         private Camera2D? _camera;
         private bool _dragging;
+        private int _dragTouchIndex = -1;
 
         private struct BattlePing { public Vector2 WorldPos; public float Life; public float MaxLife; public Color RingColor; }
         private readonly List<BattlePing> _pings = new();
@@ -40,8 +41,16 @@ namespace ForsakenLords.UI
         public override void _GuiInput(InputEvent @event)
         {
             if (_world == null) return;
-            if (@event is InputEventScreenTouch st) { _dragging = st.Pressed; if (st.Pressed) EmitJump(st.Position); AcceptEvent(); }
-            else if (@event is InputEventScreenDrag sd && _dragging) { EmitJump(sd.Position); AcceptEvent(); }
+            if (@event is InputEventScreenTouch st)
+            {
+                if (st.Pressed)
+                {
+                    if (!_dragging) { _dragging = true; _dragTouchIndex = st.Index; EmitJump(st.Position); }
+                }
+                else if (st.Index == _dragTouchIndex) { _dragging = false; _dragTouchIndex = -1; }
+                AcceptEvent();
+            }
+            else if (@event is InputEventScreenDrag sd && _dragging && sd.Index == _dragTouchIndex) { EmitJump(sd.Position); AcceptEvent(); }
             else if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left) { _dragging = mb.Pressed; if (mb.Pressed) EmitJump(mb.Position); AcceptEvent(); }
             else if (@event is InputEventMouseButton rmb && rmb.ButtonIndex == MouseButton.Right && rmb.Pressed) { EmitOrder(rmb.Position); AcceptEvent(); }
             else if (@event is InputEventMouseMotion mm && _dragging) { EmitJump(mm.Position); AcceptEvent(); }
@@ -191,7 +200,9 @@ namespace ForsakenLords.UI
                 DrawCircle(up, u.IsHero ? 3.8f : (u.IsLieutenant ? 3.0f : (u.IsWorker && u.State == UnitState.Idle && u.Faction == LocalFaction ? 3.2f : (u.Faction == FactionId.Neutral ? 2.2f : 1.9f))), c);
                 if (u.Faction == LocalFaction && u.IsWorker && u.State == UnitState.Idle)
                 {
-                    Color beacon = u.Spec.IsXeno ? new Color(0.74f, 0.98f, 0.28f, (1f - idlePulse) * 0.95f) : new Color(1f, 0.84f, 0.22f, (1f - idlePulse) * 0.95f);
+                    Color beacon = ColorblindMode
+                        ? new Color(0.24f, 0.92f, 1f, (1f - idlePulse) * 0.95f)
+                        : (u.Spec.IsXeno ? new Color(0.74f, 0.98f, 0.28f, (1f - idlePulse) * 0.95f) : new Color(1f, 0.84f, 0.22f, (1f - idlePulse) * 0.95f));
                     DrawArc(up, 3f + idlePulse * 11f, 0, Mathf.Tau, 16, beacon, 1.8f);
                 }
             }
@@ -952,8 +963,10 @@ namespace ForsakenLords.UI
         private readonly Dictionary<float, Button> _speedBtns = new();
 
         private SimulationWorld? _world;
-        public FactionId LocalFaction { get; set; } = FactionId.Player;
-        public bool ColorblindMode { get; set; }
+        private FactionId _localFaction = FactionId.Player;
+        public FactionId LocalFaction { get => _localFaction; set { _localFaction = value; if (_minimap != null) _minimap.LocalFaction = value; } }
+        private bool _colorblindMode;
+        public bool ColorblindMode { get => _colorblindMode; set { _colorblindMode = value; if (_minimap != null) _minimap.ColorblindMode = value; } }
         private int _selectedUnitId = -1;
         private int _selectedBuildingId = -1;
         private int _selectedSquadId = -1;
@@ -1711,7 +1724,8 @@ namespace ForsakenLords.UI
                 int visBld = 0;
                 if (_buildGrid != null)
                     for (int bi = 0; bi < _buildCards.Count; bi++) if (_buildCards[bi].Button.Visible) visBld++;
-                bool needsTallPortraitDrawer = vpW < 520f && ((_activeTab == 0 && visBld > 8) || _activeTab == 3 || _activeTab == 1);
+                bool isXenoDrawer = _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
+                bool needsTallPortraitDrawer = vpW < 520f && ((_activeTab == 0 && visBld > 8) || _activeTab == 3 || _activeTab == 1 || (_activeTab == 2 && isXenoDrawer));
                 _drawerPanel.OffsetTop = needsTallPortraitDrawer ? -238 : -180;
                 _drawerPanel.OffsetBottom = -8;
                 // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
@@ -1741,7 +1755,7 @@ namespace ForsakenLords.UI
 
             if (_minimap != null)
             {
-                _minimap.CustomMinimumSize = portraitPhone ? new Vector2(118, 88) : (phoneMode ? new Vector2(150, 108) : (vpW >= 1760f ? new Vector2(236, 164) : new Vector2(200, 140)));
+                _minimap.CustomMinimumSize = Vector2.Zero;
             }
             if (_world != null && _hudLayer != null && _hudLayer.Visible)
                 RefreshContextDock(true);
@@ -2287,12 +2301,12 @@ namespace ForsakenLords.UI
         {
             Color col = category switch
             {
-                AlertCategory.Keep => new Color(1f, 0.14f, 0.16f),
+                AlertCategory.Keep => ColorblindMode ? new Color(1f, 0.62f, 0.12f) : new Color(1f, 0.14f, 0.16f),
                 AlertCategory.Workers => new Color(1f, 0.78f, 0.18f),
                 AlertCategory.Hero => new Color(1f, 0.42f, 0.92f),
                 AlertCategory.Expansion => new Color(1f, 0.52f, 0.16f),
-                AlertCategory.Army => new Color(1f, 0.48f, 0.44f),
-                _ => new Color(1f, 0.28f, 0.24f)
+                AlertCategory.Army => ColorblindMode ? new Color(1f, 0.72f, 0.24f) : new Color(1f, 0.48f, 0.44f),
+                _ => ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.28f, 0.24f)
             };
             _minimap.AddBattlePing(new Vector2(worldPos.X, worldPos.Y), col);
         }

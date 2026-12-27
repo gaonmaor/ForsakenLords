@@ -1648,7 +1648,7 @@ namespace ForsakenLords
                 string finalCode = !string.IsNullOrWhiteSpace(code) ? code.Trim() : (_world?.Map.EncodeCustomMapCode() ?? "");
                 _profile.Data.CustomMapCode = finalCode;
                 _profile.Save();
-                _inMapEditor = false;
+                _inMapEditor = false; _editorDragging = false; _editorStampKind = -1;
                 _hud.SetMapEditorMode(false);
                 StartCustomMatch(finalCode);
             };
@@ -1660,6 +1660,9 @@ namespace ForsakenLords
                 if (_lan.IsConnectedMatch) _lan.Disconnect();
                 SaveCurrentReplayIfMeaningful();
                 _inMatch = false; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
+                _replayPlayer = null; _replayFogMode = 0; _editorDragging = false; _editorStampKind = -1;
+                _localFaction = FactionId.Player; _renderer.LocalFaction = FactionId.Player; _hud.LocalFaction = FactionId.Player; _audio.LocalFaction = FactionId.Player;
+                _hud.SetReplayFogModeLabel(0);
                 _hud.SetReplayMode(false); _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
                 CancelPendingModes(); _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
             };
@@ -2695,6 +2698,7 @@ namespace ForsakenLords
             _lastReplayData = data;
             _inMatch = false; _inMapEditor = false; _inReplayMode = true; _pauseMenuOpen = false;
             _replayFogMode = 0; _editorDragging = false; _editorStampKind = -1;
+            _hud.SetReplayFogModeLabel(0);
             CancelPendingModes();
             _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
             var repPreset = (MapPreset)Math.Clamp(data.Header.MapPreset, 0, 4);
@@ -2739,6 +2743,7 @@ namespace ForsakenLords
         {
             _inMatch = false; _inReplayMode = false; _inMapEditor = true; _pauseMenuOpen = false;
             _replayFogMode = 0; _editorDragging = false; _editorStampKind = -1;
+            _hud.SetReplayFogModeLabel(0);
             CancelPendingModes();
             _hud.SetReplayMode(false); _hud.SetSpectatorMode(false);
             var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
@@ -2916,11 +2921,12 @@ namespace ForsakenLords
             if (_inReplayMode && _replayPlayer != null && _world != null)
             {
                 _replayPlayer.Step((float)delta, _world);
-                if (_replayFogMode == 0) { _renderer.LocalFaction = FactionId.Player; _world.Map.RevealAll(); }
+                if (_replayFogMode == 0) { _renderer.LocalFaction = FactionId.Player; _hud.LocalFaction = FactionId.Player; _world.Map.RevealAll(); }
                 else
                 {
                     var rf = _replayFogMode == 1 ? FactionId.Player : FactionId.Enemy;
                     _renderer.LocalFaction = rf;
+                    _hud.LocalFaction = rf;
                     _world.UpdateFogOfWar(rf);
                 }
                 _hud.UpdateReplayBar(_replayPlayer.CurrentTime, _replayPlayer.Duration, _replayPlayer.Playing, _replayPlayer.Speed, _world, _replayPlayer.Data.Bookmarks.Count, _replayPlayer.Data.Bookmarks);

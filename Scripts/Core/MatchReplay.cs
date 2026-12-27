@@ -254,6 +254,8 @@ namespace ForsakenLords.Core
             Duration = Math.Max(data.Header.DurationSec, lastFrameT);
         }
 
+        private readonly Dictionary<int, NetUnitState> _nextByIdCache = new();
+
         public void Seek(float timeSec, SimulationWorld world)
         {
             CurrentTime = Math.Clamp(timeSec, 0f, Math.Max(0f, Duration));
@@ -275,7 +277,8 @@ namespace ForsakenLords.Core
                 if (span > 0.01f)
                 {
                     float frac = Math.Clamp((CurrentTime - a.ElapsedTime) / span, 0f, 1f);
-                    var nextById = new Dictionary<int, NetUnitState>(b.Units.Count);
+                    var nextById = _nextByIdCache;
+                    nextById.Clear();
                     for (int j = 0; j < b.Units.Count; j++) nextById[b.Units[j].Id] = b.Units[j];
                     for (int i = 0; i < world.Units.Count; i++)
                     {

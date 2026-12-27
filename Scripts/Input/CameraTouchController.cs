@@ -137,8 +137,32 @@ namespace ForsakenLords.Input
 
         public void AdjustZoom(float factor)
         {
+            _hasZoomAnchor = false;
             float z = Math.Clamp(_targetZoom.X * factor, MinZoom, MaxZoom);
             _targetZoom = new Vector2(z, z);
+        }
+
+        private double _lastDragTimeSec = -10.0;
+
+        public override void _Notification(int what)
+        {
+            if (what == NotificationApplicationFocusOut || what == NotificationApplicationPaused)
+            {
+                _holdDragLasso = false;
+                _lassoActive = false;
+                _touchIsDragging = false;
+                _touchHoldCancelled = false;
+                _touchLongPressFired = false;
+                _mouseLeftDown = false;
+                _mouseLeftDragged = false;
+                _mouseLeftLongPressFired = false;
+                _mousePanning = false;
+                _mouseRightLongPressFired = false;
+                _activeTouches.Clear();
+                _primaryTouchId = -1;
+                _inertia = Vector2.Zero;
+                OnLassoUpdate?.Invoke(null);
+            }
         }
 
         public override void _Process(double delta)
@@ -254,16 +278,29 @@ namespace ForsakenLords.Input
         {
             if (!InputEnabled) return;
 
+            if (@event is InputEventMouseButton lmb && lmb.ButtonIndex == MouseButton.Left && !lmb.Pressed && _lassoActive && _mouseLeftDown)
+            {
+                _mouseLeftDown = false;
+                _mouseLeftLongPressFired = false;
+                _lassoActive = false;
+                Rect2 wr = MakeWorldRect(_lassoStartScreen, lmb.Position);
+                OnLassoUpdate?.Invoke(null);
+                if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             // Intercept hold-then-drag box selection even after a full-screen Quick Menu / Radial Wheel overlay opens
             if (@event is InputEventScreenTouch st)
             {
                 if (st.Pressed && (_holdDragLasso || _touchLongPressFired) && st.Index != _primaryTouchId)
                 {
-                    // Second finger cancels hold-drag box selection and hands off to pinch zoom
+                    // Second finger cancels hold-drag box selection and hands off cleanly to pinch zoom
                     _holdDragLasso = false;
                     _lassoActive = false;
                     _touchLongPressFired = false;
                     _touchHoldCancelled = true;
+                    _activeTouches[st.Index] = st.Position;
+                    _prevPinchDist = ComputePinchDistance();
                     OnLassoUpdate?.Invoke(null);
                     return;
                 }
@@ -452,7 +489,11 @@ namespace ForsakenLords.Input
                     }
                 }
                 else if (_activeTouches.Count == 0)
+                {
                     _primaryTouchId = -1;
+                    if (Time.GetTicksMsec() * 0.001 - _lastDragTimeSec > 0.08)
+                        _inertia = Vector2.Zero;
+                }
             }
         }
 
@@ -474,11 +515,13 @@ namespace ForsakenLords.Input
                 }
                 else if (_touchIsDragging)
                 {
+                    _hasZoomAnchor = false;
+                    _lastDragTimeSec = Time.GetTicksMsec() * 0.001;
                     Vector2 worldDelta = -sd.Relative / Zoom;
                     Position = ClampToBounds(Position + worldDelta);
                     float frameDt = Math.Clamp((float)GetProcessDeltaTime(), 1f / 240f, 1f / 15f);
                     Vector2 instVel = worldDelta / frameDt;
-                    _inertia = _inertia.Lerp(instVel, 0.45f).LimitLength(2200f);
+                    _inertia = _inertia.Lerp(instVel, 0.35f).LimitLength(2200f);
                 }
             }
             else if (_activeTouches.Count >= 2)

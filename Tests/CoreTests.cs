@@ -415,6 +415,7 @@ namespace ForsakenLords.Tests
             Run("v1.54.0 M1 Wave-9: HasPendingMode, multi-attack tap, SurviveTimer waves, shrine/boss & fog/CB", TestV154M1Wave9Fixes);
             Run("v1.54.0 M2+M3 Wave-10: AI wave pacing, Warlock gate, fog leaks, LAN smart-cmd, hero strip & Xeno 430px", TestV154M2M3Wave10Fixes);
             Run("v1.54.0 M4+M5 Wave-11: Altar AI lock fix, Save/Load Enemy Ledger & Rally, M8 DragonRoost & 430px TECH", TestV154M4M5Wave11Fixes);
+            Run("v1.54.0 M6 Wave-12: Minimap LocalFaction/pad, Camera pinch/zoom/inertia & Replay fog/reset", TestV154M6Wave12Fixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8761,6 +8762,32 @@ namespace ForsakenLords.Tests
 
             string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
             Assert(!aud.Contains("UnitType.VoidStinger => \"ravager\""), "RtsAudioEngine must not map VoidStinger to nonexistent ravager voices.");
+        }
+
+        private static void TestV154M6Wave12Fixes()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("public FactionId LocalFaction { get => _localFaction; set { _localFaction = value; if (_minimap != null) _minimap.LocalFaction = value; } }")
+                && hud.Contains("_minimap.CustomMinimumSize = Vector2.Zero;")
+                && hud.Contains("private int _dragTouchIndex = -1;")
+                && hud.Contains("(_activeTab == 2 && isXenoDrawer)"),
+                "RtsHud must forward LocalFaction to _minimap, avoid minimap min-size bloat, track _dragTouchIndex, and give Xeno HIVE 230px on 430px portrait.");
+
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            Assert(cam.Contains("public override void _Notification(int what)")
+                && cam.Contains("_activeTouches[st.Index] = st.Position;")
+                && cam.Contains("_lastDragTimeSec = Time.GetTicksMsec() * 0.001;"),
+                "CameraTouchController must handle focus-loss reset, 2nd-finger pinch handoff, and stale drag inertia cutoff.");
+
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("_hud.SetReplayFogModeLabel(0);")
+                && main.Contains("_hud.LocalFaction = rf;")
+                && main.Contains("_replayPlayer = null; _replayFogMode = 0;"),
+                "Main.cs must sync _hud.LocalFaction in Replay fog mode and reset Replay/Editor state on Title return.");
+
+            string rep = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "MatchReplay.cs"));
+            Assert(rep.Contains("_nextByIdCache"), "ReplayPlayer.Seek must reuse cached dictionary to avoid per-frame allocs.");
         }
     }
 }
