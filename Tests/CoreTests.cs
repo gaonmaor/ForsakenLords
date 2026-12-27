@@ -326,6 +326,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 LAN ping/disconnect/payload hardening & atomic replay save + profile clamps", TestLanHardeningAndAtomicReplaySaveGuard);
             Run("v1.50.0 Touch hold-drag -> 2-finger pinch zoom clears long-press cleanly", TestTouchHoldDragPinchHandoffGuard);
             Run("v1.50.0 Weapons upgrade scales linearly matching SpawnUnit & Xeno Masonry says Brood Pit", TestLinearWeaponsUpgradeAndXenoMasonryLabel);
+            Run("v1.50.0 BileBomber Attack-Ground hits buildings 3x, emits BILE_BURST & leaves squad", TestBileBomberUnifiedDetonation);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6480,6 +6481,31 @@ namespace ForsakenLords.Tests
             foreach (var e in evs)
                 if (e.Kind == SimEventKind.UpgradeComplete && e.Text.Contains("Brood Pit") && !e.Text.Contains("Hovel")) sawBroodPit = true;
             Assert(sawBroodPit, "Xeno Masonry Lv.2 event must say Brood Pit, not Hovel.");
+        }
+
+        private static void TestBileBomberUnifiedDetonation()
+        {
+            var w = new SimulationWorld(seed: 177, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var enemyBar = w.SpawnBuilding(FactionId.Enemy, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 10, pKeep.TileOrigin.Y), constructed: true);
+            float hp0 = enemyBar.Hp;
+            var gt = new Vec2(enemyBar.TileOrigin.X * WorldMap.TileSize - 18f, enemyBar.Center.Y);
+            var b1 = w.SpawnUnit(FactionId.Player, UnitType.BileBomber, gt + new Vec2(-22f, 0f));
+            var b2 = w.SpawnUnit(FactionId.Player, UnitType.Scytheling, gt + new Vec2(-56f, 0f));
+            var sq = w.FormCompanyFromUnits(FactionId.Player, new[] { b1.Id, b2.Id }, out _)!;
+            Assert(w.IssueUnitAttackGround(b1.Id, gt), "BileBomber must accept Attack-Ground.");
+            StepSeconds(w, 1.5f);
+            Assert(!b1.IsAlive, $"BileBomber must detonate on Attack-Ground (pos={b1.Position.X:F1},{b1.Position.Y:F1} gt={b1.AttackGroundTarget?.X:F1},{b1.AttackGroundTarget?.Y:F1} st={b1.State} cd={b1.AttackCooldownTimer:F2} rng={w.GetEffectiveUnitRange(b1):F1} hp={b1.Hp:F1}).");
+            Assert(enemyBar.Hp < hp0 - 60f, $"BileBomber Attack-Ground must splash hostile buildings with 3x dmg! {hp0:F1} -> {enemyBar.Hp:F1}");
+            Assert(!sq.MemberIds.Contains(b1.Id), "Detonated BileBomber must be removed from Company immediately.");
+            var evs = w.DrainEvents();
+            bool sawBurst = false, sawDiedMeta = false;
+            foreach (var e in evs)
+            {
+                if (e.Kind == SimEventKind.AttackMagic && e.Text == "BILE_BURST") sawBurst = true;
+                if (e.Kind == SimEventKind.UnitDied && e.Text.StartsWith($"{(int)UnitType.BileBomber}|")) sawDiedMeta = true;
+            }
+            Assert(sawBurst && sawDiedMeta, $"BileBomber must emit BILE_BURST ({sawBurst}) & structured UnitDied ({sawDiedMeta}).");
         }
     }
 }

@@ -5321,8 +5321,9 @@ namespace ForsakenLords.Core
                 Vec2 gt = u.AttackGroundTarget.Value;
                 var atkFs = GetFaction(u.Faction);
                 float dist = Vec2.Distance(u.Position, gt);
+                float groundRange = u.Type == UnitType.BileBomber ? MathF.Max(GetEffectiveUnitRange(u), 36f) : GetEffectiveUnitRange(u);
                 u.FacingAngle = MathF.Atan2(gt.Y - u.Position.Y, gt.X - u.Position.X);
-                if (dist <= GetEffectiveUnitRange(u))
+                if (dist <= groundRange)
                 {
                     u.Velocity = Vec2.Zero;
                     u.State = UnitState.Combat;
@@ -5361,9 +5362,7 @@ namespace ForsakenLords.Core
                         }
                         else if (u.Type == UnitType.BileBomber)
                         {
-                            DamageEnemiesInRadius(u.Faction, gt, Math.Max(54f, u.Spec.SplashRadius), dmg, true, hitsAir: false);
-                            Events.Add(new SimEvent(SimEventKind.AttackMagic, gt, u.Faction, Math.Max(54f, u.Spec.SplashRadius), "ACID_HIT"));
-                            u.Hp = 0f; u.State = UnitState.Dead;
+                            DetonateBileBomber(u, gt, dmg, Math.Max(54f, u.Spec.SplashRadius));
                         }
                     }
                 }
@@ -5680,8 +5679,9 @@ namespace ForsakenLords.Core
                 Vec2 gt = u.AttackGroundTarget.Value;
                 var atkFs = GetFaction(u.Faction);
                 float dist = Vec2.Distance(u.Position, gt);
+                float groundRange = u.Type == UnitType.BileBomber ? MathF.Max(GetEffectiveUnitRange(u), 36f) : GetEffectiveUnitRange(u);
                 u.FacingAngle = MathF.Atan2(gt.Y - u.Position.Y, gt.X - u.Position.X);
-                if (dist <= GetEffectiveUnitRange(u))
+                if (dist <= groundRange)
                 {
                     u.Velocity = Vec2.Zero;
                     u.State = UnitState.Combat;
@@ -5720,9 +5720,7 @@ namespace ForsakenLords.Core
                         }
                         else if (u.Type == UnitType.BileBomber)
                         {
-                            DamageEnemiesInRadius(u.Faction, gt, Math.Max(54f, u.Spec.SplashRadius), dmg, true, hitsAir: false);
-                            Events.Add(new SimEvent(SimEventKind.AttackMagic, gt, u.Faction, Math.Max(54f, u.Spec.SplashRadius), "ACID_HIT"));
-                            u.Hp = 0f; u.State = UnitState.Dead;
+                            DetonateBileBomber(u, gt, dmg, Math.Max(54f, u.Spec.SplashRadius));
                         }
                     }
                 }
@@ -6127,23 +6125,7 @@ namespace ForsakenLords.Core
                     }
                     else if (u.Type == UnitType.BileBomber)
                     {
-                        // Explosive Xeno Bile Bomber detonation!
-                        Vec2 blastPos = target.Position;
-                        Events.Add(new SimEvent(SimEventKind.AttackMagic, blastPos, u.Faction, 1.8f, "BILE_BURST"));
-                        DamageEnemiesInRadius(u.Faction, blastPos, u.Spec.SplashRadius, dmg, true, hitsAir: false);
-                        float bldgBlastDmg = dmg * u.Spec.BuildingDamageMult;
-                        for (int bi = 0; bi < Buildings.Count; bi++)
-                        {
-                            var bd = Buildings[bi];
-                            if (!bd.IsAlive || !AreHostile(u.Faction, bd.Faction)) continue;
-                            float bRad = Math.Max(bd.WidthTiles, bd.HeightTiles) * WorldMap.TileSize * 0.5f;
-                            if (Vec2.Distance(blastPos, bd.Center) <= u.Spec.SplashRadius + bRad)
-                                ApplyDamageToBuilding(bd, bldgBlastDmg, u.Faction);
-                        }
-                        u.Hp = 0f;
-                        u.State = UnitState.Dead;
-                        Events.Add(new SimEvent(SimEventKind.UnitDied, u.Position, u.Faction, 0f, u.DisplayName));
-                        RefreshPopulation();
+                        DetonateBileBomber(u, target.Position, dmg, u.Spec.SplashRadius);
                         return;
                     }
                     else if (u.Type is UnitType.AcidSpitter or UnitType.Cerebrate or UnitType.SporeLurker)
@@ -6334,21 +6316,7 @@ namespace ForsakenLords.Core
                     }
                     else if (u.Type == UnitType.BileBomber)
                     {
-                        Vec2 blastPos = u.Position;
-                        Events.Add(new SimEvent(SimEventKind.AttackMagic, blastPos, u.Faction, 1.8f, "BILE_BURST"));
-                        DamageEnemiesInRadius(u.Faction, blastPos, u.Spec.SplashRadius, dmg / Math.Max(1f, u.Spec.BuildingDamageMult), true, hitsAir: false);
-                        for (int bi = 0; bi < Buildings.Count; bi++)
-                        {
-                            var bd = Buildings[bi];
-                            if (!bd.IsAlive || !AreHostile(u.Faction, bd.Faction)) continue;
-                            float bRad = Math.Max(bd.WidthTiles, bd.HeightTiles) * WorldMap.TileSize * 0.5f;
-                            if (Vec2.Distance(blastPos, bd.Center) <= u.Spec.SplashRadius + bRad)
-                                ApplyDamageToBuilding(bd, dmg, u.Faction);
-                        }
-                        u.Hp = 0f;
-                        u.State = UnitState.Dead;
-                        Events.Add(new SimEvent(SimEventKind.UnitDied, u.Position, u.Faction, 0f, u.DisplayName));
-                        RefreshPopulation();
+                        DetonateBileBomber(u, u.Position, dmg / Math.Max(1f, u.Spec.BuildingDamageMult), u.Spec.SplashRadius);
                         return;
                     }
                     else if (u.Type is UnitType.AcidSpitter or UnitType.Cerebrate or UnitType.SporeLurker)
@@ -6596,6 +6564,28 @@ namespace ForsakenLords.Core
                 atk.HealFlashTimer = 0.55f;
                 Events.Add(new SimEvent(SimEventKind.Promoted, atk.Position, atk.Faction, targetRank, $"VETERAN {new string('*', targetRank)}"));
             }
+        }
+
+        private void DetonateBileBomber(UnitEntity u, Vec2 blastPos, float unitDmg, float blastRadius)
+        {
+            Events.Add(new SimEvent(SimEventKind.AttackMagic, blastPos, u.Faction, 1.8f, "BILE_BURST"));
+            DamageEnemiesInRadius(u.Faction, blastPos, blastRadius, unitDmg, true, hitsAir: false);
+            float bldgBlastDmg = unitDmg * u.Spec.BuildingDamageMult;
+            for (int bi = 0; bi < Buildings.Count; bi++)
+            {
+                var bd = Buildings[bi];
+                if (!bd.IsAlive || !AreHostile(u.Faction, bd.Faction)) continue;
+                float bRad = Math.Max(bd.WidthTiles, bd.HeightTiles) * WorldMap.TileSize * 0.5f;
+                if (Vec2.Distance(blastPos, bd.Center) <= blastRadius + bRad)
+                    ApplyDamageToBuilding(bd, bldgBlastDmg, u.Faction);
+            }
+            u.Hp = 0f;
+            u.PendingIncomingDamage = 0f;
+            u.State = UnitState.Dead;
+            RemoveUnitFromSquad(u);
+            Events.Add(new SimEvent(SimEventKind.UnitDied, u.Position, u.Faction, u.Id,
+                $"{(int)u.Type}|{(int)u.Rank}|{(int)u.HeroLineage}|{u.FacingAngle:F2}|{(int)u.LtArchetype}"));
+            RefreshPopulation();
         }
 
         private void ApplyDamageToBuilding(BuildingEntity target, float rawDamage, FactionId attackerFaction)
