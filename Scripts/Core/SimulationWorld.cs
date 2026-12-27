@@ -2513,7 +2513,7 @@ namespace ForsakenLords.Core
                 var mounted = GameCatalog.ResolveMountedType(u.Type);
                 if (!mounted.HasValue) return false;
                 resultingType = mounted.Value;
-                return true;
+                return IsUnitUnlockedInCampaign(u.Faction, resultingType);
             }
 
             if (b.Type == BuildingType.Blacksmith)
@@ -2522,7 +2522,7 @@ namespace ForsakenLords.Core
                 var specType = GameCatalog.ResolveForgeSpecialist(u.Type);
                 if (!specType.HasValue) return false;
                 resultingType = specType.Value;
-                return true;
+                return IsUnitUnlockedInCampaign(u.Faction, resultingType);
             }
 
             if (u.Spec.IsMounted || u.Spec.IsFlying || u.Spec.IsSiege) return false;
@@ -2531,7 +2531,7 @@ namespace ForsakenLords.Core
             if ((u.Disciplines & disc) != 0) return false; // already mastered this dojo's art
 
             resultingType = GameCatalog.ResolveUnitTypeForDisciplines(u.Disciplines | disc);
-            return resultingType != u.Type;
+            return resultingType != u.Type && IsUnitUnlockedInCampaign(u.Faction, resultingType);
         }
 
         public bool OrderMountCavalry(FactionId faction, UnitType targetMountedType) =>

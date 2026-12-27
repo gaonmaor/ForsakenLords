@@ -411,6 +411,7 @@ namespace ForsakenLords.Tests
             Run("v1.53.0 M19+M20 Wave-6 parity: X1/M4/X2/M3 gates, Xeno TECH names, portrait CMD/QuickMenu & LAN accolades", TestM19AndM20Wave6Parity);
             Run("v1.53.0 M21 Per-faction LAN War Ledger sync (Host vs Client isolated)", TestM21PerFactionLanWarLedger);
             Run("v1.53.0 M22 Core campaign lock enforcement, NEED tags & campaign callout accuracy", TestM22CoreLocksAndXenoTechPolish);
+            Run("v1.53.0 M23 Live 16-mission Campaign soak (30s each: zero NaN, OOB, illegal AI tech or insta-loss)", TestM23All16CampaignMissionsSoak);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8583,6 +8584,48 @@ namespace ForsakenLords.Tests
                 && CampaignCatalog.GetMission(11)!.UnlockCallout.Contains("Synapse Lord")
                 && CampaignCatalog.GetMission(12)!.UnlockCallout.Contains("Evolution Chamber"),
                 "Campaign unlock callouts must accurately reflect when each unit/building unlocks.");
+        }
+
+        private static void TestM23All16CampaignMissionsSoak()
+        {
+            for (int mid = 1; mid <= 16; mid++)
+            {
+                var w = SimulationWorld.CreateCampaignWorld(mid);
+                Assert(w != null, $"Mission {mid} must instantiate.");
+                for (int tick = 0; tick < 600; tick++) // 30s simulated @ 20Hz
+                    w!.Step(0.05f);
+
+                Assert(w!.Status == MatchStatus.Playing || w.Status == MatchStatus.Victory,
+                    $"Mission {mid} must not end in early Defeat within 30s (got {w.Status}).");
+                var pKeep = w.GetKeep(FactionId.Player);
+                Assert(pKeep != null && pKeep.IsAlive && pKeep.Hp > pKeep.MaxHp * 0.40f,
+                    $"Mission {mid} Player Keep/Overhive must stay healthy after 30s.");
+
+                for (int ui = 0; ui < w.Units.Count; ui++)
+                {
+                    var u = w.Units[ui];
+                    if (!u.IsAlive) continue;
+                    Assert(!float.IsNaN(u.Position.X) && !float.IsNaN(u.Position.Y) && !float.IsNaN(u.Hp),
+                        $"Mission {mid} unit {u.Type} has NaN state.");
+                    Assert(u.Position.X >= -16f && u.Position.Y >= -16f
+                        && u.Position.X <= w.Map.WorldWidth + 16f && u.Position.Y <= w.Map.WorldHeight + 16f,
+                        $"Mission {mid} unit {u.Type} escaped map bounds ({u.Position.X:F0},{u.Position.Y:F0}).");
+                }
+                for (int bi = 0; bi < w.Buildings.Count; bi++)
+                {
+                    var b = w.Buildings[bi];
+                    if (!b.IsAlive) continue;
+                    Assert(w.IsBuildingUnlockedInCampaign(b.Faction, b.Type),
+                        $"Mission {mid} {b.Faction} has disallowed building {b.Type}!");
+                }
+                Assert(w.Enemy.KeepTier <= w.ActiveEnemyMaxKeepTier,
+                    $"Mission {mid} Enemy exceeded ActiveEnemyMaxKeepTier ({w.Enemy.KeepTier} > {w.ActiveEnemyMaxKeepTier}).");
+            }
+            // Also verify CanSendUnitToBuilding blocks locked Stables/Blacksmith/Dojo evolutions
+            var m1 = SimulationWorld.CreateCampaignWorld(1)!;
+            var p = m1.SpawnUnit(FactionId.Player, UnitType.Peasant, m1.GetKeep(FactionId.Player)!.Center + new Vec2(70f, 30f));
+            var bStab = m1.SpawnBuilding(FactionId.Player, BuildingType.Stables, new Int2(10, 10), true);
+            Assert(!m1.CanSendUnitToBuilding(p.Id, bStab.Id, out _), "CanSendUnitToBuilding must block locked Stables mounts on M1.");
         }
     }
 }
