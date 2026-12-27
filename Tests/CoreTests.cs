@@ -463,6 +463,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M8: Enemy AI decisive finisher push eliminates supply-capped idle stalemates", TestV157M8DecisiveAiFinisherPush);
             Run("v1.57.0 M9: Story-tier campaign fairness (M6/M8 Squire pacing, half enemy bonus on Story)", TestV157M9StoryFairness);
             Run("v1.57.0 M10: Wave-26 fixes (Over-fog RELIC beacon, Minimap beacon, Broodlord fly, Drone VFX, MMB & Back/Esc)", TestV157M10Wave26PolishFixes);
+            Run("v1.57.0 M11: Ranged parity (Longbowman vs Acid Spitter) & 4-unit Alpha Brood starter parity", TestV157M11RangedAndStarterParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1614,7 +1615,7 @@ namespace ForsakenLords.Tests
             var world = new SimulationWorld(1705, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
             var hive = world.GetKeep(FactionId.Player)!;
             var cer = world.SpawnUnit(FactionId.Player, UnitType.Cerebrate, hive.Center + new Vec2(160f, 0f));
-            var foe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, hive.Center + new Vec2(220f, 0f));
+            var foe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, cer.Position + new Vec2(55f, 0f));
             float hp0 = foe.Hp;
             Assert(world.CastUnitSpecial1(cer.Id), "Cerebrate Bile Nova must cast.");
             Assert(foe.Hp < hp0 && foe.SlowTimer > 0f, "Bile Nova must damage and slow enemy.");
@@ -9764,6 +9765,18 @@ namespace ForsakenLords.Tests
                 "Key.Escape/Back must close open modals before exiting Map Editor or Replay Theater.");
             Assert(rep.Contains("_origTiles") && rep.Contains("world.Map.TerrainDirty = true;"),
                 "ReplayPlayer.Seek must restore original Forest/Ore tiles on backward scrub.");
+        }
+
+        private static void TestV157M11RangedAndStarterParity()
+        {
+            Assert(GameCatalog.Archer.MaxHp >= 110f && GameCatalog.Archer.AttackDamage >= 17f && GameCatalog.Archer.Armor == 0f,
+                "Longbowman must have balanced HP/DMG while staying Unarmored vs Chaos ambush.");
+            Assert(GameCatalog.AcidSpitter.MaxHp <= 122f && GameCatalog.AcidSpitter.AttackDamage <= 20f && GameCatalog.AcidSpitter.SplashRadius >= 30f,
+                "AcidSpitter must stay balanced against Longbowman while retaining acid splash/slow identity.");
+            var xw = new SimulationWorld(seed: 101, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord,
+                playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown);
+            int pCombat = xw.GetCombatArmyCount(FactionId.Player);
+            Assert(pCombat == 4, $"Xeno Alpha Brood starter should match Iron Crown 1st Vanguard (4 combat units, got {pCombat}).");
         }
     }
 }

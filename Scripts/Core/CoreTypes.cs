@@ -412,7 +412,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Archer = new()
         {
             Type = UnitType.Archer, Name = "Longbowman", Tier = 1,
-            MaxHp = 100f, AttackDamage = 15f, Armor = 0f, AttackRange = 175f, AttackCooldown = 1.20f,
+            MaxHp = 110f, AttackDamage = 17f, Armor = 0f, AttackRange = 175f, AttackCooldown = 1.15f,
             MoveSpeed = 112f, Radius = 11f, VisionTiles = 10f,
             TrainCostOre = 40, TrainCostTimber = 30, TrainTime = 4.5f,
             IsRanged = true, Style = CombatStyle.Ranged,
@@ -603,7 +603,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec AcidSpitter = new()
         {
             Type = UnitType.AcidSpitter, Name = "Acid Spitter", Tier = 2,
-            MaxHp = 135f, AttackDamage = 24f, Armor = 2f, AttackRange = 185f, AttackCooldown = 1.15f,
+            MaxHp = 120f, AttackDamage = 20f, Armor = 1f, AttackRange = 185f, AttackCooldown = 1.24f,
             MoveSpeed = 122f, Radius = 11f, VisionTiles = 10f,
             TrainCostOre = 60, TrainCostTimber = 30, TrainTime = 4.8f,
             IsRanged = true, AppliesSlow = true, SplashRadius = 36f, SelfRegen = 1.8f, IsXeno = true,

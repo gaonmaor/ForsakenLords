@@ -1851,12 +1851,10 @@ namespace ForsakenLords.Core
                 var rav = SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ravager, kp + new Vec2(125f, -72f));
                 var s1 = SpawnCampaignUnitSafe(FactionId.Player, UnitType.Scytheling, kp + new Vec2(158f, -52f));
                 var s2 = SpawnCampaignUnitSafe(FactionId.Player, UnitType.Scytheling, kp + new Vec2(142f, -106f));
-                var s3 = SpawnCampaignUnitSafe(FactionId.Player, UnitType.Scytheling, kp + new Vec2(118f, -54f));
                 var sp1 = SpawnCampaignUnitSafe(FactionId.Player, UnitType.AcidSpitter, kp + new Vec2(96f, -92f));
                 var brood = PromoteUnitInternal(rav, "Alpha Brood");
                 AddUnitToSquad(s1, brood);
                 AddUnitToSquad(s2, brood);
-                AddUnitToSquad(s3, brood);
                 AddUnitToSquad(sp1, brood);
                 brood.Order = SquadOrderType.GuardCamp;
                 brood.ZoneCenter = kp + new Vec2(130f, -85f);
