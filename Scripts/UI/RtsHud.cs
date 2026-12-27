@@ -130,17 +130,19 @@ namespace ForsakenLords.UI
                 DrawColoredPolygon(dia, sc);
             }
 
-            // Starwarden Relay control beacons
+            // Starwarden Relay control beacons (keep POI visible; hide hostile capture ring inside fog)
             for (int i = 0; i < _world.ControlBeacons.Count; i++)
             {
                 var cb = _world.ControlBeacons[i];
+                Int2 bt = map.WorldToTile(cb.Position);
+                bool cbVisible = map.GetFog(bt.X, bt.Y) == FogState.Visible;
                 Color bc = cb.Owner == LocalFaction
-                    ? new Color(0.32f, 0.76f, 1f)
-                    : (cb.Owner == FactionId.Neutral ? new Color(0.62f, 0.94f, 0.96f) : new Color(1f, 0.30f, 0.26f));
+                    ? (ColorblindMode ? new Color(0.18f, 0.90f, 1f) : new Color(0.32f, 0.76f, 1f))
+                    : (cb.Owner == FactionId.Neutral ? new Color(0.62f, 0.94f, 0.96f) : (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.30f, 0.26f)));
                 Vector2 bp = new(cb.Position.X / map.WorldWidth * Size.X, cb.Position.Y / map.WorldHeight * Size.Y);
                 DrawArc(bp, 4.6f, 0, Mathf.Tau, 16, new Color(bc.R, bc.G, bc.B, 0.85f), 1.4f);
                 DrawCircle(bp, 2.5f, bc);
-                if (cb.CaptureProgress > 0.02f && cb.CapturingFaction != FactionId.Neutral)
+                if (cb.CaptureProgress > 0.02f && cb.CapturingFaction != FactionId.Neutral && (cb.CapturingFaction == LocalFaction || cbVisible))
                     DrawArc(bp, 6.4f, -MathF.PI * 0.5f, -MathF.PI * 0.5f + cb.CaptureProgress * Mathf.Tau, 14, new Color(1f, 0.90f, 0.28f), 1.6f);
             }
 
@@ -183,8 +185,8 @@ namespace ForsakenLords.UI
                     continue;
                 }
                 Color c = u.Faction == LocalFaction
-                    ? (u.IsHero ? new Color(1f, 0.92f, 0.24f) : (u.IsLieutenant ? new Color(1f, 0.76f, 0.32f) : (u.IsWorker && u.State == UnitState.Idle ? new Color(1f, 0.88f, 0.20f) : new Color(0.55f, 0.88f, 1f))))
-                    : (u.Faction == FactionId.Enemy ? new Color(1f, 0.34f, 0.30f) : new Color(0.90f, 0.66f, 0.30f));
+                    ? (u.IsHero ? new Color(1f, 0.92f, 0.24f) : (u.IsLieutenant ? new Color(1f, 0.76f, 0.32f) : (u.IsWorker && u.State == UnitState.Idle ? new Color(1f, 0.88f, 0.20f) : (ColorblindMode ? new Color(0.24f, 0.92f, 1f) : new Color(0.55f, 0.88f, 1f)))))
+                    : (u.Faction != FactionId.Neutral ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.34f, 0.30f)) : new Color(0.90f, 0.66f, 0.30f));
                 DrawCircle(up, u.IsHero ? 3.8f : (u.IsLieutenant ? 3.0f : (u.IsWorker && u.State == UnitState.Idle && u.Faction == LocalFaction ? 3.2f : (u.Faction == FactionId.Neutral ? 2.2f : 1.9f))), c);
                 if (u.Faction == LocalFaction && u.IsWorker && u.State == UnitState.Idle)
                 {

@@ -356,6 +356,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 MountCavalry, ForgeSpecialist & CrossTrain reject enemy/hidden preferredUnitId", TestPreferredUnitFactionAndHiddenGuards);
             Run("v1.50.0 Fog-safe projectiles/dragon-breath, AudioEngine parity & ControlGroup hygiene", TestFogProjectilesAudioAndControlGroupGuards);
             Run("v1.50.0 Fog-safe WorldRenderer.ConsumeSimEvents culling (zero unseen FX/corpses)", TestFogSafeConsumeSimEvents);
+            Run("v1.50.0 MinimapControl LAN faction tint, Colorblind parity & Relay fog-safety", TestMinimapLanColorblindAndFogGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7175,6 +7176,17 @@ namespace ForsakenLords.Tests
                 && wr.Contains("if (IsTitleDiorama || _world == null || ev.Faction == LocalFaction) return true;")
                 && wr.Contains("if (ev.Kind == SimEventKind.BuildingDestroyed && _world.Map.GetFog(et.X, et.Y) != FogState.Unexplored) return true;"),
                 "WorldRenderer.ConsumeSimEvents must cull hostile/neutral SimEvents outside visible fog while keeping TitleDiorama, own-faction, and cross-fog shots.");
+        }
+
+        private static void TestMinimapLanColorblindAndFogGuards()
+        {
+            string root = FindRepoRoot();
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("bool cbVisible = map.GetFog(bt.X, bt.Y) == FogState.Visible;")
+                && hud.Contains("(cb.CapturingFaction == LocalFaction || cbVisible)"),
+                "MinimapControl must hide hostile Relay capture progress rings inside fog of war.");
+            Assert(hud.Contains("u.Faction != FactionId.Neutral ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.34f, 0.30f))"),
+                "MinimapControl must tint hostile units red/amber for both LAN Player and Enemy LocalFaction with Colorblind parity.");
         }
     }
 }
