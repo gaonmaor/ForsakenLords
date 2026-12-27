@@ -288,6 +288,7 @@ namespace ForsakenLords.Tests
             Run("v1.47.0 IsHeroNearMerchant works for LAN client/Enemy Heroes & clean Ore tooltip labels", TestIsHeroNearMerchantLanSymmetricAndCleanOreLabels);
             Run("v1.48.0 Touch & mouse hold-then-drag box selection + combat-priority lasso", TestHoldAndDragBoxSelectAndCombatPriorityGuard);
             Run("v1.48.0 Live BOX SELECT count badge, empty-box preserves selection & Judge 97", TestLiveLassoCountBadgeAndEmptyBoxPreservesSelection);
+            Run("v1.48.0 AI late-game tech caps, Xeno BroodQueen cap & proactive Mutalisk flock", TestAiLateGameTechBroodQueenCapAndMutalisks);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5488,6 +5489,33 @@ namespace ForsakenLords.Tests
                 && hud.Contains("public void SetLassoRect(Rect2? screenRect, string? badgeText = null)")
                 && judge.Contains("98_phone_land_hold_drag_box_select.png"),
                 "Main.HandleLassoUpdate must show live combat/worker counts inside the marquee, HandleLassoCommit must preserve existing selection when dragging an empty box, and Judge stage 97 must capture 98_phone_land_hold_drag_box_select.png.");
+        }
+        private static void TestAiLateGameTechBroodQueenCapAndMutalisks()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("CountUnitType(FactionId.Enemy, UnitType.BroodQueen) < 2")
+                && sim.Contains("CountUnitType(FactionId.Enemy, UnitType.Mutalisk) < 3")
+                && sim.Contains("int targetWeapArm = Enemy.KeepTier >= 3 ? GameCatalog.MaxUpgradeLevel : 2;")
+                && sim.Contains("Enemy.MasonryUpgradeLevel < targetMasonry")
+                && sim.Contains("Enemy.BattleTacticsLevel < 1"),
+                "Rival AI must cap BroodQueens at 2, proactively train Mutalisks from BioSpire, and research T3 Weapons/Armor Lv.3, Masonry Lv.2 & Xeno BattleTactics.");
+
+            // Also run live simulation check confirming Xeno AI with 2 BroodQueens queues Broodlord/HiveLeviathan (never a 3rd Queen!)
+            var w = new SimulationWorld(14803, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var ek = w.GetKeep(FactionId.Enemy)!;
+            w.Enemy.KeepTier = 3;
+            w.Enemy.Timber = 900; w.Enemy.Ore = 900; w.Enemy.PopCap = 40;
+            w.SpawnBuilding(FactionId.Enemy, BuildingType.AbyssalDen, new Int2(ek.TileOrigin.X - 5, ek.TileOrigin.Y - 3), true);
+            w.SpawnBuilding(FactionId.Enemy, BuildingType.BioSpire, new Int2(ek.TileOrigin.X + 5, ek.TileOrigin.Y - 3), true);
+            w.SpawnBuilding(FactionId.Enemy, BuildingType.EvoChamber, new Int2(ek.TileOrigin.X - 5, ek.TileOrigin.Y + 3), true);
+            w.SpawnUnit(FactionId.Enemy, UnitType.BroodQueen, ek.Center + new Vec2(30, 0));
+            w.SpawnUnit(FactionId.Enemy, UnitType.BroodQueen, ek.Center + new Vec2(50, 0));
+            StepSeconds(w, 8.0f);
+            var den = w.GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true)!;
+            Assert(!den.TrainQueue.Contains(UnitType.BroodQueen),
+                $"Xeno AI must NOT queue a 3rd BroodQueen! Queue=[{string.Join(",", den.TrainQueue)}]");
         }
     }
 }

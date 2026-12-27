@@ -7445,8 +7445,9 @@ namespace ForsakenLords.Core
                 }
                 if (GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, true) != null)
                 {
-                    if (Enemy.WeaponUpgradeLevel < 2) ResearchWeaponUpgrade(FactionId.Enemy);
-                    else if (Enemy.ArmorUpgradeLevel < 2) ResearchArmorUpgrade(FactionId.Enemy);
+                    int targetWeapArm = Enemy.KeepTier >= 3 ? GameCatalog.MaxUpgradeLevel : 2;
+                    if (Enemy.WeaponUpgradeLevel < targetWeapArm) ResearchWeaponUpgrade(FactionId.Enemy);
+                    else if (Enemy.ArmorUpgradeLevel < targetWeapArm) ResearchArmorUpgrade(FactionId.Enemy);
                     else if (Enemy.SiegeEngineeringLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.SiegeEngineering);
                 }
                 if (GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, true) != null && Enemy.ArcaneUpgradeLevel < 2)
@@ -7455,8 +7456,9 @@ namespace ForsakenLords.Core
                     ResearchUpgrade(FactionId.Enemy, UpgradeKind.WarBarding);
                 if (GetBuildingOfType(FactionId.Enemy, BuildingType.LumberMill, true) != null)
                 {
+                    int targetMasonry = Enemy.KeepTier >= 3 ? GameCatalog.MaxBuildingMagicLevel : 1;
                     if (Enemy.TimberAxesLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.TimberAxes);
-                    else if (Enemy.MasonryUpgradeLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.FortifiedMasonry);
+                    else if (Enemy.MasonryUpgradeLevel < targetMasonry) ResearchUpgrade(FactionId.Enemy, UpgradeKind.FortifiedMasonry);
                 }
                 if (altar != null)
                 {
@@ -7603,10 +7605,12 @@ namespace ForsakenLords.Core
             {
                 int roll = _rng.Next(3);
                 if (roll == 0 && QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord)) { }
-                else if (!QueueXenoUnit(FactionId.Enemy, UnitType.BroodQueen))
-                    QueueXenoUnit(FactionId.Enemy, UnitType.HiveLeviathan);
+                else if (CountUnitType(FactionId.Enemy, UnitType.BroodQueen) < 2 && QueueXenoUnit(FactionId.Enemy, UnitType.BroodQueen)) { }
+                else if (!QueueXenoUnit(FactionId.Enemy, UnitType.HiveLeviathan))
+                    QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord);
             }
-            if (EnemyCounterFocus == AiCounterFocus.AntiAir && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null)
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null &&
+                (EnemyCounterFocus == AiCounterFocus.AntiAir || (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Mutalisk) < 3)))
                 QueueXenoUnit(FactionId.Enemy, UnitType.Mutalisk);
             if (EnemyCounterFocus == AiCounterFocus.AntiTurret && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
                 QueueXenoUnit(FactionId.Enemy, UnitType.BileBomber);
@@ -8196,15 +8200,20 @@ namespace ForsakenLords.Core
             if (ElapsedTime >= minTime && EnemyStrategy == AiStrategyStyle.Turtle)
                 TryBuildEnemyExpansion(eKeep);
 
-            // Xeno Evo Chamber / Spire Upgrades
+            // Xeno Evo Chamber / Spawning Pool Upgrades
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, true) != null)
             {
-                if (EnemyStrategy == AiStrategyStyle.Turtle && Enemy.ArmorUpgradeLevel < 2) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Armor);
-                else if (Enemy.WeaponUpgradeLevel < 2) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Weapons);
-                else if (Enemy.ArmorUpgradeLevel < 2) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Armor);
+                int targetWeapArm = Enemy.KeepTier >= 3 ? GameCatalog.MaxUpgradeLevel : 2;
+                int targetMasonry = Enemy.KeepTier >= 3 ? GameCatalog.MaxBuildingMagicLevel : 1;
+                if (EnemyStrategy == AiStrategyStyle.Turtle && Enemy.ArmorUpgradeLevel < targetWeapArm) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Armor);
+                else if (Enemy.WeaponUpgradeLevel < targetWeapArm) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Weapons);
+                else if (Enemy.ArmorUpgradeLevel < targetWeapArm) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Armor);
                 else if (Enemy.TimberAxesLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.TimberAxes);
+                else if (Enemy.MasonryUpgradeLevel < targetMasonry) ResearchUpgrade(FactionId.Enemy, UpgradeKind.FortifiedMasonry);
             }
-            if (GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null && Enemy.ArcaneUpgradeLevel < 1)
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && Enemy.KeepTier >= 2 && Enemy.BattleTacticsLevel < 1)
+                ResearchUpgrade(FactionId.Enemy, UpgradeKind.BattleTactics);
+            if (GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null && Enemy.ArcaneUpgradeLevel < (Enemy.KeepTier >= 3 ? GameCatalog.MaxBuildingMagicLevel : 1))
                 ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);
         }
 
