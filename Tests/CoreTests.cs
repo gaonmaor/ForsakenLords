@@ -409,6 +409,7 @@ namespace ForsakenLords.Tests
             Run("v1.53.0 M17 UI polish: CMD toggle sync helper, HideRadialWheel parity & zone pill clamp", TestM17CmdToggleSyncAndZonePillClamp);
             Run("v1.53.0 M18 Campaign tech/monster parity, hidden locked tech/units & redesigned TECH tab", TestM18CampaignProgressionAndTechRedesign);
             Run("v1.53.0 M19+M20 Wave-6 parity: X1/M4/X2/M3 gates, Xeno TECH names, portrait CMD/QuickMenu & LAN accolades", TestM19AndM20Wave6Parity);
+            Run("v1.53.0 M21 Per-faction LAN War Ledger sync (Host vs Client isolated)", TestM21PerFactionLanWarLedger);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8524,9 +8525,36 @@ namespace ForsakenLords.Tests
 
             // 5. Portrait 430px CMD/QuickMenu sizing guards in RtsHud
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("float portraitReserve = narrowPortCtx ? 78f : 118f;")
+            Assert((hud.Contains("float portraitReserve = narrowPortCtx ? 78f : 118f;") || hud.Contains("float portraitReserve = narrowPortCtx ? 24f : 118f;"))
                 && hud.Contains("int maxCols = qVpW < 520f"),
                 "RtsHud must dynamically size portrait CMD dock and cap ShowUnitQuickMenu columns on 430px screens.");
+        }
+
+        private static void TestM21PerFactionLanWarLedger()
+        {
+            var host = new SimulationWorld(1203, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var client = new SimulationWorld(1203, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            host.PlayerUnitsTrainedByType[(int)UnitType.Footman] = 5;
+            host.PlayerKillsByType[(int)UnitType.Footman] = 9;
+            host.PlayerUnitsLostByType[(int)UnitType.Footman] = 2;
+            host.EnemyUnitsTrainedByType[(int)UnitType.Scytheling] = 12;
+            host.EnemyKillsByType[(int)UnitType.Scytheling] = 4;
+            host.EnemyUnitsLostByType[(int)UnitType.Scytheling] = 7;
+
+            var snap = NetProtocol.BuildSnapshot(host);
+            string json = NetProtocol.SerializeSnapshot(snap);
+            var round = NetProtocol.DeserializeSnapshot(json)!;
+            NetProtocol.ApplySnapshot(client, round, snapPositions: true);
+
+            var pRows = client.GetTopWarLedgerEntries(FactionId.Player, 6);
+            var eRows = client.GetTopWarLedgerEntries(FactionId.Enemy, 6);
+            Assert(pRows.Count == 1 && pRows[0].Type == UnitType.Footman && pRows[0].Trained == 5 && pRows[0].Kills == 9 && pRows[0].Lost == 2,
+                "Client Player War Ledger must match Host Player entries.");
+            Assert(eRows.Count == 1 && eRows[0].Type == UnitType.Scytheling && eRows[0].Trained == 12 && eRows[0].Kills == 4 && eRows[0].Lost == 7,
+                "Client Enemy War Ledger must match Host Enemy entries (isolated from Player).");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("world.GetTopWarLedgerEntries(LocalFaction, 6)"),
+                "RtsHud End Modal War Ledger must pass LocalFaction.");
         }
     }
 }

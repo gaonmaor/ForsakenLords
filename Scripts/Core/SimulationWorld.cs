@@ -271,18 +271,27 @@ namespace ForsakenLords.Core
         public int[] PlayerUnitsTrainedByType { get; } = new int[40];
         public int[] PlayerUnitsLostByType { get; } = new int[40];
         public int[] PlayerKillsByType { get; } = new int[40];
+        public int[] EnemyUnitsTrainedByType { get; } = new int[40];
+        public int[] EnemyUnitsLostByType { get; } = new int[40];
+        public int[] EnemyKillsByType { get; } = new int[40];
         public float TotalDamageDealt { get; private set; }
         public int BeaconsCapturedCount { get; private set; }
         public int RelicsCollectedCount { get; private set; }
 
-        public List<(UnitType Type, int Trained, int Kills, int Lost)> GetTopWarLedgerEntries(int maxEntries = 6)
+        public List<(UnitType Type, int Trained, int Kills, int Lost)> GetTopWarLedgerEntries(int maxEntries = 6) =>
+            GetTopWarLedgerEntries(FactionId.Player, maxEntries);
+
+        public List<(UnitType Type, int Trained, int Kills, int Lost)> GetTopWarLedgerEntries(FactionId faction, int maxEntries = 6)
         {
+            var trained = faction == FactionId.Enemy ? EnemyUnitsTrainedByType : PlayerUnitsTrainedByType;
+            var kills = faction == FactionId.Enemy ? EnemyKillsByType : PlayerKillsByType;
+            var lost = faction == FactionId.Enemy ? EnemyUnitsLostByType : PlayerUnitsLostByType;
             var rows = new List<(UnitType Type, int Trained, int Kills, int Lost)>();
-            for (int i = 0; i < PlayerUnitsTrainedByType.Length; i++)
+            for (int i = 0; i < trained.Length; i++)
             {
-                int tr = PlayerUnitsTrainedByType[i];
-                int kl = PlayerKillsByType[i];
-                int ls = PlayerUnitsLostByType[i];
+                int tr = trained[i];
+                int kl = kills[i];
+                int ls = lost[i];
                 if (tr > 0 || kl > 0 || ls > 0)
                     rows.Add(((UnitType)i, tr, kl, ls));
             }
@@ -293,6 +302,45 @@ namespace ForsakenLords.Core
             });
             if (rows.Count > maxEntries) rows.RemoveRange(maxEntries, rows.Count - maxEntries);
             return rows;
+        }
+
+        public string ExportWarLedgerCsv(FactionId faction)
+        {
+            var trained = faction == FactionId.Enemy ? EnemyUnitsTrainedByType : PlayerUnitsTrainedByType;
+            var kills = faction == FactionId.Enemy ? EnemyKillsByType : PlayerKillsByType;
+            var lost = faction == FactionId.Enemy ? EnemyUnitsLostByType : PlayerUnitsLostByType;
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < trained.Length; i++)
+            {
+                if (trained[i] == 0 && kills[i] == 0 && lost[i] == 0) continue;
+                if (sb.Length > 0) sb.Append(',');
+                sb.Append(i).Append(':').Append(trained[i]).Append(':').Append(kills[i]).Append(':').Append(lost[i]);
+            }
+            return sb.ToString();
+        }
+
+        public void ApplySyncedWarLedgerCsv(FactionId faction, string csv)
+        {
+            var trained = faction == FactionId.Enemy ? EnemyUnitsTrainedByType : PlayerUnitsTrainedByType;
+            var kills = faction == FactionId.Enemy ? EnemyKillsByType : PlayerKillsByType;
+            var lost = faction == FactionId.Enemy ? EnemyUnitsLostByType : PlayerUnitsLostByType;
+            Array.Clear(trained, 0, trained.Length);
+            Array.Clear(kills, 0, kills.Length);
+            Array.Clear(lost, 0, lost.Length);
+            if (string.IsNullOrEmpty(csv)) return;
+            var parts = csv.Split(',');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                var p = parts[i].Split(':');
+                if (p.Length != 4) continue;
+                if (!int.TryParse(p[0], out int idx) || idx < 0 || idx >= trained.Length) continue;
+                if (!int.TryParse(p[1], out int tr)) tr = 0;
+                if (!int.TryParse(p[2], out int kl)) kl = 0;
+                if (!int.TryParse(p[3], out int ls)) ls = 0;
+                trained[idx] = Math.Max(0, tr);
+                kills[idx] = Math.Max(0, kl);
+                lost[idx] = Math.Max(0, ls);
+            }
         }
         public bool SideQuestActive { get; private set; }
         public bool SideQuestCompleted { get; private set; }
@@ -5149,6 +5197,8 @@ namespace ForsakenLords.Core
                         else if (b.Faction == FactionId.Enemy)
                         {
                             EnemyUnitsTrainedCount++;
+                            int euti = (int)trained;
+                            if (euti >= 0 && euti < EnemyUnitsTrainedByType.Length) EnemyUnitsTrainedByType[euti]++;
                             if (!u.IsWorker) EnemyArmyProducedCount++;
                         }
                         string readyMsg = trained == UnitType.Dragon ? "Emberwyrm Hatched!" : $"{u.Spec.Name} ready";
@@ -6855,6 +6905,11 @@ namespace ForsakenLords.Core
                     int li = (int)target.Type;
                     if (li >= 0 && li < PlayerUnitsLostByType.Length) PlayerUnitsLostByType[li]++;
                 }
+                else if (target.Faction == FactionId.Enemy && !target.IsSummoned)
+                {
+                    int li = (int)target.Type;
+                    if (li >= 0 && li < EnemyUnitsLostByType.Length) EnemyUnitsLostByType[li]++;
+                }
                 if (attackerUnitId >= 0)
                 {
                     var killer = GetUnit(attackerUnitId);
@@ -6862,6 +6917,11 @@ namespace ForsakenLords.Core
                     {
                         int ki = (int)killer.Type;
                         if (ki >= 0 && ki < PlayerKillsByType.Length) PlayerKillsByType[ki]++;
+                    }
+                    else if (killer != null && killer.Faction == FactionId.Enemy && target.Faction != FactionId.Enemy)
+                    {
+                        int ki = (int)killer.Type;
+                        if (ki >= 0 && ki < EnemyKillsByType.Length) EnemyKillsByType[ki]++;
                     }
                     if (killer != null && killer.IsAlive && killer.CampaignHeroId == CampaignHeroId.Vexara)
                         killer.Hp = Math.Min(killer.MaxHp, killer.Hp + 20f);

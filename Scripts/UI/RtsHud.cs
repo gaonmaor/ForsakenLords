@@ -3596,7 +3596,7 @@ namespace ForsakenLords.UI
                 foreach (Node ch in _endWarLedgerBox.GetChildren()) ch.QueueFree();
                 if (world != null)
                 {
-                    var rows = world.GetTopWarLedgerEntries(6);
+                    var rows = world.GetTopWarLedgerEntries(LocalFaction, 6);
                     var hdrRow = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                     void AddH(string t, float expand) { var l = new Label { Text = t, SizeFlagsHorizontal = expand > 0 ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill, CustomMinimumSize = new Vector2(expand > 0 ? 150 : 68, 18), HorizontalAlignment = expand > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Center }; l.AddThemeFontOverride("font", _fontBold); l.AddThemeFontSizeOverride("font_size", 11); l.AddThemeColorOverride("font_color", new Color(0.96f, 0.84f, 0.44f)); hdrRow.AddChild(l); }
                     AddH("UNIT CLASS", 1); AddH("TRAINED", 0); AddH("KILLS", 0); AddH("LOST", 0); AddH("K/D", 0);

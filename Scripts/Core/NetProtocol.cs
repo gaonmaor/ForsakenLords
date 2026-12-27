@@ -258,6 +258,8 @@ namespace ForsakenLords.Core
         public float MercenaryRestockTimer { get; set; } = 90f;
         public string PlayerStatsCsv { get; set; } = "";
         public string EnemyStatsCsv { get; set; } = "";
+        public string PlayerLedgerCsv { get; set; } = "";
+        public string EnemyLedgerCsv { get; set; } = "";
         public List<NetFallenHeroState> PlayerFallenHeroes { get; } = new();
         public List<NetFallenHeroState> EnemyFallenHeroes { get; } = new();
         public List<NetRelicDropState> RelicDrops { get; } = new();
@@ -459,6 +461,8 @@ namespace ForsakenLords.Core
                 if (!string.IsNullOrEmpty(s.MercenaryStockCsv)) w.WriteString("ms", s.MercenaryStockCsv);
                 if (!string.IsNullOrEmpty(s.PlayerStatsCsv)) w.WriteString("ps", s.PlayerStatsCsv);
                 if (!string.IsNullOrEmpty(s.EnemyStatsCsv)) w.WriteString("es", s.EnemyStatsCsv);
+                if (!string.IsNullOrEmpty(s.PlayerLedgerCsv)) w.WriteString("plg", s.PlayerLedgerCsv);
+                if (!string.IsNullOrEmpty(s.EnemyLedgerCsv)) w.WriteString("elg", s.EnemyLedgerCsv);
                 w.WriteNumber("mrt", MathF.Round(s.MercenaryRestockTimer, 1));
                 WriteFallenHeroesJson(w, "pfh", s.PlayerFallenHeroes);
                 WriteFallenHeroesJson(w, "efh", s.EnemyFallenHeroes);
@@ -574,7 +578,9 @@ namespace ForsakenLords.Core
                 MercenaryStockCsv = r.TryGetProperty("ms", out var msEl) ? (msEl.GetString() ?? "") : "",
                 MercenaryRestockTimer = r.TryGetProperty("mrt", out var mrtEl) ? (float)mrtEl.GetDouble() : 90f,
                 PlayerStatsCsv = r.TryGetProperty("ps", out var psEl) ? (psEl.GetString() ?? "") : "",
-                EnemyStatsCsv = r.TryGetProperty("es", out var esEl) ? (esEl.GetString() ?? "") : ""
+                EnemyStatsCsv = r.TryGetProperty("es", out var esEl) ? (esEl.GetString() ?? "") : "",
+                PlayerLedgerCsv = r.TryGetProperty("plg", out var plgEl) ? (plgEl.GetString() ?? "") : "",
+                EnemyLedgerCsv = r.TryGetProperty("elg", out var elgEl) ? (elgEl.GetString() ?? "") : ""
             };
             ReadFallenHeroesJson(r, "pfh", s.PlayerFallenHeroes);
             ReadFallenHeroesJson(r, "efh", s.EnemyFallenHeroes);
@@ -785,7 +791,9 @@ namespace ForsakenLords.Core
                 MercenaryStockCsv = $"{w.MercenaryStock[0]},{w.MercenaryStock[1]},{w.MercenaryStock[2]}",
                 MercenaryRestockTimer = w.MercenaryRestockTimer,
                 PlayerStatsCsv = $"{w.TotalTimberHarvested},{w.TotalOreHarvested},{w.EnemiesSlainCount},{w.BuildingsRazedCount},{w.UnitsTrainedCount},{w.PeakArmySize},{w.BossesSlainCount},{w.RelicsCollectedCount},{w.BeaconsCapturedCount},{(int)w.TotalDamageDealt}",
-                EnemyStatsCsv = $"{w.EnemyTotalTimberHarvested},{w.EnemyTotalOreHarvested},{w.EnemyEnemiesSlainCount},{w.EnemyBuildingsRazedCount},{w.EnemyUnitsTrainedCount},{w.EnemyPeakArmySize},{w.EnemyBossesSlainCount},{w.EnemyRelicsCollectedCount},{w.EnemyBeaconsCapturedCount},{(int)w.EnemyTotalDamageDealt}"
+                EnemyStatsCsv = $"{w.EnemyTotalTimberHarvested},{w.EnemyTotalOreHarvested},{w.EnemyEnemiesSlainCount},{w.EnemyBuildingsRazedCount},{w.EnemyUnitsTrainedCount},{w.EnemyPeakArmySize},{w.EnemyBossesSlainCount},{w.EnemyRelicsCollectedCount},{w.EnemyBeaconsCapturedCount},{(int)w.EnemyTotalDamageDealt}",
+                PlayerLedgerCsv = w.ExportWarLedgerCsv(FactionId.Player),
+                EnemyLedgerCsv = w.ExportWarLedgerCsv(FactionId.Enemy)
             };
             CopyFallenHeroesToNet(w.Player.FallenHeroes, s.PlayerFallenHeroes);
             CopyFallenHeroesToNet(w.Enemy.FallenHeroes, s.EnemyFallenHeroes);
@@ -1230,6 +1238,8 @@ namespace ForsakenLords.Core
                 if (est.Count >= 10) w.ApplySyncedFactionStats(FactionId.Enemy, est[0], est[1], est[2], est[3], est[4], est[5], est[6], est[7], est[8], est[9], hasExtended: true);
                 else if (est.Count >= 6) w.ApplySyncedFactionStats(FactionId.Enemy, est[0], est[1], est[2], est[3], est[4], est[5]);
             }
+            if (!string.IsNullOrEmpty(s.PlayerLedgerCsv)) w.ApplySyncedWarLedgerCsv(FactionId.Player, s.PlayerLedgerCsv);
+            if (!string.IsNullOrEmpty(s.EnemyLedgerCsv)) w.ApplySyncedWarLedgerCsv(FactionId.Enemy, s.EnemyLedgerCsv);
             ApplyFallenHeroesFromNet(s.PlayerFallenHeroes, w.Player.FallenHeroes);
             ApplyFallenHeroesFromNet(s.EnemyFallenHeroes, w.Enemy.FallenHeroes);
             w.RelicDrops.Clear();
