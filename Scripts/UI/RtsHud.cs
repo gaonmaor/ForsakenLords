@@ -4460,6 +4460,8 @@ namespace ForsakenLords.UI
                                 AddCmdTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.36f, 0.38f, 0.44f), () => OnEvolveByBuildingType?.Invoke(b.Type), "No idle or surplus Peasant! Train one at the Keep or lower DUTY targets.", evSpec.TrainCostTimber, evSpec.TrainCostOre, dimmed: true);
                             if (b.Type == BuildingType.Barracks && pf.KeepTier >= 2)
                                 AddCmdTile("Bulwark", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), pf.PopFree <= 0 ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.RoyalGuard), GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre, dimmed: pf.PopFree <= 0);
+                            if (b.Type == BuildingType.Barracks)
+                                AddUpgradeCmdTile(UpgradeKind.BattleTactics);
                         }
                         if (b.Type == BuildingType.Blacksmith)
                         {
@@ -4468,6 +4470,7 @@ namespace ForsakenLords.UI
                             AddCmdTile("Pyromancer", SpriteVault.ForUnitType(UnitType.Warlock), new Color(0.92f, 0.54f, 0.24f), () => OnOrderForgeSpecialist?.Invoke(UnitType.Warlock), GameCatalog.GetUnitTooltip(UnitType.Warlock), GameCatalog.Warlock.TrainCostTimber, GameCatalog.Warlock.TrainCostOre);
                             AddUpgradeCmdTile(UpgradeKind.Weapons);
                             AddUpgradeCmdTile(UpgradeKind.Armor);
+                            AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);
                         }
                         else if (b.Type == BuildingType.SiegeWorkshop)
                         {
@@ -4476,7 +4479,6 @@ namespace ForsakenLords.UI
                             AddCmdTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ballista), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre, dimmed: popFull);
                             AddCmdTile("Sapper", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Sapper), GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre, dimmed: popFull);
                             AddCmdTile("Trebuchet", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Catapult), GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre, dimmed: popFull);
-                            AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);
                         }
                         else if (b.Type == BuildingType.Stables)
                         {
@@ -4487,10 +4489,12 @@ namespace ForsakenLords.UI
                                 AddCmdTile("Griffin", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), pf.PopFree <= 0 ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.GryphonRider), GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre, dimmed: pf.PopFree <= 0);
                             else
                                 AddCmdTile("Griffin T2", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Upgrade Keep to Stronghold (T2) to train Skyclaw Griffin.", new Color(0.98f, 0.84f, 0.36f)), "Requires Keep Tier 2 (Stronghold).", dimmed: true);
+                            AddUpgradeCmdTile(UpgradeKind.WarBarding);
                         }
                         else if (b.Type == BuildingType.DragonRoost)
                         {
                             AddCmdTile("Emberwyrm", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), pf.PopFree <= 0 ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.Dragon), GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre, dimmed: pf.PopFree <= 0);
+                            AddUpgradeCmdTile(UpgradeKind.DragonfireScale);
                         }
                         else if (b.Type == BuildingType.Overhive)
                         {
@@ -4578,16 +4582,23 @@ namespace ForsakenLords.UI
                                 AddCmdTile(mLbl, mode == TowerUpgradeMode.HeavyCannon ? SpriteVault.IconUpgWeapon : SpriteVault.IconUpgArcane, mCol, () => OnUpgradeTower?.Invoke(bIdCap, mCap), GameCatalog.GetTowerUpgradeTooltip(mode), tt, to);
                             }
                         }
-                        else if (b.Type == BuildingType.EvoChamber)
+                        if (b.Type == BuildingType.EvoChamber)
                         {
                             AddUpgradeCmdTile(UpgradeKind.Weapons);
                             AddUpgradeCmdTile(UpgradeKind.Armor);
                             AddUpgradeCmdTile(UpgradeKind.ArcaneMastery);
+                            AddUpgradeCmdTile(UpgradeKind.FortifiedMasonry);
+                            AddUpgradeCmdTile(UpgradeKind.TimberAxes);
+                            AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);
+                            AddUpgradeCmdTile(UpgradeKind.SacredVigor);
                         }
                         else if (b.Type == BuildingType.ArcaneSanctum)
                             AddUpgradeCmdTile(UpgradeKind.ArcaneMastery);
                         else if (b.Type == BuildingType.LumberMill)
+                        {
                             AddUpgradeCmdTile(UpgradeKind.FortifiedMasonry);
+                            AddUpgradeCmdTile(UpgradeKind.TimberAxes);
+                        }
                         else if (b.Type == BuildingType.AltarOfLords)
                         {
                             AddUpgradeCmdTile(UpgradeKind.SacredVigor);

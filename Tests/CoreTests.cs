@@ -380,6 +380,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Hidden Hero inside Dojo cannot auto-collect Relic drops", TestHiddenHeroCannotAutoPickupRelicDrop);
             Run("v1.51.0 AwardHeroXp & Enemy mounted promo skip hidden; ArcaneSurge syncs HeroXpNext", TestHiddenHeroXpAndArcaneSurgeXpNext);
             Run("v1.51.0 Enemy Commander targets Player Keep in LAN, ignores Player alert & keeps retreat", TestCommanderLanFactionAndRetreatHysteresis);
+            Run("v1.51.0 Building upgrades un-nested from Tower if-block & every tech mapped to host", TestBuildingUpgradeTilesNotSwallowedAndAllMapped);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7605,6 +7606,32 @@ namespace ForsakenLords.Tests
             eLt.Hp = eLt.MaxHp * 0.15f;
             StepSeconds(w, 2.9f);
             Assert(eSq.IsRetreating, "Attached squad below 30% HP must stay retreating across Commander auto-directive ticks.");
+        }
+
+        private static void TestBuildingUpgradeTilesNotSwallowedAndAllMapped()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("if (b.Type == BuildingType.EvoChamber)") && !hud.Contains("else if (b.Type == BuildingType.EvoChamber)"),
+                "EvoChamber upgrades must start a standalone if-block, NOT else-if under b.TowerMode == None!");
+            int towerIdx = hud.LastIndexOf("GetTowerUpgradeModes(b.Type)", StringComparison.Ordinal);
+            int evoIdx = hud.IndexOf("if (b.Type == BuildingType.EvoChamber)", StringComparison.Ordinal);
+            Assert(towerIdx > 0 && evoIdx > towerIdx && evoIdx - towerIdx < 2600,
+                "Standalone EvoChamber/ArcaneSanctum/LumberMill/AltarOfLords upgrade chain must immediately follow the closed Tower upgrade block.");
+
+            // Verify every upgrade kind appears in AddUpgradeCmdTile somewhere inside RtsHud.cs
+            foreach (UpgradeKind k in Enum.GetValues<UpgradeKind>())
+            {
+                if (k == UpgradeKind.None) continue;
+                Assert(hud.Contains($"AddUpgradeCmdTile(UpgradeKind.{k})"),
+                    $"RtsHud building context panel missing AddUpgradeCmdTile(UpgradeKind.{k}).");
+            }
+            // Verify key host buildings explicitly include their required upgrades
+            Assert(hud.Contains("AddUpgradeCmdTile(UpgradeKind.TimberAxes);"), "TimberAxes tile missing.");
+            Assert(hud.Contains("AddUpgradeCmdTile(UpgradeKind.WarBarding);"), "WarBarding tile missing.");
+            Assert(hud.Contains("AddUpgradeCmdTile(UpgradeKind.DragonfireScale);"), "DragonfireScale tile missing.");
+            Assert(hud.Contains("AddUpgradeCmdTile(UpgradeKind.BattleTactics);"), "BattleTactics tile missing.");
+            Assert(hud.Contains("AddUpgradeCmdTile(UpgradeKind.SiegeEngineering);"), "SiegeEngineering tile missing.");
         }
     }
 }
