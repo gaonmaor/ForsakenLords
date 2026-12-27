@@ -321,6 +321,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 SunkenCitadel (preset 4) FLMAP2 custom map code round-trips & bounds stamps", TestSunkenCitadelCustomMapCodeRoundTrip);
             Run("v1.49.0 LAN client routes SquadMove, AttackGround, RadialWheel & Group orders to host", TestLanClientSquadGroupRadialAndBombardSync);
             Run("v1.49.0 AI expansion checks all Keeps, scout skips busy workers & hero fallback safe", TestAiExpansionSpacingAndSafeHeroAscension);
+            Run("v1.49.0 Fog-safe enemy building upgrade/tower/dojo FX & Xeno Turtle tech reserve", TestEnemyFogSafeBuildingFxAndXenoTurtleReserve);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6375,6 +6376,21 @@ namespace ForsakenLords.Tests
                 "DispatchEnemyScout must not pull resource-carrying workers off economy.");
             Assert(sim.Contains("CountTotalHeroes(FactionId.Enemy) < GameCatalog.MaxHeroesPerPlayer") && sim.Contains("else if (spawnedFallback)"),
                 "Enemy AI Hero fallback must respect MaxHeroesPerPlayer and clean up if AscendToHero fails.");
+        }
+
+        private static void TestEnemyFogSafeBuildingFxAndXenoTurtleReserve()
+        {
+            string? repoRoot = FindRepoRoot();
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction && _world != null)"),
+                "Enemy Dojo golden ring must not leak through fog.");
+            Assert(wr.Contains("if (b.ActiveUpgrade != UpgradeKind.None && b.Faction == LocalFaction && b.IsConstructed)"),
+                "Enemy upgrade glow and progress pill must not leak through fog.");
+            Assert(wr.Contains("if (b.PendingTowerUpgrade != TowerUpgradeMode.None && b.Faction == LocalFaction && b.IsConstructed)"),
+                "Enemy tower upgrade progress pill must not leak through fog.");
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("bool xenoTurtleSavingTowers = EnemyStrategy == AiStrategyStyle.Turtle"),
+                "UpdateEnemyXenoAiLogic must reserve Ore for Turtle tower upgrades before optional EvoChamber techs.");
         }
     }
 }

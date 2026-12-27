@@ -4183,15 +4183,15 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // Active Dojo golden training ring
-            if (b.ActiveTraineeIds.Count > 0 && _world != null)
+            // Active Dojo golden training ring (own faction only — never leak enemy training through fog!)
+            if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction && _world != null)
             {
                 float pulseT = 0.65f + 0.35f * MathF.Sin(_animTime * 4.5f + b.Id);
                 ci.DrawArc(c, MathF.Max(rect.Size.X, rect.Size.Y) * 0.50f + 6f, _animTime * 1.4f, _animTime * 1.4f + Mathf.Tau, 32, new Color(1f, 0.84f, 0.28f, 0.48f * pulseT), 2.8f);
             }
 
-            // Elemental aura glow for ANY building currently researching an upgrade (Blacksmith, Sanctum, Altar, Mill)
-            if (b.ActiveUpgrade != UpgradeKind.None && b.IsConstructed)
+            // Elemental aura glow for ANY building currently researching an upgrade (own faction only)
+            if (b.ActiveUpgrade != UpgradeKind.None && b.Faction == LocalFaction && b.IsConstructed)
             {
                 Color glowCol = b.ActiveUpgrade switch
                 {
@@ -4363,14 +4363,14 @@ namespace ForsakenLords.Rendering
                     pillTopY -= 30f;
                 }
 
-                if (b.PendingTowerUpgrade != TowerUpgradeMode.None && b.IsConstructed)
+                if (b.PendingTowerUpgrade != TowerUpgradeMode.None && b.Faction == LocalFaction && b.IsConstructed)
                 {
                     string tName = GameCatalog.GetTowerUpgradeName(b.PendingTowerUpgrade).ToUpperInvariant();
                     DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(126f, rect.Size.X + 16f), b.TowerUpgradeRatio, $"EVOLVE {tName} {(int)(b.TowerUpgradeRatio * 100)}%", new Color(0.42f, 0.92f, 1f), new Color(1f, 0.84f, 0.34f));
                     pillTopY -= 28f;
                 }
 
-                if (b.ActiveUpgrade != UpgradeKind.None && b.IsConstructed)
+                if (b.ActiveUpgrade != UpgradeKind.None && b.Faction == LocalFaction && b.IsConstructed)
                 {
                     float fp = b.UpgradeRatio;
                     string uname = GameCatalog.GetUpgradeShortName(b.ActiveUpgrade).ToUpperInvariant();

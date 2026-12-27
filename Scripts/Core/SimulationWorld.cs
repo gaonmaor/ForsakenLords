@@ -8330,8 +8330,11 @@ namespace ForsakenLords.Core
             if (ElapsedTime >= minTime && EnemyStrategy == AiStrategyStyle.Turtle)
                 TryBuildEnemyExpansion(eKeep);
 
-            // Xeno Evo Chamber / Spawning Pool Upgrades
-            if (GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, true) != null)
+            // Xeno Evo Chamber / Spawning Pool Upgrades (preserve Ore for Turtle Spine/Spore evolutions first!)
+            bool xenoTurtleSavingTowers = EnemyStrategy == AiStrategyStyle.Turtle && EnemyTowersUpgradedCount < 2
+                && (CountBuildingsOfType(FactionId.Enemy, BuildingType.SpineCrawler) + CountBuildingsOfType(FactionId.Enemy, BuildingType.SporeCannon)) > EnemyTowersUpgradedCount
+                && Enemy.Ore < 210;
+            if (!xenoTurtleSavingTowers && GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, true) != null)
             {
                 int targetWeapArm = Enemy.KeepTier >= 3 ? GameCatalog.MaxUpgradeLevel : 2;
                 int targetMasonry = Enemy.KeepTier >= 3 ? GameCatalog.MaxBuildingMagicLevel : 1;
@@ -8341,9 +8344,9 @@ namespace ForsakenLords.Core
                 else if (Enemy.TimberAxesLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.TimberAxes);
                 else if (Enemy.MasonryUpgradeLevel < targetMasonry) ResearchUpgrade(FactionId.Enemy, UpgradeKind.FortifiedMasonry);
             }
-            if (GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && Enemy.KeepTier >= 2 && Enemy.BattleTacticsLevel < 1)
+            if (!xenoTurtleSavingTowers && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && Enemy.KeepTier >= 2 && Enemy.BattleTacticsLevel < 1)
                 ResearchUpgrade(FactionId.Enemy, UpgradeKind.BattleTactics);
-            if (GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null && Enemy.ArcaneUpgradeLevel < (Enemy.KeepTier >= 3 ? GameCatalog.MaxBuildingMagicLevel : 1))
+            if (!xenoTurtleSavingTowers && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null && Enemy.ArcaneUpgradeLevel < (Enemy.KeepTier >= 3 ? GameCatalog.MaxBuildingMagicLevel : 1))
                 ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);
         }
 
