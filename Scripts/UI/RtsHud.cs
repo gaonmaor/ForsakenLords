@@ -7047,7 +7047,10 @@ namespace ForsakenLords.UI
                     BuildingType.SpawningPool => "POOL",
                     _ => bName.ToUpperInvariant()
                 };
-                _techDetailTitle.Text = $"{upgName} (Lv.{curLv}/{maxLv})  •  {ut} Timb / {uo} Ore  •  Needs {GameCatalog.GetBuilding(reqBt).Name}";
+                bool isNarrowTech = (GetViewport()?.GetVisibleRect().Size.X ?? 1280f) < 520f;
+                _techDetailTitle.Text = isNarrowTech
+                    ? $"{upgName} {curLv}/{maxLv} • {ut} Timb/{uo} Ore"
+                    : $"{upgName} (Lv.{curLv}/{maxLv})  •  {ut} Timb / {uo} Ore  •  Needs {GameCatalog.GetBuilding(reqBt).Name}";
                 _techDetailActionBtn.Text = $"NEED {needTag}";
                 _techDetailActionBtn.Disabled = true;
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.88f, 0.78f));
@@ -7056,7 +7059,10 @@ namespace ForsakenLords.UI
             else
             {
                 bool afford = p.Timber >= ut && p.Ore >= uo;
-                _techDetailTitle.Text = $"{upgName} (Lv.{curLv}->{curLv + 1}/{maxLv})  •  {ut} Timb / {uo} Ore ({GameCatalog.GetUpgradeTime(k, curLv):F0}s)";
+                bool isNarrowTech = (GetViewport()?.GetVisibleRect().Size.X ?? 1280f) < 520f;
+                _techDetailTitle.Text = isNarrowTech
+                    ? $"{upgName} {curLv}->{curLv + 1}/{maxLv} • {ut} Timb/{uo} Ore"
+                    : $"{upgName} (Lv.{curLv}->{curLv + 1}/{maxLv})  •  {ut} Timb / {uo} Ore ({GameCatalog.GetUpgradeTime(k, curLv):F0}s)";
                 _techDetailActionBtn.Text = "RESEARCH";
                 _techDetailActionBtn.Disabled = !afford;
                 _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.76f, 0.72f));
