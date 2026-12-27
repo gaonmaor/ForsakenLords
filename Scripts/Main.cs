@@ -2375,7 +2375,8 @@ namespace ForsakenLords
                 if (_world == null) return;
                 if (IsLanClient)
                 {
-                    _hud.ShowToast("Merge Company unavailable for LAN clients.", new Color(0.95f, 0.80f, 0.45f));
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 8, EntityId = srcId, TargetId = dstId });
+                    _audio.PlayOrderHorn();
                     return;
                 }
                 int moved = _world.MergeSquadInto(srcId, dstId);

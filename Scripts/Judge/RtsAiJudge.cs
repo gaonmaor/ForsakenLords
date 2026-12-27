@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..102)
-            if (_stage >= 38 && _stage <= 115)
+            if (_stage >= 38 && _stage <= 117)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1785,6 +1785,14 @@ namespace ForsakenLords.Judge
                 case 115:
                     w = 430; h = 932; portrait = true; tag = "PhonePort_Cutscene_430x932"; shotName = "116_phone_port_cutscene_430x932.png";
                     requiredVisibleButtons = new[] { "SKIP" };
+                    break;
+                case 116:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_XenoTrain_430x932"; shotName = "117_phone_port_xeno_train_430x932.png";
+                    requiredVisibleButtons = new[] { "BUILD", "TRAIN", "TECH" };
+                    break;
+                case 117:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_CrownElite_430x932"; shotName = "118_phone_port_crown_elite_430x932.png";
+                    requiredVisibleButtons = new[] { "BUILD", "ELITE", "TECH" };
                     break;
             }
 
@@ -2776,6 +2784,50 @@ namespace ForsakenLords.Judge
                         hud.ShowGameplayHud();
                         hud.ShowCutsceneLine("CMDR. ALDRIC", "Vanguard Captain", UnitType.Champion, FactionId.Player, "Hold the bridge! Raise our shield wall before the next surge strikes!", 9f);
                         break;
+                    case 116:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var xt116w = new SimulationWorld(seed: 367, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+                            xt116w.Player.Timber = 900; xt116w.Player.Ore = 900; xt116w.Player.KeepTier = 2;
+                            xt116w.Map.RevealAll(); xt116w.Map.FogDirty = true;
+                            renderer.BindWorld(xt116w); hud.BindWorld(xt116w, camera);
+                            hud.SetDrawerCollapsedForJudge(false);
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.SwitchDrawerTabForJudge(1);
+                            hud.Refresh(1f, false);
+                            var xt116k = xt116w.GetKeep(FactionId.Player);
+                            if (xt116k != null) camera.FocusWorldPosition(new Vector2(xt116k.Center.X, xt116k.Center.Y));
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                        }
+                        break;
+                    case 117:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var ce117w = new SimulationWorld(seed: 373, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+                            ce117w.Player.Timber = 900; ce117w.Player.Ore = 900; ce117w.Player.KeepTier = 2;
+                            var cek = ce117w.GetKeep(FactionId.Player);
+                            if (cek != null)
+                            {
+                                ce117w.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(cek.TileOrigin.X + 4, cek.TileOrigin.Y), true);
+                                ce117w.SpawnUnit(FactionId.Player, UnitType.Templar, cek.Center + new Vec2(95f, 20f));
+                                ce117w.SpawnUnit(FactionId.Player, UnitType.Archer, cek.Center + new Vec2(120f, -10f));
+                            }
+                            ce117w.Map.RevealAll(); ce117w.Map.FogDirty = true;
+                            renderer.BindWorld(ce117w); hud.BindWorld(ce117w, camera);
+                            hud.SetDrawerCollapsedForJudge(false);
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.SwitchDrawerTabForJudge(2);
+                            hud.Refresh(1f, false);
+                            if (cek != null) camera.FocusWorldPosition(new Vector2(cek.Center.X, cek.Center.Y));
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2801,7 +2853,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 115)
+                if (_stage > 117)
                 {
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);
@@ -2818,7 +2870,7 @@ namespace ForsakenLords.Judge
             if (vp.X < 1040f && hud.GetDrawerRectForJudge().Size.Y > 1f && hud.GetBottomDockAuditRects().DrawerVis)
             {
                 var dr = hud.GetDrawerRectForJudge();
-                float maxPhoneDrawerH = vp.X < 520f ? 240f : 184f;
+                float maxPhoneDrawerH = vp.X < 520f ? 280f : 184f;
                 if (dr.Size.Y > maxPhoneDrawerH || (vp.X >= 840f && dr.Size.X > 664f))
                 {
                     _multiResClips++;

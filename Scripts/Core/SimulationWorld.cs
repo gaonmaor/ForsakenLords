@@ -4487,6 +4487,11 @@ namespace ForsakenLords.Core
             u.WaypointQueue.Clear();
             u.HoldManualPosition = true;
             u.AttackGroundTarget = clamped;
+            if (u.IsBurrowed && Vec2.Distance(u.Position, clamped) > GetEffectiveUnitRange(u))
+            {
+                u.IsBurrowed = false;
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, "XENO_UNBURROW"));
+            }
             u.State = UnitState.Combat;
             AssignPath(u, clamped);
             if (u.Faction == FactionId.Player) _tutMovedOrAttacked = true;
@@ -5778,18 +5783,21 @@ namespace ForsakenLords.Core
                         float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f) * (u.WarcallerAuraTimer > 0f ? 1.14f : 1f);
                         if (u.Type == UnitType.Catapult)
                         {
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.25f);
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.4f, "TREBUCHET"));
-                            SpawnProjectile(ProjectileKind.Boulder, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 275f, dmg, false, u.Id, Math.Max(48f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                            SpawnProjectile(ProjectileKind.Boulder, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 275f, dmg, false, u.Id, Math.Max(48f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.Ballista)
                         {
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.2f, "SIEGE"));
-                            SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(36f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                            SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(36f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.SporeLurker)
                         {
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "ACID_HIT"));
-                            SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), -1, -1, gt, 385f, dmg, true, u.Id, Math.Max(44f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                            SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), -1, -1, gt, 385f, dmg, true, u.Id, Math.Max(44f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.Dragon)
                         {
@@ -5800,8 +5808,9 @@ namespace ForsakenLords.Core
                         }
                         else if (u.Type == UnitType.HiveLeviathan)
                         {
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.25f);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.1f, "ACID_HIT"));
-                            SpawnProjectile(ProjectileKind.BioPlasma, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(56f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                            SpawnProjectile(ProjectileKind.BioPlasma, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(56f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.BileBomber)
                         {
@@ -6166,18 +6175,21 @@ namespace ForsakenLords.Core
                         float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f) * (u.WarcallerAuraTimer > 0f ? 1.14f : 1f);
                         if (u.Type == UnitType.Catapult)
                         {
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.25f);
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.4f, "TREBUCHET"));
-                            SpawnProjectile(ProjectileKind.Boulder, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 275f, dmg, false, u.Id, Math.Max(48f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                            SpawnProjectile(ProjectileKind.Boulder, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 275f, dmg, false, u.Id, Math.Max(48f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.Ballista)
                         {
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.2f, "SIEGE"));
-                            SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(36f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                            SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(36f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.SporeLurker)
                         {
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "ACID_HIT"));
-                            SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), -1, -1, gt, 385f, dmg, true, u.Id, Math.Max(44f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                            SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), -1, -1, gt, 385f, dmg, true, u.Id, Math.Max(44f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.Dragon)
                         {
@@ -6188,8 +6200,9 @@ namespace ForsakenLords.Core
                         }
                         else if (u.Type == UnitType.HiveLeviathan)
                         {
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.25f);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.1f, "ACID_HIT"));
-                            SpawnProjectile(ProjectileKind.BioPlasma, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(56f, u.Spec.SplashRadius), u.Spec.BuildingDamageMult);
+                            SpawnProjectile(ProjectileKind.BioPlasma, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(56f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.BileBomber)
                         {

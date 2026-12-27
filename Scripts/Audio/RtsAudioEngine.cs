@@ -93,6 +93,7 @@ namespace ForsakenLords.Audio
         private AudioStreamPlayer? _musicDeckB;
         private AudioStreamPlayer? _ambiencePlayer;
         private AudioStreamPlayer? _voicePlayer;
+        private AudioStreamPlayer? _narrationPlayer;
         private string _activeAmbienceId = "";
         private bool _activeIsA = true;
         private string _activeMusicId = "";
@@ -477,10 +478,12 @@ namespace ForsakenLords.Audio
                 _musicDeckB = new AudioStreamPlayer { VolumeDb = -80f };
                 _ambiencePlayer = new AudioStreamPlayer { VolumeDb = -80f };
                 _voicePlayer = new AudioStreamPlayer { VolumeDb = -2f };
+                _narrationPlayer = new AudioStreamPlayer { VolumeDb = -1f };
                 AddChild(_musicDeckA);
                 AddChild(_musicDeckB);
                 AddChild(_ambiencePlayer);
                 AddChild(_voicePlayer);
+                AddChild(_narrationPlayer);
             }
 
             // Iconic Wonky Wolf Games splash audio (unchanged)
@@ -571,7 +574,9 @@ namespace ForsakenLords.Audio
             _musicTrackAge += dt;
             if (_musicTrackAge >= 85f) { _musicTrackAge = 0f; _musicVariantIndex++; }
             if (_webVoiceDuckTimer > 0f) _webVoiceDuckTimer = Math.Max(0f, _webVoiceDuckTimer - dt);
-            bool voiceSpeaking = (_voicePlayer != null && _voicePlayer.Playing) || _webVoiceDuckTimer > 0f;
+            bool voiceSpeaking = (_voicePlayer != null && _voicePlayer.Playing)
+                || (_narrationPlayer != null && _narrationPlayer.Playing)
+                || _webVoiceDuckTimer > 0f;
             float duckTarget = voiceSpeaking ? 0.50f : 1.0f; // -6 dB smooth ducking during voice lines
             _musicDuckCurrent += (duckTarget - _musicDuckCurrent) * Math.Min(1f, dt * 8f);
             if (_combatHeat > 0f) _combatHeat = Math.Max(0f, _combatHeat - dt / 12.0f);
@@ -599,6 +604,7 @@ namespace ForsakenLords.Audio
                 if (_musicDeckB != null) _musicDeckB.StreamPaused = muted;
                 if (_ambiencePlayer != null) _ambiencePlayer.StreamPaused = muted;
                 if (_voicePlayer != null) _voicePlayer.StreamPaused = muted;
+                if (_narrationPlayer != null) _narrationPlayer.StreamPaused = muted;
             }
         }
 
@@ -1466,13 +1472,13 @@ namespace ForsakenLords.Audio
         public void PlayLoreVoice(string voiceId)
         {
             if (string.IsNullOrWhiteSpace(voiceId)) return;
-            PlayVoiceId(voiceId, 0f);
+            PlayVoiceId(voiceId, 0f, isNarration: true);
         }
 
         public void PlayCinematicVoice(string voiceId)
         {
             if (string.IsNullOrWhiteSpace(voiceId)) return;
-            PlayVoiceId(voiceId, 0.5f);
+            PlayVoiceId(voiceId, 0.5f, isNarration: true);
         }
 
         public void PlayDreadlordTaunt() => PlayVoiceId(PickVoice("dreadlord_spawn", "dreadlord_spawn_1"), 0f);
@@ -1545,29 +1551,33 @@ namespace ForsakenLords.Audio
         public void StopVoice()
         {
             _webVoiceDuckTimer = 0f;
-            if (!IsWeb && _voicePlayer != null && _voicePlayer.Playing)
-                _voicePlayer.Stop();
+            if (!IsWeb)
+            {
+                if (_voicePlayer != null && _voicePlayer.Playing) _voicePlayer.Stop();
+                if (_narrationPlayer != null && _narrationPlayer.Playing) _narrationPlayer.Stop();
+            }
         }
 
-        private void PlayVoiceId(string id, float volumeDb)
+        private void PlayVoiceId(string id, float volumeDb, bool isNarration = false)
         {
             if (SfxMuted || _suspended || _sfxVolume <= 0.001f || _voiceVolume <= 0.001f || string.IsNullOrEmpty(id)) return;
             _lastVoiceTime = _clock;
             float effVol = Math.Clamp(_sfxVolume * _voiceVolume, 0.001f, 1.5f);
             if (IsWeb)
             {
-                bool longNarration = id.StartsWith("cine_", StringComparison.Ordinal) || id.StartsWith("lore_", StringComparison.Ordinal);
+                bool longNarration = isNarration || id.StartsWith("cine_", StringComparison.Ordinal) || id.StartsWith("lore_", StringComparison.Ordinal);
                 _webVoiceDuckTimer = longNarration ? 9.5f : 3.2f; // Smooth -6 dB music ducking scaled to clip length
                 float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * effVol, 0.05f, 1.35f);
                 string g = gain.ToString("F3", CultureInfo.InvariantCulture);
                 JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playVoice('{id}',{g});");
                 return;
             }
-            if (_voicePlayer == null || !_voiceClips.TryGetValue(id, out var clip)) return;
-            _voicePlayer.Stop();
-            _voicePlayer.Stream = clip;
-            _voicePlayer.VolumeDb = volumeDb + Mathf.LinearToDb(effVol);
-            _voicePlayer.Play();
+            var player = isNarration ? (_narrationPlayer ?? _voicePlayer) : _voicePlayer;
+            if (player == null || !_voiceClips.TryGetValue(id, out var clip)) return;
+            player.Stop();
+            player.Stream = clip;
+            player.VolumeDb = volumeDb + Mathf.LinearToDb(effVol);
+            player.Play();
         }
 
         private float Jitter(float amt) => amt <= 0.001f ? 1f : 1f + ((float)_rng.NextDouble() * 2f - 1f) * amt;

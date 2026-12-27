@@ -1591,6 +1591,13 @@ namespace ForsakenLords.Core
                                     w.ToggleSquadAutoRecruit(sq.Id);
                                     return true;
                                 }
+                            case 8:
+                                {
+                                    var srcSq = w.GetSquad(cmd.EntityId);
+                                    var dstSq = w.GetSquad(cmd.TargetId);
+                                    if (srcSq == null || dstSq == null || srcSq.Faction != senderFaction || dstSq.Faction != senderFaction) return false;
+                                    return w.MergeSquadInto(srcSq.Id, dstSq.Id) > 0;
+                                }
                             default:
                                 return false;
                         }

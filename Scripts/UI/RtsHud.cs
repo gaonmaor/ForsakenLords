@@ -702,6 +702,7 @@ namespace ForsakenLords.UI
         private readonly List<TechCardRefs> _techCards = new();
         private GridContainer? _techGridRef;
         private GridContainer? _xenoGridRef;
+        private GridContainer? _forgeGridRef;
         private GridContainer? _legGridRef;
         private PanelContainer? _techDetailBar;
         private TextureRect? _techDetailIcon;
@@ -1735,8 +1736,9 @@ namespace ForsakenLords.UI
                 int visBld = 0;
                 if (_buildGrid != null)
                     for (int bi = 0; bi < _buildCards.Count; bi++) if (_buildCards[bi].Button.Visible) visBld++;
-                bool needsTallPortraitDrawer = vpW < 520f && ((_activeTab == 0 && visBld > 8) || _activeTab == 3 || _activeTab == 1 || _activeTab == 2);
-                _drawerPanel.OffsetTop = needsTallPortraitDrawer ? -238 : -180;
+                bool needsExtraTallPortraitDrawer = vpW < 520f && (_activeTab == 1 || _activeTab == 2);
+                bool needsTallPortraitDrawer = vpW < 520f && ((_activeTab == 0 && visBld > 8) || _activeTab == 3);
+                _drawerPanel.OffsetTop = needsExtraTallPortraitDrawer ? -278 : (needsTallPortraitDrawer ? -238 : -180);
                 _drawerPanel.OffsetBottom = -8;
                 // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
                 _contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;
@@ -1871,13 +1873,13 @@ namespace ForsakenLords.UI
             {
                 _toolsToggleBtn.Visible = !inSpecial;
                 SyncCmdToggleButtonText();
-                _toolsToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(96, 42) : new Vector2(88, 44);
+                _toolsToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(96, 44) : new Vector2(88, 44);
                 _toolsToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 12 : 12);
                 _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0;
                 if (phoneMode)
                 {
                     _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 106;
-                    _toolsToggleBtn.OffsetTop = -104; _toolsToggleBtn.OffsetBottom = -62;
+                    _toolsToggleBtn.OffsetTop = -106; _toolsToggleBtn.OffsetBottom = -62;
                 }
                 else
                 {
@@ -1887,6 +1889,7 @@ namespace ForsakenLords.UI
                 }
             }
             UpdateArmyButtonVisibility();
+            if (_cutsceneOverlay != null && _cutsceneOverlay.Visible) LayoutCutsceneBar();
         }
 
         private void UpdateArmyButtonVisibility()
@@ -2040,7 +2043,9 @@ namespace ForsakenLords.UI
             if (_techGridRef != null)
                 _techGridRef.Columns = narrowPortrait ? 4 : 6;
             if (_xenoGridRef != null)
-                _xenoGridRef.Columns = narrowPortrait ? 4 : 5;
+                _xenoGridRef.Columns = narrowPortrait ? 3 : 5;
+            if (_forgeGridRef != null)
+                _forgeGridRef.Columns = narrowPortrait ? 2 : 4;
             if (_legGridRef != null)
                 _legGridRef.Columns = narrowPortrait ? 3 : 5;
             for (int i = 0; i < _techCards.Count; i++)
@@ -3294,6 +3299,7 @@ namespace ForsakenLords.UI
 
         public void HideAllModalsForJudge()
         {
+            HideCutscene();
             ClearSubtitle();
             HideRadialWheel();
             if (_campaignModal != null) _campaignModal.Visible = false;
@@ -5077,6 +5083,7 @@ namespace ForsakenLords.UI
                 top = hasRelics ? (twoRows ? -246 : -204) : (twoRows ? -212 : -174);
             _contextPanel.OffsetTop = top;
             UpdateArmyButtonVisibility();
+            if (_cutsceneOverlay != null && _cutsceneOverlay.Visible) LayoutCutsceneBar();
         }
 
         private void AddUpgradeCmdTile(UpgradeKind kind)
@@ -6372,7 +6379,7 @@ namespace ForsakenLords.UI
             foreach (var (lbl, ut, col) in xRoster)
             {
                 string xTpl = $"{lbl}{{C}}";
-                var xb = MakePortraitButton(lbl, ut, col, 52, 9, xTpl, showIconCost: true, compactPortrait: 20);
+                var xb = MakePortraitButton(lbl, ut, col, 52, 9, xTpl, showIconCost: true, compactPortrait: 15);
                 xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 xb.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
@@ -6391,11 +6398,14 @@ namespace ForsakenLords.UI
             AddMountBtn(cavRow, "Dawnstrider", UnitType.PaladinRider, new Color(0.88f, 0.74f, 0.38f));
             eliteVBox.AddChild(cavRow);
 
-            var forgeRow = new HBoxContainer(); forgeRow.AddThemeConstantOverride("separation", 4);
+            var forgeRow = new GridContainer { Columns = 4 };
+            _forgeGridRef = forgeRow;
+            forgeRow.AddThemeConstantOverride("h_separation", 4);
+            forgeRow.AddThemeConstantOverride("v_separation", 4);
             foreach (var (lbl, ft, col) in new[] { ("Ironbreaker", UnitType.Berserker, new Color(0.84f, 0.44f, 0.34f)), ("Arbalest", UnitType.Crossbowman, new Color(0.46f, 0.72f, 0.52f)), ("Pyro", UnitType.Warlock, new Color(0.92f, 0.54f, 0.24f)), ("Bulwark", UnitType.RoyalGuard, new Color(0.92f, 0.76f, 0.32f)) })
             {
                 string fTpl = $"{lbl}{{C}}";
-                var fBtn = MakePortraitButton(lbl, ft, col, 44, 10, fTpl, showIconCost: true, compactPortrait: 20);
+                var fBtn = MakePortraitButton(lbl, ft, col, 44, 9, fTpl, showIconCost: true, compactPortrait: 15);
                 fBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capFt = ft;
                 fBtn.Pressed += () =>
@@ -7071,9 +7081,8 @@ namespace ForsakenLords.UI
 
         private void AddMountBtn(HBoxContainer row, string label, UnitType ut, Color col)
         {
-            string tag = ut switch { UnitType.KnightRider => "CAV", UnitType.HorseArcher => "RNG", UnitType.PaladinRider => "H", _ => "M" };
-            string tpl = $"{label}{{C}} [{tag}]";
-            var b = MakePortraitButton($"{label} [{tag}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20);
+            string tpl = $"{label}{{C}}";
+            var b = MakePortraitButton(label, ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _drawerCompactBtns.Add((b, 38f, 44f));
             b.Pressed += () => OnOrderMountCavalry?.Invoke(ut);
@@ -9861,8 +9870,8 @@ namespace ForsakenLords.UI
             for (int bdi = 0; bdi < 3; bdi++)
             {
                 SkirmishDifficulty bdv = (SkirmishDifficulty)bdi;
-                var bdb = MakeButton(bdLabels[bdi], bdi == 0 ? new Color(0.24f, 0.46f, 0.34f) : (bdi == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)), 40, 12);
-                bdb.CustomMinimumSize = new Vector2(132, 40);
+                var bdb = MakeButton(bdLabels[bdi], bdi == 0 ? new Color(0.24f, 0.46f, 0.34f) : (bdi == 1 ? new Color(0.32f, 0.44f, 0.62f) : new Color(0.62f, 0.24f, 0.24f)), 44, 12);
+                bdb.CustomMinimumSize = new Vector2(132, 44);
                 bdb.Pressed += () => { _selectedCampDiff = bdv; OnSelectCampaignDifficulty?.Invoke(bdv); RefreshBriefingDifficultyRow(); ShowToast($"Difficulty: {FormatCampaignDiffLabel(bdv)}", new Color(0.96f, 0.88f, 0.44f)); };
                 _briefDiffBtns[bdi] = bdb;
                 bDiffRow.AddChild(bdb);
@@ -9943,10 +9952,10 @@ namespace ForsakenLords.UI
             _lanChatLog.AddThemeConstantOverride("separation", 2);
             chatScroll.AddChild(_lanChatLog); chatCard.AddChild(chatScroll); lBox.AddChild(chatCard);
             var chatInputRow = new HBoxContainer(); chatInputRow.AddThemeConstantOverride("separation", 6);
-            _lanChatInput = new LineEdit { PlaceholderText = "Lobby chat message...", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 40) };
+            _lanChatInput = new LineEdit { PlaceholderText = "Lobby chat message...", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
             _lanChatInput.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f), new Color(0.46f, 0.56f, 0.72f), 1, 8, 4));
             _lanChatInput.TextSubmitted += txt => { if (!string.IsNullOrWhiteSpace(txt)) OnLanSendChat?.Invoke(txt); _lanChatInput.Text = ""; };
-            var sendBtn = MakeButton("SEND", new Color(0.28f, 0.52f, 0.80f), 40, 12); sendBtn.CustomMinimumSize = new Vector2(72, 40);
+            var sendBtn = MakeButton("SEND", new Color(0.28f, 0.52f, 0.80f), 44, 12); sendBtn.CustomMinimumSize = new Vector2(72, 44);
             sendBtn.Pressed += () => { if (!string.IsNullOrWhiteSpace(_lanChatInput.Text)) OnLanSendChat?.Invoke(_lanChatInput.Text); _lanChatInput.Text = ""; };
             chatInputRow.AddChild(_lanChatInput); chatInputRow.AddChild(sendBtn); lBox.AddChild(chatInputRow);
             lRootBox.AddChild(MakeAppleDivider());
