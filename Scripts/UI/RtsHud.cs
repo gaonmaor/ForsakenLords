@@ -1533,6 +1533,7 @@ namespace ForsakenLords.UI
         {
             if (_drawerPanel == null || _contextPanel == null) return;
             Vector2 vpNow = GetViewport().GetVisibleRect().Size;
+            float rawW = Math.Max(240f, vpNow.X);
             float vpW = Math.Max(480f, vpNow.X);
             float vpH = Math.Max(320f, vpNow.Y);
             bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
@@ -1579,7 +1580,7 @@ namespace ForsakenLords.UI
             if (_lassoBtn != null) _lassoBtn.Visible = vpW >= 1040f;
             if (_cycleSpeedBtn != null) _cycleSpeedBtn.Visible = vpW >= 1060f;
             if (_manualBtn != null) _manualBtn.Visible = vpW >= 960f;
-            if (_timerWell != null) _timerWell.Visible = vpW >= 780f;
+            if (_timerWell != null) _timerWell.Visible = vpW >= 960f;
             if (_coBtns.Length > 1 && _coBtns[1] != null) _coBtns[1].Visible = vpW >= 1020f;
             if (_portraitFrame != null)
                 _portraitFrame.CustomMinimumSize = shortPhone ? new Vector2(54, 54) : new Vector2(74, 74);
@@ -1638,7 +1639,7 @@ namespace ForsakenLords.UI
             {
                 _drawerPanel.AnchorLeft = 0f; _drawerPanel.AnchorRight = 0f;
                 _drawerPanel.AnchorTop = 1f; _drawerPanel.AnchorBottom = 1f;
-                float phoneDrawerW = MathF.Min(vpW - 126f, 648f);
+                float phoneDrawerW = MathF.Max(180f, MathF.Min(rawW - 126f, 648f));
                 _drawerPanel.OffsetLeft = 116;
                 _drawerPanel.OffsetRight = 116 + phoneDrawerW;
                 _drawerPanel.OffsetTop = shortPhone ? -180 : -194;
@@ -2098,10 +2099,13 @@ namespace ForsakenLords.UI
         {
             _world = world;
             ClearToasts();
-            HideRadialWheel();
+            HideRadialWheel(restoreContext: false);
             ClearSubtitle();
+            SetLassoRect(null);
+            SetLassoActive(false);
             _hidContextForQuickPopup = false;
-            _contextCollapsed = false;
+            float bvpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            _contextCollapsed = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || bvpW < 1040f;
             _toolsHidden = false;
             _longPressRing?.SetState(false, Vector2.Zero, 0f, false);
             _minimap.Bind(world, camera);
@@ -2207,7 +2211,9 @@ namespace ForsakenLords.UI
 
         public bool IsRadialOrQuickMenuOpen => _radialOverlay != null && _radialOverlay.Visible;
 
-        public void HideRadialWheel()
+        public void HideRadialWheel() => HideRadialWheel(true);
+
+        public void HideRadialWheel(bool restoreContext)
         {
             if (_radialOverlay != null) _radialOverlay.Visible = false;
             if (_quickUnitPopup != null) _quickUnitPopup.Visible = false;
@@ -2215,7 +2221,8 @@ namespace ForsakenLords.UI
             if (_hidContextForQuickPopup)
             {
                 _hidContextForQuickPopup = false;
-                ApplyResponsiveBottomLayout();
+                if (restoreContext) ApplyResponsiveBottomLayout();
+                else _contextCollapsed = true;
             }
         }
 
@@ -3607,7 +3614,8 @@ namespace ForsakenLords.UI
             _lastIdleCount = idleCnt;
             if (_idleBtn != null)
             {
-                _idleBtn.Visible = idleCnt > 0 && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
+                bool phoneModeIdle = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || GetViewport().GetVisibleRect().Size.X < 1040f;
+                _idleBtn.Visible = !phoneModeIdle && idleCnt > 0 && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
                 if (idleCnt > 0)
                 {
                     if (_idleBtnLabel != null) _idleBtnLabel.Text = $"IDLE ×{idleCnt}";
@@ -3752,10 +3760,11 @@ namespace ForsakenLords.UI
             _cycleSpeedBtn.Modulate = Math.Abs(shownSpd - 1f) > 0.1f ? new Color(0.68f, 0.94f, 1f) : Colors.White;
 
             _cmdBtn.Visible = _world.GetCommander(LocalFaction) != null;
+            float coVpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
             var squads = _world.GetFactionSquads(LocalFaction);
             for (int ci = 0; ci < _coBtns.Length; ci++)
             {
-                bool vis = ci < squads.Count;
+                bool vis = ci < squads.Count && (ci == 0 || coVpW >= 1020f);
                 _coBtns[ci].Visible = vis;
                 if (vis)
                 {
@@ -4911,6 +4920,8 @@ namespace ForsakenLords.UI
                 _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, 12, 8, panelTex));
             if (_portraitFrame != null)
                 _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(xeno ? new Color(0.92f, 1.0f, 0.92f, 1f) : new Color(1f, 0.94f, 0.80f, 1f), 20, 6, 6, panelTex));
+            float fVpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            ApplyDrawerCompactSizing(_compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || fVpW < 1040f);
             SwitchDrawerTab(_activeTab);
         }
 
@@ -5552,7 +5563,7 @@ namespace ForsakenLords.UI
             _alertBtn.Pressed += () => OnSnapAlert?.Invoke(); topRow.AddChild(_alertBtn);
             _idleBtn = MakeButton("IDLE ×0", new Color(0.82f, 0.54f, 0.12f), 44, 11, SpriteVault.UnitPeasant ?? SpriteVault.IconTimber, 18);
             _idleBtn.Visible = false;
-            _idleBtn.CustomMinimumSize = new Vector2(68, 44);
+            _idleBtn.CustomMinimumSize = new Vector2(88, 44);
             _idleBtn.TooltipText = "Lazy Peasants/Drones — Click or press [.] / [Tab] to find";
             _idleBtn.Pressed += () => OnCycleIdleWorker?.Invoke();
             var icCenter = _idleBtn.GetChildCount() > 0 ? _idleBtn.GetChild(0) : null;

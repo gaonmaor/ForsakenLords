@@ -384,6 +384,10 @@ namespace ForsakenLords.Rendering
         public void BindWorld(SimulationWorld world)
         {
             _world = world;
+            SelectedUnitId = -1;
+            SelectedBuildingId = -1;
+            SelectedSquadId = -1;
+            SelectedUnitIds.Clear();
             _floats.Clear();
             _particles.Clear();
             _spellRings.Clear();

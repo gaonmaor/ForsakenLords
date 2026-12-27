@@ -402,6 +402,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M9 Objective Relics, X5 12-offset towers, Fog leaks, Lore stats & Broodlord impact", TestM9CampaignFogLoreAndBroodlordImpact);
             Run("v1.52.0 M10 ResolveVoiceArchetype maps Xeno Hero lineages to cerebrate", TestResolveVoiceArchetypeXenoHeroes);
             Run("v1.52.0 M11 WarcallerAura separation, Stormrider speed, RoyalGuard lethal reflect & Wave-3 polish", TestM11Wave3AurasThornsAndTooltips);
+            Run("v1.52.0 M13 Wave-4 regressions: C2-C4 phone cap, 430px portrait, hold-drag, reset & Dojo refund", TestM13Wave4RegressionsAndDojoRefund);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4760,7 +4761,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(entities.Contains("public bool IsHeroAscendCandidate =>")
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
-                && hud.Contains("ClearToasts();\n            HideRadialWheel();") || hud.Contains("ClearToasts();\r\n            HideRadialWheel();"),
+                && (hud.Contains("ClearToasts();\n            HideRadialWheel(") || hud.Contains("ClearToasts();\r\n            HideRadialWheel(")),
                 "BindWorld must call HideRadialWheel() to prevent stale quick-popups from leaking across matches.");
             Assert(entities.Contains("public bool IsHeroAscendCandidate =>")
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
@@ -7913,7 +7914,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             int pmIdx = hud.IndexOf("if (phoneMode)", StringComparison.Ordinal);
             Assert(pmIdx > 0, "ApplyResponsiveBottomLayout phoneMode block missing.");
-            string pmBlock = hud.Substring(pmIdx, 700);
+            string pmBlock = hud.Substring(pmIdx, 950);
             Assert(pmBlock.Contains("_contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;"),
                 "phoneMode MUST reset _contextPanel.AnchorLeft=0f/AnchorRight=1f so it never renders off-screen after 1920x1080 boot!");
             Assert(!hud.Contains("_lassoBtnPhone") && hud.Contains("ZIndex = 190"),
@@ -8246,6 +8247,63 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("float unitAlpha = u.IsSummoned ? 0.82f : 1f;") && wr.Contains("if (b.Spec.IsOrganic)"),
                 "WorldRenderer must preserve summoned alpha when slowed and emit bio-ichor mist on damaged Xeno buildings.");
+        }
+
+        private static void TestM13Wave4RegressionsAndDojoRefund()
+        {
+            // 1. Live Dojo refund when Dojo is destroyed mid-training
+            var w = new SimulationWorld(801, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var pk = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 5, pk.TileOrigin.Y), true);
+            var pea = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(10, 0));
+            pea.State = UnitState.TrainingInside;
+            pea.TrainingBuildingId = bar.Id;
+            pea.TrainingTargetType = UnitType.Footman;
+            pea.TrainingTimer = 5f; pea.TrainingTotalTime = 5f;
+            bar.ActiveTraineeIds.Add(pea.Id);
+            int ore0 = w.Player.Ore; int timb0 = w.Player.Timber;
+            var enemy = w.SpawnUnit(FactionId.Enemy, UnitType.Ravager, bar.Center + new Vec2(30, 0));
+            bar.Hp = 1f;
+            enemy.TargetBuildingId = bar.Id; enemy.State = UnitState.Combat;
+            StepSeconds(w, 1.0f);
+            Assert(!bar.IsAlive && pea.IsAlive && w.Player.Ore >= ore0 + GameCatalog.Footman.TrainCostOre
+                && w.Player.Timber >= timb0 + GameCatalog.Footman.TrainCostTimber,
+                "Destroying a Dojo mid-training must release the trainee AND refund 100% Ore/Timber.");
+
+            // 2. Live refund when trainee is killed en-route (EnteringTraining)
+            var bar2 = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 5, pk.TileOrigin.Y + 4), true);
+            var pea2 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar2.Center + new Vec2(200, 0));
+            pea2.State = UnitState.EnteringTraining;
+            pea2.TrainingBuildingId = bar2.Id;
+            pea2.TargetBuildingId = bar2.Id;
+            pea2.TrainingTargetType = UnitType.Footman;
+            bar2.ActiveTraineeIds.Add(pea2.Id);
+            pea2.Hp = 1f;
+            int ore1 = w.Player.Ore; int timb1 = w.Player.Timber;
+            var e2 = w.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, pea2.Position + new Vec2(16, 0));
+            e2.TargetUnitId = pea2.Id; e2.State = UnitState.Combat;
+            StepSeconds(w, 1.0f);
+            Assert(!pea2.IsAlive && w.Player.Ore >= ore1 + GameCatalog.Footman.TrainCostOre
+                && w.Player.Timber >= timb1 + GameCatalog.Footman.TrainCostTimber,
+                $"Killing a trainee en-route (EnteringTraining) must refund 100% Ore/Timber (alive={pea2.IsAlive} st={pea2.State} hp={pea2.Hp:0.0} ore={w.Player.Ore - ore1} timb={w.Player.Timber - timb1}).");
+
+            // 3. Static checks for all Wave-4 UI/input/lifecycle regression guards
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("ci == 0 || coVpW >= 1020f") && hud.Contains("float rawW = Math.Max(240f, vpNow.X);")
+                && hud.Contains("HideRadialWheel(bool restoreContext)") && hud.Contains("!phoneModeIdle && idleCnt > 0")
+                && hud.Contains("ApplyDrawerCompactSizing(_compactHudMode") && hud.Contains("SetLassoRect(null);"),
+                "RtsHud must enforce C2-C4 cap, unclamped portrait width, phone idle hide, HideRadialWheel(restoreContext), chrome re-sizing, and lasso reset.");
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            Assert(cam.Contains("bool wasLongLeftHold = _mouseLeftLongPressFired;") && cam.Contains("_mousePanning && _mouseRightLongPressFired")
+                && cam.Contains("(_holdDragLasso || _touchLongPressFired) && st.Index != _primaryTouchId"),
+                "CameraTouchController must guard left-hold stray tap, right-hold drag, and 2nd-finger stationary hold.");
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("_hud.HideRadialWheel(restoreContext: false);") && main.Contains("_lassoModeEnabled = false;"),
+                "Main.cs must keep context hidden on hold-drag start and reset lasso mode in CancelPendingModes.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("SelectedUnitId = -1;") && wr.Contains("SelectedUnitIds.Clear();"),
+                "WorldRenderer.BindWorld must clear stale selection IDs.");
         }
     }
 }

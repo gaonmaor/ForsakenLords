@@ -133,7 +133,7 @@ namespace ForsakenLords
             };
             _camera.OnHoldDragStart += () =>
             {
-                _hud.HideRadialWheel();
+                _hud.HideRadialWheel(restoreContext: false);
                 _audio.PlayUiClick();
             };
             _camera.OnLassoUpdate += HandleLassoUpdate;
@@ -4352,6 +4352,9 @@ namespace ForsakenLords
             _pendingMoveUnitId = -1; _pendingAttackMoveUnitId = -1; _pendingPatrolUnitId = -1; _pendingBombardUnitId = -1; _pendingMoveSquadId = -1; _pendingRallyBuildingId = -1; _pendingAssignSquadId = -1;
             _renderer.PlacingBuildingType = null; _renderer.PendingZoneOrder = null;
             _renderer.PendingMoveMode = false; _renderer.PendingRallyBuildingId = -1; _renderer.PendingAssignSquadId = -1;
+            _lassoModeEnabled = false;
+            if (_camera != null) _camera.LassoModeEnabled = false;
+            _hud.SetLassoActive(false); _hud.SetLassoRect(null);
             _hud.SetActivePlacingBuilding(null); _hud.SetModeBanner(null); _hud.HideRadialWheel();
         }
     }

@@ -257,12 +257,13 @@ namespace ForsakenLords.Input
             // Intercept hold-then-drag box selection even after a full-screen Quick Menu / Radial Wheel overlay opens
             if (@event is InputEventScreenTouch st)
             {
-                if (st.Pressed && _holdDragLasso && st.Index != _primaryTouchId)
+                if (st.Pressed && (_holdDragLasso || _touchLongPressFired) && st.Index != _primaryTouchId)
                 {
                     // Second finger cancels hold-drag box selection and hands off to pinch zoom
                     _holdDragLasso = false;
                     _lassoActive = false;
                     _touchLongPressFired = false;
+                    _touchHoldCancelled = true;
                     OnLassoUpdate?.Invoke(null);
                     return;
                 }
@@ -282,6 +283,7 @@ namespace ForsakenLords.Input
                 if (!st.Pressed && _touchLongPressFired && st.Index == _primaryTouchId && !_holdDragLasso && _activeTouches.Count <= 1)
                 {
                     // Release after stationary hold (no drag): clear tracking so overlay button receives tap cleanly
+                    _touchLongPressFired = false;
                     _activeTouches.Remove(st.Index);
                     _primaryTouchId = -1;
                     return;
@@ -310,16 +312,17 @@ namespace ForsakenLords.Input
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (@event is InputEventMouseMotion mm && _mouseLeftDown && (_holdDragLasso || _mouseLeftLongPressFired))
+            if (@event is InputEventMouseMotion mm && ((_mouseLeftDown && (_holdDragLasso || _mouseLeftLongPressFired)) || (_mousePanning && _mouseRightLongPressFired)))
             {
+                Vector2 downAnchor = _mouseLeftDown ? _mouseDownPos : _mouseDownPos;
                 if (!_holdDragLasso)
                 {
-                    if (mm.Position.DistanceTo(_mouseDownPos) >= HoldDragStartThresholdPx)
+                    if (mm.Position.DistanceTo(downAnchor) >= HoldDragStartThresholdPx)
                     {
                         _holdDragLasso = true;
                         _lassoActive = true;
                         _mouseLeftDragged = true;
-                        _lassoStartScreen = _mouseDownPos;
+                        _lassoStartScreen = downAnchor;
                         OnHoldDragStart?.Invoke();
                         OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));
                         GetViewport().SetInputAsHandled();
@@ -331,12 +334,14 @@ namespace ForsakenLords.Input
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && !mb.Pressed && _holdDragLasso)
+            if (@event is InputEventMouseButton mb && (mb.ButtonIndex == MouseButton.Left || mb.ButtonIndex == MouseButton.Right) && !mb.Pressed && _holdDragLasso)
             {
                 _holdDragLasso = false;
                 _lassoActive = false;
                 _mouseLeftDown = false;
+                _mousePanning = false;
                 _mouseLeftLongPressFired = false;
+                _mouseRightLongPressFired = false;
                 Rect2 wr = MakeWorldRect(_lassoStartScreen, mb.Position);
                 OnLassoUpdate?.Invoke(null);
                 if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
@@ -545,6 +550,7 @@ namespace ForsakenLords.Input
                 }
                 else if (_mouseLeftDown)
                 {
+                    bool wasLongLeftHold = _mouseLeftLongPressFired;
                     _mouseLeftDown = false;
                     _mouseLeftLongPressFired = false;
                     if (_lassoActive)
@@ -555,7 +561,7 @@ namespace ForsakenLords.Input
                         if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
                         else OnWorldTap?.Invoke(ScreenToWorld(mb.Position));
                     }
-                    else if (!_mouseLeftDragged)
+                    else if (!_mouseLeftDragged && !wasLongLeftHold)
                     {
                         Vector2 world = ScreenToWorld(mb.Position);
                         double now = Time.GetTicksMsec() * 0.001;

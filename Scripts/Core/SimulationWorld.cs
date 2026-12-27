@@ -6600,11 +6600,19 @@ namespace ForsakenLords.Core
 
             if (target.Hp <= 0f)
             {
+                bool wasEnteringTraining = target.State == UnitState.EnteringTraining;
                 target.Hp = 0f;
                 target.PendingIncomingDamage = 0f;
                 target.State = UnitState.Dead;
                 if (target.TrainingBuildingId >= 0)
                 {
+                    if (wasEnteringTraining && target.TrainingTargetType.HasValue)
+                    {
+                        var dfs = GetFaction(target.Faction);
+                        var dSpec = GameCatalog.GetUnit(target.TrainingTargetType.Value);
+                        dfs.Ore += dSpec.TrainCostOre;
+                        dfs.Timber += dSpec.TrainCostTimber;
+                    }
                     GetBuilding(target.TrainingBuildingId)?.ActiveTraineeIds.Remove(target.Id);
                     target.TrainingBuildingId = -1;
                     target.TrainingTargetType = null;
@@ -6731,6 +6739,13 @@ namespace ForsakenLords.Core
                     if (tr != null && tr.IsAlive)
                     {
                         bool wasInside = tr.IsHiddenInside;
+                        if (tr.TrainingTargetType.HasValue)
+                        {
+                            var dfs = GetFaction(tr.Faction);
+                            var dSpec = GameCatalog.GetUnit(tr.TrainingTargetType.Value);
+                            dfs.Ore += dSpec.TrainCostOre;
+                            dfs.Timber += dSpec.TrainCostTimber;
+                        }
                         tr.TrainingBuildingId = -1;
                         tr.TrainingTargetType = null;
                         tr.TrainingTimer = 0f;
