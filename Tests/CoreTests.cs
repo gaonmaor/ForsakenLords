@@ -297,6 +297,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 WorldRenderer preserves dual Beacon Timb/Ore popups & deposit labels", TestDualBeaconPopupAndDepositLabels);
             Run("v1.48.0 Dojo dispatch & Company assign clear stale Patrol/Hold/A-Move flags", TestDojoAndSquadAssignClearPatrolHoldAttackMove);
             Run("v1.48.0 Burrow/Leave/Gather/Build/Attack clear stale transient flags via ClearTransientOrders", TestClearTransientOrdersAcrossAllUnitCommands);
+            Run("v1.48.0 Destroyed Dojo releases trapped trainees & clears queues + Patrol clears A-Move", TestDestroyedDojoReleasesTraineesAndPatrolClearsAMove);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5711,6 +5712,39 @@ namespace ForsakenLords.Tests
             Assert(w.IssueUnitAttackUnit(f.Id, eUnit.Id), "IssueUnitAttackUnit failed.");
             Assert(!f.IsPatrolling && f.AttackMoveTarget == null && f.WaypointQueue.Count == 0,
                 "IssueUnitAttackUnit must clear Patrol, AttackMove, and WaypointQueue.");
+        }
+        private static void TestDestroyedDojoReleasesTraineesAndPatrolClearsAMove()
+        {
+            var w = new SimulationWorld(14816, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y + 2), true);
+            w.Player.Timber = 400; w.Player.Ore = 400;
+
+            var p = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(40, 0));
+            p.TrainingBuildingId = bar.Id;
+            p.TrainingTargetType = UnitType.Footman;
+            p.TrainingTimer = 4f;
+            p.State = UnitState.TrainingInside;
+            bar.ActiveTraineeIds.Add(p.Id);
+            bar.TrainQueue.Add(UnitType.RoyalGuard);
+            bar.ActiveUpgrade = UpgradeKind.BattleTactics;
+
+            // Destroy the Barracks and assert the trapped trainee is cleanly released & unhidden!
+            var attacker = w.SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, bar.Center + new Vec2(40, 0));
+            w.IssueUnitAttackBuilding(attacker.Id, bar.Id);
+            for (int i = 0; i < 60 && bar.IsAlive; i++) w.Step(0.5f);
+            Assert(!bar.IsAlive, "Expected Barracks to be destroyed.");
+            Assert(bar.ActiveTraineeIds.Count == 0 && bar.TrainQueue.Count == 0 && bar.ActiveUpgrade == UpgradeKind.None,
+                "Destroyed building must clear ActiveTraineeIds, TrainQueue, and ActiveUpgrade.");
+            Assert(p.IsAlive && !p.IsHiddenInside && p.State != UnitState.TrainingInside && p.State != UnitState.EnteringTraining && p.TrainingBuildingId == -1,
+                $"Trapped trainee must be freed upon building destruction! hidden={p.IsHiddenInside} state={p.State} tb={p.TrainingBuildingId}");
+
+            var f = w.SpawnUnit(FactionId.Player, UnitType.Footman, pk.Center + new Vec2(60, 0));
+            f.AttackMoveTarget = pk.Center + new Vec2(200, 0);
+            Assert(w.IssueUnitPatrol(f.Id, pk.Center + new Vec2(120, 0)), "IssueUnitPatrol failed.");
+            Assert(f.IsPatrolling && f.PatrolAnchorB.HasValue && f.AttackMoveTarget.HasValue
+                && Vec2.Distance(f.AttackMoveTarget.Value, f.PatrolAnchorB.Value) < 1f,
+                "IssueUnitPatrol must replace stale AttackMoveTarget with the new patrol anchor B.");
         }
     }
 }

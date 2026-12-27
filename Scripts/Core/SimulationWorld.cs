@@ -6567,6 +6567,26 @@ namespace ForsakenLords.Core
             if (target.Hp <= 0f)
             {
                 target.Hp = 0f;
+                // Release any trainees trapped/en-route to the destroyed building & clear stale queues/upgrades
+                for (int ti = 0; ti < target.ActiveTraineeIds.Count; ti++)
+                {
+                    var tr = GetUnit(target.ActiveTraineeIds[ti]);
+                    if (tr != null && tr.IsAlive)
+                    {
+                        tr.TrainingBuildingId = -1;
+                        tr.TrainingTargetType = null;
+                        tr.TrainingTimer = 0f;
+                        tr.TrainingTotalTime = 0f;
+                        tr.TargetBuildingId = -1;
+                        tr.State = UnitState.Idle;
+                        tr.Path.Clear();
+                        if (tr.IsHiddenInside) tr.Position = target.Center;
+                    }
+                }
+                target.ActiveTraineeIds.Clear();
+                target.TrainQueue.Clear();
+                target.ActiveUpgrade = UpgradeKind.None;
+                target.PendingTowerUpgrade = TowerUpgradeMode.None;
                 Map.ClearBuildingOccupancy(target.Id, target.TileOrigin.X, target.TileOrigin.Y, target.WidthTiles, target.HeightTiles);
                 Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, target.Center, target.Faction, (float)target.Type, $"{target.WidthTiles}x{target.HeightTiles}"));
                 if (attackerFaction == FactionId.Player && target.Faction == FactionId.Enemy)
