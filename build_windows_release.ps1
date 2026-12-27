@@ -36,19 +36,25 @@ dotnet run --project "$ProjectDir\Tests\ForsakenLords.Tests.csproj" --nologo
 if ($LASTEXITCODE -ne 0) { throw "Unit tests failed!" }
 
 Write-Host "[2/3] Exporting Forsaken Lords ($VerSuffix) Windows 64-bit standalone..." -ForegroundColor Cyan
-$prevEap = $ErrorActionPreference
-$ErrorActionPreference = "Continue"
-$skipNextLine = $false
-& $GodotExe --headless --path "$ProjectDir" --export-release "Windows Desktop" "$StageDir\ForsakenLords.exe" | ForEach-Object {
-    $txt = "$_"
-    if ($txt -match 'export/android/shutdown_adb_on_exit') { $skipNextLine = $true; return }
-    if ($skipNextLine -and $txt -match '^\s*at:\s*_EDITOR_GET') { $skipNextLine = $false; return }
-    $skipNextLine = $false
-    Write-Host $txt
+$ExportOutLog = Join-Path $env:TEMP "fl_win_export_out.log"
+$ExportErrLog = Join-Path $env:TEMP "fl_win_export_err.log"
+if (Test-Path $ExportOutLog) { Remove-Item $ExportOutLog -Force -ErrorAction SilentlyContinue }
+if (Test-Path $ExportErrLog) { Remove-Item $ExportErrLog -Force -ErrorAction SilentlyContinue }
+$godotArgs = "--headless --path `"$ProjectDir`" --export-release `"Windows Desktop`" `"$StageDir\ForsakenLords.exe`""
+$proc = Start-Process -FilePath $GodotExe -ArgumentList $godotArgs -PassThru -NoNewWindow -RedirectStandardOutput $ExportOutLog -RedirectStandardError $ExportErrLog
+$null = $proc.Handle
+$finished = $proc.WaitForExit(300000)
+if (-not $finished) {
+    try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch {}
+    throw "Godot Windows Desktop export timed out after 5 minutes! Check $ExportOutLog / $ExportErrLog"
 }
-$exportExit = $LASTEXITCODE
-$ErrorActionPreference = $prevEap
-
+$exportExit = $proc.ExitCode
+if (Test-Path $ExportOutLog) {
+    Get-Content $ExportOutLog | Select-Object -Last 25 | ForEach-Object { Write-Host $_ }
+}
+if (Test-Path $ExportErrLog) {
+    Get-Content $ExportErrLog | Where-Object { $_ -notmatch 'shutdown_adb_on_exit|_EDITOR_GET' } | Select-Object -Last 20 | ForEach-Object { Write-Host $_ }
+}
 if ($exportExit -ne 0) { throw "Godot Windows Desktop export failed with exit code $exportExit" }
 if (-not (Test-Path "$StageDir\data_ForsakenLords_windows_x86_64\ForsakenLords.dll")) {
     throw "Export missing data_ForsakenLords_windows_x86_64\ForsakenLords.dll! Check C# Release build errors."
