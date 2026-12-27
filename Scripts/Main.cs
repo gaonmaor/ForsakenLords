@@ -3103,9 +3103,10 @@ namespace ForsakenLords
                 }
                 if (_world.IsTutorialMode && localStatus == MatchStatus.Victory)
                     _profile.Data.TutorialCompleted = true;
+                var localAcc = _world.GetFactionAccoladeStats(_localFaction);
                 _profile.Data.TotalEnemiesSlain += _world.GetFactionStats(_localFaction).Slain;
-                _profile.Data.TotalBossesSlain += _world.BossesSlainCount;
-                _profile.Data.TotalRelicsClaimed += _world.RelicsCollectedCount;
+                _profile.Data.TotalBossesSlain += localAcc.Bosses;
+                _profile.Data.TotalRelicsClaimed += localAcc.Relics;
                 if (localStatus == MatchStatus.Victory)
                 {
                     if (localRace == RaceId.XenoHive) _profile.Data.XenoWins++;

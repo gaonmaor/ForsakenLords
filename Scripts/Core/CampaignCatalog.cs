@@ -225,7 +225,7 @@ namespace ForsakenLords.Core
                 UnlockCallout = "NEW UNLOCKS: Archery Range (Longbowman), Watchtower (Defense)",
                 HeroSpawns = new[]
                 {
-                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Templar, Name = "Cmdr. Aldric", Level = 1, OffsetX = 115f, OffsetY = -35f }
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Footman, Name = "Cmdr. Aldric", Level = 1, OffsetX = 115f, OffsetY = -35f }
                 },
                 CutsceneBeats = new[]
                 {
@@ -475,7 +475,7 @@ namespace ForsakenLords.Core
                 UnlockCallout = "NEW UNLOCK: Spine Crawler (Living Bio-Defense Tower)",
                 HeroSpawns = new[]
                 {
-                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Cerebrate, Name = "Elder Krax'thul", Level = 2, OffsetX = 115f, OffsetY = -30f }
+                    new CampaignHeroSpawn { HeroId = CampaignHeroId.Kraxthul, Faction = FactionId.Player, BaseType = UnitType.Scytheling, Name = "Elder Krax'thul", Level = 2, OffsetX = 115f, OffsetY = -30f }
                 },
                 CutsceneBeats = new[]
                 {

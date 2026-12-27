@@ -155,11 +155,17 @@ namespace ForsakenLords.Core
 
         public bool IsUpgradeUnlockedInCampaign(FactionId faction, UpgradeKind kind)
         {
-            if (ActiveMissionId <= 0) return true;
             var fs = GetFaction(faction);
+            // Xeno Hive has zero mounted units — hide WarBarding permanently for Xeno!
+            if (fs.Race == RaceId.XenoHive && kind == UpgradeKind.WarBarding)
+                return false;
+            if (ActiveMissionId <= 0) return true;
             int maxT = faction == FactionId.Player ? ActiveMaxKeepTier : ActiveEnemyMaxKeepTier;
             if (kind == UpgradeKind.KeepTierUpgrade)
                 return maxT >= 2 && fs.KeepTier < maxT;
+            // On starter missions (M1/X1, MaxKeepTier == 1), keep BattleTactics hidden so TECH stays focused on basics!
+            if (kind == UpgradeKind.BattleTactics && maxT < 2)
+                return false;
             BuildingType reqBt = GameCatalog.GetUpgradeRequiredBuilding(kind, fs.Race);
             return IsBuildingUnlockedInCampaign(faction, reqBt);
         }
@@ -190,23 +196,34 @@ namespace ForsakenLords.Core
         public int EnemyTotalTimberHarvested { get; private set; }
         public int EnemyTotalOreHarvested { get; private set; }
         public int EnemyPeakArmySize { get; private set; }
+        public int EnemyBossesSlainCount { get; private set; }
+        public int EnemyRelicsCollectedCount { get; private set; }
+        public int EnemyBeaconsCapturedCount { get; private set; }
+        public float EnemyTotalDamageDealt { get; private set; }
         public (int Timber, int Ore, int Slain, int Razed, int Trained, int PeakArmy) GetFactionStats(FactionId faction) =>
             faction == FactionId.Enemy
                 ? (EnemyTotalTimberHarvested, EnemyTotalOreHarvested, EnemyEnemiesSlainCount, EnemyBuildingsRazedCount, EnemyUnitsTrainedCount, EnemyPeakArmySize)
                 : (TotalTimberHarvested, TotalOreHarvested, EnemiesSlainCount, BuildingsRazedCount, UnitsTrainedCount, PeakArmySize);
-        public void ApplySyncedFactionStats(FactionId faction, int timber, int ore, int slain, int razed, int trained, int peakArmy)
+        public (int Bosses, int Relics, int Beacons, float Damage) GetFactionAccoladeStats(FactionId faction) =>
+            faction == FactionId.Enemy
+                ? (EnemyBossesSlainCount, EnemyRelicsCollectedCount, EnemyBeaconsCapturedCount, EnemyTotalDamageDealt)
+                : (BossesSlainCount, RelicsCollectedCount, BeaconsCapturedCount, TotalDamageDealt);
+        public void ApplySyncedFactionStats(FactionId faction, int timber, int ore, int slain, int razed, int trained, int peakArmy,
+            int bosses = 0, int relics = 0, int beacons = 0, float damage = 0f, bool hasExtended = false)
         {
             if (faction == FactionId.Enemy)
             {
                 EnemyTotalTimberHarvested = timber; EnemyTotalOreHarvested = ore;
                 EnemyEnemiesSlainCount = slain; EnemyBuildingsRazedCount = razed;
                 EnemyUnitsTrainedCount = trained; EnemyPeakArmySize = peakArmy;
+                if (hasExtended) { EnemyBossesSlainCount = bosses; EnemyRelicsCollectedCount = relics; EnemyBeaconsCapturedCount = beacons; EnemyTotalDamageDealt = damage; }
             }
             else
             {
                 TotalTimberHarvested = timber; TotalOreHarvested = ore;
                 EnemiesSlainCount = slain; BuildingsRazedCount = razed;
                 UnitsTrainedCount = trained; PeakArmySize = peakArmy;
+                if (hasExtended) { BossesSlainCount = bosses; RelicsCollectedCount = relics; BeaconsCapturedCount = beacons; TotalDamageDealt = damage; }
             }
         }
         private readonly List<(float Time, int Amount)> _playerTimberSamples = new();
@@ -797,14 +814,15 @@ namespace ForsakenLords.Core
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 1), true);
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.KnightRider, pKeep.Center + new Vec2(165f, -35f));
-                SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ballista, pKeep.Center + new Vec2(130f, 35f));
+                if (IsBuildingUnlockedInCampaign(FactionId.Player, BuildingType.SiegeWorkshop))
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ballista, pKeep.Center + new Vec2(130f, 35f));
             }
             if (pKeep != null && spec.BonusXenoOutpost)
             {
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SpawningPool, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
                 if ((ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SporeNest)) != 0)
                     SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SporeNest, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
-                SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(165f, -35f));
+                SpawnCampaignUnitSafe(FactionId.Player, ActiveMaxKeepTier >= 2 ? UnitType.Ravager : UnitType.Scytheling, pKeep.Center + new Vec2(165f, -35f));
                 if ((ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SporeNest)) != 0)
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.AcidSpitter, pKeep.Center + new Vec2(140f, 32f));
                 if (spec.Id == 16 && Player.Race == RaceId.XenoHive)
@@ -4579,10 +4597,15 @@ namespace ForsakenLords.Core
                     if (Vec2.Distance(hero.Position, drop.Position) <= 58f)
                     {
                         drop.Collected = true;
-                        if (hero.Faction == FactionId.Player && drop.DroppedByUnitId < 0)
+                        if (drop.DroppedByUnitId < 0)
                         {
-                            if (drop.IsObjectiveRelic) MissionRelicsCollectedCount++;
-                            RelicsCollectedCount++;
+                            if (hero.Faction == FactionId.Player)
+                            {
+                                if (drop.IsObjectiveRelic) MissionRelicsCollectedCount++;
+                                RelicsCollectedCount++;
+                            }
+                            else if (hero.Faction == FactionId.Enemy)
+                                EnemyRelicsCollectedCount++;
                         }
                         if (instant)
                         {
@@ -4744,6 +4767,7 @@ namespace ForsakenLords.Core
                         cb.CaptureProgress = 1f;
                         cb.CapturingFaction = FactionId.Neutral;
                         cb.IncomeTimer = 12f;
+                        EnemyBeaconsCapturedCount++;
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, cb.Position, FactionId.Enemy, 0f, $"ALERT: Enemy captured {cb.Label}!"));
                         UpdateFogOfWar();
                     }
@@ -6658,6 +6682,7 @@ namespace ForsakenLords.Core
             if ((Mutators & BattleMutator.BloodMoon) != 0) rawDamage *= 1.20f;
             if (attackerFaction == FactionId.Player && PlayerDamageMult > 1.01f) rawDamage *= PlayerDamageMult;
             if (attackerFaction == FactionId.Player && target.Faction != FactionId.Player) TotalDamageDealt += MathF.Max(0f, rawDamage);
+            else if (attackerFaction == FactionId.Enemy && target.Faction != FactionId.Enemy) EnemyTotalDamageDealt += MathF.Max(0f, rawDamage);
             float armorMult = 1f;
             if (target.HasLieutenantAura)
                 armorMult = (target.ActiveSquadAura == LieutenantArchetype.RunebladeMarshal || target.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer)
@@ -6820,7 +6845,11 @@ namespace ForsakenLords.Core
                 }
                 if (target.Faction == FactionId.Enemy && attackerFaction == FactionId.Player) EnemiesSlainCount++;
                 else if (target.Faction == FactionId.Player && attackerFaction == FactionId.Enemy) EnemyEnemiesSlainCount++;
-                if (IsNeutralBoss(target.Type) && attackerFaction == FactionId.Player) BossesSlainCount++;
+                if (IsNeutralBoss(target.Type))
+                {
+                    if (attackerFaction == FactionId.Player) BossesSlainCount++;
+                    else if (attackerFaction == FactionId.Enemy) EnemyBossesSlainCount++;
+                }
                 if (target.Faction == FactionId.Player && !target.IsSummoned)
                 {
                     int li = (int)target.Type;
@@ -8944,14 +8973,14 @@ namespace ForsakenLords.Core
                     if (ElapsedTime >= 55f || eKeep.HpRatio < 0.78f)
                     {
                         _campaignPhase2Triggered = true;
-                        var bq = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.BroodQueen, eKeep.Center + new Vec2(-85f, 95f));
-                        OrderPlantCreepNode(bq.Id);
+                        var lurker = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.SporeLurker, eKeep.Center + new Vec2(-85f, 95f));
+                        SendCampaignWaveAttackMove(lurker, pKeep.Center);
                         for (int i = 0; i < 3; i++)
                         {
                             var s = SpawnCampaignUnitSafe(FactionId.Enemy, i == 0 ? UnitType.AcidSpitter : UnitType.Scytheling, eKeep.Center + new Vec2(-115f + i * 26f, 110f));
                             SendCampaignWaveAttackMove(s, pKeep.Center);
                         }
-                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "FIRST CONTACT: Brood Queen awakens & spreads Bio-Creep!"));
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "FIRST CONTACT: Spore Lurker & brood surge forward!"));
                     }
                     break;
                 case "M6":

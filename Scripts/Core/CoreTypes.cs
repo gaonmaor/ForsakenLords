@@ -1580,6 +1580,8 @@ namespace ForsakenLords.Core
                     UpgradeKind.FortifiedMasonry => "Bio-Walls",
                     UpgradeKind.TimberAxes => "Harvesting",
                     UpgradeKind.SacredVigor => "Hive Regen",
+                    UpgradeKind.WarBarding => "Barding",
+                    UpgradeKind.DragonfireScale => "Wing Chitin",
                     UpgradeKind.SiegeEngineering => "Spore Sacs",
                     _ => GetUpgradeShortName(kind, RaceId.IronCrown)
                 };
@@ -1644,10 +1646,10 @@ namespace ForsakenLords.Core
             UpgradeKind.FortifiedMasonry => "+25% building Max HP, +20% Tower damage & +15% range per level. Lv.2 adds +2 Pop Cap per housing!",
             UpgradeKind.TimberAxes => race == RaceId.XenoHive ? "+35% Drone harvest speed & +4 Timber/Ore carry per level." : "+35% Peasant gather speed & +4 Timber/Ore carry capacity per level.",
             UpgradeKind.WarBarding => "+15% Cavalry move speed & +3 Armor for mounted units per level.",
-            UpgradeKind.DragonfireScale => "+25% Dragon splash radius & +60 Max HP for all flying units per level.",
+            UpgradeKind.DragonfireScale => race == RaceId.XenoHive ? "+60 Max HP for all flying Hive organisms per level." : "+25% Dragon splash radius & +60 Max HP for all flying units per level.",
             UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
             UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Synapse Lord/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
-            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Hatchery -> Lair -> Overhive Apex. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",
+            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Hatchery -> Lair -> Apex Overhive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",
             _ => ""
         };
 

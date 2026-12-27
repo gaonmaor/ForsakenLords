@@ -887,13 +887,13 @@ namespace ForsakenLords.UI
         private TextureRect _contextPortrait = null!;
         private Label _contextTitle = null!;
         private Label _contextSub = null!;
-        private HBoxContainer _unitStatsRow = null!;
+        private HFlowContainer _unitStatsRow = null!;
         private Label _heroXpLabel = null!;
         private ProgressBar _heroXpBar = null!;
         private HBoxContainer _buildingProgRow = null!;
         private Label _buildingProgLbl = null!;
         private ProgressBar _buildingProgBar = null!;
-        private HBoxContainer _relicSocketRow = null!;
+        private HFlowContainer _relicSocketRow = null!;
         private HFlowContainer _contextActions = null!;
 
         public readonly struct HudAuditMetrics
@@ -1631,9 +1631,27 @@ namespace ForsakenLords.UI
             if (_timerWell != null) _timerWell.Visible = vpW >= 960f;
             if (_coBtns.Length > 1 && _coBtns[1] != null) _coBtns[1].Visible = vpW >= 1020f;
             if (_portraitFrame != null)
-                _portraitFrame.CustomMinimumSize = shortPhone ? new Vector2(54, 54) : new Vector2(74, 74);
+            {
+                _portraitFrame.Visible = !portraitPhone;
+                _portraitFrame.CustomMinimumSize = (portraitPhone || shortPhone) ? new Vector2(50, 50) : new Vector2(74, 74);
+            }
+            if (_contextTitle != null)
+            {
+                _contextTitle.ClipText = true;
+                _contextTitle.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+                _contextTitle.SizeFlagsHorizontal = portraitPhone ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
+                _contextTitle.AddThemeFontSizeOverride("font_size", portraitPhone ? 13 : (phoneMode ? 18 : 16));
+            }
+            if (_contextSub != null)
+            {
+                _contextSub.Visible = !portraitPhone;
+                _contextSub.ClipText = true;
+                _contextSub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            }
+            if (_ctxHideBtn != null)
+                _ctxHideBtn.CustomMinimumSize = new Vector2(portraitPhone ? 54 : 74, portraitPhone || shortPhone ? 36 : 44);
             if (_contextPortrait != null)
-                _contextPortrait.CustomMinimumSize = shortPhone ? new Vector2(40, 40) : new Vector2(56, 56);
+                _contextPortrait.CustomMinimumSize = (portraitPhone || shortPhone) ? new Vector2(36, 36) : new Vector2(56, 56);
             if (_popWell != null) _popWell.CustomMinimumSize = new Vector2(portraitPhone ? 56 : (vpW < 1040f ? 78 : 96), 0);
             if (_campTopBtn != null) _campTopBtn.CustomMinimumSize = new Vector2(portraitPhone ? 46 : (vpW < 980f ? 48 : 50), portraitPhone || shortPhone ? 36 : 44);
             if (_menuTopBtn != null) _menuTopBtn.CustomMinimumSize = new Vector2(portraitPhone ? 44 : (vpW < 980f ? 48 : 50), portraitPhone || shortPhone ? 36 : 44);
@@ -2571,7 +2589,9 @@ namespace ForsakenLords.UI
                 AddQuickPopupTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), 0, GameCatalog.HeroAscendCostOre);
 
             int cnt = _quickUnitGrid.GetChildCount();
-            _quickUnitGrid.Columns = Math.Max(1, Math.Min(cnt, 9));
+            float qVpW = MathF.Max(260f, GetViewport().GetVisibleRect().Size.X);
+            int maxCols = qVpW < 520f ? Math.Max(2, (int)MathF.Floor((qVpW - 36f) / 68f)) : 9;
+            _quickUnitGrid.Columns = Math.Max(1, Math.Min(cnt, maxCols));
             PositionQuickPopupNextTo(screenPos);
         }
 
@@ -3609,10 +3629,11 @@ namespace ForsakenLords.UI
                     // Tactical Accolades row
                     var acc = new List<string>();
                     var accSt = world.GetFactionStats(LocalFaction);
-                    if (LocalFaction == FactionId.Player && world.BeaconsCapturedCount >= 1) acc.Add($"* Relay Warden ({world.BeaconsCapturedCount})");
+                    var accExt = world.GetFactionAccoladeStats(LocalFaction);
+                    if (accExt.Beacons >= 1) acc.Add($"* Relay Warden ({accExt.Beacons})");
                     if (accSt.Razed >= 3) acc.Add($"* Siege Breaker ({accSt.Razed})");
                     if (accSt.Slain >= 15) acc.Add($"* Master Tactician ({accSt.Slain}K)");
-                    if (LocalFaction == FactionId.Player && world.TotalDamageDealt >= 1500f) acc.Add($"* Warforged ({(int)world.TotalDamageDealt} DMG)");
+                    if (accExt.Damage >= 1500f) acc.Add($"* Warforged ({(int)accExt.Damage} DMG)");
                     if (acc.Count > 0)
                     {
                         var al = new Label { Text = string.Join("   •   ", acc), HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -3958,7 +3979,7 @@ namespace ForsakenLords.UI
                     tb.Button.Visible = unitUnlocked;
                     if (tb.Button.GetParent() is Container pc)
                         affectedContainers.Add(pc);
-                    if (unitUnlocked && (IsDescendantOf(tb.Button, _tabElite) || (_tabXenoElite != null && IsDescendantOf(tb.Button, _tabXenoElite))))
+                    if (unitUnlocked && (IsDescendantOf(tb.Button, _tabElite) || (_tabXenoElite != null && IsDescendantOf(tb.Button, _tabXenoElite) && !(_world.ActiveMissionId > 0 && tb.UnitType == UnitType.BileBomber && _world.ActiveMaxKeepTier < 2))))
                         anyEliteUnlocked = true;
                     if (!unitUnlocked) continue;
                     var spec = GameCatalog.GetUnit(tb.UnitType);
@@ -4153,8 +4174,8 @@ namespace ForsakenLords.UI
             else
             {
                 _reviveCardTitle.Text = $"{activeH}/{GameCatalog.MaxHeroesPerPlayer}";
-                _reviveCardSub.Text = hasAltar ? "Heroes" : (p.Race == RaceId.XenoHive ? "Need Lair" : "Need Altar");
-                _reviveCardSub.Visible = !phoneTech;
+                _reviveCardSub.Text = hasAltar ? "Heroes" : "";
+                _reviveCardSub.Visible = !phoneTech && hasAltar;
                 _reviveCardSub.AddThemeColorOverride("font_color", hasAltar ? new Color(0.62f, 0.90f, 1f) : new Color(0.76f, 0.62f, 0.54f));
                 _reviveCardBtn.Modulate = hasAltar ? Colors.White : new Color(0.66f, 0.62f, 0.68f);
                 _reviveCardBtn.TooltipText = p.Race == RaceId.XenoHive
@@ -4916,20 +4937,33 @@ namespace ForsakenLords.UI
             bool hasRelics = _relicSocketRow != null && _relicSocketRow.Visible;
             bool large = IsLargeTouchActionMode;
             Vector2 vp = GetViewport().GetVisibleRect().Size;
-            float vpW = MathF.Max(480f, vp.X);
+            float vpW = MathF.Max(260f, vp.X);
             float vpH = MathF.Max(320f, vp.Y);
+            bool narrowPortCtx = vpW < 520f;
             float panelW = _contextPanel.AnchorLeft >= 0.5f
                 ? MathF.Abs(_contextPanel.OffsetRight - _contextPanel.OffsetLeft)
-                : MathF.Max(260f, vpW - _contextPanel.OffsetLeft + _contextPanel.OffsetRight);
-            float availW = MathF.Max(240f, panelW - 118f);
+                : MathF.Max(220f, vpW - _contextPanel.OffsetLeft + _contextPanel.OffsetRight);
+            if (_contextPanel.GetThemeStylebox("panel") is StyleBoxTexture cbst && narrowPortCtx)
+            {
+                cbst.ContentMarginLeft = 8; cbst.ContentMarginRight = 8; cbst.ContentMarginTop = 6; cbst.ContentMarginBottom = 6;
+            }
+            float portraitReserve = narrowPortCtx ? 24f : 118f;
+            float availW = MathF.Max(160f, panelW - portraitReserve);
             float tileStep = large ? 78f : 66f;
             int perRow = Math.Max(1, (int)MathF.Floor((availW + 6f) / tileStep));
-            bool twoRows = n > perRow;
+            int rows = Math.Max(1, (int)MathF.Ceiling(n / (float)perRow));
+            bool twoRows = rows >= 2;
             int top;
             if (vpH < 520f)
             {
                 // Keep 65%+ of battlefield open while preventing 2-row phone docks from jumping upward
                 top = hasRelics ? (twoRows ? -236 : -154) : (twoRows ? -214 : -132);
+            }
+            else if (narrowPortCtx)
+            {
+                int rowH = large ? 58 : 50;
+                int headerH = hasRelics ? 116 : 82;
+                top = -Math.Clamp(headerH + rows * rowH + 18, 176, 400);
             }
             else if (large)
                 top = hasRelics ? (twoRows ? -268 : -214) : (twoRows ? -232 : -182);
@@ -5577,15 +5611,16 @@ namespace ForsakenLords.UI
         {
             _relicSocketRow.Visible = true;
             foreach (Node ch in _relicSocketRow.GetChildren()) ch.QueueFree();
+            bool portRelic = GetViewport().GetVisibleRect().Size.X < 520f;
             for (int i = 0; i < GameCatalog.MaxRelicsPerHero; i++)
             {
                 bool filled = i < hero.Relics.Count;
                 if (!filled)
                 {
-                    var emptySock = new PanelContainer { CustomMinimumSize = new Vector2(68, 38) };
-                    emptySock.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.07f, 0.10f, 0.86f), new Color(0.42f, 0.38f, 0.30f, 0.55f), 1, 5, 2));
-                    var eLbl = new Label { Text = "EMPTY", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                    eLbl.AddThemeFontOverride("font", _fontBold); eLbl.AddThemeFontSizeOverride("font_size", 11); eLbl.AddThemeColorOverride("font_color", new Color(0.48f, 0.50f, 0.56f));
+                    var emptySock = new PanelContainer { CustomMinimumSize = portRelic ? new Vector2(44, 28) : new Vector2(68, 38) };
+                    emptySock.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.07f, 0.10f, 0.86f), new Color(0.42f, 0.38f, 0.30f, 0.55f), 1, portRelic ? 3 : 5, 2));
+                    var eLbl = new Label { Text = portRelic ? "—" : "EMPTY", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    eLbl.AddThemeFontOverride("font", _fontBold); eLbl.AddThemeFontSizeOverride("font_size", portRelic ? 10 : 11); eLbl.AddThemeColorOverride("font_color", new Color(0.48f, 0.50f, 0.56f));
                     emptySock.AddChild(eLbl);
                     _relicSocketRow.AddChild(emptySock);
                     continue;
@@ -5594,8 +5629,8 @@ namespace ForsakenLords.UI
                 var rk = hero.Relics[i];
                 string badgeTxt = FormatRelicShort(rk);
                 string tipText = $"{GameCatalog.GetRelicName(rk)}\n{GameCatalog.GetRelicBonusSummary(rk)}\nClick: Pass to allied Hero (or Drop if full/solo)";
-                var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), 38, 11, SpriteVault.ForRelic(rk), 22);
-                sockBtn.CustomMinimumSize = new Vector2(96, 38);
+                var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), portRelic ? 30 : 38, portRelic ? 10 : 11, SpriteVault.ForRelic(rk), portRelic ? 18 : 22);
+                sockBtn.CustomMinimumSize = portRelic ? new Vector2(64, 30) : new Vector2(96, 38);
                 sockBtn.TooltipText = tipText;
                 sockBtn.Pressed += () =>
                 {
@@ -6489,8 +6524,9 @@ namespace ForsakenLords.UI
             ctxHeader.AddChild(_ctxHideBtn);
             ctxVBox.AddChild(ctxHeader);
 
-            _unitStatsRow = new HBoxContainer { Visible = false };
-            _unitStatsRow.AddThemeConstantOverride("separation", 5);
+            _unitStatsRow = new HFlowContainer { Visible = false };
+            _unitStatsRow.AddThemeConstantOverride("h_separation", 4);
+            _unitStatsRow.AddThemeConstantOverride("v_separation", 3);
             ctxVBox.AddChild(_unitStatsRow);
 
             var xpRow = new HBoxContainer(); xpRow.AddThemeConstantOverride("separation", 6);
@@ -6514,8 +6550,9 @@ namespace ForsakenLords.UI
             _bldgQueueIconRow.AddThemeConstantOverride("separation", 3);
             _buildingProgRow.AddChild(_buildingProgLbl); _buildingProgRow.AddChild(_buildingProgBar); _buildingProgRow.AddChild(_bldgQueueIconRow); ctxVBox.AddChild(_buildingProgRow);
 
-            _relicSocketRow = new HBoxContainer { Visible = false };
-            _relicSocketRow.AddThemeConstantOverride("separation", 5);
+            _relicSocketRow = new HFlowContainer { Visible = false };
+            _relicSocketRow.AddThemeConstantOverride("h_separation", 4);
+            _relicSocketRow.AddThemeConstantOverride("v_separation", 3);
             ctxVBox.AddChild(_relicSocketRow);
 
             _contextActions = new HFlowContainer();

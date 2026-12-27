@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..102)
-            if (_stage >= 38 && _stage <= 108)
+            if (_stage >= 38 && _stage <= 111)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1757,6 +1757,18 @@ namespace ForsakenLords.Judge
                 case 108:
                     w = 1280; h = 720; touch = false; tag = "Desktop_TechRedesign_1280x720"; shotName = "109_desktop_tech_redesign.png";
                     requiredVisibleButtons = new[] { "BUILD", "TECH", "NEED MILL" };
+                    break;
+                case 109:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_CmdOpen_430x932"; shotName = "110_phone_port_cmd_open.png";
+                    requiredVisibleButtons = new[] { "CMD -", "HUD +", "Move", "Stop" };
+                    break;
+                case 110:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_QuickMenu_430x932"; shotName = "111_phone_port_quick_menu.png";
+                    requiredVisibleButtons = new[] { "Move", "Defend" };
+                    break;
+                case 111:
+                    w = 915; h = 412; tag = "PhoneLand_X1SurpriseBuild_915x412"; shotName = "112_phone_land_x1_surprise_build.png";
+                    requiredVisibleButtons = new[] { "BUILD", "TRAIN", "DUTY" };
                     break;
             }
 
@@ -2629,6 +2641,61 @@ namespace ForsakenLords.Judge
                             hud.Refresh(1f, false);
                         }
                         break;
+                    case 109:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var tw = new SimulationWorld(seed: 345) { DisableEnemyAi = true };
+                            var tk = tw.GetKeep(FactionId.Player)!;
+                            var hero = tw.SpawnUnit(FactionId.Player, UnitType.Champion, tk.Center + new Vec2(120, -40));
+                            hero.IsHero = true; hero.HeroLevel = 2; hero.Name = "Aldric"; hero.HeroLineage = HeroLineage.Warlord;
+                            tw.Map.RevealAll(); tw.Map.FogDirty = true;
+                            renderer.BindWorld(tw); hud.BindWorld(tw, camera);
+                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.SetContextCollapsedForJudge(false);
+                            hud.UpdateSelection(hero.Id, -1, -1);
+                            hud.Refresh(1f, false);
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                            camera.FocusWorldPosition(new Vector2(hero.Position.X, hero.Position.Y));
+                        }
+                        break;
+                    case 110:
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var tw = new SimulationWorld(seed: 346) { DisableEnemyAi = true };
+                            var tk = tw.GetKeep(FactionId.Player)!;
+                            var hero = tw.SpawnUnit(FactionId.Player, UnitType.Champion, tk.Center + new Vec2(120, -40));
+                            hero.IsHero = true; hero.HeroLevel = 2; hero.Name = "Aldric"; hero.HeroLineage = HeroLineage.Warlord;
+                            tw.Map.RevealAll(); tw.Map.FogDirty = true;
+                            renderer.BindWorld(tw); hud.BindWorld(tw, camera);
+                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.Refresh(1f, false);
+                            hud.ShowUnitQuickMenu(new Vector2(215f, 420f), hero);
+                        }
+                        break;
+                    case 111:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var x1w = SimulationWorld.CreateCampaignWorld(9)!;
+                            x1w.Map.RevealAll(); x1w.Map.FogDirty = true;
+                            renderer.BindWorld(x1w); hud.BindWorld(x1w, camera);
+                            hud.SetDrawerCollapsedForJudge(false);
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.SwitchDrawerTabForJudge(0);
+                            hud.Refresh(1f, false);
+                            var x1k = x1w.GetKeep(FactionId.Player);
+                            if (x1k != null) camera.FocusWorldPosition(new Vector2(x1k.Center.X, x1k.Center.Y));
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2654,7 +2721,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 108)
+                if (_stage > 111)
                 {
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);

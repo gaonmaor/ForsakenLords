@@ -784,8 +784,8 @@ namespace ForsakenLords.Core
                 EnemyDoctrine = (int)w.Enemy.Doctrine,
                 MercenaryStockCsv = $"{w.MercenaryStock[0]},{w.MercenaryStock[1]},{w.MercenaryStock[2]}",
                 MercenaryRestockTimer = w.MercenaryRestockTimer,
-                PlayerStatsCsv = $"{w.TotalTimberHarvested},{w.TotalOreHarvested},{w.EnemiesSlainCount},{w.BuildingsRazedCount},{w.UnitsTrainedCount},{w.PeakArmySize}",
-                EnemyStatsCsv = $"{w.EnemyTotalTimberHarvested},{w.EnemyTotalOreHarvested},{w.EnemyEnemiesSlainCount},{w.EnemyBuildingsRazedCount},{w.EnemyUnitsTrainedCount},{w.EnemyPeakArmySize}"
+                PlayerStatsCsv = $"{w.TotalTimberHarvested},{w.TotalOreHarvested},{w.EnemiesSlainCount},{w.BuildingsRazedCount},{w.UnitsTrainedCount},{w.PeakArmySize},{w.BossesSlainCount},{w.RelicsCollectedCount},{w.BeaconsCapturedCount},{(int)w.TotalDamageDealt}",
+                EnemyStatsCsv = $"{w.EnemyTotalTimberHarvested},{w.EnemyTotalOreHarvested},{w.EnemyEnemiesSlainCount},{w.EnemyBuildingsRazedCount},{w.EnemyUnitsTrainedCount},{w.EnemyPeakArmySize},{w.EnemyBossesSlainCount},{w.EnemyRelicsCollectedCount},{w.EnemyBeaconsCapturedCount},{(int)w.EnemyTotalDamageDealt}"
             };
             CopyFallenHeroesToNet(w.Player.FallenHeroes, s.PlayerFallenHeroes);
             CopyFallenHeroesToNet(w.Enemy.FallenHeroes, s.EnemyFallenHeroes);
@@ -1221,12 +1221,14 @@ namespace ForsakenLords.Core
             if (!string.IsNullOrEmpty(s.PlayerStatsCsv))
             {
                 var pst = ParseUnitIdsCsv(s.PlayerStatsCsv);
-                if (pst.Count >= 6) w.ApplySyncedFactionStats(FactionId.Player, pst[0], pst[1], pst[2], pst[3], pst[4], pst[5]);
+                if (pst.Count >= 10) w.ApplySyncedFactionStats(FactionId.Player, pst[0], pst[1], pst[2], pst[3], pst[4], pst[5], pst[6], pst[7], pst[8], pst[9], hasExtended: true);
+                else if (pst.Count >= 6) w.ApplySyncedFactionStats(FactionId.Player, pst[0], pst[1], pst[2], pst[3], pst[4], pst[5]);
             }
             if (!string.IsNullOrEmpty(s.EnemyStatsCsv))
             {
                 var est = ParseUnitIdsCsv(s.EnemyStatsCsv);
-                if (est.Count >= 6) w.ApplySyncedFactionStats(FactionId.Enemy, est[0], est[1], est[2], est[3], est[4], est[5]);
+                if (est.Count >= 10) w.ApplySyncedFactionStats(FactionId.Enemy, est[0], est[1], est[2], est[3], est[4], est[5], est[6], est[7], est[8], est[9], hasExtended: true);
+                else if (est.Count >= 6) w.ApplySyncedFactionStats(FactionId.Enemy, est[0], est[1], est[2], est[3], est[4], est[5]);
             }
             ApplyFallenHeroesFromNet(s.PlayerFallenHeroes, w.Player.FallenHeroes);
             ApplyFallenHeroesFromNet(s.EnemyFallenHeroes, w.Enemy.FallenHeroes);
