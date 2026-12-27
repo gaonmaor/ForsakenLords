@@ -351,6 +351,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Champion Astral Storm scales ArcaneMastery once & AstralRanger respects stealth", TestAstralStormSingleScalingAndStealth);
             Run("v1.50.0 Squad recruit/join/assign/attack/successor skip hidden & undetected units", TestSquadHiddenAndStealthGuards);
             Run("v1.50.0 Auto-Repair does not permanently hijack timber Peasant as Manual builder", TestAutoRepairResumesTimberWithoutHijack);
+            Run("v1.50.0 UnitEntity.IsBoss matches SimulationWorld.IsNeutralBoss (includes MagmaBehemoth)", TestIsBossParityMagmaBehemoth);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7064,6 +7065,19 @@ namespace ForsakenLords.Tests
             StepSeconds(w, 2.5f);
             Assert(lum.AssignedDuty == WorkerDuty.GatherTimber && !lum.ManualDutyOverride,
                 $"Auto-Repair must NOT permanently hijack timber Peasant into Manual BuildAndRepair! duty={lum.AssignedDuty} mdo={lum.ManualDutyOverride}");
+        }
+
+        private static void TestIsBossParityMagmaBehemoth()
+        {
+            var w = new SimulationWorld(seed: 198) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            foreach (UnitType ut in Enum.GetValues<UnitType>())
+            {
+                var u = w.SpawnUnit(FactionId.Neutral, ut, kp.Center + new Vec2(200, 0));
+                Assert(u.IsBoss == SimulationWorld.IsNeutralBoss(ut),
+                    $"UnitEntity.IsBoss drifted from SimulationWorld.IsNeutralBoss for {ut}: u.IsBoss={u.IsBoss} vs sim={SimulationWorld.IsNeutralBoss(ut)}");
+                u.Hp = 0f; u.State = UnitState.Dead;
+            }
         }
     }
 }

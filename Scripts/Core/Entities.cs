@@ -121,7 +121,7 @@ namespace ForsakenLords.Core
         public bool AutoCastEnabled { get; set; } = true;
         public float PendingIncomingDamage { get; set; }
         public bool IsMilitia => Type == UnitType.Peasant && !IsHero && MilitiaTimer > 0f;
-        public bool IsBoss => Type is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus;
+        public bool IsBoss => Type is UnitType.ForestGolem or UnitType.EmberDrake or UnitType.VoidStalker or UnitType.BoneColossus or UnitType.MagmaBehemoth;
         public bool CanAttackGround => IsAlive && !IsHiddenInside && (Type is UnitType.Catapult or UnitType.Ballista or UnitType.SporeLurker or UnitType.Dragon or UnitType.HiveLeviathan or UnitType.BileBomber);
 
         public bool IsAlive => State != UnitState.Dead && Hp > 0f;
