@@ -3023,7 +3023,7 @@ namespace ForsakenLords.Rendering
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != LocalFaction && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
+                if (b.Faction != LocalFaction && !IsBuildingFootprintExplored(b)) continue;
                 DrawBuildingBase(b, drawFallbackArt: SpriteVault.ForBuilding(b.Type) == null);
             }
 
@@ -3046,7 +3046,7 @@ namespace ForsakenLords.Rendering
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != LocalFaction && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;
+                if (b.Faction != LocalFaction && !IsBuildingFootprintExplored(b)) continue;
                 DrawBuildingOverlay(ci, b);
             }
 
@@ -3190,14 +3190,18 @@ namespace ForsakenLords.Rendering
             // 4b. Neutral Map Shrines (Healing Fountain, Merchant Camp & Shrine of Fury)
             if (_world.SideQuestActive && !_world.SideQuestCompleted)
             {
-                Vector2 qp = new(_world.SideQuestTargetPos.X, _world.SideQuestTargetPos.Y);
-                float qpPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f);
-                float ds = 16f + qpPulse * 4f;
-                VisualCraft.DrawSoftGlow(ci, qp, 62f + qpPulse * 14f, new Color(1f, 0.84f, 0.24f, 0.28f + qpPulse * 0.14f));
-                ci.DrawColoredPolygon(new[] { qp + new Vector2(0, -ds - 14f), qp + new Vector2(ds, -14f), qp + new Vector2(0, ds - 14f), qp + new Vector2(-ds, -14f) }, new Color(1f, 0.86f, 0.24f, 0.90f));
-                ci.DrawArc(qp, 42f + qpPulse * 12f, 0, Mathf.Tau, 28, new Color(1f, 0.86f, 0.30f, 0.55f), 2.0f);
-                if (_fontBold != null)
-                    ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "* BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f));
+                Int2 qt = _world.Map.WorldToTile(_world.SideQuestTargetPos);
+                if (_world.Map.GetFog(qt.X, qt.Y) != FogState.Unexplored)
+                {
+                    Vector2 qp = new(_world.SideQuestTargetPos.X, _world.SideQuestTargetPos.Y);
+                    float qpPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f);
+                    float ds = 16f + qpPulse * 4f;
+                    VisualCraft.DrawSoftGlow(ci, qp, 62f + qpPulse * 14f, new Color(1f, 0.84f, 0.24f, 0.28f + qpPulse * 0.14f));
+                    ci.DrawColoredPolygon(new[] { qp + new Vector2(0, -ds - 14f), qp + new Vector2(ds, -14f), qp + new Vector2(0, ds - 14f), qp + new Vector2(-ds, -14f) }, new Color(1f, 0.86f, 0.24f, 0.90f));
+                    ci.DrawArc(qp, 42f + qpPulse * 12f, 0, Mathf.Tau, 28, new Color(1f, 0.86f, 0.30f, 0.55f), 2.0f);
+                    if (_fontBold != null)
+                        ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "* BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f));
+                }
             }
             for (int i = 0; i < _world.Shrines.Count; i++)
             {
@@ -3974,6 +3978,15 @@ namespace ForsakenLords.Rendering
                 DrawRect(rect, b.IsConstructed ? new Color(0.32f, 0.34f, 0.40f) : new Color(0.20f, 0.22f, 0.26f));
                 DrawRect(rect, new Color(0.10f, 0.10f, 0.13f), false, 2.5f);
             }
+        }
+
+        private bool IsBuildingFootprintExplored(BuildingEntity b)
+        {
+            if (_world == null || b.Faction == LocalFaction) return true;
+            for (int y = b.TileOrigin.Y; y < b.TileOrigin.Y + b.HeightTiles; y++)
+                for (int x = b.TileOrigin.X; x < b.TileOrigin.X + b.WidthTiles; x++)
+                    if (_world.Map.GetFog(x, y) != FogState.Unexplored) return true;
+            return false;
         }
 
         private bool IsBuildingFootprintVisible(BuildingEntity b)
@@ -5083,9 +5096,12 @@ namespace ForsakenLords.Rendering
 
             if (u.IsHero)
             {
-                Vector2 cp = pAir + new Vector2(0, -r - 36f);
-                ci.DrawColoredPolygon(new[] { cp + new Vector2(-10, 6), cp + new Vector2(-8, -4), cp + new Vector2(-3, 1), cp + new Vector2(0, -7), cp + new Vector2(3, 1), cp + new Vector2(8, -4), cp + new Vector2(10, 6) },
-                    new Color(1f, 0.86f, 0.28f));
+                if (u.CampaignHeroId == CampaignHeroId.None)
+                {
+                    Vector2 cp = pAir + new Vector2(0, -r - 36f);
+                    ci.DrawColoredPolygon(new[] { cp + new Vector2(-10, 6), cp + new Vector2(-8, -4), cp + new Vector2(-3, 1), cp + new Vector2(0, -7), cp + new Vector2(3, 1), cp + new Vector2(8, -4), cp + new Vector2(10, 6) },
+                        new Color(1f, 0.86f, 0.28f));
+                }
                 if (_fontBold != null)
                     ci.DrawString(_fontBold, pAir + new Vector2(-14, -r - 44f), $"LV.{u.HeroLevel}", HorizontalAlignment.Left, -1, 13, new Color(1f, 0.92f, 0.42f));
             }
@@ -5132,7 +5148,7 @@ namespace ForsakenLords.Rendering
             if (!IsTitleDiorama && !u.IsHero && u.VeterancyRank > 0 && _fontBold != null)
             {
                 string stars = new string('*', u.VeterancyRank);
-                ci.DrawString(_fontBold, new Vector2(pAir.X - u.VeterancyRank * 4.5f, pAir.Y - r - (u.IsLieutenant ? 30f : 22f)), stars, HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.26f));
+                ci.DrawString(_fontBold, new Vector2(pAir.X - u.VeterancyRank * 4.5f, pAir.Y - r - (u.IsLieutenant ? 33f : 26f)), stars, HorizontalAlignment.Left, -1, 11, new Color(1f, 0.88f, 0.26f));
             }
 
             // Crisp dark-slate gold dojo march badge drawn above ALL sprites & scaffolding!
@@ -5502,9 +5518,16 @@ namespace ForsakenLords.Rendering
                 spec.HeightTiles * WorldMap.TileSize
             );
             float pulse = 0.55f + 0.16f * MathF.Sin(_animTime * 6f);
-            Color tint = valid ? new Color(0.48f, 1f, 0.62f, pulse) : new Color(1f, 0.38f, 0.34f, pulse);
+            Color tint = ColorblindMode
+                ? (valid ? new Color(0.18f, 0.92f, 1.0f, pulse) : new Color(1.0f, 0.56f, 0.12f, pulse))
+                : (valid ? new Color(0.48f, 1f, 0.62f, pulse) : new Color(1f, 0.38f, 0.34f, pulse));
             ci.DrawRect(rect, new Color(tint.R, tint.G, tint.B, 0.24f));
             ci.DrawRect(rect, tint, false, 3f);
+            if (!valid && ColorblindMode)
+            {
+                ci.DrawLine(rect.Position, rect.End, tint, 2.5f);
+                ci.DrawLine(new Vector2(rect.End.X, rect.Position.Y), new Vector2(rect.Position.X, rect.End.Y), tint, 2.5f);
+            }
 
             // Tile footprint grid lines
             for (int x = 1; x < spec.WidthTiles; x++)

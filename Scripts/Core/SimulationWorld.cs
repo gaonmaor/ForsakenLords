@@ -7871,8 +7871,8 @@ namespace ForsakenLords.Core
                 if (u.Faction == FactionId.Player) pArmy += val;
                 else if (u.Faction == FactionId.Enemy) eArmy += val;
             }
-            int pEco = Player.Ore + Player.Timber + TotalOreHarvested + TotalTimberHarvested;
-            int eEco = Enemy.Ore + Enemy.Timber + EnemyArmyProducedCount * 55;
+            int pEco = TotalOreHarvested + TotalTimberHarvested;
+            int eEco = EnemyTotalOreHarvested + EnemyTotalTimberHarvested;
             if (Timeline.Count >= 48) Timeline.RemoveAt(0);
             Timeline.Add(new MatchTimelinePoint(ElapsedTime, pEco, eEco, pArmy, eArmy));
         }
@@ -8008,12 +8008,17 @@ namespace ForsakenLords.Core
                         { candidate = u; break; }
                     }
                     bool spawnedFallback = false;
-                    if (candidate == null)
+                    if (candidate == null && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, requireConstructed: true) != null
+                        && Enemy.Ore >= GameCatalog.Templar.TrainCostOre + GameCatalog.HeroAscendCostOre
+                        && Enemy.Timber >= GameCatalog.Templar.TrainCostTimber)
                     {
+                        Enemy.Ore -= GameCatalog.Templar.TrainCostOre;
+                        Enemy.Timber -= GameCatalog.Templar.TrainCostTimber;
                         candidate = SpawnUnit(FactionId.Enemy, UnitType.Templar, SnapWalkableWorldPos(altar.RallyPoint));
                         spawnedFallback = true;
                     }
-                    if (AscendToHero(candidate.Id))
+                    if (candidate == null) { /* wait for an eligible veteran or Sanctum+funds */ }
+                    else if (AscendToHero(candidate.Id))
                     {
                         candidate.Name = "Dreadlord Kael";
                         candidate.HeroLevel = Difficulty switch { SkirmishDifficulty.Forsaken => 4, SkirmishDifficulty.Lord => 2, _ => 1 };

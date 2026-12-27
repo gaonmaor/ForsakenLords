@@ -102,7 +102,7 @@ namespace ForsakenLords.UI
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive || !b.IsConstructed || !b.Spec.IsOrganic) continue;
-                if (b.Faction != LocalFaction && map.GetFog(b.TileOrigin.X + 1, b.TileOrigin.Y + 1) == FogState.Unexplored) continue;
+                if (b.Faction != LocalFaction && !IsFootprintExplored(map, b)) continue;
                 float rWorld = b.Type == BuildingType.Overhive ? 225f : 145f;
                 float rPx = (rWorld / map.WorldWidth) * Size.X;
                 Vector2 cp = new(b.Center.X / map.WorldWidth * Size.X, b.Center.Y / map.WorldHeight * Size.Y);
@@ -159,7 +159,7 @@ namespace ForsakenLords.UI
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != LocalFaction && map.GetFog(b.TileOrigin.X + 1, b.TileOrigin.Y + 1) == FogState.Unexplored) continue;
+                if (b.Faction != LocalFaction && !IsFootprintExplored(map, b)) continue;
                 Color c = b.Faction == LocalFaction
                     ? (ColorblindMode ? new Color(0.18f, 0.90f, 1f) : new Color(0.32f, 0.72f, 1f))
                     : (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(0.95f, 0.30f, 0.28f));
@@ -183,9 +183,7 @@ namespace ForsakenLords.UI
                 Int2 t = map.WorldToTile(u.Position);
                 bool isBoss = u.Faction == FactionId.Neutral && SimulationWorld.IsNeutralBoss(u.Type);
                 bool fogOk = u.Faction == LocalFaction
-                    || (isBoss && map.GetFog(t.X, t.Y) != FogState.Unexplored)
-                    || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction))
-                    || (u.Faction == FactionId.Neutral && map.GetFog(t.X, t.Y) == FogState.Explored);
+                    || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction));
                 if (!fogOk) continue;
                 Vector2 up = new(t.X * sx, t.Y * sy);
                 if (isBoss)
@@ -236,6 +234,14 @@ namespace ForsakenLords.UI
                     vpWorld.X / map.WorldWidth * Size.X, vpWorld.Y / map.WorldHeight * Size.Y), new Color(1f, 0.92f, 0.55f, 0.92f), false, 1.5f);
             }
             DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.76f, 0.62f, 0.32f, 0.9f), false, 2f);
+        }
+
+        private static bool IsFootprintExplored(WorldMap map, BuildingEntity b)
+        {
+            for (int y = b.TileOrigin.Y; y < b.TileOrigin.Y + b.HeightTiles; y++)
+                for (int x = b.TileOrigin.X; x < b.TileOrigin.X + b.WidthTiles; x++)
+                    if (map.GetFog(x, y) != FogState.Unexplored) return true;
+            return false;
         }
     }
 
@@ -1820,16 +1826,17 @@ namespace ForsakenLords.UI
                     _bannerCancelBtn.AddThemeFontSizeOverride("font_size", shortPhone ? 11 : 12);
                 }
             }
-            if (_heroStrip != null)
-            {
-                float heroRowW = _heroStrip.Visible ? MathF.Max(310f, _heroStrip.GetCombinedMinimumSize().X) : 0f;
-                bool bannerPush = _bannerPanel != null && _bannerPanel.Visible && (vpW < 1040f || 10f + heroRowW > (vpW * 0.5f - bpHalfW - 6f));
-                bool pillPush = _missionPill != null && _missionPill.Visible && (vpW < 1080f || 10f + heroRowW > (vpW * 0.5f - mpHalfW - 6f));
-                float hy = bannerPush
-                    ? (shortPhone ? 122f : 140f)
-                    : (pillPush ? (shortPhone ? 80f : 92f) : (shortPhone ? 58f : 72f));
-                _heroStrip.Position = new Vector2(10f, hy);
-            }
+                if (_heroStrip != null)
+                {
+                    float heroRowW = _heroStrip.Visible ? MathF.Max(310f, _heroStrip.GetCombinedMinimumSize().X) : 0f;
+                    bool bannerPush = _bannerPanel != null && _bannerPanel.Visible && (vpW < 1040f || 10f + heroRowW > (vpW * 0.5f - bpHalfW - 6f));
+                    bool pillPush = _missionPill != null && _missionPill.Visible && (vpW < 1080f || 10f + heroRowW > (vpW * 0.5f - mpHalfW - 6f));
+                    float hy = bannerPush
+                        ? (shortPhone ? 122f : 140f)
+                        : (pillPush ? (shortPhone ? 80f : 92f) : (shortPhone ? 58f : 72f));
+                    _heroStrip.Position = new Vector2(10f, hy);
+                    _heroStrip.Scale = (portraitSafe && heroRowW > 268f) ? new Vector2(268f / heroRowW, 268f / heroRowW) : Vector2.One;
+                }
             if (_armyBtn != null)
             {
                 bool portraitArmy = GetViewport().GetVisibleRect().Size.X < 520f;
@@ -2991,6 +2998,7 @@ namespace ForsakenLords.UI
                 if (_activeTopModal == _workshopModal) return "Workshop";
                 if (_activeTopModal == _campaignModal) return "Campaign";
                 if (_activeTopModal == _briefingModal) return "Briefing";
+                if (_activeTopModal == _medalsModal) return "Medals";
                 if (_activeTopModal == _lanModal) return "Lan";
             }
             if (_pauseModal != null && _pauseModal.Visible) return "Pause";
@@ -3603,6 +3611,7 @@ namespace ForsakenLords.UI
         {
             if (visible)
             {
+                HideCutscene();
                 if (_activeTopModal != null) { _activeTopModal.Visible = false; _activeTopModal = null; }
                 _restorePauseOnModalClose = false;
                 _pauseSettingsOnly = false;
@@ -4062,7 +4071,12 @@ namespace ForsakenLords.UI
                         card.OreLabel.Text = spec.CostOre.ToString();
                         card.OreLabel.AddThemeColorOverride("font_color", p.Ore >= spec.CostOre ? new Color(1f, 0.88f, 0.48f) : new Color(1f, 0.40f, 0.36f));
                     }
-                    card.Button.TooltipText = $"{spec.Name}\nCost: {FormatCost(spec.CostTimber, spec.CostOre)}";
+                    string extraTip = "";
+                    if (spec.PopBonus > 0) extraTip += $"\n+{spec.PopBonus} Pop Supply";
+                    if (spec.IsDropOff) extraTip += "\nResource Drop-off";
+                    if (spec.SelfRegen > 0f) extraTip += $"\nSelf-Heal: {spec.SelfRegen:0.#}/s";
+                    if (spec.AttackDamage > 0f) extraTip += $"\nDefense: {spec.AttackDamage:0} DMG • {spec.AttackRange:0} RNG";
+                    card.Button.TooltipText = $"{spec.Name}\nCost: {FormatCost(spec.CostTimber, spec.CostOre)}\nHP: {spec.MaxHp:0} • Build: {spec.BuildTime:0}s{extraTip}";
                     if (!isActive) card.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
                 }
             }

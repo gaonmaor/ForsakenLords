@@ -349,12 +349,14 @@ namespace ForsakenLords.Persistence
                 if (File.Exists(path))
                 {
                     string txt = File.ReadAllText(path);
-                    if (!string.IsNullOrWhiteSpace(txt)) return txt;
+                    if (!string.IsNullOrWhiteSpace(txt) && WorldSaveCodec.DeserializeMeta(txt) != null)
+                        return txt;
                 }
                 if (File.Exists(path + ".bak"))
                 {
                     string bak = File.ReadAllText(path + ".bak");
-                    if (!string.IsNullOrWhiteSpace(bak)) return bak;
+                    if (!string.IsNullOrWhiteSpace(bak) && WorldSaveCodec.DeserializeMeta(bak) != null)
+                        return bak;
                 }
                 return null;
             }
@@ -395,7 +397,7 @@ namespace ForsakenLords.Persistence
             for (int i = 0; i < SaveSlotCount; i++)
             {
                 string? json = LoadMatchSlot(i);
-                if (!string.IsNullOrWhiteSpace(json)) return true;
+                if (!string.IsNullOrWhiteSpace(json) && WorldSaveCodec.DeserializeMeta(json) != null) return true;
             }
             return false;
         }

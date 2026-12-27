@@ -425,6 +425,7 @@ namespace ForsakenLords.Tests
             Run("v1.55.0 M3 Wave-16c: BioGlaive bounce arc VFX, MergeSquadInto & 430px Cutscene Judge stage", TestV155M3Wave16cBioGlaiveAndMergeSquad);
             Run("v1.55.0 M4: LAN MergeSquad, Narration player, AttackGround Siege/Burrow & 44px touch", TestV155M4LanMergeNarrationAttackGroundAnd44px);
             Run("v1.55.0 M5 Wave-17: Lt orphan, Revive gate, Cmdr defense, A* detour, WebAudio & Portrait safe zones", TestV155M5Wave17Fixes);
+            Run("v1.55.0 M6 Wave-18: Save .bak/bounds, Timeline sym, Fog footprints, Single crown, Colorblind ghost & AI Templar", TestV155M6Wave18Fixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8222,8 +8223,8 @@ namespace ForsakenLords.Tests
             // 3. Static checks: Fog-of-War & Lore & Broodlord impact
             string root = FindRepoRoot()!;
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("isBoss && map.GetFog(t.X, t.Y) != FogState.Unexplored") && hud.Contains("carried consumables"),
-                "Minimap bosses must respect Unexplored fog and Merchant lore must reflect carried consumables.");
+            Assert(hud.Contains("map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction)") && hud.Contains("carried consumables"),
+                "Minimap bosses must respect Visible fog and Merchant lore must reflect carried consumables.");
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("cb.CapturingFaction == LocalFaction || _world.Map.GetFog(bt.X, bt.Y) == FogState.Visible")
                 && wr.Contains("if (_world.Map.GetFog(st.X, st.Y) == FogState.Unexplored) continue;"),
@@ -8716,7 +8717,7 @@ namespace ForsakenLords.Tests
 
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("if (b.Faction != LocalFaction && !IsBuildingFootprintVisible(b)) continue;")
-                && wr.Contains("if (b.Faction != LocalFaction && !IsTileExplored(b.TileOrigin.X + 1, b.TileOrigin.Y + 1)) continue;"),
+                && wr.Contains("if (b.Faction != LocalFaction && !IsBuildingFootprintExplored(b)) continue;"),
                 "WorldRenderer must keep explored enemy silhouettes while hiding live pills/construction bars outside Visible fog.");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
@@ -9120,6 +9121,58 @@ namespace ForsakenLords.Tests
                 && main.Contains("IntArg = su.IsHero ? 2 : 0")
                 && cam.Contains("mb.ButtonIndex == MouseButton.Right && (_mousePanning || _mouseRightLongPressFired)"),
                 "Main/Camera must cycle all 5 map presets, LAN-sync radial skill, and clear right-drag state on release.");
+        }
+
+        private static void TestV155M6Wave18Fixes()
+        {
+            // 1. WorldSaveCodec must reject out-of-bounds map dimensions & invalid format version
+            Assert(WorldSaveCodec.Deserialize("{\"fv\":99,\"w\":{\"preset\":0,\"seed\":1},\"map\":{\"w\":64,\"h\":48}}") == null,
+                "WorldSaveCodec must reject unsupported future format versions.");
+            Assert(WorldSaveCodec.Deserialize("{\"fv\":1,\"w\":{\"preset\":0,\"seed\":1},\"map\":{\"w\":9999,\"h\":9999}}") == null,
+                "WorldSaveCodec must reject absurd map dimensions.");
+
+            // 2. SampleTimelinePoint must compare symmetric lifetime harvested totals (independent of unspent Ore/Timber)
+            var w = new SimulationWorld(seed: 161, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            w.Player.Ore = 5000; w.Player.Timber = 3000;
+            w.Enemy.Ore = 9000; w.Enemy.Timber = 9000;
+            int prevCount = w.Timeline.Count;
+            w.SampleTimelinePoint();
+            var last = w.Timeline[w.Timeline.Count - 1];
+            Assert(w.Timeline.Count == prevCount + 1
+                && last.PlayerEco == w.TotalOreHarvested + w.TotalTimberHarvested
+                && last.EnemyEco == w.EnemyTotalOreHarvested + w.EnemyTotalTimberHarvested,
+                $"Timeline eco must reflect symmetric lifetime harvests (got P={last.PlayerEco} E={last.EnemyEco}, count={w.Timeline.Count}).");
+
+            // 3. Static verification across Profile, Sim, Renderer, HUD & Main
+            string root = FindRepoRoot()!;
+            string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Persistence", "PlayerProfile.cs"));
+            Assert(prof.Contains("WorldSaveCodec.DeserializeMeta(txt) != null")
+                && prof.Contains("WorldSaveCodec.DeserializeMeta(bak) != null"),
+                "PlayerProfile must validate JSON meta and fall back to .bak on corrupt save files.");
+
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, requireConstructed: true) != null")
+                && sim.Contains("Enemy.Ore -= GameCatalog.Templar.TrainCostOre;"),
+                "Enemy AI must not spawn a free Tier-2 Templar without Sanctum & funds.");
+
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("IsBuildingFootprintExplored(b)")
+                && wr.Contains("if (u.CampaignHeroId == CampaignHeroId.None)")
+                && wr.Contains("if (!valid && ColorblindMode)")
+                && wr.Contains("if (_world.Map.GetFog(qt.X, qt.Y) != FogState.Unexplored)"),
+                "WorldRenderer must check full building footprints, prevent double campaign crowns, fog-gate side quest, and support colorblind placement ghost.");
+
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("IsFootprintExplored(map, b)")
+                && hud.Contains("if (_activeTopModal == _medalsModal) return \"Medals\";")
+                && hud.Contains("HideCutscene();")
+                && hud.Contains("Defense: {spec.AttackDamage:0} DMG"),
+                "RtsHud must check full minimap footprint, include Medals modal name, hide cutscene on pause, and show building stats in tooltips.");
+
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); return; }")
+                && main.Contains("if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); break; }"),
+                "Main must stop cutscene voice on Space and dismiss cutscene on Escape.");
         }
     }
 }

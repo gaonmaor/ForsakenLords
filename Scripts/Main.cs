@@ -373,6 +373,7 @@ namespace ForsakenLords
             }
             if (key.Keycode == Key.Escape)
             {
+                if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); return; }
                 if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel(); GetViewport().SetInputAsHandled(); return; }
                 if (_inMapEditor) { ExitMapEditorToTitle(); GetViewport().SetInputAsHandled(); return; }
                 if (_inReplayMode) { ExitReplayToTitle(); GetViewport().SetInputAsHandled(); return; }
@@ -603,7 +604,7 @@ namespace ForsakenLords
                     }
                 case Key.Space:
                     {
-                        if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); GetViewport().SetInputAsHandled(); break; }
+                        if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); break; }
                         if (_world.AlertTimer > 0f && _world.LastAlertPosition.LengthSquared() > 1f)
                             _camera.FocusWorldPosition(new Vector2(_world.LastAlertPosition.X, _world.LastAlertPosition.Y));
                         else

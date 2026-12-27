@@ -654,11 +654,14 @@ namespace ForsakenLords.Core
             {
                 using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
+                int fv = root.TryGetProperty("fv", out var fvEl) ? fvEl.GetInt32() : FormatVersion;
+                if (fv < 1 || fv > FormatVersion + 1) return null;
                 var we = root.GetProperty("w");
                 var me = root.GetProperty("map");
 
                 int mw = me.GetProperty("w").GetInt32();
                 int mh = me.GetProperty("h").GetInt32();
+                if (mw < 16 || mw > 256 || mh < 16 || mh > 256) return null;
                 var map = new WorldMap(mw, mh);
                 var preset = (MapPreset)we.GetProperty("preset").GetInt32();
                 int seed = we.GetProperty("seed").GetInt32();
