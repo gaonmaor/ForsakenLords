@@ -2057,6 +2057,7 @@ namespace ForsakenLords.Core
                 fs.Ore += targetSpec.TrainCostOre;
                 fs.Timber += targetSpec.TrainCostTimber;
             }
+            bool wasInside = u.State == UnitState.TrainingInside;
             u.TrainingBuildingId = -1;
             u.TrainingTargetType = null;
             u.TrainingTimer = 0f;
@@ -2064,10 +2065,13 @@ namespace ForsakenLords.Core
             u.State = UnitState.Idle;
             u.Velocity = Vec2.Zero;
             u.Path.Clear();
-            Vec2 doorPt = NearestPointAroundBuilding(b, b.RallyPoint);
-            Int2 doorTile = Map.WorldToTile(doorPt);
-            if (!Map.IsWalkable(doorTile.X, doorTile.Y)) doorTile = Map.FindNearestWalkableTile(doorTile.X, doorTile.Y, 6);
-            u.Position = Map.TileToWorldCenter(doorTile.X, doorTile.Y);
+            if (wasInside)
+            {
+                Vec2 doorPt = NearestPointAroundBuilding(b, b.RallyPoint);
+                Int2 doorTile = Map.WorldToTile(doorPt);
+                if (!Map.IsWalkable(doorTile.X, doorTile.Y)) doorTile = Map.FindNearestWalkableTile(doorTile.X, doorTile.Y, 6);
+                u.Position = Map.TileToWorldCenter(doorTile.X, doorTile.Y);
+            }
             u.LastProgressPos = u.Position;
             RefreshPopulation();
             Events.Add(new SimEvent(SimEventKind.OrderIssued, b.Center, b.Faction, 0f, "CANCEL_DOJO"));
@@ -5607,7 +5611,19 @@ namespace ForsakenLords.Core
                     u.Type = evolved;
                     u.MaxHp = spec.MaxHp;
                     u.Armor = spec.Armor + fs.ArmorUpgradeLevel * 2f + (spec.IsMounted ? fs.WarBardingLevel * 3f : 0f);
-                    u.AttackDamage = spec.AttackDamage * (1f + fs.WeaponUpgradeLevel * 0.18f);
+                    float weapMult = 1f + fs.WeaponUpgradeLevel * 0.18f;
+                    if (fs.Doctrine == CommanderDoctrine.IronVanguard && !spec.IsXeno && !spec.IsFlying && !spec.IsSiege && !spec.IsMounted && evolved != UnitType.Peasant)
+                    {
+                        u.MaxHp = MathF.Round(u.MaxHp * 1.15f);
+                        weapMult *= 1.12f;
+                    }
+                    u.AttackDamage = spec.AttackDamage * weapMult;
+                    if (u.VeterancyRank > 0)
+                    {
+                        u.MaxHp = MathF.Round(u.MaxHp * MathF.Pow(1.08f, u.VeterancyRank));
+                        u.AttackDamage = MathF.Round(u.AttackDamage * MathF.Pow(1.10f, u.VeterancyRank));
+                        u.Armor += u.VeterancyRank;
+                    }
                     if (u.IsLieutenant)
                     {
                         u.LtArchetype = GameCatalog.ResolveLieutenantArchetype(u);

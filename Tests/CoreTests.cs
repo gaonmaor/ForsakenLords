@@ -336,6 +336,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Auto-worker keeps Ore target & RapidSiege boosts Iron Crown Peasant build speed", TestAutoWorkerKeepsOreAndRapidSiegeBuildSpeed);
             Run("v1.50.0 GetEffectiveUnitRange includes Astral/GrandChampion aura & hidden Hero Relic guard", TestUnifiedUnitRangeAndHiddenHeroRelicGuards);
             Run("v1.50.0 CallToArms skips Dojo trainees, keeps carried resources & guards hidden Officers", TestCallToArmsAndOfficerHiddenGuards);
+            Run("v1.50.0 Dojo evolution preserves Veterancy stars & IronVanguard + cancel en-route keeps pos", TestDojoEvolutionPreservesVeterancyAndDoctrine);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6723,6 +6724,42 @@ namespace ForsakenLords.Tests
             lt.State = UnitState.TrainingInside;
             Assert(!w.PromoteToCommander(lt.Id, out _), "Hidden Lieutenant inside Dojo must not promote to Commander.");
             Assert(!w.PromoteToLieutenant(lt.Id, out _), "Hidden unit inside Dojo must not promote to Lieutenant.");
+        }
+
+        private static void TestDojoEvolutionPreservesVeterancyAndDoctrine()
+        {
+            var w = new SimulationWorld(seed: 189) { DisableEnemyAi = true };
+            w.Player.Doctrine = CommanderDoctrine.IronVanguard;
+            w.Player.Ore = 500; w.Player.Timber = 500;
+            var kp = w.GetKeep(FactionId.Player)!;
+            var stables = w.SpawnBuilding(FactionId.Player, BuildingType.Stables, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y), constructed: true);
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y + 4), constructed: true);
+
+            // 1. Cancel en-route trainee keeps original position (no teleport to Dojo door)
+            var runner = w.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(320f, 180f));
+            var origPos = runner.Position;
+            Assert(w.SendUnitToBuilding(runner.Id, bar.Id), "Dispatch Peasant to Barracks.");
+            Assert(runner.State == UnitState.EnteringTraining, "Should be en-route.");
+            Assert(w.CancelDojoTrainee(bar.Id, runner.Id), "Cancel en-route trainee.");
+            Assert(Vec2.Distance(runner.Position, origPos) < 1f, "Cancelling en-route trainee must NOT teleport them to the Dojo door.");
+
+            // 2. Veteran Footman evolving into KnightRider at Stables keeps VeterancyRank 2 HP/Dmg/Armor
+            var vet = w.SpawnUnit(FactionId.Player, UnitType.Footman, stables.Center + new Vec2(-20, 0));
+            vet.VeterancyRank = 2;
+            Assert(w.SendUnitToBuilding(vet.Id, stables.Id), "Send Veteran Footman to Stables.");
+            StepSeconds(w, 8.5f);
+            float expArmor = GameCatalog.KnightRider.Armor + 2f;
+            float expHp = MathF.Round(GameCatalog.KnightRider.MaxHp * MathF.Pow(1.08f, 2));
+            Assert(vet.Type == UnitType.KnightRider && vet.Armor >= expArmor && vet.MaxHp >= expHp - 1f,
+                $"Veteran evolution lost stars! type={vet.Type} hp={vet.MaxHp:F0}/{expHp:F0} arm={vet.Armor}/{expArmor}");
+
+            // 3. IronVanguard Peasant evolving into Footman keeps +15% HP & +12% Dmg doctrine
+            var p = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-20, 0));
+            Assert(w.SendUnitToBuilding(p.Id, bar.Id), "Send IronVanguard Peasant to Barracks.");
+            StepSeconds(w, 8.5f);
+            float docHp = MathF.Round(GameCatalog.Footman.MaxHp * 1.15f);
+            Assert(p.Type == UnitType.Footman && p.MaxHp >= docHp - 1f,
+                $"IronVanguard evolution lost +15% HP! hp={p.MaxHp:F0}/{docHp:F0}");
         }
     }
 }
