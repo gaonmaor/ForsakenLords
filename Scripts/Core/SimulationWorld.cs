@@ -958,7 +958,15 @@ namespace ForsakenLords.Core
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 1), true);
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.KnightRider, pKeep.Center + new Vec2(165f, -35f));
                 if (IsBuildingUnlockedInCampaign(FactionId.Player, BuildingType.SiegeWorkshop))
+                {
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ballista, pKeep.Center + new Vec2(130f, 35f));
+                    if (spec.Id == 6 && effDiff == SkirmishDifficulty.Squire)
+                    {
+                        SpawnCampaignUnitSafe(FactionId.Player, UnitType.Catapult, pKeep.Center + new Vec2(158f, 48f));
+                        SpawnCampaignUnitSafe(FactionId.Player, UnitType.Sapper, pKeep.Center + new Vec2(142f, -12f));
+                        SpawnCampaignUnitSafe(FactionId.Player, UnitType.RoyalGuard, pKeep.Center + new Vec2(178f, -10f));
+                    }
+                }
             }
             if (pKeep != null && spec.BonusXenoOutpost)
             {
@@ -9411,8 +9419,42 @@ namespace ForsakenLords.Core
                 $"{beat.SpeakerName}|{beat.SpeakerTitle}|{beat.VoiceId}|{panFlag}|{beat.Dialogue}"));
         }
 
+        private bool CanPlaceCampaignBuildingWithMargin(BuildingType type, int tx, int ty, int margin)
+        {
+            if (!Map.CanPlaceBuilding(type, tx, ty)) return false;
+            BuildingSpec bs = GameCatalog.GetBuilding(type);
+            for (int y = ty - margin; y < ty + bs.HeightTiles + margin; y++)
+            {
+                for (int x = tx - margin; x < tx + bs.WidthTiles + margin; x++)
+                {
+                    if (x >= tx && x < tx + bs.WidthTiles && y >= ty && y < ty + bs.HeightTiles) continue;
+                    if (x < 0 || y < 0 || x >= Map.Width || y >= Map.Height) continue;
+                    if (!Map.IsWalkable(x, y)) return false;
+                }
+            }
+            return true;
+        }
+
         private BuildingEntity SpawnCampaignBuildingSafe(FactionId faction, BuildingType type, Int2 desiredOrigin, bool constructed = true)
         {
+            // First pass: require a 1-tile walkable breathing margin so pre-built bases NEVER seal units/heroes in a pocket!
+            if (CanPlaceCampaignBuildingWithMargin(type, desiredOrigin.X, desiredOrigin.Y, 1))
+                return SpawnBuilding(faction, type, desiredOrigin, constructed);
+            for (int r = 1; r <= 7; r++)
+            {
+                for (int dy = -r; dy <= r; dy++)
+                {
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        if (Math.Abs(dx) != r && Math.Abs(dy) != r) continue;
+                        int tx = desiredOrigin.X + dx;
+                        int ty = desiredOrigin.Y + dy;
+                        if (CanPlaceCampaignBuildingWithMargin(type, tx, ty, 1))
+                            return SpawnBuilding(faction, type, new Int2(tx, ty), constructed);
+                    }
+                }
+            }
+            // Second pass: relax margin if map corner is genuinely tight
             if (Map.CanPlaceBuilding(type, desiredOrigin.X, desiredOrigin.Y))
                 return SpawnBuilding(faction, type, desiredOrigin, constructed);
             for (int r = 1; r <= 6; r++)
@@ -9449,6 +9491,40 @@ namespace ForsakenLords.Core
         {
             var spec = GameCatalog.GetUnit(type);
             Vec2 pos = spec.IsFlying ? desiredPos : SnapWalkableWorldPos(desiredPos, 10);
+            // Verify non-flying starter/spawned units aren't sealed inside a building pocket
+            var refKeep = faction == FactionId.Enemy ? GetKeep(FactionId.Player) : GetKeep(FactionId.Enemy);
+            Vec2 refTarget = refKeep != null ? refKeep.Center : new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+            if (!spec.IsFlying && Vec2.Distance(pos, refTarget) > 400f)
+            {
+                var p0 = Map.FindPath(pos, refTarget);
+                float lastDist = p0.Count > 0 ? Vec2.Distance(p0[p0.Count - 1], refTarget) : 9999f;
+                if (p0.Count <= 2 && lastDist > 400f)
+                {
+                    Int2 orig = Map.WorldToTile(desiredPos);
+                    for (int r = 1; r <= 12; r++)
+                    {
+                        bool found = false;
+                        for (int dy = -r; dy <= r && !found; dy++)
+                        {
+                            for (int dx = -r; dx <= r && !found; dx++)
+                            {
+                                if (Math.Abs(dx) != r && Math.Abs(dy) != r) continue;
+                                int tx = orig.X + dx, ty = orig.Y + dy;
+                                if (!Map.InBounds(tx, ty) || !Map.IsWalkable(tx, ty)) continue;
+                                Vec2 cand = Map.TileToWorldCenter(tx, ty);
+                                var pc = Map.FindPath(cand, refTarget);
+                                float cd = pc.Count > 0 ? Vec2.Distance(pc[pc.Count - 1], refTarget) : 9999f;
+                                if (pc.Count > 2 || cd <= 400f)
+                                {
+                                    pos = cand;
+                                    found = true;
+                                }
+                            }
+                        }
+                        if (found) break;
+                    }
+                }
+            }
             return SpawnUnit(faction, type, pos);
         }
 

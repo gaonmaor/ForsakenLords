@@ -470,6 +470,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M15: Wave-28 fixes (Tutorial Keep defeat, Survival blessings/boss themes, sfx_arrow_hit, full labels & Minimap TARGET)", TestV157M15Wave28PolishAndMinimapTargets);
             Run("v1.57.0 M17: Xeno AI reserves Ore for Lair T2 + Hero ascension once SpawningPool completes", TestV157M17XenoAiLairHeroReserve);
             Run("v1.57.0 M18: Xeno AI protects last 2 Drones from organic building morph starvation", TestV157M18XenoAiKeepsMinTwoDrones);
+            Run("v1.57.0 M19: Zero trapped ground units/heroes across all 48 campaign starts & no dup SiegeWorkshop", TestV157M19NoTrappedCampaignStarterUnits);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9875,6 +9876,36 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("Enemy.Race == RaceId.XenoHive && spec.IsOrganic && type != BuildingType.BroodPit && CountWorkers(FactionId.Enemy) <= 2"),
                 "TryStartEnemyBuilding must never morph the Xeno AI's last 2 Drones into non-supply buildings.");
+        }
+
+        private static void TestV157M19NoTrappedCampaignStarterUnits()
+        {
+            var diffs = new[] { SkirmishDifficulty.Squire, SkirmishDifficulty.Lord, SkirmishDifficulty.Forsaken };
+            foreach (var diff in diffs)
+            {
+                for (int id = 1; id <= 16; id++)
+                {
+                    var w = SimulationWorld.CreateCampaignWorld(id, diff, priorArcMasteryCount: 0);
+                    var eKeep = w.GetKeep(FactionId.Enemy);
+                    var target = eKeep != null ? eKeep.Center : new Vec2(w.Map.WorldWidth * 0.5f, w.Map.WorldHeight * 0.5f);
+                    for (int ui = 0; ui < w.Units.Count; ui++)
+                    {
+                        var u = w.Units[ui];
+                        if (!u.IsAlive || u.Faction != FactionId.Player || GameCatalog.GetUnit(u.Type).IsFlying) continue;
+                        var path = w.Map.FindPath(u.Position, target);
+                        float lastDist = path.Count > 0 ? Vec2.Distance(path[path.Count - 1], target) : 9999f;
+                        Assert(path.Count > 2 || Vec2.Distance(u.Position, target) <= 400f || lastDist <= 400f,
+                            $"M{id} ({diff}): starter {u.Type} (hero={u.IsHero}) trapped at ({u.Position.X:F0},{u.Position.Y:F0}) path={path.Count}!");
+                    }
+                    if (id == 6)
+                    {
+                        int swCount = 0;
+                        for (int bi = 0; bi < w.Buildings.Count; bi++)
+                            if (w.Buildings[bi].IsAlive && w.Buildings[bi].Faction == FactionId.Player && w.Buildings[bi].Type == BuildingType.SiegeWorkshop) swCount++;
+                        Assert(swCount == 1, $"M6 ({diff}): expected exactly 1 SiegeWorkshop (got {swCount}).");
+                    }
+                }
+            }
         }
     }
 }
