@@ -294,6 +294,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 LAN snapshot syncs building TrainQueue, AutoTrain, Upgrades & TowerUpgrades", TestLanBuildingProductionAndUpgradeProgressSync);
             Run("v1.48.0 Dojo protects Militia defenders & counts idle-site Builders consistently", TestDojoProtectsMilitiaAndCountsBuildersConsistently);
             Run("v1.48.0 Repair, build-draft & warrior evolution respect Militia/Hidden guards", TestAllWorkerAndWarriorDraftsRespectMilitiaAndHidden);
+            Run("v1.48.0 WorldRenderer preserves dual Beacon Timb/Ore popups & deposit labels", TestDualBeaconPopupAndDepositLabels);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5635,6 +5636,18 @@ namespace ForsakenLords.Tests
                 && sim.Contains("!u.IsAlive || u.IsHiddenInside || u.Faction != faction || !u.IsWorker || u.IsMilitia")
                 && sim.Contains("!u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.Type != requiredType || u.IsHero || u.IsLieutenant || u.IsSummoned"),
                 "TryAutoAssignRepair, FindAvailableWorker, and FindAvailableWarriorForEvolution must all skip hidden/Militia units.");
+        }
+        private static void TestDualBeaconPopupAndDepositLabels()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(wr.Contains("bool isDual = ev.Text.Contains(\"Timb\", StringComparison.Ordinal) && ev.Text.Contains(\"Ore\", StringComparison.Ordinal);")
+                && wr.Contains("string displayText = isDual ? ev.Text :")
+                && wr.Contains("if (!isDual && !ev.Text.Contains(\"CAMP\"))")
+                && sim.Contains("$\"+{u.CarriedAmount} Timb\" : $\"+{u.CarriedAmount} Ore\""),
+                "WorldRenderer must display dual Beacon '+8 Ore +5 Timb' popups verbatim without coalescing, and SimulationWorld worker deposits must emit unambiguous 'Timb'/'Ore'.");
         }
     }
 }

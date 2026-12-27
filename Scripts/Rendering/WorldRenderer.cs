@@ -696,29 +696,33 @@ namespace ForsakenLords.Rendering
                         }
                     case SimEventKind.ResourceDeposit:
                         {
-                            bool isTimber = ev.Text.EndsWith('T');
-                            Color rc = isTimber ? new Color(0.55f, 0.92f, 0.45f) : new Color(1f, 0.84f, 0.35f);
+                            bool isDual = ev.Text.Contains("Timb", StringComparison.Ordinal) && ev.Text.Contains("Ore", StringComparison.Ordinal);
+                            bool isTimber = !isDual && (ev.Text.EndsWith('T') || ev.Text.Contains("Timb", StringComparison.Ordinal));
+                            Color rc = isDual ? new Color(0.82f, 0.96f, 0.44f) : (isTimber ? new Color(0.55f, 0.92f, 0.45f) : new Color(1f, 0.84f, 0.35f));
                             string unitSuffix = isTimber ? " Timb" : " Ore";
-                            string displayText = ev.Text.Contains("CAMP")
+                            string displayText = isDual ? ev.Text : (ev.Text.Contains("CAMP")
                                 ? $"+{(int)ev.Value} Ore CAMP"
-                                : $"+{(int)ev.Value}{unitSuffix}";
+                                : $"+{(int)ev.Value}{unitSuffix}");
                             bool coalesced = false;
                             // Coalesce rapid identical Keep/bounty resource-deposit popups within 0.35s
-                            for (int f = _floats.Count - 1; f >= 0; f--)
+                            if (!isDual && !ev.Text.Contains("CAMP"))
                             {
-                                var prev = _floats[f];
-                                if (prev.MaxLife - prev.Life <= 0.35f && prev.Text.StartsWith('+') && prev.Text.EndsWith(unitSuffix)
-                                    && prev.Position.DistanceTo(p + new Vector2(0, -20)) < 96f)
+                                for (int f = _floats.Count - 1; f >= 0; f--)
                                 {
-                                    var numPart = prev.Text.AsSpan(1, prev.Text.Length - 1 - unitSuffix.Length).Trim();
-                                    if (int.TryParse(numPart, out int prevVal))
+                                    var prev = _floats[f];
+                                    if (prev.MaxLife - prev.Life <= 0.35f && prev.Text.StartsWith('+') && prev.Text.EndsWith(unitSuffix)
+                                        && prev.Position.DistanceTo(p + new Vector2(0, -20)) < 96f)
                                     {
-                                        int nextVal = prevVal + (int)ev.Value;
-                                        prev.Text = $"+{nextVal}{unitSuffix}";
-                                        prev.Life = 1.15f;
-                                        prev.MaxLife = 1.15f;
-                                        coalesced = true;
-                                        break;
+                                        var numPart = prev.Text.AsSpan(1, prev.Text.Length - 1 - unitSuffix.Length).Trim();
+                                        if (int.TryParse(numPart, out int prevVal))
+                                        {
+                                            int nextVal = prevVal + (int)ev.Value;
+                                            prev.Text = $"+{nextVal}{unitSuffix}";
+                                            prev.Life = 1.15f;
+                                            prev.MaxLife = 1.15f;
+                                            coalesced = true;
+                                            break;
+                                        }
                                     }
                                 }
                             }

@@ -5357,7 +5357,7 @@ namespace ForsakenLords.Core
                     if (u.CarriedResourceKind == TileKind.Forest) { fs.Timber += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalTimberHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, u.CarriedAmount, 0); }
                     else { fs.Ore += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalOreHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, 0, u.CarriedAmount); }
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, dropOff.Center, u.Faction, u.CarriedAmount,
-                        u.CarriedResourceKind == TileKind.Forest ? $"+{u.CarriedAmount}T" : $"+{u.CarriedAmount}O"));
+                        u.CarriedResourceKind == TileKind.Forest ? $"+{u.CarriedAmount} Timb" : $"+{u.CarriedAmount} Ore"));
                     u.CarriedAmount = 0; u.State = UnitState.Gathering;
                     if (!u.TargetTile.HasValue || Map.GetResource(u.TargetTile.Value.X, u.TargetTile.Value.Y) <= 0)
                         u.TargetTile = Map.FindNearestResourceTile(u.Position, u.CarriedResourceKind, 32, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null);
