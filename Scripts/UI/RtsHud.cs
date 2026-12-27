@@ -2019,6 +2019,8 @@ namespace ForsakenLords.UI
             if (!collapsed && phoneMode) _contextCollapsed = true;
             ApplyResponsiveBottomLayout();
         }
+        public void SetContextCollapsed(bool collapsed) => SetContextCollapsedForJudge(collapsed);
+
         public void SetContextCollapsedForJudge(bool collapsed)
         {
             float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
@@ -2358,7 +2360,7 @@ namespace ForsakenLords.UI
 
         private readonly string[] _lastPinLabels = { "1", "2", "3", "4" };
 
-        public void UpdateControlGroupPins(string[] labels, bool[] filled)
+        public void UpdateControlGroupPins(string[] labels, bool[] filled, Color[]? colors = null)
         {
             float vpW = GetViewport().GetVisibleRect().Size.X;
             bool compactPin = vpW < 1000f;
@@ -2370,17 +2372,29 @@ namespace ForsakenLords.UI
                 _lastPinLabels[i] = raw;
                 string txt = compactPin ? FormatCompactPinLabel(raw, i) : raw;
                 bool isFilled = i < filled.Length && filled[i];
+                Color col = (colors != null && i < colors.Length) ? colors[i] : (isFilled ? new Color(0.40f, 0.62f, 0.86f) : new Color(0.20f, 0.24f, 0.34f));
                 btn.Text = txt;
-                ApplyToggleStyle(btn, isFilled ? new Color(0.40f, 0.62f, 0.86f) : new Color(0.20f, 0.24f, 0.34f), isFilled);
+                btn.TooltipText = raw.EndsWith('+')
+                    ? $"Tap to form Group {i + 1} from selected troops!"
+                    : (raw.StartsWith('G')
+                        ? $"Group {i + 1} (Tap: select • Double-tap: center • Right-click/Shift+Tap: add selected troops)"
+                        : $"Group / Pin {i + 1} (Select troops & tap to form Group {i + 1})");
+                ApplyToggleStyle(btn, col, isFilled);
             }
         }
 
         private static string FormatCompactPinLabel(string raw, int index)
         {
             if (string.IsNullOrEmpty(raw)) return $"{index + 1}";
-            int colon = raw.IndexOf(':');
-            if (colon > 0 && colon + 1 < raw.Length)
-                return $"{raw[..colon]}{char.ToUpperInvariant(raw[colon + 1])}";
+            if (raw.EndsWith('+')) return raw; // Keep "2+" crystal-clear on phones!
+            if (raw.StartsWith('G'))
+            {
+                int colon = raw.IndexOf(':');
+                return colon > 0 ? raw[..colon] : raw; // Crisp 2-char "G1".."G4" fits 48px phone pins cleanly!
+            }
+            int c2 = raw.IndexOf(':');
+            if (c2 > 0 && c2 + 1 < raw.Length)
+                return $"{raw[..c2]}{char.ToUpperInvariant(raw[c2 + 1])}";
             return raw.Length <= 2 ? raw : raw[..2];
         }
 
@@ -2690,9 +2704,24 @@ namespace ForsakenLords.UI
                 int gSqId = u.SquadId;
                 AddQuickPopupTile("Gather", SpriteVault.IconCmdAssign, new Color(0.36f, 0.84f, 0.60f), () => OnGatherToSquad?.Invoke(gSqId));
             }
-            else if (u.IsCombatUnit && !u.IsWorker && !u.IsLieutenant && u.SquadId < 0 && _world.GetFactionSquads(LocalFaction).Count < 4)
+            else if (u.IsCombatUnit && !u.IsWorker && !u.IsLieutenant && u.SquadId < 0)
             {
-                AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke());
+                var qSquads = _world.GetFactionSquads(LocalFaction);
+                if (qSquads.Count < 4)
+                    AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), tooltip: "Create a new Group (Company) from selected troops");
+                for (int si = 0; si < qSquads.Count; si++)
+                {
+                    var sq = qSquads[si];
+                    if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
+                    int sqIdCap = sq.Id;
+                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    AddQuickPopupTile($"->Co.{si + 1}", SpriteVault.IconCmdAssign, sc.Darkened(0.16f), () =>
+                    {
+                        if (_selectedUnitIds.Count > 1) OnAssignSelectionToSquad?.Invoke(sqIdCap);
+                        else OnAssignUnitToSquad?.Invoke(u.Id, sqIdCap);
+                    }, tooltip: $"Add to Group {si + 1} ({sq.Name})");
+                    break;
+                }
             }
             RaceId qRace = _world.GetFaction(LocalFaction).Race;
             bool canAscendMore = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null
@@ -2856,9 +2885,64 @@ namespace ForsakenLords.UI
                 AddQuickPopupTile("Broodlord", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Broodlord));
                 AddQuickPopupTile("Leviathan", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan));
             }
+            switch (b.Type)
+            {
+                case BuildingType.LumberMill:
+                    if (pfK.TimberAxesLevel < GameCatalog.MaxBuildingMagicLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.TimberAxes))
+                    {
+                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.TimberAxes, pfK.TimberAxesLevel);
+                        AddQuickPopupTile("Keen Axes", SpriteVault.IconUpgAxes ?? SpriteVault.IconTimber, new Color(0.44f, 0.78f, 0.46f), () => OnResearchUpgrade?.Invoke(UpgradeKind.TimberAxes), ut, uo, tooltip: "Keen Axes — +25% Timber & Ore harvest speed.");
+                    }
+                    if (pfK.MasonryUpgradeLevel < GameCatalog.MaxBuildingMagicLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.FortifiedMasonry))
+                    {
+                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.FortifiedMasonry, pfK.MasonryUpgradeLevel);
+                        AddQuickPopupTile("Masonry", SpriteVault.IconUpgMasonry ?? SpriteVault.IconStatArmor, new Color(0.56f, 0.72f, 0.88f), () => OnResearchUpgrade?.Invoke(UpgradeKind.FortifiedMasonry), ut, uo, tooltip: "Fortified Masonry — +25% building HP & Tower damage.");
+                    }
+                    break;
+                case BuildingType.AltarOfLords:
+                    if (pfK.FallenHeroes.Count > 0)
+                    {
+                        var fh = pfK.FallenHeroes[0];
+                        AddQuickPopupTile("Revive", SpriteVault.IconRelicCrown, new Color(0.98f, 0.78f, 0.32f), () => OnReviveHero?.Invoke(0), 0, fh.ReviveCostOre, tooltip: $"Revive fallen Hero {fh.Name} (Lv.{fh.Level})");
+                    }
+                    if (pfK.SanctuaryUpgradeLevel < GameCatalog.MaxBuildingMagicLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.SacredVigor))
+                    {
+                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.SacredVigor, pfK.SanctuaryUpgradeLevel);
+                        AddQuickPopupTile("Vigor", SpriteVault.IconUpgSanctuary ?? SpriteVault.IconStatMagic, new Color(0.86f, 0.68f, 0.96f), () => OnResearchUpgrade?.Invoke(UpgradeKind.SacredVigor), ut, uo, tooltip: "Sacred Vigor — faster Hero cooldowns, regen & XP.");
+                    }
+                    if (pfK.BattleTacticsLevel < GameCatalog.MaxBuildingMagicLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.BattleTactics))
+                    {
+                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.BattleTactics, pfK.BattleTacticsLevel);
+                        AddQuickPopupTile("Drums", SpriteVault.IconUpgTactics ?? SpriteVault.IconCmdCrown, new Color(0.94f, 0.66f, 0.28f), () => OnResearchUpgrade?.Invoke(UpgradeKind.BattleTactics), ut, uo, tooltip: "War Drums — wider officer auras & faster special skills.");
+                    }
+                    break;
+                case BuildingType.EvoChamber:
+                    if (pfK.WeaponUpgradeLevel < GameCatalog.MaxUpgradeLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.Weapons))
+                    {
+                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.Weapons, pfK.WeaponUpgradeLevel);
+                        AddQuickPopupTile("Claws", SpriteVault.IconUpgWeapon, new Color(0.86f, 0.42f, 0.34f), () => OnResearchUpgrade?.Invoke(UpgradeKind.Weapons), ut, uo, tooltip: "Razor Carapace Weapons — +18% unit damage.");
+                    }
+                    if (pfK.ArmorUpgradeLevel < GameCatalog.MaxUpgradeLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.Armor))
+                    {
+                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.Armor, pfK.ArmorUpgradeLevel);
+                        AddQuickPopupTile("Carapace", SpriteVault.IconUpgArmor, new Color(0.46f, 0.84f, 0.56f), () => OnResearchUpgrade?.Invoke(UpgradeKind.Armor), ut, uo, tooltip: "Hardened Carapace — +2 armor to all units.");
+                    }
+                    if (pfK.MasonryUpgradeLevel < GameCatalog.MaxBuildingMagicLevel && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.FortifiedMasonry))
+                    {
+                        var (ut, uo) = GameCatalog.GetUpgradeCost(UpgradeKind.FortifiedMasonry, pfK.MasonryUpgradeLevel);
+                        AddQuickPopupTile("Chitin", SpriteVault.IconUpgMasonry ?? SpriteVault.IconStatArmor, new Color(0.68f, 0.44f, 0.88f), () => OnResearchUpgrade?.Invoke(UpgradeKind.FortifiedMasonry), ut, uo, tooltip: "Reinforced Chitin — +25% Hive structure HP & tower damage.");
+                    }
+                    break;
+            }
             if (b.Type is BuildingType.Keep or BuildingType.Barracks or BuildingType.ArcheryRange or BuildingType.ArcaneSanctum or BuildingType.Stables or BuildingType.SiegeWorkshop or BuildingType.DragonRoost or BuildingType.Overhive or BuildingType.SpawningPool or BuildingType.SporeNest or BuildingType.BioSpire or BuildingType.AbyssalDen)
                 AddQuickPopupTile("Rally", SpriteVault.IconCmdRally, new Color(0.92f, 0.74f, 0.30f), () => OnBeginSetRally?.Invoke(b.Id));
 
+            if (_quickUnitGrid.GetChildCount() == 0)
+            {
+                if (b.Hp < b.MaxHp && !b.Spec.IsOrganic)
+                    AddQuickPopupTile("Repair", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), tooltip: "Send workers to repair damaged buildings.");
+                AddQuickPopupTile("Inspect", SpriteVault.IconCmdGuard, new Color(0.46f, 0.64f, 0.86f), () => SetContextCollapsed(false), tooltip: $"Open {b.Spec.ShortName} details panel.");
+            }
             int cnt = _quickUnitGrid.GetChildCount();
             if (cnt == 0) return false;
             _quickUnitGrid.Columns = Math.Min(5, cnt);
@@ -4686,8 +4770,7 @@ namespace ForsakenLords.UI
                         if (anyInSquad)
                             AddCmdTile("Split", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSelectionFromCompanies?.Invoke(), "Detach selected troops from their company");
                     }
-                    AddCmdTile("Form\n[O]", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnGroupCycleFormation?.Invoke(), "Cycle Line / Wedge / Box group formation [O].");
-                    AddCmdTile("Pin 1", SpriteVault.IconCmdCrown, new Color(0.84f, 0.68f, 0.36f), () => OnTapControlGroupPin?.Invoke(0, true), "Bind group to Army Pin 1 [Ctrl+1].");
+                    AddCmdTile("Line/Box\n[O]", SpriteVault.IconCmdRally, new Color(0.46f, 0.80f, 0.94f), () => OnGroupCycleFormation?.Invoke(), "Cycle Line / Wedge / Box battle formation [O].");
                     AutoFitContextDockHeight();
                     return;
                 }

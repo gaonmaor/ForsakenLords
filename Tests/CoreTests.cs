@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.60.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.61.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.60.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.61.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -477,6 +477,8 @@ namespace ForsakenLords.Tests
             Run("v1.58.0: Direct player squad assault stays engaged instead of aborting back to Keep", TestV158SquadAttackTargetNeverAbortsHome);
             Run("v1.59.0: 3-tier difficulty calibration (casual Squire < gentle Lord < fair Forsaken + symmetric LAN PvP)", TestV159DifficultyCalibrationSkirmishAndCampaign);
             Run("v1.60.0: Zero human voice leaks in Xeno Hive (Promoted, CommanderOrder, HeroAbilityCast, HeroAscended & LocalRaceIsXeno)", TestV160XenoZeroHumanVoiceLeaks);
+            Run("v1.61.0: Dojo entry never stalls idle at diagonal/crowded doorway", TestV161DojoEntryNeverStallsIdleAtDoor);
+            Run("v1.61.0: Building long-press never shows unit radial wheel & unified 1-tap Group [1..4] pins", TestV161BuildingLongPressAndUnifiedGroupPins);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10128,6 +10130,63 @@ namespace ForsakenLords.Tests
             int idxLt = aud.IndexOf("if (u.IsLieutenant) return \"officer\";", aud.IndexOf("ResolveVoiceArchetype(", StringComparison.Ordinal), StringComparison.Ordinal);
             Assert(idxXeno > 0 && idxLt > 0 && idxXeno < idxLt,
                 "ResolveVoiceArchetype must resolve Xeno units/officers to alien archetypes before checking u.IsLieutenant.");
+        }
+
+        private static void TestV161DojoEntryNeverStallsIdleAtDoor()
+        {
+            var w = new SimulationWorld(16101, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            w.Player.Timber = 600;
+            w.Player.Ore = 600;
+            // Place a 2x2 Barracks in open ground and approach from the exact diagonal corner that previously stalled at 101.8px > 100.8px!
+            var barTile = new Int2(kp.TileOrigin.X + 6, kp.TileOrigin.Y - 4);
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, barTile, true);
+            var p1 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-130f, -130f));
+            var p2 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(130f, -130f));
+            var p3 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-130f, 130f));
+            Assert(w.SendUnitToBuilding(p1.Id, bar.Id), "p1 diagonal SendUnitToBuilding must succeed.");
+            Assert(w.SendUnitToBuilding(p2.Id, bar.Id), "p2 diagonal SendUnitToBuilding must succeed.");
+            Assert(w.SendUnitToBuilding(p3.Id, bar.Id), "p3 diagonal SendUnitToBuilding must succeed.");
+
+            // After 6s all 3 peasants must have entered TrainingInside (zero stalled Idle outside door!)
+            StepSeconds(w, 6.0f, 0.1f);
+            Assert(p1.State == UnitState.TrainingInside || p1.Type == UnitType.Footman, $"p1 stalled outside Dojo door! State={p1.State}, dist={SimulationWorld.DistanceToBuildingFootprint(p1.Position, bar):F1}");
+            Assert(p2.State == UnitState.TrainingInside || p2.Type == UnitType.Footman, $"p2 stalled outside Dojo door! State={p2.State}, dist={SimulationWorld.DistanceToBuildingFootprint(p2.Position, bar):F1}");
+            Assert(p3.State == UnitState.TrainingInside || p3.Type == UnitType.Footman, $"p3 stalled outside Dojo door! State={p3.State}, dist={SimulationWorld.DistanceToBuildingFootprint(p3.Position, bar):F1}");
+
+            // Complete sequential FIFO training and confirm all 3 evolve cleanly into Shieldguards
+            StepSeconds(w, 35.0f, 0.2f);
+            Assert(p1.Type == UnitType.Footman && p2.Type == UnitType.Footman && p3.Type == UnitType.Footman,
+                $"All 3 peasants must complete Dojo evolution cleanly (types={p1.Type},{p2.Type},{p3.Type}).");
+        }
+
+        private static void TestV161BuildingLongPressAndUnifiedGroupPins()
+        {
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            // 1. Long-pressing a friendly building (constructed or under construction) must return before ShowRadialWheel
+            Assert(main.Contains("var lpBld = FindBuildingAt(worldPos, roofPadY: 16f);")
+                && main.Contains("if (!_hud.ShowBuildingQuickMenu(screenPos, lpBld))")
+                && main.Contains("NEVER fall through to unit Move/Patrol/Hold radial wheel"),
+                "Main.cs OnWorldLongPress must prioritize friendly buildings and never fall through to unit ShowRadialWheel.");
+
+            // 2. ShowBuildingQuickMenu covers LumberMill, AltarOfLords, EvoChamber and Repair/Inspect fallback
+            Assert(hud.Contains("case BuildingType.LumberMill:")
+                && hud.Contains("case BuildingType.AltarOfLords:")
+                && hud.Contains("case BuildingType.EvoChamber:")
+                && hud.Contains("AddQuickPopupTile(\"Inspect\""),
+                "ShowBuildingQuickMenu must offer building-specific tiles for LumberMill, AltarOfLords, EvoChamber, and fallback Inspect/Repair.");
+
+            // 3. Unified 1-tap Group [1..4] pins & QuickMenu ->Co.# join tile & unambiguous Line/Box label
+            Assert(main.Contains("labels[i] = $\"G{i + 1}:{totalTroops}\";")
+                && main.Contains("labels[i] = $\"{i + 1}+\";")
+                && main.Contains("var newSq = _world.FormCompanyFromUnits(_localFaction, selCombatIds, out int cnt);"),
+                "Main.cs must unify [1..4] pins with live Companies (G1..G4) and 1-tap [N+] group creation.");
+            Assert(hud.Contains("AddCmdTile(\"Line/Box\\n[O]\"")
+                && hud.Contains("AddQuickPopupTile($\"->Co.{si + 1}\""),
+                "RtsHud must rename ambiguous 'Form [O]' to 'Line/Box [O]' and expose '->Co.#' in ShowUnitQuickMenu.");
         }
     }
 }

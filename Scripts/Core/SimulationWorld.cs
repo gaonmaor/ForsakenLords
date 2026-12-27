@@ -6128,7 +6128,7 @@ namespace ForsakenLords.Core
                 var dropOff = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
                 if (dropOff == null) { u.Velocity = Vec2.Zero; return; } // Keep ReturningResource state so cargo auto-deposits once a drop-off is rebuilt!
                 Vec2 dropPt = NearestPointAroundBuilding(dropOff, u.Position);
-                if (Vec2.Distance(u.Position, dropOff.Center) <= Math.Max(dropOff.WidthTiles, dropOff.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
+                if (DistanceToBuildingFootprint(u.Position, dropOff) <= 68f)
                 {
                     FactionState fs = GetFaction(u.Faction);
                     if (u.CarriedResourceKind == TileKind.Forest) { fs.Timber += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalTimberHarvested += u.CarriedAmount; else if (u.Faction == FactionId.Enemy) EnemyTotalTimberHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, u.CarriedAmount, 0); }
@@ -6164,7 +6164,7 @@ namespace ForsakenLords.Core
                 if (buildTarget != null)
                 {
                     u.State = UnitState.Building;
-                    if (Vec2.Distance(u.Position, buildTarget.Center) <= Math.Max(buildTarget.WidthTiles, buildTarget.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
+                    if (DistanceToBuildingFootprint(u.Position, buildTarget) <= 68f)
                     {
                         // Asymmetric Xeno Hive: Drone morphs directly into the living bio-building (consumed!)
                         if (u.Type == UnitType.Drone && buildTarget.Spec.IsOrganic && !buildTarget.IsConstructed)
@@ -6291,8 +6291,15 @@ namespace ForsakenLords.Core
                     }
                     u.State = UnitState.Idle; u.TrainingBuildingId = -1; u.TrainingTargetType = null; return true;
                 }
-                if (Vec2.Distance(u.Position, b.Center) <= Math.Max(b.WidthTiles, b.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
-                { u.State = UnitState.TrainingInside; u.Velocity = Vec2.Zero; u.Path.Clear(); }
+                if (DistanceToBuildingFootprint(u.Position, b) <= 68f
+                    || (u.StuckRetries >= 2 && DistanceToBuildingFootprint(u.Position, b) <= 140f))
+                {
+                    u.State = UnitState.TrainingInside;
+                    u.Velocity = Vec2.Zero;
+                    u.Path.Clear();
+                    u.StuckTimer = 0f;
+                    u.StuckRetries = 0;
+                }
                 else MoveAlongPath(u, NearestPointAroundBuilding(b, u.Position), dt);
                 return true;
             }
@@ -7849,6 +7856,29 @@ namespace ForsakenLords.Core
                             u.TargetTile = null;
                             u.State = UnitState.Idle;
                         }
+                        else if (u.State == UnitState.EnteringTraining)
+                        {
+                            var tb = GetBuilding(u.TrainingBuildingId);
+                            if (tb != null && tb.IsAlive && DistanceToBuildingFootprint(u.Position, tb) <= 160f)
+                            {
+                                u.State = UnitState.TrainingInside;
+                                u.Velocity = Vec2.Zero;
+                                u.Path.Clear();
+                                u.StuckTimer = 0f;
+                                u.StuckRetries = 0;
+                            }
+                            else
+                            {
+                                AssignPath(u, destination);
+                                if (u.Path.Count == 0 && !u.Spec.IsFlying)
+                                {
+                                    // Genuinely unreachable across an obstacle: refund dojo cost cleanly instead of stranding unit
+                                    CancelPendingDojoIfEntering(u);
+                                    u.State = UnitState.Idle;
+                                    u.Velocity = Vec2.Zero;
+                                }
+                            }
+                        }
                         else
                         {
                             AssignPath(u, destination);
@@ -8513,7 +8543,7 @@ namespace ForsakenLords.Core
             // Upgrade constructed Watchtowers into ArcaneFrost / HeavyCannon (skip on Story difficulty so T1 players aren't stonewalled!)
             if (Difficulty != SkirmishDifficulty.Squire && (_enemyHeroAscended || ElapsedTime >= (EnemyStrategy == AiStrategyStyle.Turtle ? 42f : 68f)))
             {
-                bool lordTowerGate = Difficulty == SkirmishDifficulty.Lord && (ElapsedTime < 105f || EnemyTowersUpgradedCount >= 1);
+                bool lordTowerGate = Difficulty == SkirmishDifficulty.Lord && (ElapsedTime < (EnemyStrategy == AiStrategyStyle.Turtle ? 42f : 95f) || EnemyTowersUpgradedCount >= 1);
                 for (int i = 0; i < Buildings.Count && !lordTowerGate; i++)
                 {
                     var tw = Buildings[i];
@@ -9345,7 +9375,7 @@ namespace ForsakenLords.Core
             // Upgrade SpineCrawler -> VenomAcid & SporeCannon -> BioPlasma (skip on Story difficulty!)
             if (Difficulty != SkirmishDifficulty.Squire && (_enemyHeroAscended || ElapsedTime >= (EnemyStrategy == AiStrategyStyle.Turtle ? 36f : 45f)))
             {
-                bool lordXenoTowerGate = Difficulty == SkirmishDifficulty.Lord && (ElapsedTime < 105f || EnemyTowersUpgradedCount >= 1);
+                bool lordXenoTowerGate = Difficulty == SkirmishDifficulty.Lord && (ElapsedTime < (EnemyStrategy == AiStrategyStyle.Turtle ? 42f : 95f) || EnemyTowersUpgradedCount >= 1);
                 for (int i = 0; i < Buildings.Count && !lordXenoTowerGate; i++)
                 {
                     var tw = Buildings[i];
@@ -10288,8 +10318,40 @@ namespace ForsakenLords.Core
             return Map.TileToWorldCenter(w.X, w.Y);
         }
 
+        public static float DistanceToBuildingFootprint(Vec2 pos, BuildingEntity b)
+        {
+            float minX = b.TileOrigin.X * WorldMap.TileSize;
+            float minY = b.TileOrigin.Y * WorldMap.TileSize;
+            float maxX = minX + b.WidthTiles * WorldMap.TileSize;
+            float maxY = minY + b.HeightTiles * WorldMap.TileSize;
+            float dx = pos.X < minX ? minX - pos.X : (pos.X > maxX ? pos.X - maxX : 0f);
+            float dy = pos.Y < minY ? minY - pos.Y : (pos.Y > maxY ? pos.Y - maxY : 0f);
+            return MathF.Sqrt(dx * dx + dy * dy);
+        }
+
         private Vec2 NearestPointAroundBuilding(BuildingEntity b, Vec2 fromPos)
         {
+            // Scan exact 1-tile perimeter ring touching the building footprint so doorway tiles are always adjacent
+            int x0 = b.TileOrigin.X - 1;
+            int y0 = b.TileOrigin.Y - 1;
+            int x1 = b.TileOrigin.X + b.WidthTiles;
+            int y1 = b.TileOrigin.Y + b.HeightTiles;
+            bool found = false;
+            Vec2 bestPos = b.Center;
+            float bestDistSq = float.MaxValue;
+            for (int tx = x0; tx <= x1; tx++)
+            {
+                for (int ty = y0; ty <= y1; ty++)
+                {
+                    if (tx > x0 && tx < x1 && ty > y0 && ty < y1) continue; // Interior of building
+                    if (!Map.IsWalkable(tx, ty)) continue;
+                    Vec2 cand = Map.TileToWorldCenter(tx, ty);
+                    float d2 = Vec2.DistanceSquared(fromPos, cand);
+                    if (d2 < bestDistSq) { bestDistSq = d2; bestPos = cand; found = true; }
+                }
+            }
+            if (found) return bestPos;
+
             Vec2 dir = (fromPos - b.Center).Normalized();
             if (dir.LengthSquared() < 0.01f) dir = new Vec2(0f, 1f);
             float dist = Math.Max(b.WidthTiles, b.HeightTiles) * WorldMap.TileSize * 0.5f + 22f;
