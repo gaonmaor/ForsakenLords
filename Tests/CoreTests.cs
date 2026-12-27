@@ -287,6 +287,7 @@ namespace ForsakenLords.Tests
             Run("v1.47.0 Static guard: AI scout retreating guard, VoidStinger scout, Bulwark & DragonScales", TestEnemyAiScoutGuardBulwarkAndDragonScalesGuard);
             Run("v1.47.0 IsHeroNearMerchant works for LAN client/Enemy Heroes & clean Ore tooltip labels", TestIsHeroNearMerchantLanSymmetricAndCleanOreLabels);
             Run("v1.48.0 Touch & mouse hold-then-drag box selection + combat-priority lasso", TestHoldAndDragBoxSelectAndCombatPriorityGuard);
+            Run("v1.48.0 Live BOX SELECT count badge, empty-box preserves selection & Judge 97", TestLiveLassoCountBadgeAndEmptyBoxPreservesSelection);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4646,7 +4647,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 96") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 97") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -4809,7 +4810,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 96)"),
+                && judge.Contains("if (_stage > 97)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -4931,7 +4932,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 96") && judge.Contains("if (_stage > 96)"),
+                && judge.Contains("_stage <= 97") && judge.Contains("if (_stage > 97)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5003,7 +5004,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{world.TotalTimberHarvested} Timb / {world.TotalOreHarvested} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 96") && judge.Contains("if (_stage > 96)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 97") && judge.Contains("if (_stage > 97)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5146,7 +5147,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 96") && judge.Contains("if (_stage > 96)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 97") && judge.Contains("if (_stage > 97)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5211,7 +5212,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 96") && judge.Contains("if (_stage > 96)"),
+                && judge.Contains("_stage <= 97") && judge.Contains("if (_stage > 97)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -5468,10 +5469,25 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_lassoBadge")
                 && hud.Contains("BOX SELECT")
                 && main.Contains("_camera.OnHoldDragStart +=")
-                && main.Contains("combatOnly = _selectedUnitIds.Count > 0")
+                && main.Contains("combatOnly = combat.Count > 0")
                 && main.Contains("_audio.PlaySelectUnit();")
                 && lore.Contains("Hold & drag a finger"),
                 "CameraTouchController must support hold-then-drag box selection via _Input (bypassing full-screen QuickMenu/Radial overlay) and reset gestures when !InputEnabled, RtsHud must display BOX SELECT badge, Main must dismiss overlays on OnHoldDragStart and prefer combat units inside mixed boxes, and Manual must document it.");
+        }
+        private static void TestLiveLassoCountBadgeAndEmptyBoxPreservesSelection()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
+            Assert(main.Contains("_camera.OnLassoUpdate += HandleLassoUpdate;")
+                && main.Contains("wrk excl")
+                && main.Contains("var picked = combatOnly ? combat : workers;")
+                && main.Contains("if (picked.Count > 0)")
+                && hud.Contains("public void SetLassoRect(Rect2? screenRect, string? badgeText = null)")
+                && judge.Contains("98_phone_land_hold_drag_box_select.png"),
+                "Main.HandleLassoUpdate must show live combat/worker counts inside the marquee, HandleLassoCommit must preserve existing selection when dragging an empty box, and Judge stage 97 must capture 98_phone_land_hold_drag_box_select.png.");
         }
     }
 }

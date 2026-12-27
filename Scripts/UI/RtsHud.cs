@@ -2079,7 +2079,7 @@ namespace ForsakenLords.UI
         }
         public void SetActivePlacingBuilding(BuildingType? bt) => _activePlacingType = bt;
 
-        public void SetLassoRect(Rect2? screenRect)
+        public void SetLassoRect(Rect2? screenRect, string? badgeText = null)
         {
             if (_lassoVisual == null) return;
             if (!screenRect.HasValue) { _lassoVisual.Visible = false; return; }
@@ -2088,7 +2088,11 @@ namespace ForsakenLords.UI
             _lassoVisual.Position = r.Position;
             _lassoVisual.Size = r.Size;
             if (_lassoBadge != null)
-                _lassoBadge.Visible = r.Size.X >= 72f && r.Size.Y >= 26f;
+            {
+                _lassoBadge.Text = string.IsNullOrEmpty(badgeText) ? "BOX SELECT" : badgeText;
+                _lassoBadge.Visible = r.Size.X >= 28f && r.Size.Y >= 20f;
+                _lassoBadge.Position = r.Position.Y >= 78f ? new Vector2(0f, -22f) : new Vector2(5f, 4f);
+            }
         }
 
         public void SetLassoActive(bool active)
@@ -5498,12 +5502,11 @@ namespace ForsakenLords.UI
             lBorder.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             lBorder.AddThemeStyleboxOverride("panel", MakePanelStyle(Colors.Transparent, new Color(0.42f, 1f, 0.62f, 0.92f), 2, 0, 0));
             _lassoVisual.AddChild(lBorder);
-            _lassoBadge = new Label { Text = "BOX SELECT", Position = new Vector2(6, 4), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+            _lassoBadge = new Label { Text = "BOX SELECT", Position = new Vector2(6, 5), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
             _lassoBadge.AddThemeFontOverride("font", _fontBold);
-            _lassoBadge.AddThemeFontSizeOverride("font_size", 10);
-            _lassoBadge.AddThemeColorOverride("font_color", new Color(0.76f, 1f, 0.84f, 0.95f));
-            _lassoBadge.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.10f, 0.06f, 0.95f));
-            _lassoBadge.AddThemeConstantOverride("outline_size", 3);
+            _lassoBadge.AddThemeFontSizeOverride("font_size", 11);
+            _lassoBadge.AddThemeColorOverride("font_color", new Color(0.84f, 1f, 0.90f, 0.98f));
+            _lassoBadge.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.03f, 0.14f, 0.08f, 0.86f), new Color(0.42f, 1f, 0.62f, 0.72f), 1, 4, 2));
             _lassoVisual.AddChild(_lassoBadge);
             _hudLayer.AddChild(_lassoVisual);
 

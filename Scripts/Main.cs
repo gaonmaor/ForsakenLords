@@ -135,7 +135,7 @@ namespace ForsakenLords
                 _hud.HideRadialWheel();
                 _audio.PlayUiClick();
             };
-            _camera.OnLassoUpdate += r => _hud.SetLassoRect(r);
+            _camera.OnLassoUpdate += HandleLassoUpdate;
             _camera.OnLassoCommit += HandleLassoCommit;
             _camera.OnWorldDoubleTap += pos => HandleSmartCommand(pos, fromTouchDoubleTap: true);
             _camera.OnWorldDoubleClick += HandleWorldDoubleClick;
@@ -2452,10 +2452,34 @@ namespace ForsakenLords
             _hud.ShowToast("TUTORIAL — Follow objectives at top!", new Color(0.46f, 0.94f, 0.56f));
         }
 
+        private void HandleLassoUpdate(Rect2? screenRect)
+        {
+            if (!screenRect.HasValue || _world == null) { _hud.SetLassoRect(null); return; }
+            var sr = screenRect.Value;
+            Vector2 wa = _camera.ScreenToWorld(sr.Position);
+            Vector2 wb = _camera.ScreenToWorld(sr.End);
+            var wr = new Rect2(new Vector2(Math.Min(wa.X, wb.X), Math.Min(wa.Y, wb.Y)), new Vector2(Math.Abs(wb.X - wa.X), Math.Abs(wb.Y - wa.Y)));
+            int combat = 0, workers = 0;
+            for (int i = 0; i < _world.Units.Count; i++)
+            {
+                var u = _world.Units[i];
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != _localFaction) continue;
+                if (wr.HasPoint(new Vector2(u.Position.X, u.Position.Y)))
+                {
+                    if (u.IsWorker) workers++;
+                    else combat++;
+                }
+            }
+            string badge = combat > 0
+                ? (workers > 0 ? $"BOX SELECT • {combat} (+{workers} wrk excl)" : $"BOX SELECT • {combat}")
+                : (workers > 0 ? $"BOX SELECT • {workers} Worker{(workers == 1 ? "" : "s")}" : "BOX SELECT");
+            _hud.SetLassoRect(sr, badge);
+        }
+
         private void HandleLassoCommit(Rect2 worldRect)
         {
             if (_world == null || !_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen) return;
-            _selectedUnitIds.Clear();
+            var combat = new System.Collections.Generic.List<int>();
             var workers = new System.Collections.Generic.List<int>();
             for (int i = 0; i < _world.Units.Count; i++)
             {
@@ -2464,14 +2488,15 @@ namespace ForsakenLords
                 if (worldRect.HasPoint(new Vector2(u.Position.X, u.Position.Y)))
                 {
                     if (u.IsWorker) workers.Add(u.Id);
-                    else _selectedUnitIds.Add(u.Id);
+                    else combat.Add(u.Id);
                 }
             }
-            bool combatOnly = _selectedUnitIds.Count > 0;
-            if (!combatOnly)
-                _selectedUnitIds.AddRange(workers);
-            if (_selectedUnitIds.Count > 0)
+            bool combatOnly = combat.Count > 0;
+            var picked = combatOnly ? combat : workers;
+            if (picked.Count > 0)
             {
+                _selectedUnitIds.Clear();
+                _selectedUnitIds.AddRange(picked);
                 _selectedUnitId = _selectedUnitIds[0];
                 _selectedBuildingId = -1; _selectedSquadId = -1;
                 SyncSelectionToViews();

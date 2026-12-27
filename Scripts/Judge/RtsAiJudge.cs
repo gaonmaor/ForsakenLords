@@ -1419,8 +1419,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..96)
-            if (_stage >= 38 && _stage <= 96)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..97)
+            if (_stage >= 38 && _stage <= 97)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1708,6 +1708,10 @@ namespace ForsakenLords.Judge
                 case 96:
                     w = 915; h = 412; tag = "PhoneLand_CmdUnitsToggle_915x412"; shotName = "97_phone_land_cmd_units_toggle.png";
                     requiredVisibleButtons = new[] { "CMD -", "HUD +", "Move", "Defend" };
+                    break;
+                case 97:
+                    w = 915; h = 412; tag = "PhoneLand_HoldDragBoxSelect_915x412"; shotName = "98_phone_land_hold_drag_box_select.png";
+                    requiredVisibleButtons = new[] { "CMD +", "HUD +" };
                     break;
             }
 
@@ -2375,6 +2379,29 @@ namespace ForsakenLords.Judge
                             hud.Refresh(1f, false);
                         }
                         break;
+                    case 97:
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetModeBanner(null);
+                        hud.SetToolsHiddenForJudge(false);
+                        var bsw = new SimulationWorld(14802, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                        var bsk = bsw.GetKeep(FactionId.Player);
+                        if (bsk != null)
+                        {
+                            bsw.SpawnUnit(FactionId.Player, UnitType.Footman, bsk.Center + new Vec2(78f, -18f));
+                            bsw.SpawnUnit(FactionId.Player, UnitType.Archer, bsk.Center + new Vec2(124f, 12f));
+                            bsw.SpawnUnit(FactionId.Player, UnitType.Templar, bsk.Center + new Vec2(168f, -12f));
+                            bsw.SpawnUnit(FactionId.Player, UnitType.Peasant, bsk.Center + new Vec2(104f, 32f));
+                            renderer.BindWorld(bsw);
+                            hud.BindWorld(bsw, camera);
+                            hud.UpdateSelection(-1, -1, -1, new List<int>());
+                            hud.SetDrawerCollapsedForJudge(true);
+                            camera.FocusWorldPosition(new Vector2(bsk.Center.X + 115f, bsk.Center.Y));
+                            hud.SetLassoRect(new Rect2(310f, 130f, 290f, 165f), "BOX SELECT • 3 (+1 wrk excl)");
+                            hud.Refresh(1f, false);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2398,7 +2425,8 @@ namespace ForsakenLords.Judge
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
                 _multiResAudited = false;
-                if (_stage > 96)
+                if (_stage == 97) hud.SetLassoRect(null);
+                if (_stage > 97)
                 {
                     RestoreJudgeViewport(rootNode);
                     FinalizeAndQuit(rootNode, world, renderer, hud, audio);
