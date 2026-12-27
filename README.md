@@ -1,4 +1,4 @@
-# Forsaken Lords (`v1.58.0` — Stable Release)
+# Forsaken Lords (`v1.59.0` — Stable Release)
 
 **By Wonky Wolf Games** — A touch-first dark-fantasy & sci-fi real-time strategy game built in **Godot 4.7.2 (.NET 8 / C#; WebAssembly AOT via `.NET 10`)** targeting **Windows (Win64)**, **Android (ARM64 APK)**, and **WebAssembly (HTML5)**.
 

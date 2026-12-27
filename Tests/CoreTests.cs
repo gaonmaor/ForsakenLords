@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.58.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.59.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.58.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.59.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -475,6 +475,7 @@ namespace ForsakenLords.Tests
             Run("v1.58.0: Army movement stability — officer, squad & unassigned units never snap back to Keep", TestV158ArmyMoveStabilityNoSnapBack);
             Run("v1.58.0: All warriors participate on enemy focus & clear cluster without fleeing home", TestV158AllWarriorsParticipateOnEnemyFocusAndCluster);
             Run("v1.58.0: Direct player squad assault stays engaged instead of aborting back to Keep", TestV158SquadAttackTargetNeverAbortsHome);
+            Run("v1.59.0: 3-tier difficulty calibration (casual Squire < gentle Lord < fair Forsaken + symmetric LAN PvP)", TestV159DifficultyCalibrationSkirmishAndCampaign);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10035,6 +10036,67 @@ namespace ForsakenLords.Tests
             StepSeconds(w, 8.0f, 0.1f);
             Assert(!sq.IsRetreating, "Player-directed squad assault must NOT auto-retreat home.");
             Assert(!e1.IsAlive && !e2.IsAlive, "Squad must finish both enemies after target #1 falls.");
+        }
+
+        private static void TestV159DifficultyCalibrationSkirmishAndCampaign()
+        {
+            // 1. Skirmish starting resources & defenses scale cleanly across Squire < Lord < Forsaken
+            var sq = new SimulationWorld(15901, MapPreset.TwinFords, SkirmishDifficulty.Squire);
+            var ld = new SimulationWorld(15901, MapPreset.TwinFords, SkirmishDifficulty.Lord);
+            var fk = new SimulationWorld(15901, MapPreset.TwinFords, SkirmishDifficulty.Forsaken);
+            var lan = new SimulationWorld(15901, MapPreset.TwinFords, SkirmishDifficulty.Lord, disableEnemyAi: true);
+
+            Assert(sq.Player.Ore > ld.Player.Ore && ld.Player.Ore > fk.Player.Ore,
+                $"Player starting Ore must ease on Squire/Lord (Sq={sq.Player.Ore}, Ld={ld.Player.Ore}, Fk={fk.Player.Ore}).");
+            Assert(sq.Enemy.Ore < ld.Enemy.Ore && ld.Enemy.Ore < fk.Enemy.Ore,
+                $"Enemy starting Ore must scale Squire < Lord < Forsaken (Sq={sq.Enemy.Ore}, Ld={ld.Enemy.Ore}, Fk={fk.Enemy.Ore}).");
+            Assert(lan.Player.Ore == lan.Enemy.Ore && lan.Player.Timber == lan.Enemy.Timber,
+                "LAN PvP (disableEnemyAi=true) must start with 100% symmetrical resources.");
+
+            int sqTowers = sq.Buildings.Count(b => b.IsAlive && b.Faction == FactionId.Enemy && b.Type == BuildingType.Watchtower);
+            int ldTowers = ld.Buildings.Count(b => b.IsAlive && b.Faction == FactionId.Enemy && b.Type == BuildingType.Watchtower);
+            int fkTowers = fk.Buildings.Count(b => b.IsAlive && b.Faction == FactionId.Enemy && b.Type == BuildingType.Watchtower);
+            int sqGuards = sq.GetCombatArmyCount(FactionId.Enemy);
+            int fkGuards = fk.GetCombatArmyCount(FactionId.Enemy);
+            Assert(sqTowers == 1 && ldTowers == 1 && fkTowers == 2,
+                $"Expected 1/1/2 starting enemy towers across Squire/Lord/Forsaken (got {sqTowers}/{ldTowers}/{fkTowers}).");
+            Assert(sqGuards == 2 && fkGuards == 3,
+                $"Expected 2 Squire vs 3 Forsaken starting guards (got {sqGuards} vs {fkGuards}).");
+
+            // 2. Casual Squire Skirmish AI stays relaxed for 90s (zero expansions, zero tower/tech upgrades, zero flanks/harass, zero early rush)
+            StepSeconds(sq, 90.0f, 0.25f);
+            Assert(sq.EnemyExpansionsBuiltCount == 0 && sq.EnemyTowersUpgradedCount == 0,
+                $"Squire AI must never expand or upgrade towers (exp={sq.EnemyExpansionsBuiltCount}, tw={sq.EnemyTowersUpgradedCount}).");
+            Assert(sq.EnemyHarassRunsCount == 0 && sq.EnemyFlankAttacksCount == 0,
+                $"Squire AI must never run worker harass or 2-prong flanks (harass={sq.EnemyHarassRunsCount}, flank={sq.EnemyFlankAttacksCount}).");
+            Assert(sq.Enemy.WeaponUpgradeLevel == 0 && sq.Enemy.ArmorUpgradeLevel == 0,
+                "Squire AI must not stack Blacksmith upgrades.");
+            Assert(sq.GetKeep(FactionId.Player)!.HpRatio > 0.99f,
+                "Squire AI must give casual players breathing room during the first 90s.");
+
+            // 3. AI-only combat damage scaling: Squire gentler than Lord, Lord gentler than Forsaken, LAN PvP 1.0x symmetrical
+            float MeasurePlayerHpAfterDuel(SkirmishDifficulty d, bool disableAi)
+            {
+                var w = new SimulationWorld(15905, MapPreset.TwinFords, d, disableEnemyAi: disableAi);
+                w.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+                Vec2 spot = w.GetKeep(FactionId.Player)!.Center + new Vec2(360f, -120f);
+                var pu = w.SpawnUnit(FactionId.Player, UnitType.Footman, spot + new Vec2(-20f, 0f));
+                var eu = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, spot + new Vec2(20f, 0f));
+                pu.Position = spot + new Vec2(-16f, 0f);
+                eu.Position = spot + new Vec2(16f, 0f);
+                w.IssueUnitAttackUnit(pu.Id, eu.Id);
+                w.IssueUnitAttackUnit(eu.Id, pu.Id);
+                StepSeconds(w, 6.0f, 0.1f);
+                return pu.IsAlive ? pu.Hp : -eu.Hp;
+            }
+            float hpSq = MeasurePlayerHpAfterDuel(SkirmishDifficulty.Squire, false);
+            float hpLd = MeasurePlayerHpAfterDuel(SkirmishDifficulty.Lord, false);
+            float hpFk = MeasurePlayerHpAfterDuel(SkirmishDifficulty.Forsaken, false);
+            float hpLan = MeasurePlayerHpAfterDuel(SkirmishDifficulty.Squire, true);
+            Assert(hpSq > hpLd && hpLd > hpFk,
+                $"Combat scaling must ease Squire > Lord > Forsaken (hpSq={hpSq:F1}, hpLd={hpLd:F1}, hpFk={hpFk:F1}).");
+            Assert(MathF.Abs(hpLan - hpFk) < 25f,
+                $"LAN PvP (disableEnemyAi=true) must stay symmetrical regardless of difficulty (hpLan={hpLan:F1}, hpFk={hpFk:F1}).");
         }
     }
 }

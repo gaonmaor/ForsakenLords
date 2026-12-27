@@ -9459,6 +9459,12 @@ namespace ForsakenLords.UI
             var b = MakeAppleButton(label, new Color(0.22f, 0.20f, 0.30f), 48, 14);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.CustomMinimumSize = new Vector2(110, 48);
+            b.TooltipText = diff switch
+            {
+                SkirmishDifficulty.Squire => "Easy (Casual) — Relaxed AI pace, zero AI resource bonuses, extra starting funds & forgiving combat.",
+                SkirmishDifficulty.Lord => "Normal — Classic RTS pace with modest AI pressure and a gentle opening.",
+                _ => "Hard — Full tactical AI with upgrades, expansions, flanking & equal combat stats."
+            };
             b.Pressed += () => OnSelectDifficulty?.Invoke(diff);
             _diffBtns[diff] = b; row.AddChild(b);
         }

@@ -169,8 +169,7 @@ namespace ForsakenLords
                 _hud.CloseLanModal();
                 _hud.SetLanLobbyControls(false, false, false, false);
                 _localFaction = _lan.IsSpectator ? FactionId.Player : (_lan.IsClient ? FactionId.Enemy : FactionId.Player);
-                _world = new SimulationWorld(seed, (MapPreset)presetInt, SkirmishDifficulty.Lord, (RaceId)hostRaceInt, (RaceId)clientRaceInt);
-                _world.DisableEnemyAi = true;
+                _world = new SimulationWorld(seed, (MapPreset)presetInt, SkirmishDifficulty.Lord, (RaceId)hostRaceInt, (RaceId)clientRaceInt, disableEnemyAi: true);
                 ActivateMatchWorld();
                 if (_lan.IsSpectator)
                 {
