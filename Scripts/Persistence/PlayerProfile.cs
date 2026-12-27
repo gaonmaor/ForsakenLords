@@ -328,7 +328,7 @@ namespace ForsakenLords.Persistence
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 string tmp = path + ".tmp";
                 File.WriteAllText(tmp, json);
-                if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);
+                if (File.Exists(path) && new FileInfo(path).Length > 16) File.Copy(path, path + ".bak", overwrite: true);
                 File.Move(tmp, path, overwrite: true);
                 return true;
             }
@@ -416,7 +416,7 @@ namespace ForsakenLords.Persistence
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 string tmp = path + ".tmp";
                 File.WriteAllText(tmp, json);
-                if (File.Exists(path)) File.Copy(path, path + ".bak", overwrite: true);
+                if (File.Exists(path) && TryParseProfile(File.ReadAllText(path)) != null) File.Copy(path, path + ".bak", overwrite: true);
                 File.Move(tmp, path, overwrite: true);
             }
             catch

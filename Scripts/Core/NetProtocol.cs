@@ -1368,7 +1368,9 @@ namespace ForsakenLords.Core
                 case NetCmdKind.GatherTile:
                     {
                         var u = w.GetUnit(cmd.EntityId);
-                        return u != null && u.Faction == senderFaction && w.OrderWorkerToGatherTile(u.Id, new Int2((int)cmd.X, (int)cmd.Y));
+                        int gx = (int)Math.Clamp(cmd.X, 0f, Math.Max(0, w.Map.Width - 1));
+                        int gy = (int)Math.Clamp(cmd.Y, 0f, Math.Max(0, w.Map.Height - 1));
+                        return u != null && u.Faction == senderFaction && w.OrderWorkerToGatherTile(u.Id, new Int2(gx, gy));
                     }
                 case NetCmdKind.SquadOrder:
                     {

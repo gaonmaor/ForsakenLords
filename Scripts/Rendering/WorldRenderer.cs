@@ -4466,8 +4466,8 @@ namespace ForsakenLords.Rendering
                     string qName = qType == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(qType).Name.ToUpperInvariant();
                     Color qCol = qType == UnitType.Dragon ? new Color(1f, 0.50f, 0.18f) : (qType is UnitType.Ballista or UnitType.Catapult or UnitType.RoyalGuard ? new Color(0.95f, 0.76f, 0.34f) : (qType == UnitType.GryphonRider ? new Color(0.42f, 0.86f, 1f) : new Color(0.32f, 0.92f, 0.50f)));
                     string klbl = b.Type == BuildingType.Overhive
-                        ? $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s [Q:{b.TrainQueue.Count}] [L:{b.LarvaCharges}/{(b.LarvaCharges > 3 ? 4 : 3)}]"
-                        : $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
+                        ? $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer,4:F1}s [Q:{b.TrainQueue.Count}] [L:{b.LarvaCharges}/{(b.LarvaCharges > 3 ? 4 : 3)}]"
+                        : $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer,4:F1}s  [Q:{b.TrainQueue.Count}]";
                     DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(128f, rect.Size.X), kpct, klbl, qCol, new Color(0.95f, 0.80f, 0.34f));
                     for (int q = 0; q < b.TrainQueue.Count; q++)
                     {
@@ -4520,7 +4520,7 @@ namespace ForsakenLords.Rendering
                         if (tr.State == UnitState.TrainingInside && tr.TrainingTotalTime > 0f)
                         {
                             float pct = 1f - Math.Clamp(tr.TrainingTimer / tr.TrainingTotalTime, 0f, 1f);
-                            DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(116f, rect.Size.X), pct, $"{tName} {(int)(pct * 100)}% • {tr.TrainingTimer:F1}s{qTag}", new Color(0.36f, 0.78f, 1.0f), new Color(1f, 0.84f, 0.32f));
+                            DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(116f, rect.Size.X), pct, $"{tName} {(int)(pct * 100)}% • {tr.TrainingTimer,4:F1}s{qTag}", new Color(0.36f, 0.78f, 1.0f), new Color(1f, 0.84f, 0.32f));
                         }
                         else if (tr.State == UnitState.EnteringTraining)
                         {

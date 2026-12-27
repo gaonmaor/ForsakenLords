@@ -418,6 +418,7 @@ namespace ForsakenLords.Tests
             Run("v1.54.0 M6 Wave-12: Minimap LocalFaction/pad, Camera pinch/zoom/inertia & Replay fog/reset", TestV154M6Wave12Fixes);
             Run("v1.54.0 M7 Wave-13: Replay metadata/NaN-safe/AutoFollow/HFlow & DUTY portrait buttons", TestV154M7Wave13ReplayAndPortraitFixes);
             Run("v1.54.0 M8 Wave-14: LAN Spectator sync, Survival blessing double-dip, Consumable/Beacon/Patrol & Profile", TestV154M8Wave14Fixes);
+            Run("v1.54.0 M9 Wave-14b: Keep-null UI reset, NetProtocol tile clamp, safe .bak & fixed-width pill timer", TestV154M9Wave14bPolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8869,6 +8870,28 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("_seenUnitIds.Clear();") && wr.Contains("_placedLabels.Clear();") && wr.Contains("c.Fleeing = false;"),
                 "WorldRenderer must use O(N) _seenUnitIds pruning, cached _placedLabels, and clear critter Fleeing when blocked.");
+        }
+
+        private static void TestV154M9Wave14bPolish()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_queueLabel.Text = \"NO KEEP\";")
+                && hud.Contains("_autoTrainBtn.CustomMinimumSize = new Vector2(narrowPortrait ? 64 : 82"),
+                "RtsHud must clear Keep queue UI when Keep is razed and shrink portrait Keep row buttons.");
+
+            string np = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "NetProtocol.cs"));
+            Assert(np.Contains("int gx = (int)Math.Clamp(cmd.X, 0f, Math.Max(0, w.Map.Width - 1));"),
+                "NetProtocol GatherTile must clamp tile coordinates to map bounds.");
+
+            string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Persistence", "PlayerProfile.cs"));
+            Assert(prof.Contains("TryParseProfile(File.ReadAllText(path)) != null")
+                && prof.Contains("new FileInfo(path).Length > 16"),
+                "PlayerProfileStore must only overwrite .bak backups when the existing file is valid/non-empty.");
+
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("b.CurrentTrainTimer,4:F1}s") && wr.Contains("tr.TrainingTimer,4:F1}s"),
+                "WorldRenderer progress pills must format countdown timers with fixed width to prevent jitter.");
         }
     }
 }

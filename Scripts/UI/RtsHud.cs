@@ -2055,6 +2055,10 @@ namespace ForsakenLords.UI
                 _techDetailActionBtn.CustomMinimumSize = phoneMode ? new Vector2(96, 34) : new Vector2(114, 42);
                 _techDetailActionBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 9 : 10);
             }
+            if (_autoTrainBtn != null)
+                _autoTrainBtn.CustomMinimumSize = new Vector2(narrowPortrait ? 64 : 82, phoneMode ? 34 : 44);
+            if (_queueLabel != null)
+                _queueLabel.CustomMinimumSize = new Vector2(narrowPortrait ? 56 : 88, 0);
             if (_dutyFindIdleBtn != null)
                 _dutyFindIdleBtn.CustomMinimumSize = new Vector2(narrowPortrait ? 66 : 82, phoneMode ? 34 : 44);
             if (_dutyWorkAllBtn != null)
@@ -4073,6 +4077,16 @@ namespace ForsakenLords.UI
                     _keepTrainBar.Value = 0f;
                 }
                 SyncQueueIconStrip(_keepQueueIconRow, keep, 20, ref _lastKeepQueueKey);
+            }
+            else
+            {
+                _autoTrainBtn.Text = "AUTO: OFF";
+                _autoTrainBtn.Modulate = Colors.White;
+                _queueLabel.Text = "NO KEEP";
+                _keepTrainBar.Modulate = new Color(1f, 1f, 1f, 0.2f);
+                _keepTrainBar.Value = 0f;
+                if (_keepQueueIconRow != null) _keepQueueIconRow.Visible = false;
+                _lastKeepQueueKey = "";
             }
 
             // Organized drawn-icon Tech Grid (Base & Econ -> Core Army -> Specialists & Apex)
