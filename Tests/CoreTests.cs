@@ -421,6 +421,7 @@ namespace ForsakenLords.Tests
             Run("v1.54.0 M9 Wave-14b: Keep-null UI reset, NetProtocol tile clamp, safe .bak & fixed-width pill timer", TestV154M9Wave14bPolish);
             Run("v1.54.0 M10 Wave-15: Spectator medals guard, LMB hold-drag reset, 4K modal tier & 430px 4/3-col grids", TestV154M10Wave15PreRelease);
             Run("v1.55.0 M1 Wave-16: Tutorial softlock fix, Boulder VFX/shake, AcidGlob air, Burrow cache & Cutscene 430px", TestV155M1Wave16OnboardingAndCombatFixes);
+            Run("v1.55.0 M2 Wave-16b: Overlap tiebreak nudge, ambience mute, subtitle dock clamp & 44px touch targets", TestV155M2Wave16bPolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8949,6 +8950,30 @@ namespace ForsakenLords.Tests
                 && hud.Contains("TUTORIAL [OK]")
                 && hud.Contains("CustomMinimumSize = new Vector2(0, 44)"),
                 "RtsHud must include burrow/autocast/healCD in context cache key, show ->Co.3/Co.4, label completed tutorial, and avoid 360px cutscene overflow.");
+        }
+
+        private static void TestV155M2Wave16bPolish()
+        {
+            string root = FindRepoRoot()!;
+            // 1. Two units spawned on identical coords must separate deterministically
+            var w = new SimulationWorld(seed: 123, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var u1 = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(120, 0));
+            var u2 = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(120, 0));
+            u2.Position = u1.Position;
+            StepSeconds(w, 0.2f);
+            Assert(Vec2.Distance(u1.Position, u2.Position) > 1.0f, "Units spawned on identical coordinates must separate cleanly.");
+
+            // 2. Static checks for ambience mute, subtitle placement & 44px touch targets
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(aud.Contains("if (!inMatch || _suspended || (MusicMuted && SfxMuted) || _ambienceVolume <= 0.005f)"),
+                "UpdateAmbience must silence ambience when both Music and SFX are muted.");
+
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("float bot = dockTop >= vpH - 4f ? (vpH - 24f) : (dockTop - 10f);")
+                && hud.Contains("_endTabOverviewBtn.CustomMinimumSize = new Vector2(146, 44);")
+                && hud.Contains("_hudScaleBtn.CustomMinimumSize = new Vector2(146, 44);"),
+                "RtsHud must anchor subtitles cleanly above visible docks and keep End/Scale buttons >= 44px.");
         }
     }
 }

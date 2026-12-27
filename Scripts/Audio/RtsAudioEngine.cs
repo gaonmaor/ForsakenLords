@@ -1497,7 +1497,7 @@ namespace ForsakenLords.Audio
         {
             if (IsWeb)
             {
-                if (!inMatch || _suspended || _ambienceVolume <= 0.005f)
+                if (!inMatch || _suspended || (MusicMuted && SfxMuted) || _ambienceVolume <= 0.005f)
                 {
                     if (!string.IsNullOrEmpty(_activeAmbienceId))
                     {
@@ -1522,7 +1522,7 @@ namespace ForsakenLords.Audio
                 return;
             }
             if (_ambiencePlayer == null) return;
-            if (!inMatch || _suspended || _ambienceVolume <= 0.005f)
+            if (!inMatch || _suspended || (MusicMuted && SfxMuted) || _ambienceVolume <= 0.005f)
             {
                 if (_ambiencePlayer.Playing) _ambiencePlayer.Stop();
                 _activeAmbienceId = "";

@@ -9409,8 +9409,8 @@ namespace ForsakenLords.UI
             _pauseTierLbl = new Label { Text = "Screen: AUTO", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
             _pauseTierLbl.AddThemeFontOverride("font", _fontSemi); _pauseTierLbl.AddThemeFontSizeOverride("font_size", 12);
             _pauseTierLbl.AddThemeColorOverride("font_color", new Color(0.68f, 0.80f, 0.94f));
-            _hudScaleBtn = MakeAppleButton("SCALE: DEFAULT", new Color(0.24f, 0.28f, 0.38f), 42, 13);
-            _hudScaleBtn.CustomMinimumSize = new Vector2(146, 42);
+            _hudScaleBtn = MakeAppleButton("SCALE: DEFAULT", new Color(0.24f, 0.28f, 0.38f), 44, 13);
+            _hudScaleBtn.CustomMinimumSize = new Vector2(146, 44);
             _hudScaleBtn.Pressed += () => OnUiScalePctChanged?.Invoke(100);
             infoRow.AddChild(_pauseTierLbl); infoRow.AddChild(_hudScaleBtn);
             screenBox.AddChild(infoRow);
@@ -9569,7 +9569,7 @@ namespace ForsakenLords.UI
             if (_contextPanel != null && _contextPanel.Visible && _contextPanel.Size.Y > 4f)
                 dockTop = MathF.Min(dockTop, _contextPanel.Position.Y);
             float subH = Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 14f, 34f, 72f);
-            float bot = dockTop >= vpH - 4f ? (vpH - 24f) : MathF.Min(vpH - 222f, dockTop - 10f);
+            float bot = dockTop >= vpH - 4f ? (vpH - 24f) : (dockTop - 10f);
             float targetOffBot = bot - vpH;
             float targetOffTop = targetOffBot - subH;
             if (MathF.Abs(_subtitlePanel.OffsetBottom - targetOffBot) > 0.5f
@@ -9635,11 +9635,11 @@ namespace ForsakenLords.UI
             var endTabTray = new PanelContainer { CustomMinimumSize = new Vector2(300, 0), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
             endTabTray.AddThemeStyleboxOverride("panel", MakeAppleBtnBox(new Color(0.036f, 0.042f, 0.064f, 0.96f), new Color(1f, 1f, 1f, 0.08f), 1, 4, 4, 12));
             var endTabRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; endTabRow.AddThemeConstantOverride("separation", 4);
-            _endTabOverviewBtn = MakeAppleButton("OVERVIEW", new Color(0.24f, 0.38f, 0.58f), 38, 13);
-            _endTabOverviewBtn.CustomMinimumSize = new Vector2(146, 38);
+            _endTabOverviewBtn = MakeAppleButton("OVERVIEW", new Color(0.24f, 0.38f, 0.58f), 44, 13);
+            _endTabOverviewBtn.CustomMinimumSize = new Vector2(146, 44);
             _endTabOverviewBtn.Pressed += () => SetEndModalTab(false);
-            _endTabLedgerBtn = MakeAppleButton("WAR LEDGER", new Color(0.20f, 0.22f, 0.28f), 38, 13);
-            _endTabLedgerBtn.CustomMinimumSize = new Vector2(146, 38);
+            _endTabLedgerBtn = MakeAppleButton("WAR LEDGER", new Color(0.20f, 0.22f, 0.28f), 44, 13);
+            _endTabLedgerBtn.CustomMinimumSize = new Vector2(146, 44);
             _endTabLedgerBtn.Pressed += () => SetEndModalTab(true);
             endTabRow.AddChild(_endTabOverviewBtn); endTabRow.AddChild(_endTabLedgerBtn);
             endTabTray.AddChild(endTabRow);

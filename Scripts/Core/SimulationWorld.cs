@@ -7385,10 +7385,19 @@ namespace ForsakenLords.Core
                             float minDist = ra + b.Spec.Radius + 2f;
                             Vec2 diff = a.Position - b.Position;
                             float d2 = diff.LengthSquared();
-                            if (d2 > 0.01f && d2 < minDist * minDist)
+                            if (d2 < minDist * minDist)
                             {
-                                float d = MathF.Sqrt(d2);
-                                push += (diff / d) * ((minDist - d) * 3.2f);
+                                if (d2 <= 0.01f)
+                                {
+                                    // Deterministic tiebreak nudge so units spawned on identical coords never stay permanently glued
+                                    float ang = ((a.Id * 73 + b.Id * 31) % 360) * (MathF.PI / 180f);
+                                    push += new Vec2(MathF.Cos(ang), MathF.Sin(ang)) * (minDist * 3.2f);
+                                }
+                                else
+                                {
+                                    float d = MathF.Sqrt(d2);
+                                    push += (diff / d) * ((minDist - d) * 3.2f);
+                                }
                             }
                         }
                     }
