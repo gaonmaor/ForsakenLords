@@ -106,6 +106,31 @@ namespace ForsakenLords.Core
         public int BuildingsRazedCount { get; private set; }
         public int TotalTimberHarvested { get; private set; }
         public int TotalOreHarvested { get; private set; }
+        public int EnemyUnitsTrainedCount { get; private set; }
+        public int EnemyEnemiesSlainCount { get; private set; }
+        public int EnemyBuildingsRazedCount { get; private set; }
+        public int EnemyTotalTimberHarvested { get; private set; }
+        public int EnemyTotalOreHarvested { get; private set; }
+        public int EnemyPeakArmySize { get; private set; }
+        public (int Timber, int Ore, int Slain, int Razed, int Trained, int PeakArmy) GetFactionStats(FactionId faction) =>
+            faction == FactionId.Enemy
+                ? (EnemyTotalTimberHarvested, EnemyTotalOreHarvested, EnemyEnemiesSlainCount, EnemyBuildingsRazedCount, EnemyUnitsTrainedCount, EnemyPeakArmySize)
+                : (TotalTimberHarvested, TotalOreHarvested, EnemiesSlainCount, BuildingsRazedCount, UnitsTrainedCount, PeakArmySize);
+        public void ApplySyncedFactionStats(FactionId faction, int timber, int ore, int slain, int razed, int trained, int peakArmy)
+        {
+            if (faction == FactionId.Enemy)
+            {
+                EnemyTotalTimberHarvested = timber; EnemyTotalOreHarvested = ore;
+                EnemyEnemiesSlainCount = slain; EnemyBuildingsRazedCount = razed;
+                EnemyUnitsTrainedCount = trained; EnemyPeakArmySize = peakArmy;
+            }
+            else
+            {
+                TotalTimberHarvested = timber; TotalOreHarvested = ore;
+                EnemiesSlainCount = slain; BuildingsRazedCount = razed;
+                UnitsTrainedCount = trained; PeakArmySize = peakArmy;
+            }
+        }
         private readonly List<(float Time, int Amount)> _playerTimberSamples = new();
         private readonly List<(float Time, int Amount)> _playerOreSamples = new();
         private readonly List<(float Time, int Amount)> _enemyTimberSamples = new();
@@ -4274,10 +4299,15 @@ namespace ForsakenLords.Core
                 _timelineTimer = 0f;
                 SampleTimelinePoint();
             }
-            int curArmy = 0;
+            int curArmy = 0, curEnemyArmy = 0;
             for (int ai = 0; ai < Units.Count; ai++)
-                if (Units[ai].IsAlive && Units[ai].Faction == FactionId.Player) curArmy++;
+            {
+                if (!Units[ai].IsAlive) continue;
+                if (Units[ai].Faction == FactionId.Player) curArmy++;
+                else if (Units[ai].Faction == FactionId.Enemy) curEnemyArmy++;
+            }
             if (curArmy > PeakArmySize) PeakArmySize = curArmy;
+            if (curEnemyArmy > EnemyPeakArmySize) EnemyPeakArmySize = curEnemyArmy;
             CleanupDeadEntities();
             RefreshPopulation();
 
@@ -4607,6 +4637,7 @@ namespace ForsakenLords.Core
                         fs.Ore += 8;
                         fs.Timber += 5;
                         if (cb.Owner == FactionId.Player) { TotalOreHarvested += 8; TotalTimberHarvested += 5; }
+                        else if (cb.Owner == FactionId.Enemy) { EnemyTotalOreHarvested += 8; EnemyTotalTimberHarvested += 5; }
                         RecordFactionIncome(cb.Owner, 5, 8);
                         Events.Add(new SimEvent(SimEventKind.ResourceDeposit, cb.Position, cb.Owner, 8f, "+8 Ore +5 Timb"));
                     }
@@ -4964,7 +4995,11 @@ namespace ForsakenLords.Core
                             int uti = (int)trained;
                             if (uti >= 0 && uti < PlayerUnitsTrainedByType.Length) PlayerUnitsTrainedByType[uti]++;
                         }
-                        else if (b.Faction == FactionId.Enemy && !u.IsWorker) EnemyArmyProducedCount++;
+                        else if (b.Faction == FactionId.Enemy)
+                        {
+                            EnemyUnitsTrainedCount++;
+                            if (!u.IsWorker) EnemyArmyProducedCount++;
+                        }
                         string readyMsg = trained == UnitType.Dragon ? "Emberwyrm Hatched!" : $"{u.Spec.Name} ready";
                         if (u.Spec.IsXeno)
                         {
@@ -5497,8 +5532,8 @@ namespace ForsakenLords.Core
                 if (Vec2.Distance(u.Position, dropOff.Center) <= Math.Max(dropOff.WidthTiles, dropOff.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
                 {
                     FactionState fs = GetFaction(u.Faction);
-                    if (u.CarriedResourceKind == TileKind.Forest) { fs.Timber += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalTimberHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, u.CarriedAmount, 0); }
-                    else { fs.Ore += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalOreHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, 0, u.CarriedAmount); }
+                    if (u.CarriedResourceKind == TileKind.Forest) { fs.Timber += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalTimberHarvested += u.CarriedAmount; else if (u.Faction == FactionId.Enemy) EnemyTotalTimberHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, u.CarriedAmount, 0); }
+                    else { fs.Ore += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalOreHarvested += u.CarriedAmount; else if (u.Faction == FactionId.Enemy) EnemyTotalOreHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, 0, u.CarriedAmount); }
                     Events.Add(new SimEvent(SimEventKind.ResourceDeposit, dropOff.Center, u.Faction, u.CarriedAmount,
                         u.CarriedResourceKind == TileKind.Forest ? $"+{u.CarriedAmount} Timb" : $"+{u.CarriedAmount} Ore"));
                     u.CarriedAmount = 0; u.State = UnitState.Gathering;
@@ -6657,6 +6692,7 @@ namespace ForsakenLords.Core
                     AwardHeroXp(target.Position, FactionId.Enemy, xp);
                 }
                 if (target.Faction == FactionId.Enemy && attackerFaction == FactionId.Player) EnemiesSlainCount++;
+                else if (target.Faction == FactionId.Player && attackerFaction == FactionId.Enemy) EnemyEnemiesSlainCount++;
                 if (IsNeutralBoss(target.Type) && attackerFaction == FactionId.Player) BossesSlainCount++;
                 if (target.Faction == FactionId.Player && !target.IsSummoned)
                 {
@@ -6775,7 +6811,11 @@ namespace ForsakenLords.Core
                 target.TowerUpgradeTimer = 0f;
                 target.TowerUpgradeTotalTime = 0f;
                 Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, target.Center, target.Faction, (float)target.Type, $"{target.WidthTiles}x{target.HeightTiles}"));
-                if (attackerFaction == FactionId.Player && target.Faction == FactionId.Enemy)
+                if (attackerFaction == FactionId.Enemy && target.Faction == FactionId.Player)
+                {
+                    EnemyBuildingsRazedCount++;
+                }
+                else if (attackerFaction == FactionId.Player && target.Faction == FactionId.Enemy)
                 {
                     BuildingsRazedCount++;
                     if (ActiveMissionId > 0 && ActiveMissionGoalKind == MissionGoalKind.DestroyStructures && target.Type == MissionGoalTargetBuilding)

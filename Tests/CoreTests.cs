@@ -404,6 +404,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M11 WarcallerAura separation, Stormrider speed, RoyalGuard lethal reflect & Wave-3 polish", TestM11Wave3AurasThornsAndTooltips);
             Run("v1.52.0 M13 Wave-4 regressions: C2-C4 phone cap, 430px portrait, hold-drag, reset & Dojo refund", TestM13Wave4RegressionsAndDojoRefund);
             Run("v1.52.0 M14 All 16 campaign bonus buildings non-overlapping & worker cargo survives drop-off loss", TestM14CampaignBuildingsAndWorkerCargo);
+            Run("v1.52.0 M15 Per-faction LAN End Modal stats sync (Host vs Client isolated)", TestM15PerFactionLanStatsSync);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5126,7 +5127,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
 
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
-                && hud.Contains("{world.TotalTimberHarvested} Timb / {world.TotalOreHarvested} Ore"),
+                && hud.Contains("{st.Timber} Timb / {st.Ore} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
             Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 103") && judge.Contains("if (_stage > 103)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
@@ -8345,6 +8346,24 @@ namespace ForsakenLords.Tests
             StepSeconds(w, 1.0f);
             Assert(worker.CarriedAmount == 0 && w.Player.Ore >= oreBefore + 12,
                 $"Worker must automatically deposit retained cargo once a drop-off is ready (carried={worker.CarriedAmount} ore={w.Player.Ore - oreBefore} st={worker.State}).");
+        }
+
+        private static void TestM15PerFactionLanStatsSync()
+        {
+            var host = new SimulationWorld(1001, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            host.ApplySyncedFactionStats(FactionId.Player, 500, 300, 12, 2, 18, 9);
+            host.ApplySyncedFactionStats(FactionId.Enemy, 220, 140, 4, 1, 10, 6);
+            string json = NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host));
+            var client = new SimulationWorld(1001, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            NetProtocol.ApplySnapshot(client, NetProtocol.DeserializeSnapshot(json)!, snapPositions: true);
+
+            var ps = client.GetFactionStats(FactionId.Player);
+            var es = client.GetFactionStats(FactionId.Enemy);
+            Assert(ps == (500, 300, 12, 2, 18, 9) && es == (220, 140, 4, 1, 10, 6),
+                $"LAN snapshot must preserve distinct Player and Enemy match stats (got P={ps} E={es}).");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("world.GetFactionStats(LocalFaction)"),
+                "ShowEndModal must read per-faction stats for LocalFaction.");
         }
     }
 }

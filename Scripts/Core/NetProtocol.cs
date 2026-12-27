@@ -256,6 +256,8 @@ namespace ForsakenLords.Core
         public int EnemyDoctrine { get; set; }
         public string MercenaryStockCsv { get; set; } = "";
         public float MercenaryRestockTimer { get; set; } = 90f;
+        public string PlayerStatsCsv { get; set; } = "";
+        public string EnemyStatsCsv { get; set; } = "";
         public List<NetFallenHeroState> PlayerFallenHeroes { get; } = new();
         public List<NetFallenHeroState> EnemyFallenHeroes { get; } = new();
         public List<NetRelicDropState> RelicDrops { get; } = new();
@@ -448,6 +450,8 @@ namespace ForsakenLords.Core
                 if (s.PlayerDoctrine > 0) w.WriteNumber("pdc", s.PlayerDoctrine);
                 if (s.EnemyDoctrine > 0) w.WriteNumber("edc", s.EnemyDoctrine);
                 if (!string.IsNullOrEmpty(s.MercenaryStockCsv)) w.WriteString("ms", s.MercenaryStockCsv);
+                if (!string.IsNullOrEmpty(s.PlayerStatsCsv)) w.WriteString("ps", s.PlayerStatsCsv);
+                if (!string.IsNullOrEmpty(s.EnemyStatsCsv)) w.WriteString("es", s.EnemyStatsCsv);
                 w.WriteNumber("mrt", MathF.Round(s.MercenaryRestockTimer, 1));
                 WriteFallenHeroesJson(w, "pfh", s.PlayerFallenHeroes);
                 WriteFallenHeroesJson(w, "efh", s.EnemyFallenHeroes);
@@ -559,7 +563,9 @@ namespace ForsakenLords.Core
                 PlayerDoctrine = r.TryGetProperty("pdc", out var pdcEl) ? pdcEl.GetInt32() : 0,
                 EnemyDoctrine = r.TryGetProperty("edc", out var edcEl) ? edcEl.GetInt32() : 0,
                 MercenaryStockCsv = r.TryGetProperty("ms", out var msEl) ? (msEl.GetString() ?? "") : "",
-                MercenaryRestockTimer = r.TryGetProperty("mrt", out var mrtEl) ? (float)mrtEl.GetDouble() : 90f
+                MercenaryRestockTimer = r.TryGetProperty("mrt", out var mrtEl) ? (float)mrtEl.GetDouble() : 90f,
+                PlayerStatsCsv = r.TryGetProperty("ps", out var psEl) ? (psEl.GetString() ?? "") : "",
+                EnemyStatsCsv = r.TryGetProperty("es", out var esEl) ? (esEl.GetString() ?? "") : ""
             };
             ReadFallenHeroesJson(r, "pfh", s.PlayerFallenHeroes);
             ReadFallenHeroesJson(r, "efh", s.EnemyFallenHeroes);
@@ -763,7 +769,9 @@ namespace ForsakenLords.Core
                 PlayerDoctrine = (int)w.Player.Doctrine,
                 EnemyDoctrine = (int)w.Enemy.Doctrine,
                 MercenaryStockCsv = $"{w.MercenaryStock[0]},{w.MercenaryStock[1]},{w.MercenaryStock[2]}",
-                MercenaryRestockTimer = w.MercenaryRestockTimer
+                MercenaryRestockTimer = w.MercenaryRestockTimer,
+                PlayerStatsCsv = $"{w.TotalTimberHarvested},{w.TotalOreHarvested},{w.EnemiesSlainCount},{w.BuildingsRazedCount},{w.UnitsTrainedCount},{w.PeakArmySize}",
+                EnemyStatsCsv = $"{w.EnemyTotalTimberHarvested},{w.EnemyTotalOreHarvested},{w.EnemyEnemiesSlainCount},{w.EnemyBuildingsRazedCount},{w.EnemyUnitsTrainedCount},{w.EnemyPeakArmySize}"
             };
             CopyFallenHeroesToNet(w.Player.FallenHeroes, s.PlayerFallenHeroes);
             CopyFallenHeroesToNet(w.Enemy.FallenHeroes, s.EnemyFallenHeroes);
@@ -1189,6 +1197,16 @@ namespace ForsakenLords.Core
             {
                 var msIds = ParseUnitIdsCsv(s.MercenaryStockCsv);
                 for (int mi = 0; mi < msIds.Count && mi < w.MercenaryStock.Length; mi++) w.MercenaryStock[mi] = msIds[mi];
+            }
+            if (!string.IsNullOrEmpty(s.PlayerStatsCsv))
+            {
+                var pst = ParseUnitIdsCsv(s.PlayerStatsCsv);
+                if (pst.Count >= 6) w.ApplySyncedFactionStats(FactionId.Player, pst[0], pst[1], pst[2], pst[3], pst[4], pst[5]);
+            }
+            if (!string.IsNullOrEmpty(s.EnemyStatsCsv))
+            {
+                var est = ParseUnitIdsCsv(s.EnemyStatsCsv);
+                if (est.Count >= 6) w.ApplySyncedFactionStats(FactionId.Enemy, est[0], est[1], est[2], est[3], est[4], est[5]);
             }
             ApplyFallenHeroesFromNet(s.PlayerFallenHeroes, w.Player.FallenHeroes);
             ApplyFallenHeroesFromNet(s.EnemyFallenHeroes, w.Enemy.FallenHeroes);

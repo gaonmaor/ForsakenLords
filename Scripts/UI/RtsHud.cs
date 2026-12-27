@@ -3442,9 +3442,10 @@ namespace ForsakenLords.UI
                 }
                 string diffTxt = world != null ? (world.Difficulty == SkirmishDifficulty.Squire ? "STORY *" : (world.Difficulty == SkirmishDifficulty.Forsaken ? "FORSAKEN ***" : "VETERAN **")) : "VETERAN";
                 AddCell("TIME & DIFFICULTY", $"{timeStr} • {diffTxt}", new Color(0.98f, 0.88f, 0.48f));
-                AddCell("HARVESTED", world != null ? $"{world.TotalTimberHarvested} Timb / {world.TotalOreHarvested} Ore" : "—", new Color(0.56f, 0.94f, 0.62f));
-                AddCell("COMBAT LEDGER", world != null ? $"{world.EnemiesSlainCount} Slain • {world.BuildingsRazedCount} Razed" : "—", new Color(1f, 0.56f, 0.44f));
-                AddCell("PEAK ARMY & TRAINED", world != null ? $"Peak {world.PeakArmySize} • {world.UnitsTrainedCount} Built" : "—", new Color(0.58f, 0.86f, 1f));
+                var st = world != null ? world.GetFactionStats(LocalFaction) : (Timber: 0, Ore: 0, Slain: 0, Razed: 0, Trained: 0, PeakArmy: 0);
+                AddCell("HARVESTED", world != null ? $"{st.Timber} Timb / {st.Ore} Ore" : "—", new Color(0.56f, 0.94f, 0.62f));
+                AddCell("COMBAT LEDGER", world != null ? $"{st.Slain} Slain • {st.Razed} Razed" : "—", new Color(1f, 0.56f, 0.44f));
+                AddCell("PEAK ARMY & TRAINED", world != null ? $"Peak {st.PeakArmy} • {st.Trained} Built" : "—", new Color(0.58f, 0.86f, 1f));
                 var mvp = world != null ? world.GetHeroMvpSummary(LocalFaction) : (Name: "None", Level: 0, Kills: 0);
                 string mvpLabel = mvp.Level > 0 ? "HERO MVP" : (mvp.Kills > 0 ? "VETERAN MVP" : "HERO MVP");
                 string mvpVal = mvp.Level > 0 ? $"{mvp.Name} • Lv.{mvp.Level}" : (mvp.Kills > 0 ? $"{mvp.Name} • {mvp.Kills}K" : "No Hero Ascended");
@@ -3497,10 +3498,11 @@ namespace ForsakenLords.UI
                     }
                     // Tactical Accolades row
                     var acc = new List<string>();
-                    if (world.BeaconsCapturedCount >= 1) acc.Add($"* Relay Warden ({world.BeaconsCapturedCount})");
-                    if (world.BuildingsRazedCount >= 3) acc.Add($"* Siege Breaker ({world.BuildingsRazedCount})");
-                    if (world.EnemiesSlainCount >= 15) acc.Add($"* Master Tactician ({world.EnemiesSlainCount}K)");
-                    if (world.TotalDamageDealt >= 1500f) acc.Add($"* Warforged ({(int)world.TotalDamageDealt} DMG)");
+                    var accSt = world.GetFactionStats(LocalFaction);
+                    if (LocalFaction == FactionId.Player && world.BeaconsCapturedCount >= 1) acc.Add($"* Relay Warden ({world.BeaconsCapturedCount})");
+                    if (accSt.Razed >= 3) acc.Add($"* Siege Breaker ({accSt.Razed})");
+                    if (accSt.Slain >= 15) acc.Add($"* Master Tactician ({accSt.Slain}K)");
+                    if (LocalFaction == FactionId.Player && world.TotalDamageDealt >= 1500f) acc.Add($"* Warforged ({(int)world.TotalDamageDealt} DMG)");
                     if (acc.Count > 0)
                     {
                         var al = new Label { Text = string.Join("   •   ", acc), HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
