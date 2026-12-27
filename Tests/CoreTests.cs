@@ -466,6 +466,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M11: Ranged parity (Longbowman vs Acid Spitter) & 4-unit Alpha Brood starter parity", TestV157M11RangedAndStarterParity);
             Run("v1.57.0 M12: Map Editor continuous single-finger touch stroke painting", TestV157M12MapEditorTouchPaint);
             Run("v1.57.0 M13: Wave-27 fixes (critter hoof pivot, QuickMenu tips/dim, Ult tips, 44px relics, split Web voiceSeq & .import guard)", TestV157M13Wave27WildlifeUxAndWebSafety);
+            Run("v1.57.0 M14: Compact Xeno hero skill short labels & over-fog TARGET beacon for DestroyStructures", TestV157M14XenoShortLabelsAndTargetBeacon);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9808,6 +9809,19 @@ namespace ForsakenLords.Tests
                 "HTML5 audio bridge must split sfxVoiceSeq/narrSeq and bump both in stopVoice().");
             Assert(webPs1.Contains("$f.Extension -eq \".import\""),
                 "build_web_release.ps1 must skip Godot .import files to stay under itch.io 1000-file ZIP cap.");
+        }
+
+        private static void TestV157M14XenoShortLabelsAndTargetBeacon()
+        {
+            Assert(GameCatalog.GetHeroSkillShortLabel(HeroLineage.BroodSovereign) == "GLAIVE"
+                && GameCatalog.GetHeroSkillShortLabel(HeroLineage.ElderCerebrate) == "PSIONIC"
+                && GameCatalog.GetHeroUltShortLabel(HeroLineage.VenomMatriarch) == "PLAGUE"
+                && GameCatalog.GetHeroUltShortLabel(HeroLineage.ApexBehemoth) == "FRENZY",
+                "Compact Xeno hero skill/ult short labels must fit 64-78px portrait buttons without truncation.");
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("MissionGoalKind.DestroyStructures") && wr.Contains("\"TARGET\""),
+                "WorldRenderer must draw over-fog TARGET beacons for DestroyStructures campaign objectives.");
         }
     }
 }

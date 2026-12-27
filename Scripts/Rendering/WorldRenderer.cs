@@ -3046,6 +3046,22 @@ namespace ForsakenLords.Rendering
                 if (_fontBold != null)
                     ci.DrawString(_fontBold, rp + new Vector2(-20f, -34f - pulse * 4f), "RELIC", HorizontalAlignment.Left, -1, 11, new Color(0.56f, 0.99f, 1f));
             }
+            if (_world.ActiveMissionId > 0 && _world.ActiveMissionGoalKind == MissionGoalKind.DestroyStructures)
+            {
+                for (int i = 0; i < _world.Buildings.Count; i++)
+                {
+                    var bd = _world.Buildings[i];
+                    if (!bd.IsAlive || bd.Faction != FactionId.Enemy || bd.Type != _world.MissionGoalTargetBuilding) continue;
+                    Int2 bt = _world.Map.WorldToTile(bd.Center);
+                    if (_world.Map.GetFog(bt.X, bt.Y) != FogState.Unexplored) continue;
+                    Vector2 bp = new(bd.Center.X, bd.Center.Y);
+                    float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.2f + bd.Id);
+                    VisualCraft.DrawSoftGlow(ci, bp, 58f + pulse * 10f, new Color(1f, 0.36f, 0.24f, 0.28f + pulse * 0.14f));
+                    ci.DrawArc(bp, 38f + pulse * 10f, 0, Mathf.Tau, 28, new Color(1f, 0.42f, 0.28f, 0.78f), 2.4f);
+                    if (_fontBold != null)
+                        ci.DrawString(_fontBold, bp + new Vector2(-24f, -42f - pulse * 4f), "TARGET", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.64f, 0.44f));
+                }
+            }
         }
 
         private void SyncFogTexture()

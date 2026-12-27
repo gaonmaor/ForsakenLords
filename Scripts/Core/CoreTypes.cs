@@ -1059,6 +1059,24 @@ namespace ForsakenLords.Core
             _ => "SKILL"
         };
 
+        public static string GetHeroSkillShortLabel(HeroLineage lineage) => lineage switch
+        {
+            HeroLineage.ApexBehemoth => "CHITIN",
+            HeroLineage.VenomMatriarch => "VOLLEY",
+            HeroLineage.BroodSovereign => "GLAIVE",
+            HeroLineage.ElderCerebrate => "PSIONIC",
+            _ => GetHeroSkillName(lineage)
+        };
+
+        public static string GetHeroUltShortLabel(HeroLineage lineage) => lineage switch
+        {
+            HeroLineage.ApexBehemoth => "FRENZY",
+            HeroLineage.VenomMatriarch => "PLAGUE",
+            HeroLineage.BroodSovereign => "SURGE",
+            HeroLineage.ElderCerebrate => "SWARM",
+            _ => GetHeroUltName(lineage)
+        };
+
         public static string GetHeroUltName(HeroLineage lineage) => lineage switch
         {
             HeroLineage.Warlord => "AVATAR",

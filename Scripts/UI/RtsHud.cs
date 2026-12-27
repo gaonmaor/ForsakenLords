@@ -2624,13 +2624,15 @@ namespace ForsakenLords.UI
             {
                 bool hsReady = u.HeroSkillCooldown <= 0.1f;
                 string hsName = GameCatalog.GetHeroSkillName(u.HeroLineage);
-                string hsLbl = hsReady ? hsName : $"{(hsName.Length > 4 ? hsName.Substring(0, 4) : hsName)} {(int)MathF.Ceiling(u.HeroSkillCooldown)}s";
+                string hsShort = GameCatalog.GetHeroSkillShortLabel(u.HeroLineage);
+                string hsLbl = hsReady ? hsShort : $"{(hsShort.Length > 4 ? hsShort.Substring(0, 4) : hsShort)} {(int)MathF.Ceiling(u.HeroSkillCooldown)}s";
                 AddQuickPopupTile(hsLbl, SpriteVault.IconStatMagic, hsReady ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroSkill?.Invoke(u.Id), dimmed: !hsReady, tooltip: $"{hsName} [Q] — {GameCatalog.GetUnitMagicSummary(u)}");
                 if (u.HeroLevel >= 6)
                 {
                     bool huReady = u.HeroUltCooldown <= 0.1f;
                     string huName = GameCatalog.GetHeroUltName(u.HeroLineage);
-                    string huLbl = huReady ? huName : $"{(huName.Length > 4 ? huName.Substring(0, 4) : huName)} {(int)MathF.Ceiling(u.HeroUltCooldown)}s";
+                    string huShort = GameCatalog.GetHeroUltShortLabel(u.HeroLineage);
+                    string huLbl = huReady ? huShort : $"{(huShort.Length > 4 ? huShort.Substring(0, 4) : huShort)} {(int)MathF.Ceiling(u.HeroUltCooldown)}s";
                     AddQuickPopupTile(huLbl, SpriteVault.IconRelicCrown, huReady ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroUlt?.Invoke(u.Id), dimmed: !huReady, tooltip: $"{huName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(u)}");
                 }
                 for (int ci = 0; ci < u.Consumables.Count && ci < GameCatalog.MaxConsumablesPerHero; ci++)
@@ -4466,8 +4468,9 @@ namespace ForsakenLords.UI
 
                 bool skReady = h.HeroSkillCooldown <= 0.05f;
                 string skName = GameCatalog.GetHeroSkillName(h.HeroLineage);
-                string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
-                var skBtn = MakeButton(skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
+                string skCompact = GameCatalog.GetHeroSkillShortLabel(h.HeroLineage);
+                string skShort = skCompact.Length > 3 ? skCompact.Substring(0, 3) : skCompact;
+                var skBtn = MakeButton(skReady ? skCompact : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
                     skReady ? new Color(0.28f, 0.56f, 0.84f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
                 skBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 64 : 74, 44);
                 skBtn.TooltipText = $"{skName} [Q] — {GameCatalog.GetUnitMagicSummary(h)}";
@@ -4484,8 +4487,9 @@ namespace ForsakenLords.UI
                 {
                     bool uReady = h.HeroUltCooldown <= 0.05f;
                     string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
-                    string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
-                    uBtn = MakeButton(uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
+                    string uCompact = GameCatalog.GetHeroUltShortLabel(h.HeroLineage);
+                    string uShort = uCompact.Length > 3 ? uCompact.Substring(0, 3) : uCompact;
+                    uBtn = MakeButton(uReady ? uCompact : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
                         uReady ? new Color(0.84f, 0.52f, 0.16f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
                     uBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 68 : 78, 44);
                     uBtn.TooltipText = $"{uName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(h)}";
