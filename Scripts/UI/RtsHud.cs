@@ -2418,7 +2418,7 @@ namespace ForsakenLords.UI
             {
                 bool bellReady = pfK.CallToArmsCooldown <= 0.1f;
                 bool popFull = pfK.PopFree <= 0;
-                AddQuickPopupTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre, popFull, popFull ? "Population Full — build a Hovel (+5 Pop)" : "Train Peasant (+1 Pop)");
+                AddQuickPopupTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre, popFull, popFull ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : "Train Peasant (+1 Pop)");
                 AddQuickPopupTile(bellReady ? "Bell" : $"Bell {(int)MathF.Ceiling(pfK.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke());
                 AddQuickPopupTile("Repair", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke());
             }
@@ -2441,7 +2441,7 @@ namespace ForsakenLords.UI
                 {
                     int bIdCap = b.Id;
                     bool popFull = pfK.PopFree <= 0;
-                    AddQuickPopupTile("Bulwark", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(bIdCap, UnitType.RoyalGuard), GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre, popFull, popFull ? "Population Full — build a Hovel (+5 Pop)" : GameCatalog.GetUnitTooltip(UnitType.RoyalGuard));
+                    AddQuickPopupTile("Bulwark", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(bIdCap, UnitType.RoyalGuard), GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre, popFull, popFull ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.RoyalGuard));
                 }
             }
             else if (b.Type == BuildingType.Blacksmith)
@@ -2453,7 +2453,7 @@ namespace ForsakenLords.UI
             else if (b.Type == BuildingType.SiegeWorkshop)
             {
                 bool popFull = pfK.PopFree <= 0;
-                string pfTip = "Population Full — build a Hovel (+5 Pop)";
+                string pfTip = $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)";
                 AddQuickPopupTile("Ballista", SpriteVault.ForUnitType(UnitType.Ballista), new Color(0.76f, 0.56f, 0.34f), () => OnQueueBallista?.Invoke(), GameCatalog.Ballista.TrainCostTimber, GameCatalog.Ballista.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Ballista));
                 AddQuickPopupTile("Sapper", SpriteVault.ForUnitType(UnitType.Sapper), new Color(0.96f, 0.62f, 0.22f), () => OnQueueSapper?.Invoke(), GameCatalog.Sapper.TrainCostTimber, GameCatalog.Sapper.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Sapper));
                 AddQuickPopupTile("Trebuchet", SpriteVault.ForUnitType(UnitType.Catapult), new Color(0.88f, 0.48f, 0.26f), () => OnQueueCatapult?.Invoke(), GameCatalog.Catapult.TrainCostTimber, GameCatalog.Catapult.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Catapult));
@@ -2466,13 +2466,13 @@ namespace ForsakenLords.UI
                 if (pfK.KeepTier >= 2)
                 {
                     bool popFull = pfK.PopFree <= 0;
-                    AddQuickPopupTile("Griffin", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre, popFull, popFull ? "Population Full — build a Hovel (+5 Pop)" : GameCatalog.GetUnitTooltip(UnitType.GryphonRider));
+                    AddQuickPopupTile("Griffin", SpriteVault.ForUnitType(UnitType.GryphonRider), new Color(0.42f, 0.80f, 0.96f), () => OnQueueGryphon?.Invoke(), GameCatalog.GryphonRider.TrainCostTimber, GameCatalog.GryphonRider.TrainCostOre, popFull, popFull ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.GryphonRider));
                 }
             }
             else if (b.Type == BuildingType.DragonRoost)
             {
                 bool popFull = pfK.PopFree <= 0;
-                AddQuickPopupTile("Emberwyrm", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre, popFull, popFull ? "Population Full — build a Hovel (+5 Pop)" : GameCatalog.GetUnitTooltip(UnitType.Dragon));
+                AddQuickPopupTile("Emberwyrm", SpriteVault.ForUnitType(UnitType.Dragon), new Color(0.94f, 0.44f, 0.24f), () => OnQueueDragon?.Invoke(), GameCatalog.Dragon.TrainCostTimber, GameCatalog.Dragon.TrainCostOre, popFull, popFull ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.Dragon));
             }
             else if (b.Type == BuildingType.SpawningPool)
             {

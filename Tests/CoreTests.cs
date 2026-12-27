@@ -338,6 +338,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 CallToArms skips Dojo trainees, keeps carried resources & guards hidden Officers", TestCallToArmsAndOfficerHiddenGuards);
             Run("v1.50.0 Dojo evolution preserves Veterancy stars & IronVanguard + cancel en-route keeps pos", TestDojoEvolutionPreservesVeterancyAndDoctrine);
             Run("v1.50.0 Building Quick Menu rejects unfinished/enemy & IsUnitNearMerchant skips hidden", TestBuildingQuickMenuAndMerchantGuards);
+            Run("v1.50.0 Fog-safe enemy building smoke/shader/rings, heal beam & QuickMenu Hovel PopBonus", TestFogSafeSmokeRingsHealBeamAndQuickMenuPop);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6779,6 +6780,21 @@ namespace ForsakenLords.Tests
                 u.State = UnitState.TrainingInside;
                 Assert(!w.IsUnitNearMerchant(u), "Hidden unit inside Dojo must not match IsUnitNearMerchant.");
             }
+        }
+
+        private static void TestFogSafeSmokeRingsHealBeamAndQuickMenuPop()
+        {
+            string? repoRoot = FindRepoRoot();
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("if (b.Faction == LocalFaction && b.TrainQueue.Count > 0)"),
+                "Keep/AbyssalDen training rings must be guarded by LocalFaction.");
+            Assert(wr.Contains("b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0 ? 2.4f : 0.9f"),
+                "ArcaneSanctum training ring speed must be guarded by LocalFaction.");
+            Assert(wr.Contains("if (ht != null && ht.IsAlive && !ht.IsHiddenInside)"),
+                "Heal beam overlay must skip hidden Dojo trainees.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(!hud.Contains("(+5 Pop)"),
+                "RtsHud must use GameCatalog.Hovel.PopBonus instead of hardcoded (+5 Pop).");
         }
     }
 }

@@ -1381,14 +1381,20 @@ namespace ForsakenLords.Rendering
                         SpawnBurst(c + new Vector2(8f, -2f), new Color(1f, 0.62f, 0.18f, 0.92f), b.WorkPulseTimer > 0f ? 3 : 1, 56f, 2.5f, 0.45f, rise: true);
                         break;
                     case BuildingType.Barracks:
-                        _buildingSmokeTimers[b.Id] = b.ActiveTraineeIds.Count > 0 ? 0.24f : 0.95f;
-                        if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction)
-                            SpawnBurst(c + new Vector2(0, -10f), new Color(1f, 0.86f, 0.40f), 2, 54f, 2.4f, 0.36f);
-                        break;
+                        {
+                            bool ownTr = b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0;
+                            _buildingSmokeTimers[b.Id] = ownTr ? 0.24f : 0.95f;
+                            if (ownTr)
+                                SpawnBurst(c + new Vector2(0, -10f), new Color(1f, 0.86f, 0.40f), 2, 54f, 2.4f, 0.36f);
+                            break;
+                        }
                     case BuildingType.ArcaneSanctum:
-                        _buildingSmokeTimers[b.Id] = b.ActiveTraineeIds.Count > 0 ? 0.18f : 0.34f;
-                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -14f), new Color(0.45f, 0.92f, 1f, 0.85f), 1, 36f, 2.8f, 0.78f, rise: true);
-                        break;
+                        {
+                            bool ownTr = b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0;
+                            _buildingSmokeTimers[b.Id] = ownTr ? 0.18f : 0.34f;
+                            SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -14f), new Color(0.45f, 0.92f, 1f, 0.85f), 1, 36f, 2.8f, 0.78f, rise: true);
+                            break;
+                        }
                     case BuildingType.Watchtower:
                         _buildingSmokeTimers[b.Id] = 0.26f;
                         SpawnBurst(c + new Vector2(0, -40f), new Color(1f, 0.58f, 0.16f, 0.85f), 1, 44f, 2.6f, 0.52f, rise: true);
@@ -1399,19 +1405,28 @@ namespace ForsakenLords.Rendering
                         SpawnBurst(c + new Vector2(MathF.Cos(ang) * 28f, -16f + MathF.Sin(ang) * 14f), new Color(1f, 0.86f, 0.32f, 0.92f), 1, 34f, 3.0f, 0.72f, rise: true);
                         break;
                     case BuildingType.Stables:
-                        _buildingSmokeTimers[b.Id] = b.ActiveTraineeIds.Count > 0 ? 0.26f : 0.65f;
-                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 44f, 18f), new Color(0.84f, 0.72f, 0.44f, 0.58f), b.ActiveTraineeIds.Count > 0 ? 2 : 1, 28f, 2.8f, 0.55f);
-                        break;
+                        {
+                            bool ownTr = b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0;
+                            _buildingSmokeTimers[b.Id] = ownTr ? 0.26f : 0.65f;
+                            SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 44f, 18f), new Color(0.84f, 0.72f, 0.44f, 0.58f), ownTr ? 2 : 1, 28f, 2.8f, 0.55f);
+                            break;
+                        }
                     case BuildingType.DragonRoost:
-                        _buildingSmokeTimers[b.Id] = b.TrainQueue.Count > 0 ? 0.14f : 0.26f;
-                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -38f), new Color(1f, 0.48f, 0.14f, 0.94f), b.TrainQueue.Count > 0 ? 3 : 1, 46f, 3.4f, 0.72f, rise: true);
-                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 24f, -44f), new Color(0.24f, 0.20f, 0.22f, 0.56f), 1, 30f, 5.2f, 1.05f, rise: true);
-                        break;
+                        {
+                            bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
+                            _buildingSmokeTimers[b.Id] = ownTr ? 0.14f : 0.26f;
+                            SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -38f), new Color(1f, 0.48f, 0.14f, 0.94f), ownTr ? 3 : 1, 46f, 3.4f, 0.72f, rise: true);
+                            SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 24f, -44f), new Color(0.24f, 0.20f, 0.22f, 0.56f), 1, 30f, 5.2f, 1.05f, rise: true);
+                            break;
+                        }
                     case BuildingType.SiegeWorkshop:
-                        _buildingSmokeTimers[b.Id] = b.TrainQueue.Count > 0 ? 0.18f : 0.34f;
-                        SpawnBurst(c + new Vector2(-20f, -44f), new Color(0.28f, 0.26f, 0.28f, 0.54f), 1, 32f, 5.0f, 1.05f, rise: true);
-                        SpawnBurst(c + new Vector2(12f, -4f), new Color(1f, 0.62f, 0.18f, 0.88f), b.TrainQueue.Count > 0 ? 2 : 1, 48f, 2.4f, 0.46f, rise: true);
-                        break;
+                        {
+                            bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
+                            _buildingSmokeTimers[b.Id] = ownTr ? 0.18f : 0.34f;
+                            SpawnBurst(c + new Vector2(-20f, -44f), new Color(0.28f, 0.26f, 0.28f, 0.54f), 1, 32f, 5.0f, 1.05f, rise: true);
+                            SpawnBurst(c + new Vector2(12f, -4f), new Color(1f, 0.62f, 0.18f, 0.88f), ownTr ? 2 : 1, 48f, 2.4f, 0.46f, rise: true);
+                            break;
+                        }
                     case BuildingType.Overhive:
                         _buildingSmokeTimers[b.Id] = 0.28f;
                         SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 60f, -26f), new Color(0.68f, 0.28f, 0.96f, 0.72f), 1, 28f, 3.4f, 0.95f, rise: true);
@@ -1422,9 +1437,12 @@ namespace ForsakenLords.Rendering
                         SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -6f), new Color(0.52f, 0.98f, 0.26f, 0.74f), 1, 22f, 3.2f, 0.65f, rise: true);
                         break;
                     case BuildingType.SpawningPool:
-                        _buildingSmokeTimers[b.Id] = b.TrainQueue.Count > 0 ? 0.22f : 0.34f;
-                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 44f, 2f), new Color(0.42f, 1f, 0.26f, 0.82f), b.TrainQueue.Count > 0 ? 2 : 1, 26f, 3.0f, 0.62f, rise: true);
-                        break;
+                        {
+                            bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
+                            _buildingSmokeTimers[b.Id] = ownTr ? 0.22f : 0.34f;
+                            SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 44f, 2f), new Color(0.42f, 1f, 0.26f, 0.82f), ownTr ? 2 : 1, 26f, 3.0f, 0.62f, rise: true);
+                            break;
+                        }
                     case BuildingType.SporeNest:
                         _buildingSmokeTimers[b.Id] = 0.36f;
                         SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 36f, -18f), new Color(0.76f, 0.30f, 0.96f, 0.68f), 1, 24f, 3.2f, 0.90f, rise: true);
@@ -2041,7 +2059,7 @@ namespace ForsakenLords.Rendering
                 {
                     bm.SetShaderParameter("u_time", _animTime + b.Id * 0.7f);
                     bm.SetShaderParameter("u_sway_amp", b.Type is BuildingType.Keep or BuildingType.Overhive ? 0.008f : (b.Spec.IsOrganic ? 0.006f : 0.003f));
-                    bm.SetShaderParameter("u_breath_amp", b.Spec.IsOrganic ? 0.022f : (b.ActiveTraineeIds.Count > 0 ? 0.008f : 0.0f));
+                    bm.SetShaderParameter("u_breath_amp", b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0 ? 0.008f : 0.0f));
                     bm.SetShaderParameter("u_bank", 0f);
                     bm.SetShaderParameter("u_walk_amp", 0f);
                     bm.SetShaderParameter("u_action_swing", 0f);
@@ -3952,7 +3970,7 @@ namespace ForsakenLords.Rendering
                                 ci.DrawColoredPolygon(new[] { cp + new Vector2(-9, 5), cp + new Vector2(-7, -4), cp + new Vector2(-3, 1), cp + new Vector2(0, -6), cp + new Vector2(3, 1), cp + new Vector2(7, -4), cp + new Vector2(9, 5) },
                                     new Color(1f, 0.90f, 0.30f));
                             }
-                            if (b.TrainQueue.Count > 0)
+                            if (b.Faction == LocalFaction && b.TrainQueue.Count > 0)
                                 ci.DrawArc(c, 58f, _animTime * 1.8f, _animTime * 1.8f + Mathf.Tau * 0.65f, 24, new Color(1f, 0.86f, 0.30f, 0.65f), 3f);
                             break;
                         }
@@ -3980,10 +3998,11 @@ namespace ForsakenLords.Rendering
                         }
                     case BuildingType.DragonRoost:
                         {
-                            float flick = 0.70f + 0.30f * MathF.Sin(_animTime * (b.TrainQueue.Count > 0 ? 11f : 5.5f) + b.Id);
+                            bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
+                            float flick = 0.70f + 0.30f * MathF.Sin(_animTime * (ownTr ? 11f : 5.5f) + b.Id);
                             Vector2 caldera = c + new Vector2(0, -34f);
-                            VisualCraft.DrawSoftGlow(ci, caldera, 48f * flick + (b.TrainQueue.Count > 0 ? 18f : 0f), new Color(1f, 0.42f, 0.08f, 0.50f * flick));
-                            if (b.TrainQueue.Count > 0)
+                            VisualCraft.DrawSoftGlow(ci, caldera, 48f * flick + (ownTr ? 18f : 0f), new Color(1f, 0.42f, 0.08f, 0.50f * flick));
+                            if (ownTr)
                             {
                                 ci.DrawArc(caldera, 40f, _animTime * 2.2f, _animTime * 2.2f + 2.2f, 18, new Color(1f, 0.66f, 0.16f, 0.85f), 3.0f);
                                 ci.DrawArc(caldera, 40f, _animTime * 2.2f + MathF.PI, _animTime * 2.2f + MathF.PI + 2.2f, 18, new Color(1f, 0.34f, 0.10f, 0.80f), 2.6f);
@@ -4004,7 +4023,7 @@ namespace ForsakenLords.Rendering
                         }
                     case BuildingType.ArcaneSanctum:
                         {
-                            float spd = b.ActiveTraineeIds.Count > 0 ? 2.4f : 0.9f;
+                            float spd = b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0 ? 2.4f : 0.9f;
                             ci.DrawArc(c + new Vector2(0, -16), 34f, _animTime * spd, _animTime * spd + 1.8f, 16, new Color(0.42f, 0.92f, 1f, 0.75f), 2.5f);
                             ci.DrawArc(c + new Vector2(0, -16), 34f, _animTime * spd + MathF.PI, _animTime * spd + MathF.PI + 1.8f, 16, new Color(0.42f, 0.92f, 1f, 0.75f), 2.5f);
                             ci.DrawArc(c + new Vector2(0, -16), 44f, -_animTime * spd * 0.7f, -_animTime * spd * 0.7f + 2.4f, 18, new Color(0.76f, 0.56f, 1f, 0.55f), 2f);
@@ -4107,7 +4126,7 @@ namespace ForsakenLords.Rendering
                         {
                             float p = 0.68f + 0.32f * MathF.Sin(_animTime * 3.8f + b.Id);
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, 6f), 42f * p, new Color(1f, 0.52f, 0.14f, 0.34f * p));
-                            if (b.TrainQueue.Count > 0)
+                            if (b.Faction == LocalFaction && b.TrainQueue.Count > 0)
                                 ci.DrawArc(c, 58f, _animTime * 2.0f, _animTime * 2.0f + 2.4f, 20, new Color(0.54f, 1f, 0.28f, 0.78f), 3.0f);
                             break;
                         }
@@ -4121,7 +4140,8 @@ namespace ForsakenLords.Rendering
                         break;
                     case BuildingType.SiegeWorkshop:
                         {
-                            float p = 0.68f + 0.32f * MathF.Sin(_animTime * (b.TrainQueue.Count > 0 ? 9f : 4.2f) + b.Id);
+                            bool ownTr = b.Faction == LocalFaction && b.TrainQueue.Count > 0;
+                            float p = 0.68f + 0.32f * MathF.Sin(_animTime * (ownTr ? 9f : 4.2f) + b.Id);
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(10f, -2f), 28f * p, new Color(1f, 0.50f, 0.14f, 0.36f * p));
                             break;
                         }
@@ -4907,7 +4927,7 @@ namespace ForsakenLords.Rendering
                 if (u.CanHeal && u.LastHealTargetId >= 0 && _world != null)
                 {
                     var ht = _world.GetUnit(u.LastHealTargetId);
-                    if (ht != null && ht.IsAlive)
+                    if (ht != null && ht.IsAlive && !ht.IsHiddenInside)
                     {
                         CastBeamsRendered++;
                         Vector2 startP = p + new Vector2(0, -14f);
