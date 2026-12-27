@@ -292,6 +292,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 Touch double-tap restores full WARBAND selection & mouse/touch parity", TestTouchDoubleTapRestoresFullWarbandAndMouseParity);
             Run("v1.48.0 LAN snapshot syncs KillCount/LtArchetype/ActiveSquadAura & QuickMenu New Co.", TestLanOfficerAuraKillCountSyncAndQuickMenuNewCo);
             Run("v1.48.0 LAN snapshot syncs building TrainQueue, AutoTrain, Upgrades & TowerUpgrades", TestLanBuildingProductionAndUpgradeProgressSync);
+            Run("v1.48.0 Dojo protects Militia defenders & counts idle-site Builders consistently", TestDojoProtectsMilitiaAndCountsBuildersConsistently);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5593,6 +5594,34 @@ namespace ForsakenLords.Tests
             Assert(ctw.PendingTowerUpgrade == TowerUpgradeMode.ArcaneFrost
                 && MathF.Abs(ctw.TowerUpgradeTimer - 3.1f) < 0.05f,
                 $"LAN Watchtower snapshot lost PendingTowerUpgrade: {ctw.PendingTowerUpgrade}");
+        }
+        private static void TestDojoProtectsMilitiaAndCountsBuildersConsistently()
+        {
+            var w = new SimulationWorld(14807, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y + 2), true);
+            w.Units.RemoveAll(u => u.Faction == FactionId.Player && u.IsWorker);
+            w.Player.DesiredTimberWorkers = 0;
+            w.Player.DesiredOreWorkers = 0;
+            w.Player.DesiredBuilderWorkers = 1;
+            w.Player.Timber = 300; w.Player.Ore = 300;
+
+            var mil = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(40, 0));
+            mil.MilitiaTimer = 18f;
+            mil.State = UnitState.Idle;
+            Assert(w.CountAvailableWorkersForDojo(FactionId.Player) == 0,
+                "Militia-armed Peasant must NOT be counted as eligible for Dojo training.");
+            Assert(!w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks),
+                "Dojo must NOT pull an active Militia defender out of combat.");
+
+            var bld = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(60, 0));
+            bld.AssignedDuty = WorkerDuty.BuildAndRepair;
+            bld.State = UnitState.Moving; // Walking with no damaged/incomplete building!
+            Assert(w.CountAvailableWorkersForDojo(FactionId.Player) == 1,
+                "BuildAndRepair Peasant with zero active build work must count as available for Dojo.");
+            Assert(w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks),
+                "Dojo must recruit idle-site BuildAndRepair Peasant when no building work exists.");
+            _ = bar;
         }
     }
 }

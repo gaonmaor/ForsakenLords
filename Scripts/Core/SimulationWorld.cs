@@ -2099,7 +2099,7 @@ namespace ForsakenLords.Core
 
         private static bool IsWorkerEligibleForDojo(UnitEntity u, FactionState fs, int tCount, int oCount, int bCount, bool anyBuildWork)
         {
-            if (!u.IsAlive || !u.IsWorker || u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside)
+            if (!u.IsAlive || !u.IsWorker || u.IsMilitia || u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside)
                 return false;
             if (u.State == UnitState.Idle || u.AssignedDuty == WorkerDuty.Auto) return true;
             if (u.AssignedDuty == WorkerDuty.GatherTimber && tCount > fs.DesiredTimberWorkers) return true;
@@ -2116,12 +2116,12 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.Faction != faction || !u.IsWorker) continue;
+                if (!u.IsAlive || u.Faction != faction || !u.IsWorker || u.IsMilitia) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 if (u.State == UnitState.Idle || u.AssignedDuty == WorkerDuty.Auto) { idleOrAuto++; continue; }
                 if (u.AssignedDuty == WorkerDuty.GatherTimber) tBusy++;
                 else if (u.AssignedDuty == WorkerDuty.MineOre) oBusy++;
-                else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && anyBuildWork) bBusy++;
+                else if (u.AssignedDuty == WorkerDuty.BuildAndRepair) bBusy++;
             }
             int surplusT = Math.Max(0, tBusy - fs.DesiredTimberWorkers);
             int surplusO = Math.Max(0, oBusy - fs.DesiredOreWorkers);
@@ -2137,12 +2137,12 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.Faction != faction || !u.IsWorker) continue;
+                if (!u.IsAlive || u.Faction != faction || !u.IsWorker || u.IsMilitia) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 if (u.State == UnitState.Idle || u.AssignedDuty == WorkerDuty.Auto) continue;
                 if (u.AssignedDuty == WorkerDuty.GatherTimber) tBusy++;
                 else if (u.AssignedDuty == WorkerDuty.MineOre) oBusy++;
-                else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && anyBuildWork) bBusy++;
+                else if (u.AssignedDuty == WorkerDuty.BuildAndRepair) bBusy++;
             }
             UnitEntity? best = null;
             float bestScore = float.MaxValue;
