@@ -4588,9 +4588,15 @@ namespace ForsakenLords.Core
             var pKeep = GetKeep(FactionId.Player);
             var eKeep = GetKeep(FactionId.Enemy);
             if (pKeep == null || eKeep == null) return;
-            Vec2 spawnA = eKeep.Center + new Vec2(-80f, 80f);
-            Vec2 spawnB = new(Math.Clamp(Map.WorldWidth - eKeep.Center.X + 40f, 96f, Map.WorldWidth - 96f),
+            Vec2 rawA = eKeep.Center + new Vec2(-80f, 80f);
+            Vec2 rawB = new(Math.Clamp(Map.WorldWidth - eKeep.Center.X + 40f, 96f, Map.WorldWidth - 96f),
                 Math.Clamp(eKeep.Center.Y + 120f, 96f, Map.WorldHeight - 96f));
+            Int2 tileA = Map.WorldToTile(rawA);
+            if (!Map.IsWalkable(tileA.X, tileA.Y)) tileA = Map.FindNearestWalkableTile(tileA.X, tileA.Y, 10);
+            Int2 tileB = Map.WorldToTile(rawB);
+            if (!Map.IsWalkable(tileB.X, tileB.Y)) tileB = Map.FindNearestWalkableTile(tileB.X, tileB.Y, 10);
+            Vec2 spawnA = Map.TileToWorldCenter(tileA.X, tileA.Y);
+            Vec2 spawnB = Map.TileToWorldCenter(tileB.X, tileB.Y);
             int themeIdx = (SurvivalWave - 1) % 5;
             string themeName = themeIdx switch
             {
@@ -4631,8 +4637,15 @@ namespace ForsakenLords.Core
                     else ut = (SurvivalWave >= 3 && i % 5 == 0) ? UnitType.KnightRider : UnitType.Footman;
                 }
                 Vec2 sp = (themeIdx == 4 && i % 2 == 1) ? spawnB : spawnA;
-                var eu = SpawnUnit(FactionId.Enemy, ut, sp + new Vec2((i % 4 - 1.5f) * 30f, (i / 4) * 28f));
-                IssueUnitAttackMove(eu.Id, pKeep.Center);
+                Vec2 unitPos = sp + new Vec2((i % 4 - 1.5f) * 30f, (i / 4) * 28f);
+                if (!GameCatalog.GetUnit(ut).IsFlying)
+                {
+                    Int2 uTile = Map.WorldToTile(unitPos);
+                    if (!Map.IsWalkable(uTile.X, uTile.Y)) uTile = Map.FindNearestWalkableTile(uTile.X, uTile.Y, 6);
+                    unitPos = Map.TileToWorldCenter(uTile.X, uTile.Y);
+                }
+                var eu = SpawnUnit(FactionId.Enemy, ut, unitPos);
+                SendCampaignWaveAttackMove(eu, pKeep.Center);
             }
             if (isBossWave)
             {
@@ -4644,7 +4657,7 @@ namespace ForsakenLords.Core
                 boss.Hp = boss.MaxHp;
                 boss.AttackDamage = MathF.Round(boss.AttackDamage * 1.30f);
                 boss.Name = isXeno ? $"Apex Titan W{SurvivalWave}" : $"Dreadlord W{SurvivalWave}";
-                IssueUnitAttackMove(boss.Id, pKeep.Center);
+                SendCampaignWaveAttackMove(boss, pKeep.Center);
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, spawnA, FactionId.Enemy, SurvivalWave, $"SURVIVAL_BOSS|{SurvivalWave}|{themeName}"));
             }
             else

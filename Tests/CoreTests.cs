@@ -309,6 +309,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Action Dock PopFree dimming across all 19 queued unit tiles & full Forge names", TestActionDockPopFreeDimmingAndFullNames);
             Run("v1.49.0 Zero jammed digits+T/O cost labels across Main/HUD/Sim/Catalog/Lore", TestZeroJammedDigitTOLabelsGuard);
             Run("v1.49.0 Map Editor touch-scroll & compact Replay Theater fit on 844x390", TestMapEditorAndReplayMobileFitGuard);
+            Run("v1.49.0 Survival waves snap ground spawns to walkable tiles & avoid OrderIssued spam", TestSurvivalWavesSpawnWalkableNoSpam);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6062,6 +6063,32 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("_replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 120, 32);")
                 && hud.Contains("var rpExit = MakeButton(\"EXIT\""),
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
+        }
+
+        private static void TestSurvivalWavesSpawnWalkableNoSpam()
+        {
+            var sw = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, seed: 5509);
+            sw.Events.Clear();
+            // Advance past wave 1 timer
+            for (int s = 0; s < 900 && sw.SurvivalWave < 1; s++) sw.Step(0.05f);
+            Assert(sw.SurvivalWave >= 1, "Survival wave 1 must trigger cleanly.");
+            int spamOrders = 0;
+            for (int i = 0; i < sw.Events.Count; i++)
+                if (sw.Events[i].Kind == SimEventKind.OrderIssued && sw.Events[i].Text.EndsWith(": Attack-Move")) spamOrders++;
+            Assert(spamOrders == 0, $"Survival wave must not spam per-unit Attack-Move OrderIssued events! got {spamOrders}");
+            int enemyCount = 0;
+            for (int i = 0; i < sw.Units.Count; i++)
+            {
+                var u = sw.Units[i];
+                if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit) continue;
+                enemyCount++;
+                if (!u.Spec.IsFlying)
+                {
+                    var t = sw.Map.WorldToTile(u.Position);
+                    Assert(sw.Map.IsWalkable(t.X, t.Y), $"Ground Survival unit {u.Type} spawned on unwalkable tile {t.X},{t.Y}!");
+                }
+            }
+            Assert(enemyCount >= 4, $"Expected >= 4 Survival wave enemies, got {enemyCount}");
         }
     }
 }
