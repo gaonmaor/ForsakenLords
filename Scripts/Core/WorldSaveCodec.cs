@@ -176,6 +176,9 @@ namespace ForsakenLords.Core
                 w.WriteNumber("wst", st.WeatherStep);
                 w.WriteNumber("ewt", st.EnemyWaveTimer);
                 w.WriteNumber("ewi", st.EnemyWaveIndex);
+                w.WriteNumber("eawc", st.EnemyAttackWaveCount);
+                w.WriteNumber("erx", st.EnemyRallyPos.X);
+                w.WriteNumber("ery", st.EnemyRallyPos.Y);
                 w.WriteNumber("eit", st.EnemyIncomeTimer);
                 w.WriteNumber("eat", st.EnemyAiTimer);
                 w.WriteNumber("ebs", st.EnemyBuildStage);
@@ -203,9 +206,22 @@ namespace ForsakenLords.Core
                 w.WriteNumber("bcc", st.BeaconsCapturedCount);
                 w.WriteNumber("rcc", st.RelicsCollectedCount);
                 w.WriteNumber("tdd", st.TotalDamageDealt);
+                w.WriteNumber("euTr", st.EnemyUnitsTrainedCount);
+                w.WriteNumber("eeSl", st.EnemyEnemiesSlainCount);
+                w.WriteNumber("ebRz", st.EnemyBuildingsRazedCount);
+                w.WriteNumber("etotT", st.EnemyTotalTimberHarvested);
+                w.WriteNumber("etotO", st.EnemyTotalOreHarvested);
+                w.WriteNumber("epkA", st.EnemyPeakArmySize);
+                w.WriteNumber("ebsc", st.EnemyBossesSlainCount);
+                w.WriteNumber("ebcc", st.EnemyBeaconsCapturedCount);
+                w.WriteNumber("ercc", st.EnemyRelicsCollectedCount);
+                w.WriteNumber("etdd", st.EnemyTotalDamageDealt);
                 if (st.PlayerUnitsTrained != null) { w.WriteStartArray("lut"); for (int i = 0; i < st.PlayerUnitsTrained.Length; i++) w.WriteNumberValue(st.PlayerUnitsTrained[i]); w.WriteEndArray(); }
                 if (st.PlayerUnitsLost != null) { w.WriteStartArray("lul"); for (int i = 0; i < st.PlayerUnitsLost.Length; i++) w.WriteNumberValue(st.PlayerUnitsLost[i]); w.WriteEndArray(); }
                 if (st.PlayerKills != null) { w.WriteStartArray("luk"); for (int i = 0; i < st.PlayerKills.Length; i++) w.WriteNumberValue(st.PlayerKills[i]); w.WriteEndArray(); }
+                if (st.EnemyUnitsTrained != null) { w.WriteStartArray("elut"); for (int i = 0; i < st.EnemyUnitsTrained.Length; i++) w.WriteNumberValue(st.EnemyUnitsTrained[i]); w.WriteEndArray(); }
+                if (st.EnemyUnitsLost != null) { w.WriteStartArray("elul"); for (int i = 0; i < st.EnemyUnitsLost.Length; i++) w.WriteNumberValue(st.EnemyUnitsLost[i]); w.WriteEndArray(); }
+                if (st.EnemyKills != null) { w.WriteStartArray("eluk"); for (int i = 0; i < st.EnemyKills.Length; i++) w.WriteNumberValue(st.EnemyKills[i]); w.WriteEndArray(); }
 
                 w.WriteStartArray("camps");
                 for (int i = 0; i < st.CampStates.Count; i++)
@@ -756,6 +772,8 @@ namespace ForsakenLords.Core
                     WeatherStep = we.GetProperty("wst").GetInt32(),
                     EnemyWaveTimer = (float)we.GetProperty("ewt").GetDouble(),
                     EnemyWaveIndex = we.GetProperty("ewi").GetInt32(),
+                    EnemyAttackWaveCount = we.TryGetProperty("eawc", out var eawcEl) ? eawcEl.GetInt32() : 0,
+                    EnemyRallyPos = (we.TryGetProperty("erx", out var erxEl) && we.TryGetProperty("ery", out var eryEl)) ? new Vec2((float)erxEl.GetDouble(), (float)eryEl.GetDouble()) : Vec2.Zero,
                     EnemyIncomeTimer = (float)we.GetProperty("eit").GetDouble(),
                     EnemyAiTimer = (float)we.GetProperty("eat").GetDouble(),
                     EnemyBuildStage = we.GetProperty("ebs").GetInt32(),
@@ -781,7 +799,17 @@ namespace ForsakenLords.Core
                     BossesSlainCount = we.TryGetProperty("bsc", out var bscEl) ? bscEl.GetInt32() : 0,
                     BeaconsCapturedCount = we.TryGetProperty("bcc", out var bccEl) ? bccEl.GetInt32() : 0,
                     RelicsCollectedCount = we.TryGetProperty("rcc", out var rccEl) ? rccEl.GetInt32() : 0,
-                    TotalDamageDealt = we.TryGetProperty("tdd", out var tddEl) ? (float)tddEl.GetDouble() : 0f
+                    TotalDamageDealt = we.TryGetProperty("tdd", out var tddEl) ? (float)tddEl.GetDouble() : 0f,
+                    EnemyUnitsTrainedCount = we.TryGetProperty("euTr", out var euTrEl) ? euTrEl.GetInt32() : 0,
+                    EnemyEnemiesSlainCount = we.TryGetProperty("eeSl", out var eeSlEl) ? eeSlEl.GetInt32() : 0,
+                    EnemyBuildingsRazedCount = we.TryGetProperty("ebRz", out var ebRzEl) ? ebRzEl.GetInt32() : 0,
+                    EnemyTotalTimberHarvested = we.TryGetProperty("etotT", out var etotTEl) ? etotTEl.GetInt32() : 0,
+                    EnemyTotalOreHarvested = we.TryGetProperty("etotO", out var etotOEl) ? etotOEl.GetInt32() : 0,
+                    EnemyPeakArmySize = we.TryGetProperty("epkA", out var epkAEl) ? epkAEl.GetInt32() : 0,
+                    EnemyBossesSlainCount = we.TryGetProperty("ebsc", out var ebscEl) ? ebscEl.GetInt32() : 0,
+                    EnemyBeaconsCapturedCount = we.TryGetProperty("ebcc", out var ebccEl) ? ebccEl.GetInt32() : 0,
+                    EnemyRelicsCollectedCount = we.TryGetProperty("ercc", out var erccEl) ? erccEl.GetInt32() : 0,
+                    EnemyTotalDamageDealt = we.TryGetProperty("etdd", out var etddEl) ? (float)etddEl.GetDouble() : 0f
                 };
                 if (we.TryGetProperty("lut", out var lutEl) && lutEl.ValueKind == JsonValueKind.Array)
                 { var a = new int[Math.Max(40, lutEl.GetArrayLength())]; int idx = 0; foreach (var x in lutEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerUnitsTrained = a; }
@@ -789,6 +817,12 @@ namespace ForsakenLords.Core
                 { var a = new int[Math.Max(40, lulEl.GetArrayLength())]; int idx = 0; foreach (var x in lulEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerUnitsLost = a; }
                 if (we.TryGetProperty("luk", out var lukEl) && lukEl.ValueKind == JsonValueKind.Array)
                 { var a = new int[Math.Max(40, lukEl.GetArrayLength())]; int idx = 0; foreach (var x in lukEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerKills = a; }
+                if (we.TryGetProperty("elut", out var elutEl) && elutEl.ValueKind == JsonValueKind.Array)
+                { var a = new int[Math.Max(40, elutEl.GetArrayLength())]; int idx = 0; foreach (var x in elutEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.EnemyUnitsTrained = a; }
+                if (we.TryGetProperty("elul", out var elulEl) && elulEl.ValueKind == JsonValueKind.Array)
+                { var a = new int[Math.Max(40, elulEl.GetArrayLength())]; int idx = 0; foreach (var x in elulEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.EnemyUnitsLost = a; }
+                if (we.TryGetProperty("eluk", out var elukEl) && elukEl.ValueKind == JsonValueKind.Array)
+                { var a = new int[Math.Max(40, elukEl.GetArrayLength())]; int idx = 0; foreach (var x in elukEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.EnemyKills = a; }
                 foreach (var ce in we.GetProperty("camps").EnumerateArray())
                     st.CampStates.Add((new Vec2((float)ce[0].GetDouble(), (float)ce[1].GetDouble()), ce[2].GetBoolean()));
                 if (we.TryGetProperty("tl", out var tlEl) && tlEl.ValueKind == JsonValueKind.Array)
@@ -897,13 +931,13 @@ namespace ForsakenLords.Core
                         TrainingTimer = (float)ue.GetProperty("trtm").GetDouble(),
                         TrainingTotalTime = (float)ue.GetProperty("trtt").GetDouble(),
                         HoldManualPosition = ue.GetProperty("hmp").GetBoolean(),
-                        TalentTier1 = (HeroTalent)ue.GetProperty("tal1").GetInt32(),
-                        TalentTier2 = (HeroTalent)ue.GetProperty("tal2").GetInt32(),
-                        HasVenomOrb = ue.GetProperty("vorb").GetBoolean(),
-                        OnCreep = ue.GetProperty("oc").GetBoolean(),
-                        IsBurrowed = ue.GetProperty("bur").GetBoolean(),
-                        KillCount = ue.GetProperty("kc").GetInt32(),
-                        VeterancyRank = ue.GetProperty("vr").GetInt32()
+                        TalentTier1 = ue.TryGetProperty("tal1", out var t1El) ? (HeroTalent)t1El.GetInt32() : HeroTalent.None,
+                        TalentTier2 = ue.TryGetProperty("tal2", out var t2El) ? (HeroTalent)t2El.GetInt32() : HeroTalent.None,
+                        HasVenomOrb = ue.TryGetProperty("vorb", out var vbEl) && vbEl.GetBoolean(),
+                        OnCreep = ue.TryGetProperty("oc", out var ocEl) && ocEl.GetBoolean(),
+                        IsBurrowed = ue.TryGetProperty("bur", out var brEl) && brEl.GetBoolean(),
+                        KillCount = ue.TryGetProperty("kc", out var kcEl) ? kcEl.GetInt32() : 0,
+                        VeterancyRank = ue.TryGetProperty("vr", out var vrEl) ? vrEl.GetInt32() : 0
                     };
                     foreach (var re in ue.GetProperty("rel").EnumerateArray()) u.Relics.Add((RelicKind)re.GetInt32());
                     if (ue.TryGetProperty("cons", out var consArr))

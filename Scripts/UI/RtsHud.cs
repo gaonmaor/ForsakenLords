@@ -1711,8 +1711,8 @@ namespace ForsakenLords.UI
                 int visBld = 0;
                 if (_buildGrid != null)
                     for (int bi = 0; bi < _buildCards.Count; bi++) if (_buildCards[bi].Button.Visible) visBld++;
-                bool needs3BuildRows = vpW < 520f && visBld > 8;
-                _drawerPanel.OffsetTop = needs3BuildRows ? -238 : -180;
+                bool needsTallPortraitDrawer = vpW < 520f && ((_activeTab == 0 && visBld > 8) || _activeTab == 3 || _activeTab == 1);
+                _drawerPanel.OffsetTop = needsTallPortraitDrawer ? -238 : -180;
                 _drawerPanel.OffsetBottom = -8;
                 // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
                 _contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;
@@ -5978,7 +5978,7 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_radialOverlay);
 
             // Bottom-Left Command Drawer (ornate carved stone & gold 9-slice frame)
-            _drawerPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
+            _drawerPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop, GrowVertical = Control.GrowDirection.Begin };
             _drawerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.84f, 0.88f, 0.98f), 44, 12, 9));
             _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 0; _drawerPanel.AnchorTop = 1; _drawerPanel.AnchorBottom = 1;
             _drawerPanel.OffsetLeft = 8; _drawerPanel.OffsetRight = 480; _drawerPanel.OffsetTop = -238; _drawerPanel.OffsetBottom = -8;
@@ -6249,7 +6249,7 @@ namespace ForsakenLords.UI
             _drawerTabStacks.Add((xenoVBox, 2, 4));
             var xSupPanel = new PanelContainer();
             xSupPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.11f, 0.94f), new Color(0.68f, 0.34f, 0.88f, 0.80f), 1, 7, 3));
-            _xenoSupplyLbl = new Label { Text = "Brood: 8/12 (+4)  •  Larva: 2/3 (2× Hatch)", HorizontalAlignment = HorizontalAlignment.Center };
+            _xenoSupplyLbl = new Label { Text = "Brood: 8/12 (+4)  •  Larva: 2/3 (2× Hatch)", HorizontalAlignment = HorizontalAlignment.Center, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
             _xenoSupplyLbl.AddThemeFontOverride("font", _fontBold);
             _xenoSupplyLbl.AddThemeFontSizeOverride("font_size", 11);
             _xenoSupplyLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.98f, 0.54f));
@@ -6357,7 +6357,7 @@ namespace ForsakenLords.UI
             _drawerTabStacks.Add((xEliteVBox, 3, 6));
             var xStatusPanel = new PanelContainer();
             xStatusPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.12f, 0.94f), new Color(0.72f, 0.38f, 0.92f, 0.80f), 1, 8, 5));
-            _xenoHiveStatusLbl = new Label { Text = "Hatchery  •  Larva: 2/3  •  Bio-Creep: +18% Spd, +2 HP/s", HorizontalAlignment = HorizontalAlignment.Center };
+            _xenoHiveStatusLbl = new Label { Text = "Hatchery  •  Larva: 2/3  •  Bio-Creep: +18% Spd, +2 HP/s", HorizontalAlignment = HorizontalAlignment.Center, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
             _xenoHiveStatusLbl.AddThemeFontOverride("font", _fontBold);
             _xenoHiveStatusLbl.AddThemeFontSizeOverride("font_size", 11);
             _xenoHiveStatusLbl.AddThemeColorOverride("font_color", new Color(0.82f, 0.98f, 0.56f));
@@ -6492,7 +6492,7 @@ namespace ForsakenLords.UI
             dutyGrid.AddThemeConstantOverride("h_separation", 6); dutyGrid.AddThemeConstantOverride("v_separation", 4);
             _timberDutyLbl = AddDutyCard(dutyGrid, "Timber", WorkerDuty.GatherTimber, new Color(0.58f, 0.92f, 0.52f), SpriteVault.IconTimber);
             _oreDutyLbl = AddDutyCard(dutyGrid, "Ore", WorkerDuty.MineOre, new Color(1f, 0.84f, 0.34f), SpriteVault.IconOre);
-            _buildDutyLbl = AddDutyCard(dutyGrid, "Build / Fix", WorkerDuty.BuildAndRepair, new Color(0.76f, 0.86f, 0.98f), SpriteVault.IconDutyBuild);
+            _buildDutyLbl = AddDutyCard(dutyGrid, "Build", WorkerDuty.BuildAndRepair, new Color(0.76f, 0.86f, 0.98f), SpriteVault.IconDutyBuild);
             dutyVBox.AddChild(dutyGrid);
             _tabDuties = dutyVBox; dBox.AddChild(_tabDuties);
 
@@ -7065,6 +7065,8 @@ namespace ForsakenLords.UI
             var elLbl = _tabEliteBtn.GetChildCount() > 0 && _tabEliteBtn.GetChild(0).GetChildCount() > 0
                 ? _tabEliteBtn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel") : null;
             if (elLbl != null) elLbl.Text = isXeno ? "HIVE" : "ELITE";
+            if (_drawerPanel != null && GetViewport() != null && GetViewport().GetVisibleRect().Size.X < 520f)
+                ApplyResponsiveBottomLayout();
 
             ApplyTabStyle(_tabBuildBtn, tab == 0);
             ApplyTabStyle(_tabTrainBtn, tab == 1);

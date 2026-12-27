@@ -594,6 +594,8 @@ namespace ForsakenLords.Core
             public int WeatherStep;
             public float EnemyWaveTimer;
             public int EnemyWaveIndex;
+            public int EnemyAttackWaveCount;
+            public Vec2 EnemyRallyPos;
             public float EnemyIncomeTimer;
             public float EnemyAiTimer;
             public int EnemyBuildStage;
@@ -612,7 +614,12 @@ namespace ForsakenLords.Core
             public float EnemyMacroTimer, EnemyScoutTimer, EnemyCounterTimer, EnemyTacticsTimer, EnemyHarassTimer, EnemyCreepTimer, EnemyBeaconTimer;
             public int BossesSlainCount, BeaconsCapturedCount, RelicsCollectedCount;
             public float TotalDamageDealt;
+            public int EnemyUnitsTrainedCount, EnemyEnemiesSlainCount, EnemyBuildingsRazedCount;
+            public int EnemyTotalTimberHarvested, EnemyTotalOreHarvested, EnemyPeakArmySize;
+            public int EnemyBossesSlainCount, EnemyBeaconsCapturedCount, EnemyRelicsCollectedCount;
+            public float EnemyTotalDamageDealt;
             public int[]? PlayerUnitsTrained, PlayerUnitsLost, PlayerKills;
+            public int[]? EnemyUnitsTrained, EnemyUnitsLost, EnemyKills;
         }
 
         internal SimulationWorld(WorldMap map, int seed, MapPreset preset, SkirmishDifficulty difficulty, string customMapCode)
@@ -674,6 +681,8 @@ namespace ForsakenLords.Core
                 WeatherStep = _weatherStep,
                 EnemyWaveTimer = _enemyWaveTimer,
                 EnemyWaveIndex = _enemyWaveIndex,
+                EnemyAttackWaveCount = _enemyAttackWaveCount,
+                EnemyRallyPos = _enemyRallyPos,
                 EnemyIncomeTimer = _enemyIncomeTimer,
                 EnemyAiTimer = _enemyAiTimer,
                 EnemyBuildStage = _enemyBuildStage,
@@ -700,9 +709,22 @@ namespace ForsakenLords.Core
                 BeaconsCapturedCount = BeaconsCapturedCount,
                 RelicsCollectedCount = RelicsCollectedCount,
                 TotalDamageDealt = TotalDamageDealt,
+                EnemyUnitsTrainedCount = EnemyUnitsTrainedCount,
+                EnemyEnemiesSlainCount = EnemyEnemiesSlainCount,
+                EnemyBuildingsRazedCount = EnemyBuildingsRazedCount,
+                EnemyTotalTimberHarvested = EnemyTotalTimberHarvested,
+                EnemyTotalOreHarvested = EnemyTotalOreHarvested,
+                EnemyPeakArmySize = EnemyPeakArmySize,
+                EnemyBossesSlainCount = EnemyBossesSlainCount,
+                EnemyBeaconsCapturedCount = EnemyBeaconsCapturedCount,
+                EnemyRelicsCollectedCount = EnemyRelicsCollectedCount,
+                EnemyTotalDamageDealt = EnemyTotalDamageDealt,
                 PlayerUnitsTrained = (int[])PlayerUnitsTrainedByType.Clone(),
                 PlayerUnitsLost = (int[])PlayerUnitsLostByType.Clone(),
-                PlayerKills = (int[])PlayerKillsByType.Clone()
+                PlayerKills = (int[])PlayerKillsByType.Clone(),
+                EnemyUnitsTrained = (int[])EnemyUnitsTrainedByType.Clone(),
+                EnemyUnitsLost = (int[])EnemyUnitsLostByType.Clone(),
+                EnemyKills = (int[])EnemyKillsByType.Clone()
             };
             st.CampStates.AddRange(_campStates);
             return st;
@@ -725,6 +747,8 @@ namespace ForsakenLords.Core
             _weatherStep = st.WeatherStep;
             _enemyWaveTimer = st.EnemyWaveTimer;
             _enemyWaveIndex = st.EnemyWaveIndex;
+            _enemyAttackWaveCount = st.EnemyAttackWaveCount;
+            _enemyRallyPos = st.EnemyRallyPos;
             _enemyIncomeTimer = st.EnemyIncomeTimer;
             _enemyAiTimer = st.EnemyAiTimer;
             _enemyBuildStage = st.EnemyBuildStage;
@@ -751,9 +775,22 @@ namespace ForsakenLords.Core
             BeaconsCapturedCount = st.BeaconsCapturedCount;
             RelicsCollectedCount = st.RelicsCollectedCount;
             TotalDamageDealt = st.TotalDamageDealt;
+            EnemyUnitsTrainedCount = st.EnemyUnitsTrainedCount;
+            EnemyEnemiesSlainCount = st.EnemyEnemiesSlainCount;
+            EnemyBuildingsRazedCount = st.EnemyBuildingsRazedCount;
+            EnemyTotalTimberHarvested = st.EnemyTotalTimberHarvested;
+            EnemyTotalOreHarvested = st.EnemyTotalOreHarvested;
+            EnemyPeakArmySize = st.EnemyPeakArmySize;
+            EnemyBossesSlainCount = st.EnemyBossesSlainCount;
+            EnemyBeaconsCapturedCount = st.EnemyBeaconsCapturedCount;
+            EnemyRelicsCollectedCount = st.EnemyRelicsCollectedCount;
+            EnemyTotalDamageDealt = st.EnemyTotalDamageDealt;
             if (st.PlayerUnitsTrained != null) Array.Copy(st.PlayerUnitsTrained, PlayerUnitsTrainedByType, Math.Min(st.PlayerUnitsTrained.Length, PlayerUnitsTrainedByType.Length));
             if (st.PlayerUnitsLost != null) Array.Copy(st.PlayerUnitsLost, PlayerUnitsLostByType, Math.Min(st.PlayerUnitsLost.Length, PlayerUnitsLostByType.Length));
             if (st.PlayerKills != null) Array.Copy(st.PlayerKills, PlayerKillsByType, Math.Min(st.PlayerKills.Length, PlayerKillsByType.Length));
+            if (st.EnemyUnitsTrained != null) Array.Copy(st.EnemyUnitsTrained, EnemyUnitsTrainedByType, Math.Min(st.EnemyUnitsTrained.Length, EnemyUnitsTrainedByType.Length));
+            if (st.EnemyUnitsLost != null) Array.Copy(st.EnemyUnitsLost, EnemyUnitsLostByType, Math.Min(st.EnemyUnitsLost.Length, EnemyUnitsLostByType.Length));
+            if (st.EnemyKills != null) Array.Copy(st.EnemyKills, EnemyKillsByType, Math.Min(st.EnemyKills.Length, EnemyKillsByType.Length));
         }
 
         public void ApplyCampaignMission(int missionId, SkirmishDifficulty? difficultyOverride = null, int priorArcMasteryCount = 0)
@@ -906,6 +943,7 @@ namespace ForsakenLords.Core
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 1), true);
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.DragonRoost, new Int2(pKeep.TileOrigin.X - 6, pKeep.TileOrigin.Y - 2), true);
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Catapult, pKeep.Center + new Vec2(160f, 20f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(150f, -65f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Dragon, pKeep.Center + new Vec2(190f, -45f));
@@ -7604,9 +7642,10 @@ namespace ForsakenLords.Core
             if (_enemyMacroTimer <= 0f)
             {
                 _enemyMacroTimer = Difficulty == SkirmishDifficulty.Forsaken ? 2.0f : 2.8f;
-                bool saveForCrownAltar = Enemy.Race == RaceId.IronCrown && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null;
+                bool altarUnlockedForAi = IsBuildingUnlockedInCampaign(FactionId.Enemy, BuildingType.AltarOfLords);
+                bool saveForCrownAltar = Enemy.Race == RaceId.IronCrown && altarUnlockedForAi && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null;
                 bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && Enemy.KeepTier >= 2 && !_enemyHeroAscended;
-                bool saveForCrownHero = Enemy.Race == RaceId.IronCrown && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null && !_enemyHeroAscended;
+                bool saveForCrownHero = Enemy.Race == RaceId.IronCrown && altarUnlockedForAi && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null && !_enemyHeroAscended;
                 bool saveForTurtleTowers = EnemyStrategy == AiStrategyStyle.Turtle && EnemyTowersUpgradedCount < 2
                     && (Enemy.Race == RaceId.IronCrown
                         ? (ElapsedTime >= 42f && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) > EnemyTowersUpgradedCount)
@@ -7898,8 +7937,9 @@ namespace ForsakenLords.Core
                 bool hasBarracks = GetBuildingOfType(FactionId.Enemy, BuildingType.Barracks, false) != null;
                 bool hasLumber = GetBuildingOfType(FactionId.Enemy, BuildingType.LumberMill, false) != null;
                 bool hasArchery = GetBuildingOfType(FactionId.Enemy, BuildingType.ArcheryRange, false) != null;
+                bool altarAllowed = IsBuildingUnlockedInCampaign(FactionId.Enemy, BuildingType.AltarOfLords);
                 bool hasAltar = GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null;
-                bool savingForAltar = Enemy.KeepTier >= 2 && !hasAltar;
+                bool savingForAltar = altarAllowed && Enemy.KeepTier >= 2 && !hasAltar;
 
                 if (!hasBarracks)
                     TryStartEnemyBuilding(BuildingType.Barracks, eKeep.TileOrigin, 3, -1);
@@ -7923,8 +7963,8 @@ namespace ForsakenLords.Core
                         _enemyBuildStage = Math.Max(_enemyBuildStage, 3);
                 }
 
-                // Wait to build secondary T1/T2 structures until Altar is placed (so AI hits Heroes on time!)
-                if (hasAltar || (Enemy.KeepTier < 2 && ElapsedTime < 22f && Enemy.Ore >= 420 && Enemy.Timber >= 420))
+                // Wait to build secondary T1/T2 structures until Altar is placed when Altar is unlocked in this mission!
+                if (!altarAllowed || hasAltar || (Enemy.KeepTier < 2 && ElapsedTime < 22f && Enemy.Ore >= 420 && Enemy.Timber >= 420))
                 {
                     if (GetBuildingOfType(FactionId.Enemy, BuildingType.Stables, false) == null)
                     {
@@ -7932,9 +7972,9 @@ namespace ForsakenLords.Core
                             _enemyBuildStage = Math.Max(_enemyBuildStage, 2);
                     }
                     if (GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, false) == null &&
-                        (hasAltar || EnemyCounterFocus == AiCounterFocus.AntiArmor))
+                        (!altarAllowed || hasAltar || EnemyCounterFocus == AiCounterFocus.AntiArmor))
                         TryStartEnemyBuilding(BuildingType.Blacksmith, eKeep.TileOrigin, 3, 3);
-                    if (hasAltar && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, false) == null)
+                    if ((!altarAllowed || hasAltar) && GetBuildingOfType(FactionId.Enemy, BuildingType.ArcaneSanctum, false) == null)
                         TryStartEnemyBuilding(BuildingType.ArcaneSanctum, eKeep.TileOrigin, 4, -2);
                 }
                 bool isTurtle = EnemyStrategy == AiStrategyStyle.Turtle;
@@ -8086,8 +8126,9 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // Cross-train T2 hybrids & T3 Champions (keep reserve if saving for Altar/Hero)
-            bool holdForHero = GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null || (!_enemyHeroAscended && Enemy.KeepTier >= 2);
+            // Cross-train T2 hybrids & T3 Champions (keep reserve if saving for Altar/Hero when Altar is unlocked)
+            bool altarAllowedProd = IsBuildingUnlockedInCampaign(FactionId.Enemy, BuildingType.AltarOfLords);
+            bool holdForHero = altarAllowedProd && (GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null || (!_enemyHeroAscended && Enemy.KeepTier >= 2));
             if (!holdForHero && Enemy.Ore >= Math.Max(140, oreReserve + 90) && Enemy.Timber >= 80)
             {
                 UnitType hybrid = EnemyCounterFocus == AiCounterFocus.AntiAir ? UnitType.Spellbow
@@ -8110,17 +8151,18 @@ namespace ForsakenLords.Core
                 if (GetBuildingOfType(FactionId.Enemy, BuildingType.SiegeWorkshop, true) != null)
                 {
                     int roll = _rng.Next(3);
-                    if (roll == 0 && QueueSapper(FactionId.Enemy)) { }
-                    else if (!QueueCatapult(FactionId.Enemy)) QueueBallista(FactionId.Enemy);
+                    if (roll == 0 && Enemy.Ore >= oreReserve + GameCatalog.GetUnit(UnitType.Sapper).TrainCostOre && QueueSapper(FactionId.Enemy)) { }
+                    else if (Enemy.Ore >= oreReserve + GameCatalog.GetUnit(UnitType.Catapult).TrainCostOre && QueueCatapult(FactionId.Enemy)) { }
+                    else if (Enemy.Ore >= oreReserve + GameCatalog.GetUnit(UnitType.Ballista).TrainCostOre) QueueBallista(FactionId.Enemy);
                 }
-                else if (forge != null) QueueBallista(FactionId.Enemy);
+                else if (forge != null && Enemy.Ore >= oreReserve + GameCatalog.GetUnit(UnitType.Ballista).TrainCostOre) QueueBallista(FactionId.Enemy);
             }
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.DragonRoost, true) != null && Enemy.Ore >= oreReserve + 140 && Enemy.Timber >= 110)
             {
                 if (EnemyCounterFocus == AiCounterFocus.AntiAir) QueueGryphon(FactionId.Enemy);
                 else if (!QueueDragon(FactionId.Enemy)) QueueGryphon(FactionId.Enemy);
             }
-            else if (stables != null && Enemy.KeepTier >= 2 && EnemyCounterFocus == AiCounterFocus.AntiAir)
+            else if (stables != null && Enemy.KeepTier >= 2 && EnemyCounterFocus == AiCounterFocus.AntiAir && Enemy.Ore >= oreReserve + GameCatalog.GetUnit(UnitType.GryphonRider).TrainCostOre)
             {
                 QueueGryphon(FactionId.Enemy);
             }
@@ -8165,41 +8207,43 @@ namespace ForsakenLords.Core
                         if (CreepNodes[cn].IsAlive && CreepNodes[cn].Faction == FactionId.Enemy) enemyNodes++;
                     if (enemyNodes < 4)
                     {
+                        Vec2 creepGoal = _enemyRallyPos.LengthSquared() > 1f ? _enemyRallyPos : eKeep.Center + new Vec2(-220f, 160f);
                         if (Vec2.Distance(u.Position, eKeep.Center) >= 240f) OrderPlantCreepNode(u.Id);
-                        else if (u.State == UnitState.Idle) { u.ManualMoveTarget = _enemyRallyPos; u.State = UnitState.Moving; AssignPath(u, _enemyRallyPos); }
+                        else if (u.State == UnitState.Idle) { u.ManualMoveTarget = creepGoal; u.State = UnitState.Moving; AssignPath(u, creepGoal); }
                     }
                 }
             }
 
             RefreshPopulation();
+            bool CanQueueXeno(UnitType ut) => Enemy.PopUsed < Enemy.PopCap && Enemy.Ore >= oreReserve + GameCatalog.GetUnit(ut).TrainCostOre;
             if (Enemy.PopUsed >= Enemy.PopCap || Enemy.Ore < oreReserve + 35) return;
             if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null)
             {
                 int roll = _rng.Next(3);
-                if (roll == 0 && QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord)) { }
-                else if (CountUnitType(FactionId.Enemy, UnitType.BroodQueen) < 2 && QueueXenoUnit(FactionId.Enemy, UnitType.BroodQueen)) { }
-                else if (!QueueXenoUnit(FactionId.Enemy, UnitType.HiveLeviathan))
-                    QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord);
+                if (roll == 0 && CanQueueXeno(UnitType.Broodlord) && QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord)) { }
+                else if (CountUnitType(FactionId.Enemy, UnitType.BroodQueen) < 2 && CanQueueXeno(UnitType.BroodQueen) && QueueXenoUnit(FactionId.Enemy, UnitType.BroodQueen)) { }
+                else if (CanQueueXeno(UnitType.HiveLeviathan) && QueueXenoUnit(FactionId.Enemy, UnitType.HiveLeviathan)) { }
+                else if (CanQueueXeno(UnitType.Broodlord)) QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord);
             }
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null &&
-                (EnemyCounterFocus == AiCounterFocus.AntiAir || (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Mutalisk) < 3)))
+                (EnemyCounterFocus == AiCounterFocus.AntiAir || (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Mutalisk) < 3)) && CanQueueXeno(UnitType.Mutalisk))
                 QueueXenoUnit(FactionId.Enemy, UnitType.Mutalisk);
-            if (EnemyCounterFocus == AiCounterFocus.AntiTurret && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
+            if (EnemyCounterFocus == AiCounterFocus.AntiTurret && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && CanQueueXeno(UnitType.BileBomber))
                 QueueXenoUnit(FactionId.Enemy, UnitType.BileBomber);
-            if (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Cerebrate) < 2)
+            if (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Cerebrate) < 2 && CanQueueXeno(UnitType.Cerebrate))
                 QueueXenoUnit(FactionId.Enemy, UnitType.Cerebrate);
-            if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && _rng.Next(4) == 0)
+            if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && _rng.Next(4) == 0 && CanQueueXeno(UnitType.VoidStinger))
                 QueueXenoUnit(FactionId.Enemy, UnitType.VoidStinger);
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)
             {
-                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0) QueueXenoUnit(FactionId.Enemy, UnitType.SporeLurker);
-                else QueueXenoUnit(FactionId.Enemy, UnitType.AcidSpitter);
+                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0 && CanQueueXeno(UnitType.SporeLurker)) QueueXenoUnit(FactionId.Enemy, UnitType.SporeLurker);
+                else if (CanQueueXeno(UnitType.AcidSpitter)) QueueXenoUnit(FactionId.Enemy, UnitType.AcidSpitter);
             }
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
             {
-                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0) QueueXenoUnit(FactionId.Enemy, UnitType.Ravager);
-                else QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
-                if (Enemy.Ore >= oreReserve + 180 && Enemy.PopUsed < Enemy.PopCap)
+                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0 && CanQueueXeno(UnitType.Ravager)) QueueXenoUnit(FactionId.Enemy, UnitType.Ravager);
+                else if (CanQueueXeno(UnitType.Scytheling)) QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
+                if (Enemy.Ore >= oreReserve + 180 && CanQueueXeno(UnitType.Scytheling))
                     QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
             }
         }

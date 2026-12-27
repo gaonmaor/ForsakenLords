@@ -1229,7 +1229,7 @@ namespace ForsakenLords.Audio
                 UnitType.Catapult => "catapult",
                 UnitType.Sapper => "sapper",
                 UnitType.RoyalGuard => "royalguard",
-                UnitType.VoidStinger => "ravager",
+                UnitType.VoidStinger => "cerebrate",
                 _ => "footman"
             };
         }
