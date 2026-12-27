@@ -363,6 +363,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 All 16 campaign scripted spawns snap ground units onto walkable tiles", TestCampaignScriptedSpawnsWalkable);
             Run("v1.50.0 BuyMerchantItem & UseHeroConsumable reject hidden Heroes inside Dojos", TestHiddenHeroMerchantAndConsumableGuards);
             Run("v1.50.0 NetProtocol.ApplyCommandToWorld rejects null/NaN/Infinity coordinates", TestNetProtocolFiniteCoordGuard);
+            Run("v1.50.0 Campaign Next Mission boundary fixed for 8+8 dual arcs (M7->M8, stops at M8/X8)", TestCampaignNextMissionArcBoundary);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7276,6 +7277,20 @@ namespace ForsakenLords.Tests
             Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.PlaceBuilding, IntArg = (int)BuildingType.Hovel, X = float.NegativeInfinity, Y = 10f }),
                 "NegativeInfinity PlaceBuilding coord must be rejected.");
             Assert(!fm.ManualMoveTarget.HasValue && !fm.AttackMoveTarget.HasValue, "Unit targets must remain clean after rejected NaN/Inf commands.");
+        }
+
+        private static void TestCampaignNextMissionArcBoundary()
+        {
+            string root = FindRepoRoot();
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string mn = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(hud.Contains("activeMissionId > 0 && activeMissionId != 8 && activeMissionId < CampaignCatalog.Missions.Length")
+                && !hud.Contains("activeMissionId != 7"),
+                "RtsHud.ShowEndModal must advance M7->M8 and stop at M8/X8 (8+8 dual-arc boundary).");
+            Assert(hud.Contains("int xenoUnlocked = Math.Max(9, profile.HighestXenoCampaignUnlocked);"),
+                "RtsHud.PopulateCampaignList must default xenoUnlocked floor to mission 9 (X1).");
+            Assert(mn.Contains("_world.ActiveMissionId != 8 && _world.ActiveMissionId < CampaignCatalog.Missions.Length"),
+                "Main.OnNextMission must guard the Iron Crown M8 / Xeno X8 arc boundaries.");
         }
     }
 }

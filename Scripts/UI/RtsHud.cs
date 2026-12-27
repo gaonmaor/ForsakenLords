@@ -2946,7 +2946,7 @@ namespace ForsakenLords.UI
             if (profile == null) return;
             foreach (Node ch in _campaignListBox.GetChildren()) ch.QueueFree();
             int crownUnlocked = Math.Max(1, profile.HighestCampaignMissionUnlocked);
-            int xenoUnlocked = Math.Max(8, profile.HighestXenoCampaignUnlocked);
+            int xenoUnlocked = Math.Max(9, profile.HighestXenoCampaignUnlocked);
             int clearedTotal = 0;
             foreach (var cm in CampaignCatalog.Missions)
                 if ((profile.CompletedMissionMask & (1 << (cm.Id - 1))) != 0) clearedTotal++;
@@ -3441,7 +3441,7 @@ namespace ForsakenLords.UI
             }
             if (_nextMissionBtn != null)
             {
-                bool hasNext = activeMissionId > 0 && activeMissionId != 7 && activeMissionId < CampaignCatalog.Missions.Length;
+                bool hasNext = activeMissionId > 0 && activeMissionId != 8 && activeMissionId < CampaignCatalog.Missions.Length;
                 _nextMissionBtn.Visible = won && hasNext;
             }
         }

@@ -1063,7 +1063,7 @@ namespace ForsakenLords
                 _audio.PlayUiClick();
             };
             _hud.OnStartCampaignMission += StartCampaignMission;
-            _hud.OnNextMission += () => { if (_world != null && _world.ActiveMissionId > 0) StartCampaignMission(_world.ActiveMissionId + 1); };
+            _hud.OnNextMission += () => { if (_world != null && _world.ActiveMissionId > 0 && _world.ActiveMissionId != 8 && _world.ActiveMissionId < CampaignCatalog.Missions.Length) StartCampaignMission(_world.ActiveMissionId + 1); };
             _hud.OnHostLanMatch += port =>
             {
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
