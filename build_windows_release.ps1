@@ -7,6 +7,8 @@ if (Test-Path "$DotnetRoot\dotnet.exe") {
     $env:DOTNET_ROOT = $DotnetRoot
     $env:PATH = "$DotnetRoot;$env:PATH"
 }
+$env:UseSharedCompilation = "false"
+$env:MSBUILDDISABLENODEREUSE = "1"
 
 $GodotExe = if ($env:GODOT_EXE -and (Test-Path $env:GODOT_EXE)) {
     $env:GODOT_EXE
