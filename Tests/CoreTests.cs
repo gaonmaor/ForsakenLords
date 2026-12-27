@@ -11,7 +11,7 @@ namespace ForsakenLords.Tests
 
         private static int Main()
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.47.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.48.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -286,6 +286,7 @@ namespace ForsakenLords.Tests
             Run("v1.47.0 LAN snapshot sync (Squads/Inventory/Rally/Duty) & UpdateArmyButtonVisibility", TestLanSnapshotFullCompanyInventoryRallyAndDutySync);
             Run("v1.47.0 Static guard: AI scout retreating guard, VoidStinger scout, Bulwark & DragonScales", TestEnemyAiScoutGuardBulwarkAndDragonScalesGuard);
             Run("v1.47.0 IsHeroNearMerchant works for LAN client/Enemy Heroes & clean Ore tooltip labels", TestIsHeroNearMerchantLanSymmetricAndCleanOreLabels);
+            Run("v1.48.0 Touch & mouse hold-then-drag box selection + combat-priority lasso", TestHoldAndDragBoxSelectAndCombatPriorityGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4330,16 +4331,23 @@ namespace ForsakenLords.Tests
         {
             string? repoRoot = FindRepoRoot();
             Assert(repoRoot != null, "Could not locate repository root for RtsHud static guard.");
-            string hudPath = System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs");
-            string[] lines = System.IO.File.ReadAllLines(hudPath);
-            string[] bannedTokens = { "T•{", "O•{", "}T • {", "}T•{", "}O•{", "T {to}O", ".Ore}O", "CostOre}O", "CostTimber}T", "Harvested}O", "Harvested}T", "\"45T • 20O\"", "\"120T • 85O\"", "\"160T • 140O\"", "\"85T•95O\"", "\"110T•145O\"", "\\n45 O", "\\n65 O", "\\n80 O" };
-            for (int i = 0; i < lines.Length; i++)
+            string[] bannedTokens = { "T•{", "O•{", "}T • {", "}T•{", "}O•{", "T {to}O", ".Ore}O", "CostOre}O", "CostTimber}T", "Harvested}O", "Harvested}T", "\"45T • 20O\"", "\"120T • 85O\"", "\"160T • 140O\"", "\"85T•95O\"", "\"110T•145O\"", "\\n45 O", "\\n65 O", "\\n80 O", "} T • {", "} T·{", "} O\"", "} T\"" };
+            string[] checkPaths = {
+                System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "CoreTypes.cs")
+            };
+            foreach (var p in checkPaths)
             {
-                string line = lines[i];
-                if (line.TrimStart().StartsWith("//")) continue;
-                foreach (var tok in bannedTokens)
-                    Assert(!line.Contains(tok, StringComparison.Ordinal),
-                        $"Ambiguous cost token '{tok}' regressed at RtsHud.cs:{i + 1}: {line.Trim()}");
+                string[] lines = System.IO.File.ReadAllLines(p);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string line = lines[i];
+                    if (line.TrimStart().StartsWith("//")) continue;
+                    foreach (var tok in bannedTokens)
+                        Assert(!line.Contains(tok, StringComparison.Ordinal),
+                            $"Ambiguous cost token '{tok}' regressed at {System.IO.Path.GetFileName(p)}:{i + 1}: {line.Trim()}");
+                }
             }
         }
 
@@ -5440,6 +5448,30 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("{fh.ReviveCostOre} Ore • L{fh.Level}") && hud.Contains("{spec.CostTimber} Timb • {spec.CostOre} Ore"),
                 "Revive card & locked build tooltip must use unambiguous Timb / Ore labels.");
+        }
+
+        private static void TestHoldAndDragBoxSelectAndCombatPriorityGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Input", "CameraTouchController.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            string lore = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "LoreCatalog.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(cam.Contains("public event Action? OnHoldDragStart;")
+                && cam.Contains("private bool _holdDragLasso;")
+                && cam.Contains("HoldDragStartThresholdPx")
+                && cam.Contains("public override void _Input(InputEvent @event)")
+                && cam.Contains("_mouseLeftLongPressFired")
+                && cam.Contains("_activeTouches.Clear();")
+                && cam.Contains("_touchLongPressFired = false;")
+                && hud.Contains("_lassoBadge")
+                && hud.Contains("BOX SELECT")
+                && main.Contains("_camera.OnHoldDragStart +=")
+                && main.Contains("combatOnly = _selectedUnitIds.Count > 0")
+                && main.Contains("_audio.PlaySelectUnit();")
+                && lore.Contains("Hold & drag a finger"),
+                "CameraTouchController must support hold-then-drag box selection via _Input (bypassing full-screen QuickMenu/Radial overlay) and reset gestures when !InputEnabled, RtsHud must display BOX SELECT badge, Main must dismiss overlays on OnHoldDragStart and prefer combat units inside mixed boxes, and Manual must document it.");
         }
     }
 }

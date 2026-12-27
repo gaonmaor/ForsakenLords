@@ -1626,7 +1626,7 @@ namespace ForsakenLords.Core
             string bName = GetBuilding(GetUpgradeRequiredBuilding(kind, race)).Name;
             int max = GetMaxUpgradeLevel(kind);
             var (t, o) = GetUpgradeCost(kind, currentLevel);
-            string cost = currentLevel >= max ? "MAX LEVEL" : $"Cost: {t} T • {o} O ({GetUpgradeTime(kind, currentLevel):F0}s at {bName})";
+            string cost = currentLevel >= max ? "MAX LEVEL" : $"Cost: {t} Timb • {o} Ore ({GetUpgradeTime(kind, currentLevel):F0}s at {bName})";
             string effect = kind switch
             {
                 UpgradeKind.Weapons => race == RaceId.XenoHive ? "+18% claw, acid & spine damage for all Hive organisms per level." : "+18% attack damage for all friendly units per level.",
@@ -1749,9 +1749,9 @@ namespace ForsakenLords.Core
 
         public static string GetMerchantItemTooltip(MerchantItemKind item) => item switch
         {
-            MerchantItemKind.HealingSalve => "Healing Salve (45 O): Carry in Hero slot [C]/[N]; restores +180 HP to Hero & nearby allies (165px).",
-            MerchantItemKind.TownPortal => "Scroll of Town Portal (65 O): Carry in Hero slot [C]/[N]; teleports Hero & army (195px) to your Keep/Overhive.",
-            MerchantItemKind.OrbOfVenom => "Orb of Venom (80 O): Permanent +8 DMG, toxic slow & 44px splash on every attack!",
+            MerchantItemKind.HealingSalve => "Healing Salve (45 Ore): Carry in Hero slot [C]/[N]; restores +180 HP to Hero & nearby allies (165px).",
+            MerchantItemKind.TownPortal => "Scroll of Town Portal (65 Ore): Carry in Hero slot [C]/[N]; teleports Hero & army (195px) to your Keep/Overhive.",
+            MerchantItemKind.OrbOfVenom => "Orb of Venom (80 Ore): Permanent +8 DMG, toxic slow & 44px splash on every attack!",
             _ => ""
         };
 

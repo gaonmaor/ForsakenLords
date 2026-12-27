@@ -130,6 +130,11 @@ namespace ForsakenLords
                 }
                 _hud.ShowRadialWheel(screenPos, worldPos, hasUnit, hasSkill, isLurker, isWorker);
             };
+            _camera.OnHoldDragStart += () =>
+            {
+                _hud.HideRadialWheel();
+                _audio.PlayUiClick();
+            };
             _camera.OnLassoUpdate += r => _hud.SetLassoRect(r);
             _camera.OnLassoCommit += HandleLassoCommit;
             _camera.OnWorldDoubleTap += pos => HandleSmartCommand(pos, fromTouchDoubleTap: true);
@@ -1741,7 +1746,7 @@ namespace ForsakenLords
                 }
                 CancelPendingModes(); _placingBuilding = bt; _renderer.PlacingBuildingType = bt; _hud.SetActivePlacingBuilding(bt);
                 _audio.PlayUiClick();
-                if (bt.HasValue) { var s = GameCatalog.GetBuilding(bt.Value); _hud.SetModeBanner($"Tap map to place {s.Name} ({s.CostTimber} T • {s.CostOre} O)"); }
+                if (bt.HasValue) { var s = GameCatalog.GetBuilding(bt.Value); _hud.SetModeBanner($"Tap map to place {s.Name} ({s.CostTimber} Timb • {s.CostOre} Ore)"); }
             };
             _hud.OnQueuePeasant += () =>
             {
@@ -1914,7 +1919,7 @@ namespace ForsakenLords
                 }
                 else
                 {
-                    _hud.ShowToast($"Need Keep T2+, {sp.TrainCostTimber}T • {sp.TrainCostOre}O & free Pop", new Color(1f, 0.46f, 0.36f));
+                    _hud.ShowToast($"Need Keep T2+, {sp.TrainCostTimber} Timb • {sp.TrainCostOre} Ore & free Pop", new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnQueueCatapult += () =>
@@ -2451,19 +2456,30 @@ namespace ForsakenLords
         {
             if (_world == null || !_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen) return;
             _selectedUnitIds.Clear();
+            var workers = new System.Collections.Generic.List<int>();
             for (int i = 0; i < _world.Units.Count; i++)
             {
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != _localFaction) continue;
                 if (worldRect.HasPoint(new Vector2(u.Position.X, u.Position.Y)))
-                    _selectedUnitIds.Add(u.Id);
+                {
+                    if (u.IsWorker) workers.Add(u.Id);
+                    else _selectedUnitIds.Add(u.Id);
+                }
             }
+            bool combatOnly = _selectedUnitIds.Count > 0;
+            if (!combatOnly)
+                _selectedUnitIds.AddRange(workers);
             if (_selectedUnitIds.Count > 0)
             {
                 _selectedUnitId = _selectedUnitIds[0];
                 _selectedBuildingId = -1; _selectedSquadId = -1;
                 SyncSelectionToViews();
-                _hud.ShowToast($"Selected {_selectedUnitIds.Count} unit(s)", new Color(0.52f, 0.96f, 0.68f));
+                _audio.PlaySelectUnit();
+                string label = combatOnly && workers.Count > 0
+                    ? $"Selected {_selectedUnitIds.Count} combat unit(s)"
+                    : $"Selected {_selectedUnitIds.Count} unit(s)";
+                _hud.ShowToast(label, new Color(0.52f, 0.96f, 0.68f));
             }
             if (_lassoModeEnabled)
             {
@@ -3706,7 +3722,7 @@ namespace ForsakenLords
                 _hud.ShowToast($"{u.Spec.Name} -> {b.Spec.ShortName} ({resSpec.Name})", new Color(1f, 0.86f, 0.38f));
                 return true;
             }
-            _hud.ShowToast($"Need {resSpec.TrainCostTimber}T • {resSpec.TrainCostOre}O for {resSpec.Name}", new Color(1f, 0.46f, 0.36f));
+            _hud.ShowToast($"Need {resSpec.TrainCostTimber} Timb • {resSpec.TrainCostOre} Ore for {resSpec.Name}", new Color(1f, 0.46f, 0.36f));
             return true;
         }
 

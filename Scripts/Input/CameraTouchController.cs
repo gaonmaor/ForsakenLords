@@ -7,8 +7,9 @@ namespace ForsakenLords.Input
     /// <summary>
     /// Touch-first landscape RTS camera:
     /// - 1-finger drag pans with gentle inertia; short tap emits OnWorldTap.
+    /// - 1-finger hold (0.42s) opens Quick Menu / Radial Wheel; holding and then dragging transitions into Box Selection!
     /// - 2-finger pinch zooms smoothly.
-    /// - PC support: WASD/Arrow keys, right/middle-drag pan, mouse wheel zoom, left-click tap, right-click quick order.
+    /// - PC support: WASD/Arrow keys, right/middle-drag pan, mouse wheel zoom, left-click tap, right-click quick order, Shift+drag or hold-and-drag box select.
     /// </summary>
     public partial class CameraTouchController : Camera2D
     {
@@ -17,6 +18,7 @@ namespace ForsakenLords.Input
         public event Action<Vector2>? OnWorldDoubleClick;
         public event Action<Vector2>? OnWorldRightClick;
         public event Action<Vector2, Vector2>? OnWorldLongPress; // (screenPos, worldPos)
+        public event Action? OnHoldDragStart;
         public event Action<Rect2?>? OnLassoUpdate;
         public event Action<Rect2>? OnLassoCommit;
 
@@ -40,7 +42,10 @@ namespace ForsakenLords.Input
         private Vector2 _mouseDownPos;
         private bool _mouseLeftDown;
         private bool _mouseLeftDragged;
+        private bool _mouseLeftLongPressFired;
+        private double _mouseLeftDownTimeSec = -10.0;
         private bool _lassoActive;
+        private bool _holdDragLasso;
         private Vector2 _lassoStartScreen;
         private double _lastTouchTapTimeSec = -10.0;
         private Vector2 _lastTouchTapScreenPos;
@@ -55,6 +60,7 @@ namespace ForsakenLords.Input
         private readonly Random _shakeRng = new(42);
 
         private const float TapThresholdPx = 15f;
+        private const float HoldDragStartThresholdPx = 18f;
         private const float KeyPanSpeed = 680f;
 
         public float ShakeScale { get; set; } = 1.0f;
@@ -85,6 +91,20 @@ namespace ForsakenLords.Input
                     {
                         screenPos = _mouseDownPos;
                         progress = (float)Math.Clamp((elapsed - 0.10) / 0.32, 0.0, 1.0);
+                        return true;
+                    }
+                }
+            }
+            else if (_mouseLeftDown && !_mouseLeftDragged && !_mouseLeftLongPressFired && !_lassoActive)
+            {
+                Vector2 curMouse = GetViewport().GetMousePosition();
+                if (curMouse.DistanceTo(_mouseDownPos) < TapThresholdPx)
+                {
+                    double elapsed = nowSec - _mouseLeftDownTimeSec;
+                    if (elapsed >= 0.14 && elapsed < 0.42)
+                    {
+                        screenPos = _mouseDownPos;
+                        progress = (float)Math.Clamp((elapsed - 0.14) / 0.28, 0.0, 1.0);
                         return true;
                     }
                 }
@@ -138,7 +158,26 @@ namespace ForsakenLords.Input
                 _hasZoomAnchor = false;
             }
 
-            // Long-press detection (0.42s hold with minimal movement) for Radial Thumb Wheel
+            // Long-press detection (0.42s hold with minimal movement) for Radial Thumb Wheel / Quick Menu
+            // and hold-then-drag Box Selection
+            if (!InputEnabled)
+            {
+                if (_holdDragLasso || _lassoActive)
+                {
+                    _holdDragLasso = false;
+                    _lassoActive = false;
+                    OnLassoUpdate?.Invoke(null);
+                }
+                _touchIsDragging = false;
+                _touchLongPressFired = false;
+                _mouseLeftDown = false;
+                _mouseLeftDragged = false;
+                _mouseLeftLongPressFired = false;
+                _mousePanning = false;
+                _mouseRightLongPressFired = false;
+                _activeTouches.Clear();
+                _primaryTouchId = -1;
+            }
             if (InputEnabled)
             {
                 double nowSec = Time.GetTicksMsec() * 0.001;
@@ -146,6 +185,12 @@ namespace ForsakenLords.Input
                 {
                     _touchLongPressFired = true;
                     OnWorldLongPress?.Invoke(_touchStartPos, ScreenToWorld(_touchStartPos));
+                }
+                else if (_mouseLeftDown && !_mouseLeftDragged && !_mouseLeftLongPressFired && !_lassoActive && (nowSec - _mouseLeftDownTimeSec) >= 0.42)
+                {
+                    Vector2 curMouse = GetViewport().GetMousePosition();
+                    if (curMouse.DistanceTo(_mouseDownPos) < TapThresholdPx)
+                        _mouseLeftLongPressFired = true;
                 }
                 else if (_mousePanning && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= 0.42)
                 {
@@ -199,6 +244,97 @@ namespace ForsakenLords.Input
             }
 
             Position = ClampToBounds(Position);
+        }
+
+        public override void _Input(InputEvent @event)
+        {
+            if (!InputEnabled) return;
+
+            // Intercept hold-then-drag box selection even after a full-screen Quick Menu / Radial Wheel overlay opens
+            if (@event is InputEventScreenTouch st)
+            {
+                if (st.Pressed && _holdDragLasso && st.Index != _primaryTouchId)
+                {
+                    // Second finger cancels hold-drag box selection and hands off to pinch zoom
+                    _holdDragLasso = false;
+                    _lassoActive = false;
+                    OnLassoUpdate?.Invoke(null);
+                    return;
+                }
+                if (!st.Pressed && _holdDragLasso && st.Index == _primaryTouchId)
+                {
+                    _holdDragLasso = false;
+                    _lassoActive = false;
+                    _touchLongPressFired = false;
+                    _activeTouches.Remove(st.Index);
+                    _primaryTouchId = -1;
+                    Rect2 wr = MakeWorldRect(_lassoStartScreen, st.Position);
+                    OnLassoUpdate?.Invoke(null);
+                    if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+                if (!st.Pressed && _touchLongPressFired && st.Index == _primaryTouchId && !_holdDragLasso)
+                {
+                    // Release after stationary hold (no drag): clear tracking so overlay button receives tap cleanly
+                    _activeTouches.Remove(st.Index);
+                    _primaryTouchId = -1;
+                    return;
+                }
+                return;
+            }
+            if (@event is InputEventScreenDrag sd && sd.Index == _primaryTouchId && (_holdDragLasso || (_activeTouches.Count == 1 && _touchLongPressFired)))
+            {
+                _activeTouches[sd.Index] = sd.Position;
+                if (!_holdDragLasso)
+                {
+                    if (sd.Position.DistanceTo(_touchStartPos) >= HoldDragStartThresholdPx)
+                    {
+                        _holdDragLasso = true;
+                        _lassoActive = true;
+                        _touchIsDragging = true;
+                        _lassoStartScreen = _touchStartPos;
+                        OnHoldDragStart?.Invoke();
+                        OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, sd.Position));
+                        GetViewport().SetInputAsHandled();
+                    }
+                    return;
+                }
+                OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, sd.Position));
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (@event is InputEventMouseMotion mm && _mouseLeftDown && (_holdDragLasso || _mouseLeftLongPressFired))
+            {
+                if (!_holdDragLasso)
+                {
+                    if (mm.Position.DistanceTo(_mouseDownPos) >= HoldDragStartThresholdPx)
+                    {
+                        _holdDragLasso = true;
+                        _lassoActive = true;
+                        _mouseLeftDragged = true;
+                        _lassoStartScreen = _mouseDownPos;
+                        OnHoldDragStart?.Invoke();
+                        OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));
+                        GetViewport().SetInputAsHandled();
+                    }
+                    return;
+                }
+                OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && !mb.Pressed && _holdDragLasso)
+            {
+                _holdDragLasso = false;
+                _lassoActive = false;
+                _mouseLeftDown = false;
+                _mouseLeftLongPressFired = false;
+                Rect2 wr = MakeWorldRect(_lassoStartScreen, mb.Position);
+                OnLassoUpdate?.Invoke(null);
+                if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
+                GetViewport().SetInputAsHandled();
+            }
         }
 
         public override void _UnhandledInput(InputEvent @event)
@@ -384,6 +520,8 @@ namespace ForsakenLords.Input
                 {
                     _mouseLeftDown = true;
                     _mouseLeftDragged = false;
+                    _mouseLeftLongPressFired = false;
+                    _mouseLeftDownTimeSec = Time.GetTicksMsec() * 0.001;
                     _mouseDownPos = mb.Position;
                     if (LassoModeEnabled || Godot.Input.IsKeyPressed(Key.Shift))
                     {
@@ -395,6 +533,7 @@ namespace ForsakenLords.Input
                 else if (_mouseLeftDown)
                 {
                     _mouseLeftDown = false;
+                    _mouseLeftLongPressFired = false;
                     if (_lassoActive)
                     {
                         _lassoActive = false;

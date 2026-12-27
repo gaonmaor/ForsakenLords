@@ -521,16 +521,16 @@ namespace ForsakenLords.UI
 
         private static string FormatCost(int timber, int ore)
         {
-            if (timber > 0 && ore > 0) return $"{timber} T • {ore} O";
-            if (ore > 0) return $"{ore} O";
-            return $"{timber} T";
+            if (timber > 0 && ore > 0) return $"{timber} Timb • {ore} Ore";
+            if (ore > 0) return $"{ore} Ore";
+            return $"{timber} Timb";
         }
 
         private static string FormatCostTight(int timber, int ore)
         {
-            if (timber > 0 && ore > 0) return $"{timber} T·{ore} O";
-            if (ore > 0) return $"{ore} O";
-            return $"{timber} T";
+            if (timber > 0 && ore > 0) return $"{timber} Timb·{ore} Ore";
+            if (ore > 0) return $"{ore} Ore";
+            return $"{timber} Timb";
         }
         private string _xenoTechSelectedDetail = "Tap any bio-structure node above to inspect its morph cost, creep bonus & evolutions.";
         private Label? _docDescLbl;
@@ -803,6 +803,7 @@ namespace ForsakenLords.UI
         private Button? _radialHoldBtn;
         private Button? _radialAmoveBtn;
         private ColorRect? _lassoVisual;
+        private Label? _lassoBadge;
         private Button? _survivalTitleBtn;
         private readonly Dictionary<CommanderDoctrine, Button> _docBtns = new();
         private HFlowContainer? _docRow;
@@ -2086,6 +2087,8 @@ namespace ForsakenLords.UI
             _lassoVisual.Visible = true;
             _lassoVisual.Position = r.Position;
             _lassoVisual.Size = r.Size;
+            if (_lassoBadge != null)
+                _lassoBadge.Visible = r.Size.X >= 72f && r.Size.Y >= 26f;
         }
 
         public void SetLassoActive(bool active)
@@ -5398,7 +5401,7 @@ namespace ForsakenLords.UI
             topRow.AddChild(_idleBtn);
             _lassoBtn = MakeButton("BOX", new Color(0.24f, 0.48f, 0.62f), 44, 11);
             _lassoBtn.CustomMinimumSize = new Vector2(40, 44);
-            _lassoBtn.TooltipText = "Toggle Drag-Box Multi-Unit Lasso Selection";
+            _lassoBtn.TooltipText = "Box-Select Units (also: Hold & Drag on touch/mouse, or Shift+Drag)";
             _lassoBtn.Pressed += () => OnToggleLassoMode?.Invoke(true);
             topRow.AddChild(_lassoBtn);
             _manualBtn = MakeButton("?", new Color(0.42f, 0.28f, 0.66f), 44, 15);
@@ -5495,6 +5498,13 @@ namespace ForsakenLords.UI
             lBorder.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             lBorder.AddThemeStyleboxOverride("panel", MakePanelStyle(Colors.Transparent, new Color(0.42f, 1f, 0.62f, 0.92f), 2, 0, 0));
             _lassoVisual.AddChild(lBorder);
+            _lassoBadge = new Label { Text = "BOX SELECT", Position = new Vector2(6, 4), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+            _lassoBadge.AddThemeFontOverride("font", _fontBold);
+            _lassoBadge.AddThemeFontSizeOverride("font_size", 10);
+            _lassoBadge.AddThemeColorOverride("font_color", new Color(0.76f, 1f, 0.84f, 0.95f));
+            _lassoBadge.AddThemeColorOverride("font_outline_color", new Color(0.03f, 0.10f, 0.06f, 0.95f));
+            _lassoBadge.AddThemeConstantOverride("outline_size", 3);
+            _lassoVisual.AddChild(_lassoBadge);
             _hudLayer.AddChild(_lassoVisual);
 
             // Radial Thumb Command Wheel (opens on Long-Press)
