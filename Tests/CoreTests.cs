@@ -295,6 +295,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 Dojo protects Militia defenders & counts idle-site Builders consistently", TestDojoProtectsMilitiaAndCountsBuildersConsistently);
             Run("v1.48.0 Repair, build-draft & warrior evolution respect Militia/Hidden guards", TestAllWorkerAndWarriorDraftsRespectMilitiaAndHidden);
             Run("v1.48.0 WorldRenderer preserves dual Beacon Timb/Ore popups & deposit labels", TestDualBeaconPopupAndDepositLabels);
+            Run("v1.48.0 Dojo dispatch & Company assign clear stale Patrol/Hold/A-Move flags", TestDojoAndSquadAssignClearPatrolHoldAttackMove);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5651,6 +5652,32 @@ namespace ForsakenLords.Tests
                 && wr.Contains("if (!isDual && !ev.Text.Contains(\"CAMP\"))")
                 && sim.Contains("$\"+{u.CarriedAmount} Timb\" : $\"+{u.CarriedAmount} Ore\""),
                 "WorldRenderer must display dual Beacon '+8 Ore +5 Timb' popups verbatim without coalescing, and SimulationWorld worker deposits must emit unambiguous 'Timb'/'Ore'.");
+        }
+        private static void TestDojoAndSquadAssignClearPatrolHoldAttackMove()
+        {
+            var w = new SimulationWorld(14814, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y + 2), true);
+            w.Player.Timber = 400; w.Player.Ore = 400;
+
+            var p = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(30, 0));
+            p.IsPatrolling = true; p.PatrolAnchorA = p.Position; p.PatrolAnchorB = p.Position + new Vec2(120, 0);
+            p.AttackMoveTarget = p.Position + new Vec2(80, 0);
+            p.WaypointQueue.Add((p.Position + new Vec2(60, 0), true));
+            Assert(w.SendUnitToBuilding(p.Id, bar.Id), "SendUnitToBuilding failed.");
+            Assert(!p.IsPatrolling && p.PatrolAnchorA == null && p.PatrolAnchorB == null && p.AttackMoveTarget == null && p.WaypointQueue.Count == 0,
+                "SendUnitToBuilding must clear Patrol, AttackMove, and WaypointQueue flags.");
+
+            var f = w.SpawnUnit(FactionId.Player, UnitType.Footman, pk.Center + new Vec2(50, 0));
+            f.HoldManualPosition = true;
+            f.IsPatrolling = true; f.PatrolAnchorA = f.Position; f.PatrolAnchorB = f.Position + new Vec2(100, 0);
+            f.AttackMoveTarget = f.Position + new Vec2(90, 0);
+            f.WaypointQueue.Add((f.Position + new Vec2(70, 0), false));
+            var sqs = w.GetFactionSquads(FactionId.Player);
+            Assert(sqs.Count > 0, "Expected starter player squad.");
+            Assert(w.AssignUnitToSquad(f.Id, sqs[0].Id), "AssignUnitToSquad failed.");
+            Assert(!f.HoldManualPosition && !f.IsPatrolling && f.PatrolAnchorA == null && f.PatrolAnchorB == null && f.AttackMoveTarget == null && f.WaypointQueue.Count == 0,
+                "AssignUnitToSquad must clear Hold, Patrol, AttackMove, and WaypointQueue so the soldier obeys its Company.");
         }
     }
 }

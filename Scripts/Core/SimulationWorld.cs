@@ -2337,7 +2337,13 @@ namespace ForsakenLords.Core
 
             u.CarriedAmount = 0;
             u.ManualMoveTarget = null;
+            u.AttackMoveTarget = null;
+            u.AttackGroundTarget = null;
             u.HoldManualPosition = false;
+            u.IsPatrolling = false;
+            u.PatrolAnchorA = null;
+            u.PatrolAnchorB = null;
+            u.WaypointQueue.Clear();
             u.TargetTile = null;
             u.TargetUnitId = -1;
             u.TargetBuildingId = b.Id;
@@ -3724,6 +3730,13 @@ namespace ForsakenLords.Core
             if (u.SquadId == sq.Id) return true;
             if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) return false;
             u.ManualMoveTarget = null;
+            u.AttackMoveTarget = null;
+            u.AttackGroundTarget = null;
+            u.HoldManualPosition = false;
+            u.IsPatrolling = false;
+            u.PatrolAnchorA = null;
+            u.PatrolAnchorB = null;
+            u.WaypointQueue.Clear();
             AddUnitToSquad(u, sq);
             Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, $"{u.DisplayName} -> {sq.Name}"));
             return true;
