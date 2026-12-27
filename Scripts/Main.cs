@@ -3138,7 +3138,6 @@ namespace ForsakenLords
                 }
                 if (_world.IsTutorialMode && localStatus == MatchStatus.Victory)
                     _profile.Data.TutorialCompleted = true;
-                }
                 var localAcc = _world.GetFactionAccoladeStats(_localFaction);
                 _profile.Data.TotalEnemiesSlain += _world.GetFactionStats(_localFaction).Slain;
                 _profile.Data.TotalBossesSlain += localAcc.Bosses;
@@ -3152,6 +3151,7 @@ namespace ForsakenLords
                 _profile.Save();
                 if (newMedals > 0)
                     _hud.ShowToast($"* {newMedals} New Medal{(newMedals == 1 ? "" : "s")} Unlocked!", new Color(1f, 0.88f, 0.30f));
+                }
                 _hud.ShowEndModal(localStatus, _world.ElapsedTime, _world.ActiveMissionId, _world);
             }
         }

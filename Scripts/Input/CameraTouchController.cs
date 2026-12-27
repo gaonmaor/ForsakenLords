@@ -281,7 +281,9 @@ namespace ForsakenLords.Input
             if (@event is InputEventMouseButton lmb && lmb.ButtonIndex == MouseButton.Left && !lmb.Pressed && _lassoActive && _mouseLeftDown)
             {
                 _mouseLeftDown = false;
+                _mouseLeftDragged = false;
                 _mouseLeftLongPressFired = false;
+                _holdDragLasso = false;
                 _lassoActive = false;
                 Rect2 wr = MakeWorldRect(_lassoStartScreen, lmb.Position);
                 OnLassoUpdate?.Invoke(null);

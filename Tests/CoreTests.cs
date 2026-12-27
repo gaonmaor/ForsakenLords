@@ -419,6 +419,7 @@ namespace ForsakenLords.Tests
             Run("v1.54.0 M7 Wave-13: Replay metadata/NaN-safe/AutoFollow/HFlow & DUTY portrait buttons", TestV154M7Wave13ReplayAndPortraitFixes);
             Run("v1.54.0 M8 Wave-14: LAN Spectator sync, Survival blessing double-dip, Consumable/Beacon/Patrol & Profile", TestV154M8Wave14Fixes);
             Run("v1.54.0 M9 Wave-14b: Keep-null UI reset, NetProtocol tile clamp, safe .bak & fixed-width pill timer", TestV154M9Wave14bPolish);
+            Run("v1.54.0 M10 Wave-15: Spectator medals guard, LMB hold-drag reset, 4K modal tier & 430px 4/3-col grids", TestV154M10Wave15PreRelease);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8776,7 +8777,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("public FactionId LocalFaction { get => _localFaction; set { _localFaction = value; if (_minimap != null) _minimap.LocalFaction = value; } }")
                 && hud.Contains("_minimap.CustomMinimumSize = Vector2.Zero;")
                 && hud.Contains("private int _dragTouchIndex = -1;")
-                && hud.Contains("(_activeTab == 2 && isXenoDrawer)"),
+                && hud.Contains("|| _activeTab == 2);"),
                 "RtsHud must forward LocalFaction to _minimap, avoid minimap min-size bloat, track _dragTouchIndex, and give Xeno HIVE 230px on 430px portrait.");
 
             string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
@@ -8892,6 +8893,31 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("b.CurrentTrainTimer,4:F1}s") && wr.Contains("tr.TrainingTimer,4:F1}s"),
                 "WorldRenderer progress pills must format countdown timers with fixed width to prevent jitter.");
+        }
+
+        private static void TestV154M10Wave15PreRelease()
+        {
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            int specIdx = main.IndexOf("if (!_lan.IsSpectator)", StringComparison.Ordinal);
+            Assert(specIdx > 0, "Main.cs must guard end-match profile writes for Spectators.");
+            int evalIdx = main.IndexOf("EvaluateAchievements()", specIdx, StringComparison.Ordinal);
+            int showIdx = main.IndexOf("_hud.ShowEndModal(", specIdx, StringComparison.Ordinal);
+            Assert(evalIdx > specIdx && showIdx > evalIdx, "EvaluateAchievements() must execute inside if (!_lan.IsSpectator) block before ShowEndModal.");
+
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            Assert(cam.Contains("_mouseLeftDragged = false;\n                _mouseLeftLongPressFired = false;\n                _holdDragLasso = false;")
+                || cam.Contains("_mouseLeftDragged = false;\r\n                _mouseLeftLongPressFired = false;\r\n                _holdDragLasso = false;"),
+                "CameraTouchController LMB _Input release must reset _holdDragLasso and _mouseLeftDragged.");
+
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_xenoGridRef.Columns = narrowPortrait ? 4 : 5;")
+                && hud.Contains("_legGridRef.Columns = narrowPortrait ? 3 : 5;")
+                && hud.Contains("bool isDesktopTier = _layoutDecision.Tier == UiLayoutTier.Desktop"),
+                "RtsHud must protect 4K Desktop modal sizing and reflow Xeno TRAIN/Crown ELITE on 430px portrait.");
+
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("b.UpgradeTimer,4:F1}s"), "UpgradeTimer pill must also use fixed-width format.");
         }
     }
 }

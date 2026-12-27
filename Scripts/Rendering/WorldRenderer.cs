@@ -4505,7 +4505,7 @@ namespace ForsakenLords.Rendering
                         _ => new Color(1f, 0.80f, 0.30f)
                     };
                     string prefix = b.Spec.IsOrganic ? "MUTATING" : ((b.ActiveUpgrade == UpgradeKind.Weapons || b.ActiveUpgrade == UpgradeKind.Armor) ? "FORGING" : "TECH");
-                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(124f, rect.Size.X + 12f), fp, $"{prefix} {uname} {(int)(fp * 100)}% • {b.UpgradeTimer:F1}s", barCol, new Color(1f, 0.82f, 0.34f));
+                    DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(124f, rect.Size.X + 12f), fp, $"{prefix} {uname} {(int)(fp * 100)}% • {b.UpgradeTimer,4:F1}s", barCol, new Color(1f, 0.82f, 0.34f));
                     pillTopY -= 28f;
                 }
 

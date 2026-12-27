@@ -697,6 +697,8 @@ namespace ForsakenLords.UI
         private string _lastBldgQueueKey = "";
         private readonly List<TechCardRefs> _techCards = new();
         private GridContainer? _techGridRef;
+        private GridContainer? _xenoGridRef;
+        private GridContainer? _legGridRef;
         private PanelContainer? _techDetailBar;
         private TextureRect? _techDetailIcon;
         private Label? _techDetailTitle;
@@ -1334,7 +1336,8 @@ namespace ForsakenLords.UI
             Vector2 vp = GetViewport().GetVisibleRect().Size;
             float vpW = MathF.Max(360f, vp.X);
             float vpH = MathF.Max(280f, vp.Y);
-            bool phone = _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 820f || vpH < 500f;
+            bool isDesktopTier = _layoutDecision.Tier == UiLayoutTier.Desktop && _uiLayoutOverride != 1;
+            bool phone = _layoutDecision.Tier == UiLayoutTier.Phone || (!isDesktopTier && (vpW < 820f || vpH < 500f));
             bool compact = phone || _compactHudMode || vpW < 1040f;
             float marginX = phone ? 14f : 36f;
             float marginY = phone ? 12f : 32f;
@@ -1728,8 +1731,7 @@ namespace ForsakenLords.UI
                 int visBld = 0;
                 if (_buildGrid != null)
                     for (int bi = 0; bi < _buildCards.Count; bi++) if (_buildCards[bi].Button.Visible) visBld++;
-                bool isXenoDrawer = _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive;
-                bool needsTallPortraitDrawer = vpW < 520f && ((_activeTab == 0 && visBld > 8) || _activeTab == 3 || _activeTab == 1 || (_activeTab == 2 && isXenoDrawer));
+                bool needsTallPortraitDrawer = vpW < 520f && ((_activeTab == 0 && visBld > 8) || _activeTab == 3 || _activeTab == 1 || _activeTab == 2);
                 _drawerPanel.OffsetTop = needsTallPortraitDrawer ? -238 : -180;
                 _drawerPanel.OffsetBottom = -8;
                 // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
@@ -2033,6 +2035,10 @@ namespace ForsakenLords.UI
             }
             if (_techGridRef != null)
                 _techGridRef.Columns = narrowPortrait ? 4 : 6;
+            if (_xenoGridRef != null)
+                _xenoGridRef.Columns = narrowPortrait ? 4 : 5;
+            if (_legGridRef != null)
+                _legGridRef.Columns = narrowPortrait ? 3 : 5;
             for (int i = 0; i < _techCards.Count; i++)
             {
                 var tc = _techCards[i];
@@ -6296,6 +6302,7 @@ namespace ForsakenLords.UI
             xenoVBox.AddChild(xSupPanel);
 
             var xenoGrid = new GridContainer { Columns = 5 };
+            _xenoGridRef = xenoGrid;
             xenoGrid.AddThemeConstantOverride("h_separation", 4);
             xenoGrid.AddThemeConstantOverride("v_separation", 4);
             _drawerCompactGrids.Add((xenoGrid, 3, 4));
@@ -6356,7 +6363,11 @@ namespace ForsakenLords.UI
             }
             eliteVBox.AddChild(forgeRow);
 
-            var legRow = new HBoxContainer(); legRow.AddThemeConstantOverride("separation", 4);
+            var legRow = new GridContainer { Columns = 5 };
+            legRow.AddThemeConstantOverride("h_separation", 4);
+            legRow.AddThemeConstantOverride("v_separation", 4);
+            _drawerCompactGrids.Add((legRow, 3, 4));
+            _legGridRef = legRow;
             var ballBtn = MakePortraitButton("Ballista", UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 44, 10, "Ballista{C}", showIconCost: true, compactPortrait: 20);
             ballBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             ballBtn.Pressed += () => OnQueueBallista?.Invoke();
