@@ -290,6 +290,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 Live BOX SELECT count badge, empty-box preserves selection & Judge 97", TestLiveLassoCountBadgeAndEmptyBoxPreservesSelection);
             Run("v1.48.0 AI late-game tech caps, Xeno BroodQueen cap & proactive Mutalisk flock", TestAiLateGameTechBroodQueenCapAndMutalisks);
             Run("v1.48.0 Touch double-tap restores full WARBAND selection & mouse/touch parity", TestTouchDoubleTapRestoresFullWarbandAndMouseParity);
+            Run("v1.48.0 LAN snapshot syncs KillCount/LtArchetype/ActiveSquadAura & QuickMenu New Co.", TestLanOfficerAuraKillCountSyncAndQuickMenuNewCo);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5530,6 +5531,31 @@ namespace ForsakenLords.Tests
                 && main.Contains("if (TrySelectVisibleSameType(u)) return;")
                 && main.Contains("if (TrySelectVisibleSameType(tappedSelf)) return;"),
                 "ClearSelection must snapshot _prevSelUnitIds, HandleSmartCommand must restore the full multi-unit selection on touch double-tap, and both mouse double-click and touch double-tap must share TrySelectVisibleSameType (filtering workers/officers).");
+        }
+        private static void TestLanOfficerAuraKillCountSyncAndQuickMenuNewCo()
+        {
+            var w = new SimulationWorld(14805, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var pk = w.GetKeep(FactionId.Player)!;
+            var u = w.SpawnUnit(FactionId.Player, UnitType.KnightRider, pk.Center + new Vec2(60, 0));
+            u.Rank = OfficerRank.Lieutenant;
+            u.LtArchetype = LieutenantArchetype.StormriderCaptain;
+            u.ActiveSquadAura = LieutenantArchetype.StormriderCaptain;
+            u.KillCount = 7;
+
+            var snap = NetProtocol.BuildSnapshot(w);
+            var rt = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(snap));
+            Assert(rt != null, "Snapshot round-trip failed.");
+            var wClient = new SimulationWorld(14805, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            NetProtocol.ApplySnapshot(wClient, rt!);
+            var cu = wClient.GetUnit(u.Id)!;
+            Assert(cu.KillCount == 7 && cu.LtArchetype == LieutenantArchetype.StormriderCaptain && cu.ActiveSquadAura == LieutenantArchetype.StormriderCaptain,
+                $"LAN snapshot lost officer/kill fields: kc={cu.KillCount} lta={cu.LtArchetype} asa={cu.ActiveSquadAura}");
+
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("AddQuickPopupTile(\"New Co.\", SpriteVault.IconCmdCrown"),
+                "ShowUnitQuickMenu must expose a 1-tap 'New Co.' tile on unassigned combat units.");
         }
     }
 }

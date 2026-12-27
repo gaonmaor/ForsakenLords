@@ -2364,6 +2364,10 @@ namespace ForsakenLords.UI
                 int gSqId = u.SquadId;
                 AddQuickPopupTile("Gather", SpriteVault.IconCmdAssign, new Color(0.36f, 0.84f, 0.60f), () => OnGatherToSquad?.Invoke(gSqId));
             }
+            else if (u.IsCombatUnit && !u.IsWorker && !u.IsLieutenant && u.SquadId < 0 && _world.GetFactionSquads(LocalFaction).Count < 4)
+            {
+                AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke());
+            }
             bool canAscendMore = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
             if (u.CanAscendToHero && canAscendMore)
                 AddQuickPopupTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), 0, GameCatalog.HeroAscendCostOre);
