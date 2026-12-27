@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.57.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.58.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.57.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.58.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -471,6 +471,10 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M17: Xeno AI reserves Ore for Lair T2 + Hero ascension once SpawningPool completes", TestV157M17XenoAiLairHeroReserve);
             Run("v1.57.0 M18: Xeno AI protects last 2 Drones from organic building morph starvation", TestV157M18XenoAiKeepsMinTwoDrones);
             Run("v1.57.0 M19: Zero trapped ground units/heroes across all 48 campaign starts & no dup SiegeWorkshop", TestV157M19NoTrappedCampaignStarterUnits);
+            Run("v1.58.0: Main._Process recomputes localStatus after Step so Victory never shows DEFEAT", TestV158VictoryNotDefeatInMainLoopGuard);
+            Run("v1.58.0: Army movement stability — officer, squad & unassigned units never snap back to Keep", TestV158ArmyMoveStabilityNoSnapBack);
+            Run("v1.58.0: All warriors participate on enemy focus & clear cluster without fleeing home", TestV158AllWarriorsParticipateOnEnemyFocusAndCluster);
+            Run("v1.58.0: Direct player squad assault stays engaged instead of aborting back to Keep", TestV158SquadAttackTargetNeverAbortsHome);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -860,6 +864,7 @@ namespace ForsakenLords.Tests
             if (champ.SquadId >= 0) champ.SquadId = -1;
             // Also verify ranged FrostBolt at distance AND melee cleave close-up!
             var farFoe = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, champ.Position + new Vec2(130f, 0f));
+            farFoe.MaxHp = 500f; farFoe.Hp = 500f;
             bool sawMagic = false, sawMelee = false;
             for (int i = 0; i < 45; i++)
             {
@@ -2265,7 +2270,7 @@ namespace ForsakenLords.Tests
         {
             var world = new SimulationWorld(3705, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
             var keep = world.GetKeep(FactionId.Player)!;
-            var vet = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(80f, 0f));
+            var vet = world.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(360f, -260f));
             vet.AttackDamage = 250f;
             float baseDmg = vet.AttackDamage;
             for (int i = 0; i < 2; i++)
@@ -3132,6 +3137,8 @@ namespace ForsakenLords.Tests
             var attacker = world.SpawnUnit(FactionId.Player, UnitType.Archer, arena);
             var healthyFoot = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, attacker.Position + new Vec2(105f, 0f));
             var woundedFoot = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, attacker.Position + new Vec2(125f, 0f));
+            healthyFoot.Position = attacker.Position + new Vec2(105f, 0f);
+            woundedFoot.Position = attacker.Position + new Vec2(125f, 0f);
             woundedFoot.Hp = woundedFoot.MaxHp * 0.40f;
             float wf0 = woundedFoot.Hp, hf0 = healthyFoot.Hp;
             StepSeconds(world, 0.90f);
@@ -5000,7 +5007,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 117)"),
+                && judge.Contains("if (_stage > 118)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -5122,7 +5129,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 117)"),
+                && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 118)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5197,7 +5204,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{st.Timber} Timb / {st.Ore} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 117)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 118)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5340,7 +5347,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 117)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 118)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5405,7 +5412,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 117)"),
+                && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 118)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -6231,7 +6238,7 @@ namespace ForsakenLords.Tests
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("99_iphone_short_map_editor.png") && judge.Contains("100_iphone_short_replay_theater.png")
-                && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 117)"),
+                && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 118)"),
                 "Judge v6 must audit Map Editor and Replay Theater on 844x390 phones (stages 98-99).");
         }
 
@@ -7998,7 +8005,7 @@ namespace ForsakenLords.Tests
 
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("103_phone_land_1920_to_phone_cmd.png") && judge.Contains("104_phone_land_tap_no_auto_cmd.png")
-                && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 117)")
+                && judge.Contains("_stage <= 117") && judge.Contains("if (_stage > 118)")
                 && judge.Contains("Phone UI must NOT show a BOX button") && judge.Contains("Phone HUD drawer too large"),
                 "Judge v6 must regression-test 1920->915 CMD, no auto-CMD on phone tap, no phone BOX button, and compact phone HUD size.");
         }
@@ -9906,6 +9913,128 @@ namespace ForsakenLords.Tests
                     }
                 }
             }
+        }
+
+        private static void TestV158VictoryNotDefeatInMainLoopGuard()
+        {
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            int stepIdx = main.IndexOf("_world.Step(FixedDt)", StringComparison.Ordinal);
+            int endIdx = main.IndexOf("if (_world.Status != MatchStatus.Playing && !_endModalShown)", StringComparison.Ordinal);
+            int recomputeIdx = main.IndexOf("localStatus = ResolveLocalMatchStatus();", endIdx, StringComparison.Ordinal);
+            int showIdx = main.IndexOf("_hud.ShowEndModal(localStatus", endIdx, StringComparison.Ordinal);
+            Assert(stepIdx > 0 && endIdx > stepIdx && recomputeIdx > endIdx && showIdx > recomputeIdx,
+                "Main._Process must recompute localStatus AFTER _world.Step(FixedDt) and BEFORE ShowEndModal so Victory never renders DEFEAT!");
+            Assert(hud.Contains("if (status == MatchStatus.Playing && world != null && world.Status != MatchStatus.Playing)"),
+                "RtsHud.ShowEndModal must guard against stale MatchStatus.Playing as defense-in-depth.");
+        }
+
+        private static void TestV158ArmyMoveStabilityNoSnapBack()
+        {
+            var w = new SimulationWorld(15810, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var lt = w.SpawnUnit(FactionId.Player, UnitType.Warden, kp.Center + new Vec2(95f, 0f));
+            Assert(w.PromoteToLieutenant(lt.Id, out _), "Must promote test officer.");
+            var sq = w.GetSquad(lt.SquadId)!;
+            sq.Order = SquadOrderType.GuardCamp;
+            sq.AttachedToCommander = true;
+            sq.AutoRecruit = true;
+            // Create a second GuardCamp squad left behind at Keep to verify its AutoRecruit does NOT yank distant soldiers back!
+            var baseLt = w.SpawnUnit(FactionId.Player, UnitType.Warden, kp.Center + new Vec2(-85f, 20f));
+            Assert(w.PromoteToLieutenant(baseLt.Id, out _), "Must promote base guard officer.");
+            var baseSq = w.GetSquad(baseLt.SquadId)!;
+            baseSq.Order = SquadOrderType.GuardCamp;
+            baseSq.AutoRecruit = true;
+
+            var armyIds = new System.Collections.Generic.List<int> { lt.Id };
+            for (int i = 0; i < 5; i++)
+                armyIds.Add(w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(125f + i * 22f, -20f + (i % 2) * 38f)).Id);
+            w.GatherNearbyToSquad(sq.Id, 320f);
+            armyIds.Add(w.SpawnUnit(FactionId.Player, UnitType.Archer, kp.Center + new Vec2(150f, 70f)).Id);
+            armyIds.Add(w.SpawnUnit(FactionId.Player, UnitType.Archer, kp.Center + new Vec2(180f, 70f)).Id);
+
+            Vec2 dest = new(w.Map.WorldWidth * 0.5f, w.Map.WorldHeight * 0.5f);
+            Assert(w.IssueGroupMove(armyIds, dest, FormationKind.Line) == armyIds.Count, "IssueGroupMove must issue to all 8 units.");
+            StepSeconds(w, 16.0f, 0.1f);
+
+            for (int i = 0; i < armyIds.Count; i++)
+            {
+                var u = w.GetUnit(armyIds[i])!;
+                float dDest = Vec2.Distance(u.Position, dest);
+                float dKeep = Vec2.Distance(u.Position, kp.Center);
+                Assert(dDest < 240f && dKeep > 450f,
+                    $"Unit {u.Type} (id={u.Id}, lt={u.IsLieutenant}, sq={u.SquadId}) drifted/snapped back! distDest={dDest:F0}, distKeep={dKeep:F0}");
+                Assert(!u.HoldManualPosition, $"Moved combat unit {u.Type} must NOT be frozen in HoldManualPosition.");
+            }
+            Assert(sq.Order != SquadOrderType.GuardCamp && !sq.AttachedToCommander,
+                "Moved officer's squad must release GuardCamp & Commander override so it never snaps back.");
+        }
+
+        private static void TestV158AllWarriorsParticipateOnEnemyFocusAndCluster()
+        {
+            var w = new SimulationWorld(15820, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            Vec2 arena = new(w.Map.WorldWidth * 0.5f, w.Map.WorldHeight * 0.5f);
+
+            var armyIds = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < 8; i++)
+            {
+                var u = w.SpawnUnit(FactionId.Player, i < 6 ? UnitType.Footman : UnitType.Archer, arena + new Vec2(-130f - (i % 3) * 26f, -45f + (i / 3) * 38f));
+                armyIds.Add(u.Id);
+            }
+            var enemies = new System.Collections.Generic.List<UnitEntity>();
+            for (int i = 0; i < 4; i++)
+            {
+                var eu = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, arena + new Vec2(95f + (i % 2) * 32f, -32f + (i / 2) * 46f));
+                eu.MaxHp = 135f; eu.Hp = 135f;
+                enemies.Add(eu);
+            }
+
+            // Point all 8 warriors at enemy #0 (inside a 4-enemy cluster)
+            Assert(w.IssueGroupAttackUnit(armyIds, enemies[0].Id) == armyIds.Count, "All 8 warriors must accept AttackUnit order.");
+            var attackedIds = new System.Collections.Generic.HashSet<int>();
+            for (int step = 0; step < 150; step++)
+            {
+                w.Step(0.1f);
+                for (int i = 0; i < armyIds.Count; i++)
+                {
+                    var u = w.GetUnit(armyIds[i]);
+                    if (u != null && u.IsAlive && u.AttackAnimTimer > 0f) attackedIds.Add(u.Id);
+                }
+            }
+            int remainingEnemies = enemies.Count(e => e.IsAlive);
+            Assert(remainingEnemies == 0, $"Warriors must seamlessly finish all 4 clustered enemies after focus target dies (remaining={remainingEnemies}).");
+            Assert(attackedIds.Count >= 6, $"At least 6/8 warriors must actively strike in combat (got {attackedIds.Count}/8).");
+            for (int i = 0; i < armyIds.Count; i++)
+            {
+                var u = w.GetUnit(armyIds[i]);
+                if (u != null && u.IsAlive)
+                    Assert(Vec2.Distance(u.Position, kp.Center) > 400f, $"Warrior {u.Id} ran back to Keep instead of staying at battle!");
+            }
+        }
+
+        private static void TestV158SquadAttackTargetNeverAbortsHome()
+        {
+            var w = new SimulationWorld(15830, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            Vec2 arena = new(w.Map.WorldWidth * 0.5f, w.Map.WorldHeight * 0.5f);
+            var lt = w.SpawnUnit(FactionId.Player, UnitType.Warden, arena + new Vec2(-90f, 0f));
+            Assert(w.PromoteToLieutenant(lt.Id, out _), "Must promote officer.");
+            var sq = w.GetSquad(lt.SquadId)!;
+            var f1 = w.SpawnUnit(FactionId.Player, UnitType.Footman, arena + new Vec2(-110f, 25f));
+            var f2 = w.SpawnUnit(FactionId.Player, UnitType.Footman, arena + new Vec2(-110f, -25f));
+            w.GatherNearbyToSquad(sq.Id, 200f);
+            // Wound squad below 30% HP to verify player-directed AttackTarget does NOT auto-retreat home mid-assault!
+            lt.Hp = lt.MaxHp * 0.25f; f1.Hp = f1.MaxHp * 0.25f; f2.Hp = f2.MaxHp * 0.25f;
+            var e1 = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, arena + new Vec2(45f, 0f));
+            var e2 = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, arena + new Vec2(75f, 20f));
+            e1.MaxHp = 35f; e1.Hp = 35f; e2.MaxHp = 35f; e2.Hp = 35f;
+
+            Assert(w.IssueSquadAttackTarget(sq.Id, e1.Position, targetUnitId: e1.Id), "IssueSquadAttackTarget must succeed.");
+            StepSeconds(w, 8.0f, 0.1f);
+            Assert(!sq.IsRetreating, "Player-directed squad assault must NOT auto-retreat home.");
+            Assert(!e1.IsAlive && !e2.IsAlive, "Squad must finish both enemies after target #1 falls.");
         }
     }
 }

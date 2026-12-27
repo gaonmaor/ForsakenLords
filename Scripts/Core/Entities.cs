@@ -85,6 +85,7 @@ namespace ForsakenLords.Core
         public int PathIndex { get; set; }
         public Vec2 MoveGoal { get; set; }
         public Vec2? ManualMoveTarget { get; set; }
+        public Vec2? ManualGuardPos { get; set; }
         public Vec2? AttackMoveTarget { get; set; }
         public Vec2? AttackGroundTarget { get; set; }
         public bool HoldManualPosition { get; set; }

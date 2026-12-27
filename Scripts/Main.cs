@@ -2969,11 +2969,12 @@ namespace ForsakenLords
                     }
                 }
             }
-            MatchStatus localStatus = _world == null
+            MatchStatus ResolveLocalMatchStatus() => _world == null
                 ? MatchStatus.Playing
                 : (_localFaction == FactionId.Enemy && _world.Status is MatchStatus.Victory or MatchStatus.Defeat
                     ? (_world.Status == MatchStatus.Victory ? MatchStatus.Defeat : MatchStatus.Victory)
                     : _world.Status);
+            MatchStatus localStatus = ResolveLocalMatchStatus();
             RaceId localRace = _world?.GetFaction(_localFaction).Race ?? RaceId.IronCrown;
             bool dramaActive = (!_inMatch && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
             _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world?.Preset ?? MapPreset.TwinFords);
@@ -3215,6 +3216,9 @@ namespace ForsakenLords
 
             if (_world.Status != MatchStatus.Playing && !_endModalShown)
             {
+                // Recompute AFTER _world.Step(FixedDt) so the tick that triggers Victory never reads stale MatchStatus.Playing!
+                localStatus = ResolveLocalMatchStatus();
+                _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world.NightFactor, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world.Preset);
                 _endModalShown = true; _pauseMenuOpen = false; _camera.InputEnabled = false;
                 SaveCurrentReplayIfMeaningful();
                 if (!_lan.IsSpectator)

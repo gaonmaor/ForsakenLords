@@ -93,6 +93,10 @@ namespace ForsakenLords.Judge
         private bool _aaaUiArtLoaded;
         private bool _newUnitsSpritesLoaded;
         private bool _campaign16Verified;
+        private bool _liveVictoryVerified;
+        private bool _liveVictoryTriggered;
+        private bool _armyMoveStabilityVerified;
+        private bool _armyCombatParticipationVerified;
         private SimulationWorld? _showcaseWorld;
         // Judge v4 real multi-resolution viewport QA fields
         private int _multiResClips;
@@ -1420,9 +1424,9 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..102)
-            if (_stage >= 38 && _stage <= 117)
+            if (_stage >= 38 && _stage <= 118)
             {
-                RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
+                RunMultiResStage(rootNode, hud, camera, renderer, world, audio, startNewMatch);
                 return;
             }
         }
@@ -1458,7 +1462,7 @@ namespace ForsakenLords.Judge
                 DisplayServer.WindowSetSize(_origWindowSize);
         }
 
-        private void RunMultiResStage(Node rootNode, RtsHud hud, CameraTouchController camera, WorldRenderer renderer, SimulationWorld world, RtsAudioEngine audio)
+        private void RunMultiResStage(Node rootNode, RtsHud hud, CameraTouchController camera, WorldRenderer renderer, SimulationWorld world, RtsAudioEngine audio, Action startCrownSkirmish)
         {
             string shotName = "";
             string tag = "";
@@ -1793,6 +1797,10 @@ namespace ForsakenLords.Judge
                 case 117:
                     w = 430; h = 932; portrait = true; tag = "PhonePort_CrownElite_430x932"; shotName = "118_phone_port_crown_elite_430x932.png";
                     requiredVisibleButtons = new[] { "BUILD", "ELITE", "TECH" };
+                    break;
+                case 118:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_LiveOrganicVictory_1280x720"; shotName = "119_live_organic_victory.png";
+                    requiredVisibleButtons = new[] { "PLAY AGAIN", "MAIN MENU" };
                     break;
             }
 
@@ -2828,17 +2836,122 @@ namespace ForsakenLords.Judge
                             camera.Zoom = new Vector2(1.08f, 1.08f);
                         }
                         break;
+                    case 118:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        // (A) Verify Army Movement Stability (officer + squad + unassigned group never snap back to Keep)
+                        {
+                            var mvW = new SimulationWorld(15801, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+                            mvW.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+                            var mvKeep = mvW.GetKeep(FactionId.Player)!;
+                            var lt = mvW.SpawnUnit(FactionId.Player, UnitType.Warden, mvKeep.Center + new Vec2(90f, 0f));
+                            mvW.PromoteToLieutenant(lt.Id, out _);
+                            var mSq = mvW.GetSquad(lt.SquadId)!;
+                            mSq.Order = SquadOrderType.GuardCamp;
+                            mSq.AttachedToCommander = true;
+                            mSq.AutoRecruit = true;
+                            var moveIds = new List<int> { lt.Id };
+                            for (int mi = 0; mi < 5; mi++)
+                            {
+                                var f = mvW.SpawnUnit(FactionId.Player, UnitType.Footman, mvKeep.Center + new Vec2(120f + mi * 24f, -20f + (mi % 2) * 40f));
+                                moveIds.Add(f.Id);
+                            }
+                            mvW.GatherNearbyToSquad(mSq.Id, 400f);
+                            var a1 = mvW.SpawnUnit(FactionId.Player, UnitType.Archer, mvKeep.Center + new Vec2(150f, 65f));
+                            var a2 = mvW.SpawnUnit(FactionId.Player, UnitType.Archer, mvKeep.Center + new Vec2(180f, 65f));
+                            moveIds.Add(a1.Id); moveIds.Add(a2.Id);
+                            Vec2 dest = new(mvW.Map.WorldWidth * 0.5f, mvW.Map.WorldHeight * 0.5f);
+                            mvW.IssueGroupMove(moveIds, dest, FormationKind.Line);
+                            for (int st = 0; st < 200; st++) mvW.Step(0.1f);
+                            int stableCount = 0;
+                            for (int mi = 0; mi < moveIds.Count; mi++)
+                            {
+                                var u = mvW.GetUnit(moveIds[mi]);
+                                if (u != null && u.IsAlive && Vec2.Distance(u.Position, dest) < 260f && Vec2.Distance(u.Position, mvKeep.Center) > 400f)
+                                    stableCount++;
+                            }
+                            _armyMoveStabilityVerified = stableCount == moveIds.Count;
+                            if (!_armyMoveStabilityVerified)
+                                GD.PrintErr($"[RtsAiJudge] FAIL ArmyMoveStability: only {stableCount}/{moveIds.Count} units stayed stably at destination!");
+
+                            // (B) Verify Full Multi-Warrior Combat Participation when pointed at an enemy inside a cluster
+                            var enemies = new List<UnitEntity>();
+                            for (int ei = 0; ei < 4; ei++)
+                            {
+                                var eu = mvW.SpawnUnit(FactionId.Enemy, UnitType.Footman, dest + new Vec2(185f + (ei % 2) * 30f, -30f + (ei / 2) * 45f));
+                                eu.MaxHp = 130f; eu.Hp = 130f;
+                                enemies.Add(eu);
+                            }
+                            mvW.IssueGroupAttackUnit(moveIds, enemies[0].Id);
+                            var activeAttackers = new HashSet<int>();
+                            for (int st = 0; st < 120; st++)
+                            {
+                                mvW.Step(0.1f);
+                                for (int mi = 0; mi < moveIds.Count; mi++)
+                                {
+                                    var u = mvW.GetUnit(moveIds[mi]);
+                                    if (u != null && u.IsAlive && (u.AttackAnimTimer > 0f || u.State == UnitState.Combat))
+                                        activeAttackers.Add(u.Id);
+                                }
+                            }
+                            int enemiesAlive = 0;
+                            for (int ei = 0; ei < enemies.Count; ei++) if (enemies[ei].IsAlive) enemiesAlive++;
+                            int fledHome = 0;
+                            for (int mi = 0; mi < moveIds.Count; mi++)
+                            {
+                                var u = mvW.GetUnit(moveIds[mi]);
+                                if (u != null && u.IsAlive && Vec2.Distance(u.Position, mvKeep.Center) < 350f) fledHome++;
+                            }
+                            _armyCombatParticipationVerified = enemiesAlive == 0 && activeAttackers.Count >= 6 && fledHome == 0;
+                            if (!_armyCombatParticipationVerified)
+                                GD.PrintErr($"[RtsAiJudge] FAIL ArmyCombatParticipation: enemiesAlive={enemiesAlive}, participants={activeAttackers.Count}/{moveIds.Count}, fledHome={fledHome}!");
+                        }
+
+                        // (C) Start a fresh live Iron Crown Skirmish so Main._Process() organically runs _world.Step() -> Victory -> EndModal!
+                        _liveVictoryTriggered = false;
+                        startCrownSkirmish();
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
                 return;
             }
 
+            if (_stage == 118 && !_liveVictoryTriggered && _stageWallTimer > 0.08f)
+            {
+                _liveVictoryTriggered = true;
+                var liveEk = world.GetKeep(FactionId.Enemy);
+                if (liveEk != null)
+                {
+                    liveEk.Hp = 0f;
+                    world.Buildings.Remove(liveEk);
+                }
+                return;
+            }
+
             // Re-assert responsive layout once Godot settles window size on the next frame
-            if (_stageWallTimer > 0.25f && !_multiResAudited)
+            if (_stageWallTimer > (_stage == 118 ? 0.35f : 0.25f) && !_multiResAudited)
             {
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResAudited = true;
+                if (_stage == 118)
+                {
+                    _liveVictoryVerified = hud.IsEndModalVisible
+                        && string.Equals(hud.EndModalTitleText, "VICTORY", StringComparison.OrdinalIgnoreCase)
+                        && hud.EndModalSummaryText.Contains("Enemy stronghold fell", StringComparison.OrdinalIgnoreCase);
+                    if (!_liveVictoryVerified)
+                    {
+                        _multiResOverlaps++;
+                        _multiResIssueSamples.Add($"LiveOrganicVictory FAIL: visible={hud.IsEndModalVisible} title='{hud.EndModalTitleText}' summary='{hud.EndModalSummaryText}'");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Organic Victory end modal showed '{hud.EndModalTitleText}' ('{hud.EndModalSummaryText}') instead of VICTORY!");
+                    }
+                    else
+                    {
+                        GD.Print($"[RtsAiJudge] PASS {tag}: Live organic Victory modal verified ('{hud.EndModalTitleText}' | '{hud.EndModalSummaryText}'), MoveStable={_armyMoveStabilityVerified}, CombatParticip={_armyCombatParticipationVerified}");
+                    }
+                }
                 AuditViewportLayoutHealth(rootNode, hud, tag, requiredVisibleButtons, checkTitleOverlap, allowTechHScroll);
                 AuditButtonTextOverflow(rootNode, tag);
                 QueueShot(shotName, 0.22f);
@@ -2853,7 +2966,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 117)
+                if (_stage > 118)
                 {
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);
@@ -3271,7 +3384,8 @@ namespace ForsakenLords.Judge
             int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 12 ? 2 : 1), 0, 15);
             int sAudio = Math.Clamp((audio.LoadedMusicCount >= 22 ? 4 : (audio.LoadedMusicCount >= 20 ? 3 : 2)) + (audio.LoadedSfxCount >= 75 ? 4 : 3) + (audio.LoadedAmbienceCount >= 5 ? 1 : 0) + (audio.LoadedVoiceCount >= 441 ? 4 : (audio.LoadedVoiceCount >= 427 ? 3 : 2)) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 3 : 1) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 2 : 1) + (aiGateOk ? 2 : 0), 0, 15);
-            int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (_campaign16Verified ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0), 0, 15);
+            bool liveTacticsOk = _liveVictoryVerified && _armyMoveStabilityVerified && _armyCombatParticipationVerified;
+            int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (_campaign16Verified ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0) - (liveTacticsOk ? 0 : 4), 0, 15);
             int sHud = Math.Clamp((!_hudHasOverlap ? 3 : 0) + (_hudMinBtnHeight >= 44f ? 2 : 1) + (!_hudCompactOverlap ? 1 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0) + (_buttonTextOverflows == 0 ? 2 : 0) + ((_multiResClips == 0 && _multiResOverlaps == 0 && _multiResHiddenFooters == 0 && _multiResBadHScrolls == 0) ? 3 : 0), 0, 15);
             int sPerf = Math.Clamp((fps >= 90f ? 4 : (fps >= 60f ? 3 : 1)) + (_calderaAvgFps >= 90f ? 3 : (_calderaAvgFps >= 60f ? 2 : 0)) + (p99Ms <= 28f ? 2 : 1) + (_startBootMs <= 500f ? 1 : 0), 0, 10);
             int totalScore = sVisual + sAnim + sAudio + sEcon + sCombat + sHud + sPerf;
@@ -3346,6 +3460,9 @@ namespace ForsakenLords.Judge
                 AaaUiArtLoaded = _aaaUiArtLoaded,
                 NewUnitsSpritesLoaded = _newUnitsSpritesLoaded,
                 Campaign16Verified = _campaign16Verified,
+                LiveOrganicVictoryVerified = _liveVictoryVerified,
+                ArmyMoveStabilityVerified = _armyMoveStabilityVerified,
+                ArmyCombatParticipationVerified = _armyCombatParticipationVerified,
                 PeakTimber = _peakTimber,
                 PeakOre = _peakOre,
                 MaxPopUsed = _maxPopUsed,

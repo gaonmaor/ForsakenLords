@@ -3730,9 +3730,18 @@ namespace ForsakenLords.UI
             else CloseTopModal(_howToPlayModal);
         }
         public bool IsHowToPlayVisible => _howToPlayModal != null && _howToPlayModal.Visible;
+        public bool IsEndModalVisible => _endModal != null && _endModal.Visible;
+        public string EndModalTitleText => _endTitle?.Text ?? "";
+        public string EndModalSummaryText => _endStats?.Text ?? "";
 
         public void ShowEndModal(MatchStatus status, float elapsedSeconds, int activeMissionId = 0, SimulationWorld? world = null)
         {
+            if (status == MatchStatus.Playing && world != null && world.Status != MatchStatus.Playing)
+            {
+                status = (LocalFaction == FactionId.Enemy && world.Status is MatchStatus.Victory or MatchStatus.Defeat)
+                    ? (world.Status == MatchStatus.Victory ? MatchStatus.Defeat : MatchStatus.Victory)
+                    : world.Status;
+            }
             _activeTopModal = null;
             _restorePauseOnModalClose = false;
             _pauseModal.Visible = false;
