@@ -226,6 +226,12 @@ namespace ForsakenLords.Core
                 if (hasExtended) { BossesSlainCount = bosses; RelicsCollectedCount = relics; BeaconsCapturedCount = beacons; TotalDamageDealt = damage; }
             }
         }
+        public void ApplySyncedAlert(Vec2 pos, AlertCategory category, float timer)
+        {
+            LastAlertPosition = pos;
+            LastAlertCategory = category;
+            AlertTimer = Math.Max(0f, timer);
+        }
         private readonly List<(float Time, int Amount)> _playerTimberSamples = new();
         private readonly List<(float Time, int Amount)> _playerOreSamples = new();
         private readonly List<(float Time, int Amount)> _enemyTimberSamples = new();

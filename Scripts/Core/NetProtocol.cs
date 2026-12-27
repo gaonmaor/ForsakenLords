@@ -52,7 +52,10 @@ namespace ForsakenLords.Core
         SquadMove = 41,
         AttackGround = 42,
         WorkerBuildOrRepair = 43,
-        WorkerReturnResources = 44
+        WorkerReturnResources = 44,
+        SetWorkerDuty = 45,
+        SendUnitToBuilding = 46,
+        AssignWorkersToTile = 47
     }
 
     public sealed class NetCommandMsg
@@ -130,6 +133,24 @@ namespace ForsakenLords.Core
         public int TrainingTargetType { get; set; } = -1;
         public float TrainingTimer { get; set; }
         public float TrainingTotalTime { get; set; }
+        public int AssignedDuty { get; set; }
+        public bool ManualDutyOverride { get; set; }
+        public bool IsPatrolling { get; set; }
+        public float PatrolAX { get; set; }
+        public float PatrolAY { get; set; }
+        public float PatrolBX { get; set; }
+        public float PatrolBY { get; set; }
+    }
+
+    public sealed class NetCommanderState
+    {
+        public int Id { get; set; }
+        public int Faction { get; set; }
+        public int CommanderUnitId { get; set; } = -1;
+        public int Directive { get; set; }
+        public float TargetX { get; set; }
+        public float TargetY { get; set; }
+        public string AttachedSquadsCsv { get; set; } = "";
     }
 
     public sealed class NetSquadState
@@ -260,6 +281,12 @@ namespace ForsakenLords.Core
         public string EnemyStatsCsv { get; set; } = "";
         public string PlayerLedgerCsv { get; set; } = "";
         public string EnemyLedgerCsv { get; set; } = "";
+        public float AlertTimer { get; set; }
+        public float AlertX { get; set; }
+        public float AlertY { get; set; }
+        public int AlertCategory { get; set; }
+        public string DepletedTilesCsv { get; set; } = "";
+        public List<NetCommanderState> Commanders { get; } = new();
         public List<NetFallenHeroState> PlayerFallenHeroes { get; } = new();
         public List<NetFallenHeroState> EnemyFallenHeroes { get; } = new();
         public List<NetRelicDropState> RelicDrops { get; } = new();
@@ -398,6 +425,16 @@ namespace ForsakenLords.Core
                     }
                     if (u.TrainingBuildingId >= 0) w.WriteNumber("tb", u.TrainingBuildingId);
                     if (u.TrainingTargetType >= 0) { w.WriteNumber("tt", u.TrainingTargetType); w.WriteNumber("trt", MathF.Round(u.TrainingTimer, 2)); w.WriteNumber("trtot", MathF.Round(u.TrainingTotalTime, 2)); }
+                    if (u.AssignedDuty != 0) w.WriteNumber("du", u.AssignedDuty);
+                    if (u.ManualDutyOverride) w.WriteBoolean("mdo", true);
+                    if (u.IsPatrolling)
+                    {
+                        w.WriteBoolean("pat", true);
+                        w.WriteNumber("pax", MathF.Round(u.PatrolAX, 1));
+                        w.WriteNumber("pay", MathF.Round(u.PatrolAY, 1));
+                        w.WriteNumber("pbx", MathF.Round(u.PatrolBX, 1));
+                        w.WriteNumber("pby", MathF.Round(u.PatrolBY, 1));
+                    }
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -463,6 +500,32 @@ namespace ForsakenLords.Core
                 if (!string.IsNullOrEmpty(s.EnemyStatsCsv)) w.WriteString("es", s.EnemyStatsCsv);
                 if (!string.IsNullOrEmpty(s.PlayerLedgerCsv)) w.WriteString("plg", s.PlayerLedgerCsv);
                 if (!string.IsNullOrEmpty(s.EnemyLedgerCsv)) w.WriteString("elg", s.EnemyLedgerCsv);
+                if (s.AlertTimer > 0.05f)
+                {
+                    w.WriteNumber("alt", MathF.Round(s.AlertTimer, 2));
+                    w.WriteNumber("alx", MathF.Round(s.AlertX, 1));
+                    w.WriteNumber("aly", MathF.Round(s.AlertY, 1));
+                    w.WriteNumber("alc", s.AlertCategory);
+                }
+                if (!string.IsNullOrEmpty(s.DepletedTilesCsv)) w.WriteString("dt", s.DepletedTilesCsv);
+                if (s.Commanders.Count > 0)
+                {
+                    w.WriteStartArray("cmd");
+                    for (int i = 0; i < s.Commanders.Count; i++)
+                    {
+                        var c = s.Commanders[i];
+                        w.WriteStartObject();
+                        w.WriteNumber("id", c.Id);
+                        w.WriteNumber("f", c.Faction);
+                        w.WriteNumber("u", c.CommanderUnitId);
+                        w.WriteNumber("d", c.Directive);
+                        w.WriteNumber("tx", MathF.Round(c.TargetX, 1));
+                        w.WriteNumber("ty", MathF.Round(c.TargetY, 1));
+                        if (!string.IsNullOrEmpty(c.AttachedSquadsCsv)) w.WriteString("sq", c.AttachedSquadsCsv);
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
+                }
                 w.WriteNumber("mrt", MathF.Round(s.MercenaryRestockTimer, 1));
                 WriteFallenHeroesJson(w, "pfh", s.PlayerFallenHeroes);
                 WriteFallenHeroesJson(w, "efh", s.EnemyFallenHeroes);
@@ -580,8 +643,27 @@ namespace ForsakenLords.Core
                 PlayerStatsCsv = r.TryGetProperty("ps", out var psEl) ? (psEl.GetString() ?? "") : "",
                 EnemyStatsCsv = r.TryGetProperty("es", out var esEl) ? (esEl.GetString() ?? "") : "",
                 PlayerLedgerCsv = r.TryGetProperty("plg", out var plgEl) ? (plgEl.GetString() ?? "") : "",
-                EnemyLedgerCsv = r.TryGetProperty("elg", out var elgEl) ? (elgEl.GetString() ?? "") : ""
+                EnemyLedgerCsv = r.TryGetProperty("elg", out var elgEl) ? (elgEl.GetString() ?? "") : "",
+                AlertTimer = r.TryGetProperty("alt", out var altEl) ? (float)altEl.GetDouble() : 0f,
+                AlertX = r.TryGetProperty("alx", out var alxEl) ? (float)alxEl.GetDouble() : 0f,
+                AlertY = r.TryGetProperty("aly", out var alyEl) ? (float)alyEl.GetDouble() : 0f,
+                AlertCategory = r.TryGetProperty("alc", out var alcEl) ? alcEl.GetInt32() : 0,
+                DepletedTilesCsv = r.TryGetProperty("dt", out var dtEl) ? (dtEl.GetString() ?? "") : ""
             };
+            if (r.TryGetProperty("cmd", out var cmdArr))
+            {
+                foreach (var ec in cmdArr.EnumerateArray())
+                    s.Commanders.Add(new NetCommanderState
+                    {
+                        Id = ec.GetProperty("id").GetInt32(),
+                        Faction = ec.GetProperty("f").GetInt32(),
+                        CommanderUnitId = ec.GetProperty("u").GetInt32(),
+                        Directive = ec.GetProperty("d").GetInt32(),
+                        TargetX = (float)ec.GetProperty("tx").GetDouble(),
+                        TargetY = (float)ec.GetProperty("ty").GetDouble(),
+                        AttachedSquadsCsv = ec.TryGetProperty("sq", out var csqEl) ? (csqEl.GetString() ?? "") : ""
+                    });
+            }
             ReadFallenHeroesJson(r, "pfh", s.PlayerFallenHeroes);
             ReadFallenHeroesJson(r, "efh", s.EnemyFallenHeroes);
             if (r.TryGetProperty("rd", out var rdArr))
@@ -654,7 +736,14 @@ namespace ForsakenLords.Core
                     TrainingBuildingId = eu.TryGetProperty("tb", out var tbEl) ? tbEl.GetInt32() : -1,
                     TrainingTargetType = eu.TryGetProperty("tt", out var ttEl) ? ttEl.GetInt32() : -1,
                     TrainingTimer = eu.TryGetProperty("trt", out var trtEl) ? (float)trtEl.GetDouble() : 0f,
-                    TrainingTotalTime = eu.TryGetProperty("trtot", out var trtotEl) ? (float)trtotEl.GetDouble() : 0f
+                    TrainingTotalTime = eu.TryGetProperty("trtot", out var trtotEl) ? (float)trtotEl.GetDouble() : 0f,
+                    AssignedDuty = eu.TryGetProperty("du", out var duEl) ? duEl.GetInt32() : 0,
+                    ManualDutyOverride = eu.TryGetProperty("mdo", out var mdoEl) && mdoEl.GetBoolean(),
+                    IsPatrolling = eu.TryGetProperty("pat", out var patEl) && patEl.GetBoolean(),
+                    PatrolAX = eu.TryGetProperty("pax", out var paxEl) ? (float)paxEl.GetDouble() : 0f,
+                    PatrolAY = eu.TryGetProperty("pay", out var payEl) ? (float)payEl.GetDouble() : 0f,
+                    PatrolBX = eu.TryGetProperty("pbx", out var pbxEl) ? (float)pbxEl.GetDouble() : 0f,
+                    PatrolBY = eu.TryGetProperty("pby", out var pbyEl) ? (float)pbyEl.GetDouble() : 0f
                 });
             }
             foreach (var eb in r.GetProperty("b").EnumerateArray())
@@ -793,8 +882,27 @@ namespace ForsakenLords.Core
                 PlayerStatsCsv = $"{w.TotalTimberHarvested},{w.TotalOreHarvested},{w.EnemiesSlainCount},{w.BuildingsRazedCount},{w.UnitsTrainedCount},{w.PeakArmySize},{w.BossesSlainCount},{w.RelicsCollectedCount},{w.BeaconsCapturedCount},{(int)w.TotalDamageDealt}",
                 EnemyStatsCsv = $"{w.EnemyTotalTimberHarvested},{w.EnemyTotalOreHarvested},{w.EnemyEnemiesSlainCount},{w.EnemyBuildingsRazedCount},{w.EnemyUnitsTrainedCount},{w.EnemyPeakArmySize},{w.EnemyBossesSlainCount},{w.EnemyRelicsCollectedCount},{w.EnemyBeaconsCapturedCount},{(int)w.EnemyTotalDamageDealt}",
                 PlayerLedgerCsv = w.ExportWarLedgerCsv(FactionId.Player),
-                EnemyLedgerCsv = w.ExportWarLedgerCsv(FactionId.Enemy)
+                EnemyLedgerCsv = w.ExportWarLedgerCsv(FactionId.Enemy),
+                AlertTimer = w.AlertTimer,
+                AlertX = w.LastAlertPosition.X,
+                AlertY = w.LastAlertPosition.Y,
+                AlertCategory = (int)w.LastAlertCategory,
+                DepletedTilesCsv = FormatIntListCsv(w.Map.DepletedTileIndices)
             };
+            for (int i = 0; i < w.Commanders.Count; i++)
+            {
+                var c = w.Commanders[i];
+                s.Commanders.Add(new NetCommanderState
+                {
+                    Id = c.Id,
+                    Faction = (int)c.Faction,
+                    CommanderUnitId = c.CommanderUnitId,
+                    Directive = (int)c.Directive,
+                    TargetX = c.DirectiveTarget.X,
+                    TargetY = c.DirectiveTarget.Y,
+                    AttachedSquadsCsv = FormatIntListCsv(c.AttachedSquadIds)
+                });
+            }
             CopyFallenHeroesToNet(w.Player.FallenHeroes, s.PlayerFallenHeroes);
             CopyFallenHeroesToNet(w.Enemy.FallenHeroes, s.EnemyFallenHeroes);
             for (int i = 0; i < w.RelicDrops.Count; i++)
@@ -901,7 +1009,14 @@ namespace ForsakenLords.Core
                     TrainingBuildingId = u.TrainingBuildingId,
                     TrainingTargetType = u.TrainingTargetType.HasValue ? (int)u.TrainingTargetType.Value : -1,
                     TrainingTimer = u.TrainingTimer,
-                    TrainingTotalTime = u.TrainingTotalTime
+                    TrainingTotalTime = u.TrainingTotalTime,
+                    AssignedDuty = (int)u.AssignedDuty,
+                    ManualDutyOverride = u.ManualDutyOverride,
+                    IsPatrolling = u.IsPatrolling && u.PatrolAnchorA.HasValue && u.PatrolAnchorB.HasValue,
+                    PatrolAX = u.PatrolAnchorA?.X ?? 0f,
+                    PatrolAY = u.PatrolAnchorA?.Y ?? 0f,
+                    PatrolBX = u.PatrolAnchorB?.X ?? 0f,
+                    PatrolBY = u.PatrolAnchorB?.Y ?? 0f
                 });
             }
             for (int i = 0; i < w.Buildings.Count; i++)
@@ -1040,6 +1155,11 @@ namespace ForsakenLords.Core
                     existing.TrainingTargetType = su.TrainingTargetType >= 0 ? (UnitType)su.TrainingTargetType : null;
                     existing.TrainingTimer = su.TrainingTimer;
                     existing.TrainingTotalTime = su.TrainingTotalTime;
+                    existing.AssignedDuty = Enum.IsDefined((WorkerDuty)su.AssignedDuty) ? (WorkerDuty)su.AssignedDuty : WorkerDuty.Auto;
+                    existing.ManualDutyOverride = su.ManualDutyOverride;
+                    existing.IsPatrolling = su.IsPatrolling;
+                    existing.PatrolAnchorA = su.IsPatrolling ? new Vec2(su.PatrolAX, su.PatrolAY) : null;
+                    existing.PatrolAnchorB = su.IsPatrolling ? new Vec2(su.PatrolBX, su.PatrolBY) : null;
                     existing.Consumables.Clear();
                     if (!string.IsNullOrEmpty(su.ConsumablesCsv))
                     {
@@ -1104,7 +1224,12 @@ namespace ForsakenLords.Core
                         TrainingBuildingId = su.TrainingBuildingId,
                         TrainingTargetType = su.TrainingTargetType >= 0 ? (UnitType)su.TrainingTargetType : null,
                         TrainingTimer = su.TrainingTimer,
-                        TrainingTotalTime = su.TrainingTotalTime
+                        TrainingTotalTime = su.TrainingTotalTime,
+                        AssignedDuty = Enum.IsDefined((WorkerDuty)su.AssignedDuty) ? (WorkerDuty)su.AssignedDuty : WorkerDuty.Auto,
+                        ManualDutyOverride = su.ManualDutyOverride,
+                        IsPatrolling = su.IsPatrolling,
+                        PatrolAnchorA = su.IsPatrolling ? new Vec2(su.PatrolAX, su.PatrolAY) : null,
+                        PatrolAnchorB = su.IsPatrolling ? new Vec2(su.PatrolBX, su.PatrolBY) : null
                     };
                     if (su.AttackDamage > 0f) nu.AttackDamage = su.AttackDamage;
                     if (su.AttackDamage > 0f || su.Armor != 0f) nu.Armor = su.Armor;
@@ -1240,6 +1365,50 @@ namespace ForsakenLords.Core
             }
             if (!string.IsNullOrEmpty(s.PlayerLedgerCsv)) w.ApplySyncedWarLedgerCsv(FactionId.Player, s.PlayerLedgerCsv);
             if (!string.IsNullOrEmpty(s.EnemyLedgerCsv)) w.ApplySyncedWarLedgerCsv(FactionId.Enemy, s.EnemyLedgerCsv);
+            w.ApplySyncedAlert(new Vec2(s.AlertX, s.AlertY), Enum.IsDefined((AlertCategory)s.AlertCategory) ? (AlertCategory)s.AlertCategory : AlertCategory.BaseBuilding, s.AlertTimer);
+            if (!string.IsNullOrEmpty(s.DepletedTilesCsv))
+            {
+                var dtIdx = ParseUnitIdsCsv(s.DepletedTilesCsv);
+                for (int di = 0; di < dtIdx.Count; di++)
+                {
+                    int idx = dtIdx[di];
+                    if (idx < 0 || idx >= w.Map.Tiles.Length) continue;
+                    TileKind prev = w.Map.Tiles[idx];
+                    if (prev == TileKind.Forest || prev == TileKind.OreVein)
+                    {
+                        int tx = idx % w.Map.Width, ty = idx / w.Map.Width;
+                        w.Map.Tiles[idx] = TileKind.Dirt;
+                        w.Map.TileResource[idx] = 0;
+                        w.Map.ChangedTiles.Add(new Int2(tx, ty));
+                        if (prev == TileKind.Forest) w.Map.DepletedForestTiles.Add(new Int2(tx, ty));
+                        else w.Map.DepletedOreTiles.Add(new Int2(tx, ty));
+                        w.Map.DepletedTileIndices.Add(idx);
+                        w.Map.TerrainDirty = true;
+                    }
+                }
+            }
+            if (s.Commanders.Count > 0 || w.Commanders.Count > 0)
+            {
+                w.Commanders.Clear();
+                for (int ci = 0; ci < s.Commanders.Count; ci++)
+                {
+                    var nc = s.Commanders[ci];
+                    var ce = new CommanderEntity
+                    {
+                        Id = nc.Id,
+                        Faction = (FactionId)nc.Faction,
+                        CommanderUnitId = nc.CommanderUnitId,
+                        Directive = Enum.IsDefined((CommanderDirective)nc.Directive) ? (CommanderDirective)nc.Directive : CommanderDirective.DefendRealm,
+                        DirectiveTarget = new Vec2(nc.TargetX, nc.TargetY)
+                    };
+                    if (!string.IsNullOrEmpty(nc.AttachedSquadsCsv))
+                    {
+                        var sqIds = ParseUnitIdsCsv(nc.AttachedSquadsCsv);
+                        for (int si = 0; si < sqIds.Count; si++) ce.AttachedSquadIds.Add(sqIds[si]);
+                    }
+                    w.Commanders.Add(ce);
+                }
+            }
             ApplyFallenHeroesFromNet(s.PlayerFallenHeroes, w.Player.FallenHeroes);
             ApplyFallenHeroesFromNet(s.EnemyFallenHeroes, w.Enemy.FallenHeroes);
             w.RelicDrops.Clear();
@@ -1662,6 +1831,42 @@ namespace ForsakenLords.Core
                     {
                         var u = w.GetUnit(cmd.EntityId);
                         return u != null && u.Faction == senderFaction && w.OrderWorkerReturnResources(u.Id);
+                    }
+                case NetCmdKind.SetWorkerDuty:
+                    {
+                        if (!Enum.IsDefined((WorkerDuty)cmd.IntArg)) return false;
+                        var u = w.GetUnit(cmd.EntityId);
+                        if (u == null || !u.IsAlive || u.Faction != senderFaction || !u.IsWorker) return false;
+                        var duty = (WorkerDuty)cmd.IntArg;
+                        u.AssignedDuty = duty;
+                        u.ManualDutyOverride = duty != WorkerDuty.Auto;
+                        u.HoldManualPosition = false;
+                        u.ManualMoveTarget = null;
+                        u.TargetTile = null;
+                        u.TargetBuildingId = -1;
+                        u.State = UnitState.Idle;
+                        return true;
+                    }
+                case NetCmdKind.SendUnitToBuilding:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        if (u == null || !u.IsAlive || u.Faction != senderFaction) return false;
+                        if (cmd.TargetId > 0)
+                        {
+                            var b = w.GetBuilding(cmd.TargetId);
+                            if (b == null || !b.IsAlive || b.Faction != senderFaction) return false;
+                            return w.SendUnitToBuilding(u.Id, b.Id);
+                        }
+                        if (!Enum.IsDefined((BuildingType)cmd.IntArg)) return false;
+                        return w.SendUnitToDisciplineBuilding(u.Id, (BuildingType)cmd.IntArg);
+                    }
+                case NetCmdKind.AssignWorkersToTile:
+                    {
+                        int gx = float.IsFinite(cmd.X) ? Math.Clamp((int)cmd.X, 0, w.Map.Width - 1) : -1;
+                        int gy = float.IsFinite(cmd.Y) ? Math.Clamp((int)cmd.Y, 0, w.Map.Height - 1) : -1;
+                        if (gx < 0 || gy < 0) return false;
+                        w.AssignWorkersToResourceTile(senderFaction, new Int2(gx, gy));
+                        return true;
                     }
                 default:
                     return false;

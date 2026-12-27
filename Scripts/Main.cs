@@ -1731,7 +1731,12 @@ namespace ForsakenLords
             };
             _hud.OnSetWorkerDuty += (uid, duty) =>
             {
-                if (IsLanClient) { _hud.ShowToast("Use DUTY sliders to manage workers in LAN.", new Color(0.95f, 0.80f, 0.45f)); return; }
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SetWorkerDuty, EntityId = uid, IntArg = (int)duty });
+                    _audio.PlayUiClick();
+                    return;
+                }
                 var u = _world?.GetUnit(uid);
                 if (u == null || !u.IsAlive || !u.IsWorker) return;
                 u.AssignedDuty = duty;
@@ -2081,7 +2086,12 @@ namespace ForsakenLords
             _hud.OnSendUnitToBuilding += (uid, bt) =>
             {
                 if (_world == null) return;
-                if (IsLanClient) { _hud.ShowToast("Direct Dojo send unavailable on LAN client.", new Color(0.95f, 0.80f, 0.45f)); return; }
+                if (IsLanClient)
+                {
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SendUnitToBuilding, EntityId = uid, IntArg = (int)bt });
+                    _audio.PlayOrderMove();
+                    return;
+                }
                 var u = _world.GetUnit(uid);
                 if (u != null && _world.SendUnitToDisciplineBuilding(uid, bt))
                 {
@@ -4155,7 +4165,10 @@ namespace ForsakenLords
             // 4. Nothing selected -> tapping Ore/Forest assigns nearest available workers
             if (TryFindResourceTileNear(worldPos, out Int2 rTile, out TileKind rKind))
             {
-                if (!IsLanClient) _world.AssignWorkersToResourceTile(_localFaction, rTile);
+                if (IsLanClient)
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AssignWorkersToTile, X = rTile.X, Y = rTile.Y });
+                else
+                    _world.AssignWorkersToResourceTile(_localFaction, rTile);
                 Color col = rKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
                 _audio.PlayOrderMove();
                 _renderer.SpawnCommandPing(worldPos, col);
@@ -4165,10 +4178,19 @@ namespace ForsakenLords
 
         private bool TrySmartTrainAtBuilding(int unitId, BuildingEntity b)
         {
-            if (_world == null || IsLanClient) return false;
+            if (_world == null) return false;
             if (!_world.CanSendUnitToBuilding(unitId, b.Id, out UnitType resulting)) return false;
             var u = _world.GetUnit(unitId)!;
             var resSpec = GameCatalog.GetUnit(resulting);
+            if (IsLanClient)
+            {
+                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SendUnitToBuilding, EntityId = unitId, TargetId = b.Id });
+                _audio.PlayOrderMove();
+                _audio.PlayUnitOrderVoice(u, b.Type == BuildingType.Stables ? "mount" : "train");
+                _renderer.SpawnCommandPing(new Vector2(b.Center.X, b.Center.Y), new Color(1f, 0.86f, 0.34f));
+                _hud.ShowToast($"{u.Spec.Name} -> {b.Spec.ShortName} ({resSpec.Name})", new Color(1f, 0.86f, 0.38f));
+                return true;
+            }
             if (_world.SendUnitToBuilding(unitId, b.Id))
             {
                 _audio.PlayOrderMove();

@@ -32,6 +32,7 @@ namespace ForsakenLords.Core
         public List<Int2> ChangedTiles { get; } = new();
         public List<Int2> DepletedForestTiles { get; } = new();
         public List<Int2> DepletedOreTiles { get; } = new();
+        public List<int> DepletedTileIndices { get; } = new();
         public List<(Int2 Tile, byte Kind)> CustomObjectives { get; } = new();
         private readonly List<(TileKind[] Tiles, int[] Resources, List<(Int2 Tile, byte Kind)> Objectives)> _editorUndoStack = new();
         public int EditorUndoCount => _editorUndoStack.Count;
@@ -173,6 +174,7 @@ namespace ForsakenLords.Core
                 ChangedTiles.Add(new Int2(tx, ty));
                 if (kind == TileKind.Forest) DepletedForestTiles.Add(new Int2(tx, ty));
                 else if (kind == TileKind.OreVein) DepletedOreTiles.Add(new Int2(tx, ty));
+                DepletedTileIndices.Add(idx);
                 TerrainDirty = true;
             }
             return taken;
@@ -298,6 +300,7 @@ namespace ForsakenLords.Core
             ChangedTiles.Clear();
             DepletedForestTiles.Clear();
             DepletedOreTiles.Clear();
+            DepletedTileIndices.Clear();
             CustomObjectives.Clear();
             _editorUndoStack.Clear();
 

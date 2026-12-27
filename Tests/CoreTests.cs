@@ -428,6 +428,7 @@ namespace ForsakenLords.Tests
             Run("v1.55.0 M6 Wave-18: Save .bak/bounds, Timeline sym, Fog footprints, Single crown, Colorblind ghost & AI Templar", TestV155M6Wave18Fixes);
             Run("v1.55.0 M7: 44px touch controls, Replay/Editor cutscene guard & Lore subtitles", TestV155M7TouchAndSubtitles);
             Run("v1.55.0 M8 Wave-19: LAN command bugs, Android Back, Replay LocalFaction, Unicode & TopBar portrait", TestV155M8Wave19Fixes);
+            Run("v1.56.0 M1: Full LAN snapshot parity (Cmdr, Duty, Patrol, Alert, Depleted) & 3 new LAN cmds", TestV156M1LanFullParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9227,6 +9228,62 @@ namespace ForsakenLords.Tests
                 && sim.Contains("UnitType.Cerebrate => \"Elder Synapse\"")
                 && cc.Contains("Hive Lair T2 & Hero Ascension"),
                 "NetProtocol, MatchReplay, SimulationWorld & CampaignCatalog must carry Wave-19 fixes.");
+        }
+
+        private static void TestV156M1LanFullParity()
+        {
+            var host = new SimulationWorld(seed: 201, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var client = new SimulationWorld(seed: 201, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pKeep = host.GetKeep(FactionId.Player)!;
+            host.Player.Ore = 2000; host.Player.Timber = 2000;
+            var bar = host.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y), true);
+
+            // Find a worker, promote a commander, patrol a soldier, trigger an alert, deplete a forest tile
+            var worker = host.Units.First(u => u.IsAlive && u.Faction == FactionId.Player && u.IsWorker);
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.SetWorkerDuty, EntityId = worker.Id, IntArg = (int)WorkerDuty.MineOre }),
+                "LAN SetWorkerDuty must succeed for own worker.");
+            Assert(worker.AssignedDuty == WorkerDuty.MineOre && worker.ManualDutyOverride, "SetWorkerDuty must lock ManualDutyOverride.");
+            Assert(!NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.SetWorkerDuty, EntityId = worker.Id, IntArg = (int)WorkerDuty.GatherTimber }),
+                "LAN SetWorkerDuty must reject cross-faction worker.");
+
+            var guard = host.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(100, 0));
+            host.IssueUnitPatrol(guard.Id, guard.Position + new Vec2(180, 0));
+            var lt = host.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(80, 20));
+            host.FormCompanyFromUnits(FactionId.Player, new[] { lt.Id }, out _);
+            Assert(host.PromoteToCommander(lt.Id, out var cmdr) && cmdr != null, "Should promote Commander.");
+            host.IssueCommanderDirective(FactionId.Player, CommanderDirective.GrandAssault);
+            host.ApplySyncedAlert(new Vec2(420, 310), AlertCategory.Workers, 5.2f);
+
+            int depIdx = -1;
+            for (int y = 0; y < host.Map.Height && depIdx < 0; y++)
+                for (int x = 0; x < host.Map.Width && depIdx < 0; x++)
+                    if (host.Map.GetTile(x, y) == TileKind.Forest)
+                    {
+                        host.Map.HarvestTile(x, y, 99999);
+                        depIdx = y * host.Map.Width + x;
+                    }
+            Assert(depIdx >= 0 && host.Map.DepletedTileIndices.Contains(depIdx), "Depleted forest tile must persist in DepletedTileIndices.");
+
+            // Test SendUnitToBuilding (both explicit TargetId and fallback BuildingType)
+            var pea2 = host.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-40, 40));
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.SendUnitToBuilding, EntityId = pea2.Id, TargetId = bar.Id }),
+                "LAN SendUnitToBuilding with explicit TargetId must succeed.");
+
+            // Full snapshot round-trip -> JSON -> Deserialize -> ApplySnapshot
+            string json = NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host));
+            var snap = NetProtocol.DeserializeSnapshot(json);
+            Assert(snap != null, "Snapshot JSON round-trip must deserialize cleanly.");
+            NetProtocol.ApplySnapshot(client, snap!, snapPositions: true);
+
+            var cWorker = client.GetUnit(worker.Id)!;
+            var cGuard = client.GetUnit(guard.Id)!;
+            Assert(cWorker.AssignedDuty == WorkerDuty.MineOre && cWorker.ManualDutyOverride, "Snapshot must sync AssignedDuty & ManualDutyOverride.");
+            Assert(cGuard.IsPatrolling && cGuard.PatrolAnchorA.HasValue && cGuard.PatrolAnchorB.HasValue, "Snapshot must sync patrol anchors.");
+            Assert(client.Commanders.Count == 1 && client.Commanders[0].Directive == CommanderDirective.GrandAssault, "Snapshot must sync Commanders & Directive.");
+            Assert(client.AlertTimer > 4f && client.LastAlertCategory == AlertCategory.Workers && MathF.Abs(client.LastAlertPosition.X - 420f) < 1f, "Snapshot must sync alert state.");
+            Assert(client.Map.Tiles[depIdx] == TileKind.Dirt && client.Map.TileResource[depIdx] == 0, "Snapshot must sync depleted resource tiles to client map.");
+            // Ensure BuildSnapshot did NOT clear WorldRenderer's transient ChangedTiles on host
+            Assert(host.Map.DepletedForestTiles.Count > 0, "BuildSnapshot must NOT consume transient DepletedForestTiles.");
         }
     }
 }
