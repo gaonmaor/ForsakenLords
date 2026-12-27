@@ -2256,7 +2256,7 @@ namespace ForsakenLords.Core
             resultingType = UnitType.Peasant;
             var u = GetUnit(unitId);
             var b = GetBuilding(buildingId);
-            if (u == null || !u.IsAlive || u.IsHero || u.IsSummoned) return false;
+            if (u == null || !u.IsAlive || u.IsHero || u.IsSummoned || u.IsMilitia) return false;
             if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
             if (b == null || !b.IsAlive || !b.IsConstructed || b.Faction != u.Faction) return false;
             if (b.ActiveTraineeIds.Count >= GameCatalog.MaxDojoQueue) return false;
@@ -2669,7 +2669,7 @@ namespace ForsakenLords.Core
         public bool AscendToHero(int unitId)
         {
             var u = GetUnit(unitId);
-            if (u == null || !u.CanAscendToHero) return false;
+            if (u == null || u.IsHiddenInside || !u.CanAscendToHero) return false;
             FactionState fs = GetFaction(u.Faction);
             bool hasAltar = fs.Race == RaceId.XenoHive
                 ? (GetBuildingOfType(u.Faction, BuildingType.Overhive, requireConstructed: true) != null && fs.KeepTier >= 2)
@@ -6452,7 +6452,7 @@ namespace ForsakenLords.Core
 
         private void ApplyDamageToUnit(UnitEntity target, float rawDamage, FactionId attackerFaction, bool applySlow = false, int attackerUnitId = -1)
         {
-            if (!target.IsAlive) return;
+            if (!target.IsAlive || target.IsHiddenInside) return;
             if ((Mutators & BattleMutator.BloodMoon) != 0) rawDamage *= 1.20f;
             if (attackerFaction == FactionId.Player && PlayerDamageMult > 1.01f) rawDamage *= PlayerDamageMult;
             if (attackerFaction == FactionId.Player && target.Faction != FactionId.Player) TotalDamageDealt += MathF.Max(0f, rawDamage);
@@ -6811,7 +6811,7 @@ namespace ForsakenLords.Core
 
                 Vec2 dest = p.FallbackTarget;
                 BuildingEntity? tb = p.TargetBuildingId >= 0 ? GetBuilding(p.TargetBuildingId) : null;
-                if (tu != null && tu.IsAlive) dest = tu.Position;
+                if (tu != null && tu.IsAlive && !tu.IsHiddenInside) dest = tu.Position;
                 else if (tb != null && tb.IsAlive) dest = tb.Center;
 
                 Vec2 to = dest - p.Position;
@@ -8910,7 +8910,8 @@ namespace ForsakenLords.Core
             if (activeSummons >= 6) return;
             Vec2 off = new((float)(_rng.NextDouble() * 24.0 - 12.0), (float)(_rng.NextDouble() * 24.0 - 12.0));
             Int2 t = Map.WorldToTile(impactPos + off);
-            if (!Map.IsWalkable(t.X, t.Y)) t = Map.FindNearestWalkableTile(t.X, t.Y, 3);
+            if (!Map.IsWalkable(t.X, t.Y)) t = Map.FindNearestWalkableTile(t.X, t.Y, 6);
+            if (!Map.IsWalkable(t.X, t.Y)) return;
             var brood = SpawnUnit(broodlord.Faction, UnitType.Scytheling, Map.TileToWorldCenter(t.X, t.Y));
             brood.IsSummoned = true;
             brood.SummonLifeRemaining = 14f;

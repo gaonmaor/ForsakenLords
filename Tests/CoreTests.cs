@@ -388,6 +388,8 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 LAN ApplySnapshot syncs HeroXpNext & new building ActiveTraineeIds", TestLanSnapshotHeroXpNextAndNewBuildingTrainees);
             Run("v1.51.0 Campaign bonus, Survival blessing & side-quest reward units snap walkable", TestAllCampaignAndSurvivalSpawnsWalkable);
             Run("v1.51.0 Razed Dojo pops hidden trainee onto walkable tile & zeroes upgrade timers", TestRazedDojoReleasesHiddenTraineeWalkable);
+            Run("v1.51.0 AscendToHero rejects hidden Dojo trainee & ApplyDamageToUnit ignores hidden", TestAscendToHeroAndDamageHiddenGuards);
+            Run("v1.51.0 CanSendUnitToBuilding skips Militia, Projectiles stop tracking hidden & Broodlings snap", TestMilitiaDojoProjectileHiddenAndBroodlingSnap);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4750,7 +4752,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 99") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 101") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -4913,7 +4915,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 99)"),
+                && judge.Contains("if (_stage > 101)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -5035,7 +5037,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 99") && judge.Contains("if (_stage > 99)"),
+                && judge.Contains("_stage <= 101") && judge.Contains("if (_stage > 101)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5110,7 +5112,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{world.TotalTimberHarvested} Timb / {world.TotalOreHarvested} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 99") && judge.Contains("if (_stage > 99)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 101") && judge.Contains("if (_stage > 101)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5253,7 +5255,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 99") && judge.Contains("if (_stage > 99)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 101") && judge.Contains("if (_stage > 101)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5318,7 +5320,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 99") && judge.Contains("if (_stage > 99)"),
+                && judge.Contains("_stage <= 101") && judge.Contains("if (_stage > 101)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -6144,7 +6146,7 @@ namespace ForsakenLords.Tests
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("99_iphone_short_map_editor.png") && judge.Contains("100_iphone_short_replay_theater.png")
-                && judge.Contains("_stage <= 99") && judge.Contains("if (_stage > 99)"),
+                && judge.Contains("_stage <= 101") && judge.Contains("if (_stage > 101)"),
                 "Judge v6 must audit Map Editor and Replay Theater on 844x390 phones (stages 98-99).");
         }
 
@@ -7830,6 +7832,65 @@ namespace ForsakenLords.Tests
             Assert(bar.UpgradeTimer == 0f && bar.UpgradeTotalTime == 0f && bar.ActiveUpgrade == UpgradeKind.None, "Razed building must zero upgrade timers.");
             var t = w.Map.WorldToTile(tr.Position);
             Assert(w.Map.IsWalkable(t.X, t.Y), "Released trainee must land on a walkable tile.");
+        }
+
+        private static void TestAscendToHeroAndDamageHiddenGuards()
+        {
+            var w = new SimulationWorld(seed: 317) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 8, kp.TileOrigin.Y), constructed: true);
+            w.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(kp.TileOrigin.X - 4, kp.TileOrigin.Y), constructed: true);
+            w.Player.Ore = 500;
+            var cand = w.SpawnUnit(FactionId.Player, UnitType.Templar, bar.Center);
+            cand.State = UnitState.TrainingInside;
+            cand.TrainingBuildingId = bar.Id;
+            cand.TrainingTargetType = UnitType.Champion;
+            cand.TrainingTimer = 5f;
+            bar.ActiveTraineeIds.Add(cand.Id);
+            Assert(!w.AscendToHero(cand.Id), "Hidden Dojo trainee must NOT ascend to Hero while inside a Dojo.");
+
+            // Direct enemy melee/splash damage must never hurt hidden Dojo trainee
+            float hp0 = cand.Hp;
+            var foe = w.SpawnUnit(FactionId.Enemy, UnitType.Champion, bar.Center + new Vec2(16, 0));
+            foe.IsHero = true; foe.HeroLineage = HeroLineage.Warlord;
+            Assert(w.CastHeroSkill(foe.Id), "Enemy Warlord Cleave must cast.");
+            Assert(cand.Hp == hp0, $"Hidden Dojo trainee must take 0 damage from AoE Cleave (got {cand.Hp}/{hp0}).");
+        }
+
+        private static void TestMilitiaDojoProjectileHiddenAndBroodlingSnap()
+        {
+            var w = new SimulationWorld(seed: 331) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 8, kp.TileOrigin.Y), constructed: true);
+            var wkr = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(24, 0));
+            wkr.MilitiaTimer = 20f;
+            Assert(wkr.IsMilitia && !w.CanSendUnitToBuilding(wkr.Id, bar.Id, out _), "Armed Militia must not enter a Dojo.");
+
+            // Projectile targeting a unit that stepped inside a Dojo must stop tracking its position
+            var arrowTarget = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(120, 0));
+            Vec2 lastKnown = arrowTarget.Position;
+            w.Projectiles.Add(new ProjectileEntity
+            {
+                Id = 999331, Kind = ProjectileKind.Arrow, Faction = FactionId.Enemy,
+                Position = lastKnown + new Vec2(100, 0), TargetUnitId = arrowTarget.Id,
+                FallbackTarget = lastKnown, Speed = 100f, Amount = 10f, LifeRemaining = 3f
+            });
+            arrowTarget.Position = new Vec2(96, 96);
+            arrowTarget.State = UnitState.TrainingInside;
+            arrowTarget.TrainingBuildingId = bar.Id;
+            arrowTarget.TrainingTargetType = UnitType.Footman;
+            arrowTarget.TrainingTimer = 5f;
+            arrowTarget.TrainingTotalTime = 5f;
+            bar.ActiveTraineeIds.Add(arrowTarget.Id);
+            StepSeconds(w, 0.2f);
+            var pr = w.Projectiles.Find(p => p.Id == 999331);
+            Assert(pr != null && pr.Position.X > bar.Center.X + 180f && MathF.Abs(pr.Position.Y - lastKnown.Y) < 2f,
+                $"Projectile must fly toward FallbackTarget ({lastKnown.X:0},{lastKnown.Y:0}) instead of tracking hidden Dojo trainee (got {pr?.Position.X:0},{pr?.Position.Y:0}).");
+
+            // Static guard for Broodling maxRadius 6 & walkable check
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("FindNearestWalkableTile(t.X, t.Y, 6);") && sim.Contains("if (!Map.IsWalkable(t.X, t.Y)) return;"),
+                "TrySpawnBroodlordScytheling must search radius 6 and skip unwalkable water.");
         }
     }
 }
