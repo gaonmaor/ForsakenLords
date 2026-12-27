@@ -300,7 +300,7 @@ namespace ForsakenLords.Judge
                 {
                     setPlacingBuilding(BuildingType.Barracks);
                     hud.SetActivePlacingBuilding(BuildingType.Barracks);
-                    hud.SetModeBanner("Tap map to place Barracks (90 T • 60 O)");
+                    hud.SetModeBanner("Tap map to place Barracks (90 Timb • 60 Ore)");
                     Vec2 ghostPos = keep.Center + new Vec2(215f, -210f);
                     // Search for a guaranteed valid green meadow tile near Keep for clean Shot 03
                     for (int r = 0; r <= 7; r++)
@@ -1820,7 +1820,7 @@ namespace ForsakenLords.Judge
                             hud.BindWorld(_showcaseWorld, camera);
                         }
                         hud.SetToolsHiddenForJudge(false);
-                        hud.SetModeBanner("Tap map to place Hovel (45 T • 20 O)");
+                        hud.SetModeBanner("Tap map to place Hovel (45 Timb • 20 Ore)");
                         hud.Refresh(1f, false);
                         break;
                     case 59:

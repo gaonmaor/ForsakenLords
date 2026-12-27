@@ -4338,11 +4338,13 @@ namespace ForsakenLords.Tests
         {
             string? repoRoot = FindRepoRoot();
             Assert(repoRoot != null, "Could not locate repository root for RtsHud static guard.");
-            string[] bannedTokens = { "T•{", "O•{", "}T • {", "}T•{", "}O•{", "T {to}O", ".Ore}O", "CostOre}O", "CostTimber}T", "Harvested}O", "Harvested}T", "\"45T • 20O\"", "\"120T • 85O\"", "\"160T • 140O\"", "\"85T•95O\"", "\"110T•145O\"", "\\n45 O", "\\n65 O", "\\n80 O", "} T • {", "} T·{", "} O\"", "} T\"" };
+            string[] bannedTokens = { "T•{", "O•{", "}T • {", "}T•{", "}O•{", "T {to}O", ".Ore}O", "CostOre}O", "CostTimber}T", "Harvested}O", "Harvested}T", "\"45T • 20O\"", "\"120T • 85O\"", "\"160T • 140O\"", "\"85T•95O\"", "\"110T•145O\"", "\\n45 O", "\\n65 O", "\\n80 O", "} T • {", "} T·{", "} O\"", "} T\"", "+30O", "+8O +5T", "{bounty}O", "+55O", " T • ", " O)" };
             string[] checkPaths = {
                 System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"),
                 System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"),
-                System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "CoreTypes.cs")
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "CoreTypes.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")
             };
             foreach (var p in checkPaths)
             {

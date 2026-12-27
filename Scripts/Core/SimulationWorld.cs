@@ -4289,7 +4289,7 @@ namespace ForsakenLords.Core
                             fu.HealFlashTimer = 0.6f;
                         }
                     }
-                    Events.Add(new SimEvent(SimEventKind.ResourceDeposit, center, FactionId.Player, 30, "+30O CAMP"));
+                    Events.Add(new SimEvent(SimEventKind.ResourceDeposit, center, FactionId.Player, 30, "+30 Ore CAMP"));
                 }
             }
         }
@@ -4490,7 +4490,7 @@ namespace ForsakenLords.Core
                         fs.Timber += 5;
                         if (cb.Owner == FactionId.Player) { TotalOreHarvested += 8; TotalTimberHarvested += 5; }
                         RecordFactionIncome(cb.Owner, 5, 8);
-                        Events.Add(new SimEvent(SimEventKind.ResourceDeposit, cb.Position, cb.Owner, 8f, "+8O +5T"));
+                        Events.Add(new SimEvent(SimEventKind.ResourceDeposit, cb.Position, cb.Owner, 8f, "+8 Ore +5 Timb"));
                     }
                 }
             }
@@ -6480,7 +6480,7 @@ namespace ForsakenLords.Core
                 {
                     Player.Ore += bounty;
                     AwardHeroXp(target.Position, FactionId.Player, xp);
-                    Events.Add(new SimEvent(SimEventKind.ResourceDeposit, target.Position, FactionId.Player, bounty, $"+{bounty}O"));
+                    Events.Add(new SimEvent(SimEventKind.ResourceDeposit, target.Position, FactionId.Player, bounty, $"+{bounty} Ore"));
                 }
                 else if (attackerFaction == FactionId.Enemy && target.Faction != FactionId.Enemy)
                 {
@@ -6557,7 +6557,7 @@ namespace ForsakenLords.Core
                         MissionTargetsDestroyedCount++;
                     Player.Ore += 55;
                     AwardHeroXp(target.Center, FactionId.Player, 80);
-                    Events.Add(new SimEvent(SimEventKind.ResourceDeposit, target.Center, FactionId.Player, 55, "+55O"));
+                    Events.Add(new SimEvent(SimEventKind.ResourceDeposit, target.Center, FactionId.Player, 55, "+55 Ore"));
                 }
             }
         }
