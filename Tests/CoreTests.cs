@@ -397,6 +397,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M4 Hold-drag pre-threshold input swallow & LAN HeroAscended FX parity", TestHoldDragSwallowAndLanHeroFxGuard);
             Run("v1.52.0 M5 LAN client fog/Victory/alerts, Replay P2 fog/clamps & Xeno Lair T2 Hero UI", TestLanClientReplayAndXenoLairParityGuard);
             Run("v1.52.0 M6 Race building gate, Survival keep-raze wave fallback, Larva refund, Relic splash & save", TestRaceGateSurvivalLarvaAndRelicSplash);
+            Run("v1.52.0 M7 LAN snapshot syncs 10 upgrades, Doctrine, FallenHeroes, RelicDrops, Mercs & Names", TestNetSnapshotFullFactionRelicFallenSync);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8079,6 +8080,53 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("excludeUnitId: target.Id, attackerUnitId: atk.Id"),
                 "RunebladeOfDawn and OrbOfVenom splash calls must pass attackerUnitId: atk.Id for kill credit.");
+        }
+
+        private static void TestNetSnapshotFullFactionRelicFallenSync()
+        {
+            var host = new SimulationWorld(401, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            host.Player.WeaponUpgradeLevel = 3;
+            host.Player.ArmorUpgradeLevel = 2;
+            host.Player.ArcaneUpgradeLevel = 2;
+            host.Player.SanctuaryUpgradeLevel = 1;
+            host.Player.MasonryUpgradeLevel = 2;
+            host.Player.TimberAxesLevel = 2;
+            host.Player.WarBardingLevel = 2;
+            host.Player.DragonScaleLevel = 1;
+            host.Player.SiegeEngineeringLevel = 2;
+            host.Player.BattleTacticsLevel = 2;
+            host.Player.Doctrine = CommanderDoctrine.SkyAndSiege;
+            host.Enemy.WeaponUpgradeLevel = 2;
+            host.MercenaryStock[0] = 1; host.MercenaryStock[2] = 0;
+            host.MercenaryRestockTimer = 37.5f;
+            var fh = new FallenHeroRecord { Name = "Sir Galen", BaseType = UnitType.Templar, Lineage = HeroLineage.Warlord, Level = 5, Xp = 240, HasVenomOrb = true, TalentTier1 = HeroTalent.VanguardMight };
+            fh.Relics.Add(RelicKind.CrownOfValor);
+            fh.Consumables.Add(HeroConsumableKind.HealingSalve);
+            host.Enemy.FallenHeroes.Add(fh);
+            host.RelicDrops.Add(new RelicDropEntity { Id = 7777, Kind = RelicKind.RunebladeOfDawn, Position = new Vec2(512, 512), DroppedByUnitId = 19, DropIgnoreTimer = 4.2f });
+            var u0 = host.Units[0];
+            u0.Name = "Capt. Rowan"; u0.ShieldTimer = 3.5f; u0.BossTelegraphTimer = 1.4f; u0.BossTelegraphPos = new Vec2(200, 300); u0.BossTelegraphRadius = 90f;
+
+            var snap = NetProtocol.BuildSnapshot(host);
+            string json = NetProtocol.SerializeSnapshot(snap);
+            var parsed = NetProtocol.DeserializeSnapshot(json)!;
+            var client = new SimulationWorld(401, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            NetProtocol.ApplySnapshot(client, parsed, snapPositions: true);
+
+            Assert(client.Player.WeaponUpgradeLevel == 3 && client.Player.BattleTacticsLevel == 2 && client.Player.Doctrine == CommanderDoctrine.SkyAndSiege,
+                "LAN snapshot must sync all 10 upgrades and Doctrine.");
+            Assert(client.Enemy.WeaponUpgradeLevel == 2, "LAN snapshot must sync Enemy upgrades.");
+            Assert(client.MercenaryStock[0] == 1 && client.MercenaryStock[2] == 0 && MathF.Abs(client.MercenaryRestockTimer - 37.5f) < 0.5f,
+                "LAN snapshot must sync MercenaryStock and MercenaryRestockTimer.");
+            Assert(client.Enemy.FallenHeroes.Count == 1 && client.Enemy.FallenHeroes[0].Name == "Sir Galen" && client.Enemy.FallenHeroes[0].Level == 5
+                && client.Enemy.FallenHeroes[0].HasVenomOrb && client.Enemy.FallenHeroes[0].Relics.Count == 1 && client.Enemy.FallenHeroes[0].Consumables.Count == 1,
+                "LAN snapshot must sync FallenHeroes with Relics/Consumables/VenomOrb.");
+            var rd = client.RelicDrops.Find(r => r.Id == 7777);
+            Assert(rd != null && rd.DroppedByUnitId == 19 && rd.DropIgnoreTimer > 4f,
+                "LAN snapshot must sync RelicDrops with DroppedByUnitId/DropIgnoreTimer.");
+            var cu = client.GetUnit(u0.Id)!;
+            Assert(cu.Name == "Capt. Rowan" && cu.ShieldTimer > 3f && cu.BossTelegraphTimer > 1f && cu.BossTelegraphRadius == 90f,
+                "LAN snapshot must sync Unit Name, ShieldTimer, and BossTelegraph.");
         }
     }
 }

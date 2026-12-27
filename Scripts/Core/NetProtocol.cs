@@ -120,6 +120,12 @@ namespace ForsakenLords.Core
         public float BuffTimer { get; set; }
         public float SlowTimer { get; set; }
         public int Disciplines { get; set; }
+        public string Name { get; set; } = "";
+        public float ShieldTimer { get; set; }
+        public float BossTelegraphTimer { get; set; }
+        public float BossTelegraphX { get; set; }
+        public float BossTelegraphY { get; set; }
+        public float BossTelegraphRadius { get; set; }
         public int TrainingBuildingId { get; set; } = -1;
         public int TrainingTargetType { get; set; } = -1;
         public float TrainingTimer { get; set; }
@@ -190,6 +196,32 @@ namespace ForsakenLords.Core
         public string ActiveTraineesCsv { get; set; } = "";
     }
 
+    public sealed class NetFallenHeroState
+    {
+        public string Name { get; set; } = "";
+        public int BaseType { get; set; }
+        public int Lineage { get; set; }
+        public int Level { get; set; }
+        public int Xp { get; set; }
+        public int CampaignHeroId { get; set; }
+        public int TalentTier1 { get; set; }
+        public int TalentTier2 { get; set; }
+        public bool HasVenomOrb { get; set; }
+        public string RelicsCsv { get; set; } = "";
+        public string ConsumablesCsv { get; set; } = "";
+    }
+
+    public sealed class NetRelicDropState
+    {
+        public int Id { get; set; }
+        public int Kind { get; set; }
+        public float X { get; set; }
+        public float Y { get; set; }
+        public bool Collected { get; set; }
+        public int DroppedByUnitId { get; set; } = -1;
+        public float DropIgnoreTimer { get; set; }
+    }
+
     public sealed class NetSnapshotMsg
     {
         public float ElapsedTime { get; set; }
@@ -217,6 +249,15 @@ namespace ForsakenLords.Core
         public float PlayerCallToArmsCd { get; set; }
         public float EnemyCallToArmsCd { get; set; }
         public int Weather { get; set; }
+        public string PlayerUpgradesCsv { get; set; } = "";
+        public string EnemyUpgradesCsv { get; set; } = "";
+        public int PlayerDoctrine { get; set; }
+        public int EnemyDoctrine { get; set; }
+        public string MercenaryStockCsv { get; set; } = "";
+        public float MercenaryRestockTimer { get; set; } = 90f;
+        public List<NetFallenHeroState> PlayerFallenHeroes { get; } = new();
+        public List<NetFallenHeroState> EnemyFallenHeroes { get; } = new();
+        public List<NetRelicDropState> RelicDrops { get; } = new();
         public List<NetUnitState> Units { get; } = new();
         public List<NetBuildingState> Buildings { get; } = new();
         public List<NetProjectileState> Projectiles { get; } = new();
@@ -334,6 +375,15 @@ namespace ForsakenLords.Core
                     if (u.BuffTimer > 0f) w.WriteNumber("bft", MathF.Round(u.BuffTimer, 2));
                     if (u.SlowTimer > 0f) w.WriteNumber("slt", MathF.Round(u.SlowTimer, 2));
                     if (u.Disciplines > 0) w.WriteNumber("dis", u.Disciplines);
+                    if (!string.IsNullOrEmpty(u.Name)) w.WriteString("nm", u.Name);
+                    if (u.ShieldTimer > 0.05f) w.WriteNumber("sht", MathF.Round(u.ShieldTimer, 2));
+                    if (u.BossTelegraphTimer > 0.05f)
+                    {
+                        w.WriteNumber("btt", MathF.Round(u.BossTelegraphTimer, 2));
+                        w.WriteNumber("btx", MathF.Round(u.BossTelegraphX, 1));
+                        w.WriteNumber("bty", MathF.Round(u.BossTelegraphY, 1));
+                        w.WriteNumber("btr", MathF.Round(u.BossTelegraphRadius, 1));
+                    }
                     if (u.TrainingBuildingId >= 0) w.WriteNumber("tb", u.TrainingBuildingId);
                     if (u.TrainingTargetType >= 0) { w.WriteNumber("tt", u.TrainingTargetType); w.WriteNumber("trt", MathF.Round(u.TrainingTimer, 2)); w.WriteNumber("trtot", MathF.Round(u.TrainingTotalTime, 2)); }
                     w.WriteEndObject();
@@ -392,6 +442,32 @@ namespace ForsakenLords.Core
                 if (s.PlayerCallToArmsCd > 0f) w.WriteNumber("pcta", MathF.Round(s.PlayerCallToArmsCd, 2));
                 if (s.EnemyCallToArmsCd > 0f) w.WriteNumber("ecta", MathF.Round(s.EnemyCallToArmsCd, 2));
                 if (s.Weather > 0) w.WriteNumber("wth", s.Weather);
+                if (!string.IsNullOrEmpty(s.PlayerUpgradesCsv)) w.WriteString("pu", s.PlayerUpgradesCsv);
+                if (!string.IsNullOrEmpty(s.EnemyUpgradesCsv)) w.WriteString("eu", s.EnemyUpgradesCsv);
+                if (s.PlayerDoctrine > 0) w.WriteNumber("pdc", s.PlayerDoctrine);
+                if (s.EnemyDoctrine > 0) w.WriteNumber("edc", s.EnemyDoctrine);
+                if (!string.IsNullOrEmpty(s.MercenaryStockCsv)) w.WriteString("ms", s.MercenaryStockCsv);
+                w.WriteNumber("mrt", MathF.Round(s.MercenaryRestockTimer, 1));
+                WriteFallenHeroesJson(w, "pfh", s.PlayerFallenHeroes);
+                WriteFallenHeroesJson(w, "efh", s.EnemyFallenHeroes);
+                if (s.RelicDrops.Count > 0)
+                {
+                    w.WriteStartArray("rd");
+                    for (int i = 0; i < s.RelicDrops.Count; i++)
+                    {
+                        var rd = s.RelicDrops[i];
+                        w.WriteStartObject();
+                        w.WriteNumber("id", rd.Id);
+                        w.WriteNumber("k", rd.Kind);
+                        w.WriteNumber("x", MathF.Round(rd.X, 1));
+                        w.WriteNumber("y", MathF.Round(rd.Y, 1));
+                        if (rd.Collected) w.WriteBoolean("c", true);
+                        if (rd.DroppedByUnitId >= 0) w.WriteNumber("db", rd.DroppedByUnitId);
+                        if (rd.DropIgnoreTimer > 0.05f) w.WriteNumber("di", MathF.Round(rd.DropIgnoreTimer, 2));
+                        w.WriteEndObject();
+                    }
+                    w.WriteEndArray();
+                }
                 w.WriteStartArray("sq");
                 for (int i = 0; i < s.Squads.Count; i++)
                 {
@@ -475,8 +551,30 @@ namespace ForsakenLords.Core
                 EnemyDesiredB = r.TryGetProperty("edb", out var edbEl) ? edbEl.GetInt32() : 1,
                 PlayerCallToArmsCd = r.TryGetProperty("pcta", out var pctaEl) ? (float)pctaEl.GetDouble() : 0f,
                 EnemyCallToArmsCd = r.TryGetProperty("ecta", out var ectaEl) ? (float)ectaEl.GetDouble() : 0f,
-                Weather = r.TryGetProperty("wth", out var wthEl) ? wthEl.GetInt32() : 0
+                Weather = r.TryGetProperty("wth", out var wthEl) ? wthEl.GetInt32() : 0,
+                PlayerUpgradesCsv = r.TryGetProperty("pu", out var puEl) ? (puEl.GetString() ?? "") : "",
+                EnemyUpgradesCsv = r.TryGetProperty("eu", out var euEl) ? (euEl.GetString() ?? "") : "",
+                PlayerDoctrine = r.TryGetProperty("pdc", out var pdcEl) ? pdcEl.GetInt32() : 0,
+                EnemyDoctrine = r.TryGetProperty("edc", out var edcEl) ? edcEl.GetInt32() : 0,
+                MercenaryStockCsv = r.TryGetProperty("ms", out var msEl) ? (msEl.GetString() ?? "") : "",
+                MercenaryRestockTimer = r.TryGetProperty("mrt", out var mrtEl) ? (float)mrtEl.GetDouble() : 90f
             };
+            ReadFallenHeroesJson(r, "pfh", s.PlayerFallenHeroes);
+            ReadFallenHeroesJson(r, "efh", s.EnemyFallenHeroes);
+            if (r.TryGetProperty("rd", out var rdArr))
+            {
+                foreach (var er in rdArr.EnumerateArray())
+                    s.RelicDrops.Add(new NetRelicDropState
+                    {
+                        Id = er.GetProperty("id").GetInt32(),
+                        Kind = er.GetProperty("k").GetInt32(),
+                        X = (float)er.GetProperty("x").GetDouble(),
+                        Y = (float)er.GetProperty("y").GetDouble(),
+                        Collected = er.TryGetProperty("c", out var rcEl) && rcEl.GetBoolean(),
+                        DroppedByUnitId = er.TryGetProperty("db", out var rdbEl) ? rdbEl.GetInt32() : -1,
+                        DropIgnoreTimer = er.TryGetProperty("di", out var rdiEl) ? (float)rdiEl.GetDouble() : 0f
+                    });
+            }
             foreach (var eu in r.GetProperty("u").EnumerateArray())
             {
                 s.Units.Add(new NetUnitState
@@ -523,6 +621,12 @@ namespace ForsakenLords.Core
                     BuffTimer = eu.TryGetProperty("bft", out var bftEl) ? (float)bftEl.GetDouble() : 0f,
                     SlowTimer = eu.TryGetProperty("slt", out var sltEl) ? (float)sltEl.GetDouble() : 0f,
                     Disciplines = eu.TryGetProperty("dis", out var disEl) ? disEl.GetInt32() : 0,
+                    Name = eu.TryGetProperty("nm", out var nmEl) ? (nmEl.GetString() ?? "") : "",
+                    ShieldTimer = eu.TryGetProperty("sht", out var shtEl) ? (float)shtEl.GetDouble() : 0f,
+                    BossTelegraphTimer = eu.TryGetProperty("btt", out var bttEl) ? (float)bttEl.GetDouble() : 0f,
+                    BossTelegraphX = eu.TryGetProperty("btx", out var btxEl) ? (float)btxEl.GetDouble() : 0f,
+                    BossTelegraphY = eu.TryGetProperty("bty", out var btyEl) ? (float)btyEl.GetDouble() : 0f,
+                    BossTelegraphRadius = eu.TryGetProperty("btr", out var btrEl) ? (float)btrEl.GetDouble() : 0f,
                     TrainingBuildingId = eu.TryGetProperty("tb", out var tbEl) ? tbEl.GetInt32() : -1,
                     TrainingTargetType = eu.TryGetProperty("tt", out var ttEl) ? ttEl.GetInt32() : -1,
                     TrainingTimer = eu.TryGetProperty("trt", out var trtEl) ? (float)trtEl.GetDouble() : 0f,
@@ -650,8 +754,31 @@ namespace ForsakenLords.Core
                 EnemyDesiredB = w.Enemy.DesiredBuilderWorkers,
                 PlayerCallToArmsCd = w.Player.CallToArmsCooldown,
                 EnemyCallToArmsCd = w.Enemy.CallToArmsCooldown,
-                Weather = (int)w.CurrentWeather
+                Weather = (int)w.CurrentWeather,
+                PlayerUpgradesCsv = FormatUpgradesCsv(w.Player),
+                EnemyUpgradesCsv = FormatUpgradesCsv(w.Enemy),
+                PlayerDoctrine = (int)w.Player.Doctrine,
+                EnemyDoctrine = (int)w.Enemy.Doctrine,
+                MercenaryStockCsv = $"{w.MercenaryStock[0]},{w.MercenaryStock[1]},{w.MercenaryStock[2]}",
+                MercenaryRestockTimer = w.MercenaryRestockTimer
             };
+            CopyFallenHeroesToNet(w.Player.FallenHeroes, s.PlayerFallenHeroes);
+            CopyFallenHeroesToNet(w.Enemy.FallenHeroes, s.EnemyFallenHeroes);
+            for (int i = 0; i < w.RelicDrops.Count; i++)
+            {
+                var rd = w.RelicDrops[i];
+                if (rd.Collected) continue;
+                s.RelicDrops.Add(new NetRelicDropState
+                {
+                    Id = rd.Id,
+                    Kind = (int)rd.Kind,
+                    X = rd.Position.X,
+                    Y = rd.Position.Y,
+                    Collected = rd.Collected,
+                    DroppedByUnitId = rd.DroppedByUnitId,
+                    DropIgnoreTimer = rd.DropIgnoreTimer
+                });
+            }
             for (int i = 0; i < w.Squads.Count; i++)
             {
                 var sq = w.Squads[i];
@@ -731,6 +858,12 @@ namespace ForsakenLords.Core
                     BuffTimer = u.BuffTimer,
                     SlowTimer = u.SlowTimer,
                     Disciplines = (int)u.Disciplines,
+                    Name = u.Name,
+                    ShieldTimer = u.ShieldTimer,
+                    BossTelegraphTimer = u.BossTelegraphTimer,
+                    BossTelegraphX = u.BossTelegraphPos.X,
+                    BossTelegraphY = u.BossTelegraphPos.Y,
+                    BossTelegraphRadius = u.BossTelegraphRadius,
                     TrainingBuildingId = u.TrainingBuildingId,
                     TrainingTargetType = u.TrainingTargetType.HasValue ? (int)u.TrainingTargetType.Value : -1,
                     TrainingTimer = u.TrainingTimer,
@@ -864,6 +997,11 @@ namespace ForsakenLords.Core
                     existing.BuffTimer = su.BuffTimer;
                     existing.SlowTimer = su.SlowTimer;
                     existing.Disciplines = (TrainingDiscipline)su.Disciplines;
+                    if (!string.IsNullOrEmpty(su.Name)) existing.Name = su.Name;
+                    existing.ShieldTimer = su.ShieldTimer;
+                    existing.BossTelegraphTimer = su.BossTelegraphTimer;
+                    existing.BossTelegraphPos = new Vec2(su.BossTelegraphX, su.BossTelegraphY);
+                    existing.BossTelegraphRadius = su.BossTelegraphRadius;
                     existing.TrainingBuildingId = su.TrainingBuildingId;
                     existing.TrainingTargetType = su.TrainingTargetType >= 0 ? (UnitType)su.TrainingTargetType : null;
                     existing.TrainingTimer = su.TrainingTimer;
@@ -924,6 +1062,11 @@ namespace ForsakenLords.Core
                         BuffTimer = su.BuffTimer,
                         SlowTimer = su.SlowTimer,
                         Disciplines = (TrainingDiscipline)su.Disciplines,
+                        Name = su.Name ?? "",
+                        ShieldTimer = su.ShieldTimer,
+                        BossTelegraphTimer = su.BossTelegraphTimer,
+                        BossTelegraphPos = new Vec2(su.BossTelegraphX, su.BossTelegraphY),
+                        BossTelegraphRadius = su.BossTelegraphRadius,
                         TrainingBuildingId = su.TrainingBuildingId,
                         TrainingTargetType = su.TrainingTargetType >= 0 ? (UnitType)su.TrainingTargetType : null,
                         TrainingTimer = su.TrainingTimer,
@@ -1033,6 +1176,32 @@ namespace ForsakenLords.Core
             w.Enemy.DesiredBuilderWorkers = s.EnemyDesiredB;
             w.Player.CallToArmsCooldown = s.PlayerCallToArmsCd;
             w.Enemy.CallToArmsCooldown = s.EnemyCallToArmsCd;
+            ApplyUpgradesCsv(w.Player, s.PlayerUpgradesCsv);
+            ApplyUpgradesCsv(w.Enemy, s.EnemyUpgradesCsv);
+            w.Player.Doctrine = (CommanderDoctrine)s.PlayerDoctrine;
+            w.Enemy.Doctrine = (CommanderDoctrine)s.EnemyDoctrine;
+            w.MercenaryRestockTimer = s.MercenaryRestockTimer;
+            if (!string.IsNullOrEmpty(s.MercenaryStockCsv))
+            {
+                var msIds = ParseUnitIdsCsv(s.MercenaryStockCsv);
+                for (int mi = 0; mi < msIds.Count && mi < w.MercenaryStock.Length; mi++) w.MercenaryStock[mi] = msIds[mi];
+            }
+            ApplyFallenHeroesFromNet(s.PlayerFallenHeroes, w.Player.FallenHeroes);
+            ApplyFallenHeroesFromNet(s.EnemyFallenHeroes, w.Enemy.FallenHeroes);
+            w.RelicDrops.Clear();
+            for (int i = 0; i < s.RelicDrops.Count; i++)
+            {
+                var rd = s.RelicDrops[i];
+                w.RelicDrops.Add(new RelicDropEntity
+                {
+                    Id = rd.Id,
+                    Kind = (RelicKind)rd.Kind,
+                    Position = new Vec2(rd.X, rd.Y),
+                    Collected = rd.Collected,
+                    DroppedByUnitId = rd.DroppedByUnitId,
+                    DropIgnoreTimer = rd.DropIgnoreTimer
+                });
+            }
             if (s.Squads.Count > 0 || w.Squads.Count > 0)
             {
                 w.Squads.Clear();
@@ -1471,6 +1640,126 @@ namespace ForsakenLords.Core
                     result.Add(id);
             }
             return result;
+        }
+
+        private static string FormatUpgradesCsv(FactionState fs) =>
+            $"{fs.WeaponUpgradeLevel},{fs.ArmorUpgradeLevel},{fs.ArcaneUpgradeLevel},{fs.SanctuaryUpgradeLevel},{fs.MasonryUpgradeLevel},{fs.TimberAxesLevel},{fs.WarBardingLevel},{fs.DragonScaleLevel},{fs.SiegeEngineeringLevel},{fs.BattleTacticsLevel}";
+
+        private static void ApplyUpgradesCsv(FactionState fs, string csv)
+        {
+            if (string.IsNullOrEmpty(csv)) return;
+            var u = ParseUnitIdsCsv(csv);
+            if (u.Count < 10) return;
+            fs.WeaponUpgradeLevel = u[0];
+            fs.ArmorUpgradeLevel = u[1];
+            fs.ArcaneUpgradeLevel = u[2];
+            fs.SanctuaryUpgradeLevel = u[3];
+            fs.MasonryUpgradeLevel = u[4];
+            fs.TimberAxesLevel = u[5];
+            fs.WarBardingLevel = u[6];
+            fs.DragonScaleLevel = u[7];
+            fs.SiegeEngineeringLevel = u[8];
+            fs.BattleTacticsLevel = u[9];
+        }
+
+        private static void CopyFallenHeroesToNet(List<FallenHeroRecord> src, List<NetFallenHeroState> dst)
+        {
+            for (int i = 0; i < src.Count; i++)
+            {
+                var fh = src[i];
+                dst.Add(new NetFallenHeroState
+                {
+                    Name = fh.Name,
+                    BaseType = (int)fh.BaseType,
+                    Lineage = (int)fh.Lineage,
+                    Level = fh.Level,
+                    Xp = fh.Xp,
+                    CampaignHeroId = (int)fh.CampaignHeroId,
+                    TalentTier1 = (int)fh.TalentTier1,
+                    TalentTier2 = (int)fh.TalentTier2,
+                    HasVenomOrb = fh.HasVenomOrb,
+                    RelicsCsv = fh.Relics.Count > 0 ? string.Join(",", fh.Relics.ConvertAll(rk => ((int)rk).ToString())) : "",
+                    ConsumablesCsv = FormatConsumablesCsv(fh.Consumables)
+                });
+            }
+        }
+
+        private static void WriteFallenHeroesJson(Utf8JsonWriter w, string key, List<NetFallenHeroState> list)
+        {
+            if (list.Count == 0) return;
+            w.WriteStartArray(key);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var fh = list[i];
+                w.WriteStartObject();
+                if (!string.IsNullOrEmpty(fh.Name)) w.WriteString("n", fh.Name);
+                w.WriteNumber("bt", fh.BaseType);
+                w.WriteNumber("ln", fh.Lineage);
+                w.WriteNumber("lv", fh.Level);
+                if (fh.Xp > 0) w.WriteNumber("xp", fh.Xp);
+                if (fh.CampaignHeroId > 0) w.WriteNumber("ch", fh.CampaignHeroId);
+                if (fh.TalentTier1 > 0) w.WriteNumber("t1", fh.TalentTier1);
+                if (fh.TalentTier2 > 0) w.WriteNumber("t2", fh.TalentTier2);
+                if (fh.HasVenomOrb) w.WriteBoolean("vo", true);
+                if (!string.IsNullOrEmpty(fh.RelicsCsv)) w.WriteString("rel", fh.RelicsCsv);
+                if (!string.IsNullOrEmpty(fh.ConsumablesCsv)) w.WriteString("con", fh.ConsumablesCsv);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+
+        private static void ReadFallenHeroesJson(JsonElement r, string key, List<NetFallenHeroState> dst)
+        {
+            if (!r.TryGetProperty(key, out var arr)) return;
+            foreach (var ef in arr.EnumerateArray())
+            {
+                dst.Add(new NetFallenHeroState
+                {
+                    Name = ef.TryGetProperty("n", out var nEl) ? (nEl.GetString() ?? "") : "",
+                    BaseType = ef.GetProperty("bt").GetInt32(),
+                    Lineage = ef.GetProperty("ln").GetInt32(),
+                    Level = ef.GetProperty("lv").GetInt32(),
+                    Xp = ef.TryGetProperty("xp", out var xpEl) ? xpEl.GetInt32() : 0,
+                    CampaignHeroId = ef.TryGetProperty("ch", out var chEl) ? chEl.GetInt32() : 0,
+                    TalentTier1 = ef.TryGetProperty("t1", out var t1El) ? t1El.GetInt32() : 0,
+                    TalentTier2 = ef.TryGetProperty("t2", out var t2El) ? t2El.GetInt32() : 0,
+                    HasVenomOrb = ef.TryGetProperty("vo", out var voEl) && voEl.GetBoolean(),
+                    RelicsCsv = ef.TryGetProperty("rel", out var relEl) ? (relEl.GetString() ?? "") : "",
+                    ConsumablesCsv = ef.TryGetProperty("con", out var conEl) ? (conEl.GetString() ?? "") : ""
+                });
+            }
+        }
+
+        private static void ApplyFallenHeroesFromNet(List<NetFallenHeroState> src, List<FallenHeroRecord> dst)
+        {
+            dst.Clear();
+            for (int i = 0; i < src.Count; i++)
+            {
+                var nf = src[i];
+                var rec = new FallenHeroRecord
+                {
+                    Name = nf.Name ?? "",
+                    BaseType = (UnitType)nf.BaseType,
+                    Lineage = (HeroLineage)nf.Lineage,
+                    Level = nf.Level,
+                    Xp = nf.Xp,
+                    CampaignHeroId = (CampaignHeroId)nf.CampaignHeroId,
+                    TalentTier1 = (HeroTalent)nf.TalentTier1,
+                    TalentTier2 = (HeroTalent)nf.TalentTier2,
+                    HasVenomOrb = nf.HasVenomOrb
+                };
+                if (!string.IsNullOrEmpty(nf.RelicsCsv))
+                {
+                    var rids = ParseUnitIdsCsv(nf.RelicsCsv);
+                    for (int ri = 0; ri < rids.Count; ri++) rec.Relics.Add((RelicKind)rids[ri]);
+                }
+                if (!string.IsNullOrEmpty(nf.ConsumablesCsv))
+                {
+                    var cids = ParseUnitIdsCsv(nf.ConsumablesCsv);
+                    for (int ci = 0; ci < cids.Count; ci++) rec.Consumables.Add((HeroConsumableKind)cids[ci]);
+                }
+                dst.Add(rec);
+            }
         }
     }
 }
