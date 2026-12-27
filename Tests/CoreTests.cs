@@ -400,6 +400,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M7 LAN snapshot syncs 10 upgrades, Doctrine, FallenHeroes, RelicDrops, Mercs & Names", TestNetSnapshotFullFactionRelicFallenSync);
             Run("v1.52.0 M8 On-hit splash recursion guard (Runeblade+Venom), dt-scaled Kraxthul aura & cleave credit", TestOnHitSplashRecursionAndKraxthulAuraDt);
             Run("v1.52.0 M9 Objective Relics, X5 12-offset towers, Fog leaks, Lore stats & Broodlord impact", TestM9CampaignFogLoreAndBroodlordImpact);
+            Run("v1.52.0 M10 ResolveVoiceArchetype maps Xeno Hero lineages to cerebrate", TestResolveVoiceArchetypeXenoHeroes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8200,6 +8201,13 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("if (shooter != null && shooter.Type == UnitType.Broodlord)"),
                 "Broodlord must spawn Scytheling on AcidGlob impact, not launch.");
+        }
+
+        private static void TestResolveVoiceArchetypeXenoHeroes()
+        {
+            string audio = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(audio.Contains("HeroLineage.ApexBehemoth or HeroLineage.VenomMatriarch or HeroLineage.BroodSovereign or HeroLineage.ElderCerebrate => \"cerebrate\""),
+                "ResolveVoiceArchetype must map all 4 Xeno Hero lineages to 'cerebrate', never human 'officer'.");
         }
     }
 }

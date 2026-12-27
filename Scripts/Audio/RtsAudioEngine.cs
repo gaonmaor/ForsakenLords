@@ -1202,7 +1202,8 @@ namespace ForsakenLords.Audio
                     HeroLineage.Warlord => "hero_warlord",
                     HeroLineage.Shadowstalker => "hero_shadowstalker",
                     HeroLineage.Archmage => "hero_archmage",
-                    _ => "officer"
+                    HeroLineage.ApexBehemoth or HeroLineage.VenomMatriarch or HeroLineage.BroodSovereign or HeroLineage.ElderCerebrate => "cerebrate",
+                    _ => u.Spec.IsXeno ? "cerebrate" : "officer"
                 };
             }
             if (u.IsLieutenant) return "officer";
