@@ -7985,7 +7985,7 @@ namespace ForsakenLords.Core
                     && (Enemy.Race == RaceId.IronCrown
                         ? (ElapsedTime >= 42f && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) > EnemyTowersUpgradedCount)
                         : (ElapsedTime >= 36f && (CountBuildingsOfType(FactionId.Enemy, BuildingType.SpineCrawler) + CountBuildingsOfType(FactionId.Enemy, BuildingType.SporeCannon)) > EnemyTowersUpgradedCount));
-                int oreReserve = (saveForCrownAltar || saveForXenoHero || saveForCrownHero || saveForTurtleTowers) ? 140 : 0;
+                int oreReserve = (saveForCrownAltar || saveForXenoHero || saveForCrownHero || saveForTurtleTowers) ? 160 : 0;
 
                 int enemyKeeps = CountEnemyKeeps();
                 int baseWorkers = Difficulty switch { SkirmishDifficulty.Squire => 6, SkirmishDifficulty.Forsaken => 10, _ => 8 };

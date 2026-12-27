@@ -4521,7 +4521,7 @@ namespace ForsakenLords.UI
                     Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.22f, 0.62f, 0.34f)
                         : (ck == HeroConsumableKind.TownPortal ? new Color(0.24f, 0.52f, 0.80f) : new Color(0.60f, 0.40f, 0.78f));
                     var cBtn = MakeButton(portraitHeroWrap ? "" : GameCatalog.GetConsumableShort(ck), cCol, 44, 12, SpriteVault.ForConsumable(ck), 20);
-                    cBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 46 : MathF.Max(cBtn.CustomMinimumSize.X, 90f), 44);
+                    cBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 46 : MathF.Max(cBtn.CustomMinimumSize.X, 102f), 44);
                     cBtn.TooltipText = $"{GameCatalog.GetConsumableName(ck)}: {GameCatalog.GetConsumableSummary(ck)}";
                     cBtn.Pressed += () => OnUseHeroConsumable?.Invoke(hid, slotIdx);
                     actionRow.AddChild(cBtn);
