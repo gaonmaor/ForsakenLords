@@ -1083,7 +1083,7 @@ namespace ForsakenLords.Core
         public bool BuyMerchantItem(int heroUnitId, MerchantItemKind item)
         {
             var h = GetUnit(heroUnitId);
-            if (h == null || !h.IsAlive || !h.IsHero) return false;
+            if (h == null || !h.IsAlive || !h.IsHero || h.IsHiddenInside) return false;
             MapShrineEntity? shop = null;
             for (int i = 0; i < Shrines.Count; i++)
             {
@@ -1120,7 +1120,7 @@ namespace ForsakenLords.Core
         public bool UseHeroConsumable(int heroUnitId, int slotIdx)
         {
             var h = GetUnit(heroUnitId);
-            if (h == null || !h.IsAlive || !h.IsHero || slotIdx < 0 || slotIdx >= h.Consumables.Count) return false;
+            if (h == null || !h.IsAlive || !h.IsHero || h.IsHiddenInside || slotIdx < 0 || slotIdx >= h.Consumables.Count) return false;
             var item = h.Consumables[slotIdx];
             if (item == HeroConsumableKind.TownPortal)
             {

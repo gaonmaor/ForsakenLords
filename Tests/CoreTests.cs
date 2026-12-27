@@ -361,6 +361,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 LAN stray-peer/chat/UDP guards & PlayerProfile NaN volume clamp", TestLanHardeningAndProfileNaNGuards);
             Run("v1.50.0 Campaign & Lore use canonical fantasy names (Starweavers / Griffins)", TestCanonicalFantasyNamesInCatalogs);
             Run("v1.50.0 All 16 campaign scripted spawns snap ground units onto walkable tiles", TestCampaignScriptedSpawnsWalkable);
+            Run("v1.50.0 BuyMerchantItem & UseHeroConsumable reject hidden Heroes inside Dojos", TestHiddenHeroMerchantAndConsumableGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7244,6 +7245,22 @@ namespace ForsakenLords.Tests
             Assert(start > 0 && end > start, "Must locate campaign SpawnAction & Phase2 blocks.");
             string block = sim.Substring(start, end - start + 700);
             Assert(!block.Contains("SpawnUnit(FactionId."), "All scripted campaign spawns must use SpawnCampaignUnitSafe.");
+        }
+
+        private static void TestHiddenHeroMerchantAndConsumableGuards()
+        {
+            var w = new SimulationWorld(seed: 207) { DisableEnemyAi = true };
+            w.Player.Ore = 500;
+            var shop = w.Shrines.Find(s => s.Kind == ShrineKind.MerchantCamp);
+            Assert(shop != null, "World must have a MerchantCamp shrine.");
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Champion, shop!.Position + new Vec2(32f, 0f));
+            hero.IsHero = true; hero.HeroLineage = HeroLineage.Warlord; hero.HeroLevel = 3;
+            hero.Consumables.Add(HeroConsumableKind.HealingSalve);
+            hero.State = UnitState.TrainingInside;
+            Assert(!w.BuyMerchantItem(hero.Id, MerchantItemKind.OrbOfVenom), "Hidden Hero must not buy Merchant items.");
+            Assert(w.Player.Ore == 500 && !hero.HasVenomOrb, "Hidden Hero merchant rejection must not charge Ore or grant orb.");
+            Assert(!w.UseHeroConsumable(hero.Id, 0), "Hidden Hero must not trigger consumables from inside a Dojo.");
+            Assert(hero.Consumables.Count == 1, "Hidden Hero consumable must not be consumed.");
         }
     }
 }
