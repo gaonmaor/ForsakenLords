@@ -2718,7 +2718,7 @@ namespace ForsakenLords.Core
         public bool CastHeroSkill(int heroId)
         {
             var h = GetUnit(heroId);
-            if (h == null || !h.IsAlive || !h.IsHero || h.HeroSkillCooldown > 0f) return false;
+            if (h == null || !h.IsAlive || h.IsHiddenInside || !h.IsHero || h.HeroSkillCooldown > 0f) return false;
             float dmgScale = 1f + (h.HeroLevel - 1) * 0.14f;
             float vigorCdMult = Math.Max(0.40f, 1f - GetFaction(h.Faction).SanctuaryUpgradeLevel * 0.15f) * (h.TalentTier1 == HeroTalent.ArcaneSwiftness ? 0.78f : 1f);
             float arcaneMult = 1f + GetFaction(h.Faction).ArcaneUpgradeLevel * 0.25f;
@@ -2801,7 +2801,7 @@ namespace ForsakenLords.Core
         public bool CastHeroUltimate(int heroId)
         {
             var h = GetUnit(heroId);
-            if (h == null || !h.IsAlive || !h.IsHero || h.HeroLevel < 6 || h.HeroUltCooldown > 0f) return false;
+            if (h == null || !h.IsAlive || h.IsHiddenInside || !h.IsHero || h.HeroLevel < 6 || h.HeroUltCooldown > 0f) return false;
             float dmgScale = 1f + (h.HeroLevel - 1) * 0.16f;
             float vigorCdMult = Math.Max(0.40f, 1f - GetFaction(h.Faction).SanctuaryUpgradeLevel * 0.15f) * (h.TalentTier1 == HeroTalent.ArcaneSwiftness ? 0.78f : 1f);
             float arcaneMult = 1f + GetFaction(h.Faction).ArcaneUpgradeLevel * 0.25f;
