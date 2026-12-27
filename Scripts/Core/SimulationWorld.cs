@@ -6992,7 +6992,7 @@ namespace ForsakenLords.Core
                             if (p.ShooterUnitId >= 0)
                             {
                                 var shooter = GetUnit(p.ShooterUnitId);
-                                if (shooter != null && shooter.Type == UnitType.Broodlord)
+                                if (shooter != null && shooter.IsAlive && shooter.Type == UnitType.Broodlord)
                                     TrySpawnBroodlordScytheling(shooter, dest);
                             }
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, p.SplashRadius, "ACID_HIT"));
@@ -8752,10 +8752,15 @@ namespace ForsakenLords.Core
             BuildingSpec bs = GameCatalog.GetBuilding(type);
             int cx = Math.Clamp(desiredOrigin.X, 1, Map.Width - bs.WidthTiles - 1);
             int cy = Math.Clamp(desiredOrigin.Y, 1, Map.Height - bs.HeightTiles - 1);
+            bool modified = false;
             for (int dy = 0; dy < bs.HeightTiles; dy++)
                 for (int dx = 0; dx < bs.WidthTiles; dx++)
-                    if (Map.GetTile(cx + dx, cy + dy) is TileKind.Forest or TileKind.OreVein or TileKind.Water)
+                    if (Map.GetTile(cx + dx, cy + dy) is TileKind.Forest or TileKind.OreVein or TileKind.Water or TileKind.Cliff or TileKind.Lava)
+                    {
                         Map.SetTile(cx + dx, cy + dy, TileKind.Grass);
+                        modified = true;
+                    }
+            if (modified) Map.FullTerrainRebuildNeeded = true;
             return SpawnBuilding(faction, type, new Int2(cx, cy), constructed);
         }
 

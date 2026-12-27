@@ -297,18 +297,25 @@ namespace ForsakenLords.Core
         public static NetCommandMsg? DeserializeCommand(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) return null;
-            using var doc = JsonDocument.Parse(json);
-            var r = doc.RootElement;
-            return new NetCommandMsg
+            try
             {
-                Kind = (NetCmdKind)r.GetProperty("k").GetInt32(),
-                EntityId = r.GetProperty("e").GetInt32(),
-                TargetId = r.GetProperty("t").GetInt32(),
-                IntArg = r.GetProperty("i").GetInt32(),
-                X = (float)r.GetProperty("x").GetDouble(),
-                Y = (float)r.GetProperty("y").GetDouble(),
-                Text = r.TryGetProperty("m", out var mp) ? (mp.GetString() ?? "") : ""
-            };
+                using var doc = JsonDocument.Parse(json);
+                var r = doc.RootElement;
+                return new NetCommandMsg
+                {
+                    Kind = (NetCmdKind)r.GetProperty("k").GetInt32(),
+                    EntityId = r.GetProperty("e").GetInt32(),
+                    TargetId = r.GetProperty("t").GetInt32(),
+                    IntArg = r.GetProperty("i").GetInt32(),
+                    X = (float)r.GetProperty("x").GetDouble(),
+                    Y = (float)r.GetProperty("y").GetDouble(),
+                    Text = r.TryGetProperty("m", out var mp) ? (mp.GetString() ?? "") : ""
+                };
+            }
+            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+            {
+                return null;
+            }
         }
 
         public static string SerializeSnapshot(NetSnapshotMsg s)
@@ -529,6 +536,8 @@ namespace ForsakenLords.Core
         public static NetSnapshotMsg? DeserializeSnapshot(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) return null;
+            try
+            {
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             var s = new NetSnapshotMsg
@@ -733,6 +742,11 @@ namespace ForsakenLords.Core
                     });
             }
             return s;
+            }
+            catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+            {
+                return null;
+            }
         }
 
         public static NetSnapshotMsg BuildSnapshot(SimulationWorld w)
@@ -1173,10 +1187,16 @@ namespace ForsakenLords.Core
                     if (!string.IsNullOrEmpty(sb.ActiveTraineesCsv))
                         nb.ActiveTraineeIds.AddRange(ParseUnitIdsCsv(sb.ActiveTraineesCsv));
                     w.Buildings.Add(nb);
+                    w.Map.SetBuildingOccupancy(nb.Id, nb.TileOrigin.X, nb.TileOrigin.Y, nb.WidthTiles, nb.HeightTiles);
                 }
             }
             for (int i = w.Buildings.Count - 1; i >= 0; i--)
-                if (!seenBldgs.Contains(w.Buildings[i].Id)) w.Buildings.RemoveAt(i);
+                if (!seenBldgs.Contains(w.Buildings[i].Id))
+                {
+                    var rb = w.Buildings[i];
+                    w.Map.ClearBuildingOccupancy(rb.Id, rb.TileOrigin.X, rb.TileOrigin.Y, rb.WidthTiles, rb.HeightTiles);
+                    w.Buildings.RemoveAt(i);
+                }
 
             w.Player.AutoRepairEnabled = s.PlayerAutoRepair;
             w.Enemy.AutoRepairEnabled = s.EnemyAutoRepair;

@@ -1360,6 +1360,11 @@ namespace ForsakenLords.UI
                 _loreSubLbl.Visible = vpH >= 480f;
             if (_loreListenBtn != null)
                 ResizeIconButton(_loreListenBtn, phone ? 186 : 236, phone ? 34 : 46, phone ? 11 : 14, phone ? 14 : 18);
+            if (_loreZoomBtn != null)
+            {
+                _loreZoomBtn.CustomMinimumSize = phone ? new Vector2(116, 34) : new Vector2(138, 46);
+                _loreZoomBtn.AddThemeFontSizeOverride("font_size", phone ? 11 : 13);
+            }
             if (_loreCloseBtn != null)
             {
                 _loreCloseBtn.CustomMinimumSize = phone ? new Vector2(118, 34) : new Vector2(150, 46);
@@ -1874,6 +1879,7 @@ namespace ForsakenLords.UI
 
         private void ApplyDrawerCompactSizing(bool phoneMode)
         {
+            float rawW = Math.Max(240f, GetViewport().GetVisibleRect().Size.X);
             if (_drawerPanel != null && _drawerPanel.GetThemeStylebox("panel") is StyleBoxTexture dst)
             {
                 dst.ContentMarginLeft = phoneMode ? 7 : 12;
@@ -1903,10 +1909,11 @@ namespace ForsakenLords.UI
                     grid.AddThemeConstantOverride("v_separation", phoneMode ? ps : ds);
                 }
             }
+            bool narrowPortrait = rawW < 520f;
             for (int i = 0; i < _buildCards.Count; i++)
             {
                 var bc = _buildCards[i];
-                bc.Button.CustomMinimumSize = phoneMode ? new Vector2(56, 52) : new Vector2(68, 60);
+                bc.Button.CustomMinimumSize = phoneMode ? new Vector2(narrowPortrait ? 44 : 56, 52) : new Vector2(68, 60);
                 if (bc.Icon != null)
                 {
                     bc.Icon.CustomMinimumSize = phoneMode ? new Vector2(22, 22) : new Vector2(28, 28);
@@ -1915,9 +1922,9 @@ namespace ForsakenLords.UI
                 }
             }
             for (int i = 0; i < _techCards.Count; i++)
-                _techCards[i].Button.CustomMinimumSize = phoneMode ? new Vector2(92, 39) : new Vector2(114, 52);
+                _techCards[i].Button.CustomMinimumSize = phoneMode ? new Vector2(narrowPortrait ? 68 : 92, 39) : new Vector2(114, 52);
             if (_reviveCardBtn != null)
-                _reviveCardBtn.CustomMinimumSize = phoneMode ? new Vector2(92, 39) : new Vector2(114, 52);
+                _reviveCardBtn.CustomMinimumSize = phoneMode ? new Vector2(narrowPortrait ? 68 : 92, 39) : new Vector2(114, 52);
             if (_keepTrainBar != null)
                 _keepTrainBar.CustomMinimumSize = new Vector2(0, phoneMode ? 4 : 6);
         }
@@ -8191,8 +8198,9 @@ namespace ForsakenLords.UI
             frame.AddChild(_loreScroll);
             box.AddChild(frame);
 
-            var footRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            footRow.AddThemeConstantOverride("separation", 14);
+            var footRow = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            footRow.AddThemeConstantOverride("h_separation", 10);
+            footRow.AddThemeConstantOverride("v_separation", 6);
             _loreListenBtn = MakeAppleButton("LISTEN TO CHRONICLE", new Color(0.46f, 0.28f, 0.68f), 46, 14, primary: true, SpriteVault.IconStatMagic, 18);
             _loreListenBtn.CustomMinimumSize = new Vector2(236, 46);
             _loreListenBtn.Pressed += () => OnPlayLoreVoice?.Invoke(_activeLoreVoiceId);

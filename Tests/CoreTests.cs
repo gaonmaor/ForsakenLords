@@ -405,6 +405,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M13 Wave-4 regressions: C2-C4 phone cap, 430px portrait, hold-drag, reset & Dojo refund", TestM13Wave4RegressionsAndDojoRefund);
             Run("v1.52.0 M14 All 16 campaign bonus buildings non-overlapping & worker cargo survives drop-off loss", TestM14CampaignBuildingsAndWorkerCargo);
             Run("v1.52.0 M15 Per-faction LAN End Modal stats sync (Host vs Client isolated)", TestM15PerFactionLanStatsSync);
+            Run("v1.52.0 M16 Wave-5 stability: LAN occupancy/corrupt JSON, profile kills, 430px wrap & Cliff/Lava", TestM16Wave5PreReleaseStability);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8207,7 +8208,7 @@ namespace ForsakenLords.Tests
                 && wr.Contains("if (_world.Map.GetFog(st.X, st.Y) == FogState.Unexplored) continue;"),
                 "WorldRenderer must gate hostile Relay capture arcs and Unexplored shrines by fog.");
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
-            Assert(sim.Contains("if (shooter != null && shooter.Type == UnitType.Broodlord)"),
+            Assert(sim.Contains("if (shooter != null && shooter.IsAlive && shooter.Type == UnitType.Broodlord)"),
                 "Broodlord must spawn Scytheling on AcidGlob impact, not launch.");
         }
 
@@ -8364,6 +8365,40 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("world.GetFactionStats(LocalFaction)"),
                 "ShowEndModal must read per-faction stats for LocalFaction.");
+        }
+
+        private static void TestM16Wave5PreReleaseStability()
+        {
+            // 1. Malformed/truncated LAN packets must return null safely without throwing
+            Assert(NetProtocol.DeserializeCommand("{corrupt") == null && NetProtocol.DeserializeCommand("{\"k\":1}") == null,
+                "DeserializeCommand must catch malformed JSON cleanly.");
+            Assert(NetProtocol.DeserializeSnapshot("{corrupt") == null && NetProtocol.DeserializeSnapshot("{\"t\":1}") == null,
+                "DeserializeSnapshot must catch malformed JSON cleanly.");
+
+            // 2. LAN ApplySnapshot updates Map occupancy when adding/removing buildings
+            var host = new SimulationWorld(1101, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var client = new SimulationWorld(1101, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var hk = host.GetKeep(FactionId.Player)!;
+            var nb = host.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(hk.TileOrigin.X + 5, hk.TileOrigin.Y), true);
+            NetProtocol.ApplySnapshot(client, NetProtocol.BuildSnapshot(host), snapPositions: true);
+            Assert(!client.Map.CanPlaceBuilding(BuildingType.Hovel, nb.TileOrigin.X, nb.TileOrigin.Y),
+                "Client ApplySnapshot must mark newly added building tiles occupied.");
+            nb.Hp = 0f;
+            NetProtocol.ApplySnapshot(client, NetProtocol.BuildSnapshot(host), snapPositions: true);
+            Assert(client.Map.CanPlaceBuilding(BuildingType.Hovel, nb.TileOrigin.X, nb.TileOrigin.Y),
+                "Client ApplySnapshot must clear occupancy when a building is removed.");
+
+            // 3. Static checks for Main career kills, LoreCodex HFlowContainer, 430px drawer & Cliff/Lava fallback
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("_profile.Data.TotalEnemiesSlain += _world.GetFactionStats(_localFaction).Slain;"),
+                "Main.cs career kills must use GetFactionStats(_localFaction).Slain.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("var footRow = new HFlowContainer") && hud.Contains("bool narrowPortrait = rawW < 520f;"),
+                "RtsHud must wrap LoreCodex footer and fit BUILD/TECH inside 430px portrait.");
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("TileKind.Cliff or TileKind.Lava") && sim.Contains("shooter != null && shooter.IsAlive && shooter.Type == UnitType.Broodlord"),
+                "SpawnCampaignBuildingSafe must clear Cliff/Lava and Broodlord must check shooter.IsAlive.");
         }
     }
 }

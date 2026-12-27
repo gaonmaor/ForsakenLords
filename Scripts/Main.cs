@@ -3103,7 +3103,7 @@ namespace ForsakenLords
                 }
                 if (_world.IsTutorialMode && localStatus == MatchStatus.Victory)
                     _profile.Data.TutorialCompleted = true;
-                _profile.Data.TotalEnemiesSlain += _world.EnemiesSlainCount;
+                _profile.Data.TotalEnemiesSlain += _world.GetFactionStats(_localFaction).Slain;
                 _profile.Data.TotalBossesSlain += _world.BossesSlainCount;
                 _profile.Data.TotalRelicsClaimed += _world.RelicsCollectedCount;
                 if (localStatus == MatchStatus.Victory)
