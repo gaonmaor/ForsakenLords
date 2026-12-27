@@ -347,6 +347,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Xeno upgrade names & tier tooltips consistent across Sim/Renderer/HUD", TestXenoUpgradeNameConsistency);
             Run("v1.50.0 Live Keep/BroodPit PopBonus & tower mode chips + AI Queen multi-hive reserve", TestLiveBuildingStatChipsAndAiMultiHiveQueen);
             Run("v1.50.0 True SporeLurker burrow stealth in renderer, minimap & click targeting", TestBurrowStealthRenderingAndTargeting);
+            Run("v1.50.0 BroodSovereign Ult keeps CD when no targets & VenomMatriarch scales Acid Glands", TestBroodSovereignUltAndVenomMatriarchScaling);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6973,6 +6974,28 @@ namespace ForsakenLords.Tests
                 "Main.FindHostileUnitAt must reject undetected burrowed enemies.");
             Assert(hud.Contains("map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction)"),
                 "Minimap must hide undetected burrowed enemies.");
+        }
+
+        private static void TestBroodSovereignUltAndVenomMatriarchScaling()
+        {
+            var w = new SimulationWorld(seed: 194, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var bs = w.SpawnUnit(FactionId.Player, UnitType.Mutalisk, kp.Center + new Vec2(90, 0));
+            bs.IsHero = true; bs.HeroLineage = HeroLineage.BroodSovereign; bs.HeroLevel = 6; bs.HeroUltCooldown = 0f;
+            Assert(!w.CastHeroUltimate(bs.Id), "Brood Surge with no nearby enemies must return false.");
+            Assert(bs.HeroUltCooldown <= 0.01f, $"Brood Surge must NOT burn Ult CD when no targets are in range (got {bs.HeroUltCooldown:F1}s).");
+
+            var vm = w.SpawnUnit(FactionId.Player, UnitType.AcidSpitter, kp.Center + new Vec2(120, 0));
+            vm.IsHero = true; vm.HeroLineage = HeroLineage.VenomMatriarch; vm.HeroLevel = 3; vm.HeroSkillCooldown = 0f;
+            w.Player.ArcaneUpgradeLevel = 2; // +50%
+            var foe = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, vm.Position + new Vec2(120, 0));
+            w.Projectiles.Clear();
+            Assert(w.CastHeroSkill(vm.Id), "Acid Volley should cast.");
+            Assert(w.Projectiles.Count >= 1, "Acid Volley must spawn AcidGlob projectile.");
+            float expected = 42f * (1f + 2 * 0.14f) * 1.50f;
+            Assert(MathF.Abs(w.Projectiles[0].Amount - expected) < 0.5f,
+                $"VenomMatriarch Acid Volley must scale with Acid Glands! got={w.Projectiles[0].Amount:F1} expected={expected:F1}");
+            _ = foe;
         }
     }
 }

@@ -2808,7 +2808,7 @@ namespace ForsakenLords.Core
                     h.HeroSkillCooldown = 8.0f * vigorCdMult;
                     h.CastAnimTimer = 0.48f;
                     foreach (var vt in vTargets)
-                        SpawnProjectile(ProjectileKind.AcidGlob, h.Faction, h.Position, vt.Id, -1, vt.Position, 400f, 42f * dmgScale, true, h.Id, 46f, 1.25f);
+                        SpawnProjectile(ProjectileKind.AcidGlob, h.Faction, h.Position, vt.Id, -1, vt.Position, 400f, 42f * dmgScale * arcaneMult, true, h.Id, 46f, 1.25f);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 150f, "ACID_VOLLEY!"));
                     return true;
 
@@ -2907,9 +2907,9 @@ namespace ForsakenLords.Core
                     return true;
 
                 case HeroLineage.BroodSovereign: // Brood Surge (7 bouncing Bio-Glaives + ally regen/buff)
-                    h.HeroUltCooldown = 24f * vigorCdMult;
                     var bsTargets = FindHostilesInRadius(h.Faction, h.Position, 310f, 7);
                     if (bsTargets.Count == 0) return false;
+                    h.HeroUltCooldown = 24f * vigorCdMult;
                     h.CastAnimTimer = 0.60f;
                     for (int i = 0; i < 7; i++)
                     {
