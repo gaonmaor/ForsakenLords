@@ -368,6 +368,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 VoidStinger Chaos Ambush triggers +20% Night bonus & accurate tooltip", TestVoidStingerChaosAmbushNightParity);
             Run("v1.51.0 Zero remaining ambiguous '} O' / '} T' cost labels across Core/UI/Main", TestZeroSpacedOTCostLabelsGuard);
             Run("v1.51.0 Every Bestiary T1/T2/T3 badge matches GameCatalog.GetUnit().Tier", TestLoreCatalogTierBadgesMatchGameCatalog);
+            Run("v1.51.0 FortifiedMasonry scales linearly & expansion Keep/Overhive inherits KeepTier HP", TestLinearMasonryAndExpansionKeepTierHp);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7362,6 +7363,27 @@ namespace ForsakenLords.Tests
                 checkedCount++;
             }
             Assert(checkedCount >= 28, $"Expected >= 28 Bestiary tier badges verified (got {checkedCount}).");
+        }
+
+        private static void TestLinearMasonryAndExpansionKeepTierHp()
+        {
+            var w = new SimulationWorld(seed: 223) { DisableEnemyAi = true };
+            w.Player.KeepTier = 2;
+            w.Player.MasonryUpgradeLevel = 1;
+            w.Player.Ore = 600; w.Player.Timber = 600;
+            var kp = w.GetKeep(FactionId.Player)!;
+            var exp = w.SpawnBuilding(FactionId.Player, BuildingType.Keep, new Int2(kp.TileOrigin.X + 6, kp.TileOrigin.Y), constructed: true);
+            float expected = MathF.Round(GameCatalog.Keep.MaxHp * 1.25f + 260f);
+            Assert(MathF.Abs(exp.MaxHp - expected) <= 1f, $"Expansion Keep must inherit KeepTier & Masonry linearly (expected {expected}, got {exp.MaxHp}).");
+
+            var mill = w.SpawnBuilding(FactionId.Player, BuildingType.LumberMill, new Int2(kp.TileOrigin.X + 10, kp.TileOrigin.Y), constructed: true);
+            mill.ActiveUpgrade = UpgradeKind.FortifiedMasonry;
+            mill.UpgradeTimer = 0.05f;
+            mill.UpgradeTotalTime = 1f;
+            StepSeconds(w, 0.2f);
+            float expectedLv2 = MathF.Round(GameCatalog.Keep.MaxHp * 1.50f + 260f);
+            Assert(w.Player.MasonryUpgradeLevel == 2 && MathF.Abs(exp.MaxHp - expectedLv2) <= 2f,
+                $"FortifiedMasonry Lv.2 must add linear +25% of base Spec.MaxHp (expected ~{expectedLv2}, got {exp.MaxHp}).");
         }
     }
 }

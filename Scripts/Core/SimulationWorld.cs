@@ -1603,7 +1603,8 @@ namespace ForsakenLords.Core
 
             FactionState bFs = GetFaction(faction);
             float hpMult = 1f + bFs.MasonryUpgradeLevel * 0.25f;
-            float maxHp = MathF.Round(spec.MaxHp * hpMult);
+            float tierHpBonus = (type is BuildingType.Keep or BuildingType.Overhive) ? Math.Max(0, bFs.KeepTier - 1) * 260f : 0f;
+            float maxHp = MathF.Round(spec.MaxHp * hpMult + tierHpBonus);
             var b = new BuildingEntity
             {
                 Id = _nextId++,
@@ -4987,7 +4988,7 @@ namespace ForsakenLords.Core
                             {
                                 var fb = Buildings[bi];
                                 if (!fb.IsAlive || fb.Faction != b.Faction) continue;
-                                float boost = fb.MaxHp * 0.25f;
+                                float boost = MathF.Round(fb.Spec.MaxHp * 0.25f);
                                 fb.MaxHp = MathF.Round(fb.MaxHp + boost);
                                 fb.Hp = Math.Min(fb.MaxHp, fb.Hp + boost);
                             }
