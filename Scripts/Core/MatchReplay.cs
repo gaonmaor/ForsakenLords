@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 
@@ -192,6 +193,40 @@ namespace ForsakenLords.Core
                 w.WriteEndObject();
             }
             return Encoding.UTF8.GetString(ms.ToArray());
+        }
+
+        public static byte[] SerializeCompressed(MatchReplayData data, out int rawBytes)
+        {
+            string json = Serialize(data);
+            byte[] raw = Encoding.UTF8.GetBytes(json);
+            rawBytes = raw.Length;
+            using var ms = new MemoryStream(Math.Max(256, raw.Length / 6));
+            using (var gz = new GZipStream(ms, CompressionLevel.SmallestSize, leaveOpen: true))
+                gz.Write(raw, 0, raw.Length);
+            return ms.ToArray();
+        }
+
+        public static MatchReplayData? DeserializeCompressed(byte[] gzBytes)
+        {
+            if (gzBytes == null || gzBytes.Length == 0) return null;
+            try
+            {
+                using var src = new MemoryStream(gzBytes);
+                using var gz = new GZipStream(src, CompressionMode.Decompress);
+                using var dst = new MemoryStream(Math.Min(gzBytes.Length * 8, 8 * 1024 * 1024));
+                byte[] buf = new byte[8192];
+                int n;
+                int total = 0;
+                const int maxDecompressed = 16 * 1024 * 1024;
+                while ((n = gz.Read(buf, 0, buf.Length)) > 0)
+                {
+                    total += n;
+                    if (total > maxDecompressed) return null; // Zip-bomb guard
+                    dst.Write(buf, 0, n);
+                }
+                return Deserialize(Encoding.UTF8.GetString(dst.ToArray()));
+            }
+            catch { return null; }
         }
 
         public static MatchReplayData? Deserialize(string json)

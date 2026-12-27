@@ -9,9 +9,24 @@ namespace ForsakenLords.Tests
         private static int _passed;
         private static int _failed;
 
-        private static int Main()
+        private static int Main(string[] args)
         {
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.55.0) ===");
+            if (args != null && args.Length > 0 && args[0] == "--campaign-judge")
+            {
+                string root = FindRepoRoot()!;
+                bool fast = args.Length > 1 && args[1] == "--fast";
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.56.0", includeAllDifficulties: !fast, saveReplays: true);
+                string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
+                string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
+                System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
+                Console.WriteLine($"CAMPAIGN JUDGE COMPLETE: Composite={rep.OverallCompositeScore}/100 | Diff={rep.OverallDifficultyScore} Fun={rep.OverallFunScore} Story={rep.OverallStoryScore} Feat={rep.OverallFeatureScore}");
+                Console.WriteLine($"Runs={rep.TotalRuns} (W={rep.Wins} L={rep.Losses} T={rep.Timeouts}) | Wall={rep.WallSeconds:F1}s | Archive={rep.TotalArchiveBytes/1024f:F1} KB / {CampaignPlaytestJudge.MaxRetrospectiveBytes/(1024*1024)} MB ({(rep.TotalRawBytesSaved > 0 ? (1f - rep.TotalArchiveBytes/(float)rep.TotalRawBytesSaved)*100f : 0f):F1}% saved)");
+                Console.WriteLine($"Tutorial={rep.TutorialPassed} (step {rep.TutorialStepReached}/5) | Survival=W{rep.SurvivalWaveReached} ({rep.SurvivalBlessingsPicked} blessings, score {rep.SurvivalScore}) | Skirmish C={rep.SkirmishCrownOk} X={rep.SkirmishXenoOk}");
+                foreach (var f in rep.Findings) Console.WriteLine("  [FINDING] " + f);
+                foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
+                return 0;
+            }
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.56.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -439,6 +454,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M9: Wave-23 (WebAmbience, voiceSeq, _ctxHeaderSpacer, edRow1Scroll, Alt+M, VFX)", TestV156M9Wave23WebAudioHudAndVfx);
             Run("v1.56.0 M10: Apex/Hero ready voices, 4K Desktop high-scale guard & slider debounce", TestV156M10VoiceHooks4kScaleAndDebounce);
             Run("v1.56.0 M11: WebAudio live voice ducking, Xeno brood-full SFX & 44px setup buttons", TestV156M11WebVoiceDuckAndModalTargets);
+            Run("v1.56.0 M12: GZip compressed replay codec & CampaignPlaytestJudge pure-C# guard", TestV156M12CompressedReplayAndCampaignJudgeGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9562,6 +9578,25 @@ namespace ForsakenLords.Tests
                 "RtsAudioEngine must poll WebAudio isVoicePlaying() and trigger sfx_hivemind_need_brood on Xeno pop_full.");
             Assert(hud.Contains("ResizeIconButton(_setupPlayBtn, narrow ? 132 : (phone ? 148 : 162), phone ? 44 : 46"),
                 "BattleSetup footer buttons must stay >=44px on phone.");
+        }
+
+        private static void TestV156M12CompressedReplayAndCampaignJudgeGuard()
+        {
+            var w = new SimulationWorld(15612, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var rec = new ReplayRecorder();
+            rec.Begin(w, "1.56.0");
+            StepSeconds(w, 2.0f, 0.25f);
+            var data = rec.FinalizeMatch(w);
+            byte[] gz = MatchReplayCodec.SerializeCompressed(data, out int rawBytes);
+            Assert(gz.Length > 0 && gz.Length < rawBytes, $"GZip replay must compress smaller than raw JSON (gz={gz.Length}, raw={rawBytes}).");
+            var back = MatchReplayCodec.DeserializeCompressed(gz);
+            Assert(back != null && back.Header.Version == "1.56.0" && back.Frames.Count == data.Frames.Count,
+                "MatchReplayCodec.DeserializeCompressed must roundtrip compressed replay cleanly.");
+
+            string root = FindRepoRoot()!;
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+            Assert(!judge.Contains("using Godot") && !judge.Contains("using System.Linq") && judge.Contains("MaxRetrospectiveBytes = 10 * 1024 * 1024"),
+                "CampaignPlaytestJudge must stay pure C# (zero Godot/LINQ) with strict 10 MB SSD budget cap.");
         }
     }
 }

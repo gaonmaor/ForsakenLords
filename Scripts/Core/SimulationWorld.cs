@@ -921,6 +921,18 @@ namespace ForsakenLords.Core
                 pKeep.Hp = pKeep.MaxHp;
             }
 
+            if (pKeep != null && spec.Id == 2)
+            {
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.Archer, pKeep.Center + new Vec2(130f, -20f));
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(145f, 22f));
+            }
+            if (pKeep != null && spec.Id == 6)
+            {
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(150f, -28f));
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.Archer, pKeep.Center + new Vec2(128f, -52f));
+            }
             if (pKeep != null && spec.BonusForgeAndCavalry)
             {
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
@@ -937,6 +949,20 @@ namespace ForsakenLords.Core
                 SpawnCampaignUnitSafe(FactionId.Player, ActiveMaxKeepTier >= 2 ? UnitType.Ravager : UnitType.Scytheling, pKeep.Center + new Vec2(165f, -35f));
                 if ((ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SporeNest)) != 0)
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.AcidSpitter, pKeep.Center + new Vec2(140f, 32f));
+                if (spec.Id is 15 or 16 && Enemy.Race == RaceId.IronCrown)
+                {
+                    var eKeepCrown = GetKeep(FactionId.Enemy);
+                    if (eKeepCrown != null)
+                    {
+                        SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.Barracks, new Int2(eKeepCrown.TileOrigin.X - 4, eKeepCrown.TileOrigin.Y + 2), true);
+                        SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.Watchtower, new Int2(eKeepCrown.TileOrigin.X - 3, eKeepCrown.TileOrigin.Y - 3), true);
+                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.RoyalGuard, eKeepCrown.Center + new Vec2(-95f, 35f));
+                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.RoyalGuard, eKeepCrown.Center + new Vec2(-115f, 55f));
+                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Archer, eKeepCrown.Center + new Vec2(-75f, 65f));
+                        if (spec.Id == 16)
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Dragon, eKeepCrown.Center + new Vec2(-110f, -65f));
+                    }
+                }
                 if (spec.Id == 14 && Player.Race == RaceId.XenoHive)
                 {
                     // Fair X6 starter anti-air defense (Bio-Spire + Spore Cannon + 2 Vesperwings)
@@ -960,6 +986,9 @@ namespace ForsakenLords.Core
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
                 var ch = SpawnCampaignUnitSafe(FactionId.Player, UnitType.Champion, pKeep.Center + new Vec2(160f, -20f));
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(145f, 18f));
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(165f, 24f));
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.Archer, pKeep.Center + new Vec2(125f, 12f));
                 RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.CrownOfValor, Position = SnapWalkableWorldPos(ch.Position + new Vec2(45f, -15f), 6) });
             }
             if (pKeep != null && spec.BonusAirArmada && Player.Race == RaceId.IronCrown)
@@ -7747,6 +7776,25 @@ namespace ForsakenLords.Core
                 else if (u.AssignedDuty == WorkerDuty.MineOre && oCur > oTgt && tCur < tTgt) { u.AssignedDuty = WorkerDuty.GatherTimber; u.TargetTile = null; oCur--; tCur++; }
                 else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && bCur > bTgt) { u.AssignedDuty = tCur <= oCur ? WorkerDuty.GatherTimber : WorkerDuty.MineOre; u.TargetTile = null; bCur--; }
             }
+            // Never strand an unfinished foundation when non-manual gatherers exist!
+            bool anyUnconstructed = false;
+            for (int bi = 0; bi < Buildings.Count; bi++)
+            {
+                var bd = Buildings[bi];
+                if (bd.IsAlive && bd.Faction == faction && !bd.IsConstructed) { anyUnconstructed = true; break; }
+            }
+            if (anyUnconstructed && bCur < bTgt && pool.Count > 0)
+            {
+                for (int i = pool.Count - 1; i >= 0 && bCur < bTgt; i--)
+                {
+                    var u = pool[i];
+                    if (u.ManualDutyOverride || u.AssignedDuty == WorkerDuty.BuildAndRepair) continue;
+                    if (u.AssignedDuty == WorkerDuty.GatherTimber && (tCur > 1 || (bCur == 0 && oCur >= 1)))
+                    { u.AssignedDuty = WorkerDuty.BuildAndRepair; u.TargetTile = null; tCur--; bCur++; }
+                    else if (u.AssignedDuty == WorkerDuty.MineOre && (oCur > 1 || (bCur == 0 && tCur >= 1)))
+                    { u.AssignedDuty = WorkerDuty.BuildAndRepair; u.TargetTile = null; oCur--; bCur++; }
+                }
+            }
         }
 
         public bool EnemyKeepUnderAttack
@@ -9174,7 +9222,7 @@ namespace ForsakenLords.Core
             {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Brood Matriarch Vex'ara emerges!"));
                 var vx = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Ravager, eKeep.Center + new Vec2(-115f, 110f));
-                PromoteScriptedBoss(vx, CampaignHeroId.Vexara, "Vex'ara", 4, 2.2f, 1.45f, 3f);
+                PromoteScriptedBoss(vx, CampaignHeroId.Vexara, "Vex'ara", 4, 1.65f, 1.18f, 1.5f);
                 SendCampaignWaveAttackMove(vx, pKeep.Center);
             }
             else if (beat.SpawnAction == "M6_GRIFFINS")

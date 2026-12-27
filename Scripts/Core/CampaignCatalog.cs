@@ -218,7 +218,7 @@ namespace ForsakenLords.Core
                 GoalKind = MissionGoalKind.DestroyStronghold,
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Squire,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
-                StartTimber = 300, StartOre = 320, Seed = 2101,
+                StartTimber = 360, StartOre = 380, Seed = 2101,
                 AllowedBuildingsMask = CrownM2Mask, MaxKeepTierAllowed = 1,
                 EnemyAllowedBuildingsMask = CrownM2Mask, EnemyMaxKeepTierAllowed = 1,
                 MaxNeutralCamps = 4, CampBossPool = CampsT1Ground, CampEscortPool = EscortsT1Ground,
@@ -309,7 +309,7 @@ namespace ForsakenLords.Core
                 GoalKind = MissionGoalKind.CollectRelics, GoalTargetCount = 3,
                 Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
-                StartTimber = 400, StartOre = 480, StartKeepTier = 2,
+                StartTimber = 460, StartOre = 540, StartKeepTier = 2,
                 BonusRelicSquad = true, Seed = 2404,
                 AllowedBuildingsMask = CrownM5Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = XenoX4Mask, EnemyMaxKeepTierAllowed = 2,
@@ -339,7 +339,7 @@ namespace ForsakenLords.Core
                 GoalKind = MissionGoalKind.DestroyStructures, GoalTargetCount = 3, GoalTargetBuilding = BuildingType.SporeNest,
                 Preset = MapPreset.CrownBasin, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
-                StartTimber = 420, StartOre = 460, StartKeepTier = 2,
+                StartTimber = 500, StartOre = 540, StartKeepTier = 2,
                 BonusForgeAndCavalry = true, Seed = 2505,
                 AllowedBuildingsMask = CrownM6Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = XenoX5Mask, EnemyMaxKeepTierAllowed = 2,
@@ -352,7 +352,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_siege", Dialogue = "Let those acid nests spit all they like. Roll out the Siege Foundry and crack their shells!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 50.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_charge", FocusEnemyBase = true, SpawnAction = "M5_VEXARA_AMBUSH", Dialogue = "Watch the flank! A Brood Matriarch crawls from the mire — load heavy boulders!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 105.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_charge", FocusEnemyBase = true, SpawnAction = "M5_VEXARA_AMBUSH", Dialogue = "Watch the flank! A Brood Matriarch crawls from the mire — load heavy boulders!" }
                 }
             },
             new()
@@ -557,7 +557,8 @@ namespace ForsakenLords.Core
                 GoalKind = MissionGoalKind.DestroyStructures, GoalTargetCount = 4, GoalTargetBuilding = BuildingType.Watchtower,
                 Preset = MapPreset.TwinFords, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
-                StartTimber = 450, StartOre = 490, StartKeepTier = 2,
+                StartTimber = 390, StartOre = 420, StartKeepTier = 2,
+                EnemyBonusTimber = 220, EnemyBonusOre = 240,
                 BonusXenoOutpost = true, Seed = 3111,
                 AllowedBuildingsMask = XenoX5Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM6Mask, EnemyMaxKeepTierAllowed = 2,
@@ -619,8 +620,8 @@ namespace ForsakenLords.Core
                 GoalKind = MissionGoalKind.CaptureRelays, GoalTargetCount = 3,
                 Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Forsaken,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
-                StartTimber = 540, StartOre = 600, StartKeepTier = 3,
-                EnemyBonusTimber = 280, EnemyBonusOre = 300,
+                StartTimber = 440, StartOre = 480, StartKeepTier = 3,
+                EnemyBonusTimber = 440, EnemyBonusOre = 480,
                 BonusXenoOutpost = true, Seed = 3313,
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
                 EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
@@ -651,8 +652,8 @@ namespace ForsakenLords.Core
                 GoalKind = MissionGoalKind.DestroyStronghold,
                 Preset = MapPreset.ObsidianCaldera, Difficulty = SkirmishDifficulty.Forsaken,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
-                StartTimber = 580, StartOre = 640, StartKeepTier = 3,
-                EnemyBonusTimber = 320, EnemyBonusOre = 360,
+                StartTimber = 480, StartOre = 520, StartKeepTier = 3,
+                EnemyBonusTimber = 480, EnemyBonusOre = 540,
                 BonusXenoOutpost = true, Seed = 3414,
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
                 EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
