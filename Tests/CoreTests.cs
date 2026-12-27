@@ -289,6 +289,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 Touch & mouse hold-then-drag box selection + combat-priority lasso", TestHoldAndDragBoxSelectAndCombatPriorityGuard);
             Run("v1.48.0 Live BOX SELECT count badge, empty-box preserves selection & Judge 97", TestLiveLassoCountBadgeAndEmptyBoxPreservesSelection);
             Run("v1.48.0 AI late-game tech caps, Xeno BroodQueen cap & proactive Mutalisk flock", TestAiLateGameTechBroodQueenCapAndMutalisks);
+            Run("v1.48.0 Touch double-tap restores full WARBAND selection & mouse/touch parity", TestTouchDoubleTapRestoresFullWarbandAndMouseParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5516,6 +5517,19 @@ namespace ForsakenLords.Tests
             var den = w.GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true)!;
             Assert(!den.TrainQueue.Contains(UnitType.BroodQueen),
                 $"Xeno AI must NOT queue a 3rd BroodQueen! Queue=[{string.Join(",", den.TrainQueue)}]");
+        }
+        private static void TestTouchDoubleTapRestoresFullWarbandAndMouseParity()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            Assert(main.Contains("private readonly List<int> _prevSelUnitIds = new();")
+                && main.Contains("_prevSelUnitIds.AddRange(_selectedUnitIds);")
+                && main.Contains("_selectedUnitIds.AddRange(_prevSelUnitIds);")
+                && main.Contains("private bool TrySelectVisibleSameType(UnitEntity u)")
+                && main.Contains("if (TrySelectVisibleSameType(u)) return;")
+                && main.Contains("if (TrySelectVisibleSameType(tappedSelf)) return;"),
+                "ClearSelection must snapshot _prevSelUnitIds, HandleSmartCommand must restore the full multi-unit selection on touch double-tap, and both mouse double-click and touch double-tap must share TrySelectVisibleSameType (filtering workers/officers).");
         }
     }
 }

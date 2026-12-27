@@ -72,6 +72,7 @@ namespace ForsakenLords
 
         // Short selection-recall snapshot so touch double-tap on empty/resource/enemy remembers the unit deselected on tap 1
         private int _prevSelUnitId = -1;
+        private readonly List<int> _prevSelUnitIds = new();
         private int _prevSelBuildingId = -1;
         private int _prevSelSquadId = -1;
         private double _prevSelTimeSec = -10.0;
@@ -3397,36 +3398,37 @@ namespace ForsakenLords
             ClearSelection(rememberPrevious: true);
         }
 
+        private bool TrySelectVisibleSameType(UnitEntity u)
+        {
+            if (_world == null || u.Faction != _localFaction || u.IsWorker || u.IsLieutenant) return false;
+            Vector2 halfVp = (GetViewport().GetVisibleRect().Size / Math.Max(0.1f, _camera.Zoom.X)) * 0.55f;
+            var sameType = new List<int>();
+            for (int i = 0; i < _world.Units.Count; i++)
+            {
+                var c = _world.Units[i];
+                if (!c.IsAlive || c.IsHiddenInside || c.Faction != _localFaction || c.Type != u.Type || c.IsWorker || c.IsLieutenant) continue;
+                if (MathF.Abs(c.Position.X - _camera.Position.X) <= halfVp.X && MathF.Abs(c.Position.Y - _camera.Position.Y) <= halfVp.Y)
+                    sameType.Add(c.Id);
+            }
+            if (sameType.Count < 2) return false;
+            _selectedUnitIds.Clear();
+            _selectedUnitIds.AddRange(sameType);
+            _selectedUnitId = u.Id;
+            _selectedBuildingId = -1;
+            _selectedSquadId = -1;
+            SyncSelectionToViews();
+            _audio.PlaySelectUnit();
+            _hud.ShowToast($"Selected ×{sameType.Count} {u.Spec.Name} • Tap New Co. / ->Co.# / Split", new Color(0.46f, 0.88f, 1f));
+            return true;
+        }
+
         private void HandleWorldDoubleClick(Vector2 worldPos)
         {
             if (!_inMatch || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
             UnitEntity? u = FindUnitAt(worldPos, _localFaction, 40f);
             if (u != null)
             {
-                if (u.Faction == _localFaction && !u.IsWorker && !u.IsLieutenant)
-                {
-                    Vector2 halfVp = (GetViewport().GetVisibleRect().Size / Math.Max(0.1f, _camera.Zoom.X)) * 0.55f;
-                    var sameType = new List<int>();
-                    for (int i = 0; i < _world.Units.Count; i++)
-                    {
-                        var c = _world.Units[i];
-                        if (!c.IsAlive || c.IsHiddenInside || c.Faction != _localFaction || c.Type != u.Type) continue;
-                        if (MathF.Abs(c.Position.X - _camera.Position.X) <= halfVp.X && MathF.Abs(c.Position.Y - _camera.Position.Y) <= halfVp.Y)
-                            sameType.Add(c.Id);
-                    }
-                    if (sameType.Count >= 2)
-                    {
-                        _selectedUnitIds.Clear();
-                        _selectedUnitIds.AddRange(sameType);
-                        _selectedUnitId = u.Id;
-                        _selectedBuildingId = -1;
-                        _selectedSquadId = -1;
-                        SyncSelectionToViews();
-                        _audio.PlaySelectUnit();
-                        _hud.ShowToast($"Selected {sameType.Count}× {u.Spec.Name}", new Color(0.56f, 0.96f, 0.68f));
-                        return;
-                    }
-                }
+                if (TrySelectVisibleSameType(u)) return;
                 _camera.FocusWorldPosition(new Vector2(u.Position.X, u.Position.Y));
                 if (u.SquadId >= 0 && u.IsCombatUnit)
                 {
@@ -3453,10 +3455,12 @@ namespace ForsakenLords
             if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0 || _pendingAssignSquadId >= 0) { CancelPendingModes(); return; }
 
             double now = Time.GetTicksMsec() * 0.001;
-            // On touch double-tap, tap 1 on empty ground/resource/enemy may have just cleared selection — restore it cleanly!
-            if (fromTouchDoubleTap && _selectedUnitId < 0 && _selectedBuildingId < 0 && _selectedSquadId < 0 && (now - _prevSelTimeSec) <= 0.48)
+            // On touch double-tap, tap 1 on empty ground/resource/enemy may have just cleared selection — restore ALL selected units cleanly!
+            if (fromTouchDoubleTap && _selectedUnitId < 0 && _selectedUnitIds.Count == 0 && _selectedBuildingId < 0 && _selectedSquadId < 0 && (now - _prevSelTimeSec) <= 0.48)
             {
                 _selectedUnitId = _prevSelUnitId;
+                _selectedUnitIds.Clear();
+                _selectedUnitIds.AddRange(_prevSelUnitIds);
                 _selectedBuildingId = _prevSelBuildingId;
                 _selectedSquadId = _prevSelSquadId;
                 SyncSelectionToViews();
@@ -3468,27 +3472,7 @@ namespace ForsakenLords
                 UnitEntity? tappedSelf = FindUnitAt(worldPos, _localFaction, 40f);
                 if (tappedSelf != null && tappedSelf.IsCombatUnit && !tappedSelf.IsWorker && !tappedSelf.IsLieutenant && _selectedUnitId == tappedSelf.Id && _selectedSquadId < 0)
                 {
-                    Vector2 halfVp = (GetViewport().GetVisibleRect().Size / Math.Max(0.1f, _camera.Zoom.X)) * 0.55f;
-                    var sameType = new List<int>();
-                    for (int i = 0; i < _world.Units.Count; i++)
-                    {
-                        var c = _world.Units[i];
-                        if (!c.IsAlive || c.IsHiddenInside || c.Faction != _localFaction || c.Type != tappedSelf.Type || c.IsWorker || c.IsLieutenant) continue;
-                        if (MathF.Abs(c.Position.X - _camera.Position.X) <= halfVp.X && MathF.Abs(c.Position.Y - _camera.Position.Y) <= halfVp.Y)
-                            sameType.Add(c.Id);
-                    }
-                    if (sameType.Count >= 2)
-                    {
-                        _selectedUnitIds.Clear();
-                        _selectedUnitIds.AddRange(sameType);
-                        _selectedUnitId = tappedSelf.Id;
-                        _selectedBuildingId = -1;
-                        _selectedSquadId = -1;
-                        SyncSelectionToViews();
-                        _audio.PlaySelectUnit();
-                        _hud.ShowToast($"Selected ×{sameType.Count} {tappedSelf.Spec.Name} • Tap New Co. / ->Co.# / Split", new Color(0.46f, 0.88f, 1f));
-                        return;
-                    }
+                    if (TrySelectVisibleSameType(tappedSelf)) return;
                 }
                 else if (tappedSelf != null && tappedSelf.IsCombatUnit && tappedSelf.IsLieutenant && tappedSelf.SquadId >= 0
                     && (_selectedUnitId == tappedSelf.Id || _selectedSquadId == tappedSelf.SquadId))
@@ -4076,9 +4060,11 @@ namespace ForsakenLords
         }
         private void ClearSelection(bool rememberPrevious = false)
         {
-            if (rememberPrevious && (_selectedUnitId >= 0 || _selectedBuildingId >= 0 || _selectedSquadId >= 0))
+            if (rememberPrevious && (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedBuildingId >= 0 || _selectedSquadId >= 0))
             {
                 _prevSelUnitId = _selectedUnitId;
+                _prevSelUnitIds.Clear();
+                _prevSelUnitIds.AddRange(_selectedUnitIds);
                 _prevSelBuildingId = _selectedBuildingId;
                 _prevSelSquadId = _selectedSquadId;
                 _prevSelTimeSec = Time.GetTicksMsec() * 0.001;
