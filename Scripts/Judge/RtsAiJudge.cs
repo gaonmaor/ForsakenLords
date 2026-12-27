@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..102)
-            if (_stage >= 38 && _stage <= 102)
+            if (_stage >= 38 && _stage <= 103)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1732,7 +1732,11 @@ namespace ForsakenLords.Judge
                     break;
                 case 102:
                     w = 915; h = 412; tag = "PhoneLand_1920ToPhoneCmd_915x412"; shotName = "103_phone_land_1920_to_phone_cmd.png";
-                    requiredVisibleButtons = new[] { "CMD -", "HUD +", "BOX", "Move", "Defend", "Stop" };
+                    requiredVisibleButtons = new[] { "CMD -", "HUD +", "Move", "Defend", "Stop" };
+                    break;
+                case 103:
+                    w = 915; h = 412; tag = "PhoneLand_TapNoAutoCmd_915x412"; shotName = "104_phone_land_tap_no_auto_cmd.png";
+                    requiredVisibleButtons = new[] { "CMD +", "HUD +" };
                     break;
             }
 
@@ -2016,6 +2020,7 @@ namespace ForsakenLords.Judge
                         }
                         hud.SelectTab(1); // TRAIN tab showing 6 mini queue icons!
                         hud.SetDrawerCollapsedForJudge(_stage == 80); // Phone shows Action dock queue icons
+                        if (_stage == 80) hud.SetContextCollapsedForJudge(false);
                         hud.Refresh(1f, false);
                         break;
                     case 81:
@@ -2373,6 +2378,7 @@ namespace ForsakenLords.Judge
                             renderer.BindWorld(wbm);
                             hud.BindWorld(wbm, camera);
                             hud.UpdateSelection(m1.Id, -1, -1, new List<int> { m1.Id, m2.Id, f1.Id, f2.Id });
+                            hud.SetContextCollapsedForJudge(false);
                             camera.FocusWorldPosition(new Vector2(wbk.Center.X + 90f, wbk.Center.Y));
                             hud.Refresh(1f, false);
                         }
@@ -2393,8 +2399,7 @@ namespace ForsakenLords.Judge
                             hud.BindWorld(cmw, camera);
                             hud.SetDrawerCollapsedForJudge(false);
                             hud.UpdateSelection(c1.Id, -1, -1, new List<int> { c1.Id, c2.Id });
-                            // Verify CMD toggle cleanly collapses and re-opens the Unit Commands menu
-                            hud.TriggerCmdToggleForJudge();
+                            // Phone tap must NOT auto-open CMD; 1 explicit CMD toggle opens it (and collapses HUD)!
                             hud.TriggerCmdToggleForJudge();
                             camera.FocusWorldPosition(new Vector2(cmk.Center.X + 90f, cmk.Center.Y));
                             hud.Refresh(1f, false);
@@ -2452,7 +2457,7 @@ namespace ForsakenLords.Judge
                             aw.Map.RevealAll(); aw.Map.FogDirty = true;
                             renderer.BindWorld(aw); hud.BindWorld(aw, camera);
                             hud.UpdateSelection(-1, altar.Id, -1);
-                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.SetContextCollapsedForJudge(false);
                             hud.Refresh(1f, false);
                             camera.Zoom = new Vector2(1.08f, 1.08f);
                             camera.FocusWorldPosition(new Vector2(altar.Center.X, altar.Center.Y));
@@ -2469,7 +2474,7 @@ namespace ForsakenLords.Judge
                             ew.Map.RevealAll(); ew.Map.FogDirty = true;
                             renderer.BindWorld(ew); hud.BindWorld(ew, camera);
                             hud.UpdateSelection(-1, evo.Id, -1);
-                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.SetContextCollapsedForJudge(false);
                             hud.Refresh(1f, false);
                             camera.Zoom = new Vector2(1.08f, 1.08f);
                             camera.FocusWorldPosition(new Vector2(evo.Center.X, evo.Center.Y));
@@ -2490,8 +2495,32 @@ namespace ForsakenLords.Judge
                             hw.Map.RevealAll(); hw.Map.FogDirty = true;
                             renderer.BindWorld(hw); hud.BindWorld(hw, camera);
                             hud.UpdateSelection(hero.Id, -1, -1);
-                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.SetContextCollapsedForJudge(false);
                             hud.Refresh(1f, false);
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                            camera.FocusWorldPosition(new Vector2(hero.Position.X, hero.Position.Y));
+                        }
+                        break;
+                    case 103:
+                        // Regression: tapping/selecting a unit on phone MUST keep CMD closed (Quick Menu / explicit CMD +!)
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var tw = new SimulationWorld(seed: 339) { DisableEnemyAi = true };
+                            var tk = tw.GetKeep(FactionId.Player)!;
+                            var hero = tw.SpawnUnit(FactionId.Player, UnitType.Champion, tk.Center + new Vec2(120, -40));
+                            hero.IsHero = true; hero.HeroLevel = 2; hero.Name = "Aldric"; hero.HeroLineage = HeroLineage.Warlord;
+                            tw.Map.RevealAll(); tw.Map.FogDirty = true;
+                            renderer.BindWorld(tw); hud.BindWorld(tw, camera);
+                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.UpdateSelection(hero.Id, -1, -1);
+                            hud.Refresh(1f, false);
+                            if (hud.IsContextPanelVisibleForJudge())
+                            {
+                                _multiResOverlaps++;
+                                GD.PrintErr("[RtsAiJudge] FAIL PhoneLand_TapNoAutoCmd_915x412: CMD auto-popped on phone unit selection!");
+                            }
                             camera.Zoom = new Vector2(1.08f, 1.08f);
                             camera.FocusWorldPosition(new Vector2(hero.Position.X, hero.Position.Y));
                         }
@@ -2520,7 +2549,7 @@ namespace ForsakenLords.Judge
                 _multiResSetupDone = false;
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
-                if (_stage > 102)
+                if (_stage > 103)
                 {
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);
@@ -2534,6 +2563,15 @@ namespace ForsakenLords.Judge
         {
             var vp = root.GetViewport().GetVisibleRect().Size;
             var vpRect = new Rect2(Vector2.Zero, vp);
+            if (vp.X < 1040f && hud.GetDrawerRectForJudge().Size.Y > 1f && hud.GetBottomDockAuditRects().DrawerVis)
+            {
+                var dr = hud.GetDrawerRectForJudge();
+                if (dr.Size.Y > 184f || (vp.X >= 840f && dr.Size.X > 664f))
+                {
+                    _multiResClips++;
+                    GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Phone HUD drawer too large ({dr.Size.X:0}x{dr.Size.Y:0}, max 664x184)!");
+                }
+            }
             var foundReq = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             int clipsBefore = _multiResClips;
             int overlapsBefore = _multiResOverlaps;
@@ -2544,6 +2582,15 @@ namespace ForsakenLords.Judge
             while (stack.Count > 0)
             {
                 var n = stack.Pop();
+                if (vp.X < 1040f && n is Button bb && bb.IsVisibleInTree())
+                {
+                    string bt = (bb.Text ?? "").Trim();
+                    if (bt.Equals("BOX", StringComparison.OrdinalIgnoreCase) || bt.Equals("BOX ON", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _multiResOverlaps++;
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Phone UI must NOT show a BOX button!");
+                    }
+                }
                 if (n is CanvasItem ci && !ci.Visible) continue;
                 if (n is ScrollContainer sc && sc.IsVisibleInTree())
                 {

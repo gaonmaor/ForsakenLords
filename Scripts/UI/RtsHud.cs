@@ -791,7 +791,10 @@ namespace ForsakenLords.UI
         private bool _editorModeActive;
         private bool _spectatorModeActive;
         private Button? _lassoBtn;
-        private Button? _lassoBtnPhone;
+        private VBoxContainer? _drawerBoxRef;
+        private readonly List<(Control Btn, float PhoneH, float DeskH)> _drawerCompactBtns = new();
+        private readonly List<(VBoxContainer Box, int PhoneSep, int DeskSep)> _drawerTabStacks = new();
+        private readonly List<(GridContainer Grid, int PhoneSep, int DeskSep)> _drawerCompactGrids = new();
         private Button? _armyBtn;
         private Label? _armyBtnLbl;
         private readonly List<int> _selectedUnitIds = new();
@@ -1610,7 +1613,6 @@ namespace ForsakenLords.UI
                 if (_drawerToggleBtn != null) _drawerToggleBtn.Visible = false;
                 if (_compactIdleBtn != null) _compactIdleBtn.Visible = false;
                 if (_toolsToggleBtn != null) _toolsToggleBtn.Visible = false;
-                if (_lassoBtnPhone != null) _lassoBtnPhone.Visible = false;
                 if (_minimap != null)
                     _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : new Vector2(200, 140);
                 return;
@@ -1621,28 +1623,30 @@ namespace ForsakenLords.UI
                 bool drawerShowing = _drawerPanel.Visible;
                 _drawerToggleBtn.Visible = true;
                 _drawerToggleBtn.Text = drawerShowing ? "HUD -" : "HUD +";
-                _drawerToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(106, 54) : new Vector2(88, 44);
-                _drawerToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 14 : 12);
+                _drawerToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(96, 46) : new Vector2(88, 44);
+                _drawerToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 13 : 12);
             }
             if (_compactIdleBtn != null)
             {
                 _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && _lastIdleCount > 0 && !_toolsHidden && !_autoHiddenForPlacement;
-                _compactIdleBtn.OffsetTop = -214; _compactIdleBtn.OffsetBottom = -170;
+                _compactIdleBtn.OffsetLeft = 10; _compactIdleBtn.OffsetRight = 106;
+                _compactIdleBtn.OffsetTop = -152; _compactIdleBtn.OffsetBottom = -110;
             }
             ApplyToolsVisibility();
 
             if (phoneMode)
             {
-                _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 1;
-                _drawerPanel.AnchorTop = 1; _drawerPanel.AnchorBottom = 1;
-                _drawerPanel.OffsetLeft = 124;
-                _drawerPanel.OffsetRight = -10;
-                _drawerPanel.OffsetTop = shortPhone ? -230 : -244;
+                _drawerPanel.AnchorLeft = 0f; _drawerPanel.AnchorRight = 0f;
+                _drawerPanel.AnchorTop = 1f; _drawerPanel.AnchorBottom = 1f;
+                float phoneDrawerW = MathF.Min(vpW - 126f, 648f);
+                _drawerPanel.OffsetLeft = 116;
+                _drawerPanel.OffsetRight = 116 + phoneDrawerW;
+                _drawerPanel.OffsetTop = shortPhone ? -180 : -194;
                 _drawerPanel.OffsetBottom = -8;
                 // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
                 _contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;
                 _contextPanel.AnchorTop = 1f; _contextPanel.AnchorBottom = 1f;
-                _contextPanel.OffsetLeft = 124;
+                _contextPanel.OffsetLeft = 116;
                 _contextPanel.OffsetRight = -10;
                 _contextPanel.OffsetBottom = -8;
             }
@@ -1662,6 +1666,7 @@ namespace ForsakenLords.UI
                 if (vpW >= 1520f) { _contextPanel.AnchorLeft = 1f; _contextPanel.AnchorRight = 1f; }
                 else { _contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f; }
             }
+            ApplyDrawerCompactSizing(phoneMode);
 
             if (_minimap != null)
             {
@@ -1750,13 +1755,13 @@ namespace ForsakenLords.UI
             {
                 _drawerToggleBtn.Visible = !inSpecial;
                 _drawerToggleBtn.Text = drawerVis ? "HUD -" : "HUD +";
-                _drawerToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(106, 54) : new Vector2(88, 44);
-                _drawerToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 14 : 12);
+                _drawerToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(96, 46) : new Vector2(88, 44);
+                _drawerToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 13 : 12);
                 _drawerToggleBtn.AnchorLeft = 0; _drawerToggleBtn.AnchorRight = 0;
                 if (phoneMode)
                 {
-                    _drawerToggleBtn.OffsetLeft = 10; _drawerToggleBtn.OffsetRight = 116;
-                    _drawerToggleBtn.OffsetTop = -64; _drawerToggleBtn.OffsetBottom = -10;
+                    _drawerToggleBtn.OffsetLeft = 10; _drawerToggleBtn.OffsetRight = 106;
+                    _drawerToggleBtn.OffsetTop = -56; _drawerToggleBtn.OffsetBottom = -10;
                 }
                 else
                 {
@@ -1769,13 +1774,13 @@ namespace ForsakenLords.UI
             {
                 _toolsToggleBtn.Visible = !inSpecial;
                 _toolsToggleBtn.Text = ctxVis ? "CMD -" : "CMD +";
-                _toolsToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(106, 44) : new Vector2(88, 44);
-                _toolsToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 13 : 12);
+                _toolsToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(96, 42) : new Vector2(88, 44);
+                _toolsToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 12 : 12);
                 _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0;
                 if (phoneMode)
                 {
-                    _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 116;
-                    _toolsToggleBtn.OffsetTop = -114; _toolsToggleBtn.OffsetBottom = -70;
+                    _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 106;
+                    _toolsToggleBtn.OffsetTop = -104; _toolsToggleBtn.OffsetBottom = -62;
                 }
                 else
                 {
@@ -1783,14 +1788,6 @@ namespace ForsakenLords.UI
                     _toolsToggleBtn.OffsetLeft = 104; _toolsToggleBtn.OffsetRight = 192;
                     _toolsToggleBtn.OffsetTop = btnTop; _toolsToggleBtn.OffsetBottom = btnTop + 44f;
                 }
-            }
-            if (_lassoBtnPhone != null)
-            {
-                _lassoBtnPhone.Visible = phoneMode && !inSpecial;
-                _lassoBtnPhone.AnchorLeft = 0; _lassoBtnPhone.AnchorRight = 0;
-                _lassoBtnPhone.AnchorTop = 1; _lassoBtnPhone.AnchorBottom = 1;
-                _lassoBtnPhone.OffsetLeft = 10; _lassoBtnPhone.OffsetRight = 116;
-                _lassoBtnPhone.OffsetTop = -164; _lassoBtnPhone.OffsetBottom = -120;
             }
             UpdateArmyButtonVisibility();
         }
@@ -1862,6 +1859,66 @@ namespace ForsakenLords.UI
             _drawerCollapsed = collapsed;
             if (!collapsed && phoneMode) _contextCollapsed = true;
             ApplyResponsiveBottomLayout();
+        }
+        public void SetContextCollapsedForJudge(bool collapsed)
+        {
+            float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
+            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
+            _contextCollapsed = collapsed;
+            if (!collapsed && phoneMode) _drawerCollapsed = true;
+            ApplyResponsiveBottomLayout();
+        }
+        public bool IsContextPanelVisibleForJudge() => _contextPanel != null && _contextPanel.Visible;
+        public Rect2 GetDrawerRectForJudge() => _drawerPanel?.GetGlobalRect() ?? new Rect2();
+
+        private void ApplyDrawerCompactSizing(bool phoneMode)
+        {
+            if (_drawerPanel != null && _drawerPanel.GetThemeStylebox("panel") is StyleBoxTexture dst)
+            {
+                dst.ContentMarginLeft = phoneMode ? 7 : 12;
+                dst.ContentMarginRight = phoneMode ? 7 : 12;
+                dst.ContentMarginTop = phoneMode ? 5 : 9;
+                dst.ContentMarginBottom = phoneMode ? 5 : 9;
+            }
+            if (_drawerBoxRef != null)
+                _drawerBoxRef.AddThemeConstantOverride("separation", phoneMode ? 2 : 4);
+            for (int i = 0; i < _drawerCompactBtns.Count; i++)
+            {
+                var (ctrl, ph, dh) = _drawerCompactBtns[i];
+                if (ctrl == null) continue;
+                ctrl.CustomMinimumSize = new Vector2(ctrl.CustomMinimumSize.X, phoneMode ? ph : dh);
+            }
+            for (int i = 0; i < _drawerTabStacks.Count; i++)
+            {
+                var (box, ps, ds) = _drawerTabStacks[i];
+                if (box != null) box.AddThemeConstantOverride("separation", phoneMode ? ps : ds);
+            }
+            for (int i = 0; i < _drawerCompactGrids.Count; i++)
+            {
+                var (grid, ps, ds) = _drawerCompactGrids[i];
+                if (grid != null)
+                {
+                    grid.AddThemeConstantOverride("h_separation", phoneMode ? ps : ds);
+                    grid.AddThemeConstantOverride("v_separation", phoneMode ? ps : ds);
+                }
+            }
+            for (int i = 0; i < _buildCards.Count; i++)
+            {
+                var bc = _buildCards[i];
+                bc.Button.CustomMinimumSize = phoneMode ? new Vector2(56, 52) : new Vector2(68, 60);
+                if (bc.Icon != null)
+                {
+                    bc.Icon.CustomMinimumSize = phoneMode ? new Vector2(22, 22) : new Vector2(28, 28);
+                    if (bc.Icon.GetParent() is Control ih)
+                        ih.CustomMinimumSize = phoneMode ? new Vector2(22, 22) : new Vector2(28, 28);
+                }
+            }
+            for (int i = 0; i < _techCards.Count; i++)
+                _techCards[i].Button.CustomMinimumSize = phoneMode ? new Vector2(92, 39) : new Vector2(114, 52);
+            if (_reviveCardBtn != null)
+                _reviveCardBtn.CustomMinimumSize = phoneMode ? new Vector2(92, 39) : new Vector2(114, 52);
+            if (_keepTrainBar != null)
+                _keepTrainBar.CustomMinimumSize = new Vector2(0, phoneMode ? 4 : 6);
         }
         public (bool DrawerVis, Rect2 DrawerRect, bool CtxVis, Rect2 CtxRect, bool HideVis, Rect2 HideRect, bool CmdVis, Rect2 CmdRect) GetBottomDockAuditRects() => (
             _drawerPanel != null && _drawerPanel.IsVisibleInTree(), _drawerPanel?.GetGlobalRect() ?? new Rect2(),
@@ -2122,11 +2179,6 @@ namespace ForsakenLords.UI
             {
                 _lassoBtn.Text = active ? "BOX ON" : "BOX";
                 _lassoBtn.Modulate = active ? new Color(0.56f, 0.98f, 0.68f) : Colors.White;
-            }
-            if (_lassoBtnPhone != null)
-            {
-                _lassoBtnPhone.Text = active ? "BOX ON" : "BOX";
-                _lassoBtnPhone.Modulate = active ? new Color(0.56f, 0.98f, 0.68f) : Colors.White;
             }
         }
 
@@ -3498,12 +3550,14 @@ namespace ForsakenLords.UI
             bool hasSel = unitId >= 0 || buildingId >= 0 || squadId >= 0 || _selectedUnitIds.Count > 0;
             if (hasSel)
             {
-                _contextCollapsed = false;
-                _toolsHidden = false;
                 float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
                 bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
-                if (phoneMode && !_drawerCollapsed)
-                    _drawerCollapsed = true;
+                // On phone screens, do NOT auto-re-pop CMD on unit tap (saves screen space; long-press Quick Menu & CMD + remain 1-tap away!).
+                if (!phoneMode)
+                {
+                    _contextCollapsed = false;
+                    _toolsHidden = false;
+                }
                 ApplyToolsVisibility();
             }
             RefreshContextDock(force: true);
@@ -5474,8 +5528,9 @@ namespace ForsakenLords.UI
             campBtn.CustomMinimumSize = new Vector2(44, 44);
             _campTopBtn = campBtn;
             campBtn.Pressed += () => OnSnapCamp?.Invoke(); topRow.AddChild(campBtn);
-            _cmdBtn = MakeButton("CMD", new Color(0.76f, 0.56f, 0.16f), 44, 11); _cmdBtn.Visible = false;
-            _cmdBtn.CustomMinimumSize = new Vector2(40, 44);
+            _cmdBtn = MakeButton("CMDR", new Color(0.76f, 0.56f, 0.16f), 44, 11); _cmdBtn.Visible = false;
+            _cmdBtn.CustomMinimumSize = new Vector2(44, 44);
+            _cmdBtn.TooltipText = "Select your Commander";
             _cmdBtn.Pressed += () => OnSnapCommander?.Invoke(); topRow.AddChild(_cmdBtn);
             for (int ci = 0; ci < _coBtns.Length; ci++)
             {
@@ -5705,21 +5760,12 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_drawerToggleBtn);
 
             // Dedicated CMD Unit & Selection Commands toggle (auto-selects army/units if none selected!)
-            _toolsToggleBtn = MakeButton("CMD +", new Color(0.28f, 0.48f, 0.72f), 44, 12);
+            _toolsToggleBtn = MakeButton("CMD +", new Color(0.28f, 0.48f, 0.72f), 42, 12);
             _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0; _toolsToggleBtn.AnchorTop = 1; _toolsToggleBtn.AnchorBottom = 1;
-            _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 116; _toolsToggleBtn.OffsetTop = -114; _toolsToggleBtn.OffsetBottom = -70;
+            _toolsToggleBtn.OffsetLeft = 10; _toolsToggleBtn.OffsetRight = 106; _toolsToggleBtn.OffsetTop = -104; _toolsToggleBtn.OffsetBottom = -62;
             _toolsToggleBtn.TooltipText = "Show / Hide Unit & Selection Commands menu (auto-selects units if none selected)";
             _toolsToggleBtn.Pressed += TriggerCmdToggle;
             _hudLayer.AddChild(_toolsToggleBtn);
-
-            // Dedicated Phone/Tablet Box-Select toggle (sits right above CMD + for instant 1-finger drag selection!)
-            _lassoBtnPhone = MakeButton("BOX", new Color(0.24f, 0.52f, 0.66f), 44, 13);
-            _lassoBtnPhone.Visible = false;
-            _lassoBtnPhone.AnchorLeft = 0; _lassoBtnPhone.AnchorRight = 0; _lassoBtnPhone.AnchorTop = 1; _lassoBtnPhone.AnchorBottom = 1;
-            _lassoBtnPhone.OffsetLeft = 10; _lassoBtnPhone.OffsetRight = 116; _lassoBtnPhone.OffsetTop = -164; _lassoBtnPhone.OffsetBottom = -120;
-            _lassoBtnPhone.TooltipText = "Tap then drag to Box-Select units (also: Hold 0.28s & Drag)";
-            _lassoBtnPhone.Pressed += () => OnToggleLassoMode?.Invoke(true);
-            _hudLayer.AddChild(_lassoBtnPhone);
 
             // Compact Phone Mode pulsing Lazy-Worker pill (sits cleanly above CMD + when drawer is collapsed)
             _compactIdleBtn = MakeButton("Zzz ×0", new Color(0.96f, 0.70f, 0.16f), 48, 12, SpriteVault.UnitPeasant ?? SpriteVault.IconTimber, 18);
@@ -5877,6 +5923,7 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_mapEditorBar);
 
             var dBox = new VBoxContainer(); dBox.AddThemeConstantOverride("separation", 4); _drawerPanel.AddChild(dBox);
+            _drawerBoxRef = dBox;
             var tabRow = new HBoxContainer(); tabRow.AddThemeConstantOverride("separation", 3); dBox.AddChild(tabRow);
             _tabBuildBtn = MakeTabBtn(tabRow, "BUILD", 0, SpriteVault.IconDutyBuild);
             _tabTrainBtn = MakeTabBtn(tabRow, "TRAIN", 1, SpriteVault.IconCmdAttack);
@@ -5887,11 +5934,13 @@ namespace ForsakenLords.UI
             // Illustrated Build Tab (6×2 hand-painted sprite cards — adapts to Iron Crown or Xeno Hive!)
             _buildGrid = new GridContainer { Columns = 6 };
             _buildGrid.AddThemeConstantOverride("h_separation", 4); _buildGrid.AddThemeConstantOverride("v_separation", 4);
+            _drawerCompactGrids.Add((_buildGrid, 3, 4));
             RebuildBuildCards(RaceId.IronCrown);
             _tabBuild = _buildGrid; dBox.AddChild(_tabBuild);
 
             // Illustrated Train Tab (Supply/Farm bar + Peasant + AUTO + Tier 1 + Tier 2/3 with live counts!)
             var trainVBox = new VBoxContainer(); trainVBox.AddThemeConstantOverride("separation", 2);
+            _drawerTabStacks.Add((trainVBox, 2, 2));
             var supPanel = new PanelContainer();
             supPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.92f), new Color(0.62f, 0.50f, 0.24f, 0.72f), 1, 7, 1));
             _trainSupplyLbl = new Label
@@ -5911,8 +5960,10 @@ namespace ForsakenLords.UI
             var kr = new HBoxContainer(); kr.AddThemeConstantOverride("separation", 5);
             var pb = MakePortraitButton("Peasant", UnitType.Peasant, new Color(0.50f, 0.78f, 0.52f), 44, 11, "Peasant", showIconCost: true);
             pb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; pb.Pressed += () => OnQueuePeasant?.Invoke();
+            _drawerCompactBtns.Add((pb, 34f, 44f));
             _autoTrainBtn = MakeButton("AUTO: OFF", new Color(0.58f, 0.60f, 0.68f), 44, 11);
             _autoTrainBtn.CustomMinimumSize = new Vector2(82, 44);
+            _drawerCompactBtns.Add((_autoTrainBtn, 34f, 44f));
             _autoTrainBtn.Pressed += () => OnToggleAutoTrain?.Invoke();
             _queueLabel = MakeStatLabel($"Q: 0/{GameCatalog.MaxKeepQueue}", new Color(0.92f, 0.90f, 0.82f));
             _queueLabel.CustomMinimumSize = new Vector2(88, 0);
@@ -5945,6 +5996,7 @@ namespace ForsakenLords.UI
             // Xeno Hive 1-Tap Spawn Panel (shown automatically on TRAIN tab when playing as Xeno Hive)
             var xenoVBox = new VBoxContainer { Visible = false };
             xenoVBox.AddThemeConstantOverride("separation", 4);
+            _drawerTabStacks.Add((xenoVBox, 2, 4));
             var xSupPanel = new PanelContainer();
             xSupPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.11f, 0.94f), new Color(0.68f, 0.34f, 0.88f, 0.80f), 1, 7, 3));
             _xenoSupplyLbl = new Label { Text = "Brood: 8/12 (+4)  •  Larva: 2/3 (2× Hatch)", HorizontalAlignment = HorizontalAlignment.Center };
@@ -5957,6 +6009,7 @@ namespace ForsakenLords.UI
             var xenoGrid = new GridContainer { Columns = 5 };
             xenoGrid.AddThemeConstantOverride("h_separation", 4);
             xenoGrid.AddThemeConstantOverride("v_separation", 4);
+            _drawerCompactGrids.Add((xenoGrid, 3, 4));
             (string lbl, UnitType ut, Color col)[] xRoster =
             {
                 ("Drone", UnitType.Drone, new Color(0.42f, 0.80f, 0.54f)),
@@ -5977,6 +6030,7 @@ namespace ForsakenLords.UI
                 xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 xb.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
+                _drawerCompactBtns.Add((xb, 46f, 52f));
                 xenoGrid.AddChild(xb);
             }
             xenoVBox.AddChild(xenoGrid);
@@ -5984,6 +6038,7 @@ namespace ForsakenLords.UI
 
             // Elite Tab: Forge Specialists, Cavalry, Siege Foundry & Airborne Beasts
             var eliteVBox = new VBoxContainer(); eliteVBox.AddThemeConstantOverride("separation", 5);
+            _drawerTabStacks.Add((eliteVBox, 3, 5));
             var cavRow = new HBoxContainer(); cavRow.AddThemeConstantOverride("separation", 4);
             AddMountBtn(cavRow, "Sunlance", UnitType.KnightRider, new Color(0.46f, 0.68f, 0.94f));
             AddMountBtn(cavRow, "Windstrider", UnitType.HorseArcher, new Color(0.46f, 0.78f, 0.56f));
@@ -6007,6 +6062,7 @@ namespace ForsakenLords.UI
                     }
                     else OnOrderForgeSpecialist?.Invoke(capFt);
                 };
+                _drawerCompactBtns.Add((fBtn, 38f, 44f));
                 forgeRow.AddChild(fBtn);
             }
             eliteVBox.AddChild(forgeRow);
@@ -6015,26 +6071,31 @@ namespace ForsakenLords.UI
             var ballBtn = MakePortraitButton("Ballista", UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 44, 10, "Ballista{C}", showIconCost: true, compactPortrait: 20);
             ballBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             ballBtn.Pressed += () => OnQueueBallista?.Invoke();
+            _drawerCompactBtns.Add((ballBtn, 38f, 44f));
             legRow.AddChild(ballBtn);
 
             var sapBtn = MakePortraitButton("Sapper", UnitType.Sapper, new Color(0.96f, 0.62f, 0.22f), 44, 10, "Sapper{C}", showIconCost: true, compactPortrait: 20);
             sapBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             sapBtn.Pressed += () => OnQueueSapper?.Invoke();
+            _drawerCompactBtns.Add((sapBtn, 38f, 44f));
             legRow.AddChild(sapBtn);
 
             var trebBtn = MakePortraitButton("Trebuchet", UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 44, 10, "Trebuchet{C}", showIconCost: true, compactPortrait: 20);
             trebBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             trebBtn.Pressed += () => OnQueueCatapult?.Invoke();
+            _drawerCompactBtns.Add((trebBtn, 38f, 44f));
             legRow.AddChild(trebBtn);
 
             var grifBtn = MakePortraitButton("Griffin", UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 44, 10, "Griffin{C}", showIconCost: true, compactPortrait: 20);
             grifBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             grifBtn.Pressed += () => OnQueueGryphon?.Invoke();
+            _drawerCompactBtns.Add((grifBtn, 38f, 44f));
             legRow.AddChild(grifBtn);
 
             var drgBtn = MakePortraitButton("Dragon", UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 44, 10, "Dragon{C}", showIconCost: true, compactPortrait: 20);
             drgBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             drgBtn.Pressed += () => OnQueueDragon?.Invoke();
+            _drawerCompactBtns.Add((drgBtn, 38f, 44f));
             legRow.AddChild(drgBtn);
             eliteVBox.AddChild(legRow);
 
@@ -6043,6 +6104,7 @@ namespace ForsakenLords.UI
             // Xeno Hive "HIVE" sub-menu (replaces Iron Crown ELITE tab when playing Xeno Hive)
             var xEliteVBox = new VBoxContainer { Visible = false };
             xEliteVBox.AddThemeConstantOverride("separation", 6);
+            _drawerTabStacks.Add((xEliteVBox, 3, 6));
             var xStatusPanel = new PanelContainer();
             xStatusPanel.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.04f, 0.12f, 0.94f), new Color(0.72f, 0.38f, 0.92f, 0.80f), 1, 8, 5));
             _xenoHiveStatusLbl = new Label { Text = "Hatchery  •  Larva: 2/3  •  Bio-Creep: +18% Spd, +2 HP/s", HorizontalAlignment = HorizontalAlignment.Center };
@@ -6055,6 +6117,7 @@ namespace ForsakenLords.UI
             var xApexRow = new GridContainer { Columns = 3 };
             xApexRow.AddThemeConstantOverride("h_separation", 6);
             xApexRow.AddThemeConstantOverride("v_separation", 6);
+            _drawerCompactGrids.Add((xApexRow, 3, 6));
             (string lbl, UnitType ut, Color col)[] xApex =
             {
                 ("Bile Bomb [SGE]", UnitType.BileBomber, new Color(0.56f, 0.90f, 0.22f)),
@@ -6071,6 +6134,7 @@ namespace ForsakenLords.UI
                 ab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
                 ab.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
+                _drawerCompactBtns.Add((ab, 46f, 52f));
                 xApexRow.AddChild(ab);
             }
             xEliteVBox.AddChild(xApexRow);
@@ -6080,6 +6144,7 @@ namespace ForsakenLords.UI
             var techGrid = new GridContainer { Columns = 4 };
             techGrid.AddThemeConstantOverride("h_separation", 4);
             techGrid.AddThemeConstantOverride("v_separation", 4);
+            _drawerCompactGrids.Add((techGrid, 3, 4));
             // Row 1 — Core Tier I (Economy, Base Strength & Keep)
             techGrid.AddChild(MakeTechCard(UpgradeKind.KeepTierUpgrade, new Color(0.96f, 0.78f, 0.30f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.TimberAxes, new Color(0.50f, 0.80f, 0.46f)));
@@ -6099,6 +6164,7 @@ namespace ForsakenLords.UI
 
             // Duties Tab (3-column cards fit comfortably on phones with full 44px thumb buttons!)
             var dutyVBox = new VBoxContainer(); dutyVBox.AddThemeConstantOverride("separation", 6);
+            _drawerTabStacks.Add((dutyVBox, 3, 6));
             var idleCard = new PanelContainer();
             idleCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.08f, 0.06f, 0.04f, 0.92f), new Color(0.92f, 0.72f, 0.22f, 0.80f), 1, 8, 3));
             var idleRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -6108,9 +6174,11 @@ namespace ForsakenLords.UI
             _dutyIdleLbl.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _dutyFindIdleBtn = MakeButton("FIND [.]", new Color(0.92f, 0.68f, 0.18f), 44, 11);
             _dutyFindIdleBtn.CustomMinimumSize = new Vector2(82, 44);
+            _drawerCompactBtns.Add((_dutyFindIdleBtn, 34f, 44f));
             _dutyFindIdleBtn.Pressed += () => OnCycleIdleWorker?.Invoke();
             _dutyWorkAllBtn = MakeButton("WORK ALL", new Color(0.32f, 0.68f, 0.36f), 44, 11);
             _dutyWorkAllBtn.CustomMinimumSize = new Vector2(92, 44);
+            _drawerCompactBtns.Add((_dutyWorkAllBtn, 34f, 44f));
             _dutyWorkAllBtn.Pressed += () => OnAssignAllIdleToWork?.Invoke();
             idleRow.AddChild(_dutyIdleLbl); idleRow.AddChild(_dutyFindIdleBtn); idleRow.AddChild(_dutyWorkAllBtn);
             idleCard.AddChild(idleRow);
@@ -6461,6 +6529,7 @@ namespace ForsakenLords.UI
         {
             var b = MakeButton(label, new Color(0.60f, 0.68f, 0.80f), 44, 11, icon, 16);
             b.CustomMinimumSize = new Vector2(0, 44);
+            _drawerCompactBtns.Add((b, 30f, 44f));
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => SwitchDrawerTab(tabIdx);
             row.AddChild(b); return b;
@@ -6472,6 +6541,7 @@ namespace ForsakenLords.UI
             string tpl = $"{label}{{C}} [{tag}]";
             var b = MakePortraitButton($"{label} [{tag}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _drawerCompactBtns.Add((b, 38f, 44f));
             b.Pressed += () => OnOrderMountCavalry?.Invoke(ut);
             row.AddChild(b);
         }
@@ -6491,6 +6561,7 @@ namespace ForsakenLords.UI
             string tpl = $"{label}{{C}} [{tag}]";
             var b = MakePortraitButton($"{label} [{tag}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _drawerCompactBtns.Add((b, 34f, 44f));
             b.Pressed += () => OnEvolveByBuildingType?.Invoke(bt); row.AddChild(b);
         }
 
@@ -6500,6 +6571,7 @@ namespace ForsakenLords.UI
             string tpl = $"{label}{{C}} [{mode}]";
             var b = MakePortraitButton($"{label} [{mode}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20, subTextOverride: ut == UnitType.Champion ? "All 3 Arts" : null);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _drawerCompactBtns.Add((b, 34f, 44f));
             b.Pressed += () => OnCrossTrainUnit?.Invoke(ut); row.AddChild(b);
         }
 
@@ -6530,9 +6602,11 @@ namespace ForsakenLords.UI
             var btns = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; btns.AddThemeConstantOverride("separation", 6);
             var minus = MakeButton("−", new Color(0.76f, 0.50f, 0.48f), 44, 18);
             minus.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _drawerCompactBtns.Add((minus, 36f, 44f));
             minus.Pressed += () => OnAdjustDuty?.Invoke(duty, -1);
             var plus = MakeButton("+", new Color(0.50f, 0.80f, 0.56f), 44, 18);
             plus.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _drawerCompactBtns.Add((plus, 36f, 44f));
             plus.Pressed += () => OnAdjustDuty?.Invoke(duty, 1);
             btns.AddChild(minus); btns.AddChild(plus);
             vb.AddChild(btns);
