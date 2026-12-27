@@ -120,6 +120,8 @@ namespace ForsakenLords.Audio
         private float _clock;
         private float _lastVoiceTime = -10f;
         private float _webVoiceDuckTimer;
+        private float _webVoicePollTimer;
+        private bool _webVoicePlaying;
         private float _lastOrderVoiceTime = -10f;
         private float _lastReadyVoiceTime = -10f;
         private float _lastHeraldAttackTime = -30f;
@@ -589,8 +591,20 @@ namespace ForsakenLords.Audio
             _musicTrackAge += dt;
             if (_musicTrackAge >= 85f) { _musicTrackAge = 0f; _musicVariantIndex++; }
             if (_webVoiceDuckTimer > 0f) _webVoiceDuckTimer = Math.Max(0f, _webVoiceDuckTimer - dt);
+            if (IsWeb && (_webVoiceDuckTimer > 0f || _webVoicePlaying))
+            {
+                _webVoicePollTimer -= dt;
+                if (_webVoicePollTimer <= 0f)
+                {
+                    _webVoicePollTimer = 0.2f;
+                    var vpRes = JavaScriptBridge.Eval("!!(window.__flWebAudio&&window.__flWebAudio.isVoicePlaying&&window.__flWebAudio.isVoicePlaying())");
+                    _webVoicePlaying = vpRes.VariantType == Variant.Type.Bool && vpRes.AsBool();
+                    if (!_webVoicePlaying && _webVoiceDuckTimer > 0.5f) _webVoiceDuckTimer = 0.25f;
+                }
+            }
             bool voiceSpeaking = (_voicePlayer != null && _voicePlayer.Playing)
                 || (_narrationPlayer != null && _narrationPlayer.Playing)
+                || _webVoicePlaying
                 || _webVoiceDuckTimer > 0f;
             float duckTarget = voiceSpeaking ? 0.50f : 1.0f; // -6 dB smooth ducking during voice lines
             _musicDuckCurrent += (duckTarget - _musicDuckCurrent) * Math.Min(1f, dt * 8f);
@@ -1496,6 +1510,7 @@ namespace ForsakenLords.Audio
             {
                 if (_clock - _lastPopFullTime < 6.0f) return;
                 _lastPopFullTime = _clock;
+                if (_xenoMode) PlayThrottled("sfx_hivemind_need_brood", -6.0f, 3.0f, 0.03f);
             }
             if (_xenoMode)
             {

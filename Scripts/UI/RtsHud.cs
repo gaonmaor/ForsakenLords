@@ -1428,12 +1428,12 @@ namespace ForsakenLords.UI
             if (_setupPlayBtn != null)
             {
                 bool narrow = vpW < 560f;
-                ResizeIconButton(_setupPlayBtn, narrow ? 132 : (phone ? 148 : 162), phone ? 40 : 46, narrow ? 12 : (phone ? 12 : 14), narrow ? 14 : (phone ? 15 : 17));
-                ResizeIconButton(_survivalTitleBtn, narrow ? 112 : (phone ? 114 : 118), phone ? 40 : 46, narrow ? 12 : (phone ? 12 : 13), narrow ? 14 : (phone ? 15 : 16));
-                ResizeIconButton(_setupLanBtn, narrow ? 118 : (phone ? 118 : 124), phone ? 40 : 46, narrow ? 12 : (phone ? 12 : 13), narrow ? 14 : (phone ? 15 : 16));
+                ResizeIconButton(_setupPlayBtn, narrow ? 132 : (phone ? 148 : 162), phone ? 44 : 46, narrow ? 12 : (phone ? 12 : 14), narrow ? 14 : (phone ? 15 : 17));
+                ResizeIconButton(_survivalTitleBtn, narrow ? 112 : (phone ? 114 : 118), phone ? 44 : 46, narrow ? 12 : (phone ? 12 : 13), narrow ? 14 : (phone ? 15 : 16));
+                ResizeIconButton(_setupLanBtn, narrow ? 118 : (phone ? 118 : 124), phone ? 44 : 46, narrow ? 12 : (phone ? 12 : 13), narrow ? 14 : (phone ? 15 : 16));
                 if (_setupBackBtn != null)
                 {
-                    _setupBackBtn.CustomMinimumSize = new Vector2(narrow ? 92 : (phone ? 84 : 88), phone ? 40 : 46);
+                    _setupBackBtn.CustomMinimumSize = new Vector2(narrow ? 92 : (phone ? 84 : 88), phone ? 44 : 46);
                     _setupBackBtn.AddThemeFontSizeOverride("font_size", narrow ? 12 : (phone ? 12 : 13));
                 }
             }

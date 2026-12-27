@@ -395,6 +395,9 @@
                         if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; }
                     } catch (_) { }
                 },
+                isVoicePlaying() {
+                    return !!(voiceNode || narrationNode);
+                },
                 register(id, b64, rate, channels) {
                     try {
                         const b = decodePcm16(b64, rate, channels || 1);

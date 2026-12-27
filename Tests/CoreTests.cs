@@ -438,6 +438,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M8: LAN visual parity (Waypoints, Sleep, AttackGround, Retreat, BldType)", TestV156M8LanVisualParityAndShiftAttackMove);
             Run("v1.56.0 M9: Wave-23 (WebAmbience, voiceSeq, _ctxHeaderSpacer, edRow1Scroll, Alt+M, VFX)", TestV156M9Wave23WebAudioHudAndVfx);
             Run("v1.56.0 M10: Apex/Hero ready voices, 4K Desktop high-scale guard & slider debounce", TestV156M10VoiceHooks4kScaleAndDebounce);
+            Run("v1.56.0 M11: WebAudio live voice ducking, Xeno brood-full SFX & 44px setup buttons", TestV156M11WebVoiceDuckAndModalTargets);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9548,6 +9549,19 @@ namespace ForsakenLords.Tests
                 "RtsHud must keep high-scale Desktop monitors out of phoneMode/shortPhone layout.");
             Assert(main.Contains("_profileSaveDebounce = 0.35f;") && main.Contains("if (_profileSaveDebounce <= 0f) _profile.Save();"),
                 "Main.cs must debounce volume slider profile saves.");
+        }
+
+        private static void TestV156M11WebVoiceDuckAndModalTargets()
+        {
+            string root = FindRepoRoot()!;
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(html.Contains("isVoicePlaying()"), "index.html must expose isVoicePlaying() for accurate WebAudio music ducking.");
+            Assert(aud.Contains("window.__flWebAudio.isVoicePlaying") && aud.Contains("\"sfx_hivemind_need_brood\""),
+                "RtsAudioEngine must poll WebAudio isVoicePlaying() and trigger sfx_hivemind_need_brood on Xeno pop_full.");
+            Assert(hud.Contains("ResizeIconButton(_setupPlayBtn, narrow ? 132 : (phone ? 148 : 162), phone ? 44 : 46"),
+                "BattleSetup footer buttons must stay >=44px on phone.");
         }
     }
 }
