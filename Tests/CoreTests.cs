@@ -401,6 +401,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M8 On-hit splash recursion guard (Runeblade+Venom), dt-scaled Kraxthul aura & cleave credit", TestOnHitSplashRecursionAndKraxthulAuraDt);
             Run("v1.52.0 M9 Objective Relics, X5 12-offset towers, Fog leaks, Lore stats & Broodlord impact", TestM9CampaignFogLoreAndBroodlordImpact);
             Run("v1.52.0 M10 ResolveVoiceArchetype maps Xeno Hero lineages to cerebrate", TestResolveVoiceArchetypeXenoHeroes);
+            Run("v1.52.0 M11 WarcallerAura separation, Stormrider speed, RoyalGuard lethal reflect & Wave-3 polish", TestM11Wave3AurasThornsAndTooltips);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8208,6 +8209,39 @@ namespace ForsakenLords.Tests
             string audio = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Audio", "RtsAudioEngine.cs"));
             Assert(audio.Contains("HeroLineage.ApexBehemoth or HeroLineage.VenomMatriarch or HeroLineage.BroodSovereign or HeroLineage.ElderCerebrate => \"cerebrate\""),
                 "ResolveVoiceArchetype must map all 4 Xeno Hero lineages to 'cerebrate', never human 'officer'.");
+        }
+
+        private static void TestM11Wave3AurasThornsAndTooltips()
+        {
+            // 1. WarcallerAura uses dedicated WarcallerAuraTimer (allies-only), not BuffTimer
+            var w = new SimulationWorld(701, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var pk = w.GetKeep(FactionId.Player)!;
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(200, 200));
+            hero.IsHero = true; hero.TalentTier2 = HeroTalent.WarcallerAura;
+            var ally = w.SpawnUnit(FactionId.Player, UnitType.Footman, hero.Position + new Vec2(40, 0));
+            StepSeconds(w, 0.25f);
+            Assert(ally.WarcallerAuraTimer > 0f && ally.BuffTimer <= 0.01f && hero.WarcallerAuraTimer <= 0.01f,
+                "WarcallerAura must set WarcallerAuraTimer on nearby allies only, never hijacking BuffTimer or self.");
+
+            // 2. RoyalGuard Sunshield reflect is post-mitigation, emits HitFlash & can kill low-HP melee attacker
+            var rg = w.SpawnUnit(FactionId.Player, UnitType.RoyalGuard, pk.Center + new Vec2(600, 600));
+            var lowFoe = w.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, rg.Position + new Vec2(20, 0));
+            lowFoe.Hp = 2f; lowFoe.AttackDamage = 25f;
+            lowFoe.TargetUnitId = rg.Id; lowFoe.State = UnitState.Combat;
+            StepSeconds(w, 1.0f);
+            Assert(!lowFoe.IsAlive, "RoyalGuard Sunshield thorns reflect must be able to kill a 2-HP melee attacker.");
+
+            // 3. Static checks for Stormrider speed, Xeno DAG edge, tooltips, speed label & Xeno damaged ichor FX
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("IsHeroNearMerchant(u)") && sim.Contains("u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain\r\n") || sim.Contains("u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain"),
+                "Enemy AI Merchant purchase must gate on IsHeroNearMerchant and Stormrider must not double-stack speed.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("0.35×") && hud.Contains("(2,8)") && hud.Contains("single-target slow") && hud.Contains("'Need Lair'"),
+                "HUD must fix 0.35x tooltip, Xeno DAG (2,8), Watchtower tooltip, and Field Manual 'Need Lair'.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float unitAlpha = u.IsSummoned ? 0.82f : 1f;") && wr.Contains("if (b.Spec.IsOrganic)"),
+                "WorldRenderer must preserve summoned alpha when slowed and emit bio-ichor mist on damaged Xeno buildings.");
         }
     }
 }

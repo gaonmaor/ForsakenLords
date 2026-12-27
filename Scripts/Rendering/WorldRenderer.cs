@@ -1380,13 +1380,22 @@ namespace ForsakenLords.Rendering
                     continue;
                 }
 
-                // Damaged building smoke & flames
+                // Damaged building smoke & flames (violet/lime bio-ichor mist for Xeno organic structures)
                 if (b.HpRatio < 0.55f)
                 {
                     _buildingSmokeTimers[b.Id] = b.HpRatio < 0.28f ? 0.16f : 0.28f;
-                    SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -12f), new Color(0.18f, 0.18f, 0.20f, 0.72f), 2, 42f, 6.2f, 0.95f, rise: true);
-                    if (b.HpRatio < 0.28f)
-                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 28f, -6f), new Color(1f, 0.48f, 0.12f, 0.92f), 2, 48f, 4.2f, 0.45f, rise: true);
+                    if (b.Spec.IsOrganic)
+                    {
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -12f), new Color(0.54f, 0.20f, 0.68f, 0.72f), 2, 38f, 6.0f, 0.90f, rise: true);
+                        if (b.HpRatio < 0.28f)
+                            SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 28f, -6f), new Color(0.56f, 0.96f, 0.24f, 0.88f), 2, 42f, 4.0f, 0.48f, rise: true);
+                    }
+                    else
+                    {
+                        SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 32f, -12f), new Color(0.18f, 0.18f, 0.20f, 0.72f), 2, 42f, 6.2f, 0.95f, rise: true);
+                        if (b.HpRatio < 0.28f)
+                            SpawnBurst(c + new Vector2((float)(_fxRng.NextDouble() - 0.5) * 28f, -6f), new Color(1f, 0.48f, 0.12f, 0.92f), 2, 48f, 4.2f, 0.45f, rise: true);
+                    }
                     continue;
                 }
 
@@ -2509,10 +2518,11 @@ namespace ForsakenLords.Rendering
                     ApplyFactionShaderParams(um, u.Faction, emissive, eCol);
                     if (isDragon)
                         um.SetShaderParameter("u_emissive_boost", u.CastAnimTimer > 0f ? 1.85f : 0.52f);
+                    float unitAlpha = u.IsSummoned ? 0.82f : 1f;
                     if (u.SlowTimer > 0f)
-                        sp.Modulate = new Color(0.68f, 0.86f, 1f);
+                        sp.Modulate = new Color(0.68f, 0.86f, 1f, unitAlpha);
                     else if (u.IsSummoned)
-                        sp.Modulate = new Color(0.72f, 0.92f, 1f, 0.82f);
+                        sp.Modulate = new Color(0.72f, 0.92f, 1f, unitAlpha);
                     else
                         sp.Modulate = Colors.White;
                 }

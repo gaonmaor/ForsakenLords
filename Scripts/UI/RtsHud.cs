@@ -4700,6 +4700,12 @@ namespace ForsakenLords.UI
                 UpgradeKind.ArcaneMastery => new Color(0.68f, 0.48f, 0.92f),
                 UpgradeKind.SacredVigor => new Color(0.94f, 0.76f, 0.34f),
                 UpgradeKind.FortifiedMasonry => new Color(0.76f, 0.64f, 0.44f),
+                UpgradeKind.TimberAxes => new Color(0.46f, 0.76f, 0.44f),
+                UpgradeKind.WarBarding => new Color(0.86f, 0.68f, 0.36f),
+                UpgradeKind.DragonfireScale => new Color(0.94f, 0.42f, 0.24f),
+                UpgradeKind.SiegeEngineering => new Color(0.88f, 0.56f, 0.26f),
+                UpgradeKind.BattleTactics => new Color(0.76f, 0.42f, 0.52f),
+                UpgradeKind.KeepTierUpgrade => new Color(0.96f, 0.82f, 0.30f),
                 _ => new Color(0.6f, 0.6f, 0.7f)
             };
             RaceId uRace = _world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown;
@@ -5454,7 +5460,7 @@ namespace ForsakenLords.UI
 
             _cycleSpeedBtn = MakeButton("1×", new Color(0.34f, 0.44f, 0.58f), 44, 12);
             _cycleSpeedBtn.CustomMinimumSize = new Vector2(36, 44);
-            _cycleSpeedBtn.TooltipText = "Cycle game speed (1× -> 1.5× -> .35×)";
+            _cycleSpeedBtn.TooltipText = "Cycle game speed (1× -> 1.5× -> 0.35×)";
             _cycleSpeedBtn.Pressed += () =>
             {
                 float cur = _lastNonPauseSpeed;
@@ -6277,7 +6283,7 @@ namespace ForsakenLords.UI
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 FocusMode = Control.FocusModeEnum.None,
                 ClipContents = true,
-                TooltipText = GameCatalog.GetUpgradeTooltip(kind, 0)
+                TooltipText = GameCatalog.GetUpgradeTooltip(kind, 0, _world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown)
             };
             btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(tint, false, false, 4, 3));
             btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(tint, true, false, 4, 3));
@@ -8216,7 +8222,7 @@ namespace ForsakenLords.UI
                 tree.Nodes.Add(new TechNode { Label = "BARRACKS", SubLabel = "Shield • Bulwark", CostTimber = GameCatalog.Barracks.CostTimber, CostOre = GameCatalog.Barracks.CostOre, Pos = new(324, 200), Icon = SpriteVault.BldBarracks, Accent = steel, Detail = "Barracks — Combat Dojo. Evolves Peasants into Shieldguards, teaches Combat art, and trains T3 Sunshield Bulwarks (Keep T2+, reflects 22% melee!)." });
                 tree.Nodes.Add(new TechNode { Label = "ARCHERY", SubLabel = "Longbowman", CostTimber = GameCatalog.ArcheryRange.CostTimber, CostOre = GameCatalog.ArcheryRange.CostOre, Pos = new(324, 268), Icon = SpriteVault.BldArcheryRange, Accent = steel, Detail = "Archery Range — Ranged Dojo. Evolves Peasants into Longbowmen (anti-air) and teaches the Archery art." });
                 tree.Nodes.Add(new TechNode { Label = "SANCTUM", SubLabel = "Sunpriest", CostTimber = GameCatalog.ArcaneSanctum.CostTimber, CostOre = GameCatalog.ArcaneSanctum.CostOre, Pos = new(324, 336), Icon = SpriteVault.BldArcaneSanctum, Accent = arc, Detail = "Arcane Sanctum — Trains Sunpriests (heal + Sunfire), teaches Arcane art, and researches Arcane Mastery." });
-                tree.Nodes.Add(new TechNode { Label = "WATCHTOWER", SubLabel = "Frost / Cannon", CostTimber = GameCatalog.Watchtower.CostTimber, CostOre = GameCatalog.Watchtower.CostOre, Pos = new(540, 74), Icon = SpriteVault.BldWatchtower, Accent = steel, Detail = "Watchtower — Upgrades into Arcane Frost Spire (AoE slow) or Heavy Cannon Bastion (high armor-piercing damage)." });
+                tree.Nodes.Add(new TechNode { Label = "WATCHTOWER", SubLabel = "Frost / Cannon", CostTimber = GameCatalog.Watchtower.CostTimber, CostOre = GameCatalog.Watchtower.CostOre, Pos = new(540, 74), Icon = SpriteVault.BldWatchtower, Accent = steel, Detail = "Watchtower — Upgrades into Arcane Frost Spire (single-target slow) or Heavy Cannon Bastion (AoE splash)." });
                 tree.Nodes.Add(new TechNode { Label = "STABLES", SubLabel = "Mounted Cavalry", CostTimber = GameCatalog.Stables.CostTimber, CostOre = GameCatalog.Stables.CostOre, Pos = new(540, 152), Icon = SpriteVault.BldStables, Accent = gold, Detail = "Warhorse Stables — Mounts Shieldguard->Sunlance, Longbowman->Windstrider, Sunpriest->Dawnstrider & Stormrider Captain." });
                 tree.Nodes.Add(new TechNode { Label = "BLACKSMITH", SubLabel = "Ballista • Arms", CostTimber = GameCatalog.Blacksmith.CostTimber, CostOre = GameCatalog.Blacksmith.CostOre, Pos = new(540, 232), Icon = SpriteVault.BldBlacksmith, Accent = fire, Detail = "Blacksmith — Researches Weapons/Armor, crafts Ironbolt Ballistas, and trains Ironbreaker, Arbalest & Pyromancer." });
                 tree.Nodes.Add(new TechNode { Label = "ALTAR", SubLabel = "3 Heroes • Vigor", CostTimber = GameCatalog.AltarOfLords.CostTimber, CostOre = GameCatalog.AltarOfLords.CostOre, Pos = new(540, 310), Icon = SpriteVault.BldAltar, Accent = arc, Detail = "Altar of Lords — Ascends up to 3 Heroes, revives fallen Heroes keeping Relics, and researches Sacred Vigor." });
@@ -8295,7 +8301,7 @@ namespace ForsakenLords.UI
                 tree.Nodes.Add(new TechNode { Label = "BIO-SPIRE", SubLabel = "Vesper • Stinger", CostTimber = GameCatalog.BioSpire.CostTimber, CostOre = GameCatalog.BioSpire.CostOre, Pos = new(756, 134), Icon = SpriteVault.BldXenoBioSpire, Accent = bio, Detail = "Bio-Spire (Requires Lair T2) — Hatches flying Vesperwings (bouncing Bio-Glaive) & swift Void Stinger Chaos backline assassins." });
                 tree.Nodes.Add(new TechNode { Label = "ABYSSAL DEN", SubLabel = "Queen • Brood • Lev", CostTimber = GameCatalog.AbyssalDen.CostTimber, CostOre = GameCatalog.AbyssalDen.CostOre, Pos = new(756, 256), Icon = SpriteVault.BldXenoAbyssalDen, Accent = apex, Detail = "Abyssal Den (Requires Lair T2) — Hatches Brood Queens, flying Spore Broodlords (spawn Scythelings!) & colossal Hive Leviathans." });
 
-                tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(3,6),(2,7),(3,8) });
+                tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(3,6),(2,7),(2,8) });
                 var detailLbl = new Label { Text = _xenoTechSelectedDetail, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 detailLbl.AddThemeFontOverride("font", _fontBold); detailLbl.AddThemeFontSizeOverride("font_size", 12); detailLbl.AddThemeColorOverride("font_color", new Color(0.84f, 0.96f, 0.60f));
                 tree.OnSelectDetail += msg => { _xenoTechSelectedDetail = msg; detailLbl.Text = msg; };
@@ -8919,7 +8925,7 @@ namespace ForsakenLords.UI
                  "WASD/Arrows pan · 1–4 & Ctrl+1–4 Pins · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · O Formation · C/N Hero Items · K Ping · F4 LAN Ping · F5/F9 Save/Load · H Keep · [.] or Tab idle \"! Zzz\" · Space Alert · B Burrow · V Attack-Move · ` Pause.",
                  new Color(1f, 0.84f, 0.34f)),
                 ("HEROES, FACTIONS & 16-MISSION STORY",
-                 "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore) — combat units show a dimmed 'Need Altar' / 'Need Hive' / 'Need T2+' hint tile until ready. Iron Crown cross-trains at Dojos; Xeno Hive morphs Drones on Bio-Creep with Overhive Larva (2× hatch). Includes LAN PvP & Survival 2.0.",
+                 "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore) — combat units show a dimmed 'Need Altar' / 'Need Lair' / 'Need T2+' hint tile until ready. Iron Crown cross-trains at Dojos; Xeno Hive morphs Drones on Bio-Creep with Overhive Larva (2× hatch). Includes LAN PvP & Survival 2.0.",
                  new Color(0.76f, 0.62f, 0.98f))
             };
             foreach (var (head, body, accent) in sections)

@@ -1381,7 +1381,7 @@ namespace ForsakenLords.Core
             {
                 UnitType.Peasant => "Worker: gathers Timber/Ore, constructs & repairs buildings.",
                 UnitType.Footman => "Melee tank. Archery -> Bladewarden, Sanctum -> Dawnblade, Stables -> Sunlance.",
-                UnitType.Archer => "Ranged kiter. Barracks -> Bladewarden, Sanctum -> Starweaver, Stables -> Windstrider.",
+                UnitType.Archer => "Ranged kiter (+25% vs Air). Barracks -> Bladewarden, Sanctum -> Starweaver, Stables -> Windstrider.",
                 UnitType.Acolyte => "Ranged healer (+22 HP/2s). Barracks -> Dawnblade, Archery -> Starweaver, Stables -> Dawnstrider.",
                 UnitType.Warden => "Hybrid Melee+Ranged (135). Holds frontline, shoots mid-range. Eligible for Hero/Officer.",
                 UnitType.Templar => "Melee Holy Battlemage. Auto-heals (+18 HP/4s) & +4.5 HP/s regen. Eligible for Hero/Officer.",
@@ -1396,11 +1396,11 @@ namespace ForsakenLords.Core
                 UnitType.SporeLurker => "Armored spine-siege beast (Spore Nest, Tier 2): pierces foes with slow splash spines (1.95× vs buildings!).",
                 UnitType.Drone => "Living Xeno worker: harvests Timber/Ore and morphs directly into Hive bio-structures.",
                 UnitType.Scytheling => "Fast swarm raptor (Spawning Pool): swift flanking melee rusher with self-regen.",
-                UnitType.AcidSpitter => "Ranged hydra spitter (Spore Nest): splashes corrosive acid that slows enemies.",
+                UnitType.AcidSpitter => "Ranged hydra spitter (Spore Nest): splashes corrosive slow acid (+35% vs Air).",
                 UnitType.Ravager => "Colossal chitin tank (Spawning Pool, Tier 2): massive HP/armor, cleaves ground foes, 1.55× siege.",
                 UnitType.Mutalisk => "Flying Hive striker (Bio-Spire): bounces Bio-Glaives across clustered targets!",
                 UnitType.Cerebrate => "Floating Hive lord (Overhive, Tier 2): psychic acid bolts, Bile Nova & Spawn Broodlings!",
-                UnitType.BroodQueen => "Hive matriarch (Abyssal Den): anti-air acid spines, Transfuse (+85 HP) & Inject Larva!",
+                UnitType.BroodQueen => "Hive matriarch (Abyssal Den): anti-air acid spines (+35% vs Air), Transfuse (+85 HP) & Inject Larva!",
                 UnitType.HiveLeviathan => "Colossal siege behemoth (Abyssal Den): 560 HP armored titan, Tectonic Gore & 2.4× siege!",
                 UnitType.Sapper => "Volatile demolitionist (Siege Foundry): hurls alchemical fire flasks for 2.8× siege splash vs structures & clusters!",
                 UnitType.Broodlord => "Flying siege monarch (Abyssal Den): bombards ground & towers from afar, hatching a Scytheling broodling on impact!",
@@ -1408,7 +1408,7 @@ namespace ForsakenLords.Core
                 UnitType.CrystalBasilisk => "Armored frost-spit guardian: chills invaders protecting highland Relic shrines.",
                 UnitType.MagmaBehemoth => "Volcanic titan mini-boss: telegraphs devastating Molten Slams across the crater floor.",
                 UnitType.RoyalGuard => "Gilded royal defender (Barracks, Keep T2+): 430 HP, 8 Armor, Sunshield reflects 22% of melee damage back to attackers!",
-                UnitType.VoidStinger => "Swift bio-assassin (Spawning Pool, Lair T2+): ultra-fast Chaos stinger blades shred Unarmored & Light backlines (+35%, +20% Night Ambush).",
+                UnitType.VoidStinger => "Swift bio-assassin (Spawning Pool / Bio-Spire, Lair T2+): ultra-fast Chaos stinger blades shred Unarmored & Light backlines (+35%, +20% Night Ambush).",
                 _ => s.Name
             };
             return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostTimber} Timb • {s.TrainCostOre} Ore\n{role}";
@@ -1650,7 +1650,7 @@ namespace ForsakenLords.Core
                 UpgradeKind.FortifiedMasonry => "+25% building Max HP, +20% Tower damage & +15% range per level. Lv.2 adds +2 Pop Cap per housing!",
                 UpgradeKind.TimberAxes => race == RaceId.XenoHive ? "+35% Drone harvest speed & +4 Timber/Ore carry per level." : "+35% Peasant gather speed & +4 Timber/Ore carry capacity per level.",
                 UpgradeKind.WarBarding => "+15% Cavalry move speed & +3 Armor for mounted units per level.",
-                UpgradeKind.DragonfireScale => "+25% Dragon splash radius & +60 Max HP for flying Dragons per level.",
+                UpgradeKind.DragonfireScale => "+25% Dragon splash radius & +60 Max HP for all flying units per level.",
                 UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
                 UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Synapse Lord/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
                 UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Hatchery -> Lair -> Overhive Apex. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",

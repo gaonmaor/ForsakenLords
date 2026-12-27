@@ -283,6 +283,7 @@ namespace ForsakenLords.Core
         private float _autoRepairTimer = 2.0f;
         private float _exhaustionAlertCooldown;
         private bool _inOnHitSplash;
+        private bool _inThorns;
         private float _enemyBeaconTimer = 65f;
         private float _commanderTimer = 1.5f;
         private int _nextId = 1;
@@ -4858,10 +4859,10 @@ namespace ForsakenLords.Core
                     var a = Units[j];
                     if (!a.IsAlive || a.IsHiddenInside || a.Faction != h.Faction) continue;
                     float d2 = Vec2.DistanceSquared(h.Position, a.Position);
-                    if (warcaller && d2 <= wcR2)
-                        a.BuffTimer = Math.Max(a.BuffTimer, 0.35f);
-                    if (isAldric && d2 <= campAuraR2)
-                        a.BuffTimer = Math.Max(a.BuffTimer, 0.30f);
+                    if (warcaller && a.Id != h.Id && d2 <= wcR2)
+                        a.WarcallerAuraTimer = Math.Max(a.WarcallerAuraTimer, 0.35f);
+                    if (isAldric && a.Id != h.Id && d2 <= campAuraR2)
+                        a.WarcallerAuraTimer = Math.Max(a.WarcallerAuraTimer, 0.30f);
                     if (isKrax && d2 <= campAuraR2 && a.Spec.IsXeno && a.Hp < a.MaxHp)
                         a.Hp = Math.Min(a.MaxHp, a.Hp + 4.8f * dt);
                 }
@@ -5285,6 +5286,7 @@ namespace ForsakenLords.Core
                 if (u.CastAnimTimer > 0f) u.CastAnimTimer = Math.Max(0f, u.CastAnimTimer - dt);
                 if (u.SlowTimer > 0f) u.SlowTimer = Math.Max(0f, u.SlowTimer - dt);
                 if (u.BuffTimer > 0f) u.BuffTimer = Math.Max(0f, u.BuffTimer - dt);
+                if (u.WarcallerAuraTimer > 0f) u.WarcallerAuraTimer = Math.Max(0f, u.WarcallerAuraTimer - dt);
                 if (u.HeroSkillCooldown > 0f)
                 {
                     float cdMult = (u.CampaignHeroId == CampaignHeroId.Lyra ? 1.25f : 1f) * (u.HasRelic(RelicKind.CrystalOfMana) ? 1.33f : 1f);
@@ -5409,7 +5411,7 @@ namespace ForsakenLords.Core
                         u.AttackCooldownTimer = ComputeEffectiveAttackCooldown(u);
                         u.AttackAnimTimer = 0.30f;
                         u.AttackSwingParity ^= 1;
-                        float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f);
+                        float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f) * (u.WarcallerAuraTimer > 0f ? 1.14f : 1f);
                         if (u.Type == UnitType.Catapult)
                         {
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.4f, "TREBUCHET"));
@@ -5785,7 +5787,7 @@ namespace ForsakenLords.Core
                         u.AttackCooldownTimer = ComputeEffectiveAttackCooldown(u);
                         u.AttackAnimTimer = 0.30f;
                         u.AttackSwingParity ^= 1;
-                        float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f);
+                        float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f) * (u.WarcallerAuraTimer > 0f ? 1.14f : 1f);
                         if (u.Type == UnitType.Catapult)
                         {
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.4f, "TREBUCHET"));
@@ -6176,7 +6178,7 @@ namespace ForsakenLords.Core
                     bool auraFrost = u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer);
                     bool frost = u.Spec.AppliesSlow || u.HasRelic(RelicKind.FrostbiteOrb) || auraFrost;
                     float chargeDmgMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.15f : 1f;
-                    float dmg = u.AttackDamage * chargeDmgMult * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f);
+                    float dmg = u.AttackDamage * chargeDmgMult * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f) * (u.WarcallerAuraTimer > 0f ? 1.14f : 1f);
 
                     if (u.Type is UnitType.Dragon or UnitType.EmberDrake)
                     {
@@ -6374,7 +6376,7 @@ namespace ForsakenLords.Core
                     u.AttackAnimTimer = 0.28f;
                     u.AttackSwingParity ^= 1;
                     float chargeDmgMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.15f : 1f;
-                    float dmg = u.AttackDamage * chargeDmgMult * (u.IsBurrowed ? 1.35f : 1f) * u.Spec.BuildingDamageMult * bSiegeDmgMult * (u.BuffTimer > 0f ? 1.35f : 1f);
+                    float dmg = u.AttackDamage * chargeDmgMult * (u.IsBurrowed ? 1.35f : 1f) * u.Spec.BuildingDamageMult * bSiegeDmgMult * (u.BuffTimer > 0f ? 1.35f : 1f) * (u.WarcallerAuraTimer > 0f ? 1.14f : 1f);
                     if (u.Type is UnitType.Dragon or UnitType.EmberDrake)
                     {
                         u.AttackAnimTimer = 0.38f;
@@ -6509,11 +6511,6 @@ namespace ForsakenLords.Core
                         var tgtArm = GameCatalog.GetUnitArmorType(target);
                         if (tgtArm is ArmorType.Unarmored or ArmorType.Light) rawDamage *= 1.35f;
                     }
-                    if (target.Type == UnitType.RoyalGuard && !atkUnit.Spec.IsRanged && atkUnit.Faction != target.Faction && atkUnit.IsAlive)
-                    {
-                        float thorn = MathF.Max(2f, rawDamage * 0.22f);
-                        atkUnit.Hp = MathF.Max(1f, atkUnit.Hp - thorn);
-                    }
                     if (atkUnit.Type == UnitType.Crossbowman) armorPierce = 0.40f; // Ignores 60% of armor!
                     else if (atkUnit.Type == UnitType.SporeLurker) armorPierce = 0.50f; // Ignores 50% of armor!
                     if (target.Spec.IsFlying)
@@ -6541,6 +6538,17 @@ namespace ForsakenLords.Core
             }
             target.Hp -= dmg;
             target.HitFlashTimer = 0.14f;
+            if (!_inThorns && target.Type == UnitType.RoyalGuard && attackerUnitId >= 0)
+            {
+                var atkReflect = GetUnit(attackerUnitId);
+                if (atkReflect != null && atkReflect.IsAlive && !atkReflect.Spec.IsRanged && atkReflect.Faction != target.Faction)
+                {
+                    float thorn = MathF.Max(2f, dmg * 0.22f);
+                    _inThorns = true;
+                    try { ApplyDamageToUnit(atkReflect, thorn, target.Faction, false, target.Id); }
+                    finally { _inThorns = false; }
+                }
+            }
             if (applySlow)
                 target.SlowTimer = Math.Max(target.SlowTimer, 2.8f + GetFaction(attackerFaction).ArcaneUpgradeLevel * 0.8f);
 
@@ -7111,7 +7119,6 @@ namespace ForsakenLords.Core
             Vec2 diff = target - u.Position;
             float dist = diff.Length();
             if (dist < 1f) { u.Velocity = Vec2.Zero; return; }
-            float stormMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.16f : 1f;
             float bardingMult = u.Spec.IsMounted ? (1f + GetFaction(u.Faction).WarBardingLevel * 0.15f) : 1f;
             float bloodlustSpd = (u.Type == UnitType.Berserker && u.HpRatio < 0.55f) ? 1.18f : 1f;
             float docSpd = (GetFaction(u.Faction).Doctrine == CommanderDoctrine.SwarmSurge && u.Type is UnitType.Scytheling or UnitType.BileBomber) ? 1.12f : 1f;
@@ -7124,10 +7131,12 @@ namespace ForsakenLords.Core
                 * docSpd
                 * talentSpd
                 * creepMult
-                * ((u.ActiveSquadAura == LieutenantArchetype.VanguardCaptain || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer || u.HasLieutenantAura) ? GameCatalog.LieutenantAuraSpeedMult : 1f)
-                * stormMult
+                * (u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain
+                    ? 1.16f
+                    : ((u.ActiveSquadAura == LieutenantArchetype.VanguardCaptain || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer || u.HasLieutenantAura) ? GameCatalog.LieutenantAuraSpeedMult : 1f))
                 * (1f + u.CountRelic(RelicKind.BannerOfHaste) * 0.18f + (u.HasRelic(RelicKind.BootsOfSwiftness) ? 0.28f : 0f))
                 * (u.BuffTimer > 0f ? 1.18f : 1f)
+                * (u.WarcallerAuraTimer > 0f ? 1.10f : 1f)
                 * (u.SlowTimer > 0f ? 0.62f : 1f);
             Vec2 dir = diff / dist;
             Vec2 prevPos = u.Position;
@@ -8041,7 +8050,7 @@ namespace ForsakenLords.Core
                         int tpIdx = u.Consumables.IndexOf(HeroConsumableKind.TownPortal);
                         if (tpIdx >= 0 && UseHeroConsumable(u.Id, tpIdx)) continue;
                     }
-                    if (Enemy.Ore >= 165 && (!u.HasVenomOrb || u.Consumables.Count < 2))
+                    if (Enemy.Ore >= 165 && IsHeroNearMerchant(u) && (!u.HasVenomOrb || u.Consumables.Count < 2))
                     {
                         if (!u.HasVenomOrb) BuyMerchantItem(u.Id, MerchantItemKind.OrbOfVenom);
                         else if (u.Consumables.Count < 2) BuyMerchantItem(u.Id, MerchantItemKind.HealingSalve);
