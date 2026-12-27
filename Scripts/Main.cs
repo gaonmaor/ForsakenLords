@@ -117,7 +117,9 @@ namespace ForsakenLords
                 var lpUnit = FindUnitAt(worldPos, _localFaction, lpBld != null && lpBld.Faction == _localFaction ? 22f : 42f);
                 if (lpUnit != null && !(lpBld != null && lpBld.Faction == _localFaction && insideBldTileRect))
                 {
-                    SelectUnit(lpUnit.Id);
+                    // Preserve multi-unit lasso selection if long-pressing a unit already inside it!
+                    if (!(_selectedUnitIds.Count > 1 && _selectedUnitIds.Contains(lpUnit.Id)))
+                        SelectUnit(lpUnit.Id);
                     _audio.PlaySelectUnit();
                     _hud.ShowUnitQuickMenu(screenPos, lpUnit);
                     return;
@@ -503,13 +505,23 @@ namespace ForsakenLords
             switch (key.Keycode)
             {
                 case Key.V:
-                    if (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0)
+                    if (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedSquadId >= 0)
                     {
                         CancelPendingModes();
-                        _pendingAttackMoveUnitId = _selectedUnitId >= 0 ? _selectedUnitId : _selectedUnitIds[0];
-                        _renderer.PendingMoveMode = true;
+                        if (_selectedSquadId >= 0)
+                        {
+                            _pendingOrderSquadId = _selectedSquadId;
+                            _pendingOrderType = SquadOrderType.AttackTarget;
+                            _renderer.PendingZoneOrder = SquadOrderType.AttackTarget;
+                            _hud.SetModeBanner("Tap map for Company Attack-Move [V]");
+                        }
+                        else
+                        {
+                            _pendingAttackMoveUnitId = _selectedUnitId >= 0 ? _selectedUnitId : _selectedUnitIds[0];
+                            _renderer.PendingMoveMode = true;
+                            _hud.SetModeBanner("Tap map to Attack-Move [V]");
+                        }
                         _audio.PlayUiClick();
-                        _hud.SetModeBanner("Tap map to Attack-Move [V]");
                         GetViewport().SetInputAsHandled();
                     }
                     break;
@@ -536,13 +548,23 @@ namespace ForsakenLords
                         break;
                     }
                 case Key.L:
-                    if (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0)
+                    if (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedSquadId >= 0)
                     {
                         CancelPendingModes();
-                        _pendingPatrolUnitId = _selectedUnitId >= 0 ? _selectedUnitId : _selectedUnitIds[0];
-                        _renderer.PendingMoveMode = true;
+                        if (_selectedSquadId >= 0)
+                        {
+                            _pendingOrderSquadId = _selectedSquadId;
+                            _pendingOrderType = SquadOrderType.HuntArea;
+                            _renderer.PendingZoneOrder = SquadOrderType.HuntArea;
+                            _hud.SetModeBanner("Tap map for Company Patrol / Hunt [L]");
+                        }
+                        else
+                        {
+                            _pendingPatrolUnitId = _selectedUnitId >= 0 ? _selectedUnitId : _selectedUnitIds[0];
+                            _renderer.PendingMoveMode = true;
+                            _hud.SetModeBanner("Tap map to set Patrol route [L]");
+                        }
                         _audio.PlayUiClick();
-                        _hud.SetModeBanner("Tap map to set Patrol route [L]");
                         GetViewport().SetInputAsHandled();
                     }
                     break;
@@ -689,6 +711,15 @@ namespace ForsakenLords
                     }
                 case Key.Period:
                     CycleIdleWorkerWithFeedback();
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.Comma:
+                case Key.F7:
+                    CycleIdleCombatUnitWithFeedback();
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.Slash:
+                    CycleProductionBuildingWithFeedback();
                     GetViewport().SetInputAsHandled();
                     break;
                 case Key.Tab:
@@ -2152,6 +2183,11 @@ namespace ForsakenLords
                     _renderer.SpawnCommandPing(new Vector2(dj.Center.X, dj.Center.Y), new Color(1f, 0.86f, 0.34f));
                     _hud.ShowToast($"{du.Spec.Name} -> {dj.Spec.ShortName} ({GameCatalog.GetUnit(ut).Name})", new Color(1f, 0.86f, 0.38f));
                 }
+                else
+                {
+                    var ctSpec = GameCatalog.GetUnit(ut);
+                    _hud.ShowToast($"Need eligible warrior & {ctSpec.TrainCostTimber} Timb • {ctSpec.TrainCostOre} Ore for {ctSpec.Name}", new Color(1f, 0.48f, 0.36f));
+                }
             };
             _hud.OnOrderMountCavalry += ut =>
             {
@@ -2308,14 +2344,35 @@ namespace ForsakenLords
             };
             _hud.OnResearchUpgrade += kind =>
             {
-                if (_world != null && IsLanClient)
+                if (_world == null) return;
+                if (IsLanClient)
                 {
                     _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ResearchUpgrade, IntArg = (int)kind });
                     _audio.PlayUiClick();
                     return;
                 }
-                if (_world != null && _world.ResearchUpgrade(_localFaction, kind))
+                if (_world.ResearchUpgrade(_localFaction, kind))
+                {
                     _audio.PlayUiClick();
+                    string uName = GameCatalog.GetUpgradeShortName(kind, _world.GetFaction(_localFaction).Race);
+                    _hud.ShowToast($"Researching {uName}...", new Color(0.54f, 0.92f, 1f));
+                }
+                else
+                {
+                    var fs = _world.GetFaction(_localFaction);
+                    int curLv = fs.GetUpgradeLevel(kind);
+                    if (curLv >= GameCatalog.GetMaxUpgradeLevel(kind))
+                        _hud.ShowToast("Already at Max Level!", new Color(0.96f, 0.86f, 0.42f));
+                    else if (_world.HasUpgradeInProgress(_localFaction, kind))
+                        _hud.ShowToast("Upgrade already in progress!", new Color(0.96f, 0.86f, 0.42f));
+                    else
+                    {
+                        var (ut, uo) = GameCatalog.GetUpgradeCost(kind, curLv);
+                        var reqB = GameCatalog.GetUpgradeRequiredBuilding(kind, fs.Race);
+                        bool hasB = _world.GetBuildingOfType(_localFaction, reqB, true) != null;
+                        _hud.ShowToast(hasB ? $"Need {ut} Timb • {uo} Ore (or building busy)" : $"Build {GameCatalog.GetBuilding(reqB).Name} first!", new Color(1f, 0.48f, 0.36f));
+                    }
+                }
             };
             _hud.OnUpgradeTower += (buildingId, mode) =>
             {
@@ -2340,7 +2397,17 @@ namespace ForsakenLords
             {
                 if (_world == null) return;
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ReviveHero, IntArg = idx }); _audio.PlayUiClick(); return; }
-                _world.ReviveFallenHero(_localFaction, idx);
+                if (_world.ReviveFallenHero(_localFaction, idx))
+                {
+                    _audio.PlayUiClick();
+                    _hud.ShowToast("Fallen Hero revived!", new Color(1f, 0.86f, 0.34f));
+                }
+                else
+                {
+                    var fs = _world.GetFaction(_localFaction);
+                    int cost = (idx >= 0 && idx < fs.FallenHeroes.Count) ? fs.FallenHeroes[idx].ReviveCostOre : 80;
+                    _hud.ShowToast($"Need {cost} Ore & constructed {(fs.Race == RaceId.XenoHive ? "Overhive" : "Altar of Lords")} to revive", new Color(1f, 0.48f, 0.36f));
+                }
             };
             _hud.OnAdjustDuty += (duty, delta) =>
             {
@@ -2789,6 +2856,47 @@ namespace ForsakenLords
             _camera.FocusWorldPosition(new Vector2(w.Position.X, w.Position.Y));
             _audio.PlayUnitSelectVoice(w, 1);
             _hud.ShowToast($"Lazy {w.Spec.Name} ({idx + 1}/{idles.Count}) — Ready for work!", new Color(1f, 0.84f, 0.28f));
+        }
+
+        private int _idleArmyCycleIdx;
+        private int _prodBuildingCycleIdx;
+
+        private void CycleIdleCombatUnitWithFeedback()
+        {
+            if (_world == null || !_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen) return;
+            var idles = _world.GetIdleCombatUnits(_localFaction);
+            if (idles.Count == 0)
+            {
+                _hud.ShowToast("All combat units are active!", new Color(0.56f, 0.94f, 0.62f));
+                return;
+            }
+            int idx = _idleArmyCycleIdx % idles.Count;
+            _idleArmyCycleIdx = (idx + 1) % idles.Count;
+            var u = idles[idx];
+            SelectUnit(u.Id);
+            _camera.FocusWorldPosition(new Vector2(u.Position.X, u.Position.Y));
+            _audio.PlayUnitSelectVoice(u, 1);
+            _hud.ShowToast($"Idle {u.DisplayName} ({idx + 1}/{idles.Count}) [,]", new Color(0.46f, 0.88f, 1f));
+        }
+
+        private void CycleProductionBuildingWithFeedback()
+        {
+            if (_world == null || !_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen) return;
+            var prods = new List<BuildingEntity>();
+            for (int i = 0; i < _world.Buildings.Count; i++)
+            {
+                var b = _world.Buildings[i];
+                if (!b.IsAlive || !b.IsConstructed || b.Faction != _localFaction || !b.SupportsRallyPoint) continue;
+                prods.Add(b);
+            }
+            if (prods.Count == 0) return;
+            int idx = _prodBuildingCycleIdx % prods.Count;
+            _prodBuildingCycleIdx = (idx + 1) % prods.Count;
+            var pick = prods[idx];
+            SelectBuilding(pick.Id);
+            _camera.FocusWorldPosition(new Vector2(pick.Center.X, pick.Center.Y));
+            _audio.PlaySelectBuilding();
+            _hud.ShowToast($"{pick.Spec.Name} ({idx + 1}/{prods.Count}) [F6]", new Color(0.96f, 0.84f, 0.42f));
         }
 
         private void StartNewMatch()
@@ -3741,6 +3849,10 @@ namespace ForsakenLords
                         CancelPendingModes();
                     }
                 }
+                else
+                {
+                    _hud.ShowToast("Tap a friendly soldier to assign (workers & officers excluded)", new Color(0.96f, 0.82f, 0.36f));
+                }
                 return;
             }
 
@@ -4111,6 +4223,52 @@ namespace ForsakenLords
                             return;
                         }
                     }
+                }
+            }
+
+            // 5b. Tapping a Shrine / Merchant / Relay with units selected marches them there instead of clearing selection!
+            if (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedSquadId >= 0)
+            {
+                Vec2 poiTap = new(worldPos.X, worldPos.Y);
+                Vec2? poiPos = null;
+                string poiName = "";
+                for (int i = 0; i < _world.Shrines.Count; i++)
+                {
+                    var sh = _world.Shrines[i];
+                    if (Vec2.Distance(poiTap, sh.Position) <= 52f)
+                    {
+                        poiPos = sh.Position;
+                        poiName = sh.Kind == ShrineKind.MerchantCamp ? "Merchant Camp" : (sh.Kind == ShrineKind.HealingFountain ? "Healing Fountain" : "Shrine of Fury");
+                        break;
+                    }
+                }
+                if (!poiPos.HasValue)
+                {
+                    for (int i = 0; i < _world.ControlBeacons.Count; i++)
+                    {
+                        var cb = _world.ControlBeacons[i];
+                        if (Vec2.Distance(poiTap, cb.Position) <= 56f) { poiPos = cb.Position; poiName = cb.Label; break; }
+                    }
+                }
+                if (poiPos.HasValue)
+                {
+                    var dest = poiPos.Value;
+                    if (IsLanClient)
+                    {
+                        if (_selectedUnitIds.Count > 1) SendLanGroupCommand(NetCmdKind.MoveUnit, _selectedUnitIds, dest);
+                        else if (_selectedSquadId >= 0) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadMove, EntityId = _selectedSquadId, X = dest.X, Y = dest.Y });
+                        else if (_selectedUnitId >= 0) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = _selectedUnitId, X = dest.X, Y = dest.Y });
+                    }
+                    else
+                    {
+                        if (_selectedUnitIds.Count > 1) _world.IssueGroupMove(_selectedUnitIds, dest, _groupFormation);
+                        else if (_selectedSquadId >= 0) _world.IssueSquadMove(_selectedSquadId, dest);
+                        else if (_selectedUnitId >= 0) _world.IssueUnitMove(_selectedUnitId, dest);
+                    }
+                    _audio.PlayOrderMove();
+                    _renderer.SpawnCommandPing(new Vector2(dest.X, dest.Y), new Color(0.42f, 0.94f, 0.78f));
+                    _hud.ShowToast($"Moving -> {poiName}", new Color(0.56f, 0.94f, 0.82f));
+                    return;
                 }
             }
 

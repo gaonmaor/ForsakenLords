@@ -486,6 +486,8 @@ namespace ForsakenLords.Tests
             Run("v1.62.0 Wave-29A: PlaceBuilding clears parked worker & SaveCodec/Revival preserves Tome/GuardPos/AI timers", TestV162PlaceBuildingParkedWorkerAndSaveCodecFields);
             Run("v1.62.0 Wave-29B: Xeno BroodQueen AcidGlob, XENO_MELEE, Towers/Gather/Deaths, Brood names & Crown music", TestV162Wave29BXenoAudioVfxAndNameParity);
             Run("v1.62.0 Wave-29B: Multi-worker commands, Radial empty/squad states, BuildRatio & Camera mouse guards", TestV162Wave29BInputRadialMultiWorkerAndBuildRatio);
+            Run("v1.62.0 Wave-29C: Forgiving 1-tile resource rally, Rally-to-Hero/Officer + SaveCodec round-trip", TestV162Wave29CRallyToUnitAndResourceSnap);
+            Run("v1.62.0 Wave-29C: Hero +TALENT banner, Squad Hero parity, Dojo cross-train, Relic 2-tap & QoL hotkeys", TestV162Wave29CTalentCrossTrainAndQolGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10478,6 +10480,55 @@ namespace ForsakenLords.Tests
             Assert(cam.Contains("else if (_mousePanning && _mousePanIsRight && !_mouseRightLongPressFired)")
                 && cam.Contains("else if (hadRightLongPress)"),
                 "CameraTouchController must prevent middle-mouse pan charge ring and consume right-hold release.");
+        }
+
+        private static void TestV162Wave29CRallyToUnitAndResourceSnap()
+        {
+            var w = new SimulationWorld(16230, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            w.Player.Timber = 600; w.Player.Ore = 600;
+
+            // 1. Forgiving 1-tile resource snap on Keep rally
+            Int2? forestTile = w.Map.FindNearestResourceTile(kp.Center, TileKind.Forest, 20);
+            Assert(forestTile.HasValue, "Map must have nearby forest for rally snap test.");
+            Vec2 nearForest = w.Map.TileToWorldCenter(forestTile!.Value.X, forestTile.Value.Y) + new Vec2(30f, 0f);
+            Assert(w.SetBuildingRallyPoint(kp.Id, nearForest) && kp.RallyResourceTile.HasValue,
+                "Keep rally near a Forest tile must forgivingly snap RallyResourceTile.");
+
+            // 2. Rally combat building onto a Hero/Officer -> newly trained unit marches to officer & auto-joins squad + round-trips SaveCodec
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y - 3), true);
+            var officer = w.SpawnUnit(FactionId.Player, UnitType.Warden, kp.Center + new Vec2(360f, -120f));
+            var sq = w.FormCompanyFromUnits(FactionId.Player, new[] { officer.Id }, out _)!;
+            Assert(w.SetBuildingRallyPoint(bar.Id, officer.Position + new Vec2(10f, 0f)), "Barracks rally onto officer must succeed.");
+            Assert(bar.RallyTargetUnitId == officer.Id, "Barracks must bind RallyTargetUnitId to officer.");
+            string json = WorldSaveCodec.Serialize(w, new SaveSlotMeta());
+            var loaded = WorldSaveCodec.Deserialize(json)!;
+            Assert(loaded.GetBuilding(bar.Id)!.RallyTargetUnitId == officer.Id, "WorldSaveCodec must preserve RallyTargetUnitId.");
+            _ = sq;
+        }
+
+        private static void TestV162Wave29CTalentCrossTrainAndQolGuards()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(hud.Contains("ShowHeroTalentPicker(")
+                && hud.Contains("\"+TALENT\"")
+                && hud.Contains("_{u.TalentTier1}_{u.TalentTier2}_")
+                && hud.Contains("_{lt?.TalentTier1}_{lt?.TalentTier2}_")
+                && hud.Contains("AddCmdTile(\"-> Warden\"")
+                && hud.Contains("INCOMING -> {tn} ({tr.Spec.Name})")
+                && hud.Contains("_pendingRelicDropHeroId")
+                && hud.Contains("AddQuickPopupTile(\"Revive\", SpriteVault.IconRelicCrown"),
+                "RtsHud must expose Hero +TALENT picker, Squad Hero talents/consumables, direct Dojo cross-train, Relic 2-tap confirm & Overhive Quick Menu Revive.");
+            Assert(main.Contains("CycleIdleCombatUnitWithFeedback()")
+                && main.Contains("CycleProductionBuildingWithFeedback()")
+                && main.Contains("Tap map for Company Attack-Move [V]")
+                && main.Contains("Tap map for Company Patrol / Hunt [L]")
+                && main.Contains("if (!(_selectedUnitIds.Count > 1 && _selectedUnitIds.Contains(lpUnit.Id)))")
+                && main.Contains("Moving -> {poiName}"),
+                "Main.cs must preserve multi-selection on long-press, walk to tapped Shrines/Relays, support Squad [V]/[L], and bind [,]/[F7] idle army & [/] prod building cyclers.");
         }
     }
 }

@@ -4214,7 +4214,7 @@ namespace ForsakenLords.Core
             return IssueSquadOrder(squadId, SquadOrderType.HoldZone, worldPos, manualOverride: true);
         }
 
-        // Set building Rally Point (Keep/Overhive can rally directly onto Timber/Ore for auto-harvest!)
+        // Set building Rally Point (Keep/Overhive snaps 1-tile onto Timber/Ore; combat buildings can rally onto a Hero/Officer!)
         public bool SetBuildingRallyPoint(int buildingId, Vec2 worldPos)
         {
             var b = GetBuilding(buildingId);
@@ -4222,21 +4222,87 @@ namespace ForsakenLords.Core
             Vec2 clamped = new(Math.Clamp(worldPos.X, 96f, Map.WorldWidth - 96f), Math.Clamp(worldPos.Y, 96f, Map.WorldHeight - 96f));
             Int2 rawTile = Map.WorldToTile(clamped);
             TileKind rawKind = Map.GetTile(rawTile.X, rawTile.Y);
-            if ((b.Type is BuildingType.Keep or BuildingType.Overhive) && (rawKind is TileKind.Forest or TileKind.OreVein))
+            if (b.Type is BuildingType.Keep or BuildingType.Overhive)
             {
-                b.RallyResourceTile = rawTile;
-                b.RallyPoint = Map.TileToWorldCenter(rawTile.X, rawTile.Y);
-                string tag = rawKind == TileKind.OreVein ? "Ore" : "Timber";
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, b.RallyPoint, b.Faction, 0f, $"{b.Spec.ShortName} Rally -> {tag}"));
-                return true;
+                Int2? resSnap = null;
+                TileKind resKind = TileKind.Grass;
+                if ((rawKind is TileKind.Forest or TileKind.OreVein) && Map.GetResource(rawTile.X, rawTile.Y) > 0)
+                {
+                    resSnap = rawTile;
+                    resKind = rawKind;
+                }
+                else
+                {
+                    // Forgiving 1-tile resource snap so near-misses on trees/ore still auto-harvest!
+                    float bestResD = 42f;
+                    int[] rdx = { 0, 1, -1, 0, 1, -1, 1, -1 };
+                    int[] rdy = { 1, 0, 0, -1, 1, -1, -1, 1 };
+                    for (int ri = 0; ri < 8; ri++)
+                    {
+                        Int2 nt = new(rawTile.X + rdx[ri], rawTile.Y + rdy[ri]);
+                        if (!Map.InBounds(nt.X, nt.Y)) continue;
+                        TileKind nk = Map.GetTile(nt.X, nt.Y);
+                        if ((nk is not (TileKind.Forest or TileKind.OreVein)) || Map.GetResource(nt.X, nt.Y) <= 0) continue;
+                        float d = Vec2.Distance(clamped, Map.TileToWorldCenter(nt.X, nt.Y));
+                        if (d < bestResD) { bestResD = d; resSnap = nt; resKind = nk; }
+                    }
+                }
+                if (resSnap.HasValue)
+                {
+                    b.RallyResourceTile = resSnap.Value;
+                    b.RallyTargetUnitId = -1;
+                    b.RallyPoint = Map.TileToWorldCenter(resSnap.Value.X, resSnap.Value.Y);
+                    string tag = resKind == TileKind.OreVein ? "Ore" : "Timber";
+                    Events.Add(new SimEvent(SimEventKind.OrderIssued, b.RallyPoint, b.Faction, 0f, $"{b.Spec.ShortName} Rally -> {tag}"));
+                    return true;
+                }
             }
             b.RallyResourceTile = null;
+            // Rally combat production buildings directly onto a friendly Hero/Officer/Unit!
+            UnitEntity? followUnit = null;
+            float bestFollowD = 42f;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var fu = Units[i];
+                if (!fu.IsAlive || fu.IsHiddenInside || fu.Faction != b.Faction || !fu.IsCombatUnit) continue;
+                float d = Vec2.Distance(clamped, fu.Position);
+                if (d < bestFollowD) { bestFollowD = d; followUnit = fu; }
+            }
+            if (followUnit != null && b.Type is not (BuildingType.Keep or BuildingType.Overhive))
+            {
+                b.RallyTargetUnitId = followUnit.Id;
+                b.RallyPoint = followUnit.Position;
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, followUnit.Position, b.Faction, 0f, $"{b.Spec.ShortName} Rally -> {followUnit.DisplayName}"));
+                return true;
+            }
+            b.RallyTargetUnitId = -1;
             Int2 tile = rawTile;
             if (!Map.IsWalkable(tile.X, tile.Y))
                 tile = Map.FindNearestWalkableTile(tile.X, tile.Y, 6);
             b.RallyPoint = Map.TileToWorldCenter(tile.X, tile.Y);
             Events.Add(new SimEvent(SimEventKind.OrderIssued, b.RallyPoint, b.Faction, 0f, $"{b.Spec.ShortName} Rally Set"));
             return true;
+        }
+
+        private Vec2 ResolveBuildingRallyDest(BuildingEntity b, UnitEntity spawnedUnit)
+        {
+            if (b.RallyTargetUnitId >= 0)
+            {
+                var follow = GetUnit(b.RallyTargetUnitId);
+                if (follow != null && follow.IsAlive && !follow.IsHiddenInside && follow.Faction == b.Faction)
+                {
+                    b.RallyPoint = follow.Position;
+                    if (spawnedUnit.IsCombatUnit && !spawnedUnit.Spec.IsSiege && !spawnedUnit.Spec.IsFlying && spawnedUnit.SquadId < 0 && follow.SquadId >= 0)
+                    {
+                        var fSq = GetSquad(follow.SquadId);
+                        if (fSq != null && fSq.MemberIds.Count < GameCatalog.MaxSquadMembers)
+                            AddUnitToSquad(spawnedUnit, fSq);
+                    }
+                    return follow.Position;
+                }
+                b.RallyTargetUnitId = -1;
+            }
+            return b.RallyPoint;
         }
 
         public BuildingEntity? GetActiveUpgradeBuilding(FactionId faction, UpgradeKind kind)
@@ -5664,11 +5730,12 @@ namespace ForsakenLords.Core
                         else
                         {
                             if (u.IsWorker) u.AssignedDuty = WorkerDuty.Auto;
-                            if (Vec2.Distance(doorPt, b.RallyPoint) > 64f)
+                            Vec2 rallyDest = ResolveBuildingRallyDest(b, u);
+                            if (Vec2.Distance(doorPt, rallyDest) > 64f)
                             {
-                                u.ManualMoveTarget = b.RallyPoint;
+                                u.ManualMoveTarget = rallyDest;
                                 u.State = UnitState.Moving;
-                                AssignPath(u, b.RallyPoint);
+                                AssignPath(u, rallyDest);
                             }
                         }
                         if (b.Faction == FactionId.Player)
@@ -6464,11 +6531,12 @@ namespace ForsakenLords.Core
                     if (!Map.IsWalkable(doorTile.X, doorTile.Y)) doorTile = Map.FindNearestWalkableTile(doorTile.X, doorTile.Y, 6);
                     u.Position = Map.TileToWorldCenter(doorTile.X, doorTile.Y);
                     u.LastProgressPos = u.Position;
-                    if (Vec2.Distance(u.Position, b.RallyPoint) > 64f)
+                    Vec2 gradRally = ResolveBuildingRallyDest(b, u);
+                    if (Vec2.Distance(u.Position, gradRally) > 64f)
                     {
-                        u.ManualMoveTarget = b.RallyPoint;
+                        u.ManualMoveTarget = gradRally;
                         u.State = UnitState.Moving;
-                        AssignPath(u, b.RallyPoint);
+                        AssignPath(u, gradRally);
                     }
                     else u.State = UnitState.Idle;
                     string evoMsg = isMount

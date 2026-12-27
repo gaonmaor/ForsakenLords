@@ -328,6 +328,7 @@ namespace ForsakenLords.Core
                         w.WriteNumber("rrx", b.RallyResourceTile.Value.X);
                         w.WriteNumber("rry", b.RallyResourceTile.Value.Y);
                     }
+                    if (b.RallyTargetUnitId >= 0) w.WriteNumber("rtu", b.RallyTargetUnitId);
                     w.WriteNumber("au", (int)b.ActiveUpgrade);
                     w.WriteNumber("ut", b.UpgradeTimer);
                     w.WriteNumber("utot", b.UpgradeTotalTime);
@@ -908,6 +909,7 @@ namespace ForsakenLords.Core
                         AutoTrainTarget = be.GetProperty("att").GetInt32(),
                         RallyPoint = new Vec2((float)be.GetProperty("rx").GetDouble(), (float)be.GetProperty("ry").GetDouble()),
                         RallyResourceTile = be.TryGetProperty("rrx", out var rrxEl) ? new Int2(rrxEl.GetInt32(), be.GetProperty("rry").GetInt32()) : null,
+                        RallyTargetUnitId = be.TryGetProperty("rtu", out var rtuEl) ? rtuEl.GetInt32() : -1,
                         ActiveUpgrade = (UpgradeKind)be.GetProperty("au").GetInt32(),
                         UpgradeTimer = (float)be.GetProperty("ut").GetDouble(),
                         UpgradeTotalTime = (float)be.GetProperty("utot").GetDouble(),

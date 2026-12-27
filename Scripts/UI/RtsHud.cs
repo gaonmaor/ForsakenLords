@@ -1033,8 +1033,12 @@ namespace ForsakenLords.UI
             public ColorRect SkillBar = null!;
             public Button? UltBtn;
             public ColorRect? UltBar;
+            public Button? TalentBtn;
         }
         private readonly List<HeroStripRefs> _heroRefs = new();
+        private int _pendingRelicDropHeroId = -1;
+        private int _pendingRelicDropSlot = -1;
+        private double _pendingRelicDropUntilSec;
 
         private void ApplyTabularFont(Label lbl)
         {
@@ -2679,6 +2683,16 @@ namespace ForsakenLords.UI
                     string huLbl = huReady ? huShort : $"{(huShort.Length > 4 ? huShort.Substring(0, 4) : huShort)} {(int)MathF.Ceiling(u.HeroUltCooldown)}s";
                     AddQuickPopupTile(huLbl, SpriteVault.IconRelicCrown, huReady ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroUlt?.Invoke(u.Id), dimmed: !huReady, tooltip: $"{huName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(u)}");
                 }
+                if (u.HeroLevel >= 3 && u.TalentTier1 == HeroTalent.None)
+                {
+                    AddQuickPopupTile("Lv3:Might", SpriteVault.IconUpgWeapon, new Color(0.86f, 0.46f, 0.24f), () => OnChooseHeroTalent?.Invoke(u.Id, HeroTalent.VanguardMight), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.VanguardMight));
+                    AddQuickPopupTile("Lv3:Swift", SpriteVault.IconCmdMove, new Color(0.34f, 0.78f, 0.94f), () => OnChooseHeroTalent?.Invoke(u.Id, HeroTalent.ArcaneSwiftness), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.ArcaneSwiftness));
+                }
+                if (u.HeroLevel >= 6 && u.TalentTier2 == HeroTalent.None)
+                {
+                    AddQuickPopupTile("Lv6:Titan", SpriteVault.IconStatArmor, new Color(0.46f, 0.78f, 0.42f), () => OnChooseHeroTalent?.Invoke(u.Id, HeroTalent.TitanResilience), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.TitanResilience));
+                    AddQuickPopupTile("Lv6:Aura", SpriteVault.IconCmdCrown, new Color(0.96f, 0.74f, 0.26f), () => OnChooseHeroTalent?.Invoke(u.Id, HeroTalent.WarcallerAura), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.WarcallerAura));
+                }
                 for (int ci = 0; ci < u.Consumables.Count && ci < GameCatalog.MaxConsumablesPerHero; ci++)
                 {
                     int slot = ci;
@@ -2797,6 +2811,12 @@ namespace ForsakenLords.UI
                 AddQuickPopupTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre, popFull, popFull ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : "Train Peasant (+1 Pop)");
                 AddQuickPopupTile(bellReady ? "Bell" : $"Bell {(int)MathF.Ceiling(pfK.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke());
                 AddQuickPopupTile("Repair", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke());
+                int kMaxTier = _world.ActiveMissionId > 0 ? _world.ActiveMaxKeepTier : 3;
+                if (pfK.KeepTier < kMaxTier && !_world.HasUpgradeInProgress(LocalFaction, UpgradeKind.KeepTierUpgrade) && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.KeepTierUpgrade))
+                {
+                    var (kt, ko) = GameCatalog.GetUpgradeCost(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1);
+                    AddQuickPopupTile(pfK.KeepTier == 1 ? "Stronghld" : "Citadel", SpriteVault.IconUpgKeepTier ?? SpriteVault.IconCmdCrown, new Color(0.96f, 0.78f, 0.26f), () => OnResearchUpgrade?.Invoke(UpgradeKind.KeepTierUpgrade), kt, ko, tooltip: $"Upgrade to {GameCatalog.GetKeepTierName(pfK.KeepTier + 1, RaceId.IronCrown)}");
+                }
             }
             else if (b.Type == BuildingType.Overhive)
             {
@@ -2804,6 +2824,17 @@ namespace ForsakenLords.UI
                 AddQuickPopupTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre, popFull, popFull ? $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)" : "Spawn Drone (+1 Pop)");
                 if (pfK.KeepTier >= 2)
                     AddQuickPopupTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre, popFull, popFull ? $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)" : "Spawn Synapse");
+                int xMaxTier = _world.ActiveMissionId > 0 ? _world.ActiveMaxKeepTier : 3;
+                if (pfK.KeepTier < xMaxTier && !_world.HasUpgradeInProgress(LocalFaction, UpgradeKind.KeepTierUpgrade) && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.KeepTierUpgrade))
+                {
+                    var (kt, ko) = GameCatalog.GetUpgradeCost(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1);
+                    AddQuickPopupTile(pfK.KeepTier == 1 ? "Hive Lair" : "Apex Hive", SpriteVault.IconUpgKeepTier ?? SpriteVault.IconCmdCrown, new Color(0.82f, 0.36f, 0.96f), () => OnResearchUpgrade?.Invoke(UpgradeKind.KeepTierUpgrade), kt, ko, tooltip: $"Evolve to {GameCatalog.GetKeepTierName(pfK.KeepTier + 1, RaceId.XenoHive)}");
+                }
+                if (pfK.FallenHeroes.Count > 0 && _world.IsHeroReviveUnlockedInCampaign(LocalFaction))
+                {
+                    var fh = pfK.FallenHeroes[0];
+                    AddQuickPopupTile("Revive", SpriteVault.IconRelicCrown, new Color(0.86f, 0.42f, 0.94f), () => OnReviveHero?.Invoke(0), 0, fh.ReviveCostOre, tooltip: $"Revive fallen Hero {fh.Name} (Lv.{fh.Level})");
+                }
             }
             else if (b.Spec.EvolvesTo.HasValue)
             {
@@ -4536,7 +4567,9 @@ namespace ForsakenLords.UI
                 bool uReady = h.HeroUltCooldown <= 0.05f;
                 string cKey = "";
                 for (int ci = 0; ci < h.Consumables.Count && ci < 2; ci++) cKey += (int)h.Consumables[ci];
-                hKey += $"{h.Id}_{h.HeroLevel}_{h.Relics.Count}_{cKey}_{skReady}_{h.HeroLevel >= 6}_{uReady}|";
+                bool pendT1 = h.HeroLevel >= 3 && h.TalentTier1 == HeroTalent.None;
+                bool pendT2 = h.HeroLevel >= 6 && h.TalentTier2 == HeroTalent.None;
+                hKey += $"{h.Id}_{h.HeroLevel}_{h.Relics.Count}_{cKey}_{skReady}_{h.HeroLevel >= 6}_{uReady}_{pendT1}_{pendT2}|";
             }
             if (hKey == _lastHeroKey && _heroRefs.Count == heroes.Count)
             {
@@ -4546,6 +4579,11 @@ namespace ForsakenLords.UI
                     var h = heroes[i];
                     var rf = _heroRefs[i];
                     rf.Pill.Text = $"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}";
+                    if (rf.TalentBtn != null)
+                    {
+                        float tp = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 5.8f);
+                        rf.TalentBtn.Modulate = new Color(1f + tp * 0.14f, 0.90f + tp * 0.14f, 0.44f + tp * 0.24f);
+                    }
                     bool skReady = h.HeroSkillCooldown <= 0.05f;
                     string skCompact = GameCatalog.GetHeroSkillShortLabel(h.HeroLineage);
                     string skShort = skCompact.Length > 3 ? skCompact.Substring(0, 3) : skCompact;
@@ -4642,7 +4680,20 @@ namespace ForsakenLords.UI
                     cBtn.Pressed += () => OnUseHeroConsumable?.Invoke(hid, slotIdx);
                     actionRow.AddChild(cBtn);
                 }
-                _heroRefs.Add(new HeroStripRefs { HeroId = hid, Pill = pill, SkillBtn = skBtn, SkillBar = bar, UltBtn = uBtn, UltBar = uBar });
+                Button? tBtn = null;
+                bool pendTalent1 = h.HeroLevel >= 3 && h.TalentTier1 == HeroTalent.None;
+                bool pendTalent2 = h.HeroLevel >= 6 && h.TalentTier2 == HeroTalent.None;
+                if (pendTalent1 || pendTalent2)
+                {
+                    tBtn = MakeButton("+TALENT", new Color(0.96f, 0.74f, 0.18f), 44, 11, SpriteVault.IconCmdCrown, 16);
+                    tBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 86 : 96, 44);
+                    tBtn.TooltipText = pendTalent1
+                        ? $"Choose {h.Name}'s Level 3 Hero Talent!"
+                        : $"Choose {h.Name}'s Level 6 Hero Talent!";
+                    tBtn.Pressed += () => ShowHeroTalentPicker(hid, tBtn.GetGlobalRect().GetCenter() + new Vector2(0f, 34f));
+                    actionRow.AddChild(tBtn);
+                }
+                _heroRefs.Add(new HeroStripRefs { HeroId = hid, Pill = pill, SkillBtn = skBtn, SkillBar = bar, UltBtn = uBtn, UltBar = uBar, TalentBtn = tBtn });
                 if (portraitHeroWrap)
                 {
                     entryBox.AddChild(row);
@@ -4651,6 +4702,31 @@ namespace ForsakenLords.UI
                 }
                 else _heroStrip.AddChild(row);
             }
+        }
+
+        public bool ShowHeroTalentPicker(int heroId, Vector2 screenPos)
+        {
+            if (_quickUnitPopup == null || _quickUnitGrid == null || _quickUnitTitle == null || _world == null) return false;
+            var h = _world.GetUnit(heroId);
+            if (h == null || !h.IsAlive || !h.IsHero) return false;
+            bool p1 = h.HeroLevel >= 3 && h.TalentTier1 == HeroTalent.None;
+            bool p2 = h.HeroLevel >= 6 && h.TalentTier2 == HeroTalent.None;
+            if (!p1 && !p2) return false;
+            foreach (Node ch in _quickUnitGrid.GetChildren()) { _quickUnitGrid.RemoveChild(ch); ch.QueueFree(); }
+            _quickUnitTitle.Text = $"{h.Name.ToUpperInvariant()} — {(p1 ? "LV.3" : "LV.6")} TALENT";
+            if (p1)
+            {
+                AddQuickPopupTile("Vanguard\nMight", SpriteVault.IconUpgWeapon, new Color(0.88f, 0.44f, 0.24f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.VanguardMight), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.VanguardMight));
+                AddQuickPopupTile("Arcane\nSwiftness", SpriteVault.IconCmdMove, new Color(0.32f, 0.78f, 0.96f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.ArcaneSwiftness), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.ArcaneSwiftness));
+            }
+            else
+            {
+                AddQuickPopupTile("Titan\nResilience", SpriteVault.IconStatArmor, new Color(0.44f, 0.80f, 0.42f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.TitanResilience), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.TitanResilience));
+                AddQuickPopupTile("Warcaller\nAura", SpriteVault.IconCmdCrown, new Color(0.96f, 0.74f, 0.24f), () => OnChooseHeroTalent?.Invoke(h.Id, HeroTalent.WarcallerAura), tooltip: GameCatalog.GetTalentTooltip(HeroTalent.WarcallerAura));
+            }
+            _quickUnitGrid.Columns = 2;
+            PositionQuickPopupNextTo(screenPos);
+            return true;
         }
 
         public void SetSelectedMutators(BattleMutator mut)
@@ -4825,7 +4901,7 @@ namespace ForsakenLords.UI
                             if (score < bestScore) { bestScore = score; mergeTarget = cand; }
                         }
                     }
-                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{cmdr?.Directive}_{mergeTarget?.Id ?? -1}_{(int)(lt?.HeroSkillCooldown ?? 0)}_{(int)(lt?.HeroUltCooldown ?? 0)}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}";
+                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.HeroLevel}_{lt?.TalentTier1}_{lt?.TalentTier2}_{lt?.Consumables.Count}_{lt?.HasVenomOrb}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{cmdr?.Directive}_{mergeTarget?.Id ?? -1}_{(int)(lt?.HeroSkillCooldown ?? 0)}_{(int)(lt?.HeroUltCooldown ?? 0)}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}_{(lt != null && _world.IsHeroNearMerchant(lt))}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -4914,6 +4990,39 @@ namespace ForsakenLords.UI
                                 hUlR ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f),
                                 () => OnCastHeroUlt?.Invoke(hLid), $"{hUlN} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(lt)}", dimmed: !hUlR);
                         }
+                        if (lt.HeroLevel >= 3 && lt.TalentTier1 == HeroTalent.None)
+                        {
+                            AddCmdTile("Lv3:Might", SpriteVault.IconUpgWeapon, new Color(0.86f, 0.46f, 0.24f), () => OnChooseHeroTalent?.Invoke(hLid, HeroTalent.VanguardMight), GameCatalog.GetTalentTooltip(HeroTalent.VanguardMight));
+                            AddCmdTile("Lv3:Swift", SpriteVault.IconCmdMove, new Color(0.34f, 0.78f, 0.94f), () => OnChooseHeroTalent?.Invoke(hLid, HeroTalent.ArcaneSwiftness), GameCatalog.GetTalentTooltip(HeroTalent.ArcaneSwiftness));
+                        }
+                        if (lt.HeroLevel >= 6 && lt.TalentTier2 == HeroTalent.None)
+                        {
+                            AddCmdTile("Lv6:Titan", SpriteVault.IconStatArmor, new Color(0.46f, 0.78f, 0.42f), () => OnChooseHeroTalent?.Invoke(hLid, HeroTalent.TitanResilience), GameCatalog.GetTalentTooltip(HeroTalent.TitanResilience));
+                            AddCmdTile("Lv6:Aura", SpriteVault.IconCmdCrown, new Color(0.96f, 0.74f, 0.26f), () => OnChooseHeroTalent?.Invoke(hLid, HeroTalent.WarcallerAura), GameCatalog.GetTalentTooltip(HeroTalent.WarcallerAura));
+                        }
+                        if (_world.IsHeroNearMerchant(lt))
+                        {
+                            bool bagFull = lt.Consumables.Count >= GameCatalog.MaxConsumablesPerHero;
+                            int sCost = GameCatalog.GetMerchantItemCost(MerchantItemKind.HealingSalve);
+                            int pCost = GameCatalog.GetMerchantItemCost(MerchantItemKind.TownPortal);
+                            int vCost = GameCatalog.GetMerchantItemCost(MerchantItemKind.OrbOfVenom);
+                            int curOre = _world.GetFaction(LocalFaction).Ore;
+                            AddCmdTile("Salve", SpriteVault.IconItemSalve ?? SpriteVault.IconRelicChalice, new Color(0.34f, 0.84f, 0.46f), () => OnBuyMerchantItem?.Invoke(hLid, MerchantItemKind.HealingSalve), bagFull ? "Consumable bag full (2/2)" : GameCatalog.GetMerchantItemTooltip(MerchantItemKind.HealingSalve), costOre: sCost, dimmed: bagFull || curOre < sCost);
+                            AddCmdTile("Portal", SpriteVault.IconItemPortal ?? SpriteVault.IconCmdRally, new Color(0.42f, 0.72f, 0.96f), () => OnBuyMerchantItem?.Invoke(hLid, MerchantItemKind.TownPortal), bagFull ? "Consumable bag full (2/2)" : GameCatalog.GetMerchantItemTooltip(MerchantItemKind.TownPortal), costOre: pCost, dimmed: bagFull || curOre < pCost);
+                            if (!lt.HasVenomOrb)
+                                AddCmdTile("Venom", SpriteVault.IconRelicFang, new Color(0.56f, 0.90f, 0.26f), () => OnBuyMerchantItem?.Invoke(hLid, MerchantItemKind.OrbOfVenom), GameCatalog.GetMerchantItemTooltip(MerchantItemKind.OrbOfVenom), costOre: vCost, dimmed: curOre < vCost);
+                        }
+                        for (int ci = 0; ci < lt.Consumables.Count && ci < GameCatalog.MaxConsumablesPerHero; ci++)
+                        {
+                            int slot = ci;
+                            var ck = lt.Consumables[ci];
+                            string keyTag = ci == 0 ? "[C]" : "[N]";
+                            Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.24f, 0.86f, 0.48f)
+                                : (ck == HeroConsumableKind.TownPortal ? new Color(0.34f, 0.72f, 0.98f) : new Color(0.96f, 0.78f, 0.30f));
+                            AddCmdTile($"{GameCatalog.GetConsumableShort(ck)}\n{keyTag}", SpriteVault.ForConsumable(ck), cCol,
+                                () => OnUseHeroConsumable?.Invoke(hLid, slot),
+                                $"{GameCatalog.GetConsumableName(ck)} {keyTag}: {GameCatalog.GetConsumableSummary(ck)}");
+                        }
                     }
                     if (lt != null)
                         AddHeroAscendOrHintTile(lt, canAscendMore, hasAltar, heroCount, locRace);
@@ -4929,7 +5038,7 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{(int)u.HealCooldownTimer}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.HeroSkillCooldown}_{(int)u.HeroUltCooldown}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.IsHeroNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{(int)u.HealCooldownTimer}_{u.IsHero}_{u.HeroLevel}_{u.TalentTier1}_{u.TalentTier2}_{u.HasVenomOrb}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.HeroSkillCooldown}_{(int)u.HeroUltCooldown}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.IsHeroNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -5173,6 +5282,18 @@ namespace ForsakenLords.UI
                                 AddCmdTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.36f, 0.38f, 0.44f), () => OnEvolveByBuildingType?.Invoke(b.Type), "No idle or surplus Peasant! Train one at the Keep or lower DUTY targets.", evSpec.TrainCostTimber, evSpec.TrainCostOre, dimmed: true);
                             if (b.Type == BuildingType.Barracks && pf.KeepTier >= 2)
                                 AddCmdTile("Bulwark", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), pf.PopFree <= 0 ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.RoyalGuard), GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre, dimmed: pf.PopFree <= 0);
+                            // Direct Hybrid Cross-Train tiles right inside the Dojo context dock!
+                            bool hasBarD = _world.GetBuildingOfType(LocalFaction, BuildingType.Barracks, true) != null;
+                            bool hasArcD = _world.GetBuildingOfType(LocalFaction, BuildingType.ArcheryRange, true) != null;
+                            bool hasSanD = _world.GetBuildingOfType(LocalFaction, BuildingType.ArcaneSanctum, true) != null;
+                            if ((b.Type == BuildingType.Barracks || b.Type == BuildingType.ArcheryRange) && hasBarD && hasArcD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Warden))
+                                AddCmdTile("-> Warden", SpriteVault.ForUnitType(UnitType.Warden), new Color(0.42f, 0.78f, 0.62f), () => OnCrossTrainUnit?.Invoke(UnitType.Warden), $"Cross-Train Shieldguard/Longbowman -> Bladewarden\n{GameCatalog.GetUnitTooltip(UnitType.Warden)}", GameCatalog.Warden.TrainCostTimber, GameCatalog.Warden.TrainCostOre);
+                            if ((b.Type == BuildingType.Barracks || b.Type == BuildingType.ArcaneSanctum) && hasBarD && hasSanD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Templar))
+                                AddCmdTile("-> Dawnbld", SpriteVault.ForUnitType(UnitType.Templar), new Color(0.94f, 0.76f, 0.32f), () => OnCrossTrainUnit?.Invoke(UnitType.Templar), $"Cross-Train Shieldguard/Sunpriest -> Dawnblade\n{GameCatalog.GetUnitTooltip(UnitType.Templar)}", GameCatalog.Templar.TrainCostTimber, GameCatalog.Templar.TrainCostOre);
+                            if ((b.Type == BuildingType.ArcheryRange || b.Type == BuildingType.ArcaneSanctum) && hasArcD && hasSanD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Spellbow))
+                                AddCmdTile("-> Starfall", SpriteVault.ForUnitType(UnitType.Spellbow), new Color(0.44f, 0.68f, 0.96f), () => OnCrossTrainUnit?.Invoke(UnitType.Spellbow), $"Cross-Train Longbowman/Sunpriest -> Starfall\n{GameCatalog.GetUnitTooltip(UnitType.Spellbow)}", GameCatalog.Spellbow.TrainCostTimber, GameCatalog.Spellbow.TrainCostOre);
+                            if (hasBarD && hasArcD && hasSanD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Champion))
+                                AddCmdTile("-> Archon", SpriteVault.ForUnitType(UnitType.Champion), new Color(0.96f, 0.56f, 0.24f), () => OnCrossTrainUnit?.Invoke(UnitType.Champion), $"Tri-Master: Train any T2 Hybrid at its 3rd Dojo -> Grand Archon\n{GameCatalog.GetUnitTooltip(UnitType.Champion)}", GameCatalog.Champion.TrainCostTimber, GameCatalog.Champion.TrainCostOre);
                             if (b.Type == BuildingType.Barracks)
                                 AddUpgradeCmdTile(UpgradeKind.BattleTactics);
                         }
@@ -5757,14 +5878,21 @@ namespace ForsakenLords.UI
                 var b = _world.GetBuildingOfType(LocalFaction, bt, requireConstructed: true);
                 if (b == null) continue;
                 UnitType nextType = GameCatalog.ResolveUnitTypeForDisciplines(u.Disciplines | disc);
-                string label = nextType == UnitType.Champion
-                    ? "3rd Art"
-                    : b.Spec.ShortName;
+                var nextSpec = GameCatalog.GetUnit(nextType);
+                string shortHybrid = nextType switch
+                {
+                    UnitType.Champion => "-> Archon",
+                    UnitType.Warden => "-> Warden",
+                    UnitType.Templar => "-> Dawnbld",
+                    UnitType.Spellbow => "-> Starfall",
+                    _ => $"-> {nextSpec.Name}"
+                };
                 int uid = u.Id;
                 BuildingType capturedBt = bt;
-                AddCmdTile(label, nextType == UnitType.Champion ? SpriteVault.IconCmdEvolve : icon, tint,
+                AddCmdTile(shortHybrid, SpriteVault.ForUnitType(nextType) ?? icon, tint,
                     () => OnSendUnitToBuilding?.Invoke(uid, capturedBt),
-                    $"Send to {b.Spec.Name} -> {GameCatalog.GetUnit(nextType).Name}");
+                    $"Send to {b.Spec.Name} -> {nextSpec.Name}\n{GameCatalog.GetUnitTooltip(nextType)}",
+                    nextSpec.TrainCostTimber, nextSpec.TrainCostOre);
             }
             if (GameCatalog.CanForgeSpecialize(u))
             {
@@ -6017,7 +6145,7 @@ namespace ForsakenLords.UI
                     if (tr.State == UnitState.EnteringTraining)
                     {
                         _buildingProgRow.Visible = true;
-                        _buildingProgLbl.Text = $"INCOMING -> {tn} (Peasant)  [{b.ActiveTraineeIds.Count}/{GameCatalog.MaxDojoQueue}]";
+                        _buildingProgLbl.Text = $"INCOMING -> {tn} ({tr.Spec.Name})  [{b.ActiveTraineeIds.Count}/{GameCatalog.MaxDojoQueue}]";
                         _buildingProgBar.Value = 0f;
                         return;
                     }
@@ -6048,13 +6176,15 @@ namespace ForsakenLords.UI
                 int slotIdx = i;
                 var rk = hero.Relics[i];
                 string badgeTxt = FormatRelicShort(rk);
-                string tipText = $"{GameCatalog.GetRelicName(rk)}\n{GameCatalog.GetRelicBonusSummary(rk)}\nTap/Click: Pass to allied Hero (or Drop if full/solo)";
+                string tipText = $"{GameCatalog.GetRelicName(rk)}\n{GameCatalog.GetRelicBonusSummary(rk)}\n1x Tap/Click: Inspect • 2x Tap/Click: Pass to allied Hero (or Drop)";
                 var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), portRelic ? 44 : 40, portRelic ? 10 : 11, SpriteVault.ForRelic(rk), portRelic ? 18 : 22);
                 sockBtn.CustomMinimumSize = portRelic ? new Vector2(64, 44) : new Vector2(96, 40);
                 sockBtn.TooltipText = tipText;
                 sockBtn.Pressed += () =>
                 {
                     if (_world == null) return;
+                    double nowSec = Time.GetTicksMsec() * 0.001;
+                    bool confirmed = _pendingRelicDropHeroId == hero.Id && _pendingRelicDropSlot == slotIdx && nowSec <= _pendingRelicDropUntilSec;
                     UnitEntity? allyTarget = null;
                     float bestD = float.MaxValue;
                     var allies = _world.GetActiveHeroes(hero.Faction);
@@ -6065,6 +6195,17 @@ namespace ForsakenLords.UI
                         float d = Vec2.DistanceSquared(hero.Position, a.Position);
                         if (d < bestD) { bestD = d; allyTarget = a; }
                     }
+                    if (!confirmed)
+                    {
+                        _pendingRelicDropHeroId = hero.Id;
+                        _pendingRelicDropSlot = slotIdx;
+                        _pendingRelicDropUntilSec = nowSec + 4.0;
+                        string actVerb = allyTarget != null ? $"Tap again to pass -> {allyTarget.Name}" : "Tap again to DROP on ground";
+                        ShowToast($"{GameCatalog.GetRelicName(rk)} ({GameCatalog.GetRelicBonusSummary(rk)}) — {actVerb}", new Color(1f, 0.86f, 0.36f));
+                        return;
+                    }
+                    _pendingRelicDropHeroId = -1;
+                    _pendingRelicDropSlot = -1;
                     if (allyTarget != null) OnTransferHeroRelic?.Invoke(hero.Id, slotIdx, allyTarget.Id);
                     else OnDropHeroRelic?.Invoke(hero.Id, slotIdx);
                 };
