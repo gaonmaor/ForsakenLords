@@ -843,6 +843,7 @@ namespace ForsakenLords.Core
                     existing.HeroLineage = (HeroLineage)su.HeroLineage;
                     existing.CampaignHeroId = (CampaignHeroId)su.CampaignHeroId;
                     existing.HeroXp = su.HeroXp;
+                    existing.HeroXpNext = 100 + Math.Max(0, su.HeroLevel - 1) * 85;
                     existing.TalentTier1 = (HeroTalent)su.TalentTier1;
                     existing.TalentTier2 = (HeroTalent)su.TalentTier2;
                     existing.SquadId = su.SquadId;
@@ -907,6 +908,7 @@ namespace ForsakenLords.Core
                         HeroLineage = (HeroLineage)su.HeroLineage,
                         CampaignHeroId = (CampaignHeroId)su.CampaignHeroId,
                         HeroXp = su.HeroXp,
+                        HeroXpNext = 100 + Math.Max(0, su.HeroLevel - 1) * 85,
                         TalentTier1 = (HeroTalent)su.TalentTier1,
                         TalentTier2 = (HeroTalent)su.TalentTier2,
                         SquadId = su.SquadId,

@@ -385,6 +385,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Main Replay/Editor double-click/smart-cmd guards & LAN worker Build/Return cmds", TestLanWorkerBuildReturnAndReplayGuards);
             Run("v1.51.0 LAN WorldRenderer LocalFaction rings, Militia build guard & Ore skips LumberMill", TestRendererLocalFactionAndDropOffAndMilitia);
             Run("v1.51.0 Move/Attack orders refund pending Dojo walk & AttackGround guards hidden/dead", TestDojoRedirectRefundAndAttackGroundGuard);
+            Run("v1.51.0 LAN ApplySnapshot syncs HeroXpNext & new building ActiveTraineeIds", TestLanSnapshotHeroXpNextAndNewBuildingTrainees);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7749,6 +7750,34 @@ namespace ForsakenLords.Tests
             var cat2 = w.SpawnUnit(FactionId.Player, UnitType.Catapult, kp.Center + new Vec2(60, 0));
             cat2.State = UnitState.TrainingInside;
             Assert(!w.IssueUnitAttackGround(cat2.Id, kp.Center + new Vec2(200, 0)), "Hidden Catapult must reject AttackGround.");
+        }
+
+        private static void TestLanSnapshotHeroXpNextAndNewBuildingTrainees()
+        {
+            var host = new SimulationWorld(seed: 293) { DisableEnemyAi = true };
+            var kp = host.GetKeep(FactionId.Player)!;
+            var h = host.SpawnUnit(FactionId.Player, UnitType.Champion, kp.Center + new Vec2(40, 0));
+            h.IsHero = true; h.HeroLevel = 4; h.HeroXp = 120; h.HeroXpNext = 355;
+            var bar = host.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 8, kp.TileOrigin.Y), constructed: true);
+            var wkr = host.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(24, 0));
+            bar.ActiveTraineeIds.Add(wkr.Id);
+
+            var snap = NetProtocol.BuildSnapshot(host);
+            var client = new SimulationWorld(seed: 293) { DisableEnemyAi = true };
+            NetProtocol.ApplySnapshot(client, snap);
+
+            var ch = client.GetUnit(h.Id);
+            Assert(ch != null && ch.HeroXpNext == 100 + 3 * 85,
+                $"LAN client new Hero must have HeroXpNext=355 (got {ch?.HeroXpNext}).");
+            var cb = client.GetBuilding(bar.Id);
+            Assert(cb != null && cb.ActiveTraineeIds.Count == 1 && cb.ActiveTraineeIds.Contains(wkr.Id),
+                "LAN client newly created Dojo building must populate ActiveTraineeIds exactly once.");
+
+            // Existing unit level-up must also sync HeroXpNext
+            h.HeroLevel = 5;
+            NetProtocol.ApplySnapshot(client, NetProtocol.BuildSnapshot(host));
+            Assert(client.GetUnit(h.Id)!.HeroXpNext == 100 + 4 * 85,
+                "LAN client existing Hero level-up must update HeroXpNext=440.");
         }
     }
 }
