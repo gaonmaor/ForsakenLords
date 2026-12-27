@@ -258,6 +258,7 @@ namespace ForsakenLords.Input
                     // Second finger cancels hold-drag box selection and hands off to pinch zoom
                     _holdDragLasso = false;
                     _lassoActive = false;
+                    _touchLongPressFired = false;
                     OnLassoUpdate?.Invoke(null);
                     return;
                 }
@@ -274,7 +275,7 @@ namespace ForsakenLords.Input
                     GetViewport().SetInputAsHandled();
                     return;
                 }
-                if (!st.Pressed && _touchLongPressFired && st.Index == _primaryTouchId && !_holdDragLasso)
+                if (!st.Pressed && _touchLongPressFired && st.Index == _primaryTouchId && !_holdDragLasso && _activeTouches.Count <= 1)
                 {
                     // Release after stationary hold (no drag): clear tracking so overlay button receives tap cleanly
                     _activeTouches.Remove(st.Index);
@@ -385,6 +386,7 @@ namespace ForsakenLords.Input
                 else if (_activeTouches.Count == 2)
                 {
                     _touchIsDragging = true;
+                    _touchLongPressFired = false;
                     _lastTouchTapTimeSec = -10.0;
                     if (_lassoActive) { _lassoActive = false; OnLassoUpdate?.Invoke(null); }
                     _prevPinchDist = ComputePinchDistance();

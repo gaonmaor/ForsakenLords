@@ -324,6 +324,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Fog-safe enemy building upgrade/tower/dojo FX & Xeno Turtle tech reserve", TestEnemyFogSafeBuildingFxAndXenoTurtleReserve);
             Run("v1.49.0 Xeno Hero & Commander magic tooltips match alien abilities (no Oathguard)", TestXenoHeroAndCommanderMagicTooltips);
             Run("v1.50.0 LAN ping/disconnect/payload hardening & atomic replay save + profile clamps", TestLanHardeningAndAtomicReplaySaveGuard);
+            Run("v1.50.0 Touch hold-drag -> 2-finger pinch zoom clears long-press cleanly", TestTouchHoldDragPinchHandoffGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6436,6 +6437,16 @@ namespace ForsakenLords.Tests
             Assert(prof.Contains("string tmp = path + \".tmp\";\n                File.WriteAllText(tmp, json);\n                File.Move(tmp, path, overwrite: true);")
                 || prof.Contains("string tmp = path + \".tmp\";\r\n                File.WriteAllText(tmp, json);\r\n                File.Move(tmp, path, overwrite: true);"),
                 "SaveLatestReplay must use atomic .tmp rename.");
+        }
+
+        private static void TestTouchHoldDragPinchHandoffGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Input", "CameraTouchController.cs"));
+            Assert(cam.Contains("_activeTouches.Count <= 1"), "Stationary long-press release guard must not hijack 2-finger pinch transitions.");
+            Assert(cam.Contains("_holdDragLasso = false;\n                    _lassoActive = false;\n                    _touchLongPressFired = false;")
+                || cam.Contains("_holdDragLasso = false;\r\n                    _lassoActive = false;\r\n                    _touchLongPressFired = false;"),
+                "Second finger canceling hold-drag lasso must also clear _touchLongPressFired.");
         }
     }
 }
