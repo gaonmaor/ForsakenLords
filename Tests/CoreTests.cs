@@ -9614,8 +9614,8 @@ namespace ForsakenLords.Tests
             h.Position = objDrop.Position;
             int before = w.MissionRelicsCollectedCount;
             StepSeconds(w, 0.5f, 0.1f);
-            Assert(w.MissionRelicsCollectedCount == before + 1 && objDrop.Collected,
-                "Objective Relic must still be collectible even when Hero holds MaxRelicsPerHero (prevent M5/X4 softlock).");
+            Assert(w.MissionRelicsCollectedCount == before + 1 && objDrop.Collected && h.Relics.Count == GameCatalog.MaxRelicsPerHero,
+                "Objective Relic must still be collectible even when Hero holds MaxRelicsPerHero without overflowing relic bag (prevent M5/X4 softlock).");
         }
     }
 }

@@ -4896,10 +4896,14 @@ namespace ForsakenLords.Core
                                 }
                             }
                         }
-                        else
+                        else if (hero.Relics.Count < GameCatalog.MaxRelicsPerHero)
                         {
                             hero.Relics.Add(drop.Kind);
                             ApplyRelicFlatStats(hero, drop.Kind, +1);
+                        }
+                        else if (drop.IsObjectiveRelic)
+                        {
+                            GetFaction(hero.Faction).Ore += 90;
                         }
                         Events.Add(new SimEvent(SimEventKind.RelicCollected, hero.Position, hero.Faction, 0f, GameCatalog.GetRelicName(drop.Kind)));
                         break;
