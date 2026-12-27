@@ -274,9 +274,13 @@ namespace ForsakenLords.Core
                         {
                             float dx = nb.X - u.Position.X;
                             float dy = nb.Y - u.Position.Y;
-                            u.Position = new Vec2(u.Position.X + dx * frac, u.Position.Y + dy * frac);
-                            if (dx * dx + dy * dy > 1f)
-                                u.FacingAngle = MathF.Atan2(dy, dx);
+                            float d2 = dx * dx + dy * dy;
+                            if (d2 <= 320f * 320f)
+                            {
+                                u.Position = new Vec2(u.Position.X + dx * frac, u.Position.Y + dy * frac);
+                                if (d2 > 1f)
+                                    u.FacingAngle = MathF.Atan2(dy, dx);
+                            }
                         }
                     }
                 }

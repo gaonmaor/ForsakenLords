@@ -343,6 +343,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Campaign heirloom Relic applies after level scaling & bonus Relic snaps walkable", TestCampaignHeirloomRelicAndSnapGuard);
             Run("v1.50.0 AI retreat clears stale targets & base recall unburrows SporeLurkers", TestAiRetreatAndBurrowRecallGuards);
             Run("v1.50.0 GatherNearby skips hidden Dojo officers & NetProtocol ChatPing clamps payload", TestOfficerGatherAndChatPingHardening);
+            Run("v1.50.0 Xeno building req says Lair, RoyalGuard has Combat discipline & Replay snaps teleports", TestXenoReqTextRoyalGuardAndReplaySnap);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6895,6 +6896,27 @@ namespace ForsakenLords.Tests
                 "ChatPing position must be finite.");
             Assert(w.Events[0].Text.Length <= "LAN_PING|".Length + 80,
                 $"ChatPing text must be clamped to 80 chars (got {w.Events[0].Text.Length}).");
+        }
+
+        private static void TestXenoReqTextRoyalGuardAndReplaySnap()
+        {
+            string bioReq = GameCatalog.GetBuildingRequirementText(BuildingType.BioSpire);
+            Assert(bioReq.Contains("Lair") && !bioReq.Contains("Stronghold"),
+                $"BioSpire req must say Lair, not Stronghold (got '{bioReq}').");
+            string abReq = GameCatalog.GetBuildingRequirementText(BuildingType.AbyssalDen);
+            Assert(abReq.Contains("Lair") && !abReq.Contains("Stronghold"),
+                $"AbyssalDen req must say Lair, not Stronghold (got '{abReq}').");
+            string drReq = GameCatalog.GetBuildingRequirementText(BuildingType.DragonRoost);
+            Assert(drReq.Contains("Stronghold"),
+                $"DragonRoost req must still say Stronghold (got '{drReq}').");
+
+            Assert((GameCatalog.GetDefaultDisciplines(UnitType.RoyalGuard) & TrainingDiscipline.Combat) != 0,
+                "RoyalGuard (Sunshield Bulwark) must have Combat default discipline.");
+
+            string? repoRoot = FindRepoRoot();
+            string mr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "MatchReplay.cs"));
+            Assert(mr.Contains("if (d2 <= 320f * 320f)"),
+                "ReplayPlayer.Seek must skip interpolation on teleports (> 320px).");
         }
     }
 }

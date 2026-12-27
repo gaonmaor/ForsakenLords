@@ -1187,7 +1187,7 @@ namespace ForsakenLords.Core
 
         public static TrainingDiscipline GetDefaultDisciplines(UnitType type) => type switch
         {
-            UnitType.Footman or UnitType.KnightRider or UnitType.Berserker => TrainingDiscipline.Combat,
+            UnitType.Footman or UnitType.KnightRider or UnitType.Berserker or UnitType.RoyalGuard => TrainingDiscipline.Combat,
             UnitType.Archer or UnitType.HorseArcher or UnitType.Crossbowman => TrainingDiscipline.Archery,
             UnitType.Acolyte or UnitType.Warlock => TrainingDiscipline.Arcane,
             UnitType.Warden => TrainingDiscipline.Combat | TrainingDiscipline.Archery,
@@ -1530,10 +1530,11 @@ namespace ForsakenLords.Core
         {
             var (minKeep, reqB) = GetBuildingRequirement(bt);
             if (minKeep <= 1 && !reqB.HasValue) return "";
+            RaceId race = IsXenoBuilding(bt) ? RaceId.XenoHive : RaceId.IronCrown;
             if (minKeep >= 2 && reqB.HasValue)
-                return $"Need {GetKeepTierName(minKeep)} + {GetBuilding(reqB.Value).ShortName}";
+                return $"Need {GetKeepTierName(minKeep, race)} + {GetBuilding(reqB.Value).ShortName}";
             if (minKeep >= 2)
-                return $"Need {GetKeepTierName(minKeep)}";
+                return $"Need {GetKeepTierName(minKeep, race)}";
             return $"Need {GetBuilding(reqB!.Value).ShortName}";
         }
 
