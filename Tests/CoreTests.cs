@@ -461,6 +461,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M6: Wave-25 P0/P1 (Ore ping-pong fix, Web cine durations, dock-clear banter & RELIC beacon)", TestV157M6Wave25P0P1Fixes);
             Run("v1.57.0 M7: Campaign balance overhaul (X1 BroodPit, M6 Ballista, M8 T3, X7 relay guards & Forsaken AI)", TestV157M7CampaignBalanceAndX1Supply);
             Run("v1.57.0 M8: Enemy AI decisive finisher push eliminates supply-capped idle stalemates", TestV157M8DecisiveAiFinisherPush);
+            Run("v1.57.0 M9: Story-tier campaign fairness (M6/M8 Squire pacing, half enemy bonus on Story)", TestV157M9StoryFairness);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9726,6 +9727,18 @@ namespace ForsakenLords.Tests
             var m6s = SimulationWorld.CreateCampaignWorld(6, SkirmishDifficulty.Squire, 0);
             Assert(m6s.CountAliveUnitsOfType(FactionId.Player, UnitType.Footman) >= 2 && m6s.CountAliveUnitsOfType(FactionId.Player, UnitType.Archer) >= 2,
                 "M6 Story must grant reinforced Shieldguard/Archer escort alongside the Ballista.");
+        }
+
+        private static void TestV157M9StoryFairness()
+        {
+            var m8s = SimulationWorld.CreateCampaignWorld(8, SkirmishDifficulty.Squire, 0);
+            Assert(m8s.CountAliveUnitsOfType(FactionId.Player, UnitType.Dragon) >= 2 && m8s.CountAliveUnitsOfType(FactionId.Player, UnitType.RoyalGuard) >= 1,
+                "M8 Story must grant an extra Dragon and RoyalGuard vanguard for a fair finale.");
+            Assert(m8s.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Cerebrate) == 0,
+                "M8 Story must omit the extra starter enemy Cerebrate while keeping Veteran/Forsaken full-strength.");
+            var m8v = SimulationWorld.CreateCampaignWorld(8, SkirmishDifficulty.Lord, 0);
+            Assert(m8v.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Cerebrate) >= 1,
+                "M8 Veteran must retain the starter enemy Cerebrate.");
         }
     }
 }

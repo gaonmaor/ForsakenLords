@@ -1,12 +1,12 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.56.0`)
 
-> **Generated:** `2026-12-27 19:11:11` | **Wall Runtime:** `7.4s` | **Runs:** `48` (`39` W / `9` L / `0` Timeout)
+> **Generated:** `2026-12-27 19:12:43` | **Wall Runtime:** `6.8s` | **Runs:** `48` (`40` W / `7` L / `1` Timeout)
 
 ## Composite Playtest Score: **`87 / 100`**
 
 | Pillar | Score | Max | Summary |
 | :--- | :---: | :---: | :--- |
-| Difficulty & Pacing Curve | `86` | 100 | Across all 16 campaign missions & difficulties |
+| Difficulty & Pacing Curve | `88` | 100 | Across all 16 campaign missions & difficulties |
 | Fun, Action & Engagement | `71` | 100 | Combat density, unit diversity, skills, tension & side-quests |
 | Story, Voices & Narrative | `94` | 100 | Cutscene beats, speaker diversity, `.ogg` coverage & unlocks |
 | Game Features & Modes | `100` | 100 | Tutorial `4/5`, Survival W`3` (`1` blessings), Skirmish C:`True` X:`True` |
@@ -35,19 +35,19 @@
 | `M3` Hold the Iron Pass | Iron Crown | SurviveTimer | Story | `Victory` | 180s | 100% | 21/7 | 14 | 9 | 94 | 66 | 94 |  |
 | `M3` Hold the Iron Pass | Iron Crown | SurviveTimer | Veteran | `Victory` | 180s | 100% | 23/23 | 14 | 8 | 94 | 76 | 94 |  |
 | `M3` Hold the Iron Pass | Iron Crown | SurviveTimer | Forsaken | `Victory` | 180s | 100% | 26/16 | 14 | 8 | 94 | 68 | 94 |  |
-| `M4` First Contact — The Overhive | Iron Crown | DestroyStronghold | Story | `Victory` | 84s | 100% | 23/1 | 13 | 8 | 94 | 66 | 94 |  |
+| `M4` First Contact — The Overhive | Iron Crown | DestroyStronghold | Story | `Victory` | 77s | 100% | 20/1 | 14 | 8 | 94 | 66 | 94 |  |
 | `M4` First Contact — The Overhive | Iron Crown | DestroyStronghold | Veteran | `Victory` | 90s | 100% | 22/5 | 12 | 8 | 94 | 76 | 94 |  |
 | `M4` First Contact — The Overhive | Iron Crown | DestroyStronghold | Forsaken | `Defeat` | 164s | 5% | 32/34 | 14 | 8 | 94 | 78 | 77 | Hard Forsaken defeat |
 | `M5` Relics of the Ancients | Iron Crown | CollectRelics | Story | `Victory` | 51s | 100% | 7/3 | 10 | 6 | 94 | 68 | 94 |  |
 | `M5` Relics of the Ancients | Iron Crown | CollectRelics | Veteran | `Victory` | 36s | 100% | 2/0 | 9 | 6 | 94 | 49 | 94 |  |
 | `M5` Relics of the Ancients | Iron Crown | CollectRelics | Forsaken | `Victory` | 51s | 100% | 6/1 | 9 | 6 | 94 | 63 | 62 | Forsaken too easy |
-| `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Story | `Defeat` | 305s | 4% | 19/27 | 14 | 6 | 100 | 75 | 37 | Bot LOST on Story! |
+| `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Story | `Playing` | 420s | 100% | 40/30 | 14 | 6 | 100 | 50 | 50 | Timeout at 420s |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Veteran | `Defeat` | 273s | 1% | 24/32 | 12 | 6 | 100 | 78 | 60 | Bot lost on Veteran |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Forsaken | `Defeat` | 204s | 3% | 18/29 | 11 | 6 | 100 | 78 | 77 | Hard Forsaken defeat |
-| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Story | `Victory` | 77s | 100% | 8/0 | 13 | 8 | 100 | 62 | 94 |  |
+| `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Story | `Victory` | 83s | 100% | 18/1 | 14 | 8 | 100 | 72 | 94 |  |
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Veteran | `Victory` | 98s | 100% | 5/3 | 12 | 7 | 100 | 67 | 94 |  |
 | `M7` Wings Over Dragonspire | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 95s | 100% | 23/2 | 12 | 7 | 100 | 80 | 94 |  |
-| `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Story | `Defeat` | 334s | 5% | 45/51 | 16 | 12 | 94 | 90 | 37 | Bot LOST on Story! |
+| `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Story | `Victory` | 78s | 100% | 9/3 | 18 | 11 | 94 | 78 | 94 |  |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Veteran | `Defeat` | 193s | 2% | 14/33 | 15 | 12 | 94 | 90 | 60 | Bot lost on Veteran |
 | `M8` Obsidian Caldera Finale | Iron Crown | DestroyStronghold | Forsaken | `Defeat` | 135s | 4% | 13/30 | 16 | 12 | 94 | 90 | 77 | Hard Forsaken defeat |
 | `X1` First Hatching | Xeno Hive | DestroyStronghold | Story | `Victory` | 46s | 100% | 4/6 | 11 | 5 | 87 | 73 | 94 |  |
@@ -62,16 +62,16 @@
 | `X4` Harvest of Relics | Xeno Hive | CollectRelics | Story | `Victory` | 33s | 100% | 2/0 | 9 | 6 | 94 | 50 | 94 |  |
 | `X4` Harvest of Relics | Xeno Hive | CollectRelics | Veteran | `Victory` | 31s | 100% | 2/1 | 9 | 6 | 94 | 55 | 94 |  |
 | `X4` Harvest of Relics | Xeno Hive | CollectRelics | Forsaken | `Victory` | 30s | 100% | 2/1 | 9 | 6 | 94 | 55 | 62 | Forsaken too easy |
-| `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Story | `Victory` | 78s | 100% | 16/5 | 9 | 6 | 100 | 76 | 94 |  |
+| `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Story | `Victory` | 79s | 100% | 18/5 | 9 | 6 | 100 | 76 | 94 |  |
 | `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Veteran | `Victory` | 93s | 100% | 9/5 | 11 | 6 | 100 | 75 | 94 |  |
 | `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Forsaken | `Victory` | 100s | 100% | 22/7 | 10 | 6 | 100 | 76 | 94 |  |
-| `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Story | `Victory` | 107s | 100% | 17/2 | 16 | 10 | 94 | 80 | 94 |  |
+| `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Story | `Victory` | 105s | 100% | 19/2 | 17 | 10 | 94 | 80 | 94 |  |
 | `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 114s | 100% | 17/2 | 20 | 8 | 94 | 78 | 94 |  |
 | `X6` Apex Dominion: Caldera | Xeno Hive | DestroyStronghold | Forsaken | `Victory` | 104s | 100% | 14/2 | 19 | 8 | 94 | 76 | 94 |  |
-| `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Story | `Victory` | 83s | 100% | 9/1 | 11 | 8 | 94 | 77 | 94 |  |
+| `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Story | `Victory` | 81s | 100% | 9/1 | 13 | 7 | 94 | 77 | 94 |  |
 | `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Veteran | `Victory` | 82s | 100% | 7/3 | 11 | 7 | 94 | 77 | 94 |  |
 | `X7` Relays of the Shattered Sky | Xeno Hive | CaptureRelays | Forsaken | `Victory` | 276s | 100% | 25/29 | 11 | 7 | 94 | 86 | 94 |  |
-| `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Story | `Victory` | 127s | 100% | 18/3 | 28 | 9 | 94 | 89 | 94 |  |
+| `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Story | `Victory` | 133s | 100% | 17/3 | 27 | 9 | 94 | 87 | 94 |  |
 | `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Veteran | `Victory` | 103s | 100% | 17/3 | 28 | 9 | 94 | 80 | 94 |  |
 | `X8` Eclipse of Valenreach | Xeno Hive | DestroyStronghold | Forsaken | `Victory` | 168s | 100% | 33/6 | 32 | 10 | 94 | 90 | 94 |  |
 
@@ -89,9 +89,9 @@
 | Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Defeat` | 120s | 2587.0 KB | 60.1 KB | 97.7% |
 
 ## Anomalies & Issues Detected
-- DIFFICULTY SPIKE: M6 lost on Story difficulty in 305s (Keep min 4%).
-- DIFFICULTY SPIKE: M8 lost on Story difficulty in 334s (Keep min 5%).
+- TIMEOUT: M6 (Story) reached 420s without ending.
 
 ## Actionable Improvement Suggestions
+- 1 campaign run(s) hit timeout — review objective clarity, AI stalemate defense, or enemy turret density on those maps.
 - Increase early-game neutral skirmish pickups and side-quest rewards to boost action density in the first 90 seconds.
 

@@ -892,8 +892,8 @@ namespace ForsakenLords.Core
             Player.Timber = spec.StartTimber + (effDiff == SkirmishDifficulty.Squire ? 90 : 0);
             Player.Ore = spec.StartOre + (effDiff == SkirmishDifficulty.Squire ? 90 : 0);
             Player.KeepTier = Math.Max(Player.KeepTier, spec.StartKeepTier);
-            Enemy.Timber += spec.EnemyBonusTimber + (effDiff == SkirmishDifficulty.Forsaken ? 120 : 0);
-            Enemy.Ore += spec.EnemyBonusOre + (effDiff == SkirmishDifficulty.Forsaken ? 120 : 0);
+            Enemy.Timber += (effDiff == SkirmishDifficulty.Squire ? spec.EnemyBonusTimber / 2 : spec.EnemyBonusTimber) + (effDiff == SkirmishDifficulty.Forsaken ? 120 : 0);
+            Enemy.Ore += (effDiff == SkirmishDifficulty.Squire ? spec.EnemyBonusOre / 2 : spec.EnemyBonusOre) + (effDiff == SkirmishDifficulty.Forsaken ? 120 : 0);
 
             var pKeep = GetKeep(FactionId.Player);
             if (spec.GentleStarterMission)
@@ -1050,13 +1050,19 @@ namespace ForsakenLords.Core
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Catapult, pKeep.Center + new Vec2(188f, 44f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(150f, -65f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Dragon, pKeep.Center + new Vec2(190f, -45f));
+                if (effDiff == SkirmishDifficulty.Squire)
+                {
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.RoyalGuard, pKeep.Center + new Vec2(138f, 38f));
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.Dragon, pKeep.Center + new Vec2(212f, -88f));
+                }
                 var eKeep = GetKeep(FactionId.Enemy);
                 if (eKeep != null && Enemy.Race == RaceId.XenoHive)
                 {
                     SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SporeNest, new Int2(eKeep.TileOrigin.X + 4, eKeep.TileOrigin.Y + 1), true);
                     SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.BioSpire, new Int2(eKeep.TileOrigin.X + 1, eKeep.TileOrigin.Y - 3), true);
                     SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-80f, 90f));
-                    SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-50f, 120f));
+                    if (effDiff != SkirmishDifficulty.Squire)
+                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-50f, 120f));
                 }
             }
 
@@ -9507,9 +9513,13 @@ namespace ForsakenLords.Core
                     if (MissionTargetsDestroyedCount >= 1 || ElapsedTime >= 95f)
                     {
                         _campaignPhase2Triggered = true;
-                        var lk = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.SporeLurker, eKeep.Center + new Vec2(-90f, 85f));
-                        SendCampaignWaveAttackMove(lk, mid);
-                        for (int i = 0; i < 2; i++)
+                        if (Difficulty != SkirmishDifficulty.Squire)
+                        {
+                            var lk = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.SporeLurker, eKeep.Center + new Vec2(-90f, 85f));
+                            SendCampaignWaveAttackMove(lk, mid);
+                        }
+                        int bbCount = Difficulty == SkirmishDifficulty.Squire ? 1 : 2;
+                        for (int i = 0; i < bbCount; i++)
                         {
                             var bb = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.BileBomber, eKeep.Center + new Vec2(-120f + i * 32f, 100f));
                             SendCampaignWaveAttackMove(bb, pKeep.Center);
