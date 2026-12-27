@@ -256,7 +256,7 @@ namespace ForsakenLords.Core
                 StartTimber = 360, StartOre = 380, StartKeepTier = 2,
                 BonusForgeAndCavalry = true, EnemyBonusOre = 120, Seed = 2303,
                 AllowedBuildingsMask = CrownM4Mask, MaxKeepTierAllowed = 2,
-                UnlockCallout = "NEW UNLOCKS: Arcane Sanctum (Sunpriests, Dawnblades & Spellbows)",
+                UnlockCallout = "NEW UNLOCKS: Arcane Sanctum (Sunpriests, Dawnblades & Starweavers)",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Aldric, Faction = FactionId.Player, BaseType = UnitType.Templar, Name = "Cmdr. Aldric", Level = 3, OffsetX = 115f, OffsetY = -35f },

@@ -359,6 +359,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 MinimapControl LAN faction tint, Colorblind parity & Relay fog-safety", TestMinimapLanColorblindAndFogGuards);
             Run("v1.50.0 MatchReplayCodec corrupt-JSON guard & WorldSaveCodec 40-slot ledger floor", TestReplayCorruptGuardAndSaveLedgerFloor);
             Run("v1.50.0 LAN stray-peer/chat/UDP guards & PlayerProfile NaN volume clamp", TestLanHardeningAndProfileNaNGuards);
+            Run("v1.50.0 Campaign & Lore use canonical fantasy names (Starweavers / Griffins)", TestCanonicalFantasyNamesInCatalogs);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7217,6 +7218,17 @@ namespace ForsakenLords.Tests
             string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Persistence", "PlayerProfile.cs"));
             Assert(prof.Contains("float.IsFinite(parsed.MusicVolume)") && prof.Contains("float.IsFinite(parsed.BestWinSeconds)"),
                 "PlayerProfileStore.Load must guard volumes and BestWinSeconds against NaN/Infinity.");
+        }
+
+        private static void TestCanonicalFantasyNamesInCatalogs()
+        {
+            string root = FindRepoRoot();
+            string camp = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignCatalog.cs"));
+            string lore = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "LoreCatalog.cs"));
+            Assert(!camp.Contains("Spellbows") && camp.Contains("Sunpriests, Dawnblades & Starweavers"),
+                "CampaignCatalog M4 UnlockCallout must use canonical Starweavers name.");
+            Assert(!lore.Contains("Gryphons") && lore.Contains("Skyclaw Griffins"),
+                "LoreCatalog Broodlord counter must use canonical Skyclaw Griffins name.");
         }
     }
 }
