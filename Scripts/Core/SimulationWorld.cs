@@ -3737,7 +3737,7 @@ namespace ForsakenLords.Core
             var squad = GetSquad(squadId);
             if (squad == null) return 0;
             var lt = GetUnit(squad.LieutenantUnitId);
-            Vec2 anchor = lt?.Position ?? squad.ZoneCenter;
+            Vec2 anchor = (lt != null && lt.IsAlive && !lt.IsHiddenInside) ? lt.Position : squad.ZoneCenter;
             int added = 0;
             while (squad.MemberIds.Count < GameCatalog.MaxSquadMembers && added < maxToRecruit)
             {
@@ -3746,11 +3746,12 @@ namespace ForsakenLords.Core
                 for (int i = 0; i < Units.Count; i++)
                 {
                     var u = Units[i];
-                    if (!u.IsAlive || u.Faction != squad.Faction || !u.IsCombatUnit || u.IsLieutenant || u.SquadId >= 0) continue;
+                    if (!u.IsAlive || u.IsHiddenInside || u.Faction != squad.Faction || !u.IsCombatUnit || u.IsLieutenant || u.SquadId >= 0) continue;
                     float d2 = Vec2.DistanceSquared(anchor, u.Position);
                     if (d2 < bestDistSq) { bestDistSq = d2; best = u; }
                 }
                 if (best == null) break;
+                ClearTransientOrders(best);
                 AddUnitToSquad(best, squad);
                 added++;
             }
@@ -3760,7 +3761,7 @@ namespace ForsakenLords.Core
         public bool JoinNearestSquad(int unitId)
         {
             var u = GetUnit(unitId);
-            if (u == null || !u.IsAlive || !u.IsCombatUnit || u.IsLieutenant) return false;
+            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit || u.IsLieutenant) return false;
             SquadEntity? best = null;
             float bestDistSq = float.MaxValue;
             for (int i = 0; i < Squads.Count; i++)
@@ -3768,10 +3769,12 @@ namespace ForsakenLords.Core
                 var sq = Squads[i];
                 if (sq.Faction != u.Faction || sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
                 var lt = GetUnit(sq.LieutenantUnitId);
-                float d2 = Vec2.DistanceSquared(u.Position, lt?.Position ?? sq.ZoneCenter);
+                Vec2 sqAnchor = (lt != null && lt.IsAlive && !lt.IsHiddenInside) ? lt.Position : sq.ZoneCenter;
+                float d2 = Vec2.DistanceSquared(u.Position, sqAnchor);
                 if (d2 < bestDistSq) { bestDistSq = d2; best = sq; }
             }
             if (best == null) return false;
+            ClearTransientOrders(u);
             AddUnitToSquad(u, best);
             return true;
         }
@@ -3784,14 +3787,7 @@ namespace ForsakenLords.Core
                 return false;
             if (u.SquadId == sq.Id) return true;
             if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) return false;
-            u.ManualMoveTarget = null;
-            u.AttackMoveTarget = null;
-            u.AttackGroundTarget = null;
-            u.HoldManualPosition = false;
-            u.IsPatrolling = false;
-            u.PatrolAnchorA = null;
-            u.PatrolAnchorB = null;
-            u.WaypointQueue.Clear();
+            ClearTransientOrders(u);
             AddUnitToSquad(u, sq);
             Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, $"{u.DisplayName} -> {sq.Name}"));
             return true;
@@ -4112,7 +4108,7 @@ namespace ForsakenLords.Core
                 if (targetUnitId >= 0)
                 {
                     var tu = GetUnit(targetUnitId);
-                    if (tu != null && tu.IsAlive && AreHostile(m.Faction, tu.Faction) && CanAttackUnit(m, tu))
+                    if (tu != null && tu.IsAlive && !tu.IsHiddenInside && AreHostile(m.Faction, tu.Faction) && IsUnitDetected(tu, m.Faction) && CanAttackUnit(m, tu))
                     {
                         m.TargetUnitId = targetUnitId;
                         m.TargetBuildingId = -1;
@@ -5140,10 +5136,16 @@ namespace ForsakenLords.Core
                 {
                     if (sq.MemberIds.Count > 0)
                     {
-                        var successor = GetUnit(sq.MemberIds[0]);
+                        int pickIdx = 0;
+                        for (int si = 0; si < sq.MemberIds.Count; si++)
+                        {
+                            var cand = GetUnit(sq.MemberIds[si]);
+                            if (cand != null && cand.IsAlive && !cand.IsHiddenInside) { pickIdx = si; break; }
+                        }
+                        var successor = GetUnit(sq.MemberIds[pickIdx]);
                         if (successor != null && successor.IsAlive)
                         {
-                            sq.MemberIds.RemoveAt(0);
+                            sq.MemberIds.RemoveAt(pickIdx);
                             successor.Rank = OfficerRank.Lieutenant;
                             successor.LtArchetype = GameCatalog.ResolveLieutenantArchetype(successor);
                             if (string.IsNullOrEmpty(successor.Name)) successor.Name = NextOfficerName();

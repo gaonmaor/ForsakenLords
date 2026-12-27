@@ -349,6 +349,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 True SporeLurker burrow stealth in renderer, minimap & click targeting", TestBurrowStealthRenderingAndTargeting);
             Run("v1.50.0 BroodSovereign Ult keeps CD when no targets & VenomMatriarch scales Acid Glands", TestBroodSovereignUltAndVenomMatriarchScaling);
             Run("v1.50.0 Champion Astral Storm scales ArcaneMastery once & AstralRanger respects stealth", TestAstralStormSingleScalingAndStealth);
+            Run("v1.50.0 Squad recruit/join/assign/attack/successor skip hidden & undetected units", TestSquadHiddenAndStealthGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7017,6 +7018,33 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("|| !IsUnitDetected(cand, u.Faction)) continue;"),
                 "AstralRanger secondary target must respect burrow stealth via IsUnitDetected.");
+        }
+
+        private static void TestSquadHiddenAndStealthGuards()
+        {
+            var w = new SimulationWorld(seed: 196) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var u1 = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(100, 0));
+            var u2 = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(125, 0));
+            var u3 = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(145, 0));
+            var sq = w.FormCompanyFromUnits(FactionId.Player, new[] { u1.Id, u2.Id, u3.Id }, out _)!;
+            // u1 is Lt, u2 & u3 are members; hide u2 inside Dojo and kill u1 -> u3 must become successor!
+            u2.State = UnitState.TrainingInside;
+            var oldLt = w.GetUnit(sq.LieutenantUnitId)!;
+            oldLt.Hp = 0f; oldLt.State = UnitState.Dead;
+            StepSeconds(w, 0.2f);
+            Assert(sq.LieutenantUnitId == u3.Id && u3.IsLieutenant,
+                "Squad successor promotion must prefer visible non-hidden member over hidden Dojo trainee.");
+
+            var hiddenF = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(160, 0));
+            hiddenF.State = UnitState.TrainingInside;
+            Assert(!w.JoinNearestSquad(hiddenF.Id), "Hidden unit inside Dojo must not JoinNearestSquad.");
+
+            // Squad AttackTarget must reject undetected burrowed enemy SporeLurker
+            var lurk = w.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, kp.Center + new Vec2(700, 0));
+            Assert(w.ToggleBurrow(lurk.Id) && lurk.IsBurrowed, "SporeLurker should burrow.");
+            Assert(w.IssueSquadAttackTarget(sq.Id, lurk.Position, targetUnitId: lurk.Id), "SquadAttackTarget returns true.");
+            Assert(u3.TargetUnitId != lurk.Id, "Squad must not focus-lock undetected burrowed SporeLurker.");
         }
     }
 }
