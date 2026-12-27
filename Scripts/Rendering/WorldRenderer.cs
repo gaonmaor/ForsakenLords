@@ -3957,6 +3957,15 @@ namespace ForsakenLords.Rendering
             }
         }
 
+        private bool IsBuildingFootprintVisible(BuildingEntity b)
+        {
+            if (_world == null || b.Faction == LocalFaction) return true;
+            for (int y = b.TileOrigin.Y; y < b.TileOrigin.Y + b.HeightTiles; y++)
+                for (int x = b.TileOrigin.X; x < b.TileOrigin.X + b.WidthTiles; x++)
+                    if (_world.Map.GetFog(x, y) == FogState.Visible) return true;
+            return false;
+        }
+
         private void DrawBuildingOverlay(CanvasItem ci, BuildingEntity b)
         {
             float w = b.WidthTiles * WorldMap.TileSize;
@@ -4305,7 +4314,8 @@ namespace ForsakenLords.Rendering
             }
 
             // Always-visible compact Building HP & Construction status bar with crisp frame
-            if (!IsTitleDiorama)
+            // For enemy buildings, only show live HP/build overlays while footprint is currently Visible (zero fog leak!)
+            if (!IsTitleDiorama && (b.Faction == LocalFaction || IsBuildingFootprintVisible(b)))
             {
                 bool isSel = b.Id == SelectedBuildingId;
                 bool isDamaged = b.IsConstructed && b.HpRatio < 0.99f;
@@ -5087,7 +5097,9 @@ namespace ForsakenLords.Rendering
                 float topY = pAir.Y - (u.IsLieutenant ? r + 24f : r + 18f);
                 Rect2 bar = new(pAir.X - bw * 0.5f, topY, bw, 4.5f);
                 ci.DrawRect(bar, new Color(0.08f, 0.08f, 0.1f, 0.88f));
-                Color hpCol = u.HpRatio > 0.55f ? new Color(0.32f, 0.90f, 0.38f) : u.HpRatio > 0.28f ? new Color(0.96f, 0.78f, 0.22f) : new Color(0.95f, 0.28f, 0.26f);
+                Color hpCol = ColorblindMode
+                    ? (u.HpRatio > 0.55f ? new Color(0.18f, 0.88f, 1f) : (u.HpRatio > 0.28f ? new Color(1f, 0.76f, 0.16f) : new Color(0.96f, 0.46f, 0.08f)))
+                    : (u.HpRatio > 0.55f ? new Color(0.32f, 0.90f, 0.38f) : u.HpRatio > 0.28f ? new Color(0.96f, 0.78f, 0.22f) : new Color(0.95f, 0.28f, 0.26f));
                 ci.DrawRect(new Rect2(bar.Position, new Vector2(bw * u.HpRatio, 4.5f)), hpCol);
             }
 

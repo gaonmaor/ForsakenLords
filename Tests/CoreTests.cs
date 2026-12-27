@@ -412,6 +412,7 @@ namespace ForsakenLords.Tests
             Run("v1.53.0 M21 Per-faction LAN War Ledger sync (Host vs Client isolated)", TestM21PerFactionLanWarLedger);
             Run("v1.53.0 M22 Core campaign lock enforcement, NEED tags & campaign callout accuracy", TestM22CoreLocksAndXenoTechPolish);
             Run("v1.53.0 M23 Live 16-mission Campaign soak (30s each: zero NaN, OOB, illegal AI tech or insta-loss)", TestM23All16CampaignMissionsSoak);
+            Run("v1.54.0 M1 Wave-9: HasPendingMode, multi-attack tap, SurviveTimer waves, shrine/boss & fog/CB", TestV154M1Wave9Fixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6036,7 +6037,7 @@ namespace ForsakenLords.Tests
             // Static guard: zero bare AssignPath calls left inside campaign wave spawners or AI recall / BroodQueen creep spread
             string? repoRoot = FindRepoRoot();
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
-            int evStart = sim.IndexOf("private void UpdateCampaignEvents()");
+            int evStart = sim.IndexOf("private void UpdateCampaignEvents(");
             int evEnd = sim.IndexOf("public void PromoteScriptedBoss(");
             Assert(evStart > 0 && evEnd > evStart, "Could not locate UpdateCampaignEvents..PromoteScriptedBoss block.");
             string block = sim.Substring(evStart, evEnd - evStart);
@@ -8626,6 +8627,40 @@ namespace ForsakenLords.Tests
             var p = m1.SpawnUnit(FactionId.Player, UnitType.Peasant, m1.GetKeep(FactionId.Player)!.Center + new Vec2(70f, 30f));
             var bStab = m1.SpawnBuilding(FactionId.Player, BuildingType.Stables, new Int2(10, 10), true);
             Assert(!m1.CanSendUnitToBuilding(p.Id, bStab.Id, out _), "CanSendUnitToBuilding must block locked Stables mounts on M1.");
+        }
+
+        private static void TestV154M1Wave9Fixes()
+        {
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("private bool HasPendingMode()")
+                && main.Contains("_pendingAttackMoveUnitId >= 0")
+                && main.Contains("_pendingPatrolUnitId >= 0")
+                && main.Contains("_pendingBombardUnitId >= 0")
+                && main.Contains("if (HasPendingMode()) return;")
+                && main.Contains("IssueGroupAttackUnit(_selectedUnitIds, enemy.Id)")
+                && main.Contains("IssueGroupAttackBuilding(_selectedUnitIds, bld.Id)"),
+                "Main.cs must guard long-press/back/smart-cmd with HasPendingMode() and attack with full multi-unit selection.");
+
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_{(int)p.Race}_{p.KeepTier}_")
+                && hud.Contains("tc.TitleLabel.AddThemeColorOverride(\"font_color\", new Color(1f, 0.94f, 0.72f));"),
+                "RtsHud must include Race/KeepTier in tKey and restore TECH title font color when researching.");
+
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("IsBuildingFootprintVisible(b)") && wr.Contains("ColorblindMode\n                    ? (u.HpRatio > 0.55f") || wr.Contains("IsBuildingFootprintVisible(b)") && wr.Contains("u.HpRatio > 0.55f ? new Color(0.18f, 0.88f, 1f)"),
+                "WorldRenderer must gate enemy building live overlays on Visible fog and use ColorblindMode ramp on unit HP bars.");
+
+            // Live SurviveTimer wave test on M3: advance past 20s initial wave timer and confirm wave event fires
+            var m3 = SimulationWorld.CreateCampaignWorld(3)!;
+            bool sawWave = false;
+            for (int tick = 0; tick < 520; tick++) // 26s
+            {
+                m3.Step(0.05f);
+                for (int ei = 0; ei < m3.Events.Count; ei++)
+                    if (m3.Events[ei].Text != null && m3.Events[ei].Text.Contains("WAVE 1 INBOUND")) sawWave = true;
+            }
+            Assert(sawWave, "SurviveTimer mission M3 must spawn recurring WAVE 1 INBOUND raid waves.");
         }
     }
 }

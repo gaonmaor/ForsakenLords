@@ -1020,7 +1020,22 @@ namespace ForsakenLords.Core
                         { boss = Units[bi]; break; }
                     if (boss == null)
                     {
-                        Vec2 bPos = Map.NeutralCampTiles.Count > 0 ? Map.TileToWorldCenter(Map.NeutralCampTiles[0].X, Map.NeutralCampTiles[0].Y) : new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                        Vec2 bPos = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                        bool pickedCamp = false;
+                        for (int ci = 0; ci < Map.NeutralCampTiles.Count; ci++)
+                        {
+                            Vec2 cand = Map.TileToWorldCenter(Map.NeutralCampTiles[ci].X, Map.NeutralCampTiles[ci].Y);
+                            bool occupied = false;
+                            for (int ui = 0; ui < Units.Count; ui++)
+                            {
+                                var eu = Units[ui];
+                                if (eu.IsAlive && eu.Faction == FactionId.Neutral && Vec2.Distance(eu.Position, cand) < 96f)
+                                { occupied = true; break; }
+                            }
+                            if (!occupied) { bPos = cand; pickedCamp = true; break; }
+                        }
+                        if (!pickedCamp && Map.NeutralCampTiles.Count > 0)
+                            bPos = SnapWalkableWorldPos(Map.TileToWorldCenter(Map.NeutralCampTiles[0].X, Map.NeutralCampTiles[0].Y) + new Vec2(120f, -90f), 8);
                         boss = SpawnUnit(FactionId.Neutral, sq.TargetBossType, bPos);
                     }
                     _sideQuestBossUnitId = boss.Id;
@@ -1029,8 +1044,20 @@ namespace ForsakenLords.Core
                 else if (sq.Kind == SideQuestKind.VisitShrine)
                 {
                     MapShrineEntity? sh = null;
-                    for (int si = 0; si < Shrines.Count; si++)
-                        if (Shrines[si].Kind == ShrineKind.ShrineOfFury) { sh = Shrines[si]; break; }
+                    if (spec.Id is 1 or 9 or 10)
+                    {
+                        float bestD = float.MaxValue;
+                        for (int si = 0; si < Shrines.Count; si++)
+                        {
+                            float d = Vec2.Distance(Shrines[si].Position, pKeep.Center);
+                            if (d < bestD) { bestD = d; sh = Shrines[si]; }
+                        }
+                    }
+                    else
+                    {
+                        for (int si = 0; si < Shrines.Count; si++)
+                            if (Shrines[si].Kind == ShrineKind.ShrineOfFury) { sh = Shrines[si]; break; }
+                    }
                     sh ??= Shrines.Count > 0 ? Shrines[0] : null;
                     SideQuestTargetPos = sh?.Position ?? new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
                 }
@@ -4486,7 +4513,7 @@ namespace ForsakenLords.Core
             UpdateEnemyStrategicAi(dt);
             if (IsSurvivalMode) UpdateSurvivalWaves(dt);
             if (IsTutorialMode) UpdateTutorialProgress();
-            UpdateCampaignEvents();
+            UpdateCampaignEvents(dt);
             UpdateSideQuest();
             _timelineTimer += dt;
             if (_timelineTimer >= 15f && Timeline.Count < 48)
@@ -8849,7 +8876,7 @@ namespace ForsakenLords.Core
             AssignPath(u, goal);
         }
 
-        private void UpdateCampaignEvents()
+        private void UpdateCampaignEvents(float dt)
         {
             if (ActiveMissionId <= 0) return;
             var spec = CampaignCatalog.GetMission(ActiveMissionId);
@@ -8859,6 +8886,33 @@ namespace ForsakenLords.Core
             if (pKeep == null || eKeep == null) return;
 
             UpdateCampaignPhase2(spec, pKeep, eKeep);
+
+            if (ActiveMissionGoalKind == MissionGoalKind.SurviveTimer && !DisableEnemyAi)
+            {
+                _enemyWaveTimer -= dt;
+                if (_enemyWaveTimer <= 0f)
+                {
+                    _enemyWaveIndex++;
+                    _enemyWaveTimer = MathF.Max(28f, 44f - _enemyWaveIndex * 3f);
+                    int diffBonus = Difficulty switch { SkirmishDifficulty.Forsaken => 2, SkirmishDifficulty.Lord => 1, _ => 0 };
+                    int waveCount = Math.Min(8, 3 + _enemyWaveIndex + diffBonus);
+                    bool xenoEnemy = Enemy.Race == RaceId.XenoHive;
+                    for (int wi = 0; wi < waveCount; wi++)
+                    {
+                        UnitType wt;
+                        if (xenoEnemy)
+                            wt = (_enemyWaveIndex >= 3 && wi == 0) ? UnitType.SporeLurker
+                                : (wi % 3 == 0 ? UnitType.AcidSpitter : UnitType.Scytheling);
+                        else
+                            wt = (_enemyWaveIndex >= 3 && wi == 0) ? UnitType.KnightRider
+                                : (wi % 3 == 0 ? UnitType.Archer : UnitType.Footman);
+                        Vec2 spawnPos = eKeep.Center + new Vec2(-95f + (wi % 4) * 26f, 80f + (wi / 4) * 26f);
+                        var wu = SpawnCampaignUnitSafe(FactionId.Enemy, wt, spawnPos);
+                        SendCampaignWaveAttackMove(wu, pKeep.Center);
+                    }
+                    Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, $"WAVE {_enemyWaveIndex} INBOUND: Hold the line!"));
+                }
+            }
 
             if (_campaignEventStage >= spec.CutsceneBeats.Length) return;
 

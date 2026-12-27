@@ -52,20 +52,36 @@ if (Test-Path $OutApk) { Remove-Item $OutApk -Force }
 
 function Invoke-GodotExport {
     param([string]$ModeFlag)
-    $prevEap = $ErrorActionPreference
-    $ErrorActionPreference = "Continue"
-    $skipNextLine = $false
-    # Stream stdout live so Godot headless export cannot deadlock PowerShell 5.1 pipe buffers.
-    "`n" | & $GodotExe --headless --path $ProjectDir $ModeFlag "Android" $OutApk 2>&1 | ForEach-Object {
-        $txt = "$_"
-        if ($txt -match 'export/android/shutdown_adb_on_exit') { $skipNextLine = $true; return }
-        if ($skipNextLine -and $txt -match '^\s*at:\s*_EDITOR_GET') { $skipNextLine = $false; return }
-        $skipNextLine = $false
-        Write-Host $txt
+    $outLog = Join-Path $env:TEMP "fl_apk_export_out.log"
+    $errLog = Join-Path $env:TEMP "fl_apk_export_err.log"
+    if (Test-Path $outLog) { Remove-Item $outLog -Force -ErrorAction SilentlyContinue }
+    if (Test-Path $errLog) { Remove-Item $errLog -Force -ErrorAction SilentlyContinue }
+    # Launch with file redirection (not PS pipeline) so inherited adb/gradle handles cannot deadlock stdout.
+    $argStr = "--headless --path `"$ProjectDir`" $ModeFlag `"Android`" `"$OutApk`""
+    $proc = Start-Process -FilePath $GodotExe -ArgumentList $argStr -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru -NoNewWindow
+    $done = $proc.WaitForExit(480000)
+    if (-not $done) {
+        try { $proc.Kill() } catch {}
+        Write-Host "[APK] Warning: Godot export exceeded 8m timeout and was terminated." -ForegroundColor Yellow
     }
-    $exportExit = $LASTEXITCODE
-    $ErrorActionPreference = $prevEap
-    return $exportExit
+    if (Test-Path $outLog) {
+        $skipNextLine = $false
+        Get-Content $outLog | ForEach-Object {
+            $txt = "$_"
+            if ($txt -match 'export/android/shutdown_adb_on_exit') { $skipNextLine = $true; return }
+            if ($skipNextLine -and $txt -match '^\s*at:\s*_EDITOR_GET') { $skipNextLine = $false; return }
+            $skipNextLine = $false
+            Write-Host $txt
+        }
+    }
+    if (Test-Path $errLog) {
+        $errTxt = (Get-Content $errLog -Raw)
+        if (-not [string]::IsNullOrWhiteSpace($errTxt) -and $errTxt -notmatch 'export/android/shutdown_adb_on_exit') {
+            Write-Host $errTxt -ForegroundColor DarkYellow
+        }
+    }
+    if (-not $done) { return 124 }
+    return $proc.ExitCode
 }
 
 $CsprojPath = "$ProjectDir\ForsakenLords.csproj"

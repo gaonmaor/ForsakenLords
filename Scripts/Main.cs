@@ -103,6 +103,7 @@ namespace ForsakenLords
             _camera.OnWorldLongPress += (screenPos, worldPos) =>
             {
                 if (!_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen || _world == null || _lan.IsSpectator) return;
+                if (HasPendingMode()) return;
                 var lpUnit = FindUnitAt(worldPos, _localFaction, 42f);
                 if (lpUnit != null)
                 {
@@ -949,12 +950,23 @@ namespace ForsakenLords
                 HandleBackOrMenuAction();
         }
 
+        private bool HasPendingMode() =>
+            _placingBuilding.HasValue
+            || _pendingOrderType.HasValue
+            || _pendingMoveUnitId >= 0
+            || _pendingAttackMoveUnitId >= 0
+            || _pendingPatrolUnitId >= 0
+            || _pendingBombardUnitId >= 0
+            || _pendingMoveSquadId >= 0
+            || _pendingRallyBuildingId >= 0
+            || _pendingAssignSquadId >= 0;
+
         private void HandleBackOrMenuAction()
         {
             if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel(); return; }
             if (_hud.TryCloseTopModal()) return;
             if (!_inMatch || _world == null || _world.Status != MatchStatus.Playing) return;
-            if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0 || _pendingAssignSquadId >= 0) { CancelPendingModes(); return; }
+            if (HasPendingMode()) { CancelPendingModes(); return; }
             if (_hud.IsHowToPlayVisible) { _hud.SetHowToPlayVisible(false); return; }
             SetPauseMenuOpen(!_pauseMenuOpen);
         }
@@ -3381,8 +3393,8 @@ namespace ForsakenLords
                 return;
             }
 
-            // 2. Hostile unit click (context smart attack for selected combat unit or company)
-            if (_selectedSquadId >= 0 || _selectedUnitId >= 0)
+            // 2. Hostile unit click (context smart attack for selected combat unit, multi-selection, or company)
+            if (_selectedSquadId >= 0 || _selectedUnitId >= 0 || _selectedUnitIds.Count > 0)
             {
                 UnitEntity? enemy = FindHostileUnitAt(worldPos, 40f);
                 if (enemy != null)
@@ -3397,6 +3409,42 @@ namespace ForsakenLords
                         PlaySquadVoice(_selectedSquadId, "attack");
                         _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
                         _hud.ShowToast($"Company attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                        return;
+                    }
+                    if (_selectedUnitIds.Count > 1)
+                    {
+                        if (IsLanClient)
+                        {
+                            int sent = 0;
+                            for (int i = 0; i < _selectedUnitIds.Count; i++)
+                            {
+                                var mu = _world.GetUnit(_selectedUnitIds[i]);
+                                if (mu != null && mu.IsAlive && mu.IsCombatUnit && SimulationWorld.CanAttackUnit(mu, enemy))
+                                {
+                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackUnit, EntityId = mu.Id, TargetId = enemy.Id });
+                                    sent++;
+                                }
+                            }
+                            if (sent > 0)
+                            {
+                                _audio.PlayOrderAttack();
+                                _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                _hud.ShowToast($"{sent} units attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                                return;
+                            }
+                        }
+                        else
+                        {
+                            int issued = _world.IssueGroupAttackUnit(_selectedUnitIds, enemy.Id);
+                            if (issued > 0)
+                            {
+                                _audio.PlayOrderAttack();
+                                _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                                _hud.ShowToast($"{issued} units attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
+                                return;
+                            }
+                        }
+                        _hud.ShowToast("Melee units cannot hit flying Dragons", new Color(1f, 0.56f, 0.34f));
                         return;
                     }
                     var selU = _world.GetUnit(_selectedUnitId);
@@ -3442,6 +3490,40 @@ namespace ForsakenLords
                         _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
                         _hud.ShowToast($"Company sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                         return;
+                    }
+                    if (_selectedUnitIds.Count > 1)
+                    {
+                        if (IsLanClient)
+                        {
+                            int sent = 0;
+                            for (int i = 0; i < _selectedUnitIds.Count; i++)
+                            {
+                                var mu = _world.GetUnit(_selectedUnitIds[i]);
+                                if (mu != null && mu.IsAlive && mu.IsCombatUnit)
+                                {
+                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackBuilding, EntityId = mu.Id, TargetId = bld.Id });
+                                    sent++;
+                                }
+                            }
+                            if (sent > 0)
+                            {
+                                _audio.PlayOrderAttack();
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                                _hud.ShowToast($"{sent} units sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                                return;
+                            }
+                        }
+                        else
+                        {
+                            int issued = _world.IssueGroupAttackBuilding(_selectedUnitIds, bld.Id);
+                            if (issued > 0)
+                            {
+                                _audio.PlayOrderAttack();
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                                _hud.ShowToast($"{issued} units sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
+                                return;
+                            }
+                        }
                     }
                     if (_selectedUnitId >= 0)
                     {
@@ -3621,7 +3703,7 @@ namespace ForsakenLords
         private void HandleSmartCommand(Vector2 worldPos, bool fromTouchDoubleTap)
         {
             if (!_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
-            if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0 || _pendingAssignSquadId >= 0) { CancelPendingModes(); return; }
+            if (HasPendingMode()) { CancelPendingModes(); return; }
 
             double now = Time.GetTicksMsec() * 0.001;
             // On touch double-tap, tap 1 on empty ground/resource/enemy may have just cleared selection — restore ALL selected units cleanly!

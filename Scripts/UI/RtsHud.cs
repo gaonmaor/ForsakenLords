@@ -3969,7 +3969,7 @@ namespace ForsakenLords.UI
             _trainSupplyLbl.AddThemeColorOverride("font_color", p.PopFree == 0 ? new Color(1f, 0.42f, 0.36f)
                 : (p.PopFree == 1 ? new Color(1f, 0.84f, 0.36f) : new Color(0.68f, 0.94f, 0.72f)));
 
-            string tKey = $"{p.AliveUnits}_{p.QueuedUnits}_{p.Ore}_{p.Timber}_{_world.ActiveMissionId}_{_world.ActiveAllowedBuildingsMask}_{_world.ActiveMaxKeepTier}";
+            string tKey = $"{p.AliveUnits}_{p.QueuedUnits}_{p.Ore}_{p.Timber}_{(int)p.Race}_{p.KeepTier}_{_world.ActiveMissionId}_{_world.ActiveAllowedBuildingsMask}_{_world.ActiveMaxKeepTier}";
             if (tKey != _lastTrainCountKey)
             {
                 _lastTrainCountKey = tKey;
@@ -4078,6 +4078,7 @@ namespace ForsakenLords.UI
                 {
                     int pct = (int)MathF.Round(activeB.UpgradeRatio * 100f);
                     tc.TitleLabel.Text = $"{curLv + 1}/{maxLv}";
+                    tc.TitleLabel.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.72f));
                     tc.CostRow.Visible = false; tc.SubLabel.Visible = !phoneTech;
                     tc.SubLabel.Text = $"{pct}%";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.44f));
