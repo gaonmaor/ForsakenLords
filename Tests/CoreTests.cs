@@ -426,6 +426,7 @@ namespace ForsakenLords.Tests
             Run("v1.55.0 M4: LAN MergeSquad, Narration player, AttackGround Siege/Burrow & 44px touch", TestV155M4LanMergeNarrationAttackGroundAnd44px);
             Run("v1.55.0 M5 Wave-17: Lt orphan, Revive gate, Cmdr defense, A* detour, WebAudio & Portrait safe zones", TestV155M5Wave17Fixes);
             Run("v1.55.0 M6 Wave-18: Save .bak/bounds, Timeline sym, Fog footprints, Single crown, Colorblind ghost & AI Templar", TestV155M6Wave18Fixes);
+            Run("v1.55.0 M7: 44px touch controls, Replay/Editor cutscene guard & Lore subtitles", TestV155M7TouchAndSubtitles);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6181,7 +6182,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("var edRow1Scroll = new ScrollContainer") && hud.Contains("edRow1Scroll.AddChild(edRow1);"),
                 "Map Editor brush row must sit inside a horizontal touch-scrollable ScrollContainer for phones/tablets.");
-            Assert(hud.Contains("_replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 120, 32);")
+            Assert(hud.Contains("_replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 120, 44);")
                 && hud.Contains("var rpExit = MakeButton(\"EXIT\""),
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
@@ -9173,6 +9174,25 @@ namespace ForsakenLords.Tests
             Assert(main.Contains("if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); return; }")
                 && main.Contains("if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); break; }"),
                 "Main must stop cutscene voice on Space and dismiss cutscene on Escape.");
+        }
+
+        private static void TestV155M7TouchAndSubtitles()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 120, 44);")
+                && hud.Contains("_techDetailActionBtn.CustomMinimumSize = new Vector2(96, 44);")
+                && hud.Contains("fb.CustomMinimumSize = new Vector2(146, 44);")
+                && hud.Contains("hear.CustomMinimumSize = new Vector2(88, 44);")
+                && hud.Contains("hear.CustomMinimumSize = new Vector2(120, 44);")
+                && hud.Contains("CustomMinimumSize = new Vector2(96, 44) };")
+                && hud.Contains("if (active) { HideCutscene(); _editorModeActive = false;"),
+                "RtsHud must enforce 44px heights on replay/tech/bestiary/lore/LAN inputs and hide cutscene on mode switch.");
+
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("ShowLoreSubtitleIfEnabled(\"lore_survival_chronicle\")")
+                && main.Contains("ShowLoreSubtitleIfEnabled(id);"),
+                "Main must show subtitles for lore/chronicler voice lines when SubtitlesEnabled.");
         }
     }
 }

@@ -1826,17 +1826,17 @@ namespace ForsakenLords.UI
                     _bannerCancelBtn.AddThemeFontSizeOverride("font_size", shortPhone ? 11 : 12);
                 }
             }
-                if (_heroStrip != null)
-                {
-                    float heroRowW = _heroStrip.Visible ? MathF.Max(310f, _heroStrip.GetCombinedMinimumSize().X) : 0f;
-                    bool bannerPush = _bannerPanel != null && _bannerPanel.Visible && (vpW < 1040f || 10f + heroRowW > (vpW * 0.5f - bpHalfW - 6f));
-                    bool pillPush = _missionPill != null && _missionPill.Visible && (vpW < 1080f || 10f + heroRowW > (vpW * 0.5f - mpHalfW - 6f));
-                    float hy = bannerPush
-                        ? (shortPhone ? 122f : 140f)
-                        : (pillPush ? (shortPhone ? 80f : 92f) : (shortPhone ? 58f : 72f));
-                    _heroStrip.Position = new Vector2(10f, hy);
-                    _heroStrip.Scale = (portraitSafe && heroRowW > 268f) ? new Vector2(268f / heroRowW, 268f / heroRowW) : Vector2.One;
-                }
+            if (_heroStrip != null)
+            {
+                float heroRowW = _heroStrip.Visible ? MathF.Max(310f, _heroStrip.GetCombinedMinimumSize().X) : 0f;
+                bool bannerPush = _bannerPanel != null && _bannerPanel.Visible && (vpW < 1040f || 10f + heroRowW > (vpW * 0.5f - bpHalfW - 6f));
+                bool pillPush = _missionPill != null && _missionPill.Visible && (vpW < 1080f || 10f + heroRowW > (vpW * 0.5f - mpHalfW - 6f));
+                float hy = bannerPush
+                    ? (shortPhone ? 122f : 140f)
+                    : (pillPush ? (shortPhone ? 80f : 92f) : (shortPhone ? 58f : 72f));
+                _heroStrip.Position = new Vector2(10f, hy);
+                _heroStrip.Scale = (portraitSafe && heroRowW > 268f) ? new Vector2(268f / heroRowW, 268f / heroRowW) : Vector2.One;
+            }
             if (_armyBtn != null)
             {
                 bool portraitArmy = GetViewport().GetVisibleRect().Size.X < 520f;
@@ -3105,7 +3105,7 @@ namespace ForsakenLords.UI
         {
             _replayModeActive = active;
             if (_replayBar != null) _replayBar.Visible = active;
-            if (active) { _editorModeActive = false; if (_mapEditorBar != null) _mapEditorBar.Visible = false; }
+            if (active) { HideCutscene(); _editorModeActive = false; if (_mapEditorBar != null) _mapEditorBar.Visible = false; }
             ApplyResponsiveBottomLayout();
             ApplyToolsVisibility();
         }
@@ -3150,6 +3150,7 @@ namespace ForsakenLords.UI
             if (_mapEditorBar != null) _mapEditorBar.Visible = active;
             if (active)
             {
+                HideCutscene();
                 _replayModeActive = false;
                 if (_replayBar != null) _replayBar.Visible = false;
                 SetActiveBrush(_activeEditorBrush, _activeEditorRadius);
@@ -6240,7 +6241,7 @@ namespace ForsakenLords.UI
             _replaySpeedBtn.Pressed += () => OnReplayCycleSpeed?.Invoke();
             var sliderCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
             sliderCol.AddThemeConstantOverride("separation", 2);
-            _replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 120, 32);
+            _replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 120, 44);
             _replaySlider.ValueChanged += v => { if (!_syncingReplaySlider) OnReplaySeek?.Invoke((float)v); };
             _replayBookmarkTrack = new ReplayBookmarkTrack { CustomMinimumSize = new Vector2(120, 8), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
             sliderCol.AddChild(_replaySlider);
@@ -6612,9 +6613,9 @@ namespace ForsakenLords.UI
             _techDetailEffect.AddThemeColorOverride("font_color", new Color(0.86f, 0.90f, 0.96f));
             tdText.AddChild(_techDetailTitle);
             tdText.AddChild(_techDetailEffect);
-            _techDetailActionBtn = MakeButton("RESEARCH", new Color(0.24f, 0.52f, 0.32f), 38, 10);
+            _techDetailActionBtn = MakeButton("RESEARCH", new Color(0.24f, 0.52f, 0.32f), 44, 10);
             _techDetailActionBtn.AddThemeStyleboxOverride("disabled", MakePanelStyle(new Color(0.22f, 0.24f, 0.30f), new Color(0.62f, 0.54f, 0.38f), 1, 6, 4));
-            _techDetailActionBtn.CustomMinimumSize = new Vector2(96, 38);
+            _techDetailActionBtn.CustomMinimumSize = new Vector2(96, 44);
             _techDetailActionBtn.Pressed += () =>
             {
                 if (_selectedTechIsRevive) OnReviveHero?.Invoke(0);
@@ -9040,8 +9041,8 @@ namespace ForsakenLords.UI
                 for (int fi = 0; fi < 4; fi++)
                 {
                     int idx = fi;
-                    var fb = MakeButton(fNames[fi], fi == 2 ? new Color(0.46f, 0.24f, 0.56f) : (fi == 3 ? new Color(0.62f, 0.28f, 0.24f) : new Color(0.28f, 0.40f, 0.58f)), 36, 11);
-                    fb.CustomMinimumSize = new Vector2(146, 36);
+                    var fb = MakeButton(fNames[fi], fi == 2 ? new Color(0.46f, 0.24f, 0.56f) : (fi == 3 ? new Color(0.62f, 0.28f, 0.24f) : new Color(0.28f, 0.40f, 0.58f)), 44, 11);
+                    fb.CustomMinimumSize = new Vector2(146, 44);
                     ApplyToggleStyle(fb, fi == 2 ? new Color(0.46f, 0.24f, 0.56f) : (fi == 3 ? new Color(0.62f, 0.28f, 0.24f) : new Color(0.28f, 0.40f, 0.58f)), _manualBestiaryFilter == fi);
                     fb.Pressed += () => { _manualBestiaryFilter = idx; PopulateLoreCodex(); };
                     filterRow.AddChild(fb);
@@ -9180,8 +9181,8 @@ namespace ForsakenLords.UI
                     titleCol.AddChild(era); titleCol.AddChild(ttl);
                     headRow.AddChild(titleCol);
                     string vId = ch.VoiceId;
-                    var hear = MakeButton("LISTEN", new Color(0.52f, 0.36f, 0.72f), 34, 11);
-                    hear.CustomMinimumSize = new Vector2(88, 34);
+                    var hear = MakeButton("LISTEN", new Color(0.52f, 0.36f, 0.72f), 44, 11);
+                    hear.CustomMinimumSize = new Vector2(88, 44);
                     hear.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
                     hear.Pressed += () => OnPlayLoreVoice?.Invoke(vId);
                     headRow.AddChild(hear);
@@ -9212,8 +9213,8 @@ namespace ForsakenLords.UI
                     kf.AddThemeFontOverride("font", _fontBold); kf.AddThemeFontSizeOverride("font_size", 11); kf.AddThemeColorOverride("font_color", acc.Lightened(0.15f));
                     col.AddChild(nm); col.AddChild(sum); col.AddChild(kf);
                     string vId = fac.VoiceId;
-                    var hear = MakeButton("HEAR VOICE", xeno ? new Color(0.52f, 0.24f, 0.68f) : new Color(0.28f, 0.44f, 0.68f), 34, 11);
-                    hear.CustomMinimumSize = new Vector2(120, 34); hear.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+                    var hear = MakeButton("HEAR VOICE", xeno ? new Color(0.52f, 0.24f, 0.68f) : new Color(0.28f, 0.44f, 0.68f), 44, 11);
+                    hear.CustomMinimumSize = new Vector2(120, 44); hear.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
                     hear.Pressed += () => OnPlayLoreVoice?.Invoke(vId);
                     col.AddChild(hear);
                     row.AddChild(col); card.AddChild(row);
@@ -9960,10 +9961,10 @@ namespace ForsakenLords.UI
             var lBox = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; lBox.AddThemeConstantOverride("separation", 8);
             lRootBox.AddChild(WrapScrollableBody(lBox));
             var fieldRow = new HBoxContainer(); fieldRow.AddThemeConstantOverride("separation", 8);
-            _lanIpEdit = new LineEdit { Text = "127.0.0.1", PlaceholderText = "Host IP (e.g. 192.168.1.25)", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 42) };
+            _lanIpEdit = new LineEdit { Text = "127.0.0.1", PlaceholderText = "Host IP (e.g. 192.168.1.25)", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
             _lanIpEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.46f, 0.56f, 0.72f, 0.80f), 1, 10, 6));
             _lanIpEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 10, 6));
-            _lanPortEdit = new LineEdit { Text = "24810", PlaceholderText = "Port", CustomMinimumSize = new Vector2(96, 42) };
+            _lanPortEdit = new LineEdit { Text = "24810", PlaceholderText = "Port", CustomMinimumSize = new Vector2(96, 44) };
             _lanPortEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.46f, 0.56f, 0.72f, 0.80f), 1, 10, 6));
             _lanPortEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 10, 6));
             fieldRow.AddChild(_lanIpEdit); fieldRow.AddChild(_lanPortEdit); lBox.AddChild(fieldRow);

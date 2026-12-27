@@ -1158,7 +1158,7 @@ namespace ForsakenLords
             _hud.OnOpenMapEditor += OpenMapEditor;
             _hud.OnStartSurvival += StartSurvivalMatch;
             _hud.OnStartTutorial += StartTutorialMatch;
-            _hud.OnPlayLoreVoice += id => _audio.PlayLoreVoice(id);
+            _hud.OnPlayLoreVoice += id => { _audio.PlayLoreVoice(id); ShowLoreSubtitleIfEnabled(id); };
             _hud.OnOpenSaveLoad += allowSave =>
             {
                 bool canSave = allowSave && _inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch && _world != null && _world.Status == MatchStatus.Playing;
@@ -2576,6 +2576,7 @@ namespace ForsakenLords
             _world = SimulationWorld.CreateSurvivalWorld(pRace, doc, 5501 + (int)(_profile.Data.MatchesPlayed * 17));
             ActivateMatchWorld();
             _audio.PlayLoreVoice("lore_survival_chronicle");
+            ShowLoreSubtitleIfEnabled("lore_survival_chronicle");
             _hud.ShowToast("ENDLESS SURVIVAL — Hold the Keep!", new Color(0.84f, 0.42f, 1f));
         }
 
@@ -4240,6 +4241,21 @@ namespace ForsakenLords
                     return b;
             }
             return null;
+        }
+
+        private void ShowLoreSubtitleIfEnabled(string voiceId)
+        {
+            if (!_profile.Data.SubtitlesEnabled || string.IsNullOrEmpty(voiceId)) return;
+            string? text = voiceId switch
+            {
+                "lore_survival_chronicle" => "Hold the Keep! Endless waves gather beyond the frontier.",
+                "lore_victory_chronicler" => "Victory is won — songs of your triumph shall echo across the realm.",
+                "lore_chronicle_intro" => "Long ago, the Iron Crown stood unbroken against the void.",
+                "lore_caldera_finale" => "Beneath the Obsidian Caldera, crown and hive clash for dominion.",
+                _ => null
+            };
+            if (text != null)
+                _hud.ShowSubtitle(text, 5.5f);
         }
 
         private void PlaySquadVoice(int squadId, string action)
