@@ -1722,6 +1722,14 @@ namespace ForsakenLords.Judge
                     w = 844; h = 390; tag = "iPhoneShort_ReplayTheater_844x390"; shotName = "100_iphone_short_replay_theater.png";
                     requiredVisibleButtons = new[] { "FOLLOW: ON", "FOG: ALL", "EXIT" };
                     break;
+                case 100:
+                    w = 915; h = 412; tag = "PhoneLand_AltarUpgrades_915x412"; shotName = "101_phone_land_altar_upgrades.png";
+                    requiredVisibleButtons = new[] { "Vigor", "Revive" };
+                    break;
+                case 101:
+                    w = 915; h = 412; tag = "PhoneLand_EvoChamberUpgrades_915x412"; shotName = "102_phone_land_evo_upgrades.png";
+                    requiredVisibleButtons = new[] { "Claws", "Carapace", "Acid Glands" };
+                    break;
             }
 
             if (!_multiResSetupDone)
@@ -2428,6 +2436,41 @@ namespace ForsakenLords.Judge
                             new ReplayBookmark { TimeSec = 76f, Label = "Barracks Razed" }
                         });
                         break;
+                    case 100:
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var aw = new SimulationWorld(seed: 311) { DisableEnemyAi = true };
+                            var ak = aw.GetKeep(FactionId.Player)!;
+                            aw.Player.Timber = 900; aw.Player.Ore = 900;
+                            var altar = aw.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(ak.TileOrigin.X + 6, ak.TileOrigin.Y), true);
+                            aw.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Aldric", BaseType = UnitType.Champion, Level = 4 });
+                            aw.Map.RevealAll(); aw.Map.FogDirty = true;
+                            renderer.BindWorld(aw); hud.BindWorld(aw, camera);
+                            hud.UpdateSelection(-1, altar.Id, -1);
+                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.Refresh(1f, false);
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                            camera.FocusWorldPosition(new Vector2(altar.Center.X, altar.Center.Y));
+                        }
+                        break;
+                    case 101:
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var ew = new SimulationWorld(seed: 313, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+                            var ek = ew.GetKeep(FactionId.Player)!;
+                            ew.Player.Timber = 900; ew.Player.Ore = 900;
+                            var evo = ew.SpawnBuilding(FactionId.Player, BuildingType.EvoChamber, new Int2(ek.TileOrigin.X + 6, ek.TileOrigin.Y), true);
+                            ew.Map.RevealAll(); ew.Map.FogDirty = true;
+                            renderer.BindWorld(ew); hud.BindWorld(ew, camera);
+                            hud.UpdateSelection(-1, evo.Id, -1);
+                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.Refresh(1f, false);
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                            camera.FocusWorldPosition(new Vector2(evo.Center.X, evo.Center.Y));
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -2452,7 +2495,7 @@ namespace ForsakenLords.Judge
                 _multiResSetupDone = false;
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
-                if (_stage > 99)
+                if (_stage > 101)
                 {
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);
