@@ -106,6 +106,20 @@ namespace ForsakenLords.Core
         public int KillCount { get; set; }
         public int LtArchetype { get; set; }
         public int ActiveSquadAura { get; set; }
+        public float AttackDamage { get; set; }
+        public float Armor { get; set; }
+        public float HeroSkillCd { get; set; }
+        public float HeroUltCd { get; set; }
+        public float Skill1Cd { get; set; }
+        public float Skill2Cd { get; set; }
+        public float CreepNodeCd { get; set; }
+        public float BuffTimer { get; set; }
+        public float SlowTimer { get; set; }
+        public int Disciplines { get; set; }
+        public int TrainingBuildingId { get; set; } = -1;
+        public int TrainingTargetType { get; set; } = -1;
+        public float TrainingTimer { get; set; }
+        public float TrainingTotalTime { get; set; }
     }
 
     public sealed class NetSquadState
@@ -169,6 +183,7 @@ namespace ForsakenLords.Core
         public string TrainQueueCsv { get; set; } = "";
         public float CurrentTrainTimer { get; set; }
         public float CurrentTrainTotal { get; set; }
+        public string ActiveTraineesCsv { get; set; } = "";
     }
 
     public sealed class NetSnapshotMsg
@@ -195,6 +210,8 @@ namespace ForsakenLords.Core
         public int EnemyDesiredB { get; set; } = 1;
         public bool PlayerAutoRepair { get; set; } = true;
         public bool EnemyAutoRepair { get; set; } = true;
+        public float PlayerCallToArmsCd { get; set; }
+        public float EnemyCallToArmsCd { get; set; }
         public int Weather { get; set; }
         public List<NetUnitState> Units { get; } = new();
         public List<NetBuildingState> Buildings { get; } = new();
@@ -303,6 +320,18 @@ namespace ForsakenLords.Core
                     if (u.KillCount > 0) w.WriteNumber("kc", u.KillCount);
                     if (u.LtArchetype > 0) w.WriteNumber("lta", u.LtArchetype);
                     if (u.ActiveSquadAura > 0) w.WriteNumber("asa", u.ActiveSquadAura);
+                    if (u.AttackDamage > 0f) w.WriteNumber("dmg", MathF.Round(u.AttackDamage, 1));
+                    if (u.Armor != 0f) w.WriteNumber("arm", MathF.Round(u.Armor, 1));
+                    if (u.HeroSkillCd > 0f) w.WriteNumber("hcd", MathF.Round(u.HeroSkillCd, 2));
+                    if (u.HeroUltCd > 0f) w.WriteNumber("ucd", MathF.Round(u.HeroUltCd, 2));
+                    if (u.Skill1Cd > 0f) w.WriteNumber("s1c", MathF.Round(u.Skill1Cd, 2));
+                    if (u.Skill2Cd > 0f) w.WriteNumber("s2c", MathF.Round(u.Skill2Cd, 2));
+                    if (u.CreepNodeCd > 0f) w.WriteNumber("cnc", MathF.Round(u.CreepNodeCd, 2));
+                    if (u.BuffTimer > 0f) w.WriteNumber("bft", MathF.Round(u.BuffTimer, 2));
+                    if (u.SlowTimer > 0f) w.WriteNumber("slt", MathF.Round(u.SlowTimer, 2));
+                    if (u.Disciplines > 0) w.WriteNumber("dis", u.Disciplines);
+                    if (u.TrainingBuildingId >= 0) w.WriteNumber("tb", u.TrainingBuildingId);
+                    if (u.TrainingTargetType >= 0) { w.WriteNumber("tt", u.TrainingTargetType); w.WriteNumber("trt", MathF.Round(u.TrainingTimer, 2)); w.WriteNumber("trtot", MathF.Round(u.TrainingTotalTime, 2)); }
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -329,6 +358,7 @@ namespace ForsakenLords.Core
                     if (b.ActiveUpgrade > 0) { w.WriteNumber("au", b.ActiveUpgrade); w.WriteNumber("ut", MathF.Round(b.UpgradeTimer, 2)); w.WriteNumber("utt", MathF.Round(b.UpgradeTotalTime, 2)); }
                     if (b.PendingTowerUpgrade > 0) { w.WriteNumber("ptu", b.PendingTowerUpgrade); w.WriteNumber("tut", MathF.Round(b.TowerUpgradeTimer, 2)); w.WriteNumber("tutt", MathF.Round(b.TowerUpgradeTotalTime, 2)); }
                     if (!string.IsNullOrEmpty(b.TrainQueueCsv)) { w.WriteString("tq", b.TrainQueueCsv); w.WriteNumber("ctt", MathF.Round(b.CurrentTrainTimer, 2)); w.WriteNumber("ctot", MathF.Round(b.CurrentTrainTotal, 2)); }
+                    if (!string.IsNullOrEmpty(b.ActiveTraineesCsv)) w.WriteString("atv", b.ActiveTraineesCsv);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -355,6 +385,8 @@ namespace ForsakenLords.Core
                 w.WriteNumber("edt", s.EnemyDesiredT);
                 w.WriteNumber("edo", s.EnemyDesiredO);
                 w.WriteNumber("edb", s.EnemyDesiredB);
+                if (s.PlayerCallToArmsCd > 0f) w.WriteNumber("pcta", MathF.Round(s.PlayerCallToArmsCd, 2));
+                if (s.EnemyCallToArmsCd > 0f) w.WriteNumber("ecta", MathF.Round(s.EnemyCallToArmsCd, 2));
                 if (s.Weather > 0) w.WriteNumber("wth", s.Weather);
                 w.WriteStartArray("sq");
                 for (int i = 0; i < s.Squads.Count; i++)
@@ -437,6 +469,8 @@ namespace ForsakenLords.Core
                 EnemyDesiredT = r.TryGetProperty("edt", out var edtEl) ? edtEl.GetInt32() : 2,
                 EnemyDesiredO = r.TryGetProperty("edo", out var edoEl) ? edoEl.GetInt32() : 2,
                 EnemyDesiredB = r.TryGetProperty("edb", out var edbEl) ? edbEl.GetInt32() : 1,
+                PlayerCallToArmsCd = r.TryGetProperty("pcta", out var pctaEl) ? (float)pctaEl.GetDouble() : 0f,
+                EnemyCallToArmsCd = r.TryGetProperty("ecta", out var ectaEl) ? (float)ectaEl.GetDouble() : 0f,
                 Weather = r.TryGetProperty("wth", out var wthEl) ? wthEl.GetInt32() : 0
             };
             foreach (var eu in r.GetProperty("u").EnumerateArray())
@@ -474,7 +508,21 @@ namespace ForsakenLords.Core
                     ConsumablesCsv = eu.TryGetProperty("con", out var conEl) ? (conEl.GetString() ?? "") : "",
                     KillCount = eu.TryGetProperty("kc", out var kcEl) ? kcEl.GetInt32() : 0,
                     LtArchetype = eu.TryGetProperty("lta", out var ltaEl) ? ltaEl.GetInt32() : 0,
-                    ActiveSquadAura = eu.TryGetProperty("asa", out var asaEl) ? asaEl.GetInt32() : 0
+                    ActiveSquadAura = eu.TryGetProperty("asa", out var asaEl) ? asaEl.GetInt32() : 0,
+                    AttackDamage = eu.TryGetProperty("dmg", out var dmgEl) ? (float)dmgEl.GetDouble() : 0f,
+                    Armor = eu.TryGetProperty("arm", out var armEl) ? (float)armEl.GetDouble() : 0f,
+                    HeroSkillCd = eu.TryGetProperty("hcd", out var hcdEl) ? (float)hcdEl.GetDouble() : 0f,
+                    HeroUltCd = eu.TryGetProperty("ucd", out var ucdEl) ? (float)ucdEl.GetDouble() : 0f,
+                    Skill1Cd = eu.TryGetProperty("s1c", out var s1cEl) ? (float)s1cEl.GetDouble() : 0f,
+                    Skill2Cd = eu.TryGetProperty("s2c", out var s2cEl) ? (float)s2cEl.GetDouble() : 0f,
+                    CreepNodeCd = eu.TryGetProperty("cnc", out var cncEl) ? (float)cncEl.GetDouble() : 0f,
+                    BuffTimer = eu.TryGetProperty("bft", out var bftEl) ? (float)bftEl.GetDouble() : 0f,
+                    SlowTimer = eu.TryGetProperty("slt", out var sltEl) ? (float)sltEl.GetDouble() : 0f,
+                    Disciplines = eu.TryGetProperty("dis", out var disEl) ? disEl.GetInt32() : 0,
+                    TrainingBuildingId = eu.TryGetProperty("tb", out var tbEl) ? tbEl.GetInt32() : -1,
+                    TrainingTargetType = eu.TryGetProperty("tt", out var ttEl) ? ttEl.GetInt32() : -1,
+                    TrainingTimer = eu.TryGetProperty("trt", out var trtEl) ? (float)trtEl.GetDouble() : 0f,
+                    TrainingTotalTime = eu.TryGetProperty("trtot", out var trtotEl) ? (float)trtotEl.GetDouble() : 0f
                 });
             }
             foreach (var eb in r.GetProperty("b").EnumerateArray())
@@ -504,7 +552,8 @@ namespace ForsakenLords.Core
                     TowerUpgradeTotalTime = eb.TryGetProperty("tutt", out var tuttEl) ? (float)tuttEl.GetDouble() : 0f,
                     TrainQueueCsv = eb.TryGetProperty("tq", out var tqEl) ? (tqEl.GetString() ?? "") : "",
                     CurrentTrainTimer = eb.TryGetProperty("ctt", out var cttEl) ? (float)cttEl.GetDouble() : 0f,
-                    CurrentTrainTotal = eb.TryGetProperty("ctot", out var ctotEl) ? (float)ctotEl.GetDouble() : 0f
+                    CurrentTrainTotal = eb.TryGetProperty("ctot", out var ctotEl) ? (float)ctotEl.GetDouble() : 0f,
+                    ActiveTraineesCsv = eb.TryGetProperty("atv", out var atvEl) ? (atvEl.GetString() ?? "") : ""
                 });
             }
             if (r.TryGetProperty("p", out var pa))
@@ -595,6 +644,8 @@ namespace ForsakenLords.Core
                 EnemyDesiredT = w.Enemy.DesiredTimberWorkers,
                 EnemyDesiredO = w.Enemy.DesiredOreWorkers,
                 EnemyDesiredB = w.Enemy.DesiredBuilderWorkers,
+                PlayerCallToArmsCd = w.Player.CallToArmsCooldown,
+                EnemyCallToArmsCd = w.Enemy.CallToArmsCooldown,
                 Weather = (int)w.CurrentWeather
             };
             for (int i = 0; i < w.Squads.Count; i++)
@@ -665,7 +716,21 @@ namespace ForsakenLords.Core
                     ConsumablesCsv = FormatConsumablesCsv(u.Consumables),
                     KillCount = u.KillCount,
                     LtArchetype = (int)u.LtArchetype,
-                    ActiveSquadAura = (int)u.ActiveSquadAura
+                    ActiveSquadAura = (int)u.ActiveSquadAura,
+                    AttackDamage = u.AttackDamage,
+                    Armor = u.Armor,
+                    HeroSkillCd = u.HeroSkillCooldown,
+                    HeroUltCd = u.HeroUltCooldown,
+                    Skill1Cd = u.SpecialSkill1Cooldown,
+                    Skill2Cd = u.SpecialSkill2Cooldown,
+                    CreepNodeCd = u.CreepNodeCooldown,
+                    BuffTimer = u.BuffTimer,
+                    SlowTimer = u.SlowTimer,
+                    Disciplines = (int)u.Disciplines,
+                    TrainingBuildingId = u.TrainingBuildingId,
+                    TrainingTargetType = u.TrainingTargetType.HasValue ? (int)u.TrainingTargetType.Value : -1,
+                    TrainingTimer = u.TrainingTimer,
+                    TrainingTotalTime = u.TrainingTotalTime
                 });
             }
             for (int i = 0; i < w.Buildings.Count; i++)
@@ -697,7 +762,8 @@ namespace ForsakenLords.Core
                     TowerUpgradeTotalTime = b.TowerUpgradeTotalTime,
                     TrainQueueCsv = FormatTrainQueueCsv(b.TrainQueue),
                     CurrentTrainTimer = b.CurrentTrainTimer,
-                    CurrentTrainTotal = b.CurrentTrainTotal
+                    CurrentTrainTotal = b.CurrentTrainTotal,
+                    ActiveTraineesCsv = FormatIntListCsv(b.ActiveTraineeIds)
                 });
             }
             for (int i = 0; i < w.Projectiles.Count; i++)
@@ -744,7 +810,8 @@ namespace ForsakenLords.Core
                 if (existing != null)
                 {
                     UnitType newType = (UnitType)su.Type;
-                    if (existing.Type != newType)
+                    bool typeChanged = existing.Type != newType;
+                    if (typeChanged)
                     {
                         existing.Type = newType;
                         var newSpec = GameCatalog.GetUnit(newType);
@@ -779,6 +846,23 @@ namespace ForsakenLords.Core
                     existing.KillCount = su.KillCount;
                     existing.LtArchetype = (LieutenantArchetype)su.LtArchetype;
                     existing.ActiveSquadAura = (LieutenantArchetype)su.ActiveSquadAura;
+                    if (!typeChanged)
+                    {
+                        if (su.AttackDamage > 0f) existing.AttackDamage = su.AttackDamage;
+                        if (su.AttackDamage > 0f || su.Armor != 0f) existing.Armor = su.Armor;
+                    }
+                    existing.HeroSkillCooldown = su.HeroSkillCd;
+                    existing.HeroUltCooldown = su.HeroUltCd;
+                    existing.SpecialSkill1Cooldown = su.Skill1Cd;
+                    existing.SpecialSkill2Cooldown = su.Skill2Cd;
+                    existing.CreepNodeCooldown = su.CreepNodeCd;
+                    existing.BuffTimer = su.BuffTimer;
+                    existing.SlowTimer = su.SlowTimer;
+                    existing.Disciplines = (TrainingDiscipline)su.Disciplines;
+                    existing.TrainingBuildingId = su.TrainingBuildingId;
+                    existing.TrainingTargetType = su.TrainingTargetType >= 0 ? (UnitType)su.TrainingTargetType : null;
+                    existing.TrainingTimer = su.TrainingTimer;
+                    existing.TrainingTotalTime = su.TrainingTotalTime;
                     existing.Consumables.Clear();
                     if (!string.IsNullOrEmpty(su.ConsumablesCsv))
                     {
@@ -825,8 +909,22 @@ namespace ForsakenLords.Core
                         HasVenomOrb = su.HasVenomOrb,
                         KillCount = su.KillCount,
                         LtArchetype = (LieutenantArchetype)su.LtArchetype,
-                        ActiveSquadAura = (LieutenantArchetype)su.ActiveSquadAura
+                        ActiveSquadAura = (LieutenantArchetype)su.ActiveSquadAura,
+                        HeroSkillCooldown = su.HeroSkillCd,
+                        HeroUltCooldown = su.HeroUltCd,
+                        SpecialSkill1Cooldown = su.Skill1Cd,
+                        SpecialSkill2Cooldown = su.Skill2Cd,
+                        CreepNodeCooldown = su.CreepNodeCd,
+                        BuffTimer = su.BuffTimer,
+                        SlowTimer = su.SlowTimer,
+                        Disciplines = (TrainingDiscipline)su.Disciplines,
+                        TrainingBuildingId = su.TrainingBuildingId,
+                        TrainingTargetType = su.TrainingTargetType >= 0 ? (UnitType)su.TrainingTargetType : null,
+                        TrainingTimer = su.TrainingTimer,
+                        TrainingTotalTime = su.TrainingTotalTime
                     };
+                    if (su.AttackDamage > 0f) nu.AttackDamage = su.AttackDamage;
+                    if (su.AttackDamage > 0f || su.Armor != 0f) nu.Armor = su.Armor;
                     if (!string.IsNullOrEmpty(su.ConsumablesCsv))
                     {
                         var cids = ParseUnitIdsCsv(su.ConsumablesCsv);
@@ -872,6 +970,9 @@ namespace ForsakenLords.Core
                         var qIds = ParseUnitIdsCsv(sb.TrainQueueCsv);
                         for (int qi = 0; qi < qIds.Count; qi++) existing.TrainQueue.Add((UnitType)qIds[qi]);
                     }
+                    existing.ActiveTraineeIds.Clear();
+                    if (!string.IsNullOrEmpty(sb.ActiveTraineesCsv))
+                        existing.ActiveTraineeIds.AddRange(ParseUnitIdsCsv(sb.ActiveTraineesCsv));
                 }
                 else
                 {
@@ -908,6 +1009,8 @@ namespace ForsakenLords.Core
                         var qIds = ParseUnitIdsCsv(sb.TrainQueueCsv);
                         for (int qi = 0; qi < qIds.Count; qi++) nb.TrainQueue.Add((UnitType)qIds[qi]);
                     }
+                    if (!string.IsNullOrEmpty(sb.ActiveTraineesCsv))
+                        nb.ActiveTraineeIds.AddRange(ParseUnitIdsCsv(sb.ActiveTraineesCsv));
                     w.Buildings.Add(nb);
                 }
             }
@@ -922,6 +1025,8 @@ namespace ForsakenLords.Core
             w.Enemy.DesiredTimberWorkers = s.EnemyDesiredT;
             w.Enemy.DesiredOreWorkers = s.EnemyDesiredO;
             w.Enemy.DesiredBuilderWorkers = s.EnemyDesiredB;
+            w.Player.CallToArmsCooldown = s.PlayerCallToArmsCd;
+            w.Enemy.CallToArmsCooldown = s.EnemyCallToArmsCd;
             if (s.Squads.Count > 0 || w.Squads.Count > 0)
             {
                 w.Squads.Clear();

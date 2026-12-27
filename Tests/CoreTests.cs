@@ -304,6 +304,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Replay bookmark track red-tags Razed & Win64 script streams stdout", TestReplayBookmarkRedTagAndWin64Streaming);
             Run("v1.49.0 Barracks Bulwark trains cleanly, LarvaCharges/SkyAndSiege apply on start & APK streams live", TestBarracksBulwarkLarvaAndApkStreaming);
             Run("v1.49.0 Campaign ambush/boss waves actually march with Attack-Move (no frozen spawns)", TestCampaignAmbushWavesMarchWithAttackMove);
+            Run("v1.49.0 LAN snapshot syncs cooldowns, live stats, Dojo trainees & Militia Bell", TestLanSnapshotSyncsCooldownsDojoAndMilitiaBell);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5936,6 +5937,53 @@ namespace ForsakenLords.Tests
             Assert(sim.Contains("ClearTransientOrders(u);\r\n                            u.AttackMoveTarget = threatPos.Value;\r\n                            u.State = UnitState.Moving;\r\n                            AssignPath(u, threatPos.Value);")
                 || sim.Contains("ClearTransientOrders(u);\n                            u.AttackMoveTarget = threatPos.Value;\n                            u.State = UnitState.Moving;\n                            AssignPath(u, threatPos.Value);"),
                 "AI emergency base-defense recall must set AttackMoveTarget & State=Moving.");
+        }
+
+        private static void TestLanSnapshotSyncsCooldownsDojoAndMilitiaBell()
+        {
+            var host = new SimulationWorld(seed: 155);
+            var client = new SimulationWorld(seed: 155);
+            var pKeep = host.GetKeep(FactionId.Player)!;
+            var bar = host.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y), constructed: true);
+            var hero = host.SpawnUnit(FactionId.Player, UnitType.Champion, pKeep.Center + new Vec2(90, 0));
+            hero.IsHero = true;
+            hero.HeroLevel = 6;
+            hero.AttackDamage = 77.5f;
+            hero.Armor = 11f;
+            hero.HeroSkillCooldown = 6.25f;
+            hero.HeroUltCooldown = 19.5f;
+            hero.SpecialSkill1Cooldown = 8.0f;
+            hero.SpecialSkill2Cooldown = 12.5f;
+            hero.BuffTimer = 5.5f;
+            hero.SlowTimer = 1.75f;
+            hero.Disciplines = TrainingDiscipline.Combat | TrainingDiscipline.Arcane;
+            var trainee = host.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center);
+            trainee.State = UnitState.TrainingInside;
+            trainee.TrainingBuildingId = bar.Id;
+            trainee.TrainingTargetType = UnitType.Footman;
+            trainee.TrainingTimer = 3.2f;
+            trainee.TrainingTotalTime = 6.0f;
+            bar.ActiveTraineeIds.Add(trainee.Id);
+            host.Player.CallToArmsCooldown = 42.5f;
+
+            string json = NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(host));
+            var parsed = NetProtocol.DeserializeSnapshot(json);
+            Assert(parsed != null, "Snapshot JSON must round-trip cleanly.");
+            NetProtocol.ApplySnapshot(client, parsed!, snapPositions: true);
+
+            var cHero = client.GetUnit(hero.Id)!;
+            Assert(MathF.Abs(cHero.AttackDamage - 77.5f) < 0.2f && MathF.Abs(cHero.Armor - 11f) < 0.2f, "Live unit dmg/armor must sync.");
+            Assert(MathF.Abs(cHero.HeroSkillCooldown - 6.25f) < 0.1f && MathF.Abs(cHero.HeroUltCooldown - 19.5f) < 0.1f, "Hero cooldowns must sync.");
+            Assert(MathF.Abs(cHero.SpecialSkill1Cooldown - 8.0f) < 0.1f && MathF.Abs(cHero.SpecialSkill2Cooldown - 12.5f) < 0.1f, "Special skill cooldowns must sync.");
+            Assert(MathF.Abs(cHero.BuffTimer - 5.5f) < 0.1f && MathF.Abs(cHero.SlowTimer - 1.75f) < 0.1f, "Buff/Slow timers must sync.");
+            Assert(cHero.Disciplines == (TrainingDiscipline.Combat | TrainingDiscipline.Arcane), "Dojo Disciplines must sync.");
+
+            var cBar = client.GetBuilding(bar.Id)!;
+            var cTr = client.GetUnit(trainee.Id)!;
+            Assert(cBar.ActiveTraineeIds.Count == 1 && cBar.ActiveTraineeIds[0] == trainee.Id, "Building ActiveTraineeIds must sync.");
+            Assert(cTr.TrainingBuildingId == bar.Id && cTr.TrainingTargetType == UnitType.Footman && MathF.Abs(cTr.TrainingTimer - 3.2f) < 0.1f,
+                "Trainee dojo progress must sync.");
+            Assert(MathF.Abs(client.Player.CallToArmsCooldown - 42.5f) < 0.1f, "Faction Militia Bell cooldown must sync.");
         }
     }
 }
