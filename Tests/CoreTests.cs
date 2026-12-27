@@ -403,6 +403,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M10 ResolveVoiceArchetype maps Xeno Hero lineages to cerebrate", TestResolveVoiceArchetypeXenoHeroes);
             Run("v1.52.0 M11 WarcallerAura separation, Stormrider speed, RoyalGuard lethal reflect & Wave-3 polish", TestM11Wave3AurasThornsAndTooltips);
             Run("v1.52.0 M13 Wave-4 regressions: C2-C4 phone cap, 430px portrait, hold-drag, reset & Dojo refund", TestM13Wave4RegressionsAndDojoRefund);
+            Run("v1.52.0 M14 All 16 campaign bonus buildings non-overlapping & worker cargo survives drop-off loss", TestM14CampaignBuildingsAndWorkerCargo);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8304,6 +8305,46 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("SelectedUnitId = -1;") && wr.Contains("SelectedUnitIds.Clear();"),
                 "WorldRenderer.BindWorld must clear stale selection IDs.");
+        }
+
+        private static void TestM14CampaignBuildingsAndWorkerCargo()
+        {
+            // 1. Verify ALL 16 campaign missions have ZERO overlapping building footprints
+            for (int m = 1; m <= 16; m++)
+            {
+                var cw = SimulationWorld.CreateCampaignWorld(m);
+                for (int i = 0; i < cw.Buildings.Count; i++)
+                {
+                    var a = cw.Buildings[i];
+                    if (!a.IsAlive) continue;
+                    for (int j = i + 1; j < cw.Buildings.Count; j++)
+                    {
+                        var b = cw.Buildings[j];
+                        if (!b.IsAlive) continue;
+                        bool overlapX = a.TileOrigin.X < b.TileOrigin.X + b.WidthTiles && b.TileOrigin.X < a.TileOrigin.X + a.WidthTiles;
+                        bool overlapY = a.TileOrigin.Y < b.TileOrigin.Y + b.HeightTiles && b.TileOrigin.Y < a.TileOrigin.Y + a.HeightTiles;
+                        Assert(!(overlapX && overlapY), $"Mission {m}: buildings {a.Type}@({a.TileOrigin.X},{a.TileOrigin.Y}) and {b.Type}@({b.TileOrigin.X},{b.TileOrigin.Y}) overlap!");
+                    }
+                }
+            }
+
+            // 2. Worker retains ReturningResource + cargo when no drop-off exists and auto-deposits when ready
+            var w = new SimulationWorld(901, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            w.StartTutorial();
+            var pk = w.GetKeep(FactionId.Player)!;
+            var worker = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(10, 10));
+            worker.CarriedResourceKind = TileKind.OreVein;
+            worker.CarriedAmount = 12;
+            worker.State = UnitState.ReturningResource;
+            pk.IsConstructed = false; // no constructed drop-off exists yet (Keep under construction in Tutorial!)
+            StepSeconds(w, 0.5f);
+            Assert(worker.State == UnitState.ReturningResource && worker.CarriedAmount == 12,
+                "Worker must retain ReturningResource and cargo when no constructed drop-off exists.");
+            pk.IsConstructed = true;
+            int oreBefore = w.Player.Ore;
+            StepSeconds(w, 1.0f);
+            Assert(worker.CarriedAmount == 0 && w.Player.Ore >= oreBefore + 12,
+                $"Worker must automatically deposit retained cargo once a drop-off is ready (carried={worker.CarriedAmount} ore={w.Player.Ore - oreBefore} st={worker.State}).");
         }
     }
 }

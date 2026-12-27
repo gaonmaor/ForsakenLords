@@ -643,23 +643,23 @@ namespace ForsakenLords.Core
 
             if (pKeep != null && spec.BonusForgeAndCavalry)
             {
-                SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
-                SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 1), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 1), true);
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.KnightRider, pKeep.Center + new Vec2(165f, -35f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ballista, pKeep.Center + new Vec2(130f, 35f));
             }
             if (pKeep != null && spec.BonusXenoOutpost)
             {
-                SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SpawningPool, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
                 if ((ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SporeNest)) != 0)
-                    SpawnBuilding(FactionId.Player, BuildingType.SporeNest, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
+                    SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SporeNest, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(165f, -35f));
                 if ((ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SporeNest)) != 0)
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.AcidSpitter, pKeep.Center + new Vec2(140f, 32f));
                 if (spec.Id == 16 && Player.Race == RaceId.XenoHive)
                 {
-                    SpawnBuilding(FactionId.Player, BuildingType.BioSpire, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
-                    SpawnBuilding(FactionId.Player, BuildingType.AbyssalDen, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
+                    SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.BioSpire, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                    SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.AbyssalDen, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(145f, -65f));
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(178f, -85f));
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.BroodQueen, pKeep.Center + new Vec2(165f, 18f));
@@ -668,35 +668,35 @@ namespace ForsakenLords.Core
             }
             if (pKeep != null && spec.BonusRelicSquad)
             {
-                SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
-                SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
                 var ch = SpawnCampaignUnitSafe(FactionId.Player, UnitType.Champion, pKeep.Center + new Vec2(160f, -20f));
                 RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.CrownOfValor, Position = SnapWalkableWorldPos(ch.Position + new Vec2(45f, -15f), 6) });
             }
             if (pKeep != null && spec.BonusAirArmada && Player.Race == RaceId.IronCrown)
             {
-                SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
-                SpawnBuilding(FactionId.Player, BuildingType.Stables, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
-                SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
-                SpawnBuilding(FactionId.Player, BuildingType.DragonRoost, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Stables, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.DragonRoost, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(140f, -55f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(170f, -80f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Dragon, pKeep.Center + new Vec2(190f, -35f));
             }
             if (pKeep != null && spec.BonusFullTechEndgame && Player.Race == RaceId.IronCrown)
             {
-                SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
-                SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 1), true);
-                SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
-                SpawnBuilding(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 1), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Catapult, pKeep.Center + new Vec2(160f, 20f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(150f, -65f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Dragon, pKeep.Center + new Vec2(190f, -45f));
                 var eKeep = GetKeep(FactionId.Enemy);
                 if (eKeep != null && Enemy.Race == RaceId.XenoHive)
                 {
-                    SpawnBuilding(FactionId.Enemy, BuildingType.SporeNest, new Int2(eKeep.TileOrigin.X + 4, eKeep.TileOrigin.Y + 1), true);
-                    SpawnBuilding(FactionId.Enemy, BuildingType.BioSpire, new Int2(eKeep.TileOrigin.X + 1, eKeep.TileOrigin.Y - 3), true);
+                    SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SporeNest, new Int2(eKeep.TileOrigin.X + 4, eKeep.TileOrigin.Y + 1), true);
+                    SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.BioSpire, new Int2(eKeep.TileOrigin.X + 1, eKeep.TileOrigin.Y - 3), true);
                     SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-80f, 90f));
                     SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-50f, 120f));
                 }
@@ -5492,7 +5492,7 @@ namespace ForsakenLords.Core
             if (u.State == UnitState.ReturningResource && u.CarriedAmount > 0)
             {
                 var dropOff = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
-                if (dropOff == null) { u.State = UnitState.Idle; return; }
+                if (dropOff == null) { u.Velocity = Vec2.Zero; return; } // Keep ReturningResource state so cargo auto-deposits once a drop-off is rebuilt!
                 Vec2 dropPt = NearestPointAroundBuilding(dropOff, u.Position);
                 if (Vec2.Distance(u.Position, dropOff.Center) <= Math.Max(dropOff.WidthTiles, dropOff.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
                 {
@@ -5645,7 +5645,17 @@ namespace ForsakenLords.Core
             if (u.State == UnitState.EnteringTraining)
             {
                 var b = GetBuilding(u.TrainingBuildingId);
-                if (b == null || !b.IsAlive) { u.State = UnitState.Idle; u.TrainingBuildingId = -1; u.TrainingTargetType = null; return true; }
+                if (b == null || !b.IsAlive)
+                {
+                    if (u.TrainingTargetType.HasValue)
+                    {
+                        var rfs = GetFaction(u.Faction);
+                        var rSpec = GameCatalog.GetUnit(u.TrainingTargetType.Value);
+                        rfs.Ore += rSpec.TrainCostOre;
+                        rfs.Timber += rSpec.TrainCostTimber;
+                    }
+                    u.State = UnitState.Idle; u.TrainingBuildingId = -1; u.TrainingTargetType = null; return true;
+                }
                 if (Vec2.Distance(u.Position, b.Center) <= Math.Max(b.WidthTiles, b.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
                 { u.State = UnitState.TrainingInside; u.Velocity = Vec2.Zero; u.Path.Clear(); }
                 else MoveAlongPath(u, NearestPointAroundBuilding(b, u.Position), dt);
@@ -8680,6 +8690,35 @@ namespace ForsakenLords.Core
                 $"{beat.SpeakerName}|{beat.SpeakerTitle}|{beat.VoiceId}|{panFlag}|{beat.Dialogue}"));
         }
 
+        private BuildingEntity SpawnCampaignBuildingSafe(FactionId faction, BuildingType type, Int2 desiredOrigin, bool constructed = true)
+        {
+            if (Map.CanPlaceBuilding(type, desiredOrigin.X, desiredOrigin.Y))
+                return SpawnBuilding(faction, type, desiredOrigin, constructed);
+            for (int r = 1; r <= 6; r++)
+            {
+                for (int dy = -r; dy <= r; dy++)
+                {
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        if (Math.Abs(dx) != r && Math.Abs(dy) != r) continue;
+                        int tx = desiredOrigin.X + dx;
+                        int ty = desiredOrigin.Y + dy;
+                        if (Map.CanPlaceBuilding(type, tx, ty))
+                            return SpawnBuilding(faction, type, new Int2(tx, ty), constructed);
+                    }
+                }
+            }
+            // Fallback: clear non-walkable tiles under the clamped desired footprint
+            BuildingSpec bs = GameCatalog.GetBuilding(type);
+            int cx = Math.Clamp(desiredOrigin.X, 1, Map.Width - bs.WidthTiles - 1);
+            int cy = Math.Clamp(desiredOrigin.Y, 1, Map.Height - bs.HeightTiles - 1);
+            for (int dy = 0; dy < bs.HeightTiles; dy++)
+                for (int dx = 0; dx < bs.WidthTiles; dx++)
+                    if (Map.GetTile(cx + dx, cy + dy) is TileKind.Forest or TileKind.OreVein or TileKind.Water)
+                        Map.SetTile(cx + dx, cy + dy, TileKind.Grass);
+            return SpawnBuilding(faction, type, new Int2(cx, cy), constructed);
+        }
+
         private UnitEntity SpawnCampaignUnitSafe(FactionId faction, UnitType type, Vec2 desiredPos)
         {
             var spec = GameCatalog.GetUnit(type);
@@ -8915,6 +8954,7 @@ namespace ForsakenLords.Core
 
         private void CheckVictoryDefeat()
         {
+            if (IsTutorialMode) return;
             if (GetKeep(FactionId.Player) == null)
             {
                 Status = MatchStatus.Defeat;
@@ -8956,7 +8996,6 @@ namespace ForsakenLords.Core
                 }
             }
 
-            if (IsTutorialMode) return;
             if (GetKeep(FactionId.Enemy) == null && !IsSurvivalMode)
             {
                 Status = MatchStatus.Victory;
