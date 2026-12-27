@@ -916,7 +916,15 @@ namespace ForsakenLords.Core
                 SpawnCampaignUnitSafe(FactionId.Player, ActiveMaxKeepTier >= 2 ? UnitType.Ravager : UnitType.Scytheling, pKeep.Center + new Vec2(165f, -35f));
                 if ((ActiveAllowedBuildingsMask & (1UL << (int)BuildingType.SporeNest)) != 0)
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.AcidSpitter, pKeep.Center + new Vec2(140f, 32f));
-                if (spec.Id == 16 && Player.Race == RaceId.XenoHive)
+                if (spec.Id == 14 && Player.Race == RaceId.XenoHive)
+                {
+                    // Fair X6 starter anti-air defense (Bio-Spire + Spore Cannon + 2 Vesperwings)
+                    SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.BioSpire, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                    SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SporeCannon, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 2), true);
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(145f, -65f));
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(178f, -85f));
+                }
+                else if (spec.Id == 16 && Player.Race == RaceId.XenoHive)
                 {
                     SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.BioSpire, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
                     SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.AbyssalDen, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 3), true);
@@ -3554,18 +3562,18 @@ namespace ForsakenLords.Core
                 return true;
             }
 
-            if (u.Type == UnitType.BroodQueen)
-            {
-                // INJECT_LARVA: grants +2 Larva charges to nearest constructed Overhive under cap (max 4)
-                BuildingEntity? ov = null;
-                float bestD2 = float.MaxValue;
-                for (int i = 0; i < Buildings.Count; i++)
+                if (u.Type == UnitType.BroodQueen)
                 {
-                    var b = Buildings[i];
-                    if (!b.IsAlive || !b.IsConstructed || b.Faction != u.Faction || b.Type != BuildingType.Overhive || b.LarvaCharges >= 4) continue;
-                    float d2 = Vec2.DistanceSquared(u.Position, b.Center);
-                    if (d2 < bestD2) { bestD2 = d2; ov = b; }
-                }
+                    // INJECT_LARVA: grants +2 Larva charges to nearest constructed Overhive under cap (max 4) within 320f
+                    BuildingEntity? ov = null;
+                    float bestD2 = 320f * 320f;
+                    for (int i = 0; i < Buildings.Count; i++)
+                    {
+                        var b = Buildings[i];
+                        if (!b.IsAlive || !b.IsConstructed || b.Faction != u.Faction || b.Type != BuildingType.Overhive || b.LarvaCharges >= 4) continue;
+                        float d2 = Vec2.DistanceSquared(u.Position, b.Center);
+                        if (d2 <= bestD2) { bestD2 = d2; ov = b; }
+                    }
                 if (ov == null) return false;
                 u.SpecialSkill2Cooldown = 18f * cdMult2;
                 u.CastAnimTimer = 0.52f;
@@ -6343,26 +6351,12 @@ namespace ForsakenLords.Core
                 {
                     u.State = UnitState.Retreating;
                     if (u.CanHeal && TryHealAlly(u)) return;
-
-            // Sunpriest proactive Aegis Ward on wounded unshielded ally
-            if (u.Type == UnitType.Acolyte && !u.IsHero && u.SpecialSkill2Cooldown <= 0f)
-            {
-                for (int ai = 0; ai < Units.Count; ai++)
-                {
-                    var a = Units[ai];
-                    if (a.IsAlive && !a.IsHiddenInside && a.Faction == u.Faction && a.HpRatio < 0.75f && !a.IsShielded && Vec2.DistanceSquared(u.Position, a.Position) <= 185f * 185f)
-                    {
-                        CastUnitSpecial2(u.Id);
-                        break;
-                    }
-                }
-            }
                     MoveAlongPath(u, keep.Center + new Vec2(95f, -55f), dt);
                     return;
                 }
             }
 
-            if (squad == null && u.HpRatio < 0.22f)
+            if (squad == null && u.HpRatio < 0.22f && !u.HoldManualPosition && u.Type != UnitType.BileBomber)
             {
                 var keep = GetKeep(u.Faction);
                 if (keep != null && Vec2.Distance(u.Position, keep.Center) > 150f)
@@ -6371,8 +6365,8 @@ namespace ForsakenLords.Core
 
             if (u.CanHeal && TryHealAlly(u)) return;
 
-            // Sunpriest proactive Aegis Ward on wounded unshielded ally
-            if (u.Type == UnitType.Acolyte && !u.IsHero && u.SpecialSkill2Cooldown <= 0f)
+            // Sunpriest proactive Aegis Ward on wounded unshielded ally (respects AutoCastEnabled)
+            if (u.Type == UnitType.Acolyte && !u.IsHero && (u.AutoCastEnabled || u.Faction == FactionId.Enemy) && u.SpecialSkill2Cooldown <= 0f)
             {
                 for (int ai = 0; ai < Units.Count; ai++)
                 {
@@ -6412,10 +6406,10 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // True Hold-Position for unattached combat units: engage only within weapon range, never chase!
+            // True Hold-Position for unattached combat units: engage only within effective weapon range, never chase!
             if (u.HoldManualPosition && squad == null && !u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue)
             {
-                float holdRange = u.Spec.AttackRange + (u.Spec.IsRanged ? 14f : 20f);
+                float holdRange = GetEffectiveUnitRange(u) + (u.Spec.IsRanged ? 14f : 20f);
                 UnitEntity? inRange = FindNearestHostileUnit(u.Faction, u.Position, holdRange, u);
                 if (inRange != null && Vec2.Distance(u.Position, inRange.Position) <= holdRange)
                 {
@@ -6435,13 +6429,14 @@ namespace ForsakenLords.Core
             if (hostile != null && Vec2.Distance(hostile.Position, squad?.ZoneCenter ?? u.Position) <= leashRadius + 140f)
             {
                 float hDist = Vec2.Distance(u.Position, hostile.Position);
-                // Smart Hero auto-cast during combat!
-                if (u.IsHero && hDist <= 185f)
+                bool allowAutoCast = u.AutoCastEnabled || u.Faction == FactionId.Enemy;
+                // Smart Hero auto-cast during combat (respects AutoCastEnabled toggle!)
+                if (allowAutoCast && u.IsHero && hDist <= 185f)
                 {
                     if (u.HeroLevel >= 6 && u.HeroUltCooldown <= 0f) CastHeroUltimate(u.Id);
                     else if (u.HeroSkillCooldown <= 0f) CastHeroSkill(u.Id);
                 }
-                else if (!u.IsHero)
+                else if (allowAutoCast && !u.IsHero)
                 {
                     if (u.IsCommander && hDist <= 220f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
                     else if (u.Type == UnitType.Champion && hDist <= 185f)
@@ -6463,7 +6458,19 @@ namespace ForsakenLords.Core
                     }
                     else if (u.Type == UnitType.BroodQueen)
                     {
-                        if (u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
+                        if (u.SpecialSkill1Cooldown <= 0f)
+                        {
+                            // Only auto-cast Transfuse on meaningfully wounded ally/hive (<78% HP)
+                            bool needHeal = false;
+                            float r2 = 240f * 240f;
+                            for (int bi = 0; bi < Units.Count; bi++)
+                            {
+                                var a = Units[bi];
+                                if (a.IsAlive && !a.IsHiddenInside && a.Faction == u.Faction && a.HpRatio < 0.78f && Vec2.DistanceSquared(u.Position, a.Position) <= r2)
+                                { needHeal = true; break; }
+                            }
+                            if (needHeal) CastUnitSpecial1(u.Id);
+                        }
                         else if (u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);
                     }
                     else if (u.Type == UnitType.HiveLeviathan && hDist <= 130f && u.SpecialSkill1Cooldown <= 0f)
@@ -6564,11 +6571,19 @@ namespace ForsakenLords.Core
             bool isRuneblade = u.LtArchetype == LieutenantArchetype.RunebladeMarshal;
             bool isAstral = u.LtArchetype == LieutenantArchetype.AstralRanger;
 
-            // Pure ranged units kite; hybrid Warden, Vanguard Captain & Tri-Master Champion hold ground!
-            if (u.Spec.IsRanged && !isTriMaster && !isVanguardHybrid && !isWardenHybrid && dist < 65f && u.AttackCooldownTimer > 0.25f)
+            // Pure ranged units kite; hybrid Warden, Vanguard Captain, Tri-Master Champion & Hold-Position units hold ground!
+            if (u.Spec.IsRanged && !u.HoldManualPosition && !isTriMaster && !isVanguardHybrid && !isWardenHybrid && dist < 65f && u.AttackCooldownTimer > 0.25f)
             {
-                MoveDirect(u, u.Position + (u.Position - target.Position).Normalized() * 55f, dt);
-                return;
+                Vec2 away = u.Position - target.Position;
+                if (away.LengthSquared() > 1f)
+                {
+                    Vec2 kitePt = ClampWalkable(u.Position, u.Position + away.Normalized() * 55f);
+                    if (Vec2.Distance(kitePt, u.Position) > 6f)
+                    {
+                        MoveDirect(u, kitePt, dt);
+                        return;
+                    }
+                }
             }
 
             var atkFs = GetFaction(u.Faction);
@@ -9737,8 +9752,9 @@ namespace ForsakenLords.Core
                 float bonus = 0f;
                 if (attacker != null && attacker.IsCombatUnit)
                 {
-                    if (attacker.Spec.AttackRange > 52f && u.PendingIncomingDamage > 0f && u.Hp - u.PendingIncomingDamage <= 0f)
-                        bonus -= 220f; // Overkill prevention: prefer next healthy target
+                    float estIncoming = u.PendingIncomingDamage * (100f / (100f + Math.Max(0f, u.Armor) * 6f));
+                    if (attacker.Spec.AttackRange > 52f && u.PendingIncomingDamage > 0f && (u.Hp + u.ShieldHp) - estIncoming <= 0f)
+                        bonus -= 220f; // Overkill prevention accounting for shield & armor mitigation
                     else if (u.HpRatio < 0.45f) bonus += 45f; // Focus-fire wounded enemies!
                     if (u.Type is UnitType.Acolyte or UnitType.Warlock or UnitType.BroodQueen or UnitType.Cerebrate or UnitType.Spellbow)
                         bonus += 35f; // Prioritize healers & casters

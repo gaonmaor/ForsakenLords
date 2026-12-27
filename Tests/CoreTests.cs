@@ -430,6 +430,7 @@ namespace ForsakenLords.Tests
             Run("v1.55.0 M8 Wave-19: LAN command bugs, Android Back, Replay LocalFaction, Unicode & TopBar portrait", TestV155M8Wave19Fixes);
             Run("v1.56.0 M1: Full LAN snapshot parity (Cmdr, Duty, Patrol, Alert, Depleted) & 3 new LAN cmds", TestV156M1LanFullParity);
             Run("v1.56.0 M2: Build unlocks tooltips, Replay NaN guard, Cmdr highlight/cache & non-blocking M1/X1 tips", TestV156M2UxTooltipsAndReplayGuards);
+            Run("v1.56.0 M3: AutoCast gate, BroodQueen range, Hold/Kite, Overkill shield, X6 AA & Faction alerts", TestV156M3CombatAndCampaignPolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9314,6 +9315,36 @@ namespace ForsakenLords.Tests
                 && hud.Contains("if (_hudLayer != null && hideHud) _hudLayer.Visible = false;")
                 && main.Contains("hideHud: !gentleMidTip"),
                 "RtsHud/Main must carry v1.56.0 M2 UX cache, directive highlight, unlock tooltips & non-blocking M1/X1 tips.");
+        }
+
+        private static void TestV156M3CombatAndCampaignPolish()
+        {
+            // 1. BroodQueen INJECT_LARVA must enforce 320f range
+            var w = new SimulationWorld(seed: 211, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = w.GetKeep(FactionId.Player)!;
+            ov.LarvaCharges = 0;
+            var farQueen = w.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ov.Center + new Vec2(900f, 0f));
+            Assert(!w.CastUnitSpecial2(farQueen.Id) && ov.LarvaCharges == 0, "BroodQueen INJECT_LARVA must fail when Overhive is >320f away.");
+            var nearQueen = w.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ov.Center + new Vec2(120f, 0f));
+            Assert(w.CastUnitSpecial2(nearQueen.Id) && ov.LarvaCharges >= 2, "BroodQueen INJECT_LARVA must succeed within 320f.");
+
+            // 2. X6 (mission 14) must provide fair starter Bio-Spire & Spore Cannon anti-air
+            var x6 = SimulationWorld.CreateCampaignWorld(14);
+            Assert(x6.GetBuildingOfType(FactionId.Player, BuildingType.BioSpire, true) != null
+                && x6.GetBuildingOfType(FactionId.Player, BuildingType.SporeCannon, true) != null,
+                "X6 must include Bio-Spire and Spore Cannon starter anti-air defense.");
+
+            // 3. Static checks for AutoCastEnabled gate, Hold/BileBomber retreat guard, Overkill shield & Faction alerts
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(sim.Contains("bool allowAutoCast = u.AutoCastEnabled || u.Faction == FactionId.Enemy;")
+                && sim.Contains("!u.HoldManualPosition && u.Type != UnitType.BileBomber")
+                && sim.Contains("(u.Hp + u.ShieldHp) - estIncoming <= 0f")
+                && aud.Contains("if (ev.Faction != LocalFaction) break;")
+                && main.Contains("if (ev.Faction == _localFaction) _hud.AddMinimapPing(ev.Position, cat);"),
+                "SimulationWorld, RtsAudioEngine & Main must carry v1.56.0 M3 combat/alert fixes.");
         }
     }
 }

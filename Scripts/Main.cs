@@ -3094,7 +3094,7 @@ namespace ForsakenLords
                         if (ev.Kind == SimEventKind.UnderAttack)
                         {
                             var cat = (AlertCategory)Math.Clamp((int)MathF.Round(ev.Value), 0, 5);
-                            _hud.AddMinimapPing(ev.Position, cat);
+                            if (ev.Faction == _localFaction) _hud.AddMinimapPing(ev.Position, cat);
                             if (ev.Faction == _localFaction && cat is AlertCategory.Keep or AlertCategory.Workers or AlertCategory.Hero or AlertCategory.Expansion)
                             {
                                 bool isXenoP = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;

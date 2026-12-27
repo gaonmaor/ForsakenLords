@@ -1122,6 +1122,7 @@ namespace ForsakenLords.Audio
                             PlayVoiceId(ev.Text.Contains("Assault") ? "officer_order_assault" : "officer_order_hunt", -1f);
                         break;
                     case SimEventKind.UnderAttack:
+                        if (ev.Faction != LocalFaction) break;
                         _combatHeat = Math.Min(1f, _combatHeat + 0.45f);
                         PlayThrottled("sfx_alert", -5f, 2.2f, 0.0f);
                         var alertCat = (AlertCategory)Math.Clamp((int)MathF.Round(ev.Value), 0, 5);
