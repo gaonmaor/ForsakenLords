@@ -3455,9 +3455,7 @@ namespace ForsakenLords.Core
                 if (u == null || !u.IsAlive || u.IsHiddenInside) continue;
                 u.Path.Clear();
                 u.Velocity = Vec2.Zero;
-                u.ManualMoveTarget = null;
-                u.AttackMoveTarget = null;
-                u.IsPatrolling = false; u.PatrolAnchorA = null; u.PatrolAnchorB = null; u.WaypointQueue.Clear();
+                ClearTransientOrders(u);
                 u.HoldManualPosition = true;
                 u.State = UnitState.Idle;
                 issued++;
@@ -3474,12 +3472,9 @@ namespace ForsakenLords.Core
                 if (u == null || !u.IsAlive || u.IsHiddenInside) continue;
                 u.Path.Clear();
                 u.Velocity = Vec2.Zero;
-                u.ManualMoveTarget = null;
-                u.AttackMoveTarget = null;
-                u.IsPatrolling = false; u.PatrolAnchorA = null; u.PatrolAnchorB = null; u.WaypointQueue.Clear();
+                ClearTransientOrders(u);
                 u.TargetUnitId = -1;
                 u.TargetBuildingId = -1;
-                u.HoldManualPosition = false;
                 u.State = UnitState.Idle;
                 issued++;
             }
@@ -4108,6 +4103,7 @@ namespace ForsakenLords.Core
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 if (u.AssignedDuty == duty || u.State == UnitState.Idle)
                 {
+                    ClearTransientOrders(u);
                     u.AssignedDuty = duty; u.TargetTile = tile; u.State = UnitState.Gathering;
                     AssignPath(u, NearestAdjacentWalkable(tile));
                     assigned++;

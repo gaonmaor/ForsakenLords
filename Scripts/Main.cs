@@ -211,6 +211,10 @@ namespace ForsakenLords
                     _inMatch = false; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
                     _hud.SetReplayMode(false); _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
                     CancelPendingModes();
+                    _localFaction = FactionId.Player;
+                    _renderer.LocalFaction = _localFaction;
+                    _hud.LocalFaction = _localFaction;
+                    _audio.LocalFaction = _localFaction;
                     _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
                     _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
                     _renderer.ColorblindMode = _profile.Data.ColorblindMode;
