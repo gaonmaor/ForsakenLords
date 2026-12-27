@@ -1894,7 +1894,7 @@ namespace ForsakenLords
                 {
                     bool hasFoundry = _world.GetBuildingOfType(_localFaction, BuildingType.SiegeWorkshop, true) != null || _world.GetBuildingOfType(_localFaction, BuildingType.Blacksmith, true) != null;
                     if (hasFoundry && _world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
-                    _hud.ShowToast(hasFoundry ? "Need 85T • 95O & free Pop" : "Build Siege Foundry or Blacksmith!", new Color(1f, 0.46f, 0.36f));
+                    _hud.ShowToast(hasFoundry ? $"Need {GameCatalog.Ballista.TrainCostTimber} Timb • {GameCatalog.Ballista.TrainCostOre} Ore & free Pop" : "Build Siege Foundry or Blacksmith!", new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnQueueSapper += () =>
@@ -1909,7 +1909,8 @@ namespace ForsakenLords
                 else
                 {
                     bool hasFoundry = _world.GetBuildingOfType(_localFaction, BuildingType.SiegeWorkshop, true) != null;
-                    _hud.ShowToast(hasFoundry ? "Need 55T • 85O & free Pop" : "Build a Siege Foundry first!", new Color(1f, 0.46f, 0.36f));
+                    if (hasFoundry && _world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
+                    _hud.ShowToast(hasFoundry ? $"Need {GameCatalog.Sapper.TrainCostTimber} Timb • {GameCatalog.Sapper.TrainCostOre} Ore & free Pop" : "Build a Siege Foundry first!", new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnQueueUnitAtBuilding += (buildingId, unitType) =>
@@ -1940,7 +1941,7 @@ namespace ForsakenLords
                 {
                     bool hasFoundry = _world.GetBuildingOfType(_localFaction, BuildingType.SiegeWorkshop, true) != null;
                     if (hasFoundry && _world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
-                    _hud.ShowToast(hasFoundry ? "Need 115T • 125O & free Pop" : "Build Siege Foundry first!", new Color(1f, 0.46f, 0.36f));
+                    _hud.ShowToast(hasFoundry ? $"Need {GameCatalog.Catapult.TrainCostTimber} Timb • {GameCatalog.Catapult.TrainCostOre} Ore & free Pop" : "Build Siege Foundry first!", new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnQueueGryphon += () =>
@@ -1956,7 +1957,7 @@ namespace ForsakenLords
                 {
                     bool hasStables = _world.GetBuildingOfType(_localFaction, BuildingType.Stables, true) != null;
                     if (hasStables && _world.GetFaction(_localFaction).KeepTier >= 2 && _world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
-                    _hud.ShowToast(!hasStables ? "Build Warhorse Stables first!" : (_world.GetFaction(_localFaction).KeepTier < 2 ? "Upgrade Keep to Stronghold!" : "Need 95T • 115O & free Pop"), new Color(1f, 0.46f, 0.36f));
+                    _hud.ShowToast(!hasStables ? "Build Warhorse Stables first!" : (_world.GetFaction(_localFaction).KeepTier < 2 ? "Upgrade Keep to Stronghold!" : $"Need {GameCatalog.GryphonRider.TrainCostTimber} Timb • {GameCatalog.GryphonRider.TrainCostOre} Ore & free Pop"), new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnQueueDragon += () =>
@@ -1972,7 +1973,7 @@ namespace ForsakenLords
                 {
                     bool hasSpire = _world.GetBuildingOfType(_localFaction, BuildingType.DragonRoost, true) != null;
                     if (hasSpire && _world.GetFaction(_localFaction).PopFree <= 0) _audio.PlayHeraldVoice("pop_full");
-                    _hud.ShowToast(hasSpire ? "Need 110T • 145O & free Pop" : "Build Wyrmspire first!", new Color(1f, 0.46f, 0.36f));
+                    _hud.ShowToast(hasSpire ? $"Need {GameCatalog.Dragon.TrainCostTimber} Timb • {GameCatalog.Dragon.TrainCostOre} Ore & free Pop" : "Build Wyrmspire first!", new Color(1f, 0.46f, 0.36f));
                 }
             };
             _hud.OnSendUnitToBuilding += (uid, bt) =>

@@ -3043,8 +3043,9 @@ namespace ForsakenLords.Rendering
                 }
                 if (_fontBold != null)
                 {
-                    string lbl = cb.Owner == LocalFaction ? "RELAY [+8O/+5T]" : (cb.Owner != FactionId.Neutral ? "HOSTILE RELAY" : cb.Label.ToUpperInvariant());
-                    ci.DrawString(_fontBold, bp + new Vector2(-50f, 36f), lbl, HorizontalAlignment.Left, -1, 12, new Color(baseCol.R, baseCol.G, baseCol.B, 0.95f));
+                    string lbl = cb.Owner == LocalFaction ? "RELAY [+8 Ore / +5 Timb]" : (cb.Owner != FactionId.Neutral ? "HOSTILE RELAY" : cb.Label.ToUpperInvariant());
+                    float lblX = cb.Owner == LocalFaction ? -74f : -50f;
+                    ci.DrawString(_fontBold, bp + new Vector2(lblX, 36f), lbl, HorizontalAlignment.Left, -1, 12, new Color(baseCol.R, baseCol.G, baseCol.B, 0.95f));
                 }
             }
 

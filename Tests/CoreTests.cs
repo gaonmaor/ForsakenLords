@@ -307,6 +307,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 LAN snapshot syncs cooldowns, live stats, Dojo trainees & Militia Bell", TestLanSnapshotSyncsCooldownsDojoAndMilitiaBell);
             Run("v1.49.0 Xeno Larva cap /4 parity, MUTATING pill & fog-safe enemy Dojo pill", TestXenoLarvaCapDisplayAndFogSafeDojoPill);
             Run("v1.49.0 Action Dock PopFree dimming across all 19 queued unit tiles & full Forge names", TestActionDockPopFreeDimmingAndFullNames);
+            Run("v1.49.0 Zero jammed digits+T/O cost labels across Main/HUD/Sim/Catalog/Lore", TestZeroJammedDigitTOLabelsGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6019,6 +6020,35 @@ namespace ForsakenLords.Tests
                 && blk.Contains("GameCatalog.Drone.TrainCostOre, dimmed: popFull")
                 && blk.Contains("GameCatalog.HiveLeviathan.TrainCostOre, dimmed: popFull"),
                 "Action Dock must dim queued unit tiles when PopFree <= 0 across Iron Crown and Xeno Hive.");
+        }
+
+        private static void TestZeroJammedDigitTOLabelsGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string[] files =
+            {
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "CoreTypes.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "LoreCatalog.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "CampaignCatalog.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "MatchReplay.cs"),
+                System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs")
+            };
+            var rx = new System.Text.RegularExpressions.Regex(@"\b[0-9]+[TO]\b");
+            foreach (var f in files)
+            {
+                var lines = System.IO.File.ReadAllLines(f);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string ln = lines[i].TrimStart();
+                    if (ln.StartsWith("//")) continue;
+                    if (rx.IsMatch(ln))
+                        Assert(false, $"Found jammed digit+T/O label in {System.IO.Path.GetFileName(f)}:{i + 1}: {ln}");
+                }
+            }
         }
     }
 }

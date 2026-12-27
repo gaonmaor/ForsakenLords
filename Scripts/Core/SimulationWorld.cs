@@ -4476,7 +4476,7 @@ namespace ForsakenLords.Core
                         cb.IncomeTimer = 12f;
                         BeaconsCapturedCount++;
                         Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, cb.Position, FactionId.Player, cb.Radius, "RELAY_CAPTURED!"));
-                        Events.Add(new SimEvent(SimEventKind.OrderIssued, cb.Position, FactionId.Player, 0f, $"{cb.Label} Captured! (+8O/+5T)"));
+                        Events.Add(new SimEvent(SimEventKind.OrderIssued, cb.Position, FactionId.Player, 0f, $"{cb.Label} Captured! (+8 Ore / +5 Timb)"));
                         UpdateFogOfWar();
                     }
                 }
