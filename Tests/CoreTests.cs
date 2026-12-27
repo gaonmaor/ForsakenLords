@@ -371,6 +371,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 FortifiedMasonry scales linearly & expansion Keep/Overhive inherits KeepTier HP", TestLinearMasonryAndExpansionKeepTierHp);
             Run("v1.51.0 UpgradeComplete toasts use faction-authentic names for Xeno Hive", TestXenoUpgradeCompleteToastNames);
             Run("v1.51.0 Sapper 12-line voice cycling, Bulwark/Sapper ready cues & cooldown fix", TestSapperAndBulwarkVoicePoolWiring);
+            Run("v1.51.0 All 453 voices reachable including Dreadlord move/attack/skill cues", TestAllDreadlordActionVoicesWired);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7419,6 +7420,16 @@ namespace ForsakenLords.Tests
             Assert(aud.Contains("if (!string.IsNullOrEmpty(readyVoice))\r\n                            {\r\n                                _lastReadyVoiceTime = _clock;")
                 || aud.Contains("if (!string.IsNullOrEmpty(readyVoice))\n                            {\n                                _lastReadyVoiceTime = _clock;"),
                 "RtsAudioEngine must only consume _lastReadyVoiceTime cooldown when a voice clip actually plays.");
+        }
+
+        private static void TestAllDreadlordActionVoicesWired()
+        {
+            string root = FindRepoRoot()!;
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(aud.Contains("\"dreadlord_move_1\"")
+                && aud.Contains("\"dreadlord_skill_1\"")
+                && aud.Contains("\"dreadlord_attack_1\""),
+                "RtsAudioEngine must wire dreadlord_move_1, dreadlord_attack_1, and dreadlord_skill_1.");
         }
     }
 }

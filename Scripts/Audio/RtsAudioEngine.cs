@@ -111,6 +111,7 @@ namespace ForsakenLords.Audio
         private float _lastHeraldAttackTime = -30f;
         private readonly float[] _lastAlertVoiceAt = { -30f, -30f, -30f, -30f, -30f, -30f };
         private float _lastPopFullTime = -30f;
+        private float _lastDreadlordVoiceTime = -30f;
         private float _musicTrackAge;
         private int _musicVariantIndex;
         private float _musicDuckCurrent = 1.0f;
@@ -1064,6 +1065,16 @@ namespace ForsakenLords.Audio
                             else if (ev.Text.Contains("HOLY_SMITE")) PlayVoiceId("templar_cast_smite", -0.5f);
                             else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("HIVE_PULSE")) PlayVoiceId("cerebrate_cast_nova", -0.5f);
                             else if (ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")) PlayVoiceId("cerebrate_cast_swarm", -0.5f);
+                        }
+                        else if (ev.Faction != LocalFaction && _clock - _lastDreadlordVoiceTime > 14f && _clock - _lastVoiceTime > 2.0f
+                            && (!cameraWorldPos.HasValue || Vec2.Distance(cameraWorldPos.Value, ev.Position) <= 950f)
+                            && (ev.Text.Contains("AVATAR") || ev.Text.Contains("CLEAVE") || ev.Text.Contains("BARRAGE") || ev.Text.Contains("STARFALL") || ev.Text.Contains("NOVA")))
+                        {
+                            _lastDreadlordVoiceTime = _clock;
+                            string dlLine = ev.Text.Contains("AVATAR") || ev.Text.Contains("STARFALL") || ev.Text.Contains("BARRAGE")
+                                ? "dreadlord_skill_1"
+                                : (ev.Text.Contains("CLEAVE") ? "dreadlord_attack_1" : "dreadlord_move_1");
+                            PlayVoiceId(dlLine, -0.8f);
                         }
                         break;
                     case SimEventKind.HeroLevelUp:
