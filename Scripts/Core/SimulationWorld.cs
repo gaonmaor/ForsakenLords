@@ -6944,6 +6944,12 @@ namespace ForsakenLords.Core
                             u.State = UnitState.Idle;
                             u.Velocity = Vec2.Zero;
                         }
+                        else if (u.State == UnitState.Moving && u.AttackMoveTarget.HasValue && Vec2.Distance(u.Position, u.AttackMoveTarget.Value) < 96f)
+                        {
+                            u.AttackMoveTarget = null;
+                            u.State = UnitState.Idle;
+                            u.Velocity = Vec2.Zero;
+                        }
                         else if (u.IsWorker && u.State == UnitState.Gathering)
                         {
                             u.TargetTile = null;
@@ -7142,9 +7148,10 @@ namespace ForsakenLords.Core
                 bool saveForCrownAltar = Enemy.Race == RaceId.IronCrown && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null;
                 bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && Enemy.KeepTier >= 2 && !_enemyHeroAscended;
                 bool saveForCrownHero = Enemy.Race == RaceId.IronCrown && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null && !_enemyHeroAscended;
-                bool saveForTurtleTowers = Enemy.Race == RaceId.IronCrown && EnemyStrategy == AiStrategyStyle.Turtle
-                    && ElapsedTime >= 42f && EnemyTowersUpgradedCount < 2
-                    && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) > EnemyTowersUpgradedCount;
+                bool saveForTurtleTowers = EnemyStrategy == AiStrategyStyle.Turtle && EnemyTowersUpgradedCount < 2
+                    && (Enemy.Race == RaceId.IronCrown
+                        ? (ElapsedTime >= 42f && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) > EnemyTowersUpgradedCount)
+                        : (ElapsedTime >= 36f && (CountBuildingsOfType(FactionId.Enemy, BuildingType.SpineCrawler) + CountBuildingsOfType(FactionId.Enemy, BuildingType.SporeCannon)) > EnemyTowersUpgradedCount));
                 int oreReserve = (saveForCrownAltar || saveForXenoHero || saveForCrownHero || saveForTurtleTowers) ? 140 : 0;
 
                 int enemyKeeps = CountEnemyKeeps();

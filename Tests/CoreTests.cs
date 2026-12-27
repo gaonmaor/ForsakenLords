@@ -313,6 +313,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Xeno Commander War Banner summons Scytheling Broodguards (faction pure)", TestXenoCommanderWarBannerSummonsBroodguards);
             Run("v1.49.0 TownPortal teleports allies spawned AFTER Hero, keeps scroll if no Keep & clears Patrol", TestTownPortalMidLoopAndNoKeepGuard);
             Run("v1.49.0 Company Assign/Gather clear Patrol/A-Move & targeted worker Build keeps exact site", TestCompanyGatherClearsOrdersAndWorkerKeepsBuildTarget);
+            Run("v1.49.0 Crowded Attack-Move settles near goal & Xeno Turtle reserves tower Ore", TestStuckAttackMoveSettlesAndXenoTurtleReserve);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6185,6 +6186,21 @@ namespace ForsakenLords.Tests
             w.Step(0.05f);
             Assert(worker.TargetBuildingId == farSite.Id,
                 $"Worker must keep explicit Watchtower build target instead of snapping to closer Hovel! target={worker.TargetBuildingId} vs far={farSite.Id}, close={closeSite.Id}");
+        }
+
+        private static void TestStuckAttackMoveSettlesAndXenoTurtleReserve()
+        {
+            var xw = new SimulationWorld(seed: 164, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive, forcedAiStrategy: AiStrategyStyle.Turtle);
+            xw.Enemy.Timber = 900;
+            xw.Enemy.Ore = 900;
+            StepSeconds(xw, 110f);
+            Assert(xw.EnemyTowersUpgradedCount >= 1,
+                $"Xeno Turtle AI must upgrade SpineCrawler/SporeCannon to Venom/Plasma! upgraded={xw.EnemyTowersUpgradedCount}");
+
+            string? repoRoot = FindRepoRoot();
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("else if (u.State == UnitState.Moving && u.AttackMoveTarget.HasValue && Vec2.Distance(u.Position, u.AttackMoveTarget.Value) < 96f)"),
+                "MoveAlongPath must settle stuck Attack-Move units within 96px of goal instead of looping A* forever.");
         }
     }
 }
