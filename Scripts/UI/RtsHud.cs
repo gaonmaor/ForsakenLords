@@ -173,7 +173,8 @@ namespace ForsakenLords.UI
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 Int2 t = map.WorldToTile(u.Position);
                 bool isBoss = u.Faction == FactionId.Neutral && SimulationWorld.IsNeutralBoss(u.Type);
-                bool fogOk = u.Faction == LocalFaction || isBoss
+                bool fogOk = u.Faction == LocalFaction
+                    || (isBoss && map.GetFog(t.X, t.Y) != FogState.Unexplored)
                     || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction))
                     || (u.Faction == FactionId.Neutral && map.GetFog(t.X, t.Y) == FogState.Explored);
                 if (!fogOk) continue;
@@ -8437,7 +8438,7 @@ namespace ForsakenLords.UI
                 (string name, string desc, Color sc)[] shrines =
                 {
                     ("Healing Fountain", "Gentle silver spring restoring +9 HP/s to any friendly or rival unit standing inside its ring.", new Color(0.32f, 0.86f, 1f)),
-                    ("Wayfarer Merchant", "Sells 3 instant wares: Healing Salve (heal burst), Town Portal (return to Keep) & Orb of Venom (poison splash).", new Color(1f, 0.82f, 0.30f)),
+                    ("Wayfarer Merchant", "Sells 3 wares: Healing Salve & Town Portal (carried consumables, [C]/[N]) plus Orb of Venom (poison splash).", new Color(1f, 0.82f, 0.30f)),
                     ("Shrine of Fury", "Crimson-gold war brazier empowering nearby units with boosted combat fury & ferocious strike cadence.", new Color(1f, 0.40f, 0.20f))
                 };
                 foreach (var (sn, sd, sc) in shrines)

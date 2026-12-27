@@ -220,6 +220,7 @@ namespace ForsakenLords.Core
         public bool Collected { get; set; }
         public int DroppedByUnitId { get; set; } = -1;
         public float DropIgnoreTimer { get; set; }
+        public bool IsObjectiveRelic { get; set; }
     }
 
     public sealed class NetSnapshotMsg
@@ -464,6 +465,7 @@ namespace ForsakenLords.Core
                         if (rd.Collected) w.WriteBoolean("c", true);
                         if (rd.DroppedByUnitId >= 0) w.WriteNumber("db", rd.DroppedByUnitId);
                         if (rd.DropIgnoreTimer > 0.05f) w.WriteNumber("di", MathF.Round(rd.DropIgnoreTimer, 2));
+                        if (rd.IsObjectiveRelic) w.WriteBoolean("obj", true);
                         w.WriteEndObject();
                     }
                     w.WriteEndArray();
@@ -572,7 +574,8 @@ namespace ForsakenLords.Core
                         Y = (float)er.GetProperty("y").GetDouble(),
                         Collected = er.TryGetProperty("c", out var rcEl) && rcEl.GetBoolean(),
                         DroppedByUnitId = er.TryGetProperty("db", out var rdbEl) ? rdbEl.GetInt32() : -1,
-                        DropIgnoreTimer = er.TryGetProperty("di", out var rdiEl) ? (float)rdiEl.GetDouble() : 0f
+                        DropIgnoreTimer = er.TryGetProperty("di", out var rdiEl) ? (float)rdiEl.GetDouble() : 0f,
+                        IsObjectiveRelic = er.TryGetProperty("obj", out var robjEl) && robjEl.GetBoolean()
                     });
             }
             foreach (var eu in r.GetProperty("u").EnumerateArray())
@@ -776,7 +779,8 @@ namespace ForsakenLords.Core
                     Y = rd.Position.Y,
                     Collected = rd.Collected,
                     DroppedByUnitId = rd.DroppedByUnitId,
-                    DropIgnoreTimer = rd.DropIgnoreTimer
+                    DropIgnoreTimer = rd.DropIgnoreTimer,
+                    IsObjectiveRelic = rd.IsObjectiveRelic
                 });
             }
             for (int i = 0; i < w.Squads.Count; i++)
@@ -1199,7 +1203,8 @@ namespace ForsakenLords.Core
                     Position = new Vec2(rd.X, rd.Y),
                     Collected = rd.Collected,
                     DroppedByUnitId = rd.DroppedByUnitId,
-                    DropIgnoreTimer = rd.DropIgnoreTimer
+                    DropIgnoreTimer = rd.DropIgnoreTimer,
+                    IsObjectiveRelic = rd.IsObjectiveRelic
                 });
             }
             if (s.Squads.Count > 0 || w.Squads.Count > 0)

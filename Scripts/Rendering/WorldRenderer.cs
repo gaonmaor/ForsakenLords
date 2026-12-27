@@ -3066,7 +3066,8 @@ namespace ForsakenLords.Rendering
                     : (cb.Owner != FactionId.Neutral ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.30f, 0.26f)) : new Color(0.56f, 0.90f, 0.96f));
                 float pulse = 0.72f + 0.28f * MathF.Sin(_animTime * 2.6f + cb.PulsePhase);
                 ci.DrawArc(bp, cb.Radius, 0, Mathf.Tau, 48, new Color(baseCol.R, baseCol.G, baseCol.B, 0.26f * pulse), 2.2f);
-                if (cb.CaptureProgress > 0.01f && cb.CapturingFaction != FactionId.Neutral)
+                if (cb.CaptureProgress > 0.01f && cb.CapturingFaction != FactionId.Neutral
+                    && (cb.CapturingFaction == LocalFaction || _world.Map.GetFog(bt.X, bt.Y) == FogState.Visible))
                 {
                     Color capCol = cb.CapturingFaction == LocalFaction
                         ? (ColorblindMode ? new Color(0.18f, 0.92f, 1f) : new Color(0.32f, 0.84f, 1f))
@@ -3169,6 +3170,8 @@ namespace ForsakenLords.Rendering
             for (int i = 0; i < _world.Shrines.Count; i++)
             {
                 var sh = _world.Shrines[i];
+                Int2 st = _world.Map.WorldToTile(sh.Position);
+                if (_world.Map.GetFog(st.X, st.Y) == FogState.Unexplored) continue;
                 Vector2 sp = new(sh.Position.X, sh.Position.Y);
                 float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 2.8f + sh.Id);
                 if (sh.Kind == ShrineKind.HealingFountain)

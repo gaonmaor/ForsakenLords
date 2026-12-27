@@ -503,6 +503,7 @@ namespace ForsakenLords.Core
                     w.WriteBoolean("c", r.Collected);
                     w.WriteNumber("db", r.DroppedByUnitId);
                     w.WriteNumber("di", r.DropIgnoreTimer);
+                    if (r.IsObjectiveRelic) w.WriteBoolean("obj", true);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -996,7 +997,8 @@ namespace ForsakenLords.Core
                         Position = new Vec2((float)re.GetProperty("x").GetDouble(), (float)re.GetProperty("y").GetDouble()),
                         Collected = re.GetProperty("c").GetBoolean(),
                         DroppedByUnitId = re.TryGetProperty("db", out var rdb) ? rdb.GetInt32() : -1,
-                        DropIgnoreTimer = re.TryGetProperty("di", out var rdi) ? (float)rdi.GetDouble() : 0f
+                        DropIgnoreTimer = re.TryGetProperty("di", out var rdi) ? (float)rdi.GetDouble() : 0f,
+                        IsObjectiveRelic = re.TryGetProperty("obj", out var robj) && robj.GetBoolean()
                     });
                 }
 

@@ -399,6 +399,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M6 Race building gate, Survival keep-raze wave fallback, Larva refund, Relic splash & save", TestRaceGateSurvivalLarvaAndRelicSplash);
             Run("v1.52.0 M7 LAN snapshot syncs 10 upgrades, Doctrine, FallenHeroes, RelicDrops, Mercs & Names", TestNetSnapshotFullFactionRelicFallenSync);
             Run("v1.52.0 M8 On-hit splash recursion guard (Runeblade+Venom), dt-scaled Kraxthul aura & cleave credit", TestOnHitSplashRecursionAndKraxthulAuraDt);
+            Run("v1.52.0 M9 Objective Relics, X5 12-offset towers, Fog leaks, Lore stats & Broodlord impact", TestM9CampaignFogLoreAndBroodlordImpact);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1633,9 +1634,11 @@ namespace ForsakenLords.Tests
             var champ = m5r.Units.First(u => u.Faction == FactionId.Player && u.Type == UnitType.Champion);
             m5r.Player.Ore = 500;
             Assert(m5r.AscendToHero(champ.Id), "Champion ascends to Hero for M5.");
-            for (int r = 0; r < 3; r++)
+            var objRelicsM5 = m5r.RelicDrops.FindAll(rd => rd.IsObjectiveRelic);
+            Assert(objRelicsM5.Count == 3, $"M5 must spawn exactly 3 objective relics (got {objRelicsM5.Count}).");
+            for (int r = 0; r < objRelicsM5.Count; r++)
             {
-                champ.Position = m5r.RelicDrops[r].Position;
+                champ.Position = objRelicsM5[r].Position;
                 StepSeconds(m5r, 0.2f);
             }
             Assert(m5r.Status == MatchStatus.Victory, "Collecting 3 Relics must win M5.");
@@ -4057,7 +4060,7 @@ namespace ForsakenLords.Tests
             var pk = w.GetKeep(FactionId.Player)!;
             var h = w.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(90f, 0f));
             h.IsHero = true;
-            w.RelicDrops.Add(new RelicDropEntity { Id = 8801, Kind = RelicKind.AegisShard, Position = h.Position });
+            w.RelicDrops.Add(new RelicDropEntity { Id = 8801, Kind = RelicKind.AegisShard, Position = h.Position, IsObjectiveRelic = true });
             StepSeconds(w, 0.5f, 0.1f);
             Assert(w.RelicsCollectedCount == 1 && w.MissionRelicsCollectedCount == 1, "World relic pickup must increment both counters.");
             w.DropHeroRelic(h.Id, 0);
@@ -4219,7 +4222,7 @@ namespace ForsakenLords.Tests
             var bl = w.SpawnUnit(FactionId.Player, UnitType.Broodlord, keep.Center + new Vec2(120f, 0f));
             var foe = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, bl.Position + new Vec2(120f, 0f));
             int beforeSummons = w.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player && u.IsSummoned);
-            StepSeconds(w, 0.4f);
+            StepSeconds(w, 1.2f);
             Assert(foe.IsAlive || true, "Combat tick executes cleanly.");
             int afterSummons = w.Units.Count(u => u.IsAlive && u.Faction == FactionId.Player && u.IsSummoned);
             Assert(afterSummons >= beforeSummons + 1, "Broodlord attack must hatch a temporary Scytheling broodling.");
@@ -8155,6 +8158,48 @@ namespace ForsakenLords.Tests
             StepSeconds(w, 1.0f);
             float healed = ally.Hp - 20f;
             Assert(healed >= 4.2f && healed <= 8.5f, $"Kraxthul aura should heal ~4.8 HP/s dt-scaled + regen (got +{healed:0.00}).");
+        }
+
+        private static void TestM9CampaignFogLoreAndBroodlordImpact()
+        {
+            // 1. Non-objective Relic does NOT count toward CollectRelics goal; Enemy cannot consume objective Relic
+            var w = new SimulationWorld(601, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            w.ApplyCampaignMission(12); // X4 CollectRelics (3)
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var objRelics = w.RelicDrops.FindAll(r => r.IsObjectiveRelic);
+            Assert(objRelics.Count == 3, "X4 must spawn 3 IsObjectiveRelic drops.");
+            var objRelic = objRelics[objRelics.Count - 1];
+            var eHero = w.SpawnUnit(FactionId.Enemy, UnitType.Templar, objRelic.Position);
+            eHero.IsHero = true;
+            StepSeconds(w, 0.2f);
+            Assert(!objRelic.Collected, "Enemy Hero must NOT consume player IsObjectiveRelic!");
+
+            var pHero = w.SpawnUnit(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(200, 200));
+            pHero.IsHero = true;
+            var bonusRelic = new RelicDropEntity { Id = 99123, Kind = RelicKind.TomeOfStrength, Position = pHero.Position, IsObjectiveRelic = false };
+            w.RelicDrops.Add(bonusRelic);
+            int beforeMission = w.MissionRelicsCollectedCount;
+            StepSeconds(w, 0.2f);
+            Assert(bonusRelic.Collected && w.MissionRelicsCollectedCount == beforeMission,
+                "Non-objective Tome must NOT increment MissionRelicsCollectedCount.");
+
+            // 2. X5 (13) spawns 4 Watchtowers using 12-offset ring
+            var x5 = new SimulationWorld(602, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            x5.ApplyCampaignMission(13);
+            Assert(x5.MissionGoalTargetCount == 4, $"X5 must keep full 4 Watchtower goal count (got {x5.MissionGoalTargetCount}).");
+
+            // 3. Static checks: Fog-of-War & Lore & Broodlord impact
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("isBoss && map.GetFog(t.X, t.Y) != FogState.Unexplored") && hud.Contains("carried consumables"),
+                "Minimap bosses must respect Unexplored fog and Merchant lore must reflect carried consumables.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("cb.CapturingFaction == LocalFaction || _world.Map.GetFog(bt.X, bt.Y) == FogState.Visible")
+                && wr.Contains("if (_world.Map.GetFog(st.X, st.Y) == FogState.Unexplored) continue;"),
+                "WorldRenderer must gate hostile Relay capture arcs and Unexplored shrines by fog.");
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("if (shooter != null && shooter.Type == UnitType.Broodlord)"),
+                "Broodlord must spawn Scytheling on AcidGlob impact, not launch.");
         }
     }
 }

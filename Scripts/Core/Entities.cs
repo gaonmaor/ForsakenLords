@@ -274,6 +274,7 @@ namespace ForsakenLords.Core
         public bool Collected { get; set; }
         public int DroppedByUnitId { get; set; } = -1;
         public float DropIgnoreTimer { get; set; }
+        public bool IsObjectiveRelic { get; init; }
     }
 
     public sealed class MapShrineEntity

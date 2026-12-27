@@ -722,7 +722,7 @@ namespace ForsakenLords.Core
                     Vec2 sp = spots[i % spots.Length];
                     Int2 tile = Map.FindNearestWalkableTile(Map.WorldToTile(sp).X, Map.WorldToTile(sp).Y, 6);
                     Vec2 wPos = Map.TileToWorldCenter(tile.X, tile.Y);
-                    RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk[i % rk.Length], Position = wPos });
+                    RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk[i % rk.Length], Position = wPos, IsObjectiveRelic = true });
                 }
             }
             else if (spec.GoalKind == MissionGoalKind.DestroyStructures)
@@ -730,7 +730,12 @@ namespace ForsakenLords.Core
                 var eKeep = GetKeep(FactionId.Enemy);
                 if (eKeep != null)
                 {
-                    int[][] offsets = { new[] { -6, 2 }, new[] { -2, 6 }, new[] { 4, 2 }, new[] { -5, -4 } };
+                    int[][] offsets =
+                    {
+                        new[] { -6, 2 }, new[] { -2, 6 }, new[] { 4, 2 }, new[] { -5, -4 },
+                        new[] { 4, -4 }, new[] { 0, -6 }, new[] { -8, 0 }, new[] { 6, 0 },
+                        new[] { -6, 6 }, new[] { 4, 6 }, new[] { -6, -6 }, new[] { 2, -6 }
+                    };
                     int already = 0;
                     for (int bi = 0; bi < Buildings.Count; bi++)
                         if (Buildings[bi].IsAlive && Buildings[bi].Faction == FactionId.Enemy && Buildings[bi].Type == spec.GoalTargetBuilding) already++;
@@ -4411,13 +4416,14 @@ namespace ForsakenLords.Core
                     if (!hero.IsAlive || hero.IsHiddenInside || !hero.IsHero || (hero.Faction != FactionId.Player && hero.Faction != FactionId.Enemy))
                         continue;
                     if (hero.Id == drop.DroppedByUnitId && drop.DropIgnoreTimer > 0f) continue;
+                    if (drop.IsObjectiveRelic && hero.Faction != FactionId.Player) continue;
                     if (!instant && hero.Relics.Count >= GameCatalog.MaxRelicsPerHero) continue;
                     if (Vec2.Distance(hero.Position, drop.Position) <= 58f)
                     {
                         drop.Collected = true;
                         if (hero.Faction == FactionId.Player && drop.DroppedByUnitId < 0)
                         {
-                            MissionRelicsCollectedCount++;
+                            if (drop.IsObjectiveRelic) MissionRelicsCollectedCount++;
                             RelicsCollectedCount++;
                         }
                         if (instant)
@@ -6193,7 +6199,6 @@ namespace ForsakenLords.Core
                         float siegeBldg = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.25f);
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.35f, "ACID"));
                         SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -18f), target.Id, -1, target.Position, 330f, dmg, true, u.Id, u.Spec.SplashRadius, siegeBldg);
-                        TrySpawnBroodlordScytheling(u, target.Position);
                     }
                     else if (u.Type == UnitType.CrystalBasilisk)
                     {
@@ -6389,7 +6394,6 @@ namespace ForsakenLords.Core
                         u.CastAnimTimer = 0.36f;
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.35f, "ACID"));
                         SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -18f), -1, target.Id, target.Center, 330f, dmg, false, u.Id, u.Spec.SplashRadius, 1.0f);
-                        TrySpawnBroodlordScytheling(u, target.Center);
                     }
                     else if (u.Type == UnitType.Catapult)
                     {
@@ -6912,6 +6916,12 @@ namespace ForsakenLords.Core
                         {
                             if (p.SplashRadius > 1f)
                                 DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.50f, applySlow: true, hitsAir: true, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
+                            if (p.ShooterUnitId >= 0)
+                            {
+                                var shooter = GetUnit(p.ShooterUnitId);
+                                if (shooter != null && shooter.Type == UnitType.Broodlord)
+                                    TrySpawnBroodlordScytheling(shooter, dest);
+                            }
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, p.SplashRadius, "ACID_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.CannonBall)

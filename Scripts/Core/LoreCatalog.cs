@@ -264,7 +264,7 @@ namespace ForsakenLords.Core
                 Kind = RelicKind.VampiricFang,
                 Name = "Vampiric Fang",
                 OriginLore = "Carved from the apex predator slain beneath the Sunken Crypts, this crimson tusk drinks the warmth of every blow.",
-                EffectSummary = "+12% Damage & Lifesteal on every strike."
+                EffectSummary = "Restores 25% of damage dealt as HP on every strike."
             },
             new()
             {
@@ -278,7 +278,7 @@ namespace ForsakenLords.Core
                 Kind = RelicKind.AegisShard,
                 Name = "Aegis Shard",
                 OriginLore = "Splintered from the first shield raised by High King Varion, humming with unyielding pale-gold barrier runes.",
-                EffectSummary = "+6 Armor & +80 Max HP."
+                EffectSummary = "+45 Max HP & +2.5 Armor."
             },
             new()
             {
@@ -292,35 +292,35 @@ namespace ForsakenLords.Core
                 Kind = RelicKind.CrownOfValor,
                 Name = "Crown of Valor",
                 OriginLore = "A lesser circlet forged alongside the Iron Crown itself—burning brightest when its bearer refuses to yield.",
-                EffectSummary = "+20% Attack Damage & heroic presence."
+                EffectSummary = "+6 Attack Damage & +25% Hero XP gain."
             },
             new()
             {
                 Kind = RelicKind.ChaliceOfRenewal,
                 Name = "Chalice of Renewal",
                 OriginLore = "Filled once at the dawn spring of Crown Basin, its golden mist closes deep wounds between skirmishes.",
-                EffectSummary = "Continuous HP regeneration & +60 Max HP."
+                EffectSummary = "Continuous +6 HP/s regeneration."
             },
             new()
             {
                 Kind = RelicKind.TomeOfStrength,
                 Name = "Tome of Strength",
                 OriginLore = "A battered field manual bound in blackened wyrmhide, annotating crushing strikes perfected by Valenreach's first marshals.",
-                EffectSummary = "Instant: +10% permanent Attack Damage for the collector."
+                EffectSummary = "Instant: +6 Attack Damage & +35 Max HP for the collector."
             },
             new()
             {
                 Kind = RelicKind.TomeOfWisdom,
                 Name = "Tome of Wisdom",
                 OriginLore = "Astral star-charts etched onto thin silver plates by the mages of the Fallen Citadel before the sky split open.",
-                EffectSummary = "Instant: +180 XP (advances Hero level immediately)."
+                EffectSummary = "Instant: +120 XP & -15% remaining skill cooldowns."
             },
             new()
             {
                 Kind = RelicKind.TomeOfFortitude,
                 Name = "Tome of Fortitude",
                 OriginLore = "An oath-ledger chronicling soldiers who held Twin Fords for seven sleepless nights against overwhelming odds.",
-                EffectSummary = "Instant: +45 permanent Max HP and heals +45 HP."
+                EffectSummary = "Instant: +2 Armor & +65 permanent Max HP (heals +65 HP)."
             },
             new()
             {
@@ -355,7 +355,7 @@ namespace ForsakenLords.Core
                 Kind = RelicKind.CrystalOfMana,
                 Name = "Crystal of Mana",
                 OriginLore = "A resonant shard pried from a shattered Starwarden Obelisk, humming with relentless arcane rhythm.",
-                EffectSummary = "-25% Hero ability cooldowns."
+                EffectSummary = "Hero ability cooldowns recharge 1.33x faster."
             },
             new()
             {
@@ -369,7 +369,7 @@ namespace ForsakenLords.Core
                 Kind = RelicKind.ScrollOfProtection,
                 Name = "Scroll of Protection",
                 OriginLore = "A wax-sealed decree inscribed with layered ward-sigils meant to turn the tide of a desperate ambush.",
-                EffectSummary = "Instant AoE: Grants +60 Shield to nearby allies."
+                EffectSummary = "Stores consumable (or AoE +120 Shield for 14s when bag full)."
             }
         };
 
