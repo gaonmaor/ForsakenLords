@@ -296,6 +296,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 Repair, build-draft & warrior evolution respect Militia/Hidden guards", TestAllWorkerAndWarriorDraftsRespectMilitiaAndHidden);
             Run("v1.48.0 WorldRenderer preserves dual Beacon Timb/Ore popups & deposit labels", TestDualBeaconPopupAndDepositLabels);
             Run("v1.48.0 Dojo dispatch & Company assign clear stale Patrol/Hold/A-Move flags", TestDojoAndSquadAssignClearPatrolHoldAttackMove);
+            Run("v1.48.0 Burrow/Leave/Gather/Build/Attack clear stale transient flags via ClearTransientOrders", TestClearTransientOrdersAcrossAllUnitCommands);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5678,6 +5679,38 @@ namespace ForsakenLords.Tests
             Assert(w.AssignUnitToSquad(f.Id, sqs[0].Id), "AssignUnitToSquad failed.");
             Assert(!f.HoldManualPosition && !f.IsPatrolling && f.PatrolAnchorA == null && f.PatrolAnchorB == null && f.AttackMoveTarget == null && f.WaypointQueue.Count == 0,
                 "AssignUnitToSquad must clear Hold, Patrol, AttackMove, and WaypointQueue so the soldier obeys its Company.");
+        }
+        private static void TestClearTransientOrdersAcrossAllUnitCommands()
+        {
+            var w = new SimulationWorld(14815, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var ek = w.GetKeep(FactionId.Enemy)!;
+            var lurk = w.SpawnUnit(FactionId.Player, UnitType.SporeLurker, pk.Center + new Vec2(50, 0));
+            lurk.IsPatrolling = true; lurk.PatrolAnchorA = lurk.Position; lurk.PatrolAnchorB = lurk.Position + new Vec2(100, 0);
+            lurk.AttackMoveTarget = lurk.Position + new Vec2(80, 0);
+            lurk.WaypointQueue.Add((lurk.Position + new Vec2(60, 0), true));
+            Assert(w.ToggleBurrow(lurk.Id) && lurk.IsBurrowed, "ToggleBurrow failed.");
+            Assert(!lurk.IsPatrolling && lurk.AttackMoveTarget == null && lurk.WaypointQueue.Count == 0,
+                "ToggleBurrow must clear Patrol, AttackMove, and WaypointQueue.");
+
+            var f = w.SpawnUnit(FactionId.Player, UnitType.Scytheling, pk.Center + new Vec2(70, 0));
+            f.IsPatrolling = true; f.AttackMoveTarget = ek.Center; f.WaypointQueue.Add((ek.Center, true));
+            Assert(w.IssueUnitAttackBuilding(f.Id, ek.Id), "IssueUnitAttackBuilding failed.");
+            Assert(!f.IsPatrolling && f.AttackMoveTarget == null && f.WaypointQueue.Count == 0,
+                "IssueUnitAttackBuilding must clear Patrol, AttackMove, and WaypointQueue.");
+
+            var dr = w.SpawnUnit(FactionId.Player, UnitType.Drone, pk.Center + new Vec2(40, 20));
+            dr.IsPatrolling = true; dr.AttackMoveTarget = pk.Center; dr.WaypointQueue.Add((pk.Center, false));
+            pk.Hp = pk.MaxHp * 0.5f;
+            Assert(w.OrderWorkerToBuildOrRepair(dr.Id, pk.Id), "OrderWorkerToBuildOrRepair failed.");
+            Assert(!dr.IsPatrolling && dr.AttackMoveTarget == null && dr.WaypointQueue.Count == 0,
+                "OrderWorkerToBuildOrRepair must clear Patrol, AttackMove, and WaypointQueue.");
+
+            var eUnit = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, pk.Center + new Vec2(120, 0));
+            f.IsPatrolling = true; f.AttackMoveTarget = ek.Center; f.WaypointQueue.Add((ek.Center, false));
+            Assert(w.IssueUnitAttackUnit(f.Id, eUnit.Id), "IssueUnitAttackUnit failed.");
+            Assert(!f.IsPatrolling && f.AttackMoveTarget == null && f.WaypointQueue.Count == 0,
+                "IssueUnitAttackUnit must clear Patrol, AttackMove, and WaypointQueue.");
         }
     }
 }

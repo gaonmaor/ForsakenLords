@@ -1955,13 +1955,25 @@ namespace ForsakenLords.Core
                 kind == TileKind.OreVein ? "ORE_DEPLETED" : "TIMBER_DEPLETED"));
         }
 
+        private static void ClearTransientOrders(UnitEntity u)
+        {
+            u.ManualMoveTarget = null;
+            u.AttackMoveTarget = null;
+            u.AttackGroundTarget = null;
+            u.HoldManualPosition = false;
+            u.IsPatrolling = false;
+            u.PatrolAnchorA = null;
+            u.PatrolAnchorB = null;
+            u.WaypointQueue.Clear();
+        }
+
         public bool ToggleBurrow(int unitId)
         {
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.IsHiddenInside || u.Type != UnitType.SporeLurker) return false;
             u.IsBurrowed = !u.IsBurrowed;
             u.Path.Clear();
-            u.ManualMoveTarget = null;
+            ClearTransientOrders(u);
             u.Velocity = Vec2.Zero;
             if (u.IsBurrowed) u.State = UnitState.Idle;
             Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, u.IsBurrowed ? "XENO_BURROW" : "XENO_UNBURROW"));
@@ -3747,6 +3759,7 @@ namespace ForsakenLords.Core
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.IsLieutenant || u.SquadId < 0) return false;
             RemoveUnitFromSquad(u);
+            ClearTransientOrders(u);
             u.HoldManualPosition = true;
             Events.Add(new SimEvent(SimEventKind.OrderIssued, u.Position, u.Faction, 0f, $"{u.DisplayName}: Detached"));
             return true;
@@ -3930,7 +3943,7 @@ namespace ForsakenLords.Core
         public bool OrderWorkerToGatherTile(int unitId, Int2 tile)
         {
             var u = GetUnit(unitId);
-            if (u == null || !u.IsAlive || !u.IsWorker) return false;
+            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsWorker) return false;
             if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
             TileKind kind = Map.GetTile(tile.X, tile.Y);
             if (kind != TileKind.Forest && kind != TileKind.OreVein) return false;
@@ -3938,8 +3951,7 @@ namespace ForsakenLords.Core
 
             u.AssignedDuty = kind == TileKind.Forest ? WorkerDuty.GatherTimber : WorkerDuty.MineOre;
             u.ManualDutyOverride = true;
-            u.HoldManualPosition = false;
-            u.ManualMoveTarget = null;
+            ClearTransientOrders(u);
             u.TargetBuildingId = -1;
             u.TargetUnitId = -1;
             u.TargetTile = tile;
@@ -3954,15 +3966,14 @@ namespace ForsakenLords.Core
         {
             var u = GetUnit(unitId);
             var b = GetBuilding(buildingId);
-            if (u == null || !u.IsAlive || !u.IsWorker) return false;
+            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsWorker) return false;
             if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
             if (b == null || !b.IsAlive || b.Faction != u.Faction) return false;
             if (b.IsConstructed && b.Hp >= b.MaxHp) return false;
 
             u.AssignedDuty = WorkerDuty.BuildAndRepair;
             u.ManualDutyOverride = true;
-            u.HoldManualPosition = false;
-            u.ManualMoveTarget = null;
+            ClearTransientOrders(u);
             u.TargetTile = null;
             u.TargetUnitId = -1;
             u.TargetBuildingId = b.Id;
@@ -3976,13 +3987,12 @@ namespace ForsakenLords.Core
         public bool OrderWorkerReturnResources(int unitId)
         {
             var u = GetUnit(unitId);
-            if (u == null || !u.IsAlive || !u.IsWorker || u.CarriedAmount <= 0) return false;
+            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsWorker || u.CarriedAmount <= 0) return false;
             if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
             var dropOff = FindNearestDropOff(u.Faction, u.Position);
             if (dropOff == null) return false;
 
-            u.HoldManualPosition = false;
-            u.ManualMoveTarget = null;
+            ClearTransientOrders(u);
             u.TargetUnitId = -1;
             u.TargetBuildingId = -1;
             u.State = UnitState.ReturningResource;
@@ -3999,9 +4009,7 @@ namespace ForsakenLords.Core
             if (target == null || !target.IsAlive || target.IsHiddenInside || !AreHostile(u.Faction, target.Faction)) return false;
             if (!CanAttackUnit(u, target)) return false;
 
-            u.ManualMoveTarget = null;
-            u.AttackGroundTarget = null;
-            u.HoldManualPosition = false;
+            ClearTransientOrders(u);
             u.TargetBuildingId = -1;
             u.TargetTile = null;
             u.TargetUnitId = targetUnitId;
@@ -4018,9 +4026,7 @@ namespace ForsakenLords.Core
             if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit) return false;
             if (target == null || !target.IsAlive || !AreHostile(u.Faction, target.Faction)) return false;
 
-            u.ManualMoveTarget = null;
-            u.AttackGroundTarget = null;
-            u.HoldManualPosition = false;
+            ClearTransientOrders(u);
             u.TargetUnitId = -1;
             u.TargetTile = null;
             u.TargetBuildingId = targetBuildingId;
