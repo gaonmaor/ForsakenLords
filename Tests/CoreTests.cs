@@ -370,6 +370,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Every Bestiary T1/T2/T3 badge matches GameCatalog.GetUnit().Tier", TestLoreCatalogTierBadgesMatchGameCatalog);
             Run("v1.51.0 FortifiedMasonry scales linearly & expansion Keep/Overhive inherits KeepTier HP", TestLinearMasonryAndExpansionKeepTierHp);
             Run("v1.51.0 UpgradeComplete toasts use faction-authentic names for Xeno Hive", TestXenoUpgradeCompleteToastNames);
+            Run("v1.51.0 Sapper 12-line voice cycling, Bulwark/Sapper ready cues & cooldown fix", TestSapperAndBulwarkVoicePoolWiring);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7401,6 +7402,23 @@ namespace ForsakenLords.Tests
             foreach (var ev in w.Events)
                 if (ev.Kind == SimEventKind.UpgradeComplete && ev.Text == expected) found = true;
             Assert(found, $"Xeno Weapons completion toast must use '{expected}'.");
+        }
+
+        private static void TestSapperAndBulwarkVoicePoolWiring()
+        {
+            string root = FindRepoRoot()!;
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(aud.Contains("[\"sapper_select\"] = new[] { \"sapper_select_0\", \"sapper_select_1\", \"sapper_select_2\" }")
+                && aud.Contains("[\"sapper_move\"] = new[] { \"sapper_move_0\", \"sapper_move_1\", \"sapper_move_2\" }")
+                && aud.Contains("[\"sapper_attack\"] = new[] { \"sapper_attack_0\", \"sapper_attack_1\", \"sapper_attack_2\" }")
+                && aud.Contains("[\"sapper_poked\"] = new[] { \"sapper_poked_0\", \"sapper_poked_1\", \"sapper_poked_2\" }"),
+                "RtsAudioEngine.VoicePoolMap must wire all 4 Sapper cycling voice pools.");
+            Assert(aud.Contains("et.Contains(\"Bulwark\") ? \"royalguard_select_0\"")
+                && aud.Contains("et.Contains(\"Sapper\") ? \"sapper_select_0\""),
+                "RtsAudioEngine readyVoice must include Sunshield Bulwark and Alchemist Sapper.");
+            Assert(aud.Contains("if (!string.IsNullOrEmpty(readyVoice))\r\n                            {\r\n                                _lastReadyVoiceTime = _clock;")
+                || aud.Contains("if (!string.IsNullOrEmpty(readyVoice))\n                            {\n                                _lastReadyVoiceTime = _clock;"),
+                "RtsAudioEngine must only consume _lastReadyVoiceTime cooldown when a voice clip actually plays.");
         }
     }
 }

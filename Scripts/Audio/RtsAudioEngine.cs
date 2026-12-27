@@ -336,6 +336,10 @@ namespace ForsakenLords.Audio
             ["royalguard_move"] = new[] { "royalguard_move_0", "royalguard_move_1", "royalguard_move_2" },
             ["royalguard_attack"] = new[] { "royalguard_attack_0", "royalguard_attack_1", "royalguard_attack_2" },
             ["royalguard_poked"] = new[] { "royalguard_poked_0", "royalguard_poked_1", "royalguard_poked_2" },
+            ["sapper_select"] = new[] { "sapper_select_0", "sapper_select_1", "sapper_select_2" },
+            ["sapper_move"] = new[] { "sapper_move_0", "sapper_move_1", "sapper_move_2" },
+            ["sapper_attack"] = new[] { "sapper_attack_0", "sapper_attack_1", "sapper_attack_2" },
+            ["sapper_poked"] = new[] { "sapper_poked_0", "sapper_poked_1", "sapper_poked_2" },
             ["archer_select"] = new[] { "archer_select_1", "archer_select_2", "archer_select_3" },
             ["archer_move"] = new[] { "archer_move_1", "archer_move_2", "archer_move_3" },
             ["archer_attack"] = new[] { "archer_attack_1", "archer_attack_2", "archer_attack_3" },
@@ -902,7 +906,6 @@ namespace ForsakenLords.Audio
                             PlayThrottled("sfx_train_complete", -7f, 0.18f, 0.04f);
                         if (ev.Faction == LocalFaction && _clock - _lastReadyVoiceTime > 2.4f)
                         {
-                            _lastReadyVoiceTime = _clock;
                             string et = ev.Text ?? "";
                             string readyVoice = et == "XENO_CEREBRATE" ? "cerebrate_ready"
                                 : et == "XENO_BROOD_QUEEN" ? "broodqueen_ready"
@@ -912,6 +915,8 @@ namespace ForsakenLords.Audio
                                 : et.Contains("Ballista") ? "ballista_ready"
                                 : et.Contains("Peasant") ? "peasant_ready"
                                 : et.Contains("Shieldguard") ? "footman_ready"
+                                : et.Contains("Bulwark") ? "royalguard_select_0"
+                                : et.Contains("Sapper") ? "sapper_select_0"
                                 : et.Contains("Ironbreaker") ? "ironbreaker_ready"
                                 : et.Contains("Longbow") ? "archer_ready"
                                 : et.Contains("Arbalest") ? "arbalest_ready"
@@ -925,7 +930,11 @@ namespace ForsakenLords.Audio
                                 : et.Contains("Windstrider") ? "windstrider_ready"
                                 : et.Contains("Skyclaw") ? "griffin_ready"
                                 : "";
-                            if (!string.IsNullOrEmpty(readyVoice)) PlayVoiceId(readyVoice, -1.5f);
+                            if (!string.IsNullOrEmpty(readyVoice))
+                            {
+                                _lastReadyVoiceTime = _clock;
+                                PlayVoiceId(readyVoice, -1.5f);
+                            }
                         }
                         break;
                     case SimEventKind.Promoted:
