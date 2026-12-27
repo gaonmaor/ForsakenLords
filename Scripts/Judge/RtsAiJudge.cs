@@ -2295,6 +2295,7 @@ namespace ForsakenLords.Judge
                             renderer.BindWorld(evm);
                             hud.BindWorld(evm, camera);
                             hud.UpdateSelection(-1, evBar.Id, -1);
+                            hud.SetContextCollapsedForJudge(false);
                             camera.FocusWorldPosition(new Vector2(evBar.Center.X, evBar.Center.Y));
                             hud.Refresh(1f, false);
                             hud.ShowSubtitle("Peasant dispatched to Barracks — Shieldguard evolution ready upon arrival!", 6.0f);
