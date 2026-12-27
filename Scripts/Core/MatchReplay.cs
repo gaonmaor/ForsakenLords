@@ -17,6 +17,9 @@ namespace ForsakenLords.Core
         public int EnemyRace { get; set; }
         public float DurationSec { get; set; }
         public int WinnerStatus { get; set; }
+        public int Difficulty { get; set; } = 1;
+        public int MissionId { get; set; }
+        public bool IsSurvivalMode { get; set; }
     }
 
     public sealed class ReplayBookmark
@@ -64,7 +67,10 @@ namespace ForsakenLords.Core
                     PlayerRace = (int)world.Player.Race,
                     EnemyRace = (int)world.Enemy.Race,
                     DurationSec = 0f,
-                    WinnerStatus = (int)world.Status
+                    WinnerStatus = (int)world.Status,
+                    Difficulty = (int)world.Difficulty,
+                    MissionId = world.ActiveMissionId,
+                    IsSurvivalMode = world.IsSurvivalMode
                 }
             };
             _sampleInterval = 1.0f;
@@ -155,8 +161,12 @@ namespace ForsakenLords.Core
                 w.WriteString("mc", data.Header.CustomMapCode ?? "");
                 w.WriteNumber("pr", data.Header.PlayerRace);
                 w.WriteNumber("er", data.Header.EnemyRace);
-                w.WriteNumber("d", MathF.Round(data.Header.DurationSec, 2));
+                static float Fin(float v) => float.IsFinite(v) ? v : 0f;
+                w.WriteNumber("d", MathF.Round(Fin(data.Header.DurationSec), 2));
                 w.WriteNumber("w", data.Header.WinnerStatus);
+                w.WriteNumber("df", data.Header.Difficulty);
+                w.WriteNumber("mid", data.Header.MissionId);
+                w.WriteBoolean("srv", data.Header.IsSurvivalMode);
                 w.WriteEndObject();
 
                 w.WriteStartArray("bm");
@@ -164,10 +174,10 @@ namespace ForsakenLords.Core
                 {
                     var b = data.Bookmarks[i];
                     w.WriteStartObject();
-                    w.WriteNumber("t", MathF.Round(b.TimeSec, 2));
+                    w.WriteNumber("t", MathF.Round(Fin(b.TimeSec), 2));
                     w.WriteString("l", b.Label ?? "");
-                    w.WriteNumber("x", MathF.Round(b.X, 1));
-                    w.WriteNumber("y", MathF.Round(b.Y, 1));
+                    w.WriteNumber("x", MathF.Round(Fin(b.X), 1));
+                    w.WriteNumber("y", MathF.Round(Fin(b.Y), 1));
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -204,7 +214,10 @@ namespace ForsakenLords.Core
                         PlayerRace = h.GetProperty("pr").GetInt32(),
                         EnemyRace = h.GetProperty("er").GetInt32(),
                         DurationSec = (float)h.GetProperty("d").GetDouble(),
-                        WinnerStatus = h.GetProperty("w").GetInt32()
+                        WinnerStatus = h.GetProperty("w").GetInt32(),
+                        Difficulty = h.TryGetProperty("df", out var dfp) ? dfp.GetInt32() : 1,
+                        MissionId = h.TryGetProperty("mid", out var midp) ? midp.GetInt32() : 0,
+                        IsSurvivalMode = h.TryGetProperty("srv", out var srvp) && srvp.GetBoolean()
                     }
                 };
                 if (root.TryGetProperty("bm", out var bmEl) && bmEl.ValueKind == JsonValueKind.Array)

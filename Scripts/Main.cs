@@ -2704,7 +2704,8 @@ namespace ForsakenLords
             var repPreset = (MapPreset)Math.Clamp(data.Header.MapPreset, 0, 4);
             var repPRace = (RaceId)Math.Clamp(data.Header.PlayerRace, 0, 1);
             var repERace = (RaceId)Math.Clamp(data.Header.EnemyRace, 0, 1);
-            _world = new SimulationWorld(data.Header.Seed, repPreset, SkirmishDifficulty.Lord, repPRace, repERace, data.Header.CustomMapCode);
+            var repDiff = (SkirmishDifficulty)Math.Clamp(data.Header.Difficulty, 0, 2);
+            _world = new SimulationWorld(data.Header.Seed, repPreset, repDiff, repPRace, repERace, data.Header.CustomMapCode);
             _world.DisableEnemyAi = true;
             _world.Map.RevealAll();
             _localFaction = FactionId.Player;
@@ -2921,6 +2922,20 @@ namespace ForsakenLords
             if (_inReplayMode && _replayPlayer != null && _world != null)
             {
                 _replayPlayer.Step((float)delta, _world);
+                if (_replayAutoFollow && _replayPlayer.Playing && _replayPlayer.Data.Bookmarks.Count > 0)
+                {
+                    var bms = _replayPlayer.Data.Bookmarks;
+                    for (int bi = bms.Count - 1; bi >= 0; bi--)
+                    {
+                        float dtBm = _replayPlayer.CurrentTime - bms[bi].TimeSec;
+                        if (dtBm >= 0f && dtBm <= 1.2f)
+                        {
+                            Vector2 target = new(bms[bi].X, bms[bi].Y);
+                            _camera.FocusWorldPosition(_camera.Position.Lerp(target, Math.Clamp((float)delta * 3.5f, 0f, 1f)));
+                            break;
+                        }
+                    }
+                }
                 if (_replayFogMode == 0) { _renderer.LocalFaction = FactionId.Player; _hud.LocalFaction = FactionId.Player; _world.Map.RevealAll(); }
                 else
                 {

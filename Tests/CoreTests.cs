@@ -416,6 +416,7 @@ namespace ForsakenLords.Tests
             Run("v1.54.0 M2+M3 Wave-10: AI wave pacing, Warlock gate, fog leaks, LAN smart-cmd, hero strip & Xeno 430px", TestV154M2M3Wave10Fixes);
             Run("v1.54.0 M4+M5 Wave-11: Altar AI lock fix, Save/Load Enemy Ledger & Rally, M8 DragonRoost & 430px TECH", TestV154M4M5Wave11Fixes);
             Run("v1.54.0 M6 Wave-12: Minimap LocalFaction/pad, Camera pinch/zoom/inertia & Replay fog/reset", TestV154M6Wave12Fixes);
+            Run("v1.54.0 M7 Wave-13: Replay metadata/NaN-safe/AutoFollow/HFlow & DUTY portrait buttons", TestV154M7Wave13ReplayAndPortraitFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8788,6 +8789,31 @@ namespace ForsakenLords.Tests
 
             string rep = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "MatchReplay.cs"));
             Assert(rep.Contains("_nextByIdCache"), "ReplayPlayer.Seek must reuse cached dictionary to avoid per-frame allocs.");
+        }
+
+        private static void TestV154M7Wave13ReplayAndPortraitFixes()
+        {
+            var data = new MatchReplayData
+            {
+                Header = new ReplayHeader { Version = "1.54.0", Seed = 42, Difficulty = 2, MissionId = 5, IsSurvivalMode = true, DurationSec = float.NaN }
+            };
+            data.Bookmarks.Add(new ReplayBookmark { TimeSec = float.PositiveInfinity, Label = "Test", X = float.NaN, Y = 10f });
+            data.Frames.Add(new NetSnapshotMsg { ElapsedTime = 0f });
+            string json = MatchReplayCodec.Serialize(data);
+            var parsed = MatchReplayCodec.Deserialize(json);
+            Assert(parsed != null && parsed.Header.Difficulty == 2 && parsed.Header.MissionId == 5 && parsed.Header.IsSurvivalMode
+                && parsed.Header.DurationSec == 0f && parsed.Bookmarks[0].X == 0f && parsed.Bookmarks[0].TimeSec == 0f,
+                "MatchReplayCodec must round-trip Difficulty/MissionId/IsSurvivalMode and sanitize non-finite floats.");
+
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("var rpCtrls = new HFlowContainer")
+                && hud.Contains("_dutyFindIdleBtn.CustomMinimumSize = new Vector2(narrowPortrait ? 66 : 82"),
+                "RtsHud must wrap Replay controls in HFlowContainer and tighten DUTY idle buttons on 430px portrait.");
+
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("if (_replayAutoFollow && _replayPlayer.Playing && _replayPlayer.Data.Bookmarks.Count > 0)"),
+                "Main.cs must actually drive camera auto-follow during Replay playback.");
         }
     }
 }

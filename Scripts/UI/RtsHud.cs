@@ -2051,6 +2051,10 @@ namespace ForsakenLords.UI
                 _techDetailActionBtn.CustomMinimumSize = phoneMode ? new Vector2(96, 34) : new Vector2(114, 42);
                 _techDetailActionBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 9 : 10);
             }
+            if (_dutyFindIdleBtn != null)
+                _dutyFindIdleBtn.CustomMinimumSize = new Vector2(narrowPortrait ? 66 : 82, phoneMode ? 34 : 44);
+            if (_dutyWorkAllBtn != null)
+                _dutyWorkAllBtn.CustomMinimumSize = new Vector2(narrowPortrait ? 72 : 92, phoneMode ? 34 : 44);
             if (_keepTrainBar != null)
                 _keepTrainBar.CustomMinimumSize = new Vector2(0, phoneMode ? 4 : 6);
         }
@@ -6074,7 +6078,7 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_inMatchChatBar);
 
             // Replay Theater Bottom Bar
-            _replayBar = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _replayBar = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop, GrowVertical = Control.GrowDirection.Begin };
             _replayBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.86f, 0.78f, 0.96f, 0.98f), 44, 18, 12));
             _replayBar.AnchorLeft = 0; _replayBar.AnchorRight = 1; _replayBar.AnchorTop = 1; _replayBar.AnchorBottom = 1;
             _replayBar.OffsetLeft = 10; _replayBar.OffsetRight = -10; _replayBar.OffsetTop = -140; _replayBar.OffsetBottom = -8;
@@ -6095,7 +6099,7 @@ namespace ForsakenLords.UI
             _replayVsLabel.AddThemeColorOverride("font_color", new Color(0.94f, 0.92f, 0.84f));
             vsWrap.AddChild(_replayVsPlayer); vsWrap.AddChild(_replayVsEnemy);
             rpBox.AddChild(vsWrap); rpBox.AddChild(_replayVsLabel);
-            var rpCtrls = new HBoxContainer(); rpCtrls.AddThemeConstantOverride("separation", 8);
+            var rpCtrls = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; rpCtrls.AddThemeConstantOverride("h_separation", 6); rpCtrls.AddThemeConstantOverride("v_separation", 4);
             _replayPlayBtn = MakeButton("||", new Color(0.32f, 0.62f, 0.36f), 44, 14); _replayPlayBtn.CustomMinimumSize = new Vector2(56, 44);
             _replayPlayBtn.Pressed += () => OnReplayPlayPause?.Invoke();
             _replaySpeedBtn = MakeButton("1×", new Color(0.34f, 0.48f, 0.68f), 44, 13); _replaySpeedBtn.CustomMinimumSize = new Vector2(58, 44);
