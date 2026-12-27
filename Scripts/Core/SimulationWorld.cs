@@ -5002,7 +5002,7 @@ namespace ForsakenLords.Core
                         else if (doneKind == UpgradeKind.SacredVigor)
                         {
                             fs.SanctuaryUpgradeLevel++;
-                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.SanctuaryUpgradeLevel, $"Sacred Vigor Lv.{fs.SanctuaryUpgradeLevel}!"));
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.SanctuaryUpgradeLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.SanctuaryUpgradeLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.FortifiedMasonry)
                         {
@@ -5017,8 +5017,9 @@ namespace ForsakenLords.Core
                             }
                             RefreshPopulation();
                             string popName = fs.Race == RaceId.XenoHive ? "Brood Pit" : "Hovel";
+                            string upgName = GameCatalog.GetUpgradeShortName(doneKind, fs.Race);
                             Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.MasonryUpgradeLevel,
-                                fs.MasonryUpgradeLevel >= 2 ? $"Masonry Lv.2! (+2 Pop/{popName})" : "Masonry Lv.1!"));
+                                fs.MasonryUpgradeLevel >= 2 ? $"{upgName} Lv.2! (+2 Pop/{popName})" : $"{upgName} Lv.1!"));
                         }
                         else if (doneKind == UpgradeKind.TimberAxes)
                         {
@@ -5031,7 +5032,7 @@ namespace ForsakenLords.Core
                             for (int ui = 0; ui < Units.Count; ui++)
                                 if (Units[ui].IsAlive && Units[ui].Faction == b.Faction && Units[ui].Spec.IsMounted)
                                     Units[ui].Armor += 3f;
-                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.WarBardingLevel, $"Iron Barding Lv.{fs.WarBardingLevel}!"));
+                            Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.WarBardingLevel, $"{GameCatalog.GetUpgradeShortName(doneKind, fs.Race)} Lv.{fs.WarBardingLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.DragonfireScale)
                         {

@@ -3521,7 +3521,7 @@ namespace ForsakenLords.UI
             Color popCol = p.PopFree == 0 ? new Color(1f, 0.36f, 0.32f)
                 : (p.PopFree == 1 ? new Color(1f, 0.80f, 0.30f) : new Color(0.90f, 0.96f, 1f));
             _resPop.AddThemeColorOverride("font_color", popCol);
-            string hovelBonus = p.MasonryUpgradeLevel >= 2 ? " (+2 Masonry)" : "";
+            string hovelBonus = p.MasonryUpgradeLevel >= 2 ? $" (+2 {GameCatalog.GetUpgradeShortName(UpgradeKind.FortifiedMasonry, p.Race)})" : "";
             string baseName = p.Race == RaceId.XenoHive ? "Overhive" : "Keep";
             string houseName = p.Race == RaceId.XenoHive ? "Brood Pits" : "Hovels";
             int basePop = 6 + (p.KeepTier - 1) * 3;
@@ -3753,9 +3753,11 @@ namespace ForsakenLords.UI
             }
 
             // Supply / Farm summary bar inside TRAIN tab + live unit counts
+            string supplyHouse = p.Race == RaceId.XenoHive ? "Brood Pit" : "Hovel";
+            string supplyHouseAction = p.Race == RaceId.XenoHive ? "Morph a Brood Pit" : "Build a Hovel";
             _trainSupplyLbl.Text = p.PopFree > 0
-                ? $"Alive: {p.AliveUnits}{(p.QueuedUnits > 0 ? $" (+{p.QueuedUnits} Q)" : "")}  •  Cap: {p.PopCap}  •  +{p.PopFree} Free  ({p.ConstructedHovels} Hovel{(p.ConstructedHovels == 1 ? "" : "s")})"
-                : $"SUPPLY FULL ({p.PopUsed}/{p.PopCap}) — Build a Hovel (+{(p.MasonryUpgradeLevel >= 2 ? 7 : 5)} Pop)!";
+                ? $"Alive: {p.AliveUnits}{(p.QueuedUnits > 0 ? $" (+{p.QueuedUnits} Q)" : "")}  •  Cap: {p.PopCap}  •  +{p.PopFree} Free  ({p.ConstructedHovels} {supplyHouse}{(p.ConstructedHovels == 1 ? "" : "s")})"
+                : $"SUPPLY FULL ({p.PopUsed}/{p.PopCap}) — {supplyHouseAction} (+{(p.MasonryUpgradeLevel >= 2 ? 7 : 5)} Pop)!";
             _trainSupplyLbl.AddThemeColorOverride("font_color", p.PopFree == 0 ? new Color(1f, 0.42f, 0.36f)
                 : (p.PopFree == 1 ? new Color(1f, 0.84f, 0.36f) : new Color(0.68f, 0.94f, 0.72f)));
 
