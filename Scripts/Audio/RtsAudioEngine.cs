@@ -804,8 +804,13 @@ namespace ForsakenLords.Audio
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (culled) break;
-                            if (ev.Text == "CHARGE") PlayThrottled("sfx_cavalry_charge", -8.5f + spDb, 1.4f, 0.05f);
-                            PlayThrottled((ev.Value > 0.5f) ? "sfx_sword_hit_1" : "sfx_sword_hit_2", -11f + spDb, 0.09f, 0.09f);
+                            if (ev.Text == "XENO_MELEE")
+                                PlayThrottled((ev.Value > 0.5f) ? "sfx_xeno_chitter" : "sfx_xeno_bleed", -9.5f + spDb, 0.11f, 0.12f);
+                            else
+                            {
+                                if (ev.Text == "CHARGE") PlayThrottled("sfx_cavalry_charge", -8.5f + spDb, 1.4f, 0.05f);
+                                PlayThrottled((ev.Value > 0.5f) ? "sfx_sword_hit_1" : "sfx_sword_hit_2", -11f + spDb, 0.09f, 0.09f);
+                            }
                         }
                         break;
                     case SimEventKind.AttackRanged:
@@ -887,20 +892,25 @@ namespace ForsakenLords.Audio
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (culled) break;
                             if (ev.Text == "CANNON") PlayThrottled("sfx_ballista_fire", -8.5f + spDb, 0.25f, 0.06f);
-                            else if (ev.Text == "PLASMA") PlayThrottled("sfx_frost_cast", -9.5f + spDb, 0.22f, 0.08f);
+                            else if (ev.Text == "ACID") PlayThrottled("sfx_xeno_acid_spit", -8.0f + spDb, 0.20f, 0.08f);
+                            else if (ev.Text == "PLASMA")
+                            {
+                                PlayThrottled("sfx_xeno_acid_spit", -8.5f + spDb, 0.22f, 0.08f);
+                                PlayThrottled("sfx_hivemind_pulse", -10.0f + spDb, 0.28f, 0.06f);
+                            }
                             else PlayThrottled("sfx_tower_fire", -10f + spDb, 0.18f, 0.08f);
                         }
                         break;
                     case SimEventKind.GatherChop:
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
-                            if (!culled) PlayThrottled("sfx_chop_wood", -14f + spDb, 0.22f, 0.10f);
+                            if (!culled) PlayThrottled(ev.Text == "XENO" ? "sfx_xeno_bleed" : "sfx_chop_wood", -14f + spDb, 0.22f, 0.10f);
                         }
                         break;
                     case SimEventKind.GatherMine:
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
-                            if (!culled) PlayThrottled("sfx_mine_ore", -14f + spDb, 0.22f, 0.10f);
+                            if (!culled) PlayThrottled(ev.Text == "XENO" ? "sfx_xeno_chitter" : "sfx_mine_ore", -14f + spDb, 0.22f, 0.10f);
                         }
                         break;
                     case SimEventKind.ResourceDeposit:
@@ -924,7 +934,15 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.BuildingDestroyed:
                         _combatHeat = Math.Min(1f, _combatHeat + 0.40f);
-                        PlayThrottled("sfx_building_destroy", -4f, 0.22f, 0.06f);
+                        {
+                            var dbt = (BuildingType)(int)MathF.Round(ev.Value);
+                            if (GameCatalog.IsXenoBuilding(dbt))
+                            {
+                                PlayThrottled("sfx_bile_explode", -4.5f, 0.22f, 0.06f);
+                                PlayThrottled("sfx_xeno_bleed", -6.5f, 0.24f, 0.08f);
+                            }
+                            else PlayThrottled("sfx_building_destroy", -4f, 0.22f, 0.06f);
+                        }
                         break;
                     case SimEventKind.Heal:
                         {
@@ -1041,16 +1059,16 @@ namespace ForsakenLords.Audio
                             PlayVoiceId("herald_tutorial_welcome", -0.5f);
                         break;
                     case SimEventKind.UpgradeComplete:
-                        PlayThrottled("sfx_upgrade_complete", -5f, 0.30f, 0.03f);
-                        if (ev.Faction == LocalFaction)
+                        if (_xenoMode && ev.Faction == LocalFaction)
                         {
-                            if (_xenoMode)
-                            {
-                                PlayThrottled("sfx_hivemind_evo_done", -8.0f, 0.40f, 0.03f);
-                                bool isTier = ev.Text.Contains("Lair") || ev.Text.Contains("Apex");
-                                PlayVoiceId(isTier ? "hivemind_tier_up" : "hivemind_evo_done", -0.5f);
-                            }
-                            else PlayHeraldVoice("upgrade_done");
+                            PlayThrottled("sfx_hivemind_evo_done", -5.5f, 0.35f, 0.03f);
+                            bool isTier = ev.Text.Contains("Lair") || ev.Text.Contains("Apex");
+                            PlayVoiceId(isTier ? "hivemind_tier_up" : "hivemind_evo_done", -0.5f);
+                        }
+                        else
+                        {
+                            PlayThrottled("sfx_upgrade_complete", -5f, 0.30f, 0.03f);
+                            if (ev.Faction == LocalFaction) PlayHeraldVoice("upgrade_done");
                         }
                         break;
                     case SimEventKind.HeroAscended:
@@ -1261,22 +1279,35 @@ namespace ForsakenLords.Audio
                         _combatHeat = Math.Min(1f, _combatHeat + 0.16f);
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
-                            if (!culled) PlayThrottled("sfx_unit_die", -10f + spDb, 0.16f, 0.10f);
+                            bool parsedMeta = false;
+                            UnitType diedType = UnitType.Footman;
+                            HeroLineage diedLin = HeroLineage.None;
                             if (!string.IsNullOrEmpty(ev.Text))
                             {
                                 var dp = ev.Text.Split('|');
                                 if (dp.Length >= 3 && int.TryParse(dp[0], out int dui) && int.TryParse(dp[2], out int dli))
                                 {
-                                    if (SimulationWorld.IsNeutralBoss((UnitType)dui))
-                                    {
-                                        PlayThrottled("sfx_stinger_boss_slain", -3.0f, 2.0f, 0.02f);
-                                        PlayVoiceId(_xenoMode ? "hivemind_boss_slain" : "herald_boss_slain", -0.5f);
-                                    }
-                                    else if ((HeroLineage)dli != HeroLineage.None && ev.Faction == LocalFaction)
-                                    {
-                                        PlayThrottled("sfx_stinger_hero_fallen", -3.5f, 3.0f, 0.02f);
-                                        PlayVoiceId(_xenoMode ? "hivemind_hero_fallen" : "herald_hero_fallen", -0.5f);
-                                    }
+                                    parsedMeta = true;
+                                    diedType = (UnitType)dui;
+                                    diedLin = (HeroLineage)dli;
+                                }
+                            }
+                            if (!culled)
+                            {
+                                bool isXenoDeath = parsedMeta && GameCatalog.GetUnit(diedType).IsXeno;
+                                PlayThrottled(isXenoDeath ? "sfx_xeno_screech" : "sfx_unit_die", (isXenoDeath ? -11.5f : -10f) + spDb, 0.16f, 0.12f);
+                            }
+                            if (parsedMeta)
+                            {
+                                if (SimulationWorld.IsNeutralBoss(diedType))
+                                {
+                                    PlayThrottled("sfx_stinger_boss_slain", -3.0f, 2.0f, 0.02f);
+                                    PlayVoiceId(_xenoMode ? "hivemind_boss_slain" : "herald_boss_slain", -0.5f);
+                                }
+                                else if (diedLin != HeroLineage.None && ev.Faction == LocalFaction)
+                                {
+                                    PlayThrottled("sfx_stinger_hero_fallen", -3.5f, 3.0f, 0.02f);
+                                    PlayVoiceId(_xenoMode ? "hivemind_hero_fallen" : "herald_hero_fallen", -0.5f);
                                 }
                             }
                         }

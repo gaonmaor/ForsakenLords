@@ -484,6 +484,8 @@ namespace ForsakenLords.Tests
             Run("v1.62.0 Wave-29A: Shift-waypoints ManualGuardPos, Burrow auto-unburrow, Merge stat-revert & Militia cleanup", TestV162ShiftWaypointsBurrowAndMergeStatRevert);
             Run("v1.62.0 Wave-29A: LAN PvP Player 2 parity (Hold, Heal, Rebalance, Bounties) & AI Healer/Retreat", TestV162LanPvpParityAndEnemyAiHealers);
             Run("v1.62.0 Wave-29A: PlaceBuilding clears parked worker & SaveCodec/Revival preserves Tome/GuardPos/AI timers", TestV162PlaceBuildingParkedWorkerAndSaveCodecFields);
+            Run("v1.62.0 Wave-29B: Xeno BroodQueen AcidGlob, XENO_MELEE, Towers/Gather/Deaths, Brood names & Crown music", TestV162Wave29BXenoAudioVfxAndNameParity);
+            Run("v1.62.0 Wave-29B: Multi-worker commands, Radial empty/squad states, BuildRatio & Camera mouse guards", TestV162Wave29BInputRadialMultiWorkerAndBuildRatio);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10396,6 +10398,86 @@ namespace ForsakenLords.Tests
             var revived = loaded.GetActiveHeroes(FactionId.Player)[0];
             Assert(revived.BonusTomeDamage >= 5.9f && revived.BonusTomeHp >= 34.9f, "Revived Hero must retain Tome stat bonuses.");
             _ = altar;
+        }
+
+        private static void TestV162Wave29BXenoAudioVfxAndNameParity()
+        {
+            // 1. BroodQueen fires AcidGlob ("ACID"), never human Arrow!
+            var w = new SimulationWorld(16220, MapPreset.TwinFords, SkirmishDifficulty.Squire, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = w.GetKeep(FactionId.Player)!;
+            var bq = w.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ov.Center + new Vec2(160f, 0f));
+            var foe = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, bq.Position + new Vec2(125f, 0f));
+            w.DrainEvents();
+            Assert(w.IssueUnitAttackUnit(bq.Id, foe.Id), "BroodQueen must accept AttackUnit.");
+            w.Step(0.05f);
+            bool sawAcidProj = w.Projectiles.Any(p => p.ShooterUnitId == bq.Id && p.Kind == ProjectileKind.AcidGlob);
+            bool sawArrowProj = w.Projectiles.Any(p => p.ShooterUnitId == bq.Id && p.Kind == ProjectileKind.Arrow);
+            var bqEvs = w.DrainEvents();
+            Assert((sawAcidProj || bqEvs.Any(e => e.Kind == SimEventKind.AttackMagic && e.Text == "ACID")) && !sawArrowProj,
+                "BroodQueen must shoot AcidGlob instead of wooden Arrow.");
+
+            // 2. Xeno melee emits XENO_MELEE tag (never human sword clang)
+            var sc = w.SpawnUnit(FactionId.Player, UnitType.Scytheling, foe.Position + new Vec2(-18f, 0f));
+            w.DrainEvents();
+            w.IssueUnitAttackUnit(sc.Id, foe.Id);
+            StepSeconds(w, 0.3f, 0.1f);
+            var evs = w.DrainEvents();
+            Assert(evs.Any(e => e.Kind == SimEventKind.AttackMelee && e.Text == "XENO_MELEE"),
+                "Xeno melee units must tag AttackMelee with XENO_MELEE for organic claw SFX/VFX.");
+
+            // 3. Xeno officers get alien names & Brood squad names & spaced Hero lineages
+            var rav = w.SpawnUnit(FactionId.Player, UnitType.Ravager, ov.Center + new Vec2(200f, 40f));
+            var sq = w.FormCompanyFromUnits(FactionId.Player, new[] { rav.Id }, out _)!;
+            Assert(sq.Name.StartsWith("Brood "), $"Xeno company must be named 'Brood #', got '{sq.Name}'.");
+            Assert(rav.DisplayName.StartsWith("Brood Alpha "), $"Xeno Lt must use alien title 'Brood Alpha', got '{rav.DisplayName}'.");
+            Assert(UnitEntity.FormatHeroLineage(HeroLineage.ApexBehemoth) == "Apex Behemoth"
+                && UnitEntity.FormatHeroLineage(HeroLineage.ElderCerebrate) == "Elder Cerebrate",
+                "Hero lineage names must be cleanly spaced.");
+
+            // 4. Static checks across Audio, Renderer, Main & HUD
+            string root = FindRepoRoot()!;
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+
+            Assert(aud.Contains("if (ev.Text == \"XENO_MELEE\")")
+                && aud.Contains("else if (ev.Text == \"ACID\") PlayThrottled(\"sfx_xeno_acid_spit\"")
+                && aud.Contains("bool isXenoDeath = parsedMeta && GameCatalog.GetUnit(diedType).IsXeno;")
+                && aud.Contains("if (GameCatalog.IsXenoBuilding(dbt))"),
+                "RtsAudioEngine must route Xeno melee, acid/plasma towers, building collapses & unit deaths to organic SFX.");
+            Assert(wr.Contains("if (ev.Text == \"XENO_MELEE\")")
+                && wr.Contains("else if (u.Spec.IsXeno)")
+                && wr.Contains("(b.Spec.IsOrganic ? \"MORPH\" : \"BUILD\")"),
+                "WorldRenderer must draw Xeno organic claw slashes, ichor bursts & MORPH progress labels.");
+            Assert(main.Contains("bool xenoMusic = _world != null && _world.GetFaction(_localFaction).Race == RaceId.XenoHive;"),
+                "Main.cs must drive xenoMusic strictly from local player race, not enemy race.");
+            Assert(hud.Contains("if (myEndRace != RaceId.XenoHive)")
+                && hud.Contains("AlertCategory.Keep => (xenoAlert ? \"!HIVE\" : \"!KEEP\"")
+                && hud.Contains("_compactIdleBtnIcon")
+                && hud.Contains("GameCatalog.GetHeroSkillShortLabel(h.HeroLineage)"),
+                "RtsHud must fix Xeno End Modal chronicler/Overhive text, !HIVE alerts, phone Drone icon & in-place Hero Strip short labels.");
+        }
+
+        private static void TestV162Wave29BInputRadialMultiWorkerAndBuildRatio()
+        {
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+
+            Assert(main.Contains("lpBld.BuildRatio * 100f") && !main.Contains("lpBld.BuildProgress * 100f"),
+                "Main.cs under-construction toast must use BuildRatio * 100f (0..100%), not raw BuildProgress seconds.");
+            Assert(main.Contains("CollectActiveSelectionUnitIds()")
+                && main.Contains("if (_selectedUnitIds.Count > 1 && TryFindResourceTileNear(worldPos, out Int2 multiResTile")
+                && main.Contains("if (bld == null && TryFindResourceTileNear(worldPos, out Int2 grpResTile"),
+                "Main.cs must support multi-selected workers on gather/build/repair/drop-off and squad patrol/stop/skill in radial wheel.");
+            Assert(hud.Contains("foreach (var unitBtn in new[] { _radialMoveBtn, _radialPatrolBtn, _radialStopBtn })")
+                && hud.Contains("Plant Bio-Creep Node [Alt+C]"),
+                "RtsHud must disable unit-only radial buttons on empty ground and show accurate [Alt+C] Brood Queen hotkey.");
+            Assert(cam.Contains("else if (_mousePanning && _mousePanIsRight && !_mouseRightLongPressFired)")
+                && cam.Contains("else if (hadRightLongPress)"),
+                "CameraTouchController must prevent middle-mouse pan charge ring and consume right-hold release.");
         }
     }
 }

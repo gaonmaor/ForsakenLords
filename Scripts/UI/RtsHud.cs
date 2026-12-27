@@ -785,6 +785,7 @@ namespace ForsakenLords.UI
         private bool _contextCollapsed;
         private Button _compactIdleBtn = null!;
         private Label? _compactIdleBtnLbl;
+        private TextureRect? _compactIdleBtnIcon;
         private PanelContainer _replayBar = null!;
         private Button _replayFogBtn = null!;
         private ColorRect _replayVsPlayer = null!;
@@ -874,6 +875,9 @@ namespace ForsakenLords.UI
         private Button? _radialSkillBtn;
         private Button? _radialHoldBtn;
         private Button? _radialAmoveBtn;
+        private Button? _radialMoveBtn;
+        private Button? _radialPatrolBtn;
+        private Button? _radialStopBtn;
         private ColorRect? _lassoVisual;
         private Label? _lassoBadge;
         private Button? _survivalTitleBtn;
@@ -2452,12 +2456,24 @@ namespace ForsakenLords.UI
             if (_radialSkillBtn != null)
             {
                 SetButtonLabelText(_radialSkillBtn, isLurker ? "BURROW" : "SKILL");
-                _radialSkillBtn.Disabled = !(hasUnit && (hasSkill || isLurker));
+                bool skEnabled = hasUnit && (hasSkill || isLurker);
+                _radialSkillBtn.Disabled = !skEnabled;
+                _radialSkillBtn.Modulate = skEnabled ? Colors.White : new Color(0.55f, 0.55f, 0.62f, 0.72f);
             }
             if (_radialHoldBtn != null)
                 SetButtonLabelText(_radialHoldBtn, hasUnit ? "HOLD" : "PING");
             if (_radialAmoveBtn != null)
+            {
                 SetButtonLabelText(_radialAmoveBtn, isWorker ? "WORK" : "A-MOVE");
+                _radialAmoveBtn.Disabled = !hasUnit;
+                _radialAmoveBtn.Modulate = hasUnit ? Colors.White : new Color(0.55f, 0.55f, 0.62f, 0.72f);
+            }
+            foreach (var unitBtn in new[] { _radialMoveBtn, _radialPatrolBtn, _radialStopBtn })
+            {
+                if (unitBtn == null) continue;
+                unitBtn.Disabled = !hasUnit;
+                unitBtn.Modulate = hasUnit ? Colors.White : new Color(0.55f, 0.55f, 0.62f, 0.72f);
+            }
             _radialOverlay.Visible = true;
         }
 
@@ -2694,7 +2710,7 @@ namespace ForsakenLords.UI
                 {
                     bool rc = u.CreepNodeCooldown <= 0.1f;
                     string clbl = rc ? "Creep" : $"Node {(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
-                    AddQuickPopupTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), dimmed: !rc, tooltip: "Plant Bio-Creep Node [C] — expands living creep & self-heal aura.");
+                    AddQuickPopupTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), dimmed: !rc, tooltip: "Plant Bio-Creep Node [Alt+C] — expands living creep & self-heal aura.");
                 }
             }
 
@@ -3841,7 +3857,11 @@ namespace ForsakenLords.UI
                 _endRankBadgeLbl.AddThemeColorOverride("font_color", rank == "S" ? new Color(1f, 0.88f, 0.30f) : (rank == "A" ? new Color(0.46f, 0.94f, 0.62f) : new Color(0.84f, 0.86f, 0.92f)));
             }
             string timeStr = $"{(int)(elapsedSeconds / 60f):00}:{(int)(elapsedSeconds % 60f):00}";
-            string summary = won ? $"Enemy stronghold fell in {timeStr}." : $"Your stronghold fell after {timeStr}.";
+            RaceId myEndRace = world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown;
+            RaceId foeEndRace = world?.GetFaction(LocalFaction == FactionId.Player ? FactionId.Enemy : FactionId.Player).Race ?? RaceId.IronCrown;
+            string myBaseName = myEndRace == RaceId.XenoHive ? "Overhive" : "stronghold";
+            string foeBaseName = foeEndRace == RaceId.XenoHive ? "Enemy Overhive" : "Enemy stronghold";
+            string summary = won ? $"{foeBaseName} fell in {timeStr}." : $"Your {myBaseName} fell after {timeStr}.";
             _endStats.Text = summary;
             if (_endReportGrid != null)
             {
@@ -3938,7 +3958,8 @@ namespace ForsakenLords.UI
                 {
                     _endEpilogueLbl.Text = $"\"{ms.VictoryEpilogue}\"";
                     _endEpilogueLbl.Visible = true;
-                    OnPlayLoreVoice?.Invoke("lore_victory_chronicler");
+                    if (myEndRace != RaceId.XenoHive)
+                        OnPlayLoreVoice?.Invoke("lore_victory_chronicler");
                 }
                 else
                 {
@@ -4048,6 +4069,7 @@ namespace ForsakenLords.UI
                 bool phoneMode = _compactHudMode || GetViewport().GetVisibleRect().Size.X < 1040f;
                 _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && idleCnt > 0 && !_toolsHidden && !_autoHiddenForPlacement && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
                 if (_compactIdleBtnLbl != null) _compactIdleBtnLbl.Text = $"Zzz ×{idleCnt}";
+                if (_compactIdleBtnIcon != null) _compactIdleBtnIcon.Texture = p.Race == RaceId.XenoHive ? (SpriteVault.UnitXenoDrone ?? SpriteVault.IconTimber) : (SpriteVault.UnitPeasant ?? SpriteVault.IconTimber);
             }
             UpdateArmyButtonVisibility();
             if (_spectatorModeActive && _spectatorLbl != null)
@@ -4157,14 +4179,15 @@ namespace ForsakenLords.UI
             _alertBtn.Visible = alertTimer > 0.1f;
             if (_alertBtn.Visible)
             {
+                bool xenoAlert = p.Race == RaceId.XenoHive;
                 var (tag, tip, col) = alertCat switch
                 {
-                    AlertCategory.Keep => ("!KEEP", p.Race == RaceId.XenoHive ? "Jump to Overhive under siege" : "Jump to Keep under siege", new Color(1f, 0.20f, 0.22f)),
-                    AlertCategory.Workers => ("!WRK", p.Race == RaceId.XenoHive ? "Jump to Drones under attack" : "Jump to Peasants under attack", new Color(1f, 0.78f, 0.20f)),
+                    AlertCategory.Keep => (xenoAlert ? "!HIVE" : "!KEEP", xenoAlert ? "Jump to Overhive under siege" : "Jump to Keep under siege", new Color(1f, 0.20f, 0.22f)),
+                    AlertCategory.Workers => (xenoAlert ? "!DRN" : "!WRK", xenoAlert ? "Jump to Drones under attack" : "Jump to Peasants under attack", new Color(1f, 0.78f, 0.20f)),
                     AlertCategory.Hero => ("!HERO", "Jump to wounded Hero in danger", new Color(1f, 0.44f, 0.90f)),
-                    AlertCategory.Expansion => ("!OUTP", "Jump to Outpost under assault", new Color(1f, 0.54f, 0.18f)),
-                    AlertCategory.Army => ("!ARMY", "Jump to engaged Army", new Color(1f, 0.48f, 0.42f)),
-                    _ => ("!BASE", "Jump to Settlement under attack", new Color(0.98f, 0.36f, 0.34f))
+                    AlertCategory.Expansion => (xenoAlert ? "!OUTP" : "!OUTP", xenoAlert ? "Jump to Hive Outpost under assault" : "Jump to Outpost under assault", new Color(1f, 0.54f, 0.18f)),
+                    AlertCategory.Army => (xenoAlert ? "!BROOD" : "!ARMY", xenoAlert ? "Jump to engaged Brood" : "Jump to engaged Army", new Color(1f, 0.48f, 0.42f)),
+                    _ => (xenoAlert ? "!NEST" : "!BASE", xenoAlert ? "Jump to Hive Nest under attack" : "Jump to Settlement under attack", new Color(0.98f, 0.36f, 0.34f))
                 };
                 _alertBtn.Text = tag;
                 _alertBtn.TooltipText = tip;
@@ -4524,17 +4547,17 @@ namespace ForsakenLords.UI
                     var rf = _heroRefs[i];
                     rf.Pill.Text = $"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}";
                     bool skReady = h.HeroSkillCooldown <= 0.05f;
-                    string skName = GameCatalog.GetHeroSkillName(h.HeroLineage);
-                    string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
-                    rf.SkillBtn.Text = skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s";
+                    string skCompact = GameCatalog.GetHeroSkillShortLabel(h.HeroLineage);
+                    string skShort = skCompact.Length > 3 ? skCompact.Substring(0, 3) : skCompact;
+                    rf.SkillBtn.Text = skReady ? skCompact : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s";
                     rf.SkillBar.Visible = !skReady;
                     if (!skReady) rf.SkillBar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f);
                     if (rf.UltBtn != null && rf.UltBar != null && h.HeroLevel >= 6)
                     {
                         bool uReady = h.HeroUltCooldown <= 0.05f;
-                        string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
-                        string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
-                        rf.UltBtn.Text = uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s";
+                        string uCompact = GameCatalog.GetHeroUltShortLabel(h.HeroLineage);
+                        string uShort = uCompact.Length > 3 ? uCompact.Substring(0, 3) : uCompact;
+                        rf.UltBtn.Text = uReady ? uCompact : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s";
                         rf.UltBar.Visible = !uReady;
                         if (!uReady) rf.UltBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / GameCatalog.GetHeroUltBaseCooldown(h.HeroLineage), 0.06f, 0.96f);
                     }
@@ -6343,6 +6366,9 @@ namespace ForsakenLords.UI
                 if (cmd == "skill") _radialSkillBtn = rb;
                 else if (cmd == "hold") _radialHoldBtn = rb;
                 else if (cmd == "amove") _radialAmoveBtn = rb;
+                else if (cmd == "move") _radialMoveBtn = rb;
+                else if (cmd == "patrol") _radialPatrolBtn = rb;
+                else if (cmd == "stop") _radialStopBtn = rb;
                 _radialMenuHost.AddChild(rb);
             }
             // Compact floating Quick-Action Popup (opens right next to long-pressed Unit or Tower!)
@@ -6411,7 +6437,12 @@ namespace ForsakenLords.UI
             _compactIdleBtn.TooltipText = "Find lazy Peasant/Drone [.]";
             _compactIdleBtn.Pressed += () => OnCycleIdleWorker?.Invoke();
             if (_compactIdleBtn.GetChildCount() > 0 && _compactIdleBtn.GetChild(0).GetChildCount() > 0)
-                _compactIdleBtnLbl = _compactIdleBtn.GetChild(0).GetChild(0).GetNodeOrNull<Label>("BtnLabel");
+            {
+                var cBox = _compactIdleBtn.GetChild(0).GetChild(0);
+                _compactIdleBtnLbl = cBox.GetNodeOrNull<Label>("BtnLabel");
+                for (int ci = 0; ci < cBox.GetChildCount(); ci++)
+                    if (cBox.GetChild(ci) is TextureRect tr) { _compactIdleBtnIcon = tr; break; }
+            }
             _hudLayer.AddChild(_compactIdleBtn);
 
             // Spectator Top Banner

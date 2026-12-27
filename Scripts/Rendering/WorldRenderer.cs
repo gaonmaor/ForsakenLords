@@ -583,7 +583,12 @@ namespace ForsakenLords.Rendering
                         }
                         break;
                     case SimEventKind.AttackMelee:
-                        SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.90f, 0.58f), 5, 80f, 2.4f, 0.25f);
+                        if (ev.Text == "XENO_MELEE")
+                        {
+                            SpawnBurst(p + new Vector2(0, -8), new Color(0.52f, 0.98f, 0.28f), 4, 78f, 2.6f, 0.28f);
+                            SpawnBurst(p + new Vector2(0, -8), new Color(0.70f, 0.26f, 0.92f), 2, 58f, 2.2f, 0.24f);
+                        }
+                        else SpawnBurst(p + new Vector2(0, -8), new Color(1f, 0.90f, 0.58f), 5, 80f, 2.4f, 0.25f);
                         break;
                     case SimEventKind.AttackRanged:
                         if (ev.Text == "SIEGE")
@@ -715,7 +720,10 @@ namespace ForsakenLords.Rendering
                         }
                         break;
                     case SimEventKind.GatherChop:
-                        SpawnBurst(p + new Vector2(0, -6), new Color(0.66f, 0.44f, 0.20f), 4, 58f, 2.6f, 0.38f);
+                        if (ev.Text == "XENO")
+                            SpawnBurst(p + new Vector2(0, -6), new Color(0.50f, 0.96f, 0.30f), 4, 54f, 2.6f, 0.38f);
+                        else
+                            SpawnBurst(p + new Vector2(0, -6), new Color(0.66f, 0.44f, 0.20f), 4, 58f, 2.6f, 0.38f);
                         SpawnBurst(p + new Vector2(0, -24), new Color(0.28f, 0.64f, 0.26f), 4, 48f, 3.2f, 0.62f);
                         if (_world != null)
                         {
@@ -725,7 +733,7 @@ namespace ForsakenLords.Rendering
                         }
                         break;
                     case SimEventKind.GatherMine:
-                        SpawnBurst(p + new Vector2(0, -6), new Color(1f, 0.86f, 0.28f), 6, 78f, 2.7f, 0.40f);
+                        SpawnBurst(p + new Vector2(0, -6), ev.Text == "XENO" ? new Color(0.62f, 0.98f, 0.36f) : new Color(1f, 0.86f, 0.28f), 6, 78f, 2.7f, 0.40f);
                         if (_world != null)
                         {
                             Int2 tt = _world.Map.WorldToTile(ev.Position);
@@ -742,7 +750,10 @@ namespace ForsakenLords.Rendering
                         BuildingFxPulses++;
                         break;
                     case SimEventKind.TowerFired:
-                        SpawnBurst(p, new Color(1f, 0.78f, 0.28f), 7, 74f, 3.2f, 0.30f);
+                        if (ev.Text == "ACID" || ev.Text == "PLASMA")
+                            SpawnBurst(p, ev.Text == "PLASMA" ? new Color(0.76f, 0.38f, 1f) : new Color(0.46f, 0.98f, 0.30f), 7, 74f, 3.2f, 0.32f);
+                        else
+                            SpawnBurst(p, new Color(1f, 0.78f, 0.28f), 7, 74f, 3.2f, 0.30f);
                         break;
                     case SimEventKind.OrderIssued:
                         {
@@ -936,18 +947,28 @@ namespace ForsakenLords.Rendering
                             var parts = ev.Text.Split('x');
                             if (parts.Length == 2 && float.TryParse(parts[0], out float wt) && float.TryParse(parts[1], out float ht))
                             { wTiles = wt; hTiles = ht; }
+                            bool isXenoBld = (_world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive) || GameCatalog.IsXenoBuilding((BuildingType)(int)MathF.Round(ev.Value));
                             _ruins.Add(new BuildingRuinAnim
                             {
                                 Pos = p,
                                 Size = new Vector2(wTiles * WorldMap.TileSize, hTiles * WorldMap.TileSize),
-                                IsXeno = _world != null && _world.GetFaction(ev.Faction).Race == RaceId.XenoHive,
+                                IsXeno = isXenoBld,
                                 Life = 2.6f,
                                 MaxLife = 2.6f
                             });
-                            _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(82f, wTiles * 34f), Color = new Color(0.92f, 0.58f, 0.26f), Life = 0.64f, MaxLife = 0.64f });
-                            SpawnBurst(p, new Color(0.28f, 0.25f, 0.22f, 0.92f), 26, 120f, 8.5f, 1.25f, rise: true);
-                            SpawnBurst(p, new Color(0.56f, 0.44f, 0.32f), 16, 148f, 4.6f, 0.72f);
-                            SpawnBurst(p, new Color(1f, 0.52f, 0.16f), 18, 135f, 4.8f, 0.65f);
+                            if (isXenoBld)
+                            {
+                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(82f, wTiles * 34f), Color = new Color(0.50f, 0.98f, 0.28f), Life = 0.64f, MaxLife = 0.64f });
+                                SpawnBurst(p, new Color(0.44f, 0.14f, 0.56f, 0.92f), 22, 118f, 7.8f, 1.15f, rise: true);
+                                SpawnBurst(p, new Color(0.50f, 0.98f, 0.24f), 18, 140f, 4.6f, 0.72f);
+                            }
+                            else
+                            {
+                                _spellRings.Add(new SpellRingFx { Pos = p, MaxRadius = Math.Max(82f, wTiles * 34f), Color = new Color(0.92f, 0.58f, 0.26f), Life = 0.64f, MaxLife = 0.64f });
+                                SpawnBurst(p, new Color(0.28f, 0.25f, 0.22f, 0.92f), 26, 120f, 8.5f, 1.25f, rise: true);
+                                SpawnBurst(p, new Color(0.56f, 0.44f, 0.32f), 16, 148f, 4.6f, 0.72f);
+                                SpawnBurst(p, new Color(1f, 0.52f, 0.16f), 18, 135f, 4.8f, 0.65f);
+                            }
                             break;
                         }
                     case SimEventKind.UnitDied:
@@ -4503,7 +4524,7 @@ namespace ForsakenLords.Rendering
                 ci.DrawRect(bar, borderCol, false, 1f);
                 if ((isSel || isDamaged) && _fontBold != null)
                 {
-                    string hpTxt = b.IsConstructed ? $"{(int)b.Hp}/{(int)b.MaxHp}" : $"BUILD {(int)(b.BuildRatio * 100)}%";
+                    string hpTxt = b.IsConstructed ? $"{(int)b.Hp}/{(int)b.MaxHp}" : $"{(b.Spec.IsOrganic ? "MORPH" : "BUILD")} {(int)(b.BuildRatio * 100)}%";
                     ci.DrawString(_fontBold, new Vector2(bar.Position.X + 2f, bar.End.Y + 13f), hpTxt, HorizontalAlignment.Left, -1, 12,
                         new Color(0.98f, 0.96f, 0.88f, 0.95f));
                 }
@@ -5154,6 +5175,12 @@ namespace ForsakenLords.Rendering
                         Vector2 hit = p + new Vector2(MathF.Cos(u.FacingAngle), MathF.Sin(u.FacingAngle)) * (r + 18f);
                         ci.DrawLine(hit - new Vector2(14, 0), hit + new Vector2(14, 0), new Color(1f, 0.96f, 0.52f, t * 0.95f), 3.8f * t);
                         ci.DrawLine(hit - new Vector2(0, 14), hit + new Vector2(0, 14), new Color(1f, 0.96f, 0.52f, t * 0.95f), 3.8f * t);
+                    }
+                    else if (u.Spec.IsXeno)
+                    {
+                        // Organic Xeno claw/scythe rending ribbons (toxic lime & dark violet!)
+                        DrawTaperedSlashRibbon(ci, p, r + 19f, angMin, angMax, 12f * t + 2f, new Color(0.62f, 0.20f, 0.90f, t * 0.62f), new Color(0.62f, 1f, 0.36f, t * 0.96f));
+                        DrawTaperedSlashRibbon(ci, p, r + 12f, angMin + 0.14f, angMax - 0.14f, 7f * t + 1f, new Color(0.40f, 0.94f, 0.24f, t * 0.54f), new Color(0.90f, 1f, 0.78f, t * 0.92f));
                     }
                     else
                     {

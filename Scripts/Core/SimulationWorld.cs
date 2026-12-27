@@ -12,6 +12,12 @@ namespace ForsakenLords.Core
             "Vesper", "Orin", "Daria", "Halden", "Thane", "Riven", "Isolde", "Corvus"
         };
 
+        private static readonly string[] XenoOfficerNames =
+        {
+            "Krax", "Zylth", "Vexis", "Vorak", "Skarr", "Nyxx", "Threx", "Qorath",
+            "Xel", "Dravok", "Zorak", "Malyx", "Vex'ul", "Kyrath", "Slyth", "Orax"
+        };
+
         public WorldMap Map { get; }
         public MapPreset Preset { get; private set; }
         public int Seed { get; private set; }
@@ -2017,9 +2023,10 @@ namespace ForsakenLords.Core
             }
         }
 
-        private string NextOfficerName()
+        private string NextOfficerName(bool isXeno = false)
         {
-            string name = OfficerNames[_nameCursor % OfficerNames.Length];
+            var pool = isXeno ? XenoOfficerNames : OfficerNames;
+            string name = pool[_nameCursor % pool.Length];
             _nameCursor++;
             return name;
         }
@@ -3061,21 +3068,23 @@ namespace ForsakenLords.Core
             u.HoldManualPosition = false;
             u.Rank = OfficerRank.Lieutenant;
             u.LtArchetype = GameCatalog.ResolveLieutenantArchetype(u);
-            if (string.IsNullOrEmpty(u.Name)) u.Name = NextOfficerName();
+            if (string.IsNullOrEmpty(u.Name)) u.Name = NextOfficerName(u.Spec.IsXeno);
             float hpPct = u.HpRatio;
             u.MaxHp *= GameCatalog.LieutenantHpMult;
             u.Hp = u.MaxHp * Math.Max(0.75f, hpPct);
             u.AttackDamage *= GameCatalog.LieutenantDamageMult;
 
-            string defaultSquadName = u.LtArchetype switch
-            {
-                LieutenantArchetype.VanguardCaptain => $"{_nextSquadNumber} Marshals",
-                LieutenantArchetype.RunebladeMarshal => $"{_nextSquadNumber} Dawnblades",
-                LieutenantArchetype.AstralRanger => $"{_nextSquadNumber} Starfalls",
-                LieutenantArchetype.StormriderCaptain => $"{_nextSquadNumber} Stormriders",
-                LieutenantArchetype.GrandChampionOfficer => $"{_nextSquadNumber} Archons",
-                _ => $"{_nextSquadNumber} Company"
-            };
+            string defaultSquadName = u.Spec.IsXeno
+                ? $"Brood {_nextSquadNumber}"
+                : u.LtArchetype switch
+                {
+                    LieutenantArchetype.VanguardCaptain => $"{_nextSquadNumber} Marshals",
+                    LieutenantArchetype.RunebladeMarshal => $"{_nextSquadNumber} Dawnblades",
+                    LieutenantArchetype.AstralRanger => $"{_nextSquadNumber} Starfalls",
+                    LieutenantArchetype.StormriderCaptain => $"{_nextSquadNumber} Stormriders",
+                    LieutenantArchetype.GrandChampionOfficer => $"{_nextSquadNumber} Archons",
+                    _ => $"{_nextSquadNumber} Company"
+                };
 
             var squad = new SquadEntity
             {
@@ -5880,7 +5889,10 @@ namespace ForsakenLords.Core
                             b.FireAnimTimer = 0.35f;
                             float finalDmg = target.Spec.IsFlying ? tDmg * airMult : tDmg;
                             SpawnProjectile(pk, b.Faction, b.Center + new Vec2(0f, -24f), target.Id, -1, target.Position, pk == ProjectileKind.BioPlasma ? 480f : (pk == ProjectileKind.CannonBall ? 360f : 420f), finalDmg, tSlow, -1, tSplash);
-                            Events.Add(new SimEvent(SimEventKind.TowerFired, b.Center + new Vec2(0f, -24f), b.Faction, 0f, pk == ProjectileKind.CannonBall ? "CANNON" : (pk == ProjectileKind.BioPlasma ? "PLASMA" : "")));
+                            string tTag = pk == ProjectileKind.CannonBall ? "CANNON"
+                                : (pk == ProjectileKind.BioPlasma ? "PLASMA"
+                                : (pk == ProjectileKind.AcidGlob ? "ACID" : ""));
+                            Events.Add(new SimEvent(SimEventKind.TowerFired, b.Center + new Vec2(0f, -24f), b.Faction, 0f, tTag));
                         }
                     }
                 }
@@ -5924,7 +5936,7 @@ namespace ForsakenLords.Core
                             sq.MemberIds.RemoveAt(pickIdx);
                             successor.Rank = OfficerRank.Lieutenant;
                             successor.LtArchetype = GameCatalog.ResolveLieutenantArchetype(successor);
-                            if (string.IsNullOrEmpty(successor.Name)) successor.Name = NextOfficerName();
+                            if (string.IsNullOrEmpty(successor.Name)) successor.Name = NextOfficerName(successor.Spec.IsXeno);
                             successor.MaxHp *= 1.15f;
                             successor.Hp = Math.Min(successor.MaxHp, successor.Hp * 1.15f);
                             sq.LieutenantUnitId = successor.Id;
@@ -6344,7 +6356,7 @@ namespace ForsakenLords.Core
                     {
                         u.AttackAnimTimer = 0.28f;
                         u.AttackSwingParity ^= 1;
-                        Events.Add(new SimEvent(desiredKind == TileKind.Forest ? SimEventKind.GatherChop : SimEventKind.GatherMine, resPos, u.Faction));
+                        Events.Add(new SimEvent(desiredKind == TileKind.Forest ? SimEventKind.GatherChop : SimEventKind.GatherMine, resPos, u.Faction, 0f, u.Spec.IsXeno ? "XENO" : ""));
                     }
                     if (u.GatherProgress >= (desiredKind == TileKind.Forest ? 1.65f : 1.95f))
                     {
@@ -7031,7 +7043,7 @@ namespace ForsakenLords.Core
                         DetonateBileBomber(u, target.Position, dmg, u.Spec.SplashRadius);
                         return;
                     }
-                    else if (u.Type is UnitType.AcidSpitter or UnitType.Cerebrate or UnitType.SporeLurker)
+                    else if (u.Type is UnitType.AcidSpitter or UnitType.Cerebrate or UnitType.SporeLurker or UnitType.BroodQueen)
                     {
                         u.CastAnimTimer = 0.34f;
                         float siegeBldg = u.Type == UnitType.SporeLurker ? u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f) : 1.0f;
@@ -7045,7 +7057,7 @@ namespace ForsakenLords.Core
                     }
                     else if (u.Type is UnitType.Berserker or UnitType.Ravager)
                     {
-                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity));
+                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity, u.Spec.IsXeno ? "XENO_MELEE" : ""));
                         ApplyDamageToUnit(target, dmg, u.Faction, frost, u.Id);
                         DamageEnemiesInRadius(u.Faction, target.Position, u.Spec.SplashRadius, dmg * 0.45f, false, hitsAir: false, excludeUnitId: target.Id, attackerUnitId: u.Id);
                     }
@@ -7152,7 +7164,8 @@ namespace ForsakenLords.Core
                     {
                         bool cavCharge = u.Spec.IsMounted && u.LastChargeFxTimer <= 0f;
                         if (cavCharge) u.LastChargeFxTimer = 2.6f;
-                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity, cavCharge ? "CHARGE" : ""));
+                        string meleeTag = cavCharge ? "CHARGE" : (u.Spec.IsXeno ? "XENO_MELEE" : "");
+                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Position, u.Faction, u.AttackSwingParity, meleeTag));
                         ApplyDamageToUnit(target, dmg, u.Faction, frost, u.Id);
                     }
                 }
@@ -7220,7 +7233,7 @@ namespace ForsakenLords.Core
                         DetonateBileBomber(u, u.Position, dmg / Math.Max(1f, u.Spec.BuildingDamageMult), u.Spec.SplashRadius);
                         return;
                     }
-                    else if (u.Type is UnitType.AcidSpitter or UnitType.Cerebrate or UnitType.SporeLurker)
+                    else if (u.Type is UnitType.AcidSpitter or UnitType.Cerebrate or UnitType.SporeLurker or UnitType.BroodQueen)
                     {
                         u.CastAnimTimer = 0.34f;
                         Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, u.Type == UnitType.SporeLurker ? 1.3f : 1.0f, u.Type == UnitType.Cerebrate ? "CEREBRATE" : "ACID"));
@@ -7245,7 +7258,7 @@ namespace ForsakenLords.Core
                     }
                     else
                     {
-                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Center, u.Faction, u.AttackSwingParity));
+                        Events.Add(new SimEvent(SimEventKind.AttackMelee, target.Center, u.Faction, u.AttackSwingParity, u.Spec.IsXeno ? "XENO_MELEE" : ""));
                         ApplyDamageToBuilding(target, dmg, u.Faction);
                     }
                 }

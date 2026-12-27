@@ -152,33 +152,51 @@ namespace ForsakenLords.Core
             return c;
         }
 
+        public static string FormatHeroLineage(HeroLineage lineage) => lineage switch
+        {
+            HeroLineage.FolkSovereign => "Folk Sovereign",
+            HeroLineage.ApexBehemoth => "Apex Behemoth",
+            HeroLineage.VenomMatriarch => "Venom Matriarch",
+            HeroLineage.BroodSovereign => "Brood Sovereign",
+            HeroLineage.ElderCerebrate => "Elder Cerebrate",
+            _ => lineage.ToString()
+        };
+
         public string DisplayName
         {
             get
             {
                 if (IsHero)
                 {
-                    if (string.IsNullOrEmpty(Name)) return $"{HeroLineage} Lv.{HeroLevel}";
-                    string lin = HeroLineage.ToString();
+                    string lin = FormatHeroLineage(HeroLineage);
+                    if (string.IsNullOrEmpty(Name)) return $"{lin} Lv.{HeroLevel}";
                     string compactName = Name.Replace(" ", "");
-                    return string.Equals(compactName, lin, StringComparison.OrdinalIgnoreCase)
+                    string compactLin = HeroLineage.ToString();
+                    return string.Equals(compactName, compactLin, StringComparison.OrdinalIgnoreCase)
                         ? Name
-                        : $"{Name} ({HeroLineage})";
+                        : $"{Name} ({lin})";
                 }
-                string title = Rank switch
-                {
-                    OfficerRank.Lieutenant => LtArchetype switch
+                string title = Spec.IsXeno
+                    ? Rank switch
                     {
-                        LieutenantArchetype.VanguardCaptain => "High Marshal ",
-                        LieutenantArchetype.RunebladeMarshal => "Dawnblade Lord ",
-                        LieutenantArchetype.AstralRanger => "Starfall ",
-                        LieutenantArchetype.StormriderCaptain => "Stormrider ",
-                        LieutenantArchetype.GrandChampionOfficer => "Archon ",
-                        _ => "Capt. "
-                    },
-                    OfficerRank.Commander => "Cmdr. ",
-                    _ => ""
-                };
+                        OfficerRank.Lieutenant => "Brood Alpha ",
+                        OfficerRank.Commander => "Overlord ",
+                        _ => ""
+                    }
+                    : Rank switch
+                    {
+                        OfficerRank.Lieutenant => LtArchetype switch
+                        {
+                            LieutenantArchetype.VanguardCaptain => "High Marshal ",
+                            LieutenantArchetype.RunebladeMarshal => "Dawnblade Lord ",
+                            LieutenantArchetype.AstralRanger => "Starfall ",
+                            LieutenantArchetype.StormriderCaptain => "Stormrider ",
+                            LieutenantArchetype.GrandChampionOfficer => "Archon ",
+                            _ => "Capt. "
+                        },
+                        OfficerRank.Commander => "Cmdr. ",
+                        _ => ""
+                    };
                 return string.IsNullOrEmpty(Name) ? $"{title}{Spec.Name}" : $"{title}{Name}";
             }
         }

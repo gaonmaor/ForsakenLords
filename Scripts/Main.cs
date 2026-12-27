@@ -129,7 +129,8 @@ namespace ForsakenLords
                     if (!lpBld.IsConstructed)
                     {
                         _hud.SetContextCollapsed(false);
-                        _hud.ShowToast($"{lpBld.Spec.ShortName} under construction ({(int)(lpBld.BuildProgress * 100f)}%)", new Color(0.96f, 0.84f, 0.36f));
+                        string verb = lpBld.Spec.IsOrganic ? "morphing" : "under construction";
+                        _hud.ShowToast($"{lpBld.Spec.ShortName} {verb} ({(int)(lpBld.BuildRatio * 100f)}%)", new Color(0.96f, 0.84f, 0.36f));
                         return;
                     }
                     if (!_hud.ShowBuildingQuickMenu(screenPos, lpBld))
@@ -140,12 +141,35 @@ namespace ForsakenLords
                 bool hasSkill = false;
                 bool isLurker = false;
                 bool isWorker = false;
-                if (_selectedUnitId >= 0)
+                if (_selectedUnitIds.Count > 1)
+                {
+                    bool allW = true;
+                    for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                    {
+                        var gu = _world.GetUnit(_selectedUnitIds[gi]);
+                        if (gu == null || !gu.IsAlive) continue;
+                        if (!gu.IsWorker) allW = false;
+                        if (gu.Type == UnitType.SporeLurker) isLurker = true;
+                        if (gu.IsHero || GameCatalog.HasSpecialSkill1(gu)) hasSkill = true;
+                    }
+                    isWorker = allW;
+                }
+                else if (_selectedSquadId >= 0)
+                {
+                    var sq = _world.GetSquad(_selectedSquadId);
+                    var lt = sq != null ? _world.GetUnit(sq.LieutenantUnitId) : null;
+                    if (lt != null && lt.IsAlive)
+                    {
+                        hasSkill = lt.IsHero || GameCatalog.HasSpecialSkill1(lt);
+                        isLurker = lt.Type == UnitType.SporeLurker;
+                    }
+                }
+                else if (_selectedUnitId >= 0)
                 {
                     var su = _world.GetUnit(_selectedUnitId);
                     hasSkill = su != null && (su.IsHero || GameCatalog.HasSpecialSkill1(su));
                     isLurker = su?.Type == UnitType.SporeLurker;
-                    isWorker = su?.IsWorker == true && _selectedUnitIds.Count <= 1;
+                    isWorker = su?.IsWorker == true;
                 }
                 _hud.ShowRadialWheel(screenPos, worldPos, hasUnit, hasSkill, isLurker, isWorker);
             };
@@ -1568,8 +1592,19 @@ namespace ForsakenLords
                 Vec2 dest = new(wp.X, wp.Y);
                 if (cmd == "amove")
                 {
+                    bool allWorkers = false;
                     var su = _selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null;
-                    if (_selectedUnitIds.Count <= 1 && su != null && su.IsWorker)
+                    if (_selectedUnitIds.Count > 1)
+                    {
+                        allWorkers = true;
+                        for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                        {
+                            var gu = _world.GetUnit(_selectedUnitIds[gi]);
+                            if (gu != null && gu.IsAlive && !gu.IsWorker) { allWorkers = false; break; }
+                        }
+                    }
+                    else if (su != null && su.IsWorker) allWorkers = true;
+                    if (allWorkers)
                     {
                         HandleSmartCommand(wp, fromTouchDoubleTap: false);
                         return;
@@ -1614,33 +1649,38 @@ namespace ForsakenLords
                 }
                 else if (cmd == "patrol")
                 {
+                    var patrolIds = CollectActiveSelectionUnitIds();
+                    if (patrolIds.Count == 0) return;
                     if (IsLanClient)
                     {
                         if (_selectedUnitIds.Count > 1) SendLanGroupCommand(NetCmdKind.Patrol, _selectedUnitIds, dest);
-                        else if (_selectedUnitId >= 0) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.Patrol, EntityId = _selectedUnitId, X = dest.X, Y = dest.Y });
+                        else if (patrolIds.Count > 1) SendLanGroupCommand(NetCmdKind.Patrol, patrolIds, dest);
+                        else _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.Patrol, EntityId = patrolIds[0], X = dest.X, Y = dest.Y });
                     }
                     else
                     {
-                        if (_selectedUnitIds.Count > 1) _world.IssueGroupPatrol(_selectedUnitIds, dest);
-                        else if (_selectedUnitId >= 0) _world.IssueUnitPatrol(_selectedUnitId, dest);
+                        if (patrolIds.Count > 1) _world.IssueGroupPatrol(patrolIds, dest, _groupFormation);
+                        else _world.IssueUnitPatrol(patrolIds[0], dest);
                     }
                     _audio.PlayOrderMove();
-                    if (_selectedUnitIds.Count > 1 && _world.GetUnit(_selectedUnitIds[0]) is { } fuP) _audio.PlayUnitOrderVoice(fuP, "move");
-                    else if (_selectedUnitId >= 0 && _world.GetUnit(_selectedUnitId) is { } pU) _audio.PlayUnitOrderVoice(pU, "move");
+                    if (_selectedSquadId >= 0) PlaySquadVoice(_selectedSquadId, "move");
+                    else if (_world.GetUnit(patrolIds[0]) is { } pU) _audio.PlayUnitOrderVoice(pU, "move");
                     _renderer.SpawnCommandPing(wp, new Color(0.32f, 0.78f, 1f));
                     _hud.ShowToast("Patrol loop set!", new Color(0.46f, 0.86f, 1f));
                 }
                 else if (cmd == "stop")
                 {
+                    var stopIds = CollectActiveSelectionUnitIds();
+                    if (stopIds.Count == 0) return;
                     if (IsLanClient)
                     {
                         if (_selectedUnitIds.Count > 1) SendLanGroupCommand(NetCmdKind.Stop, _selectedUnitIds, dest);
-                        else if (_selectedUnitId >= 0) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.Stop, EntityId = _selectedUnitId });
+                        else if (stopIds.Count > 1) SendLanGroupCommand(NetCmdKind.Stop, stopIds, dest);
+                        else _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.Stop, EntityId = stopIds[0] });
                     }
                     else
                     {
-                        if (_selectedUnitIds.Count > 1) _world.IssueGroupStop(_selectedUnitIds);
-                        else if (_selectedUnitId >= 0) _world.IssueGroupStop(new[] { _selectedUnitId });
+                        _world.IssueGroupStop(stopIds);
                     }
                     _audio.PlayUiClick();
                     _hud.ShowToast("Orders cleared", new Color(0.84f, 0.82f, 0.78f));
@@ -1728,9 +1768,23 @@ namespace ForsakenLords
                         _hud.ShowToast("No free combat units nearby (workers excluded).", new Color(0.84f, 0.86f, 0.92f));
                     }
                 }
-                else if (cmd == "skill" && _selectedUnitId >= 0)
+                else if (cmd == "skill")
                 {
-                    var su = _world.GetUnit(_selectedUnitId);
+                    UnitEntity? su = _selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null;
+                    if (su == null && _selectedSquadId >= 0)
+                    {
+                        var sq = _world.GetSquad(_selectedSquadId);
+                        if (sq != null) su = _world.GetUnit(sq.LieutenantUnitId);
+                    }
+                    if (su == null && _selectedUnitIds.Count > 0)
+                    {
+                        for (int gi = 0; gi < _selectedUnitIds.Count && su == null; gi++)
+                        {
+                            var cand = _world.GetUnit(_selectedUnitIds[gi]);
+                            if (cand != null && cand.IsAlive && (cand.IsHero || cand.Type == UnitType.SporeLurker || GameCatalog.HasSpecialSkill1(cand)))
+                                su = cand;
+                        }
+                    }
                     if (su != null)
                     {
                         if (su.Type == UnitType.SporeLurker)
@@ -2760,7 +2814,43 @@ namespace ForsakenLords
             ActivateMatchWorld();
             _audio.PlayLoreVoice("lore_survival_chronicle");
             ShowLoreSubtitleIfEnabled("lore_survival_chronicle");
-            _hud.ShowToast("ENDLESS SURVIVAL — Hold the Keep!", new Color(0.84f, 0.42f, 1f));
+            _hud.ShowToast(pRace == RaceId.XenoHive ? "ENDLESS SURVIVAL — Defend the Overhive!" : "ENDLESS SURVIVAL — Hold the Keep!", new Color(0.84f, 0.42f, 1f));
+        }
+
+        private List<int> CollectActiveSelectionUnitIds()
+        {
+            var list = new List<int>();
+            if (_world == null) return list;
+            if (_selectedUnitIds.Count > 1)
+            {
+                for (int i = 0; i < _selectedUnitIds.Count; i++)
+                {
+                    var u = _world.GetUnit(_selectedUnitIds[i]);
+                    if (u != null && u.IsAlive && !u.IsHiddenInside) list.Add(u.Id);
+                }
+                return list;
+            }
+            if (_selectedSquadId >= 0)
+            {
+                var sq = _world.GetSquad(_selectedSquadId);
+                if (sq != null)
+                {
+                    var lt = _world.GetUnit(sq.LieutenantUnitId);
+                    if (lt != null && lt.IsAlive && !lt.IsHiddenInside) list.Add(lt.Id);
+                    for (int i = 0; i < sq.MemberIds.Count; i++)
+                    {
+                        var m = _world.GetUnit(sq.MemberIds[i]);
+                        if (m != null && m.IsAlive && !m.IsHiddenInside && !list.Contains(m.Id)) list.Add(m.Id);
+                    }
+                }
+                return list;
+            }
+            if (_selectedUnitId >= 0)
+            {
+                var su = _world.GetUnit(_selectedUnitId);
+                if (su != null && su.IsAlive && !su.IsHiddenInside) list.Add(su.Id);
+            }
+            return list;
         }
 
         private void StartTutorialMatch()
@@ -3091,7 +3181,7 @@ namespace ForsakenLords
                 _pinSyncTimer -= (float)delta;
                 if (_pinSyncTimer <= 0f) { _pinSyncTimer = 0.5f; SyncControlGroupPinsToHud(); }
             }
-            bool xenoMusic = _world != null && (_world.Player.Race == RaceId.XenoHive || (_world.Enemy.Race == RaceId.XenoHive && _world.GetBuildingOfType(FactionId.Enemy, BuildingType.Overhive, false) != null));
+            bool xenoMusic = _world != null && _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
             bool bossActive = false;
             if (_inMatch && _world != null && _world.Status == MatchStatus.Playing)
             {
@@ -3854,6 +3944,46 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    if (_selectedUnitIds.Count > 1)
+                    {
+                        if (!bld.IsConstructed || bld.Hp < bld.MaxHp)
+                        {
+                            int sentB = 0;
+                            for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                            {
+                                var gu = _world.GetUnit(_selectedUnitIds[gi]);
+                                if (gu == null || !gu.IsAlive || !gu.IsWorker) continue;
+                                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerBuildOrRepair, EntityId = gu.Id, TargetId = bld.Id }); sentB++; }
+                                else if (_world.OrderWorkerToBuildOrRepair(gu.Id, bld.Id)) sentB++;
+                            }
+                            if (sentB > 0)
+                            {
+                                _audio.PlayBuildClick();
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                _hud.ShowToast($"{sentB} worker{(sentB == 1 ? "" : "s")} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                                return;
+                            }
+                        }
+                        if (bld.IsConstructed && (bld.Type == BuildingType.Keep || bld.Type == BuildingType.Overhive || bld.Type == BuildingType.LumberMill))
+                        {
+                            int retCnt = 0;
+                            for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                            {
+                                var gu = _world.GetUnit(_selectedUnitIds[gi]);
+                                if (gu == null || !gu.IsAlive || !gu.IsWorker || gu.CarriedAmount <= 0) continue;
+                                if (bld.Type == BuildingType.LumberMill && gu.CarriedResourceKind != TileKind.Forest) continue;
+                                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerReturnResources, EntityId = gu.Id }); retCnt++; }
+                                else if (_world.OrderWorkerReturnResources(gu.Id)) retCnt++;
+                            }
+                            if (retCnt > 0)
+                            {
+                                _audio.PlayOrderMove();
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
+                                _hud.ShowToast($"{retCnt} worker{(retCnt == 1 ? "" : "s")} returning resources", new Color(0.55f, 0.94f, 0.48f));
+                                return;
+                            }
+                        }
+                    }
                     if (_selectedUnitId >= 0)
                     {
                         var selU = _world.GetUnit(_selectedUnitId);
@@ -3909,7 +4039,37 @@ namespace ForsakenLords
                 _audio.PlaySelectBuilding(); SelectBuilding(bld.Id); return;
             }
 
-            // 4. Resource tile click (selected Peasant gathers ore or chops timber)
+            // 4. Resource tile click (selected single or multiple Peasants/Drones gather ore or chop timber)
+            if (_selectedUnitIds.Count > 1 && TryFindResourceTileNear(worldPos, out Int2 multiResTile, out TileKind multiResKind))
+            {
+                int sentG = 0;
+                UnitEntity? firstW = null;
+                for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                {
+                    var gu = _world.GetUnit(_selectedUnitIds[gi]);
+                    if (gu == null || !gu.IsAlive || !gu.IsWorker) continue;
+                    if (IsLanClient)
+                    {
+                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.GatherTile, EntityId = gu.Id, X = multiResTile.X, Y = multiResTile.Y });
+                        firstW ??= gu;
+                        sentG++;
+                    }
+                    else if (_world.OrderWorkerToGatherTile(gu.Id, multiResTile))
+                    {
+                        firstW ??= gu;
+                        sentG++;
+                    }
+                }
+                if (sentG > 0)
+                {
+                    _audio.PlayOrderMove();
+                    if (firstW != null) _audio.PlayUnitOrderVoice(firstW, multiResKind == TileKind.OreVein ? "ore" : "timber");
+                    Color col = multiResKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
+                    _renderer.SpawnCommandPing(worldPos, col);
+                    _hud.ShowToast($"{sentG} worker{(sentG == 1 ? "" : "s")} -> {(multiResKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
+                    return;
+                }
+            }
             if (_selectedUnitId >= 0)
             {
                 var selU = _world.GetUnit(_selectedUnitId);
@@ -4159,6 +4319,26 @@ namespace ForsakenLords
                         _hud.ShowToast(hostileU.Spec.IsFlying ? "Melee units cannot hit flying units" : "Selected units cannot attack that target", new Color(1f, 0.56f, 0.34f));
                         return;
                     }
+                    if (bld != null && bld.Faction == _localFaction && (!bld.IsConstructed || bld.Hp < bld.MaxHp))
+                    {
+                        int sentB = 0;
+                        UnitEntity? voiceW = null;
+                        for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                        {
+                            var gu = _world.GetUnit(_selectedUnitIds[gi]);
+                            if (gu == null || !gu.IsAlive || !gu.IsWorker) continue;
+                            if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerBuildOrRepair, EntityId = gu.Id, TargetId = bld.Id }); voiceW ??= gu; sentB++; }
+                            else if (_world.OrderWorkerToBuildOrRepair(gu.Id, bld.Id)) { voiceW ??= gu; sentB++; }
+                        }
+                        if (sentB > 0)
+                        {
+                            _audio.PlayBuildClick();
+                            if (voiceW != null) _audio.PlayUnitOrderVoice(voiceW, bld.IsConstructed ? "repair" : "build");
+                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                            _hud.ShowToast($"{sentB} worker{(sentB == 1 ? "" : "s")} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                            return;
+                        }
+                    }
                     if (bld != null && bld.Faction == _localFaction && bld.IsConstructed)
                     {
                         int trainedSent = 0;
@@ -4188,6 +4368,48 @@ namespace ForsakenLords
                             if (trainedVoiceU != null) _audio.PlayUnitOrderVoice(trainedVoiceU, bld.Type == BuildingType.Stables ? "mount" : "train");
                             _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
                             _hud.ShowToast($"Sent {trainedSent} unit{(trainedSent == 1 ? "" : "s")} -> {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                            return;
+                        }
+                        if (bld.Type == BuildingType.Keep || bld.Type == BuildingType.Overhive || bld.Type == BuildingType.LumberMill)
+                        {
+                            int retCnt = 0;
+                            UnitEntity? retW = null;
+                            for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                            {
+                                var gu = _world.GetUnit(_selectedUnitIds[gi]);
+                                if (gu == null || !gu.IsAlive || !gu.IsWorker || gu.CarriedAmount <= 0) continue;
+                                if (bld.Type == BuildingType.LumberMill && gu.CarriedResourceKind != TileKind.Forest) continue;
+                                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerReturnResources, EntityId = gu.Id }); retW ??= gu; retCnt++; }
+                                else if (_world.OrderWorkerReturnResources(gu.Id)) { retW ??= gu; retCnt++; }
+                            }
+                            if (retCnt > 0)
+                            {
+                                _audio.PlayOrderMove();
+                                if (retW != null) _audio.PlayUnitOrderVoice(retW, "move");
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
+                                _hud.ShowToast($"{retCnt} worker{(retCnt == 1 ? "" : "s")} returning resources", new Color(0.55f, 0.94f, 0.48f));
+                                return;
+                            }
+                        }
+                    }
+                    if (bld == null && TryFindResourceTileNear(worldPos, out Int2 grpResTile, out TileKind grpResKind))
+                    {
+                        int sentG = 0;
+                        UnitEntity? voiceW = null;
+                        for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                        {
+                            var gu = _world.GetUnit(_selectedUnitIds[gi]);
+                            if (gu == null || !gu.IsAlive || !gu.IsWorker) continue;
+                            if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.GatherTile, EntityId = gu.Id, X = grpResTile.X, Y = grpResTile.Y }); voiceW ??= gu; sentG++; }
+                            else if (_world.OrderWorkerToGatherTile(gu.Id, grpResTile)) { voiceW ??= gu; sentG++; }
+                        }
+                        if (sentG > 0)
+                        {
+                            _audio.PlayOrderMove();
+                            if (voiceW != null) _audio.PlayUnitOrderVoice(voiceW, grpResKind == TileKind.OreVein ? "ore" : "timber");
+                            Color col = grpResKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
+                            _renderer.SpawnCommandPing(worldPos, col);
+                            _hud.ShowToast($"{sentG} worker{(sentG == 1 ? "" : "s")} -> {(grpResKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
                             return;
                         }
                     }
@@ -4374,39 +4596,7 @@ namespace ForsakenLords
                                 return;
                             }
                         }
-                        if (bld != null && bld.Faction == _localFaction && bld.IsConstructed)
-                    {
-                        int trainedSent = 0;
-                        UnitEntity? trainedVoiceU = null;
-                        for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
-                        {
-                            int uid = _selectedUnitIds[gi];
-                            if (_world.CanSendUnitToBuilding(uid, bld.Id, out _))
-                            {
-                                var gu = _world.GetUnit(uid);
-                                if (IsLanClient)
-                                {
-                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SendUnitToBuilding, EntityId = uid, TargetId = bld.Id });
-                                    trainedVoiceU ??= gu;
-                                    trainedSent++;
-                                }
-                                else if (_world.SendUnitToBuilding(uid, bld.Id))
-                                {
-                                    trainedVoiceU ??= gu;
-                                    trainedSent++;
-                                }
-                            }
-                        }
-                        if (trainedSent > 0)
-                        {
-                            _audio.PlayOrderMove();
-                            if (trainedVoiceU != null) _audio.PlayUnitOrderVoice(trainedVoiceU, bld.Type == BuildingType.Stables ? "mount" : "train");
-                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
-                            _hud.ShowToast($"Sent {trainedSent} unit{(trainedSent == 1 ? "" : "s")} -> {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
-                            return;
-                        }
-                    }
-                    if (bld != null && bld.Faction != _localFaction)
+                        if (bld != null && bld.Faction != _localFaction)
                         {
                             if (IsLanClient)
                             {
