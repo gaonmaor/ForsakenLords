@@ -159,6 +159,16 @@ namespace ForsakenLords.Core
         public float RallyX { get; set; }
         public float RallyY { get; set; }
         public int LarvaCharges { get; set; }
+        public bool AutoTrainPeasants { get; set; }
+        public int ActiveUpgrade { get; set; }
+        public float UpgradeTimer { get; set; }
+        public float UpgradeTotalTime { get; set; }
+        public int PendingTowerUpgrade { get; set; }
+        public float TowerUpgradeTimer { get; set; }
+        public float TowerUpgradeTotalTime { get; set; }
+        public string TrainQueueCsv { get; set; } = "";
+        public float CurrentTrainTimer { get; set; }
+        public float CurrentTrainTotal { get; set; }
     }
 
     public sealed class NetSnapshotMsg
@@ -315,6 +325,10 @@ namespace ForsakenLords.Core
                     w.WriteNumber("tm", b.TowerMode);
                     if (b.RallyX != 0f || b.RallyY != 0f) { w.WriteNumber("rx", MathF.Round(b.RallyX, 1)); w.WriteNumber("ry", MathF.Round(b.RallyY, 1)); }
                     if (b.LarvaCharges > 0) w.WriteNumber("lv", b.LarvaCharges);
+                    if (b.AutoTrainPeasants) w.WriteBoolean("atp", true);
+                    if (b.ActiveUpgrade > 0) { w.WriteNumber("au", b.ActiveUpgrade); w.WriteNumber("ut", MathF.Round(b.UpgradeTimer, 2)); w.WriteNumber("utt", MathF.Round(b.UpgradeTotalTime, 2)); }
+                    if (b.PendingTowerUpgrade > 0) { w.WriteNumber("ptu", b.PendingTowerUpgrade); w.WriteNumber("tut", MathF.Round(b.TowerUpgradeTimer, 2)); w.WriteNumber("tutt", MathF.Round(b.TowerUpgradeTotalTime, 2)); }
+                    if (!string.IsNullOrEmpty(b.TrainQueueCsv)) { w.WriteString("tq", b.TrainQueueCsv); w.WriteNumber("ctt", MathF.Round(b.CurrentTrainTimer, 2)); w.WriteNumber("ctot", MathF.Round(b.CurrentTrainTotal, 2)); }
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -480,7 +494,17 @@ namespace ForsakenLords.Core
                     TowerMode = eb.TryGetProperty("tm", out var tmp) ? tmp.GetInt32() : 0,
                     RallyX = eb.TryGetProperty("rx", out var rxEl) ? (float)rxEl.GetDouble() : 0f,
                     RallyY = eb.TryGetProperty("ry", out var ryEl) ? (float)ryEl.GetDouble() : 0f,
-                    LarvaCharges = eb.TryGetProperty("lv", out var lvEl) ? lvEl.GetInt32() : 0
+                    LarvaCharges = eb.TryGetProperty("lv", out var lvEl) ? lvEl.GetInt32() : 0,
+                    AutoTrainPeasants = eb.TryGetProperty("atp", out var atpEl) && atpEl.GetBoolean(),
+                    ActiveUpgrade = eb.TryGetProperty("au", out var auEl) ? auEl.GetInt32() : 0,
+                    UpgradeTimer = eb.TryGetProperty("ut", out var utEl) ? (float)utEl.GetDouble() : 0f,
+                    UpgradeTotalTime = eb.TryGetProperty("utt", out var uttEl) ? (float)uttEl.GetDouble() : 0f,
+                    PendingTowerUpgrade = eb.TryGetProperty("ptu", out var ptuEl) ? ptuEl.GetInt32() : 0,
+                    TowerUpgradeTimer = eb.TryGetProperty("tut", out var tutEl) ? (float)tutEl.GetDouble() : 0f,
+                    TowerUpgradeTotalTime = eb.TryGetProperty("tutt", out var tuttEl) ? (float)tuttEl.GetDouble() : 0f,
+                    TrainQueueCsv = eb.TryGetProperty("tq", out var tqEl) ? (tqEl.GetString() ?? "") : "",
+                    CurrentTrainTimer = eb.TryGetProperty("ctt", out var cttEl) ? (float)cttEl.GetDouble() : 0f,
+                    CurrentTrainTotal = eb.TryGetProperty("ctot", out var ctotEl) ? (float)ctotEl.GetDouble() : 0f
                 });
             }
             if (r.TryGetProperty("p", out var pa))
@@ -663,7 +687,17 @@ namespace ForsakenLords.Core
                     TowerMode = (int)b.TowerMode,
                     RallyX = b.RallyPoint.X,
                     RallyY = b.RallyPoint.Y,
-                    LarvaCharges = b.LarvaCharges
+                    LarvaCharges = b.LarvaCharges,
+                    AutoTrainPeasants = b.AutoTrainPeasants,
+                    ActiveUpgrade = (int)b.ActiveUpgrade,
+                    UpgradeTimer = b.UpgradeTimer,
+                    UpgradeTotalTime = b.UpgradeTotalTime,
+                    PendingTowerUpgrade = (int)b.PendingTowerUpgrade,
+                    TowerUpgradeTimer = b.TowerUpgradeTimer,
+                    TowerUpgradeTotalTime = b.TowerUpgradeTotalTime,
+                    TrainQueueCsv = FormatTrainQueueCsv(b.TrainQueue),
+                    CurrentTrainTimer = b.CurrentTrainTimer,
+                    CurrentTrainTotal = b.CurrentTrainTotal
                 });
             }
             for (int i = 0; i < w.Projectiles.Count; i++)
@@ -823,11 +857,26 @@ namespace ForsakenLords.Core
                     existing.TowerMode = (TowerUpgradeMode)sb.TowerMode;
                     if (sb.RallyX != 0f || sb.RallyY != 0f) existing.RallyPoint = new Vec2(sb.RallyX, sb.RallyY);
                     existing.LarvaCharges = sb.LarvaCharges;
+                    existing.AutoTrainPeasants = sb.AutoTrainPeasants;
+                    existing.ActiveUpgrade = (UpgradeKind)sb.ActiveUpgrade;
+                    existing.UpgradeTimer = sb.UpgradeTimer;
+                    existing.UpgradeTotalTime = sb.UpgradeTotalTime;
+                    existing.PendingTowerUpgrade = (TowerUpgradeMode)sb.PendingTowerUpgrade;
+                    existing.TowerUpgradeTimer = sb.TowerUpgradeTimer;
+                    existing.TowerUpgradeTotalTime = sb.TowerUpgradeTotalTime;
+                    existing.CurrentTrainTimer = sb.CurrentTrainTimer;
+                    existing.CurrentTrainTotal = sb.CurrentTrainTotal;
+                    existing.TrainQueue.Clear();
+                    if (!string.IsNullOrEmpty(sb.TrainQueueCsv))
+                    {
+                        var qIds = ParseUnitIdsCsv(sb.TrainQueueCsv);
+                        for (int qi = 0; qi < qIds.Count; qi++) existing.TrainQueue.Add((UnitType)qIds[qi]);
+                    }
                 }
                 else
                 {
                     var bSpec = GameCatalog.GetBuilding((BuildingType)sb.Type);
-                    w.Buildings.Add(new BuildingEntity
+                    var nb = new BuildingEntity
                     {
                         Id = sb.Id,
                         Faction = (FactionId)sb.Faction,
@@ -843,8 +892,23 @@ namespace ForsakenLords.Core
                         IsMorphing = sb.IsMorphing,
                         TowerMode = (TowerUpgradeMode)sb.TowerMode,
                         RallyPoint = (sb.RallyX != 0f || sb.RallyY != 0f) ? new Vec2(sb.RallyX, sb.RallyY) : new Vec2((sb.TileX + bSpec.WidthTiles * 0.5f) * WorldMap.TileSize, (sb.TileY + bSpec.HeightTiles * 0.5f) * WorldMap.TileSize),
-                        LarvaCharges = sb.LarvaCharges
-                    });
+                        LarvaCharges = sb.LarvaCharges,
+                        AutoTrainPeasants = sb.AutoTrainPeasants,
+                        ActiveUpgrade = (UpgradeKind)sb.ActiveUpgrade,
+                        UpgradeTimer = sb.UpgradeTimer,
+                        UpgradeTotalTime = sb.UpgradeTotalTime,
+                        PendingTowerUpgrade = (TowerUpgradeMode)sb.PendingTowerUpgrade,
+                        TowerUpgradeTimer = sb.TowerUpgradeTimer,
+                        TowerUpgradeTotalTime = sb.TowerUpgradeTotalTime,
+                        CurrentTrainTimer = sb.CurrentTrainTimer,
+                        CurrentTrainTotal = sb.CurrentTrainTotal
+                    };
+                    if (!string.IsNullOrEmpty(sb.TrainQueueCsv))
+                    {
+                        var qIds = ParseUnitIdsCsv(sb.TrainQueueCsv);
+                        for (int qi = 0; qi < qIds.Count; qi++) nb.TrainQueue.Add((UnitType)qIds[qi]);
+                    }
+                    w.Buildings.Add(nb);
                 }
             }
             for (int i = w.Buildings.Count - 1; i >= 0; i--)
@@ -1212,6 +1276,18 @@ namespace ForsakenLords.Core
             {
                 if (i > 0) sb.Append(',');
                 sb.Append(ids[i]);
+            }
+            return sb.ToString();
+        }
+
+        private static string FormatTrainQueueCsv(List<UnitType> queue)
+        {
+            if (queue.Count == 0) return "";
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < queue.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append((int)queue[i]);
             }
             return sb.ToString();
         }

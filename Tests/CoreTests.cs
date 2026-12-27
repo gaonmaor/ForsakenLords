@@ -291,6 +291,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 AI late-game tech caps, Xeno BroodQueen cap & proactive Mutalisk flock", TestAiLateGameTechBroodQueenCapAndMutalisks);
             Run("v1.48.0 Touch double-tap restores full WARBAND selection & mouse/touch parity", TestTouchDoubleTapRestoresFullWarbandAndMouseParity);
             Run("v1.48.0 LAN snapshot syncs KillCount/LtArchetype/ActiveSquadAura & QuickMenu New Co.", TestLanOfficerAuraKillCountSyncAndQuickMenuNewCo);
+            Run("v1.48.0 LAN snapshot syncs building TrainQueue, AutoTrain, Upgrades & TowerUpgrades", TestLanBuildingProductionAndUpgradeProgressSync);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5556,6 +5557,42 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("AddQuickPopupTile(\"New Co.\", SpriteVault.IconCmdCrown"),
                 "ShowUnitQuickMenu must expose a 1-tap 'New Co.' tile on unassigned combat units.");
+        }
+        private static void TestLanBuildingProductionAndUpgradeProgressSync()
+        {
+            var w = new SimulationWorld(14806, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            var ek = w.GetKeep(FactionId.Enemy)!;
+            var pk = w.GetKeep(FactionId.Player)!;
+            pk.AutoTrainPeasants = true;
+            pk.TrainQueue.Add(UnitType.Peasant);
+            pk.TrainQueue.Add(UnitType.Peasant);
+            pk.CurrentTrainTimer = 2.4f;
+            pk.CurrentTrainTotal = 5.0f;
+            pk.ActiveUpgrade = UpgradeKind.KeepTierUpgrade;
+            pk.UpgradeTimer = 4.2f;
+            pk.UpgradeTotalTime = 9.5f;
+            var tw = w.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y + 2), true);
+            tw.PendingTowerUpgrade = TowerUpgradeMode.ArcaneFrost;
+            tw.TowerUpgradeTimer = 3.1f;
+            tw.TowerUpgradeTotalTime = 7.0f;
+            _ = ek;
+
+            var snap = NetProtocol.BuildSnapshot(w);
+            var rt = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(snap));
+            Assert(rt != null, "Snapshot round-trip failed.");
+            var wClient = new SimulationWorld(14806, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            NetProtocol.ApplySnapshot(wClient, rt!);
+
+            var cpk = wClient.GetKeep(FactionId.Player)!;
+            Assert(cpk.AutoTrainPeasants && cpk.TrainQueue.Count == 2
+                && MathF.Abs(cpk.CurrentTrainTimer - 2.4f) < 0.05f
+                && cpk.ActiveUpgrade == UpgradeKind.KeepTierUpgrade
+                && MathF.Abs(cpk.UpgradeTimer - 4.2f) < 0.05f,
+                $"LAN Keep snapshot lost train/upgrade state: auto={cpk.AutoTrainPeasants} q={cpk.TrainQueue.Count} au={cpk.ActiveUpgrade}");
+            var ctw = wClient.GetBuilding(tw.Id)!;
+            Assert(ctw.PendingTowerUpgrade == TowerUpgradeMode.ArcaneFrost
+                && MathF.Abs(ctw.TowerUpgradeTimer - 3.1f) < 0.05f,
+                $"LAN Watchtower snapshot lost PendingTowerUpgrade: {ctw.PendingTowerUpgrade}");
         }
     }
 }
