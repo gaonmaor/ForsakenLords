@@ -1,6 +1,6 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.56.0`)
 
-> **Generated:** `2026-12-27 19:27:31` | **Wall Runtime:** `7.2s` | **Runs:** `48` (`40` W / `6` L / `2` Timeout)
+> **Generated:** `2026-12-27 19:43:28` | **Wall Runtime:** `7.1s` | **Runs:** `48` (`40` W / `6` L / `2` Timeout)
 
 ## Composite Playtest Score: **`87 / 100`**
 

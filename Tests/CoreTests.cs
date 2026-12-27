@@ -467,6 +467,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M12: Map Editor continuous single-finger touch stroke painting", TestV157M12MapEditorTouchPaint);
             Run("v1.57.0 M13: Wave-27 fixes (critter hoof pivot, QuickMenu tips/dim, Ult tips, 44px relics, split Web voiceSeq & .import guard)", TestV157M13Wave27WildlifeUxAndWebSafety);
             Run("v1.57.0 M14: Compact Xeno hero skill short labels & over-fog TARGET beacon for DestroyStructures", TestV157M14XenoShortLabelsAndTargetBeacon);
+            Run("v1.57.0 M15: Wave-28 fixes (Tutorial Keep defeat, Survival blessings/boss themes, sfx_arrow_hit, full labels & Minimap TARGET)", TestV157M15Wave28PolishAndMinimapTargets);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9822,6 +9823,40 @@ namespace ForsakenLords.Tests
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("MissionGoalKind.DestroyStructures") && wr.Contains("\"TARGET\""),
                 "WorldRenderer must draw over-fog TARGET beacons for DestroyStructures campaign objectives.");
+        }
+
+        private static void TestV157M15Wave28PolishAndMinimapTargets()
+        {
+            var tut = SimulationWorld.CreateTutorialWorld(4401);
+            var tk = tut.GetKeep(FactionId.Player)!;
+            var tf = tut.SpawnUnit(FactionId.Player, UnitType.Footman, tk.Center + new Vec2(80f, 0f));
+            tut.IssueUnitMove(tf.Id, tk.Center + new Vec2(170f, 20f));
+            StepSeconds(tut, 3f, 0.25f);
+            tut.QueueBuildingUnit(tk.Id, UnitType.Peasant);
+            StepSeconds(tut, 8f, 0.25f);
+            tut.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks);
+            StepSeconds(tut, 12f, 0.25f);
+            var ttw = tut.GetBuildingOfType(FactionId.Player, BuildingType.Watchtower, true);
+            if (ttw != null) tut.StartTowerUpgrade(ttw.Id, TowerUpgradeMode.ArcaneFrost, FactionId.Player);
+            StepSeconds(tut, 15f, 0.25f);
+            Assert(tut.TutorialStep >= 4, $"Expected TutorialStep >= 4 before Keep-loss check (got {tut.TutorialStep}).");
+            tk.Hp = 0f;
+            tut.Buildings.Remove(tk);
+            StepSeconds(tut, 0.25f, 0.25f);
+            Assert(tut.Status == MatchStatus.Defeat, "Tutorial must trigger Defeat if player Keep is destroyed in Step 4 combat (no softlock).");
+
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(sim.Contains("if (PendingBlessingChoices.Count > 0) return;")
+                && sim.Contains("if (GetActiveHeroes(FactionId.Player).Count > 0)")
+                && sim.Contains("(SurvivalWave - 1 + (SurvivalWave - 1) / 5) % 5"),
+                "Survival must preserve unpicked blessings, gate ArcaneSurge on active Heroes, and rotate Boss wave themes.");
+            Assert(aud.Contains("PlayThrottled(\"sfx_arrow_hit\""),
+                "RtsAudioEngine must wire sfx_arrow_hit on ranged arrow events.");
+            Assert(hud.Contains("\"Windstrider\"") && hud.Contains("\"Vesperwing\"") && !hud.Contains("\"Windstrdr\"") && !hud.Contains("\"Vesperwng\""),
+                "Quick Menu must spell Windstrider and Vesperwing in full.");
         }
     }
 }

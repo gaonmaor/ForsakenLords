@@ -102,6 +102,13 @@ namespace ForsakenLords.UI
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive || !b.IsConstructed || !b.Spec.IsOrganic) continue;
+                if (_world.ActiveMissionId > 0 && _world.ActiveMissionGoalKind == MissionGoalKind.DestroyStructures
+                    && b.Faction == FactionId.Enemy && b.Type == _world.MissionGoalTargetBuilding)
+                {
+                    float tPulse = 0.5f + 0.5f * MathF.Sin((float)(Time.GetTicksMsec() % 1100UL) / 1100f * Mathf.Tau);
+                    Vector2 tc = new((b.TileOrigin.X + b.WidthTiles * 0.5f) * sx, (b.TileOrigin.Y + b.HeightTiles * 0.5f) * sy);
+                    DrawArc(tc, 5.2f + tPulse * 3.0f, 0, Mathf.Tau, 14, new Color(1f, 0.42f, 0.24f, 0.90f), 1.6f);
+                }
                 if (b.Faction != LocalFaction && !IsFootprintExplored(map, b)) continue;
                 float rWorld = b.Type == BuildingType.Overhive ? 225f : 145f;
                 float rPx = (rWorld / map.WorldWidth) * Size.X;
@@ -159,6 +166,13 @@ namespace ForsakenLords.UI
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
+                if (_world.ActiveMissionId > 0 && _world.ActiveMissionGoalKind == MissionGoalKind.DestroyStructures
+                    && b.Faction == FactionId.Enemy && b.Type == _world.MissionGoalTargetBuilding)
+                {
+                    float tPulse = 0.5f + 0.5f * MathF.Sin((float)(Time.GetTicksMsec() % 1100UL) / 1100f * Mathf.Tau);
+                    Vector2 tc = new((b.TileOrigin.X + b.WidthTiles * 0.5f) * sx, (b.TileOrigin.Y + b.HeightTiles * 0.5f) * sy);
+                    DrawArc(tc, 5.2f + tPulse * 3.0f, 0, Mathf.Tau, 14, new Color(1f, 0.42f, 0.24f, 0.90f), 1.6f);
+                }
                 if (b.Faction != LocalFaction && !IsFootprintExplored(map, b)) continue;
                 Color c = b.Faction == LocalFaction
                     ? (ColorblindMode ? new Color(0.18f, 0.90f, 1f) : new Color(0.32f, 0.72f, 1f))
@@ -2786,7 +2800,7 @@ namespace ForsakenLords.UI
                 if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.KnightRider))
                     AddQuickPopupTile("Sunlance", SpriteVault.ForUnitType(UnitType.KnightRider), new Color(0.46f, 0.68f, 0.94f), () => OnOrderMountCavalry?.Invoke(UnitType.KnightRider), GameCatalog.KnightRider.TrainCostTimber, GameCatalog.KnightRider.TrainCostOre);
                 if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.HorseArcher))
-                    AddQuickPopupTile("Windstrdr", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.HorseArcher.TrainCostTimber, GameCatalog.HorseArcher.TrainCostOre);
+                    AddQuickPopupTile("Windstrider", SpriteVault.ForUnitType(UnitType.HorseArcher), new Color(0.46f, 0.78f, 0.56f), () => OnOrderMountCavalry?.Invoke(UnitType.HorseArcher), GameCatalog.HorseArcher.TrainCostTimber, GameCatalog.HorseArcher.TrainCostOre);
                 if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.PaladinRider))
                     AddQuickPopupTile("Dawnstrdr", SpriteVault.ForUnitType(UnitType.PaladinRider), new Color(0.88f, 0.74f, 0.38f), () => OnOrderMountCavalry?.Invoke(UnitType.PaladinRider), GameCatalog.PaladinRider.TrainCostTimber, GameCatalog.PaladinRider.TrainCostOre);
                 if (pfK.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.GryphonRider))
@@ -2830,7 +2844,7 @@ namespace ForsakenLords.UI
                 bool popFull = pfK.PopFree <= 0;
                 string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
                 if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Mutalisk))
-                    AddQuickPopupTile("Vesperwng", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
+                    AddQuickPopupTile("Vesperwing", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Mutalisk));
                 if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.VoidStinger))
                     AddQuickPopupTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger));
             }

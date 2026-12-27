@@ -1463,13 +1463,15 @@ namespace ForsakenLords.Core
 
         private void RollSurvivalBlessingChoices()
         {
-            PendingBlessingChoices.Clear();
+            if (PendingBlessingChoices.Count > 0) return;
             var pool = new List<SurvivalBlessingKind>
             {
                 SurvivalBlessingKind.ForgeOfTitans, SurvivalBlessingKind.AegisBastion,
                 SurvivalBlessingKind.GoldenTribute, SurvivalBlessingKind.SwiftMarch,
-                SurvivalBlessingKind.ArcaneSurge, SurvivalBlessingKind.EliteReinforcements
+                SurvivalBlessingKind.EliteReinforcements
             };
+            if (GetActiveHeroes(FactionId.Player).Count > 0)
+                pool.Add(SurvivalBlessingKind.ArcaneSurge);
             for (int i = 0; i < 3 && pool.Count > 0; i++)
             {
                 int idx = _rng.Next(pool.Count);
@@ -5214,7 +5216,7 @@ namespace ForsakenLords.Core
             if (!Map.IsWalkable(tileB.X, tileB.Y)) tileB = Map.FindNearestWalkableTile(tileB.X, tileB.Y, 10);
             Vec2 spawnA = Map.TileToWorldCenter(tileA.X, tileA.Y);
             Vec2 spawnB = Map.TileToWorldCenter(tileB.X, tileB.Y);
-            int themeIdx = (SurvivalWave - 1) % 5;
+            int themeIdx = (SurvivalWave - 1 + (SurvivalWave - 1) / 5) % 5;
             string themeName = themeIdx switch
             {
                 0 => "Swarm Rush",
@@ -9684,7 +9686,7 @@ namespace ForsakenLords.Core
 
         private void CheckVictoryDefeat()
         {
-            if (IsTutorialMode) return;
+            if (IsTutorialMode && (TutorialStep < 4 || GetKeep(FactionId.Player) != null)) return;
             if (GetKeep(FactionId.Player) == null)
             {
                 Status = MatchStatus.Defeat;

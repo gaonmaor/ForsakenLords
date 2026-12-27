@@ -812,7 +812,7 @@ namespace ForsakenLords.Audio
                             else if (ev.Text == "BOULDER_HIT") PlayThrottled("sfx_ballista_impact", -5.0f + spDb, 0.22f, 0.10f);
                             else if (ev.Text == "SIEGE") PlayThrottled("sfx_ballista_fire", -6.5f + spDb, 0.22f, 0.06f);
                             else if (ev.Text == "SIEGE_HIT") PlayThrottled("sfx_ballista_impact", -7.5f + spDb, 0.25f, 0.10f);
-                            else PlayThrottled("sfx_bow_shoot", -12f + spDb, 0.12f, 0.10f);
+                            else { PlayThrottled("sfx_bow_shoot", -12f + spDb, 0.12f, 0.10f); PlayThrottled("sfx_arrow_hit", -18f + spDb, 0.14f, 0.22f); }
                         }
                         break;
                     case SimEventKind.AttackMagic:
