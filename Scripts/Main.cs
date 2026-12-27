@@ -175,6 +175,7 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    _world.UpdateFogOfWar(_localFaction);
                     _hud.SetSpectatorMode(false);
                     _hud.ShowToast(_lan.IsHost ? "LAN Match Live — Host!" : "LAN Match Live — Client!", new Color(0.56f, 0.90f, 1f));
                 }
@@ -194,7 +195,11 @@ namespace ForsakenLords
             };
             _lan.OnSnapshotReceived += snap =>
             {
-                if (_world != null && _lan.IsClient) NetProtocol.ApplySnapshot(_world, snap);
+                if (_world != null && _lan.IsClient)
+                {
+                    NetProtocol.ApplySnapshot(_world, snap);
+                    if (!_lan.IsSpectator) _world.UpdateFogOfWar(_localFaction);
+                }
             };
             _lan.OnDiscoveredHostsChanged += hosts => _hud.SetDiscoveredLanHosts(hosts);
             _lan.OnChatPingReceived += (px, py, msg) =>
@@ -1113,8 +1118,13 @@ namespace ForsakenLords
                 _hud.SetReplayFogModeLabel(_replayFogMode);
                 if (_world != null)
                 {
-                    if (_replayFogMode == 0) _world.Map.RevealAll();
-                    else _world.UpdateFogOfWar(_replayFogMode == 1 ? FactionId.Player : FactionId.Enemy);
+                    if (_replayFogMode == 0) { _renderer.LocalFaction = FactionId.Player; _world.Map.RevealAll(); }
+                    else
+                    {
+                        var rf = _replayFogMode == 1 ? FactionId.Player : FactionId.Enemy;
+                        _renderer.LocalFaction = rf;
+                        _world.UpdateFogOfWar(rf);
+                    }
                 }
                 _audio.PlayUiClick();
             };
@@ -2672,8 +2682,13 @@ namespace ForsakenLords
             }
             _lastReplayData = data;
             _inMatch = false; _inMapEditor = false; _inReplayMode = true; _pauseMenuOpen = false;
+            _replayFogMode = 0; _editorDragging = false; _editorStampKind = -1;
+            CancelPendingModes();
             _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
-            _world = new SimulationWorld(data.Header.Seed, (MapPreset)data.Header.MapPreset, SkirmishDifficulty.Lord, (RaceId)data.Header.PlayerRace, (RaceId)data.Header.EnemyRace, data.Header.CustomMapCode);
+            var repPreset = (MapPreset)Math.Clamp(data.Header.MapPreset, 0, 4);
+            var repPRace = (RaceId)Math.Clamp(data.Header.PlayerRace, 0, 1);
+            var repERace = (RaceId)Math.Clamp(data.Header.EnemyRace, 0, 1);
+            _world = new SimulationWorld(data.Header.Seed, repPreset, SkirmishDifficulty.Lord, repPRace, repERace, data.Header.CustomMapCode);
             _world.DisableEnemyAi = true;
             _world.Map.RevealAll();
             _localFaction = FactionId.Player;
@@ -2695,7 +2710,10 @@ namespace ForsakenLords
 
         private void ExitReplayToTitle()
         {
-            _inReplayMode = false; _replayPlayer = null;
+            _inReplayMode = false; _replayPlayer = null; _replayFogMode = 0;
+            CancelPendingModes();
+            _localFaction = FactionId.Player;
+            _renderer.LocalFaction = FactionId.Player;
             _hud.SetReplayMode(false);
             _camera.InputEnabled = false;
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
@@ -2708,6 +2726,8 @@ namespace ForsakenLords
         private void OpenMapEditor()
         {
             _inMatch = false; _inReplayMode = false; _inMapEditor = true; _pauseMenuOpen = false;
+            _replayFogMode = 0; _editorDragging = false; _editorStampKind = -1;
+            CancelPendingModes();
             _hud.SetReplayMode(false); _hud.SetSpectatorMode(false);
             var preset = (MapPreset)Math.Clamp(_profile.Data.LastMapPreset, 0, 4);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
@@ -2734,7 +2754,10 @@ namespace ForsakenLords
 
         private void ExitMapEditorToTitle()
         {
-            _inMapEditor = false;
+            _inMapEditor = false; _editorDragging = false; _editorStampKind = -1;
+            CancelPendingModes();
+            _localFaction = FactionId.Player;
+            _renderer.LocalFaction = FactionId.Player;
             _hud.SetMapEditorMode(false);
             _camera.InputEnabled = false;
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
@@ -2823,9 +2846,15 @@ namespace ForsakenLords
                     }
                 }
             }
+            MatchStatus localStatus = _world == null
+                ? MatchStatus.Playing
+                : (_localFaction == FactionId.Enemy && _world.Status is MatchStatus.Victory or MatchStatus.Defeat
+                    ? (_world.Status == MatchStatus.Victory ? MatchStatus.Defeat : MatchStatus.Victory)
+                    : _world.Status);
+            RaceId localRace = _world?.GetFaction(_localFaction).Race ?? RaceId.IronCrown;
             bool dramaActive = (!_inMatch && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
-            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, _world?.Status ?? MatchStatus.Playing, _world?.Preset ?? MapPreset.TwinFords);
-            _audio.UpdateAmbience(_inMatch, _pauseMenuOpen, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, _world?.Player.Race ?? RaceId.IronCrown);
+            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world?.Preset ?? MapPreset.TwinFords);
+            _audio.UpdateAmbience(_inMatch, _pauseMenuOpen, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, localRace);
 #if DEBUG
             if (_trailer != null && _trailer.Active)
             {
@@ -2875,8 +2904,13 @@ namespace ForsakenLords
             if (_inReplayMode && _replayPlayer != null && _world != null)
             {
                 _replayPlayer.Step((float)delta, _world);
-                if (_replayFogMode == 0) _world.Map.RevealAll();
-                else _world.UpdateFogOfWar(_replayFogMode == 1 ? FactionId.Player : FactionId.Enemy);
+                if (_replayFogMode == 0) { _renderer.LocalFaction = FactionId.Player; _world.Map.RevealAll(); }
+                else
+                {
+                    var rf = _replayFogMode == 1 ? FactionId.Player : FactionId.Enemy;
+                    _renderer.LocalFaction = rf;
+                    _world.UpdateFogOfWar(rf);
+                }
                 _hud.UpdateReplayBar(_replayPlayer.CurrentTime, _replayPlayer.Duration, _replayPlayer.Playing, _replayPlayer.Speed, _world, _replayPlayer.Data.Bookmarks.Count, _replayPlayer.Data.Bookmarks);
                 _hud.Refresh(0f, false);
                 return;
@@ -2953,7 +2987,9 @@ namespace ForsakenLords
                             var parts = ev.Text.Split('|');
                             if (parts.Length >= 5)
                             {
-                                var portrait = (UnitType)Math.Clamp((int)MathF.Round(ev.Value), 0, 31);
+                                var portrait = Enum.IsDefined((UnitType)(int)MathF.Round(ev.Value))
+                                    ? (UnitType)(int)MathF.Round(ev.Value)
+                                    : UnitType.Footman;
                                 _hud.ShowCutsceneLine(parts[0], parts[1], portrait, ev.Faction, parts[4]);
                                 _audio.PlayCinematicVoice(parts[2]);
                                 if (parts[3] == "1" && _judge?.Active != true)
@@ -2970,7 +3006,7 @@ namespace ForsakenLords
                             _hud.AddMinimapPing(ev.Position, cat);
                             if (ev.Faction == _localFaction && cat is AlertCategory.Keep or AlertCategory.Workers or AlertCategory.Hero or AlertCategory.Expansion)
                             {
-                                bool isXenoP = _world.Player.Race == RaceId.XenoHive;
+                                bool isXenoP = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
                                 string alertMsg = cat switch
                                 {
                                     AlertCategory.Keep => isXenoP ? "OVERHIVE UNDER SIEGE!" : "KEEP UNDER SIEGE!",
@@ -3002,11 +3038,12 @@ namespace ForsakenLords
                         // Route major announcements into top-center HUD toast lane so combat HP bars stay crisp
                         if (ev.Kind == SimEventKind.HeroAscended)
                         {
+                            bool isHostile = ev.Faction != _localFaction;
                             string clean = ev.Text.StartsWith("HERO: ") ? ev.Text.Substring(6) : ev.Text;
-                            _hud.ShowToast(ev.Faction == FactionId.Enemy
+                            _hud.ShowToast(isHostile
                                 ? (clean.Contains("DREADLORD") ? clean : $"ENEMY HERO: {clean}")
                                 : $"HERO: {clean}",
-                                ev.Faction == FactionId.Enemy ? new Color(1f, 0.30f, 0.26f) : new Color(1f, 0.86f, 0.32f));
+                                isHostile ? new Color(1f, 0.30f, 0.26f) : new Color(1f, 0.86f, 0.32f));
                         }
                         else if ((ev.Kind == SimEventKind.Promoted || ev.Kind == SimEventKind.CommanderOrder) && ev.Faction == _localFaction)
                             _hud.ShowToast(ev.Text, new Color(0.96f, 0.82f, 0.38f));
@@ -3035,7 +3072,7 @@ namespace ForsakenLords
                 _endModalShown = true; _pauseMenuOpen = false; _camera.InputEnabled = false;
                 SaveCurrentReplayIfMeaningful();
                 _profile.Data.MatchesPlayed++;
-                if (_world.Status == MatchStatus.Victory)
+                if (localStatus == MatchStatus.Victory)
                 {
                     _profile.Data.Wins++;
                     if (_profile.Data.BestWinSeconds <= 0f || _world.ElapsedTime < _profile.Data.BestWinSeconds)
@@ -3064,21 +3101,21 @@ namespace ForsakenLords
                     if (_world.SurvivalWave > _profile.Data.BestSurvivalWave) _profile.Data.BestSurvivalWave = _world.SurvivalWave;
                     if (_world.SurvivalScore > _profile.Data.BestSurvivalScore) _profile.Data.BestSurvivalScore = _world.SurvivalScore;
                 }
-                if (_world.IsTutorialMode && _world.Status == MatchStatus.Victory)
+                if (_world.IsTutorialMode && localStatus == MatchStatus.Victory)
                     _profile.Data.TutorialCompleted = true;
                 _profile.Data.TotalEnemiesSlain += _world.EnemiesSlainCount;
                 _profile.Data.TotalBossesSlain += _world.BossesSlainCount;
                 _profile.Data.TotalRelicsClaimed += _world.RelicsCollectedCount;
-                if (_world.Status == MatchStatus.Victory)
+                if (localStatus == MatchStatus.Victory)
                 {
-                    if (_world.Player.Race == RaceId.XenoHive) _profile.Data.XenoWins++;
+                    if (localRace == RaceId.XenoHive) _profile.Data.XenoWins++;
                     else _profile.Data.CrownWins++;
                 }
                 int newMedals = _profile.Data.EvaluateAchievements();
                 _profile.Save();
                 if (newMedals > 0)
                     _hud.ShowToast($"* {newMedals} New Medal{(newMedals == 1 ? "" : "s")} Unlocked!", new Color(1f, 0.88f, 0.30f));
-                _hud.ShowEndModal(_world.Status, _world.ElapsedTime, _world.ActiveMissionId, _world);
+                _hud.ShowEndModal(localStatus, _world.ElapsedTime, _world.ActiveMissionId, _world);
             }
         }
 

@@ -2393,7 +2393,10 @@ namespace ForsakenLords.UI
             {
                 AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke());
             }
-            bool canAscendMore = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
+            RaceId qRace = _world.GetFaction(LocalFaction).Race;
+            bool canAscendMore = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null
+                && (qRace != RaceId.XenoHive || _world.GetFaction(LocalFaction).KeepTier >= 2)
+                && _world.CountTotalHeroes(LocalFaction) < GameCatalog.MaxHeroesPerPlayer;
             if (u.CanAscendToHero && canAscendMore)
                 AddQuickPopupTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), 0, GameCatalog.HeroAscendCostOre);
 
@@ -4085,7 +4088,8 @@ namespace ForsakenLords.UI
             if (_world == null) return;
             RaceId locRace = _world.GetFaction(LocalFaction).Race;
             BuildingType ascBt = locRace == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
-            bool hasAltar = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null;
+            bool hasAltar = _world.GetBuildingOfType(LocalFaction, ascBt, true) != null
+                && (locRace != RaceId.XenoHive || _world.GetFaction(LocalFaction).KeepTier >= 2);
             int heroCount = _world.CountTotalHeroes(LocalFaction);
             bool canAscendMore = hasAltar && heroCount < GameCatalog.MaxHeroesPerPlayer;
             var cmdr = _world.GetCommander(LocalFaction);
@@ -4860,9 +4864,9 @@ namespace ForsakenLords.UI
             string reqLabel, toastMsg;
             if (!hasAltar)
             {
-                reqLabel = race == RaceId.XenoHive ? "Need Hive" : "Need Altar";
+                reqLabel = race == RaceId.XenoHive ? "Need Lair" : "Need Altar";
                 toastMsg = race == RaceId.XenoHive
-                    ? "Morph an Overhive to ascend T2+ Xeno veterans into Heroes (100 Ore, max 3)."
+                    ? "Evolve your Overhive to Lair (T2) to ascend T2+ Xeno veterans into Heroes (100 Ore, max 3)."
                     : "Build an Altar of Lords and cross-train to T2+ to ascend Heroes (100 Ore, max 3).";
             }
             else if (heroCount >= GameCatalog.MaxHeroesPerPlayer)

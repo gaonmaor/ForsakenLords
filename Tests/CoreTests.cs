@@ -395,6 +395,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M2 All UpgradeComplete events use faction-aware GetUpgradeShortName", TestAllUpgradeCompleteToastsFactionAware);
             Run("v1.52.0 M3 NetProtocol enum/building ownership & IssueUnitAttackUnit Dojo guard", TestNetProtocolEnumAndOrderSafetyGuards);
             Run("v1.52.0 M4 Hold-drag pre-threshold input swallow & LAN HeroAscended FX parity", TestHoldDragSwallowAndLanHeroFxGuard);
+            Run("v1.52.0 M5 LAN client fog/Victory/alerts, Replay P2 fog/clamps & Xeno Lair T2 Hero UI", TestLanClientReplayAndXenoLairParityGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8012,6 +8013,28 @@ namespace ForsakenLords.Tests
                 idx += 10;
             }
             Assert(handles >= 8, $"CameraTouchController should swallow post-hold pre-drag wobble (found {handles} SetInputAsHandled calls).");
+        }
+
+        private static void TestLanClientReplayAndXenoLairParityGuard()
+        {
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("if (!_lan.IsSpectator) _world.UpdateFogOfWar(_localFaction);"),
+                "LAN Client must refresh fog of war for _localFaction after ApplySnapshot.");
+            Assert(main.Contains("MatchStatus localStatus =") && main.Contains("_hud.ShowEndModal(localStatus,"),
+                "LAN Client must invert Victory/Defeat for ShowEndModal/profile/music.");
+            Assert(main.Contains("_renderer.LocalFaction = rf;") && main.Contains("bool isHostile = ev.Faction != _localFaction;"),
+                "Replay P2 fog mode must switch _renderer.LocalFaction and HeroAscended toasts must use _localFaction.");
+            Assert(main.Contains("Enum.IsDefined((UnitType)(int)MathF.Round(ev.Value))"),
+                "CinematicLine portrait must allow UnitType IDs > 31 (Sapper, Broodlord, RoyalGuard, VoidStinger).");
+            Assert(main.Contains("var repPreset = (MapPreset)Math.Clamp(data.Header.MapPreset, 0, 4);"),
+                "OpenReplayTheater must range-clamp Header MapPreset/Races.");
+
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("qRace != RaceId.XenoHive || _world.GetFaction(LocalFaction).KeepTier >= 2")
+                && hud.Contains("locRace != RaceId.XenoHive || _world.GetFaction(LocalFaction).KeepTier >= 2")
+                && hud.Contains("\"Need Lair\""),
+                "Xeno Hero ascension UI must require KeepTier >= 2 (Lair) and show 'Need Lair'.");
         }
     }
 }
