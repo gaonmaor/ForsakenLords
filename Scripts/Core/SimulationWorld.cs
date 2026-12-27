@@ -4066,8 +4066,8 @@ namespace ForsakenLords.Core
             var target = GetUnit(targetUnitId);
             if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsCombatUnit) return false;
             if (target == null || !target.IsAlive || target.IsHiddenInside || !AreHostile(u.Faction, target.Faction)) return false;
-            CancelPendingDojoIfEntering(u);
             if (!CanAttackUnit(u, target)) return false;
+            CancelPendingDojoIfEntering(u);
 
             ClearTransientOrders(u);
             u.TargetBuildingId = -1;

@@ -1105,12 +1105,18 @@ namespace ForsakenLords.Core
             switch (cmd.Kind)
             {
                 case NetCmdKind.PlaceBuilding:
+                    if (!Enum.IsDefined((BuildingType)cmd.IntArg)) return false;
                     return w.PlaceBuilding(senderFaction, (BuildingType)cmd.IntArg, new Int2((int)cmd.X, (int)cmd.Y), out _);
                 case NetCmdKind.QueueUnit:
                     {
+                        if (!Enum.IsDefined((UnitType)cmd.IntArg)) return false;
                         var ut = (UnitType)cmd.IntArg;
                         var b = w.GetBuilding(cmd.EntityId);
-                        if (b != null && b.Faction == senderFaction) return w.QueueBuildingUnit(b.Id, ut);
+                        if (b != null)
+                        {
+                            if (b.Faction != senderFaction) return false;
+                            return w.QueueBuildingUnit(b.Id, ut);
+                        }
                         if (GameCatalog.IsXenoUnit(ut)) return w.QueueXenoUnit(senderFaction, ut);
                         if (ut == UnitType.Peasant || ut == UnitType.Drone) return w.QueuePeasantAtAnyKeep(senderFaction);
                         if (ut == UnitType.Ballista) return w.QueueBallista(senderFaction);
@@ -1142,11 +1148,13 @@ namespace ForsakenLords.Core
                     }
                 case NetCmdKind.SquadOrder:
                     {
+                        if (!Enum.IsDefined((SquadOrderType)cmd.IntArg)) return false;
                         var sq = w.GetSquad(cmd.EntityId);
                         return sq != null && sq.Faction == senderFaction && w.IssueSquadOrder(sq.Id, (SquadOrderType)cmd.IntArg, new Vec2(cmd.X, cmd.Y));
                     }
                 case NetCmdKind.ResearchUpgrade:
-                    return w.ResearchUpgrade(senderFaction, (UpgradeKind)cmd.IntArg);
+                    if ((uint)cmd.IntArg > 255 || !Enum.IsDefined((UpgradeKind)(byte)cmd.IntArg)) return false;
+                    return w.ResearchUpgrade(senderFaction, (UpgradeKind)(byte)cmd.IntArg);
                 case NetCmdKind.CastSkill:
                     {
                         var u = w.GetUnit(cmd.EntityId);
@@ -1186,7 +1194,8 @@ namespace ForsakenLords.Core
                         return true;
                     }
                 case NetCmdKind.UpgradeTower:
-                    return w.StartTowerUpgrade(cmd.EntityId, (TowerUpgradeMode)cmd.IntArg, senderFaction);
+                    if ((uint)cmd.IntArg > 255 || !Enum.IsDefined((TowerUpgradeMode)(byte)cmd.IntArg)) return false;
+                    return w.StartTowerUpgrade(cmd.EntityId, (TowerUpgradeMode)(byte)cmd.IntArg, senderFaction);
                 case NetCmdKind.AttackMove:
                     {
                         var u = w.GetUnit(cmd.EntityId);
@@ -1217,10 +1226,14 @@ namespace ForsakenLords.Core
                         return u != null && u.Faction == senderFaction && w.OrderPlantCreepNode(u.Id);
                     }
                 case NetCmdKind.HireMercenary:
-                    return w.HireMercenary(cmd.EntityId, (MercenaryKind)cmd.IntArg, senderFaction);
+                    if ((uint)cmd.IntArg > 255 || !Enum.IsDefined((MercenaryKind)(byte)cmd.IntArg)) return false;
+                    return w.HireMercenary(cmd.EntityId, (MercenaryKind)(byte)cmd.IntArg, senderFaction);
                 case NetCmdKind.ToggleAutoTrain:
                     {
-                        var k = w.GetKeep(senderFaction);
+                        var b = w.GetBuilding(cmd.EntityId);
+                        var k = (b != null && b.Faction == senderFaction && b.Type is BuildingType.Keep or BuildingType.Overhive)
+                            ? b
+                            : w.GetKeep(senderFaction);
                         if (k == null) return false;
                         w.ToggleAutoTrain(k.Id);
                         return true;
@@ -1232,9 +1245,11 @@ namespace ForsakenLords.Core
                         return true;
                     }
                 case NetCmdKind.EvolveByBuildingType:
+                    if (!Enum.IsDefined((BuildingType)cmd.IntArg)) return false;
                     return w.OrderEvolveByBuildingType(senderFaction, (BuildingType)cmd.IntArg);
                 case NetCmdKind.CrossTrainUnit:
                     {
+                        if (!Enum.IsDefined((UnitType)cmd.IntArg)) return false;
                         var ut = (UnitType)cmd.IntArg;
                         if (ut is UnitType.KnightRider or UnitType.HorseArcher or UnitType.PaladinRider)
                             return w.OrderMountCavalry(senderFaction, ut, cmd.EntityId, out _, out _);
@@ -1268,8 +1283,9 @@ namespace ForsakenLords.Core
                     return w.ReviveFallenHero(senderFaction, cmd.IntArg);
                 case NetCmdKind.ChooseHeroTalent:
                     {
+                        if ((uint)cmd.IntArg > 255 || !Enum.IsDefined((HeroTalent)(byte)cmd.IntArg)) return false;
                         var u = w.GetUnit(cmd.EntityId);
-                        return u != null && u.Faction == senderFaction && w.ChooseHeroTalent(u.Id, (HeroTalent)cmd.IntArg);
+                        return u != null && u.Faction == senderFaction && w.ChooseHeroTalent(u.Id, (HeroTalent)(byte)cmd.IntArg);
                     }
                 case NetCmdKind.PromoteOfficer:
                     {
@@ -1280,6 +1296,7 @@ namespace ForsakenLords.Core
                             : w.PromoteToLieutenant(u.Id, out _);
                     }
                 case NetCmdKind.AdjustWorkerDuty:
+                    if (!Enum.IsDefined((WorkerDuty)cmd.IntArg)) return false;
                     w.AdjustDutyTarget(senderFaction, (WorkerDuty)cmd.IntArg, cmd.TargetId);
                     return true;
                 case NetCmdKind.WorkAllIdle:
@@ -1346,6 +1363,7 @@ namespace ForsakenLords.Core
                         switch (cmd.IntArg)
                         {
                             case 0:
+                                if (!Enum.IsDefined((CommanderDirective)cmd.TargetId)) return false;
                                 w.IssueCommanderDirective(senderFaction, (CommanderDirective)cmd.TargetId);
                                 return true;
                             case 1:
@@ -1376,8 +1394,9 @@ namespace ForsakenLords.Core
                     }
                 case NetCmdKind.BuyMerchantItem:
                     {
+                        if ((uint)cmd.IntArg > 255 || !Enum.IsDefined((MerchantItemKind)(byte)cmd.IntArg)) return false;
                         var u = w.GetUnit(cmd.EntityId);
-                        return u != null && u.Faction == senderFaction && w.BuyMerchantItem(u.Id, (MerchantItemKind)cmd.IntArg);
+                        return u != null && u.Faction == senderFaction && w.BuyMerchantItem(u.Id, (MerchantItemKind)(byte)cmd.IntArg);
                     }
                 case NetCmdKind.SquadMove:
                     {

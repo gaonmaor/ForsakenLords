@@ -393,6 +393,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.1 Phone _contextPanel resets right anchor, BOX button on phone & snappy hold-drag", TestPhoneCmdAnchorResetAndBoxSelectGuard);
             Run("v1.52.0 M1 All HeroAbilityCast abilities map to bespoke voices and SFX", TestAllHeroAbilityCastVoicesAndSfxGuard);
             Run("v1.52.0 M2 All UpgradeComplete events use faction-aware GetUpgradeShortName", TestAllUpgradeCompleteToastsFactionAware);
+            Run("v1.52.0 M3 NetProtocol enum/building ownership & IssueUnitAttackUnit Dojo guard", TestNetProtocolEnumAndOrderSafetyGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7964,6 +7965,34 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("GameCatalog.GetUpgradeShortName(UpgradeKind.FortifiedMasonry, p.Race)") && hud.Contains("Morph a Brood Pit"),
                 "HUD pop tooltip and TRAIN supply summary must use faction-aware Xeno names.");
+        }
+
+        private static void TestNetProtocolEnumAndOrderSafetyGuards()
+        {
+            var w = new SimulationWorld(2026, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown);
+            w.Player.Timber = 1000; w.Player.Ore = 1000;
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.PlaceBuilding, IntArg = 9999 }), "Invalid BuildingType must be rejected.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.QueueUnit, IntArg = 9999 }), "Invalid UnitType must be rejected.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.ResearchUpgrade, IntArg = 9999 }), "Invalid UpgradeKind must be rejected.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.UpgradeTower, IntArg = 9999 }), "Invalid TowerUpgradeMode must be rejected.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.HireMercenary, IntArg = 9999 }), "Invalid MercenaryKind must be rejected.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.BuyMerchantItem, IntArg = 9999 }), "Invalid MerchantItemKind must be rejected.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.ResearchUpgrade, IntArg = 256 }), "Byte-wrap UpgradeKind=256 must be rejected.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.UpgradeTower, IntArg = 256 }), "Byte-wrap TowerUpgradeMode=256 must be rejected.");
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.QueueUnit, EntityId = eKeep.Id, IntArg = (int)UnitType.Peasant }),
+                "QueueUnit targeting enemy building ID must return false instead of falling through to friendly Keep.");
+
+            // Rejected attack on flying unit must NOT cancel pending Dojo walk!
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var foot = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(90, 0));
+            foot.State = UnitState.EnteringTraining;
+            foot.TrainingBuildingId = pKeep.Id;
+            foot.TrainingTargetType = UnitType.Templar;
+            var enemyFly = w.SpawnUnit(FactionId.Enemy, UnitType.Dragon, foot.Position + new Vec2(120, 0));
+            bool ok = w.IssueUnitAttackUnit(foot.Id, enemyFly.Id);
+            Assert(!ok && foot.State == UnitState.EnteringTraining && foot.TrainingBuildingId == pKeep.Id,
+                "Rejected IssueUnitAttackUnit (melee vs flying) must NOT cancel pending Dojo walk.");
         }
     }
 }
