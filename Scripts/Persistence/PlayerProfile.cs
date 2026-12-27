@@ -217,10 +217,12 @@ namespace ForsakenLords.Persistence
                 }
                 if (parsed != null)
                 {
-                    parsed.MusicVolume = Math.Clamp(parsed.MusicVolume, 0f, 1f);
-                    parsed.SfxVolume = Math.Clamp(parsed.SfxVolume, 0f, 1f);
-                    parsed.AmbienceVolume = Math.Clamp(parsed.AmbienceVolume, 0f, 1f);
-                    parsed.VoiceVolume = Math.Clamp(parsed.VoiceVolume, 0f, 1f);
+                    parsed.MusicVolume = float.IsFinite(parsed.MusicVolume) ? Math.Clamp(parsed.MusicVolume, 0f, 1f) : 0.85f;
+                    parsed.SfxVolume = float.IsFinite(parsed.SfxVolume) ? Math.Clamp(parsed.SfxVolume, 0f, 1f) : 0.90f;
+                    parsed.AmbienceVolume = float.IsFinite(parsed.AmbienceVolume) ? Math.Clamp(parsed.AmbienceVolume, 0f, 1f) : 0.70f;
+                    parsed.VoiceVolume = float.IsFinite(parsed.VoiceVolume) ? Math.Clamp(parsed.VoiceVolume, 0f, 1f) : 0.95f;
+                    parsed.BestWinSeconds = float.IsFinite(parsed.BestWinSeconds) && parsed.BestWinSeconds >= 0f ? parsed.BestWinSeconds : 0f;
+                    parsed.CustomMapCode ??= "";
                     parsed.HudScalePct = UiScalePolicy.SnapScalePct(parsed.HudScalePct);
                 parsed.UiLayoutOverride = Math.Clamp(parsed.UiLayoutOverride, 0, 2);
                     parsed.ShakeScalePct = parsed.ShakeScalePct <= 10 ? 0 : (parsed.ShakeScalePct <= 75 ? 50 : 100);

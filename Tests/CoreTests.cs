@@ -357,6 +357,8 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Fog-safe projectiles/dragon-breath, AudioEngine parity & ControlGroup hygiene", TestFogProjectilesAudioAndControlGroupGuards);
             Run("v1.50.0 Fog-safe WorldRenderer.ConsumeSimEvents culling (zero unseen FX/corpses)", TestFogSafeConsumeSimEvents);
             Run("v1.50.0 MinimapControl LAN faction tint, Colorblind parity & Relay fog-safety", TestMinimapLanColorblindAndFogGuards);
+            Run("v1.50.0 MatchReplayCodec corrupt-JSON guard & WorldSaveCodec 40-slot ledger floor", TestReplayCorruptGuardAndSaveLedgerFloor);
+            Run("v1.50.0 LAN stray-peer/chat/UDP guards & PlayerProfile NaN volume clamp", TestLanHardeningAndProfileNaNGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7187,6 +7189,34 @@ namespace ForsakenLords.Tests
                 "MinimapControl must hide hostile Relay capture progress rings inside fog of war.");
             Assert(hud.Contains("u.Faction != FactionId.Neutral ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.34f, 0.30f))"),
                 "MinimapControl must tint hostile units red/amber for both LAN Player and Enemy LocalFaction with Colorblind parity.");
+        }
+
+        private static void TestReplayCorruptGuardAndSaveLedgerFloor()
+        {
+            Assert(MatchReplayCodec.Deserialize("{truncated") == null, "MatchReplayCodec.Deserialize must return null on corrupt JSON without throwing.");
+            Assert(MatchReplayCodec.Deserialize("{\"h\":{}}") == null, "MatchReplayCodec.Deserialize must return null on missing required fields.");
+            string root = FindRepoRoot();
+            string wsc = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "WorldSaveCodec.cs"));
+            Assert(wsc.Contains("new int[Math.Max(40, lutEl.GetArrayLength())]")
+                && wsc.Contains("new int[Math.Max(40, lulEl.GetArrayLength())]")
+                && wsc.Contains("new int[Math.Max(40, lukEl.GetArrayLength())]"),
+                "WorldSaveCodec must preserve at least 40 War Ledger slots when loading older saves.");
+        }
+
+        private static void TestLanHardeningAndProfileNaNGuards()
+        {
+            string root = FindRepoRoot();
+            string lan = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Net", "LanMultiplayerController.cs"));
+            Assert(lan.Contains("if (IsHost && pid != ConnectedPeerId) return;"),
+                "LanMultiplayerController.HandlePeerDisconnected must ignore unjoined stray peers.");
+            Assert(lan.Contains("if (!isSpec && senderId != ConnectedPeerId) return;"),
+                "LanMultiplayerController.RpcSubmitChatMessage must reject unjoined peers.");
+            Assert(lan.Contains("port >= 1 && port <= 65535"),
+                "LanMultiplayerController UDP discovery must validate port range.");
+
+            string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Persistence", "PlayerProfile.cs"));
+            Assert(prof.Contains("float.IsFinite(parsed.MusicVolume)") && prof.Contains("float.IsFinite(parsed.BestWinSeconds)"),
+                "PlayerProfileStore.Load must guard volumes and BestWinSeconds against NaN/Infinity.");
         }
     }
 }

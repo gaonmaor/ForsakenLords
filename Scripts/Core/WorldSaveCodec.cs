@@ -777,11 +777,11 @@ namespace ForsakenLords.Core
                     TotalDamageDealt = we.TryGetProperty("tdd", out var tddEl) ? (float)tddEl.GetDouble() : 0f
                 };
                 if (we.TryGetProperty("lut", out var lutEl) && lutEl.ValueKind == JsonValueKind.Array)
-                { var a = new int[lutEl.GetArrayLength()]; int idx = 0; foreach (var x in lutEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerUnitsTrained = a; }
+                { var a = new int[Math.Max(40, lutEl.GetArrayLength())]; int idx = 0; foreach (var x in lutEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerUnitsTrained = a; }
                 if (we.TryGetProperty("lul", out var lulEl) && lulEl.ValueKind == JsonValueKind.Array)
-                { var a = new int[lulEl.GetArrayLength()]; int idx = 0; foreach (var x in lulEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerUnitsLost = a; }
+                { var a = new int[Math.Max(40, lulEl.GetArrayLength())]; int idx = 0; foreach (var x in lulEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerUnitsLost = a; }
                 if (we.TryGetProperty("luk", out var lukEl) && lukEl.ValueKind == JsonValueKind.Array)
-                { var a = new int[lukEl.GetArrayLength()]; int idx = 0; foreach (var x in lukEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerKills = a; }
+                { var a = new int[Math.Max(40, lukEl.GetArrayLength())]; int idx = 0; foreach (var x in lukEl.EnumerateArray()) a[idx++] = x.GetInt32(); st.PlayerKills = a; }
                 foreach (var ce in we.GetProperty("camps").EnumerateArray())
                     st.CampStates.Add((new Vec2((float)ce[0].GetDouble(), (float)ce[1].GetDouble()), ce[2].GetBoolean()));
                 if (we.TryGetProperty("tl", out var tlEl) && tlEl.ValueKind == JsonValueKind.Array)

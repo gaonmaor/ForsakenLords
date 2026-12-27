@@ -107,11 +107,14 @@ namespace ForsakenLords.Net
                     string ip = _udpListen.GetPacketIP();
                     string msg = Encoding.UTF8.GetString(raw);
                     var parts = msg.Split('|');
-                    if (parts.Length >= 5 && parts[0] == "FL_LAN" && int.TryParse(parts[4], out int port))
+                    if (parts.Length >= 5 && parts[0] == "FL_LAN" && int.TryParse(parts[4], out int port) && port >= 1 && port <= 65535)
                     {
+                        string v = parts[1].Length > 20 ? parts[1].Substring(0, 20) : parts[1];
+                        string r = parts[2].Length > 24 ? parts[2].Substring(0, 24) : parts[2];
+                        string m = parts[3].Length > 32 ? parts[3].Substring(0, 32) : parts[3];
                         _discovered[ip] = new DiscoveredLanHost
                         {
-                            Ip = ip, Version = parts[1], HostRace = parts[2], MapName = parts[3], Port = port, LastSeenSec = now
+                            Ip = ip, Version = v, HostRace = r, MapName = m, Port = port, LastSeenSec = now
                         };
                         changed = true;
                     }
@@ -193,7 +196,9 @@ namespace ForsakenLords.Net
         {
             if (!IsHost) return;
             int senderId = Multiplayer.GetRemoteSenderId();
-            string tag = _spectatorPeerIds.Contains(senderId) ? "Spectator" : "Rival";
+            bool isSpec = _spectatorPeerIds.Contains(senderId);
+            if (!isSpec && senderId != ConnectedPeerId) return;
+            string tag = isSpec ? "Spectator" : "Rival";
             string clean = (text ?? "").Trim();
             if (clean.Length == 0) return;
             if (clean.Length > 140) clean = clean.Substring(0, 140);
@@ -374,6 +379,7 @@ namespace ForsakenLords.Net
                 if (IsInLobby) BroadcastLobbyState();
                 return;
             }
+            if (IsHost && pid != ConnectedPeerId) return;
             SetStatus($"Peer #{id} disconnected.");
             IsConnectedMatch = false;
             IsInLobby = false;

@@ -187,42 +187,52 @@ namespace ForsakenLords.Core
         public static MatchReplayData? Deserialize(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) return null;
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            var h = root.GetProperty("h");
-            var data = new MatchReplayData
+            try
             {
-                Header = new ReplayHeader
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                var h = root.GetProperty("h");
+                var data = new MatchReplayData
                 {
-                    Version = h.GetProperty("v").GetString() ?? "",
-                    Timestamp = h.GetProperty("ts").GetString() ?? "",
-                    Seed = h.GetProperty("sd").GetInt32(),
-                    MapPreset = h.GetProperty("mp").GetInt32(),
-                    CustomMapCode = h.TryGetProperty("mc", out var mcp) ? (mcp.GetString() ?? "") : "",
-                    PlayerRace = h.GetProperty("pr").GetInt32(),
-                    EnemyRace = h.GetProperty("er").GetInt32(),
-                    DurationSec = (float)h.GetProperty("d").GetDouble(),
-                    WinnerStatus = h.GetProperty("w").GetInt32()
+                    Header = new ReplayHeader
+                    {
+                        Version = h.GetProperty("v").GetString() ?? "",
+                        Timestamp = h.GetProperty("ts").GetString() ?? "",
+                        Seed = h.GetProperty("sd").GetInt32(),
+                        MapPreset = h.GetProperty("mp").GetInt32(),
+                        CustomMapCode = h.TryGetProperty("mc", out var mcp) ? (mcp.GetString() ?? "") : "",
+                        PlayerRace = h.GetProperty("pr").GetInt32(),
+                        EnemyRace = h.GetProperty("er").GetInt32(),
+                        DurationSec = (float)h.GetProperty("d").GetDouble(),
+                        WinnerStatus = h.GetProperty("w").GetInt32()
+                    }
+                };
+                if (root.TryGetProperty("bm", out var bmEl) && bmEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var eb in bmEl.EnumerateArray())
+                    {
+                        data.Bookmarks.Add(new ReplayBookmark
+                        {
+                            TimeSec = (float)eb.GetProperty("t").GetDouble(),
+                            Label = eb.GetProperty("l").GetString() ?? "",
+                            X = (float)eb.GetProperty("x").GetDouble(),
+                            Y = (float)eb.GetProperty("y").GetDouble()
+                        });
+                    }
                 }
-            };
-            foreach (var eb in root.GetProperty("bm").EnumerateArray())
-            {
-                data.Bookmarks.Add(new ReplayBookmark
+                if (root.TryGetProperty("f", out var fEl) && fEl.ValueKind == JsonValueKind.Array)
                 {
-                    TimeSec = (float)eb.GetProperty("t").GetDouble(),
-                    Label = eb.GetProperty("l").GetString() ?? "",
-                    X = (float)eb.GetProperty("x").GetDouble(),
-                    Y = (float)eb.GetProperty("y").GetDouble()
-                });
+                    foreach (var ef in fEl.EnumerateArray())
+                    {
+                        string? snapJson = ef.GetString();
+                        if (snapJson == null) continue;
+                        var snap = NetProtocol.DeserializeSnapshot(snapJson);
+                        if (snap != null) data.Frames.Add(snap);
+                    }
+                }
+                return data.Frames.Count > 0 ? data : null;
             }
-            foreach (var ef in root.GetProperty("f").EnumerateArray())
-            {
-                string? snapJson = ef.GetString();
-                if (snapJson == null) continue;
-                var snap = NetProtocol.DeserializeSnapshot(snapJson);
-                if (snap != null) data.Frames.Add(snap);
-            }
-            return data.Frames.Count > 0 ? data : null;
+            catch { return null; }
         }
     }
 
