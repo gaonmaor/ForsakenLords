@@ -7979,7 +7979,8 @@ namespace ForsakenLords.Core
                 _enemyMacroTimer = Difficulty == SkirmishDifficulty.Forsaken ? 2.0f : 2.8f;
                 bool altarUnlockedForAi = IsBuildingUnlockedInCampaign(FactionId.Enemy, BuildingType.AltarOfLords);
                 bool saveForCrownAltar = Enemy.Race == RaceId.IronCrown && altarUnlockedForAi && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null;
-                bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && Enemy.KeepTier >= 2 && !_enemyHeroAscended;
+                bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && !_enemyHeroAscended
+                    && (Enemy.KeepTier >= 2 || (EnemyStrategy != AiStrategyStyle.Rush && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null));
                 bool saveForCrownHero = Enemy.Race == RaceId.IronCrown && altarUnlockedForAi && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null && !_enemyHeroAscended;
                 bool saveForTurtleTowers = EnemyStrategy == AiStrategyStyle.Turtle && EnemyTowersUpgradedCount < 2
                     && (Enemy.Race == RaceId.IronCrown

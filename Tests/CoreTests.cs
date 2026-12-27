@@ -468,6 +468,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M13: Wave-27 fixes (critter hoof pivot, QuickMenu tips/dim, Ult tips, 44px relics, split Web voiceSeq & .import guard)", TestV157M13Wave27WildlifeUxAndWebSafety);
             Run("v1.57.0 M14: Compact Xeno hero skill short labels & over-fog TARGET beacon for DestroyStructures", TestV157M14XenoShortLabelsAndTargetBeacon);
             Run("v1.57.0 M15: Wave-28 fixes (Tutorial Keep defeat, Survival blessings/boss themes, sfx_arrow_hit, full labels & Minimap TARGET)", TestV157M15Wave28PolishAndMinimapTargets);
+            Run("v1.57.0 M17: Xeno AI reserves Ore for Lair T2 + Hero ascension once SpawningPool completes", TestV157M17XenoAiLairHeroReserve);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9857,6 +9858,14 @@ namespace ForsakenLords.Tests
                 "RtsAudioEngine must wire sfx_arrow_hit on ranged arrow events.");
             Assert(hud.Contains("\"Windstrider\"") && hud.Contains("\"Vesperwing\"") && !hud.Contains("\"Windstrdr\"") && !hud.Contains("\"Vesperwng\""),
                 "Quick Menu must spell Windstrider and Vesperwing in full.");
+        }
+
+        private static void TestV157M17XenoAiLairHeroReserve()
+        {
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("EnemyStrategy != AiStrategyStyle.Rush && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null"),
+                "Non-Rush Xeno Rival AI must reserve Ore for Lair T2 + Hero once SpawningPool completes.");
         }
     }
 }
