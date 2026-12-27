@@ -6679,12 +6679,14 @@ namespace ForsakenLords.Core
             if (target.Hp <= 0f)
             {
                 target.Hp = 0f;
+                Map.ClearBuildingOccupancy(target.Id, target.TileOrigin.X, target.TileOrigin.Y, target.WidthTiles, target.HeightTiles);
                 // Release any trainees trapped/en-route to the destroyed building & clear stale queues/upgrades
                 for (int ti = 0; ti < target.ActiveTraineeIds.Count; ti++)
                 {
                     var tr = GetUnit(target.ActiveTraineeIds[ti]);
                     if (tr != null && tr.IsAlive)
                     {
+                        bool wasInside = tr.IsHiddenInside;
                         tr.TrainingBuildingId = -1;
                         tr.TrainingTargetType = null;
                         tr.TrainingTimer = 0f;
@@ -6692,14 +6694,17 @@ namespace ForsakenLords.Core
                         tr.TargetBuildingId = -1;
                         tr.State = UnitState.Idle;
                         tr.Path.Clear();
-                        if (tr.IsHiddenInside) tr.Position = target.Center;
+                        if (wasInside) tr.Position = SnapWalkableWorldPos(target.Center, 6);
                     }
                 }
                 target.ActiveTraineeIds.Clear();
                 target.TrainQueue.Clear();
                 target.ActiveUpgrade = UpgradeKind.None;
+                target.UpgradeTimer = 0f;
+                target.UpgradeTotalTime = 0f;
                 target.PendingTowerUpgrade = TowerUpgradeMode.None;
-                Map.ClearBuildingOccupancy(target.Id, target.TileOrigin.X, target.TileOrigin.Y, target.WidthTiles, target.HeightTiles);
+                target.TowerUpgradeTimer = 0f;
+                target.TowerUpgradeTotalTime = 0f;
                 Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, target.Center, target.Faction, (float)target.Type, $"{target.WidthTiles}x{target.HeightTiles}"));
                 if (attackerFaction == FactionId.Player && target.Faction == FactionId.Enemy)
                 {

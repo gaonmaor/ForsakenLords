@@ -387,6 +387,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Move/Attack orders refund pending Dojo walk & AttackGround guards hidden/dead", TestDojoRedirectRefundAndAttackGroundGuard);
             Run("v1.51.0 LAN ApplySnapshot syncs HeroXpNext & new building ActiveTraineeIds", TestLanSnapshotHeroXpNextAndNewBuildingTrainees);
             Run("v1.51.0 Campaign bonus, Survival blessing & side-quest reward units snap walkable", TestAllCampaignAndSurvivalSpawnsWalkable);
+            Run("v1.51.0 Razed Dojo pops hidden trainee onto walkable tile & zeroes upgrade timers", TestRazedDojoReleasesHiddenTraineeWalkable);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7804,6 +7805,31 @@ namespace ForsakenLords.Tests
                 var t = sw.Map.WorldToTile(u.Position);
                 Assert(sw.Map.IsWalkable(t.X, t.Y), $"Survival spawned ground unit {u.Type} on unwalkable tile ({t.X},{t.Y})!");
             }
+        }
+
+        private static void TestRazedDojoReleasesHiddenTraineeWalkable()
+        {
+            var w = new SimulationWorld(seed: 307) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 8, kp.TileOrigin.Y), constructed: true);
+            bar.ActiveUpgrade = UpgradeKind.BattleTactics;
+            bar.UpgradeTimer = 5f; bar.UpgradeTotalTime = 8f;
+            var tr = w.SpawnUnit(FactionId.Player, UnitType.Peasant, new Vec2(96, 96));
+            tr.State = UnitState.TrainingInside;
+            tr.TrainingBuildingId = bar.Id;
+            tr.TrainingTargetType = UnitType.Footman;
+            bar.ActiveTraineeIds.Add(tr.Id);
+            bar.Hp = 1f;
+            var siege = w.SpawnUnit(FactionId.Enemy, UnitType.Catapult, bar.Center + new Vec2(80, 0));
+            siege.AttackCooldownTimer = 0f;
+            w.IssueUnitAttackBuilding(siege.Id, bar.Id);
+            StepSeconds(w, 0.5f);
+            Assert(!bar.IsAlive, "Barracks must be destroyed.");
+            Assert(!tr.IsHiddenInside && tr.TrainingBuildingId < 0, "Trapped trainee must be released from the razed Dojo.");
+            Assert(Vec2.Distance(tr.Position, bar.Center) < 220f, $"Trapped trainee must pop out near razed Dojo (got dist {Vec2.Distance(tr.Position, bar.Center):0}).");
+            Assert(bar.UpgradeTimer == 0f && bar.UpgradeTotalTime == 0f && bar.ActiveUpgrade == UpgradeKind.None, "Razed building must zero upgrade timers.");
+            var t = w.Map.WorldToTile(tr.Position);
+            Assert(w.Map.IsWalkable(t.X, t.Y), "Released trainee must land on a walkable tile.");
         }
     }
 }
