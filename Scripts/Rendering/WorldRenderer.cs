@@ -511,11 +511,39 @@ namespace ForsakenLords.Rendering
             }
         }
 
+        private bool IsEventVisibleToLocal(SimEvent ev)
+        {
+            if (IsTitleDiorama || _world == null || ev.Faction == LocalFaction) return true;
+            Int2 et = _world.Map.WorldToTile(ev.Position);
+            if (_world.Map.GetFog(et.X, et.Y) == FogState.Visible) return true;
+            if (ev.Kind == SimEventKind.BuildingDestroyed && _world.Map.GetFog(et.X, et.Y) != FogState.Unexplored) return true;
+            if (ev.Kind == SimEventKind.AttackMagic && !string.IsNullOrEmpty(ev.Text))
+            {
+                var parts = ev.Text.Split('|');
+                if (ev.Text.StartsWith("FIRE", StringComparison.Ordinal) && parts.Length >= 3
+                    && float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float tx)
+                    && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float ty))
+                {
+                    Int2 tt = _world.Map.WorldToTile(new Vec2(tx, ty));
+                    if (_world.Map.GetFog(tt.X, tt.Y) == FogState.Visible) return true;
+                }
+                else if (ev.Text.StartsWith("LIGHTNING|", StringComparison.Ordinal) && parts.Length >= 5
+                    && float.TryParse(parts[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float lx2)
+                    && float.TryParse(parts[4], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float ly2))
+                {
+                    Int2 lt = _world.Map.WorldToTile(new Vec2(lx2, ly2));
+                    if (_world.Map.GetFog(lt.X, lt.Y) == FogState.Visible) return true;
+                }
+            }
+            return false;
+        }
+
         public void ConsumeSimEvents(List<SimEvent> events)
         {
             for (int i = 0; i < events.Count; i++)
             {
                 var ev = events[i];
+                if (!IsEventVisibleToLocal(ev)) continue;
                 var p = new Vector2(ev.Position.X, ev.Position.Y);
                 switch (ev.Kind)
                 {

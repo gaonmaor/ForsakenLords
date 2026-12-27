@@ -355,6 +355,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Crown AI builder clears transient orders & Xeno AI Hero skips hidden units", TestCrownAiBuilderAndXenoHeroHiddenGuards);
             Run("v1.50.0 MountCavalry, ForgeSpecialist & CrossTrain reject enemy/hidden preferredUnitId", TestPreferredUnitFactionAndHiddenGuards);
             Run("v1.50.0 Fog-safe projectiles/dragon-breath, AudioEngine parity & ControlGroup hygiene", TestFogProjectilesAudioAndControlGroupGuards);
+            Run("v1.50.0 Fog-safe WorldRenderer.ConsumeSimEvents culling (zero unseen FX/corpses)", TestFogSafeConsumeSimEvents);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7163,6 +7164,17 @@ namespace ForsakenLords.Tests
                 "Main.SyncControlGroupPinsToHud must clear destroyed pinned buildings.");
             Assert(mn.Contains("if (cg.SquadId >= 0 && _world.GetSquad(cg.SquadId) == null) cg.SquadId = -1;"),
                 "Main.SyncControlGroupPinsToHud must clear deleted pinned squads.");
+        }
+
+        private static void TestFogSafeConsumeSimEvents()
+        {
+            string root = FindRepoRoot();
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("private bool IsEventVisibleToLocal(SimEvent ev)")
+                && wr.Contains("if (!IsEventVisibleToLocal(ev)) continue;")
+                && wr.Contains("if (IsTitleDiorama || _world == null || ev.Faction == LocalFaction) return true;")
+                && wr.Contains("if (ev.Kind == SimEventKind.BuildingDestroyed && _world.Map.GetFog(et.X, et.Y) != FogState.Unexplored) return true;"),
+                "WorldRenderer.ConsumeSimEvents must cull hostile/neutral SimEvents outside visible fog while keeping TitleDiorama, own-faction, and cross-fog shots.");
         }
     }
 }
