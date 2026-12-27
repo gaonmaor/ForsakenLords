@@ -386,6 +386,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 LAN WorldRenderer LocalFaction rings, Militia build guard & Ore skips LumberMill", TestRendererLocalFactionAndDropOffAndMilitia);
             Run("v1.51.0 Move/Attack orders refund pending Dojo walk & AttackGround guards hidden/dead", TestDojoRedirectRefundAndAttackGroundGuard);
             Run("v1.51.0 LAN ApplySnapshot syncs HeroXpNext & new building ActiveTraineeIds", TestLanSnapshotHeroXpNextAndNewBuildingTrainees);
+            Run("v1.51.0 Campaign bonus, Survival blessing & side-quest reward units snap walkable", TestAllCampaignAndSurvivalSpawnsWalkable);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7778,6 +7779,31 @@ namespace ForsakenLords.Tests
             NetProtocol.ApplySnapshot(client, NetProtocol.BuildSnapshot(host));
             Assert(client.GetUnit(h.Id)!.HeroXpNext == 100 + 4 * 85,
                 "LAN client existing Hero level-up must update HeroXpNext=440.");
+        }
+
+        private static void TestAllCampaignAndSurvivalSpawnsWalkable()
+        {
+            for (int mId = 1; mId <= CampaignCatalog.Missions.Length; mId++)
+            {
+                var w = SimulationWorld.CreateCampaignWorld(mId);
+                for (int i = 0; i < w.Units.Count; i++)
+                {
+                    var u = w.Units[i];
+                    if (u.Spec.IsFlying || u.Faction == FactionId.Neutral) continue;
+                    var t = w.Map.WorldToTile(u.Position);
+                    Assert(w.Map.IsWalkable(t.X, t.Y), $"Mission {mId} spawned ground unit {u.Type} on unwalkable tile ({t.X},{t.Y})!");
+                }
+            }
+            var sw = new SimulationWorld(seed: 299) { DisableEnemyAi = true };
+            sw.StartSurvival();
+            sw.ApplySurvivalBlessing(SurvivalBlessingKind.EliteReinforcements);
+            for (int i = 0; i < sw.Units.Count; i++)
+            {
+                var u = sw.Units[i];
+                if (u.Spec.IsFlying || u.Faction != FactionId.Player) continue;
+                var t = sw.Map.WorldToTile(u.Position);
+                Assert(sw.Map.IsWalkable(t.X, t.Y), $"Survival spawned ground unit {u.Type} on unwalkable tile ({t.X},{t.Y})!");
+            }
         }
     }
 }
