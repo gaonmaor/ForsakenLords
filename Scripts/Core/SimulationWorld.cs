@@ -4086,7 +4086,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count && assigned < 2; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.Faction != faction || !u.IsWorker) continue;
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || !u.IsWorker || u.IsMilitia) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 if (u.AssignedDuty == duty || u.State == UnitState.Idle)
                 {
@@ -6949,7 +6949,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.Faction != faction || !u.IsWorker) continue;
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || !u.IsWorker || u.IsMilitia) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 pool.Add(u);
             }
@@ -8240,7 +8240,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var w = Units[i];
-                if (!w.IsAlive || w.IsHiddenInside || w.Faction != faction || !w.IsWorker) continue;
+                if (!w.IsAlive || w.IsHiddenInside || w.Faction != faction || !w.IsWorker || w.IsMilitia) continue;
                 if (w.State == UnitState.EnteringTraining || w.State == UnitState.TrainingInside) continue;
                 if (w.State != UnitState.Idle && !(w.State == UnitState.Gathering && w.AssignedDuty == WorkerDuty.GatherTimber && !w.ManualDutyOverride)) continue;
                 float d2 = Vec2.DistanceSquared(w.Position, damaged.Center);
@@ -8757,7 +8757,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.Faction != faction || !u.IsWorker) continue;
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || !u.IsWorker || u.IsMilitia) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 float bias = u.State == UnitState.Idle ? -500f : (preferBuilders && u.AssignedDuty == WorkerDuty.BuildAndRepair ? -350f : (!preferBuilders && u.AssignedDuty == WorkerDuty.GatherTimber ? -120f : 0f));
                 float score = Vec2.Distance(u.Position, targetPos) + bias;
@@ -8772,7 +8772,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.Faction != faction || u.Type != requiredType || u.IsHero || u.IsLieutenant || u.IsSummoned) continue;
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.Type != requiredType || u.IsHero || u.IsLieutenant || u.IsSummoned) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 float d = Vec2.Distance(u.Position, targetPos);
                 if (d < bestScore) { bestScore = d; best = u; }

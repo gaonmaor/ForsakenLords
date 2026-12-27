@@ -293,6 +293,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 LAN snapshot syncs KillCount/LtArchetype/ActiveSquadAura & QuickMenu New Co.", TestLanOfficerAuraKillCountSyncAndQuickMenuNewCo);
             Run("v1.48.0 LAN snapshot syncs building TrainQueue, AutoTrain, Upgrades & TowerUpgrades", TestLanBuildingProductionAndUpgradeProgressSync);
             Run("v1.48.0 Dojo protects Militia defenders & counts idle-site Builders consistently", TestDojoProtectsMilitiaAndCountsBuildersConsistently);
+            Run("v1.48.0 Repair, build-draft & warrior evolution respect Militia/Hidden guards", TestAllWorkerAndWarriorDraftsRespectMilitiaAndHidden);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5622,6 +5623,16 @@ namespace ForsakenLords.Tests
             Assert(w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks),
                 "Dojo must recruit idle-site BuildAndRepair Peasant when no building work exists.");
             _ = bar;
+        }
+        private static void TestAllWorkerAndWarriorDraftsRespectMilitiaAndHidden()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("!w.IsAlive || w.IsHiddenInside || w.Faction != faction || !w.IsWorker || w.IsMilitia")
+                && sim.Contains("!u.IsAlive || u.IsHiddenInside || u.Faction != faction || !u.IsWorker || u.IsMilitia")
+                && sim.Contains("!u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.Type != requiredType || u.IsHero || u.IsLieutenant || u.IsSummoned"),
+                "TryAutoAssignRepair, FindAvailableWorker, and FindAvailableWarriorForEvolution must all skip hidden/Militia units.");
         }
     }
 }
