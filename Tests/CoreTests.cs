@@ -432,6 +432,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M2: Build unlocks tooltips, Replay NaN guard, Cmdr highlight/cache & non-blocking M1/X1 tips", TestV156M2UxTooltipsAndReplayGuards);
             Run("v1.56.0 M3: AutoCast gate, BroodQueen range, Hold/Kite, Overkill shield, X6 AA & Faction alerts", TestV156M3CombatAndCampaignPolish);
             Run("v1.56.0 M4: Faction death VFX, Projectile arcs/trails, Night/Storm floor & Trackpad tap", TestV156M4VfxAndErgonomics);
+            Run("v1.56.0 M5: Hero CD parity (<=0.05s, [Q]/[E], Squad tiles), Key.M group & balance", TestV156M5HeroCdAndBalance);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9364,6 +9365,21 @@ namespace ForsakenLords.Tests
                 && main.Contains("Melee units cannot hit flying targets")
                 && cam.Contains("else if (!_mouseLeftDragged)"),
                 "WorldRenderer, Main & CameraTouchController must carry v1.56.0 M4 VFX, readability & ergonomics.");
+        }
+
+        private static void TestV156M5HeroCdAndBalance()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(!hud.Contains("HeroSkillCooldown <= 0.45f")
+                && !hud.Contains("HeroUltCooldown <= 0.45f")
+                && hud.Contains("(int)(lt?.HeroSkillCooldown ?? 0)")
+                && hud.Contains("(int)u.HeroSkillCooldown")
+                && hud.Contains("[Q] — ")
+                && hud.Contains("[E] — ")
+                && main.Contains("if (_selectedUnitIds.Count > 1 && _selectedSquadId < 0)"),
+                "RtsHud & Main must unify Hero CD thresholds (<=0.05f), expose Hero tiles in Squad dock, and support Key.M group move.");
         }
     }
 }

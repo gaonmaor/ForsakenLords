@@ -6965,7 +6965,7 @@ namespace ForsakenLords.Core
                 var atkReflect = GetUnit(attackerUnitId);
                 if (atkReflect != null && atkReflect.IsAlive && !atkReflect.Spec.IsRanged && atkReflect.Faction != target.Faction)
                 {
-                    float thorn = MathF.Max(2f, dmg * 0.22f);
+                    float thorn = MathF.Max(2f, dmg * 0.18f);
                     _inThorns = true;
                     try { ApplyDamageToUnit(atkReflect, thorn, target.Faction, false, target.Id); }
                     finally { _inThorns = false; }

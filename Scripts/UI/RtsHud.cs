@@ -4340,8 +4340,8 @@ namespace ForsakenLords.UI
             for (int i = 0; i < heroes.Count; i++)
             {
                 var h = heroes[i];
-                bool skReady = h.HeroSkillCooldown <= 0.45f;
-                bool uReady = h.HeroUltCooldown <= 0.45f;
+                bool skReady = h.HeroSkillCooldown <= 0.05f;
+                bool uReady = h.HeroUltCooldown <= 0.05f;
                 hKey += $"{h.Id}_{h.HeroLevel}_{h.Relics.Count}_{h.Consumables.Count}_{skReady}_{h.HeroLevel >= 6}_{uReady}|";
             }
             if (hKey == _lastHeroKey && _heroRefs.Count == heroes.Count)
@@ -4352,7 +4352,7 @@ namespace ForsakenLords.UI
                     var h = heroes[i];
                     var rf = _heroRefs[i];
                     rf.Pill.Text = $"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}";
-                    bool skReady = h.HeroSkillCooldown <= 0.45f;
+                    bool skReady = h.HeroSkillCooldown <= 0.05f;
                     string skName = GameCatalog.GetHeroSkillName(h.HeroLineage);
                     string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
                     rf.SkillBtn.Text = skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s";
@@ -4360,7 +4360,7 @@ namespace ForsakenLords.UI
                     if (!skReady) rf.SkillBar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / 10f, 0.06f, 0.96f);
                     if (rf.UltBtn != null && rf.UltBar != null && h.HeroLevel >= 6)
                     {
-                        bool uReady = h.HeroUltCooldown <= 0.45f;
+                        bool uReady = h.HeroUltCooldown <= 0.05f;
                         string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
                         string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
                         rf.UltBtn.Text = uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s";
@@ -4398,12 +4398,13 @@ namespace ForsakenLords.UI
                 pill.Pressed += () => OnSnapHero?.Invoke(hid);
                 row.AddChild(pill);
 
-                bool skReady = h.HeroSkillCooldown <= 0.45f;
+                bool skReady = h.HeroSkillCooldown <= 0.05f;
                 string skName = GameCatalog.GetHeroSkillName(h.HeroLineage);
                 string skShort = skName.Length > 3 ? skName.Substring(0, 3) : skName;
                 var skBtn = MakeButton(skReady ? skName : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
                     skReady ? new Color(0.28f, 0.56f, 0.84f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
                 skBtn.CustomMinimumSize = new Vector2(74, 44);
+                skBtn.TooltipText = $"{skName} [Q] — {GameCatalog.GetUnitMagicSummary(h)}";
                 var bar = new ColorRect { Visible = !skReady, Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                 bar.AnchorLeft = 0; bar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / 10f, 0.06f, 0.96f); bar.AnchorTop = 1; bar.AnchorBottom = 1;
                 bar.OffsetTop = -4; bar.OffsetBottom = 0;
@@ -4415,12 +4416,13 @@ namespace ForsakenLords.UI
                 ColorRect? uBar = null;
                 if (h.HeroLevel >= 6)
                 {
-                    bool uReady = h.HeroUltCooldown <= 0.45f;
+                    bool uReady = h.HeroUltCooldown <= 0.05f;
                     string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
                     string uShort = uName.Length > 3 ? uName.Substring(0, 3) : uName;
                     uBtn = MakeButton(uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
                         uReady ? new Color(0.84f, 0.52f, 0.16f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
                     uBtn.CustomMinimumSize = new Vector2(78, 44);
+                    uBtn.TooltipText = $"{uName} [E] — Ultimate";
                     uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                     uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / 30f, 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
                     uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
@@ -4618,7 +4620,7 @@ namespace ForsakenLords.UI
                             if (score < bestScore) { bestScore = score; mergeTarget = cand; }
                         }
                     }
-                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{cmdr?.Directive}_{mergeTarget?.Id ?? -1}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}";
+                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{cmdr?.Directive}_{mergeTarget?.Id ?? -1}_{(int)(lt?.HeroSkillCooldown ?? 0)}_{(int)(lt?.HeroUltCooldown ?? 0)}_{(int)(lt?.SpecialSkill1Cooldown ?? 0)}_{(int)(lt?.SpecialSkill2Cooldown ?? 0)}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -4689,6 +4691,25 @@ namespace ForsakenLords.UI
                         else if (cmdr != null && !sq.AttachedToCommander)
                             AddCmdTile("Join Cmd", SpriteVault.IconCmdCrown, new Color(0.68f, 0.58f, 0.88f), () => OnReattachSquad?.Invoke(sq.Id), "Reattach company to Commander");
                     }
+                    if (lt != null && lt.IsHero)
+                    {
+                        bool hSkR = lt.HeroSkillCooldown <= 0.05f;
+                        string hSkN = GameCatalog.GetHeroSkillName(lt.HeroLineage);
+                        string hSkS = hSkN.Length > 4 ? hSkN.Substring(0, 4) : hSkN;
+                        int hLid = lt.Id;
+                        AddCmdTile(hSkR ? hSkN : $"{hSkS} {(int)MathF.Ceiling(lt.HeroSkillCooldown)}s", SpriteVault.IconStatMagic,
+                            hSkR ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f),
+                            () => OnCastHeroSkill?.Invoke(hLid), $"{hSkN} [Q] — {GameCatalog.GetUnitMagicSummary(lt)}", dimmed: !hSkR);
+                        if (lt.HeroLevel >= 6)
+                        {
+                            bool hUlR = lt.HeroUltCooldown <= 0.05f;
+                            string hUlN = GameCatalog.GetHeroUltName(lt.HeroLineage);
+                            string hUlS = hUlN.Length > 4 ? hUlN.Substring(0, 4) : hUlN;
+                            AddCmdTile(hUlR ? hUlN : $"{hUlS} {(int)MathF.Ceiling(lt.HeroUltCooldown)}s", SpriteVault.IconRelicCrown,
+                                hUlR ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f),
+                                () => OnCastHeroUlt?.Invoke(hLid), $"{hUlN} [E] — Ultimate", dimmed: !hUlR);
+                        }
+                    }
                     if (lt != null)
                         AddHeroAscendOrHintTile(lt, canAscendMore, hasAltar, heroCount, locRace);
                     if (lt != null && !lt.IsHero && lt.Disciplines != TrainingDiscipline.AllThree && GameCatalog.CountDisciplines(lt.Disciplines) == 2)
@@ -4703,7 +4724,7 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{(int)u.HealCooldownTimer}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{(int)u.HealCooldownTimer}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.HeroSkillCooldown}_{(int)u.HeroUltCooldown}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -4752,9 +4773,21 @@ namespace ForsakenLords.UI
                         }
                         if (u.IsHero)
                         {
-                            AddCmdTile(GameCatalog.GetHeroSkillName(u.HeroLineage), SpriteVault.IconStatMagic, new Color(0.44f, 0.74f, 0.98f), () => OnCastHeroSkill?.Invoke(u.Id), GameCatalog.GetUnitMagicSummary(u));
+                            bool hSkR = u.HeroSkillCooldown <= 0.05f;
+                            string hSkN = GameCatalog.GetHeroSkillName(u.HeroLineage);
+                            string hSkS = hSkN.Length > 4 ? hSkN.Substring(0, 4) : hSkN;
+                            AddCmdTile(hSkR ? hSkN : $"{hSkS} {(int)MathF.Ceiling(u.HeroSkillCooldown)}s", SpriteVault.IconStatMagic,
+                                hSkR ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f),
+                                () => OnCastHeroSkill?.Invoke(u.Id), $"{hSkN} [Q] — {GameCatalog.GetUnitMagicSummary(u)}", dimmed: !hSkR);
                             if (u.HeroLevel >= 6)
-                                AddCmdTile(GameCatalog.GetHeroUltName(u.HeroLineage), SpriteVault.IconRelicCrown, new Color(0.98f, 0.68f, 0.28f), () => OnCastHeroUlt?.Invoke(u.Id), $"Ultimate — {GameCatalog.GetUnitMagicSummary(u)}");
+                            {
+                                bool hUlR = u.HeroUltCooldown <= 0.05f;
+                                string hUlN = GameCatalog.GetHeroUltName(u.HeroLineage);
+                                string hUlS = hUlN.Length > 4 ? hUlN.Substring(0, 4) : hUlN;
+                                AddCmdTile(hUlR ? hUlN : $"{hUlS} {(int)MathF.Ceiling(u.HeroUltCooldown)}s", SpriteVault.IconRelicCrown,
+                                    hUlR ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f),
+                                    () => OnCastHeroUlt?.Invoke(u.Id), $"{hUlN} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(u)}", dimmed: !hUlR);
+                            }
                             if (u.HeroLevel >= 3 && u.TalentTier1 == HeroTalent.None)
                             {
                                 AddCmdTile("Lv3:Might", SpriteVault.IconUpgWeapon, new Color(0.86f, 0.46f, 0.24f), () => OnChooseHeroTalent?.Invoke(u.Id, HeroTalent.VanguardMight), GameCatalog.GetTalentTooltip(HeroTalent.VanguardMight));

@@ -593,7 +593,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Scytheling = new()
         {
             Type = UnitType.Scytheling, Name = "Scytheling", Tier = 1,
-            MaxHp = 85f, AttackDamage = 14f, Armor = 1f, AttackRange = 24f, AttackCooldown = 0.68f,
+            MaxHp = 94f, AttackDamage = 15f, Armor = 1f, AttackRange = 24f, AttackCooldown = 0.68f,
             MoveSpeed = 156f, Radius = 9f, VisionTiles = 8.5f,
             TrainCostOre = 30, TrainCostTimber = 10, TrainTime = 3.2f,
             SelfRegen = 1.6f, IsXeno = true, Style = CombatStyle.Melee,
@@ -603,7 +603,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec AcidSpitter = new()
         {
             Type = UnitType.AcidSpitter, Name = "Acid Spitter", Tier = 2,
-            MaxHp = 130f, AttackDamage = 22f, Armor = 2f, AttackRange = 185f, AttackCooldown = 1.15f,
+            MaxHp = 135f, AttackDamage = 24f, Armor = 2f, AttackRange = 185f, AttackCooldown = 1.15f,
             MoveSpeed = 122f, Radius = 11f, VisionTiles = 10f,
             TrainCostOre = 60, TrainCostTimber = 30, TrainTime = 4.8f,
             IsRanged = true, AppliesSlow = true, SplashRadius = 36f, SelfRegen = 1.8f, IsXeno = true,
@@ -613,7 +613,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Ravager = new()
         {
             Type = UnitType.Ravager, Name = "Ravager", Tier = 2,
-            MaxHp = 330f, AttackDamage = 32f, Armor = 6f, AttackRange = 32f, AttackCooldown = 1.10f,
+            MaxHp = 365f, AttackDamage = 36f, Armor = 6f, AttackRange = 32f, AttackCooldown = 1.10f,
             MoveSpeed = 108f, Radius = 15f, VisionTiles = 9f,
             TrainCostOre = 110, TrainCostTimber = 45, TrainTime = 7.2f,
             SplashRadius = 48f, BuildingDamageMult = 1.55f, SelfRegen = 3.0f, IsXeno = true,
@@ -674,7 +674,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec HiveLeviathan = new()
         {
             Type = UnitType.HiveLeviathan, Name = "Hive Leviathan", Tier = 3,
-            MaxHp = 560f, AttackDamage = 48f, Armor = 8f, AttackRange = 36f, AttackCooldown = 1.20f,
+            MaxHp = 525f, AttackDamage = 48f, Armor = 7f, AttackRange = 36f, AttackCooldown = 1.20f,
             MoveSpeed = 106f, Radius = 17f, VisionTiles = 10f,
             TrainCostOre = 165, TrainCostTimber = 120, TrainTime = 11.5f,
             IsSiege = true, SplashRadius = 64f, BuildingDamageMult = 2.40f,
@@ -763,7 +763,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec RoyalGuard = new()
         {
             Type = UnitType.RoyalGuard, Name = "Sunshield Bulwark", Tier = 3,
-            MaxHp = 430f, AttackDamage = 28f, Armor = 8f, AttackRange = 34f, AttackCooldown = 1.25f,
+            MaxHp = 420f, AttackDamage = 26f, Armor = 8f, AttackRange = 34f, AttackCooldown = 1.25f,
             MoveSpeed = 104f, Radius = 13.5f, VisionTiles = 9f,
             TrainCostOre = 130, TrainCostTimber = 85, TrainTime = 8.5f,
             Style = CombatStyle.Melee, TrainedAt = BuildingType.Barracks
@@ -772,7 +772,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec VoidStinger = new()
         {
             Type = UnitType.VoidStinger, Name = "Void Stinger", Tier = 2,
-            MaxHp = 195f, AttackDamage = 24f, Armor = 2f, AttackRange = 32f, AttackCooldown = 0.78f,
+            MaxHp = 215f, AttackDamage = 26f, Armor = 2f, AttackRange = 32f, AttackCooldown = 0.78f,
             MoveSpeed = 148f, Radius = 12f, VisionTiles = 10f,
             TrainCostOre = 95, TrainCostTimber = 65, TrainTime = 6.2f,
             SelfRegen = 2.8f, IsXeno = true, Style = CombatStyle.Melee, TrainedAt = BuildingType.SpawningPool

@@ -654,7 +654,15 @@ namespace ForsakenLords
                     GetViewport().SetInputAsHandled();
                     break;
                 case Key.M:
-                    if (_selectedUnitId >= 0)
+                    if (_selectedUnitIds.Count > 1 && _selectedSquadId < 0)
+                    {
+                        CancelPendingModes();
+                        _pendingMoveUnitId = _selectedUnitIds[0];
+                        _renderer.PendingMoveMode = true;
+                        _audio.PlayUiClick();
+                        _hud.SetModeBanner($"Tap map to move {_selectedUnitIds.Count} units");
+                    }
+                    else if (_selectedUnitId >= 0)
                     {
                         var u = _world.GetUnit(_selectedUnitId);
                         if (u != null && u.IsAlive)
