@@ -1528,10 +1528,50 @@ namespace ForsakenLords.Audio
             PlayVoiceId(voiceId, 0f, isNarration: true);
         }
 
+        // Measured durations of all 33 cinematic voice clips (ensures WebAssembly subtitles never cut off before speech ends)
+        private static readonly Dictionary<string, float> CineVoiceDurations = new(StringComparer.OrdinalIgnoreCase)
+        {
+            { "cine_aldric_m1_basics", 9.06f },
+            { "cine_aldric_m1_intro", 5.70f },
+            { "cine_aldric_m2_hold", 5.40f },
+            { "cine_aldric_m6_reinforce", 4.90f },
+            { "cine_aldric_m6_wings", 8.40f },
+            { "cine_aldric_m7_finale", 6.90f },
+            { "cine_aldric_x1_blight", 3.90f },
+            { "cine_aldric_x5_dragons", 7.00f },
+            { "cine_aldric_x7_laststand", 5.48f },
+            { "cine_bram_m5_charge", 5.70f },
+            { "cine_bram_m5_siege", 7.60f },
+            { "cine_bram_x5_banter", 5.39f },
+            { "cine_kael_m1_taunt", 6.60f },
+            { "cine_kael_m2_taunt", 9.70f },
+            { "cine_kael_m4_twist", 9.30f },
+            { "cine_kael_m7_corrupted", 10.20f },
+            { "cine_kael_x2_ally", 9.10f },
+            { "cine_kraxthul_m3_root", 10.20f },
+            { "cine_kraxthul_x1_awake", 11.20f },
+            { "cine_kraxthul_x1_hatch", 14.14f },
+            { "cine_kraxthul_x3_relics", 11.40f },
+            { "cine_kraxthul_x5_dominion", 11.90f },
+            { "cine_kraxthul_x6_relays", 12.46f },
+            { "cine_lyra_m3_contact", 7.50f },
+            { "cine_lyra_m4_seal", 6.70f },
+            { "cine_lyra_x3_stop", 6.30f },
+            { "cine_lyra_x6_counter", 5.19f },
+            { "cine_vexara_m6_banter", 12.46f },
+            { "cine_vexara_m7_banter", 12.33f },
+            { "cine_vexara_x2_ambush", 10.80f },
+            { "cine_vexara_x4_drop", 8.20f },
+            { "cine_vexara_x4_towers", 12.30f },
+            { "cine_vexara_x7_eclipse", 13.21f },
+        };
+
         public float GetVoiceDurationSec(string voiceId)
         {
-            if (IsWeb || string.IsNullOrWhiteSpace(voiceId)) return 0f;
-            return _voiceClips.TryGetValue(voiceId, out var st) && st != null ? (float)st.GetLength() : 0f;
+            if (string.IsNullOrWhiteSpace(voiceId)) return 0f;
+            if (!IsWeb && _voiceClips.TryGetValue(voiceId, out var st) && st != null)
+                return (float)st.GetLength();
+            return CineVoiceDurations.TryGetValue(voiceId, out float dur) ? dur : 0f;
         }
 
         public void PlayCinematicVoice(string voiceId)

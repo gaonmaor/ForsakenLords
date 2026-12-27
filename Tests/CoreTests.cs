@@ -458,6 +458,8 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M1: Objective Relic full-bag anti-softlock & Enemy AI Ore/Timber rebalance", TestV157M1ObjectiveRelicAndAiBalance);
             Run("v1.57.0 M4: Story AI tower gate, Survival W2 blessing, non-blocking banter & M1/M6/M7/X1/X5 speakers", TestV157M4Wave24CampaignAndStoryPolish);
             Run("v1.57.0 M5: RebalanceWorkerDuties Ore-starvation rebalance & alternating Auto assignment", TestV157M5OreStarvationRebalanceFix);
+            Run("v1.57.0 M6: Wave-25 P0/P1 (Ore ping-pong fix, Web cine durations, dock-clear banter & RELIC beacon)", TestV157M6Wave25P0P1Fixes);
+            Run("v1.57.0 M7: Campaign balance overhaul (X1 BroodPit, M6 Ballista, M8 T3, X7 relay guards & Forsaken AI)", TestV157M7CampaignBalanceAndX1Supply);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9629,8 +9631,8 @@ namespace ForsakenLords.Tests
                 && sim.Contains("if (SurvivalWave == 2 || (SurvivalWave >= 5 && (SurvivalWave - 2) % 3 == 0))")
                 && sim.Contains("MathF.Max(22f, 34f - _enemyWaveIndex * 2.5f)"),
                 "SimulationWorld must gate Story AI tower upgrades, grant Survival blessing at Wave 2, and pace SurviveTimer waves.");
-            Assert(main.Contains("bool gentleMidTip = string.IsNullOrEmpty(parts[2]) && parts[3] != \"1\";"),
-                "Main.cs must render all unvoiced mid-mission banter beats non-blocking (hideHud: false).");
+            Assert(main.Contains("bool gentleMidTip = parts[3] != \"1\";"),
+                "Main.cs must keep HUD visible during non-focus transmissions (hideHud only when parts[3] == 1).");
 
             var m6 = CampaignCatalog.GetMission(6)!;
             var m7 = CampaignCatalog.GetMission(7)!;
@@ -9661,6 +9663,56 @@ namespace ForsakenLords.Tests
             Assert(p3.AssignedDuty == WorkerDuty.GatherTimber, "ManualDutyOverride worker must NOT be reassigned by Ore-starvation rebalance.");
             int oreMiners = (p1.AssignedDuty == WorkerDuty.MineOre ? 1 : 0) + (p2.AssignedDuty == WorkerDuty.MineOre ? 1 : 0);
             Assert(oreMiners >= 1, $"Ore-starved faction (1200T/20O) must shift at least 1 non-manual Timber worker to MineOre (got {oreMiners}).");
+        }
+
+        private static void TestV157M6Wave25P0P1Fixes()
+        {
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string ren = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            Assert(sim.Contains("oCur > oTgt && tCur < tTgt && !oreStarved"),
+                "RebalanceWorkerDuties must guard MineOre->GatherTimber reversal with !oreStarved to stop ping-pong.");
+            Assert(aud.Contains("CineVoiceDurations") && aud.Contains("\"cine_kraxthul_x1_hatch\", 14.14f"),
+                "RtsAudioEngine must carry measured CineVoiceDurations for WebAssembly subtitle sync.");
+            Assert(hud.Contains("PositionCutsceneAboveDocks()") && hud.Contains("_cineTopBar.Visible = hideHud;"),
+                "RtsHud must dock-clear non-focus transmissions above bottom HUD panels and hide letterbox.");
+            Assert(ren.Contains("\"RELIC\"") && ren.Contains("if (unexplored && !rd.IsObjectiveRelic) continue;"),
+                "WorldRenderer must show fog-safe pulsing RELIC beacon for Objective Relics.");
+            Assert(html.Contains("const maxFetchMs = useNarr ? 2800 : 900;"),
+                "WebAssembly audio bridge must allow longer fetch timeout for narration/cutscene voices.");
+        }
+
+        private static void TestV157M7CampaignBalanceAndX1Supply()
+        {
+            var x1 = SimulationWorld.CreateCampaignWorld(9, SkirmishDifficulty.Squire, 0);
+            Assert(x1.Player.PopFree >= 1, $"X1 must not start supply-blocked (PopUsed={x1.Player.PopUsed}/{x1.Player.PopCap}).");
+            Assert(x1.GetBuildingOfType(FactionId.Player, BuildingType.BroodPit, true) != null, "X1 must include starter BroodPit.");
+
+            var x1f = SimulationWorld.CreateCampaignWorld(9, SkirmishDifficulty.Forsaken, 0);
+            Assert(!x1f.DisableEnemyAi, "X1 Forsaken must keep Enemy AI active for a real challenge.");
+
+            var m6 = SimulationWorld.CreateCampaignWorld(6, SkirmishDifficulty.Lord, 0);
+            Assert(m6.CountAliveUnitsOfType(FactionId.Player, UnitType.Ballista) >= 1, "M6 must grant a starter Ballista with SiegeWorkshop.");
+
+            var m8 = SimulationWorld.CreateCampaignWorld(8, SkirmishDifficulty.Lord, 0);
+            Assert(m8.Player.KeepTier == 3, "M8 finale must start at Keep Tier 3 matching X8.");
+
+            var x7 = SimulationWorld.CreateCampaignWorld(15, SkirmishDifficulty.Forsaken, 0);
+            int relayGuards = 0;
+            for (int bi = 0; bi < x7.ControlBeacons.Count; bi++)
+            {
+                Vec2 bp = x7.ControlBeacons[bi].Position;
+                for (int ui = 0; ui < x7.Units.Count; ui++)
+                {
+                    var u = x7.Units[ui];
+                    if (u.IsAlive && u.Faction == FactionId.Enemy && Vec2.Distance(u.Position, bp) <= 90f)
+                    { relayGuards++; break; }
+                }
+            }
+            Assert(relayGuards == x7.ControlBeacons.Count, $"X7 must guard all {x7.ControlBeacons.Count} relays (guarded={relayGuards}).");
         }
     }
 }

@@ -372,8 +372,9 @@
                             const url = voiceUrls.get(id);
                             if (!url) return;
                             const t0 = performance.now();
+                            const maxFetchMs = useNarr ? 2800 : 900;
                             fetchAsset(id, url).then(b => {
-                                if (seq === voiceSeq && b && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 900) {
+                                if (seq === voiceSeq && b && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < maxFetchMs) {
                                     startBuf(b);
                                 }
                             });

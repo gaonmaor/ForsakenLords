@@ -898,18 +898,31 @@ namespace ForsakenLords.Core
             var pKeep = GetKeep(FactionId.Player);
             if (spec.GentleStarterMission)
             {
-                DisableEnemyAi = true;
+                bool starterForgiving = effDiff != SkirmishDifficulty.Forsaken;
+                if (starterForgiving) DisableEnemyAi = true;
                 var starterEnemyKeep = GetKeep(FactionId.Enemy);
                 if (starterEnemyKeep != null)
                 {
-                    starterEnemyKeep.MaxHp = MathF.Round(starterEnemyKeep.MaxHp * 0.52f);
-                    starterEnemyKeep.Hp = starterEnemyKeep.MaxHp;
+                    if (starterForgiving)
+                    {
+                        starterEnemyKeep.MaxHp = MathF.Round(starterEnemyKeep.MaxHp * 0.52f);
+                        starterEnemyKeep.Hp = starterEnemyKeep.MaxHp;
+                    }
+                    else
+                    {
+                        var twBt = Enemy.Race == RaceId.XenoHive ? BuildingType.SpineCrawler : BuildingType.Watchtower;
+                        SpawnCampaignBuildingSafe(FactionId.Enemy, twBt, new Int2(starterEnemyKeep.TileOrigin.X - 3, starterEnemyKeep.TileOrigin.Y + 2), true);
+                    }
                     var guardType = Enemy.Race == RaceId.XenoHive ? UnitType.Scytheling : UnitType.Footman;
                     SpawnCampaignUnitSafe(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-82f, 52f));
                     SpawnCampaignUnitSafe(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-56f, 88f));
+                    if (!starterForgiving)
+                        SpawnCampaignUnitSafe(FactionId.Enemy, Enemy.Race == RaceId.XenoHive ? UnitType.AcidSpitter : UnitType.Archer, starterEnemyKeep.Center + new Vec2(-108f, 34f));
                 }
                 if (pKeep != null)
                 {
+                    if (spec.Id == 9 && Player.Race == RaceId.XenoHive)
+                        SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.BroodPit, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
                     var allyType = Player.Race == RaceId.XenoHive ? UnitType.Scytheling : UnitType.Footman;
                     SpawnCampaignUnitSafe(FactionId.Player, allyType, pKeep.Center + new Vec2(128f, 20f));
                     SpawnCampaignUnitSafe(FactionId.Player, allyType, pKeep.Center + new Vec2(104f, 48f));
@@ -930,6 +943,7 @@ namespace ForsakenLords.Core
             if (pKeep != null && spec.Id == 6)
             {
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
+                SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ballista, pKeep.Center + new Vec2(168f, 26f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(150f, -28f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Archer, pKeep.Center + new Vec2(128f, -52f));
             }
@@ -960,7 +974,26 @@ namespace ForsakenLords.Core
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.RoyalGuard, eKeepCrown.Center + new Vec2(-115f, 55f));
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Archer, eKeepCrown.Center + new Vec2(-75f, 65f));
                         if (spec.Id == 16)
+                        {
+                            SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.Stables, new Int2(eKeepCrown.TileOrigin.X - 6, eKeepCrown.TileOrigin.Y + 2), true);
+                            SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.DragonRoost, new Int2(eKeepCrown.TileOrigin.X - 1, eKeepCrown.TileOrigin.Y - 5), true);
+                            SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.ArcaneSanctum, new Int2(eKeepCrown.TileOrigin.X + 3, eKeepCrown.TileOrigin.Y + 2), true);
+                            SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.Watchtower, new Int2(eKeepCrown.TileOrigin.X - 5, eKeepCrown.TileOrigin.Y - 2), true);
                             SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Dragon, eKeepCrown.Center + new Vec2(-110f, -65f));
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.KnightRider, eKeepCrown.Center + new Vec2(-130f, 18f));
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Catapult, eKeepCrown.Center + new Vec2(-95f, 92f));
+                        }
+                    }
+                    if (spec.Id == 15)
+                    {
+                        for (int bi = 0; bi < ControlBeacons.Count; bi++)
+                        {
+                            Vec2 bp = ControlBeacons[bi].Position;
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, bp + new Vec2(32f, 22f));
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Archer, bp + new Vec2(-34f, -24f));
+                            if (bi == 0 && effDiff != SkirmishDifficulty.Squire)
+                                SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.KnightRider, bp + new Vec2(22f, -38f));
+                        }
                     }
                 }
                 if (spec.Id == 14 && Player.Race == RaceId.XenoHive)
@@ -978,7 +1011,6 @@ namespace ForsakenLords.Core
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(145f, -65f));
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(178f, -85f));
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.BroodQueen, pKeep.Center + new Vec2(165f, 18f));
-                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.HiveLeviathan, pKeep.Center + new Vec2(196f, -20f));
                 }
             }
             if (pKeep != null && spec.BonusRelicSquad)
@@ -1009,6 +1041,8 @@ namespace ForsakenLords.Core
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.DragonRoost, new Int2(pKeep.TileOrigin.X - 6, pKeep.TileOrigin.Y - 2), true);
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Catapult, pKeep.Center + new Vec2(160f, 20f));
+                if (effDiff != SkirmishDifficulty.Forsaken)
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.Catapult, pKeep.Center + new Vec2(188f, 44f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.GryphonRider, pKeep.Center + new Vec2(150f, -65f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Dragon, pKeep.Center + new Vec2(190f, -45f));
                 var eKeep = GetKeep(FactionId.Enemy);
@@ -1030,12 +1064,9 @@ namespace ForsakenLords.Core
             {
                 RelicKind[] rk = { RelicKind.CrownOfValor, RelicKind.AegisShard, RelicKind.FrostbiteOrb };
                 Vec2 mid = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
-                Vec2[] spots =
-                {
-                    pKeep.Center + new Vec2(340f, -180f),
-                    mid + new Vec2(-120f, 60f),
-                    mid + new Vec2(280f, -240f)
-                };
+                Vec2[] spots = spec.Id == 12
+                    ? new[] { pKeep.Center + new Vec2(340f, -180f), mid + new Vec2(40f, -40f), mid + new Vec2(400f, -320f) }
+                    : new[] { pKeep.Center + new Vec2(340f, -180f), mid + new Vec2(-120f, 60f), mid + new Vec2(280f, -240f) };
                 int need = Math.Max(1, spec.GoalTargetCount);
                 for (int i = 0; i < need; i++)
                 {
@@ -1043,7 +1074,7 @@ namespace ForsakenLords.Core
                     Int2 tile = Map.FindNearestWalkableTile(Map.WorldToTile(sp).X, Map.WorldToTile(sp).Y, 6);
                     Vec2 wPos = Map.TileToWorldCenter(tile.X, tile.Y);
                     RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk[i % rk.Length], Position = wPos, IsObjectiveRelic = true });
-                    // Guard each objective relic with neutral monsters so players earn it instead of sprint-cheesing!
+                    // Guard each objective relic with neutral monsters (plus Iron Crown guards on X4 Lord/Forsaken!)
                     if (i == 0)
                     {
                         SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(36f, 18f));
@@ -1058,6 +1089,12 @@ namespace ForsakenLords.Core
                     {
                         SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.CrystalBasilisk, wPos + new Vec2(34f, 16f));
                         SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(-36f, -28f));
+                        if (spec.Id == 12 && effDiff != SkirmishDifficulty.Squire)
+                        {
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.GryphonRider, wPos + new Vec2(-12f, -44f));
+                            if (effDiff == SkirmishDifficulty.Forsaken)
+                                SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Archer, wPos + new Vec2(46f, -22f));
+                        }
                     }
                 }
             }
@@ -7815,8 +7852,8 @@ namespace ForsakenLords.Core
                 var u = pool[i];
                 if (u.ManualDutyOverride) continue;
                 if (u.AssignedDuty == WorkerDuty.GatherTimber && tCur > tTgt && oCur < oTgt) { u.AssignedDuty = WorkerDuty.MineOre; u.TargetTile = null; tCur--; oCur++; }
-                else if (u.AssignedDuty == WorkerDuty.MineOre && oCur > oTgt && tCur < tTgt) { u.AssignedDuty = WorkerDuty.GatherTimber; u.TargetTile = null; oCur--; tCur++; }
-                else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && bCur > bTgt) { u.AssignedDuty = tCur <= oCur ? WorkerDuty.GatherTimber : WorkerDuty.MineOre; u.TargetTile = null; bCur--; }
+                else if (u.AssignedDuty == WorkerDuty.MineOre && oCur > oTgt && tCur < tTgt && !oreStarved) { u.AssignedDuty = WorkerDuty.GatherTimber; u.TargetTile = null; oCur--; tCur++; }
+                else if (u.AssignedDuty == WorkerDuty.BuildAndRepair && bCur > bTgt) { u.AssignedDuty = (oreStarved || tCur > oCur) ? WorkerDuty.MineOre : WorkerDuty.GatherTimber; u.TargetTile = null; bCur--; }
             }
             // Never strand an unfinished foundation when non-manual gatherers exist!
             bool anyUnconstructed = false;
@@ -9263,8 +9300,9 @@ namespace ForsakenLords.Core
             // Execute scripted mid-mission twist/reinforcement actions
             if (beat.SpawnAction == "M3_FLANK_SWARM")
             {
+                int count = Difficulty == SkirmishDifficulty.Squire ? 2 : 4;
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "HIVE MIND: Flanking Scytheling swarm inbound!"));
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < count; i++)
                 {
                     var u = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Scytheling, eKeep.Center + new Vec2(-130f + i * 20f, 120f));
                     SendCampaignWaveAttackMove(u, pKeep.Center);
@@ -9274,7 +9312,8 @@ namespace ForsakenLords.Core
             {
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Brood Matriarch Vex'ara emerges!"));
                 var vx = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Ravager, eKeep.Center + new Vec2(-115f, 110f));
-                PromoteScriptedBoss(vx, CampaignHeroId.Vexara, "Vex'ara", 4, 1.65f, 1.18f, 1.5f);
+                float hpMult = Difficulty == SkirmishDifficulty.Squire ? 1.20f : 1.65f;
+                PromoteScriptedBoss(vx, CampaignHeroId.Vexara, "Vex'ara", 4, hpMult, 1.18f, 1.5f);
                 SendCampaignWaveAttackMove(vx, pKeep.Center);
             }
             else if (beat.SpawnAction == "M6_GRIFFINS")
@@ -9297,9 +9336,17 @@ namespace ForsakenLords.Core
             }
             else if (beat.SpawnAction == "X4_BILE_DROP")
             {
+                int dropCount = Difficulty == SkirmishDifficulty.Forsaken ? 1 : 2;
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "HIVE MIND: Bile Bomber assault brood reinforced!"));
-                for (int i = 0; i < 2; i++)
+                for (int i = 0; i < dropCount; i++)
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.BileBomber, pKeep.Center + new Vec2(120f + i * 24f, 65f));
+                if (Difficulty == SkirmishDifficulty.Forsaken)
+                {
+                    var bal = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Ballista, eKeep.Center + new Vec2(-85f, 60f));
+                    var tmp = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-60f, 92f));
+                    SendCampaignWaveAttackMove(bal, pKeep.Center);
+                    SendCampaignWaveAttackMove(tmp, pKeep.Center);
+                }
             }
             else if (beat.SpawnAction == "X5_DRAGONS")
             {
@@ -9426,11 +9473,15 @@ namespace ForsakenLords.Core
                     }
                     break;
                 case "M4":
-                    if (ElapsedTime >= 55f || eKeep.HpRatio < 0.78f)
+                    float m4Wait = Difficulty == SkirmishDifficulty.Squire ? 85f : 55f;
+                    if (ElapsedTime >= m4Wait || eKeep.HpRatio < 0.78f)
                     {
                         _campaignPhase2Triggered = true;
-                        var lurker = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.SporeLurker, eKeep.Center + new Vec2(-85f, 95f));
-                        SendCampaignWaveAttackMove(lurker, pKeep.Center);
+                        if (Difficulty != SkirmishDifficulty.Squire)
+                        {
+                            var lurker = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.SporeLurker, eKeep.Center + new Vec2(-85f, 95f));
+                            SendCampaignWaveAttackMove(lurker, pKeep.Center);
+                        }
                         for (int i = 0; i < 3; i++)
                         {
                             var s = SpawnCampaignUnitSafe(FactionId.Enemy, i == 0 ? UnitType.AcidSpitter : UnitType.Scytheling, eKeep.Center + new Vec2(-115f + i * 26f, 110f));

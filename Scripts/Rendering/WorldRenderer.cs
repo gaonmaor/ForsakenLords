@@ -3229,18 +3229,36 @@ namespace ForsakenLords.Rendering
                 DrawDragonBreathStream(ci, origin, db.Target, a, _animTime + i * 2.1f);
             }
 
-            // 4. Relic drops
+            // 4. Relic drops (Objective Relics render a pulsing gold-cyan beacon even through Fog of War!)
             Texture2D? chestTex = SpriteVault.PropRelicChest;
             for (int i = 0; i < _world.RelicDrops.Count; i++)
             {
                 var rd = _world.RelicDrops[i];
                 if (rd.Collected) continue;
                 Int2 rt = _world.Map.WorldToTile(rd.Position);
-                if (_world.Map.GetFog(rt.X, rt.Y) == FogState.Unexplored) continue;
+                bool unexplored = _world.Map.GetFog(rt.X, rt.Y) == FogState.Unexplored;
+                if (unexplored && !rd.IsObjectiveRelic) continue;
                 Vector2 rp = new(rd.Position.X, rd.Position.Y + MathF.Sin(_animTime * 4f + rd.Id) * 4f);
-                VisualCraft.DrawSoftGlow(ci, rp, 34f, new Color(1f, 0.84f, 0.28f, 0.48f + 0.10f * MathF.Sin(_animTime * 4.5f + rd.Id)));
-                if (chestTex != null) ci.DrawTextureRect(chestTex, new Rect2(rp - new Vector2(19f, 19f), new Vector2(38f, 38f)), false);
-                else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(1f, 0.84f, 0.30f), false, 2.5f); }
+                if (rd.IsObjectiveRelic)
+                {
+                    float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f + rd.Id);
+                    VisualCraft.DrawSoftGlow(ci, rp, 52f + pulse * 10f, new Color(0.28f, 0.92f, 1f, 0.30f + pulse * 0.16f));
+                    ci.DrawArc(rp, 34f + pulse * 10f, 0, Mathf.Tau, 28, new Color(0.32f, 0.95f, 1f, 0.72f), 2.4f);
+                    ci.DrawArc(rp, 26f, 0, Mathf.Tau, 24, new Color(1f, 0.88f, 0.32f, 0.85f), 2.0f);
+                    if (!unexplored)
+                    {
+                        if (chestTex != null) ci.DrawTextureRect(chestTex, new Rect2(rp - new Vector2(19f, 19f), new Vector2(38f, 38f)), false);
+                        else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(1f, 0.84f, 0.30f), false, 2.5f); }
+                    }
+                    if (_fontBold != null)
+                        ci.DrawString(_fontBold, rp + new Vector2(-20f, -34f - pulse * 4f), "RELIC", HorizontalAlignment.Left, -1, 11, new Color(0.52f, 0.98f, 1f));
+                }
+                else
+                {
+                    VisualCraft.DrawSoftGlow(ci, rp, 34f, new Color(1f, 0.84f, 0.28f, 0.48f + 0.10f * MathF.Sin(_animTime * 4.5f + rd.Id)));
+                    if (chestTex != null) ci.DrawTextureRect(chestTex, new Rect2(rp - new Vector2(19f, 19f), new Vector2(38f, 38f)), false);
+                    else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(1f, 0.84f, 0.30f), false, 2.5f); }
+                }
             }
 
             // 4b. Neutral Map Shrines (Healing Fountain, Merchant Camp & Shrine of Fury)

@@ -613,6 +613,8 @@ namespace ForsakenLords.UI
         private Label _briefUnlockLbl = null!;
         private Label _briefObjLbl = null!;
         private Control _cutsceneOverlay = null!;
+        private PanelContainer? _cineTopBar;
+        private bool _cineHideHud;
         private PanelContainer _cineBotPanel = null!;
         private HBoxContainer _cineRow = null!;
         private Button _cineSkipBtn = null!;
@@ -2183,6 +2185,7 @@ namespace ForsakenLords.UI
             }
             if (_cutsceneOverlay != null && _cutsceneOverlay.Visible)
             {
+                if (!_cineHideHud) PositionCutsceneAboveDocks();
                 float cdt = (float)delta;
                 _cineTimer -= cdt;
                 _cineTypeProgress += cdt * 52f;
@@ -3043,10 +3046,33 @@ namespace ForsakenLords.UI
             _cineTypeProgress = 0f;
             _cineDialogueLbl.VisibleCharacters = 0;
             _cineTimer = Math.Max(3.5f, durationSec);
+            _cineHideHud = hideHud;
+            if (_cineTopBar != null) _cineTopBar.Visible = hideHud;
             LayoutCutsceneBar();
             if (_hudLayer != null && hideHud) _hudLayer.Visible = false;
             _cutsceneOverlay.MoveToFront();
             _cutsceneOverlay.Visible = true;
+        }
+
+        private void PositionCutsceneAboveDocks()
+        {
+            if (_cineBotPanel == null || _cineHideHud) return;
+            float vpH = Math.Max(320f, GetViewport().GetVisibleRect().Size.Y);
+            float vpW = _root != null && _root.Size.X > 10f ? _root.Size.X : 1280f;
+            float barH = vpW < 560f ? 104f : 98f;
+            float dockTop = vpH;
+            if (_drawerPanel != null && _drawerPanel.Visible && _drawerPanel.Size.Y > 4f)
+                dockTop = MathF.Min(dockTop, _drawerPanel.Position.Y);
+            if (_contextPanel != null && _contextPanel.Visible && _contextPanel.Size.Y > 4f)
+                dockTop = MathF.Min(dockTop, _contextPanel.Position.Y);
+            float bot = dockTop >= vpH - 4f ? (vpH - 12f) : (dockTop - 8f);
+            float targetOffBot = bot - vpH;
+            float targetOffTop = targetOffBot - barH;
+            if (MathF.Abs(_cineBotPanel.OffsetBottom - targetOffBot) > 0.5f || MathF.Abs(_cineBotPanel.OffsetTop - targetOffTop) > 0.5f)
+            {
+                _cineBotPanel.OffsetBottom = targetOffBot;
+                _cineBotPanel.OffsetTop = targetOffTop;
+            }
         }
 
         private void LayoutCutsceneBar()
@@ -3080,6 +3106,7 @@ namespace ForsakenLords.UI
                 _cineSkipBtn.Text = "SKIP\n[SPACE]";
                 _cineSkipBtn.CustomMinimumSize = new Vector2(88, 50);
             }
+            if (!_cineHideHud) PositionCutsceneAboveDocks();
         }
 
         public void HideCutscene()
@@ -8101,6 +8128,7 @@ namespace ForsakenLords.UI
             topBar.AnchorLeft = 0f; topBar.AnchorRight = 1f; topBar.AnchorTop = 0f; topBar.AnchorBottom = 0f;
             topBar.OffsetTop = 0; topBar.OffsetBottom = 46;
             topBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.01f, 0.012f, 0.022f, 0.96f), new Color(0.84f, 0.68f, 0.30f, 0.52f), 1, 0, 0));
+            _cineTopBar = topBar;
             _cutsceneOverlay.AddChild(topBar);
 
             // Bottom cinematic dialogue bar

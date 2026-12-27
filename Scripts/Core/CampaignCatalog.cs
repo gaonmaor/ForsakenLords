@@ -352,8 +352,8 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_siege", Dialogue = "Let those acid nests spit all they like. Roll out the Siege Foundry and crack their shells!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 135.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_charge", FocusEnemyBase = true, SpawnAction = "M5_VEXARA_AMBUSH", Dialogue = "Watch the flank! A Brood Matriarch crawls from the mire — load heavy boulders!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 152.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_vexara_m6_banter", Dialogue = "Your wooden wheels creak in fear, mortal! My acid will melt your cannons to slag!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 165.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_charge", FocusEnemyBase = true, SpawnAction = "M5_VEXARA_AMBUSH", Dialogue = "Watch the flank! A Brood Matriarch crawls from the mire — load heavy boulders!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 182.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_vexara_m6_banter", Dialogue = "Your wooden wheels creak in fear, mortal! My acid will melt your cannons to slag!" }
                 }
             },
             new()
@@ -402,7 +402,7 @@ namespace ForsakenLords.Core
                 GoalKind = MissionGoalKind.DestroyStronghold,
                 Preset = MapPreset.ObsidianCaldera, Difficulty = SkirmishDifficulty.Forsaken,
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.XenoHive,
-                StartTimber = 540, StartOre = 580, StartKeepTier = 2,
+                StartTimber = 540, StartOre = 580, StartKeepTier = 3,
                 EnemyBonusTimber = 260, EnemyBonusOre = 300,
                 BonusFullTechEndgame = true, Seed = 2707,
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
@@ -530,6 +530,7 @@ namespace ForsakenLords.Core
                 Preset = MapPreset.ShatteredHighland, Difficulty = SkirmishDifficulty.Lord,
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 420, StartOre = 520, StartKeepTier = 2,
+                EnemyBonusTimber = 160, EnemyBonusOre = 160,
                 BonusXenoOutpost = true, Seed = 3010,
                 AllowedBuildingsMask = XenoX4Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM4Mask, EnemyMaxKeepTierAllowed = 2,

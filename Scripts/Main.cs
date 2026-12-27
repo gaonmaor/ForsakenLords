@@ -3096,7 +3096,7 @@ namespace ForsakenLords
                                 var portrait = Enum.IsDefined((UnitType)(int)MathF.Round(ev.Value))
                                     ? (UnitType)(int)MathF.Round(ev.Value)
                                     : UnitType.Footman;
-                                bool gentleMidTip = string.IsNullOrEmpty(parts[2]) && parts[3] != "1";
+                                bool gentleMidTip = parts[3] != "1";
                                 float lineDur = string.IsNullOrEmpty(parts[2]) ? 4.8f : MathF.Max(7.8f, _audio.GetVoiceDurationSec(parts[2]) + 0.6f);
                                 _hud.ShowCutsceneLine(parts[0], parts[1], portrait, ev.Faction, parts[4], lineDur, hideHud: !gentleMidTip);
                                 _audio.PlayCinematicVoice(parts[2]);
