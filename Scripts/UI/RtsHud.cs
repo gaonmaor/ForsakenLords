@@ -4321,7 +4321,7 @@ namespace ForsakenLords.UI
                             var ms1 = SimulationWorld.GetMercenarySpec(MercenaryKind.FrostbowOutrider);
                             var ms2 = SimulationWorld.GetMercenarySpec(MercenaryKind.PowderSapper);
                             if (_world.MercenaryStock[0] > 0)
-                                AddCmdTile($"Sellswrd ×{_world.MercenaryStock[0]}", SpriteVault.ForUnitType(ms0.BaseType), new Color(0.84f, 0.72f, 0.40f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.IroncladSellsword), "Mercenary Guild: Hire Ironclad Sellsword (+55 HP, +2 Armor, +4 Dmg).", 0, ms0.CostOre);
+                                AddCmdTile($"Sellsword ×{_world.MercenaryStock[0]}", SpriteVault.ForUnitType(ms0.BaseType), new Color(0.84f, 0.72f, 0.40f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.IroncladSellsword), "Mercenary Guild: Hire Ironclad Sellsword (+55 HP, +2 Armor, +4 Dmg).", 0, ms0.CostOre);
                             if (_world.MercenaryStock[1] > 0)
                                 AddCmdTile($"Outrider ×{_world.MercenaryStock[1]}", SpriteVault.ForUnitType(ms1.BaseType), new Color(0.46f, 0.80f, 0.92f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.FrostbowOutrider), "Mercenary Guild: Hire Frostbow Outrider (+25 HP, +4 Dmg).", 0, ms1.CostOre);
                             if (_world.MercenaryStock[2] > 0)
@@ -5348,7 +5348,7 @@ namespace ForsakenLords.UI
             topRow.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
 
             _pauseBtn = MakeButton("||", new Color(0.42f, 0.48f, 0.62f), 44, 13);
-            _pauseBtn.CustomMinimumSize = new Vector2(30, 44);
+            _pauseBtn.CustomMinimumSize = new Vector2(36, 44);
             _pauseBtn.TooltipText = "Pause / Resume match";
             _pauseBtn.Pressed += () =>
             {
@@ -5817,7 +5817,7 @@ namespace ForsakenLords.UI
             var t2 = new HBoxContainer(); t2.AddThemeConstantOverride("separation", 4);
             AddCrossBtn(t2, "Warden", UnitType.Warden, new Color(0.46f, 0.74f, 0.84f));
             AddCrossBtn(t2, "Dawnblade", UnitType.Templar, new Color(0.84f, 0.70f, 0.42f));
-            AddCrossBtn(t2, "Starweav", UnitType.Spellbow, new Color(0.58f, 0.62f, 0.92f));
+            AddCrossBtn(t2, "Starweaver", UnitType.Spellbow, new Color(0.58f, 0.62f, 0.92f));
             AddCrossBtn(t2, "Archon", UnitType.Champion, new Color(0.88f, 0.48f, 0.44f));
             trainVBox.AddChild(t2);
             _tabTrain = trainVBox; dBox.AddChild(_tabTrain);
