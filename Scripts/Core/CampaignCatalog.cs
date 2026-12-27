@@ -200,7 +200,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 1.8f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Frontier Training", PortraitUnit = UnitType.Templar, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m1_basics", Dialogue = "First, gather timber and ore, raise a Barracks, and train our Shieldguards. Together we reclaim the frontier!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 22.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Step 2: Supply & Shelter", PortraitUnit = UnitType.Peasant, SpeakerFaction = FactionId.Player, Dialogue = "Build a Hovel in the BUILD tab whenever your population approaches full so we can train more troops." },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 22.0f, SpeakerName = "FRONTIER STEWARD", SpeakerTitle = "Step 2: Supply & Shelter", PortraitUnit = UnitType.Peasant, SpeakerFaction = FactionId.Player, Dialogue = "Build a Hovel in the BUILD tab whenever your population approaches full so we can train more troops." },
                     new CampaignCutsceneBeat { TriggerTimeSec = 46.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Step 3: Rally & March", PortraitUnit = UnitType.Footman, SpeakerFaction = FactionId.Player, Dialogue = "Select your Shieldguards, tap Attack-Move across the ford, and shatter the raider camp!" }
                 }
             },
@@ -352,7 +352,8 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_siege", Dialogue = "Let those acid nests spit all they like. Roll out the Siege Foundry and crack their shells!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 105.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_charge", FocusEnemyBase = true, SpawnAction = "M5_VEXARA_AMBUSH", Dialogue = "Watch the flank! A Brood Matriarch crawls from the mire — load heavy boulders!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 135.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_charge", FocusEnemyBase = true, SpawnAction = "M5_VEXARA_AMBUSH", Dialogue = "Watch the flank! A Brood Matriarch crawls from the mire — load heavy boulders!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 152.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_vexara_m6_banter", Dialogue = "Your wooden wheels creak in fear, mortal! My acid will melt your cannons to slag!" }
                 }
             },
             new()
@@ -383,7 +384,8 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Vanguard of the Iron Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_wings", Dialogue = "The sky darkens with alien wings! Unchain Wyrmspire — let dragonfire cleanse the clouds!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 50.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Sky Reinforcements", PortraitUnit = UnitType.GryphonRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_reinforce", SpawnAction = "M6_GRIFFINS", Dialogue = "Skyclaw Griffins swoop from Dragonspire! Press the attack!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 50.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Sky Reinforcements", PortraitUnit = UnitType.GryphonRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_reinforce", SpawnAction = "M6_GRIFFINS", Dialogue = "Skyclaw Griffins swoop from Dragonspire! Press the attack!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 92.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Mutalisk, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_vexara_m7_banter", Dialogue = "Pretty wings of ash and bone! My Vesperwings will tear your dragons from the clouds!" }
                 }
             },
             new()
@@ -450,7 +452,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 1.8f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Apex Will", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x1_hatch", Dialogue = "Awaken, little Drones. Morph the Spawning Pool, expand the living creep, and consume their weak outpost." },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 24.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Brood Instinct", PortraitUnit = UnitType.Drone, SpeakerFaction = FactionId.Player, Dialogue = "Every living structure grows from a Drone and slowly heals itself atop Bio-Creep." },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 24.0f, SpeakerName = "BROOD DRONE", SpeakerTitle = "Brood Instinct", PortraitUnit = UnitType.Drone, SpeakerFaction = FactionId.Player, Dialogue = "Every living structure grows from a Drone and slowly heals itself atop Bio-Creep." },
                     new CampaignCutsceneBeat { TriggerTimeSec = 48.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "The Swarm Strikes", PortraitUnit = UnitType.Scytheling, SpeakerFaction = FactionId.Player, Dialogue = "Spend Larva charges to hatch twin Scythelings and overrun their wooden camp!" }
                 }
             },
@@ -571,7 +573,8 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_towers", Dialogue = "Stone towers guard the volcanic road. Unleash Bile Bombers and darken the sky with Vesperwings!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Assault Brood Drop", PortraitUnit = UnitType.BileBomber, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_drop", SpawnAction = "X4_BILE_DROP", Dialogue = "Fresh Bile Bombers burst from the subterranean tunnels! Shatter their parapets!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Assault Brood Drop", PortraitUnit = UnitType.BileBomber, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_drop", SpawnAction = "X4_BILE_DROP", Dialogue = "Fresh Bile Bombers burst from the subterranean tunnels! Shatter their parapets!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 88.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Bastion Defender", PortraitUnit = UnitType.Ballista, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_bram_x5_banter", Dialogue = "Hold the parapets, men! Do not let those bloated horrors reach the Watchtowers!" }
                 }
             },
             new()

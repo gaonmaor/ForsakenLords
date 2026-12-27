@@ -277,7 +277,7 @@ namespace ForsakenLords.Tests
             Run("v1.36.0 Static guard: Keep/Overhive macro quick menu & v1.36.0 TrailerDirector parity", TestBuildingQuickMenuKeepMacroAndTrailerGuard);
             Run("v1.37.0 Static guard: Escape dismisses quick menu & Codex documents Quick Menus / Hero hints", TestEscapeQuickMenuAndCodexSyncGuard);
             Run("v1.38.0 Static guard: Android Back dismisses quick menu & HOW TO COMMAND modal synced", TestBackButtonAndQuickHelpSyncGuard);
-            Run("v1.39.0 Static guard: Quick Menu Hero consumables & 453-voice metadata parity", TestQuickMenuHeroConsumablesAndVoiceCountGuard);
+            Run("v1.39.0 Static guard: Quick Menu Hero consumables & 456-voice metadata parity", TestQuickMenuHeroConsumablesAndVoiceCountGuard);
             Run("v1.40.0 Static guard: PlayerProfileStore uses source-generated JsonSerializerContext (AOT/WASM safe)", TestPlayerProfileAotTrimSafeGuard);
             Run("v1.41.0 Static guard: Zero unguarded reflection JsonSerializer calls in Release/WASM", TestZeroReleaseReflectionJsonGuard);
             Run("v1.42.0 Static guard: Full 13-building production parity in floating Building Quick Menu", TestFullBuildingQuickMenuParityGuard);
@@ -386,7 +386,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 FortifiedMasonry scales linearly & expansion Keep/Overhive inherits KeepTier HP", TestLinearMasonryAndExpansionKeepTierHp);
             Run("v1.51.0 UpgradeComplete toasts use faction-authentic names for Xeno Hive", TestXenoUpgradeCompleteToastNames);
             Run("v1.51.0 Sapper 12-line voice cycling, Bulwark/Sapper ready cues & cooldown fix", TestSapperAndBulwarkVoicePoolWiring);
-            Run("v1.51.0 All 453 voices reachable including Dreadlord move/attack/skill cues", TestAllDreadlordActionVoicesWired);
+            Run("v1.51.0 All 456 voices reachable including Dreadlord move/attack/skill cues", TestAllDreadlordActionVoicesWired);
             Run("v1.51.0 Projectiles ignore hidden Dojo trainees & camp Relics snap walkable", TestProjectileHiddenGuardAndCampRelicSnap);
             Run("v1.51.0 Splash projectile kills credit ShooterUnitId KillCount & Veterancy", TestSplashProjectileShooterAttribution);
             Run("v1.51.0 Hero & Special AoE skills credit caster KillCount & Veterancy", TestHeroAndSpecialAoeKillAttribution);
@@ -456,6 +456,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M11: WebAudio live voice ducking, Xeno brood-full SFX & 44px setup buttons", TestV156M11WebVoiceDuckAndModalTargets);
             Run("v1.56.0 M12: GZip compressed replay codec & CampaignPlaytestJudge pure-C# guard", TestV156M12CompressedReplayAndCampaignJudgeGuard);
             Run("v1.57.0 M1: Objective Relic full-bag anti-softlock & Enemy AI Ore/Timber rebalance", TestV157M1ObjectiveRelicAndAiBalance);
+            Run("v1.57.0 M4: Story AI tower gate, Survival W2 blessing, non-blocking banter & M1/M6/M7/X1/X5 speakers", TestV157M4Wave24CampaignAndStoryPolish);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3769,7 +3770,7 @@ namespace ForsakenLords.Tests
             {
                 var w = SimulationWorld.CreateCampaignWorld(id, SkirmishDifficulty.Lord, 0);
                 w.DisableEnemyAi = true;
-                w.ElapsedTime = 68f;
+                w.ElapsedTime = 96f;
                 w.Events.Clear();
                 StepSeconds(w, 0.25f);
                 bool saw = false;
@@ -4902,8 +4903,8 @@ namespace ForsakenLords.Tests
             int qmEnd = hud.IndexOf("public bool ShowBuildingQuickMenu(", StringComparison.Ordinal);
             string qm = hud.Substring(qmIdx, qmEnd - qmIdx);
             Assert(qm.Contains("OnUseHeroConsumable") && qm.Contains("u.Consumables") && qm.Contains("Math.Min(cnt, maxCols)")
-                && audio.Contains("453 voiced unit/hero/cutscene lines"),
-                "ShowUnitQuickMenu must expose Hero consumables (Salve/Portal/Scroll) in up to 9 columns, and RtsAudioEngine metadata must match 453 voices.");
+                && audio.Contains("456 voiced unit/hero/cutscene lines"),
+                "ShowUnitQuickMenu must expose Hero consumables (Salve/Portal/Scroll) in up to 9 columns, and RtsAudioEngine metadata must match 456 voices.");
         }
 
         private static void TestPlayerProfileAotTrimSafeGuard()
@@ -9547,8 +9548,8 @@ namespace ForsakenLords.Tests
                 "RtsHud must hide portrait header spacer, touch-scroll edRow1Scroll, and include IsHeroNearMerchant in cache key.");
             Assert(wr.Contains("ev.Text.Contains(\"ACID_VOLLEY\")") && wr.Contains("ev.Text.Contains(\"MAGMA_NOVA\")")
                 && main.Contains("_hud.SyncTitleConfig(_profile.Data);")
-                && webPs1.Contains("voice_count >= 453"),
-                "WorldRenderer, Main & build_web_release.ps1 must carry Wave-23 VFX, global Alt+M, and 453-voice check.");
+                && webPs1.Contains("voice_count >= 456"),
+                "WorldRenderer, Main & build_web_release.ps1 must carry Wave-23 VFX, global Alt+M, and 456-voice check.");
         }
 
         private static void TestV156M10VoiceHooks4kScaleAndDebounce()
@@ -9616,6 +9617,25 @@ namespace ForsakenLords.Tests
             StepSeconds(w, 0.5f, 0.1f);
             Assert(w.MissionRelicsCollectedCount == before + 1 && objDrop.Collected && h.Relics.Count == GameCatalog.MaxRelicsPerHero,
                 "Objective Relic must still be collectible even when Hero holds MaxRelicsPerHero without overflowing relic bag (prevent M5/X4 softlock).");
+        }
+
+        private static void TestV157M4Wave24CampaignAndStoryPolish()
+        {
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(sim.Contains("Difficulty != SkirmishDifficulty.Squire && (_enemyHeroAscended || ElapsedTime >=")
+                && sim.Contains("if (SurvivalWave == 2 || (SurvivalWave >= 5 && (SurvivalWave - 2) % 3 == 0))")
+                && sim.Contains("MathF.Max(22f, 34f - _enemyWaveIndex * 2.5f)"),
+                "SimulationWorld must gate Story AI tower upgrades, grant Survival blessing at Wave 2, and pace SurviveTimer waves.");
+            Assert(main.Contains("bool gentleMidTip = string.IsNullOrEmpty(parts[2]) && parts[3] != \"1\";"),
+                "Main.cs must render all unvoiced mid-mission banter beats non-blocking (hideHud: false).");
+
+            var m6 = CampaignCatalog.GetMission(6)!;
+            var m7 = CampaignCatalog.GetMission(7)!;
+            var x5 = CampaignCatalog.GetMission(13)!;
+            Assert(m6.CutsceneBeats.Length >= 3 && m7.CutsceneBeats.Length >= 3 && x5.CutsceneBeats.Length >= 3,
+                "M6, M7, and X5 must each have 3 cutscene beats with 2nd speaker banter.");
         }
     }
 }

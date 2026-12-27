@@ -5236,7 +5236,7 @@ namespace ForsakenLords.Core
             SurvivalScore += 100 * SurvivalWave;
             Player.Ore += 45 + SurvivalWave * 10;
             Player.Timber += 35 + SurvivalWave * 8;
-            if (SurvivalWave >= 3 && SurvivalWave % 3 == 0)
+            if (SurvivalWave == 2 || (SurvivalWave >= 5 && (SurvivalWave - 2) % 3 == 0))
                 RollSurvivalBlessingChoices();
         }
 
@@ -8277,8 +8277,8 @@ namespace ForsakenLords.Core
                 TryFortifyEnemyExpansions(eKeep, BuildingType.Watchtower);
             }
 
-            // Upgrade constructed Watchtowers into ArcaneFrost / HeavyCannon (earlier for Turtle!)
-            if (_enemyHeroAscended || ElapsedTime >= (EnemyStrategy == AiStrategyStyle.Turtle ? 42f : 68f))
+            // Upgrade constructed Watchtowers into ArcaneFrost / HeavyCannon (skip on Story difficulty so T1 players aren't stonewalled!)
+            if (Difficulty != SkirmishDifficulty.Squire && (_enemyHeroAscended || ElapsedTime >= (EnemyStrategy == AiStrategyStyle.Turtle ? 42f : 68f)))
             {
                 for (int i = 0; i < Buildings.Count; i++)
                 {
@@ -9065,8 +9065,8 @@ namespace ForsakenLords.Core
                 TryFortifyEnemyExpansions(eKeep, BuildingType.SporeCannon);
             }
 
-            // Upgrade SpineCrawler -> VenomAcid & SporeCannon -> BioPlasma (earlier for Turtle!)
-            if (_enemyHeroAscended || ElapsedTime >= (EnemyStrategy == AiStrategyStyle.Turtle ? 36f : 45f))
+            // Upgrade SpineCrawler -> VenomAcid & SporeCannon -> BioPlasma (skip on Story difficulty!)
+            if (Difficulty != SkirmishDifficulty.Squire && (_enemyHeroAscended || ElapsedTime >= (EnemyStrategy == AiStrategyStyle.Turtle ? 36f : 45f)))
             {
                 for (int i = 0; i < Buildings.Count; i++)
                 {
@@ -9212,7 +9212,7 @@ namespace ForsakenLords.Core
                 if (_enemyWaveTimer <= 0f)
                 {
                     _enemyWaveIndex++;
-                    _enemyWaveTimer = MathF.Max(28f, 44f - _enemyWaveIndex * 3f);
+                    _enemyWaveTimer = MathF.Max(22f, 34f - _enemyWaveIndex * 2.5f);
                     int diffBonus = Difficulty switch { SkirmishDifficulty.Forsaken => 2, SkirmishDifficulty.Lord => 1, _ => 0 };
                     int waveCount = Math.Min(8, 3 + _enemyWaveIndex + diffBonus);
                     bool xenoEnemy = Enemy.Race == RaceId.XenoHive;
@@ -9419,7 +9419,7 @@ namespace ForsakenLords.Core
                     }
                     break;
                 case "M6":
-                    if (MissionTargetsDestroyedCount >= 1 || ElapsedTime >= 65f)
+                    if (MissionTargetsDestroyedCount >= 1 || ElapsedTime >= 95f)
                     {
                         _campaignPhase2Triggered = true;
                         var lk = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.SporeLurker, eKeep.Center + new Vec2(-90f, 85f));
@@ -9433,10 +9433,11 @@ namespace ForsakenLords.Core
                     }
                     break;
                 case "M7":
-                    if (ElapsedTime >= 60f || eKeep.HpRatio < 0.75f)
+                    if (ElapsedTime >= 85f || eKeep.HpRatio < 0.75f)
                     {
                         _campaignPhase2Triggered = true;
-                        for (int i = 0; i < 3; i++)
+                        int mCount = Difficulty == SkirmishDifficulty.Forsaken ? 3 : 2;
+                        for (int i = 0; i < mCount; i++)
                         {
                             var fl = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-90f + i * 34f, 75f));
                             SendCampaignWaveAttackMove(fl, pKeep.Center);

@@ -7,9 +7,9 @@ using Godot;
 namespace ForsakenLords.Audio
 {
     /// <summary>
-    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 78-SFX / 453-Voice Engine for Forsaken Lords.
+    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 78-SFX / 456-Voice Engine for Forsaken Lords.
     /// Loads 22 seamless orchestral/sci-fi OGG Vorbis themes, 5 seamless ambient biome loops, 78 mastered SFX (76 WAV + 2 procedural),
-    /// and 453 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
+    /// and 456 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
     /// WebAssembly bridges identical mastered assets directly to Web Audio API (window.__flWebAudio).
     /// </summary>
     public partial class RtsAudioEngine : Node
@@ -192,7 +192,7 @@ namespace ForsakenLords.Audio
             "sfx_wonky_wolf_howl"
         };
 
-        // 453 mastered Gemini TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
+        // 456 mastered Gemini TTS clips present on disk (0 missing-file 404s on Desktop or WebAssembly)
         private static readonly string[] VoiceIds =
         {
             "acolyte_attack", "acolyte_attack_2", "acolyte_cast_sunfire", "acolyte_cast_ward",
@@ -223,7 +223,8 @@ namespace ForsakenLords.Audio
             "sapper_move_0", "sapper_move_1", "sapper_move_2",
             "sapper_attack_0", "sapper_attack_1", "sapper_attack_2",
             "sapper_poked_0", "sapper_poked_1", "sapper_poked_2",
-            "cine_bram_m5_charge", "cine_bram_m5_siege",
+            "cine_bram_m5_charge", "cine_bram_m5_siege", "cine_bram_x5_banter",
+            "cine_vexara_m6_banter", "cine_vexara_m7_banter",
             "cine_kael_m1_taunt", "cine_kael_m4_twist", "cine_kael_m7_corrupted",
             "cine_kraxthul_x1_awake", "cine_kraxthul_x3_relics", "cine_kraxthul_x5_dominion",
             "cine_kraxthul_x6_relays", "cine_lyra_x6_counter", "cine_vexara_x7_eclipse", "cine_aldric_x7_laststand",
@@ -1525,6 +1526,12 @@ namespace ForsakenLords.Audio
         {
             if (string.IsNullOrWhiteSpace(voiceId)) return;
             PlayVoiceId(voiceId, 0f, isNarration: true);
+        }
+
+        public float GetVoiceDurationSec(string voiceId)
+        {
+            if (IsWeb || string.IsNullOrWhiteSpace(voiceId)) return 0f;
+            return _voiceClips.TryGetValue(voiceId, out var st) && st != null ? (float)st.GetLength() : 0f;
         }
 
         public void PlayCinematicVoice(string voiceId)

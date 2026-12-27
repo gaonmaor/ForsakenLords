@@ -167,7 +167,7 @@ with zipfile.ZipFile(out_zip, 'r') as zf:
     assert music_count >= 20, f'Expected >= 20 music mp3s in ZIP, found {music_count}'
     assert amb_count >= 5, f'Expected >= 5 ambience mp3s in ZIP, found {amb_count}'
     assert sfx_count >= 76, f'Expected >= 76 SFX wavs in ZIP, found {sfx_count}'
-    assert voice_count >= 453, f'Expected >= 453 voice mp3s in ZIP, found {voice_count}'
+    assert voice_count >= 456, f'Expected >= 456 voice mp3s in ZIP, found {voice_count}'
     assert len(names) < 1000, f'ZIP has {len(names)} files — exceeds itch.io 1000-file limit!'
     print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + {music_count} music mp3s + {amb_count} ambience mp3s + {voice_count} voice mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
 "@

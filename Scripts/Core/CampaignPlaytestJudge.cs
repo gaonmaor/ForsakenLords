@@ -500,8 +500,10 @@ namespace ForsakenLords.Core
                 return;
             }
 
-            int pushThreshold = w.ActiveMissionId is 1 or 9 ? 4 : (w.ActiveMissionGoalKind == MissionGoalKind.SurviveTimer ? 999 : 6);
-            bool readyToPush = armyIds.Count >= pushThreshold || w.ElapsedTime >= 60f;
+            int pushThreshold = w.ActiveMissionId is 1 or 9 ? 4
+                : (w.ActiveMissionGoalKind == MissionGoalKind.SurviveTimer ? 999
+                : (w.ActiveMissionId == 2 ? 7 : (w.ActiveMissionId == 8 ? 10 : 6)));
+            bool readyToPush = armyIds.Count >= pushThreshold;
             if (!readyToPush) return;
 
             if (w.ActiveMissionGoalKind == MissionGoalKind.CollectRelics)
