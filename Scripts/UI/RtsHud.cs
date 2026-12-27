@@ -5694,20 +5694,21 @@ namespace ForsakenLords.UI
             _replaySpeedBtn.Pressed += () => OnReplayCycleSpeed?.Invoke();
             var sliderCol = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
             sliderCol.AddThemeConstantOverride("separation", 2);
-            _replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 180, 32);
+            _replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 120, 32);
             _replaySlider.ValueChanged += v => { if (!_syncingReplaySlider) OnReplaySeek?.Invoke((float)v); };
-            _replayBookmarkTrack = new ReplayBookmarkTrack { CustomMinimumSize = new Vector2(180, 8), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _replayBookmarkTrack = new ReplayBookmarkTrack { CustomMinimumSize = new Vector2(120, 8), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
             sliderCol.AddChild(_replaySlider);
             sliderCol.AddChild(_replayBookmarkTrack);
-            _replayEventBtn = MakeButton("* EVENT", new Color(0.86f, 0.64f, 0.24f), 44, 12); _replayEventBtn.CustomMinimumSize = new Vector2(106, 44);
+            _replayEventBtn = MakeButton("* EVENT", new Color(0.86f, 0.64f, 0.24f), 44, 12); _replayEventBtn.CustomMinimumSize = new Vector2(94, 44);
             _replayEventBtn.TooltipText = "Jump to the next major battle, boss, or capture event bookmark.";
             _replayEventBtn.Pressed += () => OnReplayNextBookmark?.Invoke();
-            _replayFollowBtn = MakeButton("FOLLOW: ON", new Color(0.28f, 0.56f, 0.44f), 44, 12); _replayFollowBtn.CustomMinimumSize = new Vector2(102, 44);
+            _replayFollowBtn = MakeButton("FOLLOW: ON", new Color(0.28f, 0.56f, 0.44f), 44, 11); _replayFollowBtn.CustomMinimumSize = new Vector2(92, 44);
             _replayFollowBtn.TooltipText = "Auto-pan camera to active combat & bookmark events.";
             _replayFollowBtn.Pressed += () => OnReplayToggleFollow?.Invoke();
-            _replayFogBtn = MakeButton("FOG: ALL", new Color(0.42f, 0.38f, 0.62f), 44, 12); _replayFogBtn.CustomMinimumSize = new Vector2(96, 44);
+            _replayFogBtn = MakeButton("FOG: ALL", new Color(0.42f, 0.38f, 0.62f), 44, 11); _replayFogBtn.CustomMinimumSize = new Vector2(84, 44);
             _replayFogBtn.Pressed += () => OnReplayCycleFog?.Invoke();
-            var rpExit = MakeButton("EXIT REPLAY", new Color(0.72f, 0.36f, 0.34f), 44, 12); rpExit.CustomMinimumSize = new Vector2(114, 44);
+            var rpExit = MakeButton("EXIT", new Color(0.72f, 0.36f, 0.34f), 44, 12); rpExit.CustomMinimumSize = new Vector2(68, 44);
+            rpExit.TooltipText = "Exit Replay Theater and return to the previous screen.";
             rpExit.Pressed += () => OnExitReplay?.Invoke();
             rpCtrls.AddChild(_replayPlayBtn); rpCtrls.AddChild(_replaySpeedBtn); rpCtrls.AddChild(sliderCol); rpCtrls.AddChild(_replayFollowBtn); rpCtrls.AddChild(_replayFogBtn); rpCtrls.AddChild(_replayEventBtn); rpCtrls.AddChild(rpExit);
             rpBox.AddChild(rpCtrls);
@@ -5720,6 +5721,13 @@ namespace ForsakenLords.UI
             _mapEditorBar.AnchorLeft = 0; _mapEditorBar.AnchorRight = 1; _mapEditorBar.AnchorTop = 1; _mapEditorBar.AnchorBottom = 1;
             _mapEditorBar.OffsetLeft = 10; _mapEditorBar.OffsetRight = -10; _mapEditorBar.OffsetTop = -126; _mapEditorBar.OffsetBottom = -8;
             var edBox = new VBoxContainer(); edBox.AddThemeConstantOverride("separation", 6);
+            var edRow1Scroll = new ScrollContainer
+            {
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
+                VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                CustomMinimumSize = new Vector2(0, 48),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+            };
             var edRow1 = new HBoxContainer(); edRow1.AddThemeConstantOverride("separation", 6);
             (string bl, TileKind tk)[] brushes =
             {
@@ -5729,28 +5737,30 @@ namespace ForsakenLords.UI
             foreach (var (bl, tk) in brushes)
             {
                 var bb = MakeButton(bl, new Color(0.28f, 0.40f, 0.36f), 44, 12);
-                bb.CustomMinimumSize = new Vector2(88, 44);
+                bb.CustomMinimumSize = new Vector2(76, 44);
                 TileKind capTk = tk;
                 bb.Pressed += () => { SetActiveBrush(capTk, _activeEditorRadius); OnMapEditorBrushChanged?.Invoke(capTk, _activeEditorRadius); };
                 _editorBrushBtns[tk] = bb;
                 edRow1.AddChild(bb);
             }
-            _editorBrushSizeBtn = MakeButton("3×3", new Color(0.46f, 0.50f, 0.62f), 44, 12); _editorBrushSizeBtn.CustomMinimumSize = new Vector2(68, 44);
+            _editorBrushSizeBtn = MakeButton("3×3", new Color(0.46f, 0.50f, 0.62f), 44, 12); _editorBrushSizeBtn.CustomMinimumSize = new Vector2(62, 44);
             _editorBrushSizeBtn.Pressed += () => { int nr = (_activeEditorRadius + 1) % 3; SetActiveBrush(_activeEditorBrush, nr); OnMapEditorBrushChanged?.Invoke(_activeEditorBrush, nr); };
-            var edPreset = MakeButton("PRESET", new Color(0.32f, 0.48f, 0.64f), 44, 12); edPreset.CustomMinimumSize = new Vector2(86, 44);
+            var edPreset = MakeButton("PRESET", new Color(0.32f, 0.48f, 0.64f), 44, 12); edPreset.CustomMinimumSize = new Vector2(78, 44);
             edPreset.Pressed += () => OnMapEditorPresetCycle?.Invoke();
-            var edSeed = MakeButton("NEW SEED", new Color(0.54f, 0.44f, 0.72f), 44, 12); edSeed.CustomMinimumSize = new Vector2(96, 44);
+            var edSeed = MakeButton("SEED", new Color(0.54f, 0.44f, 0.72f), 44, 12); edSeed.CustomMinimumSize = new Vector2(68, 44);
+            edSeed.TooltipText = "Generate a new random map seed.";
             edSeed.Pressed += () => OnMapEditorNewSeed?.Invoke();
-            var edUndo = MakeButton("UNDO", new Color(0.62f, 0.48f, 0.26f), 44, 12); edUndo.CustomMinimumSize = new Vector2(72, 44);
+            var edUndo = MakeButton("UNDO", new Color(0.62f, 0.48f, 0.26f), 44, 12); edUndo.CustomMinimumSize = new Vector2(68, 44);
             edUndo.Pressed += () => OnMapEditorUndo?.Invoke();
-            var edHeal = MakeButton("+HEAL", new Color(0.22f, 0.58f, 0.52f), 44, 11); edHeal.CustomMinimumSize = new Vector2(68, 44);
+            var edHeal = MakeButton("+HEAL", new Color(0.22f, 0.58f, 0.52f), 44, 11); edHeal.CustomMinimumSize = new Vector2(66, 44);
             edHeal.Pressed += () => OnMapEditorStampSelect?.Invoke(0);
-            var edShop = MakeButton("+SHOP", new Color(0.66f, 0.52f, 0.22f), 44, 11); edShop.CustomMinimumSize = new Vector2(68, 44);
+            var edShop = MakeButton("+SHOP", new Color(0.66f, 0.52f, 0.22f), 44, 11); edShop.CustomMinimumSize = new Vector2(66, 44);
             edShop.Pressed += () => OnMapEditorStampSelect?.Invoke(1);
-            var edRelay = MakeButton("+RELAY", new Color(0.26f, 0.56f, 0.76f), 44, 11); edRelay.CustomMinimumSize = new Vector2(74, 44);
+            var edRelay = MakeButton("+RELAY", new Color(0.26f, 0.56f, 0.76f), 44, 11); edRelay.CustomMinimumSize = new Vector2(72, 44);
             edRelay.Pressed += () => OnMapEditorStampSelect?.Invoke(2);
             edRow1.AddChild(_editorBrushSizeBtn); edRow1.AddChild(edPreset); edRow1.AddChild(edSeed); edRow1.AddChild(edUndo); edRow1.AddChild(edHeal); edRow1.AddChild(edShop); edRow1.AddChild(edRelay);
-            edBox.AddChild(edRow1);
+            edRow1Scroll.AddChild(edRow1);
+            edBox.AddChild(edRow1Scroll);
             var edRow2 = new HBoxContainer(); edRow2.AddThemeConstantOverride("separation", 6);
             _editorCodeEdit = new LineEdit { Text = "", PlaceholderText = "FLMAP2:... or numeric seed", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
             _editorCodeEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.56f, 0.72f, 0.54f, 0.80f), 1, 10, 6));

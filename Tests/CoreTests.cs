@@ -308,6 +308,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Xeno Larva cap /4 parity, MUTATING pill & fog-safe enemy Dojo pill", TestXenoLarvaCapDisplayAndFogSafeDojoPill);
             Run("v1.49.0 Action Dock PopFree dimming across all 19 queued unit tiles & full Forge names", TestActionDockPopFreeDimmingAndFullNames);
             Run("v1.49.0 Zero jammed digits+T/O cost labels across Main/HUD/Sim/Catalog/Lore", TestZeroJammedDigitTOLabelsGuard);
+            Run("v1.49.0 Map Editor touch-scroll & compact Replay Theater fit on 844x390", TestMapEditorAndReplayMobileFitGuard);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6049,6 +6050,18 @@ namespace ForsakenLords.Tests
                         Assert(false, $"Found jammed digit+T/O label in {System.IO.Path.GetFileName(f)}:{i + 1}: {ln}");
                 }
             }
+        }
+
+        private static void TestMapEditorAndReplayMobileFitGuard()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("var edRow1Scroll = new ScrollContainer") && hud.Contains("edRow1Scroll.AddChild(edRow1);"),
+                "Map Editor brush row must sit inside a horizontal touch-scrollable ScrollContainer for phones/tablets.");
+            Assert(hud.Contains("_replaySlider = CreateTouchSlider(0, 10, 0.1, 0, 120, 32);")
+                && hud.Contains("var rpExit = MakeButton(\"EXIT\""),
+                "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
         }
     }
 }
