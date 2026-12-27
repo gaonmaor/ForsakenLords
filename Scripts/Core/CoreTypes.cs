@@ -1408,7 +1408,7 @@ namespace ForsakenLords.Core
                 UnitType.CrystalBasilisk => "Armored frost-spit guardian: chills invaders protecting highland Relic shrines.",
                 UnitType.MagmaBehemoth => "Volcanic titan mini-boss: telegraphs devastating Molten Slams across the crater floor.",
                 UnitType.RoyalGuard => "Gilded royal defender (Barracks, Keep T2+): 430 HP, 8 Armor, Sunshield reflects 22% of melee damage back to attackers!",
-                UnitType.VoidStinger => "Stealthy bio-assassin (Spawning Pool, Lair T2+): ultra-fast Chaos stinger blades shred Unarmored & Light backlines (+35%).",
+                UnitType.VoidStinger => "Swift bio-assassin (Spawning Pool, Lair T2+): ultra-fast Chaos stinger blades shred Unarmored & Light backlines (+35%, +20% Night Ambush).",
                 _ => s.Name
             };
             return $"{s.Name} (Tier {s.Tier}) — {GetCombatStyleLabel(type)}\nHP {(int)s.MaxHp} • DMG {(int)s.AttackDamage} • ARM {(int)s.Armor} • CD {s.AttackCooldown:F2}s\nCost: {s.TrainCostOre} O • {s.TrainCostTimber} T\n{role}";
@@ -1448,7 +1448,7 @@ namespace ForsakenLords.Core
                 UnitType.BroodQueen => "Transfuse Heal • Inject Larva • Creep Node",
                 UnitType.Broodlord => "Siege Bombard • Hatch Scytheling • Flying",
                 UnitType.HiveLeviathan => "Tectonic Gore • 2.4× Siege",
-                UnitType.VoidStinger => "Stealth Chaos Assassin (+35% vs Light)",
+                UnitType.VoidStinger => "Chaos Ambush (+35% vs Light, +20% Night)",
                 _ => ""
             };
             return string.IsNullOrEmpty(magic) ? $"CMDS: {cmds}" : $"CMDS: {cmds}\nMAGIC: {magic}";

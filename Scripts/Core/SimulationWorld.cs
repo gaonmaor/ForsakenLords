@@ -6450,7 +6450,7 @@ namespace ForsakenLords.Core
                     int tgtElev = target.Spec.IsFlying ? 2 : Map.GetElevationAt(target.Position);
                     if (atkElev > tgtElev) { rawDamage *= 1.15f; if (!atkUnit.Spec.IsFlying) highGroundBonus = true; }
                     else if (atkElev < tgtElev && atkUnit.Spec.IsRanged) rawDamage *= 0.82f;
-                    if (IsNight && (target.IsSleeping || atkUnit.HeroLineage == HeroLineage.Shadowstalker || (atkUnit.Type == UnitType.SporeLurker && atkUnit.IsBurrowed) || atkUnit.HasRelic(RelicKind.CloakOfShadows)))
+                    if (IsNight && (target.IsSleeping || atkUnit.HeroLineage == HeroLineage.Shadowstalker || atkUnit.Type == UnitType.VoidStinger || (atkUnit.Type == UnitType.SporeLurker && atkUnit.IsBurrowed) || atkUnit.HasRelic(RelicKind.CloakOfShadows)))
                     { rawDamage *= 1.20f; nightAmbushBonus = true; }
                     if (atkUnit.Type == UnitType.VoidStinger)
                     {

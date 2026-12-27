@@ -365,6 +365,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 NetProtocol.ApplyCommandToWorld rejects null/NaN/Infinity coordinates", TestNetProtocolFiniteCoordGuard);
             Run("v1.50.0 Campaign Next Mission boundary fixed for 8+8 dual arcs (M7->M8, stops at M8/X8)", TestCampaignNextMissionArcBoundary);
             Run("v1.51.0 FLMAP2 decode caps CustomObjectives at 8 matching StampObjective & InjectLarva tooltip", TestFlmap2ObjectiveCapAndInjectLarvaTooltip);
+            Run("v1.51.0 VoidStinger Chaos Ambush triggers +20% Night bonus & accurate tooltip", TestVoidStingerChaosAmbushNightParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7305,6 +7306,20 @@ namespace ForsakenLords.Tests
             var bq = new UnitEntity { Id = 1, Type = UnitType.BroodQueen, Faction = FactionId.Player };
             string tip = GameCatalog.GetSpecialSkill2Tooltip(bq);
             Assert(tip.Contains("an Overhive below 4"), $"BroodQueen Inject Larva tooltip must reflect multi-Overhive targeting (got '{tip}').");
+        }
+
+        private static void TestVoidStingerChaosAmbushNightParity()
+        {
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("atkUnit.Type == UnitType.VoidStinger || (atkUnit.Type == UnitType.SporeLurker && atkUnit.IsBurrowed)"),
+                "VoidStinger must trigger the IsNight Ambush bonus matching its Chaos Ambush skill name.");
+            string cmd = GameCatalog.GetUnitCommandSummary(UnitType.VoidStinger);
+            string tip = GameCatalog.GetUnitTooltip(UnitType.VoidStinger);
+            Assert(cmd.Contains("Chaos Ambush") && cmd.Contains("+20% Night") && !cmd.Contains("Stealth"),
+                $"VoidStinger command summary must match real mechanics (got '{cmd}').");
+            Assert(tip.Contains("+20% Night Ambush") && !tip.Contains("Stealthy"),
+                $"VoidStinger tooltip must match real mechanics (got '{tip}').");
         }
     }
 }
