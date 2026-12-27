@@ -2625,13 +2625,13 @@ namespace ForsakenLords.UI
                 bool hsReady = u.HeroSkillCooldown <= 0.1f;
                 string hsName = GameCatalog.GetHeroSkillName(u.HeroLineage);
                 string hsLbl = hsReady ? hsName : $"{(hsName.Length > 4 ? hsName.Substring(0, 4) : hsName)} {(int)MathF.Ceiling(u.HeroSkillCooldown)}s";
-                AddQuickPopupTile(hsLbl, SpriteVault.IconStatMagic, hsReady ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroSkill?.Invoke(u.Id));
+                AddQuickPopupTile(hsLbl, SpriteVault.IconStatMagic, hsReady ? new Color(0.44f, 0.74f, 0.98f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroSkill?.Invoke(u.Id), dimmed: !hsReady, tooltip: $"{hsName} [Q] — {GameCatalog.GetUnitMagicSummary(u)}");
                 if (u.HeroLevel >= 6)
                 {
                     bool huReady = u.HeroUltCooldown <= 0.1f;
                     string huName = GameCatalog.GetHeroUltName(u.HeroLineage);
                     string huLbl = huReady ? huName : $"{(huName.Length > 4 ? huName.Substring(0, 4) : huName)} {(int)MathF.Ceiling(u.HeroUltCooldown)}s";
-                    AddQuickPopupTile(huLbl, SpriteVault.IconRelicCrown, huReady ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroUlt?.Invoke(u.Id));
+                    AddQuickPopupTile(huLbl, SpriteVault.IconRelicCrown, huReady ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f), () => OnCastHeroUlt?.Invoke(u.Id), dimmed: !huReady, tooltip: $"{huName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(u)}");
                 }
                 for (int ci = 0; ci < u.Consumables.Count && ci < GameCatalog.MaxConsumablesPerHero; ci++)
                 {
@@ -2639,7 +2639,7 @@ namespace ForsakenLords.UI
                     var ck = u.Consumables[ci];
                     Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.24f, 0.86f, 0.48f)
                         : (ck == HeroConsumableKind.TownPortal ? new Color(0.34f, 0.72f, 0.98f) : new Color(0.96f, 0.78f, 0.30f));
-                    AddQuickPopupTile(GameCatalog.GetConsumableShort(ck), SpriteVault.ForConsumable(ck), cCol, () => OnUseHeroConsumable?.Invoke(u.Id, slot));
+                    AddQuickPopupTile(GameCatalog.GetConsumableShort(ck), SpriteVault.ForConsumable(ck), cCol, () => OnUseHeroConsumable?.Invoke(u.Id, slot), tooltip: $"{GameCatalog.GetConsumableName(ck)}: {GameCatalog.GetConsumableSummary(ck)}");
                 }
             }
             else
@@ -2650,7 +2650,7 @@ namespace ForsakenLords.UI
                     string n1 = GameCatalog.GetSpecialSkill1Name(u);
                     string lbl1 = r1 ? n1 : $"{(n1.Length > 4 ? n1.Substring(0, 4) : n1)} {(int)MathF.Ceiling(u.SpecialSkill1Cooldown)}s";
                     Color c1 = u.IsCommander ? new Color(0.96f, 0.72f, 0.24f) : (u.Type == UnitType.Acolyte ? new Color(0.98f, 0.54f, 0.22f) : new Color(0.46f, 0.74f, 0.98f));
-                    AddQuickPopupTile(lbl1, SpriteVault.IconStatMagic, r1 ? c1 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial1?.Invoke(u.Id));
+                    AddQuickPopupTile(lbl1, SpriteVault.IconStatMagic, r1 ? c1 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial1?.Invoke(u.Id), dimmed: !r1, tooltip: GameCatalog.GetSpecialSkill1Tooltip(u));
                 }
                 if (GameCatalog.HasSpecialSkill2(u))
                 {
@@ -2658,13 +2658,13 @@ namespace ForsakenLords.UI
                     string n2 = GameCatalog.GetSpecialSkill2Name(u);
                     string lbl2 = r2 ? n2 : $"{(n2.Length > 4 ? n2.Substring(0, 4) : n2)} {(int)MathF.Ceiling(u.SpecialSkill2Cooldown)}s";
                     Color c2 = u.IsCommander ? new Color(0.92f, 0.52f, 0.28f) : new Color(0.42f, 0.86f, 0.96f);
-                    AddQuickPopupTile(lbl2, u.IsCommander ? SpriteVault.IconRelicCrown : SpriteVault.IconStatArmor, r2 ? c2 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial2?.Invoke(u.Id));
+                    AddQuickPopupTile(lbl2, u.IsCommander ? SpriteVault.IconRelicCrown : SpriteVault.IconStatArmor, r2 ? c2 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial2?.Invoke(u.Id), dimmed: !r2, tooltip: GameCatalog.GetSpecialSkill2Tooltip(u));
                 }
                 if (u.Type == UnitType.BroodQueen)
                 {
                     bool rc = u.CreepNodeCooldown <= 0.1f;
                     string clbl = rc ? "Creep" : $"Node {(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
-                    AddQuickPopupTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id));
+                    AddQuickPopupTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), dimmed: !rc, tooltip: "Plant Bio-Creep Node [C] — expands living creep & self-heal aura.");
                 }
             }
 
@@ -4488,7 +4488,7 @@ namespace ForsakenLords.UI
                     uBtn = MakeButton(uReady ? uName : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
                         uReady ? new Color(0.84f, 0.52f, 0.16f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
                     uBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 68 : 78, 44);
-                    uBtn.TooltipText = $"{uName} [E] — Ultimate";
+                    uBtn.TooltipText = $"{uName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(h)}";
                     uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
                     uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / GameCatalog.GetHeroUltBaseCooldown(h.HeroLineage), 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
                     uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
@@ -4779,7 +4779,7 @@ namespace ForsakenLords.UI
                             string hUlS = hUlN.Length > 4 ? hUlN.Substring(0, 4) : hUlN;
                             AddCmdTile(hUlR ? hUlN : $"{hUlS} {(int)MathF.Ceiling(lt.HeroUltCooldown)}s", SpriteVault.IconRelicCrown,
                                 hUlR ? new Color(0.98f, 0.68f, 0.28f) : new Color(0.46f, 0.46f, 0.52f),
-                                () => OnCastHeroUlt?.Invoke(hLid), $"{hUlN} [E] — Ultimate", dimmed: !hUlR);
+                                () => OnCastHeroUlt?.Invoke(hLid), $"{hUlN} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(lt)}", dimmed: !hUlR);
                         }
                     }
                     if (lt != null)
@@ -5915,9 +5915,9 @@ namespace ForsakenLords.UI
                 int slotIdx = i;
                 var rk = hero.Relics[i];
                 string badgeTxt = FormatRelicShort(rk);
-                string tipText = $"{GameCatalog.GetRelicName(rk)}\n{GameCatalog.GetRelicBonusSummary(rk)}\nClick: Pass to allied Hero (or Drop if full/solo)";
-                var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), portRelic ? 30 : 38, portRelic ? 10 : 11, SpriteVault.ForRelic(rk), portRelic ? 18 : 22);
-                sockBtn.CustomMinimumSize = portRelic ? new Vector2(64, 30) : new Vector2(96, 38);
+                string tipText = $"{GameCatalog.GetRelicName(rk)}\n{GameCatalog.GetRelicBonusSummary(rk)}\nTap/Click: Pass to allied Hero (or Drop if full/solo)";
+                var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), portRelic ? 44 : 40, portRelic ? 10 : 11, SpriteVault.ForRelic(rk), portRelic ? 18 : 22);
+                sockBtn.CustomMinimumSize = portRelic ? new Vector2(64, 44) : new Vector2(96, 40);
                 sockBtn.TooltipText = tipText;
                 sockBtn.Pressed += () =>
                 {

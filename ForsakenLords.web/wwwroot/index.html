@@ -60,7 +60,7 @@
         (function () {
             let ctx = null, masterGain = null, tabSuspended = false, activeSfx = 0;
             let musicNode = null, musicGainNode = null, musicId = null, pendingMusic = null;
-            let pendingAmbience = null, voiceSeq = 0;
+            let pendingAmbience = null, sfxVoiceSeq = 0, narrSeq = 0;
             let voiceNode = null;
             let narrationNode = null;
             let sfxPlayedCount = 0, musicStartedCount = 0, voicesPlayedCount = 0;
@@ -350,9 +350,10 @@
                                 if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; }
                             }
                         };
-                        const seq = ++voiceSeq;
+                        const seq = useNarr ? ++narrSeq : ++sfxVoiceSeq;
+                        const isCur = () => seq === (useNarr ? narrSeq : sfxVoiceSeq);
                         const startBuf = buf => {
-                            if (seq !== voiceSeq) return;
+                            if (!isCur()) return;
                             stopCurrent();
                             const src = c.createBufferSource();
                             src.buffer = buf;
@@ -374,7 +375,7 @@
                             const t0 = performance.now();
                             const maxFetchMs = useNarr ? 2800 : 900;
                             fetchAsset(id, url).then(b => {
-                                if (seq === voiceSeq && b && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < maxFetchMs) {
+                                if (isCur() && b && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < maxFetchMs) {
                                     startBuf(b);
                                 }
                             });
@@ -385,13 +386,14 @@
                         } else if (c.state === 'suspended') {
                             const t0 = performance.now();
                             c.resume().then(() => {
-                                if (seq === voiceSeq && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 350) startBuf(buf);
+                                if (isCur() && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 350) startBuf(buf);
                             }).catch(() => { });
                         }
                     } catch (_) { }
                 },
                 stopVoice() {
                     try {
+                        sfxVoiceSeq++; narrSeq++;
                         if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; }
                         if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; }
                     } catch (_) { }

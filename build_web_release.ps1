@@ -120,7 +120,7 @@ if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
 foreach ($f in (Get-ChildItem $appBundle -Recurse -File)) {
-    if ($f.Name -eq ".stamp") { continue }
+    if ($f.Name -eq ".stamp" -or $f.Name -eq ".gdignore" -or $f.Extension -eq ".import") { continue }
     if ($f.Extension -in ".gz", ".br") {
         $orig = $f.FullName.Substring(0, $f.FullName.Length - $f.Extension.Length)
         if (Test-Path $orig) { continue }

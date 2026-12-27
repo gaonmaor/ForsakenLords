@@ -465,6 +465,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M10: Wave-26 fixes (Over-fog RELIC beacon, Minimap beacon, Broodlord fly, Drone VFX, MMB & Back/Esc)", TestV157M10Wave26PolishFixes);
             Run("v1.57.0 M11: Ranged parity (Longbowman vs Acid Spitter) & 4-unit Alpha Brood starter parity", TestV157M11RangedAndStarterParity);
             Run("v1.57.0 M12: Map Editor continuous single-finger touch stroke painting", TestV157M12MapEditorTouchPaint);
+            Run("v1.57.0 M13: Wave-27 fixes (critter hoof pivot, QuickMenu tips/dim, Ult tips, 44px relics, split Web voiceSeq & .import guard)", TestV157M13Wave27WildlifeUxAndWebSafety);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9545,7 +9546,7 @@ namespace ForsakenLords.Tests
             string webPs1 = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "build_web_release.ps1"));
 
             Assert(html.Contains("pendingAmbience") && html.Contains("tryStartPendingAmbience()")
-                && html.Contains("voiceSeq") && html.Contains("music_victory_fanfare"),
+                && (html.Contains("voiceSeq") || html.Contains("sfxVoiceSeq")) && html.Contains("music_victory_fanfare"),
                 "Web index.html must queue pendingAmbience, guard playVoice with voiceSeq, and avoid looping fanfare.");
             Assert(aud.Contains("if (value) StopVoice();") && aud.Contains("music_victory_fanfare")
                 && aud.Contains("TOWN_PORTAL") && aud.Contains("furthestPos"),
@@ -9787,6 +9788,26 @@ namespace ForsakenLords.Tests
             Assert(main.Contains("_editorTouchDown") && main.Contains("InputEventScreenDrag esd && _editorTouchDown")
                 && main.Contains("bool mouseDown = (_editorTouchDown || Godot.Input.IsMouseButtonPressed(MouseButton.Left))"),
                 "Main.cs Map Editor must support continuous single-finger touch painting while deferring 2-finger pinch/pan.");
+        }
+
+        private static void TestV157M13Wave27WildlifeUxAndWebSafety()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            string webPs1 = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "build_web_release.ps1"));
+            Assert(wr.Contains("new Rect2(-12f, -21f, 24f, 24f)") && wr.Contains("cr.Timer <= 2.4f && SpriteVault.CritterDeerGraze != null"),
+                "Sheep/Deer must pivot at their hooves and dwell idle before grazing.");
+            Assert(hud.Contains("dimmed: !hsReady, tooltip:") && hud.Contains("dimmed: !huReady, tooltip:")
+                && hud.Contains("Tap/Click: Pass to allied Hero"),
+                "Quick Menu Hero skills must show tooltips/cooldown dimming and relic sockets must use Tap/Click copy.");
+            Assert(hud.Contains("portRelic ? 44 : 40") && hud.Contains("new Vector2(64, 44)"),
+                "Portrait Hero relic sockets must be >= 44px tall.");
+            Assert(html.Contains("sfxVoiceSeq = 0, narrSeq = 0;") && html.Contains("sfxVoiceSeq++; narrSeq++;"),
+                "HTML5 audio bridge must split sfxVoiceSeq/narrSeq and bump both in stopVoice().");
+            Assert(webPs1.Contains("$f.Extension -eq \".import\""),
+                "build_web_release.ps1 must skip Godot .import files to stay under itch.io 1000-file ZIP cap.");
         }
     }
 }

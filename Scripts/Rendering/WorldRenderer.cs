@@ -2086,6 +2086,7 @@ namespace ForsakenLords.Rendering
                     {
                         c.Vel = Vector2.Zero;
                         c.Fleeing = false;
+                        c.Timer = 0.7f;
                     }
                 }
                 _critters[i] = c;
@@ -3891,46 +3892,47 @@ namespace ForsakenLords.Rendering
                     if (cr.Home == Vector2.Zero || cr.Pos.X < cMinX || cr.Pos.X > cMaxX || cr.Pos.Y < cMinY || cr.Pos.Y > cMaxY) continue;
                     bool movingC = cr.Vel.LengthSquared() > 4f;
                     float facing = cr.FacingSign == 0f ? 1f : cr.FacingSign;
-                    if (cr.Kind == 0) // Sheep (sprite faces RIGHT)
+                    if (cr.Kind == 0) // Sheep (sprite faces RIGHT, pivoted at hooves!)
                     {
-                        float gait = movingC ? MathF.Abs(MathF.Sin(cr.HopPhase)) * (cr.Fleeing ? 3.2f : 1.1f) : 0f;
-                        float tilt = movingC ? MathF.Sin(cr.HopPhase) * (cr.Fleeing ? 0.11f : 0.045f) : (MathF.Max(0f, MathF.Sin(_animTime * 1.4f + cr.Phase)) * 0.09f);
-                        float sq = movingC ? MathF.Sin(cr.HopPhase * 2f) * 0.04f : MathF.Sin(_animTime * 2.2f + cr.Phase) * 0.025f;
-                        Vector2 cp = cr.Pos - new Vector2(0, 6f + gait);
+                        float gait = movingC ? MathF.Abs(MathF.Sin(cr.HopPhase)) * (cr.Fleeing ? 2.8f : 0.9f) : 0f;
+                        float tilt = movingC ? MathF.Sin(cr.HopPhase) * (cr.Fleeing ? 0.08f : 0.03f) : 0f;
+                        float sq = movingC ? MathF.Sin(cr.HopPhase * 2f) * 0.035f : MathF.Sin(_animTime * 1.8f + cr.Phase) * 0.015f;
+                        Vector2 cp = cr.Pos + new Vector2(0, 2f - gait);
                         VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 3), 9.5f, 4.5f, 0.36f);
                         if (SpriteVault.CritterSheep != null)
                         {
-                            DrawSetTransform(cp, tilt * facing, new Vector2(facing * (1f + sq * 0.5f), 1f - sq));
-                            DrawTextureRect(SpriteVault.CritterSheep, new Rect2(-12f, -12f, 24f, 24f), false, Colors.White, false);
+                            DrawSetTransform(cp, tilt * facing, new Vector2(facing * (1f + sq * 0.4f), 1f - sq));
+                            DrawTextureRect(SpriteVault.CritterSheep, new Rect2(-12f, -21f, 24f, 24f), false, Colors.White, false);
                             DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
                         }
                         else
                         {
-                            DrawCircle(cp, 5.2f, new Color(0.92f, 0.90f, 0.84f));
-                            DrawCircle(cp + new Vector2(facing * 4.5f, -1f), 2.8f, new Color(0.22f, 0.20f, 0.18f));
+                            DrawCircle(cr.Pos - new Vector2(0, 6f + gait), 5.2f, new Color(0.92f, 0.90f, 0.84f));
+                            DrawCircle(cr.Pos - new Vector2(0, 6f + gait) + new Vector2(facing * 4.5f, -1f), 2.8f, new Color(0.22f, 0.20f, 0.18f));
                         }
                     }
-                    else if (cr.Kind == 1) // Forest Deer (stand faces RIGHT, graze faces LEFT!)
+                    else if (cr.Kind == 1) // Forest Deer (pivoted at hooves; dwell idle before grazing!)
                     {
-                        float gait = movingC ? MathF.Abs(MathF.Sin(cr.HopPhase)) * (cr.Fleeing ? 3.6f : 1.3f) : 0f;
-                        float tilt = movingC ? MathF.Sin(cr.HopPhase) * (cr.Fleeing ? 0.10f : 0.04f) : 0f;
-                        Vector2 cp = cr.Pos - new Vector2(0, 9f + gait);
+                        float gait = movingC ? MathF.Abs(MathF.Sin(cr.HopPhase)) * (cr.Fleeing ? 3.2f : 1.1f) : 0f;
+                        float tilt = movingC ? MathF.Sin(cr.HopPhase) * (cr.Fleeing ? 0.07f : 0.03f) : 0f;
+                        Vector2 cp = cr.Pos + new Vector2(0, 2f - gait);
                         VisualCraft.DrawDropShadow(this, cr.Pos + new Vector2(1, 4), 10f, 5f, 0.38f);
                         if (SpriteVault.CritterDeer != null)
                         {
-                            bool grazing = !movingC && SpriteVault.CritterDeerGraze != null;
+                            bool grazing = !movingC && cr.Timer <= 2.4f && SpriteVault.CritterDeerGraze != null;
                             Texture2D deerTex = grazing ? SpriteVault.CritterDeerGraze! : SpriteVault.CritterDeer;
                             // Graze sprite faces LEFT natively, so invert flip to keep head on the exact same side!
                             float flipX = grazing ? -facing : facing;
                             DrawSetTransform(cp, tilt * facing, new Vector2(flipX, 1f));
-                            DrawTextureRect(deerTex, new Rect2(-14f, -14f, 28f, 28f), false, Colors.White, false);
+                            DrawTextureRect(deerTex, new Rect2(-14f, -25f, 28f, 28f), false, Colors.White, false);
                             DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
                         }
                         else
                         {
-                            DrawRect(new Rect2(cp - new Vector2(6f, 3.5f), new Vector2(12f, 6.5f)), new Color(0.62f, 0.40f, 0.22f));
-                            DrawCircle(cp + new Vector2(facing * 6.5f, -4.5f), 3.2f, new Color(0.70f, 0.46f, 0.26f));
-                            DrawLine(cp + new Vector2(facing * 6.5f, -7f), cp + new Vector2(facing * 9.5f, -11.5f), new Color(0.84f, 0.78f, 0.64f), 1.4f);
+                            Vector2 dcp = cr.Pos - new Vector2(0, 9f + gait);
+                            DrawRect(new Rect2(dcp - new Vector2(6f, 3.5f), new Vector2(12f, 6.5f)), new Color(0.62f, 0.40f, 0.22f));
+                            DrawCircle(dcp + new Vector2(facing * 6.5f, -4.5f), 3.2f, new Color(0.70f, 0.46f, 0.26f));
+                            DrawLine(dcp + new Vector2(facing * 6.5f, -7f), dcp + new Vector2(facing * 9.5f, -11.5f), new Color(0.84f, 0.78f, 0.64f), 1.4f);
                         }
                     }
                     else if (cr.Kind == 2) // Soaring Raven (sprite faces LEFT natively)
