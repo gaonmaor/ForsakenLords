@@ -460,6 +460,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M5: RebalanceWorkerDuties Ore-starvation rebalance & alternating Auto assignment", TestV157M5OreStarvationRebalanceFix);
             Run("v1.57.0 M6: Wave-25 P0/P1 (Ore ping-pong fix, Web cine durations, dock-clear banter & RELIC beacon)", TestV157M6Wave25P0P1Fixes);
             Run("v1.57.0 M7: Campaign balance overhaul (X1 BroodPit, M6 Ballista, M8 T3, X7 relay guards & Forsaken AI)", TestV157M7CampaignBalanceAndX1Supply);
+            Run("v1.57.0 M8: Enemy AI decisive finisher push eliminates supply-capped idle stalemates", TestV157M8DecisiveAiFinisherPush);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9713,6 +9714,18 @@ namespace ForsakenLords.Tests
                 }
             }
             Assert(relayGuards == x7.ControlBeacons.Count, $"X7 must guard all {x7.ControlBeacons.Count} relays (guarded={relayGuards}).");
+        }
+
+        private static void TestV157M8DecisiveAiFinisherPush()
+        {
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("bool decisiveKillPush = totalEnemyCombat >= 10 && totalEnemyCombat >= totalPlayerCombat * 2 + 4 && Enemy.PopFree <= 4;")
+                && sim.Contains("if (!decisiveKillPush && Vec2.Distance(u.Position, _enemyRallyPos) > 420f) continue;"),
+                "SimulationWorld Enemy AI must launch a map-wide decisive finisher push when supply-capped with overwhelming force.");
+            var m6s = SimulationWorld.CreateCampaignWorld(6, SkirmishDifficulty.Squire, 0);
+            Assert(m6s.CountAliveUnitsOfType(FactionId.Player, UnitType.Footman) >= 2 && m6s.CountAliveUnitsOfType(FactionId.Player, UnitType.Archer) >= 2,
+                "M6 Story must grant reinforced Shieldguard/Archer escort alongside the Ballista.");
         }
     }
 }

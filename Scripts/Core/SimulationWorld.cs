@@ -946,6 +946,11 @@ namespace ForsakenLords.Core
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ballista, pKeep.Center + new Vec2(168f, 26f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(150f, -28f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Archer, pKeep.Center + new Vec2(128f, -52f));
+                if (effDiff == SkirmishDifficulty.Squire)
+                {
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(174f, -12f));
+                    SpawnCampaignUnitSafe(FactionId.Player, UnitType.Archer, pKeep.Center + new Vec2(142f, -72f));
+                }
             }
             if (pKeep != null && spec.BonusForgeAndCavalry)
             {
@@ -1084,6 +1089,8 @@ namespace ForsakenLords.Core
                     {
                         SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.ForestGolem, wPos + new Vec2(28f, -26f));
                         SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(-40f, 22f));
+                        if (spec.Id == 12 && effDiff == SkirmishDifficulty.Forsaken)
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.GryphonRider, wPos + new Vec2(-18f, -42f));
                     }
                     else
                     {
@@ -8895,13 +8902,16 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // 5. Rally Staging & Cohesive Main Army Assault
+            // 5. Rally Staging & Cohesive Main Army Assault (+ decisive finisher push when supply-capped & overwhelming!)
             int stagedCount = 0;
+            int totalEnemyCombat = 0, totalPlayerCombat = 0;
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside) continue;
-                if (u.State == UnitState.Retreating) continue;
+                if (!u.IsAlive || !u.IsCombatUnit || u.IsHiddenInside) continue;
+                if (u.Faction == FactionId.Player) { totalPlayerCombat++; continue; }
+                if (u.Faction != FactionId.Enemy || u.State == UnitState.Retreating) continue;
+                totalEnemyCombat++;
                 float dRally = Vec2.Distance(u.Position, _enemyRallyPos);
                 if (u.State == UnitState.Idle && dRally > 220f && Vec2.Distance(u.Position, eKeep.Center) <= 520f)
                     IssueUnitAttackMove(u.Id, _enemyRallyPos);
@@ -8918,6 +8928,8 @@ namespace ForsakenLords.Core
             // On SurviveTimer missions (M3/X3), scripted waves + Phase 2 own offensive pacing (no triple-stacking AI waves!)
             bool suppressAiAssault = ActiveMissionId > 0 && ActiveMissionGoalKind == MissionGoalKind.SurviveTimer;
             int minAttackSize = Math.Min(12, baseMin + Math.Min(4, _enemyAttackWaveCount));
+            bool decisiveKillPush = totalEnemyCombat >= 10 && totalEnemyCombat >= totalPlayerCombat * 2 + 4 && Enemy.PopFree <= 4;
+            if (decisiveKillPush && stagedCount < minAttackSize) stagedCount = minAttackSize;
             if (!suppressAiAssault && stagedCount >= minAttackSize)
             {
                 _enemyAttackWaveCount++;
@@ -8940,9 +8952,10 @@ namespace ForsakenLords.Core
                     var u = Units[i];
                     if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside) continue;
                     if (u.State is UnitState.TrainingInside or UnitState.EnteringTraining or UnitState.Retreating) continue;
-                    if (Vec2.Distance(u.Position, _enemyRallyPos) > 420f) continue;
+                    if (!decisiveKillPush && Vec2.Distance(u.Position, _enemyRallyPos) > 420f) continue;
+                    if (decisiveKillPush && u.IsBurrowed) ToggleBurrow(u.Id);
                     bool fastFlanker = !u.IsHero && (u.Spec.IsMounted || u.Spec.IsFlying || u.Type == UnitType.Scytheling);
-                    if (flankWorker != null && fastFlanker && flankSent < 3 && _enemyAttackWaveCount >= 1)
+                    if (flankWorker != null && fastFlanker && flankSent < 3 && _enemyAttackWaveCount >= 1 && !decisiveKillPush)
                     {
                         Vec2 flankOffset = new Vec2(flankWorker.Position.X < attackTarget.X ? -90f : 90f, flankWorker.Position.Y < attackTarget.Y ? -70f : 70f);
                         IssueUnitAttackMove(u.Id, flankWorker.Position + flankOffset * 0.35f);
