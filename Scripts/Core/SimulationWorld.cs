@@ -7255,7 +7255,8 @@ namespace ForsakenLords.Core
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.Faction != FactionId.Enemy || u.IsHero || u.IsHiddenInside || u.State == UnitState.Combat) continue;
-                if (u.Spec.IsSiege || u.State is UnitState.EnteringTraining or UnitState.TrainingInside or UnitState.Retreating) continue;
+                if (u.Spec.IsSiege || u.State is UnitState.EnteringTraining or UnitState.TrainingInside or UnitState.Retreating or UnitState.Building) continue;
+                if (u.IsWorker && u.CarriedAmount > 0) continue;
                 float score = u.IsWorker ? 500f : (u.Spec.IsMounted || u.Spec.IsFlying || u.Type is UnitType.Scytheling or UnitType.VoidStinger ? -200f : 0f);
                 score += Vec2.Distance(u.Position, eKeep.Center) * 0.25f;
                 if (score < bestScore) { bestScore = score; scout = u; }
@@ -7331,14 +7332,15 @@ namespace ForsakenLords.Core
             {
                 var ot = Map.ExpansionOreTiles[i];
                 var wp = Map.TileToWorldCenter(ot.X, ot.Y);
-                if (Vec2.Distance(wp, eKeep.Center) < 300f) continue;
-                bool contested = false;
+                bool occupied = false;
                 for (int b = 0; b < Buildings.Count; b++)
                 {
-                    if (Buildings[b].IsAlive && Buildings[b].Faction == FactionId.Player && Vec2.Distance(Buildings[b].Center, wp) < 340f)
-                    { contested = true; break; }
+                    var eb = Buildings[b];
+                    if (!eb.IsAlive) continue;
+                    if (eb.Faction == FactionId.Player && Vec2.Distance(eb.Center, wp) < 340f) { occupied = true; break; }
+                    if (eb.Faction == FactionId.Enemy && eb.Type is BuildingType.Keep or BuildingType.Overhive && Vec2.Distance(eb.Center, wp) < 300f) { occupied = true; break; }
                 }
-                if (contested) continue;
+                if (occupied) continue;
                 float d = Vec2.Distance(wp, eKeep.Center);
                 if (d < bestDist) { bestDist = d; bestTile = ot; found = true; }
             }
@@ -7404,7 +7406,7 @@ namespace ForsakenLords.Core
             var altar = GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, requireConstructed: true);
             if (altar != null)
             {
-                if (!_enemyHeroAscended && Enemy.Ore >= GameCatalog.HeroAscendCostOre)
+                if (!_enemyHeroAscended && Enemy.Ore >= GameCatalog.HeroAscendCostOre && CountTotalHeroes(FactionId.Enemy) < GameCatalog.MaxHeroesPerPlayer)
                 {
                     UnitEntity? candidate = null;
                     for (int i = 0; i < Units.Count; i++)
@@ -7413,8 +7415,12 @@ namespace ForsakenLords.Core
                         if (u.IsAlive && u.Faction == FactionId.Enemy && u.CanAscendToHero)
                         { candidate = u; break; }
                     }
+                    bool spawnedFallback = false;
                     if (candidate == null)
-                        candidate = SpawnUnit(FactionId.Enemy, UnitType.Templar, altar.RallyPoint);
+                    {
+                        candidate = SpawnUnit(FactionId.Enemy, UnitType.Templar, SnapWalkableWorldPos(altar.RallyPoint));
+                        spawnedFallback = true;
+                    }
                     if (AscendToHero(candidate.Id))
                     {
                         candidate.Name = "Dreadlord Kael";
@@ -7423,6 +7429,10 @@ namespace ForsakenLords.Core
                         _enemyHeroAscended = true;
                         Events.Add(new SimEvent(SimEventKind.HeroAscended, candidate.Position, FactionId.Enemy, 0f, "DREADLORD KAEL RISES!"));
                         EmitAiTaunt(candidate.Position, "DREADLORD KAEL: Kneel before steel, mortal commander!");
+                    }
+                    else if (spawnedFallback)
+                    {
+                        Units.Remove(candidate);
                     }
                 }
                 else if (Enemy.FallenHeroes.Count > 0 && Enemy.Ore >= Enemy.FallenHeroes[0].ReviveCostOre)

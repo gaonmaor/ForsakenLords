@@ -48,7 +48,9 @@ namespace ForsakenLords.Core
         CompanyAction = 37,
         CommanderAction = 38,
         RelicAction = 39,
-        BuyMerchantItem = 40
+        BuyMerchantItem = 40,
+        SquadMove = 41,
+        AttackGround = 42
     }
 
     public sealed class NetCommandMsg
@@ -1367,6 +1369,16 @@ namespace ForsakenLords.Core
                     {
                         var u = w.GetUnit(cmd.EntityId);
                         return u != null && u.Faction == senderFaction && w.BuyMerchantItem(u.Id, (MerchantItemKind)cmd.IntArg);
+                    }
+                case NetCmdKind.SquadMove:
+                    {
+                        var sq = w.GetSquad(cmd.EntityId);
+                        return sq != null && sq.Faction == senderFaction && w.IssueSquadMove(sq.Id, new Vec2(cmd.X, cmd.Y));
+                    }
+                case NetCmdKind.AttackGround:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.IssueUnitAttackGround(u.Id, new Vec2(cmd.X, cmd.Y));
                     }
                 default:
                     return false;

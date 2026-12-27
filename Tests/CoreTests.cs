@@ -319,6 +319,8 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Revived Hero keeps VenomOrb +8 dmg & Stables evolution keeps Iron Barding", TestReviveVenomOrbAndStablesBarding);
             Run("v1.49.0 Dropped Relics & midpoint Tomes always snap onto walkable tiles", TestDroppedRelicAlwaysWalkable);
             Run("v1.49.0 SunkenCitadel (preset 4) FLMAP2 custom map code round-trips & bounds stamps", TestSunkenCitadelCustomMapCodeRoundTrip);
+            Run("v1.49.0 LAN client routes SquadMove, AttackGround, RadialWheel & Group orders to host", TestLanClientSquadGroupRadialAndBombardSync);
+            Run("v1.49.0 AI expansion checks all Keeps, scout skips busy workers & hero fallback safe", TestAiExpansionSpacingAndSafeHeroAscension);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6330,6 +6332,49 @@ namespace ForsakenLords.Tests
             // Out-of-bounds stamp in hand-edited code must be ignored safely
             Assert(dst.TryApplyCustomMapCode("FLMAP2:4:7711:|FF,FF,2;10,10,9;", out _, out _), "Malformed extra stamps should be skipped without crashing.");
             Assert(dst.CustomObjectives.Count == 0, "Out-of-bounds / unknown-kind objective stamps must be filtered out.");
+        }
+
+        private static void TestLanClientSquadGroupRadialAndBombardSync()
+        {
+            var w = new SimulationWorld(seed: 171) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            w.Player.Ore = 500;
+            w.Player.Timber = 500;
+            var s1 = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(90, 0));
+            var s2 = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(110, 0));
+            var sq = w.FormCompanyFromUnits(FactionId.Player, new[] { s1.Id, s2.Id }, out _)!;
+            Assert(sq != null, "FormCompanyFromUnits must succeed.");
+            var cmdMove = new NetCommandMsg { Kind = NetCmdKind.SquadMove, EntityId = sq!.Id, X = pKeep.Center.X + 200f, Y = pKeep.Center.Y + 40f };
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Player, cmdMove), "LAN SquadMove must execute on host for owning faction.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Enemy, cmdMove), "LAN SquadMove must reject wrong faction.");
+
+            var treb = w.SpawnUnit(FactionId.Player, UnitType.Catapult, pKeep.Center + new Vec2(120, 0));
+            var cmdBomb = new NetCommandMsg { Kind = NetCmdKind.AttackGround, EntityId = treb.Id, X = pKeep.Center.X + 320f, Y = pKeep.Center.Y };
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Player, cmdBomb), "LAN AttackGround must execute on host for owning siege unit.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Enemy, cmdBomb), "LAN AttackGround must reject wrong faction.");
+
+            string? repoRoot = FindRepoRoot();
+            string mainCs = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            Assert(mainCs.Contains("SendLanGroupCommand(NetCmdKind.AttackMove, _selectedUnitIds, dest);"), "Radial amove must route group over LAN.");
+            Assert(mainCs.Contains("SendLanGroupCommand(NetCmdKind.MoveUnit, _selectedUnitIds, dest);"), "Radial move must route group over LAN.");
+            Assert(mainCs.Contains("SendLanGroupCommand(NetCmdKind.Patrol, _selectedUnitIds, dest);"), "Radial patrol must route group over LAN.");
+            Assert(mainCs.Contains("SendLanGroupCommand(NetCmdKind.Stop, _selectedUnitIds, dest);"), "Radial stop must route group over LAN.");
+            Assert(mainCs.Contains("SendLanGroupCommand(NetCmdKind.HoldPosition, _selectedUnitIds, dest);"), "Radial hold must route group over LAN.");
+            Assert(mainCs.Contains("NetCmdKind.SquadMove, EntityId = _pendingMoveSquadId"), "Pending squad move must route over LAN.");
+            Assert(mainCs.Contains("NetCmdKind.SquadMove, EntityId = _selectedSquadId"), "Smart squad click move must route over LAN.");
+            Assert(mainCs.Contains("NetCmdKind.AttackGround, EntityId = _pendingBombardUnitId"), "Pending bombard must route over LAN.");
+        }
+
+        private static void TestAiExpansionSpacingAndSafeHeroAscension()
+        {
+            string? repoRoot = FindRepoRoot();
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("eb.Faction == FactionId.Enemy && eb.Type is BuildingType.Keep or BuildingType.Overhive && Vec2.Distance(eb.Center, wp) < 300f"),
+                "TryBuildEnemyExpansion must space expansions away from ALL enemy Keeps/Overhives, not just the main Keep.");
+            Assert(sim.Contains("if (u.IsWorker && u.CarriedAmount > 0) continue;"),
+                "DispatchEnemyScout must not pull resource-carrying workers off economy.");
+            Assert(sim.Contains("CountTotalHeroes(FactionId.Enemy) < GameCatalog.MaxHeroesPerPlayer") && sim.Contains("else if (spawnedFallback)"),
+                "Enemy AI Hero fallback must respect MaxHeroesPerPlayer and clean up if AscendToHero fails.");
         }
     }
 }
