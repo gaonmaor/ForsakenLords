@@ -92,7 +92,7 @@ Every release must pass **`0` clips, `0` overlaps, `0` hidden footers, `0` bad H
 - [x] **Campaign Mission Briefing Audit (`M1..M8`, `X1..X8`):** Verified all 16 missions via `TestAll16CampaignMissionsIntegrityGuard` + Judge `M8`/`X8` endgame briefings on `844×390` (`v1.8.0`).
 - [x] **Campaign Mastery Hero Skin / Aura Visuals:** Upgraded equipped Sunforged / Frost / Void Mastery Auras with 6 glowing color-matched orbiting rune motes in `WorldRenderer.cs` (`v1.8.0`).
 - [x] **Bespoke Voice Lines for `Sunshield Bulwark` & `Void Stinger`:** Generated & wired 12 cycling `gemini-3.8-flash-tts` clips for `RoyalGuard` (**453 total voices**!) (`v1.9.0`) + bespoke eerie high-pitch assassin bio-click/hiss/screech cycle for `VoidStinger` in `PlayXenoCreatureBioCycle` (`v1.10.0`).
-- [x] **Balance Tuning Pass (30 → 50-match tourney):** Expanded to 50 matches across all 5 maps × 10 tactical compositions — **Iron Crown 27 (54%) vs Xeno Hive 23 (46%)** (`v1.52.0` / `v1.54.0`).
+- [x] **Balance Tuning Pass (30 → 50-match tourney):** Expanded to 50 matches across all 5 maps × 10 tactical compositions — **Iron Crown 26 (52%) vs Xeno Hive 24 (48%)** (`v1.55.0`, live builds: `windows #2916347`, `android #2916350`, `html5 #2916354`, `415/415` CoreTests, Judge `100/100`, `80` screens / `119` shots).
 
 ### Priority P2 — Visuals, UX & Store Polish
 - [x] **Fresh itch.io Store Trailer & Screenshots:** Rendered fresh 34s 720p60 H.264 trailer (`v1.36.0`, `41.9 MB`) featuring `Sunshield Bulwark`, `Void Stinger`, `Spore Broodlord`, `16-Mission Campaign`, `453` voices & Long-Press Quick Menus + refreshed `BUILD`/`TECH` inline icon screenshots.
