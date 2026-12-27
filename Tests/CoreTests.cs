@@ -437,6 +437,7 @@ namespace ForsakenLords.Tests
             Run("v1.56.0 M7: Wave-22 P0/P1 (Death VFX, AutoCast, Queen, Save, HeroWrap, Proj arcs)", TestV156M7Wave22CoreAndUxFixes);
             Run("v1.56.0 M8: LAN visual parity (Waypoints, Sleep, AttackGround, Retreat, BldType)", TestV156M8LanVisualParityAndShiftAttackMove);
             Run("v1.56.0 M9: Wave-23 (WebAmbience, voiceSeq, _ctxHeaderSpacer, edRow1Scroll, Alt+M, VFX)", TestV156M9Wave23WebAudioHudAndVfx);
+            Run("v1.56.0 M10: Apex/Hero ready voices, 4K Desktop high-scale guard & slider debounce", TestV156M10VoiceHooks4kScaleAndDebounce);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9530,6 +9531,23 @@ namespace ForsakenLords.Tests
                 && main.Contains("_hud.SyncTitleConfig(_profile.Data);")
                 && webPs1.Contains("voice_count >= 453"),
                 "WorldRenderer, Main & build_web_release.ps1 must carry Wave-23 VFX, global Alt+M, and 453-voice check.");
+        }
+
+        private static void TestV156M10VoiceHooks4kScaleAndDebounce()
+        {
+            string root = FindRepoRoot()!;
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(aud.Contains("\"hivemind_brood_queen\"") && aud.Contains("\"hivemind_leviathan\"")
+                && aud.Contains("\"hero_archmage_ready\"") && aud.Contains("\"hero_shadowstalker_ready\"")
+                && aud.Contains("\"hero_warlord_ready\""),
+                "RtsAudioEngine must hook all 5 previously unreachable Xeno/Hero ready voices.");
+            Assert(hud.Contains("_layoutDecision.Tier != UiLayoutTier.Desktop && vpW < 1040f")
+                && hud.Contains("vpH < 520f && _layoutDecision.Tier != UiLayoutTier.Desktop"),
+                "RtsHud must keep high-scale Desktop monitors out of phoneMode/shortPhone layout.");
+            Assert(main.Contains("_profileSaveDebounce = 0.35f;") && main.Contains("if (_profileSaveDebounce <= 0f) _profile.Save();"),
+                "Main.cs must debounce volume slider profile saves.");
         }
     }
 }

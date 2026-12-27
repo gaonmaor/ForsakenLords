@@ -43,6 +43,7 @@ namespace ForsakenLords
         private MatchReplayData? _lastReplayData;
         private bool _pauseMenuOpen;
         private bool _applyingUiScale;
+        private float _profileSaveDebounce;
         private float _prePauseSpeed = 1.0f;
         private bool _endModalShown;
         private float _accum;
@@ -1720,25 +1721,25 @@ namespace ForsakenLords
             {
                 _profile.Data.MusicVolume = Math.Clamp(vol, 0f, 1f);
                 _audio.MusicVolume = _profile.Data.MusicVolume;
-                _profile.Save();
+                _profileSaveDebounce = 0.35f;
             };
             _hud.OnSfxVolumeChanged += vol =>
             {
                 _profile.Data.SfxVolume = Math.Clamp(vol, 0f, 1f);
                 _audio.SfxVolume = _profile.Data.SfxVolume;
-                _profile.Save();
+                _profileSaveDebounce = 0.35f;
             };
             _hud.OnAmbienceVolumeChanged += vol =>
             {
                 _profile.Data.AmbienceVolume = Math.Clamp(vol, 0f, 1f);
                 _audio.AmbienceVolume = _profile.Data.AmbienceVolume;
-                _profile.Save();
+                _profileSaveDebounce = 0.35f;
             };
             _hud.OnVoiceVolumeChanged += vol =>
             {
                 _profile.Data.VoiceVolume = Math.Clamp(vol, 0f, 1f);
                 _audio.VoiceVolume = _profile.Data.VoiceVolume;
-                _profile.Save();
+                _profileSaveDebounce = 0.35f;
             };
             _hud.OnSetWorkerDuty += (uid, duty) =>
             {
@@ -2916,6 +2917,11 @@ namespace ForsakenLords
                 _hud.SetLongPressCharge(false, Vector2.Zero, 0f, false);
             }
 
+            if (_profileSaveDebounce > 0f)
+            {
+                _profileSaveDebounce -= (float)delta;
+                if (_profileSaveDebounce <= 0f) _profile.Save();
+            }
             bool xenoMusic = _world != null && (_world.Player.Race == RaceId.XenoHive || (_world.Enemy.Race == RaceId.XenoHive && _world.GetBuildingOfType(FactionId.Enemy, BuildingType.Overhive, false) != null));
             bool bossActive = false;
             if (_inMatch && _world != null && _world.Status == MatchStatus.Playing)

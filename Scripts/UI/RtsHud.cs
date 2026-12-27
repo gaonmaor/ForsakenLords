@@ -1586,8 +1586,8 @@ namespace ForsakenLords.UI
             float rawW = Math.Max(240f, vpNow.X);
             float vpW = Math.Max(480f, vpNow.X);
             float vpH = Math.Max(320f, vpNow.Y);
-            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
-            bool shortPhone = vpH < 520f;
+            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || (_layoutDecision.Tier != UiLayoutTier.Desktop && vpW < 1040f) || vpW < 760f;
+            bool shortPhone = vpH < 520f && _layoutDecision.Tier != UiLayoutTier.Desktop;
             float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 260f, 440f) : Math.Clamp(vpW * 0.365f, 396f, 480f);
 
             bool portraitPhone = rawW < 520f;
@@ -1867,8 +1867,8 @@ namespace ForsakenLords.UI
         {
             float vpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
             float vpH = Math.Max(320f, GetViewport().GetVisibleRect().Size.Y);
-            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || vpW < 1040f;
-            bool shortPhone = vpH < 520f;
+            bool phoneMode = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || (_layoutDecision.Tier != UiLayoutTier.Desktop && vpW < 1040f) || vpW < 760f;
+            bool shortPhone = vpH < 520f && _layoutDecision.Tier != UiLayoutTier.Desktop;
             bool hideAll = _toolsHidden || _autoHiddenForPlacement;
             bool inSpecial = _replayModeActive || _editorModeActive || _spectatorModeActive;
 

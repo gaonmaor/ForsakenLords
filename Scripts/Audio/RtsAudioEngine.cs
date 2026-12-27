@@ -922,9 +922,15 @@ namespace ForsakenLords.Audio
                         else if (ev.Text == "XENO_CEREBRATE")
                             PlayThrottled("sfx_cerebrate_call", -4.5f, 0.35f, 0.04f);
                         else if (ev.Text == "XENO_BROOD_QUEEN")
+                        {
                             PlayThrottled("sfx_xeno_screech", -4.5f, 0.35f, 0.04f);
+                            if (ev.Faction == LocalFaction && _xenoMode) PlayVoiceId("hivemind_brood_queen", -0.6f);
+                        }
                         else if (ev.Text == "XENO_LEVIATHAN")
+                        {
                             PlayThrottled("sfx_xeno_ravager_roar", -3.0f, 0.40f, 0.04f);
+                            if (ev.Faction == LocalFaction && _xenoMode) PlayVoiceId("hivemind_leviathan", -0.4f);
+                        }
                         else if (ev.Text == "XENO_SPAWN")
                             PlayThrottled("sfx_xeno_screech", -8.0f, 0.35f, 0.10f);
                         else
@@ -1021,7 +1027,15 @@ namespace ForsakenLords.Audio
                     case SimEventKind.HeroAscended:
                         PlayThrottled("sfx_hero_ascend", -4f, 0.40f, 0.03f);
                         if (ev.Faction != LocalFaction && ev.Text.Contains("DREADLORD")) PlayDreadlordTaunt();
-                        else if (ev.Faction == LocalFaction) PlayHeraldVoice("hero_ascended");
+                        else if (ev.Faction == LocalFaction)
+                        {
+                            string hv = ev.Text.Contains("Archmage") ? "hero_archmage_ready"
+                                : ev.Text.Contains("Shadowstalker") ? "hero_shadowstalker_ready"
+                                : ev.Text.Contains("Warlord") ? "hero_warlord_ready"
+                                : "";
+                            if (!string.IsNullOrEmpty(hv) && HasVoiceClip(hv)) PlayVoiceId(hv, -0.5f);
+                            else PlayHeraldVoice("hero_ascended");
+                        }
                         break;
                     case SimEventKind.HeroAbilityCast:
                         if (ev.Text == "CALL_TO_ARMS!")
