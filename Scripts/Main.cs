@@ -3134,7 +3134,10 @@ namespace ForsakenLords
             {
                 if (IsLanClient)
                 {
-                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = _pendingMoveUnitId, X = worldPos.X, Y = worldPos.Y });
+                    if (_selectedUnitIds.Count > 1)
+                        SendLanGroupCommand(NetCmdKind.MoveUnit, _selectedUnitIds, new Vec2(worldPos.X, worldPos.Y));
+                    else
+                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = _pendingMoveUnitId, X = worldPos.X, Y = worldPos.Y });
                     _audio.PlayOrderMove();
                     _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
                 }
@@ -3318,7 +3321,10 @@ namespace ForsakenLords
                     var selU = _world.GetUnit(_selectedUnitId);
                     if (selU != null && selU.IsAlive && selU.CanHeal && friendly.HpRatio < 0.98f)
                     {
-                        _world.IssueUnitMove(selU.Id, friendly.Position);
+                        if (IsLanClient)
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = selU.Id, X = friendly.Position.X, Y = friendly.Position.Y });
+                        else
+                            _world.IssueUnitMove(selU.Id, friendly.Position);
                         _audio.PlayOrderMove();
                         _audio.PlayUnitOrderVoice(selU, "heal");
                         _renderer.SpawnCommandPing(new Vector2(friendly.Position.X, friendly.Position.Y), new Color(0.36f, 1f, 0.72f));
@@ -3341,7 +3347,10 @@ namespace ForsakenLords
                 {
                     if (_selectedSquadId >= 0)
                     {
-                        _world.IssueSquadAttackTarget(_selectedSquadId, enemy.Position, targetUnitId: enemy.Id);
+                        if (IsLanClient)
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, X = enemy.Position.X, Y = enemy.Position.Y });
+                        else
+                            _world.IssueSquadAttackTarget(_selectedSquadId, enemy.Position, targetUnitId: enemy.Id);
                         _audio.PlayOrderAttack();
                         PlaySquadVoice(_selectedSquadId, "attack");
                         _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
@@ -3382,7 +3391,10 @@ namespace ForsakenLords
                 {
                     if (_selectedSquadId >= 0)
                     {
-                        _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
+                        if (IsLanClient)
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SquadOrder, EntityId = _selectedSquadId, IntArg = (int)SquadOrderType.AttackTarget, X = bld.Center.X, Y = bld.Center.Y });
+                        else
+                            _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
                         _audio.PlayOrderAttack();
                         PlaySquadVoice(_selectedSquadId, "attack");
                         _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
@@ -3419,7 +3431,7 @@ namespace ForsakenLords
                             {
                                 _audio.PlayBuildClick();
                                 _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
-                                _hud.ShowToast($"Peasant -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                                _hud.ShowToast($"{selU.Spec.Name} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
                                 return;
                             }
                         }
@@ -3434,7 +3446,7 @@ namespace ForsakenLords
                     {
                         var selU = _world.GetUnit(_selectedUnitId);
                         if (selU != null && selU.IsAlive && selU.IsWorker && selU.CarriedAmount > 0
-                            && (bld.Type == BuildingType.Keep || (bld.Type == BuildingType.LumberMill && selU.CarriedResourceKind == TileKind.Forest)))
+                            && (bld.Type == BuildingType.Keep || bld.Type == BuildingType.Overhive || (bld.Type == BuildingType.LumberMill && selU.CarriedResourceKind == TileKind.Forest)))
                         {
                             if (_world.OrderWorkerReturnResources(selU.Id))
                             {
@@ -3481,7 +3493,10 @@ namespace ForsakenLords
                         var rd = _world.RelicDrops[i];
                         if (!rd.Collected && Vec2.Distance(hTap, rd.Position) <= 40f)
                         {
-                            _world.IssueUnitMove(selU.Id, rd.Position);
+                            if (IsLanClient)
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = selU.Id, X = rd.Position.X, Y = rd.Position.Y });
+                            else
+                                _world.IssueUnitMove(selU.Id, rd.Position);
                             _audio.PlayOrderMove();
                             _renderer.SpawnCommandPing(new Vector2(rd.Position.X, rd.Position.Y), new Color(1f, 0.86f, 0.32f));
                             _hud.ShowToast("Collecting Relic", new Color(1f, 0.86f, 0.34f));
@@ -3587,6 +3602,14 @@ namespace ForsakenLords
                 var sb = _world.GetBuilding(_selectedBuildingId);
                 if (sb != null && sb.IsAlive && sb.Faction == _localFaction && sb.SupportsRallyPoint && sb.IsConstructed)
                 {
+                    if (IsLanClient)
+                    {
+                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SetBuildingRally, EntityId = sb.Id, X = worldPos.X, Y = worldPos.Y });
+                        _audio.PlayOrderMove();
+                        _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.86f, 0.34f));
+                        _hud.ShowToast("Rally Point Set", new Color(0.54f, 0.88f, 1f));
+                        return;
+                    }
                     if (_world.SetBuildingRallyPoint(sb.Id, new Vec2(worldPos.X, worldPos.Y)))
                     {
                         _audio.PlayOrderMove();
@@ -3724,11 +3747,11 @@ namespace ForsakenLords
                                 _audio.PlayBuildClick();
                                 _audio.PlayUnitOrderVoice(selU, bld.IsConstructed ? "repair" : "build");
                                 _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
-                                _hud.ShowToast($"Peasant -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                                _hud.ShowToast($"{selU.Spec.Name} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
                                 return;
                             }
                             if (TrySmartTrainAtBuilding(selU.Id, bld)) return;
-                            if (selU.CarriedAmount > 0 && (bld.Type == BuildingType.Keep || (bld.Type == BuildingType.LumberMill && selU.CarriedResourceKind == TileKind.Forest))
+                            if (selU.CarriedAmount > 0 && (bld.Type == BuildingType.Keep || bld.Type == BuildingType.Overhive || (bld.Type == BuildingType.LumberMill && selU.CarriedResourceKind == TileKind.Forest))
                                 && _world.OrderWorkerReturnResources(selU.Id))
                             {
                                 _audio.PlayOrderMove();
@@ -3738,14 +3761,27 @@ namespace ForsakenLords
                                 return;
                             }
                         }
-                        if (TryFindResourceTileNear(worldPos, out Int2 resTile, out TileKind resKind) && _world.OrderWorkerToGatherTile(selU.Id, resTile))
+                        if (TryFindResourceTileNear(worldPos, out Int2 resTile, out TileKind resKind))
                         {
-                            _audio.PlayOrderMove();
-                            _audio.PlayUnitOrderVoice(selU, resKind == TileKind.OreVein ? "ore" : "timber");
-                            Color col = resKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
-                            _renderer.SpawnCommandPing(worldPos, col);
-                            _hud.ShowToast($"{selU.DisplayName} -> {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
-                            return;
+                            if (IsLanClient)
+                            {
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.GatherTile, EntityId = selU.Id, X = resTile.X, Y = resTile.Y });
+                                _audio.PlayOrderMove();
+                                _audio.PlayUnitOrderVoice(selU, resKind == TileKind.OreVein ? "ore" : "timber");
+                                Color col = resKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
+                                _renderer.SpawnCommandPing(worldPos, col);
+                                _hud.ShowToast($"{selU.DisplayName} -> {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
+                                return;
+                            }
+                            if (_world.OrderWorkerToGatherTile(selU.Id, resTile))
+                            {
+                                _audio.PlayOrderMove();
+                                _audio.PlayUnitOrderVoice(selU, resKind == TileKind.OreVein ? "ore" : "timber");
+                                Color col = resKind == TileKind.OreVein ? new Color(1f, 0.86f, 0.32f) : new Color(0.55f, 0.94f, 0.48f);
+                                _renderer.SpawnCommandPing(worldPos, col);
+                                _hud.ShowToast($"{selU.DisplayName} -> {(resKind == TileKind.OreVein ? "Mine Ore" : "Chop Timber")}", col);
+                                return;
+                            }
                         }
                     }
                     else
@@ -3801,7 +3837,10 @@ namespace ForsakenLords
                             UnitEntity? ally = FindUnitAt(worldPos, _localFaction, 40f);
                             if (ally != null && ally.Id != selU.Id && ally.HpRatio < 0.98f)
                             {
-                                _world.IssueUnitMove(selU.Id, ally.Position);
+                                if (IsLanClient)
+                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = selU.Id, X = ally.Position.X, Y = ally.Position.Y });
+                                else
+                                    _world.IssueUnitMove(selU.Id, ally.Position);
                                 _audio.PlayOrderMove();
                                 _audio.PlayUnitOrderVoice(selU, "heal");
                                 _renderer.SpawnCommandPing(new Vector2(ally.Position.X, ally.Position.Y), new Color(0.36f, 1f, 0.72f));

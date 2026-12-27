@@ -339,6 +339,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Dojo evolution preserves Veterancy stars & IronVanguard + cancel en-route keeps pos", TestDojoEvolutionPreservesVeterancyAndDoctrine);
             Run("v1.50.0 Building Quick Menu rejects unfinished/enemy & IsUnitNearMerchant skips hidden", TestBuildingQuickMenuAndMerchantGuards);
             Run("v1.50.0 Fog-safe enemy building smoke/shader/rings, heal beam & QuickMenu Hovel PopBonus", TestFogSafeSmokeRingsHealBeamAndQuickMenuPop);
+            Run("v1.50.0 Main LAN client routes smart tap/rally/gather/heal/relic/squad & Overhive drop-off", TestMainLanClientSmartOrderParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6795,6 +6796,22 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(!hud.Contains("(+5 Pop)"),
                 "RtsHud must use GameCatalog.Hovel.PopBonus instead of hardcoded (+5 Pop).");
+        }
+
+        private static void TestMainLanClientSmartOrderParity()
+        {
+            string? repoRoot = FindRepoRoot();
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            Assert(main.Contains("SendLanGroupCommand(NetCmdKind.MoveUnit, _selectedUnitIds, new Vec2(worldPos.X, worldPos.Y));"),
+                "LAN client pending Move with multiple selected units must use SendLanGroupCommand.");
+            Assert(!main.Contains("Peasant -> {(bld.IsConstructed ? \"Repair\" : \"Build\")}"),
+                "Build/Repair toast must use selU.Spec.Name (not hardcoded Peasant) so Xeno Drones read accurately.");
+            Assert(main.Contains("bld.Type == BuildingType.Keep || bld.Type == BuildingType.Overhive || (bld.Type == BuildingType.LumberMill"),
+                "Resource drop-off smart click must accept Xeno Overhive in addition to Keep/LumberMill.");
+            Assert(main.Contains("Kind = NetCmdKind.SetBuildingRally, EntityId = sb.Id"),
+                "HandleSmartCommand Rally Point must forward to LAN host.");
+            Assert(main.Contains("Kind = NetCmdKind.GatherTile, EntityId = selU.Id, X = resTile.X, Y = resTile.Y"),
+                "HandleSmartCommand GatherTile must forward to LAN host.");
         }
     }
 }
