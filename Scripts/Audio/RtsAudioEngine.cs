@@ -589,6 +589,7 @@ namespace ForsakenLords.Audio
                 else
                 {
                     _lastWebMusicGain = -1f;
+                    _lastWebAmbGain = -1f;
                     JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.resume();");
                 }
             }
@@ -1541,6 +1542,13 @@ namespace ForsakenLords.Audio
             _ambiencePlayer.VolumeDb = baseDb + Mathf.LinearToDb(_ambienceVolume);
         }
 
+        public void StopVoice()
+        {
+            _webVoiceDuckTimer = 0f;
+            if (!IsWeb && _voicePlayer != null && _voicePlayer.Playing)
+                _voicePlayer.Stop();
+        }
+
         private void PlayVoiceId(string id, float volumeDb)
         {
             if (SfxMuted || _suspended || _sfxVolume <= 0.001f || _voiceVolume <= 0.001f || string.IsNullOrEmpty(id)) return;
@@ -1548,7 +1556,8 @@ namespace ForsakenLords.Audio
             float effVol = Math.Clamp(_sfxVolume * _voiceVolume, 0.001f, 1.5f);
             if (IsWeb)
             {
-                _webVoiceDuckTimer = 3.2f; // Smooth -6 dB music ducking on WebAssembly during voice playback
+                bool longNarration = id.StartsWith("cine_", StringComparison.Ordinal) || id.StartsWith("lore_", StringComparison.Ordinal);
+                _webVoiceDuckTimer = longNarration ? 9.5f : 3.2f; // Smooth -6 dB music ducking scaled to clip length
                 float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * effVol, 0.05f, 1.35f);
                 string g = gain.ToString("F3", CultureInfo.InvariantCulture);
                 JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playVoice('{id}',{g});");

@@ -2821,7 +2821,7 @@ namespace ForsakenLords.UI
             if (_quickTutPill != null)
             {
                 bool done = profile.TutorialCompleted;
-                SetIconButtonLabel(_quickTutPill, done ? "TUTORIAL" : "TUTORIAL");
+                SetIconButtonLabel(_quickTutPill, done ? "TUTORIAL [OK]" : "TUTORIAL");
                 ApplyToggleStyle(_quickTutPill, done ? new Color(0.24f, 0.34f, 0.32f) : new Color(0.68f, 0.50f, 0.16f), !done);
             }
             if (_survivalTitleBtn != null)
@@ -4491,7 +4491,7 @@ namespace ForsakenLords.UI
                         bool canFormNew = pSquads.Count < 4;
                         AddCmdTile("New Co.", SpriteVault.IconCmdCrown, canFormNew ? new Color(0.94f, 0.76f, 0.32f) : new Color(0.44f, 0.44f, 0.48f), () => OnFormCompanyFromSelection?.Invoke(), canFormNew ? "Form a new Company from selected troops (workers excluded)" : "Max 4/4 companies active — assign to an existing Co. or Split", dimmed: !canFormNew);
                         int addedAssign = 0;
-                        for (int si = 0; si < pSquads.Count && addedAssign < 2; si++)
+                        for (int si = 0; si < pSquads.Count && addedAssign < 4; si++)
                         {
                             var sq = pSquads[si];
                             if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
@@ -4591,7 +4591,7 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{(int)u.HealCooldownTimer}_{u.IsHero}_{u.HeroLevel}_{(int)u.Hp}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)u.SpecialSkill1Cooldown}_{(int)u.SpecialSkill2Cooldown}_{(int)u.CreepNodeCooldown}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -7907,7 +7907,7 @@ namespace ForsakenLords.UI
             // Bottom cinematic dialogue bar
             var botPanel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop };
             botPanel.AnchorLeft = 0f; botPanel.AnchorRight = 1f; botPanel.AnchorTop = 1f; botPanel.AnchorBottom = 1f;
-            botPanel.OffsetLeft = 80; botPanel.OffsetRight = -80;
+            botPanel.OffsetLeft = 14; botPanel.OffsetRight = -14;
             botPanel.OffsetTop = -126; botPanel.OffsetBottom = -12;
             botPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.90f, 0.88f, 0.84f, 0.98f), 40, 18, 12));
             _cutsceneOverlay.AddChild(botPanel);
@@ -7928,7 +7928,7 @@ namespace ForsakenLords.UI
             _cineSpeakerLbl.AddThemeFontOverride("font", _fontTitle);
             _cineSpeakerLbl.AddThemeFontSizeOverride("font_size", 16);
             _cineSpeakerLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.40f));
-            _cineDialogueLbl = new Label { Text = "", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(360, 44) };
+            _cineDialogueLbl = new Label { Text = "", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(0, 44), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _cineDialogueLbl.AddThemeFontOverride("font", _fontSemi);
             _cineDialogueLbl.AddThemeFontSizeOverride("font_size", 16);
             _cineDialogueLbl.AddThemeColorOverride("font_color", new Color(0.95f, 0.94f, 0.90f));

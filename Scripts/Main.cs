@@ -983,6 +983,7 @@ namespace ForsakenLords
         private void WireHudEvents()
         {
             _hud.OnStartMatch += StartNewMatch;
+            _hud.OnSkipCutscene += () => _audio.StopVoice();
             _hud.OnToggleMutator += flag =>
             {
                 _selectedMutators ^= flag;
@@ -2176,15 +2177,16 @@ namespace ForsakenLords
                 _hud.ShowToast(on ? "Auto-Heal Enabled" : "Auto-Heal Disabled", on ? new Color(0.36f, 0.90f, 0.58f) : new Color(0.84f, 0.74f, 0.48f));
                 _hud.UpdateSelection(_selectedUnitId, _selectedBuildingId, _selectedSquadId, _selectedUnitIds);
             };
-            _hud.OnToggleBurrow += uid =>
-            {
-                if (_world == null) return;
-                if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
-                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = uid });
-                else
-                    _world.ToggleBurrow(uid);
-                _audio.PlayUiClick();
-            };
+                _hud.OnToggleBurrow += uid =>
+                {
+                    if (_world == null) return;
+                    if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
+                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = uid });
+                    else
+                        _world.ToggleBurrow(uid);
+                    _audio.PlayUiClick();
+                    _hud.UpdateSelection(_selectedUnitId, _selectedBuildingId, _selectedSquadId, _selectedUnitIds);
+                };
             _hud.OnCancelQueue += bid =>
             {
                 if (_world == null) return;
@@ -3059,14 +3061,19 @@ namespace ForsakenLords
                             }
                         }
                         else if (ev.Kind == SimEventKind.BuildingDestroyed) _camera.AddShake(9f);
-                        else if (ev.Kind == SimEventKind.HeroAbilityCast)
+                        else if (ev.Kind == SimEventKind.HeroAbilityCast || (ev.Kind == SimEventKind.AttackRanged && ev.Text == "BOULDER_HIT"))
                         {
-                            if (ev.Text.Contains("ULT") || ev.Text.Contains("TECTONIC_GORE")) _camera.AddShake(7.5f);
-                            else if (ev.Text.Contains("METEOR") || ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("ARCHON_SLAM") || ev.Text.Contains("BOSS")) _camera.AddShake(5.0f);
-                            else if (ev.Text.Contains("CALL_TO_ARMS") || ev.Text.Contains("RELAY_CAPTURED") || ev.Text.Contains("TOWN_PORTAL")) _camera.AddShake(3.8f);
-                            else if (ev.Text == "FIREBREATH") _camera.AddShake(2.2f);
+                            Int2 shTile = _world.Map.WorldToTile(ev.Position);
+                            bool shakeVisible = ev.Faction == _localFaction || _world.Map.GetFog(shTile.X, shTile.Y) == FogState.Visible;
+                            if (shakeVisible)
+                            {
+                                if (ev.Kind == SimEventKind.AttackRanged) _camera.AddShake(4.2f);
+                                else if (ev.Text.Contains("ULT") || ev.Text.Contains("TECTONIC_GORE")) _camera.AddShake(7.5f);
+                                else if (ev.Text.Contains("METEOR") || ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("ARCHON_SLAM") || ev.Text.Contains("BOSS")) _camera.AddShake(5.0f);
+                                else if (ev.Text.Contains("CALL_TO_ARMS") || ev.Text.Contains("RELAY_CAPTURED") || ev.Text.Contains("TOWN_PORTAL")) _camera.AddShake(3.8f);
+                                else if (ev.Text == "FIREBREATH") _camera.AddShake(2.2f);
+                            }
                         }
-                        else if (ev.Kind == SimEventKind.Damage && ev.Text == "BOULDER_HIT") _camera.AddShake(4.2f);
 
                         // Route major announcements into top-center HUD toast lane so combat HP bars stay crisp
                         if (ev.Kind == SimEventKind.HeroAscended)

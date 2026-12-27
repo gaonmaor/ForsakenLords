@@ -420,6 +420,7 @@ namespace ForsakenLords.Tests
             Run("v1.54.0 M8 Wave-14: LAN Spectator sync, Survival blessing double-dip, Consumable/Beacon/Patrol & Profile", TestV154M8Wave14Fixes);
             Run("v1.54.0 M9 Wave-14b: Keep-null UI reset, NetProtocol tile clamp, safe .bak & fixed-width pill timer", TestV154M9Wave14bPolish);
             Run("v1.54.0 M10 Wave-15: Spectator medals guard, LMB hold-drag reset, 4K modal tier & 430px 4/3-col grids", TestV154M10Wave15PreRelease);
+            Run("v1.55.0 M1 Wave-16: Tutorial softlock fix, Boulder VFX/shake, AcidGlob air, Burrow cache & Cutscene 430px", TestV155M1Wave16OnboardingAndCombatFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8918,6 +8919,36 @@ namespace ForsakenLords.Tests
 
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("b.UpgradeTimer,4:F1}s"), "UpgradeTimer pill must also use fixed-width format.");
+        }
+
+        private static void TestV155M1Wave16OnboardingAndCombatFixes()
+        {
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("_tutTrainedOrBuilt = true;")
+                && sim.Contains("_tutEvolved = true;")
+                && !sim.Contains("Events.Add(new SimEvent(SimEventKind.AttackRanged, dest, p.Faction, 2.0f, \"BOULDER_HIT\"));\n                            Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, \"SUNFIRE_HIT\"));")
+                && !sim.Contains("Events.Add(new SimEvent(SimEventKind.AttackRanged, dest, p.Faction, 2.0f, \"BOULDER_HIT\"));\r\n                            Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, \"SUNFIRE_HIT\"));")
+                && sim.Contains("shooter.Type != UnitType.SporeLurker"),
+                "SimulationWorld must wire tutorial flags, remove SUNFIRE_HIT from boulders/cannonballs, and keep SporeLurker AcidGlob ground-only.");
+
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("ev.Kind == SimEventKind.AttackRanged && ev.Text == \"BOULDER_HIT\"")
+                && main.Contains("bool shakeVisible ="),
+                "Main.cs must shake on AttackRanged BOULDER_HIT and fog-gate combat shakes.");
+
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(aud.Contains("public void StopVoice()")
+                && aud.Contains("_lastWebAmbGain = -1f;")
+                && aud.Contains("longNarration ? 9.5f : 3.2f"),
+                "RtsAudioEngine must expose StopVoice(), reset _lastWebAmbGain on resume, and scale Web duck timer for narration.");
+
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_{u.IsBurrowed}_{u.AutoCastEnabled}_{(int)u.HealCooldownTimer}_")
+                && hud.Contains("addedAssign < 4")
+                && hud.Contains("TUTORIAL [OK]")
+                && hud.Contains("CustomMinimumSize = new Vector2(0, 44)"),
+                "RtsHud must include burrow/autocast/healCD in context cache key, show ->Co.3/Co.4, label completed tutorial, and avoid 360px cutscene overflow.");
         }
     }
 }

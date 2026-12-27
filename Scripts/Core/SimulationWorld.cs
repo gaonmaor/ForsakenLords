@@ -1368,9 +1368,9 @@ namespace ForsakenLords.Core
             if (pKeep != null)
             {
                 if (GetBuildingOfType(FactionId.Player, BuildingType.Barracks, true) == null)
-                    SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y), true);
+                    SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y), true);
                 if (GetBuildingOfType(FactionId.Player, BuildingType.Watchtower, true) == null)
-                    SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 3), true);
+                    SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Watchtower, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 3), true);
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "TUTORIAL_WELCOME"));
             }
             RefreshPopulation();
@@ -5194,6 +5194,7 @@ namespace ForsakenLords.Core
                             b.IsMorphing = false;
                             b.BuildProgress = b.Spec.BuildTime;
                             b.Hp = b.MaxHp;
+                            if (b.Faction == FactionId.Player) _tutTrainedOrBuilt = true;
                             Events.Add(new SimEvent(SimEventKind.BuildingComplete, b.Center, b.Faction, (float)b.Type, "XENO_HIVE_READY"));
                             RefreshPopulation();
                         }
@@ -5878,6 +5879,7 @@ namespace ForsakenLords.Core
                             if (buildTarget.BuildProgress >= buildTarget.Spec.BuildTime)
                             {
                                 buildTarget.IsConstructed = true; buildTarget.BuildProgress = buildTarget.Spec.BuildTime; buildTarget.Hp = buildTarget.MaxHp;
+                                if (buildTarget.Faction == FactionId.Player) _tutTrainedOrBuilt = true;
                                 RefreshPopulation();
                                 Events.Add(new SimEvent(SimEventKind.BuildingComplete, buildTarget.Center, buildTarget.Faction, 0f, $"{buildTarget.Spec.Name} Built!"));
                             }
@@ -6016,6 +6018,7 @@ namespace ForsakenLords.Core
                         }
                     }
                     u.Hp = u.MaxHp;
+                    if (u.Faction == FactionId.Player) _tutEvolved = true;
                     u.AssignedDuty = WorkerDuty.Auto;
                     u.TrainingBuildingId = -1; u.TrainingTargetType = null; u.TrainingTimer = 0f; u.TrainingTotalTime = 0f;
                     Vec2 doorPt = NearestPointAroundBuilding(b, b.RallyPoint);
@@ -7246,10 +7249,10 @@ namespace ForsakenLords.Core
                         }
                         else if (p.Kind == ProjectileKind.Boulder)
                         {
+                            // Reduce splash multiplier when hitting a building (avoid splashing 3x anti-building dmg onto nearby infantry!)
                             if (p.SplashRadius > 1f)
-                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.62f, applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * (tu != null ? 0.62f : 0.28f), applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, dest, p.Faction, 2.0f, "BOULDER_HIT"));
-                            Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, "SUNFIRE_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.ChainLightning)
                         {
@@ -7276,22 +7279,19 @@ namespace ForsakenLords.Core
                         }
                         else if (p.Kind == ProjectileKind.AcidGlob)
                         {
+                            var shooter = p.ShooterUnitId >= 0 ? GetUnit(p.ShooterUnitId) : null;
+                            bool acidHitsAir = shooter == null || (shooter.Type != UnitType.SporeLurker && shooter.Type != UnitType.Broodlord);
                             if (p.SplashRadius > 1f)
-                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.50f, applySlow: true, hitsAir: true, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
-                            if (p.ShooterUnitId >= 0)
-                            {
-                                var shooter = GetUnit(p.ShooterUnitId);
-                                if (shooter != null && shooter.IsAlive && shooter.Type == UnitType.Broodlord)
-                                    TrySpawnBroodlordScytheling(shooter, dest);
-                            }
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * (tu != null ? 0.50f : 0.28f), applySlow: true, hitsAir: acidHitsAir, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
+                            if (shooter != null && shooter.IsAlive && shooter.Type == UnitType.Broodlord)
+                                TrySpawnBroodlordScytheling(shooter, dest);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, dest, p.Faction, p.SplashRadius, "ACID_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.CannonBall)
                         {
                             if (p.SplashRadius > 1f)
-                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * 0.58f, applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
+                                DamageEnemiesInRadius(p.Faction, dest, p.SplashRadius, p.Amount * (tu != null ? 0.58f : 0.28f), applySlow: false, hitsAir: false, excludeUnitId: tu?.Id ?? -1, attackerUnitId: p.ShooterUnitId);
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, dest, p.Faction, 2.0f, "BOULDER_HIT"));
-                            Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, p.Faction, p.SplashRadius, "SUNFIRE_HIT"));
                         }
                         else if (p.Kind == ProjectileKind.BioPlasma)
                         {
