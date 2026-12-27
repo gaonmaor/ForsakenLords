@@ -1787,8 +1787,38 @@ namespace ForsakenLords.Audio
             if (_narrationPlayer != null && _narrationPlayer.Playing) _narrationPlayer.Stop();
         }
 
+        public bool RecordVoiceAudit { get; set; }
+        public readonly List<(bool XenoMode, string ClipId, string Context)> VoiceAuditLog = new();
+        public void ClearVoiceAudit() => VoiceAuditLog.Clear();
+
+        public static bool IsHumanOnlyVoiceClip(string clipId)
+        {
+            if (string.IsNullOrEmpty(clipId)) return false;
+            return clipId.StartsWith("peasant_", StringComparison.Ordinal)
+                || clipId.StartsWith("footman_", StringComparison.Ordinal)
+                || clipId.StartsWith("archer_", StringComparison.Ordinal)
+                || clipId.StartsWith("acolyte_", StringComparison.Ordinal)
+                || clipId.StartsWith("templar_", StringComparison.Ordinal)
+                || clipId.StartsWith("warden_", StringComparison.Ordinal)
+                || clipId.StartsWith("spellbow_", StringComparison.Ordinal)
+                || clipId.StartsWith("champion_", StringComparison.Ordinal)
+                || clipId.StartsWith("commander_", StringComparison.Ordinal)
+                || clipId.StartsWith("cavalry_", StringComparison.Ordinal)
+                || clipId.StartsWith("ballista_", StringComparison.Ordinal)
+                || clipId.StartsWith("dragon_", StringComparison.Ordinal)
+                || clipId.StartsWith("hero_warlord_", StringComparison.Ordinal)
+                || clipId.StartsWith("hero_archmage_", StringComparison.Ordinal)
+                || clipId.StartsWith("hero_shadowstalker_", StringComparison.Ordinal)
+                || clipId.StartsWith("announcer_base_", StringComparison.Ordinal)
+                || clipId.StartsWith("announcer_hero_", StringComparison.Ordinal)
+                || clipId.StartsWith("announcer_upgrade_", StringComparison.Ordinal)
+                || clipId.StartsWith("announcer_keep_", StringComparison.Ordinal);
+        }
+
         private void PlayVoiceId(string id, float volumeDb, bool isNarration = false)
         {
+            if (RecordVoiceAudit && !string.IsNullOrEmpty(id))
+                VoiceAuditLog.Add((LocalRaceIsXeno, id, isNarration ? "narration" : "sfx_voice"));
             if (SfxMuted || _suspended || _sfxVolume <= 0.001f || _voiceVolume <= 0.001f || string.IsNullOrEmpty(id)) return;
             _lastVoiceTime = _clock;
             float effVol = Math.Clamp(_sfxVolume * _voiceVolume, 0.001f, 1.5f);

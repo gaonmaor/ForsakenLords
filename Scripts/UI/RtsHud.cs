@@ -200,6 +200,22 @@ namespace ForsakenLords.UI
                 }
             }
 
+            // Classic RTS creep-camp difficulty markers (Green = Easy, Gold = Medium, Orange-Red = Boss/Apex)
+            for (int i = 0; i < _world.Units.Count; i++)
+            {
+                var nu = _world.Units[i];
+                if (!nu.IsAlive || nu.IsHiddenInside || nu.Faction != FactionId.Neutral) continue;
+                Int2 nt = map.WorldToTile(nu.Position);
+                if (map.GetFog(nt.X, nt.Y) == FogState.Visible) continue; // visible creeps drawn crisply below
+                bool isBossCamp = SimulationWorld.IsNeutralBoss(nu.Type);
+                bool isMedCamp = !isBossCamp && (nu.MaxHp >= 220f || nu.Spec.Tier >= 2);
+                Vector2 np = new(nt.X * sx, nt.Y * sy);
+                Color campCol = isBossCamp
+                    ? new Color(1f, 0.34f, 0.16f, 0.72f)
+                    : (isMedCamp ? new Color(1f, 0.80f, 0.22f, 0.62f) : new Color(0.36f, 0.88f, 0.42f, 0.56f));
+                DrawCircle(np, isBossCamp ? 3.2f : (isMedCamp ? 2.4f : 1.9f), campCol);
+            }
+
             float idlePulse = (float)(Time.GetTicksMsec() % 1400UL) / 1400f;
             for (int i = 0; i < _world.Units.Count; i++)
             {
@@ -2546,6 +2562,7 @@ namespace ForsakenLords.UI
             bool hasAnyCost = costTimber > 0 || costOre > 0;
             float tileW = hasBothCosts ? 68f : (hasAnyCost ? 58f : 52f);
             float tileH = hasAnyCost ? 52f : 46f;
+            if (label.Contains('\n')) { tileW = Math.Max(tileW, 82f); tileH = Math.Max(tileH, 62f); }
             Color effTint = dimmed ? new Color(tint.R * 0.55f, tint.G * 0.55f, tint.B * 0.55f, 0.90f) : tint;
             var btn = new Button
             {
@@ -2639,6 +2656,9 @@ namespace ForsakenLords.UI
 
         public bool IsQuickPopupVisibleForJudge() =>
             _radialOverlay != null && _radialOverlay.IsVisibleInTree() && _quickUnitPopup != null && _quickUnitPopup.IsVisibleInTree();
+
+        public bool IsRadialWheelVisibleForJudge() =>
+            _radialOverlay != null && _radialOverlay.IsVisibleInTree() && _radialMenuHost != null && _radialMenuHost.Visible;
 
         public void ShowUnitQuickMenu(Vector2 screenPos, UnitEntity u)
         {
@@ -5612,6 +5632,31 @@ namespace ForsakenLords.UI
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatMagic, mTag, new Color(0.72f, 0.92f, 1f), GameCatalog.GetUnitMagicSummary(u)));
             else if (!u.IsHero && !u.IsWorker && u.Spec.Tier == 1)
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdEvolve, "1/2 Arts", new Color(0.96f, 0.82f, 0.44f), "Train at a 2nd Dojo to unlock Officer & Hero ascension."));
+            // Tactical Counter-Intel chip when inspecting hostile/neutral units
+            if (u.Faction != LocalFaction)
+            {
+                string counterShort = u.Spec.IsFlying
+                    ? "Weak: Ranged/AA"
+                    : aType switch
+                    {
+                        ArmorType.Heavy => "Weak: Magic",
+                        ArmorType.Light => "Weak: Normal",
+                        ArmorType.Unarmored => "Weak: Pierce",
+                        ArmorType.Fortified => "Weak: Siege",
+                        _ => "Weak: Focus Fire"
+                    };
+                string counterTip = u.Spec.IsFlying
+                    ? "Counter Intel: Flying unit — immune to ground melee. Use Archers, Arbalests, Acid Spitters, or Brood Queens."
+                    : aType switch
+                    {
+                        ArmorType.Heavy => "Counter Intel: Heavy armor takes +35% bonus damage from Magic attacks (Sunpriests, Dawnblades, Pyromancers, Bio-Lords).",
+                        ArmorType.Light => "Counter Intel: Light armor takes +25% bonus damage from Normal melee attacks (Shieldguards, Scythelings, Knights).",
+                        ArmorType.Unarmored => "Counter Intel: Unarmored takes +30% bonus damage from Pierce attacks (Longbowmen, Acid Spitters, Watchtowers).",
+                        ArmorType.Fortified => "Counter Intel: Fortified armor takes +45% bonus damage from Siege weapons (Ballistas, Trebuchets, Ravagers).",
+                        _ => "Counter Intel: Hero armor resists generic bursts — focus fire with mixed damage or disable with slows/stuns."
+                    };
+                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdAttack, counterShort, new Color(1f, 0.62f, 0.34f), counterTip));
+            }
         }
 
         private void RebuildCompanyStatChips(SquadEntity sq, UnitEntity? lt)

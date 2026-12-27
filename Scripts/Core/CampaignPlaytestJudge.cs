@@ -64,7 +64,7 @@ namespace ForsakenLords.Core
     public sealed class FullPlaythroughReport
     {
         public string GeneratedAt { get; set; } = "";
-        public string Version { get; set; } = "1.61.0";
+        public string Version { get; set; } = "1.62.0";
         public float WallSeconds { get; set; }
         public int TotalRuns { get; set; }
         public int Wins { get; set; }
@@ -77,6 +77,13 @@ namespace ForsakenLords.Core
         public int SurvivalScore { get; set; }
         public bool SkirmishCrownOk { get; set; }
         public bool SkirmishXenoOk { get; set; }
+        public int SkirmishSquireWins { get; set; }
+        public int SkirmishSquireRuns { get; set; }
+        public int SkirmishLordWins { get; set; }
+        public int SkirmishLordRuns { get; set; }
+        public int SkirmishForsakenWins { get; set; }
+        public int SkirmishForsakenRuns { get; set; }
+        public List<string> SkirmishMatrixLog { get; } = new();
         public int OverallDifficultyScore { get; set; }
         public int OverallFunScore { get; set; }
         public int OverallStoryScore { get; set; }
@@ -105,7 +112,7 @@ namespace ForsakenLords.Core
 
         private static readonly BuildingType[] CrownBuildOrder =
         {
-            BuildingType.LumberMill, BuildingType.Barracks, BuildingType.ArcheryRange,
+            BuildingType.Barracks, BuildingType.LumberMill, BuildingType.ArcheryRange,
             BuildingType.Watchtower, BuildingType.Blacksmith, BuildingType.Stables,
             BuildingType.ArcaneSanctum, BuildingType.SiegeWorkshop, BuildingType.AltarOfLords,
             BuildingType.DragonRoost
@@ -162,9 +169,11 @@ namespace ForsakenLords.Core
             // 3. Survival 2.0 check (with War Blessings & Boss Wave!)
             MatchReplayData? survivalReplay = RunSurvivalPlaytest(report, version, saveReplays);
 
-            // 4. Skirmish spot-checks (both races!)
+            // 4. Skirmish spot-checks + 3-Tier Difficulty Calibration Matrix (Squire / Lord / Forsaken x Both Races x 2 Maps)
             report.SkirmishCrownOk = RunSkirmishSpotCheck(RaceId.IronCrown, RaceId.XenoHive, 4401);
             report.SkirmishXenoOk = RunSkirmishSpotCheck(RaceId.XenoHive, RaceId.IronCrown, 4402);
+            if (includeAllDifficulties)
+                RunSkirmishDifficultyMatrix(report);
 
             // 5. Analyze scores, difficulty curve, story, fun & actionable suggestions
             EvaluateReport(report);
@@ -322,13 +331,14 @@ namespace ForsakenLords.Core
             // Keep idle workers productive
             w.AssignAllIdleWorkersToAuto(FactionId.Player);
 
-            // Train workers up to 9 & never evolve our last 3 economy Peasants when building!
+            // Train workers up to 9 (11 for Iron Crown so Dojos always have surplus Peasants above duty quotas!)
             int workers = 0;
             for (int i = 0; i < w.Units.Count; i++)
                 if (w.Units[i].IsAlive && w.Units[i].Faction == FactionId.Player && w.Units[i].IsWorker) workers++;
-            if (workers < 9 && fs.PopFree > 0 && keep.TrainQueue.Count < 2)
+            int desiredWorkers = isXeno ? 9 : 11;
+            if (workers < desiredWorkers && fs.PopFree > 0 && keep.TrainQueue.Count < 3)
                 w.QueueBuildingUnit(keep.Id, isXeno ? UnitType.Drone : UnitType.Peasant);
-            bool keepWorkersForEcon = !isXeno && workers <= 3;
+            bool keepWorkersForEcon = !isXeno && workers <= 4;
 
             // Supply houses when tight
             if (fs.PopFree <= 2 && fs.PopCap < 54)
@@ -338,11 +348,13 @@ namespace ForsakenLords.Core
                     tel.BuildingsBuilt++;
             }
 
-            // Build unlocked tech tree buildings
+            // Build unlocked tech tree buildings (keep Ore reserve for Peasant training on Iron Crown so Dojos never stall!)
             var order = isXeno ? XenoBuildOrder : CrownBuildOrder;
             for (int bi = 0; bi < order.Length; bi++)
             {
                 var bt = order[bi];
+                if (isXeno && workers <= 2 && bt != BuildingType.BroodPit) continue;
+                if (!isXeno && workers < 7 && bt != BuildingType.Barracks && fs.Ore < GameCatalog.GetBuilding(bt).CostOre + 45) continue;
                 if (!w.IsBuildingUnlockedInCampaign(FactionId.Player, bt)) continue;
                 if (w.GetBuildingOfType(FactionId.Player, bt, false) != null) continue;
                 var req = GameCatalog.GetBuildingRequirement(bt);
@@ -368,7 +380,8 @@ namespace ForsakenLords.Core
                     tel.BuildingsBuilt++;
             }
 
-            // Research upgrades (including Keep/Overhive tier up when allowed)
+            // Research upgrades (wait until Barracks/SpawningPool exists before spending 140 Ore on KeepTierUpgrade!)
+            bool hasCoreProd = w.GetBuildingOfType(FactionId.Player, isXeno ? BuildingType.SpawningPool : BuildingType.Barracks, false) != null;
             UpgradeKind[] upgs =
             {
                 UpgradeKind.KeepTierUpgrade, UpgradeKind.Weapons, UpgradeKind.Armor,
@@ -379,6 +392,7 @@ namespace ForsakenLords.Core
             for (int ui = 0; ui < upgs.Length; ui++)
             {
                 var uk = upgs[ui];
+                if (uk == UpgradeKind.KeepTierUpgrade && (!hasCoreProd || workers < 6)) continue;
                 if (!w.IsUpgradeUnlockedInCampaign(FactionId.Player, uk)) continue;
                 if (w.HasUpgradeInProgress(FactionId.Player, uk)) continue;
                 if (fs.GetUpgradeLevel(uk) >= GameCatalog.GetMaxUpgradeLevel(uk)) continue;
@@ -484,16 +498,35 @@ namespace ForsakenLords.Core
                 if (!isXeno && fs.CallToArmsCooldown <= 0f) w.TriggerCallToArms(FactionId.Player);
             }
 
+            // Ascend a Hero when eligible (just like a real RTS player!)
+            if (w.GetActiveHeroes(FactionId.Player).Count < 1 && fs.Ore >= GameCatalog.HeroAscendCostOre)
+            {
+                bool canAltar = isXeno ? fs.KeepTier >= 2 : w.GetBuildingOfType(FactionId.Player, BuildingType.AltarOfLords, true) != null;
+                if (canAltar)
+                {
+                    for (int hi = 0; hi < w.Units.Count; hi++)
+                    {
+                        var cand = w.Units[hi];
+                        if (cand.IsAlive && !cand.IsHiddenInside && cand.Faction == FactionId.Player && cand.CanAscendToHero)
+                        {
+                            w.AscendToHero(cand.Id);
+                            break;
+                        }
+                    }
+                }
+            }
+
             // Revive fallen hero if allowed
             if (fs.FallenHeroes.Count > 0 && w.IsHeroReviveUnlockedInCampaign(FactionId.Player))
                 w.ReviveFallenHero(FactionId.Player, 0);
 
-            // Gather combat units & issue goal-directed commands
+            // Gather combat units & issue goal-directed commands (never yank units currently entering a Dojo/Forge/Stables!)
             var armyIds = new List<int>(24);
             for (int i = 0; i < w.Units.Count; i++)
             {
                 var u = w.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Player || !u.IsCombatUnit) continue;
+                if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
                 armyIds.Add(u.Id);
                 if (u.Type == UnitType.BroodQueen && u.SpecialSkill2Cooldown <= 0f) w.CastUnitSpecial2(u.Id);
             }
@@ -532,10 +565,11 @@ namespace ForsakenLords.Core
                 }
             }
 
-            int pushThreshold = w.ActiveMissionId is 1 or 9 ? 4
+            int pushThreshold = w.ActiveMissionId == 0 ? 10
+                : (w.ActiveMissionId is 1 or 9 ? 4
                 : (w.ActiveMissionGoalKind == MissionGoalKind.SurviveTimer ? 999
-                : (w.ActiveMissionId == 2 ? 7 : (w.ActiveMissionId == 8 ? 10 : 6)));
-            bool readyToPush = armyIds.Count >= pushThreshold || (w.ActiveMissionGoalKind != MissionGoalKind.SurviveTimer && w.ElapsedTime >= 115f && armyIds.Count >= 4);
+                : (w.ActiveMissionId == 2 ? 7 : (w.ActiveMissionId == 8 ? 10 : 6))));
+            bool readyToPush = armyIds.Count >= pushThreshold || (w.ActiveMissionGoalKind != MissionGoalKind.SurviveTimer && w.ElapsedTime >= 115f && armyIds.Count >= (w.ActiveMissionId == 0 ? 7 : 4));
             if (!readyToPush) return;
 
             if (w.ActiveMissionGoalKind == MissionGoalKind.CollectRelics)
@@ -687,6 +721,43 @@ namespace ForsakenLords.Core
                 if (t % 2 == 0) StepAutonomousPlayerBot(w, ref dummy);
             }
             return w.EnemiesSlainCount > 0 || w.UnitsTrainedCount > 0 || w.Status == MatchStatus.Victory;
+        }
+
+        private static void RunSkirmishDifficultyMatrix(FullPlaythroughReport report)
+        {
+            var tiers = new[] { SkirmishDifficulty.Squire, SkirmishDifficulty.Lord, SkirmishDifficulty.Forsaken };
+            var maps = new[] { MapPreset.TwinFords, MapPreset.CrownBasin };
+            var matchups = new[] { (RaceId.IronCrown, RaceId.XenoHive), (RaceId.XenoHive, RaceId.IronCrown) };
+            int seedBase = 16240;
+            for (int ti = 0; ti < tiers.Length; ti++)
+            {
+                var diff = tiers[ti];
+                int wins = 0, runs = 0;
+                for (int mi = 0; mi < maps.Length; mi++)
+                {
+                    for (int ri = 0; ri < matchups.Length; ri++)
+                    {
+                        var (pr, er) = matchups[ri];
+                        var w = new SimulationWorld(seedBase++, maps[mi], diff, pr, er);
+                        var dummy = new CampaignRunTelemetry();
+                        for (int t = 0; t < 3600 && w.Status == MatchStatus.Playing; t++)
+                        {
+                            w.Step(0.1f);
+                            if (t % 12 == 0) StepAutonomousPlayerBot(w, ref dummy);
+                        }
+                        runs++;
+                        bool won = w.Status == MatchStatus.Victory || (w.Status == MatchStatus.Playing && w.EnemiesSlainCount > w.EnemyEnemiesSlainCount + 4);
+                        if (won) wins++;
+                        int pBld = 0; for (int bi = 0; bi < w.Buildings.Count; bi++) if (w.Buildings[bi].IsAlive && w.Buildings[bi].Faction == FactionId.Player) pBld++;
+                        report.SkirmishMatrixLog.Add($"{diff} {maps[mi]} {pr}v{er}: {w.Status} {(int)w.ElapsedTime}s K={w.EnemiesSlainCount}/L={w.EnemyEnemiesSlainCount} eKeep={(int)((w.GetKeep(FactionId.Enemy)?.HpRatio ?? 0f) * 100f)}% pArmy={w.GetCombatArmyCount(FactionId.Player)} pW={w.CountWorkers(FactionId.Player)} pBld={pBld} pPop={w.Player.PopUsed}/{w.Player.PopCap} T={w.Player.Timber} O={w.Player.Ore}");
+                    }
+                }
+                if (diff == SkirmishDifficulty.Squire) { report.SkirmishSquireWins = wins; report.SkirmishSquireRuns = runs; }
+                else if (diff == SkirmishDifficulty.Lord) { report.SkirmishLordWins = wins; report.SkirmishLordRuns = runs; }
+                else { report.SkirmishForsakenWins = wins; report.SkirmishForsakenRuns = runs; }
+            }
+            if (report.SkirmishSquireRuns > 0 && report.SkirmishSquireWins * 100 / report.SkirmishSquireRuns < 75)
+                report.Findings.Add($"SKIRMISH SQUIRE TOO HARD: casual bot only won {report.SkirmishSquireWins}/{report.SkirmishSquireRuns} on Squire skirmish!");
         }
 
         private static void ScoreSingleMission(MissionSpec spec, CampaignRunTelemetry t)
@@ -930,6 +1001,14 @@ namespace ForsakenLords.Core
             sb.AppendLine($"| Fun, Action & Engagement | `{r.OverallFunScore}` | 100 | Combat density, unit diversity, skills, tension & side-quests |");
             sb.AppendLine($"| Story, Voices & Narrative | `{r.OverallStoryScore}` | 100 | Cutscene beats, speaker diversity, `.ogg` coverage & unlocks |");
             sb.AppendLine($"| Game Features & Modes | `{r.OverallFeatureScore}` | 100 | Tutorial `{r.TutorialStepReached}/5`, Survival W`{r.SurvivalWaveReached}` (`{r.SurvivalBlessingsPicked}` blessings), Skirmish C:`{r.SkirmishCrownOk}` X:`{r.SkirmishXenoOk}` |");
+            if (r.SkirmishSquireRuns > 0)
+                sb.AppendLine($"| Skirmish 3-Tier Matrix | `{(r.SkirmishSquireWins * 100 / r.SkirmishSquireRuns)}%` Squire | 100 | Squire `{r.SkirmishSquireWins}/{r.SkirmishSquireRuns}` • Lord `{r.SkirmishLordWins}/{r.SkirmishLordRuns}` • Forsaken `{r.SkirmishForsakenWins}/{r.SkirmishForsakenRuns}` |");
+            if (r.SkirmishMatrixLog.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("### Skirmish 3-Tier Matrix Details");
+                for (int i = 0; i < r.SkirmishMatrixLog.Count; i++) sb.AppendLine($"- {r.SkirmishMatrixLog[i]}");
+            }
             sb.AppendLine();
             sb.AppendLine("## Genre RTS Benchmark Comparison");
             sb.AppendLine();

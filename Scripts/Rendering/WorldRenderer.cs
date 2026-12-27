@@ -36,10 +36,13 @@ namespace ForsakenLords.Rendering
         public float MaxLife;
     }
 
+    public enum CommandPingKind { Move, AttackMove, AttackTarget, Gather }
+
     public struct CommandPingFx
     {
         public Vector2 Pos;
         public Color Color;
+        public CommandPingKind Kind;
         public float Life;
         public float MaxLife;
     }
@@ -268,6 +271,7 @@ namespace ForsakenLords.Rendering
 
         private float _animTime;
         private float _lastDmgTextTime;
+        private float _lastCounterTextTime;
         private float _lightningAlpha;
         private float _lightningTimer = 11f;
         private float _rainRippleTimer;
@@ -497,9 +501,9 @@ namespace ForsakenLords.Rendering
             });
         }
 
-        public void SpawnCommandPing(Vector2 worldPos, Color color)
+        public void SpawnCommandPing(Vector2 worldPos, Color color, CommandPingKind kind = CommandPingKind.Move)
         {
-            _commandPings.Add(new CommandPingFx { Pos = worldPos, Color = color, Life = 0.65f, MaxLife = 0.65f });
+            _commandPings.Add(new CommandPingFx { Pos = worldPos, Color = color, Kind = kind, Life = 0.65f, MaxLife = 0.65f });
             SpawnBurst(worldPos, color, 8, 56f, 2.8f, 0.42f);
         }
 
@@ -572,6 +576,16 @@ namespace ForsakenLords.Rendering
                             SpawnFloatingText(p + new Vector2(0f, -40f), "AMBUSH!", new Color(0.92f, 0.48f, 1f), 0.92f, 15);
                         else if (ev.Text == "HIGH_GROUND")
                             SpawnFloatingText(p + new Vector2(0f, -38f), "HIGH!", new Color(0.56f, 0.94f, 1f), 0.78f, 13);
+                        else if (ev.Text == "COUNTER" && _animTime - _lastCounterTextTime > 0.75f)
+                        {
+                            _lastCounterTextTime = _animTime;
+                            SpawnFloatingText(p + new Vector2(0f, -40f), "COUNTER!", new Color(1f, 0.88f, 0.30f), 0.85f, 13);
+                        }
+                        else if (ev.Text == "RESIST" && _animTime - _lastCounterTextTime > 0.75f)
+                        {
+                            _lastCounterTextTime = _animTime;
+                            SpawnFloatingText(p + new Vector2(0f, -38f), "RESIST", new Color(0.72f, 0.78f, 0.88f), 0.76f, 12);
+                        }
                         if (ev.Value >= 18f && _animTime - _lastDmgTextTime > 0.10f)
                         {
                             _lastDmgTextTime = _animTime;
@@ -2455,7 +2469,7 @@ namespace ForsakenLords.Rendering
                     tilt = moving ? (MathF.Sin(u.AnimPhase) * (retreating ? 0.13f : 0.095f) + dirX * 0.06f) : 0f;
                     squash = moving ? MathF.Sin(u.AnimPhase * 2f) * 0.052f : MathF.Sin(_animTime * 2.8f + u.Id) * 0.02f;
 
-                    bool isHeavy = u.IsHero || u.Type is UnitType.Champion or UnitType.Templar;
+                    bool isHeavy = u.IsHero || u.Type is UnitType.Champion or UnitType.Templar or UnitType.KnightRider or UnitType.Ravager or UnitType.HiveLeviathan or UnitType.RoyalGuard or UnitType.Berserker;
                     if (u.AttackAnimTimer > 0f)
                     {
                         float norm = Math.Clamp(u.AttackAnimTimer / 0.28f, 0f, 1f);
@@ -3531,15 +3545,67 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // 8. Tap Command Ground Pings
+            // 8. Tap Command Ground Pings (distinct Move / AttackMove / AttackTarget / Gather glyphs)
             for (int i = 0; i < _commandPings.Count; i++)
             {
                 var cp = _commandPings[i];
                 float t = 1f - Math.Clamp(cp.Life / cp.MaxLife, 0f, 1f);
-                float rOuter = 44f * (1f - t * 0.65f);
-                float rInner = 8f + t * 28f;
-                ci.DrawArc(cp.Pos, rOuter, 0, Mathf.Tau, 24, new Color(cp.Color.R, cp.Color.G, cp.Color.B, (1f - t) * 0.92f), 3.0f);
-                ci.DrawArc(cp.Pos, rInner, 0, Mathf.Tau, 20, new Color(1f, 1f, 1f, (1f - t) * 0.68f), 2.0f);
+                float a = (1f - t) * 0.92f;
+                Color col = new(cp.Color.R, cp.Color.G, cp.Color.B, a);
+                Color hi = new(1f, 1f, 1f, (1f - t) * 0.72f);
+                if (cp.Kind == CommandPingKind.AttackTarget)
+                {
+                    float br = 28f * (1f - t * 0.45f);
+                    float arm = 9f;
+                    ci.DrawLine(cp.Pos + new Vector2(-br, -br), cp.Pos + new Vector2(-br + arm, -br), col, 2.8f);
+                    ci.DrawLine(cp.Pos + new Vector2(-br, -br), cp.Pos + new Vector2(-br, -br + arm), col, 2.8f);
+                    ci.DrawLine(cp.Pos + new Vector2(br, -br), cp.Pos + new Vector2(br - arm, -br), col, 2.8f);
+                    ci.DrawLine(cp.Pos + new Vector2(br, -br), cp.Pos + new Vector2(br, -br + arm), col, 2.8f);
+                    ci.DrawLine(cp.Pos + new Vector2(-br, br), cp.Pos + new Vector2(-br + arm, br), col, 2.8f);
+                    ci.DrawLine(cp.Pos + new Vector2(-br, br), cp.Pos + new Vector2(-br, br - arm), col, 2.8f);
+                    ci.DrawLine(cp.Pos + new Vector2(br, br), cp.Pos + new Vector2(br - arm, br), col, 2.8f);
+                    ci.DrawLine(cp.Pos + new Vector2(br, br), cp.Pos + new Vector2(br, br - arm), col, 2.8f);
+                    ci.DrawArc(cp.Pos, 10f + t * 18f, 0, Mathf.Tau, 20, hi, 1.8f);
+                }
+                else if (cp.Kind == CommandPingKind.AttackMove)
+                {
+                    float rOuter = 38f * (1f - t * 0.50f);
+                    ci.DrawArc(cp.Pos, rOuter, 0, Mathf.Tau, 24, col, 2.8f);
+                    float cr = rOuter + 7f;
+                    ci.DrawLine(cp.Pos + new Vector2(-cr, 0), cp.Pos + new Vector2(-6f, 0), col, 2.4f);
+                    ci.DrawLine(cp.Pos + new Vector2(6f, 0), cp.Pos + new Vector2(cr, 0), col, 2.4f);
+                    ci.DrawLine(cp.Pos + new Vector2(0, -cr), cp.Pos + new Vector2(0, -6f), col, 2.4f);
+                    ci.DrawLine(cp.Pos + new Vector2(0, 6f), cp.Pos + new Vector2(0, cr), col, 2.4f);
+                    ci.DrawCircle(cp.Pos, 3.2f, hi);
+                }
+                else if (cp.Kind == CommandPingKind.Gather)
+                {
+                    float rG = 32f * (1f - t * 0.55f);
+                    ci.DrawArc(cp.Pos, rG, 0, Mathf.Tau, 20, col, 2.8f);
+                    float dm = 8f + (1f - t) * 5f;
+                    ci.DrawLine(cp.Pos + new Vector2(0, -dm), cp.Pos + new Vector2(dm, 0), hi, 2.2f);
+                    ci.DrawLine(cp.Pos + new Vector2(dm, 0), cp.Pos + new Vector2(0, dm), hi, 2.2f);
+                    ci.DrawLine(cp.Pos + new Vector2(0, dm), cp.Pos + new Vector2(-dm, 0), hi, 2.2f);
+                    ci.DrawLine(cp.Pos + new Vector2(-dm, 0), cp.Pos + new Vector2(0, -dm), hi, 2.2f);
+                }
+                else
+                {
+                    float rOuter = 44f * (1f - t * 0.65f);
+                    float rInner = 8f + t * 28f;
+                    ci.DrawArc(cp.Pos, rOuter, 0, Mathf.Tau, 24, col, 3.0f);
+                    ci.DrawArc(cp.Pos, rInner, 0, Mathf.Tau, 20, hi, 2.0f);
+                    // Converging emerald chevrons
+                    float ch = 12f + (1f - t) * 14f;
+                    for (int dir = 0; dir < 4; dir++)
+                    {
+                        float ang = dir * Mathf.Pi * 0.5f + Mathf.Pi * 0.25f;
+                        Vector2 v = new(MathF.Cos(ang), MathF.Sin(ang));
+                        Vector2 tip = cp.Pos + v * (ch * 0.55f);
+                        Vector2 wing = new(-v.Y, v.X);
+                        ci.DrawLine(tip, tip + v * 6f + wing * 4.5f, hi, 1.8f);
+                        ci.DrawLine(tip, tip + v * 6f - wing * 4.5f, hi, 1.8f);
+                    }
+                }
             }
 
             // 9. Particles
@@ -5294,16 +5360,70 @@ namespace ForsakenLords.Rendering
             }
 
             bool isSelected = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
-            if (!IsTitleDiorama && (u.HpRatio < 0.98f || isSelected || u.IsLieutenant))
+            bool altShowBars = !IsTitleDiorama && Godot.Input.IsKeyPressed(Key.Alt);
+            bool hasShield = u.ShieldHp > 0.5f && u.ShieldTimer > 0f;
+            // Crimson dashed attack-target tether for selected friendly units locked onto a hostile target
+            if (!IsTitleDiorama && isSelected && u.Faction == LocalFaction && _world != null)
             {
-                float bw = u.IsLieutenant ? 32f : 24f;
+                Vector2? atkTargetPos = null;
+                if (u.TargetUnitId >= 0)
+                {
+                    var tu = _world.GetUnit(u.TargetUnitId);
+                    if (tu != null && tu.IsAlive && !tu.IsHiddenInside && SimulationWorld.AreHostile(u.Faction, tu.Faction))
+                        atkTargetPos = new Vector2(tu.Position.X, tu.Position.Y);
+                }
+                else if (u.TargetBuildingId >= 0)
+                {
+                    var tb = _world.GetBuilding(u.TargetBuildingId);
+                    if (tb != null && tb.IsAlive && SimulationWorld.AreHostile(u.Faction, tb.Faction))
+                        atkTargetPos = new Vector2(tb.Center.X, tb.Center.Y);
+                }
+                if (atkTargetPos.HasValue)
+                {
+                    Vector2 deltaT = atkTargetPos.Value - p;
+                    float distT = deltaT.Length();
+                    if (distT > 26f && distT < 760f)
+                    {
+                        Vector2 dirT = deltaT / distT;
+                        Color tetherCol = new(1f, 0.30f, 0.24f, 0.62f);
+                        float phase = (_animTime * 44f) % 16f;
+                        for (float d = 14f + phase; d < distT - 14f; d += 16f)
+                            ci.DrawLine(p + dirT * d, p + dirT * MathF.Min(d + 8f, distT - 14f), tetherCol, 1.8f);
+                        ci.DrawArc(atkTargetPos.Value, 16f + MathF.Sin(_animTime * 8f) * 2f, 0, Mathf.Tau, 16, new Color(1f, 0.34f, 0.26f, 0.72f), 1.8f);
+                    }
+                }
+            }
+            if (!IsTitleDiorama && (u.HpRatio < 0.98f || isSelected || u.IsLieutenant || u.IsHero || hasShield || altShowBars))
+            {
+                float bw = Math.Clamp(22f + MathF.Sqrt(Math.Max(50f, u.MaxHp)) * 0.85f, 24f, u.IsHero ? 44f : (u.IsLieutenant ? 36f : 38f));
+                float bh = u.IsHero ? 5.5f : 4.5f;
                 float topY = pAir.Y - (u.IsLieutenant ? r + 24f : r + 18f);
-                Rect2 bar = new(pAir.X - bw * 0.5f, topY, bw, 4.5f);
+                Rect2 bar = new(pAir.X - bw * 0.5f, topY, bw, bh);
                 ci.DrawRect(bar, new Color(0.08f, 0.08f, 0.1f, 0.88f));
                 Color hpCol = ColorblindMode
                     ? (u.HpRatio > 0.55f ? new Color(0.18f, 0.88f, 1f) : (u.HpRatio > 0.28f ? new Color(1f, 0.76f, 0.16f) : new Color(0.96f, 0.46f, 0.08f)))
                     : (u.HpRatio > 0.55f ? new Color(0.32f, 0.90f, 0.38f) : u.HpRatio > 0.28f ? new Color(0.96f, 0.78f, 0.22f) : new Color(0.95f, 0.28f, 0.26f));
-                ci.DrawRect(new Rect2(bar.Position, new Vector2(bw * u.HpRatio, 4.5f)), hpCol);
+                ci.DrawRect(new Rect2(bar.Position, new Vector2(bw * u.HpRatio, bh)), hpCol);
+                // 100-HP visual segment ticks for instant unit bulk readability
+                if (u.MaxHp >= 180f)
+                {
+                    int segs = Math.Min(6, (int)(u.MaxHp / 100f));
+                    Color tickCol = new(0.06f, 0.06f, 0.09f, 0.72f);
+                    for (int si = 1; si <= segs; si++)
+                    {
+                        float tx = bar.Position.X + bw * (si * 100f / u.MaxHp);
+                        if (tx >= bar.End.X - 2f) break;
+                        ci.DrawLine(new Vector2(tx, bar.Position.Y), new Vector2(tx, bar.End.Y), tickCol, 1.0f);
+                    }
+                }
+                // Cyan ShieldHp overlay strip atop HP bar
+                if (hasShield)
+                {
+                    float sRatio = Math.Clamp(u.ShieldHp / Math.Max(40f, u.MaxHp * 0.55f), 0.08f, 1f);
+                    Rect2 sBar = new(bar.Position.X, bar.Position.Y - 3.2f, bw * sRatio, 2.6f);
+                    ci.DrawRect(new Rect2(bar.Position.X, bar.Position.Y - 3.2f, bw, 2.6f), new Color(0.05f, 0.10f, 0.16f, 0.78f));
+                    ci.DrawRect(sBar, new Color(0.34f, 0.92f, 1f, 0.96f));
+                }
             }
 
             // Golden Battle Veterancy Stars (1..3 kills thresholds: 2 / 5 / 10 kills)

@@ -6310,7 +6310,7 @@ namespace ForsakenLords.Core
                         u.CarriedResourceKind == TileKind.Forest ? $"+{u.CarriedAmount} Timb" : $"+{u.CarriedAmount} Ore"));
                     u.CarriedAmount = 0; u.State = UnitState.Gathering;
                     if (!u.TargetTile.HasValue || Map.GetResource(u.TargetTile.Value.X, u.TargetTile.Value.Y) <= 0)
-                        u.TargetTile = Map.FindNearestResourceTile(u.Position, u.CarriedResourceKind, 32, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null);
+                        u.TargetTile = Map.FindNearestResourceTile(u.Position, u.CarriedResourceKind, 32, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null, t => IsResourceTileGuardedByHostile(u.Faction, t));
                     if (u.TargetTile.HasValue) AssignPath(u, NearestAdjacentWalkable(u.TargetTile.Value));
                 }
                 else MoveAlongPath(u, dropPt, dt);
@@ -6397,11 +6397,11 @@ namespace ForsakenLords.Core
             };
             if (!u.TargetTile.HasValue || Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) != desiredKind || Map.GetResource(u.TargetTile.Value.X, u.TargetTile.Value.Y) <= 0)
             {
-                u.TargetTile = Map.FindNearestResourceTile(u.Position, desiredKind, 32, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null);
+                u.TargetTile = Map.FindNearestResourceTile(u.Position, desiredKind, 32, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null, t => IsResourceTileGuardedByHostile(u.Faction, t));
                 if (!u.TargetTile.HasValue)
                 {
                     TileKind fallback = desiredKind == TileKind.Forest ? TileKind.OreVein : TileKind.Forest;
-                    u.TargetTile = Map.FindNearestResourceTile(u.Position, fallback, 32, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null);
+                    u.TargetTile = Map.FindNearestResourceTile(u.Position, fallback, 32, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null, t => IsResourceTileGuardedByHostile(u.Faction, t));
                     if (u.TargetTile.HasValue) desiredKind = fallback;
                 }
                 if (u.TargetTile.HasValue) AssignPath(u, NearestAdjacentWalkable(u.TargetTile.Value));
@@ -7387,6 +7387,7 @@ namespace ForsakenLords.Core
                     ? 1.22f
                     : 1f + GameCatalog.LieutenantAuraArmorBonus;
             float armorPierce = 1f;
+            float armorTypeMult = 1f;
             bool highGroundBonus = false;
             bool nightAmbushBonus = false;
             if (attackerUnitId >= 0)
@@ -7394,7 +7395,8 @@ namespace ForsakenLords.Core
                 var atkUnit = GetUnit(attackerUnitId);
                 if (atkUnit != null)
                 {
-                    rawDamage *= GameCatalog.GetDamageArmorMultiplier(GameCatalog.GetUnitDamageType(atkUnit), GameCatalog.GetUnitArmorType(target));
+                    armorTypeMult = GameCatalog.GetDamageArmorMultiplier(GameCatalog.GetUnitDamageType(atkUnit), GameCatalog.GetUnitArmorType(target));
+                    rawDamage *= armorTypeMult;
                     int atkElev = atkUnit.Spec.IsFlying ? 2 : Map.GetElevationAt(atkUnit.Position);
                     int tgtElev = target.Spec.IsFlying ? 2 : Map.GetElevationAt(target.Position);
                     if (atkElev > tgtElev) { rawDamage *= 1.15f; if (!atkUnit.Spec.IsFlying) highGroundBonus = true; }
@@ -7488,8 +7490,8 @@ namespace ForsakenLords.Core
                 else if (target.IsWorker) TriggerAlert(target.Position, AlertCategory.Workers, target.Faction);
                 else TriggerAlert(target.Position, AlertCategory.Army, target.Faction);
             }
-            string dmgTag = dmg >= 14f
-                ? (nightAmbushBonus ? "AMBUSH" : (highGroundBonus ? "HIGH_GROUND" : ""))
+            string dmgTag = dmg >= 10f
+                ? (nightAmbushBonus ? "AMBUSH" : (highGroundBonus ? "HIGH_GROUND" : (armorTypeMult >= 1.20f ? "COUNTER" : (armorTypeMult <= 0.80f ? "RESIST" : ""))))
                 : "";
             Events.Add(new SimEvent(SimEventKind.Damage, target.Position, attackerFaction, dmg, dmgTag));
 
@@ -8828,6 +8830,8 @@ namespace ForsakenLords.Core
         private void UpdateEnemyCrownProduction(BuildingEntity eKeep, int workerTarget, int oreReserve)
         {
             RefreshPopulation();
+            if (ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire && GetCombatArmyCount(FactionId.Enemy) >= 10) return;
+            if (ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Lord && GetCombatArmyCount(FactionId.Enemy) >= 18) return;
             int curWorkers = CountWorkers(FactionId.Enemy);
 
             // Mount cavalry FIRST whenever Stables are constructed & promote Stormrider Captain!
@@ -8980,37 +8984,49 @@ namespace ForsakenLords.Core
             }
 
             RefreshPopulation();
+            if (ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire && GetCombatArmyCount(FactionId.Enemy) >= 10) return;
+            if (ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Lord && GetCombatArmyCount(FactionId.Enemy) >= 18) return;
             if (EnemyArmyProducedCount < 3) oreReserve = 0;
+            int maxQueuesThisTick = ActiveMissionId == 0
+                ? (Difficulty == SkirmishDifficulty.Squire ? 1 : (Difficulty == SkirmishDifficulty.Lord ? 2 : 6))
+                : 6;
+            int queuedThisTick = 0;
             bool CanQueueXeno(UnitType ut) => Enemy.PopUsed < Enemy.PopCap && Enemy.Ore >= oreReserve + GameCatalog.GetUnit(ut).TrainCostOre;
+            bool TryQueueXeno(UnitType ut)
+            {
+                if (queuedThisTick >= maxQueuesThisTick || !CanQueueXeno(ut) || !QueueXenoUnit(FactionId.Enemy, ut)) return false;
+                queuedThisTick++;
+                return true;
+            }
             if (Enemy.PopUsed >= Enemy.PopCap || Enemy.Ore < oreReserve + 35) return;
             if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null)
             {
                 int roll = _rng.Next(3);
-                if (roll == 0 && CanQueueXeno(UnitType.Broodlord) && QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord)) { }
-                else if (CountUnitType(FactionId.Enemy, UnitType.BroodQueen) < 2 && CanQueueXeno(UnitType.BroodQueen) && QueueXenoUnit(FactionId.Enemy, UnitType.BroodQueen)) { }
-                else if (CanQueueXeno(UnitType.HiveLeviathan) && QueueXenoUnit(FactionId.Enemy, UnitType.HiveLeviathan)) { }
-                else if (CanQueueXeno(UnitType.Broodlord)) QueueXenoUnit(FactionId.Enemy, UnitType.Broodlord);
+                if (roll == 0 && TryQueueXeno(UnitType.Broodlord)) { }
+                else if (CountUnitType(FactionId.Enemy, UnitType.BroodQueen) < 2 && TryQueueXeno(UnitType.BroodQueen)) { }
+                else if (TryQueueXeno(UnitType.HiveLeviathan)) { }
+                else TryQueueXeno(UnitType.Broodlord);
             }
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null &&
-                (EnemyCounterFocus == AiCounterFocus.AntiAir || (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Mutalisk) < 3)) && CanQueueXeno(UnitType.Mutalisk))
-                QueueXenoUnit(FactionId.Enemy, UnitType.Mutalisk);
-            if (EnemyCounterFocus == AiCounterFocus.AntiTurret && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && CanQueueXeno(UnitType.BileBomber))
-                QueueXenoUnit(FactionId.Enemy, UnitType.BileBomber);
-            if (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Cerebrate) < 2 && CanQueueXeno(UnitType.Cerebrate))
-                QueueXenoUnit(FactionId.Enemy, UnitType.Cerebrate);
-            if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && _rng.Next(4) == 0 && CanQueueXeno(UnitType.VoidStinger))
-                QueueXenoUnit(FactionId.Enemy, UnitType.VoidStinger);
+                (EnemyCounterFocus == AiCounterFocus.AntiAir || (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Mutalisk) < 3)))
+                TryQueueXeno(UnitType.Mutalisk);
+            if (EnemyCounterFocus == AiCounterFocus.AntiTurret && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
+                TryQueueXeno(UnitType.BileBomber);
+            if (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Cerebrate) < 2)
+                TryQueueXeno(UnitType.Cerebrate);
+            if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && _rng.Next(4) == 0)
+                TryQueueXeno(UnitType.VoidStinger);
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)
             {
-                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0 && CanQueueXeno(UnitType.SporeLurker)) QueueXenoUnit(FactionId.Enemy, UnitType.SporeLurker);
-                else if (CanQueueXeno(UnitType.AcidSpitter)) QueueXenoUnit(FactionId.Enemy, UnitType.AcidSpitter);
+                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0 && TryQueueXeno(UnitType.SporeLurker)) { }
+                else TryQueueXeno(UnitType.AcidSpitter);
             }
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
             {
-                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0 && CanQueueXeno(UnitType.Ravager)) QueueXenoUnit(FactionId.Enemy, UnitType.Ravager);
-                else if (CanQueueXeno(UnitType.Scytheling)) QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
-                if (Enemy.Ore >= oreReserve + 180 && CanQueueXeno(UnitType.Scytheling))
-                    QueueXenoUnit(FactionId.Enemy, UnitType.Scytheling);
+                if (Enemy.KeepTier >= 2 && _rng.Next(3) == 0 && TryQueueXeno(UnitType.Ravager)) { }
+                else TryQueueXeno(UnitType.Scytheling);
+                if (Enemy.Ore >= oreReserve + 180)
+                    TryQueueXeno(UnitType.Scytheling);
             }
         }
 
@@ -10397,6 +10413,26 @@ namespace ForsakenLords.Core
             return best;
         }
 
+        private bool IsResourceTileGuardedByHostile(FactionId workerFaction, Int2 tile)
+        {
+            Vec2 tp = Map.TileToWorldCenter(tile.X, tile.Y);
+            const float unitGuardR2 = 240f * 240f;
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var other = Units[i];
+                if (!other.IsAlive || other.IsHiddenInside || other.IsWorker || !AreHostile(workerFaction, other.Faction)) continue;
+                if (Vec2.DistanceSquared(tp, other.Position) <= unitGuardR2) return true;
+            }
+            const float towerGuardR2 = 260f * 260f;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (!b.IsAlive || !b.IsConstructed || b.Spec.AttackDamage <= 0f || !AreHostile(workerFaction, b.Faction)) continue;
+                if (Vec2.DistanceSquared(tp, b.Center) <= towerGuardR2) return true;
+            }
+            return false;
+        }
+
         private UnitEntity? FindAvailableWarriorForEvolution(FactionId faction, UnitType requiredType, Vec2 targetPos)
         {
             UnitEntity? best = null; float bestScore = float.MaxValue;
@@ -10405,7 +10441,8 @@ namespace ForsakenLords.Core
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.Type != requiredType || u.IsHero || u.IsLieutenant || u.IsSummoned) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
-                float d = Vec2.Distance(u.Position, targetPos);
+                float bias = u.State == UnitState.Combat ? 1200f : (u.AttackMoveTarget.HasValue ? 650f : (u.State == UnitState.Idle ? -300f : 0f));
+                float d = Vec2.Distance(u.Position, targetPos) + bias;
                 if (d < bestScore) { bestScore = d; best = u; }
             }
             return best;

@@ -92,6 +92,9 @@ namespace ForsakenLords
             public bool IsEmpty => UnitIds.Count == 0 && BuildingId < 0 && SquadId < 0;
         }
         private readonly ControlGroupSlot[] _controlGroups = { new(), new(), new(), new() };
+        private readonly List<(Vec2 Pos, string Label)> _alertHistory = new(5);
+        private int _alertHistoryCursor;
+        private double _lastAlertHistorySec = -10.0;
         private int _peasantCycleIdx;
         private int _lastVoiceUnitId = -1;
         private int _sameUnitClickCount;
@@ -105,76 +108,7 @@ namespace ForsakenLords
             _camera = new CameraTouchController { Name = "Camera" };
             AddChild(_camera);
             _camera.OnWorldTap += HandleWorldTap;
-            _camera.OnWorldLongPress += (screenPos, worldPos) =>
-            {
-                if (!_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen || _world == null || _lan.IsSpectator) return;
-                if (HasPendingMode()) return;
-                var lpBld = FindBuildingAt(worldPos, roofPadY: 16f);
-                bool insideBldTileRect = lpBld != null && new Rect2(
-                    lpBld.TileOrigin.X * WorldMap.TileSize, lpBld.TileOrigin.Y * WorldMap.TileSize,
-                    lpBld.WidthTiles * WorldMap.TileSize, lpBld.HeightTiles * WorldMap.TileSize).HasPoint(worldPos);
-                // Prefer friendly unit ONLY if not directly on top of a friendly building's footprint
-                var lpUnit = FindUnitAt(worldPos, _localFaction, lpBld != null && lpBld.Faction == _localFaction ? 22f : 42f);
-                if (lpUnit != null && !(lpBld != null && lpBld.Faction == _localFaction && insideBldTileRect))
-                {
-                    // Preserve multi-unit lasso selection if long-pressing a unit already inside it!
-                    if (!(_selectedUnitIds.Count > 1 && _selectedUnitIds.Contains(lpUnit.Id)))
-                        SelectUnit(lpUnit.Id);
-                    _audio.PlaySelectUnit();
-                    _hud.ShowUnitQuickMenu(screenPos, lpUnit);
-                    return;
-                }
-                if (lpBld != null && lpBld.Faction == _localFaction)
-                {
-                    SelectBuilding(lpBld.Id);
-                    _audio.PlaySelectBuilding();
-                    if (!lpBld.IsConstructed)
-                    {
-                        _hud.SetContextCollapsed(false);
-                        string verb = lpBld.Spec.IsOrganic ? "morphing" : "under construction";
-                        _hud.ShowToast($"{lpBld.Spec.ShortName} {verb} ({(int)(lpBld.BuildRatio * 100f)}%)", new Color(0.96f, 0.84f, 0.36f));
-                        return;
-                    }
-                    if (!_hud.ShowBuildingQuickMenu(screenPos, lpBld))
-                        _hud.SetContextCollapsed(false);
-                    return; // NEVER fall through to unit Move/Patrol/Hold radial wheel when long-pressing a friendly building!
-                }
-                bool hasUnit = _selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedSquadId >= 0;
-                bool hasSkill = false;
-                bool isLurker = false;
-                bool isWorker = false;
-                if (_selectedUnitIds.Count > 1)
-                {
-                    bool allW = true;
-                    for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
-                    {
-                        var gu = _world.GetUnit(_selectedUnitIds[gi]);
-                        if (gu == null || !gu.IsAlive) continue;
-                        if (!gu.IsWorker) allW = false;
-                        if (gu.Type == UnitType.SporeLurker) isLurker = true;
-                        if (gu.IsHero || GameCatalog.HasSpecialSkill1(gu)) hasSkill = true;
-                    }
-                    isWorker = allW;
-                }
-                else if (_selectedSquadId >= 0)
-                {
-                    var sq = _world.GetSquad(_selectedSquadId);
-                    var lt = sq != null ? _world.GetUnit(sq.LieutenantUnitId) : null;
-                    if (lt != null && lt.IsAlive)
-                    {
-                        hasSkill = lt.IsHero || GameCatalog.HasSpecialSkill1(lt);
-                        isLurker = lt.Type == UnitType.SporeLurker;
-                    }
-                }
-                else if (_selectedUnitId >= 0)
-                {
-                    var su = _world.GetUnit(_selectedUnitId);
-                    hasSkill = su != null && (su.IsHero || GameCatalog.HasSpecialSkill1(su));
-                    isLurker = su?.Type == UnitType.SporeLurker;
-                    isWorker = su?.IsWorker == true;
-                }
-                _hud.ShowRadialWheel(screenPos, worldPos, hasUnit, hasSkill, isLurker, isWorker);
-            };
+            _camera.OnWorldLongPress += HandleWorldLongPress;
             _camera.OnHoldDragStart += () =>
             {
                 _hud.HideRadialWheel(restoreContext: false);
@@ -698,13 +632,24 @@ namespace ForsakenLords
                 case Key.Space:
                     {
                         if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); break; }
-                        var (alT, alPos, _) = _world.GetAlertState(_localFaction);
-                        if (alT > 0f && alPos.LengthSquared() > 1f)
-                            _camera.FocusWorldPosition(new Vector2(alPos.X, alPos.Y));
+                        if (_alertHistory.Count > 0)
+                        {
+                            if (_alertHistoryCursor >= _alertHistory.Count) _alertHistoryCursor = 0;
+                            var entry = _alertHistory[_alertHistoryCursor];
+                            _alertHistoryCursor = (_alertHistoryCursor + 1) % _alertHistory.Count;
+                            _camera.FocusWorldPosition(new Vector2(entry.Pos.X, entry.Pos.Y));
+                            _hud.ShowToast($"Alert ({_alertHistoryCursor}/{_alertHistory.Count}): {entry.Label}", new Color(1f, 0.86f, 0.40f));
+                        }
                         else
                         {
-                            var k = _world.GetKeep(_localFaction);
-                            if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y));
+                            var (alT, alPos, _) = _world.GetAlertState(_localFaction);
+                            if (alT > 0f && alPos.LengthSquared() > 1f)
+                                _camera.FocusWorldPosition(new Vector2(alPos.X, alPos.Y));
+                            else
+                            {
+                                var k = _world.GetKeep(_localFaction);
+                                if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y));
+                            }
                         }
                         GetViewport().SetInputAsHandled();
                         break;
@@ -1656,7 +1601,7 @@ namespace ForsakenLords
                     if (_selectedSquadId >= 0) PlaySquadVoice(_selectedSquadId, "assault");
                     else if (_selectedUnitIds.Count > 1 && _world.GetUnit(_selectedUnitIds[0]) is { } fuA) _audio.PlayUnitOrderVoice(fuA, "attack");
                     else if (su != null) _audio.PlayUnitOrderVoice(su, "attack");
-                    _renderer.SpawnCommandPing(wp, new Color(1f, 0.42f, 0.30f));
+                    _renderer.SpawnCommandPing(wp, new Color(1f, 0.42f, 0.30f), CommandPingKind.AttackMove);
                 }
                 else if (cmd == "move")
                 {
@@ -1770,7 +1715,7 @@ namespace ForsakenLords
                         else _world.SetBuildingRallyPoint(kp.Id, dest);
                     }
                     _audio.PlayOrderMove();
-                    _renderer.SpawnCommandPing(wp, new Color(1f, 0.86f, 0.34f));
+                    _renderer.SpawnCommandPing(wp, new Color(1f, 0.86f, 0.34f), CommandPingKind.Gather);
                 }
                 else if (cmd == "gather")
                 {
@@ -3359,7 +3304,8 @@ namespace ForsakenLords
                     ExitMapEditorToTitle,
                     StartSurvivalMatch,
                     StartTutorialMatch,
-                    idx => BindControlGroup(idx));
+                    idx => BindControlGroup(idx),
+                    HandleWorldLongPress);
             }
             if (_inReplayMode && _replayPlayer != null && _world != null)
             {
@@ -3482,6 +3428,7 @@ namespace ForsakenLords
                         {
                             var cat = (AlertCategory)Math.Clamp((int)MathF.Round(ev.Value), 0, 5);
                             if (ev.Faction == _localFaction) _hud.AddMinimapPing(ev.Position, cat);
+                            if (ev.Faction == _localFaction) RecordAlertHistory(ev.Position, cat == AlertCategory.Keep ? "Base Under Attack" : (cat == AlertCategory.Hero ? "Hero In Danger" : (cat == AlertCategory.Workers ? "Workers Attacked" : "Combat Alert")));
                             if (ev.Faction == _localFaction && cat is AlertCategory.Keep or AlertCategory.Workers or AlertCategory.Hero or AlertCategory.Expansion)
                             {
                                 bool isXenoP = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
@@ -3719,7 +3666,7 @@ namespace ForsakenLords
                 _audio.PlayOrderMove();
                 var amU = _world.GetUnit(_selectedUnitIds.Count > 1 ? _selectedUnitIds[0] : _pendingAttackMoveUnitId);
                 if (amU != null) _audio.PlayUnitOrderVoice(amU, "attack");
-                _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.42f, 0.30f));
+                _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.42f, 0.30f), CommandPingKind.AttackMove);
                 CancelPendingModes();
                 return;
             }
@@ -3912,7 +3859,7 @@ namespace ForsakenLords
                             _world.IssueSquadAttackTarget(_selectedSquadId, enemy.Position, targetUnitId: enemy.Id);
                         _audio.PlayOrderAttack();
                         PlaySquadVoice(_selectedSquadId, "attack");
-                        _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f));
+                        _renderer.SpawnCommandPing(new Vector2(enemy.Position.X, enemy.Position.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                         _hud.ShowToast($"Company attacking {enemy.DisplayName}", new Color(1f, 0.48f, 0.38f));
                         return;
                     }
@@ -4866,6 +4813,89 @@ namespace ForsakenLords
             }
             _hud.ShowToast($"Need {resSpec.TrainCostTimber} Timb • {resSpec.TrainCostOre} Ore for {resSpec.Name}", new Color(1f, 0.46f, 0.36f));
             return true;
+        }
+
+        private void RecordAlertHistory(Vec2 pos, string label)
+        {
+            if (pos.LengthSquared() < 1f) return;
+            double now = Time.GetTicksMsec() * 0.001;
+            if (_alertHistory.Count > 0 && Vec2.Distance(_alertHistory[0].Pos, pos) < 120f && now - _lastAlertHistorySec < 2.5)
+                return;
+            _lastAlertHistorySec = now;
+            _alertHistory.Insert(0, (pos, label));
+            if (_alertHistory.Count > 5) _alertHistory.RemoveAt(_alertHistory.Count - 1);
+            _alertHistoryCursor = 0;
+        }
+
+        private void HandleWorldLongPress(Vector2 screenPos, Vector2 worldPos)
+        {
+            if (!_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen || _world == null || _lan.IsSpectator) return;
+            if (HasPendingMode()) return;
+            var lpBld = FindBuildingAt(worldPos, roofPadY: 16f);
+            bool insideBldTileRect = lpBld != null && new Rect2(
+                lpBld.TileOrigin.X * WorldMap.TileSize, lpBld.TileOrigin.Y * WorldMap.TileSize,
+                lpBld.WidthTiles * WorldMap.TileSize, lpBld.HeightTiles * WorldMap.TileSize).HasPoint(worldPos);
+            // Prefer friendly unit ONLY if not directly on top of a friendly building's footprint
+            var lpUnit = FindUnitAt(worldPos, _localFaction, lpBld != null && lpBld.Faction == _localFaction ? 22f : 42f);
+            if (lpUnit != null && !(lpBld != null && lpBld.Faction == _localFaction && insideBldTileRect))
+            {
+                // Preserve multi-unit lasso selection if long-pressing a unit already inside it!
+                if (!(_selectedUnitIds.Count > 1 && _selectedUnitIds.Contains(lpUnit.Id)))
+                    SelectUnit(lpUnit.Id);
+                _audio.PlaySelectUnit();
+                _hud.ShowUnitQuickMenu(screenPos, lpUnit);
+                return;
+            }
+            if (lpBld != null && lpBld.Faction == _localFaction)
+            {
+                SelectBuilding(lpBld.Id);
+                _audio.PlaySelectBuilding();
+                if (!lpBld.IsConstructed)
+                {
+                    _hud.SetContextCollapsed(false);
+                    string verb = lpBld.Spec.IsOrganic ? "morphing" : "under construction";
+                    _hud.ShowToast($"{lpBld.Spec.ShortName} {verb} ({(int)(lpBld.BuildRatio * 100f)}%)", new Color(0.96f, 0.84f, 0.36f));
+                    return;
+                }
+                if (!_hud.ShowBuildingQuickMenu(screenPos, lpBld))
+                    _hud.SetContextCollapsed(false);
+                return; // NEVER fall through to unit Move/Patrol/Hold radial wheel when long-pressing a friendly building!
+            }
+            bool hasUnit = _selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedSquadId >= 0;
+            bool hasSkill = false;
+            bool isLurker = false;
+            bool isWorker = false;
+            if (_selectedUnitIds.Count > 1)
+            {
+                bool allW = true;
+                for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
+                {
+                    var gu = _world.GetUnit(_selectedUnitIds[gi]);
+                    if (gu == null || !gu.IsAlive) continue;
+                    if (!gu.IsWorker) allW = false;
+                    if (gu.Type == UnitType.SporeLurker) isLurker = true;
+                    if (gu.IsHero || GameCatalog.HasSpecialSkill1(gu)) hasSkill = true;
+                }
+                isWorker = allW;
+            }
+            else if (_selectedSquadId >= 0)
+            {
+                var sq = _world.GetSquad(_selectedSquadId);
+                var lt = sq != null ? _world.GetUnit(sq.LieutenantUnitId) : null;
+                if (lt != null && lt.IsAlive)
+                {
+                    hasSkill = lt.IsHero || GameCatalog.HasSpecialSkill1(lt);
+                    isLurker = lt.Type == UnitType.SporeLurker;
+                }
+            }
+            else if (_selectedUnitId >= 0)
+            {
+                var su = _world.GetUnit(_selectedUnitId);
+                hasSkill = su != null && (su.IsHero || GameCatalog.HasSpecialSkill1(su));
+                isLurker = su?.Type == UnitType.SporeLurker;
+                isWorker = su?.IsWorker == true;
+            }
+            _hud.ShowRadialWheel(screenPos, worldPos, hasUnit, hasSkill, isLurker, isWorker);
         }
 
         private bool TryFindResourceTileNear(Vector2 worldPos, out Int2 tile, out TileKind kind)

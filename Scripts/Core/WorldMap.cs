@@ -221,7 +221,7 @@ namespace ForsakenLords.Core
                         BuildingOccupancy[Index(x, y)] = -1;
         }
 
-        public Int2? FindNearestResourceTile(Vec2 fromPos, TileKind resourceKind, int maxSearchRadiusTiles = 32, Func<Int2, int>? workerOccupancyFn = null)
+        public Int2? FindNearestResourceTile(Vec2 fromPos, TileKind resourceKind, int maxSearchRadiusTiles = 32, Func<Int2, int>? workerOccupancyFn = null, Func<Int2, bool>? isUnsafeFn = null)
         {
             Int2 origin = WorldToTile(fromPos);
             Int2? best = null;
@@ -243,13 +243,15 @@ namespace ForsakenLords.Core
                         int idx = Index(x, y);
                         if (Tiles[idx] == resourceKind && TileResource[idx] > 0)
                         {
+                            Int2 cand = new(x, y);
+                            if (isUnsafeFn != null && isUnsafeFn(cand)) continue;
                             float dx = x - origin.X;
                             float dy = y - origin.Y;
                             float d2 = dx * dx + dy * dy;
                             float dist = MathF.Sqrt(d2);
-                            int occ = workerOccupancyFn != null ? workerOccupancyFn(new Int2(x, y)) : 0;
+                            int occ = workerOccupancyFn != null ? workerOccupancyFn(cand) : 0;
                             float score = dist + Math.Max(0, occ - 1) * 1.4f;
-                            if (score < bestScore) { bestScore = score; bestDistSq = d2; best = new Int2(x, y); }
+                            if (score < bestScore) { bestScore = score; bestDistSq = d2; best = cand; }
                         }
                     }
                 }
@@ -592,7 +594,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Math.Min(count, offsets.Length); i++)
             {
                 int x = tx + offsets[i][0], y = ty + offsets[i][1];
-                if (x > 0 && y > 0 && x < Width - 1 && y < Height - 1) SetTile(x, y, TileKind.OreVein, 520);
+                if (x > 0 && y > 0 && x < Width - 1 && y < Height - 1) SetTile(x, y, TileKind.OreVein, 760);
             }
         }
 

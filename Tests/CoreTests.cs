@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.61.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.62.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.61.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.62.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -488,6 +488,8 @@ namespace ForsakenLords.Tests
             Run("v1.62.0 Wave-29B: Multi-worker commands, Radial empty/squad states, BuildRatio & Camera mouse guards", TestV162Wave29BInputRadialMultiWorkerAndBuildRatio);
             Run("v1.62.0 Wave-29C: Forgiving 1-tile resource rally, Rally-to-Hero/Officer + SaveCodec round-trip", TestV162Wave29CRallyToUnitAndResourceSnap);
             Run("v1.62.0 Wave-29C: Hero +TALENT banner, Squad Hero parity, Dojo cross-train, Relic 2-tap & QoL hotkeys", TestV162Wave29CTalentCrossTrainAndQolGuards);
+            Run("v1.62.0 Wave-29D: Armor COUNTER/RESIST callouts, segmented Shield HP bars, CommandPingKind, Spacebar ring & Counter-Intel", TestV162Wave29DCombatJuiceReadabilityAndVoiceAudit);
+            Run("v1.62.0 Wave-29D: Evolved Judge Stages 119-120 (Real LongPress, Dojo Stress, Voice-Leak Audit) & Skirmish 3-Tier Matrix", TestV162Wave29DJudgeStages119120AndSkirmishMatrix);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4857,7 +4859,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Lair\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 118") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 120") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Lair'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -5020,7 +5022,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 118)"),
+                && judge.Contains("if (_stage > 120)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -5142,7 +5144,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 118") && judge.Contains("if (_stage > 118)"),
+                && judge.Contains("_stage <= 120") && judge.Contains("if (_stage > 120)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5217,7 +5219,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{st.Timber} Timb / {st.Ore} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 118") && judge.Contains("if (_stage > 118)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 120") && judge.Contains("if (_stage > 120)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5360,7 +5362,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 118") && judge.Contains("if (_stage > 118)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 120") && judge.Contains("if (_stage > 120)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5425,7 +5427,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 118") && judge.Contains("if (_stage > 118)"),
+                && judge.Contains("_stage <= 120") && judge.Contains("if (_stage > 120)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -6251,7 +6253,7 @@ namespace ForsakenLords.Tests
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("99_iphone_short_map_editor.png") && judge.Contains("100_iphone_short_replay_theater.png")
-                && judge.Contains("_stage <= 118") && judge.Contains("if (_stage > 118)"),
+                && judge.Contains("_stage <= 120") && judge.Contains("if (_stage > 120)"),
                 "Judge v6 must audit Map Editor and Replay Theater on 844x390 phones (stages 98-99).");
         }
 
@@ -8018,7 +8020,7 @@ namespace ForsakenLords.Tests
 
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("103_phone_land_1920_to_phone_cmd.png") && judge.Contains("104_phone_land_tap_no_auto_cmd.png")
-                && judge.Contains("_stage <= 118") && judge.Contains("if (_stage > 118)")
+                && judge.Contains("_stage <= 120") && judge.Contains("if (_stage > 120)")
                 && judge.Contains("Phone UI must NOT show a BOX button") && judge.Contains("Phone HUD drawer too large"),
                 "Judge v6 must regression-test 1920->915 CMD, no auto-CMD on phone tap, no phone BOX button, and compact phone HUD size.");
         }
@@ -10529,6 +10531,65 @@ namespace ForsakenLords.Tests
                 && main.Contains("if (!(_selectedUnitIds.Count > 1 && _selectedUnitIds.Contains(lpUnit.Id)))")
                 && main.Contains("Moving -> {poiName}"),
                 "Main.cs must preserve multi-selection on long-press, walk to tapped Shrines/Relays, support Squad [V]/[L], and bind [,]/[F7] idle army & [/] prod building cyclers.");
+        }
+
+        private static void TestV162Wave29DCombatJuiceReadabilityAndVoiceAudit()
+        {
+            // 1. Live sim check: Magic damage vs Heavy armor emits "COUNTER" tag on SimEventKind.Damage
+            var w = new SimulationWorld(16240, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            w.Units.RemoveAll(u => u.Faction != FactionId.Neutral);
+            var mage = w.SpawnUnit(FactionId.Player, UnitType.Acolyte, kp.Center + new Vec2(120f, 0f));
+            var heavy = w.SpawnUnit(FactionId.Enemy, UnitType.RoyalGuard, kp.Center + new Vec2(210f, 0f));
+            w.IssueUnitAttackUnit(mage.Id, heavy.Id);
+            bool sawCounter = false;
+            for (int i = 0; i < 40 && !sawCounter; i++)
+            {
+                w.Step(0.1f);
+                for (int ei = 0; ei < w.Events.Count; ei++)
+                    if (w.Events[ei].Kind == SimEventKind.Damage && w.Events[ei].Text == "COUNTER")
+                        sawCounter = true;
+            }
+            Assert(sawCounter, "Magic damage vs Heavy armor must emit COUNTER callout tag on SimEventKind.Damage.");
+
+            // 2. Static checks across Renderer, HUD, Audio & Main
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(wr.Contains("public enum CommandPingKind")
+                && wr.Contains("CommandPingKind.AttackTarget")
+                && wr.Contains("Godot.Input.IsKeyPressed(Key.Alt)")
+                && wr.Contains("u.ShieldHp > 0.5f && u.ShieldTimer > 0f")
+                && wr.Contains("\"COUNTER!\"")
+                && wr.Contains("UnitType.HiveLeviathan or UnitType.RoyalGuard or UnitType.Berserker"),
+                "WorldRenderer must draw typed CommandPingKind, segmented HP/Shield bars, Alt-show-all-bars, attack tether, COUNTER/RESIST callouts & heavy hit-stop.");
+            Assert(hud.Contains("\"Weak: Magic\"") && hud.Contains("IsRadialWheelVisibleForJudge()") && hud.Contains("Classic RTS creep-camp difficulty markers"),
+                "RtsHud must show Enemy Counter-Intel chip, creep difficulty minimap dots & expose IsRadialWheelVisibleForJudge.");
+            Assert(aud.Contains("public bool RecordVoiceAudit") && aud.Contains("IsHumanOnlyVoiceClip("),
+                "RtsAudioEngine must expose RecordVoiceAudit, VoiceAuditLog & IsHumanOnlyVoiceClip for zero-leak auditing.");
+            Assert(main.Contains("_alertHistory") && main.Contains("RecordAlertHistory(") && main.Contains("HandleWorldLongPress("),
+                "Main.cs must maintain a 5-slot Spacebar alert ring buffer and expose HandleWorldLongPress for real-pipeline judging.");
+        }
+
+        private static void TestV162Wave29DJudgeStages119120AndSkirmishMatrix()
+        {
+            string root = FindRepoRoot()!;
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+            string cpj = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+
+            Assert(judge.Contains("case 119:") && judge.Contains("case 120:")
+                && judge.Contains("120_phone_land_longpress_talent.png")
+                && judge.Contains("121_desktop_dojo_voice_modes.png")
+                && judge.Contains("RealLongPressVerified = _realLongPressVerified")
+                && judge.Contains("DojoDoorStressVerified = _dojoDoorStressVerified")
+                && judge.Contains("VoiceLeakAuditVerified = _voiceLeakAuditVerified")
+                && judge.Contains("MultiModeVictoryVerified = _multiModeVictoryVerified"),
+                "RtsAiJudge must run Stage 119 (Real LongPress + Talent Picker) and Stage 120 (Dojo Door Stress + Xeno Voice-Leak Audit + Multi-Mode Victory).");
+            Assert(cpj.Contains("RunSkirmishDifficultyMatrix(") && cpj.Contains("SkirmishSquireWins") && cpj.Contains("Skirmish 3-Tier Matrix"),
+                "CampaignPlaytestJudge must run the 3-tier Skirmish Difficulty Matrix and report Squire/Lord/Forsaken win rates.");
         }
     }
 }

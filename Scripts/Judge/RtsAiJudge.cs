@@ -97,6 +97,11 @@ namespace ForsakenLords.Judge
         private bool _liveVictoryTriggered;
         private bool _armyMoveStabilityVerified;
         private bool _armyCombatParticipationVerified;
+        private bool _realLongPressVerified;
+        private bool _realLongPressExecuted;
+        private bool _dojoDoorStressVerified;
+        private bool _voiceLeakAuditVerified;
+        private bool _multiModeVictoryVerified;
         private SimulationWorld? _showcaseWorld;
         // Judge v4 real multi-resolution viewport QA fields
         private int _multiResClips;
@@ -178,7 +183,8 @@ namespace ForsakenLords.Judge
             Action exitMapEditor,
             Action startSurvival,
             Action startTutorial,
-            Action<int>? bindControlGroup = null)
+            Action<int>? bindControlGroup = null,
+            Action<Vector2, Vector2>? triggerWorldLongPress = null)
         {
             if (!Active || Done) return;
 
@@ -1423,10 +1429,10 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..102)
-            if (_stage >= 38 && _stage <= 118)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..120)
+            if (_stage >= 38 && _stage <= 120)
             {
-                RunMultiResStage(rootNode, hud, camera, renderer, world, audio, startNewMatch);
+                RunMultiResStage(rootNode, hud, camera, renderer, world, audio, startNewMatch, triggerWorldLongPress);
                 return;
             }
         }
@@ -1462,7 +1468,7 @@ namespace ForsakenLords.Judge
                 DisplayServer.WindowSetSize(_origWindowSize);
         }
 
-        private void RunMultiResStage(Node rootNode, RtsHud hud, CameraTouchController camera, WorldRenderer renderer, SimulationWorld world, RtsAudioEngine audio, Action startCrownSkirmish)
+        private void RunMultiResStage(Node rootNode, RtsHud hud, CameraTouchController camera, WorldRenderer renderer, SimulationWorld world, RtsAudioEngine audio, Action startCrownSkirmish, Action<Vector2, Vector2>? triggerWorldLongPress = null)
         {
             string shotName = "";
             string tag = "";
@@ -1801,6 +1807,14 @@ namespace ForsakenLords.Judge
                 case 118:
                     w = 1280; h = 720; touch = false; tag = "Desktop_LiveOrganicVictory_1280x720"; shotName = "119_live_organic_victory.png";
                     requiredVisibleButtons = new[] { "PLAY AGAIN", "MAIN MENU" };
+                    break;
+                case 119:
+                    w = 915; h = 412; tag = "PhoneLand_RealLongPressAndTalent_915x412"; shotName = "120_phone_land_longpress_talent.png";
+                    requiredVisibleButtons = new[] { "CMD", "HUD" };
+                    break;
+                case 120:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_DojoStressVoiceAndModes_1280x720"; shotName = "121_desktop_dojo_voice_modes.png";
+                    requiredVisibleButtons = new[] { "MENU", "CAMP" };
                     break;
             }
 
@@ -2913,9 +2927,196 @@ namespace ForsakenLords.Judge
                         _liveVictoryTriggered = false;
                         startCrownSkirmish();
                         break;
+                    case 119:
+                        // Start fresh live Crown Skirmish so next frame exercises REAL Main.HandleWorldLongPress + Hero Strip +TALENT picker!
+                        _realLongPressExecuted = false;
+                        _realLongPressVerified = false;
+                        startCrownSkirmish();
+                        break;
+                    case 120:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            // (A) Dojo Doorway 8-Direction Stress (4 peasants from N/S/E/W + diagonal corners -> 0 idle door stalls!)
+                            var djW = new SimulationWorld(16201, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+                            djW.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+                            djW.Player.Timber = 1200; djW.Player.Ore = 1200; djW.Player.PopCap = 40;
+                            var djk = djW.GetKeep(FactionId.Player)!;
+                            var dBar = djW.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(djk.TileOrigin.X + 4, djk.TileOrigin.Y - 3), true);
+                            var dArc = djW.SpawnBuilding(FactionId.Player, BuildingType.ArcheryRange, new Int2(djk.TileOrigin.X + 8, djk.TileOrigin.Y - 3), true);
+                            Vec2[] offsets = { new(-180f, -140f), new(180f, -140f), new(-180f, 150f), new(180f, 150f) };
+                            var sentIds = new List<int>(4);
+                            for (int pi = 0; pi < 4; pi++)
+                            {
+                                var targetDojo = (pi % 2 == 0) ? dBar : dArc;
+                                var p = djW.SpawnUnit(FactionId.Player, UnitType.Peasant, targetDojo.Center + offsets[pi]);
+                                if (djW.SendUnitToBuilding(p.Id, targetDojo.Id)) sentIds.Add(p.Id);
+                            }
+                            for (int st = 0; st < 280; st++) djW.Step(0.1f);
+                            int graduated = 0, stalledIdle = 0;
+                            for (int pi = 0; pi < sentIds.Count; pi++)
+                            {
+                                var u = djW.GetUnit(sentIds[pi]);
+                                if (u != null && u.IsAlive && u.Type != UnitType.Peasant) graduated++;
+                                else if (u != null && u.IsAlive && u.State == UnitState.Idle) stalledIdle++;
+                            }
+                            _dojoDoorStressVerified = sentIds.Count == 4 && graduated == 4 && stalledIdle == 0;
+                            if (!_dojoDoorStressVerified)
+                            {
+                                _multiResOverlaps++;
+                                GD.PrintErr($"[RtsAiJudge] FAIL Stage 120 DojoDoorStress: sent={sentIds.Count}, graduated={graduated}/4, stalledIdle={stalledIdle}!");
+                            }
+
+                            // (B) Xeno Voice-Leak Auditor (zero human-only voice clips allowed while LocalRaceIsXeno == true!)
+                            bool prevXenoAudio = audio.LocalRaceIsXeno;
+                            audio.LocalRaceIsXeno = true;
+                            audio.ClearVoiceAudit();
+                            audio.RecordVoiceAudit = true;
+                            var xvW = new SimulationWorld(16202, MapPreset.TwinFords, SkirmishDifficulty.Squire, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+                            var xvk = xvW.GetKeep(FactionId.Player)!;
+                            var xDrone = xvW.SpawnUnit(FactionId.Player, UnitType.Drone, xvk.Center + new Vec2(90f, 0f));
+                            var xQueen = xvW.SpawnUnit(FactionId.Player, UnitType.BroodQueen, xvk.Center + new Vec2(120f, 30f));
+                            var xHero = xvW.SpawnUnit(FactionId.Player, UnitType.Ravager, xvk.Center + new Vec2(130f, -30f));
+                            xHero.IsHero = true; xHero.HeroLineage = HeroLineage.ApexBehemoth; xHero.Name = "Kraxor";
+                            audio.PlayUnitSelectVoice(xDrone, 1);
+                            audio.PlayUnitSelectVoice(xQueen, 1);
+                            audio.PlayUnitSelectVoice(xHero, 1);
+                            audio.PlayUnitOrderVoice(xHero, "attack");
+                            var synthEvs = new List<SimEvent>
+                            {
+                                new(SimEventKind.Promoted, xHero.Position, FactionId.Player, 1f, "Brood Alpha"),
+                                new(SimEventKind.CommanderOrder, xHero.Position, FactionId.Player, 1f, "ATTACK"),
+                                new(SimEventKind.HeroAbilityCast, xHero.Position, FactionId.Player, 1f, "CARAPACE_CHARGE"),
+                                new(SimEventKind.HeroAscended, xHero.Position, FactionId.Player, 1f, "APEX"),
+                                new(SimEventKind.UnderAttack, xvk.Center, FactionId.Player, (float)AlertCategory.Keep, "")
+                            };
+                            audio.ConsumeSimEvents(synthEvs, xvk.Center);
+                            audio.RecordVoiceAudit = false;
+                            int humanLeaks = 0;
+                            string leakSample = "";
+                            for (int ai = 0; ai < audio.VoiceAuditLog.Count; ai++)
+                            {
+                                var entry = audio.VoiceAuditLog[ai];
+                                if (entry.XenoMode && RtsAudioEngine.IsHumanOnlyVoiceClip(entry.ClipId))
+                                {
+                                    humanLeaks++;
+                                    leakSample = entry.ClipId;
+                                }
+                            }
+                            audio.LocalRaceIsXeno = prevXenoAudio;
+                            _voiceLeakAuditVerified = humanLeaks == 0 && audio.VoiceAuditLog.Count >= 3;
+                            if (!_voiceLeakAuditVerified)
+                            {
+                                _multiResOverlaps++;
+                                GD.PrintErr($"[RtsAiJudge] FAIL Stage 120 VoiceLeakAudit: humanLeaks={humanLeaks} (sample='{leakSample}'), clipsAudited={audio.VoiceAuditLog.Count}!");
+                            }
+
+                            // (C) Multi-Mode Organic Victory Matrix (Xeno Skirmish + Relic M5 + Survive M3)
+                            bool xenoWinOk = false, relicWinOk = false, surviveWinOk = false;
+                            {
+                                var xWinW = new SimulationWorld(16203, MapPreset.TwinFords, SkirmishDifficulty.Squire, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+                                var xek = xWinW.GetKeep(FactionId.Enemy);
+                                if (xek != null) { xek.Hp = 0f; xWinW.Buildings.Remove(xek); }
+                                xWinW.Step(0.1f);
+                                xenoWinOk = xWinW.Status == MatchStatus.Victory;
+                            }
+                            {
+                                var m5 = SimulationWorld.CreateCampaignWorld(5, SkirmishDifficulty.Squire);
+                                m5.DisableEnemyAi = true;
+                                var m5Hero = m5.GetActiveHeroes(FactionId.Player).FirstOrDefault();
+                                if (m5Hero != null)
+                                {
+                                    for (int ri = 0; ri < m5.RelicDrops.Count; ri++)
+                                    {
+                                        if (!m5.RelicDrops[ri].Collected && m5.RelicDrops[ri].IsObjectiveRelic)
+                                        {
+                                            m5Hero.Position = m5.RelicDrops[ri].Position;
+                                            m5.Step(0.1f);
+                                        }
+                                    }
+                                }
+                                relicWinOk = m5.Status == MatchStatus.Victory;
+                            }
+                            {
+                                var m3 = SimulationWorld.CreateCampaignWorld(3, SkirmishDifficulty.Squire);
+                                m3.DisableEnemyAi = true;
+                                m3.Units.RemoveAll(u => u.Faction == FactionId.Enemy);
+                                for (int st = 0; st < 2000 && m3.Status == MatchStatus.Playing; st++) m3.Step(0.1f);
+                                surviveWinOk = m3.Status == MatchStatus.Victory;
+                            }
+                            _multiModeVictoryVerified = xenoWinOk && relicWinOk && surviveWinOk;
+                            if (!_multiModeVictoryVerified)
+                            {
+                                _multiResOverlaps++;
+                                GD.PrintErr($"[RtsAiJudge] FAIL Stage 120 MultiModeVictory: xeno={xenoWinOk}, relic={relicWinOk}, survive={surviveWinOk}!");
+                            }
+
+                            djW.Map.RevealAll(); djW.Map.FogDirty = true;
+                            renderer.BindWorld(djW); hud.BindWorld(djW, camera);
+                            hud.SetDrawerCollapsedForJudge(false);
+                            hud.SetContextCollapsedForJudge(false);
+                            hud.UpdateSelection(dBar.Id >= 0 ? -1 : -1, -1, dBar.Id);
+                            hud.Refresh(1f, false);
+                            camera.FocusWorldPosition(new Vector2(dBar.Center.X, dBar.Center.Y));
+                            camera.Zoom = new Vector2(1.05f, 1.05f);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
+                return;
+            }
+
+            if (_stage == 119 && !_realLongPressExecuted && _stageWallTimer > 0.08f)
+            {
+                _realLongPressExecuted = true;
+                world.DisableEnemyAi = true;
+                world.Map.RevealAll(); world.Map.FogDirty = true;
+                var pk = world.GetKeep(FactionId.Player);
+                bool allClean = pk != null && triggerWorldLongPress != null;
+                if (pk != null && triggerWorldLongPress != null)
+                {
+                    var bBar = world.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y - 2), true);
+                    var bHov = world.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(pk.TileOrigin.X - 3, pk.TileOrigin.Y), true);
+                    var bTow = world.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y + 2), false);
+                    var blds = new[] { pk, bBar, bHov, bTow };
+                    // Put a friendly warrior right beside each building to test the building-vs-unit priority bug!
+                    for (int bi = 0; bi < blds.Length; bi++)
+                    {
+                        var bd = blds[bi];
+                        world.SpawnUnit(FactionId.Player, UnitType.Footman, bd.Center + new Vec2(16f, 0f));
+                        hud.HideRadialWheel(false);
+                        Vector2 wp = new(bd.Center.X, bd.Center.Y);
+                        Vector2 sp = new(450f, 200f);
+                        triggerWorldLongPress(sp, wp);
+                        if (hud.IsRadialWheelVisibleForJudge())
+                        {
+                            allClean = false;
+                            _multiResOverlaps++;
+                            _multiResIssueSamples.Add($"RealLongPress FAIL: radial wheel opened on {bd.Type}!");
+                            GD.PrintErr($"[RtsAiJudge] FAIL Stage 119 RealLongPress: unit radial wheel opened on {bd.Type}!");
+                        }
+                    }
+                    // Also open Hero Talent Picker on a Level 3 Hero so layout audit checks it on 915x412!
+                    var hero = world.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(110f, -20f));
+                    hero.IsHero = true; hero.HeroLevel = 3; hero.HeroLineage = HeroLineage.Warlord; hero.Name = "Aldric";
+                    hud.HideRadialWheel(false);
+                    hud.SetDrawerCollapsedForJudge(true);
+                    hud.SetContextCollapsedForJudge(true);
+                    hud.Refresh(1f, false);
+                    bool pickerOpened = hud.ShowHeroTalentPicker(hero.Id, new Vector2(260f, 165f));
+                    if (!pickerOpened)
+                    {
+                        allClean = false;
+                        _multiResOverlaps++;
+                        GD.PrintErr("[RtsAiJudge] FAIL Stage 119: ShowHeroTalentPicker did not open for Lv.3 Hero!");
+                    }
+                    camera.FocusWorldPosition(new Vector2(hero.Position.X, hero.Position.Y));
+                    camera.Zoom = new Vector2(1.06f, 1.06f);
+                }
+                _realLongPressVerified = allClean;
                 return;
             }
 
@@ -2940,7 +3141,8 @@ namespace ForsakenLords.Judge
                 {
                     _liveVictoryVerified = hud.IsEndModalVisible
                         && string.Equals(hud.EndModalTitleText, "VICTORY", StringComparison.OrdinalIgnoreCase)
-                        && hud.EndModalSummaryText.Contains("Enemy stronghold fell", StringComparison.OrdinalIgnoreCase);
+                        && (hud.EndModalSummaryText.Contains("Enemy stronghold fell", StringComparison.OrdinalIgnoreCase)
+                            || hud.EndModalSummaryText.Contains("Enemy Overhive fell", StringComparison.OrdinalIgnoreCase));
                     if (!_liveVictoryVerified)
                     {
                         _multiResOverlaps++;
@@ -2966,7 +3168,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 118)
+                if (_stage > 120)
                 {
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);
@@ -3384,7 +3586,8 @@ namespace ForsakenLords.Judge
             int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 12 ? 2 : 1), 0, 15);
             int sAudio = Math.Clamp((audio.LoadedMusicCount >= 22 ? 4 : (audio.LoadedMusicCount >= 20 ? 3 : 2)) + (audio.LoadedSfxCount >= 75 ? 4 : 3) + (audio.LoadedAmbienceCount >= 5 ? 1 : 0) + (audio.LoadedVoiceCount >= 441 ? 4 : (audio.LoadedVoiceCount >= 427 ? 3 : 2)) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 3 : 1) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 2 : 1) + (aiGateOk ? 2 : 0), 0, 15);
-            bool liveTacticsOk = _liveVictoryVerified && _armyMoveStabilityVerified && _armyCombatParticipationVerified;
+            bool liveTacticsOk = _liveVictoryVerified && _armyMoveStabilityVerified && _armyCombatParticipationVerified
+                && _realLongPressVerified && _dojoDoorStressVerified && _voiceLeakAuditVerified && _multiModeVictoryVerified;
             int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (_campaign16Verified ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0) - (liveTacticsOk ? 0 : 4), 0, 15);
             int sHud = Math.Clamp((!_hudHasOverlap ? 3 : 0) + (_hudMinBtnHeight >= 44f ? 2 : 1) + (!_hudCompactOverlap ? 1 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0) + (_buttonTextOverflows == 0 ? 2 : 0) + ((_multiResClips == 0 && _multiResOverlaps == 0 && _multiResHiddenFooters == 0 && _multiResBadHScrolls == 0) ? 3 : 0), 0, 15);
             int sPerf = Math.Clamp((fps >= 90f ? 4 : (fps >= 60f ? 3 : 1)) + (_calderaAvgFps >= 90f ? 3 : (_calderaAvgFps >= 60f ? 2 : 0)) + (p99Ms <= 28f ? 2 : 1) + (_startBootMs <= 500f ? 1 : 0), 0, 10);
@@ -3463,6 +3666,10 @@ namespace ForsakenLords.Judge
                 LiveOrganicVictoryVerified = _liveVictoryVerified,
                 ArmyMoveStabilityVerified = _armyMoveStabilityVerified,
                 ArmyCombatParticipationVerified = _armyCombatParticipationVerified,
+                RealLongPressVerified = _realLongPressVerified,
+                DojoDoorStressVerified = _dojoDoorStressVerified,
+                VoiceLeakAuditVerified = _voiceLeakAuditVerified,
+                MultiModeVictoryVerified = _multiModeVictoryVerified,
                 PeakTimber = _peakTimber,
                 PeakOre = _peakOre,
                 MaxPopUsed = _maxPopUsed,
