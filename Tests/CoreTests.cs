@@ -348,6 +348,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Live Keep/BroodPit PopBonus & tower mode chips + AI Queen multi-hive reserve", TestLiveBuildingStatChipsAndAiMultiHiveQueen);
             Run("v1.50.0 True SporeLurker burrow stealth in renderer, minimap & click targeting", TestBurrowStealthRenderingAndTargeting);
             Run("v1.50.0 BroodSovereign Ult keeps CD when no targets & VenomMatriarch scales Acid Glands", TestBroodSovereignUltAndVenomMatriarchScaling);
+            Run("v1.50.0 Champion Astral Storm scales ArcaneMastery once & AstralRanger respects stealth", TestAstralStormSingleScalingAndStealth);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6996,6 +6997,26 @@ namespace ForsakenLords.Tests
             Assert(MathF.Abs(w.Projectiles[0].Amount - expected) < 0.5f,
                 $"VenomMatriarch Acid Volley must scale with Acid Glands! got={w.Projectiles[0].Amount:F1} expected={expected:F1}");
             _ = foe;
+        }
+
+        private static void TestAstralStormSingleScalingAndStealth()
+        {
+            var w = new SimulationWorld(seed: 195) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var ch = w.SpawnUnit(FactionId.Player, UnitType.Champion, kp.Center + new Vec2(100, 0));
+            ch.SpecialSkill2Cooldown = 0f;
+            w.Player.ArcaneUpgradeLevel = 2; // +50% => 36 * 1.50 = 54 (NOT 36 * 2.25 = 81!)
+            w.SpawnUnit(FactionId.Enemy, UnitType.Footman, ch.Position + new Vec2(120, 0));
+            w.Projectiles.Clear();
+            Assert(w.CastUnitSpecial2(ch.Id), "Champion Astral Storm should cast.");
+            Assert(w.Projectiles.Count == 5, $"Astral Storm should fire 5 FrostBolts (got {w.Projectiles.Count}).");
+            Assert(MathF.Abs(w.Projectiles[0].Amount - 54f) < 0.5f,
+                $"Astral Storm FrostBolt must apply ArcaneMastery ONCE (expected 54, got {w.Projectiles[0].Amount:F1}).");
+
+            string? repoRoot = FindRepoRoot();
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("|| !IsUnitDetected(cand, u.Faction)) continue;"),
+                "AstralRanger secondary target must respect burrow stealth via IsUnitDetected.");
         }
     }
 }

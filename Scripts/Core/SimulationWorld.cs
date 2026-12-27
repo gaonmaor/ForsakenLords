@@ -3152,7 +3152,7 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < 5; i++)
                     {
                         var t = targets[i % targets.Count];
-                        SpawnProjectile(ProjectileKind.FrostBolt, u.Faction, u.Position, t.Id, -1, t.Position, 430f, 36f * arcaneMult, true, u.Id);
+                        SpawnProjectile(ProjectileKind.FrostBolt, u.Faction, u.Position, t.Id, -1, t.Position, 430f, 36f, true, u.Id);
                     }
                 }
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 195f, "ASTRAL_STORM!"));
@@ -6266,7 +6266,7 @@ namespace ForsakenLords.Core
                         for (int si = 0; si < Units.Count; si++)
                         {
                             var cand = Units[si];
-                            if (cand.Id == target.Id || !cand.IsAlive || cand.IsHiddenInside || !AreHostile(u.Faction, cand.Faction)) continue;
+                            if (cand.Id == target.Id || !cand.IsAlive || cand.IsHiddenInside || !AreHostile(u.Faction, cand.Faction) || !IsUnitDetected(cand, u.Faction)) continue;
                             float d2 = Vec2.DistanceSquared(u.Position, cand.Position);
                             if (d2 < bestS) { bestS = d2; secondary = cand; }
                         }
