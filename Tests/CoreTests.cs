@@ -342,6 +342,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Main LAN client routes smart tap/rally/gather/heal/relic/squad & Overhive drop-off", TestMainLanClientSmartOrderParity);
             Run("v1.50.0 Campaign heirloom Relic applies after level scaling & bonus Relic snaps walkable", TestCampaignHeirloomRelicAndSnapGuard);
             Run("v1.50.0 AI retreat clears stale targets & base recall unburrows SporeLurkers", TestAiRetreatAndBurrowRecallGuards);
+            Run("v1.50.0 GatherNearby skips hidden Dojo officers & NetProtocol ChatPing clamps payload", TestOfficerGatherAndChatPingHardening);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6861,6 +6862,39 @@ namespace ForsakenLords.Tests
                 "Recall block must unburrow & ClearTransientOrders.");
             Assert(sim.Contains("else if (!u.IsBurrowed && Vec2.Distance(u.Position, eKeep.Center) > 360f && u.State == UnitState.Combat)"),
                 "Outnumbered skirmish retreat must skip burrowed units.");
+        }
+
+        private static void TestOfficerGatherAndChatPingHardening()
+        {
+            var w = new SimulationWorld(seed: 193) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var u1 = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(100, 0));
+            var u2 = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(130, 0));
+            var sq = w.FormCompanyFromUnits(FactionId.Player, new[] { u1.Id }, out _)!;
+            foreach (var s in w.Squads)
+            {
+                if (s.Faction == FactionId.Player)
+                {
+                    var o = w.GetUnit(s.LieutenantUnitId);
+                    if (o != null) o.State = UnitState.TrainingInside;
+                }
+            }
+            int got = w.GatherNearbyCombatUnitsUnderNearestOfficer(FactionId.Player, u2.Position, out _);
+            Assert(got == 0, $"GatherNearbyCombatUnitsUnderNearestOfficer must skip officers hidden inside Dojos (got {got}, sqId={sq.Id}).");
+
+            Assert(w.PlayerUnitsTrainedByType.Length > (int)UnitType.VoidStinger
+                && w.PlayerUnitsLostByType.Length > (int)UnitType.VoidStinger
+                && w.PlayerKillsByType.Length > (int)UnitType.VoidStinger,
+                "War Ledger arrays must cover MagmaBehemoth/RoyalGuard/VoidStinger (up to 38).");
+
+            w.Events.Clear();
+            string huge = new string('X', 200);
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.ChatPing, X = float.NaN, Y = float.PositiveInfinity, Text = huge }),
+                "ChatPing should succeed with sanitized coordinates & clamped text.");
+            Assert(w.Events.Count == 1 && float.IsFinite(w.Events[0].Position.X) && float.IsFinite(w.Events[0].Position.Y),
+                "ChatPing position must be finite.");
+            Assert(w.Events[0].Text.Length <= "LAN_PING|".Length + 80,
+                $"ChatPing text must be clamped to 80 chars (got {w.Events[0].Text.Length}).");
         }
     }
 }

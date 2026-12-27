@@ -1172,8 +1172,11 @@ namespace ForsakenLords.Core
                     }
                 case NetCmdKind.ChatPing:
                     {
-                        string msg = string.IsNullOrWhiteSpace(cmd.Text) ? "Ping!" : cmd.Text;
-                        w.Events.Add(new SimEvent(SimEventKind.OrderIssued, new Vec2(cmd.X, cmd.Y), senderFaction, 0f, $"LAN_PING|{msg}"));
+                        float px = float.IsFinite(cmd.X) ? Math.Clamp(cmd.X, 0f, w.Map.WorldWidth) : 0f;
+                        float py = float.IsFinite(cmd.Y) ? Math.Clamp(cmd.Y, 0f, w.Map.WorldHeight) : 0f;
+                        string raw = string.IsNullOrWhiteSpace(cmd.Text) ? "Ping!" : cmd.Text.Trim();
+                        string msg = raw.Length > 80 ? raw.Substring(0, 80) : raw;
+                        w.Events.Add(new SimEvent(SimEventKind.OrderIssued, new Vec2(px, py), senderFaction, 0f, $"LAN_PING|{msg}"));
                         return true;
                     }
                 case NetCmdKind.UpgradeTower:

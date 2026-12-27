@@ -148,9 +148,9 @@ namespace ForsakenLords.Core
             return c;
         }
         public int PeakArmySize { get; private set; }
-        public int[] PlayerUnitsTrainedByType { get; } = new int[36];
-        public int[] PlayerUnitsLostByType { get; } = new int[36];
-        public int[] PlayerKillsByType { get; } = new int[36];
+        public int[] PlayerUnitsTrainedByType { get; } = new int[40];
+        public int[] PlayerUnitsLostByType { get; } = new int[40];
+        public int[] PlayerKillsByType { get; } = new int[40];
         public float TotalDamageDealt { get; private set; }
         public int BeaconsCapturedCount { get; private set; }
         public int RelicsCollectedCount { get; private set; }
@@ -3895,7 +3895,7 @@ namespace ForsakenLords.Core
             var sq = GetSquad(squadId);
             if (sq == null) return 0;
             var lt = GetUnit(sq.LieutenantUnitId);
-            Vec2 anchor = lt?.Position ?? sq.ZoneCenter;
+            Vec2 anchor = (lt != null && lt.IsAlive && !lt.IsHiddenInside) ? lt.Position : sq.ZoneCenter;
             float r2 = radius * radius;
             var eligible = new List<(UnitEntity Unit, float DistSq)>();
             for (int i = 0; i < Units.Count; i++)
@@ -3929,7 +3929,7 @@ namespace ForsakenLords.Core
                 var sq = Squads[i];
                 if (sq.Faction != faction || sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
                 var lt = GetUnit(sq.LieutenantUnitId);
-                if (lt == null || !lt.IsAlive) continue;
+                if (lt == null || !lt.IsAlive || lt.IsHiddenInside) continue;
                 float score = Vec2.Distance(nearWorldPos, lt.Position) - (lt.IsCommander ? 180f : 0f);
                 if (score < bestScore) { bestScore = score; best = sq; }
             }
