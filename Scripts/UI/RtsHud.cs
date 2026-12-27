@@ -744,7 +744,7 @@ namespace ForsakenLords.UI
                         float ratio = Math.Clamp(b.TimeSec / duration, 0f, 1f);
                         string lbl = b.Label ?? "";
                         Color c = lbl.Contains("Hero", StringComparison.OrdinalIgnoreCase) ? new Color(1f, 0.86f, 0.30f)
-                            : (lbl.Contains("Destroyed", StringComparison.OrdinalIgnoreCase) || lbl.Contains("Fell", StringComparison.OrdinalIgnoreCase) || lbl.Contains("Boss", StringComparison.OrdinalIgnoreCase)
+                            : (lbl.Contains("Razed", StringComparison.OrdinalIgnoreCase) || lbl.Contains("Destroyed", StringComparison.OrdinalIgnoreCase) || lbl.Contains("Fell", StringComparison.OrdinalIgnoreCase) || lbl.Contains("Boss", StringComparison.OrdinalIgnoreCase)
                                 ? new Color(1f, 0.38f, 0.34f)
                                 : new Color(0.42f, 0.88f, 1f));
                         _marks.Add((ratio, c));

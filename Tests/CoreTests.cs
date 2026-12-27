@@ -301,6 +301,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 Killed en-route trainee immediately unblocks Dojo FIFO queue", TestDeadTraineeUnblocksDojoFifoQueue);
             Run("v1.48.0 IssueSquadMove & IssueSquadAttackTarget clear stale transient flags", TestSquadMoveAndFocusClearTransientOrders);
             Run("v1.49.0 Replay Theater labels razed buildings & snaps unit positions on Seek", TestReplayBookmarksAndSeekSnap);
+            Run("v1.49.0 Replay bookmark track red-tags Razed & Win64 script streams stdout", TestReplayBookmarkRedTagAndWin64Streaming);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5822,6 +5823,17 @@ namespace ForsakenLords.Tests
             player.Seek(data.Frames[data.Frames.Count - 1].ElapsedTime, w);
             Assert(Vec2.Distance(u.Position, recordedPos) < 0.5f,
                 $"ReplayPlayer.Seek must snap unit positions exactly (no LAN lerp smear)! got {u.Position.X},{u.Position.Y} vs {recordedPos.X},{recordedPos.Y}");
+        }
+        private static void TestReplayBookmarkRedTagAndWin64Streaming()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            string win = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "build_windows_release.ps1"));
+            Assert(hud.Contains("lbl.Contains(\"Razed\", StringComparison.OrdinalIgnoreCase)"),
+                "ReplayBookmarkTrack must keep red color-coding for '{ShortName} Razed' bookmarks.");
+            Assert(!win.Contains("$exportLog = & $GodotExe"),
+                "build_windows_release.ps1 must stream Godot output live instead of buffering 2>&1 (prevents PowerShell deadlock).");
         }
     }
 }

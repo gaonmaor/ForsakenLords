@@ -38,18 +38,16 @@ if ($LASTEXITCODE -ne 0) { throw "Unit tests failed!" }
 Write-Host "[2/3] Exporting Forsaken Lords ($VerSuffix) Windows 64-bit standalone..." -ForegroundColor Cyan
 $prevEap = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
-$exportLog = & $GodotExe --headless --path "$ProjectDir" --export-release "Windows Desktop" "$StageDir\ForsakenLords.exe" 2>&1
-$exportExit = $LASTEXITCODE
-$ErrorActionPreference = $prevEap
-
 $skipNextLine = $false
-foreach ($line in $exportLog) {
-    $txt = "$line"
-    if ($txt -match 'export/android/shutdown_adb_on_exit') { $skipNextLine = $true; continue }
-    if ($skipNextLine -and $txt -match '^\s*at:\s*_EDITOR_GET') { $skipNextLine = $false; continue }
+& $GodotExe --headless --path "$ProjectDir" --export-release "Windows Desktop" "$StageDir\ForsakenLords.exe" | ForEach-Object {
+    $txt = "$_"
+    if ($txt -match 'export/android/shutdown_adb_on_exit') { $skipNextLine = $true; return }
+    if ($skipNextLine -and $txt -match '^\s*at:\s*_EDITOR_GET') { $skipNextLine = $false; return }
     $skipNextLine = $false
     Write-Host $txt
 }
+$exportExit = $LASTEXITCODE
+$ErrorActionPreference = $prevEap
 
 if ($exportExit -ne 0) { throw "Godot Windows Desktop export failed with exit code $exportExit" }
 if (-not (Test-Path "$StageDir\data_ForsakenLords_windows_x86_64\ForsakenLords.dll")) {
