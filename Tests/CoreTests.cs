@@ -316,6 +316,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Crowded Attack-Move settles near goal & Xeno Turtle reserves tower Ore", TestStuckAttackMoveSettlesAndXenoTurtleReserve);
             Run("v1.49.0 Attack-Ground siege bombardment splashes buildings & Sunfire deals 1.35x", TestAttackGroundSiegeAndSunfireDamageBuildings);
             Run("v1.49.0 Successor Officer gets LtArchetype aura, AutoRecruit skips hidden & Militia keeps Weapons", TestSuccessorOfficerAutoRecruitAndMilitiaExpiry);
+            Run("v1.49.0 Revived Hero keeps VenomOrb +8 dmg & Stables evolution keeps Iron Barding", TestReviveVenomOrbAndStablesBarding);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6252,9 +6253,42 @@ namespace ForsakenLords.Tests
             peasant.MilitiaTimer = 0.04f;
             peasant.MaxHp += 40f; peasant.Hp = peasant.MaxHp; peasant.Armor += 2f; peasant.AttackDamage = 13f;
             w.Step(0.05f);
-            float expected = GameCatalog.Peasant.AttackDamage * MathF.Pow(1.18f, 2);
+            float expected = GameCatalog.Peasant.AttackDamage * (1f + 2 * 0.18f);
             Assert(peasant.MilitiaTimer == 0f && MathF.Abs(peasant.AttackDamage - expected) < 0.1f,
                 $"Militia expiry must keep Weapons Lv.2 dmg ({expected:F2}), got {peasant.AttackDamage:F2}");
+        }
+
+        private static void TestReviveVenomOrbAndStablesBarding()
+        {
+            // 1. Revived Hero with HasVenomOrb must retain +8 flat AttackDamage bonus!
+            var w = new SimulationWorld(seed: 168) { DisableEnemyAi = true };
+            w.Player.Ore = 500;
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            w.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y), constructed: true);
+            w.Player.FallenHeroes.Add(new FallenHeroRecord
+            {
+                Name = "NoOrb", BaseType = UnitType.Templar, Lineage = HeroLineage.Warlord, Level = 3, HasVenomOrb = false
+            });
+            w.Player.FallenHeroes.Add(new FallenHeroRecord
+            {
+                Name = "WithOrb", BaseType = UnitType.Templar, Lineage = HeroLineage.Warlord, Level = 3, HasVenomOrb = true
+            });
+            Assert(w.ReviveFallenHero(FactionId.Player, 0), "Revive NoOrb hero.");
+            Assert(w.ReviveFallenHero(FactionId.Player, 0), "Revive WithOrb hero.");
+            UnitEntity? noOrb = null, withOrb = null;
+            foreach (var u in w.Units)
+            {
+                if (u.Name == "NoOrb") noOrb = u;
+                if (u.Name == "WithOrb") withOrb = u;
+            }
+            Assert(noOrb != null && withOrb != null && MathF.Abs((withOrb.AttackDamage - noOrb.AttackDamage) - 8f) < 0.2f,
+                $"Revived Hero with Orb of Venom must keep exact +8 flat dmg bonus (matching BuyMerchantItem)! noOrb={noOrb?.AttackDamage:F1}, withOrb={withOrb?.AttackDamage:F1}");
+
+            // 2. Static guard: Dojo evolution applies WarBardingLevel * 3f for mounted cavalry.
+            string? repoRoot = FindRepoRoot();
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("u.Armor = spec.Armor + fs.ArmorUpgradeLevel * 2f + (spec.IsMounted ? fs.WarBardingLevel * 3f : 0f);"),
+                "Stables dojo evolution must preserve Iron Barding (+3 Armor/lv) on mounted units.");
         }
     }
 }

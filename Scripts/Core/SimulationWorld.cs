@@ -2720,6 +2720,7 @@ namespace ForsakenLords.Core
             h.MaxHp = MathF.Round(h.MaxHp * 2.05f * sovBonus * MathF.Pow(1.14f, rec.Level - 1));
             h.Hp = h.MaxHp;
             h.AttackDamage = MathF.Round(h.AttackDamage * 1.55f * sovBonus * MathF.Pow(1.12f, rec.Level - 1));
+            if (h.HasVenomOrb) h.AttackDamage += 8f;
             h.Armor += 3f;
             if (h.TalentTier1 == HeroTalent.VanguardMight) { h.AttackDamage = MathF.Round(h.AttackDamage * 1.18f); h.Armor += 2f; }
             if (h.TalentTier2 == HeroTalent.TitanResilience) { h.MaxHp += 160f; h.Hp += 160f; }
@@ -5219,7 +5220,7 @@ namespace ForsakenLords.Core
                         u.MaxHp = Math.Max(GameCatalog.Peasant.MaxHp, u.MaxHp - 40f);
                         u.Hp = Math.Clamp(u.Hp, 1f, u.MaxHp);
                         u.Armor = Math.Max(0f, u.Armor - 2f);
-                        u.AttackDamage = GameCatalog.Peasant.AttackDamage * MathF.Pow(1.18f, GetFaction(u.Faction).WeaponUpgradeLevel);
+                        u.AttackDamage = GameCatalog.Peasant.AttackDamage * (1f + GetFaction(u.Faction).WeaponUpgradeLevel * 0.18f);
                         u.TargetUnitId = -1;
                         u.TargetBuildingId = -1;
                         u.State = UnitState.Idle;
@@ -5576,7 +5577,7 @@ namespace ForsakenLords.Core
                         u.Disciplines |= GameCatalog.GetBuildingDiscipline(b.Type);
                     u.Type = evolved;
                     u.MaxHp = spec.MaxHp;
-                    u.Armor = spec.Armor + fs.ArmorUpgradeLevel * 2f;
+                    u.Armor = spec.Armor + fs.ArmorUpgradeLevel * 2f + (spec.IsMounted ? fs.WarBardingLevel * 3f : 0f);
                     u.AttackDamage = spec.AttackDamage * (1f + fs.WeaponUpgradeLevel * 0.18f);
                     if (u.IsLieutenant)
                     {
