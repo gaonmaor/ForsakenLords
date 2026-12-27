@@ -1706,6 +1706,11 @@ namespace ForsakenLords.Core
             }
             var (minKeepTier, reqBldg) = GameCatalog.GetBuildingRequirement(type);
             var fs = GetFaction(faction);
+            if (GameCatalog.IsXenoBuilding(type) != (fs.Race == RaceId.XenoHive))
+            {
+                missingReason = fs.Race == RaceId.XenoHive ? "Iron Crown structure only" : "Xeno Hive structure only";
+                return false;
+            }
             if (fs.KeepTier < minKeepTier)
             {
                 missingReason = $"Upgrade {GameCatalog.GetKeepTierName(1, fs.Race)} to {GameCatalog.GetKeepTierName(minKeepTier, fs.Race)} first";
@@ -1828,6 +1833,21 @@ namespace ForsakenLords.Core
                 }
             }
             return trainTime;
+        }
+
+        private void RefundLarvaChargeIfBoosted(FactionState fs, UnitSpec spec, float trainTotal)
+        {
+            if (!spec.IsXeno) return;
+            float baseTime = spec.TrainTime * (fs.Doctrine == CommanderDoctrine.SkyAndSiege && (spec.IsSiege || spec.IsFlying) ? 0.85f : 1f);
+            if (trainTotal >= baseTime * 0.75f) return;
+            BuildingEntity? ov = null;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var hb = Buildings[i];
+                if (!hb.IsAlive || !hb.IsConstructed || hb.Faction != fs.Id || hb.Type != BuildingType.Overhive || hb.LarvaCharges >= 4) continue;
+                if (ov == null || hb.LarvaCharges < ov.LarvaCharges) ov = hb;
+            }
+            if (ov != null) ov.LarvaCharges++;
         }
 
         public bool IsOnFriendlyCreep(FactionId faction, Vec2 pos)
@@ -2038,6 +2058,7 @@ namespace ForsakenLords.Core
 
             if (idx == 0)
             {
+                RefundLarvaChargeIfBoosted(fs, spec, b.CurrentTrainTotal);
                 if (b.TrainQueue.Count > 0)
                 {
                     float nextTime = ComputeNextTrainTime(fs, b.TrainQueue[0]);
@@ -4654,11 +4675,12 @@ namespace ForsakenLords.Core
             SurvivalWaveTimer = Math.Max(22f, 38f - SurvivalWave * 0.8f);
             bool isBossWave = SurvivalWave % 5 == 0;
             var pKeep = GetKeep(FactionId.Player);
+            if (pKeep == null) return;
             var eKeep = GetKeep(FactionId.Enemy);
-            if (pKeep == null || eKeep == null) return;
-            Vec2 rawA = eKeep.Center + new Vec2(-80f, 80f);
-            Vec2 rawB = new(Math.Clamp(Map.WorldWidth - eKeep.Center.X + 40f, 96f, Map.WorldWidth - 96f),
-                Math.Clamp(eKeep.Center.Y + 120f, 96f, Map.WorldHeight - 96f));
+            Vec2 eAnchor = eKeep != null ? eKeep.Center : Map.TileToWorldCenter(Map.EnemyKeepTile.X, Map.EnemyKeepTile.Y);
+            Vec2 rawA = new(Math.Clamp(eAnchor.X - 80f, 96f, Map.WorldWidth - 96f), Math.Clamp(eAnchor.Y + 80f, 96f, Map.WorldHeight - 96f));
+            Vec2 rawB = new(Math.Clamp(Map.WorldWidth - eAnchor.X + 40f, 96f, Map.WorldWidth - 96f),
+                Math.Clamp(eAnchor.Y + 120f, 96f, Map.WorldHeight - 96f));
             Int2 tileA = Map.WorldToTile(rawA);
             if (!Map.IsWalkable(tileA.X, tileA.Y)) tileA = Map.FindNearestWalkableTile(tileA.X, tileA.Y, 10);
             Int2 tileB = Map.WorldToTile(rawB);
@@ -6534,11 +6556,11 @@ namespace ForsakenLords.Core
                     if (atk.HasRelic(RelicKind.VoidSymbioteCore))
                         target.SlowTimer = Math.Max(target.SlowTimer, 2.5f);
                     if (atk.HasRelic(RelicKind.RunebladeOfDawn))
-                        DamageEnemiesInRadius(attackerFaction, target.Position, 54f, dmg * 0.35f, applySlow: false, hitsAir: false, excludeUnitId: target.Id);
+                        DamageEnemiesInRadius(attackerFaction, target.Position, 54f, dmg * 0.35f, applySlow: false, hitsAir: false, excludeUnitId: target.Id, attackerUnitId: atk.Id);
                     if (atk.HasVenomOrb)
                     {
                         target.SlowTimer = Math.Max(target.SlowTimer, 3.0f);
-                        DamageEnemiesInRadius(attackerFaction, target.Position, 44f, dmg * 0.35f, applySlow: true, hitsAir: true, excludeUnitId: target.Id);
+                        DamageEnemiesInRadius(attackerFaction, target.Position, 44f, dmg * 0.35f, applySlow: true, hitsAir: true, excludeUnitId: target.Id, attackerUnitId: atk.Id);
                     }
                 }
             }

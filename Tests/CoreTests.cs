@@ -396,6 +396,7 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M3 NetProtocol enum/building ownership & IssueUnitAttackUnit Dojo guard", TestNetProtocolEnumAndOrderSafetyGuards);
             Run("v1.52.0 M4 Hold-drag pre-threshold input swallow & LAN HeroAscended FX parity", TestHoldDragSwallowAndLanHeroFxGuard);
             Run("v1.52.0 M5 LAN client fog/Victory/alerts, Replay P2 fog/clamps & Xeno Lair T2 Hero UI", TestLanClientReplayAndXenoLairParityGuard);
+            Run("v1.52.0 M6 Race building gate, Survival keep-raze wave fallback, Larva refund, Relic splash & save", TestRaceGateSurvivalLarvaAndRelicSplash);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4756,11 +4757,11 @@ namespace ForsakenLords.Tests
                 "BindWorld must call HideRadialWheel() to prevent stale quick-popups from leaking across matches.");
             Assert(entities.Contains("public bool IsHeroAscendCandidate =>")
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
-                && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Hive\"") && hud.Contains("\"Need T2+\"")
+                && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Lair\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
                 && judge.Contains("_stage <= 102") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
-                "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Hive'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
+                "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Lair'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
 
         private static void TestQuickMenuFullMagicAndCooldownParityGuard()
@@ -5965,7 +5966,7 @@ namespace ForsakenLords.Tests
             Assert(MathF.Abs(ov.CurrentTrainTotal - baseDroneTime * 0.5f) < 0.05f,
                 $"1st Drone should receive 0.5x LarvaCharge speed! got {ov.CurrentTrainTotal:F2} vs {baseDroneTime * 0.5f:F2}");
             Assert(xw.CancelTrainQueueItem(ov.Id, 0), "Cancel 1st Drone to promote 2nd.");
-            Assert(ov.LarvaCharges == 0, $"2nd Drone promoted to slot [0] must consume remaining LarvaCharge! left={ov.LarvaCharges}");
+            Assert(ov.LarvaCharges == 1, $"1st Drone refunded its LarvaCharge; 2nd Drone promoted to slot [0] uses 1 charge leaving 1! left={ov.LarvaCharges}");
             Assert(MathF.Abs(ov.CurrentTrainTotal - baseDroneTime * 0.5f) < 0.05f,
                 $"2nd Drone must receive 0.5x LarvaCharge speed when promoted! got {ov.CurrentTrainTotal:F2} vs {baseDroneTime * 0.5f:F2}");
 
@@ -8035,6 +8036,49 @@ namespace ForsakenLords.Tests
                 && hud.Contains("locRace != RaceId.XenoHive || _world.GetFaction(LocalFaction).KeepTier >= 2")
                 && hud.Contains("\"Need Lair\""),
                 "Xeno Hero ascension UI must require KeepTier >= 2 (Lair) and show 'Need Lair'.");
+        }
+
+        private static void TestRaceGateSurvivalLarvaAndRelicSplash()
+        {
+            // 1. Race building gate
+            var xw = new SimulationWorld(301, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown);
+            xw.Player.Timber = 2000; xw.Player.Ore = 2000;
+            Assert(!xw.HasBuildingRequirement(FactionId.Player, BuildingType.Barracks, out _), "Xeno Hive must not be allowed to build Iron Crown Barracks.");
+            Assert(!xw.HasBuildingRequirement(FactionId.Enemy, BuildingType.SpawningPool, out _), "Iron Crown must not be allowed to build Xeno Spawning Pool.");
+
+            // 2. Survival keeps spawning waves even after enemy Keep is destroyed
+            var sw = new SimulationWorld(302, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
+            sw.StartSurvival();
+            var eKeep = sw.GetKeep(FactionId.Enemy)!;
+            eKeep.Hp = 0f;
+            int before = sw.SurvivalWave;
+            StepSeconds(sw, 40f);
+            Assert(sw.SurvivalWave >= before + 1, $"Survival must keep advancing waves after enemy Keep is razed (got {sw.SurvivalWave} vs {before + 1}).");
+
+            // 3. CancelTrainQueueItem refunds LarvaCharge cleanly without double-spending
+            var ov = xw.GetKeep(FactionId.Player)!;
+            ov.LarvaCharges = 2;
+            Assert(xw.QueueBuildingUnit(ov.Id, UnitType.Drone), "Queue Drone 1");
+            Assert(ov.LarvaCharges == 1, "First queued Xeno unit consumes 1 LarvaCharge.");
+            Assert(xw.QueueBuildingUnit(ov.Id, UnitType.Drone), "Queue Drone 2");
+            Assert(xw.CancelTrainQueueItem(ov.Id, 0), "Cancel slot 0");
+            Assert(ov.LarvaCharges == 1, $"Canceling Larva-boosted slot 0 with Drone 2 behind must keep 1 LarvaCharge (got {ov.LarvaCharges}).");
+            Assert(xw.CancelTrainQueueItem(ov.Id, 0), "Cancel remaining slot 0");
+            Assert(ov.LarvaCharges == 2, $"Canceling last Larva-boosted unit must refund LarvaCharge to 2 (got {ov.LarvaCharges}).");
+
+            // 4. RelicDropEntity DroppedByUnitId + DropIgnoreTimer round-trip through WorldSaveCodec
+            var relic = new RelicDropEntity { Id = 8888, Kind = RelicKind.CrownOfValor, Position = new Vec2(300, 300), DroppedByUnitId = 42, DropIgnoreTimer = 5.5f };
+            xw.RelicDrops.Add(relic);
+            string json = WorldSaveCodec.Serialize(xw, new SaveSlotMeta { Slot = 1, Label = "Test" });
+            var loaded = WorldSaveCodec.Deserialize(json)!;
+            var lr = loaded.RelicDrops.Find(r => r.Id == 8888);
+            Assert(lr != null && lr.DroppedByUnitId == 42 && lr.DropIgnoreTimer > 5f,
+                "WorldSaveCodec must persist RelicDropEntity DroppedByUnitId and DropIgnoreTimer.");
+
+            // 5. RunebladeOfDawn & OrbOfVenom splash pass attackerUnitId
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("excludeUnitId: target.Id, attackerUnitId: atk.Id"),
+                "RunebladeOfDawn and OrbOfVenom splash calls must pass attackerUnitId: atk.Id for kill credit.");
         }
     }
 }
