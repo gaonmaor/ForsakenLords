@@ -6109,6 +6109,15 @@ namespace ForsakenLords.Tests
                 if (u.Type == UnitType.Footman) foot++;
             }
             Assert(brood == 2 && foot == 0, $"Xeno Commander must summon 2 Scytheling Broodguards (0 Footmen)! brood={brood}, foot={foot}");
+            // Verify Skill1 emits HIVE_PULSE & catalog names/tooltips are Xeno-flavored
+            xw.Events.Clear();
+            cmdr.SpecialSkill1Cooldown = 0f;
+            Assert(xw.CastUnitSpecial1(cmdr.Id), "Xeno Commander Hive Pulse must cast cleanly.");
+            bool sawPulse = false;
+            for (int i = 0; i < xw.Events.Count; i++) if (xw.Events[i].Text.Contains("HIVE_PULSE")) sawPulse = true;
+            Assert(sawPulse, "Xeno Commander Skill1 must emit HIVE_PULSE instead of medieval WARHORN.");
+            Assert(GameCatalog.GetSpecialSkill1Name(cmdr) == "HIVE PULSE" && GameCatalog.GetSpecialSkill2Name(cmdr) == "HIVE CALL",
+                "Xeno Commander skill labels must read HIVE PULSE / HIVE CALL.");
         }
     }
 }

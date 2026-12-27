@@ -1028,7 +1028,7 @@ namespace ForsakenLords.Audio
                             PlayThrottled("sfx_cerebrate_call", -4.5f, 0.30f, 0.05f);
                         else if (ev.Text.Contains("TECTONIC_GORE"))
                             PlayThrottled("sfx_champion_slam", -3.5f, 0.30f, 0.04f);
-                        else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA"))
+                        else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA") || ev.Text.Contains("HIVE_PULSE"))
                             PlayThrottled("sfx_hivemind_pulse", -5.5f, 0.30f, 0.05f);
                         else if (ev.Text.Contains("METEOR") || ev.Text.Contains("IGNITE"))
                             PlayThrottled("sfx_mage_fireball", -4.5f, 0.25f, 0.04f);
@@ -1050,7 +1050,7 @@ namespace ForsakenLords.Audio
                             else if (ev.Text.Contains("WARHORN")) PlayVoiceId("officer_cast_warcry", -0.5f);
                             else if (ev.Text.Contains("WAR_BANNER")) PlayVoiceId("officer_cast_banner", -0.5f);
                             else if (ev.Text.Contains("HOLY_SMITE")) PlayVoiceId("templar_cast_smite", -0.5f);
-                            else if (ev.Text.Contains("BILE_NOVA")) PlayVoiceId("cerebrate_cast_nova", -0.5f);
+                            else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("HIVE_PULSE")) PlayVoiceId("cerebrate_cast_nova", -0.5f);
                             else if (ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")) PlayVoiceId("cerebrate_cast_swarm", -0.5f);
                         }
                         break;

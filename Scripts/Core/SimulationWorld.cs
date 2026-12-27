@@ -2942,7 +2942,7 @@ namespace ForsakenLords.Core
                         a.HealFlashTimer = Math.Max(a.HealFlashTimer, 0.45f);
                     }
                 }
-                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 260f, "WARHORN!"));
+                Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 260f, ufs.Race == RaceId.XenoHive ? "HIVE_PULSE!" : "WARHORN!"));
                 return true;
             }
 

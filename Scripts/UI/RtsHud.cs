@@ -4164,11 +4164,12 @@ namespace ForsakenLords.UI
                         bool s1Ready = lt.SpecialSkill1Cooldown <= 0.1f;
                         bool s2Ready = lt.SpecialSkill2Cooldown <= 0.1f;
                         int cid = lt.Id;
-                        AddCmdTile(s1Ready ? "Warhorn" : $"Horn {(int)MathF.Ceiling(lt.SpecialSkill1Cooldown)}s", SpriteVault.IconCmdCrown,
-                            s1Ready ? new Color(0.96f, 0.72f, 0.24f) : new Color(0.46f, 0.46f, 0.52f),
+                        bool isXCmdr = lt.Spec.IsXeno;
+                        AddCmdTile(s1Ready ? (isXCmdr ? "Hive\nPulse" : "Warhorn") : $"{(isXCmdr ? "Pulse" : "Horn")} {(int)MathF.Ceiling(lt.SpecialSkill1Cooldown)}s", SpriteVault.IconCmdCrown,
+                            s1Ready ? (isXCmdr ? new Color(0.64f, 0.92f, 0.30f) : new Color(0.96f, 0.72f, 0.24f)) : new Color(0.46f, 0.46f, 0.52f),
                             () => OnCastUnitSpecial1?.Invoke(cid), GameCatalog.GetSpecialSkill1Tooltip(lt));
-                        AddCmdTile(s2Ready ? "Banner" : $"Ban {(int)MathF.Ceiling(lt.SpecialSkill2Cooldown)}s", SpriteVault.IconRelicCrown,
-                            s2Ready ? new Color(0.92f, 0.52f, 0.28f) : new Color(0.46f, 0.46f, 0.52f),
+                        AddCmdTile(s2Ready ? (isXCmdr ? "Hive\nCall" : "Banner") : $"{(isXCmdr ? "Call" : "Ban")} {(int)MathF.Ceiling(lt.SpecialSkill2Cooldown)}s", SpriteVault.IconRelicCrown,
+                            s2Ready ? (isXCmdr ? new Color(0.76f, 0.38f, 0.92f) : new Color(0.92f, 0.52f, 0.28f)) : new Color(0.46f, 0.46f, 0.52f),
                             () => OnCastUnitSpecial2?.Invoke(cid), GameCatalog.GetSpecialSkill2Tooltip(lt));
                         AddCmdTile("Defend", SpriteVault.IconCmdGuard, new Color(0.46f, 0.72f, 0.96f), () => OnCommanderDirective?.Invoke(CommanderDirective.DefendRealm), "All squads guard camp");
                         AddCmdTile("Creep", SpriteVault.IconCmdHunt, new Color(0.96f, 0.72f, 0.36f), () => OnCommanderDirective?.Invoke(CommanderDirective.CreepAndLevel), "Hunt neutral camps for relics & XP");

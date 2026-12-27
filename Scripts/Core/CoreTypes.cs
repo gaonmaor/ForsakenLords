@@ -1054,7 +1054,7 @@ namespace ForsakenLords.Core
 
         public static string GetSpecialSkill1Name(UnitEntity u)
         {
-            if (u.IsCommander) return "WARHORN";
+            if (u.IsCommander) return u.Spec.IsXeno ? "HIVE PULSE" : "WARHORN";
             return u.Type switch
             {
                 UnitType.Champion => "SLAM",
@@ -1070,7 +1070,7 @@ namespace ForsakenLords.Core
 
         public static string GetSpecialSkill2Name(UnitEntity u)
         {
-            if (u.IsCommander) return "BANNER";
+            if (u.IsCommander) return u.Spec.IsXeno ? "HIVE CALL" : "BANNER";
             return u.Type switch
             {
                 UnitType.Champion => "STORM",
@@ -1084,7 +1084,9 @@ namespace ForsakenLords.Core
 
         public static string GetSpecialSkill1Tooltip(UnitEntity u)
         {
-            if (u.IsCommander) return "Warhorn (18s CD): Buffs & shields nearby army + all attached companies (+35 Shield, +35% Dmg/Armor, 9s).";
+            if (u.IsCommander) return u.Spec.IsXeno
+                ? "Hive Pulse (18s CD): Buffs & shields nearby brood + all attached companies (+35 Shield, +35% Dmg/Armor, 9s)."
+                : "Warhorn (18s CD): Buffs & shields nearby army + all attached companies (+35 Shield, +35% Dmg/Armor, 9s).";
             return u.Type switch
             {
                 UnitType.Champion => "Archon Slam (11s CD): 120px seismic AoE shockwave + 2.5s slow.",
@@ -1100,7 +1102,9 @@ namespace ForsakenLords.Core
 
         public static string GetSpecialSkill2Tooltip(UnitEntity u)
         {
-            if (u.IsCommander) return "War Banner (28s CD): Heals & buffs allies (240px) and summons 2 spectral Oathguards (24s).";
+            if (u.IsCommander) return u.Spec.IsXeno
+                ? "Hive Call (28s CD): Heals & buffs brood (240px) and hatches 2 Scytheling Broodguards (24s)."
+                : "War Banner (28s CD): Heals & buffs allies (240px) and summons 2 spectral Oathguards (24s).";
             return u.Type switch
             {
                 UnitType.Champion => "Astral Storm (18s CD): Fires 5 homing FrostBolts, heals self +65 HP & grants 55 Shield.",
