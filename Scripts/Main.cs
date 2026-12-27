@@ -3957,7 +3957,7 @@ namespace ForsakenLords
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || !SimulationWorld.AreHostile(_localFaction, u.Faction)) continue;
                 Int2 t = _world.Map.WorldToTile(u.Position);
-                if (_world.Map.GetFog(t.X, t.Y) != FogState.Visible) continue;
+                if (_world.Map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, _localFaction)) continue;
                 float d = Vec2.Distance(tap, u.Position);
                 if (d < bestDist) { bestDist = d; best = u; }
             }

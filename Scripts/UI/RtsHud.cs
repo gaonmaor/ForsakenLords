@@ -172,7 +172,7 @@ namespace ForsakenLords.UI
                 Int2 t = map.WorldToTile(u.Position);
                 bool isBoss = u.Faction == FactionId.Neutral && SimulationWorld.IsNeutralBoss(u.Type);
                 bool fogOk = u.Faction == LocalFaction || isBoss
-                    || map.GetFog(t.X, t.Y) == FogState.Visible
+                    || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction))
                     || (u.Faction == FactionId.Neutral && map.GetFog(t.X, t.Y) == FogState.Explored);
                 if (!fogOk) continue;
                 Vector2 up = new(t.X * sx, t.Y * sy);

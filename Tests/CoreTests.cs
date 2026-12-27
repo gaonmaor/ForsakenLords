@@ -346,6 +346,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Xeno building req says Lair, RoyalGuard has Combat discipline & Replay snaps teleports", TestXenoReqTextRoyalGuardAndReplaySnap);
             Run("v1.50.0 Xeno upgrade names & tier tooltips consistent across Sim/Renderer/HUD", TestXenoUpgradeNameConsistency);
             Run("v1.50.0 Live Keep/BroodPit PopBonus & tower mode chips + AI Queen multi-hive reserve", TestLiveBuildingStatChipsAndAiMultiHiveQueen);
+            Run("v1.50.0 True SporeLurker burrow stealth in renderer, minimap & click targeting", TestBurrowStealthRenderingAndTargeting);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6954,6 +6955,24 @@ namespace ForsakenLords.Tests
                 "Crown AI DragonRoost spending must respect oreReserve.");
             Assert(sim.Contains("if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Enemy || u.Type != UnitType.BroodQueen) continue;"),
                 "Xeno AI BroodQueen macro must skip hidden units.");
+        }
+
+        private static void TestBurrowStealthRenderingAndTargeting()
+        {
+            string? repoRoot = FindRepoRoot();
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(wr.Contains("map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction)"),
+                "WorldRenderer SyncEntitySprites must gate enemy units with IsUnitDetected.");
+            Assert(wr.Contains("map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction)"),
+                "WorldRenderer _Draw must gate enemy units with IsUnitDetected.");
+            Assert(wr.Contains("_world.Map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction)"),
+                "WorldRenderer DrawTopFxOverlay must gate enemy units with IsUnitDetected.");
+            Assert(main.Contains("_world.Map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, _localFaction)"),
+                "Main.FindHostileUnitAt must reject undetected burrowed enemies.");
+            Assert(hud.Contains("map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction)"),
+                "Minimap must hide undetected burrowed enemies.");
         }
     }
 }

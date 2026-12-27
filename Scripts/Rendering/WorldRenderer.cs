@@ -2224,7 +2224,7 @@ namespace ForsakenLords.Rendering
                 }
 
                 Int2 t = map.WorldToTile(u.Position);
-                bool visible = !u.IsHiddenInside && (IsTitleDiorama || u.Faction == LocalFaction || map.GetFog(t.X, t.Y) == FogState.Visible);
+                bool visible = !u.IsHiddenInside && (IsTitleDiorama || u.Faction == LocalFaction || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction)));
                 sp.Visible = visible;
                 if (!visible) continue;
 
@@ -2971,7 +2971,7 @@ namespace ForsakenLords.Rendering
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 Int2 t = map.WorldToTile(u.Position);
-                if (u.Faction != LocalFaction && map.GetFog(t.X, t.Y) != FogState.Visible) continue;
+                if (u.Faction != LocalFaction && (map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction))) continue;
                 DrawUnitBase(u);
             }
         }
@@ -3073,7 +3073,7 @@ namespace ForsakenLords.Rendering
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 Int2 t = _world.Map.WorldToTile(u.Position);
-                if (u.Faction != LocalFaction && _world.Map.GetFog(t.X, t.Y) != FogState.Visible) continue;
+                if (u.Faction != LocalFaction && (_world.Map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction))) continue;
                 DrawUnitOverlay(ci, u);
             }
 
