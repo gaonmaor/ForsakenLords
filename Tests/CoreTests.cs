@@ -333,6 +333,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Multi-Overhive Inject Larva picks non-full hive & Xeno summons snap walkable", TestMultiOverhiveInjectLarvaAndWalkableSummons);
             Run("v1.50.0 Multi-Overhive train consumes expansion Larva & Oathguard summons snap walkable", TestMultiOverhiveLarvaConsumeAndOathguardSnap);
             Run("v1.50.0 IssueRepairAll skips Militia defenders & Xeno HUD sums all Overhive Larva", TestRepairAllSkipsMilitiaAndMultiOverhiveHud);
+            Run("v1.50.0 Auto-worker keeps Ore target & RapidSiege boosts Iron Crown Peasant build speed", TestAutoWorkerKeepsOreAndRapidSiegeBuildSpeed);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6647,6 +6648,35 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("if (bb.Type == BuildingType.Overhive && bb.IsConstructed)") && hud.Contains("Larva: {larva}/{larvaCap}"),
                 "Xeno supply & hive status labels must sum Larva charges across all constructed Overhives.");
+        }
+
+        private static void TestAutoWorkerKeepsOreAndRapidSiegeBuildSpeed()
+        {
+            var w = new SimulationWorld(seed: 185) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var oreTile = w.Map.FindNearestResourceTile(kp.Center, TileKind.OreVein, 30);
+            Assert(oreTile.HasValue, "Map must have Ore vein.");
+            var worker = w.SpawnUnit(FactionId.Player, UnitType.Peasant, w.Map.TileToWorldCenter(oreTile!.Value.X, oreTile.Value.Y));
+            worker.AssignedDuty = WorkerDuty.Auto;
+            worker.ManualDutyOverride = true;
+            worker.TargetTile = oreTile.Value;
+            w.Step(0.05f);
+            Assert(worker.TargetTile.HasValue && w.Map.GetTile(worker.TargetTile.Value.X, worker.TargetTile.Value.Y) == TileKind.OreVein,
+                "Auto-duty worker already assigned to an Ore vein must NOT throw it away and bounce back to Timber!");
+
+            var normW = new SimulationWorld(seed: 186) { DisableEnemyAi = true };
+            var fastW = new SimulationWorld(seed: 186) { DisableEnemyAi = true };
+            fastW.ApplyMutators(BattleMutator.RapidSiege);
+            var nb = normW.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(normW.GetKeep(FactionId.Player)!.TileOrigin.X + 4, normW.GetKeep(FactionId.Player)!.TileOrigin.Y), constructed: false);
+            var fb = fastW.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(fastW.GetKeep(FactionId.Player)!.TileOrigin.X + 4, fastW.GetKeep(FactionId.Player)!.TileOrigin.Y), constructed: false);
+            var np = normW.SpawnUnit(FactionId.Player, UnitType.Peasant, nb.Center + new Vec2(-40, 0));
+            var fp = fastW.SpawnUnit(FactionId.Player, UnitType.Peasant, fb.Center + new Vec2(-40, 0));
+            normW.OrderWorkerToBuildOrRepair(np.Id, nb.Id);
+            fastW.OrderWorkerToBuildOrRepair(fp.Id, fb.Id);
+            StepSeconds(normW, 1.0f);
+            StepSeconds(fastW, 1.0f);
+            Assert(fb.BuildProgress > nb.BuildProgress * 1.8f,
+                $"RapidSiege must accelerate Iron Crown Peasant build speed 2x (normal={nb.BuildProgress:F2}, rapid={fb.BuildProgress:F2}).");
         }
     }
 }

@@ -5498,8 +5498,9 @@ namespace ForsakenLords.Core
                         }
                         if (!buildTarget.IsConstructed)
                         {
-                            buildTarget.BuildProgress += dt;
-                            buildTarget.Hp = Math.Min(buildTarget.MaxHp, buildTarget.Hp + (buildTarget.MaxHp * 0.8f / buildTarget.Spec.BuildTime) * dt);
+                            float buildMult = (Mutators & BattleMutator.RapidSiege) != 0 ? 2.0f : 1.0f;
+                            buildTarget.BuildProgress += dt * buildMult;
+                            buildTarget.Hp = Math.Min(buildTarget.MaxHp, buildTarget.Hp + (buildTarget.MaxHp * 0.8f / buildTarget.Spec.BuildTime) * dt * buildMult);
                             if (buildTarget.BuildProgress >= buildTarget.Spec.BuildTime)
                             {
                                 buildTarget.IsConstructed = true; buildTarget.BuildProgress = buildTarget.Spec.BuildTime; buildTarget.Hp = buildTarget.MaxHp;
@@ -5515,7 +5516,12 @@ namespace ForsakenLords.Core
                 }
             }
 
-            TileKind desiredKind = u.AssignedDuty switch { WorkerDuty.GatherTimber => TileKind.Forest, WorkerDuty.MineOre => TileKind.OreVein, _ => TileKind.Forest };
+            TileKind desiredKind = u.AssignedDuty switch
+            {
+                WorkerDuty.GatherTimber => TileKind.Forest,
+                WorkerDuty.MineOre => TileKind.OreVein,
+                _ => (u.TargetTile.HasValue && Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) == TileKind.OreVein) ? TileKind.OreVein : TileKind.Forest
+            };
             if (!u.TargetTile.HasValue || Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) != desiredKind || Map.GetResource(u.TargetTile.Value.X, u.TargetTile.Value.Y) <= 0)
             {
                 u.TargetTile = Map.FindNearestResourceTile(u.Position, desiredKind, 32, u.Faction == FactionId.Player ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null);
@@ -7094,7 +7100,7 @@ namespace ForsakenLords.Core
             }
             foreach (var u in pool)
             {
-                if (u.AssignedDuty != WorkerDuty.Auto) continue;
+                if (u.AssignedDuty != WorkerDuty.Auto || u.ManualDutyOverride) continue;
                 if (bCur < bTgt) { u.AssignedDuty = WorkerDuty.BuildAndRepair; bCur++; }
                 else if (tCur < tTgt) { u.AssignedDuty = WorkerDuty.GatherTimber; tCur++; }
                 else if (oCur < oTgt) { u.AssignedDuty = WorkerDuty.MineOre; oCur++; }
