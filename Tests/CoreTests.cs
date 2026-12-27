@@ -374,6 +374,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 All 453 voices reachable including Dreadlord move/attack/skill cues", TestAllDreadlordActionVoicesWired);
             Run("v1.51.0 Projectiles ignore hidden Dojo trainees & camp Relics snap walkable", TestProjectileHiddenGuardAndCampRelicSnap);
             Run("v1.51.0 Splash projectile kills credit ShooterUnitId KillCount & Veterancy", TestSplashProjectileShooterAttribution);
+            Run("v1.51.0 Hero & Special AoE skills credit caster KillCount & Veterancy", TestHeroAndSpecialAoeKillAttribution);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -536,6 +537,7 @@ namespace ForsakenLords.Tests
             h.HeroLevel = 4; h.Relics.Add(RelicKind.VampiricFang);
             h.Hp = 1f;
             var killer = world.SpawnUnit(FactionId.Enemy, UnitType.Footman, h.Position + new Vec2(16, 0));
+            killer.AttackDamage = 180f; killer.AttackCooldownTimer = 0f;
             StepSeconds(world, 3.0f);
             Assert(world.Player.FallenHeroes.Count == 1, "Fallen hero must be recorded.");
             Assert(world.ReviveFallenHero(FactionId.Player, 0), "ReviveFallenHero failed.");
@@ -7484,6 +7486,17 @@ namespace ForsakenLords.Tests
             StepSeconds(w, 0.1f);
             Assert(!bystander.IsAlive && dragon.KillCount >= 1,
                 $"Dragon splash kill must credit dragon.KillCount (bystanderAlive={bystander.IsAlive}, kills={dragon.KillCount}).");
+        }
+
+        private static void TestHeroAndSpecialAoeKillAttribution()
+        {
+            var w = new SimulationWorld(seed: 241) { DisableEnemyAi = true };
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Champion, new Vec2(500, 500));
+            hero.IsHero = true; hero.HeroLineage = HeroLineage.Warlord; hero.HeroLevel = 2; hero.HeroSkillCooldown = 0f;
+            var fo1 = w.SpawnUnit(FactionId.Enemy, UnitType.Archer, hero.Position + new Vec2(55, 0));
+            fo1.Hp = 10f;
+            Assert(w.CastHeroSkill(hero.Id), "Warlord Hero Cleave must succeed.");
+            Assert(!fo1.IsAlive && hero.KillCount >= 1, $"Warlord Cleave kill must credit hero.KillCount (kills={hero.KillCount}).");
         }
     }
 }

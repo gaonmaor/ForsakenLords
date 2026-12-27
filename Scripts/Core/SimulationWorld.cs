@@ -2767,7 +2767,7 @@ namespace ForsakenLords.Core
                     h.HeroSkillCooldown = 8.5f * vigorCdMult;
                     h.AttackAnimTimer = 0.35f;
                     h.CastAnimTimer = 0.48f;
-                    DamageEnemiesInRadius(h.Faction, h.Position, 115f, 44f * dmgScale, applySlow: false, hitsAir: false);
+                    DamageEnemiesInRadius(h.Faction, h.Position, 115f, 44f * dmgScale, applySlow: false, hitsAir: false, attackerUnitId: h.Id);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 115f, "CLEAVE!"));
                     return true;
 
@@ -2785,7 +2785,7 @@ namespace ForsakenLords.Core
                 case HeroLineage.Archmage: // Arcane Nova (145px AoE + slow)
                     h.HeroSkillCooldown = 9.5f * vigorCdMult;
                     h.CastAnimTimer = 0.50f;
-                    DamageEnemiesInRadius(h.Faction, h.Position, 145f, 38f * dmgScale * arcaneMult, applySlow: true);
+                    DamageEnemiesInRadius(h.Faction, h.Position, 145f, 38f * dmgScale * arcaneMult, applySlow: true, attackerUnitId: h.Id);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 145f, "NOVA!"));
                     return true;
 
@@ -2800,7 +2800,7 @@ namespace ForsakenLords.Core
                     h.HeroSkillCooldown = 8.5f * vigorCdMult;
                     h.AttackAnimTimer = 0.36f;
                     h.CastAnimTimer = 0.50f;
-                    DamageEnemiesInRadius(h.Faction, h.Position, 130f, 52f * dmgScale, applySlow: true, hitsAir: false);
+                    DamageEnemiesInRadius(h.Faction, h.Position, 130f, 52f * dmgScale, applySlow: true, hitsAir: false, attackerUnitId: h.Id);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 130f, "CHITIN_SLAM!"));
                     Events.Add(new SimEvent(SimEventKind.AttackMagic, h.Position, h.Faction, 1.3f, "BILE_BURST"));
                     return true;
@@ -2828,7 +2828,7 @@ namespace ForsakenLords.Core
                 case HeroLineage.ElderCerebrate: // Psionic Bile (160px corrosive psychic shockwave + slow)
                     h.HeroSkillCooldown = 9.0f * vigorCdMult;
                     h.CastAnimTimer = 0.56f;
-                    DamageEnemiesInRadius(h.Faction, h.Position, 160f, 48f * dmgScale * arcaneMult, applySlow: true, hitsAir: true);
+                    DamageEnemiesInRadius(h.Faction, h.Position, 160f, 48f * dmgScale * arcaneMult, applySlow: true, hitsAir: true, attackerUnitId: h.Id);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 160f, "PSIONIC_BILE!"));
                     Events.Add(new SimEvent(SimEventKind.AttackMagic, h.Position, h.Faction, 1.4f, "CEREBRATE"));
                     return true;
@@ -2872,7 +2872,7 @@ namespace ForsakenLords.Core
                 case HeroLineage.Archmage: // Starfall Tempest (210px AoE + ally heal)
                     h.HeroUltCooldown = 26f * vigorCdMult;
                     h.CastAnimTimer = 0.65f;
-                    DamageEnemiesInRadius(h.Faction, h.Position, 210f, 78f * dmgScale * arcaneMult, applySlow: true);
+                    DamageEnemiesInRadius(h.Faction, h.Position, 210f, 78f * dmgScale * arcaneMult, applySlow: true, attackerUnitId: h.Id);
                     HealAndBuffAllies(h.Faction, h.Position, 210f, 60f * arcaneMult, 5f);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 210f, "STARFALL! [ULT]"));
                     return true;
@@ -2904,7 +2904,7 @@ namespace ForsakenLords.Core
                 case HeroLineage.VenomMatriarch: // Plague Cloud (200px deadly corrosive AoE + slow)
                     h.HeroUltCooldown = 25f * vigorCdMult;
                     h.CastAnimTimer = 0.62f;
-                    DamageEnemiesInRadius(h.Faction, h.Position, 200f, 88f * dmgScale * arcaneMult, applySlow: true, hitsAir: true);
+                    DamageEnemiesInRadius(h.Faction, h.Position, 200f, 88f * dmgScale * arcaneMult, applySlow: true, hitsAir: true, attackerUnitId: h.Id);
                     Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, h.Position, h.Faction, 200f, "PLAGUE CLOUD! [ULT]"));
                     Events.Add(new SimEvent(SimEventKind.AttackMagic, h.Position, h.Faction, 2.0f, "BILE_BURST"));
                     return true;
@@ -2983,7 +2983,7 @@ namespace ForsakenLords.Core
                 u.SpecialSkill1Cooldown = 11f * cdMult;
                 u.AttackAnimTimer = 0.36f;
                 u.CastAnimTimer = 0.52f;
-                DamageEnemiesInRadius(u.Faction, u.Position, 120f, 58f * arcaneMult, applySlow: true, hitsAir: false);
+                DamageEnemiesInRadius(u.Faction, u.Position, 120f, 58f * arcaneMult, applySlow: true, hitsAir: false, attackerUnitId: u.Id);
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 120f, "ARCHON_SLAM!"));
                 return true;
             }
@@ -3012,7 +3012,7 @@ namespace ForsakenLords.Core
                 u.SpecialSkill1Cooldown = 11f * cdMult;
                 u.AttackAnimTimer = 0.34f;
                 u.CastAnimTimer = 0.50f;
-                DamageEnemiesInRadius(u.Faction, u.Position, 95f, 36f * arcaneMult, applySlow: false, hitsAir: false);
+                DamageEnemiesInRadius(u.Faction, u.Position, 95f, 36f * arcaneMult, applySlow: false, hitsAir: false, attackerUnitId: u.Id);
                 HealAndBuffAllies(u.Faction, u.Position, 130f, 24f * arcaneMult, 3.0f);
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 115f, "HOLY_SMITE!"));
                 return true;
@@ -3028,7 +3028,7 @@ namespace ForsakenLords.Core
                 u.SpecialSkill1Cooldown = 12f * cdMult;
                 u.CastAnimTimer = 0.54f;
                 u.FacingAngle = MathF.Atan2(dest.Y - u.Position.Y, dest.X - u.Position.X);
-                DamageEnemiesInRadius(u.Faction, dest, 85f, 55f * arcaneMult, applySlow: false, hitsAir: true);
+                DamageEnemiesInRadius(u.Faction, dest, 85f, 55f * arcaneMult, applySlow: false, hitsAir: true, attackerUnitId: u.Id);
                 if (targetB != null && targetB.IsAlive) ApplyDamageToBuilding(targetB, 52f * arcaneMult, u.Faction);
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, dest, u.Faction, 85f, "METEOR!"));
                 return true;
@@ -3039,7 +3039,7 @@ namespace ForsakenLords.Core
                 // BILE_NOVA: 115px corrosive psychic acid shockwave + slow (11s CD)
                 u.SpecialSkill1Cooldown = 11f * cdMult;
                 u.CastAnimTimer = 0.56f;
-                DamageEnemiesInRadius(u.Faction, u.Position, 115f, 44f * arcaneMult, applySlow: true, hitsAir: true);
+                DamageEnemiesInRadius(u.Faction, u.Position, 115f, 44f * arcaneMult, applySlow: true, hitsAir: true, attackerUnitId: u.Id);
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 115f, "BILE_NOVA!"));
                 Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.2f, "CEREBRATE"));
                 return true;
@@ -3094,7 +3094,7 @@ namespace ForsakenLords.Core
                 u.AttackAnimTimer = 0.42f;
                 u.CastAnimTimer = 0.55f;
                 float unitDmg = 62f * arcaneMult;
-                DamageEnemiesInRadius(u.Faction, u.Position, 120f, unitDmg, applySlow: true, hitsAir: false);
+                DamageEnemiesInRadius(u.Faction, u.Position, 120f, unitDmg, applySlow: true, hitsAir: false, attackerUnitId: u.Id);
                 float bldgDmg = 85f * arcaneMult;
                 for (int bi = 0; bi < Buildings.Count; bi++)
                 {
@@ -3198,7 +3198,7 @@ namespace ForsakenLords.Core
                 // IGNITE: explosive 130px fiery ring blast around self (14s CD)
                 u.SpecialSkill2Cooldown = 14f * cdMult2;
                 u.CastAnimTimer = 0.52f;
-                DamageEnemiesInRadius(u.Faction, u.Position, 130f, 38f * arcaneMult, applySlow: false, hitsAir: true);
+                DamageEnemiesInRadius(u.Faction, u.Position, 130f, 38f * arcaneMult, applySlow: false, hitsAir: true, attackerUnitId: u.Id);
                 Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, u.Position, u.Faction, 130f, "IGNITE!"));
                 return true;
             }
@@ -6597,8 +6597,9 @@ namespace ForsakenLords.Core
 
         private void AwardKillVeterancy(UnitEntity? atk)
         {
-            if (atk == null || !atk.IsAlive || atk.IsHero || atk.IsSummoned) return;
+            if (atk == null || !atk.IsAlive || atk.IsSummoned) return;
             atk.KillCount++;
+            if (atk.IsHero) return;
             int targetRank = atk.KillCount >= 10 ? 3 : (atk.KillCount >= 5 ? 2 : (atk.KillCount >= 2 ? 1 : 0));
             if (targetRank > atk.VeterancyRank)
             {
