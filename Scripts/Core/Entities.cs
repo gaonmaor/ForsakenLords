@@ -90,11 +90,14 @@ namespace ForsakenLords.Core
         public Vec2? AttackGroundTarget { get; set; }
         public bool HoldManualPosition { get; set; }
 
-        // Hero Talents (Lv.3 & Lv.6) & permanent Merchant Orb of Venom
+        // Hero Talents (Lv.3 & Lv.6), permanent Merchant Orb of Venom & Tome stat bonuses
         public CampaignHeroId CampaignHeroId { get; set; } = CampaignHeroId.None;
         public HeroTalent TalentTier1 { get; set; } = HeroTalent.None;
         public HeroTalent TalentTier2 { get; set; } = HeroTalent.None;
         public bool HasVenomOrb { get; set; }
+        public float BonusTomeHp { get; set; }
+        public float BonusTomeDamage { get; set; }
+        public float BonusTomeArmor { get; set; }
         public float RepathTimer { get; set; }
         public float StuckTimer { get; set; }
         public int StuckRetries { get; set; }
@@ -327,6 +330,9 @@ namespace ForsakenLords.Core
         public HeroTalent TalentTier1 { get; init; }
         public HeroTalent TalentTier2 { get; init; }
         public bool HasVenomOrb { get; init; }
+        public float BonusTomeHp { get; init; }
+        public float BonusTomeDamage { get; init; }
+        public float BonusTomeArmor { get; init; }
         public List<RelicKind> Relics { get; } = new();
         public List<HeroConsumableKind> Consumables { get; } = new();
         public int ReviveCostOre => 65 + Level * 15;

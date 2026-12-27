@@ -177,6 +177,8 @@ namespace ForsakenLords.Core
                 w.WriteNumber("ewt", st.EnemyWaveTimer);
                 w.WriteNumber("ewi", st.EnemyWaveIndex);
                 w.WriteNumber("eawc", st.EnemyAttackWaveCount);
+                w.WriteNumber("eacd", st.EnemyAttackCooldown);
+                w.WriteNumber("etuc", st.EnemyTowersUpgradedCount);
                 w.WriteNumber("erx", st.EnemyRallyPos.X);
                 w.WriteNumber("ery", st.EnemyRallyPos.Y);
                 w.WriteNumber("eit", st.EnemyIncomeTimer);
@@ -417,6 +419,16 @@ namespace ForsakenLords.Core
                         w.WriteNumber("mmx", u.ManualMoveTarget.Value.X);
                         w.WriteNumber("mmy", u.ManualMoveTarget.Value.Y);
                     }
+                    if (u.ManualGuardPos.HasValue)
+                    {
+                        w.WriteNumber("mgx", u.ManualGuardPos.Value.X);
+                        w.WriteNumber("mgy", u.ManualGuardPos.Value.Y);
+                    }
+                    if (u.MoveGoal != Vec2.Zero)
+                    {
+                        w.WriteNumber("mvx", u.MoveGoal.X);
+                        w.WriteNumber("mvy", u.MoveGoal.Y);
+                    }
                     if (u.AttackMoveTarget.HasValue)
                     {
                         w.WriteNumber("amx", u.AttackMoveTarget.Value.X);
@@ -448,6 +460,9 @@ namespace ForsakenLords.Core
                     w.WriteNumber("tal1", (int)u.TalentTier1);
                     w.WriteNumber("tal2", (int)u.TalentTier2);
                     w.WriteBoolean("vorb", u.HasVenomOrb);
+                    if (u.BonusTomeHp > 0f) w.WriteNumber("bth", u.BonusTomeHp);
+                    if (u.BonusTomeDamage > 0f) w.WriteNumber("btd", u.BonusTomeDamage);
+                    if (u.BonusTomeArmor > 0f) w.WriteNumber("bta", u.BonusTomeArmor);
                     w.WriteBoolean("oc", u.OnCreep);
                     w.WriteBoolean("bur", u.IsBurrowed);
                     w.WriteNumber("kc", u.KillCount);
@@ -795,6 +810,8 @@ namespace ForsakenLords.Core
                     EnemyWaveTimer = (float)we.GetProperty("ewt").GetDouble(),
                     EnemyWaveIndex = we.GetProperty("ewi").GetInt32(),
                     EnemyAttackWaveCount = we.TryGetProperty("eawc", out var eawcEl) ? eawcEl.GetInt32() : 0,
+                    EnemyAttackCooldown = we.TryGetProperty("eacd", out var eacdEl) ? (float)eacdEl.GetDouble() : 0f,
+                    EnemyTowersUpgradedCount = we.TryGetProperty("etuc", out var etucEl) ? etucEl.GetInt32() : 0,
                     EnemyRallyPos = (we.TryGetProperty("erx", out var erxEl) && we.TryGetProperty("ery", out var eryEl)) ? new Vec2((float)erxEl.GetDouble(), (float)eryEl.GetDouble()) : Vec2.Zero,
                     EnemyIncomeTimer = (float)we.GetProperty("eit").GetDouble(),
                     EnemyAiTimer = (float)we.GetProperty("eat").GetDouble(),
@@ -959,6 +976,9 @@ namespace ForsakenLords.Core
                         TalentTier1 = ue.TryGetProperty("tal1", out var t1El) ? (HeroTalent)t1El.GetInt32() : HeroTalent.None,
                         TalentTier2 = ue.TryGetProperty("tal2", out var t2El) ? (HeroTalent)t2El.GetInt32() : HeroTalent.None,
                         HasVenomOrb = ue.TryGetProperty("vorb", out var vbEl) && vbEl.GetBoolean(),
+                        BonusTomeHp = ue.TryGetProperty("bth", out var bthEl) ? (float)bthEl.GetDouble() : 0f,
+                        BonusTomeDamage = ue.TryGetProperty("btd", out var btdEl) ? (float)btdEl.GetDouble() : 0f,
+                        BonusTomeArmor = ue.TryGetProperty("bta", out var btaEl) ? (float)btaEl.GetDouble() : 0f,
                         OnCreep = ue.TryGetProperty("oc", out var ocEl) && ocEl.GetBoolean(),
                         IsBurrowed = ue.TryGetProperty("bur", out var brEl) && brEl.GetBoolean(),
                         KillCount = ue.TryGetProperty("kc", out var kcEl) ? kcEl.GetInt32() : 0,
@@ -973,6 +993,10 @@ namespace ForsakenLords.Core
                         u.TrainingTargetType = (UnitType)trt.GetInt32();
                     if (ue.TryGetProperty("mmx", out var mmx) && ue.TryGetProperty("mmy", out var mmy))
                         u.ManualMoveTarget = new Vec2((float)mmx.GetDouble(), (float)mmy.GetDouble());
+                    if (ue.TryGetProperty("mgx", out var mgx) && ue.TryGetProperty("mgy", out var mgy))
+                        u.ManualGuardPos = new Vec2((float)mgx.GetDouble(), (float)mgy.GetDouble());
+                    if (ue.TryGetProperty("mvx", out var mvx) && ue.TryGetProperty("mvy", out var mvy))
+                        u.MoveGoal = new Vec2((float)mvx.GetDouble(), (float)mvy.GetDouble());
                     if (ue.TryGetProperty("amx", out var amx) && ue.TryGetProperty("amy", out var amy))
                         u.AttackMoveTarget = new Vec2((float)amx.GetDouble(), (float)amy.GetDouble());
                     if (ue.TryGetProperty("pat", out var patEl) && patEl.GetBoolean()
@@ -1193,6 +1217,9 @@ namespace ForsakenLords.Core
                 w.WriteNumber("t1", (int)fh.TalentTier1);
                 w.WriteNumber("t2", (int)fh.TalentTier2);
                 w.WriteBoolean("vo", fh.HasVenomOrb);
+                if (fh.BonusTomeHp > 0f) w.WriteNumber("bth", fh.BonusTomeHp);
+                if (fh.BonusTomeDamage > 0f) w.WriteNumber("btd", fh.BonusTomeDamage);
+                if (fh.BonusTomeArmor > 0f) w.WriteNumber("bta", fh.BonusTomeArmor);
                 w.WriteStartArray("rel");
                 for (int r = 0; r < fh.Relics.Count; r++) w.WriteNumberValue((int)fh.Relics[r]);
                 w.WriteEndArray();
@@ -1240,7 +1267,10 @@ namespace ForsakenLords.Core
                     CampaignHeroId = fe.TryGetProperty("cId", out var cIdEl) ? (CampaignHeroId)cIdEl.GetInt32() : CampaignHeroId.None,
                     TalentTier1 = fe.TryGetProperty("t1", out var t1El) ? (HeroTalent)t1El.GetInt32() : HeroTalent.None,
                     TalentTier2 = fe.TryGetProperty("t2", out var t2El) ? (HeroTalent)t2El.GetInt32() : HeroTalent.None,
-                    HasVenomOrb = fe.TryGetProperty("vo", out var voEl) && voEl.GetBoolean()
+                    HasVenomOrb = fe.TryGetProperty("vo", out var voEl) && voEl.GetBoolean(),
+                    BonusTomeHp = fe.TryGetProperty("bth", out var bthEl) ? (float)bthEl.GetDouble() : 0f,
+                    BonusTomeDamage = fe.TryGetProperty("btd", out var btdEl) ? (float)btdEl.GetDouble() : 0f,
+                    BonusTomeArmor = fe.TryGetProperty("bta", out var btaEl) ? (float)btaEl.GetDouble() : 0f
                 };
                 foreach (var re in fe.GetProperty("rel").EnumerateArray()) fh.Relics.Add((RelicKind)re.GetInt32());
                 if (fe.TryGetProperty("cons", out var consEl) && consEl.ValueKind == JsonValueKind.Array)

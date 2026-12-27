@@ -479,6 +479,11 @@ namespace ForsakenLords.Tests
             Run("v1.60.0: Zero human voice leaks in Xeno Hive (Promoted, CommanderOrder, HeroAbilityCast, HeroAscended & LocalRaceIsXeno)", TestV160XenoZeroHumanVoiceLeaks);
             Run("v1.61.0: Dojo entry never stalls idle at diagonal/crowded doorway", TestV161DojoEntryNeverStallsIdleAtDoor);
             Run("v1.61.0: Building long-press never shows unit radial wheel & unified 1-tap Group [1..4] pins", TestV161BuildingLongPressAndUnifiedGroupPins);
+            Run("v1.62.0 Wave-29A: Melee units attack 3x3 Keep/Overhive cleanly from diagonal corners", TestV162MeleeAttacks3x3BuildingFromAllCorners);
+            Run("v1.62.0 Wave-29A: Hold/Stop cancels EnteringTraining Dojo FIFO, clears focus & stops workers", TestV162HoldStopCancelsDojoAndProtectsWorkers);
+            Run("v1.62.0 Wave-29A: Shift-waypoints ManualGuardPos, Burrow auto-unburrow, Merge stat-revert & Militia cleanup", TestV162ShiftWaypointsBurrowAndMergeStatRevert);
+            Run("v1.62.0 Wave-29A: LAN PvP Player 2 parity (Hold, Heal, Rebalance, Bounties) & AI Healer/Retreat", TestV162LanPvpParityAndEnemyAiHealers);
+            Run("v1.62.0 Wave-29A: PlaceBuilding clears parked worker & SaveCodec/Revival preserves Tome/GuardPos/AI timers", TestV162PlaceBuildingParkedWorkerAndSaveCodecFields);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5946,7 +5951,7 @@ namespace ForsakenLords.Tests
             var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y + 2), true);
             w.Player.Timber = 400; w.Player.Ore = 400;
 
-            var p1 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(300, 0));
+            var p1 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, pk.Center + new Vec2(480, -160));
             p1.Hp = 1f;
             var p2 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(24, 0));
             Assert(w.SendUnitToBuilding(p1.Id, bar.Id), "p1 send failed.");
@@ -10187,6 +10192,210 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("AddCmdTile(\"Line/Box\\n[O]\"")
                 && hud.Contains("AddQuickPopupTile($\"->Co.{si + 1}\""),
                 "RtsHud must rename ambiguous 'Form [O]' to 'Line/Box [O]' and expose '->Co.#' in ShowUnitQuickMenu.");
+        }
+
+        private static void TestV162MeleeAttacks3x3BuildingFromAllCorners()
+        {
+            var w = new SimulationWorld(16201, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            float startHp = eKeep.Hp;
+            // Place 4 melee Footmen outside the 4 diagonal corners of the 3x3 Keep (135.8px from center — previously stalled forever!)
+            Vec2[] corners =
+            {
+                eKeep.Center + new Vec2(-135f, -135f),
+                eKeep.Center + new Vec2(135f, -135f),
+                eKeep.Center + new Vec2(-135f, 135f),
+                eKeep.Center + new Vec2(135f, 135f)
+            };
+            var attackers = new System.Collections.Generic.List<UnitEntity>();
+            for (int i = 0; i < corners.Length; i++)
+            {
+                var u = w.SpawnUnit(FactionId.Player, UnitType.Footman, corners[i]);
+                Assert(w.IssueUnitAttackBuilding(u.Id, eKeep.Id), "Corner Footman must accept AttackBuilding.");
+                attackers.Add(u);
+            }
+            StepSeconds(w, 6.0f, 0.1f);
+            Assert(eKeep.Hp < startHp - 80f, $"Melee corner attackers must damage 3x3 Keep without stalling (hp={eKeep.Hp}/{startHp}).");
+        }
+
+        private static void TestV162HoldStopCancelsDojoAndProtectsWorkers()
+        {
+            var w = new SimulationWorld(16202, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            w.Player.Timber = 600; w.Player.Ore = 600;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 6, kp.TileOrigin.Y - 3), true);
+            var p1 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-220f, 0f));
+            var p2 = w.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(-200f, 30f));
+            Assert(w.SendUnitToBuilding(p1.Id, bar.Id) && w.SendUnitToBuilding(p2.Id, bar.Id), "Both peasants should queue for Barracks.");
+            Assert(bar.ActiveTraineeIds.Count == 2 && bar.ActiveTraineeIds[0] == p1.Id, "p1 should be head of Dojo FIFO.");
+            int oreBeforeCancel = w.Player.Ore;
+
+            // Issue Hold to p1 while EnteringTraining -> must cancel & refund p1 so p2 isn't bricked forever!
+            Assert(w.IssueGroupHold(new[] { p1.Id }) == 1, "IssueGroupHold must succeed on p1.");
+            Assert(!bar.ActiveTraineeIds.Contains(p1.Id) && bar.ActiveTraineeIds.Contains(p2.Id),
+                "IssueGroupHold must remove p1 from ActiveTraineeIds so p2 can train.");
+            Assert(w.Player.Ore > oreBeforeCancel, "Canceling EnteringTraining via Hold must refund Ore.");
+
+            // Issue Stop to a gathering worker -> must stay Idle & HoldManualPosition (not immediately resume gathering)
+            var worker = w.SpawnUnit(FactionId.Player, UnitType.Peasant, kp.Center + new Vec2(90f, 90f));
+            worker.AssignedDuty = WorkerDuty.GatherTimber;
+            w.IssueGroupStop(new[] { worker.Id });
+            StepSeconds(w, 1.5f, 0.1f);
+            Assert(worker.HoldManualPosition && worker.State == UnitState.Idle,
+                $"Stopped worker must remain parked Idle (state={worker.State}, hold={worker.HoldManualPosition}).");
+
+            // Hold combat unit clears focus target & attacks in-range hostile building without stepping off post
+            var eBld = w.SpawnBuilding(FactionId.Enemy, BuildingType.Hovel, new Int2(kp.TileOrigin.X + 9, kp.TileOrigin.Y), true);
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, new Vec2(eBld.TileOrigin.X * WorldMap.TileSize - 18f, eBld.Center.Y));
+            var farFoe = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, fm.Position + new Vec2(280f, 0f));
+            w.IssueUnitAttackUnit(fm.Id, farFoe.Id);
+            w.IssueGroupHold(new[] { fm.Id });
+            Assert(fm.TargetUnitId == -1, "IssueGroupHold must clear stale focus TargetUnitId.");
+            float hHp = eBld.Hp;
+            Vec2 startPos = fm.Position;
+            StepSeconds(w, 2.0f, 0.1f);
+            Assert(eBld.Hp < hHp, "Hold-position combat unit must attack hostile building in weapon reach.");
+            Assert(Vec2.Distance(fm.Position, startPos) < 28f, "Hold-position unit must not chase far enemy.");
+        }
+
+        private static void TestV162ShiftWaypointsBurrowAndMergeStatRevert()
+        {
+            var w = new SimulationWorld(16203, MapPreset.TwinFords, SkirmishDifficulty.Squire, playerRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+
+            // 1. Shift-queued waypoint updates ManualGuardPos to final waypoint
+            var u = w.SpawnUnit(FactionId.Player, UnitType.Ravager, kp.Center + new Vec2(120f, 0f));
+            Vec2 wp1 = kp.Center + new Vec2(220f, 0f);
+            Vec2 wp2 = kp.Center + new Vec2(320f, 0f);
+            Assert(w.IssueUnitMove(u.Id, wp1), "WP1 move must succeed.");
+            Assert(w.EnqueueUnitWaypoint(u.Id, wp2, attackMove: false), "WP2 enqueue must succeed.");
+            StepSeconds(w, 8.0f, 0.1f);
+            Assert(u.ManualGuardPos.HasValue && Vec2.Distance(u.ManualGuardPos.Value, wp2) < 64f,
+                $"ManualGuardPos must advance to WP2 (got {u.ManualGuardPos}, wp2={wp2}).");
+
+            // 2. Burrowed SporeLurker stays immobile on Move/Patrol without freezing in Moving state, and auto-unburrows on out-of-range AttackBuilding
+            var lk = w.SpawnUnit(FactionId.Player, UnitType.SporeLurker, kp.Center + new Vec2(140f, 60f));
+            Assert(w.ToggleBurrow(lk.Id) && lk.IsBurrowed, "SporeLurker should burrow.");
+            Assert(!w.IssueUnitMove(lk.Id, lk.Position + new Vec2(120f, 0f)) && lk.IsBurrowed && lk.State == UnitState.Idle, "Move on burrowed SporeLurker must not freeze it in Moving state.");
+            Assert(!w.IssueUnitPatrol(lk.Id, lk.Position + new Vec2(120f, 0f)) && lk.IsBurrowed && lk.State == UnitState.Idle, "Patrol on burrowed SporeLurker must keep it cleanly burrowed.");
+            var eKeepRef = w.GetKeep(FactionId.Enemy)!;
+            Assert(w.IssueUnitAttackBuilding(lk.Id, eKeepRef.Id) && !lk.IsBurrowed, "Out-of-range AttackBuilding must auto-unburrow SporeLurker.");
+
+            // 3. MergeSquadInto reverts demoted Lt stats (no infinite stat-stacking) & prunes Commander.AttachedSquadIds
+            var w2 = new SimulationWorld(16204, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp2 = w2.GetKeep(FactionId.Player)!;
+            var a1 = w2.SpawnUnit(FactionId.Player, UnitType.Footman, kp2.Center + new Vec2(120f, 0f));
+            var b1 = w2.SpawnUnit(FactionId.Player, UnitType.Footman, kp2.Center + new Vec2(145f, 0f));
+            float baseHp = b1.MaxHp;
+            float baseDmg = b1.AttackDamage;
+            var sq1 = w2.FormCompanyFromUnits(FactionId.Player, new[] { a1.Id }, out _)!;
+            Assert(w2.PromoteToCommander(a1.Id, out var cmdr) && cmdr != null, "Commander promo must succeed.");
+            var sq2 = w2.FormCompanyFromUnits(FactionId.Player, new[] { b1.Id }, out _)!;
+            w2.AttachAllSquadsToCommander(FactionId.Player);
+            Assert(cmdr!.AttachedSquadIds.Contains(sq2.Id), "sq2 must attach to Commander.");
+            Assert(w2.MergeSquadInto(sq2.Id, sq1.Id) == 1, "MergeSquadInto must move b1.");
+            Assert(MathF.Abs(b1.MaxHp - baseHp) < 2f && MathF.Abs(b1.AttackDamage - baseDmg) < 2f && b1.LtArchetype == LieutenantArchetype.None,
+                $"Demoted Lt must revert stats cleanly (hp={b1.MaxHp}/{baseHp}, dmg={b1.AttackDamage}/{baseDmg}).");
+            Assert(!cmdr.AttachedSquadIds.Contains(sq2.Id), "Dissolved squad ID must be pruned from Commander.AttachedSquadIds.");
+
+            // 4. Militia excluded from FormCompanyFromUnits & detached on expiry
+            var pea = w2.SpawnUnit(FactionId.Player, UnitType.Peasant, kp2.Center + new Vec2(60f, 60f));
+            w2.TriggerCallToArms(FactionId.Player);
+            Assert(pea.IsMilitia, "Peasant near Keep should become Militia.");
+            Assert(w2.FormCompanyFromUnits(FactionId.Player, new[] { pea.Id }, out _) == null, "Militia must not form a permanent Company.");
+            pea.MilitiaTimer = 0.05f;
+            StepSeconds(w2, 0.2f, 0.05f);
+            Assert(!pea.IsMilitia && pea.SquadId < 0, "Expired Militia must revert cleanly without squad membership.");
+        }
+
+        private static void TestV162LanPvpParityAndEnemyAiHealers()
+        {
+            // 1. LAN PvP (DisableEnemyAi=true): Player 2 Hold, Sunpriest Heal & Kill/Raze Ore Bounties
+            var lan = new SimulationWorld(16205, MapPreset.TwinFords, SkirmishDifficulty.Lord, disableEnemyAi: true);
+            var eKeep = lan.GetKeep(FactionId.Enemy)!;
+            var pKeep = lan.GetKeep(FactionId.Player)!;
+            var p2Priest = lan.SpawnUnit(FactionId.Enemy, UnitType.Acolyte, eKeep.Center + new Vec2(-120f, 0f));
+            var p2Guard = lan.SpawnUnit(FactionId.Enemy, UnitType.Footman, eKeep.Center + new Vec2(-145f, 0f));
+            p2Guard.Hp = p2Guard.MaxHp * 0.4f;
+            float preHeal = p2Guard.Hp;
+            StepSeconds(lan, 2.0f, 0.1f);
+            Assert(p2Guard.Hp > preHeal + 5f, $"LAN Player 2 Sunpriest must auto-heal wounded ally (hp={p2Guard.Hp}/{preHeal}).");
+
+            // LAN Player 2 unit kill & building raze award Ore bounty
+            int eOreBefore = lan.Enemy.Ore;
+            var weakP1 = lan.SpawnUnit(FactionId.Player, UnitType.Footman, p2Guard.Position + new Vec2(-22f, 0f));
+            weakP1.Hp = 5f;
+            lan.IssueUnitAttackUnit(p2Guard.Id, weakP1.Id);
+            StepSeconds(lan, 1.5f, 0.1f);
+            Assert(!weakP1.IsAlive && lan.Enemy.Ore > eOreBefore, $"LAN Player 2 must earn kill Ore bounty ({lan.Enemy.Ore} vs {eOreBefore}).");
+
+            // LAN Player 2 Hold Position does not chase distant enemy
+            var farP1 = lan.SpawnUnit(FactionId.Player, UnitType.Footman, p2Guard.Position + new Vec2(-260f, 0f));
+            lan.IssueGroupHold(new[] { p2Guard.Id });
+            Vec2 holdPos = p2Guard.Position;
+            StepSeconds(lan, 2.0f, 0.1f);
+            Assert(Vec2.Distance(p2Guard.Position, holdPos) < 28f, "LAN Player 2 Hold Position unit must not chase out-of-range enemy.");
+            _ = farP1; _ = pKeep;
+
+            // 2. Normal AI Sunpriest also heals wounded AI allies
+            var aiW = new SimulationWorld(16206, MapPreset.TwinFords, SkirmishDifficulty.Lord);
+            var aeKeep = aiW.GetKeep(FactionId.Enemy)!;
+            var aiPriest = aiW.SpawnUnit(FactionId.Enemy, UnitType.Acolyte, aeKeep.Center + new Vec2(-120f, 40f));
+            var aiGuard = aiW.SpawnUnit(FactionId.Enemy, UnitType.Footman, aeKeep.Center + new Vec2(-140f, 40f));
+            aiGuard.Hp = aiGuard.MaxHp * 0.35f;
+            float aiPreHeal = aiGuard.Hp;
+            StepSeconds(aiW, 2.0f, 0.1f);
+            Assert(aiGuard.Hp > aiPreHeal + 5f, $"AI Sunpriest must auto-heal wounded allies (hp={aiGuard.Hp}/{aiPreHeal}).");
+            _ = aiPriest;
+        }
+
+        private static void TestV162PlaceBuildingParkedWorkerAndSaveCodecFields()
+        {
+            var w = new SimulationWorld(16207, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            w.Player.Timber = 800; w.Player.Ore = 800;
+
+            // 1. Park all workers via Stop; PlaceBuilding must still clear HoldManualPosition on chosen builder & construct!
+            var workerIds = w.Units.Where(u => u.IsAlive && u.Faction == FactionId.Player && u.IsWorker).Select(u => u.Id).ToList();
+            w.IssueGroupStop(workerIds);
+            Int2 hovelTile = new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y - 2);
+            for (int r = 2; r <= 7 && !w.Map.CanPlaceBuilding(BuildingType.Hovel, hovelTile.X, hovelTile.Y); r++)
+                for (int dy = -r; dy <= r && !w.Map.CanPlaceBuilding(BuildingType.Hovel, hovelTile.X, hovelTile.Y); dy++)
+                    for (int dx = -r; dx <= r && !w.Map.CanPlaceBuilding(BuildingType.Hovel, hovelTile.X, hovelTile.Y); dx++)
+                        if (w.Map.CanPlaceBuilding(BuildingType.Hovel, kp.TileOrigin.X + dx, kp.TileOrigin.Y + dy))
+                            hovelTile = new Int2(kp.TileOrigin.X + dx, kp.TileOrigin.Y + dy);
+            Assert(w.PlaceBuilding(FactionId.Player, BuildingType.Hovel, hovelTile, out var hovel) && hovel != null, "PlaceBuilding must succeed.");
+            StepSeconds(w, 25.0f, 0.2f);
+            Assert(hovel!.IsConstructed, $"Builder dispatched by PlaceBuilding must not stall on HoldManualPosition (progress={hovel.BuildProgress:F1}/{hovel.Spec.BuildTime:F1}).");
+
+            // 2. Tome stat bonuses persist through Save/Load AND Hero death & revival; ManualGuardPos & MoveGoal round-trip
+            var altar = w.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(kp.TileOrigin.X - 4, kp.TileOrigin.Y + 2), true);
+            var champ = w.SpawnUnit(FactionId.Player, UnitType.Warden, kp.Center + new Vec2(120f, 0f));
+            Assert(w.AscendToHero(champ.Id), "Hero ascension must succeed.");
+            w.RelicDrops.Add(new RelicDropEntity { Id = 99991, Kind = RelicKind.TomeOfStrength, Position = champ.Position });
+            w.Step(0.1f);
+            Assert(champ.BonusTomeDamage >= 5.9f && champ.BonusTomeHp >= 34.9f, "Tome of Strength must record permanent Tome bonuses.");
+            champ.ManualGuardPos = new Vec2(777f, 555f);
+            champ.MoveGoal = new Vec2(666f, 444f);
+            string json = WorldSaveCodec.Serialize(w, new SaveSlotMeta());
+            var loaded = WorldSaveCodec.Deserialize(json)!;
+            var lChamp = loaded.GetUnit(champ.Id)!;
+            Assert(lChamp.ManualGuardPos.HasValue && MathF.Abs(lChamp.ManualGuardPos.Value.X - 777f) < 1f, "SaveCodec must preserve ManualGuardPos.");
+            Assert(MathF.Abs(lChamp.MoveGoal.X - 666f) < 1f, "SaveCodec must preserve MoveGoal.");
+            Assert(lChamp.BonusTomeDamage >= 5.9f && lChamp.BonusTomeHp >= 34.9f, "SaveCodec must preserve BonusTome stats.");
+
+            // Kill & revive Hero -> Tome bonuses survive revival!
+            loaded.Player.Ore = 500;
+            var killer = loaded.SpawnUnit(FactionId.Enemy, UnitType.Dragon, lChamp.Position + new Vec2(20f, 0f));
+            lChamp.Hp = 1f;
+            loaded.IssueUnitAttackUnit(killer.Id, lChamp.Id);
+            StepSeconds(loaded, 2.0f, 0.1f);
+            Assert(loaded.Player.FallenHeroes.Count == 1 && loaded.Player.FallenHeroes[0].BonusTomeDamage >= 5.9f,
+                "FallenHeroRecord must store Tome bonuses.");
+            Assert(loaded.ReviveFallenHero(FactionId.Player, 0), "ReviveFallenHero must succeed.");
+            var revived = loaded.GetActiveHeroes(FactionId.Player)[0];
+            Assert(revived.BonusTomeDamage >= 5.9f && revived.BonusTomeHp >= 34.9f, "Revived Hero must retain Tome stat bonuses.");
+            _ = altar;
         }
     }
 }
