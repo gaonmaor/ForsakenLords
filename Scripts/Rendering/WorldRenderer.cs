@@ -3447,6 +3447,15 @@ namespace ForsakenLords.Rendering
             if (!IsTitleDiorama && _fontBold != null && _world != null)
             {
                 var placedLabels = new List<Vector2>(8);
+                var sqCam = GetViewport().GetCamera2D();
+                float sqZoomY = sqCam != null ? MathF.Max(0.25f, sqCam.Zoom.Y) : 1f;
+                float sqZoomX = sqCam != null ? MathF.Max(0.25f, sqCam.Zoom.X) : 1f;
+                Vector2 sqVp = GetViewportRect().Size;
+                float visTopY = sqCam != null
+                    ? sqCam.Position.Y - (sqVp.Y * 0.5f) / sqZoomY + (sqVp.Y < 520f ? 84f : 72f) / sqZoomY
+                    : float.MinValue;
+                float visLeftX = sqCam != null ? sqCam.Position.X - (sqVp.X * 0.5f) / sqZoomX + 14f / sqZoomX : float.MinValue;
+                float visRightX = sqCam != null ? sqCam.Position.X + (sqVp.X * 0.5f) / sqZoomX - 14f / sqZoomX : float.MaxValue;
                 for (int i = 0; i < _world.Squads.Count; i++)
                 {
                     var sq = _world.Squads[i];
@@ -3463,7 +3472,13 @@ namespace ForsakenLords.Rendering
                         SquadOrderType.AttackTarget => $"{sq.Name} [ATTACK]",
                         _ => sq.Name
                     };
+                    float pillW = MathF.Max(110f, glyph.Length * 7.6f + 14f);
                     Vector2 lp = zc + new Vector2(-60f, -sq.ZoneRadius + 20f);
+                    // Keep squad pill clear of the top HUD bar whenever its zone circle is visible
+                    if (sqCam != null && zc.Y + sq.ZoneRadius > visTopY && lp.Y - 14f < visTopY)
+                        lp.Y = MathF.Min(visTopY + 14f, zc.Y + sq.ZoneRadius - 12f);
+                    if (sqCam != null && zc.X + sq.ZoneRadius > visLeftX && zc.X - sq.ZoneRadius < visRightX)
+                        lp.X = Math.Clamp(lp.X, visLeftX + 6f, MathF.Max(visLeftX + 6f, visRightX - pillW + 6f));
                     for (int guard = 0; guard < 6; guard++)
                     {
                         bool collide = false;
@@ -3473,10 +3488,9 @@ namespace ForsakenLords.Rendering
                             { collide = true; break; }
                         }
                         if (!collide) break;
-                        lp.Y -= 20f;
+                        lp.Y += (lp.Y - 34f < visTopY) ? 20f : -20f;
                     }
                     placedLabels.Add(lp);
-                    float pillW = MathF.Max(110f, glyph.Length * 7.6f + 14f);
                     ci.DrawRect(new Rect2(lp.X - 6f, lp.Y - 14f, pillW, 19f), new Color(0.05f, 0.06f, 0.09f, isSel ? 0.80f : 0.62f));
                     ci.DrawString(_fontBold, lp + new Vector2(1f, 1f), glyph, HorizontalAlignment.Left, -1, 13, new Color(0f, 0f, 0f, 0.80f));
                     ci.DrawString(_fontBold, lp, glyph, HorizontalAlignment.Left, -1, 13, new Color(col.R, col.G, col.B, isSel ? 1f : 0.86f));

@@ -685,10 +685,22 @@ namespace ForsakenLords.UI
         private HBoxContainer? _bldgQueueIconRow;
         private string _lastBldgQueueKey = "";
         private readonly List<TechCardRefs> _techCards = new();
+        private GridContainer? _techGridRef;
+        private PanelContainer? _techDetailBar;
+        private TextureRect? _techDetailIcon;
+        private Label? _techDetailTitle;
+        private Label? _techDetailEffect;
+        private Button? _techDetailActionBtn;
+        private UpgradeKind _selectedTechKind = UpgradeKind.KeepTierUpgrade;
+        private bool _selectedTechIsRevive;
+        private bool _techHasExplicitSelection = true;
         private Button _reviveCardBtn = null!;
         private Label _reviveCardTitle = null!;
         private Label _reviveCardSub = null!;
         private PanelContainer _popWell = null!;
+        private TextureRect? _timberWellIcon;
+        private TextureRect? _oreWellIcon;
+        private TextureRect? _popWellIcon;
         private Button _pauseBtn = null!;
         private Button _cycleSpeedBtn = null!;
         private float _lastNonPauseSpeed = 1.0f;
@@ -1545,24 +1557,26 @@ namespace ForsakenLords.UI
             bool shortPhone = vpH < 520f;
             float drawerW = phoneMode ? Math.Clamp(vpW * 0.42f, 260f, 440f) : Math.Clamp(vpW * 0.365f, 396f, 480f);
 
+            bool portraitPhone = rawW < 520f;
             // Responsive Minimap, PinStrip & TopBar — ZERO overlap and MENU strictly inside viewport!
-            int mmW = vpW < 980f ? 156 : (vpW < 1180f ? 184 : (vpW >= 1760f ? 244 : 208));
-            int mmH = shortPhone ? 106 : (vpW < 1180f ? 128 : (vpW >= 1760f ? 172 : 152));
+            int mmW = portraitPhone ? 132 : (vpW < 980f ? 156 : (vpW < 1180f ? 184 : (vpW >= 1760f ? 244 : 208)));
+            int mmH = portraitPhone ? 100 : (shortPhone ? 106 : (vpW < 1180f ? 128 : (vpW >= 1760f ? 172 : 152)));
+            int mmTop = portraitPhone ? 56 : 6;
             if (_minimapFrame != null)
             {
                 _minimapFrame.OffsetLeft = -(mmW + 8);
                 _minimapFrame.OffsetRight = -8;
-                _minimapFrame.OffsetTop = 6;
-                _minimapFrame.OffsetBottom = 6 + mmH;
+                _minimapFrame.OffsetTop = mmTop;
+                _minimapFrame.OffsetBottom = mmTop + mmH;
             }
             if (_pinStrip != null)
             {
                 _pinStrip.OffsetLeft = -(mmW + 8);
                 _pinStrip.OffsetRight = -8;
-                _pinStrip.OffsetTop = 6 + mmH + 6;
-                _pinStrip.OffsetBottom = 6 + mmH + (shortPhone ? 42 : 50);
-                int pinW = Math.Max(32, (mmW - 12) / 4);
-                int pinH = shortPhone ? 34 : 44;
+                _pinStrip.OffsetTop = mmTop + mmH + 6;
+                _pinStrip.OffsetBottom = mmTop + mmH + (portraitPhone || shortPhone ? 42 : 50);
+                int pinW = Math.Max(28, (mmW - 12) / 4);
+                int pinH = (portraitPhone || shortPhone) ? 34 : 44;
                 bool compactPin = vpW < 1000f;
                 for (int pi = 0; pi < _pinBtns.Length; pi++)
                     if (_pinBtns[pi] != null)
@@ -1576,10 +1590,39 @@ namespace ForsakenLords.UI
             {
                 _topBar.ClipContents = true;
                 _topBar.OffsetLeft = 8;
-                _topBar.OffsetRight = -(mmW + 16);
+                _topBar.OffsetRight = portraitPhone ? -8 : -(mmW + 16);
                 _topBar.OffsetTop = 6;
-                _topBar.OffsetBottom = shortPhone ? 54 : 64;
+                _topBar.OffsetBottom = portraitPhone ? 50 : (shortPhone ? 54 : 64);
+                if (_topBar.GetThemeStylebox("panel") is StyleBoxTexture tbst)
+                {
+                    tbst.ContentMarginLeft = portraitPhone ? 6 : 22;
+                    tbst.ContentMarginRight = portraitPhone ? 6 : 22;
+                    tbst.ContentMarginTop = portraitPhone ? 4 : 10;
+                    tbst.ContentMarginBottom = portraitPhone ? 4 : 10;
+                }
             }
+            if (_timberWell != null && _oreWell != null && _popWell != null)
+            {
+                int wMin = portraitPhone ? 24 : 44;
+                int pMin = portraitPhone ? 50 : (vpW < 1040f ? 74 : 90);
+                int fs = portraitPhone ? 12 : 15;
+                int icSz = portraitPhone ? 16 : 24;
+                if (_resTimber != null) { _resTimber.CustomMinimumSize = new Vector2(wMin, 0); _resTimber.AddThemeFontSizeOverride("font_size", fs); }
+                if (_resOre != null) { _resOre.CustomMinimumSize = new Vector2(wMin, 0); _resOre.AddThemeFontSizeOverride("font_size", fs); }
+                if (_resPop != null) { _resPop.CustomMinimumSize = new Vector2(pMin, 0); _resPop.AddThemeFontSizeOverride("font_size", fs); }
+                if (_timberWellIcon != null) _timberWellIcon.CustomMinimumSize = new Vector2(icSz, icSz);
+                if (_oreWellIcon != null) _oreWellIcon.CustomMinimumSize = new Vector2(icSz, icSz);
+                if (_popWellIcon != null) _popWellIcon.CustomMinimumSize = new Vector2(icSz, icSz);
+                foreach (var w in new[] { _timberWell, _oreWell, _popWell })
+                    if (w.GetThemeStylebox("panel") is StyleBoxFlat wf)
+                    {
+                        wf.ContentMarginLeft = portraitPhone ? 4 : 7;
+                        wf.ContentMarginRight = portraitPhone ? 4 : 7;
+                        wf.ContentMarginTop = portraitPhone ? 2 : 3;
+                        wf.ContentMarginBottom = portraitPhone ? 2 : 3;
+                    }
+            }
+            if (_pauseBtn != null) _pauseBtn.CustomMinimumSize = new Vector2(portraitPhone ? 32 : 36, portraitPhone || shortPhone ? 36 : 44);
             if (_dayNightWell != null) _dayNightWell.Visible = vpW >= 1160f;
             if (_zonesBtn != null) _zonesBtn.Visible = vpW >= 1080f;
             if (_lassoBtn != null) _lassoBtn.Visible = vpW >= 1040f;
@@ -1591,9 +1634,9 @@ namespace ForsakenLords.UI
                 _portraitFrame.CustomMinimumSize = shortPhone ? new Vector2(54, 54) : new Vector2(74, 74);
             if (_contextPortrait != null)
                 _contextPortrait.CustomMinimumSize = shortPhone ? new Vector2(40, 40) : new Vector2(56, 56);
-            if (_popWell != null) _popWell.CustomMinimumSize = new Vector2(vpW < 1040f ? 78 : 96, 0);
-            if (_campTopBtn != null) _campTopBtn.CustomMinimumSize = new Vector2(vpW < 980f ? 48 : 50, shortPhone ? 36 : 44);
-            if (_menuTopBtn != null) _menuTopBtn.CustomMinimumSize = new Vector2(vpW < 980f ? 48 : 50, shortPhone ? 36 : 44);
+            if (_popWell != null) _popWell.CustomMinimumSize = new Vector2(portraitPhone ? 56 : (vpW < 1040f ? 78 : 96), 0);
+            if (_campTopBtn != null) _campTopBtn.CustomMinimumSize = new Vector2(portraitPhone ? 46 : (vpW < 980f ? 48 : 50), portraitPhone || shortPhone ? 36 : 44);
+            if (_menuTopBtn != null) _menuTopBtn.CustomMinimumSize = new Vector2(portraitPhone ? 44 : (vpW < 980f ? 48 : 50), portraitPhone || shortPhone ? 36 : 44);
 
             if (_contextActions != null)
             {
@@ -1647,7 +1690,7 @@ namespace ForsakenLords.UI
                 float phoneDrawerW = MathF.Max(180f, MathF.Min(rawW - 126f, 648f));
                 _drawerPanel.OffsetLeft = 116;
                 _drawerPanel.OffsetRight = 116 + phoneDrawerW;
-                _drawerPanel.OffsetTop = shortPhone ? -180 : -194;
+                _drawerPanel.OffsetTop = -180;
                 _drawerPanel.OffsetBottom = -8;
                 // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
                 _contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;
@@ -1676,7 +1719,7 @@ namespace ForsakenLords.UI
 
             if (_minimap != null)
             {
-                _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : (vpW >= 1760f ? new Vector2(236, 164) : new Vector2(200, 140));
+                _minimap.CustomMinimumSize = portraitPhone ? new Vector2(118, 88) : (phoneMode ? new Vector2(150, 108) : (vpW >= 1760f ? new Vector2(236, 164) : new Vector2(200, 140)));
             }
             if (_world != null && _hudLayer != null && _hudLayer.Visible)
                 RefreshContextDock(true);
@@ -1719,9 +1762,10 @@ namespace ForsakenLords.UI
             }
             if (_armyBtn != null)
             {
-                int armyTop = 6 + mmH + (shortPhone ? 46 : 56);
-                int armyH = shortPhone ? 34 : 44;
-                _armyBtn.OffsetLeft = shortPhone ? -114 : -124;
+                bool portraitArmy = GetViewport().GetVisibleRect().Size.X < 520f;
+                int armyTop = portraitArmy ? 204 : (6 + mmH + (shortPhone ? 46 : 56));
+                int armyH = (portraitArmy || shortPhone) ? 34 : 44;
+                _armyBtn.OffsetLeft = (portraitArmy || shortPhone) ? -114 : -124;
                 _armyBtn.OffsetRight = -8;
                 _armyBtn.OffsetTop = armyTop;
                 _armyBtn.OffsetBottom = armyTop + armyH;
@@ -1779,7 +1823,7 @@ namespace ForsakenLords.UI
             if (_toolsToggleBtn != null)
             {
                 _toolsToggleBtn.Visible = !inSpecial;
-                _toolsToggleBtn.Text = ctxVis ? "CMD -" : "CMD +";
+                SyncCmdToggleButtonText();
                 _toolsToggleBtn.CustomMinimumSize = phoneMode ? new Vector2(96, 42) : new Vector2(88, 44);
                 _toolsToggleBtn.AddThemeFontSizeOverride("font_size", phoneMode ? 12 : 12);
                 _toolsToggleBtn.AnchorLeft = 0; _toolsToggleBtn.AnchorRight = 0;
@@ -1875,7 +1919,21 @@ namespace ForsakenLords.UI
             ApplyResponsiveBottomLayout();
         }
         public bool IsContextPanelVisibleForJudge() => _contextPanel != null && _contextPanel.Visible;
+        public string GetCmdToggleTextForJudge() => _toolsToggleBtn?.Text ?? "";
+        public string GetHudToggleTextForJudge() => _drawerToggleBtn?.Text ?? "";
+        public (bool BannerVis, Rect2 BannerRect, bool HeroVis, Rect2 HeroRect) GetBannerAndHeroAuditRects() => (
+            _bannerPanel != null && _bannerPanel.IsVisibleInTree(), _bannerPanel?.GetGlobalRect() ?? new Rect2(),
+            _heroStrip != null && _heroStrip.IsVisibleInTree(), _heroStrip?.GetGlobalRect() ?? new Rect2()
+        );
         public Rect2 GetDrawerRectForJudge() => _drawerPanel?.GetGlobalRect() ?? new Rect2();
+        public void SwitchDrawerTabForJudge(int tab) => SwitchDrawerTab(tab);
+
+        private void SyncCmdToggleButtonText()
+        {
+            if (_toolsToggleBtn == null) return;
+            bool ctxVis = _contextPanel != null && _contextPanel.Visible;
+            _toolsToggleBtn.Text = ctxVis ? "CMD -" : "CMD +";
+        }
 
         private void ApplyDrawerCompactSizing(bool phoneMode)
         {
@@ -1910,6 +1968,15 @@ namespace ForsakenLords.UI
                 }
             }
             bool narrowPortrait = rawW < 520f;
+            Button[] dTabs = { _tabBuildBtn, _tabTrainBtn, _tabEliteBtn, _tabTechBtn, _tabDutiesBtn };
+            for (int i = 0; i < dTabs.Length; i++)
+            {
+                var tb = dTabs[i];
+                if (tb == null) continue;
+                tb.AddThemeFontSizeOverride("font_size", narrowPortrait ? 9 : (phoneMode ? 10 : 11));
+                tb.SetMeta("hide_icon", narrowPortrait);
+                SetChildIconsVisibleRecursive(tb, !narrowPortrait, narrowPortrait ? 0 : 4);
+            }
             for (int i = 0; i < _buildCards.Count; i++)
             {
                 var bc = _buildCards[i];
@@ -1921,12 +1988,44 @@ namespace ForsakenLords.UI
                         ih.CustomMinimumSize = phoneMode ? new Vector2(22, 22) : new Vector2(28, 28);
                 }
             }
+            if (_techGridRef != null)
+                _techGridRef.Columns = narrowPortrait ? 4 : 6;
             for (int i = 0; i < _techCards.Count; i++)
-                _techCards[i].Button.CustomMinimumSize = phoneMode ? new Vector2(narrowPortrait ? 68 : 92, 39) : new Vector2(114, 52);
+            {
+                var tc = _techCards[i];
+                tc.Button.CustomMinimumSize = phoneMode ? new Vector2(narrowPortrait ? 58 : 74, 36) : new Vector2(64, 48);
+                if (tc.CostRow != null) tc.CostRow.Visible = !phoneMode;
+            }
             if (_reviveCardBtn != null)
-                _reviveCardBtn.CustomMinimumSize = phoneMode ? new Vector2(narrowPortrait ? 68 : 92, 39) : new Vector2(114, 52);
+                _reviveCardBtn.CustomMinimumSize = phoneMode ? new Vector2(narrowPortrait ? 58 : 74, 36) : new Vector2(64, 48);
+            if (_techDetailBar != null && _techDetailBar.GetThemeStylebox("panel") is StyleBoxFlat tdf)
+            {
+                tdf.ContentMarginLeft = phoneMode ? 6 : 10;
+                tdf.ContentMarginRight = phoneMode ? 6 : 10;
+                tdf.ContentMarginTop = phoneMode ? 3 : 6;
+                tdf.ContentMarginBottom = phoneMode ? 3 : 6;
+            }
+            if (_techDetailIcon != null)
+                _techDetailIcon.CustomMinimumSize = phoneMode ? new Vector2(28, 28) : new Vector2(36, 36);
+            if (_techDetailActionBtn != null)
+                _techDetailActionBtn.CustomMinimumSize = phoneMode ? new Vector2(78, 34) : new Vector2(104, 42);
             if (_keepTrainBar != null)
                 _keepTrainBar.CustomMinimumSize = new Vector2(0, phoneMode ? 4 : 6);
+        }
+
+        private static void SetChildIconsVisibleRecursive(Node node, bool visible, int hboxSep)
+        {
+            foreach (var ch in node.GetChildren())
+            {
+                if (ch is TextureRect tr) tr.Visible = visible;
+                else if (ch is HBoxContainer hb)
+                {
+                    hb.AddThemeConstantOverride("separation", hboxSep);
+                    SetChildIconsVisibleRecursive(hb, visible, hboxSep);
+                }
+                else if (ch is CenterContainer or MarginContainer)
+                    SetChildIconsVisibleRecursive(ch, visible, hboxSep);
+            }
         }
         public (bool DrawerVis, Rect2 DrawerRect, bool CtxVis, Rect2 CtxRect, bool HideVis, Rect2 HideRect, bool CmdVis, Rect2 CmdRect) GetBottomDockAuditRects() => (
             _drawerPanel != null && _drawerPanel.IsVisibleInTree(), _drawerPanel?.GetGlobalRect() ?? new Rect2(),
@@ -1945,6 +2044,7 @@ namespace ForsakenLords.UI
                 bool inSpecial = _replayModeActive || _editorModeActive || _spectatorModeActive;
                 _contextPanel.Visible = hasSelection && !inSpecial && !_toolsHidden && !_autoHiddenForPlacement && !_contextCollapsed && !(phoneMode && !_drawerCollapsed) && !_hidContextForQuickPopup;
             }
+            SyncCmdToggleButtonText();
         }
 
         public override void _Process(double delta)
@@ -2024,6 +2124,7 @@ namespace ForsakenLords.UI
                     {
                         _contextPanel.Visible = false;
                         _hidContextForQuickPopup = true;
+                        SyncCmdToggleButtonText();
                     }
                     else if (MathF.Abs(_quickUnitPopup.Position.Y - safeY) > 0.5f)
                         _quickUnitPopup.Position = new Vector2(_quickUnitPopup.Position.X, safeY);
@@ -2114,6 +2215,7 @@ namespace ForsakenLords.UI
             float bvpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
             _contextCollapsed = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || bvpW < 1040f;
             _toolsHidden = false;
+            SyncCmdToggleButtonText();
             _longPressRing?.SetState(false, Vector2.Zero, 0f, false);
             _minimap.Bind(world, camera);
             if (_buildGrid != null && _builtRace != world.GetFaction(LocalFaction).Race)
@@ -2229,7 +2331,7 @@ namespace ForsakenLords.UI
             {
                 _hidContextForQuickPopup = false;
                 if (restoreContext) ApplyResponsiveBottomLayout();
-                else _contextCollapsed = true;
+                else { _contextCollapsed = true; ApplyToolsVisibility(); }
             }
         }
 
@@ -2352,6 +2454,7 @@ namespace ForsakenLords.UI
                 {
                     _contextPanel.Visible = false;
                     _hidContextForQuickPopup = true;
+                    SyncCmdToggleButtonText();
                 }
                 else
                 {
@@ -3672,6 +3775,7 @@ namespace ForsakenLords.UI
                 for (int tci = 0; tci < _techCards.Count && !techReady; tci++)
                 {
                     var tk = _techCards[tci].Kind;
+                    if (!_world.IsUpgradeUnlockedInCampaign(LocalFaction, tk)) continue;
                     int lv = p.GetUpgradeLevel(tk);
                     if (lv >= GameCatalog.GetMaxUpgradeLevel(tk)) continue;
                     if (_world.HasUpgradeInProgress(LocalFaction, tk)) continue;
@@ -3791,9 +3895,13 @@ namespace ForsakenLords.UI
             }
 
             // Live affordability & tech-tree dependency lock tinting on Build Sprite Cards
+            // In Campaign missions, HIDE buildings that haven't been unlocked yet to keep future tech a surprise!
             for (int i = 0; i < _buildCards.Count; i++)
             {
                 var card = _buildCards[i];
+                bool campUnlocked = _world.IsBuildingUnlockedInCampaign(LocalFaction, card.Type);
+                card.Button.Visible = campUnlocked;
+                if (!campUnlocked) continue;
                 var spec = GameCatalog.GetBuilding(card.Type);
                 bool hasReq = _world.HasBuildingRequirement(LocalFaction, card.Type, out string reqMsg);
                 bool canAfford = p.Timber >= spec.CostTimber && p.Ore >= spec.CostOre;
@@ -3837,13 +3945,22 @@ namespace ForsakenLords.UI
             _trainSupplyLbl.AddThemeColorOverride("font_color", p.PopFree == 0 ? new Color(1f, 0.42f, 0.36f)
                 : (p.PopFree == 1 ? new Color(1f, 0.84f, 0.36f) : new Color(0.68f, 0.94f, 0.72f)));
 
-            string tKey = $"{p.AliveUnits}_{p.QueuedUnits}_{p.Ore}_{p.Timber}";
+            string tKey = $"{p.AliveUnits}_{p.QueuedUnits}_{p.Ore}_{p.Timber}_{_world.ActiveMissionId}_{_world.ActiveAllowedBuildingsMask}_{_world.ActiveMaxKeepTier}";
             if (tKey != _lastTrainCountKey)
             {
                 _lastTrainCountKey = tKey;
+                bool anyEliteUnlocked = false;
+                var affectedContainers = new HashSet<Container>();
                 for (int i = 0; i < _trainBtns.Count; i++)
                 {
                     var tb = _trainBtns[i];
+                    bool unitUnlocked = _world.IsUnitUnlockedInCampaign(LocalFaction, tb.UnitType);
+                    tb.Button.Visible = unitUnlocked;
+                    if (tb.Button.GetParent() is Container pc)
+                        affectedContainers.Add(pc);
+                    if (unitUnlocked && (IsDescendantOf(tb.Button, _tabElite) || (_tabXenoElite != null && IsDescendantOf(tb.Button, _tabXenoElite))))
+                        anyEliteUnlocked = true;
+                    if (!unitUnlocked) continue;
                     var spec = GameCatalog.GetUnit(tb.UnitType);
                     bool canAfford = p.Timber >= spec.TrainCostTimber && p.Ore >= spec.TrainCostOre;
                     tb.Button.Modulate = canAfford ? Colors.White : new Color(0.68f, 0.62f, 0.62f);
@@ -3863,6 +3980,20 @@ namespace ForsakenLords.UI
                         tb.TimberLabel.AddThemeColorOverride("font_color", p.Timber >= spec.TrainCostTimber ? new Color(0.84f, 0.96f, 0.72f) : new Color(1f, 0.42f, 0.36f));
                     if (tb.OreLabel != null)
                         tb.OreLabel.AddThemeColorOverride("font_color", p.Ore >= spec.TrainCostOre ? new Color(1f, 0.88f, 0.48f) : new Color(1f, 0.42f, 0.36f));
+                }
+                foreach (var pc in affectedContainers)
+                {
+                    if (pc == _buildGrid) continue;
+                    bool anyVis = false;
+                    foreach (var ch in pc.GetChildren())
+                        if (ch is Control cc && cc.Visible) { anyVis = true; break; }
+                    pc.Visible = anyVis;
+                }
+                if (_tabEliteBtn != null)
+                {
+                    bool showEliteTab = _world.ActiveMissionId <= 0 || anyEliteUnlocked;
+                    _tabEliteBtn.Visible = showEliteTab;
+                    if (!showEliteTab && _activeTab == 2) SwitchDrawerTab(0);
                 }
             }
 
@@ -3888,10 +4019,23 @@ namespace ForsakenLords.UI
                 SyncQueueIconStrip(_keepQueueIconRow, keep, 20, ref _lastKeepQueueKey);
             }
 
-            // Organized 3×2 Building Tech Tree (Faction-aware names & prerequisites!)
+            // Organized drawn-icon Tech Grid (Base & Econ -> Core Army -> Specialists & Apex)
+            // Hides campaign-locked upgrades & updates interactive Selected-Upgrade Detail Panel!
+            bool anyTechUnlocked = false;
+            bool selectedStillVisible = false;
+            UpgradeKind firstUnlocked = UpgradeKind.None;
+            bool phoneTech = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || GetViewport().GetVisibleRect().Size.X < 1040f;
+            Color cardBaseBg = p.Race == RaceId.XenoHive ? new Color(0.14f, 0.08f, 0.18f) : new Color(0.11f, 0.13f, 0.18f);
             for (int ti = 0; ti < _techCards.Count; ti++)
             {
                 var tc = _techCards[ti];
+                bool unlocked = _world.IsUpgradeUnlockedInCampaign(LocalFaction, tc.Kind);
+                tc.Button.Visible = unlocked;
+                if (!unlocked) continue;
+                anyTechUnlocked = true;
+                if (firstUnlocked == UpgradeKind.None) firstUnlocked = tc.Kind;
+                if (!_selectedTechIsRevive && _selectedTechKind == tc.Kind) selectedStillVisible = true;
+
                 int curLv = p.GetUpgradeLevel(tc.Kind);
                 int maxLv = GameCatalog.GetMaxUpgradeLevel(tc.Kind);
                 BuildingType reqBt = GameCatalog.GetUpgradeRequiredBuilding(tc.Kind, p.Race);
@@ -3900,44 +4044,49 @@ namespace ForsakenLords.UI
                 var (ut, uo) = GameCatalog.GetUpgradeCost(tc.Kind, curLv);
                 string upgName = GameCatalog.GetUpgradeShortName(tc.Kind, p.Race);
                 tc.Button.TooltipText = GameCatalog.GetUpgradeTooltip(tc.Kind, curLv, p.Race);
+                bool isSel = _techHasExplicitSelection && !_selectedTechIsRevive && _selectedTechKind == tc.Kind;
+                Color borderTint = isSel ? new Color(1f, 0.84f, 0.30f) : (activeB != null ? new Color(1f, 0.72f, 0.24f) : (curLv >= maxLv ? new Color(0.36f, 0.82f, 0.48f) : new Color(0.46f, 0.42f, 0.34f)));
+                tc.Button.AddThemeStyleboxOverride("normal", MakePanelStyle(isSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, borderTint, isSel ? 2 : 1, 3, 2));
+                tc.Button.AddThemeStyleboxOverride("hover", MakePanelStyle(cardBaseBg.Lightened(0.20f), borderTint.Lightened(0.15f), 2, 3, 2));
 
                 tc.ProgBar.Visible = true;
                 if (activeB != null)
                 {
                     int pct = (int)MathF.Round(activeB.UpgradeRatio * 100f);
-                    tc.TitleLabel.Text = $"{upgName} {curLv + 1}/{maxLv}";
-                    tc.CostRow.Visible = false; tc.SubLabel.Visible = true;
-                    tc.SubLabel.Text = $"{pct}% • {activeB.UpgradeTimer:F1}s";
+                    tc.TitleLabel.Text = $"{curLv + 1}/{maxLv}";
+                    tc.CostRow.Visible = false; tc.SubLabel.Visible = !phoneTech;
+                    tc.SubLabel.Text = $"{pct}%";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.44f));
-                    tc.Button.Modulate = new Color(1.06f, 0.96f, 0.78f);
+                    tc.Button.Modulate = new Color(1.06f, 0.98f, 0.84f);
                     tc.ProgBar.Modulate = Colors.White;
                     tc.ProgBar.Value = activeB.UpgradeRatio * 100f;
                 }
                 else if (curLv >= maxLv)
                 {
-                    tc.TitleLabel.Text = $"{upgName} MAX";
-                    tc.CostRow.Visible = false; tc.SubLabel.Visible = true;
-                    tc.SubLabel.Text = $"Lv.{maxLv}/{maxLv}";
+                    tc.TitleLabel.Text = "MAX";
+                    tc.TitleLabel.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.68f));
+                    tc.CostRow.Visible = false; tc.SubLabel.Visible = !phoneTech;
+                    tc.SubLabel.Text = $"Lv.{maxLv}";
                     tc.SubLabel.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.68f));
-                    tc.Button.Modulate = new Color(0.86f, 0.94f, 0.86f);
+                    tc.Button.Modulate = Colors.White;
                     tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
                     tc.ProgBar.Value = 0f;
                 }
                 else if (!hasBldg)
                 {
-                    tc.TitleLabel.Text = $"{upgName} {curLv}/{maxLv}";
-                    tc.CostRow.Visible = false; tc.SubLabel.Visible = true;
-                    tc.SubLabel.Text = $"Need {GameCatalog.GetBuilding(reqBt).ShortName}";
-                    tc.SubLabel.AddThemeColorOverride("font_color", new Color(0.82f, 0.56f, 0.48f));
-                    tc.Button.Modulate = new Color(0.58f, 0.56f, 0.62f);
+                    tc.TitleLabel.Text = $"{curLv}/{maxLv}";
+                    tc.TitleLabel.AddThemeColorOverride("font_color", new Color(0.84f, 0.72f, 0.66f));
+                    tc.CostRow.Visible = false; tc.SubLabel.Visible = false;
+                    tc.Button.Modulate = new Color(0.84f, 0.80f, 0.86f);
                     tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
                     tc.ProgBar.Value = 0f;
                 }
                 else
                 {
                     bool afford = p.Timber >= ut && p.Ore >= uo;
-                    tc.TitleLabel.Text = $"{upgName} {curLv}/{maxLv}";
-                    tc.SubLabel.Visible = false; tc.CostRow.Visible = true;
+                    tc.TitleLabel.Text = $"{curLv}/{maxLv}";
+                    tc.TitleLabel.AddThemeColorOverride("font_color", afford ? new Color(0.98f, 0.95f, 0.86f) : new Color(0.86f, 0.64f, 0.58f));
+                    tc.SubLabel.Visible = false; tc.CostRow.Visible = !phoneTech;
                     if (tc.TimberLabel != null)
                     {
                         tc.TimberLabel.Text = ut.ToString();
@@ -3948,11 +4097,43 @@ namespace ForsakenLords.UI
                         tc.OreLabel.Text = uo.ToString();
                         tc.OreLabel.AddThemeColorOverride("font_color", p.Ore >= uo ? new Color(1f, 0.88f, 0.48f) : new Color(1f, 0.42f, 0.36f));
                     }
-                    tc.Button.Modulate = afford ? Colors.White : new Color(0.68f, 0.64f, 0.64f);
+                    tc.Button.Modulate = afford ? Colors.White : new Color(0.76f, 0.70f, 0.70f);
                     tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
                     tc.ProgBar.Value = 0f;
                 }
             }
+
+            // Hero Revive / Cap card
+            bool reviveUnlocked = _world.IsHeroReviveUnlockedInCampaign(LocalFaction);
+            _reviveCardBtn.Visible = reviveUnlocked;
+            if (reviveUnlocked)
+            {
+                anyTechUnlocked = true;
+                if (_selectedTechIsRevive) selectedStillVisible = true;
+            }
+            if (_tabTechBtn != null)
+            {
+                bool showTechTab = _world.ActiveMissionId <= 0 || anyTechUnlocked;
+                _tabTechBtn.Visible = showTechTab;
+                if (!showTechTab && _activeTab == 3) SwitchDrawerTab(0);
+            }
+            if (!selectedStillVisible)
+            {
+                if (firstUnlocked != UpgradeKind.None)
+                {
+                    _selectedTechKind = firstUnlocked;
+                    _selectedTechIsRevive = false;
+                    _techHasExplicitSelection = true;
+                }
+                else if (reviveUnlocked)
+                {
+                    _selectedTechIsRevive = true;
+                    _techHasExplicitSelection = true;
+                }
+            }
+            bool revSel = _techHasExplicitSelection && _selectedTechIsRevive && reviveUnlocked;
+            _reviveCardBtn.AddThemeStyleboxOverride("normal", MakePanelStyle(revSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, revSel ? new Color(1f, 0.84f, 0.30f) : new Color(0.68f, 0.56f, 0.30f), revSel ? 2 : 1, 3, 2));
+            RefreshTechDetailBar(p, cardBaseBg);
 
             // 6th Tech Card: Hero Revive / Altar (or Lair Overhive for Xeno Hive) Hero Cap Status
             int activeH = _world.GetActiveHeroes(LocalFaction).Count;
@@ -3962,18 +4143,20 @@ namespace ForsakenLords.UI
             {
                 var fh = p.FallenHeroes[0];
                 bool canRev = hasAltar && p.Ore >= fh.ReviveCostOre;
-                _reviveCardTitle.Text = $"Revive {fh.Name}";
-                _reviveCardSub.Text = $"{fh.ReviveCostOre} Ore • L{fh.Level}";
+                _reviveCardTitle.Text = "Revive";
+                _reviveCardSub.Text = $"{fh.ReviveCostOre} Ore";
+                _reviveCardSub.Visible = !phoneTech;
                 _reviveCardSub.AddThemeColorOverride("font_color", canRev ? new Color(1f, 0.88f, 0.42f) : new Color(1f, 0.46f, 0.40f));
-                _reviveCardBtn.Modulate = canRev ? new Color(1.06f, 0.92f, 0.66f) : new Color(0.68f, 0.62f, 0.62f);
+                _reviveCardBtn.Modulate = canRev ? new Color(1.06f, 0.96f, 0.78f) : new Color(0.68f, 0.62f, 0.62f);
                 _reviveCardBtn.TooltipText = $"Revive fallen Hero {fh.Name} (Lv.{fh.Level} {fh.Lineage}) keeping level & relics.";
             }
             else
             {
-                _reviveCardTitle.Text = $"Heroes {activeH}/{GameCatalog.MaxHeroesPerPlayer}";
-                _reviveCardSub.Text = hasAltar ? (p.Race == RaceId.XenoHive ? "Hive Ready" : "Altar Ready") : (p.Race == RaceId.XenoHive ? "Need Lair" : "Need Altar");
+                _reviveCardTitle.Text = $"{activeH}/{GameCatalog.MaxHeroesPerPlayer}";
+                _reviveCardSub.Text = hasAltar ? "Heroes" : (p.Race == RaceId.XenoHive ? "Need Lair" : "Need Altar");
+                _reviveCardSub.Visible = !phoneTech;
                 _reviveCardSub.AddThemeColorOverride("font_color", hasAltar ? new Color(0.62f, 0.90f, 1f) : new Color(0.76f, 0.62f, 0.54f));
-                _reviveCardBtn.Modulate = hasAltar ? Colors.White : new Color(0.60f, 0.58f, 0.64f);
+                _reviveCardBtn.Modulate = hasAltar ? Colors.White : new Color(0.66f, 0.62f, 0.68f);
                 _reviveCardBtn.TooltipText = p.Race == RaceId.XenoHive
                     ? "Ascend Tier 2+ Xeno champions into Apex Heroes at a Lair-tier Overhive (max 3)."
                     : "Ascend Tier 2+ veteran soldiers into Heroes at the Altar of Lords (max 3).";
@@ -4759,6 +4942,7 @@ namespace ForsakenLords.UI
         private void AddUpgradeCmdTile(UpgradeKind kind)
         {
             if (_world == null) return;
+            if (!_world.IsUpgradeUnlockedInCampaign(LocalFaction, kind)) return;
             var lf = _world.GetFaction(LocalFaction);
             int lv = lf.GetUpgradeLevel(kind);
             int max = GameCatalog.GetMaxUpgradeLevel(kind);
@@ -5503,15 +5687,15 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_topBar);
 
             var topRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; topRow.AddThemeConstantOverride("separation", 2); _topBar.AddChild(topRow);
-            _timberWell = MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _, 44);
+            _timberWell = MakeStatWell(SpriteVault.IconTimber, "220", new Color(0.62f, 0.95f, 0.52f), out _resTimber, out _timberWellIcon, 44);
             ApplyTabularFont(_resTimber);
             _timberWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_timberWell);
-            _oreWell = MakeStatWell(SpriteVault.IconOre, "240", new Color(1f, 0.86f, 0.36f), out _resOre, out _, 44);
+            _oreWell = MakeStatWell(SpriteVault.IconOre, "240", new Color(1f, 0.86f, 0.36f), out _resOre, out _oreWellIcon, 44);
             ApplyTabularFont(_resOre);
             _oreWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_oreWell);
-            _popWell = MakeStatWell(SpriteVault.IconPop, "8/11 (+3)", new Color(0.90f, 0.94f, 1f), out _resPop, out _, 90);
+            _popWell = MakeStatWell(SpriteVault.IconPop, "8/11 (+3)", new Color(0.90f, 0.94f, 1f), out _resPop, out _popWellIcon, 90);
             ApplyTabularFont(_resPop);
             _popWell.MouseFilter = Control.MouseFilterEnum.Stop;
             topRow.AddChild(_popWell);
@@ -6160,27 +6344,82 @@ namespace ForsakenLords.UI
             xEliteVBox.AddChild(xApexRow);
             _tabXenoElite = xEliteVBox; dBox.AddChild(_tabXenoElite);
 
-            // Organized 4×3 Technology Tree sorted strictly Tier I -> Tier II -> Tier III (+ Keep Tier & Hero Revive)
-            var techGrid = new GridContainer { Columns = 4 };
+            // Redesigned Tech Tab: Ordered drawn-icon cards (Base & Econ -> Core Army -> Specialists & Apex)
+            // + interactive Selected-Upgrade Detail Panel with plain-English effect text & 1-tap RESEARCH button!
+            var techVBox = new VBoxContainer();
+            techVBox.AddThemeConstantOverride("separation", 3);
+            _drawerTabStacks.Add((techVBox, 2, 4));
+            var techGrid = new GridContainer { Columns = 6 };
+            _techGridRef = techGrid;
             techGrid.AddThemeConstantOverride("h_separation", 4);
-            techGrid.AddThemeConstantOverride("v_separation", 4);
+            techGrid.AddThemeConstantOverride("v_separation", 3);
             _drawerCompactGrids.Add((techGrid, 3, 4));
-            // Row 1 — Core Tier I (Economy, Base Strength & Keep)
+            // Row 1 — Base, Economy, Core Combat & Tactics
             techGrid.AddChild(MakeTechCard(UpgradeKind.KeepTierUpgrade, new Color(0.96f, 0.78f, 0.30f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.TimberAxes, new Color(0.50f, 0.80f, 0.46f)));
+            techGrid.AddChild(MakeTechCard(UpgradeKind.FortifiedMasonry, new Color(0.78f, 0.64f, 0.42f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.Weapons, new Color(0.86f, 0.50f, 0.42f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.Armor, new Color(0.48f, 0.68f, 0.90f)));
-            // Row 2 — Tier II (Masonry, Tactics, Cavalry & Magic)
-            techGrid.AddChild(MakeTechCard(UpgradeKind.FortifiedMasonry, new Color(0.78f, 0.64f, 0.42f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.BattleTactics, new Color(0.86f, 0.60f, 0.34f)));
+            // Row 2 — Specialists, Magic, Siege, Air & Heroes
             techGrid.AddChild(MakeTechCard(UpgradeKind.WarBarding, new Color(0.46f, 0.74f, 0.92f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.ArcaneMastery, new Color(0.68f, 0.46f, 0.92f)));
-            // Row 3 — Tier III (Siege, Air Scales, Sacred Vigor & Hero Revival)
             techGrid.AddChild(MakeTechCard(UpgradeKind.SiegeEngineering, new Color(0.78f, 0.54f, 0.32f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.DragonfireScale, new Color(0.94f, 0.42f, 0.24f)));
             techGrid.AddChild(MakeTechCard(UpgradeKind.SacredVigor, new Color(0.94f, 0.76f, 0.34f)));
             techGrid.AddChild(MakeHeroReviveCard());
-            _tabTech = techGrid; dBox.AddChild(_tabTech);
+            techVBox.AddChild(techGrid);
+
+            _techDetailBar = new PanelContainer();
+            _techDetailBar.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.07f, 0.11f, 0.96f), new Color(0.76f, 0.62f, 0.30f, 0.80f), 1, 8, 4));
+            var tdRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            tdRow.AddThemeConstantOverride("separation", 8);
+            _techDetailIcon = new TextureRect
+            {
+                Texture = SpriteVault.ForUpgrade(UpgradeKind.Weapons),
+                CustomMinimumSize = new Vector2(36, 36),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            var tdText = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            tdText.AddThemeConstantOverride("separation", 1);
+            _techDetailTitle = new Label
+            {
+                Text = "Select an upgrade",
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+            };
+            _techDetailTitle.AddThemeFontOverride("font", _fontBold);
+            _techDetailTitle.AddThemeFontSizeOverride("font_size", 11);
+            _techDetailTitle.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.46f));
+            _techDetailEffect = new Label
+            {
+                Text = "Tap any icon above to inspect what it upgrades.",
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                MaxLinesVisible = 2,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+            };
+            _techDetailEffect.AddThemeFontOverride("font", _fontSemi);
+            _techDetailEffect.AddThemeFontSizeOverride("font_size", 10);
+            _techDetailEffect.AddThemeColorOverride("font_color", new Color(0.86f, 0.90f, 0.96f));
+            tdText.AddChild(_techDetailTitle);
+            tdText.AddChild(_techDetailEffect);
+            _techDetailActionBtn = MakeButton("RESEARCH", new Color(0.24f, 0.52f, 0.32f), 38, 10);
+            _techDetailActionBtn.AddThemeStyleboxOverride("disabled", MakePanelStyle(new Color(0.22f, 0.24f, 0.30f), new Color(0.62f, 0.54f, 0.38f), 1, 6, 4));
+            _techDetailActionBtn.CustomMinimumSize = new Vector2(96, 38);
+            _techDetailActionBtn.Pressed += () =>
+            {
+                if (_selectedTechIsRevive) OnReviveHero?.Invoke(0);
+                else OnResearchUpgrade?.Invoke(_selectedTechKind);
+            };
+            tdRow.AddChild(_techDetailIcon);
+            tdRow.AddChild(tdText);
+            tdRow.AddChild(_techDetailActionBtn);
+            _techDetailBar.AddChild(tdRow);
+            techVBox.AddChild(_techDetailBar);
+            _tabTech = techVBox; dBox.AddChild(_tabTech);
 
             // Duties Tab (3-column cards fit comfortably on phones with full 44px thumb buttons!)
             var dutyVBox = new VBoxContainer(); dutyVBox.AddThemeConstantOverride("separation", 6);
@@ -6363,19 +6602,112 @@ namespace ForsakenLords.UI
             return btn;
         }
 
+        private static bool IsDescendantOf(Node node, Node? ancestor)
+        {
+            if (ancestor == null) return false;
+            Node? cur = node.GetParent();
+            while (cur != null)
+            {
+                if (cur == ancestor) return true;
+                cur = cur.GetParent();
+            }
+            return false;
+        }
+
+        private void RefreshTechDetailBar(FactionState p, Color cardBaseBg)
+        {
+            if (_world == null || _techDetailBar == null || _techDetailIcon == null || _techDetailTitle == null || _techDetailEffect == null || _techDetailActionBtn == null)
+                return;
+            if (_selectedTechIsRevive)
+            {
+                int activeH = _world.GetActiveHeroes(LocalFaction).Count;
+                BuildingType heroAltarBt = p.Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
+                bool hasAltar = _world.GetBuildingOfType(LocalFaction, heroAltarBt, true) != null && (p.Race != RaceId.XenoHive || p.KeepTier >= 2);
+                _techDetailIcon.Texture = SpriteVault.IconCmdCrown;
+                if (p.FallenHeroes.Count > 0)
+                {
+                    var fh = p.FallenHeroes[0];
+                    bool canRev = hasAltar && p.Ore >= fh.ReviveCostOre;
+                    _techDetailTitle.Text = $"Revive {fh.Name} (Lv.{fh.Level} {fh.Lineage})  •  {fh.ReviveCostOre} Ore";
+                    _techDetailEffect.Text = "Restores fallen Hero keeping level, XP & Relics.";
+                    _techDetailActionBtn.Text = hasAltar ? "REVIVE" : (p.Race == RaceId.XenoHive ? "NEED LAIR" : "NEED ALTAR");
+                    _techDetailActionBtn.Disabled = !canRev;
+                    _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.96f, 0.90f, 0.78f));
+                    _techDetailActionBtn.Modulate = canRev ? Colors.White : new Color(0.90f, 0.82f, 0.80f);
+                }
+                else
+                {
+                    _techDetailTitle.Text = $"Heroes ({activeH}/{GameCatalog.MaxHeroesPerPlayer})  •  {(p.Race == RaceId.XenoHive ? "Overhive Lair T2+" : "Altar of Lords")}";
+                    _techDetailEffect.Text = p.Race == RaceId.XenoHive
+                        ? "Ascend T2+ Xeno veterans into Apex Heroes (100 Ore, max 3)."
+                        : "Ascend T2+ veteran soldiers into Heroes (100 Ore, max 3).";
+                    _techDetailActionBtn.Text = hasAltar ? "READY" : (p.Race == RaceId.XenoHive ? "NEED LAIR" : "NEED ALTAR");
+                    _techDetailActionBtn.Disabled = true;
+                    _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.94f, 0.90f, 0.82f));
+                    _techDetailActionBtn.Modulate = hasAltar ? new Color(0.86f, 0.96f, 1f) : new Color(0.92f, 0.82f, 0.78f);
+                }
+                return;
+            }
+            var k = _selectedTechKind;
+            int curLv = p.GetUpgradeLevel(k);
+            int maxLv = GameCatalog.GetMaxUpgradeLevel(k);
+            BuildingType reqBt = GameCatalog.GetUpgradeRequiredBuilding(k, p.Race);
+            string bName = GameCatalog.GetBuilding(reqBt).ShortName;
+            bool hasBldg = _world.GetBuildingOfType(LocalFaction, reqBt, true) != null;
+            var activeB = _world.GetActiveUpgradeBuilding(LocalFaction, k);
+            var (ut, uo) = GameCatalog.GetUpgradeCost(k, curLv);
+            string upgName = GameCatalog.GetUpgradeShortName(k, p.Race);
+            _techDetailIcon.Texture = SpriteVault.ForUpgrade(k);
+            _techDetailEffect.Text = GameCatalog.GetUpgradeEffectText(k, p.Race);
+            if (activeB != null)
+            {
+                int pct = (int)MathF.Round(activeB.UpgradeRatio * 100f);
+                _techDetailTitle.Text = $"{upgName} (Lv.{curLv}->{curLv + 1}/{maxLv})  •  {bName}";
+                _techDetailActionBtn.Text = $"{pct}% ({activeB.UpgradeTimer:F0}s)";
+                _techDetailActionBtn.Disabled = true;
+                _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(1f, 0.92f, 0.56f));
+                _techDetailActionBtn.Modulate = Colors.White;
+            }
+            else if (curLv >= maxLv)
+            {
+                _techDetailTitle.Text = $"{upgName}  •  MAX (Lv.{maxLv}/{maxLv})";
+                _techDetailActionBtn.Text = "MAX";
+                _techDetailActionBtn.Disabled = true;
+                _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.68f, 0.98f, 0.74f));
+                _techDetailActionBtn.Modulate = Colors.White;
+            }
+            else if (!hasBldg)
+            {
+                _techDetailTitle.Text = $"{upgName} (Lv.{curLv}/{maxLv})  •  {ut} Timb / {uo} Ore  •  Needs {bName}";
+                _techDetailActionBtn.Text = $"NEED {bName.ToUpperInvariant()}";
+                _techDetailActionBtn.Disabled = true;
+                _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.88f, 0.78f));
+                _techDetailActionBtn.Modulate = new Color(0.94f, 0.84f, 0.80f);
+            }
+            else
+            {
+                bool afford = p.Timber >= ut && p.Ore >= uo;
+                _techDetailTitle.Text = $"{upgName} (Lv.{curLv}->{curLv + 1}/{maxLv})  •  {ut} Timb / {uo} Ore ({GameCatalog.GetUpgradeTime(k, curLv):F0}s)";
+                _techDetailActionBtn.Text = "RESEARCH";
+                _techDetailActionBtn.Disabled = !afford;
+                _techDetailActionBtn.AddThemeColorOverride("font_disabled_color", new Color(0.98f, 0.76f, 0.72f));
+                _techDetailActionBtn.Modulate = afford ? new Color(0.76f, 1f, 0.80f) : new Color(0.94f, 0.78f, 0.76f);
+            }
+        }
+
         private Button MakeTechCard(UpgradeKind kind, Color tint)
         {
             var btn = new Button
             {
-                CustomMinimumSize = new Vector2(114, 52),
+                CustomMinimumSize = new Vector2(64, 48),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 FocusMode = Control.FocusModeEnum.None,
                 ClipContents = true,
                 TooltipText = GameCatalog.GetUpgradeTooltip(kind, 0, _world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown)
             };
-            btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(tint, false, false, 4, 3));
-            btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(tint, true, false, 4, 3));
-            btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(tint, false, true, 4, 3));
+            btn.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.11f, 0.13f, 0.18f), new Color(0.46f, 0.42f, 0.34f), 1, 3, 2));
+            btn.AddThemeStyleboxOverride("hover", MakePanelStyle(new Color(0.18f, 0.21f, 0.28f), new Color(0.92f, 0.78f, 0.36f), 2, 3, 2));
+            btn.AddThemeStyleboxOverride("pressed", MakePanelStyle(new Color(0.08f, 0.10f, 0.14f), new Color(1f, 0.84f, 0.30f), 2, 3, 2));
 
             var vb = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
             vb.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -6387,34 +6719,44 @@ namespace ForsakenLords.UI
             row.AddChild(new TextureRect
             {
                 Texture = SpriteVault.ForUpgrade(kind),
-                CustomMinimumSize = new Vector2(22, 22),
+                CustomMinimumSize = new Vector2(28, 28),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 MouseFilter = Control.MouseFilterEnum.Ignore
             });
-            var txtCol = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var txtCol = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
             txtCol.AddThemeConstantOverride("separation", 0);
-            var title = new Label { Text = $"{GameCatalog.GetUpgradeShortName(kind)} 0/{GameCatalog.GetMaxUpgradeLevel(kind)}", MouseFilter = Control.MouseFilterEnum.Ignore };
+            var title = new Label { Text = $"0/{GameCatalog.GetMaxUpgradeLevel(kind)}", MouseFilter = Control.MouseFilterEnum.Ignore, ClipText = true };
             title.AddThemeFontOverride("font", _fontBold); title.AddThemeFontSizeOverride("font_size", 11);
             title.AddThemeColorOverride("font_color", new Color(0.98f, 0.96f, 0.90f));
-            var sub = new Label { Text = "", MouseFilter = Control.MouseFilterEnum.Ignore };
-            sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 10);
+            var sub = new Label { Text = "", MouseFilter = Control.MouseFilterEnum.Ignore, ClipText = true };
+            sub.AddThemeFontOverride("font", _fontSemi); sub.AddThemeFontSizeOverride("font_size", 9);
             sub.AddThemeColorOverride("font_color", new Color(0.95f, 0.88f, 0.52f));
             var (baseUt, baseUo) = GameCatalog.GetUpgradeCost(kind, 0);
-            var techCostRow = MakeCostIconRow(Math.Max(1, baseUt), Math.Max(1, baseUo), _fontSemi, 10, 10, false, out Label? tTimber, out Label? tOre);
+            var techCostRow = MakeCostIconRow(Math.Max(1, baseUt), Math.Max(1, baseUo), _fontSemi, 9, 9, false, out Label? tTimber, out Label? tOre);
             techCostRow.Visible = false;
             txtCol.AddChild(title); txtCol.AddChild(sub); txtCol.AddChild(techCostRow);
             row.AddChild(txtCol);
             vb.AddChild(row);
 
-            var bar = new ProgressBar { Visible = true, Modulate = new Color(1f, 1f, 1f, 0f), ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(0, 5), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            var bar = new ProgressBar { Visible = true, Modulate = new Color(1f, 1f, 1f, 0f), ShowPercentage = false, MaxValue = 100, CustomMinimumSize = new Vector2(0, 4), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
             bar.AddThemeStyleboxOverride("background", MakePanelStyle(new Color(0.08f, 0.08f, 0.12f), new Color(0.68f, 0.52f, 0.24f), 1, 0, 0));
             bar.AddThemeStyleboxOverride("fill", MakePanelStyle(tint.Lightened(0.28f), Colors.Transparent, 0, 0, 0));
             vb.AddChild(bar);
 
             btn.AddChild(vb);
             UpgradeKind captured = kind;
-            btn.Pressed += () => OnResearchUpgrade?.Invoke(captured);
+            btn.Pressed += () =>
+            {
+                _selectedTechKind = captured;
+                _selectedTechIsRevive = false;
+                _techHasExplicitSelection = true;
+                if (_world != null)
+                {
+                    var pf = _world.GetFaction(LocalFaction);
+                    RefreshTechDetailBar(pf, pf.Race == RaceId.XenoHive ? new Color(0.14f, 0.08f, 0.18f) : new Color(0.11f, 0.13f, 0.18f));
+                }
+            };
             _techCards.Add(new TechCardRefs { Kind = kind, Button = btn, TitleLabel = title, SubLabel = sub, CostRow = techCostRow, TimberLabel = tTimber, OreLabel = tOre, ProgBar = bar });
             return btn;
         }
@@ -6423,19 +6765,19 @@ namespace ForsakenLords.UI
         {
             _reviveCardBtn = new Button
             {
-                CustomMinimumSize = new Vector2(114, 52),
+                CustomMinimumSize = new Vector2(64, 48),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 FocusMode = Control.FocusModeEnum.None,
                 ClipContents = true
             };
-            _reviveCardBtn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.84f, 0.66f, 0.30f), false, false, 6, 4));
-            _reviveCardBtn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(new Color(0.96f, 0.78f, 0.38f), true, false, 6, 4));
-            _reviveCardBtn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(new Color(0.72f, 0.54f, 0.24f), false, true, 6, 4));
+            _reviveCardBtn.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.11f, 0.13f, 0.18f), new Color(0.68f, 0.56f, 0.30f), 1, 3, 2));
+            _reviveCardBtn.AddThemeStyleboxOverride("hover", MakePanelStyle(new Color(0.18f, 0.21f, 0.28f), new Color(1f, 0.84f, 0.30f), 2, 3, 2));
+            _reviveCardBtn.AddThemeStyleboxOverride("pressed", MakePanelStyle(new Color(0.08f, 0.10f, 0.14f), new Color(1f, 0.84f, 0.30f), 2, 3, 2));
 
             var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
             row.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            row.OffsetLeft = 6; row.OffsetRight = -6;
-            row.AddThemeConstantOverride("separation", 6);
+            row.OffsetLeft = 3; row.OffsetRight = -3;
+            row.AddThemeConstantOverride("separation", 4);
             row.AddChild(new TextureRect
             {
                 Texture = SpriteVault.IconCmdCrown,
@@ -6446,16 +6788,25 @@ namespace ForsakenLords.UI
             });
             var col = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             col.AddThemeConstantOverride("separation", 0);
-            _reviveCardTitle = new Label { Text = "Heroes 0/3", MouseFilter = Control.MouseFilterEnum.Ignore };
-            _reviveCardTitle.AddThemeFontOverride("font", _fontBold); _reviveCardTitle.AddThemeFontSizeOverride("font_size", 12);
+            _reviveCardTitle = new Label { Text = "0/3", MouseFilter = Control.MouseFilterEnum.Ignore, ClipText = true };
+            _reviveCardTitle.AddThemeFontOverride("font", _fontBold); _reviveCardTitle.AddThemeFontSizeOverride("font_size", 11);
             _reviveCardTitle.AddThemeColorOverride("font_color", new Color(0.98f, 0.96f, 0.90f));
-            _reviveCardSub = new Label { Text = "Need Altar", MouseFilter = Control.MouseFilterEnum.Ignore };
-            _reviveCardSub.AddThemeFontOverride("font", _fontSemi); _reviveCardSub.AddThemeFontSizeOverride("font_size", 10);
+            _reviveCardSub = new Label { Text = "Heroes", MouseFilter = Control.MouseFilterEnum.Ignore, ClipText = true };
+            _reviveCardSub.AddThemeFontOverride("font", _fontSemi); _reviveCardSub.AddThemeFontSizeOverride("font_size", 9);
             _reviveCardSub.AddThemeColorOverride("font_color", new Color(0.62f, 0.90f, 1f));
             col.AddChild(_reviveCardTitle); col.AddChild(_reviveCardSub);
             row.AddChild(col);
             _reviveCardBtn.AddChild(row);
-            _reviveCardBtn.Pressed += () => OnReviveHero?.Invoke(0);
+            _reviveCardBtn.Pressed += () =>
+            {
+                _selectedTechIsRevive = true;
+                _techHasExplicitSelection = true;
+                if (_world != null)
+                {
+                    var pf = _world.GetFaction(LocalFaction);
+                    RefreshTechDetailBar(pf, pf.Race == RaceId.XenoHive ? new Color(0.14f, 0.08f, 0.18f) : new Color(0.11f, 0.13f, 0.18f));
+                }
+            };
             return _reviveCardBtn;
         }
 
@@ -8297,7 +8648,7 @@ namespace ForsakenLords.UI
                 Vector2 vpSz = GetViewport().GetVisibleRect().Size;
                 bool isCompactTree = vpSz.X < 980f || vpSz.Y < 540f;
                 float fitH = MathF.Max(148f, vpSz.Y - 224f);
-                float fitScale = Math.Clamp(MathF.Min((vpSz.X - 88f) / 868f, fitH / 376f), 0.44f, 1f);
+                float fitScale = Math.Clamp(MathF.Min((vpSz.X - 104f) / 868f, fitH / 376f), 0.34f, 1f);
                 float activeZoom = isCompactTree && _techTreeFitPhone ? fitScale : 1f;
 
                 var tree = new TechTreeCanvas
@@ -8337,11 +8688,12 @@ namespace ForsakenLords.UI
                 detailBar.AddChild(detailLbl);
                 _loreContentBox.AddChild(detailBar);
 
-                // Visual 3x2 Dojo Cross-Training & Stables Matrix
-                var matTitle = new Label { Text = "DOJO CROSS-TRAINING & CAVALRY COMBINATIONS" };
+                // Visual Dojo Cross-Training & Stables Matrix (responsive columns for portrait phones)
+                var matTitle = new Label { Text = "DOJO CROSS-TRAINING & CAVALRY COMBINATIONS", AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 matTitle.AddThemeFontOverride("font", _fontBold); matTitle.AddThemeFontSizeOverride("font_size", 11); matTitle.AddThemeColorOverride("font_color", new Color(0.60f, 0.88f, 1f));
                 _loreContentBox.AddChild(matTitle);
-                var mGrid = new GridContainer { Columns = 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                int mCols = vpSz.X < 520f ? 1 : (vpSz.X < 880f ? 2 : 3);
+                var mGrid = new GridContainer { Columns = mCols, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 mGrid.AddThemeConstantOverride("h_separation", 6); mGrid.AddThemeConstantOverride("v_separation", 6);
                 (string formula, string result, UnitType ut)[] combos =
                 {
@@ -8360,8 +8712,8 @@ namespace ForsakenLords.UI
                     var ic = SpriteVault.ForUnitPortrait(ut) ?? SpriteVault.ForUnitType(ut);
                     if (ic != null) rr.AddChild(new TextureRect { Texture = ic, CustomMinimumSize = new Vector2(36, 36), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
                     var vc = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-                    var fl = new Label { Text = fm }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.76f, 0.84f, 0.96f));
-                    var rl = new Label { Text = rs }; rl.AddThemeFontOverride("font", _fontBold); rl.AddThemeFontSizeOverride("font_size", 11); rl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
+                    var fl = new Label { Text = fm, AutowrapMode = TextServer.AutowrapMode.WordSmart }; fl.AddThemeFontOverride("font", _fontSemi); fl.AddThemeFontSizeOverride("font_size", 10); fl.AddThemeColorOverride("font_color", new Color(0.76f, 0.84f, 0.96f));
+                    var rl = new Label { Text = rs, AutowrapMode = TextServer.AutowrapMode.WordSmart }; rl.AddThemeFontOverride("font", _fontBold); rl.AddThemeFontSizeOverride("font_size", 11); rl.AddThemeColorOverride("font_color", new Color(0.98f, 0.86f, 0.42f));
                     vc.AddChild(fl); vc.AddChild(rl); rr.AddChild(vc); cc.AddChild(rr); mGrid.AddChild(cc);
                 }
                 _loreContentBox.AddChild(mGrid);
@@ -8372,7 +8724,7 @@ namespace ForsakenLords.UI
                 Vector2 vpSz = GetViewport().GetVisibleRect().Size;
                 bool isCompactTree = vpSz.X < 980f || vpSz.Y < 540f;
                 float fitH = MathF.Max(148f, vpSz.Y - 224f);
-                float fitScale = Math.Clamp(MathF.Min((vpSz.X - 88f) / 868f, fitH / 356f), 0.44f, 1f);
+                float fitScale = Math.Clamp(MathF.Min((vpSz.X - 104f) / 868f, fitH / 356f), 0.34f, 1f);
                 float activeZoom = isCompactTree && _techTreeFitPhone ? fitScale : 1f;
 
                 var tree = new TechTreeCanvas

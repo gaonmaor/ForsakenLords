@@ -446,6 +446,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? IconUpgBarding { get; private set; }
         public static Texture2D? IconUpgScales { get; private set; }
         public static Texture2D? IconUpgSiege { get; private set; }
+        public static Texture2D? IconUpgTactics { get; private set; }
+        public static Texture2D? IconUpgKeepTier { get; private set; }
         public static Texture2D? IconCmdAssign { get; private set; }
         public static Texture2D? IconCmdLeave { get; private set; }
         public static Texture2D? IconCmdEvolve { get; private set; }
@@ -887,6 +889,8 @@ namespace ForsakenLords.Rendering
             IconUpgBarding = LoadTex("res://Assets/Sprites/ui/icon_upg_barding.png") ?? IconUpgArmor;
             IconUpgScales = LoadTex("res://Assets/Sprites/ui/icon_upg_scales.png") ?? IconStatMagic;
             IconUpgSiege = LoadTex("res://Assets/Sprites/ui/icon_upg_siege.png") ?? IconStatRanged;
+            IconUpgTactics = LoadTex("res://Assets/Sprites/ui/icon_upg_tactics.png") ?? IconCmdCrown;
+            IconUpgKeepTier = LoadTex("res://Assets/Sprites/ui/icon_upg_keep_tier.png") ?? IconRelicCrown;
             IconCmdAssign = LoadTex("res://Assets/Sprites/ui/icon_cmd_assign.png") ?? IconCmdRally;
             IconCmdLeave = LoadTex("res://Assets/Sprites/ui/icon_cmd_leave.png") ?? IconCmdHold;
             IconCmdEvolve = LoadTex("res://Assets/Sprites/ui/icon_cmd_evolve.png") ?? IconRelicCrown;
@@ -1159,8 +1163,8 @@ namespace ForsakenLords.Rendering
                 UpgradeKind.WarBarding => IconUpgBarding ?? IconCmdMove ?? IconUpgArmor,
                 UpgradeKind.DragonfireScale => IconUpgScales ?? IconStatMagic ?? IconRelicFang,
                 UpgradeKind.SiegeEngineering => IconUpgSiege ?? IconStatRanged ?? IconUpgWeapon,
-                UpgradeKind.BattleTactics => IconCmdCrown ?? IconRelicCrown,
-                UpgradeKind.KeepTierUpgrade => IconRelicCrown ?? BldKeep,
+                UpgradeKind.BattleTactics => IconUpgTactics ?? IconCmdCrown ?? IconRelicCrown,
+                UpgradeKind.KeepTierUpgrade => IconUpgKeepTier ?? IconRelicCrown ?? BldKeep,
                 _ => IconUpgWeapon
             };
         }

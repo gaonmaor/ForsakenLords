@@ -119,6 +119,8 @@ namespace ForsakenLords.Core
                 w.WriteNumber("mId", world.ActiveMissionId);
                 w.WriteNumber("mMask", world.ActiveAllowedBuildingsMask);
                 w.WriteNumber("mMaxT", world.ActiveMaxKeepTier);
+                w.WriteNumber("eMask", world.ActiveEnemyAllowedBuildingsMask);
+                w.WriteNumber("eMaxT", world.ActiveEnemyMaxKeepTier);
                 w.WriteString("mUnl", world.ActiveMissionUnlockCallout ?? "");
                 w.WriteString("mTitle", world.ActiveMissionTitle ?? "");
                 w.WriteString("mObj", world.ActiveMissionObjective ?? "");
@@ -692,8 +694,10 @@ namespace ForsakenLords.Core
                 };
                 ulong mMask = we.TryGetProperty("mMask", out var mMaskEl) ? mMaskEl.GetUInt64() : ulong.MaxValue;
                 int mMaxT = we.TryGetProperty("mMaxT", out var mMaxTEl) ? mMaxTEl.GetInt32() : 3;
+                ulong eMask = we.TryGetProperty("eMask", out var eMaskEl) ? eMaskEl.GetUInt64() : ulong.MaxValue;
+                int eMaxT = we.TryGetProperty("eMaxT", out var eMaxTEl) ? eMaxTEl.GetInt32() : 3;
                 string mUnl = we.TryGetProperty("mUnl", out var mUnlEl) ? (mUnlEl.GetString() ?? "") : "";
-                world.RestoreCampaignTech(mMask, mMaxT, mUnl);
+                world.RestoreCampaignTech(mMask, mMaxT, mUnl, eMask, eMaxT);
                 world.RestoreMutatorsAndBlessings(
                     we.TryGetProperty("mut", out var mutEl) ? (BattleMutator)mutEl.GetInt32() : BattleMutator.None,
                     we.TryGetProperty("pdm", out var pdmEl) ? (float)pdmEl.GetDouble() : 1f,

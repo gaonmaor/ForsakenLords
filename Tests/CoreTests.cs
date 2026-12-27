@@ -406,6 +406,8 @@ namespace ForsakenLords.Tests
             Run("v1.52.0 M14 All 16 campaign bonus buildings non-overlapping & worker cargo survives drop-off loss", TestM14CampaignBuildingsAndWorkerCargo);
             Run("v1.52.0 M15 Per-faction LAN End Modal stats sync (Host vs Client isolated)", TestM15PerFactionLanStatsSync);
             Run("v1.52.0 M16 Wave-5 stability: LAN occupancy/corrupt JSON, profile kills, 430px wrap & Cliff/Lava", TestM16Wave5PreReleaseStability);
+            Run("v1.53.0 M17 UI polish: CMD toggle sync helper, HideRadialWheel parity & zone pill clamp", TestM17CmdToggleSyncAndZonePillClamp);
+            Run("v1.53.0 M18 Campaign tech/monster parity, hidden locked tech/units & redesigned TECH tab", TestM18CampaignProgressionAndTechRedesign);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4770,7 +4772,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Lair\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 103") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 108") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Lair'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -4933,7 +4935,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 103)"),
+                && judge.Contains("if (_stage > 108)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -5055,7 +5057,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 103") && judge.Contains("if (_stage > 103)"),
+                && judge.Contains("_stage <= 108") && judge.Contains("if (_stage > 108)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5130,7 +5132,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{st.Timber} Timb / {st.Ore} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 103") && judge.Contains("if (_stage > 103)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 108") && judge.Contains("if (_stage > 108)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5273,7 +5275,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 103") && judge.Contains("if (_stage > 103)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 108") && judge.Contains("if (_stage > 108)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5338,7 +5340,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 103") && judge.Contains("if (_stage > 103)"),
+                && judge.Contains("_stage <= 108") && judge.Contains("if (_stage > 108)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -5573,7 +5575,7 @@ namespace ForsakenLords.Tests
             string? repoRoot = FindRepoRoot();
             Assert(repoRoot != null, "Could not locate repository root.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("{fh.ReviveCostOre} Ore • L{fh.Level}") && hud.Contains("{spec.CostTimber} Timb • {spec.CostOre} Ore"),
+            Assert(hud.Contains("{fh.ReviveCostOre} Ore") && hud.Contains("{spec.CostTimber} Timb • {spec.CostOre} Ore"),
                 "Revive card & locked build tooltip must use unambiguous Timb / Ore labels.");
         }
 
@@ -6164,7 +6166,7 @@ namespace ForsakenLords.Tests
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("99_iphone_short_map_editor.png") && judge.Contains("100_iphone_short_replay_theater.png")
-                && judge.Contains("_stage <= 103") && judge.Contains("if (_stage > 103)"),
+                && judge.Contains("_stage <= 108") && judge.Contains("if (_stage > 108)"),
                 "Judge v6 must audit Map Editor and Replay Theater on 844x390 phones (stages 98-99).");
         }
 
@@ -7931,7 +7933,7 @@ namespace ForsakenLords.Tests
 
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("103_phone_land_1920_to_phone_cmd.png") && judge.Contains("104_phone_land_tap_no_auto_cmd.png")
-                && judge.Contains("_stage <= 103") && judge.Contains("if (_stage > 103)")
+                && judge.Contains("_stage <= 108") && judge.Contains("if (_stage > 108)")
                 && judge.Contains("Phone UI must NOT show a BOX button") && judge.Contains("Phone HUD drawer too large"),
                 "Judge v6 must regression-test 1920->915 CMD, no auto-CMD on phone tap, no phone BOX button, and compact phone HUD size.");
         }
@@ -8399,6 +8401,85 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("TileKind.Cliff or TileKind.Lava") && sim.Contains("shooter != null && shooter.IsAlive && shooter.Type == UnitType.Broodlord"),
                 "SpawnCampaignBuildingSafe must clear Cliff/Lava and Broodlord must check shooter.IsAlive.");
+        }
+
+        private static void TestM17CmdToggleSyncAndZonePillClamp()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("private void SyncCmdToggleButtonText()")
+                && hud.Contains("public string GetCmdToggleTextForJudge()")
+                && hud.Contains("public string GetHudToggleTextForJudge()"),
+                "RtsHud must expose SyncCmdToggleButtonText and Judge parity getters.");
+            int syncCalls = hud.Split(new[] { "SyncCmdToggleButtonText();" }, StringSplitOptions.None).Length - 1;
+            Assert(syncCalls >= 5, $"Expected SyncCmdToggleButtonText() at >= 5 CMD visibility sites, found {syncCalls}.");
+            Assert(hud.Contains("else { _contextCollapsed = true; ApplyToolsVisibility(); }"),
+                "HideRadialWheel(false) must call ApplyToolsVisibility() so CMD label updates immediately.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("float visTopY = sqCam != null") && wr.Contains("lp.Y = MathF.Min(visTopY + 14f"),
+                "WorldRenderer squad zone pills must clamp below the top HUD bar.");
+        }
+
+        private static void TestM18CampaignProgressionAndTechRedesign()
+        {
+            // 1. M1, M2, X1, X2 MUST have zero flying neutral EmberDrakes (player has no trainable anti-air!)
+            foreach (int mid in new[] { 1, 2, 9, 10 })
+            {
+                var mw = SimulationWorld.CreateCampaignWorld(mid)!;
+                bool hasFlyingNeutral = false;
+                for (int i = 0; i < mw.Units.Count; i++)
+                    if (mw.Units[i].Faction == FactionId.Neutral && mw.Units[i].Spec.IsFlying)
+                        hasFlyingNeutral = true;
+                Assert(!hasFlyingNeutral, $"Campaign mission {mid} must not spawn flying neutral monsters.");
+                if (mid is 1 or 9)
+                {
+                    bool hasEnemyTower = false;
+                    for (int i = 0; i < mw.Buildings.Count; i++)
+                        if (mw.Buildings[i].Faction == FactionId.Enemy && (mw.Buildings[i].Type == BuildingType.Watchtower || mw.Buildings[i].Type == BuildingType.SpineCrawler))
+                            hasEnemyTower = true;
+                    Assert(!hasEnemyTower, $"Starter mission {mid} must strip enemy Watchtowers/SpineCrawlers.");
+                }
+            }
+
+            // 2. Enemy AI respects campaign mask & KeepTier caps on early missions
+            var m2 = SimulationWorld.CreateCampaignWorld(2)!;
+            Assert(!m2.HasBuildingRequirement(FactionId.Enemy, BuildingType.DragonRoost, out _)
+                && !m2.HasBuildingRequirement(FactionId.Enemy, BuildingType.Stables, out _)
+                && !m2.ResearchUpgrade(FactionId.Enemy, UpgradeKind.KeepTierUpgrade),
+                "Enemy AI must obey M2 campaign building & KeepTier caps.");
+
+            // 3. Campaign unit/upgrade visibility helpers gate future surprises accurately
+            var m1 = SimulationWorld.CreateCampaignWorld(1)!;
+            Assert(!m1.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Archer)
+                && !m1.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Warden)
+                && !m1.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Dragon)
+                && !m1.IsUpgradeUnlockedInCampaign(FactionId.Player, UpgradeKind.KeepTierUpgrade)
+                && !m1.IsUpgradeUnlockedInCampaign(FactionId.Player, UpgradeKind.Weapons)
+                && m1.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Footman)
+                && m1.IsUpgradeUnlockedInCampaign(FactionId.Player, UpgradeKind.TimberAxes),
+                "M1 must hide ranged/combo/dragon/Weapons/KeepTier upgrades while showing Footman & TimberAxes.");
+            Assert(m2.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Archer)
+                && m2.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Warden)
+                && !m2.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Dragon),
+                "M2 must unlock Longbowman & Bladewarden while keeping Dragon hidden.");
+
+            // 4. WorldSaveCodec preserves enemy campaign gates (eMask / eMaxT)
+            string json = WorldSaveCodec.Serialize(m2, new SaveSlotMeta());
+            Assert(json.Contains("\"eMask\"") && json.Contains("\"eMaxT\""), "WorldSaveCodec must persist enemy campaign masks.");
+            var loaded = WorldSaveCodec.Deserialize(json);
+            Assert(loaded != null && loaded.ActiveEnemyAllowedBuildingsMask == m2.ActiveEnemyAllowedBuildingsMask && loaded.ActiveEnemyMaxKeepTier == m2.ActiveEnemyMaxKeepTier,
+                "Loaded campaign world must restore enemy tech gates.");
+
+            // 5. All 11/11 upgrades have bespoke drawn icons on disk and RtsHud renders detail panel & hides locked items
+            string root = FindRepoRoot()!;
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "ui", "icon_upg_tactics.png"))
+                && System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "ui", "icon_upg_keep_tier.png")),
+                "New hand-painted icon_upg_tactics.png and icon_upg_keep_tier.png must exist in Assets/Sprites/ui/.");
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(hud.Contains("_techDetailBar") && hud.Contains("GetUpgradeEffectText")
+                && hud.Contains("IsBuildingUnlockedInCampaign") && hud.Contains("IsUnitUnlockedInCampaign")
+                && hud.Contains("IsUpgradeUnlockedInCampaign"),
+                "RtsHud must hide campaign-locked content and show the selected-upgrade detail panel.");
         }
     }
 }

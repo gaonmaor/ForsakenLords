@@ -1635,27 +1635,29 @@ namespace ForsakenLords.Core
 
         public static string GetUpgradeTooltip(UpgradeKind kind, int currentLevel) => GetUpgradeTooltip(kind, currentLevel, RaceId.IronCrown);
 
+        public static string GetUpgradeEffectText(UpgradeKind kind, RaceId race) => kind switch
+        {
+            UpgradeKind.Weapons => race == RaceId.XenoHive ? "+18% claw, acid & spine damage for all Hive organisms per level." : "+18% attack damage for all friendly units per level.",
+            UpgradeKind.Armor => race == RaceId.XenoHive ? "+2 chitin carapace armor for all Hive organisms per level." : "+2 armor for all friendly units per level.",
+            UpgradeKind.ArcaneMastery => race == RaceId.XenoHive ? "+25% corrosive bile & acid potency, +0.8s slow per level." : "+25% magic healing & spell damage, +0.8s Frost slow per level.",
+            UpgradeKind.SacredVigor => "-15% Hero skill/ult cooldown, +2 HP/s regen, +15% Hero XP per level.",
+            UpgradeKind.FortifiedMasonry => "+25% building Max HP, +20% Tower damage & +15% range per level. Lv.2 adds +2 Pop Cap per housing!",
+            UpgradeKind.TimberAxes => race == RaceId.XenoHive ? "+35% Drone harvest speed & +4 Timber/Ore carry per level." : "+35% Peasant gather speed & +4 Timber/Ore carry capacity per level.",
+            UpgradeKind.WarBarding => "+15% Cavalry move speed & +3 Armor for mounted units per level.",
+            UpgradeKind.DragonfireScale => "+25% Dragon splash radius & +60 Max HP for all flying units per level.",
+            UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
+            UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Synapse Lord/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
+            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Hatchery -> Lair -> Overhive Apex. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",
+            _ => ""
+        };
+
         public static string GetUpgradeTooltip(UpgradeKind kind, int currentLevel, RaceId race)
         {
             string bName = GetBuilding(GetUpgradeRequiredBuilding(kind, race)).Name;
             int max = GetMaxUpgradeLevel(kind);
             var (t, o) = GetUpgradeCost(kind, currentLevel);
             string cost = currentLevel >= max ? "MAX LEVEL" : $"Cost: {t} Timb • {o} Ore ({GetUpgradeTime(kind, currentLevel):F0}s at {bName})";
-            string effect = kind switch
-            {
-                UpgradeKind.Weapons => race == RaceId.XenoHive ? "+18% claw, acid & spine damage for all Hive organisms per level." : "+18% attack damage for all friendly units per level.",
-                UpgradeKind.Armor => race == RaceId.XenoHive ? "+2 chitin carapace armor for all Hive organisms per level." : "+2 armor for all friendly units per level.",
-                UpgradeKind.ArcaneMastery => race == RaceId.XenoHive ? "+25% corrosive bile & acid potency, +0.8s slow per level." : "+25% magic healing & spell damage, +0.8s Frost slow per level.",
-                UpgradeKind.SacredVigor => "-15% Hero skill/ult cooldown, +2 HP/s regen, +15% Hero XP per level.",
-                UpgradeKind.FortifiedMasonry => "+25% building Max HP, +20% Tower damage & +15% range per level. Lv.2 adds +2 Pop Cap per housing!",
-                UpgradeKind.TimberAxes => race == RaceId.XenoHive ? "+35% Drone harvest speed & +4 Timber/Ore carry per level." : "+35% Peasant gather speed & +4 Timber/Ore carry capacity per level.",
-                UpgradeKind.WarBarding => "+15% Cavalry move speed & +3 Armor for mounted units per level.",
-                UpgradeKind.DragonfireScale => "+25% Dragon splash radius & +60 Max HP for all flying units per level.",
-                UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
-                UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Synapse Lord/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
-                UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Hatchery -> Lair -> Overhive Apex. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",
-                _ => ""
-            };
+            string effect = GetUpgradeEffectText(kind, race);
             return $"{GetUpgradeShortName(kind, race)} ({currentLevel}/{max}) — {bName}\n{cost}\n{effect}";
         }
 

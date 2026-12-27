@@ -86,13 +86,91 @@ namespace ForsakenLords.Core
         public string ActiveMissionObjective { get; private set; } = "";
         public ulong ActiveAllowedBuildingsMask { get; private set; } = ulong.MaxValue;
         public int ActiveMaxKeepTier { get; private set; } = 3;
+        public ulong ActiveEnemyAllowedBuildingsMask { get; private set; } = ulong.MaxValue;
+        public int ActiveEnemyMaxKeepTier { get; private set; } = 3;
         public string ActiveMissionUnlockCallout { get; private set; } = "";
 
-        internal void RestoreCampaignTech(ulong allowedMask, int maxKeepTier, string unlockCallout)
+        internal void RestoreCampaignTech(ulong allowedMask, int maxKeepTier, string unlockCallout, ulong enemyAllowedMask = ulong.MaxValue, int enemyMaxKeepTier = 3)
         {
             ActiveAllowedBuildingsMask = allowedMask;
             ActiveMaxKeepTier = Math.Clamp(maxKeepTier, 1, 3);
+            ActiveEnemyAllowedBuildingsMask = enemyAllowedMask;
+            ActiveEnemyMaxKeepTier = Math.Clamp(enemyMaxKeepTier, 1, 3);
             ActiveMissionUnlockCallout = unlockCallout ?? "";
+        }
+
+        public bool IsBuildingUnlockedInCampaign(FactionId faction, BuildingType bt)
+        {
+            if (ActiveMissionId <= 0) return true;
+            ulong mask = faction == FactionId.Player ? ActiveAllowedBuildingsMask : ActiveEnemyAllowedBuildingsMask;
+            return (mask & (1UL << (int)bt)) != 0;
+        }
+
+        public bool IsUnitUnlockedInCampaign(FactionId faction, UnitType ut)
+        {
+            if (ActiveMissionId <= 0) return true;
+            int maxT = faction == FactionId.Player ? ActiveMaxKeepTier : ActiveEnemyMaxKeepTier;
+            bool Has(BuildingType bt) => IsBuildingUnlockedInCampaign(faction, bt);
+            return ut switch
+            {
+                // Iron Crown base & Dojos
+                UnitType.Peasant => Has(BuildingType.Keep),
+                UnitType.Footman => Has(BuildingType.Barracks),
+                UnitType.Archer => Has(BuildingType.ArcheryRange),
+                UnitType.Acolyte => Has(BuildingType.ArcaneSanctum),
+                // Iron Crown Dojo combos (require ALL parent Dojos!)
+                UnitType.Warden => Has(BuildingType.Barracks) && Has(BuildingType.ArcheryRange),
+                UnitType.Templar => Has(BuildingType.Barracks) && Has(BuildingType.ArcaneSanctum),
+                UnitType.Spellbow => Has(BuildingType.ArcheryRange) && Has(BuildingType.ArcaneSanctum),
+                UnitType.Champion => Has(BuildingType.Barracks) && Has(BuildingType.ArcheryRange) && Has(BuildingType.ArcaneSanctum),
+                // Iron Crown Stables, Forge, T2+, Siege & Air
+                UnitType.KnightRider => Has(BuildingType.Stables) && Has(BuildingType.Barracks),
+                UnitType.HorseArcher => Has(BuildingType.Stables) && Has(BuildingType.ArcheryRange),
+                UnitType.PaladinRider => Has(BuildingType.Stables) && Has(BuildingType.ArcaneSanctum),
+                UnitType.Berserker => Has(BuildingType.Blacksmith),
+                UnitType.Crossbowman => Has(BuildingType.Blacksmith),
+                UnitType.Warlock => Has(BuildingType.Blacksmith),
+                UnitType.Ballista => Has(BuildingType.Blacksmith) || Has(BuildingType.SiegeWorkshop),
+                UnitType.RoyalGuard => Has(BuildingType.Barracks) && maxT >= 2,
+                UnitType.Sapper => Has(BuildingType.SiegeWorkshop),
+                UnitType.Catapult => Has(BuildingType.SiegeWorkshop),
+                UnitType.GryphonRider => Has(BuildingType.Stables) && maxT >= 2,
+                UnitType.Dragon => Has(BuildingType.DragonRoost),
+                // Xeno Hive base, brood & apex
+                UnitType.Drone => Has(BuildingType.Overhive),
+                UnitType.Scytheling => Has(BuildingType.SpawningPool),
+                UnitType.BileBomber => Has(BuildingType.SpawningPool),
+                UnitType.Ravager => Has(BuildingType.SpawningPool) && maxT >= 2,
+                UnitType.AcidSpitter => Has(BuildingType.SporeNest),
+                UnitType.SporeLurker => Has(BuildingType.SporeNest) && maxT >= 2,
+                UnitType.Mutalisk => Has(BuildingType.BioSpire),
+                UnitType.VoidStinger => Has(BuildingType.BioSpire) || (Has(BuildingType.SpawningPool) && maxT >= 2),
+                UnitType.Cerebrate => Has(BuildingType.Overhive) && maxT >= 2,
+                UnitType.BroodQueen => Has(BuildingType.AbyssalDen),
+                UnitType.Broodlord => Has(BuildingType.AbyssalDen),
+                UnitType.HiveLeviathan => Has(BuildingType.AbyssalDen),
+                _ => true
+            };
+        }
+
+        public bool IsUpgradeUnlockedInCampaign(FactionId faction, UpgradeKind kind)
+        {
+            if (ActiveMissionId <= 0) return true;
+            var fs = GetFaction(faction);
+            int maxT = faction == FactionId.Player ? ActiveMaxKeepTier : ActiveEnemyMaxKeepTier;
+            if (kind == UpgradeKind.KeepTierUpgrade)
+                return maxT >= 2 && fs.KeepTier < maxT;
+            BuildingType reqBt = GameCatalog.GetUpgradeRequiredBuilding(kind, fs.Race);
+            return IsBuildingUnlockedInCampaign(faction, reqBt);
+        }
+
+        public bool IsHeroReviveUnlockedInCampaign(FactionId faction)
+        {
+            if (ActiveMissionId <= 0) return true;
+            var fs = GetFaction(faction);
+            if (fs.Race == RaceId.XenoHive)
+                return (faction == FactionId.Player ? ActiveMaxKeepTier : ActiveEnemyMaxKeepTier) >= 2;
+            return IsBuildingUnlockedInCampaign(faction, BuildingType.AltarOfLords);
         }
         public MissionGoalKind ActiveMissionGoalKind { get; private set; } = MissionGoalKind.DestroyStronghold;
         public float MissionGoalTimer { get; private set; }
@@ -623,7 +701,55 @@ namespace ForsakenLords.Core
             ActiveMissionObjective = spec.Objective;
             ActiveAllowedBuildingsMask = spec.AllowedBuildingsMask;
             ActiveMaxKeepTier = Math.Clamp(spec.MaxKeepTierAllowed, 1, 3);
+            ActiveEnemyAllowedBuildingsMask = spec.EnemyAllowedBuildingsMask;
+            ActiveEnemyMaxKeepTier = Math.Clamp(spec.EnemyMaxKeepTierAllowed, 1, 3);
             ActiveMissionUnlockCallout = spec.UnlockCallout;
+            // Rebuild neutral monster camps to match this mission's tech level (zero flying Drakes without anti-air!)
+            if (spec.CampBossPool.Length > 0)
+            {
+                for (int ui = Units.Count - 1; ui >= 0; ui--)
+                {
+                    var u = Units[ui];
+                    if (u.Faction != FactionId.Neutral) continue;
+                    for (int ci = 0; ci < _campStates.Count; ci++)
+                    {
+                        if (Vec2.DistanceSquared(u.Position, _campStates[ci].Center) <= 105f * 105f)
+                        { Units.RemoveAt(ui); break; }
+                    }
+                }
+                int keepCamps = Math.Clamp(spec.MaxNeutralCamps, 1, Math.Max(1, _campStates.Count));
+                if (_campStates.Count > keepCamps)
+                    _campStates.RemoveRange(keepCamps, _campStates.Count - keepCamps);
+                for (int ci = 0; ci < _campStates.Count; ci++)
+                {
+                    Vec2 cPos = _campStates[ci].Center;
+                    UnitType bossT = spec.CampBossPool[ci % spec.CampBossPool.Length];
+                    UnitType[] escPool = spec.CampEscortPool.Length > 0 ? spec.CampEscortPool : new[] { UnitType.DireWolf };
+                    SpawnCampaignUnitSafe(FactionId.Neutral, bossT, cPos + new Vec2(0f, -10f));
+                    SpawnCampaignUnitSafe(FactionId.Neutral, escPool[ci % escPool.Length], cPos + new Vec2(-28f, 16f));
+                    if (!spec.GentleStarterMission)
+                        SpawnCampaignUnitSafe(FactionId.Neutral, escPool[(ci + 1) % escPool.Length], cPos + new Vec2(28f, 18f));
+                }
+            }
+            if (spec.StripEnemyStarterTowers)
+            {
+                for (int bi = Buildings.Count - 1; bi >= 0; bi--)
+                {
+                    var eb = Buildings[bi];
+                    if (eb.Faction == FactionId.Enemy && (eb.Type == BuildingType.Watchtower || eb.Type == BuildingType.SpineCrawler || eb.Type == BuildingType.SporeCannon))
+                    {
+                        var ebs = GameCatalog.GetBuilding(eb.Type);
+                        Map.ClearBuildingOccupancy(eb.Id, eb.TileOrigin.X, eb.TileOrigin.Y, ebs.WidthTiles, ebs.HeightTiles);
+                        Buildings.RemoveAt(bi);
+                    }
+                }
+                for (int ui = Units.Count - 1; ui >= 0; ui--)
+                {
+                    var eu = Units[ui];
+                    if (eu.Faction == FactionId.Enemy && (eu.Type == UnitType.Archer || eu.Type == UnitType.AcidSpitter))
+                        Units.RemoveAt(ui);
+                }
+            }
             _campaignEventStage = 0;
             _campaignPhase2Triggered = false;
             ActiveMissionGoalKind = spec.GoalKind;
@@ -1731,7 +1857,7 @@ namespace ForsakenLords.Core
 
         public bool HasBuildingRequirement(FactionId faction, BuildingType type, out string missingReason)
         {
-            if (faction == FactionId.Player && ActiveMissionId > 0 && ((ActiveAllowedBuildingsMask & (1UL << (int)type)) == 0))
+            if (ActiveMissionId > 0 && !IsBuildingUnlockedInCampaign(faction, type))
             {
                 missingReason = "Unlocks in a later campaign mission";
                 return false;
@@ -3731,7 +3857,8 @@ namespace ForsakenLords.Core
         {
             if (kind == UpgradeKind.None) return false;
             FactionState fs = GetFaction(faction);
-            if (kind == UpgradeKind.KeepTierUpgrade && faction == FactionId.Player && ActiveMissionId > 0 && fs.KeepTier >= ActiveMaxKeepTier)
+            int maxT = faction == FactionId.Player ? ActiveMaxKeepTier : ActiveEnemyMaxKeepTier;
+            if (kind == UpgradeKind.KeepTierUpgrade && ActiveMissionId > 0 && fs.KeepTier >= maxT)
                 return false;
             BuildingType reqType = GameCatalog.GetUpgradeRequiredBuilding(kind, fs.Race);
             BuildingEntity? host = null;

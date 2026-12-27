@@ -91,10 +91,16 @@ namespace ForsakenLords.Core
         public bool BonusXenoOutpost { get; init; }
         public int Seed { get; init; }
 
-        // Progressive campaign tech gating, iconic heroes & in-engine cutscene beats
+        // Progressive campaign tech gating, enemy/monster parity, iconic heroes & in-engine cutscene beats
         public bool GentleStarterMission { get; init; }
         public ulong AllowedBuildingsMask { get; init; } = ulong.MaxValue;
         public int MaxKeepTierAllowed { get; init; } = 3;
+        public ulong EnemyAllowedBuildingsMask { get; init; } = ulong.MaxValue;
+        public int EnemyMaxKeepTierAllowed { get; init; } = 3;
+        public int MaxNeutralCamps { get; init; } = 6;
+        public UnitType[] CampBossPool { get; init; } = Array.Empty<UnitType>();
+        public UnitType[] CampEscortPool { get; init; } = Array.Empty<UnitType>();
+        public bool StripEnemyStarterTowers { get; init; }
         public string UnlockCallout { get; init; } = "";
         public CampaignHeroSpawn[] HeroSpawns { get; init; } = Array.Empty<CampaignHeroSpawn>();
         public CampaignCutsceneBeat[] CutsceneBeats { get; init; } = Array.Empty<CampaignCutsceneBeat>();
@@ -151,6 +157,18 @@ namespace ForsakenLords.Core
         private static readonly ulong XenoX5Mask = XenoX4Mask | MaskOf(
             BuildingType.BioSpire, BuildingType.SporeCannon);
 
+        // Tier-matched neutral monster camp pools (never spawn flying Drakes when player lacks anti-air!)
+        private static readonly UnitType[] CampsCrownT1Starter = { UnitType.DireWolf, UnitType.Footman };
+        private static readonly UnitType[] EscortsCrownT1Starter = { UnitType.DireWolf };
+        private static readonly UnitType[] CampsT1Ground = { UnitType.DireWolf, UnitType.ForestGolem };
+        private static readonly UnitType[] EscortsT1Ground = { UnitType.DireWolf, UnitType.Footman };
+        private static readonly UnitType[] CampsT2Ground = { UnitType.ForestGolem, UnitType.CrystalBasilisk, UnitType.VoidStalker };
+        private static readonly UnitType[] EscortsT2Mixed = { UnitType.DireWolf, UnitType.Footman, UnitType.Archer };
+        private static readonly UnitType[] CampsT2Plus = { UnitType.CrystalBasilisk, UnitType.VoidStalker, UnitType.MagmaBehemoth, UnitType.ForestGolem };
+        private static readonly UnitType[] CampsT2PlusAir = { UnitType.CrystalBasilisk, UnitType.VoidStalker, UnitType.EmberDrake, UnitType.MagmaBehemoth };
+        private static readonly UnitType[] CampsEndgame = { UnitType.MagmaBehemoth, UnitType.EmberDrake, UnitType.BoneColossus, UnitType.CrystalBasilisk, UnitType.VoidStalker };
+        private static readonly UnitType[] CampsXenoT1Starter = { UnitType.DireWolf, UnitType.Scytheling };
+
         public static readonly MissionSpec[] Missions =
         {
             // ---- IRON CROWN CAMPAIGN ARC (8 Missions: IDs 1..8) ----
@@ -171,6 +189,9 @@ namespace ForsakenLords.Core
                 StartTimber = 320, StartOre = 340, Seed = 2001,
                 GentleStarterMission = true,
                 AllowedBuildingsMask = CrownM1StarterMask, MaxKeepTierAllowed = 1,
+                EnemyAllowedBuildingsMask = CrownM1StarterMask, EnemyMaxKeepTierAllowed = 1,
+                MaxNeutralCamps = 3, CampBossPool = CampsCrownT1Starter, CampEscortPool = EscortsCrownT1Starter,
+                StripEnemyStarterTowers = true,
                 UnlockCallout = "BASICS UNLOCKED: Hovel (Pop), Lumber Mill, Barracks (Shieldguard)",
                 HeroSpawns = new[]
                 {
@@ -199,6 +220,8 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.IronCrown, EnemyRace = RaceId.IronCrown,
                 StartTimber = 300, StartOre = 320, Seed = 2101,
                 AllowedBuildingsMask = CrownM2Mask, MaxKeepTierAllowed = 1,
+                EnemyAllowedBuildingsMask = CrownM2Mask, EnemyMaxKeepTierAllowed = 1,
+                MaxNeutralCamps = 4, CampBossPool = CampsT1Ground, CampEscortPool = EscortsT1Ground,
                 UnlockCallout = "NEW UNLOCKS: Archery Range (Longbowman), Watchtower (Defense)",
                 HeroSpawns = new[]
                 {
@@ -227,6 +250,8 @@ namespace ForsakenLords.Core
                 StartTimber = 380, StartOre = 400, StartKeepTier = 2,
                 BonusForgeAndCavalry = true, Seed = 2202,
                 AllowedBuildingsMask = CrownM3Mask, MaxKeepTierAllowed = 2,
+                EnemyAllowedBuildingsMask = CrownM3Mask, EnemyMaxKeepTierAllowed = 2,
+                MaxNeutralCamps = 5, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "NEW UNLOCKS: Stables (Cavalry), Blacksmith (Weapons/Armor), Stronghold T2",
                 HeroSpawns = new[]
                 {
@@ -256,6 +281,8 @@ namespace ForsakenLords.Core
                 StartTimber = 360, StartOre = 380, StartKeepTier = 2,
                 BonusForgeAndCavalry = true, EnemyBonusOre = 120, Seed = 2303,
                 AllowedBuildingsMask = CrownM4Mask, MaxKeepTierAllowed = 2,
+                EnemyAllowedBuildingsMask = XenoX3Mask, EnemyMaxKeepTierAllowed = 2,
+                MaxNeutralCamps = 5, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "NEW UNLOCKS: Arcane Sanctum (Sunpriests, Dawnblades & Starweavers)",
                 HeroSpawns = new[]
                 {
@@ -285,6 +312,8 @@ namespace ForsakenLords.Core
                 StartTimber = 400, StartOre = 480, StartKeepTier = 2,
                 BonusRelicSquad = true, Seed = 2404,
                 AllowedBuildingsMask = CrownM5Mask, MaxKeepTierAllowed = 2,
+                EnemyAllowedBuildingsMask = XenoX4Mask, EnemyMaxKeepTierAllowed = 2,
+                MaxNeutralCamps = 6, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "NEW UNLOCKS: Altar of Lords (Hero Ascension & Revival)",
                 HeroSpawns = new[]
                 {
@@ -313,6 +342,8 @@ namespace ForsakenLords.Core
                 StartTimber = 420, StartOre = 460, StartKeepTier = 2,
                 BonusForgeAndCavalry = true, Seed = 2505,
                 AllowedBuildingsMask = CrownM6Mask, MaxKeepTierAllowed = 2,
+                EnemyAllowedBuildingsMask = XenoX5Mask, EnemyMaxKeepTierAllowed = 2,
+                MaxNeutralCamps = 6, CampBossPool = CampsT2Plus, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "NEW UNLOCKS: Siege Foundry (Ballistas, Sappers & Trebuchets)",
                 HeroSpawns = new[]
                 {
@@ -342,6 +373,8 @@ namespace ForsakenLords.Core
                 EnemyBonusTimber = 180, EnemyBonusOre = 200,
                 BonusAirArmada = true, Seed = 2606,
                 AllowedBuildingsMask = CrownM7Mask, MaxKeepTierAllowed = 3,
+                EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
+                MaxNeutralCamps = 6, CampBossPool = CampsEndgame, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "NEW UNLOCKS: Wyrmspire (Emberwyrm Dragons & Skyclaw Griffins), Citadel T3",
                 HeroSpawns = new[]
                 {
@@ -371,6 +404,8 @@ namespace ForsakenLords.Core
                 EnemyBonusTimber = 260, EnemyBonusOre = 300,
                 BonusFullTechEndgame = true, Seed = 2707,
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
+                EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
+                MaxNeutralCamps = 6, CampBossPool = CampsEndgame, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "FULL IRON CROWN ARSENAL UNLOCKED (All Tiers, Dragons & Siege)",
                 HeroSpawns = new[]
                 {
@@ -404,6 +439,9 @@ namespace ForsakenLords.Core
                 StartTimber = 360, StartOre = 380, Seed = 2701,
                 GentleStarterMission = true,
                 AllowedBuildingsMask = XenoX1StarterMask, MaxKeepTierAllowed = 1,
+                EnemyAllowedBuildingsMask = CrownM1StarterMask, EnemyMaxKeepTierAllowed = 1,
+                MaxNeutralCamps = 3, CampBossPool = CampsXenoT1Starter, CampEscortPool = EscortsCrownT1Starter,
+                StripEnemyStarterTowers = true,
                 UnlockCallout = "HIVE BASICS: Brood Pit (Supply), Spawning Pool (Scytheling & Bile Bomber)",
                 HeroSpawns = new[]
                 {
@@ -432,6 +470,8 @@ namespace ForsakenLords.Core
                 PlayerRace = RaceId.XenoHive, EnemyRace = RaceId.IronCrown,
                 StartTimber = 340, StartOre = 360, BonusXenoOutpost = true, Seed = 2808,
                 AllowedBuildingsMask = XenoX2Mask, MaxKeepTierAllowed = 1,
+                EnemyAllowedBuildingsMask = CrownM2Mask, EnemyMaxKeepTierAllowed = 1,
+                MaxNeutralCamps = 4, CampBossPool = CampsT1Ground, CampEscortPool = EscortsT1Ground,
                 UnlockCallout = "NEW UNLOCK: Spine Crawler (Living Bio-Defense Tower)",
                 HeroSpawns = new[]
                 {
@@ -460,6 +500,8 @@ namespace ForsakenLords.Core
                 StartTimber = 400, StartOre = 420, StartKeepTier = 2,
                 BonusXenoOutpost = true, Seed = 2909,
                 AllowedBuildingsMask = XenoX3Mask, MaxKeepTierAllowed = 2,
+                EnemyAllowedBuildingsMask = CrownM3Mask, EnemyMaxKeepTierAllowed = 2,
+                MaxNeutralCamps = 5, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "NEW UNLOCKS: Spore Nest (Acid Spitter & Burrowing Lurker), Hive Lair T2",
                 HeroSpawns = new[]
                 {
@@ -488,6 +530,8 @@ namespace ForsakenLords.Core
                 StartTimber = 420, StartOre = 520, StartKeepTier = 2,
                 BonusXenoOutpost = true, Seed = 3010,
                 AllowedBuildingsMask = XenoX4Mask, MaxKeepTierAllowed = 2,
+                EnemyAllowedBuildingsMask = CrownM4Mask, EnemyMaxKeepTierAllowed = 2,
+                MaxNeutralCamps = 6, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "NEW UNLOCKS: Evolution Chamber, Synapse Lords & Xeno Hero Ascension",
                 HeroSpawns = new[]
                 {
@@ -516,6 +560,8 @@ namespace ForsakenLords.Core
                 StartTimber = 450, StartOre = 490, StartKeepTier = 2,
                 BonusXenoOutpost = true, Seed = 3111,
                 AllowedBuildingsMask = XenoX5Mask, MaxKeepTierAllowed = 2,
+                EnemyAllowedBuildingsMask = CrownM6Mask, EnemyMaxKeepTierAllowed = 2,
+                MaxNeutralCamps = 6, CampBossPool = CampsT2PlusAir, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "NEW UNLOCKS: Bio-Spire (Vesperwings) & Spore Cannon (Anti-Air)",
                 HeroSpawns = new[]
                 {
@@ -545,6 +591,8 @@ namespace ForsakenLords.Core
                 EnemyBonusTimber = 240, EnemyBonusOre = 260,
                 BonusXenoOutpost = true, Seed = 3212,
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
+                EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
+                MaxNeutralCamps = 6, CampBossPool = CampsEndgame, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "FULL XENO HIVE UNLOCKED: Abyssal Den (Brood Queens, Broodlords & Leviathans)",
                 HeroSpawns = new[]
                 {
@@ -575,6 +623,8 @@ namespace ForsakenLords.Core
                 EnemyBonusTimber = 280, EnemyBonusOre = 300,
                 BonusXenoOutpost = true, Seed = 3313,
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
+                EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
+                MaxNeutralCamps = 6, CampBossPool = CampsEndgame, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "APEX NETWORK: Capture & defend Starwarden Relays for vision + income!",
                 HeroSpawns = new[]
                 {
@@ -605,6 +655,8 @@ namespace ForsakenLords.Core
                 EnemyBonusTimber = 320, EnemyBonusOre = 360,
                 BonusXenoOutpost = true, Seed = 3414,
                 AllowedBuildingsMask = ulong.MaxValue, MaxKeepTierAllowed = 3,
+                EnemyAllowedBuildingsMask = ulong.MaxValue, EnemyMaxKeepTierAllowed = 3,
+                MaxNeutralCamps = 6, CampBossPool = CampsEndgame, CampEscortPool = EscortsT2Mixed,
                 UnlockCallout = "FINAL ASSAULT: Full Tech, Dragons & Leviathans Clash at Caldera!",
                 HeroSpawns = new[]
                 {

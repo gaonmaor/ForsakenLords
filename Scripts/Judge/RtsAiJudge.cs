@@ -1420,7 +1420,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..102)
-            if (_stage >= 38 && _stage <= 103)
+            if (_stage >= 38 && _stage <= 108)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio);
                 return;
@@ -1737,6 +1737,26 @@ namespace ForsakenLords.Judge
                 case 103:
                     w = 915; h = 412; tag = "PhoneLand_TapNoAutoCmd_915x412"; shotName = "104_phone_land_tap_no_auto_cmd.png";
                     requiredVisibleButtons = new[] { "CMD +", "HUD +" };
+                    break;
+                case 104:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_CompactHudBuild_430x932"; shotName = "105_phone_port_compact_hud_build.png";
+                    requiredVisibleButtons = new[] { "BUILD", "TECH", "HUD -" };
+                    break;
+                case 105:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_LoreCodexTech_430x932"; shotName = "106_phone_port_lore_codex_tech.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    break;
+                case 106:
+                    w = 915; h = 412; tag = "PhoneLand_ModeBannerNoOverlap_915x412"; shotName = "107_phone_land_mode_banner_no_overlap.png";
+                    requiredVisibleButtons = new[] { "CANCEL" };
+                    break;
+                case 107:
+                    w = 915; h = 412; tag = "PhoneLand_M1SurpriseBuild_915x412"; shotName = "108_phone_land_m1_surprise_build.png";
+                    requiredVisibleButtons = new[] { "BUILD", "TRAIN", "TECH", "DUTY" };
+                    break;
+                case 108:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_TechRedesign_1280x720"; shotName = "109_desktop_tech_redesign.png";
+                    requiredVisibleButtons = new[] { "BUILD", "TECH", "NEED MILL" };
                     break;
             }
 
@@ -2522,8 +2542,91 @@ namespace ForsakenLords.Judge
                                 _multiResOverlaps++;
                                 GD.PrintErr("[RtsAiJudge] FAIL PhoneLand_TapNoAutoCmd_915x412: CMD auto-popped on phone unit selection!");
                             }
+                            if (hud.GetCmdToggleTextForJudge() != "CMD +")
+                            {
+                                _multiResOverlaps++;
+                                GD.PrintErr($"[RtsAiJudge] FAIL PhoneLand_TapNoAutoCmd_915x412: CMD toggle text '{hud.GetCmdToggleTextForJudge()}' != 'CMD +' while panel hidden!");
+                            }
+                            // Regression: opening CMD then deselecting MUST flip CMD - back to CMD +
+                            hud.SetContextCollapsedForJudge(false);
+                            hud.UpdateSelection(hero.Id, -1, -1);
+                            hud.UpdateSelection(-1, -1, -1);
+                            if (hud.IsContextPanelVisibleForJudge() || hud.GetCmdToggleTextForJudge() != "CMD +")
+                            {
+                                _multiResOverlaps++;
+                                GD.PrintErr($"[RtsAiJudge] FAIL PhoneLand_TapNoAutoCmd_915x412: CMD label stayed '{hud.GetCmdToggleTextForJudge()}' after deselect!");
+                            }
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.UpdateSelection(hero.Id, -1, -1);
                             camera.Zoom = new Vector2(1.08f, 1.08f);
                             camera.FocusWorldPosition(new Vector2(hero.Position.X, hero.Position.Y));
+                        }
+                        break;
+                    case 104:
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var tw = new SimulationWorld(seed: 341) { DisableEnemyAi = true };
+                            tw.Map.RevealAll(); tw.Map.FogDirty = true;
+                            renderer.BindWorld(tw); hud.BindWorld(tw, camera);
+                            hud.SetDrawerCollapsedForJudge(false);
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.SwitchDrawerTabForJudge(0);
+                            hud.Refresh(1f, false);
+                        }
+                        break;
+                    case 105:
+                        hud.SetReplayMode(false);
+                        hud.ShowTitleScreen();
+                        hud.ShowLoreCodex(1);
+                        break;
+                    case 106:
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var tw = new SimulationWorld(seed: 342) { DisableEnemyAi = true };
+                            var tk = tw.GetKeep(FactionId.Player)!;
+                            var hero = tw.SpawnUnit(FactionId.Player, UnitType.Champion, tk.Center + new Vec2(120, -40));
+                            hero.IsHero = true; hero.HeroLevel = 2; hero.Name = "Aldric"; hero.HeroLineage = HeroLineage.Warlord;
+                            tw.Map.RevealAll(); tw.Map.FogDirty = true;
+                            renderer.BindWorld(tw); hud.BindWorld(tw, camera);
+                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.SetModeBanner("Tap map to place Hovel (45 Timb • 20 Ore)");
+                            hud.Refresh(1f, false);
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                            camera.FocusWorldPosition(new Vector2(hero.Position.X, hero.Position.Y));
+                        }
+                        break;
+                    case 107:
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var m1w = SimulationWorld.CreateCampaignWorld(1)!;
+                            m1w.Map.RevealAll(); m1w.Map.FogDirty = true;
+                            renderer.BindWorld(m1w); hud.BindWorld(m1w, camera);
+                            hud.SetDrawerCollapsedForJudge(false);
+                            hud.SetContextCollapsedForJudge(true);
+                            hud.SwitchDrawerTabForJudge(0);
+                            hud.Refresh(1f, false);
+                            var m1k = m1w.GetKeep(FactionId.Player);
+                            if (m1k != null) camera.FocusWorldPosition(new Vector2(m1k.Center.X, m1k.Center.Y));
+                            camera.Zoom = new Vector2(1.08f, 1.08f);
+                        }
+                        break;
+                    case 108:
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var tw = new SimulationWorld(seed: 344) { DisableEnemyAi = true };
+                            tw.Map.RevealAll(); tw.Map.FogDirty = true;
+                            renderer.BindWorld(tw); hud.BindWorld(tw, camera);
+                            hud.SetDrawerCollapsedForJudge(false);
+                            hud.SetContextCollapsedForJudge(false);
+                            hud.SwitchDrawerTabForJudge(3);
+                            hud.Refresh(1f, false);
                         }
                         break;
                 }
@@ -2550,7 +2653,8 @@ namespace ForsakenLords.Judge
                 _multiResSetupDone = false;
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
-                if (_stage > 103)
+                if (_stage == 107) hud.SetModeBanner(null);
+                if (_stage > 108)
                 {
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);
@@ -2571,6 +2675,35 @@ namespace ForsakenLords.Judge
                 {
                     _multiResClips++;
                     GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Phone HUD drawer too large ({dr.Size.X:0}x{dr.Size.Y:0}, max 664x184)!");
+                }
+            }
+            var (bDockDVis, _, bDockCVis, _, bDockCmdBtnVis, _, bDockHudBtnVis, _) = hud.GetBottomDockAuditRects();
+            if (bDockCmdBtnVis)
+            {
+                string cmdTxt = hud.GetCmdToggleTextForJudge();
+                bool expectedMinus = bDockCVis;
+                if ((cmdTxt == "CMD -") != expectedMinus)
+                {
+                    _multiResOverlaps++;
+                    GD.PrintErr($"[RtsAiJudge] FAIL {tag}: CMD toggle label '{cmdTxt}' out of sync with ContextPanel.Visible={bDockCVis}!");
+                }
+            }
+            if (bDockHudBtnVis)
+            {
+                string hudTxt = hud.GetHudToggleTextForJudge();
+                if ((hudTxt == "HUD -") != bDockDVis)
+                {
+                    _multiResOverlaps++;
+                    GD.PrintErr($"[RtsAiJudge] FAIL {tag}: HUD toggle label '{hudTxt}' out of sync with DrawerPanel.Visible={bDockDVis}!");
+                }
+            }
+            if (_stage == 106)
+            {
+                var (bnVis, bnRect, hVis, hRect) = hud.GetBannerAndHeroAuditRects();
+                if (bnVis && hVis && bnRect.Intersects(hRect))
+                {
+                    _multiResOverlaps++;
+                    GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Mode banner {bnRect} overlaps hero strip {hRect}!");
                 }
             }
             var foundReq = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
