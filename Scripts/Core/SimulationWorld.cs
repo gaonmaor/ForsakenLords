@@ -7432,6 +7432,7 @@ namespace ForsakenLords.Core
                 var builder = FindAvailableWorker(FactionId.Enemy, unfinished.Center, preferBuilders: true);
                 if (builder != null && builder.State != UnitState.Building)
                 {
+                    ClearTransientOrders(builder);
                     builder.TargetBuildingId = unfinished.Id;
                     builder.State = UnitState.Building;
                     AssignPath(builder, NearestPointAroundBuilding(unfinished, builder.Position));
@@ -8254,7 +8255,7 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < Units.Count; i++)
                     {
                         var u = Units[i];
-                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.CanAscendToHero) continue;
+                        if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Enemy || !u.CanAscendToHero) continue;
                         int rank = u.Type switch
                         {
                             UnitType.Cerebrate => 5,

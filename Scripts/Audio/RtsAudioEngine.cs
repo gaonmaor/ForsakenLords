@@ -7,8 +7,8 @@ using Godot;
 namespace ForsakenLords.Audio
 {
     /// <summary>
-    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 77-SFX / 365-Voice Engine for Forsaken Lords.
-    /// Loads 20 seamless orchestral/sci-fi OGG Vorbis themes, 5 seamless ambient biome loops, 77 mastered SFX,
+    /// Orchestral SoundFont2 Music Director, Ambient Soundscapes & 78-SFX / 453-Voice Engine for Forsaken Lords.
+    /// Loads 22 seamless orchestral/sci-fi OGG Vorbis themes, 5 seamless ambient biome loops, 78 mastered SFX (76 WAV + 2 procedural),
     /// and 453 voiced unit/hero/cutscene lines with dual-deck crossfade, spatial attenuation, and music ducking.
     /// WebAssembly bridges identical mastered assets directly to Web Audio API (window.__flWebAudio).
     /// </summary>

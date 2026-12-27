@@ -352,6 +352,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Squad recruit/join/assign/attack/successor skip hidden & undetected units", TestSquadHiddenAndStealthGuards);
             Run("v1.50.0 Auto-Repair does not permanently hijack timber Peasant as Manual builder", TestAutoRepairResumesTimberWithoutHijack);
             Run("v1.50.0 UnitEntity.IsBoss matches SimulationWorld.IsNeutralBoss (includes MagmaBehemoth)", TestIsBossParityMagmaBehemoth);
+            Run("v1.50.0 Crown AI builder clears transient orders & Xeno AI Hero skips hidden units", TestCrownAiBuilderAndXenoHeroHiddenGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7078,6 +7079,20 @@ namespace ForsakenLords.Tests
                     $"UnitEntity.IsBoss drifted from SimulationWorld.IsNeutralBoss for {ut}: u.IsBoss={u.IsBoss} vs sim={SimulationWorld.IsNeutralBoss(ut)}");
                 u.Hp = 0f; u.State = UnitState.Dead;
             }
+        }
+
+        private static void TestCrownAiBuilderAndXenoHeroHiddenGuards()
+        {
+            string? repoRoot = FindRepoRoot();
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("ClearTransientOrders(builder);\n                    builder.TargetBuildingId = unfinished.Id;")
+                || sim.Contains("ClearTransientOrders(builder);\r\n                    builder.TargetBuildingId = unfinished.Id;"),
+                "Crown AI builder dispatch must call ClearTransientOrders.");
+            Assert(sim.Contains("if (!u.IsAlive || u.IsHiddenInside || u.Faction != FactionId.Enemy || !u.CanAscendToHero) continue;"),
+                "Xeno AI Hero ascension candidate loop must skip hidden units.");
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            Assert(aud.Contains("22 seamless orchestral/sci-fi OGG Vorbis themes") && aud.Contains("78 mastered SFX"),
+                "RtsAudioEngine doc header must match 22 themes / 78 SFX / 453 voices.");
         }
     }
 }
