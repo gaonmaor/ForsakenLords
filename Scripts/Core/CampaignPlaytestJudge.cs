@@ -512,6 +512,22 @@ namespace ForsakenLords.Core
                     if (!rd.Collected && rd.IsObjectiveRelic)
                     {
                         w.IssueGroupAttackMove(armyIds, rd.Position, FormationKind.Wedge);
+                        bool guarded = false;
+                        for (int gi = 0; gi < w.Units.Count; gi++)
+                        {
+                            var gu = w.Units[gi];
+                            if (gu.IsAlive && gu.Faction != FactionId.Player && Vec2.Distance(gu.Position, rd.Position) <= 220f)
+                            { guarded = true; break; }
+                        }
+                        if (!guarded)
+                        {
+                            for (int hi = 0; hi < armyIds.Count; hi++)
+                            {
+                                var hu = w.GetUnit(armyIds[hi]);
+                                if (hu != null && hu.IsHero)
+                                    w.IssueUnitMove(hu.Id, rd.Position);
+                            }
+                        }
                         return;
                     }
                 }

@@ -1032,9 +1032,9 @@ namespace ForsakenLords.Core
                 Vec2 mid = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
                 Vec2[] spots =
                 {
-                    pKeep.Center + new Vec2(210f, -110f),
-                    mid + new Vec2(-90f, 40f),
-                    mid + new Vec2(120f, -80f)
+                    pKeep.Center + new Vec2(340f, -180f),
+                    mid + new Vec2(-120f, 60f),
+                    mid + new Vec2(280f, -240f)
                 };
                 int need = Math.Max(1, spec.GoalTargetCount);
                 for (int i = 0; i < need; i++)
@@ -1043,6 +1043,22 @@ namespace ForsakenLords.Core
                     Int2 tile = Map.FindNearestWalkableTile(Map.WorldToTile(sp).X, Map.WorldToTile(sp).Y, 6);
                     Vec2 wPos = Map.TileToWorldCenter(tile.X, tile.Y);
                     RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk[i % rk.Length], Position = wPos, IsObjectiveRelic = true });
+                    // Guard each objective relic with neutral monsters so players earn it instead of sprint-cheesing!
+                    if (i == 0)
+                    {
+                        SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(36f, 18f));
+                        SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(-34f, -22f));
+                    }
+                    else if (i == 1)
+                    {
+                        SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.ForestGolem, wPos + new Vec2(28f, -26f));
+                        SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(-40f, 22f));
+                    }
+                    else
+                    {
+                        SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.CrystalBasilisk, wPos + new Vec2(34f, 16f));
+                        SpawnCampaignUnitSafe(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(-36f, -28f));
+                    }
                 }
             }
             else if (spec.GoalKind == MissionGoalKind.DestroyStructures)
@@ -4862,7 +4878,8 @@ namespace ForsakenLords.Core
                     if (hero.Id == drop.DroppedByUnitId && drop.DropIgnoreTimer > 0f) continue;
                     if (drop.IsObjectiveRelic && hero.Faction != FactionId.Player) continue;
                     if (!instant && !drop.IsObjectiveRelic && hero.Relics.Count >= GameCatalog.MaxRelicsPerHero) continue;
-                    if (Vec2.Distance(hero.Position, drop.Position) <= 58f)
+                    float pickupR = drop.IsObjectiveRelic ? 96f : 58f;
+                    if (Vec2.Distance(hero.Position, drop.Position) <= pickupR)
                     {
                         drop.Collected = true;
                         if (drop.DroppedByUnitId < 0)

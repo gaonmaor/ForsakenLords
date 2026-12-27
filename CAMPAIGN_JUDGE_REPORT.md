@@ -1,12 +1,12 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.56.0`)
 
-> **Generated:** `2026-12-27 18:25:14` | **Wall Runtime:** `7.1s` | **Runs:** `48` (`35` W / `9` L / `4` Timeout)
+> **Generated:** `2026-12-27 18:28:40` | **Wall Runtime:** `7.0s` | **Runs:** `48` (`37` W / `9` L / `2` Timeout)
 
 ## Composite Playtest Score: **`84 / 100`**
 
 | Pillar | Score | Max | Summary |
 | :--- | :---: | :---: | :--- |
-| Difficulty & Pacing Curve | `83` | 100 | Across all 16 campaign missions & difficulties |
+| Difficulty & Pacing Curve | `84` | 100 | Across all 16 campaign missions & difficulties |
 | Fun, Action & Engagement | `68` | 100 | Combat density, unit diversity, skills, tension & side-quests |
 | Story, Voices & Narrative | `90` | 100 | Cutscene beats, speaker diversity, `.ogg` coverage & unlocks |
 | Game Features & Modes | `100` | 100 | Tutorial `4/5`, Survival W`3` (`1` blessings), Skirmish C:`True` X:`True` |
@@ -38,9 +38,9 @@
 | `M4` First Contact — The Overhive | Iron Crown | DestroyStronghold | Story | `Victory` | 81s | 100% | 27/2 | 17 | 8 | 94 | 76 | 94 |  |
 | `M4` First Contact — The Overhive | Iron Crown | DestroyStronghold | Veteran | `Defeat` | 231s | 1% | 18/30 | 12 | 8 | 94 | 78 | 60 | Bot lost on Veteran |
 | `M4` First Contact — The Overhive | Iron Crown | DestroyStronghold | Forsaken | `Victory` | 78s | 100% | 30/4 | 14 | 8 | 94 | 76 | 94 |  |
-| `M5` Relics of the Ancients | Iron Crown | CollectRelics | Story | `Victory` | 121s | 100% | 8/6 | 16 | 6 | 94 | 70 | 94 |  |
-| `M5` Relics of the Ancients | Iron Crown | CollectRelics | Veteran | `Victory` | 162s | 100% | 2/9 | 16 | 6 | 94 | 63 | 94 |  |
-| `M5` Relics of the Ancients | Iron Crown | CollectRelics | Forsaken | `Victory` | 129s | 100% | 18/11 | 14 | 6 | 94 | 78 | 94 |  |
+| `M5` Relics of the Ancients | Iron Crown | CollectRelics | Story | `Victory` | 37s | 100% | 4/1 | 11 | 6 | 94 | 61 | 94 |  |
+| `M5` Relics of the Ancients | Iron Crown | CollectRelics | Veteran | `Victory` | 43s | 100% | 6/3 | 10 | 6 | 94 | 66 | 94 |  |
+| `M5` Relics of the Ancients | Iron Crown | CollectRelics | Forsaken | `Victory` | 43s | 100% | 5/2 | 10 | 6 | 94 | 65 | 62 | Forsaken too easy |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Story | `Victory` | 327s | 100% | 36/30 | 11 | 7 | 84 | 76 | 94 |  |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Veteran | `Defeat` | 270s | 4% | 11/21 | 11 | 6 | 84 | 60 | 60 | Bot lost on Veteran |
 | `M6` Purge the Spore Nests | Iron Crown | DestroyStructures | Forsaken | `Defeat` | 370s | 0% | 0/18 | 10 | 6 | 84 | 50 | 77 | Hard Forsaken defeat |
@@ -59,9 +59,9 @@
 | `X3` Defend the Spawning Grounds | Xeno Hive | SurviveTimer | Story | `Victory` | 180s | 100% | 8/1 | 9 | 5 | 94 | 47 | 94 |  |
 | `X3` Defend the Spawning Grounds | Xeno Hive | SurviveTimer | Veteran | `Victory` | 180s | 100% | 20/3 | 19 | 5 | 94 | 59 | 94 |  |
 | `X3` Defend the Spawning Grounds | Xeno Hive | SurviveTimer | Forsaken | `Victory` | 180s | 100% | 25/3 | 19 | 5 | 94 | 63 | 94 |  |
-| `X4` Harvest of Relics | Xeno Hive | CollectRelics | Story | `Victory` | 346s | 100% | 6/3 | 9 | 6 | 94 | 56 | 94 |  |
-| `X4` Harvest of Relics | Xeno Hive | CollectRelics | Veteran | `Playing` | 420s | 100% | 8/4 | 33 | 6 | 94 | 22 | 50 | Timeout at 420s |
-| `X4` Harvest of Relics | Xeno Hive | CollectRelics | Forsaken | `Playing` | 420s | 100% | 22/11 | 23 | 6 | 94 | 39 | 50 | Timeout at 420s |
+| `X4` Harvest of Relics | Xeno Hive | CollectRelics | Story | `Victory` | 33s | 100% | 2/0 | 9 | 6 | 94 | 50 | 94 |  |
+| `X4` Harvest of Relics | Xeno Hive | CollectRelics | Veteran | `Victory` | 33s | 100% | 1/0 | 9 | 6 | 94 | 45 | 94 |  |
+| `X4` Harvest of Relics | Xeno Hive | CollectRelics | Forsaken | `Victory` | 33s | 100% | 1/0 | 9 | 6 | 94 | 45 | 62 | Forsaken too easy |
 | `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Story | `Victory` | 89s | 100% | 16/7 | 9 | 6 | 84 | 76 | 94 |  |
 | `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Veteran | `Victory` | 63s | 100% | 14/4 | 9 | 6 | 84 | 76 | 94 |  |
 | `X5` Shatter the Watchtowers | Xeno Hive | DestroyStructures | Forsaken | `Victory` | 69s | 100% | 13/4 | 9 | 6 | 84 | 76 | 62 | Forsaken too easy |
@@ -77,24 +77,22 @@
 
 ## Compressed Retrospective Highlights (`judge_output/retrospectives/`)
 
-> **Total SSD Footprint:** **`417.4 KB`** / `10 MB` cap (raw `15829.8 KB` -> **`97.4%` gzip reduction**)
+> **Total SSD Footprint:** **`438.9 KB`** / `10 MB` cap (raw `17264.0 KB` -> **`97.5%` gzip reduction**)
 
 | Highlight | File | Mission | Diff | Outcome | Time | Raw | GZip | Saved |
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: |
-| Failure / Anomaly | `highlight_anomaly.flrep.gz` | `X4` | Veteran | `Playing` | 420s | 2605.5 KB | 77.7 KB | 97.0% |
+| Failure / Anomaly | `highlight_anomaly.flrep.gz` | `M6` | Forsaken | `Defeat` | 370s | 3769.2 KB | 96.9 KB | 97.4% |
 | Closest Victory | `highlight_closest_win.flrep.gz` | `M1` | Story | `Victory` | 48s | 1313.5 KB | 33.7 KB | 97.4% |
 | Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M8` | Veteran | `Defeat` | 352s | 3836.4 KB | 110.2 KB | 97.1% |
-| Fastest Clear | `highlight_fastest.flrep.gz` | `X1` | Veteran | `Victory` | 41s | 1130.0 KB | 30.7 KB | 97.3% |
+| Fastest Clear | `highlight_fastest.flrep.gz` | `X4` | Veteran | `Victory` | 33s | 1400.5 KB | 33.0 KB | 97.6% |
 | Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Veteran | `Victory` | 83s | 4328.1 KB | 104.6 KB | 97.6% |
 | Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Defeat` | 123s | 2616.3 KB | 60.5 KB | 97.7% |
 
 ## Anomalies & Issues Detected
 - TIMEOUT: M2 (Story) reached 420s without ending.
 - TIMEOUT: M8 (Story) reached 420s without ending.
-- TIMEOUT: X4 (Veteran) reached 420s without ending.
-- TIMEOUT: X4 (Forsaken) reached 420s without ending.
 
 ## Actionable Improvement Suggestions
-- 4 campaign run(s) hit timeout — review objective clarity, AI stalemate defense, or enemy turret density on those maps.
+- 2 campaign run(s) hit timeout — review objective clarity, AI stalemate defense, or enemy turret density on those maps.
 - Increase early-game neutral skirmish pickups and side-quest rewards to boost action density in the first 90 seconds.
 
