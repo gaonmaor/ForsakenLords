@@ -790,6 +790,7 @@ namespace ForsakenLords.UI
         private bool _editorModeActive;
         private bool _spectatorModeActive;
         private Button? _lassoBtn;
+        private Button? _lassoBtnPhone;
         private Button? _armyBtn;
         private Label? _armyBtnLbl;
         private readonly List<int> _selectedUnitIds = new();
@@ -1571,7 +1572,7 @@ namespace ForsakenLords.UI
             }
             if (_dayNightWell != null) _dayNightWell.Visible = vpW >= 1160f;
             if (_zonesBtn != null) _zonesBtn.Visible = vpW >= 1080f;
-            if (_lassoBtn != null) _lassoBtn.Visible = vpW >= 1080f;
+            if (_lassoBtn != null) _lassoBtn.Visible = vpW >= 1040f;
             if (_cycleSpeedBtn != null) _cycleSpeedBtn.Visible = vpW >= 1060f;
             if (_manualBtn != null) _manualBtn.Visible = vpW >= 960f;
             if (_timerWell != null) _timerWell.Visible = vpW >= 780f;
@@ -1608,6 +1609,7 @@ namespace ForsakenLords.UI
                 if (_drawerToggleBtn != null) _drawerToggleBtn.Visible = false;
                 if (_compactIdleBtn != null) _compactIdleBtn.Visible = false;
                 if (_toolsToggleBtn != null) _toolsToggleBtn.Visible = false;
+                if (_lassoBtnPhone != null) _lassoBtnPhone.Visible = false;
                 if (_minimap != null)
                     _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : new Vector2(200, 140);
                 return;
@@ -1624,30 +1626,38 @@ namespace ForsakenLords.UI
             if (_compactIdleBtn != null)
             {
                 _compactIdleBtn.Visible = phoneMode && _drawerCollapsed && _lastIdleCount > 0 && !_toolsHidden && !_autoHiddenForPlacement;
-                _compactIdleBtn.OffsetTop = -164; _compactIdleBtn.OffsetBottom = -120;
+                _compactIdleBtn.OffsetTop = -214; _compactIdleBtn.OffsetBottom = -170;
             }
             ApplyToolsVisibility();
 
             if (phoneMode)
             {
                 _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 1;
+                _drawerPanel.AnchorTop = 1; _drawerPanel.AnchorBottom = 1;
                 _drawerPanel.OffsetLeft = 124;
                 _drawerPanel.OffsetRight = -10;
                 _drawerPanel.OffsetTop = shortPhone ? -230 : -244;
                 _drawerPanel.OffsetBottom = -8;
+                // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
+                _contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;
+                _contextPanel.AnchorTop = 1f; _contextPanel.AnchorBottom = 1f;
                 _contextPanel.OffsetLeft = 124;
                 _contextPanel.OffsetRight = -10;
+                _contextPanel.OffsetBottom = -8;
             }
             else
             {
                 _drawerPanel.AnchorLeft = 0; _drawerPanel.AnchorRight = 0;
+                _drawerPanel.AnchorTop = 1; _drawerPanel.AnchorBottom = 1;
                 _drawerPanel.OffsetLeft = 10;
                 _drawerPanel.OffsetRight = 10 + drawerW;
                 _drawerPanel.OffsetTop = -238;
                 _drawerPanel.OffsetBottom = -8;
                 float maxCtxW = vpW >= 1520f ? Math.Clamp(vpW - drawerW - 220f, 700f, 920f) : (vpW - drawerW - 30f);
+                _contextPanel.AnchorTop = 1f; _contextPanel.AnchorBottom = 1f;
                 _contextPanel.OffsetLeft = vpW >= 1520f ? -(maxCtxW + 10f) : (10 + drawerW + 10);
                 _contextPanel.OffsetRight = -10;
+                _contextPanel.OffsetBottom = -8;
                 if (vpW >= 1520f) { _contextPanel.AnchorLeft = 1f; _contextPanel.AnchorRight = 1f; }
                 else { _contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f; }
             }
@@ -1772,6 +1782,14 @@ namespace ForsakenLords.UI
                     _toolsToggleBtn.OffsetLeft = 104; _toolsToggleBtn.OffsetRight = 192;
                     _toolsToggleBtn.OffsetTop = btnTop; _toolsToggleBtn.OffsetBottom = btnTop + 44f;
                 }
+            }
+            if (_lassoBtnPhone != null)
+            {
+                _lassoBtnPhone.Visible = phoneMode && !inSpecial;
+                _lassoBtnPhone.AnchorLeft = 0; _lassoBtnPhone.AnchorRight = 0;
+                _lassoBtnPhone.AnchorTop = 1; _lassoBtnPhone.AnchorBottom = 1;
+                _lassoBtnPhone.OffsetLeft = 10; _lassoBtnPhone.OffsetRight = 116;
+                _lassoBtnPhone.OffsetTop = -164; _lassoBtnPhone.OffsetBottom = -120;
             }
             UpdateArmyButtonVisibility();
         }
@@ -2103,6 +2121,11 @@ namespace ForsakenLords.UI
             {
                 _lassoBtn.Text = active ? "BOX ON" : "BOX";
                 _lassoBtn.Modulate = active ? new Color(0.56f, 0.98f, 0.68f) : Colors.White;
+            }
+            if (_lassoBtnPhone != null)
+            {
+                _lassoBtnPhone.Text = active ? "BOX ON" : "BOX";
+                _lassoBtnPhone.Modulate = active ? new Color(0.56f, 0.98f, 0.68f) : Colors.White;
             }
         }
 
@@ -4633,7 +4656,10 @@ namespace ForsakenLords.UI
             Vector2 vp = GetViewport().GetVisibleRect().Size;
             float vpW = MathF.Max(480f, vp.X);
             float vpH = MathF.Max(320f, vp.Y);
-            float availW = MathF.Max(260f, vpW - (_contextPanel.OffsetLeft - _contextPanel.OffsetRight) - 118f);
+            float panelW = _contextPanel.AnchorLeft >= 0.5f
+                ? MathF.Abs(_contextPanel.OffsetRight - _contextPanel.OffsetLeft)
+                : MathF.Max(260f, vpW - _contextPanel.OffsetLeft + _contextPanel.OffsetRight);
+            float availW = MathF.Max(240f, panelW - 118f);
             float tileStep = large ? 78f : 66f;
             int perRow = Math.Max(1, (int)MathF.Floor((availW + 6f) / tileStep));
             bool twoRows = n > perRow;
@@ -5563,7 +5589,7 @@ namespace ForsakenLords.UI
             _hudLayer.AddChild(_missionPill);
 
             // Live Drag-Box Lasso visual marquee
-            _lassoVisual = new ColorRect { Visible = false, Color = new Color(0.32f, 0.96f, 0.56f, 0.16f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            _lassoVisual = new ColorRect { Visible = false, Color = new Color(0.32f, 0.96f, 0.56f, 0.18f), MouseFilter = Control.MouseFilterEnum.Ignore, ZAsRelative = false, ZIndex = 190 };
             var lBorder = new Panel { MouseFilter = Control.MouseFilterEnum.Ignore };
             lBorder.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             lBorder.AddThemeStyleboxOverride("panel", MakePanelStyle(Colors.Transparent, new Color(0.42f, 1f, 0.62f, 0.92f), 2, 0, 0));
@@ -5672,6 +5698,15 @@ namespace ForsakenLords.UI
             _toolsToggleBtn.TooltipText = "Show / Hide Unit & Selection Commands menu (auto-selects units if none selected)";
             _toolsToggleBtn.Pressed += TriggerCmdToggle;
             _hudLayer.AddChild(_toolsToggleBtn);
+
+            // Dedicated Phone/Tablet Box-Select toggle (sits right above CMD + for instant 1-finger drag selection!)
+            _lassoBtnPhone = MakeButton("BOX", new Color(0.24f, 0.52f, 0.66f), 44, 13);
+            _lassoBtnPhone.Visible = false;
+            _lassoBtnPhone.AnchorLeft = 0; _lassoBtnPhone.AnchorRight = 0; _lassoBtnPhone.AnchorTop = 1; _lassoBtnPhone.AnchorBottom = 1;
+            _lassoBtnPhone.OffsetLeft = 10; _lassoBtnPhone.OffsetRight = 116; _lassoBtnPhone.OffsetTop = -164; _lassoBtnPhone.OffsetBottom = -120;
+            _lassoBtnPhone.TooltipText = "Tap then drag to Box-Select units (also: Hold 0.28s & Drag)";
+            _lassoBtnPhone.Pressed += () => OnToggleLassoMode?.Invoke(true);
+            _hudLayer.AddChild(_lassoBtnPhone);
 
             // Compact Phone Mode pulsing Lazy-Worker pill (sits cleanly above CMD + when drawer is collapsed)
             _compactIdleBtn = MakeButton("Zzz ×0", new Color(0.96f, 0.70f, 0.16f), 48, 12, SpriteVault.UnitPeasant ?? SpriteVault.IconTimber, 18);

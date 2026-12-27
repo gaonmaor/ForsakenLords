@@ -32,6 +32,7 @@ namespace ForsakenLords.Input
         private Vector2 _touchStartPos;
         private int _primaryTouchId = -1;
         private bool _touchIsDragging;
+        private bool _touchHoldCancelled;
         private bool _touchLongPressFired;
         private double _touchDownTimeSec = -10.0;
         private float _prevPinchDist;
@@ -60,7 +61,9 @@ namespace ForsakenLords.Input
         private readonly Random _shakeRng = new(42);
 
         private const float TapThresholdPx = 15f;
-        private const float HoldDragStartThresholdPx = 18f;
+        private const float LongPressWobblePx = 26f;
+        private const float LongPressDelaySec = 0.28f;
+        private const float HoldDragStartThresholdPx = 14f;
         private const float KeyPanSpeed = 680f;
 
         public float ShakeScale { get; set; } = 1.0f;
@@ -71,26 +74,26 @@ namespace ForsakenLords.Input
             progress = 0f;
             if (!InputEnabled) return false;
             double nowSec = Time.GetTicksMsec() * 0.001;
-            if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchIsDragging && !_touchLongPressFired && !_lassoActive)
+            if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive)
             {
                 double elapsed = nowSec - _touchDownTimeSec;
-                if (elapsed >= 0.10 && elapsed < 0.42)
+                if (elapsed >= 0.08 && elapsed < LongPressDelaySec)
                 {
                     screenPos = _touchStartPos;
-                    progress = (float)Math.Clamp((elapsed - 0.10) / 0.32, 0.0, 1.0);
+                    progress = (float)Math.Clamp((elapsed - 0.08) / (LongPressDelaySec - 0.08), 0.0, 1.0);
                     return true;
                 }
             }
             else if (_mousePanning && !_mouseRightLongPressFired)
             {
                 Vector2 curMouse = GetViewport().GetMousePosition();
-                if (curMouse.DistanceTo(_mouseDownPos) < TapThresholdPx)
+                if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)
                 {
                     double elapsed = nowSec - _mouseRightDownTimeSec;
-                    if (elapsed >= 0.10 && elapsed < 0.42)
+                    if (elapsed >= 0.08 && elapsed < LongPressDelaySec)
                     {
                         screenPos = _mouseDownPos;
-                        progress = (float)Math.Clamp((elapsed - 0.10) / 0.32, 0.0, 1.0);
+                        progress = (float)Math.Clamp((elapsed - 0.08) / (LongPressDelaySec - 0.08), 0.0, 1.0);
                         return true;
                     }
                 }
@@ -98,13 +101,13 @@ namespace ForsakenLords.Input
             else if (_mouseLeftDown && !_mouseLeftDragged && !_mouseLeftLongPressFired && !_lassoActive)
             {
                 Vector2 curMouse = GetViewport().GetMousePosition();
-                if (curMouse.DistanceTo(_mouseDownPos) < TapThresholdPx)
+                if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)
                 {
                     double elapsed = nowSec - _mouseLeftDownTimeSec;
-                    if (elapsed >= 0.14 && elapsed < 0.42)
+                    if (elapsed >= 0.10 && elapsed < LongPressDelaySec)
                     {
                         screenPos = _mouseDownPos;
-                        progress = (float)Math.Clamp((elapsed - 0.14) / 0.28, 0.0, 1.0);
+                        progress = (float)Math.Clamp((elapsed - 0.10) / (LongPressDelaySec - 0.10), 0.0, 1.0);
                         return true;
                     }
                 }
@@ -169,6 +172,7 @@ namespace ForsakenLords.Input
                     OnLassoUpdate?.Invoke(null);
                 }
                 _touchIsDragging = false;
+                _touchHoldCancelled = false;
                 _touchLongPressFired = false;
                 _mouseLeftDown = false;
                 _mouseLeftDragged = false;
@@ -181,21 +185,21 @@ namespace ForsakenLords.Input
             if (InputEnabled)
             {
                 double nowSec = Time.GetTicksMsec() * 0.001;
-                if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchIsDragging && !_touchLongPressFired && !_lassoActive && (nowSec - _touchDownTimeSec) >= 0.42)
+                if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive && (nowSec - _touchDownTimeSec) >= LongPressDelaySec)
                 {
                     _touchLongPressFired = true;
                     OnWorldLongPress?.Invoke(_touchStartPos, ScreenToWorld(_touchStartPos));
                 }
-                else if (_mouseLeftDown && !_mouseLeftDragged && !_mouseLeftLongPressFired && !_lassoActive && (nowSec - _mouseLeftDownTimeSec) >= 0.42)
+                else if (_mouseLeftDown && !_mouseLeftDragged && !_mouseLeftLongPressFired && !_lassoActive && (nowSec - _mouseLeftDownTimeSec) >= LongPressDelaySec)
                 {
                     Vector2 curMouse = GetViewport().GetMousePosition();
-                    if (curMouse.DistanceTo(_mouseDownPos) < TapThresholdPx)
+                    if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)
                         _mouseLeftLongPressFired = true;
                 }
-                else if (_mousePanning && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= 0.42)
+                else if (_mousePanning && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= LongPressDelaySec)
                 {
                     Vector2 curMouse = GetViewport().GetMousePosition();
-                    if (curMouse.DistanceTo(_mouseDownPos) < TapThresholdPx)
+                    if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)
                     {
                         _mouseRightLongPressFired = true;
                         OnWorldLongPress?.Invoke(_mouseDownPos, ScreenToWorld(_mouseDownPos));
@@ -373,6 +377,7 @@ namespace ForsakenLords.Input
                     _primaryTouchId = st.Index;
                     _touchStartPos = st.Position;
                     _touchIsDragging = false;
+                    _touchHoldCancelled = false;
                     _touchLongPressFired = false;
                     _touchDownTimeSec = Time.GetTicksMsec() * 0.001;
                     _inertia = Vector2.Zero;
@@ -386,6 +391,7 @@ namespace ForsakenLords.Input
                 else if (_activeTouches.Count == 2)
                 {
                     _touchIsDragging = true;
+                    _touchHoldCancelled = true;
                     _touchLongPressFired = false;
                     _lastTouchTapTimeSec = -10.0;
                     if (_lassoActive) { _lassoActive = false; OnLassoUpdate?.Invoke(null); }
@@ -449,8 +455,11 @@ namespace ForsakenLords.Input
 
             if (_activeTouches.Count == 1 && sd.Index == _primaryTouchId)
             {
-                if (!_touchIsDragging && sd.Position.DistanceTo(_touchStartPos) >= TapThresholdPx)
+                float moveDist = sd.Position.DistanceTo(_touchStartPos);
+                if (!_touchIsDragging && moveDist >= TapThresholdPx)
                     _touchIsDragging = true;
+                if (!_touchHoldCancelled && moveDist >= LongPressWobblePx)
+                    _touchHoldCancelled = true;
 
                 if (_lassoActive)
                 {
