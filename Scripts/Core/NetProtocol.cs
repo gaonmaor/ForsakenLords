@@ -97,6 +97,8 @@ namespace ForsakenLords.Core
         public bool IsHero { get; set; }
         public int HeroLevel { get; set; }
         public bool IsBurrowed { get; set; }
+        public bool HoldManualPosition { get; set; }
+        public bool OnCreep { get; set; }
         public float FacingAngle { get; set; }
         public int VeterancyRank { get; set; }
         public float ShieldHp { get; set; }
@@ -213,8 +215,13 @@ namespace ForsakenLords.Core
         public int TowerMode { get; set; }
         public float RallyX { get; set; }
         public float RallyY { get; set; }
+        public int RallyTargetUnitId { get; set; } = -1;
+        public int RallyResX { get; set; } = -1;
+        public int RallyResY { get; set; } = -1;
         public int LarvaCharges { get; set; }
+        public float LarvaTimer { get; set; }
         public bool AutoTrainPeasants { get; set; }
+        public int AutoTrainTarget { get; set; } = 6;
         public int ActiveUpgrade { get; set; }
         public float UpgradeTimer { get; set; }
         public float UpgradeTotalTime { get; set; }
@@ -399,6 +406,8 @@ namespace ForsakenLords.Core
                     w.WriteBoolean("h", u.IsHero);
                     w.WriteNumber("hl", u.HeroLevel);
                     if (u.IsBurrowed) w.WriteBoolean("bur", true);
+                    if (u.HoldManualPosition) w.WriteBoolean("hmp", true);
+                    if (u.OnCreep) w.WriteBoolean("oc", true);
                     w.WriteNumber("fa", MathF.Round(u.FacingAngle, 2));
                     if (u.VeterancyRank > 0) w.WriteNumber("vr", u.VeterancyRank);
                     if (u.ShieldHp > 0.1f) w.WriteNumber("sh", MathF.Round(u.ShieldHp, 1));
@@ -477,8 +486,12 @@ namespace ForsakenLords.Core
                     w.WriteBoolean("m", b.IsMorphing);
                     w.WriteNumber("tm", b.TowerMode);
                     if (b.RallyX != 0f || b.RallyY != 0f) { w.WriteNumber("rx", MathF.Round(b.RallyX, 1)); w.WriteNumber("ry", MathF.Round(b.RallyY, 1)); }
+                    if (b.RallyTargetUnitId >= 0) w.WriteNumber("rtu", b.RallyTargetUnitId);
+                    if (b.RallyResX >= 0 && b.RallyResY >= 0) { w.WriteNumber("rrx", b.RallyResX); w.WriteNumber("rry", b.RallyResY); }
                     if (b.LarvaCharges > 0) w.WriteNumber("lv", b.LarvaCharges);
+                    if (b.LarvaTimer > 0.05f) w.WriteNumber("lt", MathF.Round(b.LarvaTimer, 2));
                     if (b.AutoTrainPeasants) w.WriteBoolean("atp", true);
+                    if (b.AutoTrainTarget != 6) w.WriteNumber("att", b.AutoTrainTarget);
                     if (b.ActiveUpgrade > 0) { w.WriteNumber("au", b.ActiveUpgrade); w.WriteNumber("ut", MathF.Round(b.UpgradeTimer, 2)); w.WriteNumber("utt", MathF.Round(b.UpgradeTotalTime, 2)); }
                     if (b.PendingTowerUpgrade > 0) { w.WriteNumber("ptu", b.PendingTowerUpgrade); w.WriteNumber("tut", MathF.Round(b.TowerUpgradeTimer, 2)); w.WriteNumber("tutt", MathF.Round(b.TowerUpgradeTotalTime, 2)); }
                     if (!string.IsNullOrEmpty(b.TrainQueueCsv)) { w.WriteString("tq", b.TrainQueueCsv); w.WriteNumber("ctt", MathF.Round(b.CurrentTrainTimer, 2)); w.WriteNumber("ctot", MathF.Round(b.CurrentTrainTotal, 2)); }
@@ -735,6 +748,8 @@ namespace ForsakenLords.Core
                     IsHero = eu.GetProperty("h").GetBoolean(),
                     HeroLevel = eu.GetProperty("hl").GetInt32(),
                     IsBurrowed = eu.TryGetProperty("bur", out var bEl) && bEl.GetBoolean(),
+                    HoldManualPosition = eu.TryGetProperty("hmp", out var hmpEl) && hmpEl.GetBoolean(),
+                    OnCreep = eu.TryGetProperty("oc", out var ocEl) && ocEl.GetBoolean(),
                     FacingAngle = eu.TryGetProperty("fa", out var faEl) ? (float)faEl.GetDouble() : 0f,
                     VeterancyRank = eu.TryGetProperty("vr", out var vrEl) ? vrEl.GetInt32() : 0,
                     ShieldHp = eu.TryGetProperty("sh", out var shEl) ? (float)shEl.GetDouble() : 0f,
@@ -806,8 +821,13 @@ namespace ForsakenLords.Core
                     TowerMode = eb.TryGetProperty("tm", out var tmp) ? tmp.GetInt32() : 0,
                     RallyX = eb.TryGetProperty("rx", out var rxEl) ? (float)rxEl.GetDouble() : 0f,
                     RallyY = eb.TryGetProperty("ry", out var ryEl) ? (float)ryEl.GetDouble() : 0f,
+                    RallyTargetUnitId = eb.TryGetProperty("rtu", out var rtuEl) ? rtuEl.GetInt32() : -1,
+                    RallyResX = eb.TryGetProperty("rrx", out var rrxEl) ? rrxEl.GetInt32() : -1,
+                    RallyResY = eb.TryGetProperty("rry", out var rryEl) ? rryEl.GetInt32() : -1,
                     LarvaCharges = eb.TryGetProperty("lv", out var lvEl) ? lvEl.GetInt32() : 0,
+                    LarvaTimer = eb.TryGetProperty("lt", out var ltEl) ? (float)ltEl.GetDouble() : 0f,
                     AutoTrainPeasants = eb.TryGetProperty("atp", out var atpEl) && atpEl.GetBoolean(),
+                    AutoTrainTarget = eb.TryGetProperty("att", out var attEl) ? attEl.GetInt32() : 6,
                     ActiveUpgrade = eb.TryGetProperty("au", out var auEl) ? auEl.GetInt32() : 0,
                     UpgradeTimer = eb.TryGetProperty("ut", out var utEl) ? (float)utEl.GetDouble() : 0f,
                     UpgradeTotalTime = eb.TryGetProperty("utt", out var uttEl) ? (float)uttEl.GetDouble() : 0f,
@@ -1022,6 +1042,8 @@ namespace ForsakenLords.Core
                     IsHero = u.IsHero,
                     HeroLevel = u.HeroLevel,
                     IsBurrowed = u.IsBurrowed,
+                    HoldManualPosition = u.HoldManualPosition,
+                    OnCreep = u.OnCreep,
                     FacingAngle = u.FacingAngle,
                     VeterancyRank = u.VeterancyRank,
                     ShieldHp = u.ShieldHp,
@@ -1095,8 +1117,13 @@ namespace ForsakenLords.Core
                     TowerMode = (int)b.TowerMode,
                     RallyX = b.RallyPoint.X,
                     RallyY = b.RallyPoint.Y,
+                    RallyTargetUnitId = b.RallyTargetUnitId,
+                    RallyResX = b.RallyResourceTile.HasValue ? b.RallyResourceTile.Value.X : -1,
+                    RallyResY = b.RallyResourceTile.HasValue ? b.RallyResourceTile.Value.Y : -1,
                     LarvaCharges = b.LarvaCharges,
+                    LarvaTimer = b.LarvaTimer,
                     AutoTrainPeasants = b.AutoTrainPeasants,
+                    AutoTrainTarget = b.AutoTrainTarget,
                     ActiveUpgrade = (int)b.ActiveUpgrade,
                     UpgradeTimer = b.UpgradeTimer,
                     UpgradeTotalTime = b.UpgradeTotalTime,
@@ -1174,6 +1201,8 @@ namespace ForsakenLords.Core
                     existing.IsHero = su.IsHero;
                     existing.HeroLevel = su.HeroLevel;
                     existing.IsBurrowed = su.IsBurrowed;
+                    existing.HoldManualPosition = su.HoldManualPosition;
+                    existing.OnCreep = su.OnCreep;
                     existing.FacingAngle = su.FacingAngle;
                     existing.VeterancyRank = su.VeterancyRank;
                     existing.ShieldHp = su.ShieldHp;
@@ -1252,6 +1281,8 @@ namespace ForsakenLords.Core
                         IsHero = su.IsHero,
                         HeroLevel = su.HeroLevel,
                         IsBurrowed = su.IsBurrowed,
+                        HoldManualPosition = su.HoldManualPosition,
+                        OnCreep = su.OnCreep,
                         FacingAngle = su.FacingAngle,
                         VeterancyRank = su.VeterancyRank,
                         ShieldHp = su.ShieldHp,
@@ -1328,8 +1359,12 @@ namespace ForsakenLords.Core
                     existing.IsMorphing = sb.IsMorphing;
                     existing.TowerMode = (TowerUpgradeMode)sb.TowerMode;
                     if (sb.RallyX != 0f || sb.RallyY != 0f) existing.RallyPoint = new Vec2(sb.RallyX, sb.RallyY);
+                    existing.RallyTargetUnitId = sb.RallyTargetUnitId;
+                    existing.RallyResourceTile = (sb.RallyResX >= 0 && sb.RallyResY >= 0) ? new Int2(sb.RallyResX, sb.RallyResY) : null;
                     existing.LarvaCharges = sb.LarvaCharges;
+                    existing.LarvaTimer = sb.LarvaTimer;
                     existing.AutoTrainPeasants = sb.AutoTrainPeasants;
+                    existing.AutoTrainTarget = sb.AutoTrainTarget;
                     existing.ActiveUpgrade = (UpgradeKind)sb.ActiveUpgrade;
                     existing.UpgradeTimer = sb.UpgradeTimer;
                     existing.UpgradeTotalTime = sb.UpgradeTotalTime;
@@ -1367,8 +1402,12 @@ namespace ForsakenLords.Core
                         IsMorphing = sb.IsMorphing,
                         TowerMode = (TowerUpgradeMode)sb.TowerMode,
                         RallyPoint = (sb.RallyX != 0f || sb.RallyY != 0f) ? new Vec2(sb.RallyX, sb.RallyY) : new Vec2((sb.TileX + bSpec.WidthTiles * 0.5f) * WorldMap.TileSize, (sb.TileY + bSpec.HeightTiles * 0.5f) * WorldMap.TileSize),
+                        RallyTargetUnitId = sb.RallyTargetUnitId,
+                        RallyResourceTile = (sb.RallyResX >= 0 && sb.RallyResY >= 0) ? new Int2(sb.RallyResX, sb.RallyResY) : null,
                         LarvaCharges = sb.LarvaCharges,
+                        LarvaTimer = sb.LarvaTimer,
                         AutoTrainPeasants = sb.AutoTrainPeasants,
+                        AutoTrainTarget = sb.AutoTrainTarget,
                         ActiveUpgrade = (UpgradeKind)sb.ActiveUpgrade,
                         UpgradeTimer = sb.UpgradeTimer,
                         UpgradeTotalTime = sb.UpgradeTotalTime,

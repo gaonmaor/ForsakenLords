@@ -1037,6 +1037,16 @@ namespace ForsakenLords.Core
                     SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SporeCannon, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 2), true);
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(145f, -65f));
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Mutalisk, pKeep.Center + new Vec2(178f, -85f));
+                    if (effDiff == SkirmishDifficulty.Forsaken)
+                    {
+                        var eKeepX6 = GetKeep(FactionId.Enemy);
+                        if (eKeepX6 != null)
+                        {
+                            SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.Watchtower, new Int2(eKeepX6.TileOrigin.X - 4, eKeepX6.TileOrigin.Y - 2), true);
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.RoyalGuard, eKeepX6.Center + new Vec2(-115f, 32f));
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.KnightRider, eKeepX6.Center + new Vec2(-95f, -55f));
+                        }
+                    }
                 }
                 else if (spec.Id == 16 && Player.Race == RaceId.XenoHive)
                 {
@@ -1092,6 +1102,13 @@ namespace ForsakenLords.Core
                     SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-80f, 90f));
                     if (effDiff != SkirmishDifficulty.Squire)
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-50f, 120f));
+                    if (effDiff == SkirmishDifficulty.Forsaken)
+                    {
+                        SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(eKeep.TileOrigin.X - 4, eKeep.TileOrigin.Y + 3), true);
+                        SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SporeCannon, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y - 3), true);
+                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Ravager, eKeep.Center + new Vec2(-115f, 48f));
+                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.BroodQueen, eKeep.Center + new Vec2(-90f, -40f));
+                    }
                 }
             }
 
@@ -1596,9 +1613,12 @@ namespace ForsakenLords.Core
                 {
                     var u = Units[i];
                     if (!u.IsAlive || u.IsHiddenInside || u.Faction != h.Faction) continue;
+                    if (u.IsWorker && u.Id != h.Id) continue;
                     // Compare against departPos (NOT h.Position, which moves when u.Id == h.Id!)
                     if (u.Id == h.Id || Vec2.DistanceSquared(departPos, u.Position) <= r2)
                     {
+                        CancelPendingDojoIfEntering(u);
+                        u.IsBurrowed = false;
                         Vec2 rawTp = dest + new Vec2((float)(_rng.NextDouble() - 0.5) * 64f, (float)(_rng.NextDouble() - 0.5) * 64f);
                         if (!u.Spec.IsFlying)
                         {
@@ -1609,6 +1629,9 @@ namespace ForsakenLords.Core
                         u.Position = rawTp;
                         u.Path.Clear();
                         ClearTransientOrders(u);
+                        u.TargetUnitId = -1;
+                        u.TargetBuildingId = -1;
+                        u.State = UnitState.Idle;
                         u.HealFlashTimer = 0.65f;
                     }
                 }
@@ -3246,12 +3269,14 @@ namespace ForsakenLords.Core
             if (!Map.IsWalkable(sTile.X, sTile.Y)) sTile = Map.FindNearestWalkableTile(sTile.X, sTile.Y, 6);
             spawnPt = Map.TileToWorldCenter(sTile.X, sTile.Y);
             var h = SpawnUnit(faction, rec.BaseType, spawnPt);
-            if (Vec2.Distance(spawnPt, altar.RallyPoint) > 64f)
+            Vec2 revRally = ResolveBuildingRallyDest(altar, h);
+            if (Vec2.Distance(spawnPt, revRally) > 64f)
             {
-                h.ManualMoveTarget = altar.RallyPoint;
+                h.ManualMoveTarget = revRally;
                 h.State = UnitState.Moving;
-                AssignPath(h, altar.RallyPoint);
+                AssignPath(h, revRally);
             }
+            RefreshPopulation();
             h.Name = rec.Name;
             h.IsHero = true;
             h.CampaignHeroId = rec.CampaignHeroId;
@@ -4621,10 +4646,14 @@ namespace ForsakenLords.Core
             movedCount = 0;
             var sq = GetSquad(squadId);
             if (sq == null || sq.MemberIds.Count < 2) return null;
-            int splitCount = Math.Max(1, sq.MemberIds.Count / 2);
+            var nonLtIds = new List<int>(sq.MemberIds.Count);
+            for (int i = 0; i < sq.MemberIds.Count; i++)
+                if (sq.MemberIds[i] != sq.LieutenantUnitId) nonLtIds.Add(sq.MemberIds[i]);
+            if (nonLtIds.Count == 0) return null;
+            int splitCount = Math.Max(1, nonLtIds.Count / 2);
             var halfIds = new List<int>(splitCount);
-            for (int i = sq.MemberIds.Count - splitCount; i < sq.MemberIds.Count; i++)
-                halfIds.Add(sq.MemberIds[i]);
+            for (int i = nonLtIds.Count - splitCount; i < nonLtIds.Count; i++)
+                halfIds.Add(nonLtIds[i]);
             if (GetFactionSquads(sq.Faction).Count < 4)
                 return FormCompanyFromUnits(sq.Faction, halfIds, out movedCount);
             movedCount = SplitUnitsFromCompanies(sq.Faction, halfIds);
@@ -4683,7 +4712,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.IsWorker || !u.IsCombatUnit || u.IsLieutenant || u.SquadId >= 0) continue;
+                if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.IsWorker || !u.IsCombatUnit || u.IsMilitia || u.IsLieutenant || u.SquadId >= 0) continue;
                 float dNear = Vec2.DistanceSquared(nearWorldPos, u.Position);
                 float dOff = Vec2.DistanceSquared(officerPos, u.Position);
                 float d2 = MathF.Min(dNear, dOff);
@@ -5185,7 +5214,7 @@ namespace ForsakenLords.Core
                     if (hero.Id == drop.DroppedByUnitId && drop.DropIgnoreTimer > 0f) continue;
                     if (drop.IsObjectiveRelic && hero.Faction != FactionId.Player) continue;
                     if (!instant && !drop.IsObjectiveRelic && hero.Relics.Count >= GameCatalog.MaxRelicsPerHero) continue;
-                    float pickupR = drop.IsObjectiveRelic ? 96f : 58f;
+                    float pickupR = drop.IsObjectiveRelic ? 50f : 58f;
                     if (Vec2.Distance(hero.Position, drop.Position) <= pickupR)
                     {
                         drop.Collected = true;
@@ -5765,7 +5794,7 @@ namespace ForsakenLords.Core
                         }
                         else
                             Events.Add(new SimEvent(SimEventKind.UnitTrained, u.Position, b.Faction, 0f, readyMsg));
-                        if ((b.Faction == FactionId.Player || (b.Faction == FactionId.Enemy && DisableEnemyAi)) && u.IsCombatUnit && !u.Spec.IsSiege && !u.Spec.IsFlying && u.SquadId < 0)
+                        if ((b.Faction == FactionId.Player || (b.Faction == FactionId.Enemy && DisableEnemyAi)) && u.IsCombatUnit && !u.Spec.IsSiege && !u.Spec.IsFlying && u.SquadId < 0 && b.RallyTargetUnitId < 0)
                             TryAutoJoinSquad(u);
                         if (b.TrainQueue.Count > 0)
                         {
@@ -5776,7 +5805,7 @@ namespace ForsakenLords.Core
                         RefreshPopulation();
                     }
                 }
-                else if (b.Type is BuildingType.Keep or BuildingType.Overhive && b.AutoTrainPeasants && CountWorkers(b.Faction) < b.AutoTrainTarget)
+                else if (b.Type is BuildingType.Keep or BuildingType.Overhive && b.AutoTrainPeasants && CountWorkersAndQueued(b.Faction) < b.AutoTrainTarget)
                 {
                     TryEnqueuePeasant(b);
                 }
@@ -6088,19 +6117,26 @@ namespace ForsakenLords.Core
                 if (u.SlowTimer > 0f) u.SlowTimer = Math.Max(0f, u.SlowTimer - dt);
                 if (u.BuffTimer > 0f) u.BuffTimer = Math.Max(0f, u.BuffTimer - dt);
                 if (u.WarcallerAuraTimer > 0f) u.WarcallerAuraTimer = Math.Max(0f, u.WarcallerAuraTimer - dt);
+                float swiftCdMult = 1f;
+                if (u.Faction == FactionId.Player && ActiveBlessings.Count > 0)
+                {
+                    for (int bi = 0; bi < ActiveBlessings.Count; bi++)
+                        if (ActiveBlessings[bi] == SurvivalBlessingKind.SwiftMarch) swiftCdMult *= 1.25f;
+                    if (swiftCdMult > 2.0f) swiftCdMult = 2.0f;
+                }
                 if (u.HeroSkillCooldown > 0f)
                 {
-                    float cdMult = (u.CampaignHeroId == CampaignHeroId.Lyra ? 1.25f : 1f) * (u.HasRelic(RelicKind.CrystalOfMana) ? 1.33f : 1f);
+                    float cdMult = swiftCdMult * (u.CampaignHeroId == CampaignHeroId.Lyra ? 1.25f : 1f) * (u.HasRelic(RelicKind.CrystalOfMana) ? 1.33f : 1f);
                     u.HeroSkillCooldown = Math.Max(0f, u.HeroSkillCooldown - dt * cdMult);
                 }
                 if (u.HeroUltCooldown > 0f)
                 {
-                    float ultMult = u.HasRelic(RelicKind.CrystalOfMana) ? 1.33f : 1f;
+                    float ultMult = swiftCdMult * (u.HasRelic(RelicKind.CrystalOfMana) ? 1.33f : 1f);
                     u.HeroUltCooldown = Math.Max(0f, u.HeroUltCooldown - dt * ultMult);
                 }
-                if (u.SpecialSkill1Cooldown > 0f) u.SpecialSkill1Cooldown = Math.Max(0f, u.SpecialSkill1Cooldown - dt);
-                if (u.SpecialSkill2Cooldown > 0f) u.SpecialSkill2Cooldown = Math.Max(0f, u.SpecialSkill2Cooldown - dt);
-                if (u.CreepNodeCooldown > 0f) u.CreepNodeCooldown = Math.Max(0f, u.CreepNodeCooldown - dt);
+                if (u.SpecialSkill1Cooldown > 0f) u.SpecialSkill1Cooldown = Math.Max(0f, u.SpecialSkill1Cooldown - dt * swiftCdMult);
+                if (u.SpecialSkill2Cooldown > 0f) u.SpecialSkill2Cooldown = Math.Max(0f, u.SpecialSkill2Cooldown - dt * swiftCdMult);
+                if (u.CreepNodeCooldown > 0f) u.CreepNodeCooldown = Math.Max(0f, u.CreepNodeCooldown - dt * swiftCdMult);
                 if (u.MilitiaTimer > 0f)
                 {
                     u.MilitiaTimer -= dt;
@@ -6545,8 +6581,11 @@ namespace ForsakenLords.Core
                             ? "Tri-Master: Grand Archon!"
                             : (u.IsLieutenant ? $"{GameCatalog.GetLieutenantArchetypeName(u.LtArchetype)} Ready!" : $"Evolved: {spec.Name}"));
                     Events.Add(new SimEvent(SimEventKind.UnitEvolved, u.Position, u.Faction, 0f, evoMsg));
+                    int evoIdx = (int)evolved;
+                    if (u.Faction == FactionId.Player && evoIdx >= 0 && evoIdx < PlayerUnitsTrainedByType.Length) PlayerUnitsTrainedByType[evoIdx]++;
+                    else if (u.Faction == FactionId.Enemy && evoIdx >= 0 && evoIdx < EnemyUnitsTrainedByType.Length) EnemyUnitsTrainedByType[evoIdx]++;
                     if (u.Faction == FactionId.Enemy && u.IsCombatUnit) EnemyArmyProducedCount++;
-                    if ((u.Faction == FactionId.Player || (u.Faction == FactionId.Enemy && DisableEnemyAi)) && u.SquadId < 0) TryAutoJoinSquad(u);
+                    if ((u.Faction == FactionId.Player || (u.Faction == FactionId.Enemy && DisableEnemyAi)) && u.SquadId < 0 && b.RallyTargetUnitId < 0) TryAutoJoinSquad(u);
                 }
                 return true;
             }
@@ -6770,10 +6809,15 @@ namespace ForsakenLords.Core
                 var tu = FindNearestHostileUnit(u.Faction, u.Position, 280f, u);
                 if (tu != null)
                 {
-                    if (u.IsHero && Vec2.Distance(u.Position, tu.Position) <= 195f)
+                    float eDist = Vec2.Distance(u.Position, tu.Position);
+                    if (u.IsHero && IsHeroSkillInRange(u, tu, eDist))
                     {
                         if (u.HeroLevel >= 6 && u.HeroUltCooldown <= 0f) CastHeroUltimate(u.Id);
                         else if (u.HeroSkillCooldown <= 0f) CastHeroSkill(u.Id);
+                    }
+                    else if (!u.IsHero && Difficulty != SkirmishDifficulty.Squire)
+                    {
+                        TryAutoCastSpecialistSkill(u, tu, eDist);
                     }
                     ExecuteCombatAgainstUnit(u, tu, dt);
                     return;
@@ -6879,63 +6923,15 @@ namespace ForsakenLords.Core
             {
                 float hDist = Vec2.Distance(u.Position, hostile.Position);
                 bool allowAutoCast = u.AutoCastEnabled;
-                // Smart Hero auto-cast during combat (respects AutoCastEnabled toggle for both Player & LAN Client!)
-                if (allowAutoCast && u.IsHero && hDist <= 185f)
+                // Smart Hero auto-cast during combat (respects AutoCastEnabled toggle & exact lineage range/ground rules!)
+                if (allowAutoCast && u.IsHero && IsHeroSkillInRange(u, hostile, hDist))
                 {
                     if (u.HeroLevel >= 6 && u.HeroUltCooldown <= 0f) CastHeroUltimate(u.Id);
                     else if (u.HeroSkillCooldown <= 0f) CastHeroSkill(u.Id);
                 }
                 else if (allowAutoCast && !u.IsHero)
                 {
-                    if (u.IsCommander && hDist <= 220f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
-                    else if (u.Type == UnitType.Champion && hDist <= 185f)
-                    {
-                        if (u.SpecialSkill2Cooldown <= 0f && u.HpRatio < 0.85f) CastUnitSpecial2(u.Id);
-                        else if (u.SpecialSkill1Cooldown <= 0f && hDist <= 125f) CastUnitSpecial1(u.Id);
-                    }
-                    else if (u.Type == UnitType.Templar && hDist <= 95f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
-                    else if (u.Type == UnitType.Acolyte && hDist <= 190f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
-                    else if (u.Type == UnitType.Warlock)
-                    {
-                        if (u.SpecialSkill2Cooldown <= 0f && hDist <= 115f) CastUnitSpecial2(u.Id);
-                        else if (u.SpecialSkill1Cooldown <= 0f && hDist <= 210f) CastUnitSpecial1(u.Id);
-                    }
-                    else if (u.Type == UnitType.Cerebrate)
-                    {
-                        if (u.SpecialSkill2Cooldown <= 0f && hDist <= 220f) CastUnitSpecial2(u.Id);
-                        else if (u.SpecialSkill1Cooldown <= 0f && hDist <= 125f) CastUnitSpecial1(u.Id);
-                    }
-                    else if (u.Type == UnitType.BroodQueen)
-                    {
-                        bool castTransfuse = false;
-                        if (u.SpecialSkill1Cooldown <= 0f)
-                        {
-                            // Only auto-cast Transfuse on meaningfully wounded ally or organic Hive building (<85% HP)
-                            bool needHeal = false;
-                            float r2 = 240f * 240f;
-                            for (int bi = 0; bi < Units.Count; bi++)
-                            {
-                                var a = Units[bi];
-                                if (a.IsAlive && !a.IsHiddenInside && a.Faction == u.Faction && a.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, a.Position) <= r2)
-                                { needHeal = true; break; }
-                            }
-                            if (!needHeal)
-                            {
-                                for (int bi = 0; bi < Buildings.Count; bi++)
-                                {
-                                    var hb = Buildings[bi];
-                                    if (hb.IsAlive && hb.Faction == u.Faction && hb.Spec.IsOrganic && hb.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, hb.Center) <= r2)
-                                    { needHeal = true; break; }
-                                }
-                            }
-                            if (needHeal) castTransfuse = CastUnitSpecial1(u.Id);
-                        }
-                        if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);
-                    }
-                    else if (u.Type == UnitType.HiveLeviathan && hDist <= 130f && u.SpecialSkill1Cooldown <= 0f)
-                    {
-                        CastUnitSpecial1(u.Id);
-                    }
+                    TryAutoCastSpecialistSkill(u, hostile, hDist);
                 }
                 ExecuteCombatAgainstUnit(u, hostile, dt);
                 return;
@@ -7623,6 +7619,12 @@ namespace ForsakenLords.Core
             u.Hp = 0f;
             u.PendingIncomingDamage = 0f;
             u.State = UnitState.Dead;
+            if (!u.IsSummoned)
+            {
+                int li = (int)u.Type;
+                if (u.Faction == FactionId.Player && li >= 0 && li < PlayerUnitsLostByType.Length) PlayerUnitsLostByType[li]++;
+                else if (u.Faction == FactionId.Enemy && li >= 0 && li < EnemyUnitsLostByType.Length) EnemyUnitsLostByType[li]++;
+            }
             RemoveUnitFromSquad(u);
             Events.Add(new SimEvent(SimEventKind.UnitDied, u.Position, u.Faction, u.Id,
                 string.Create(CultureInfo.InvariantCulture, $"{(int)u.Type}|{(int)u.Rank}|{(int)u.HeroLineage}|{u.FacingAngle:F2}|{(int)u.LtArchetype}")));
@@ -7632,7 +7634,9 @@ namespace ForsakenLords.Core
         private void ApplyDamageToBuilding(BuildingEntity target, float rawDamage, FactionId attackerFaction)
         {
             if (!target.IsAlive) return;
+            if ((Mutators & BattleMutator.BloodMoon) != 0) rawDamage *= 1.20f;
             rawDamage *= GetAiCombatDamageMultiplier(attackerFaction, target.Faction);
+            if (attackerFaction == FactionId.Player && PlayerDamageMult > 1.01f) rawDamage *= PlayerDamageMult;
             target.Hp -= Math.Max(2f, rawDamage * 0.9f);
             target.HitFlashTimer = 0.14f;
             if (target.Spec.IsOrganic)
@@ -8173,13 +8177,91 @@ namespace ForsakenLords.Core
             return true;
         }
 
+        private int CountWorkersAndQueued(FactionId faction)
+        {
+            int c = CountWorkers(faction);
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var kb = Buildings[i];
+                if (!kb.IsAlive || kb.Faction != faction || kb.Type is not (BuildingType.Keep or BuildingType.Overhive)) continue;
+                for (int q = 0; q < kb.TrainQueue.Count; q++)
+                    if (kb.TrainQueue[q] is UnitType.Peasant or UnitType.Drone) c++;
+            }
+            return c;
+        }
+
+        private static bool IsHeroSkillInRange(UnitEntity hero, UnitEntity target, float dist)
+        {
+            bool flying = target.Spec.IsFlying;
+            return hero.HeroLineage switch
+            {
+                HeroLineage.Warlord => !flying && dist <= 112f,
+                HeroLineage.ApexBehemoth => !flying && dist <= 126f,
+                HeroLineage.Archmage => dist <= 142f,
+                HeroLineage.ElderCerebrate => dist <= 156f,
+                HeroLineage.Shadowstalker or HeroLineage.VenomMatriarch => dist <= 185f,
+                _ => dist <= 175f
+            };
+        }
+
+        private void TryAutoCastSpecialistSkill(UnitEntity u, UnitEntity hostile, float hDist)
+        {
+            bool flying = hostile.Spec.IsFlying;
+            if (u.IsCommander && hDist <= 220f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
+            else if (u.Type == UnitType.Champion && hDist <= 185f)
+            {
+                if (u.SpecialSkill2Cooldown <= 0f && u.HpRatio < 0.85f) CastUnitSpecial2(u.Id);
+                else if (u.SpecialSkill1Cooldown <= 0f && !flying && hDist <= 118f) CastUnitSpecial1(u.Id);
+            }
+            else if (u.Type == UnitType.Templar && !flying && hDist <= 95f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
+            else if (u.Type == UnitType.Acolyte && hDist <= 190f && u.SpecialSkill1Cooldown <= 0f) CastUnitSpecial1(u.Id);
+            else if (u.Type == UnitType.Warlock)
+            {
+                if (u.SpecialSkill2Cooldown <= 0f && hDist <= 115f) CastUnitSpecial2(u.Id);
+                else if (u.SpecialSkill1Cooldown <= 0f && hDist <= 210f) CastUnitSpecial1(u.Id);
+            }
+            else if (u.Type == UnitType.Cerebrate)
+            {
+                if (u.SpecialSkill2Cooldown <= 0f && hDist <= 220f) CastUnitSpecial2(u.Id);
+                else if (u.SpecialSkill1Cooldown <= 0f && hDist <= 112f) CastUnitSpecial1(u.Id);
+            }
+            else if (u.Type == UnitType.BroodQueen)
+            {
+                bool castTransfuse = false;
+                if (u.SpecialSkill1Cooldown <= 0f)
+                {
+                    bool needHeal = false;
+                    float r2 = 240f * 240f;
+                    for (int bi = 0; bi < Units.Count; bi++)
+                    {
+                        var a = Units[bi];
+                        if (a.IsAlive && !a.IsHiddenInside && a.Faction == u.Faction && a.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, a.Position) <= r2)
+                        { needHeal = true; break; }
+                    }
+                    if (!needHeal)
+                    {
+                        for (int bi = 0; bi < Buildings.Count; bi++)
+                        {
+                            var hb = Buildings[bi];
+                            if (hb.IsAlive && hb.Faction == u.Faction && hb.Spec.IsOrganic && hb.HpRatio < 0.85f && Vec2.DistanceSquared(u.Position, hb.Center) <= r2)
+                            { needHeal = true; break; }
+                        }
+                    }
+                    if (needHeal) castTransfuse = CastUnitSpecial1(u.Id);
+                }
+                if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);
+            }
+            else if (u.Type == UnitType.HiveLeviathan && !flying && hDist <= 118f && u.SpecialSkill1Cooldown <= 0f)
+                CastUnitSpecial1(u.Id);
+        }
+
         private void AssignPath(UnitEntity u, Vec2 destination)
         {
             u.MoveGoal = destination; u.Path.Clear();
             if (u.Spec.IsFlying)
                 u.Path.Add(new Vec2(Math.Clamp(destination.X, 24f, Map.WorldWidth - 24f), Math.Clamp(destination.Y, 24f, Map.WorldHeight - 24f)));
             else
-                u.Path.AddRange(Map.FindPath(u.Position, destination));
+                Map.FindPathInto(u.Position, destination, u.Path);
             u.PathIndex = 0; u.RepathTimer = 0.75f;
         }
 
@@ -10091,7 +10173,7 @@ namespace ForsakenLords.Core
                     }
                     break;
                 case "M8":
-                    if (eKeep.HpRatio < 0.60f)
+                    if (eKeep.HpRatio < (Difficulty == SkirmishDifficulty.Forsaken ? 0.78f : 0.60f))
                     {
                         _campaignPhase2Triggered = true;
                         var lev = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.HiveLeviathan, eKeep.Center + new Vec2(-70f, 95f));

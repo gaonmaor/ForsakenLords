@@ -3630,6 +3630,8 @@ namespace ForsakenLords
                 else if (_world.IssueUnitMove(_pendingMoveUnitId, new Vec2(worldPos.X, worldPos.Y)))
                 {
                     _audio.PlayOrderMove();
+                    var mvU = _world.GetUnit(_pendingMoveUnitId);
+                    if (mvU != null) _audio.PlayUnitOrderVoice(mvU, "move");
                     _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
                 }
                 CancelPendingModes();
@@ -3723,6 +3725,7 @@ namespace ForsakenLords
                 else if (_world.IssueSquadMove(_pendingMoveSquadId, new Vec2(worldPos.X, worldPos.Y)))
                 {
                     _audio.PlayOrderMove();
+                    PlaySquadVoice(_pendingMoveSquadId, "move");
                     _renderer.SpawnCommandPing(worldPos, new Color(0.28f, 0.96f, 0.80f));
                 }
                 CancelPendingModes();

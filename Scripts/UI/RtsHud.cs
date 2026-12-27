@@ -499,7 +499,9 @@ namespace ForsakenLords.UI
         private VBoxContainer _loreContentBox = null!;
         private ScrollContainer _loreScroll = null!;
         private readonly List<ScrollContainer> _touchScrolls = new();
-        private static readonly List<Control> _touchSliders = new();
+        private readonly List<Control> _touchSliders = new();
+        private readonly Dictionary<int, StyleBoxFlat> _techStyleCache = new();
+        private string _lastTechCardsRefreshKey = "";
         private bool _touchScrollActive;
         private int _touchScrollFinger = -1;
         private ScrollContainer? _touchScrollTarget;
@@ -1195,7 +1197,7 @@ namespace ForsakenLords.UI
                 _touchScrolls.Add(scroll);
         }
 
-        private static bool IsPointOnVisibleTouchSlider(Vector2 screenPos)
+        private bool IsPointOnVisibleTouchSlider(Vector2 screenPos)
         {
             for (int i = _touchSliders.Count - 1; i >= 0; i--)
             {
@@ -1909,8 +1911,35 @@ namespace ForsakenLords.UI
                 float top = bannerVis
                     ? (shortPhone ? 124f : 142f)
                     : (pillVis ? (shortPhone ? 90f : 104f) : (shortPhone ? 60f : 72f));
+                float toastHalfW = MathF.Min(230f, MathF.Max(140f, (realVpW - 16f) * 0.5f));
+                _toastLane.OffsetLeft = -toastHalfW;
+                _toastLane.OffsetRight = toastHalfW;
                 _toastLane.OffsetTop = top;
                 _toastLane.OffsetBottom = top + 118f;
+            }
+            if (_blessingOverlay != null)
+            {
+                float blHalfW = MathF.Min(310f, MathF.Max(160f, (realVpW - 16f) * 0.5f));
+                _blessingOverlay.OffsetLeft = -blHalfW;
+                _blessingOverlay.OffsetRight = blHalfW;
+                if (_blessingRow != null)
+                {
+                    float btnW = Math.Clamp((blHalfW * 2f - 40f) / 3f, 108f, 188f);
+                    foreach (Node ch in _blessingRow.GetChildren())
+                        if (ch is Button bb) bb.CustomMinimumSize = new Vector2(btnW, 46f);
+                }
+            }
+            if (_spectatorBanner != null)
+            {
+                float spHalfW = MathF.Min(420f, MathF.Max(160f, (realVpW - 16f) * 0.5f));
+                _spectatorBanner.OffsetLeft = -spHalfW;
+                _spectatorBanner.OffsetRight = spHalfW;
+            }
+            if (_inMatchChatBar != null)
+            {
+                float chHalfW = MathF.Min(240f, MathF.Max(150f, (realVpW - 16f) * 0.5f));
+                _inMatchChatBar.OffsetLeft = -chHalfW;
+                _inMatchChatBar.OffsetRight = chHalfW;
             }
         }
 
@@ -4448,9 +4477,23 @@ namespace ForsakenLords.UI
                 string upgName = GameCatalog.GetUpgradeShortName(tc.Kind, p.Race);
                 tc.Button.TooltipText = GameCatalog.GetUpgradeTooltip(tc.Kind, curLv, p.Race);
                 bool isSel = _techHasExplicitSelection && !_selectedTechIsRevive && _selectedTechKind == tc.Kind;
+                int styleKey = (p.Race == RaceId.XenoHive ? 16 : 0) + (isSel ? 8 : (activeB != null ? 4 : (curLv >= maxLv ? 2 : 0)));
                 Color borderTint = isSel ? new Color(1f, 0.84f, 0.30f) : (activeB != null ? new Color(1f, 0.72f, 0.24f) : (curLv >= maxLv ? new Color(0.36f, 0.82f, 0.48f) : new Color(0.46f, 0.42f, 0.34f)));
-                tc.Button.AddThemeStyleboxOverride("normal", MakePanelStyle(isSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, borderTint, isSel ? 2 : 1, 3, 2));
-                tc.Button.AddThemeStyleboxOverride("hover", MakePanelStyle(cardBaseBg.Lightened(0.20f), borderTint.Lightened(0.15f), 2, 3, 2));
+                if (!_techStyleCache.TryGetValue(styleKey, out var nStyle))
+                {
+                    nStyle = MakePanelStyle(isSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, borderTint, isSel ? 2 : 1, 3, 2);
+                    _techStyleCache[styleKey] = nStyle;
+                }
+                if (!_techStyleCache.TryGetValue(styleKey + 64, out var hStyle))
+                {
+                    hStyle = MakePanelStyle(cardBaseBg.Lightened(0.20f), borderTint.Lightened(0.15f), 2, 3, 2);
+                    _techStyleCache[styleKey + 64] = hStyle;
+                }
+                if (!ReferenceEquals(tc.Button.GetThemeStylebox("normal"), nStyle))
+                {
+                    tc.Button.AddThemeStyleboxOverride("normal", nStyle);
+                    tc.Button.AddThemeStyleboxOverride("hover", hStyle);
+                }
 
                 tc.ProgBar.Visible = true;
                 if (activeB != null)
@@ -4536,8 +4579,20 @@ namespace ForsakenLords.UI
                 }
             }
             bool revSel = _techHasExplicitSelection && _selectedTechIsRevive && reviveUnlocked;
-            _reviveCardBtn.AddThemeStyleboxOverride("normal", MakePanelStyle(revSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, revSel ? new Color(1f, 0.84f, 0.30f) : new Color(0.68f, 0.56f, 0.30f), revSel ? 2 : 1, 3, 2));
-            RefreshTechDetailBar(p, cardBaseBg);
+            int revStyleKey = 128 + (p.Race == RaceId.XenoHive ? 16 : 0) + (revSel ? 1 : 0);
+            if (!_techStyleCache.TryGetValue(revStyleKey, out var revStyle))
+            {
+                revStyle = MakePanelStyle(revSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, revSel ? new Color(1f, 0.84f, 0.30f) : new Color(0.68f, 0.56f, 0.30f), revSel ? 2 : 1, 3, 2);
+                _techStyleCache[revStyleKey] = revStyle;
+            }
+            if (!ReferenceEquals(_reviveCardBtn.GetThemeStylebox("normal"), revStyle))
+                _reviveCardBtn.AddThemeStyleboxOverride("normal", revStyle);
+            string techDetailKey = $"{p.Race}_{(int)_selectedTechKind}_{_selectedTechIsRevive}_{p.Timber}_{p.Ore}_{p.KeepTier}_{p.FallenHeroes.Count}_{_activeTab}_{p.WeaponUpgradeLevel}_{p.ArmorUpgradeLevel}_{p.ArcaneUpgradeLevel}_{p.SanctuaryUpgradeLevel}_{p.MasonryUpgradeLevel}_{p.TimberAxesLevel}_{p.WarBardingLevel}_{p.DragonScaleLevel}_{p.SiegeEngineeringLevel}_{p.BattleTacticsLevel}";
+            if (techDetailKey != _lastTechCardsRefreshKey)
+            {
+                _lastTechCardsRefreshKey = techDetailKey;
+                RefreshTechDetailBar(p, cardBaseBg);
+            }
 
             // 6th Tech Card: Hero Revive / Altar (or Lair Overhive for Xeno Hive) Hero Cap Status
             int activeH = _world.GetActiveHeroes(LocalFaction).Count;
@@ -4629,8 +4684,6 @@ namespace ForsakenLords.UI
             for (int i = 0; i < heroes.Count; i++)
             {
                 var h = heroes[i];
-                var entryBox = new VBoxContainer();
-                entryBox.AddThemeConstantOverride("separation", 3);
                 var row = new HBoxContainer();
                 row.AddThemeConstantOverride("separation", 4);
                 var actionRow = portraitHeroWrap ? new HBoxContainer() : row;
@@ -4716,6 +4769,8 @@ namespace ForsakenLords.UI
                 _heroRefs.Add(new HeroStripRefs { HeroId = hid, Pill = pill, SkillBtn = skBtn, SkillBar = bar, UltBtn = uBtn, UltBar = uBar, TalentBtn = tBtn });
                 if (portraitHeroWrap)
                 {
+                    var entryBox = new VBoxContainer();
+                    entryBox.AddThemeConstantOverride("separation", 3);
                     entryBox.AddChild(row);
                     entryBox.AddChild(actionRow);
                     _heroStrip.AddChild(entryBox);
@@ -5723,14 +5778,16 @@ namespace ForsakenLords.UI
             bool xeno = _hudIsXeno;
             Texture2D? panelTex = xeno ? SpriteVault.UiPanelXeno : (SpriteVault.UiSheetOrnate ?? SpriteVault.UiPanelStone);
             Color tint = xeno ? new Color(1.0f, 0.96f, 1.04f, 0.98f) : new Color(0.96f, 0.94f, 0.92f, 0.98f);
+            float rawChromeW = GetViewport().GetVisibleRect().Size.X;
+            bool isNarrowPortChrome = rawChromeW > 10f && rawChromeW < 520f;
             if (_topBar != null)
-                _topBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 22 : 24, 10, 7, panelTex));
+                _topBar.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 22 : 24, isNarrowPortChrome ? 6 : 10, 7, panelTex));
             if (_minimapFrame != null)
                 _minimapFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 34 : 28, 12, 12, panelTex));
             if (_drawerPanel != null)
                 _drawerPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, 12, 9, panelTex));
             if (_contextPanel != null)
-                _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, 12, 8, panelTex));
+                _contextPanel.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(tint, panelTex == SpriteVault.UiPanelStone ? 44 : 32, isNarrowPortChrome ? 8 : 12, 8, panelTex));
             if (_portraitFrame != null)
                 _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(xeno ? new Color(0.92f, 1.0f, 0.92f, 1f) : new Color(1f, 0.94f, 0.80f, 1f), 20, 6, 6, panelTex));
             float fVpW = Math.Max(480f, GetViewport().GetVisibleRect().Size.X);
@@ -5772,9 +5829,10 @@ namespace ForsakenLords.UI
         private void AddCmdTile(string label, Texture2D? icon, Color tint, Action onPress, string tooltip = "", int costTimber = 0, int costOre = 0, bool dimmed = false)
         {
             bool large = IsLargeTouchActionMode;
-            int tileW = large ? 78 : 66;
-            int tileH = large ? 62 : 52;
-            int iconSz = large ? 24 : 20;
+            bool multiLine = label.Contains('\n');
+            int tileW = large ? (multiLine ? 84 : 78) : (multiLine ? 74 : 66);
+            int tileH = large ? (multiLine ? 66 : 62) : (multiLine ? 56 : 52);
+            int iconSz = large ? (multiLine ? 18 : 24) : (multiLine ? 16 : 20);
             int fontSz = large ? 11 : 10;
 
             var btn = new Button
@@ -8282,7 +8340,7 @@ namespace ForsakenLords.UI
             }
         }
 
-        private static TouchGoldSlider CreateTouchSlider(double minVal, double maxVal, double step, double value, float minWidth = 110f, float minHeight = 40f)
+        private TouchGoldSlider CreateTouchSlider(double minVal, double maxVal, double step, double value, float minWidth = 110f, float minHeight = 40f)
         {
             var slider = new TouchGoldSlider
             {

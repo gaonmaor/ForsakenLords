@@ -490,6 +490,8 @@ namespace ForsakenLords.Tests
             Run("v1.62.0 Wave-29C: Hero +TALENT banner, Squad Hero parity, Dojo cross-train, Relic 2-tap & QoL hotkeys", TestV162Wave29CTalentCrossTrainAndQolGuards);
             Run("v1.62.0 Wave-29D: Armor COUNTER/RESIST callouts, segmented Shield HP bars, CommandPingKind, Spacebar ring & Counter-Intel", TestV162Wave29DCombatJuiceReadabilityAndVoiceAudit);
             Run("v1.62.0 Wave-29D: Evolved Judge Stages 119-120 (Real LongPress, Dojo Stress, Voice-Leak Audit) & Skirmish 3-Tier Matrix", TestV162Wave29DJudgeStages119120AndSkirmishMatrix);
+            Run("v1.62.0 Wave-30A: Zero CanvasItem leak, StyleBox cache, Portrait overlays, Rally-Follow VFX, Camera chat guard & WebAudio priority", TestV162Wave30ALeakGcHudAndAudioGuards);
+            Run("v1.62.0 Wave-30B: TownPortal hygiene, AutoCast range/air guard, SwiftMarch persistent CD, LAN sync, FindPathInto & Split/Militia fixes", TestV162Wave30BSimTownPortalAutoCastAndLanParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10590,6 +10592,80 @@ namespace ForsakenLords.Tests
                 "RtsAiJudge must run Stage 119 (Real LongPress + Talent Picker) and Stage 120 (Dojo Door Stress + Xeno Voice-Leak Audit + Multi-Mode Victory).");
             Assert(cpj.Contains("RunSkirmishDifficultyMatrix(") && cpj.Contains("SkirmishSquireWins") && cpj.Contains("Skirmish 3-Tier Matrix"),
                 "CampaignPlaytestJudge must run the 3-tier Skirmish Difficulty Matrix and report Squire/Lord/Forsaken win rates.");
+        }
+
+        private static void TestV162Wave30ALeakGcHudAndAudioGuards()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+
+            Assert(hud.Contains("private readonly List<Control> _touchSliders = new();")
+                && hud.Contains("_techStyleCache")
+                && hud.Contains("if (portraitHeroWrap)\r\n                {\r\n                    var entryBox = new VBoxContainer();") || hud.Contains("if (portraitHeroWrap)\n                {\n                    var entryBox = new VBoxContainer();"),
+                "RtsHud must fix orphaned entryBox CanvasItem leak, instance-scope _touchSliders & cache tech StyleBoxes.");
+            Assert(hud.Contains("float blHalfW = MathF.Min(310f") && hud.Contains("bool multiLine = label.Contains('\\n');"),
+                "RtsHud must clamp portrait overlays and size multi-line AddCmdTile buttons cleanly.");
+            Assert(wr.Contains("FOLLOW {followU.DisplayName}") && wr.Contains("_slashOuter26") && wr.Contains("Xeno organic Bio-Creep radius preview"),
+                "WorldRenderer must track moving RallyTargetUnitId, reuse slash scratch buffers & show per-tile/Bio-Creep ghost cells.");
+            Assert(cam.Contains("GuiGetFocusOwner() is not LineEdit and not TextEdit") && cam.Contains("_mouseRightDragged"),
+                "CameraTouchController must block WASD/arrow panning in text inputs and suppress right-drag radial pops.");
+            Assert(aud.Contains("clipId.StartsWith(\"herald_\"") && html.Contains("activeSfxSources") && html.Contains("id.startsWith('hivemind_')"),
+                "Audio must expand IsHumanOnlyVoiceClip, steal oldest Web SFX slot & preload Xeno voices before background music.");
+        }
+
+        private static void TestV162Wave30BSimTownPortalAutoCastAndLanParity()
+        {
+            // 1. TownPortal skips workers, unburrows Lurkers & clears combat targets
+            var w = new SimulationWorld(16250, MapPreset.TwinFords, SkirmishDifficulty.Squire, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            Vec2 far = kp.Center + new Vec2(620f, -220f);
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Ravager, far);
+            hero.IsHero = true; hero.HeroLineage = HeroLineage.ApexBehemoth; hero.Consumables.Add(HeroConsumableKind.TownPortal);
+            var lurker = w.SpawnUnit(FactionId.Player, UnitType.SporeLurker, far + new Vec2(30f, 0f));
+            lurker.IsBurrowed = true;
+            var drone = w.SpawnUnit(FactionId.Player, UnitType.Drone, far + new Vec2(-30f, 0f));
+            Vec2 droneBefore = drone.Position;
+            Assert(w.UseHeroConsumable(hero.Id, 0), "TownPortal must succeed.");
+            Assert(!lurker.IsBurrowed && Vec2.Distance(lurker.Position, kp.Center) < 220f, "TownPortal must unburrow Lurker & teleport it home.");
+            Assert(Vec2.Distance(drone.Position, droneBefore) < 5f, "TownPortal must NOT yank nearby workers off duty.");
+
+            // 2. AutoCast air-target guard: Warlord must NOT waste Cleave cooldown on a Flying Emberwyrm
+            var w2 = new SimulationWorld(16251, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            w2.Units.RemoveAll(u => u.Faction != FactionId.Neutral);
+            var warlord = w2.SpawnUnit(FactionId.Player, UnitType.Champion, new Vec2(800f, 800f));
+            warlord.IsHero = true; warlord.HeroLineage = HeroLineage.Warlord; warlord.AutoCastEnabled = true;
+            var flyEnemy = w2.SpawnUnit(FactionId.Enemy, UnitType.Dragon, new Vec2(880f, 800f));
+            StepSeconds(w2, 0.4f, 0.1f);
+            Assert(warlord.HeroSkillCooldown <= 0.01f, $"Warlord must NOT waste ground-only Cleave cooldown on flying Dragon (cd={warlord.HeroSkillCooldown:F2}).");
+            _ = flyEnemy;
+
+            // 3. Survival SwiftMarch persistent cooldown reduction & ForgeOfTitans/BloodMoon building damage
+            var ws = new SimulationWorld(16252, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            ws.ActiveBlessings.Add(SurvivalBlessingKind.SwiftMarch);
+            var sh = ws.SpawnUnit(FactionId.Player, UnitType.Champion, ws.GetKeep(FactionId.Player)!.Center + new Vec2(90f, 0f));
+            sh.IsHero = true; sh.HeroSkillCooldown = 5.0f;
+            StepSeconds(ws, 1.0f, 0.1f);
+            Assert(sh.HeroSkillCooldown < 3.85f, $"SwiftMarch must persistently speed up cooldown ticks (got {sh.HeroSkillCooldown:F2}s after 1s).");
+
+            // 4. LAN NetProtocol round-trip of Wave 29C/30 fields (RallyTargetUnitId, HoldManualPosition, OnCreep)
+            var wl = new SimulationWorld(16253, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var lk = wl.GetKeep(FactionId.Player)!;
+            var bar = wl.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(lk.TileOrigin.X + 4, lk.TileOrigin.Y - 3), true);
+            var fm = wl.SpawnUnit(FactionId.Player, UnitType.Footman, lk.Center + new Vec2(100f, 0f));
+            fm.HoldManualPosition = true; fm.OnCreep = true;
+            bar.RallyTargetUnitId = fm.Id;
+            string snapJson = NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(wl));
+            var snap = NetProtocol.DeserializeSnapshot(snapJson)!;
+            var wlClient = new SimulationWorld(16253, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            NetProtocol.ApplySnapshot(wlClient, snap, snapPositions: true);
+            Assert(wlClient.GetBuilding(bar.Id)!.RallyTargetUnitId == fm.Id
+                && wlClient.GetUnit(fm.Id)!.HoldManualPosition
+                && wlClient.GetUnit(fm.Id)!.OnCreep,
+                "NetProtocol snapshot must preserve RallyTargetUnitId, HoldManualPosition & OnCreep.");
         }
     }
 }

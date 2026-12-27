@@ -3644,20 +3644,35 @@ namespace ForsakenLords.Rendering
                 ci.DrawCircle(CursorWorldPos, 4f, new Color(0.62f, 1f, 0.90f));
             }
 
-            // 11c. Pending Rally Point live flag preview (tints Gold on Ore, Emerald on Timber)
+            // 11c. Pending Rally Point live flag preview (tints Gold on Ore, Emerald on Timber, Cyan on Hero/Officer)
             if (PendingRallyBuildingId >= 0 && _world != null)
             {
                 var rb = _world.GetBuilding(PendingRallyBuildingId);
                 if (rb != null && rb.IsAlive)
                 {
+                    UnitEntity? hovLeader = null;
+                    if (rb.Type is not (BuildingType.Keep or BuildingType.Overhive))
+                    {
+                        Vec2 cw = new(CursorWorldPos.X, CursorWorldPos.Y);
+                        float bestLd = 44f;
+                        for (int ui = 0; ui < _world.Units.Count; ui++)
+                        {
+                            var cand = _world.Units[ui];
+                            if (!cand.IsAlive || cand.IsHiddenInside || cand.Faction != LocalFaction || cand.IsWorker) continue;
+                            if (!cand.IsHero && !cand.IsLieutenant) continue;
+                            float d = Vec2.Distance(cw, cand.Position);
+                            if (d < bestLd) { bestLd = d; hovLeader = cand; }
+                        }
+                    }
                     Int2 hovTile = _world.Map.WorldToTile(new Vec2(CursorWorldPos.X, CursorWorldPos.Y));
                     TileKind hovKind = _world.Map.InBounds(hovTile.X, hovTile.Y) ? _world.Map.GetTile(hovTile.X, hovTile.Y) : TileKind.Grass;
-                    bool hovOre = hovKind == TileKind.OreVein;
-                    bool hovWood = hovKind == TileKind.Forest;
-                    Color rpLineCol = hovOre ? new Color(1f, 0.86f, 0.24f, 0.90f) : (hovWood ? new Color(0.32f, 0.96f, 0.48f, 0.90f) : new Color(0.46f, 0.84f, 1f, 0.85f));
-                    Color rpFlagCol = hovOre ? new Color(1f, 0.78f, 0.16f, 0.96f) : (hovWood ? new Color(0.24f, 0.88f, 0.40f, 0.96f) : new Color(0.28f, 0.76f, 1f, 0.95f));
+                    bool hovOre = hovLeader == null && hovKind == TileKind.OreVein;
+                    bool hovWood = hovLeader == null && hovKind == TileKind.Forest;
+                    Color rpLineCol = hovLeader != null ? new Color(0.36f, 0.92f, 1f, 0.92f) : (hovOre ? new Color(1f, 0.86f, 0.24f, 0.90f) : (hovWood ? new Color(0.32f, 0.96f, 0.48f, 0.90f) : new Color(0.46f, 0.84f, 1f, 0.85f)));
+                    Color rpFlagCol = hovLeader != null ? new Color(0.28f, 0.88f, 1f, 0.96f) : (hovOre ? new Color(1f, 0.78f, 0.16f, 0.96f) : (hovWood ? new Color(0.24f, 0.88f, 0.40f, 0.96f) : new Color(0.28f, 0.76f, 1f, 0.95f)));
+                    Vector2 destPt = hovLeader != null ? new Vector2(hovLeader.Position.X, hovLeader.Position.Y) : CursorWorldPos;
                     Vector2 bc = new(rb.Center.X, rb.Center.Y);
-                    Vector2 delta = CursorWorldPos - bc;
+                    Vector2 delta = destPt - bc;
                     float total = delta.Length();
                     if (total > 16f)
                     {
@@ -3665,11 +3680,13 @@ namespace ForsakenLords.Rendering
                         for (float d = 16f; d < total - 10f; d += 18f)
                             ci.DrawLine(bc + dir * d, bc + dir * MathF.Min(d + 9f, total - 10f), rpLineCol, 2.4f);
                     }
-                    ci.DrawLine(CursorWorldPos, CursorWorldPos + new Vector2(0, -28), new Color(1f, 0.88f, 0.42f), 2.6f);
+                    if (hovLeader != null)
+                        ci.DrawArc(destPt, 24f + MathF.Sin(_animTime * 7f) * 3f, 0, Mathf.Tau, 24, rpFlagCol, 2.6f);
+                    ci.DrawLine(destPt, destPt + new Vector2(0, -28), new Color(1f, 0.88f, 0.42f), 2.6f);
                     float fl = MathF.Sin(_animTime * 7f) * 2.5f;
-                    ci.DrawColoredPolygon(new[] { CursorWorldPos + new Vector2(0, -28), CursorWorldPos + new Vector2(18, -22 + fl), CursorWorldPos + new Vector2(0, -14) }, rpFlagCol);
-                    if ((hovOre || hovWood) && _fontBold != null)
-                        ci.DrawString(_fontBold, CursorWorldPos + new Vector2(-24f, -34f), hovOre ? "MINE ORE" : "CHOP TIMBER", HorizontalAlignment.Left, -1, 12, rpFlagCol);
+                    ci.DrawColoredPolygon(new[] { destPt + new Vector2(0, -28), destPt + new Vector2(18, -22 + fl), destPt + new Vector2(0, -14) }, rpFlagCol);
+                    if ((hovLeader != null || hovOre || hovWood) && _fontBold != null)
+                        ci.DrawString(_fontBold, destPt + new Vector2(-34f, -34f), hovLeader != null ? $"FOLLOW {hovLeader.DisplayName}" : (hovOre ? "MINE ORE" : "CHOP TIMBER"), HorizontalAlignment.Left, -1, 12, rpFlagCol);
                 }
             }
 
@@ -4613,14 +4630,16 @@ namespace ForsakenLords.Rendering
                 ci.DrawArc(c, tRange, 0f, Mathf.Tau, 56, new Color(ringCol.R, ringCol.G, ringCol.B, 0.56f), 2.0f);
             }
 
-            // Animated rally point banner (Keep/Overhive rally turns gold/emerald on Ore/Timber!)
+            // Animated rally point banner (tracks moving Hero/Officer target live; turns gold/emerald on Ore/Timber!)
             if ((b.Id == SelectedBuildingId || b.Id == PendingRallyBuildingId) && b.Faction == LocalFaction && b.SupportsRallyPoint && b.IsConstructed)
             {
-                Vector2 rp = new(b.RallyPoint.X, b.RallyPoint.Y);
-                bool isResRally = b.RallyResourceTile.HasValue && _world != null;
+                UnitEntity? followU = (b.RallyTargetUnitId >= 0 && _world != null) ? _world.GetUnit(b.RallyTargetUnitId) : null;
+                if (followU != null && (!followU.IsAlive || followU.IsHiddenInside || followU.Faction != LocalFaction)) followU = null;
+                Vector2 rp = followU != null ? new Vector2(followU.Position.X, followU.Position.Y) : new Vector2(b.RallyPoint.X, b.RallyPoint.Y);
+                bool isResRally = followU == null && b.RallyResourceTile.HasValue && _world != null;
                 bool isOre = isResRally && _world!.Map.GetTile(b.RallyResourceTile!.Value.X, b.RallyResourceTile.Value.Y) == TileKind.OreVein;
-                Color lineCol = isResRally ? (isOre ? new Color(1f, 0.84f, 0.24f, 0.88f) : new Color(0.38f, 0.92f, 0.44f, 0.88f)) : new Color(1f, 0.86f, 0.34f, 0.70f);
-                Color flagCol = isResRally ? (isOre ? new Color(1f, 0.78f, 0.16f, 0.96f) : new Color(0.28f, 0.86f, 0.38f, 0.96f)) : new Color(0.32f, 0.72f, 1f, 0.95f);
+                Color lineCol = followU != null ? new Color(0.38f, 0.92f, 1f, 0.86f) : (isResRally ? (isOre ? new Color(1f, 0.84f, 0.24f, 0.88f) : new Color(0.38f, 0.92f, 0.44f, 0.88f)) : new Color(1f, 0.86f, 0.34f, 0.70f));
+                Color flagCol = followU != null ? new Color(0.32f, 0.88f, 1f, 0.96f) : (isResRally ? (isOre ? new Color(1f, 0.78f, 0.16f, 0.96f) : new Color(0.28f, 0.86f, 0.38f, 0.96f)) : new Color(0.32f, 0.72f, 1f, 0.95f));
                 Vector2 delta = rp - c;
                 float total = delta.Length();
                 if (total > 16f)
@@ -4628,16 +4647,19 @@ namespace ForsakenLords.Rendering
                     Vector2 dir = delta / total;
                     float scroll = (_animTime * 42f) % 18f;
                     for (float d = 16f + scroll; d < total - 10f; d += 18f)
-                        ci.DrawLine(c + dir * d, c + dir * MathF.Min(d + 9f, total - 10f), lineCol, isResRally ? 3.0f : 2.5f);
+                        ci.DrawLine(c + dir * d, c + dir * MathF.Min(d + 9f, total - 10f), lineCol, (isResRally || followU != null) ? 3.0f : 2.5f);
                 }
                 float rpPulse = 0.72f + 0.28f * MathF.Sin(_animTime * 5.2f);
-                ci.DrawArc(rp, 10f + rpPulse * 4f, 0, Mathf.Tau, 18, new Color(flagCol.R, flagCol.G, flagCol.B, 0.42f * rpPulse), 1.8f);
+                ci.DrawArc(rp, (followU != null ? 20f : 10f) + rpPulse * 4f, 0, Mathf.Tau, 20, new Color(flagCol.R, flagCol.G, flagCol.B, (followU != null ? 0.82f : 0.42f) * rpPulse), followU != null ? 2.4f : 1.8f);
                 ci.DrawCircle(rp, isResRally ? 7f : 5.5f, new Color(flagCol.R, flagCol.G, flagCol.B, 0.55f));
                 ci.DrawLine(rp, rp + new Vector2(0, -30), new Color(0.94f, 0.82f, 0.46f), 2.6f);
                 float fl = MathF.Sin(_animTime * 7f) * 2.8f;
                 ci.DrawColoredPolygon(new[] { rp + new Vector2(0, -30), rp + new Vector2(22, -22 + fl), rp + new Vector2(0, -14) }, flagCol);
                 if (_fontBold != null)
-                    ci.DrawString(_fontBold, rp + new Vector2(-18f, -36f), isResRally ? (isOre ? "ORE" : "TIMBER") : "RALLY", HorizontalAlignment.Left, -1, 12, flagCol.Lightened(0.28f));
+                {
+                    string rpTag = followU != null ? $"FOLLOW {followU.DisplayName}" : (isResRally ? (isOre ? "ORE" : "TIMBER") : "RALLY");
+                    ci.DrawString(_fontBold, rp + new Vector2(followU != null ? -38f : -18f, -36f), rpTag, HorizontalAlignment.Left, -1, 12, flagCol.Lightened(0.28f));
+                }
             }
         }
 
@@ -5496,26 +5518,27 @@ namespace ForsakenLords.Rendering
             ci.DrawCircle(hub, 2.0f, new Color(0.95f, 0.78f, 0.34f, alpha * 0.88f));
         }
 
+        private static readonly Vector2[] _slashOuter26 = new Vector2[26];
+        private static readonly Vector2[] _slashInner13 = new Vector2[13];
+
         private static void DrawTaperedSlashRibbon(CanvasItem ci, Vector2 center, float radius, float a0, float a1, float maxThickness, Color outerCol, Color coreCol)
         {
             const int segs = 12;
-            var outerPoly = new Vector2[(segs + 1) * 2];
-            var innerPts = new Vector2[segs + 1];
             for (int i = 0; i <= segs; i++)
             {
                 float f = i / (float)segs;
                 float a = a0 + (a1 - a0) * f;
                 float w = MathF.Sin(f * MathF.PI) * maxThickness;
                 Vector2 dir = new(MathF.Cos(a), MathF.Sin(a));
-                outerPoly[i] = center + dir * (radius + w * 0.55f);
-                outerPoly[(segs + 1) * 2 - 1 - i] = center + dir * Math.Max(4f, radius - w * 0.55f);
-                innerPts[i] = center + dir * radius;
+                _slashOuter26[i] = center + dir * (radius + w * 0.55f);
+                _slashOuter26[25 - i] = center + dir * Math.Max(4f, radius - w * 0.55f);
+                _slashInner13[i] = center + dir * radius;
             }
-            ci.DrawColoredPolygon(outerPoly, outerCol);
+            ci.DrawColoredPolygon(_slashOuter26, outerCol);
             for (int i = 0; i < segs; i++)
             {
                 float f = (i + 0.5f) / segs;
-                ci.DrawLine(innerPts[i], innerPts[i + 1], coreCol, Math.Max(1.0f, MathF.Sin(f * MathF.PI) * (maxThickness * 0.36f)));
+                ci.DrawLine(_slashInner13[i], _slashInner13[i + 1], coreCol, Math.Max(1.0f, MathF.Sin(f * MathF.PI) * (maxThickness * 0.36f)));
             }
         }
 
@@ -5833,11 +5856,32 @@ namespace ForsakenLords.Rendering
                 ci.DrawLine(new Vector2(rect.End.X, rect.Position.Y), new Vector2(rect.Position.X, rect.End.Y), tint, 2.5f);
             }
 
+            // Per-tile buildability cells (green/cyan = clear, crimson/amber = blocked) for instant WC3/SC2 placement clarity
+            Color okCell = ColorblindMode ? new Color(0.18f, 0.90f, 1.0f, 0.24f) : new Color(0.36f, 0.96f, 0.52f, 0.24f);
+            Color badCell = ColorblindMode ? new Color(1.0f, 0.52f, 0.12f, 0.44f) : new Color(1.0f, 0.26f, 0.24f, 0.44f);
+            for (int ty = 0; ty < spec.HeightTiles; ty++)
+            {
+                for (int tx = 0; tx < spec.WidthTiles; tx++)
+                {
+                    int wx = origin.X + tx, wy = origin.Y + ty;
+                    bool tileOk = _world.Map.InBounds(wx, wy)
+                        && _world.Map.BuildingOccupancy[_world.Map.Index(wx, wy)] < 0
+                        && _world.Map.GetTile(wx, wy) is TileKind.Grass or TileKind.Dirt;
+                    var cellR = new Rect2(wx * WorldMap.TileSize + 1f, wy * WorldMap.TileSize + 1f, WorldMap.TileSize - 2f, WorldMap.TileSize - 2f);
+                    ci.DrawRect(cellR, tileOk ? okCell : badCell);
+                }
+            }
             // Tile footprint grid lines
             for (int x = 1; x < spec.WidthTiles; x++)
                 ci.DrawLine(new Vector2(rect.Position.X + x * WorldMap.TileSize, rect.Position.Y), new Vector2(rect.Position.X + x * WorldMap.TileSize, rect.End.Y), new Color(tint.R, tint.G, tint.B, 0.40f), 1.5f);
             for (int y = 1; y < spec.HeightTiles; y++)
                 ci.DrawLine(new Vector2(rect.Position.X, rect.Position.Y + y * WorldMap.TileSize), new Vector2(rect.End.X, rect.Position.Y + y * WorldMap.TileSize), new Color(tint.R, tint.G, tint.B, 0.40f), 1.5f);
+            // Xeno organic Bio-Creep radius preview
+            if (spec.IsOrganic)
+            {
+                float creepR = type == BuildingType.Overhive ? 360f : 220f;
+                ci.DrawArc(rect.GetCenter(), creepR, 0f, Mathf.Tau, 44, new Color(0.66f, 0.28f, 0.96f, 0.42f), 2.2f);
+            }
 
             // Actual hand-painted building sprite ghost preview
             Texture2D? tex = SpriteVault.ForBuilding(type);

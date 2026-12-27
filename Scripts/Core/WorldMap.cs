@@ -664,6 +664,7 @@ namespace ForsakenLords.Core
         private readonly int[] _stamp;
         private readonly bool[] _closed;
         private readonly PriorityQueue<int, float> _open;
+        private readonly List<Int2> _pathTilesBuf = new(128);
         private int _currentStamp;
 
         private static readonly (int dx, int dy, float cost)[] Dirs =
@@ -674,7 +675,14 @@ namespace ForsakenLords.Core
 
         public List<Vec2> FindPath(Vec2 from, Vec2 to, int maxExpansions = 1400, int ignoreBuildingId = -1)
         {
-            List<Vec2> result = new();
+            var result = new List<Vec2>(16);
+            FindPathInto(from, to, result, maxExpansions, ignoreBuildingId);
+            return result;
+        }
+
+        public void FindPathInto(Vec2 from, Vec2 to, List<Vec2> result, int maxExpansions = 1400, int ignoreBuildingId = -1)
+        {
+            result.Clear();
             Int2 start = WorldToTile(from);
             Int2 goal = WorldToTile(to);
             if (!IsWalkableIgnoringBuilding(start.X, start.Y, ignoreBuildingId))
@@ -684,7 +692,7 @@ namespace ForsakenLords.Core
             if (start == goal || Width * Height != _gScore.Length)
             {
                 result.Add(TileToWorldCenter(goal.X, goal.Y));
-                return result;
+                return;
             }
 
             _currentStamp++;
@@ -732,7 +740,8 @@ namespace ForsakenLords.Core
                 }
             }
 
-            List<Int2> tiles = new();
+            var tiles = _pathTilesBuf;
+            tiles.Clear();
             int step = bestIdx;
             while (step >= 0) { tiles.Add(new Int2(step % Width, step / Width)); step = _cameFrom[step]; }
             tiles.Reverse();
@@ -745,7 +754,6 @@ namespace ForsakenLords.Core
                 }
                 result.Add(TileToWorldCenter(tiles[i].X, tiles[i].Y));
             }
-            return result;
         }
 
         public void RevealAll()

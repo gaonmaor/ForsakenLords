@@ -40,6 +40,7 @@ namespace ForsakenLords.Input
         private bool _mousePanning;
         private bool _mousePanIsRight;
         private bool _mouseRightLongPressFired;
+        private bool _mouseRightDragged;
         private double _mouseRightDownTimeSec = -10.0;
         private Vector2 _mouseDownPos;
         private bool _mouseLeftDown;
@@ -209,7 +210,7 @@ namespace ForsakenLords.Input
                     if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)
                         _mouseLeftLongPressFired = true;
                 }
-                else if (_mousePanning && _mousePanIsRight && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= LongPressDelaySec)
+                else if (_mousePanning && _mousePanIsRight && !_mouseRightDragged && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= LongPressDelaySec)
                 {
                     Vector2 curMouse = GetViewport().GetMousePosition();
                     if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)
@@ -220,7 +221,7 @@ namespace ForsakenLords.Input
                 }
             }
 
-            if (InputEnabled)
+            if (InputEnabled && GetViewport().GuiGetFocusOwner() is not LineEdit and not TextEdit)
             {
                 Vector2 keyDir = Vector2.Zero;
                 if (Godot.Input.IsKeyPressed(Key.W) || Godot.Input.IsKeyPressed(Key.Up)) keyDir.Y -= 1f;
@@ -568,13 +569,17 @@ namespace ForsakenLords.Input
                     _mouseDownPos = mb.Position;
                     _mouseRightLongPressFired = false;
                     if (_mousePanIsRight)
+                    {
+                        _mouseRightDragged = false;
                         _mouseRightDownTimeSec = Time.GetTicksMsec() * 0.001;
+                    }
                 }
                 else
                 {
-                    bool wasRightClick = mb.ButtonIndex == MouseButton.Right && !_mouseRightLongPressFired && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
+                    bool wasRightClick = mb.ButtonIndex == MouseButton.Right && !_mouseRightLongPressFired && !_mouseRightDragged && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
                     _mousePanning = false;
                     _mousePanIsRight = false;
+                    _mouseRightDragged = false;
                     _mouseRightLongPressFired = false;
                     if (wasRightClick)
                         OnWorldRightClick?.Invoke(ScreenToWorld(mb.Position));
@@ -634,6 +639,8 @@ namespace ForsakenLords.Input
         {
             if (_mousePanning)
             {
+                if (_mousePanIsRight && !_mouseRightDragged && mm.Position.DistanceTo(_mouseDownPos) >= TapThresholdPx)
+                    _mouseRightDragged = true;
                 Position = ClampToBounds(Position - mm.Relative / Zoom);
             }
             else if (_mouseLeftDown)

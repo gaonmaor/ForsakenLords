@@ -736,7 +736,7 @@ namespace ForsakenLords.Audio
                     _distinctMusicPlayed.Add(desiredId);
                     JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playMusic('{desiredId}',{gStr},1.0);");
                 }
-                else if (MathF.Abs(gain - _lastWebMusicGain) > 0.005f)
+                else if (MathF.Abs(gain - _lastWebMusicGain) > 0.025f)
                 {
                     _lastWebMusicGain = gain;
                     JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.setMusicState({gStr},1.0);");
@@ -1812,7 +1812,17 @@ namespace ForsakenLords.Audio
                 || clipId.StartsWith("announcer_base_", StringComparison.Ordinal)
                 || clipId.StartsWith("announcer_hero_", StringComparison.Ordinal)
                 || clipId.StartsWith("announcer_upgrade_", StringComparison.Ordinal)
-                || clipId.StartsWith("announcer_keep_", StringComparison.Ordinal);
+                || clipId.StartsWith("announcer_keep_", StringComparison.Ordinal)
+                || clipId.StartsWith("herald_", StringComparison.Ordinal)
+                || clipId.StartsWith("officer_", StringComparison.Ordinal)
+                || clipId.StartsWith("royalguard_", StringComparison.Ordinal)
+                || clipId.StartsWith("sapper_", StringComparison.Ordinal)
+                || clipId.StartsWith("ironbreaker_", StringComparison.Ordinal)
+                || clipId.StartsWith("arbalest_", StringComparison.Ordinal)
+                || clipId.StartsWith("pyromancer_", StringComparison.Ordinal)
+                || clipId.StartsWith("griffin_", StringComparison.Ordinal)
+                || clipId.StartsWith("catapult_", StringComparison.Ordinal)
+                || clipId.StartsWith("windstrider_", StringComparison.Ordinal);
         }
 
         private void PlayVoiceId(string id, float volumeDb, bool isNarration = false)
