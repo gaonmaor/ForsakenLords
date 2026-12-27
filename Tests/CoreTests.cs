@@ -383,6 +383,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Building upgrades un-nested from Tower if-block & every tech mapped to host", TestBuildingUpgradeTilesNotSwallowedAndAllMapped);
             Run("v1.51.0 Overhive & LAN Client AutoTrain work; Xeno/LAN pop & income tooltips accurate", TestOverhiveAndLanAutoTrainParity);
             Run("v1.51.0 Main Replay/Editor double-click/smart-cmd guards & LAN worker Build/Return cmds", TestLanWorkerBuildReturnAndReplayGuards);
+            Run("v1.51.0 LAN WorldRenderer LocalFaction rings, Militia build guard & Ore skips LumberMill", TestRendererLocalFactionAndDropOffAndMilitia);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7692,6 +7693,34 @@ namespace ForsakenLords.Tests
                 "HandleSmartCommand must guard _inReplayMode & _inMapEditor.");
             Assert(main.Contains("NetCmdKind.WorkerBuildOrRepair") && main.Contains("NetCmdKind.WorkerReturnResources"),
                 "Main.cs must route LAN client worker Build/Repair & ReturnResources commands to Host.");
+        }
+
+        private static void TestRendererLocalFactionAndDropOffAndMilitia()
+        {
+            var w = new SimulationWorld(seed: 281) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var mill = w.SpawnBuilding(FactionId.Player, BuildingType.LumberMill, new Int2(kp.TileOrigin.X + 8, kp.TileOrigin.Y), constructed: true);
+            var hovel = w.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y + 4), constructed: false);
+            var wkr = w.SpawnUnit(FactionId.Player, UnitType.Peasant, mill.Center + new Vec2(30, 0));
+
+            // Militia worker must refuse manual build/repair order
+            wkr.MilitiaTimer = 15f;
+            Assert(wkr.IsMilitia && !w.OrderWorkerToBuildOrRepair(wkr.Id, hovel.Id),
+                "Armed Militia worker must reject OrderWorkerToBuildOrRepair.");
+            wkr.MilitiaTimer = 0f;
+
+            // Worker carrying Ore next to LumberMill must return Ore to Keep, not LumberMill
+            wkr.CarriedAmount = 10; wkr.CarriedResourceKind = TileKind.OreVein;
+            Assert(w.OrderWorkerReturnResources(wkr.Id), "OrderWorkerReturnResources must succeed.");
+            Assert(wkr.Path.Count > 0 && Vec2.Distance(wkr.Path[^1], kp.Center) < Vec2.Distance(wkr.Path[^1], mill.Center),
+                "Ore carrier next to LumberMill must path to Keep, not LumberMill.");
+
+            // WorldRenderer must key unit/building enemy rings off LocalFaction, not hardcoded FactionId.Enemy
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(!wr.Contains("if (u.Faction == FactionId.Enemy)"),
+                "WorldRenderer unit ring must use u.Faction != LocalFaction && u.Faction != FactionId.Neutral.");
+            Assert(!wr.Contains("Color borderCol = b.Faction == FactionId.Enemy"),
+                "WorldRenderer building HP border must use b.Faction != LocalFaction && b.Faction != FactionId.Neutral.");
         }
     }
 }

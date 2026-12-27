@@ -3984,7 +3984,7 @@ namespace ForsakenLords.Core
         public bool OrderWorkerToGatherTile(int unitId, Int2 tile)
         {
             var u = GetUnit(unitId);
-            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsWorker) return false;
+            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsWorker || u.IsMilitia) return false;
             if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
             TileKind kind = Map.GetTile(tile.X, tile.Y);
             if (kind != TileKind.Forest && kind != TileKind.OreVein) return false;
@@ -4007,7 +4007,7 @@ namespace ForsakenLords.Core
         {
             var u = GetUnit(unitId);
             var b = GetBuilding(buildingId);
-            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsWorker) return false;
+            if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsWorker || u.IsMilitia) return false;
             if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
             if (b == null || !b.IsAlive || b.Faction != u.Faction) return false;
             if (b.IsConstructed && b.Hp >= b.MaxHp) return false;
@@ -4030,7 +4030,7 @@ namespace ForsakenLords.Core
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsWorker || u.CarriedAmount <= 0) return false;
             if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) return false;
-            var dropOff = FindNearestDropOff(u.Faction, u.Position);
+            var dropOff = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
             if (dropOff == null) return false;
 
             ClearTransientOrders(u);
@@ -5438,7 +5438,7 @@ namespace ForsakenLords.Core
 
             if (u.State == UnitState.ReturningResource && u.CarriedAmount > 0)
             {
-                var dropOff = FindNearestDropOff(u.Faction, u.Position);
+                var dropOff = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
                 if (dropOff == null) { u.State = UnitState.Idle; return; }
                 Vec2 dropPt = NearestPointAroundBuilding(dropOff, u.Position);
                 if (Vec2.Distance(u.Position, dropOff.Center) <= Math.Max(dropOff.WidthTiles, dropOff.HeightTiles) * WorldMap.TileSize * 0.55f + 48f)
@@ -5576,7 +5576,7 @@ namespace ForsakenLords.Core
                             if (Map.GetResource(harvestedTile.X, harvestedTile.Y) <= 0)
                                 CheckResourceExhaustionAlert(u.Faction, harvestedTile, desiredKind);
                             u.CarriedResourceKind = desiredKind; u.CarriedAmount = harvested; u.State = UnitState.ReturningResource;
-                            var drop = FindNearestDropOff(u.Faction, u.Position);
+                            var drop = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
                             if (drop != null) AssignPath(u, NearestPointAroundBuilding(drop, u.Position));
                         }
                         else u.TargetTile = null;
@@ -9019,13 +9019,14 @@ namespace ForsakenLords.Core
             return best;
         }
 
-        private BuildingEntity? FindNearestDropOff(FactionId faction, Vec2 pos)
+        private BuildingEntity? FindNearestDropOff(FactionId faction, Vec2 pos, TileKind? resKind = null)
         {
             BuildingEntity? best = null; float bestD2 = float.MaxValue;
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var b = Buildings[i];
                 if (!b.IsAlive || !b.IsConstructed || b.Faction != faction || !b.Spec.IsDropOff) continue;
+                if (resKind == TileKind.OreVein && b.Type == BuildingType.LumberMill) continue;
                 float d2 = Vec2.DistanceSquared(pos, b.Center);
                 if (d2 < bestD2) { bestD2 = d2; best = b; }
             }

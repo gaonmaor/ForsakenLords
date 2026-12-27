@@ -4288,7 +4288,7 @@ namespace ForsakenLords.Rendering
                 Rect2 bar = new(tl.X, rect.End.Y + 4, barW, barH);
                 ci.DrawRect(bar, new Color(0.05f, 0.06f, 0.10f, 0.90f));
                 ci.DrawRect(new Rect2(bar.Position.X + 1f, bar.Position.Y + 1f, MathF.Max(0f, (barW - 2f) * ratio), barH - 2f), fill);
-                Color borderCol = b.Faction == FactionId.Enemy
+                Color borderCol = b.Faction != LocalFaction && b.Faction != FactionId.Neutral
                     ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.92f) : new Color(0.92f, 0.32f, 0.28f, 0.85f))
                     : (isSel ? new Color(1f, 0.88f, 0.36f, 0.95f) : new Color(0.55f, 0.52f, 0.44f, 0.65f));
                 ci.DrawRect(bar, borderCol, false, 1f);
@@ -4517,8 +4517,8 @@ namespace ForsakenLords.Rendering
             int coNum = u.Faction == LocalFaction ? GetPlayerCompanyNumber(u.SquadId, out coCol) : 0;
             bool isSelected = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
             bool sameCoSelected = coNum > 0 && (u.SquadId == SelectedSquadId || u.SquadId == selUnitSquadId);
-            if (u.Type == UnitType.Acolyte) VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -6), 24f, new Color(0.42f, 0.92f, 1f, u.Faction == FactionId.Enemy ? 0.16f : 0.24f));
-            if (u.Faction == FactionId.Enemy)
+            if (u.Type == UnitType.Acolyte) VisualCraft.DrawSoftGlow(this, p + new Vector2(0, -6), 24f, new Color(0.42f, 0.92f, 1f, u.Faction != LocalFaction ? 0.16f : 0.24f));
+            if (u.Faction != LocalFaction && u.Faction != FactionId.Neutral)
             {
                 float er = u.IsHero ? r + 15.5f : r + 13.0f;
                 Color enemyRing = ColorblindMode ? new Color(1.0f, 0.66f, 0.12f, u.IsHero ? 1.0f : 0.95f) : new Color(1.0f, 0.16f, 0.16f, u.IsHero ? 1.0f : 0.95f);
@@ -4745,7 +4745,7 @@ namespace ForsakenLords.Rendering
             {
                 float cp = MathF.Sin(Math.Clamp(u.CastAnimTimer / 0.50f, 0f, 1f) * MathF.PI);
                 VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), r + 10f + cp * 6f,
-                    u.IsHero ? new Color(1f, 0.84f, 0.28f, cp * 0.85f) : (u.Faction == FactionId.Enemy ? new Color(0.95f, 0.38f, 0.82f, cp * 0.65f) : new Color(0.38f, 0.95f, 0.90f, cp * 0.78f)));
+                    u.IsHero ? new Color(1f, 0.84f, 0.28f, cp * 0.85f) : (u.Faction != LocalFaction ? new Color(0.95f, 0.38f, 0.82f, cp * 0.65f) : new Color(0.38f, 0.95f, 0.90f, cp * 0.78f)));
             }
 
             if (u.HealFlashTimer > 0f) VisualCraft.DrawSoftGlow(this, p, r + 18f, new Color(0.32f, 1f, 0.68f, Math.Clamp(u.HealFlashTimer * 1.1f, 0f, 0.58f)));
