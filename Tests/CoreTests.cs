@@ -299,6 +299,7 @@ namespace ForsakenLords.Tests
             Run("v1.48.0 Burrow/Leave/Gather/Build/Attack clear stale transient flags via ClearTransientOrders", TestClearTransientOrdersAcrossAllUnitCommands);
             Run("v1.48.0 Destroyed Dojo releases trapped trainees & clears queues + Patrol clears A-Move", TestDestroyedDojoReleasesTraineesAndPatrolClearsAMove);
             Run("v1.48.0 Killed en-route trainee immediately unblocks Dojo FIFO queue", TestDeadTraineeUnblocksDojoFifoQueue);
+            Run("v1.48.0 IssueSquadMove & IssueSquadAttackTarget clear stale transient flags", TestSquadMoveAndFocusClearTransientOrders);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5777,6 +5778,26 @@ namespace ForsakenLords.Tests
             // Advance until p2 completes evolution to Footman!
             for (int i = 0; i < 60 && p2.Type == UnitType.Peasant; i++) w.Step(0.25f);
             Assert(p2.Type == UnitType.Footman, $"p2 must finish evolving once p1 dies! got {p2.Type} state={p2.State}");
+        }
+        private static void TestSquadMoveAndFocusClearTransientOrders()
+        {
+            var w = new SimulationWorld(14818, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var sqs = w.GetFactionSquads(FactionId.Player);
+            Assert(sqs.Count > 0, "Expected starter squad.");
+            var sq = sqs[0];
+            var lt = w.GetUnit(sq.LieutenantUnitId)!;
+            lt.IsPatrolling = true; lt.HoldManualPosition = true; lt.AttackMoveTarget = lt.Position + new Vec2(90, 0);
+            lt.WaypointQueue.Add((lt.Position + new Vec2(40, 0), true));
+            Assert(w.IssueSquadMove(sq.Id, lt.Position + new Vec2(120, 0)), "IssueSquadMove failed.");
+            Assert(!lt.IsPatrolling && !lt.HoldManualPosition && lt.AttackMoveTarget == null && lt.WaypointQueue.Count == 0,
+                "IssueSquadMove must clear stale Patrol/Hold/A-Move/WaypointQueue.");
+
+            var ek = w.GetKeep(FactionId.Enemy)!;
+            lt.IsPatrolling = true; lt.HoldManualPosition = true; lt.AttackMoveTarget = lt.Position + new Vec2(80, 0);
+            lt.WaypointQueue.Add((ek.Center, false));
+            Assert(w.IssueSquadAttackTarget(sq.Id, ek.Center, targetBuildingId: ek.Id), "IssueSquadAttackTarget failed.");
+            Assert(!lt.IsPatrolling && !lt.HoldManualPosition && lt.AttackMoveTarget == null && lt.WaypointQueue.Count == 0,
+                "IssueSquadAttackTarget must clear stale Patrol/Hold/A-Move/WaypointQueue.");
         }
     }
 }

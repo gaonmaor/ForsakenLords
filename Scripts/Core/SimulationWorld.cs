@@ -3560,11 +3560,11 @@ namespace ForsakenLords.Core
             var sq = GetSquad(squadId);
             if (sq == null) return false;
             var lt = GetUnit(sq.LieutenantUnitId);
-            if (lt != null) lt.ManualMoveTarget = null;
+            if (lt != null) ClearTransientOrders(lt);
             for (int i = 0; i < sq.MemberIds.Count; i++)
             {
                 var m = GetUnit(sq.MemberIds[i]);
-                if (m != null) m.ManualMoveTarget = null;
+                if (m != null) ClearTransientOrders(m);
             }
             return IssueSquadOrder(squadId, SquadOrderType.HoldZone, worldPos, manualOverride: true);
         }
@@ -4068,8 +4068,7 @@ namespace ForsakenLords.Core
             void ApplyFocus(UnitEntity? m)
             {
                 if (m == null || !m.IsAlive || m.IsHiddenInside || !m.IsCombatUnit) return;
-                m.ManualMoveTarget = null;
-                m.HoldManualPosition = false;
+                ClearTransientOrders(m);
                 if (targetUnitId >= 0)
                 {
                     var tu = GetUnit(targetUnitId);
