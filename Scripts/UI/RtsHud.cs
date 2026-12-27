@@ -957,7 +957,11 @@ namespace ForsakenLords.UI
         }
 
         public bool IsIdleWorkerBadgeVisible => _idleBtn != null && _idleBtn.Visible;
-        public void CloseCampaignModal() { if (_campaignModal != null) _campaignModal.Visible = false; if (_briefingModal != null) _briefingModal.Visible = false; }
+        public void CloseCampaignModal()
+        {
+            if (_briefingModal != null && _briefingModal.Visible) CloseTopModal(_briefingModal);
+            if (_campaignModal != null && _campaignModal.Visible) CloseTopModal(_campaignModal);
+        }
         public void SelectTab(int tabIdx) => SwitchDrawerTab(tabIdx);
 
         private readonly Dictionary<float, Button> _speedBtns = new();
@@ -3556,6 +3560,9 @@ namespace ForsakenLords.UI
                 if (_campaignModal != null) _campaignModal.Visible = false;
                 if (_briefingModal != null) _briefingModal.Visible = false;
                 if (_lanModal != null) _lanModal.Visible = false;
+                if (_medalsModal != null) _medalsModal.Visible = false;
+                if (_battleSetupModal != null) _battleSetupModal.Visible = false;
+                if (_workshopModal != null) _workshopModal.Visible = false;
             }
         }
         public void SetHowToPlayVisible(bool visible)

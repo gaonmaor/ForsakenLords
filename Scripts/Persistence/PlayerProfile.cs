@@ -190,7 +190,7 @@ namespace ForsakenLords.Persistence
         public PlayerProfileData Data { get; private set; } = new();
 
         private static string EscapeJsString(string s) =>
-            s.Replace("\\", "\\\\").Replace("'", "\\'").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\u2028", "\\u2028").Replace("\u2029", "\\u2029");
+            s.Replace("\\", "\\\\").Replace("'", "\\'").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\u2028", "\\u2028").Replace("\u2029", "\\u2029").Replace("\0", "\\0");
 
         private static PlayerProfileData? TryParseProfile(string? json)
         {
@@ -236,6 +236,17 @@ namespace ForsakenLords.Persistence
                     parsed.LastDifficulty = Math.Clamp(parsed.LastDifficulty, 0, 2);
                     parsed.LastAiStrategy = Math.Clamp(parsed.LastAiStrategy, -1, 4);
                     parsed.LastDoctrine = Math.Clamp(parsed.LastDoctrine, 0, 4);
+                    parsed.CampaignDifficulty = Math.Clamp(parsed.CampaignDifficulty, 0, 2);
+                    parsed.Wins = Math.Max(0, parsed.Wins);
+                    parsed.MatchesPlayed = Math.Max(0, parsed.MatchesPlayed);
+                    parsed.TotalHeroesAscended = Math.Max(0, parsed.TotalHeroesAscended);
+                    parsed.BestSurvivalWave = Math.Max(0, parsed.BestSurvivalWave);
+                    parsed.BestSurvivalScore = Math.Max(0, parsed.BestSurvivalScore);
+                    parsed.TotalEnemiesSlain = Math.Max(0, parsed.TotalEnemiesSlain);
+                    parsed.TotalBossesSlain = Math.Max(0, parsed.TotalBossesSlain);
+                    parsed.TotalRelicsClaimed = Math.Max(0, parsed.TotalRelicsClaimed);
+                    parsed.CrownWins = Math.Max(0, parsed.CrownWins);
+                    parsed.XenoWins = Math.Max(0, parsed.XenoWins);
                     if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 17)
                     {
                         var arr = new int[17];
@@ -243,6 +254,8 @@ namespace ForsakenLords.Persistence
                             Array.Copy(parsed.MissionBestDifficulty, arr, Math.Min(17, parsed.MissionBestDifficulty.Length));
                         parsed.MissionBestDifficulty = arr;
                     }
+                    for (int mi = 0; mi < parsed.MissionBestDifficulty.Length; mi++)
+                        parsed.MissionBestDifficulty[mi] = Math.Clamp(parsed.MissionBestDifficulty[mi], 0, 3);
                     Data = parsed;
                 }
             }

@@ -196,7 +196,7 @@ namespace ForsakenLords
             };
             _lan.OnSnapshotReceived += snap =>
             {
-                if (_world != null && _lan.IsClient)
+                if (_world != null && (_lan.IsClient || _lan.IsSpectator))
                 {
                     NetProtocol.ApplySnapshot(_world, snap);
                     if (!_lan.IsSpectator) _world.UpdateFogOfWar(_localFaction);
@@ -2985,7 +2985,7 @@ namespace ForsakenLords
                 _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
             if (!_pauseMenuOpen)
             {
-                if (!_lan.IsClient)
+                if (!_lan.IsClient && !_lan.IsSpectator)
                 {
                     _accum += (float)delta;
                     int steps = 0;
@@ -3104,13 +3104,15 @@ namespace ForsakenLords
             {
                 _endModalShown = true; _pauseMenuOpen = false; _camera.InputEnabled = false;
                 SaveCurrentReplayIfMeaningful();
+                if (!_lan.IsSpectator)
+                {
                 _profile.Data.MatchesPlayed++;
                 if (localStatus == MatchStatus.Victory)
                 {
                     _profile.Data.Wins++;
                     if (_profile.Data.BestWinSeconds <= 0f || _world.ElapsedTime < _profile.Data.BestWinSeconds)
                         _profile.Data.BestWinSeconds = _world.ElapsedTime;
-                    if (_world.ActiveMissionId > 0)
+                    if (_world.ActiveMissionId >= 1 && _world.ActiveMissionId <= 16)
                     {
                         _profile.Data.CompletedMissionMask |= 1 << (_world.ActiveMissionId - 1);
                         int diffStars = Math.Clamp((int)_world.Difficulty + 1, 1, 3);
@@ -3136,6 +3138,7 @@ namespace ForsakenLords
                 }
                 if (_world.IsTutorialMode && localStatus == MatchStatus.Victory)
                     _profile.Data.TutorialCompleted = true;
+                }
                 var localAcc = _world.GetFactionAccoladeStats(_localFaction);
                 _profile.Data.TotalEnemiesSlain += _world.GetFactionStats(_localFaction).Slain;
                 _profile.Data.TotalBossesSlain += localAcc.Bosses;

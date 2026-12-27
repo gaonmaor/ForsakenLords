@@ -417,6 +417,7 @@ namespace ForsakenLords.Tests
             Run("v1.54.0 M4+M5 Wave-11: Altar AI lock fix, Save/Load Enemy Ledger & Rally, M8 DragonRoost & 430px TECH", TestV154M4M5Wave11Fixes);
             Run("v1.54.0 M6 Wave-12: Minimap LocalFaction/pad, Camera pinch/zoom/inertia & Replay fog/reset", TestV154M6Wave12Fixes);
             Run("v1.54.0 M7 Wave-13: Replay metadata/NaN-safe/AutoFollow/HFlow & DUTY portrait buttons", TestV154M7Wave13ReplayAndPortraitFixes);
+            Run("v1.54.0 M8 Wave-14: LAN Spectator sync, Survival blessing double-dip, Consumable/Beacon/Patrol & Profile", TestV154M8Wave14Fixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3599,6 +3600,8 @@ namespace ForsakenLords.Tests
             }
             Assert(w.SurvivalWave == 3 && w.PendingBlessingChoices.Count == 3,
                 $"Wave 3 must roll 3 War Blessing choices (wave={w.SurvivalWave}, choices={w.PendingBlessingChoices.Count}).");
+            if (!w.PendingBlessingChoices.Contains(SurvivalBlessingKind.GoldenTribute))
+                w.PendingBlessingChoices[0] = SurvivalBlessingKind.GoldenTribute;
             int oreBefore = w.Player.Ore;
             Assert(w.ApplySurvivalBlessing(SurvivalBlessingKind.GoldenTribute) && w.Player.Ore == oreBefore + 220,
                 "GoldenTribute must grant +220 Ore.");
@@ -6523,7 +6526,7 @@ namespace ForsakenLords.Tests
             string? repoRoot = FindRepoRoot();
             string lan = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Net", "LanMultiplayerController.cs"));
             Assert(lan.Contains("if (!float.IsFinite(x) || !float.IsFinite(y)) return;"), "RpcReceiveChatPing must reject NaN/Inf coords.");
-            Assert(lan.Contains("if (IsHost && senderId != ConnectedPeerId) return;"), "Host must only accept pings from connected rival.");
+            Assert(lan.Contains("if (IsHost ? senderId != ConnectedPeerId : senderId != 1) return;"), "Host must only accept pings from connected rival, and clients/spectators only from host.");
             Assert(lan.Contains("cmdJson.Length > 4096"), "RpcSubmitCommand must guard against oversized payloads.");
             Assert(lan.Contains("LocalReady = false;") && lan.Contains("RivalReady = false;"), "HandlePeerDisconnected must reset ready flags.");
             string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Persistence", "PlayerProfile.cs"));
@@ -8814,6 +8817,58 @@ namespace ForsakenLords.Tests
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
             Assert(main.Contains("if (_replayAutoFollow && _replayPlayer.Playing && _replayPlayer.Data.Bookmarks.Count > 0)"),
                 "Main.cs must actually drive camera auto-follow during Replay playback.");
+        }
+
+        private static void TestV154M8Wave14Fixes()
+        {
+            // 1. ForgeOfTitans blessing must NOT double-dip (1.18^2 = +39.2%)
+            var w = new SimulationWorld(seed: 91, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            w.StartSurvival();
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(80, 0));
+            float baseDmg = fm.AttackDamage;
+            Assert(w.ApplySurvivalBlessing(SurvivalBlessingKind.ForgeOfTitans), "ForgeOfTitans must apply cleanly.");
+            Assert(MathF.Abs(w.PlayerDamageMult - 1.18f) < 0.01f && MathF.Abs(fm.AttackDamage - baseDmg) < 0.01f,
+                "ForgeOfTitans must scale PlayerDamageMult once without double-multiplying unit AttackDamage.");
+            for (int i = 0; i < 12; i++) w.ApplySurvivalBlessing(SurvivalBlessingKind.SwiftMarch);
+            Assert(w.PlayerSpeedMult <= 1.601f, "SwiftMarch PlayerSpeedMult must be capped at 1.6x.");
+
+            // 2. UseHeroConsumable must NOT delete unknown enum items
+            var h = w.SpawnUnit(FactionId.Player, UnitType.Champion, pKeep.Center + new Vec2(60, 0));
+            h.IsHero = true;
+            h.Consumables.Add((HeroConsumableKind)99);
+            Assert(!w.UseHeroConsumable(h.Id, 0) && h.Consumables.Count == 1,
+                "UseHeroConsumable must not destroy unrecognized items.");
+
+            // 3. IssueUnitPatrol rejects NaN/Infinity
+            Assert(!w.IssueUnitPatrol(fm.Id, new Vec2(float.NaN, 100f)), "IssueUnitPatrol must reject NaN coordinates.");
+
+            // 4. ControlBeacon decays when capturing faction leaves even while owner defends
+            if (w.ControlBeacons.Count > 0)
+            {
+                var cb = w.ControlBeacons[0];
+                cb.Owner = FactionId.Player;
+                cb.CapturingFaction = FactionId.Enemy;
+                cb.CaptureProgress = 0.7f;
+                var guard = w.SpawnUnit(FactionId.Player, UnitType.Footman, cb.Position);
+                w.Step(0.5f);
+                Assert(cb.CaptureProgress < 0.7f, "ControlBeacon must decay when owner holds it uncontested.");
+                _ = guard;
+            }
+
+            // 5. Static guards on LAN Spectator sync, ActiveMissionId clamp, Profile clamping & WorldRenderer O(N)
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("(_lan.IsClient || _lan.IsSpectator)")
+                && main.Contains("if (!_lan.IsClient && !_lan.IsSpectator)")
+                && main.Contains("if (!_lan.IsSpectator)\n                {") || main.Contains("if (!_lan.IsSpectator)\r\n                {"),
+                "Main.cs must sync snapshots for Spectators, skip Spectator local Step, and skip Spectator profile writes.");
+            Assert(main.Contains("if (_world.ActiveMissionId >= 1 && _world.ActiveMissionId <= 16)"),
+                "Main.cs must bound ActiveMissionId to 1..16 before updating profile arrays/masks.");
+
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(wr.Contains("_seenUnitIds.Clear();") && wr.Contains("_placedLabels.Clear();") && wr.Contains("c.Fleeing = false;"),
+                "WorldRenderer must use O(N) _seenUnitIds pruning, cached _placedLabels, and clear critter Fleeing when blocked.");
         }
     }
 }

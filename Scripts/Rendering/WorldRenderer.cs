@@ -229,6 +229,8 @@ namespace ForsakenLords.Rendering
         private readonly AmbientCritter[] _critters = new AmbientCritter[22];
         private bool _crittersReady;
         private readonly List<int> _staleIds = new();
+        private readonly HashSet<int> _seenUnitIds = new();
+        private readonly List<Vector2> _placedLabels = new(16);
 
         private readonly List<FloatingText> _floats = new();
         private readonly List<FxParticle> _particles = new();
@@ -2011,7 +2013,10 @@ namespace ForsakenLords.Rendering
                     else if (MathF.Abs(c.Vel.Y) > 1f && _world.Map.IsWalkable((int)(slideY.X / WorldMap.TileSize), (int)(slideY.Y / WorldMap.TileSize)))
                         c.Pos = slideY;
                     else
+                    {
                         c.Vel = Vector2.Zero;
+                        c.Fleeing = false;
+                    }
                 }
                 _critters[i] = c;
             }
@@ -2124,13 +2129,13 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // 2. Units (full 8-direction + all-action choreography)
+            // 2. Units (O(N) alive-set stale pruning!)
+            _seenUnitIds.Clear();
+            for (int i = 0; i < _world.Units.Count; i++)
+                if (_world.Units[i].IsAlive) _seenUnitIds.Add(_world.Units[i].Id);
             _staleIds.Clear();
             foreach (var id in _unitSprites.Keys)
-            {
-                var u = _world.GetUnit(id);
-                if (u == null || !u.IsAlive) _staleIds.Add(id);
-            }
+                if (!_seenUnitIds.Contains(id)) _staleIds.Add(id);
             for (int i = 0; i < _staleIds.Count; i++)
             {
                 int id = _staleIds[i];
@@ -3446,7 +3451,8 @@ namespace ForsakenLords.Rendering
             // 12b. Squad zone labels drawn above all decor grass/props with Y-stagger anti-overlap pills
             if (!IsTitleDiorama && _fontBold != null && _world != null)
             {
-                var placedLabels = new List<Vector2>(8);
+                _placedLabels.Clear();
+                var placedLabels = _placedLabels;
                 var sqCam = GetViewport().GetCamera2D();
                 float sqZoomY = sqCam != null ? MathF.Max(0.25f, sqCam.Zoom.Y) : 1f;
                 float sqZoomX = sqCam != null ? MathF.Max(0.25f, sqCam.Zoom.X) : 1f;
@@ -3462,7 +3468,7 @@ namespace ForsakenLords.Rendering
                     if (sq.Faction != LocalFaction) continue;
                     bool isSel = sq.Id == SelectedSquadId;
                     if (!ShowAllZones && !isSel) continue;
-                    Color col = SquadColors[sq.ColorIndex % SquadColors.Length];
+                    Color col = SquadColors[(uint)sq.ColorIndex % (uint)SquadColors.Length];
                     Vector2 zc = new(sq.ZoneCenter.X, sq.ZoneCenter.Y);
                     string glyph = sq.Order switch
                     {

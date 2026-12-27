@@ -101,9 +101,12 @@ namespace ForsakenLords.Net
             {
                 bool changed = false;
                 double now = Time.GetTicksMsec() * 0.001;
-                while (_udpListen.GetAvailablePacketCount() > 0)
+                int udpRead = 0;
+                while (_udpListen.GetAvailablePacketCount() > 0 && udpRead < 16)
                 {
+                    udpRead++;
                     byte[] raw = _udpListen.GetPacket();
+                    if (raw.Length > 256) continue;
                     string ip = _udpListen.GetPacketIP();
                     string msg = Encoding.UTF8.GetString(raw);
                     var parts = msg.Split('|');
@@ -152,7 +155,7 @@ namespace ForsakenLords.Net
         {
             if (!float.IsFinite(x) || !float.IsFinite(y)) return;
             int senderId = Multiplayer.GetRemoteSenderId();
-            if (IsHost && senderId != ConnectedPeerId) return;
+            if (IsHost ? senderId != ConnectedPeerId : senderId != 1) return;
             string clean = (text ?? "Ping!").Trim();
             if (clean.Length > 80) clean = clean.Substring(0, 80);
             OnChatPingReceived?.Invoke(x, y, clean);
@@ -264,8 +267,11 @@ namespace ForsakenLords.Net
         public void RpcLobbyUpdate(string summary, bool hostReady, bool rivalReady)
         {
             IsInLobby = true;
-            RivalReady = hostReady;
-            LocalReady = rivalReady;
+            if (!IsSpectator)
+            {
+                RivalReady = hostReady;
+                LocalReady = rivalReady;
+            }
             SetStatus(summary);
             OnLobbyStateChanged?.Invoke(summary);
         }
@@ -337,6 +343,9 @@ namespace ForsakenLords.Net
             if (!(OperatingSystem.IsBrowser() || OS.HasFeature("web")))
                 Multiplayer.MultiplayerPeer = null;
             _spectatorPeerIds.Clear();
+            _discovered.Clear();
+            _udpBroadcast?.Close();
+            _udpBroadcast = null;
             IsHost = false;
             IsClient = false;
             IsSpectator = false;
@@ -381,8 +390,9 @@ namespace ForsakenLords.Net
             }
             if (IsHost && pid != ConnectedPeerId) return;
             SetStatus($"Peer #{id} disconnected.");
+            bool wasInLobby = IsInLobby;
             IsConnectedMatch = false;
-            IsInLobby = false;
+            IsInLobby = IsHost && wasInLobby;
             LocalReady = false;
             RivalReady = false;
             ConnectedPeerId = -1;
@@ -415,7 +425,7 @@ namespace ForsakenLords.Net
         {
             if (!IsHost) return;
             int peerId = Multiplayer.GetRemoteSenderId();
-            if (asSpectator || (ConnectedPeerId > 0 && ConnectedPeerId != peerId))
+            if (asSpectator || IsConnectedMatch || (ConnectedPeerId > 0 && ConnectedPeerId != peerId))
             {
                 if (!_spectatorPeerIds.Contains(peerId)) _spectatorPeerIds.Add(peerId);
                 BroadcastChat("Lobby", "Spectator joined!");
@@ -458,6 +468,7 @@ namespace ForsakenLords.Net
         public void RpcReceiveSnapshot(string snapJson)
         {
             if (!IsClient && !IsSpectator) return;
+            if (string.IsNullOrEmpty(snapJson) || snapJson.Length > 512_000) return;
             var snap = NetProtocol.DeserializeSnapshot(snapJson);
             if (snap != null) OnSnapshotReceived?.Invoke(snap);
         }

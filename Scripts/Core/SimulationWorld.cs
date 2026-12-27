@@ -1169,6 +1169,10 @@ namespace ForsakenLords.Core
             SurvivalWave = 0;
             SurvivalScore = 0;
             SurvivalWaveTimer = 16f;
+            ActiveBlessings.Clear();
+            PendingBlessingChoices.Clear();
+            PlayerDamageMult = 1.0f;
+            PlayerSpeedMult = 1.0f;
             ActiveMissionTitle = "ENDLESS SURVIVAL";
             Player.Timber = Math.Max(Player.Timber, 520);
             Player.Ore = Math.Max(Player.Ore, 580);
@@ -1251,16 +1255,15 @@ namespace ForsakenLords.Core
 
         public bool ApplySurvivalBlessing(SurvivalBlessingKind kind)
         {
+            if (PendingBlessingChoices.Count > 0 && !PendingBlessingChoices.Contains(kind)) return false;
             ActiveBlessings.Add(kind);
             PendingBlessingChoices.Clear();
             var pKeep = GetKeep(FactionId.Player);
             switch (kind)
             {
                 case SurvivalBlessingKind.ForgeOfTitans:
-                    PlayerDamageMult *= 1.18f;
-                    for (int i = 0; i < Units.Count; i++)
-                        if (Units[i].IsAlive && Units[i].Faction == FactionId.Player)
-                            Units[i].AttackDamage = MathF.Round(Units[i].AttackDamage * 1.18f);
+                    // Rely solely on PlayerDamageMult (was double-dipping 1.18^2 = +39.2% per pick!)
+                    PlayerDamageMult = MathF.Min(2.5f, PlayerDamageMult * 1.18f);
                     break;
                 case SurvivalBlessingKind.AegisBastion:
                     for (int i = 0; i < Units.Count; i++)
@@ -1282,7 +1285,7 @@ namespace ForsakenLords.Core
                     Player.Ore += 220; Player.Timber += 220;
                     break;
                 case SurvivalBlessingKind.SwiftMarch:
-                    PlayerSpeedMult *= 1.15f;
+                    PlayerSpeedMult = MathF.Min(1.6f, PlayerSpeedMult * 1.15f);
                     for (int i = 0; i < Units.Count; i++)
                     {
                         var u = Units[i];
@@ -1448,10 +1451,9 @@ namespace ForsakenLords.Core
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, dest, h.Faction, 0f, "CONSUMABLE_USED"));
                 return true;
             }
-            h.Consumables.RemoveAt(slotIdx);
-
             if (item == HeroConsumableKind.HealingSalve)
             {
+                h.Consumables.RemoveAt(slotIdx);
                 float r2 = 165f * 165f;
                 for (int i = 0; i < Units.Count; i++)
                 {
@@ -1465,6 +1467,7 @@ namespace ForsakenLords.Core
             }
             if (item == HeroConsumableKind.ScrollOfProtection)
             {
+                h.Consumables.RemoveAt(slotIdx);
                 float sr2 = 260f * 260f;
                 for (int k = 0; k < Units.Count; k++)
                 {
@@ -3709,13 +3712,14 @@ namespace ForsakenLords.Core
 
         public bool IssueUnitPatrol(int unitId, Vec2 worldPos)
         {
+            if (!float.IsFinite(worldPos.X) || !float.IsFinite(worldPos.Y)) return false;
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.State == UnitState.TrainingInside) return false;
             CancelPendingDojoIfEntering(u);
             Vec2 clamped = new(Math.Clamp(worldPos.X, 96f, Map.WorldWidth - 96f), Math.Clamp(worldPos.Y, 96f, Map.WorldHeight - 96f));
-            Vec2 goal = u.Spec.IsFlying ? clamped : Map.TileToWorldCenter(
-                Map.IsWalkable(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y) ? Map.WorldToTile(clamped).X : Map.FindNearestWalkableTile(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y, 6).X,
-                Map.IsWalkable(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y) ? Map.WorldToTile(clamped).Y : Map.FindNearestWalkableTile(Map.WorldToTile(clamped).X, Map.WorldToTile(clamped).Y, 6).Y);
+            Int2 cTile = Map.WorldToTile(clamped);
+            Int2 wTile = Map.IsWalkable(cTile.X, cTile.Y) ? cTile : Map.FindNearestWalkableTile(cTile.X, cTile.Y, 6);
+            Vec2 goal = u.Spec.IsFlying ? clamped : Map.TileToWorldCenter(wTile.X, wTile.Y);
             u.TargetTile = null; u.TargetUnitId = -1; u.TargetBuildingId = -1;
             if (!u.IsLieutenant && u.SquadId >= 0) RemoveUnitFromSquad(u);
             u.ManualMoveTarget = null;
@@ -4889,7 +4893,7 @@ namespace ForsakenLords.Core
                         UpdateFogOfWar();
                     }
                 }
-                else if (pCount == 0 && eCount == 0 && cb.CapturingFaction != FactionId.Neutral)
+                else if (cb.CapturingFaction != FactionId.Neutral && (cb.CapturingFaction == FactionId.Player ? pCount == 0 : eCount == 0))
                 {
                     cb.CaptureProgress = Math.Max(0f, cb.CaptureProgress - dt * 0.25f);
                     if (cb.CaptureProgress <= 0f) cb.CapturingFaction = FactionId.Neutral;
