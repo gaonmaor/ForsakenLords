@@ -325,6 +325,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Xeno Hero & Commander magic tooltips match alien abilities (no Oathguard)", TestXenoHeroAndCommanderMagicTooltips);
             Run("v1.50.0 LAN ping/disconnect/payload hardening & atomic replay save + profile clamps", TestLanHardeningAndAtomicReplaySaveGuard);
             Run("v1.50.0 Touch hold-drag -> 2-finger pinch zoom clears long-press cleanly", TestTouchHoldDragPinchHandoffGuard);
+            Run("v1.50.0 Weapons upgrade scales linearly matching SpawnUnit & Xeno Masonry says Brood Pit", TestLinearWeaponsUpgradeAndXenoMasonryLabel);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6447,6 +6448,38 @@ namespace ForsakenLords.Tests
             Assert(cam.Contains("_holdDragLasso = false;\n                    _lassoActive = false;\n                    _touchLongPressFired = false;")
                 || cam.Contains("_holdDragLasso = false;\r\n                    _lassoActive = false;\r\n                    _touchLongPressFired = false;"),
                 "Second finger canceling hold-drag lasso must also clear _touchLongPressFired.");
+        }
+
+        private static void TestLinearWeaponsUpgradeAndXenoMasonryLabel()
+        {
+            var w = new SimulationWorld(seed: 175) { DisableEnemyAi = true };
+            w.Player.Ore = 2000; w.Player.Timber = 2000;
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var forge = w.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y), constructed: true);
+            var preUnit = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(90, 0));
+            for (int lv = 1; lv <= 3; lv++)
+            {
+                Assert(w.ResearchWeaponUpgrade(FactionId.Player), $"Start Weapons Lv.{lv}");
+                StepSeconds(w, forge.UpgradeTotalTime + 0.5f);
+            }
+            var postUnit = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(120, 0));
+            Assert(MathF.Abs(preUnit.AttackDamage - (GameCatalog.Footman.AttackDamage * 1.54f)) < 0.02f && MathF.Abs(preUnit.AttackDamage - postUnit.AttackDamage) < 0.55f,
+                $"Pre-upgrade ({preUnit.AttackDamage:F2}) and post-upgrade ({postUnit.AttackDamage:F2}) Footman at Weapons Lv.3 must match linearly (expected {GameCatalog.Footman.AttackDamage * 1.54f:F2})!");
+
+            var xw = new SimulationWorld(seed: 176, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            xw.Player.Ore = 2000; xw.Player.Timber = 2000;
+            var xpKeep = xw.GetKeep(FactionId.Player)!;
+            var evo = xw.SpawnBuilding(FactionId.Player, BuildingType.EvoChamber, new Int2(xpKeep.TileOrigin.X + 4, xpKeep.TileOrigin.Y), constructed: true);
+            xw.ResearchUpgrade(FactionId.Player, UpgradeKind.FortifiedMasonry);
+            StepSeconds(xw, evo.UpgradeTotalTime + 0.5f);
+            xw.DrainEvents();
+            xw.ResearchUpgrade(FactionId.Player, UpgradeKind.FortifiedMasonry);
+            StepSeconds(xw, evo.UpgradeTotalTime + 0.5f);
+            var evs = xw.DrainEvents();
+            bool sawBroodPit = false;
+            foreach (var e in evs)
+                if (e.Kind == SimEventKind.UpgradeComplete && e.Text.Contains("Brood Pit") && !e.Text.Contains("Hovel")) sawBroodPit = true;
+            Assert(sawBroodPit, "Xeno Masonry Lv.2 event must say Brood Pit, not Hovel.");
         }
     }
 }

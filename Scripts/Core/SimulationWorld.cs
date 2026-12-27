@@ -4937,10 +4937,12 @@ namespace ForsakenLords.Core
                         b.UpgradeTotalTime = 0f;
                         if (doneKind == UpgradeKind.Weapons)
                         {
+                            int prevLv = fs.WeaponUpgradeLevel;
                             fs.WeaponUpgradeLevel++;
+                            float ratio = (1f + fs.WeaponUpgradeLevel * 0.18f) / (1f + prevLv * 0.18f);
                             for (int ui = 0; ui < Units.Count; ui++)
                                 if (Units[ui].IsAlive && Units[ui].Faction == b.Faction)
-                                    Units[ui].AttackDamage *= 1.18f;
+                                    Units[ui].AttackDamage *= ratio;
                             Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.WeaponUpgradeLevel, $"Weapons Lv.{fs.WeaponUpgradeLevel}!"));
                         }
                         else if (doneKind == UpgradeKind.Armor)
@@ -4973,8 +4975,9 @@ namespace ForsakenLords.Core
                                 fb.Hp = Math.Min(fb.MaxHp, fb.Hp + boost);
                             }
                             RefreshPopulation();
+                            string popName = fs.Race == RaceId.XenoHive ? "Brood Pit" : "Hovel";
                             Events.Add(new SimEvent(SimEventKind.UpgradeComplete, b.Center, b.Faction, fs.MasonryUpgradeLevel,
-                                fs.MasonryUpgradeLevel >= 2 ? "Masonry Lv.2! (+2 Pop/Hovel)" : "Masonry Lv.1!"));
+                                fs.MasonryUpgradeLevel >= 2 ? $"Masonry Lv.2! (+2 Pop/{popName})" : "Masonry Lv.1!"));
                         }
                         else if (doneKind == UpgradeKind.TimberAxes)
                         {
