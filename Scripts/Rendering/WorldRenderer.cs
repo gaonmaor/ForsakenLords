@@ -207,6 +207,7 @@ namespace ForsakenLords.Rendering
 
         private Node2D? _spriteLayer;
         private TopFxCanvas? _topFxLayer;
+        private OverFogBeaconCanvas? _overFogBeaconLayer;
         private CanvasModulate? _dayNightMod;
 
         private ShaderMaterial? _sharedForestMat;
@@ -317,6 +318,12 @@ namespace ForsakenLords.Rendering
                 }
             }
             return 0;
+        }
+
+        private sealed partial class OverFogBeaconCanvas : Node2D
+        {
+            public WorldRenderer? OwnerRenderer;
+            public override void _Draw() => OwnerRenderer?.DrawOverFogObjectiveBeacons(this);
         }
 
         private sealed partial class TopFxCanvas : Node2D
@@ -1308,6 +1315,7 @@ namespace ForsakenLords.Rendering
 
             QueueRedraw();
             _topFxLayer?.QueueRedraw();
+            _overFogBeaconLayer?.QueueRedraw();
         }
 
         private void UpdateWeatherParticles(float dt)
@@ -2246,7 +2254,7 @@ namespace ForsakenLords.Rendering
                 bool facingNorth = dirY < -0.32f;
                 bool movingEarly = u.Velocity.Length() > 5f;
                 bool isDragon = u.Type is UnitType.Dragon or UnitType.EmberDrake;
-                bool isGryphon = u.Type is UnitType.GryphonRider or UnitType.Mutalisk;
+                bool isGryphon = u.Type is UnitType.GryphonRider or UnitType.Mutalisk or UnitType.Broodlord;
                 bool isHoverPsi = u.Type == UnitType.Cerebrate;
                 bool isBallista = (u.Type == UnitType.Ballista || u.Type == UnitType.Catapult) && !u.IsHero;
                 bool isMounted = u.Spec.IsMounted;
@@ -2270,7 +2278,7 @@ namespace ForsakenLords.Rendering
                     int wingSign = MathF.Sin(animSt.WingPhase) >= 0f ? 1 : -1;
                     if (wingSign == 1 && animSt.LastWingSign == -1 && !u.IsHiddenInside)
                     {
-                        bool isXenoFlyer = u.Type == UnitType.Mutalisk;
+                        bool isXenoFlyer = u.Type is UnitType.Mutalisk or UnitType.Broodlord;
                         Color ringCol = isXenoFlyer ? new Color(0.68f, 0.92f, 0.72f, 0.20f) : new Color(0.96f, 0.88f, 0.72f, 0.24f);
                         _spellRings.Add(new SpellRingFx
                         {
@@ -3008,6 +3016,35 @@ namespace ForsakenLords.Rendering
                 _fogSprite.Material = _fogMat;
             }
             AddChild(_fogSprite);
+            if (_overFogBeaconLayer == null)
+            {
+                _overFogBeaconLayer = new OverFogBeaconCanvas
+                {
+                    Name = "OverFogBeaconLayer",
+                    ZIndex = 25,
+                    OwnerRenderer = this
+                };
+                AddChild(_overFogBeaconLayer);
+            }
+        }
+
+        private void DrawOverFogObjectiveBeacons(CanvasItem ci)
+        {
+            if (_world == null) return;
+            for (int i = 0; i < _world.RelicDrops.Count; i++)
+            {
+                var rd = _world.RelicDrops[i];
+                if (rd.Collected || !rd.IsObjectiveRelic) continue;
+                Int2 rt = _world.Map.WorldToTile(rd.Position);
+                if (_world.Map.GetFog(rt.X, rt.Y) != FogState.Unexplored) continue;
+                Vector2 rp = new(rd.Position.X, rd.Position.Y + MathF.Sin(_animTime * 4f + rd.Id) * 4f);
+                float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f + rd.Id);
+                VisualCraft.DrawSoftGlow(ci, rp, 52f + pulse * 10f, new Color(0.28f, 0.92f, 1f, 0.34f + pulse * 0.16f));
+                ci.DrawArc(rp, 34f + pulse * 10f, 0, Mathf.Tau, 28, new Color(0.32f, 0.95f, 1f, 0.80f), 2.4f);
+                ci.DrawArc(rp, 26f, 0, Mathf.Tau, 24, new Color(1f, 0.88f, 0.32f, 0.90f), 2.0f);
+                if (_fontBold != null)
+                    ci.DrawString(_fontBold, rp + new Vector2(-20f, -34f - pulse * 4f), "RELIC", HorizontalAlignment.Left, -1, 11, new Color(0.56f, 0.99f, 1f));
+            }
         }
 
         private void SyncFogTexture()
@@ -5028,11 +5065,17 @@ namespace ForsakenLords.Rendering
             {
                 float t = Math.Clamp((u.AttackAnimTimer - 0.04f) / 0.24f, 0f, 1f);
                 float sweepSign = u.AttackSwingParity == 0 ? 1f : -1f;
-                if (u.Type == UnitType.Peasant)
+                if (u.IsWorker)
                 {
                     Vector2 fwd = new(MathF.Cos(u.FacingAngle), MathF.Sin(u.FacingAngle));
                     Vector2 imp = p + fwd * (r + 16f);
-                    if (u.State == UnitState.Building)
+                    if (u.Type == UnitType.Drone)
+                    {
+                        Color bioCol = u.State == UnitState.Building ? new Color(0.76f, 0.42f, 1f, t * 0.88f) : new Color(0.42f, 0.96f, 0.56f, t * 0.86f);
+                        ci.DrawArc(imp, 10f + (1f - t) * 12f, 0, Mathf.Tau, 12, bioCol, 2.5f * t + 0.8f);
+                        DrawTaperedSlashRibbon(ci, p, r + 13f, u.FacingAngle - 0.85f, u.FacingAngle + 0.85f, 6.2f * t + 1.2f, bioCol, new Color(0.86f, 1f, 0.72f, t * 0.90f));
+                    }
+                    else if (u.State == UnitState.Building)
                     {
                         ci.DrawArc(imp, 12f + (1f - t) * 14f, 0, Mathf.Tau, 14, new Color(1f, 0.84f, 0.30f, t * 0.88f), 2.8f * t + 0.8f);
                         ci.DrawCircle(imp, 4.2f * t + 1f, new Color(1f, 0.96f, 0.72f, t));

@@ -171,8 +171,19 @@ namespace ForsakenLords.UI
                 var rd = _world.RelicDrops[i];
                 if (rd.Collected) continue;
                 Int2 rt = map.WorldToTile(rd.Position);
-                if (map.GetFog(rt.X, rt.Y) == FogState.Unexplored) continue;
-                DrawCircle(new Vector2(rt.X * sx, rt.Y * sy), 3f, new Color(1f, 0.90f, 0.25f));
+                bool unexp = map.GetFog(rt.X, rt.Y) == FogState.Unexplored;
+                if (unexp && !rd.IsObjectiveRelic) continue;
+                Vector2 mp = new(rt.X * sx, rt.Y * sy);
+                if (rd.IsObjectiveRelic)
+                {
+                    float pulse = 0.5f + 0.5f * MathF.Sin((float)(Time.GetTicksMsec() % 1200UL) / 1200f * Mathf.Tau);
+                    DrawArc(mp, 4.5f + pulse * 3.0f, 0, Mathf.Tau, 14, new Color(0.32f, 0.96f, 1f, 0.85f), 1.6f);
+                    DrawCircle(mp, 3.2f, new Color(1f, 0.90f, 0.25f));
+                }
+                else
+                {
+                    DrawCircle(mp, 3f, new Color(1f, 0.90f, 0.25f));
+                }
             }
 
             float idlePulse = (float)(Time.GetTicksMsec() % 1400UL) / 1400f;

@@ -376,6 +376,7 @@ namespace ForsakenLords
             {
                 if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); return; }
                 if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel(); GetViewport().SetInputAsHandled(); return; }
+                if (_hud.TryCloseTopModal()) { GetViewport().SetInputAsHandled(); return; }
                 if (_inMapEditor) { ExitMapEditorToTitle(); GetViewport().SetInputAsHandled(); return; }
                 if (_inReplayMode) { ExitReplayToTitle(); GetViewport().SetInputAsHandled(); return; }
                 HandleBackOrMenuAction();
@@ -978,9 +979,9 @@ namespace ForsakenLords
         {
             if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); return; }
             if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel(); return; }
+            if (_hud.TryCloseTopModal()) return;
             if (_inMapEditor) { ExitMapEditorToTitle(); return; }
             if (_inReplayMode) { ExitReplayToTitle(); return; }
-            if (_hud.TryCloseTopModal()) return;
             if (!_inMatch || _world == null || _world.Status != MatchStatus.Playing) return;
             if (HasPendingMode()) { CancelPendingModes(); return; }
             if (_hud.IsHowToPlayVisible) { _hud.SetHowToPlayVisible(false); return; }

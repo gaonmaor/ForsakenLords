@@ -462,6 +462,7 @@ namespace ForsakenLords.Tests
             Run("v1.57.0 M7: Campaign balance overhaul (X1 BroodPit, M6 Ballista, M8 T3, X7 relay guards & Forsaken AI)", TestV157M7CampaignBalanceAndX1Supply);
             Run("v1.57.0 M8: Enemy AI decisive finisher push eliminates supply-capped idle stalemates", TestV157M8DecisiveAiFinisherPush);
             Run("v1.57.0 M9: Story-tier campaign fairness (M6/M8 Squire pacing, half enemy bonus on Story)", TestV157M9StoryFairness);
+            Run("v1.57.0 M10: Wave-26 fixes (Over-fog RELIC beacon, Minimap beacon, Broodlord fly, Drone VFX, MMB & Back/Esc)", TestV157M10Wave26PolishFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9739,6 +9740,30 @@ namespace ForsakenLords.Tests
             var m8v = SimulationWorld.CreateCampaignWorld(8, SkirmishDifficulty.Lord, 0);
             Assert(m8v.CountAliveUnitsOfType(FactionId.Enemy, UnitType.Cerebrate) >= 1,
                 "M8 Veteran must retain the starter enemy Cerebrate.");
+        }
+
+        private static void TestV157M10Wave26PolishFixes()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string rep = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "MatchReplay.cs"));
+            Assert(wr.Contains("OverFogBeaconCanvas") && wr.Contains("ZIndex = 25") && wr.Contains("DrawOverFogObjectiveBeacons") && wr.Contains("_overFogBeaconLayer?.QueueRedraw();"),
+                "WorldRenderer must draw unexplored Objective Relic beacons above FogOverlay (ZIndex 25).");
+            Assert(wr.Contains("bool isGryphon = u.Type is UnitType.GryphonRider or UnitType.Mutalisk or UnitType.Broodlord;"),
+                "Spore Broodlord must use the flying wing-hover animation branch.");
+            Assert(wr.Contains("if (u.IsWorker)") && wr.Contains("if (u.Type == UnitType.Drone)"),
+                "Xeno Drone workers must render organic bio claw FX instead of metallic sword slash ribbons.");
+            Assert(hud.Contains("if (unexp && !rd.IsObjectiveRelic) continue;"),
+                "Minimap must show pulsing Objective Relic markers even through unexplored Fog of War.");
+            Assert(cam.Contains("_mousePanIsRight"),
+                "CameraTouchController must separate middle-mouse pan from right-mouse long-press/hold-drag.");
+            Assert(main.IndexOf("if (_hud.TryCloseTopModal())", StringComparison.Ordinal) < main.IndexOf("if (_inMapEditor) { ExitMapEditorToTitle()", StringComparison.Ordinal),
+                "Key.Escape/Back must close open modals before exiting Map Editor or Replay Theater.");
+            Assert(rep.Contains("_origTiles") && rep.Contains("world.Map.TerrainDirty = true;"),
+                "ReplayPlayer.Seek must restore original Forest/Ore tiles on backward scrub.");
         }
     }
 }

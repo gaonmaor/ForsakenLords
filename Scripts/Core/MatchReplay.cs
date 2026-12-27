@@ -305,11 +305,29 @@ namespace ForsakenLords.Core
         }
 
         private readonly Dictionary<int, NetUnitState> _nextByIdCache = new();
+        private SimulationWorld? _cachedWorld;
+        private TileKind[]? _origTiles;
+        private int[]? _origRes;
 
         public void Seek(float timeSec, SimulationWorld world)
         {
             CurrentTime = Math.Clamp(timeSec, 0f, Math.Max(0f, Duration));
             if (Data.Frames.Count == 0) return;
+
+            if (!ReferenceEquals(_cachedWorld, world))
+            {
+                _cachedWorld = world;
+                int tot = world.Map.Width * world.Map.Height;
+                _origTiles = new TileKind[tot];
+                _origRes = new int[tot];
+                int k = 0;
+                for (int y = 0; y < world.Map.Height; y++)
+                    for (int x = 0; x < world.Map.Width; x++, k++)
+                    {
+                        _origTiles[k] = world.Map.GetTile(x, y);
+                        _origRes[k] = world.Map.GetResource(x, y);
+                    }
+            }
 
             int idx = 0;
             for (int i = 0; i < Data.Frames.Count - 1; i++)
@@ -318,6 +336,23 @@ namespace ForsakenLords.Core
                 else break;
             }
             var a = Data.Frames[idx];
+            // Restore original Forest/Ore tiles before applying frame's depleted mask so backward scrubbing restores trees & ore!
+            if (_origTiles != null && _origRes != null && world.Map.Width * world.Map.Height == _origTiles.Length)
+            {
+                int k = 0;
+                bool anyRestored = false;
+                for (int y = 0; y < world.Map.Height; y++)
+                    for (int x = 0; x < world.Map.Width; x++, k++)
+                    {
+                        var cur = world.Map.GetTile(x, y);
+                        if (cur != _origTiles[k])
+                        {
+                            world.Map.SetTile(x, y, _origTiles[k], _origRes[k]);
+                            anyRestored = true;
+                        }
+                    }
+                if (anyRestored) world.Map.TerrainDirty = true;
+            }
             NetProtocol.ApplySnapshot(world, a, snapPositions: true);
 
             if (idx + 1 < Data.Frames.Count)
