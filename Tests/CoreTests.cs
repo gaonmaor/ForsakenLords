@@ -329,6 +329,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 BileBomber Attack-Ground hits buildings 3x, emits BILE_BURST & leaves squad", TestBileBomberUnifiedDetonation);
             Run("v1.50.0 BannerOfHaste boosts attack speed & Building siege gets haste/buff/range aura", TestBannerOfHasteAndBuildingAttackParity);
             Run("v1.50.0 Relic tooltip-vs-sim parity: Chalice +6 HP/s, TomeOfWisdom Ult CD & BannerOfHaste", TestRelicTooltipSimParity);
+            Run("v1.50.0 Hidden Officers/Heroes inside Dojos do not project ghost auras", TestHiddenUnitsDoNotProjectGhostAuras);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6546,6 +6547,30 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("hero.HeroSkillCooldown *= 0.85f; hero.HeroUltCooldown *= 0.85f;"),
                 "TomeOfWisdom must reduce both HeroSkillCooldown and HeroUltCooldown by 15%.");
+        }
+
+        private static void TestHiddenUnitsDoNotProjectGhostAuras()
+        {
+            var w = new SimulationWorld(seed: 180) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var lt = w.SpawnUnit(FactionId.Player, UnitType.Warden, pKeep.Center + new Vec2(120, 0));
+            lt.LtArchetype = LieutenantArchetype.VanguardCaptain;
+            var m = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(140, 0));
+            var sq = w.FormCompanyFromUnits(FactionId.Player, new[] { lt.Id, m.Id }, out _)!;
+            Assert(sq != null, "Company formed.");
+            w.Step(0.05f);
+            Assert(m.HasLieutenantAura, "Visible Lieutenant must project aura to nearby squadmate.");
+            lt.State = UnitState.TrainingInside;
+            w.Step(0.05f);
+            Assert(!m.HasLieutenantAura, "Lieutenant hidden inside Dojo must NOT project ghost aura.");
+
+            var h = w.SpawnUnit(FactionId.Player, UnitType.Champion, pKeep.Center + new Vec2(220, 0));
+            h.IsHero = true; h.TalentTier2 = HeroTalent.WarcallerAura;
+            var ally = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(240, 0));
+            h.State = UnitState.TrainingInside;
+            ally.BuffTimer = 0f;
+            w.Step(0.05f);
+            Assert(ally.BuffTimer == 0f, "Hero hidden inside Dojo must NOT project WarcallerAura.");
         }
     }
 }

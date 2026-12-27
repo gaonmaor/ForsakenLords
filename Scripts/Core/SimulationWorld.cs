@@ -4757,7 +4757,7 @@ namespace ForsakenLords.Core
             {
                 var sq = Squads[i];
                 var lt = GetUnit(sq.LieutenantUnitId);
-                if (lt == null || !lt.IsAlive) continue;
+                if (lt == null || !lt.IsAlive || lt.IsHiddenInside) continue;
                 lt.ActiveSquadAura = lt.LtArchetype;
                 lt.HasLieutenantAura = lt.LtArchetype != LieutenantArchetype.None;
                 float auraRad = GameCatalog.LieutenantAuraRadius * (1f + GetFaction(lt.Faction).BattleTacticsLevel * 0.20f);
@@ -4765,7 +4765,7 @@ namespace ForsakenLords.Core
                 for (int j = 0; j < sq.MemberIds.Count; j++)
                 {
                     var m = GetUnit(sq.MemberIds[j]);
-                    if (m != null && m.IsAlive && Vec2.DistanceSquared(lt.Position, m.Position) <= r2)
+                    if (m != null && m.IsAlive && !m.IsHiddenInside && Vec2.DistanceSquared(lt.Position, m.Position) <= r2)
                     {
                         m.HasLieutenantAura = true;
                         m.ActiveSquadAura = lt.LtArchetype;
@@ -4778,7 +4778,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var h = Units[i];
-                if (!h.IsAlive || !h.IsHero) continue;
+                if (!h.IsAlive || h.IsHiddenInside || !h.IsHero) continue;
                 bool warcaller = h.TalentTier2 == HeroTalent.WarcallerAura || h.HasRelic(RelicKind.HornOfTheAncients);
                 bool isAldric = h.CampaignHeroId == CampaignHeroId.Aldric;
                 bool isKrax = h.CampaignHeroId == CampaignHeroId.Kraxthul;
