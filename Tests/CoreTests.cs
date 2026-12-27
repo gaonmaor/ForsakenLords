@@ -350,6 +350,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 BroodSovereign Ult keeps CD when no targets & VenomMatriarch scales Acid Glands", TestBroodSovereignUltAndVenomMatriarchScaling);
             Run("v1.50.0 Champion Astral Storm scales ArcaneMastery once & AstralRanger respects stealth", TestAstralStormSingleScalingAndStealth);
             Run("v1.50.0 Squad recruit/join/assign/attack/successor skip hidden & undetected units", TestSquadHiddenAndStealthGuards);
+            Run("v1.50.0 Auto-Repair does not permanently hijack timber Peasant as Manual builder", TestAutoRepairResumesTimberWithoutHijack);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7045,6 +7046,24 @@ namespace ForsakenLords.Tests
             Assert(w.ToggleBurrow(lurk.Id) && lurk.IsBurrowed, "SporeLurker should burrow.");
             Assert(w.IssueSquadAttackTarget(sq.Id, lurk.Position, targetUnitId: lurk.Id), "SquadAttackTarget returns true.");
             Assert(u3.TargetUnitId != lurk.Id, "Squad must not focus-lock undetected burrowed SporeLurker.");
+        }
+
+        private static void TestAutoRepairResumesTimberWithoutHijack()
+        {
+            var w = new SimulationWorld(seed: 197) { DisableEnemyAi = true };
+            w.Player.AutoRepairEnabled = true;
+            var kp = w.GetKeep(FactionId.Player)!;
+            var tw = w.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y), constructed: true);
+            tw.Hp = tw.MaxHp * 0.50f;
+            foreach (var u in w.Units)
+                if (u.Faction == FactionId.Player && u.IsWorker) u.Hp = 0f;
+            var lum = w.SpawnUnit(FactionId.Player, UnitType.Peasant, tw.Center + new Vec2(50, 0));
+            lum.AssignedDuty = WorkerDuty.GatherTimber;
+            lum.ManualDutyOverride = false;
+            lum.State = UnitState.Gathering;
+            StepSeconds(w, 2.5f);
+            Assert(lum.AssignedDuty == WorkerDuty.GatherTimber && !lum.ManualDutyOverride,
+                $"Auto-Repair must NOT permanently hijack timber Peasant into Manual BuildAndRepair! duty={lum.AssignedDuty} mdo={lum.ManualDutyOverride}");
         }
     }
 }

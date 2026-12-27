@@ -8301,7 +8301,7 @@ namespace ForsakenLords.Core
                 if (eb.IsAlive && eb.Faction == FactionId.Enemy && eb.Spec.IsOrganic && !eb.IsConstructed && !eb.IsMorphing)
                 {
                     var d = FindAvailableWorker(FactionId.Enemy, eb.Center, preferBuilders: true);
-                    if (d != null && d.State != UnitState.Building) { d.TargetBuildingId = eb.Id; d.State = UnitState.Building; AssignPath(d, NearestPointAroundBuilding(eb, d.Position)); }
+                    if (d != null && d.State != UnitState.Building) { ClearTransientOrders(d); d.TargetBuildingId = eb.Id; d.State = UnitState.Building; AssignPath(d, NearestPointAroundBuilding(eb, d.Position)); }
                 }
             }
 
@@ -8428,7 +8428,15 @@ namespace ForsakenLords.Core
                 if (w.State == UnitState.Idle) d2 *= 0.25f;
                 if (d2 < bestD2) { bestD2 = d2; helper = w; }
             }
-            if (helper != null) OrderWorkerToBuildOrRepair(helper.Id, damaged.Id);
+            if (helper != null)
+            {
+                ClearTransientOrders(helper);
+                helper.TargetTile = null;
+                helper.TargetUnitId = -1;
+                helper.TargetBuildingId = damaged.Id;
+                helper.State = UnitState.Building;
+                AssignPath(helper, NearestPointAroundBuilding(damaged, helper.Position));
+            }
         }
 
         private void CleanupDeadEntities()
