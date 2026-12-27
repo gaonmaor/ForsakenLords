@@ -1382,7 +1382,7 @@ namespace ForsakenLords.Rendering
                         break;
                     case BuildingType.Barracks:
                         _buildingSmokeTimers[b.Id] = b.ActiveTraineeIds.Count > 0 ? 0.24f : 0.95f;
-                        if (b.ActiveTraineeIds.Count > 0)
+                        if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction)
                             SpawnBurst(c + new Vector2(0, -10f), new Color(1f, 0.86f, 0.40f), 2, 54f, 2.4f, 0.36f);
                         break;
                     case BuildingType.ArcaneSanctum:
@@ -4010,7 +4010,7 @@ namespace ForsakenLords.Rendering
                             break;
                         }
                     case BuildingType.ArcheryRange:
-                        if (b.ActiveTraineeIds.Count > 0)
+                        if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction)
                         {
                             float u = (_animTime * 1.4f + b.Id) % 1f;
                             Vector2 s = c + new Vector2(-42, 10);
@@ -4350,7 +4350,7 @@ namespace ForsakenLords.Rendering
                     string qName = qType == UnitType.Ballista ? "BALLISTA" : GameCatalog.GetUnit(qType).Name.ToUpperInvariant();
                     Color qCol = qType == UnitType.Dragon ? new Color(1f, 0.50f, 0.18f) : (qType is UnitType.Ballista or UnitType.Catapult or UnitType.RoyalGuard ? new Color(0.95f, 0.76f, 0.34f) : (qType == UnitType.GryphonRider ? new Color(0.42f, 0.86f, 1f) : new Color(0.32f, 0.92f, 0.50f)));
                     string klbl = b.Type == BuildingType.Overhive
-                        ? $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s [Q:{b.TrainQueue.Count}] [L:{b.LarvaCharges}/3]"
+                        ? $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s [Q:{b.TrainQueue.Count}] [L:{b.LarvaCharges}/{(b.LarvaCharges > 3 ? 4 : 3)}]"
                         : $"{qName} {(int)(kpct * 100)}% • {b.CurrentTrainTimer:F1}s  [Q:{b.TrainQueue.Count}]";
                     DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(128f, rect.Size.X), kpct, klbl, qCol, new Color(0.95f, 0.80f, 0.34f));
                     for (int q = 0; q < b.TrainQueue.Count; q++)
@@ -4388,12 +4388,12 @@ namespace ForsakenLords.Rendering
                         UpgradeKind.KeepTierUpgrade => new Color(1f, 0.90f, 0.36f),
                         _ => new Color(1f, 0.80f, 0.30f)
                     };
-                    string prefix = (b.ActiveUpgrade == UpgradeKind.Weapons || b.ActiveUpgrade == UpgradeKind.Armor) ? "FORGING" : "TECH";
+                    string prefix = b.Spec.IsOrganic ? "MUTATING" : ((b.ActiveUpgrade == UpgradeKind.Weapons || b.ActiveUpgrade == UpgradeKind.Armor) ? "FORGING" : "TECH");
                     DrawHouseProgressPill(ci, c.X, pillTopY, MathF.Max(124f, rect.Size.X + 12f), fp, $"{prefix} {uname} {(int)(fp * 100)}% • {b.UpgradeTimer:F1}s", barCol, new Color(1f, 0.82f, 0.34f));
                     pillTopY -= 28f;
                 }
 
-                if (b.ActiveTraineeIds.Count > 0)
+                if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction)
                 {
                     var tr = _world.GetUnit(b.ActiveTraineeIds[0]);
                     if (tr != null && tr.TrainingTargetType.HasValue)

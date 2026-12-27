@@ -305,6 +305,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Barracks Bulwark trains cleanly, LarvaCharges/SkyAndSiege apply on start & APK streams live", TestBarracksBulwarkLarvaAndApkStreaming);
             Run("v1.49.0 Campaign ambush/boss waves actually march with Attack-Move (no frozen spawns)", TestCampaignAmbushWavesMarchWithAttackMove);
             Run("v1.49.0 LAN snapshot syncs cooldowns, live stats, Dojo trainees & Militia Bell", TestLanSnapshotSyncsCooldownsDojoAndMilitiaBell);
+            Run("v1.49.0 Xeno Larva cap /4 parity, MUTATING pill & fog-safe enemy Dojo pill", TestXenoLarvaCapDisplayAndFogSafeDojoPill);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5984,6 +5985,20 @@ namespace ForsakenLords.Tests
             Assert(cTr.TrainingBuildingId == bar.Id && cTr.TrainingTargetType == UnitType.Footman && MathF.Abs(cTr.TrainingTimer - 3.2f) < 0.1f,
                 "Trainee dojo progress must sync.");
             Assert(MathF.Abs(client.Player.CallToArmsCooldown - 42.5f) < 0.1f, "Faction Militia Bell cooldown must sync.");
+        }
+
+        private static void TestXenoLarvaCapDisplayAndFogSafeDojoPill()
+        {
+            string? repoRoot = FindRepoRoot();
+            Assert(repoRoot != null, "Could not locate repository root.");
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
+            Assert(!wr.Contains("LarvaCharges}/3") && !hud.Contains("Larva {b.LarvaCharges}/3"),
+                "Overhive Larva labels must scale to /4 when BroodQueen injects a 4th charge (never display 4/3!).");
+            Assert(wr.Contains("b.Spec.IsOrganic ? \"MUTATING\""),
+                "WorldRenderer must label organic Xeno upgrades as MUTATING instead of FORGING.");
+            Assert(wr.Contains("if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction)"),
+                "WorldRenderer must not leak enemy Dojo trainee progress pills through fog.");
         }
     }
 }

@@ -4726,7 +4726,7 @@ namespace ForsakenLords.UI
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconPop, $"+{bonus} Pop (Free: {pf.PopFree})", pf.PopFree == 0 ? new Color(1f, 0.42f, 0.36f) : new Color(0.72f, 0.96f, 0.78f),
                     $"Alive: {pf.AliveUnits} • Queued: {pf.QueuedUnits} • Cap: {pf.PopCap}"));
                 if (b.Type == BuildingType.Overhive)
-                    _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdEvolve, $"Larva {b.LarvaCharges}/3", new Color(0.78f, 0.98f, 0.44f), "Each Larva charge halves Xeno hatch time (+1 every 14s)."));
+                    _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdEvolve, $"Larva {b.LarvaCharges}/{(b.LarvaCharges > 3 ? 4 : 3)}", new Color(0.78f, 0.98f, 0.44f), "Each Larva charge halves Xeno hatch time (+1 every 14s, up to 4 via Inject Larva)."));
             }
             else if (b.Spec.AttackDamage > 0f)
             {
