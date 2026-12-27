@@ -3827,8 +3827,7 @@ namespace ForsakenLords.Core
                 var u = GetUnit(unitIds[i]);
                 if (u == null || !u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.IsWorker || !u.IsCombatUnit || u.IsLieutenant) continue;
                 if (u.SquadId == sq.Id) continue;
-                u.ManualMoveTarget = null;
-                u.HoldManualPosition = false;
+                ClearTransientOrders(u);
                 AddUnitToSquad(u, sq);
                 moved++;
             }
@@ -3884,8 +3883,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < eligible.Count && sq.MemberIds.Count < GameCatalog.MaxSquadMembers; i++)
             {
                 var u = eligible[i].Unit;
-                u.ManualMoveTarget = null;
-                u.HoldManualPosition = false;
+                ClearTransientOrders(u);
                 AddUnitToSquad(u, sq);
                 added++;
             }
@@ -3928,8 +3926,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < eligible.Count && best.MemberIds.Count < GameCatalog.MaxSquadMembers; i++)
             {
                 var u = eligible[i].Unit;
-                u.ManualMoveTarget = null;
-                u.HoldManualPosition = false;
+                ClearTransientOrders(u);
                 AddUnitToSquad(u, best);
                 added++;
             }
@@ -5376,7 +5373,7 @@ namespace ForsakenLords.Core
                 }
                 u.TargetUnitId = -1;
             }
-            if (u.TargetBuildingId >= 0 && u.State != UnitState.EnteringTraining)
+            if (u.TargetBuildingId >= 0 && u.State != UnitState.EnteringTraining && u.State != UnitState.Building)
             {
                 var focusB = GetBuilding(u.TargetBuildingId);
                 if (focusB != null && focusB.IsAlive && AreHostile(u.Faction, focusB.Faction))
@@ -5735,7 +5732,7 @@ namespace ForsakenLords.Core
                 }
                 u.TargetUnitId = -1;
             }
-            if (u.TargetBuildingId >= 0 && u.State != UnitState.EnteringTraining)
+            if (u.TargetBuildingId >= 0 && u.State != UnitState.EnteringTraining && u.State != UnitState.Building)
             {
                 var focusB = GetBuilding(u.TargetBuildingId);
                 if (focusB != null && focusB.IsAlive && AreHostile(u.Faction, focusB.Faction))
@@ -7145,7 +7142,10 @@ namespace ForsakenLords.Core
                 bool saveForCrownAltar = Enemy.Race == RaceId.IronCrown && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null;
                 bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && Enemy.KeepTier >= 2 && !_enemyHeroAscended;
                 bool saveForCrownHero = Enemy.Race == RaceId.IronCrown && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null && !_enemyHeroAscended;
-                int oreReserve = (saveForCrownAltar || saveForXenoHero || saveForCrownHero) ? 140 : 0;
+                bool saveForTurtleTowers = Enemy.Race == RaceId.IronCrown && EnemyStrategy == AiStrategyStyle.Turtle
+                    && ElapsedTime >= 42f && EnemyTowersUpgradedCount < 2
+                    && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) > EnemyTowersUpgradedCount;
+                int oreReserve = (saveForCrownAltar || saveForXenoHero || saveForCrownHero || saveForTurtleTowers) ? 140 : 0;
 
                 int enemyKeeps = CountEnemyKeeps();
                 int baseWorkers = Difficulty switch { SkirmishDifficulty.Squire => 6, SkirmishDifficulty.Forsaken => 10, _ => 8 };
@@ -7514,8 +7514,11 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // Save resources for Hero ascension before optional tech upgrades
-            if (Difficulty != SkirmishDifficulty.Squire && (_enemyHeroAscended || ElapsedTime >= 68f))
+            // Save resources for Hero ascension (and Turtle Watchtower upgrades!) before optional tech upgrades
+            bool turtleSavingTowerUpg = EnemyStrategy == AiStrategyStyle.Turtle && EnemyTowersUpgradedCount < 2
+                && CountBuildingsOfType(FactionId.Enemy, BuildingType.Watchtower) > EnemyTowersUpgradedCount
+                && Enemy.Ore < 210;
+            if (Difficulty != SkirmishDifficulty.Squire && !turtleSavingTowerUpg && (_enemyHeroAscended || ElapsedTime >= 68f))
             {
                 if (EnemyStrategy == AiStrategyStyle.Turtle)
                 {

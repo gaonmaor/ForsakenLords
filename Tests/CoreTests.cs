@@ -312,6 +312,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 Survival waves snap ground spawns to walkable tiles & avoid OrderIssued spam", TestSurvivalWavesSpawnWalkableNoSpam);
             Run("v1.49.0 Xeno Commander War Banner summons Scytheling Broodguards (faction pure)", TestXenoCommanderWarBannerSummonsBroodguards);
             Run("v1.49.0 TownPortal teleports allies spawned AFTER Hero, keeps scroll if no Keep & clears Patrol", TestTownPortalMidLoopAndNoKeepGuard);
+            Run("v1.49.0 Company Assign/Gather clear Patrol/A-Move & targeted worker Build keeps exact site", TestCompanyGatherClearsOrdersAndWorkerKeepsBuildTarget);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6156,6 +6157,34 @@ namespace ForsakenLords.Tests
             pKeep.Hp = 0f;
             Assert(!w.UseHeroConsumable(hero.Id, 0), "TownPortal must fail cleanly when Keep is destroyed.");
             Assert(hero.Consumables.Count == 1, "TownPortal must NOT consume scroll when Keep is gone!");
+        }
+
+        private static void TestCompanyGatherClearsOrdersAndWorkerKeepsBuildTarget()
+        {
+            var w = new SimulationWorld(seed: 163) { DisableEnemyAi = true };
+            w.Player.Ore = 500;
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var lt = w.SpawnUnit(FactionId.Player, UnitType.Templar, pKeep.Center + new Vec2(100, 0));
+            Assert(w.PromoteToLieutenant(lt.Id, out SquadEntity? sq) && sq != null, "Promote Lieutenant.");
+
+            var pat = w.SpawnUnit(FactionId.Player, UnitType.Archer, pKeep.Center + new Vec2(130, 0));
+            pat.IsPatrolling = true;
+            pat.PatrolAnchorA = pat.Position;
+            pat.PatrolAnchorB = pat.Position + new Vec2(120, 0);
+            pat.AttackMoveTarget = pat.Position + new Vec2(200, 0);
+            pat.WaypointQueue.Add((pat.Position + new Vec2(250, 0), true));
+            Assert(w.GatherNearbyToSquad(sq!.Id) >= 1, "Gather should pull nearby free Archer.");
+            Assert(!pat.IsPatrolling && !pat.AttackMoveTarget.HasValue && pat.WaypointQueue.Count == 0,
+                "GatherNearbyToSquad must clear stale Patrol, AttackMove & WaypointQueue!");
+
+            // Targeted Build/Repair order must NOT be wiped by hostile TargetBuildingId check on tick 1
+            var closeSite = w.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 0), constructed: false);
+            var farSite = w.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(pKeep.TileOrigin.X + 8, pKeep.TileOrigin.Y + 0), constructed: false);
+            var worker = w.SpawnUnit(FactionId.Player, UnitType.Peasant, closeSite.Center + new Vec2(-28, 0));
+            Assert(w.OrderWorkerToBuildOrRepair(worker.Id, farSite.Id), "Order worker to build farther Watchtower.");
+            w.Step(0.05f);
+            Assert(worker.TargetBuildingId == farSite.Id,
+                $"Worker must keep explicit Watchtower build target instead of snapping to closer Hovel! target={worker.TargetBuildingId} vs far={farSite.Id}, close={closeSite.Id}");
         }
     }
 }
