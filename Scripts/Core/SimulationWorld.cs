@@ -4361,7 +4361,7 @@ namespace ForsakenLords.Core
                         if (instant)
                         {
                             if (drop.Kind == RelicKind.TomeOfStrength) { hero.AttackDamage += 6f; hero.MaxHp += 35f; hero.Hp += 35f; }
-                            else if (drop.Kind == RelicKind.TomeOfWisdom) { AwardHeroXp(hero.Position, hero.Faction, 120); hero.HeroSkillCooldown *= 0.85f; }
+                            else if (drop.Kind == RelicKind.TomeOfWisdom) { AwardHeroXp(hero.Position, hero.Faction, 120); hero.HeroSkillCooldown *= 0.85f; hero.HeroUltCooldown *= 0.85f; }
                             else if (drop.Kind == RelicKind.TomeOfFortitude) { hero.Armor += 2f; hero.MaxHp += 65f; hero.Hp += 65f; }
                             else if (drop.Kind == RelicKind.ScrollOfProtection)
                             {
@@ -5249,7 +5249,7 @@ namespace ForsakenLords.Core
                 // Passive regeneration (Keep proximity, Bio-Creep, Burrow, Templar/Champion innate, Chalice relic, Sacred Vigor)
                 var homeKeep = GetKeep(u.Faction);
                 u.OnCreep = u.Spec.IsXeno && IsOnFriendlyCreep(u.Faction, u.Position);
-                float regen = u.Spec.SelfRegen + u.CountRelic(RelicKind.ChaliceOfRenewal) * 5.0f + u.CountRelic(RelicKind.VoidSymbioteCore) * 5.0f;
+                float regen = u.Spec.SelfRegen + u.CountRelic(RelicKind.ChaliceOfRenewal) * 6.0f + u.CountRelic(RelicKind.VoidSymbioteCore) * 5.0f;
                 if (u.OnCreep) regen += 2.0f;
                 if (u.IsBurrowed) regen += 3.0f;
                 if (u.IsHero || u.Type == UnitType.Templar || u.Type == UnitType.Champion)

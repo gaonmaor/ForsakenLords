@@ -1143,7 +1143,7 @@ namespace ForsakenLords.Core
         public static string GetRelicBonusSummary(RelicKind kind) => kind switch
         {
             RelicKind.VampiricFang => "Equipped: 25% Lifesteal on Hero attacks",
-            RelicKind.BannerOfHaste => "Equipped: +22% Attack Speed & Haste Aura",
+            RelicKind.BannerOfHaste => "Equipped: +22% Attack Speed & +18% Move Speed",
             RelicKind.AegisShard => "Equipped: +45 Max HP & +2.5 Armor",
             RelicKind.FrostbiteOrb => "Equipped: Frost-slowing attacks (2.8s)",
             RelicKind.CrownOfValor => "Equipped: +6 Attack Dmg & +25% XP gain",

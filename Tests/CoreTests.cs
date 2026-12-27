@@ -328,6 +328,7 @@ namespace ForsakenLords.Tests
             Run("v1.50.0 Weapons upgrade scales linearly matching SpawnUnit & Xeno Masonry says Brood Pit", TestLinearWeaponsUpgradeAndXenoMasonryLabel);
             Run("v1.50.0 BileBomber Attack-Ground hits buildings 3x, emits BILE_BURST & leaves squad", TestBileBomberUnifiedDetonation);
             Run("v1.50.0 BannerOfHaste boosts attack speed & Building siege gets haste/buff/range aura", TestBannerOfHasteAndBuildingAttackParity);
+            Run("v1.50.0 Relic tooltip-vs-sim parity: Chalice +6 HP/s, TomeOfWisdom Ult CD & BannerOfHaste", TestRelicTooltipSimParity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6523,6 +6524,28 @@ namespace ForsakenLords.Tests
             float expectedCd = h.Spec.AttackCooldown * 0.80f * 0.78f;
             Assert(h.AttackCooldownTimer > 0f && h.AttackCooldownTimer <= expectedCd + 0.02f,
                 $"Hero with Buff + BannerOfHaste must apply both haste multipliers when sieging buildings (expected <= {expectedCd:F2}, got {h.AttackCooldownTimer:F2}).");
+        }
+
+        private static void TestRelicTooltipSimParity()
+        {
+            var w = new SimulationWorld(seed: 179) { DisableEnemyAi = true };
+            var pKeep = w.GetKeep(FactionId.Player)!;
+            var h = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(280f, 0f));
+            h.IsHero = true;
+            h.Relics.Add(RelicKind.ChaliceOfRenewal);
+            h.Hp = 100f;
+            float baseRegen = h.Spec.SelfRegen;
+            StepSeconds(w, 1.0f);
+            float gained = h.Hp - 100f;
+            Assert(MathF.Abs(gained - (baseRegen + 6.0f)) < 0.25f, $"ChaliceOfRenewal must grant +6.0 HP/s matching tooltip, gained {gained:F2} (base={baseRegen:F2}).");
+
+            string tip = GameCatalog.GetRelicBonusSummary(RelicKind.BannerOfHaste);
+            Assert(tip.Contains("+22% Attack Speed") && tip.Contains("+18% Move Speed"), $"BannerOfHaste tooltip mismatch: {tip}");
+
+            string? repoRoot = FindRepoRoot();
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("hero.HeroSkillCooldown *= 0.85f; hero.HeroUltCooldown *= 0.85f;"),
+                "TomeOfWisdom must reduce both HeroSkillCooldown and HeroUltCooldown by 15%.");
         }
     }
 }
