@@ -382,6 +382,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 Enemy Commander targets Player Keep in LAN, ignores Player alert & keeps retreat", TestCommanderLanFactionAndRetreatHysteresis);
             Run("v1.51.0 Building upgrades un-nested from Tower if-block & every tech mapped to host", TestBuildingUpgradeTilesNotSwallowedAndAllMapped);
             Run("v1.51.0 Overhive & LAN Client AutoTrain work; Xeno/LAN pop & income tooltips accurate", TestOverhiveAndLanAutoTrainParity);
+            Run("v1.51.0 Main Replay/Editor double-click/smart-cmd guards & LAN worker Build/Return cmds", TestLanWorkerBuildReturnAndReplayGuards);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7658,6 +7659,39 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("Toggle auto-spawning Drones"), "Overhive must expose Auto:On/Off tile.");
             Assert(hud.Contains("EnemyTimberIncomePerMin") && hud.Contains("Brood Pits"), "HUD tooltips must show LAN income & Xeno Brood Pits.");
+        }
+
+        private static void TestLanWorkerBuildReturnAndReplayGuards()
+        {
+            var w = new SimulationWorld(seed: 277) { DisableEnemyAi = true };
+            var eKeep = w.GetKeep(FactionId.Enemy)!;
+            var eWkr = w.SpawnUnit(FactionId.Enemy, UnitType.Peasant, eKeep.Center + new Vec2(90, 0));
+            var eBld = w.SpawnBuilding(FactionId.Enemy, BuildingType.Hovel, new Int2(eKeep.TileOrigin.X + 4, eKeep.TileOrigin.Y), constructed: false);
+            var pBld = w.GetKeep(FactionId.Player)!;
+
+            // Cross-faction reject
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.WorkerBuildOrRepair, EntityId = eWkr.Id, TargetId = pBld.Id }),
+                "WorkerBuildOrRepair must reject hostile building.");
+            // Own unfinished building accepted
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.WorkerBuildOrRepair, EntityId = eWkr.Id, TargetId = eBld.Id }),
+                "WorkerBuildOrRepair must succeed on own unfinished building.");
+            // WorkerReturnResources accepted only when carrying
+            eWkr.CarriedAmount = 12; eWkr.CarriedResourceKind = TileKind.OreVein;
+            Assert(NetProtocol.ApplyCommandToWorld(w, FactionId.Enemy, new NetCommandMsg { Kind = NetCmdKind.WorkerReturnResources, EntityId = eWkr.Id }),
+                "WorkerReturnResources must succeed when carrying resources.");
+            Assert(!NetProtocol.ApplyCommandToWorld(w, FactionId.Player, new NetCommandMsg { Kind = NetCmdKind.WorkerReturnResources, EntityId = eWkr.Id }),
+                "WorkerReturnResources must reject enemy worker.");
+
+            // Static Main.cs guards
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Main.cs"));
+            int dcIdx = main.IndexOf("private void HandleWorldDoubleClick", StringComparison.Ordinal);
+            int scIdx = main.IndexOf("private void HandleSmartCommand", StringComparison.Ordinal);
+            Assert(dcIdx > 0 && main.Substring(dcIdx, 180).Contains("_inReplayMode") && main.Substring(dcIdx, 180).Contains("_inMapEditor"),
+                "HandleWorldDoubleClick must guard _inReplayMode & _inMapEditor.");
+            Assert(scIdx > 0 && main.Substring(scIdx, 200).Contains("_inReplayMode") && main.Substring(scIdx, 200).Contains("_inMapEditor"),
+                "HandleSmartCommand must guard _inReplayMode & _inMapEditor.");
+            Assert(main.Contains("NetCmdKind.WorkerBuildOrRepair") && main.Contains("NetCmdKind.WorkerReturnResources"),
+                "Main.cs must route LAN client worker Build/Repair & ReturnResources commands to Host.");
         }
     }
 }

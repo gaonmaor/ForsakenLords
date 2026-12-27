@@ -50,7 +50,9 @@ namespace ForsakenLords.Core
         RelicAction = 39,
         BuyMerchantItem = 40,
         SquadMove = 41,
-        AttackGround = 42
+        AttackGround = 42,
+        WorkerBuildOrRepair = 43,
+        WorkerReturnResources = 44
     }
 
     public sealed class NetCommandMsg
@@ -1384,6 +1386,17 @@ namespace ForsakenLords.Core
                     {
                         var u = w.GetUnit(cmd.EntityId);
                         return u != null && u.Faction == senderFaction && w.IssueUnitAttackGround(u.Id, new Vec2(cmd.X, cmd.Y));
+                    }
+                case NetCmdKind.WorkerBuildOrRepair:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        var b = w.GetBuilding(cmd.TargetId);
+                        return u != null && b != null && u.Faction == senderFaction && b.Faction == senderFaction && w.OrderWorkerToBuildOrRepair(u.Id, b.Id);
+                    }
+                case NetCmdKind.WorkerReturnResources:
+                    {
+                        var u = w.GetUnit(cmd.EntityId);
+                        return u != null && u.Faction == senderFaction && w.OrderWorkerReturnResources(u.Id);
                     }
                 default:
                     return false;

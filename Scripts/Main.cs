@@ -3431,6 +3431,14 @@ namespace ForsakenLords
                         var selU = _world.GetUnit(_selectedUnitId);
                         if (selU != null && selU.IsAlive && selU.IsWorker && (!bld.IsConstructed || bld.Hp < bld.MaxHp))
                         {
+                            if (IsLanClient)
+                            {
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerBuildOrRepair, EntityId = selU.Id, TargetId = bld.Id });
+                                _audio.PlayBuildClick();
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                _hud.ShowToast($"{selU.Spec.Name} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                                return;
+                            }
                             if (_world.OrderWorkerToBuildOrRepair(selU.Id, bld.Id))
                             {
                                 _audio.PlayBuildClick();
@@ -3452,6 +3460,14 @@ namespace ForsakenLords
                         if (selU != null && selU.IsAlive && selU.IsWorker && selU.CarriedAmount > 0
                             && (bld.Type == BuildingType.Keep || bld.Type == BuildingType.Overhive || (bld.Type == BuildingType.LumberMill && selU.CarriedResourceKind == TileKind.Forest)))
                         {
+                            if (IsLanClient)
+                            {
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerReturnResources, EntityId = selU.Id });
+                                _audio.PlayOrderMove();
+                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
+                                _hud.ShowToast("Returning resources", new Color(0.55f, 0.94f, 0.48f));
+                                return;
+                            }
                             if (_world.OrderWorkerReturnResources(selU.Id))
                             {
                                 _audio.PlayOrderMove();
@@ -3539,7 +3555,7 @@ namespace ForsakenLords
 
         private void HandleWorldDoubleClick(Vector2 worldPos)
         {
-            if (!_inMatch || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
+            if (!_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
             UnitEntity? u = FindUnitAt(worldPos, _localFaction, 40f);
             if (u != null)
             {
@@ -3566,7 +3582,7 @@ namespace ForsakenLords
 
         private void HandleSmartCommand(Vector2 worldPos, bool fromTouchDoubleTap)
         {
-            if (!_inMatch || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
+            if (!_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
             if (_placingBuilding.HasValue || _pendingOrderType.HasValue || _pendingMoveUnitId >= 0 || _pendingMoveSquadId >= 0 || _pendingRallyBuildingId >= 0 || _pendingAssignSquadId >= 0) { CancelPendingModes(); return; }
 
             double now = Time.GetTicksMsec() * 0.001;
@@ -3746,23 +3762,46 @@ namespace ForsakenLords
                     {
                         if (bld != null && bld.Faction == _localFaction)
                         {
-                            if ((!bld.IsConstructed || bld.Hp < bld.MaxHp) && _world.OrderWorkerToBuildOrRepair(selU.Id, bld.Id))
+                            if (!bld.IsConstructed || bld.Hp < bld.MaxHp)
                             {
-                                _audio.PlayBuildClick();
-                                _audio.PlayUnitOrderVoice(selU, bld.IsConstructed ? "repair" : "build");
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
-                                _hud.ShowToast($"{selU.Spec.Name} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
-                                return;
+                                if (IsLanClient)
+                                {
+                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerBuildOrRepair, EntityId = selU.Id, TargetId = bld.Id });
+                                    _audio.PlayBuildClick();
+                                    _audio.PlayUnitOrderVoice(selU, bld.IsConstructed ? "repair" : "build");
+                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                    _hud.ShowToast($"{selU.Spec.Name} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                                    return;
+                                }
+                                if (_world.OrderWorkerToBuildOrRepair(selU.Id, bld.Id))
+                                {
+                                    _audio.PlayBuildClick();
+                                    _audio.PlayUnitOrderVoice(selU, bld.IsConstructed ? "repair" : "build");
+                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.86f, 0.34f));
+                                    _hud.ShowToast($"{selU.Spec.Name} -> {(bld.IsConstructed ? "Repair" : "Build")} {bld.Spec.ShortName}", new Color(1f, 0.86f, 0.38f));
+                                    return;
+                                }
                             }
                             if (TrySmartTrainAtBuilding(selU.Id, bld)) return;
-                            if (selU.CarriedAmount > 0 && (bld.Type == BuildingType.Keep || bld.Type == BuildingType.Overhive || (bld.Type == BuildingType.LumberMill && selU.CarriedResourceKind == TileKind.Forest))
-                                && _world.OrderWorkerReturnResources(selU.Id))
+                            if (selU.CarriedAmount > 0 && (bld.Type == BuildingType.Keep || bld.Type == BuildingType.Overhive || (bld.Type == BuildingType.LumberMill && selU.CarriedResourceKind == TileKind.Forest)))
                             {
-                                _audio.PlayOrderMove();
-                                _audio.PlayUnitOrderVoice(selU, "move");
-                                _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
-                                _hud.ShowToast("Returning resources", new Color(0.55f, 0.94f, 0.48f));
-                                return;
+                                if (IsLanClient)
+                                {
+                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.WorkerReturnResources, EntityId = selU.Id });
+                                    _audio.PlayOrderMove();
+                                    _audio.PlayUnitOrderVoice(selU, "move");
+                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
+                                    _hud.ShowToast("Returning resources", new Color(0.55f, 0.94f, 0.48f));
+                                    return;
+                                }
+                                if (_world.OrderWorkerReturnResources(selU.Id))
+                                {
+                                    _audio.PlayOrderMove();
+                                    _audio.PlayUnitOrderVoice(selU, "move");
+                                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.55f, 0.94f, 0.48f));
+                                    _hud.ShowToast("Returning resources", new Color(0.55f, 0.94f, 0.48f));
+                                    return;
+                                }
                             }
                         }
                         if (TryFindResourceTileNear(worldPos, out Int2 resTile, out TileKind resKind))
