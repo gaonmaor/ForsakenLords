@@ -322,6 +322,7 @@ namespace ForsakenLords.Tests
             Run("v1.49.0 LAN client routes SquadMove, AttackGround, RadialWheel & Group orders to host", TestLanClientSquadGroupRadialAndBombardSync);
             Run("v1.49.0 AI expansion checks all Keeps, scout skips busy workers & hero fallback safe", TestAiExpansionSpacingAndSafeHeroAscension);
             Run("v1.49.0 Fog-safe enemy building upgrade/tower/dojo FX & Xeno Turtle tech reserve", TestEnemyFogSafeBuildingFxAndXenoTurtleReserve);
+            Run("v1.49.0 Xeno Hero & Commander magic tooltips match alien abilities (no Oathguard)", TestXenoHeroAndCommanderMagicTooltips);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6391,6 +6392,33 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("bool xenoTurtleSavingTowers = EnemyStrategy == AiStrategyStyle.Turtle"),
                 "UpdateEnemyXenoAiLogic must reserve Ore for Turtle tower upgrades before optional EvoChamber techs.");
+        }
+
+        private static void TestXenoHeroAndCommanderMagicTooltips()
+        {
+            var w = new SimulationWorld(seed: 173, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var cer = w.SpawnUnit(FactionId.Player, UnitType.Cerebrate, kp.Center + new Vec2(80, 0));
+            cer.Rank = OfficerRank.Commander;
+            string cmdrTip = GameCatalog.GetUnitMagicSummary(cer);
+            Assert(cmdrTip.Contains("Hive Pulse") && cmdrTip.Contains("Hive Call") && !cmdrTip.Contains("Oathguard"),
+                $"Xeno Commander tooltip leaked Crown text: {cmdrTip}");
+            string shortTag = GameCatalog.GetUnitMagicShortTag(cer);
+            Assert(shortTag == "Hive Pulse / Hive Call", $"Xeno Commander short tag leaked Crown text: {shortTag}");
+
+            var rav = w.SpawnUnit(FactionId.Player, UnitType.Ravager, kp.Center + new Vec2(100, 0));
+            rav.IsHero = true; rav.HeroLineage = HeroLineage.ApexBehemoth;
+            var mat = w.SpawnUnit(FactionId.Player, UnitType.AcidSpitter, kp.Center + new Vec2(120, 0));
+            mat.IsHero = true; mat.HeroLineage = HeroLineage.VenomMatriarch;
+            var sov = w.SpawnUnit(FactionId.Player, UnitType.Mutalisk, kp.Center + new Vec2(140, 0));
+            sov.IsHero = true; sov.HeroLineage = HeroLineage.BroodSovereign;
+            var eld = w.SpawnUnit(FactionId.Player, UnitType.Cerebrate, kp.Center + new Vec2(160, 0));
+            eld.IsHero = true; eld.HeroLineage = HeroLineage.ElderCerebrate;
+            foreach (var h in new[] { rav, mat, sov, eld })
+            {
+                string tip = GameCatalog.GetUnitMagicSummary(h);
+                Assert(!tip.Contains("Oathguard") && !tip.Contains("Ally Heal"), $"Xeno Hero {h.HeroLineage} tooltip leaked FolkSovereign text: {tip}");
+            }
         }
     }
 }

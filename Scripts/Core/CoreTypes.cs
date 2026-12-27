@@ -1321,6 +1321,10 @@ namespace ForsakenLords.Core
                     HeroLineage.Warlord => $"{sk} (AoE 8.5s) & Lv.6 {ul} (Heal+Buff)",
                     HeroLineage.Shadowstalker => $"{sk} (4-Arrow Fan) & Lv.6 {ul} (7 Frost Bolts)",
                     HeroLineage.Archmage => $"{sk} (Slow Nova) & Lv.6 {ul} (Starfall+Heal)",
+                    HeroLineage.ApexBehemoth => $"{sk} (AoE Crush) & Lv.6 {ul} (Frenzy+Regen)",
+                    HeroLineage.VenomMatriarch => $"{sk} (5 Slow Globs) & Lv.6 {ul} (Corrosive AoE)",
+                    HeroLineage.BroodSovereign => $"{sk} (Bio-Glaives) & Lv.6 {ul} (7 Glaives+Buff)",
+                    HeroLineage.ElderCerebrate => $"{sk} (Psionic Slow) & Lv.6 {ul} (4 Scythes+Bomber)",
                     _ => $"{sk} (Ally Heal) & Lv.6 {ul} (Oathguard)"
                 };
                 parts.Add($"Hero: {skDesc} — Auto or tap Skill");
@@ -1328,7 +1332,9 @@ namespace ForsakenLords.Core
             if (u.Type == UnitType.Champion || u.LtArchetype == LieutenantArchetype.GrandChampionOfficer)
                 parts.Add("Archon Slam + Astral Storm + Cleave + FrostBolt + 1.85× Siege");
             else if (u.IsCommander)
-                parts.Add("Commander: Warhorn (Army Buff+Shield) & War Banner (Heal + 2 Oathguards)");
+                parts.Add(u.Spec.IsXeno
+                    ? "Commander: Hive Pulse (Swarm Buff+Shield) & Hive Call (Heal + 2 Broodguards)"
+                    : "Commander: Warhorn (Army Buff+Shield) & War Banner (Heal + 2 Oathguards)");
             else if (u.LtArchetype == LieutenantArchetype.StormriderCaptain)
                 parts.Add("Mounted Officer • Aura: +16% Move Speed & +15% Attack Dmg");
             else if (u.LtArchetype == LieutenantArchetype.VanguardCaptain)
@@ -1451,7 +1457,7 @@ namespace ForsakenLords.Core
         public static string GetUnitMagicShortTag(UnitEntity u)
         {
             if (u.IsHero) return $"{GetHeroSkillName(u.HeroLineage)} / {GetHeroUltName(u.HeroLineage)}";
-            if (u.IsCommander) return "Warhorn / Banner";
+            if (u.IsCommander) return u.Spec.IsXeno ? "Hive Pulse / Hive Call" : "Warhorn / Banner";
             if (u.Type == UnitType.Dragon) return "Fire Breath";
             if (u.Type == UnitType.Ballista) return "Siege 2.75×";
             if (u.Type == UnitType.Catapult) return "Siege 3.2×";
