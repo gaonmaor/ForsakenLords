@@ -372,6 +372,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 UpgradeComplete toasts use faction-authentic names for Xeno Hive", TestXenoUpgradeCompleteToastNames);
             Run("v1.51.0 Sapper 12-line voice cycling, Bulwark/Sapper ready cues & cooldown fix", TestSapperAndBulwarkVoicePoolWiring);
             Run("v1.51.0 All 453 voices reachable including Dreadlord move/attack/skill cues", TestAllDreadlordActionVoicesWired);
+            Run("v1.51.0 Projectiles ignore hidden Dojo trainees & camp Relics snap walkable", TestProjectileHiddenGuardAndCampRelicSnap);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7430,6 +7431,39 @@ namespace ForsakenLords.Tests
                 && aud.Contains("\"dreadlord_skill_1\"")
                 && aud.Contains("\"dreadlord_attack_1\""),
                 "RtsAudioEngine must wire dreadlord_move_1, dreadlord_attack_1, and dreadlord_skill_1.");
+        }
+
+        private static void TestProjectileHiddenGuardAndCampRelicSnap()
+        {
+            var w = new SimulationWorld(seed: 233) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var bar = w.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kp.TileOrigin.X + 4, kp.TileOrigin.Y), constructed: true);
+            var trainee = w.SpawnUnit(FactionId.Player, UnitType.Footman, bar.Center);
+            trainee.Hp = 100f; trainee.MaxHp = 170f;
+            trainee.State = UnitState.TrainingInside;
+            trainee.TrainingBuildingId = bar.Id;
+            trainee.TrainingTargetType = UnitType.Warden;
+            trainee.TrainingTimer = 5f; trainee.TrainingTotalTime = 5f;
+            bar.ActiveTraineeIds.Add(trainee.Id);
+            w.Projectiles.Add(new ProjectileEntity
+            {
+                Id = 999001, Kind = ProjectileKind.Arrow, Faction = FactionId.Enemy,
+                StartPos = trainee.Position + new Vec2(20, 0), Position = trainee.Position + new Vec2(4, 0),
+                TargetUnitId = trainee.Id, Speed = 400f, Amount = 45f, LifeRemaining = 2f
+            });
+            w.Projectiles.Add(new ProjectileEntity
+            {
+                Id = 999002, Kind = ProjectileKind.HealOrb, Faction = FactionId.Player,
+                StartPos = trainee.Position + new Vec2(-20, 0), Position = trainee.Position + new Vec2(-4, 0),
+                TargetUnitId = trainee.Id, Speed = 400f, Amount = 30f, LifeRemaining = 2f
+            });
+            StepSeconds(w, 0.1f);
+            Assert(trainee.IsHiddenInside && MathF.Abs(trainee.Hp - 100f) < 0.01f, $"Hidden Dojo trainee must not be damaged or healed by in-flight projectiles (HP={trainee.Hp}, State={trainee.State}).");
+
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk, Position = SnapWalkableWorldPos(center, 6) });"),
+                "CheckNeutralCampsCleared must snap dropped Relic positions onto walkable tiles.");
         }
     }
 }

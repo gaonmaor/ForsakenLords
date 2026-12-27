@@ -4333,7 +4333,7 @@ namespace ForsakenLords.Core
                         if (GameCatalog.IsInstantConsumableRelic(candidate) || !owned.Contains(candidate)) pool.Add(candidate);
                     }
                     RelicKind rk = pool.Count > 0 ? pool[_rng.Next(0, pool.Count)] : (RelicKind)((i + _rng.Next(0, 16)) % 16);
-                    RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk, Position = center });
+                    RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk, Position = SnapWalkableWorldPos(center, 6) });
                     Player.Ore += 30;
                     // Neutral Camp Triumph Surge: heal friendly units near cleared camp by +25% MaxHp
                     float surgeR2 = 280f * 280f;
@@ -6794,7 +6794,7 @@ namespace ForsakenLords.Core
                         tu.PendingIncomingDamage = Math.Max(0f, tu.PendingIncomingDamage - p.Amount);
                     if (p.Kind == ProjectileKind.HealOrb)
                     {
-                        if (tu != null && tu.IsAlive)
+                        if (tu != null && tu.IsAlive && !tu.IsHiddenInside)
                         {
                             tu.Hp = Math.Min(tu.MaxHp, tu.Hp + p.Amount);
                             tu.HealFlashTimer = 0.45f;
@@ -6803,7 +6803,7 @@ namespace ForsakenLords.Core
                     }
                     else
                     {
-                        if (tu != null && tu.IsAlive) ApplyDamageToUnit(tu, p.Amount, p.Faction, p.AppliesSlow, p.ShooterUnitId);
+                        if (tu != null && tu.IsAlive && !tu.IsHiddenInside) ApplyDamageToUnit(tu, p.Amount, p.Faction, p.AppliesSlow, p.ShooterUnitId);
                         else if (tb != null && tb.IsAlive) ApplyDamageToBuilding(tb, p.Amount, p.Faction);
 
                         if (p.Kind == ProjectileKind.DragonFire && p.SplashRadius > 1f)
