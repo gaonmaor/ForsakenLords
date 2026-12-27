@@ -367,6 +367,7 @@ namespace ForsakenLords.Tests
             Run("v1.51.0 FLMAP2 decode caps CustomObjectives at 8 matching StampObjective & InjectLarva tooltip", TestFlmap2ObjectiveCapAndInjectLarvaTooltip);
             Run("v1.51.0 VoidStinger Chaos Ambush triggers +20% Night bonus & accurate tooltip", TestVoidStingerChaosAmbushNightParity);
             Run("v1.51.0 Zero remaining ambiguous '} O' / '} T' cost labels across Core/UI/Main", TestZeroSpacedOTCostLabelsGuard);
+            Run("v1.51.0 Every Bestiary T1/T2/T3 badge matches GameCatalog.GetUnit().Tier", TestLoreCatalogTierBadgesMatchGameCatalog);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7343,6 +7344,24 @@ namespace ForsakenLords.Tests
                 var m = rx.Match(txt);
                 Assert(!m.Success, $"Found ambiguous spaced 'O'/'T' cost label in {System.IO.Path.GetFileName(f)}: '{m.Value}'.");
             }
+        }
+
+        private static void TestLoreCatalogTierBadgesMatchGameCatalog()
+        {
+            string root = FindRepoRoot()!;
+            string lore = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "LoreCatalog.cs"));
+            var rx = new System.Text.RegularExpressions.Regex(@"UnitType\.(\w+)\s*=>\s*new\(""T(\d)\b");
+            int checkedCount = 0;
+            foreach (System.Text.RegularExpressions.Match m in rx.Matches(lore))
+            {
+                string uName = m.Groups[1].Value;
+                int loreTier = int.Parse(m.Groups[2].Value);
+                Assert(Enum.TryParse<UnitType>(uName, out var ut), $"Unknown UnitType.{uName} in LoreCatalog.");
+                int catTier = GameCatalog.GetUnit(ut).Tier;
+                Assert(loreTier == catTier, $"LoreCatalog badge for {ut} says T{loreTier} but GameCatalog.Tier is {catTier}.");
+                checkedCount++;
+            }
+            Assert(checkedCount >= 28, $"Expected >= 28 Bestiary tier badges verified (got {checkedCount}).");
         }
     }
 }
