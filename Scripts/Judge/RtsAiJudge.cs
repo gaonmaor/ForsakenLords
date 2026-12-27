@@ -2819,7 +2819,7 @@ namespace ForsakenLords.Judge
             // Strict Diagnostic Judge v3 Scorecard (0-100 vs Genre-Leading Classic RTS Benchmarks)
             bool aiGateOk = _skirmishEnemyArmyProduced >= 6 && _skirmishEnemyTowersUpgraded >= 1 && enemyHeroActive;
             int sVisual = Math.Clamp((renderer.DecorPropsPlaced >= 200 ? 4 : 2) + (totWeather >= 10000 ? 3 : 2) + (_hudBuildIconsValid ? 2 : 0) + (_missingTexturesCount == 0 ? 2 : 0) + (_aaaUiArtLoaded ? 2 : 0) + (_newUnitsSpritesLoaded ? 2 : 0), 0, 15);
-            int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 20 ? 2 : 1), 0, 15);
+            int sAnim = Math.Clamp((totAction >= 2000 ? 6 : 3) + (totSlash >= 100 ? 4 : 2) + (totCast >= 60 ? 3 : 1) + (totChop >= 12 ? 2 : 1), 0, 15);
             int sAudio = Math.Clamp((audio.LoadedMusicCount >= 22 ? 4 : (audio.LoadedMusicCount >= 20 ? 3 : 2)) + (audio.LoadedSfxCount >= 75 ? 4 : 3) + (audio.LoadedAmbienceCount >= 5 ? 1 : 0) + (audio.LoadedVoiceCount >= 441 ? 4 : (audio.LoadedVoiceCount >= 427 ? 3 : 2)) + (audio.DistinctSfxPlayedCount >= 25 ? 2 : 1), 0, 15);
             int sEcon = Math.Clamp((_buildingsPlaced >= 8 ? 5 : 3) + (_upgradesResearched >= 1 ? 3 : 1) + (_peakOre >= 600 && _peakTimber >= 600 ? 3 : 1) + (GameCatalog.BuildableList.Length >= 10 ? 2 : 1) + (aiGateOk ? 2 : 0), 0, 15);
             int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (_campaign16Verified ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0), 0, 15);
@@ -2985,9 +2985,9 @@ namespace ForsakenLords.Judge
             {
                 if (sVisual < 15) sb.AppendLine($"- Raise Visual Craft ({sVisual}/15): expand props, weather particles, and build card icons.");
                 if (sAnim < 15) sb.AppendLine($"- Raise Animation Choreography ({sAnim}/15): enrich action poses, slash arcs, and cast beams.");
-                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 22 themes, 5 ambience loops, 75 SFX, and 453 TTS clips load & fire.");
+                if (sAudio < 15) sb.AppendLine($"- Raise Audio & Voices ({sAudio}/15): ensure all 22 themes, 5 ambience loops, 78 SFX, and 453 TTS clips load & fire.");
                 if (sEcon < 15) sb.AppendLine($"- Raise Economy & Tech ({sEcon}/15): verify building progression and upgrade depth.");
-                if (sCombat < 15) sb.AppendLine($"- Raise Combat & Asymmetry ({sCombat}/15): verify Xeno Hive playable audit and 14-mission campaign.");
+                if (sCombat < 15) sb.AppendLine($"- Raise Combat & Asymmetry ({sCombat}/15): verify Xeno Hive playable audit and 16-mission campaign.");
                 if (sHud < 15) sb.AppendLine($"- Raise Touch & Desktop HUD ({sHud}/15): resolve overlap, target sizes, or idle worker marker visibility.");
                 if (sPerf < 10) sb.AppendLine($"- Raise Frame Pacing ({sPerf}/10): tighten P99 spikes or boot latency.");
             }

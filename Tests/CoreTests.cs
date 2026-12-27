@@ -7150,7 +7150,7 @@ namespace ForsakenLords.Tests
 
         private static void TestFogProjectilesAudioAndControlGroupGuards()
         {
-            string root = FindRepoRoot();
+            string root = FindRepoRoot()!;
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("if (pr.Faction != LocalFaction)") && wr.Contains("_world.Map.GetFog(prt.X, prt.Y) != FogState.Visible"),
                 "WorldRenderer must cull hostile/neutral projectiles outside visible fog.");
@@ -7176,7 +7176,7 @@ namespace ForsakenLords.Tests
 
         private static void TestFogSafeConsumeSimEvents()
         {
-            string root = FindRepoRoot();
+            string root = FindRepoRoot()!;
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("private bool IsEventVisibleToLocal(SimEvent ev)")
                 && wr.Contains("if (!IsEventVisibleToLocal(ev)) continue;")
@@ -7187,7 +7187,7 @@ namespace ForsakenLords.Tests
 
         private static void TestMinimapLanColorblindAndFogGuards()
         {
-            string root = FindRepoRoot();
+            string root = FindRepoRoot()!;
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("bool cbVisible = map.GetFog(bt.X, bt.Y) == FogState.Visible;")
                 && hud.Contains("(cb.CapturingFaction == LocalFaction || cbVisible)"),
@@ -7200,7 +7200,7 @@ namespace ForsakenLords.Tests
         {
             Assert(MatchReplayCodec.Deserialize("{truncated") == null, "MatchReplayCodec.Deserialize must return null on corrupt JSON without throwing.");
             Assert(MatchReplayCodec.Deserialize("{\"h\":{}}") == null, "MatchReplayCodec.Deserialize must return null on missing required fields.");
-            string root = FindRepoRoot();
+            string root = FindRepoRoot()!;
             string wsc = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "WorldSaveCodec.cs"));
             Assert(wsc.Contains("new int[Math.Max(40, lutEl.GetArrayLength())]")
                 && wsc.Contains("new int[Math.Max(40, lulEl.GetArrayLength())]")
@@ -7210,7 +7210,7 @@ namespace ForsakenLords.Tests
 
         private static void TestLanHardeningAndProfileNaNGuards()
         {
-            string root = FindRepoRoot();
+            string root = FindRepoRoot()!;
             string lan = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Net", "LanMultiplayerController.cs"));
             Assert(lan.Contains("if (IsHost && pid != ConnectedPeerId) return;"),
                 "LanMultiplayerController.HandlePeerDisconnected must ignore unjoined stray peers.");
@@ -7226,7 +7226,7 @@ namespace ForsakenLords.Tests
 
         private static void TestCanonicalFantasyNamesInCatalogs()
         {
-            string root = FindRepoRoot();
+            string root = FindRepoRoot()!;
             string camp = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignCatalog.cs"));
             string lore = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "LoreCatalog.cs"));
             Assert(!camp.Contains("Spellbows") && camp.Contains("Sunpriests, Dawnblades & Starweavers"),
@@ -7237,7 +7237,7 @@ namespace ForsakenLords.Tests
 
         private static void TestCampaignScriptedSpawnsWalkable()
         {
-            string root = FindRepoRoot();
+            string root = FindRepoRoot()!;
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("private UnitEntity SpawnCampaignUnitSafe(FactionId faction, UnitType type, Vec2 desiredPos)")
                 && sim.Contains("spec.IsFlying ? desiredPos : SnapWalkableWorldPos(desiredPos, 10)"),
@@ -7281,7 +7281,7 @@ namespace ForsakenLords.Tests
 
         private static void TestCampaignNextMissionArcBoundary()
         {
-            string root = FindRepoRoot();
+            string root = FindRepoRoot()!;
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             string mn = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
             Assert(hud.Contains("activeMissionId > 0 && activeMissionId != 8 && activeMissionId < CampaignCatalog.Missions.Length")
