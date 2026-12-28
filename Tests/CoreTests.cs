@@ -8013,7 +8013,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             int pmIdx = hud.IndexOf("if (phoneMode)", StringComparison.Ordinal);
             Assert(pmIdx > 0, "ApplyResponsiveBottomLayout phoneMode block missing.");
-            string pmBlock = hud.Substring(pmIdx, 1300);
+            string pmBlock = hud.Substring(pmIdx, 1600);
             Assert(pmBlock.Contains("_contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;"),
                 "phoneMode MUST reset _contextPanel.AnchorLeft=0f/AnchorRight=1f so it never renders off-screen after 1920x1080 boot!");
             Assert(!hud.Contains("_lassoBtnPhone") && hud.Contains("ZIndex = 190"),
@@ -9184,7 +9184,7 @@ namespace ForsakenLords.Tests
                 "Audio & WebAudio must handle BIOGLAIVE SFX, ambience crossfade through masterGain, narrationNode & stopVoice().");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("OffsetRight = -148f; // stay clear of 132px minimap")
+            Assert(hud.Contains("OffsetRight = -164f; // stay clear of 148px minimap")
                 && hud.Contains("Merge\\n-> {dstTag}")
                 && !hud.Contains("if (_contextTitle != null) _contextTitle.AddThemeFontSizeOverride(\"font_size\", phoneMode ? 18 : 16);"),
                 "RtsHud must protect portrait minimap from pill/banner, keep portrait _contextTitle size, and label Merge target.");

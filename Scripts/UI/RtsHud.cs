@@ -1706,7 +1706,7 @@ namespace ForsakenLords.UI
 
             bool portraitPhone = IsPortraitPhoneLayout;
             // Responsive Minimap, PinStrip & TopBar — ZERO overlap and MENU strictly inside viewport!
-            int mmW = portraitPhone ? 132 : (vpW < 980f ? 156 : (vpW < 1180f ? 184 : (vpW >= 1760f ? 244 : 208)));
+            int mmW = portraitPhone ? 148 : (vpW < 980f ? 156 : (vpW < 1180f ? 184 : (vpW >= 1760f ? 244 : 208)));
             int mmH = portraitPhone ? 100 : (shortPhone ? 106 : (vpW < 1180f ? 128 : (vpW >= 1760f ? 172 : 152)));
             int mmTop = portraitPhone ? 56 : 6;
             if (_minimapFrame != null)
@@ -1729,8 +1729,14 @@ namespace ForsakenLords.UI
                     if (_pinBtns[pi] != null)
                     {
                         _pinBtns[pi].CustomMinimumSize = new Vector2(pinW, pinH);
-                        _pinBtns[pi].AddThemeFontSizeOverride("font_size", vpW < 1180f ? 10 : 11);
+                        _pinBtns[pi].AddThemeFontSizeOverride("font_size", portraitPhone ? 10 : (vpW < 1180f ? 10 : 11));
                         _pinBtns[pi].Text = compactPin ? FormatCompactPinLabel(_lastPinLabels[pi], pi) : _lastPinLabels[pi];
+                        foreach (string stName in new[] { "normal", "hover", "pressed" })
+                            if (_pinBtns[pi].GetThemeStylebox(stName) is StyleBoxTexture psb)
+                            {
+                                psb.ContentMarginLeft = portraitPhone ? 2 : 6;
+                                psb.ContentMarginRight = portraitPhone ? 2 : 6;
+                            }
                     }
             }
             if (_topBar != null)
@@ -1860,8 +1866,9 @@ namespace ForsakenLords.UI
                 if (_buildGrid != null)
                     for (int bi = 0; bi < _buildCards.Count; bi++) if (_buildCards[bi].Button.Visible) visBld++;
                 bool needsExtraTallPortraitDrawer = portraitPhone && (_activeTab == 1 || _activeTab == 2);
+                bool xenoCompactSixTab = _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive && (_activeTab == 1 || _activeTab == 2);
                 bool needsTallPortraitDrawer = portraitPhone && ((_activeTab == 0 && visBld > 8) || _activeTab == 3);
-                _drawerPanel.OffsetTop = needsExtraTallPortraitDrawer ? -278 : (needsTallPortraitDrawer ? -238 : -180);
+                _drawerPanel.OffsetTop = xenoCompactSixTab ? -204 : (needsExtraTallPortraitDrawer ? -278 : (needsTallPortraitDrawer ? -238 : -180));
                 _drawerPanel.OffsetBottom = -8;
                 // Always reset right-anchor set by >=1520px desktop mode so _contextPanel never flies off-screen on phones!
                 _contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;
@@ -1910,7 +1917,7 @@ namespace ForsakenLords.UI
                 {
                     _missionPill.AnchorLeft = 0f; _missionPill.AnchorRight = 1f;
                     _missionPill.OffsetLeft = 8f;
-                    _missionPill.OffsetRight = -148f; // stay clear of 132px minimap + 16px margin
+                    _missionPill.OffsetRight = -164f; // stay clear of 148px minimap + 16px margin
                 }
                 else
                 {
@@ -1928,7 +1935,7 @@ namespace ForsakenLords.UI
                 {
                     _bannerPanel.AnchorLeft = 0f; _bannerPanel.AnchorRight = 1f;
                     _bannerPanel.OffsetLeft = 8f;
-                    _bannerPanel.OffsetRight = -148f; // stay clear of 132px minimap + 16px margin
+                    _bannerPanel.OffsetRight = -164f; // stay clear of 148px minimap + 16px margin
                 }
                 else
                 {
@@ -1972,6 +1979,11 @@ namespace ForsakenLords.UI
                 float top = bannerVis
                     ? (shortPhone ? 124f : 142f)
                     : (pillVis ? (shortPhone ? 90f : 104f) : (shortPhone ? 60f : 72f));
+                if (_heroStrip != null && _heroStrip.Visible && vpW < 1080f)
+                {
+                    float heroBot = _heroStrip.Position.Y + (portraitSafe ? 92f : 48f);
+                    top = MathF.Max(top, heroBot + 4f);
+                }
                 float toastHalfW = MathF.Min(230f, MathF.Max(140f, (realVpW - 16f) * 0.5f));
                 _toastLane.OffsetLeft = -toastHalfW;
                 _toastLane.OffsetRight = toastHalfW;
