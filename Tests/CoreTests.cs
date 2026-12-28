@@ -539,6 +539,7 @@ namespace ForsakenLords.Tests
             Run("v1.68.0 Wave-53A: Supply-drop PopCap hold on queue completion & ReviveFallenHero PopCap/Squad fix, destroyed building queue/upgrade refunds, AscendToHero EnteringTraining guard, no build-finish full-heal exploit, RepairAll non-locking, cargo preservation & CountActiveGatherWorkers/ExpansionKeep/InteriorForest fixes", TestV168Wave53AEconomyDojosQueuesPopCapAndRallyFixes);
             Run("v1.68.0 Wave-54: Drone gather/Militia carry pose, phantom HealBeam clear, North-attack/Stormrider/Dreadlord-corpse/windup fixes, ArcaneFrost Watchtower & mastery pips, Xeno tooltip/Lore hygiene, HeroicAwakening Survival & RapidSiege Xeno parity, CrystalBasilisk Boss, SideQuest instant Tome, Survival Blessing guard/queue & LAN HeroAscended", TestV168Wave54AnimationContinuityCampaignMutatorsAndAchievements);
             Run("v1.69.0 Wave-55A: AI boss-camp expansion guard, Iron Crown worker headroom, siege oreReserve override, Acolyte/Cerebrate 185px mobile true-sight & base-alert sweep, orthogonal siege counter, Hero micro & Doctrine hooks", TestV169Wave55AStrategicAiCounterplayAndMacroFixes);
+            Run("v1.69.0 Wave-55B: Replay/Editor MENU settings & camera restore, Medals/EndModal overlay cleanup, narrow 430x932 War Ledger/Overview, TouchGoldSlider release-commit & MAX clamp, Colorblind live refresh, nested modal return stack, LAN chat/Web polish & modal-safe subtitle anchor", TestV169Wave55BUxModalsMobileScaleAndColorblindFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4837,7 +4838,7 @@ namespace ForsakenLords.Tests
             Assert(repoRoot != null, "Could not locate repository root.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
-            Assert(hud.Contains("Move entire selected warband in formation.") && hud.Contains("Defend / Hold current positions.") && !hud.Contains("AddCmdTile(\"Hold\", SpriteVault.IconCmdHold, new Color(0.46f, 0.76f, 0.98f)"),
+            Assert(hud.Contains("Move entire selected warband in formation.") && hud.Contains("Defend / Hold current positions") && !hud.Contains("AddCmdTile(\"Hold\", SpriteVault.IconCmdHold, new Color(0.46f, 0.76f, 0.98f)"),
                 "WARBAND multi-selection must match single-unit Move/A-Move/Defend/Patrol/Stop naming.");
             Assert(main.Contains("_world.IssueGroupMove(_selectedUnitIds,"),
                 "Pending Move command must move the entire selected warband when >1 units are selected.");
@@ -9106,7 +9107,7 @@ namespace ForsakenLords.Tests
                 "UpdateAmbience must silence ambience when both Music and SFX are muted.");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("float bot = dockTop >= vpH - 4f ? (vpH - 24f) : (dockTop - 10f);")
+            Assert(hud.Contains("dockTop >= vpH - 4f ? (vpH - 24f) : (dockTop - 10f)")
                 && hud.Contains("_endTabOverviewBtn.CustomMinimumSize = new Vector2(146, 44);")
                 && hud.Contains("_hudScaleBtn.CustomMinimumSize = new Vector2(146, 44);"),
                 "RtsHud must anchor subtitles cleanly above visible docks and keep End/Scale buttons >= 44px.");
@@ -12341,7 +12342,7 @@ namespace ForsakenLords.Tests
 
             // 1. Victory->Briefing->Back/Escape returns cleanly to _endModal (no empty Campaign modal soft-lock) & Title->Settings->Medals Escape restored
             Assert(hud.Contains("_briefingReturnToEndModal")
-                && hud.Contains("if (_pauseSettingsOnly) _activeTopModal = _pauseModal;")
+                && hud.Contains("if (prev != _pauseModal || _pauseSettingsOnly) _activeTopModal = prev;")
                 && hud.Contains("_pauseDoneBtn.Pressed += () => { _pauseSettingsOnly = false; CloseTopModal(_pauseModal); };"),
                 "Modal navigation must return cleanly from Briefing->EndModal and preserve _activeTopModal on Title Settings.");
 
@@ -13568,6 +13569,39 @@ namespace ForsakenLords.Tests
                 && sim.Contains("if (eAlertT > 0f && eAlertCat is AlertCategory.Workers or AlertCategory.Keep or AlertCategory.Expansion or AlertCategory.BaseBuilding)")
                 && sim.Contains("u.Type is UnitType.Cerebrate or UnitType.Acolyte ? 185f : 95f"),
                 "SimulationWorld must contain all Wave-55A strategic AI counterplay and macro fixes.");
+        }
+
+        private static void TestV169Wave55BUxModalsMobileScaleAndColorblindFixes()
+        {
+            // 1. UiScalePolicy reports IsScaleClamped when userScalePct exceeds portrait safeMaxScale
+            var clampedPortrait = UiScalePolicy.Compute(430f, 932f, 320f, isMobileOs: true, isWebTouch: false, userScalePct: 150, layoutOverride: 0);
+            Assert(clampedPortrait.IsScaleClamped, "Portrait phone at 150% user scale must set IsScaleClamped=true so UI displays MAX indicator.");
+            var unclampedDesktop = UiScalePolicy.Compute(1280f, 720f, 96f, isMobileOs: false, isWebTouch: false, userScalePct: 100, layoutOverride: 0);
+            Assert(!unclampedDesktop.IsScaleClamped, "Desktop 1280x720 at 100% scale must not be clamped.");
+
+            // 2. Static checks for all Wave-55B RtsHud & Main UX/Modal/Mobile/Colorblind fixes
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("_camera.InputEnabled = _inMatch || _inReplayMode || _inMapEditor;")
+                && main.Contains("if (_inReplayMode || _inMapEditor)")
+                && main.Contains("SyncControlGroupPinsToHud();")
+                && main.Contains("AlertCategory.Keep => _profile.Data.ColorblindMode ? new Color(1f, 0.72f, 0.14f)")
+                && main.Contains("bool hasCampEpilogue ="),
+                "Main.cs must preserve Replay/Editor camera, open Settings-only menu, live-sync colorblind pins/alerts, and use mode-aware end subtitles.");
+            Assert(hud.Contains("private readonly Stack<Control> _modalReturnStack = new();")
+                && hud.Contains("public event Action<double>? OnCommitValue;")
+                && hud.Contains("scaleSlider.OnCommitValue +=")
+                && hud.Contains("decision.IsScaleClamped ? $\"{pct}% MAX\"")
+                && hud.Contains("if (!wasCompact && _compactHudMode && !_drawerCollapsed) _drawerCollapsed = true;")
+                && hud.Contains("if (_replayVsPlayer != null) _replayVsPlayer.Color = value")
+                && hud.Contains("float ledgerNameW = narrowEnd ? 88f : 150f;")
+                && hud.Contains("bool modalOpen = (_endModal != null && _endModal.Visible)")
+                && hud.Contains("Cancel current orders and stand ready [Backspace].")
+                && hud.Contains("tooltip: GameCatalog.GetUnitTooltip(UnitType.PaladinRider)")
+                && hud.Contains("private void ScrollLanChatToBottom()")
+                && hud.Contains("LAN / Direct-IP multiplayer is available in the Desktop & Android editions."),
+                "RtsHud.cs must contain all Wave-55B modal stack, release-commit scale slider, narrow ledger, colorblind, LAN, tooltip & subtitle fixes.");
         }
     }
 }

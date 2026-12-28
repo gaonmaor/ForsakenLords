@@ -20,6 +20,7 @@ namespace ForsakenLords.Core
         public int ModalPadV { get; }
         public bool IsPortrait { get; }
         public bool IsCompactHud { get; }
+        public bool IsScaleClamped { get; }
 
         public UiLayoutDecision(
             UiLayoutTier tier,
@@ -30,7 +31,8 @@ namespace ForsakenLords.Core
             int modalPadH,
             int modalPadV,
             bool isPortrait,
-            bool isCompactHud)
+            bool isCompactHud,
+            bool isScaleClamped = false)
         {
             Tier = tier;
             ContentScale = contentScale;
@@ -41,6 +43,7 @@ namespace ForsakenLords.Core
             ModalPadV = modalPadV;
             IsPortrait = isPortrait;
             IsCompactHud = isCompactHud;
+            IsScaleClamped = isScaleClamped;
         }
     }
 
@@ -164,6 +167,7 @@ namespace ForsakenLords.Core
             float maxScaleH = baseLogicalH / MinLogicalHeight;
             float safeMaxScale = MathF.Max(0.85f, MathF.Min(2.35f, MathF.Min(maxScaleW, maxScaleH)));
             float finalScale = Math.Clamp(desiredScale, 0.85f, safeMaxScale);
+            bool isScaleClamped = desiredScale > safeMaxScale + 0.015f;
 
             float effW = baseLogicalW / finalScale;
             float effH = baseLogicalH / finalScale;
@@ -182,7 +186,8 @@ namespace ForsakenLords.Core
                 padH,
                 padV,
                 isPortrait,
-                compactHud);
+                compactHud,
+                isScaleClamped);
         }
     }
 }

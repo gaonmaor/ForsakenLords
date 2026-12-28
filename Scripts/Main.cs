@@ -1242,7 +1242,7 @@ namespace ForsakenLords
             else
             {
                 if (!isLanLive) _world.SimSpeed = _wasTacticallyPausedBeforeMenu ? 0f : (_prePauseSpeed > 0.01f ? _prePauseSpeed : 1.0f);
-                _camera.InputEnabled = _inMatch;
+                _camera.InputEnabled = _inMatch || _inReplayMode || _inMapEditor;
             }
             _hud.SetPauseMenuVisible(open);
         }
@@ -2187,7 +2187,16 @@ namespace ForsakenLords
                 CancelPendingModes(); _hud.HideAll(); SyncSplashSize(); _splash.StartSplash();
             };
             _hud.OnExitGame += () => GetTree().Quit();
-            _hud.OnTogglePauseMenu += () => SetPauseMenuOpen(!_pauseMenuOpen);
+            _hud.OnTogglePauseMenu += () =>
+            {
+                if (_inReplayMode || _inMapEditor)
+                {
+                    if (_hud.HasOpenSubModal) _hud.TryCloseTopModal();
+                    else _hud.ShowSettingsModal();
+                    return;
+                }
+                SetPauseMenuOpen(!_pauseMenuOpen);
+            };
             _hud.OnResumeMatch += () => SetPauseMenuOpen(false);
             _hud.OnToggleMusic += () =>
             {
@@ -3704,6 +3713,7 @@ namespace ForsakenLords
                 _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
             if (_hud != null)
                 _hud.ColorblindMode = _profile.Data.ColorblindMode;
+            SyncControlGroupPinsToHud();
         }
 
         private void CheckAndToastNewMedals()
@@ -4083,7 +4093,7 @@ namespace ForsakenLords
                                 };
                                 Color alertCol = cat switch
                                 {
-                                    AlertCategory.Keep => new Color(1f, 0.24f, 0.24f),
+                                    AlertCategory.Keep => _profile.Data.ColorblindMode ? new Color(1f, 0.72f, 0.14f) : new Color(1f, 0.24f, 0.24f),
                                     AlertCategory.Workers => new Color(1f, 0.80f, 0.22f),
                                     AlertCategory.Hero => new Color(1f, 0.44f, 0.90f),
                                     _ => new Color(1f, 0.56f, 0.22f)
@@ -4275,7 +4285,25 @@ namespace ForsakenLords
                     _hud.ShowToast($"* {newMedals} Medals Unlocked: {newMedalNames[0]} & more!", new Color(1f, 0.88f, 0.30f));
                 }
                 if (_profile.Data.SubtitlesEnabled && !_hud.IsCutsceneVisible)
-                    _hud.ShowSubtitle(localStatus == MatchStatus.Victory ? "[MATCH] Victory! The enemy stronghold has fallen." : "[MATCH] Defeat — your stronghold has fallen.", 4.5f);
+                {
+                    bool hasCampEpilogue = localStatus == MatchStatus.Victory && _world.ActiveMissionId > 0
+                        && !string.IsNullOrEmpty(CampaignCatalog.GetMission(_world.ActiveMissionId)?.VictoryEpilogue);
+                    if (!hasCampEpilogue)
+                    {
+                        RaceId myR = _world.GetFaction(_localFaction).Race;
+                        RaceId foeR = _world.GetFaction(_localFaction == FactionId.Player ? FactionId.Enemy : FactionId.Player).Race;
+                        string endSub = _world.IsSurvivalMode
+                            ? $"[MATCH] Survival complete — {_world.SurvivalWave} waves endured!"
+                            : (_world.IsTutorialMode
+                                ? (localStatus == MatchStatus.Victory ? "[MATCH] Tutorial complete! You are ready for battle." : "[MATCH] Tutorial ended.")
+                                : (localStatus == MatchStatus.Victory
+                                    ? (_world.ActiveMissionId > 0 && _world.ActiveMissionGoalKind != MissionGoalKind.DestroyStronghold
+                                        ? "[MATCH] Victory! Mission objective complete."
+                                        : (foeR == RaceId.XenoHive ? "[MATCH] Victory! The enemy Overhive has fallen." : "[MATCH] Victory! The enemy stronghold has fallen."))
+                                    : (myR == RaceId.XenoHive ? "[MATCH] Defeat — your Overhive has fallen." : "[MATCH] Defeat — your stronghold has fallen.")));
+                        _hud.ShowSubtitle(endSub, 4.5f);
+                    }
+                }
                 _hud.ShowEndModal(localStatus, _world.ElapsedTime, _world.ActiveMissionId, _world);
             }
         }
