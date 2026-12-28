@@ -2100,10 +2100,16 @@ namespace ForsakenLords.Audio
                 _webVoiceDuckTimer = MathF.Max(longNarration ? 9.5f : 3.2f, durSec > 0.1f ? durSec + 1.0f : 0f);
                 _webVoiceStartGrace = 1.6f; // Allow async MP3 fetch/decode before shrinking duck timer
                 float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * effVol, 0.001f, 1.35f);
-                string g = gain.ToString("F3", CultureInfo.InvariantCulture);
-                string narrFlag = longNarration ? "true" : "false";
-                if (isNarration) JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopVoice&&window.__flWebAudio.stopVoice();");
-                JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playVoice('{id}',{g},{narrFlag});");
+                if (_webAudioObj != null)
+                {
+                    _webAudioObj.Call("playVoice", id, gain, longNarration);
+                }
+                else
+                {
+                    string g = gain.ToString("F3", CultureInfo.InvariantCulture);
+                    string narrFlag = longNarration ? "true" : "false";
+                    JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playVoice('{id}',{g},{narrFlag});");
+                }
                 return;
             }
             var player = isNarration ? (_narrationPlayer ?? _voicePlayer) : _voicePlayer;

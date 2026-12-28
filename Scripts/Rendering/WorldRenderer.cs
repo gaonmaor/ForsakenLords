@@ -401,22 +401,31 @@ namespace ForsakenLords.Rendering
             return pal[(uint)colorIndex % (uint)pal.Length];
         }
 
-        private int GetPlayerCompanyNumber(int squadId, out Color color)
+        private readonly Dictionary<int, (int Num, Color Col)> _localSquadLookup = new();
+        private bool _frameAltShowBars;
+
+        private void RebuildLocalSquadLookup()
         {
-            color = GetSquadPaletteColor(0);
-            if (_world == null || squadId < 0) return 0;
+            _localSquadLookup.Clear();
+            if (_world == null) return;
             int idx = 0;
             for (int i = 0; i < _world.Squads.Count; i++)
             {
                 var sq = _world.Squads[i];
                 if (sq.Faction != LocalFaction) continue;
                 idx++;
-                if (sq.Id == squadId)
-                {
-                    color = GetSquadPaletteColor(sq.ColorIndex);
-                    return idx;
-                }
+                _localSquadLookup[sq.Id] = (idx, GetSquadPaletteColor(sq.ColorIndex));
             }
+        }
+
+        private int GetPlayerCompanyNumber(int squadId, out Color color)
+        {
+            if (squadId >= 0 && _localSquadLookup.TryGetValue(squadId, out var entry))
+            {
+                color = entry.Col;
+                return entry.Num;
+            }
+            color = GetSquadPaletteColor(0);
             return 0;
         }
 
@@ -1690,10 +1699,12 @@ namespace ForsakenLords.Rendering
         {
             if (_world == null) return;
             var map = _world.Map;
+            Rect2 ambCull = GetWorldCullRect(200f);
             for (int i = 0; i < _world.Units.Count; i++)
             {
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
+                if (!IsTitleDiorama && !ambCull.HasPoint(new Vector2(u.Position.X, u.Position.Y))) continue;
                 if (!IsTitleDiorama && u.Faction != LocalFaction)
                 {
                     Int2 ut = map.WorldToTile(u.Position);
@@ -1776,10 +1787,12 @@ namespace ForsakenLords.Rendering
         private void EmitAmbientBuildingParticles(float dt)
         {
             if (_world == null) return;
+            Rect2 ambCull = GetWorldCullRect(220f);
             for (int i = 0; i < _world.Buildings.Count; i++)
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
+                if (!IsTitleDiorama && !ambCull.HasPoint(new Vector2(b.Center.X, b.Center.Y))) continue;
                 if (b.Faction != LocalFaction && !IsBuildingFootprintVisible(b)) continue;
 
                 float t = _buildingSmokeTimers.TryGetValue(b.Id, out float prev) ? prev - dt : 0.2f;
@@ -2449,12 +2462,21 @@ namespace ForsakenLords.Rendering
                 _buildingSprites.Remove(id);
                 _buildingMats.Remove(id);
                 _buildingSmokeTimers.Remove(id);
+                _bldgHpTextCache.Remove(id);
+                for (int k = 0; k < 5; k++) _bldgPillTextCache.Remove(id * 8 + k);
             }
 
+            Rect2 spriteCull = GetWorldCullRect(300f);
             for (int i = 0; i < _world.Buildings.Count; i++)
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
+                bool inView = IsTitleDiorama || b.Id == SelectedBuildingId || spriteCull.HasPoint(new Vector2(b.Center.X, b.Center.Y));
+                if (!inView)
+                {
+                    if (_buildingSprites.TryGetValue(b.Id, out var offSp)) offSp.Visible = false;
+                    continue;
+                }
                 int bKeepTier = _world.GetFaction(b.Faction).KeepTier;
                 Texture2D? tex = SpriteVault.ForBuilding(b, bKeepTier);
                 if (tex == null) continue;
@@ -2464,6 +2486,18 @@ namespace ForsakenLords.Rendering
                     ShaderMaterial? mat = SpriteVault.FantasySpriteShader != null
                         ? new ShaderMaterial { Shader = SpriteVault.FantasySpriteShader }
                         : null;
+                    if (mat != null)
+                    {
+                        // Initialize static per-building shader uniforms once at creation (eliminates redundant per-frame UBO writes!)
+                        mat.SetShaderParameter(SnSwayAmp, b.Type is BuildingType.Keep or BuildingType.Overhive ? 0.008f : (b.Spec.IsOrganic ? 0.006f : 0.003f));
+                        mat.SetShaderParameter(SnBank, 0f);
+                        mat.SetShaderParameter(SnWalkAmp, 0f);
+                        mat.SetShaderParameter(SnActionSwing, 0f);
+                        mat.SetShaderParameter(SnDissolve, 0f);
+                        mat.SetShaderParameter(SnBuildCol, b.Spec.IsOrganic ? new Color(0.48f, 0.98f, 0.28f, 1f) : new Color(1.0f, 0.84f, 0.34f, 1f));
+                        mat.SetShaderParameter(SnUnbuiltCol, b.Spec.IsOrganic ? new Color(0.28f, 0.12f, 0.38f, 1f) : new Color(0.52f, 0.66f, 0.85f, 1f));
+                        mat.SetShaderParameter(SnDamageCol, b.Spec.IsOrganic ? new Color(0.48f, 0.98f, 0.24f, 1f) : new Color(1.0f, 0.36f, 0.08f, 1f));
+                    }
                     sp = new Sprite2D
                     {
                         Texture = tex,
@@ -2513,18 +2547,10 @@ namespace ForsakenLords.Rendering
                 if (bm != null)
                 {
                     bm.SetShaderParameter(SnTime, _animTime + b.Id * 0.7f);
-                    bm.SetShaderParameter(SnSwayAmp, b.Type is BuildingType.Keep or BuildingType.Overhive ? 0.008f : (b.Spec.IsOrganic ? 0.006f : 0.003f));
                     bm.SetShaderParameter(SnBreathAmp, b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && b.ActiveTraineeIds.Count > 0 ? 0.008f : 0.0f));
-                    bm.SetShaderParameter(SnBank, 0f);
-                    bm.SetShaderParameter(SnWalkAmp, 0f);
-                    bm.SetShaderParameter(SnActionSwing, 0f);
-                    bm.SetShaderParameter(SnDissolve, 0f);
                     bm.SetShaderParameter(SnHitFlash, b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
                     bm.SetShaderParameter(SnBuildPct, b.BuildRatio);
-                    bm.SetShaderParameter(SnBuildCol, b.Spec.IsOrganic ? new Color(0.48f, 0.98f, 0.28f, 1f) : new Color(1.0f, 0.84f, 0.34f, 1f));
-                    bm.SetShaderParameter(SnUnbuiltCol, b.Spec.IsOrganic ? new Color(0.28f, 0.12f, 0.38f, 1f) : new Color(0.52f, 0.66f, 0.85f, 1f));
                     bm.SetShaderParameter(SnDamage, b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f);
-                    bm.SetShaderParameter(SnDamageCol, b.Spec.IsOrganic ? new Color(0.48f, 0.98f, 0.24f, 1f) : new Color(1.0f, 0.36f, 0.08f, 1f));
                     bool emissive = b.Spec.IsOrganic || b.Type is BuildingType.ArcaneSanctum or BuildingType.Watchtower or BuildingType.AltarOfLords or BuildingType.Blacksmith or BuildingType.DragonRoost or BuildingType.SiegeWorkshop;
                     Color eCol = b.Spec.IsOrganic
                         ? new Color(0.42f, 0.96f, 0.34f)
@@ -2687,8 +2713,10 @@ namespace ForsakenLords.Rendering
                     _unitMats[u.Id] = mat;
                 }
 
-                sp.Visible = visible;
-                if (!visible) continue;
+                bool inUnitView = IsTitleDiorama || u.BossTelegraphTimer > 0f || u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id) || spriteCull.HasPoint(new Vector2(u.Position.X, u.Position.Y));
+                bool effVisible = visible && inUnitView;
+                sp.Visible = effVisible;
+                if (!effVisible) continue;
 
                 sp.Texture = tex;
                 bool moving = u.Velocity.Length() > 5f;
@@ -3745,6 +3773,7 @@ namespace ForsakenLords.Rendering
                 VisualCraft.DrawDropShadow(this, sp + new Vector2(2f, 20f), sh.Kind == ShrineKind.MerchantCamp ? 44f : 40f, 18f, 0.46f);
             }
 
+            RebuildLocalSquadLookup();
             DrawSquadZones();
 
             Rect2 cullRect = GetWorldCullRect(240f);
@@ -3773,6 +3802,7 @@ namespace ForsakenLords.Rendering
         private void DrawTopFxOverlay(CanvasItem ci)
         {
             if (_world == null) return;
+            _frameAltShowBars = !IsTitleDiorama && Godot.Input.IsKeyPressed(Key.Alt);
             Rect2 cullRect = GetWorldCullRect(240f);
 
             // 1. Building overlays (living animated attachments, scaffolding, progress, HP, rally)
@@ -4193,10 +4223,11 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // 9. Particles
+            // 9. Particles (culled to visible viewport!)
             for (int i = 0; i < _particles.Count; i++)
             {
                 var pt = _particles[i];
+                if (!cullRect.HasPoint(pt.Pos)) continue;
                 float a = Math.Clamp(pt.Life / Math.Max(0.05f, pt.MaxLife), 0f, 1f);
                 ci.DrawCircle(pt.Pos, pt.Size * (pt.Rise ? (1f + (1f - a) * 0.75f) : (0.4f + 0.6f * a)),
                     new Color(pt.Color.R, pt.Color.G, pt.Color.B, a * pt.Color.A));
@@ -6257,7 +6288,7 @@ namespace ForsakenLords.Rendering
             }
 
             bool isSelected = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id) || (u.SquadId >= 0 && u.SquadId == SelectedSquadId);
-            bool altShowBars = !IsTitleDiorama && Godot.Input.IsKeyPressed(Key.Alt);
+            bool altShowBars = _frameAltShowBars;
             bool hasShield = u.ShieldHp > 0.5f && u.ShieldTimer > 0f;
             // Dashed attack-target / Bombardment tether for selected friendly units
             if (!IsTitleDiorama && isSelected && u.Faction == LocalFaction && _world != null)

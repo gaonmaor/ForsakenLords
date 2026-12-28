@@ -531,6 +531,7 @@ namespace ForsakenLords.Tests
             Run("v1.67.0 Wave-49B: Bestiary Chaos Boss parity, Mercenary PowderSapper/FrostbowOutrider fix, Counter-Intel/LoreCatalog Lair parity, ContextDock ceiling CDs & Company/QuickMenu/Desktop-150% UX", TestV167Wave49BCodexMercenaryAndHudUxParity);
             Run("v1.68.0 Wave-50A: X1/X2 Scytheling ApexBehemoth lineage, M1/X1 unlocked-only starter & spaced beats, Survival fast-wave clear & Lv10 blessing filter, AI Doctrine/Squire-Xeno/Lv2-Hero fixes, Arcane/Bile/SkyAndSiege & Boss scaling", TestV168Wave50ACampaignAiSurvivalAndBalanceFixes);
             Run("v1.68.0 Wave-50B: Touch popover drag/lift leak fix & deferred layout, full TopBar/Duty/QuickMenu tooltips, Mobile Hero Strip Talent+Fallen Revive, selected-Company zones/tethers, Commander crown/minimap diamond & reticle guards", TestV168Wave50BPopoverHeroStripZonesAndCommanderVisuals);
+            Run("v1.68.0 Wave-51B: WebAudio lazy music/ambience + LRU + iOS interrupted/callout/cancelAndHold, FP16 fog_of_war + splat-guarded terrain + NaN-safe title shader, SyncEntitySprites culling & zero-alloc HUD/Minimap/Title arrays", TestV168Wave51BPerformanceShadersAndWebAudioOptimizations);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -12981,6 +12982,44 @@ namespace ForsakenLords.Tests
                 && cam.Contains("MathF.Max(0.42f, LongPressDelaySec)")
                 && ent.Contains("LieutenantArchetype.StormriderCaptain => \"Stormrider Cmdr. \""),
                 "WorldRenderer/Main/Camera/Entities must wire reticle guards/pills, Commander crown & Stormrider Cmdr. title, and 0.42s desktop right-click hold.");
+        }
+
+        private static void TestV168Wave51BPerformanceShadersAndWebAudioOptimizations()
+        {
+            string root = FindRepoRoot()!;
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            string fogSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fog_of_war.gdshader"));
+            string terSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
+            string titSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "title_key_art.gdshader"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+
+            // 1. WebAudio lazy music/ambience + LRU eviction + failed guard + iOS 'interrupted' + cancelAndHoldAtTime + #canvas callout lock
+            Assert(html.Contains("function trackStreamLru(id)")
+                && html.Contains("if (failed.has(id)) return Promise.resolve(null);")
+                && html.Contains("c.state === 'interrupted'")
+                && html.Contains("cancelAndHoldAtTime")
+                && html.Contains("-webkit-touch-callout: none;")
+                && !html.Contains("if (id !== 'music_title') enqueueAsset(id"),
+                "index.html must lazy-load music/ambience with LRU eviction, cache failures, handle iOS 'interrupted', use cancelAndHoldAtTime, and lock #canvas callouts.");
+
+            // 2. Mobile GLES3/WebGL2 shader fixes: FP16-safe fog hash, splat-guarded terrain sampling, NaN-safe river glint & guarded dragon breath FBM
+            Assert(!fogSh.Contains("43758.5453") && fogSh.Contains("if (v > 0.02 && v < 0.98)")
+                && terSh.Contains("if (dirt_w > 0.04)") && terSh.Contains("if (stone_w > 0.06)") && terSh.Contains("if (water_w > 0.01)")
+                && !titSh.Contains("pow(max(0.0,") && titSh.Contains("if (breath_box > 0.001)"),
+                "Shaders must use FP16-safe fog hash, splat-guarded terrain sampling, NaN-safe river glint, and box-guarded dragon breath FBM.");
+
+            // 3. CPU/GC optimizations: SyncEntitySprites culling, hoisted Alt check, O(1) squad lookup, zero-alloc Minimap/Title arrays, gated voice poll & _webAudioObj.Call
+            Assert(wr.Contains("Rect2 spriteCull = GetWorldCullRect(300f);")
+                && wr.Contains("_localSquadLookup")
+                && wr.Contains("_frameAltShowBars")
+                && wr.Contains("_bldgHpTextCache.Remove(id);")
+                && hud.Contains("private readonly Vector2[] _cmdrPoly = new Vector2[4];")
+                && hud.Contains("private readonly Vector2[] _scrimL1 = new Vector2[4];")
+                && hud.Contains("bool needVoiceCheck = (_cutsceneOverlay != null && _cutsceneOverlay.Visible)")
+                && aud.Contains("_webAudioObj.Call(\"playVoice\", id, gain, longNarration);"),
+                "WorldRenderer/RtsHud/RtsAudioEngine must wire Wave 51B culling, O(1) squad lookup, hoisted Alt, zero-alloc arrays, gated voice poll, and direct _webAudioObj.Call.");
         }
     }
 }

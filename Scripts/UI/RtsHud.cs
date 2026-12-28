@@ -22,6 +22,8 @@ namespace ForsakenLords.UI
         private struct BattlePing { public Vector2 WorldPos; public float Life; public float MaxLife; public Color RingColor; }
         private readonly List<BattlePing> _pings = new();
         private readonly Vector2[] _shrineDia = new Vector2[4];
+        private readonly Vector2[] _cmdrPoly = new Vector2[4];
+        private readonly Vector2[] _cmdrLine = new Vector2[5];
         private Image? _mapImg;
         private ImageTexture? _mapTex;
         private byte[]? _mapPixels;
@@ -391,14 +393,14 @@ namespace ForsakenLords.UI
                     : (u.Faction != FactionId.Neutral ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.34f, 0.30f)) : new Color(0.90f, 0.66f, 0.30f));
                 if (u.Faction == LocalFaction && u.IsCommander && !u.IsHero)
                 {
-                    // Distinct golden outlined diamond for Army Commander on minimap
-                    Vector2[] diam =
-                    {
-                        up + new Vector2(0, -4.4f), up + new Vector2(4.4f, 0),
-                        up + new Vector2(0, 4.4f), up + new Vector2(-4.4f, 0)
-                    };
-                    DrawColoredPolygon(diam, new Color(1f, 0.84f, 0.24f));
-                    DrawPolyline(new[] { diam[0], diam[1], diam[2], diam[3], diam[0] }, new Color(0.08f, 0.06f, 0.02f, 0.92f), 1.1f);
+                    // Distinct golden outlined diamond for Army Commander on minimap (zero per-frame heap allocation)
+                    _cmdrPoly[0] = up + new Vector2(0, -4.4f);
+                    _cmdrPoly[1] = up + new Vector2(4.4f, 0);
+                    _cmdrPoly[2] = up + new Vector2(0, 4.4f);
+                    _cmdrPoly[3] = up + new Vector2(-4.4f, 0);
+                    _cmdrLine[0] = _cmdrPoly[0]; _cmdrLine[1] = _cmdrPoly[1]; _cmdrLine[2] = _cmdrPoly[2]; _cmdrLine[3] = _cmdrPoly[3]; _cmdrLine[4] = _cmdrPoly[0];
+                    DrawColoredPolygon(_cmdrPoly, new Color(1f, 0.84f, 0.24f));
+                    DrawPolyline(_cmdrLine, new Color(0.08f, 0.06f, 0.02f, 0.92f), 1.1f);
                 }
                 else
                 {
@@ -2620,7 +2622,8 @@ namespace ForsakenLords.UI
                 _titleBgMat?.SetShaderParameter("u_lightning", bolt);
                 _titleAtmos?.Step(dtT, bolt);
             }
-            bool webVoiceLoading = IsVoiceLoadingCheck?.Invoke() ?? false;
+            bool needVoiceCheck = (_cutsceneOverlay != null && _cutsceneOverlay.Visible) || (_subtitlePanel != null && _subtitlePanel.Visible);
+            bool webVoiceLoading = needVoiceCheck && (IsVoiceLoadingCheck?.Invoke() ?? false);
             if (_cutsceneOverlay != null && _cutsceneOverlay.Visible)
             {
                 if (!_cineHideHud) PositionCutsceneAboveDocks();
@@ -9835,6 +9838,13 @@ namespace ForsakenLords.UI
                 DrawCircle(c, r * 0.30f, new Color(col.R, col.G, col.B, col.A * 0.65f));
             }
 
+            private readonly Vector2[] _scrimL1 = new Vector2[4];
+            private readonly Vector2[] _scrimL2 = new Vector2[4];
+            private readonly Vector2[] _scrimBot = new Vector2[4];
+            private static readonly Color[] ScrimL1Cols = { new(0.024f, 0.030f, 0.058f, 0.90f), new(0.024f, 0.030f, 0.058f, 0.48f), new(0.024f, 0.030f, 0.058f, 0.48f), new(0.024f, 0.030f, 0.058f, 0.90f) };
+            private static readonly Color[] ScrimL2Cols = { new(0.024f, 0.030f, 0.058f, 0.48f), new(0.024f, 0.030f, 0.058f, 0f), new(0.024f, 0.030f, 0.058f, 0f), new(0.024f, 0.030f, 0.058f, 0.48f) };
+            private static readonly Color[] ScrimBotCols = { new(0.02f, 0.024f, 0.045f, 0f), new(0.02f, 0.024f, 0.045f, 0f), new(0.02f, 0.024f, 0.045f, 0.46f), new(0.02f, 0.024f, 0.045f, 0.46f) };
+
             public override void _Draw()
             {
                 Vector2 sz = Size;
@@ -9850,23 +9860,16 @@ namespace ForsakenLords.UI
                 float xPulse = 0.66f + 0.34f * MathF.Sin(_t * 2.6f + 2.1f);
                 DrawSoftRadialGlow(new Vector2(sz.X * 0.865f, sz.Y * 0.38f), 64f + 16f * xPulse, new Color(0.28f, 1f, 0.46f, 0.26f * xPulse));
 
-                // Silky-smooth GPU-interpolated left twilight scrim (zero vertical band seams!)
+                // Silky-smooth GPU-interpolated left twilight scrim (zero vertical band seams & zero per-frame allocations!)
                 float maxW = sz.X * 0.56f;
-                var dark = new Color(0.024f, 0.030f, 0.058f, 0.90f);
-                var mid = new Color(0.024f, 0.030f, 0.058f, 0.48f);
-                var clear = new Color(0.024f, 0.030f, 0.058f, 0f);
-                DrawPolygon(
-                    new[] { new Vector2(0, 0), new Vector2(maxW * 0.46f, 0), new Vector2(maxW * 0.46f, sz.Y), new Vector2(0, sz.Y) },
-                    new[] { dark, mid, mid, dark });
-                DrawPolygon(
-                    new[] { new Vector2(maxW * 0.46f, 0), new Vector2(maxW, 0), new Vector2(maxW, sz.Y), new Vector2(maxW * 0.46f, sz.Y) },
-                    new[] { mid, clear, clear, mid });
+                float midX = maxW * 0.46f;
+                _scrimL1[0] = new Vector2(0, 0); _scrimL1[1] = new Vector2(midX, 0); _scrimL1[2] = new Vector2(midX, sz.Y); _scrimL1[3] = new Vector2(0, sz.Y);
+                DrawPolygon(_scrimL1, ScrimL1Cols);
+                _scrimL2[0] = new Vector2(midX, 0); _scrimL2[1] = new Vector2(maxW, 0); _scrimL2[2] = new Vector2(maxW, sz.Y); _scrimL2[3] = new Vector2(midX, sz.Y);
+                DrawPolygon(_scrimL2, ScrimL2Cols);
                 // Subtle bottom fade for the compact status pill
-                var botTop = new Color(0.02f, 0.024f, 0.045f, 0f);
-                var botBot = new Color(0.02f, 0.024f, 0.045f, 0.46f);
-                DrawPolygon(
-                    new[] { new Vector2(0, sz.Y - 72f), new Vector2(sz.X, sz.Y - 72f), new Vector2(sz.X, sz.Y), new Vector2(0, sz.Y) },
-                    new[] { botTop, botTop, botBot, botBot });
+                _scrimBot[0] = new Vector2(0, sz.Y - 72f); _scrimBot[1] = new Vector2(sz.X, sz.Y - 72f); _scrimBot[2] = new Vector2(sz.X, sz.Y); _scrimBot[3] = new Vector2(0, sz.Y);
+                DrawPolygon(_scrimBot, ScrimBotCols);
 
                 // Brief cool sky flash synced to shader storm lightning
                 if (_lightning > 0.02f)

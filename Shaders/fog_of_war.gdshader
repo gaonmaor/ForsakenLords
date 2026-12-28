@@ -6,7 +6,10 @@ uniform vec4 explored_color : source_color = vec4(0.058, 0.064, 0.098, 0.48);
 uniform float u_time = 0.0;
 
 float fog_hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    // Sin-free FP16-safe hash for mobile GLES3 / WebGL2 (avoids mediump sin*43758 banding)
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
 }
 
 float fog_noise(vec2 p) {
@@ -34,10 +37,13 @@ void fragment() {
     v += texture(fog_tex, UV + vec2(texel.x, -texel.y)).r * 0.0625;
     v += texture(fog_tex, UV + vec2(-texel.x, -texel.y)).r * 0.0625;
 
-    // Gentle drifting wispy mist FBM modulation on fogged edges
-    vec2 mist_uv = UV * 16.0 + vec2(u_time * 0.045, u_time * 0.022);
-    float mist = (fog_noise(mist_uv) * 0.65 + fog_noise(mist_uv * 2.1 - vec2(u_time * 0.03, 0.0)) * 0.35) - 0.5;
-    float wisp = (1.0 - smoothstep(0.65, 0.98, v)) * mist * 0.08;
+    // Gentle drifting wispy mist FBM modulation on fogged edges (skip fully clear & solid shroud pixels)
+    float wisp = 0.0;
+    if (v > 0.02 && v < 0.98) {
+        vec2 mist_uv = UV * 16.0 + vec2(u_time * 0.045, u_time * 0.022);
+        float mist = (fog_noise(mist_uv) * 0.65 + fog_noise(mist_uv * 2.1 - vec2(u_time * 0.03, 0.0)) * 0.35) - 0.5;
+        wisp = (1.0 - smoothstep(0.65, 0.98, v)) * mist * 0.08;
+    }
     float s = clamp(v + wisp, 0.0, 1.0);
 
     vec4 col = mix(unexplored_color, explored_color, smoothstep(0.10, 0.48, s));

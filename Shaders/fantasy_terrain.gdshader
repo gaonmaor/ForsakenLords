@@ -46,14 +46,23 @@ void fragment() {
     vec2 uv_b = wt * 0.11 + vec2(3.7, 1.9);
 
     vec3 grass = mix(texture(u_grass_tex, uv_a).rgb, texture(u_grass_tex, uv_b).rgb, 0.26);
-    vec3 dirt = mix(texture(u_dirt_tex, uv_a * 1.15).rgb, texture(u_dirt_tex, uv_b * 1.1).rgb, 0.24);
-    vec3 stone = mix(texture(u_stone_tex, uv_a * 1.08).rgb, texture(u_stone_tex, uv_b).rgb, 0.25);
+    vec3 dirt = vec3(0.0);
+    if (dirt_w > 0.04) {
+        dirt = mix(texture(u_dirt_tex, uv_a * 1.15).rgb, texture(u_dirt_tex, uv_b * 1.1).rgb, 0.24);
+    }
+    vec3 stone = vec3(0.0);
+    if (stone_w > 0.06) {
+        stone = mix(texture(u_stone_tex, uv_a * 1.08).rgb, texture(u_stone_tex, uv_b).rgb, 0.25);
+    }
 
     // Animated dual-counterflow river water (or viscous molten magma on Obsidian Caldera)
-    float flow_spd = mix(1.0, 0.44, u_is_lava);
-    vec2 w_uv1 = wt * 0.26 + vec2(u_time * 0.075 * flow_spd, u_time * 0.032 * flow_spd);
-    vec2 w_uv2 = wt * 0.19 - vec2(u_time * 0.048 * flow_spd, -u_time * 0.055 * flow_spd);
-    vec3 water = mix(texture(u_water_tex, w_uv1).rgb, texture(u_water_tex, w_uv2).rgb, 0.44);
+    vec3 water = vec3(0.0);
+    if (water_w > 0.01) {
+        float flow_spd = mix(1.0, 0.44, u_is_lava);
+        vec2 w_uv1 = wt * 0.26 + vec2(u_time * 0.075 * flow_spd, u_time * 0.032 * flow_spd);
+        vec2 w_uv2 = wt * 0.19 - vec2(u_time * 0.048 * flow_spd, -u_time * 0.055 * flow_spd);
+        water = mix(texture(u_water_tex, w_uv1).rgb, texture(u_water_tex, w_uv2).rgb, 0.44);
+    }
 
     // Subtle organic noise modulation along biome blend seams so edges feel hand-painted
     float seam_n = (fl_noise(wt * 1.65) - 0.5) * 0.18 + (fl_noise(wt * 3.8 + vec2(9.2, 4.1)) - 0.5) * 0.08;

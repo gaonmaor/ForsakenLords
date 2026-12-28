@@ -63,18 +63,19 @@ void fragment() {
     float wing_wave = sin(t * 1.45 - wing_span * 1.6) * 0.0068 * wing_mask * wing_height;
     uv.y += wing_wave;
 
-    // 2. Dragon fire breath directional turbulent flow (outward from jaws toward bottom-right)
+    // 2. Dragon fire breath directional turbulent flow (outward from jaws toward bottom-right; guarded to flame box)
     float breath_box = tka_box(uv, vec2(0.56, 0.25), vec2(0.78, 0.62), 0.045);
-    vec2 flow_dir = normalize(vec2(0.62, 0.78));
-    float fn1 = tka_fbm(uv * 11.0 - flow_dir * (t * 2.15));
-    float fn2 = tka_fbm(uv * 21.0 - flow_dir * (t * 3.35) + vec2(4.2, -1.7));
-    float fire_n = fn1 * 0.65 + fn2 * 0.35;
-
-    // Peek un-distorted sample to mask strictly onto warm flame pixels
     vec4 base_peek = texture(TEXTURE, uv);
     float warm_mask = smoothstep(0.52, 0.85, base_peek.r) * smoothstep(0.22, 0.56, base_peek.g) * smoothstep(0.68, 0.22, base_peek.b);
     float fire_mask = breath_box * warm_mask;
-    uv += vec2(fire_n - 0.5, (fn2 - 0.5) * 0.8) * 0.011 * fire_mask;
+    float fire_n = 0.5;
+    if (breath_box > 0.001) {
+        vec2 flow_dir = normalize(vec2(0.62, 0.78));
+        float fn1 = tka_fbm(uv * 11.0 - flow_dir * (t * 2.15));
+        float fn2 = tka_fbm(uv * 21.0 - flow_dir * (t * 3.35) + vec2(4.2, -1.7));
+        fire_n = fn1 * 0.65 + fn2 * 0.35;
+        uv += vec2(fire_n - 0.5, (fn2 - 0.5) * 0.8) * 0.011 * fire_mask;
+    }
 
     // 3. Catapult fireball & rampart fires subtle heat shimmer
     float cat_box = tka_box(uv, vec2(0.47, 0.50), vec2(0.66, 0.67), 0.035);
@@ -120,8 +121,10 @@ void fragment() {
     float m_pulse = 0.55 + 0.45 * sin(t * 5.2 + (uv.x - uv.y) * 14.0);
     col.rgb += vec3(0.76, 0.34, 1.0) * meteor_box * is_violet * (0.16 + 0.44 * m_pulse);
 
-    // Valley river sunlit glint
-    float glint = pow(max(0.0, sin(uv.y * 120.0 - t * 4.5 + uv.x * 30.0)), 6.0);
+    // Valley river sunlit glint (NaN-safe polynomial power — avoids pow(0.0, 6.0) artifacts on ANGLE/Adreno)
+    float g = max(0.0, sin(uv.y * 120.0 - t * 4.5 + uv.x * 30.0));
+    float g2 = g * g;
+    float glint = g2 * g2 * g2;
     col.rgb += vec3(1.0, 0.94, 0.72) * river_mask * glint * 0.22;
 
     // Distant storm cloud lightning illumination
