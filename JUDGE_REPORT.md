@@ -1,28 +1,28 @@
 # Forsaken Lords — Autonomous RTS Judge Report (`v1.68.0`)
 
-> **Generated:** `2026-12-28 13:33:18` | **Logical Viewport:** `1280x720` | **Physical:** `1920x1080` | **Boot:** `1 ms` | **Sim Elapsed:** `2.6s` | **Wall Runtime:** `94.7s`
+> **Generated:** `2026-12-28 13:55:08` | **Logical Viewport:** `1280x720` | **Physical:** `2560x1440` | **Boot:** `0.7 ms` | **Sim Elapsed:** `3.3s` | **Wall Runtime:** `95s`
 
 ## Live Telemetry Summary
 
 | Metric | Value |
 | :--- | :--- |
-| Frame Pacing | Avg `9.11 ms` (`109.8 FPS`), P95 `13.77 ms`, P99 `24.98 ms` |
+| Frame Pacing | Avg `16.42 ms` (`60.9 FPS`), P95 `18.75 ms`, P99 `37.87 ms` |
 | HUD Audit | `43` buttons, Min Height `44 px`, Overlap `False`, Text Overflows `0`, Build Icons Valid `True` |
-| Multi-Res QA (`Judge v6`) | Tested `85` screens (`844×390`, `915×412`, `430×932`, `1024×600`, `1280×720`, `1920×1080`) • Clips `0`, Overlaps `0`, Hidden Footers `0`, Bad HScrolls `0` |
+| Multi-Res QA (`Judge v6`) | Tested `88` screens (`844×390`, `915×412`, `430×932`, `1024×600`, `1280×720`, `1920×1080`) • Clips `0`, Overlaps `0`, Hidden Footers `0`, Bad HScrolls `0` |
 | AAA UI & v1.1.4 Content | 15/15 UI Kit `True`, 14/14 New Sprites `True`, 16-Mission Arcs `True` |
-| Economy & Base | Peak `1457 T / 1772 O`, `10` placed, Max Pop `34`, Enemy Bldgs `12`, Enemy Hero `True` |
-| Living World & Weather | Decor Props `684`, Stumps `0`, Weather Particles `99522` |
-| Combat & Heroes | Kills `28`, Losses `0`, Max Hero `Lv.9`, Skills `30`, Ults `2` |
-| Action Animations | Action Pose Frames `14146`, Slash Arcs `1119`, Heal Beams `51`, Tree Shakes `69`, Corpses `0` |
-| Orchestral Audio | Loaded `22` Music / `78` SFX / `456` Voices; Played `7` Themes / `47` SFX |
+| Economy & Base | Peak `1389 T / 1716 O`, `10` placed, Max Pop `36`, Enemy Bldgs `19`, Enemy Hero `True` |
+| Living World & Weather | Decor Props `683`, Stumps `0`, Weather Particles `46752` |
+| Combat & Heroes | Kills `31`, Losses `0`, Max Hero `Lv.9`, Skills `31`, Ults `5` |
+| Action Animations | Action Pose Frames `5051`, Slash Arcs `203`, Heal Beams `38`, Tree Shakes `51`, Corpses `0` |
+| Orchestral Audio | Loaded `22` Music / `78` SFX / `456` Voices; Played `7` Themes / `52` SFX |
 | Compact Phone HUD | Overlap Detected: `False` |
 | Playable Xeno Hive Audit | Verified: `True` (Creep, Burrow, Bile Bomber, Hero & 6+6 TRAIN/HIVE) |
 | Memory & Orphan Nodes | Multi-Res Orphan Node Delta: `0` |
-| Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `216`) |
+| Idle Worker Marker Audit | Verified: `True` (Markers Rendered: `276`) |
 | Map Editor & Replay | Map Editor: `True` • Replay Theater: `True` • Menu Z-Order: `True` |
-| Strategic Rival AI | Style `Turtle`, Counter `None`, Real Produced `16`, Towers Up `2`, Scouts `3` |
+| Strategic Rival AI | Style `Turtle`, Counter `None`, Real Produced `20`, Towers Up `2`, Scouts `3` |
 
-## Comparative RTS Scorecard (`100 / 100` — S-Tier (Genre Benchmark))
+## Comparative RTS Scorecard (`95 / 100` — S-Tier (Genre Benchmark))
 _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobile/Tablet-First)._
 
 | Pillar | Score | Max | Benchmark Notes |
@@ -33,12 +33,10 @@ _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobil
 | Economy & Tech Depth | `15` | 15 | 13 Iron Crown + 8 Xeno structures (21 total), 10 upgrades, 5 maps |
 | Combat & Faction Asymmetry | `15` | 15 | 39 units/monsters, Iron Crown vs Xeno Hive, 16-mission campaign, LAN PvP |
 | Touch & Desktop HUD | `15` | 15 | Zero overlap, 0 text overflows, bespoke AAA plaques, Xeno chitin HUD |
-| Frame Pacing & Stability | `10` | 10 | Avg 109.8 FPS, P99 24.98 ms, Boot 1 ms |
+| Frame Pacing & Stability | `5` | 10 | Avg 60.9 FPS, P99 37.87 ms, Boot 0.7 ms |
 
 ### Next Polish Opportunities
-- Add cloud replay library & tournament brackets.
-- Add custom hero skin cosmetics unlocked via Campaign mastery.
-- Publish dedicated Steam/Google Play store builds.
+- Raise Frame Pacing (5/10): tighten P99 spikes or boot latency.
 
 
 ## Captured Screenshots (`judge_output/shots/`)
@@ -78,6 +76,9 @@ _Benchmarked against classic fantasy and sci-fi real-time strategy titles (Mobil
 - `121_desktop_dojo_voice_modes.png`
 - `122_iphone_short_popover_3hero_cmd.png`
 - `123_phone_port_popover_3hero_cmd.png`
+- `124_phone_port_war_ledger_cb.png`
+- `125_desktop_nested_modal_backstack.png`
+- `126_phone_land_editor_settings.png`
 - `13_compact_phone_hud.png`
 - `14_xeno_player_gameplay.png`
 - `15_campaign_modal.png`

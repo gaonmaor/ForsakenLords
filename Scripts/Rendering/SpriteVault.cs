@@ -1130,6 +1130,10 @@ namespace ForsakenLords.Rendering
             HeroLineage.Shadowstalker => HeroShadowstalker ?? UnitArcher,
             HeroLineage.Archmage => HeroArchmage ?? UnitAcolyte,
             HeroLineage.FolkSovereign => HeroDreadlord ?? UnitCommander ?? UnitLieutenant,
+            HeroLineage.ApexBehemoth => UnitXenoHiveLeviathan ?? UnitXenoRavager,
+            HeroLineage.VenomMatriarch => UnitXenoBroodQueen ?? UnitXenoSpitter,
+            HeroLineage.BroodSovereign => UnitXenoRavager ?? UnitXenoScytheling,
+            HeroLineage.ElderCerebrate => UnitXenoCerebrate ?? UnitXenoBroodQueen,
             _ => UnitCommander ?? UnitLieutenant
         };
 
@@ -1253,7 +1257,7 @@ namespace ForsakenLords.Rendering
                 if (facingNorth && UnitNeutralDireWolfBack != null) return UnitNeutralDireWolfBack;
                 return UnitNeutralDireWolf;
             }
-            if (u.Type == UnitType.Sapper)
+            if (u.Type == UnitType.Sapper && !u.IsHero)
             {
                 if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitSapperAttack ?? UnitSapper;
                 if (facingNorth && UnitSapperBack != null) return UnitSapperBack;

@@ -1446,7 +1446,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..120)
-            if (_stage >= 38 && _stage <= 122)
+            if (_stage >= 38 && _stage <= 125)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio, startNewMatch, triggerWorldLongPress);
                 return;
@@ -1839,6 +1839,19 @@ namespace ForsakenLords.Judge
                 case 122:
                     w = 430; h = 932; portrait = true; tag = "PhonePort_Popover3HeroScrollCmd_430x932"; shotName = "123_phone_port_popover_3hero_cmd.png";
                     requiredVisibleButtons = new[] { "CMD -", "HUD +", "Move" };
+                    break;
+                case 123:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_EndModalWarLedgerColorblind_430x932"; shotName = "124_phone_port_war_ledger_cb.png";
+                    requiredVisibleButtons = new[] { "OVERVIEW", "WAR LEDGER", "PLAY AGAIN", "MAIN MENU" };
+                    break;
+                case 124:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_NestedModalBackStack_1280x720"; shotName = "125_desktop_nested_modal_backstack.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
+                    break;
+                case 125:
+                    w = 915; h = 412; tag = "PhoneLand_ReplayEditorSettings_915x412"; shotName = "126_phone_land_editor_settings.png";
+                    requiredVisibleButtons = new[] { "DONE" };
+                    allowTechHScroll = true;
                     break;
             }
 
@@ -3184,6 +3197,74 @@ namespace ForsakenLords.Judge
                             camera.Zoom = new Vector2(1.06f, 1.06f);
                         }
                         break;
+                    case 123:
+                        hud.HideHudInfoPopover();
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var ew = new SimulationWorld(seed: 16901, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+                            ew.PlayerUnitsTrainedByType[(int)UnitType.Footman] = 12; ew.PlayerKillsByType[(int)UnitType.Footman] = 18; ew.PlayerUnitsLostByType[(int)UnitType.Footman] = 4;
+                            ew.PlayerUnitsTrainedByType[(int)UnitType.Archer] = 8; ew.PlayerKillsByType[(int)UnitType.Archer] = 15; ew.PlayerUnitsLostByType[(int)UnitType.Archer] = 2;
+                            ew.PlayerUnitsTrainedByType[(int)UnitType.PaladinRider] = 5; ew.PlayerKillsByType[(int)UnitType.PaladinRider] = 14; ew.PlayerUnitsLostByType[(int)UnitType.PaladinRider] = 1;
+                            ew.PlayerUnitsTrainedByType[(int)UnitType.Dragon] = 3; ew.PlayerKillsByType[(int)UnitType.Dragon] = 22; ew.PlayerUnitsLostByType[(int)UnitType.Dragon] = 0;
+                            ew.PlayerUnitsTrainedByType[(int)UnitType.Ballista] = 4; ew.PlayerKillsByType[(int)UnitType.Ballista] = 9; ew.PlayerUnitsLostByType[(int)UnitType.Ballista] = 1;
+                            ew.PlayerUnitsTrainedByType[(int)UnitType.Champion] = 2; ew.PlayerKillsByType[(int)UnitType.Champion] = 11; ew.PlayerUnitsLostByType[(int)UnitType.Champion] = 0;
+                            for (int ti = 0; ti < 10; ti++) ew.Timeline.Add(new MatchTimelinePoint(ti * 30f, 400 + ti * 260, 380 + ti * 210, 280 + ti * 140, 260 + ti * 110));
+                            renderer.BindWorld(ew); hud.BindWorld(ew, camera);
+                            renderer.ColorblindMode = true;
+                            hud.ColorblindMode = true;
+                            hud.ShowEndModal(MatchStatus.Victory, 295f, 0, ew);
+                            hud.SetEndModalTabForJudge(true);
+                            hud.RefreshResponsiveLayoutForJudge();
+                        }
+                        break;
+                    case 124:
+                        renderer.ColorblindMode = false;
+                        hud.ColorblindMode = false;
+                        hud.HideHudInfoPopover();
+                        hud.SetReplayMode(false);
+                        hud.SetMapEditorMode(false);
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        {
+                            var prof = new PlayerProfileData { Wins = 4, MatchesPlayed = 6, UnlockedAchievementMask = 0x1F };
+                            hud.ShowSettingsModal();
+                            bool ok1 = hud.GetTopVisibleModalName() == "Settings";
+                            hud.ShowMedalsSummary(prof);
+                            bool ok2 = hud.GetTopVisibleModalName() == "Medals";
+                            hud.TryCloseTopModal();
+                            bool ok3 = hud.GetTopVisibleModalName() == "Settings";
+                            hud.TryCloseTopModal();
+                            bool ok4 = hud.GetTopVisibleModalName() == "None";
+                            // Leave Medals-over-Settings open for visual audit + screenshot
+                            hud.ShowSettingsModal();
+                            hud.ShowMedalsSummary(prof);
+                            bool ok5 = hud.GetTopVisibleModalName() == "Medals";
+                            if (!(ok1 && ok2 && ok3 && ok4 && ok5))
+                            {
+                                _multiResOverlaps++;
+                                _multiResIssueSamples.Add($"[Stage 124] NestedModalBackStack FAIL: {ok1},{ok2},{ok3},{ok4},{ok5} top={hud.GetTopVisibleModalName()}");
+                                GD.PrintErr($"[RtsAiJudge] FAIL Stage 124 NestedModalBackStack: {ok1},{ok2},{ok3},{ok4},{ok5}");
+                            }
+                        }
+                        break;
+                    case 125:
+                        hud.HideHudInfoPopover();
+                        hud.HideAllModalsForJudge();
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetMapEditorMode(true);
+                        hud.ShowSettingsModal();
+                        hud.RefreshResponsiveLayoutForJudge();
+                        if (hud.GetTopVisibleModalName() != "Settings")
+                        {
+                            _multiResOverlaps++;
+                            _multiResIssueSamples.Add($"[Stage 125] Editor Settings modal failed to open: top={hud.GetTopVisibleModalName()}");
+                            GD.PrintErr($"[RtsAiJudge] FAIL Stage 125: top={hud.GetTopVisibleModalName()}");
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -3313,6 +3394,16 @@ namespace ForsakenLords.Judge
                         GD.PrintErr($"[RtsAiJudge] FAIL {tag}: SquadZoneCirclesDrawnLastFrame={renderer.SquadZoneCirclesDrawnLastFrame}, expected {expectedZones}!");
                     }
                 }
+                if (_stage == 123)
+                {
+                    var (eVis, eTlCb, eRows, eMmCb) = hud.GetEndModalAuditForJudge();
+                    if (!eVis || !eTlCb || !eMmCb || eRows < 6)
+                    {
+                        _multiResOverlaps++;
+                        _multiResIssueSamples.Add($"[{tag}] EndModal WarLedger/CB FAIL: vis={eVis} tlCb={eTlCb} mmCb={eMmCb} rows={eRows}");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: vis={eVis} tlCb={eTlCb} mmCb={eMmCb} rows={eRows}");
+                    }
+                }
                 AuditViewportLayoutHealth(rootNode, hud, tag, requiredVisibleButtons, checkTitleOverlap, allowTechHScroll);
                 AuditButtonTextOverflow(rootNode, tag);
                 QueueShot(shotName, 0.22f);
@@ -3328,8 +3419,10 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 122)
+                if (_stage > 125)
                 {
+                    renderer.ColorblindMode = false;
+                    hud.ColorblindMode = false;
                     hud.HideHudInfoPopover();
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);

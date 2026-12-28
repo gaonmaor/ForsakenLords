@@ -3881,8 +3881,9 @@ namespace ForsakenLords
             RaceId localRace = _world?.GetFaction(_localFaction).Race ?? RaceId.IronCrown;
             _audio.LocalRaceIsXeno = _inMatch && localRace == RaceId.XenoHive;
             bool dramaActive = (!_inMatch && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
-            _audio.SetMusicState(_inMatch, _pauseMenuOpen, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world?.Preset ?? MapPreset.TwinFords);
-            _audio.UpdateAmbience(_inMatch, _pauseMenuOpen, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, localRace);
+            bool audioSoftened = _pauseMenuOpen || _hud.HasOpenSubModal;
+            _audio.SetMusicState(_inMatch, audioSoftened, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world?.Preset ?? MapPreset.TwinFords);
+            _audio.UpdateAmbience(_inMatch, audioSoftened, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, localRace);
 #if DEBUG
             if (_trailer != null && _trailer.Active)
             {
@@ -3932,18 +3933,23 @@ namespace ForsakenLords
             }
             if (_inReplayMode && _replayPlayer != null && _world != null)
             {
-                _replayPlayer.Step((float)delta, _world);
-                if (_replayAutoFollow && _replayPlayer.Playing && _replayPlayer.Data.Bookmarks.Count > 0)
+                if (_judge?.Active != true)
+                    _camera.InputEnabled = !_hud.HasOpenSubModal;
+                if (!_hud.HasOpenSubModal)
                 {
-                    var bms = _replayPlayer.Data.Bookmarks;
-                    for (int bi = bms.Count - 1; bi >= 0; bi--)
+                    _replayPlayer.Step((float)delta, _world);
+                    if (_replayAutoFollow && _replayPlayer.Playing && _replayPlayer.Data.Bookmarks.Count > 0)
                     {
-                        float dtBm = _replayPlayer.CurrentTime - bms[bi].TimeSec;
-                        if (dtBm >= 0f && dtBm <= 1.2f)
+                        var bms = _replayPlayer.Data.Bookmarks;
+                        for (int bi = bms.Count - 1; bi >= 0; bi--)
                         {
-                            Vector2 target = new(bms[bi].X, bms[bi].Y);
-                            _camera.FocusWorldPosition(_camera.Position.Lerp(target, Math.Clamp((float)delta * 3.5f, 0f, 1f)));
-                            break;
+                            float dtBm = _replayPlayer.CurrentTime - bms[bi].TimeSec;
+                            if (dtBm >= 0f && dtBm <= 1.2f)
+                            {
+                                Vector2 target = new(bms[bi].X, bms[bi].Y);
+                                _camera.FocusWorldPosition(_camera.Position.Lerp(target, Math.Clamp((float)delta * 3.5f, 0f, 1f)));
+                                break;
+                            }
                         }
                     }
                 }
@@ -3961,11 +3967,14 @@ namespace ForsakenLords
             }
             if (_inMapEditor && _world != null)
             {
-                _camera.SuppressSingleFingerDrag = _editorStampKind < 0;
+                bool modalBlocking = _hud.HasOpenSubModal;
+                if (_judge?.Active != true)
+                    _camera.InputEnabled = !modalBlocking;
+                _camera.SuppressSingleFingerDrag = !modalBlocking && _editorStampKind < 0;
                 Vector2 ptrScreen = _editorTouchDown ? _editorTouchPos : GetViewport().GetMousePosition();
                 Vector2 mWorld = _camera.ScreenToWorld(ptrScreen);
                 _renderer.CursorWorldPos = mWorld;
-                bool mouseDown = (_editorTouchDown || Godot.Input.IsMouseButtonPressed(MouseButton.Left)) && _editorStampKind < 0 && GetViewport().GuiGetHoveredControl() == null;
+                bool mouseDown = !modalBlocking && (_editorTouchDown || Godot.Input.IsMouseButtonPressed(MouseButton.Left)) && _editorStampKind < 0 && GetViewport().GuiGetHoveredControl() == null;
                 if (mouseDown)
                 {
                     _hud.ClearMapEditorCodeFocus();
@@ -4312,6 +4321,7 @@ namespace ForsakenLords
         {
             if (_inMapEditor && _world != null)
             {
+                if (_hud.HasOpenSubModal) { _editorDragging = false; return; }
                 _hud.ClearMapEditorCodeFocus();
                 Int2 tile = _world.Map.WorldToTile(new Vec2(worldPos.X, worldPos.Y));
                 if (_editorStampKind >= 0)

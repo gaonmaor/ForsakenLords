@@ -2039,6 +2039,8 @@ namespace ForsakenLords.Audio
         public void StopVoice()
         {
             _webVoiceDuckTimer = 0f;
+            _webVoicePlaying = false;
+            _webVoiceStartGrace = 0f;
             _activeVoicePriority = 0;
             _activeVoiceUntilClock = 0f;
             if (IsWeb)
@@ -2093,6 +2095,16 @@ namespace ForsakenLords.Audio
             if (RecordVoiceAudit && !string.IsNullOrEmpty(id))
                 VoiceAuditLog.Add((LocalRaceIsXeno, id, isNarration ? "narration" : "sfx_voice"));
             if (SfxMuted || _suspended || _sfxVolume <= 0.001f || _voiceVolume <= 0.001f || string.IsNullOrEmpty(id)) return;
+            // Validate clip existence BEFORE mutating priority/ducking timers so unmapped IDs never silence music or block real lines!
+            if (IsWeb)
+            {
+                if (!HasVoiceClip(id)) return;
+            }
+            else
+            {
+                if (!isNarration && _narrationPlayer != null && _narrationPlayer.Playing) return;
+                if (!_voiceClips.TryGetValue(id, out _)) return;
+            }
             int effPrio = isNarration ? Math.Max(3, priority) : priority;
             if (!isNarration && effPrio < _activeVoicePriority && _clock < _activeVoiceUntilClock)
             {

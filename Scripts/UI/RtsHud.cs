@@ -772,14 +772,8 @@ namespace ForsakenLords.UI
 
         private static string FormatCost(int timber, int ore)
         {
+            if (timber <= 0 && ore <= 0) return "Free";
             if (timber > 0 && ore > 0) return $"{timber} Timb • {ore} Ore";
-            if (ore > 0) return $"{ore} Ore";
-            return $"{timber} Timb";
-        }
-
-        private static string FormatCostTight(int timber, int ore)
-        {
-            if (timber > 0 && ore > 0) return $"{timber} Timb·{ore} Ore";
             if (ore > 0) return $"{ore} Ore";
             return $"{timber} Timb";
         }
@@ -1268,6 +1262,7 @@ namespace ForsakenLords.UI
                 _lastHeroKey = "__reset__";
                 if (_replayVsPlayer != null) _replayVsPlayer.Color = value ? new Color(0.18f, 0.84f, 0.98f) : new Color(0.26f, 0.62f, 0.98f);
                 if (_replayVsEnemy != null) _replayVsEnemy.Color = value ? new Color(0.98f, 0.66f, 0.14f) : new Color(0.94f, 0.28f, 0.24f);
+                if (_endTimelineGraph != null) _endTimelineGraph.ColorblindMode = value;
             }
         }
         private int _selectedUnitId = -1;
@@ -4627,6 +4622,13 @@ namespace ForsakenLords.UI
         public string EndModalTitleText => _endTitle?.Text ?? "";
         public string EndModalSummaryText => _endStats?.Text ?? "";
 
+        public void SetEndModalTabForJudge(bool showLedger) => SetEndModalTab(showLedger);
+        public (bool Visible, bool TimelineColorblind, int LedgerRows, bool MinimapColorblind) GetEndModalAuditForJudge() => (
+            _endModal != null && _endModal.Visible,
+            _endTimelineGraph != null && _endTimelineGraph.ColorblindMode,
+            _endWarLedgerBox != null ? _endWarLedgerBox.GetChildCount() : 0,
+            _minimap != null && _minimap.ColorblindMode);
+
         public void ShowEndModal(MatchStatus status, float elapsedSeconds, int activeMissionId = 0, SimulationWorld? world = null)
         {
             if (status == MatchStatus.Playing && world != null && world.Status != MatchStatus.Playing)
@@ -4731,6 +4733,7 @@ namespace ForsakenLords.UI
             }
             if (_endTimelineGraph != null)
             {
+                _endTimelineGraph.ColorblindMode = _colorblindMode;
                 _endTimelineGraph.SetData(world?.Timeline, _fontBold, LocalFaction);
             }
             if (_endWarLedgerBox != null)
@@ -10661,6 +10664,12 @@ namespace ForsakenLords.UI
             private readonly List<MatchTimelinePoint> _pts = new();
             private Font? _font;
             private FactionId _localFaction = FactionId.Player;
+            private bool _colorblindMode;
+            public bool ColorblindMode
+            {
+                get => _colorblindMode;
+                set { if (_colorblindMode != value) { _colorblindMode = value; QueueRedraw(); } }
+            }
 
             public void SetData(List<MatchTimelinePoint>? source, Font? font, FactionId localFaction = FactionId.Player)
             {
@@ -10680,8 +10689,13 @@ namespace ForsakenLords.UI
                 if (w < 60f || h < 40f) return;
                 DrawRect(new Rect2(0, 0, w, h), new Color(0.045f, 0.056f, 0.095f, 0.94f));
                 DrawRect(new Rect2(0, 0, w, h), new Color(0.76f, 0.62f, 0.30f, 0.45f), false, 1.0f);
-                const float padL = 10f, padR = 10f, padT = 22f, padB = 10f;
-                float pw = w - padL - padR, ph = h - padT - padB;
+                bool compactLegend = w < 365f;
+                float padL = 10f, padR = 10f, padT = compactLegend ? 32f : 22f, padB = 10f;
+                float pw = w - padL - padR, ph = MathF.Max(12f, h - padT - padB);
+                Color youArmyCol = _colorblindMode ? new Color(0.18f, 0.90f, 1.0f, 0.98f) : new Color(0.98f, 0.84f, 0.32f, 0.98f);
+                Color youEcoCol = _colorblindMode ? new Color(0.62f, 0.96f, 1.0f, 0.72f) : new Color(0.36f, 0.88f, 0.96f, 0.70f);
+                Color foeArmyCol = _colorblindMode ? new Color(1.0f, 0.62f, 0.14f, 0.98f) : new Color(0.98f, 0.36f, 0.34f, 0.98f);
+                Color foeEcoCol = _colorblindMode ? new Color(0.98f, 0.84f, 0.36f, 0.72f) : new Color(0.74f, 0.44f, 0.98f, 0.70f);
                 for (int g = 1; g <= 3; g++)
                 {
                     float gy = padT + ph * (g / 4f);
@@ -10689,26 +10703,26 @@ namespace ForsakenLords.UI
                 }
                 if (_font != null)
                 {
-                    bool compactLegend = w < 365f;
-                    DrawString(_font, new Vector2(10f, 15f), compactLegend ? "TIMELINE" : "WAR TIMELINE", HorizontalAlignment.Left, -1, compactLegend ? 9 : 10, new Color(0.92f, 0.84f, 0.58f));
+                    DrawString(_font, new Vector2(10f, 14f), "WAR TIMELINE", HorizontalAlignment.Left, -1, compactLegend ? 9 : 10, new Color(0.92f, 0.84f, 0.58f));
                     if (compactLegend)
                     {
-                        DrawString(_font, new Vector2(w - 196f, 15f), "• YouA", HorizontalAlignment.Left, -1, 9, new Color(0.98f, 0.84f, 0.32f));
-                        DrawString(_font, new Vector2(w - 148f, 15f), "• YouE", HorizontalAlignment.Left, -1, 9, new Color(0.36f, 0.88f, 0.96f));
-                        DrawString(_font, new Vector2(w - 98f, 15f), "• FoeA", HorizontalAlignment.Left, -1, 9, new Color(0.98f, 0.36f, 0.34f));
-                        DrawString(_font, new Vector2(w - 50f, 15f), "• FoeE", HorizontalAlignment.Left, -1, 9, new Color(0.74f, 0.44f, 0.98f));
+                        float stepX = MathF.Max(56f, (w - 20f) * 0.25f);
+                        DrawString(_font, new Vector2(10f, 26f), "• You Army", HorizontalAlignment.Left, -1, 9, youArmyCol);
+                        DrawString(_font, new Vector2(10f + stepX, 26f), "• You Eco", HorizontalAlignment.Left, -1, 9, youEcoCol);
+                        DrawString(_font, new Vector2(10f + stepX * 2f, 26f), "• Foe Army", HorizontalAlignment.Left, -1, 9, foeArmyCol);
+                        DrawString(_font, new Vector2(10f + stepX * 3f, 26f), "• Foe Eco", HorizontalAlignment.Left, -1, 9, foeEcoCol);
                     }
                     else
                     {
-                        DrawString(_font, new Vector2(w - 256f, 15f), "• You Army", HorizontalAlignment.Left, -1, 10, new Color(0.98f, 0.84f, 0.32f));
-                        DrawString(_font, new Vector2(w - 190f, 15f), "• You Eco", HorizontalAlignment.Left, -1, 10, new Color(0.36f, 0.88f, 0.96f));
-                        DrawString(_font, new Vector2(w - 130f, 15f), "• Foe Army", HorizontalAlignment.Left, -1, 10, new Color(0.98f, 0.36f, 0.34f));
-                        DrawString(_font, new Vector2(w - 64f, 15f), "• Foe Eco", HorizontalAlignment.Left, -1, 10, new Color(0.74f, 0.44f, 0.98f));
+                        DrawString(_font, new Vector2(w - 256f, 15f), "• You Army", HorizontalAlignment.Left, -1, 10, youArmyCol);
+                        DrawString(_font, new Vector2(w - 190f, 15f), "• You Eco", HorizontalAlignment.Left, -1, 10, youEcoCol);
+                        DrawString(_font, new Vector2(w - 130f, 15f), "• Foe Army", HorizontalAlignment.Left, -1, 10, foeArmyCol);
+                        DrawString(_font, new Vector2(w - 64f, 15f), "• Foe Eco", HorizontalAlignment.Left, -1, 10, foeEcoCol);
                     }
                 }
                 if (_pts.Count < 2)
                 {
-                    if (_font != null) DrawString(_font, new Vector2(w * 0.5f - 62f, h * 0.55f), "Collecting battle telemetry…", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.72f, 0.82f));
+                    if (_font != null) DrawString(_font, new Vector2(w * 0.5f - 62f, padT + ph * 0.55f), "Collecting battle telemetry…", HorizontalAlignment.Left, -1, 11, new Color(0.68f, 0.72f, 0.82f));
                     return;
                 }
                 // Normalize Army and Eco on independent scales so live Army power isn't squashed under lifetime Eco!
@@ -10734,10 +10748,10 @@ namespace ForsakenLords.UI
                         DrawLine(new Vector2(x0, y0), new Vector2(x1, y1), col, width, true);
                     }
                 }
-                DrawCurve(p => flip ? p.EnemyEco : p.PlayerEco, maxEco, new Color(0.36f, 0.88f, 0.96f, 0.70f), 1.7f);
-                DrawCurve(p => flip ? p.PlayerEco : p.EnemyEco, maxEco, new Color(0.74f, 0.44f, 0.98f, 0.70f), 1.7f);
-                DrawCurve(p => flip ? p.EnemyArmy : p.PlayerArmy, maxArmy, new Color(0.98f, 0.84f, 0.32f, 0.98f), 2.4f);
-                DrawCurve(p => flip ? p.PlayerArmy : p.EnemyArmy, maxArmy, new Color(0.98f, 0.36f, 0.34f, 0.98f), 2.4f);
+                DrawCurve(p => flip ? p.EnemyEco : p.PlayerEco, maxEco, youEcoCol, 1.7f);
+                DrawCurve(p => flip ? p.PlayerEco : p.EnemyEco, maxEco, foeEcoCol, 1.7f);
+                DrawCurve(p => flip ? p.EnemyArmy : p.PlayerArmy, maxArmy, youArmyCol, 2.4f);
+                DrawCurve(p => flip ? p.PlayerArmy : p.EnemyArmy, maxArmy, foeArmyCol, 2.4f);
             }
         }
 

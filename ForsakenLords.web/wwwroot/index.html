@@ -61,17 +61,18 @@
 
     <script>
         (function () {
-            let ctx = null, masterGain = null, tabSuspended = false, activeSfx = 0;
+            let ctx = null, masterGain = null, appMuted = false, tabHidden = false, activeSfx = 0;
+            const isAudioBlocked = () => appMuted || tabHidden || document.hidden;
             let musicNode = null, musicGainNode = null, fadingMusicNode = null, musicId = null, pendingMusic = null;
             let pendingAmbience = null, sfxVoiceSeq = 0, narrSeq = 0;
-            let voiceNode = null, voiceGainNode = null;
-            let narrationNode = null, narrationGainNode = null;
+            let voiceNode = null, voiceGainNode = null, activeVoiceId = null;
+            let narrationNode = null, narrationGainNode = null, activeNarrationId = null;
             let pendingVoiceLoads = 0;
             let sfxPlayedCount = 0, musicStartedCount = 0, voicesPlayedCount = 0;
             const buffers = new Map();
             const rawCache = new Map();
             const inflight = new Map();
-            const failed = new Set();
+            const failedAt = new Map(); // id -> { at, tries } for TTL retry instead of permanent session mute
             const sfxUrls = new Map();
             const musicUrls = new Map();
             const ambUrls = new Map();
@@ -144,7 +145,7 @@
 
             function tryStartPendingMusic() {
                 tryStartPendingAmbience();
-                if (!pendingMusic || tabSuspended || document.hidden) return;
+                if (!pendingMusic || isAudioBlocked()) return;
                 const c = ensureCtx();
                 if (!c || c.state !== 'running') return;
                 if (buffers.has(pendingMusic.id)) {
@@ -155,7 +156,7 @@
             }
 
             function tryStartPendingAmbience() {
-                if (!pendingAmbience || tabSuspended || document.hidden) return;
+                if (!pendingAmbience || isAudioBlocked()) return;
                 const c = ensureCtx();
                 if (!c || c.state !== 'running') return;
                 if (buffers.has(pendingAmbience.id) && window.__flWebAudio) {
@@ -168,7 +169,20 @@
             }
 
             const streamLru = [];
+            const voiceLru = [];
             function trackStreamLru(id) {
+                if (voiceUrls.has(id)) {
+                    const vix = voiceLru.indexOf(id);
+                    if (vix >= 0) voiceLru.splice(vix, 1);
+                    voiceLru.push(id);
+                    while (voiceLru.length > 44) {
+                        const evIdx = voiceLru.findIndex(k => k !== activeVoiceId && k !== activeNarrationId);
+                        if (evIdx < 0) break;
+                        const oldVoice = voiceLru.splice(evIdx, 1)[0];
+                        buffers.delete(oldVoice);
+                    }
+                    return;
+                }
                 if (!musicUrls.has(id) && !ambUrls.has(id)) return;
                 const ix = streamLru.indexOf(id);
                 if (ix >= 0) streamLru.splice(ix, 1);
@@ -181,6 +195,19 @@
                 }
             }
 
+            function recordAssetFailure(id) {
+                const prev = failedAt.get(id);
+                failedAt.set(id, { at: Date.now(), tries: (prev ? prev.tries : 0) + 1 });
+            }
+
+            function isAssetTemporarilyFailed(id) {
+                const f = failedAt.get(id);
+                if (!f) return false;
+                if (f.tries >= 3) return true;
+                if (Date.now() - f.at < 15000) return true;
+                return false;
+            }
+
             function decodeArrayBuffer(id, ab) {
                 const c = ensureCtx();
                 if (!c || !ab) return Promise.resolve(null);
@@ -189,7 +216,7 @@
                         buffers.set(id, buf);
                         trackStreamLru(id);
                         rawCache.delete(id);
-                        failed.delete(id);
+                        failedAt.delete(id);
                         if (pendingMusic && pendingMusic.id === id) tryStartPendingMusic();
                         if (pendingAmbience && pendingAmbience.id === id) tryStartPendingAmbience();
                         resolve(buf);
@@ -198,7 +225,7 @@
                         if (c.state === 'suspended' || c.state === 'interrupted') {
                             rawCache.set(id, ab);
                         } else {
-                            failed.add(id);
+                            recordAssetFailure(id);
                             console.warn('[FL Audio] decode failed:', id, err);
                         }
                         resolve(null);
@@ -217,7 +244,7 @@
 
             function fetchAsset(id, url) {
                 if (buffers.has(id)) return Promise.resolve(buffers.get(id));
-                if (failed.has(id)) return Promise.resolve(null);
+                if (isAssetTemporarilyFailed(id)) return Promise.resolve(null);
                 if (inflight.has(id)) return inflight.get(id);
                 const p = fetch(url)
                     .then(res => {
@@ -226,7 +253,7 @@
                     })
                     .then(ab => decodeArrayBuffer(id, ab))
                     .catch(err => {
-                        failed.add(id);
+                        recordAssetFailure(id);
                         console.warn('[FL Audio] fetch failed:', id, url, err);
                         return null;
                     })
@@ -282,7 +309,7 @@
 
             const activeSfxSources = [];
             function playBufferNow(c, buf, gain, pitch) {
-                if (tabSuspended || document.hidden || c.state !== 'running') return;
+                if (isAudioBlocked() || c.state !== 'running') return;
                 if (activeSfxSources.length >= 16) {
                     const oldest = activeSfxSources.shift();
                     try { oldest && oldest.stop(); } catch (_) { }
@@ -316,12 +343,13 @@
             };
 
             const unlock = () => {
-                if (document.hidden) return;
-                tabSuspended = false;
+                if (appMuted || document.hidden) return;
+                tabHidden = false;
                 const c = ensureCtx();
                 if (!c) return;
                 if (c.state !== 'running') {
                     c.resume().then(() => {
+                        if (isAudioBlocked()) return;
                         flushRawCache();
                         tryStartPendingMusic();
                     }).catch(() => { });
@@ -374,15 +402,15 @@
                 },
                 playVoice(id, gain, isNarration) {
                     try {
-                        if (tabSuspended || document.hidden) return;
+                        if (isAudioBlocked()) return;
                         const c = ensureCtx(); if (!c) return;
                         const useNarr = !!isNarration;
                         const stopCurrent = () => {
                             if (useNarr) {
-                                if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; narrationGainNode = null; }
-                                if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; }
+                                if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; narrationGainNode = null; activeNarrationId = null; }
+                                if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; activeVoiceId = null; }
                             } else {
-                                if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; }
+                                if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; activeVoiceId = null; }
                             }
                         };
                         const seq = useNarr ? ++narrSeq : ++sfxVoiceSeq;
@@ -391,17 +419,18 @@
                             if (!isCur()) return;
                             if (!useNarr && narrationNode) return; // Never talk over active cutscene/lore narration
                             stopCurrent();
+                            trackStreamLru(id);
                             const src = c.createBufferSource();
                             src.buffer = buf;
                             const gn = c.createGain();
                             gn.gain.value = Math.max(0.001, Math.min(1.5, gain || 0.85));
                             src.connect(gn); gn.connect(masterGain);
-                            if (useNarr) { narrationNode = src; narrationGainNode = gn; }
-                            else { voiceNode = src; voiceGainNode = gn; }
+                            if (useNarr) { narrationNode = src; narrationGainNode = gn; activeNarrationId = id; }
+                            else { voiceNode = src; voiceGainNode = gn; activeVoiceId = id; }
                             voicesPlayedCount++;
                             src.onended = () => {
-                                if (useNarr) { if (narrationNode === src) { narrationNode = null; narrationGainNode = null; } }
-                                else { if (voiceNode === src) { voiceNode = null; voiceGainNode = null; } }
+                                if (useNarr) { if (narrationNode === src) { narrationNode = null; narrationGainNode = null; activeNarrationId = null; } }
+                                else { if (voiceNode === src) { voiceNode = null; voiceGainNode = null; activeVoiceId = null; } }
                             };
                             src.start();
                         };
@@ -413,7 +442,7 @@
                             const maxFetchMs = useNarr ? 8000 : 2200;
                             pendingVoiceLoads++;
                             fetchAsset(id, url).then(b => {
-                                if (isCur() && b && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < maxFetchMs) {
+                                if (isCur() && b && !isAudioBlocked() && c.state === 'running' && (performance.now() - t0) < maxFetchMs) {
                                     startBuf(b);
                                 }
                             }).finally(() => {
@@ -426,7 +455,7 @@
                         } else if (c.state === 'suspended' || c.state === 'interrupted') {
                             const t0 = performance.now();
                             c.resume().then(() => {
-                                if (isCur() && !tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 350) startBuf(buf);
+                                if (isCur() && !isAudioBlocked() && c.state === 'running' && (performance.now() - t0) < 350) startBuf(buf);
                             }).catch(() => { });
                         }
                     } catch (_) { }
@@ -434,8 +463,8 @@
                 stopVoice() {
                     try {
                         sfxVoiceSeq++; narrSeq++;
-                        if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; }
-                        if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; narrationGainNode = null; }
+                        if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; activeVoiceId = null; }
+                        if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; narrationGainNode = null; activeNarrationId = null; }
                     } catch (_) { }
                 },
                 setVoiceGain(g) {
@@ -462,16 +491,17 @@
                 },
                 suspend() {
                     try {
-                        tabSuspended = true;
+                        appMuted = true;
                         if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { });
                     } catch (_) { }
                 },
                 resume() {
                     try {
-                        tabSuspended = false;
-                        if (!document.hidden && ctx) {
+                        appMuted = false;
+                        if (!tabHidden && !document.hidden && ctx) {
                             if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
                                 ctx.resume().then(() => {
+                                    if (isAudioBlocked()) return;
                                     flushRawCache();
                                     tryStartPendingMusic();
                                 }).catch(() => { });
@@ -484,7 +514,7 @@
                 },
                 playSfx(id, gain, pitch) {
                     try {
-                        if (tabSuspended || document.hidden) return;
+                        if (isAudioBlocked()) return;
                         const c = ensureCtx();
                         if (!c) return;
                         const buf = buffers.get(id);
@@ -497,7 +527,7 @@
                         } else if (c.state === 'suspended' || c.state === 'interrupted') {
                             const t0 = performance.now();
                             c.resume().then(() => {
-                                if (!tabSuspended && !document.hidden && c.state === 'running' && (performance.now() - t0) < 250) {
+                                if (!isAudioBlocked() && c.state === 'running' && (performance.now() - t0) < 250) {
                                     playBufferNow(c, buf, gain, pitch);
                                 }
                             }).catch(() => { });
@@ -508,7 +538,7 @@
                     try {
                         const c = ensureCtx(); if (!c) return;
                         if (!buffers.has(id) && musicUrls.has(id)) fetchAsset(id, musicUrls.get(id));
-                        if (tabSuspended || document.hidden || c.state !== 'running' || !buffers.has(id)) {
+                        if (isAudioBlocked() || c.state !== 'running' || !buffers.has(id)) {
                             pendingMusic = { id, gain, pitch: pitch || 1.0 };
                             return;
                         }
@@ -565,7 +595,7 @@
                     try {
                         const c = ensureCtx(); if (!c) return;
                         if (!buffers.has(id) && ambUrls.has(id)) fetchAsset(id, ambUrls.get(id));
-                        if (tabSuspended || document.hidden || c.state !== 'running' || !buffers.has(id)) {
+                        if (isAudioBlocked() || c.state !== 'running' || !buffers.has(id)) {
                             pendingAmbience = { id, gain };
                             return;
                         }
@@ -607,11 +637,13 @@
                 getStats() {
                     return {
                         state: ctx ? ctx.state : 'none',
-                        tabSuspended,
+                        appMuted,
+                        tabHidden,
                         hidden: document.hidden,
                         loadedCount: buffers.size,
-                        failedCount: failed.size,
-                        failedIds: Array.from(failed),
+                        voiceLruCount: voiceLru.length,
+                        failedCount: failedAt.size,
+                        failedIds: Array.from(failedAt.keys()),
                         musicId,
                         pendingMusicId: pendingMusic ? pendingMusic.id : null,
                         activeSfx,
@@ -660,8 +692,24 @@
                 } catch (_) { return ''; }
             };
             document.addEventListener('visibilitychange', () => {
-                if (document.hidden) window.__flWebAudio.suspend();
-                else window.__flWebAudio.resume();
+                if (document.hidden) {
+                    tabHidden = true;
+                    if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { });
+                } else {
+                    tabHidden = false;
+                    if (!appMuted && ctx) {
+                        if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+                            ctx.resume().then(() => {
+                                if (isAudioBlocked()) return;
+                                flushRawCache();
+                                tryStartPendingMusic();
+                            }).catch(() => { });
+                        } else if (ctx.state === 'running') {
+                            flushRawCache();
+                            tryStartPendingMusic();
+                        }
+                    }
+                }
             });
         }());
     </script>

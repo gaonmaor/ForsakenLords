@@ -224,8 +224,10 @@ namespace ForsakenLords.Rendering
         private byte[] _terrainBytes = Array.Empty<byte>();
         private readonly Dictionary<int, Sprite2D> _unitSprites = new();
         private readonly Dictionary<int, ShaderMaterial?> _unitMats = new();
+        private readonly Dictionary<int, (FactionId Faction, FactionId Local, bool Colorblind, bool Emissive, uint EmissiveRgba)> _unitShaderCache = new();
         private readonly Dictionary<int, Sprite2D> _buildingSprites = new();
         private readonly Dictionary<int, ShaderMaterial?> _buildingMats = new();
+        private readonly Dictionary<int, (FactionId Faction, FactionId Local, bool Colorblind, bool Emissive, uint EmissiveRgba)> _buildingShaderCache = new();
         private readonly Dictionary<int, float> _buildingSmokeTimers = new();
         private readonly Dictionary<(int tx, int ty), (Sprite2D Sprite, Vector2 BasePos)> _propSpritesByTile = new();
         private readonly Dictionary<(int tx, int ty), float> _propShakeTimers = new();
@@ -597,10 +599,12 @@ namespace ForsakenLords.Rendering
             foreach (var c in _corpses) c.Sprite.QueueFree();
             _unitSprites.Clear();
             _unitMats.Clear();
+            _unitShaderCache.Clear();
             _unitAmbientTimers.Clear();
             _unitAnimStates.Clear();
             _buildingSprites.Clear();
             _buildingMats.Clear();
+            _buildingShaderCache.Clear();
             _buildingSmokeTimers.Clear();
             _worldObjSprites.Clear();
             _worldObjSeen.Clear();
@@ -2493,6 +2497,7 @@ namespace ForsakenLords.Rendering
                 _buildingSprites[id].QueueFree();
                 _buildingSprites.Remove(id);
                 _buildingMats.Remove(id);
+                _buildingShaderCache.Remove(id);
                 _buildingSmokeTimers.Remove(id);
                 _bldgHpTextCache.Remove(id);
                 for (int k = 0; k < 5; k++) _bldgPillTextCache.Remove(id * 8 + k);
@@ -2596,7 +2601,12 @@ namespace ForsakenLords.Rendering
                         BuildingType.AltarOfLords => new Color(1f, 0.86f, 0.32f),
                         _ => new Color(0.45f, 0.88f, 1f)
                     };
-                    ApplyFactionShaderParams(bm, b.Faction, LocalFaction, emissive, eCol, ColorblindMode);
+                    var bKey = (b.Faction, LocalFaction, ColorblindMode, emissive, eCol.ToRgba32());
+                    if (!_buildingShaderCache.TryGetValue(b.Id, out var prevBKey) || prevBKey != bKey)
+                    {
+                        _buildingShaderCache[b.Id] = bKey;
+                        ApplyFactionShaderParams(bm, b.Faction, LocalFaction, emissive, eCol, ColorblindMode);
+                    }
                 }
             }
 
@@ -2613,6 +2623,7 @@ namespace ForsakenLords.Rendering
                 _unitSprites[id].QueueFree();
                 _unitSprites.Remove(id);
                 _unitMats.Remove(id);
+                _unitShaderCache.Remove(id);
                 _unitAmbientTimers.Remove(id);
                 _unitAnimStates.Remove(id);
                 _lastStrideSign.Remove(id);
@@ -2741,6 +2752,11 @@ namespace ForsakenLords.Rendering
                     ShaderMaterial? mat = SpriteVault.FantasySpriteShader != null
                         ? new ShaderMaterial { Shader = SpriteVault.FantasySpriteShader }
                         : null;
+                    if (mat != null)
+                    {
+                        mat.SetShaderParameter(SnBuildPct, 1.0f);
+                        mat.SetShaderParameter(SnDissolve, 0f);
+                    }
                     sp = new Sprite2D
                     {
                         Texture = tex,
@@ -2990,11 +3006,14 @@ namespace ForsakenLords.Rendering
                     um.SetShaderParameter(SnActionSwing, actionSwing);
                     um.SetShaderParameter(SnHitFlash, u.HitFlashTimer > 0f ? Math.Clamp(u.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
                     um.SetShaderParameter(SnHealFlash, u.HealFlashTimer > 0f ? Math.Clamp(u.HealFlashTimer / 0.45f, 0f, 1f) : 0f);
-                    um.SetShaderParameter(SnBuildPct, 1.0f);
-                    um.SetShaderParameter(SnDissolve, 0f);
                     bool emissive = isDragon || u.Type == UnitType.Acolyte || u.IsHero || u.BuffTimer > 0f || u.CastAnimTimer > 0f || u.OnCreep;
                     Color eCol = isDragon ? new Color(1f, 0.48f, 0.10f) : (u.IsHero ? (u.Spec.IsXeno ? new Color(0.84f, 0.36f, 0.98f) : new Color(1f, 0.86f, 0.34f)) : (u.OnCreep ? new Color(0.46f, 0.96f, 0.34f) : new Color(0.45f, 0.96f, 0.88f)));
-                    ApplyFactionShaderParams(um, u.Faction, LocalFaction, emissive, eCol, ColorblindMode);
+                    var uKey = (u.Faction, LocalFaction, ColorblindMode, emissive, eCol.ToRgba32());
+                    if (!_unitShaderCache.TryGetValue(u.Id, out var prevUKey) || prevUKey != uKey)
+                    {
+                        _unitShaderCache[u.Id] = uKey;
+                        ApplyFactionShaderParams(um, u.Faction, LocalFaction, emissive, eCol, ColorblindMode);
+                    }
                     if (isDragon)
                         um.SetShaderParameter(SnEmissiveBoost, u.CastAnimTimer > 0f ? 1.85f : 0.52f);
                 }
@@ -7003,6 +7022,21 @@ namespace ForsakenLords.Rendering
             Color okCell = ColorblindMode ? new Color(0.18f, 0.90f, 1.0f, 0.24f) : new Color(0.36f, 0.96f, 0.52f, 0.24f);
             Color oreBufCell = new(1.0f, 0.76f, 0.18f, 0.38f);
             Color badCell = ColorblindMode ? new Color(1.0f, 0.52f, 0.12f, 0.44f) : new Color(1.0f, 0.26f, 0.24f, 0.44f);
+            bool anyTileFailure = false;
+            for (int ty = 0; ty < spec.HeightTiles && !anyTileFailure; ty++)
+                for (int tx = 0; tx < spec.WidthTiles; tx++)
+                {
+                    int wx = origin.X + tx, wy = origin.Y + ty;
+                    bool tOk = _world.Map.InBounds(wx, wy)
+                        && _world.Map.BuildingOccupancy[_world.Map.Index(wx, wy)] < 0
+                        && _world.Map.GetTile(wx, wy) is TileKind.Grass or TileKind.Dirt;
+                    if (!tOk) { anyTileFailure = true; break; }
+                    for (int oy = -1; oy <= 1 && !anyTileFailure; oy++)
+                        for (int ox = -1; ox <= 1; ox++)
+                            if (_world.Map.InBounds(wx + ox, wy + oy) && _world.Map.GetTile(wx + ox, wy + oy) == TileKind.OreVein)
+                            { anyTileFailure = true; break; }
+                }
+            bool globalFail = !valid && !anyTileFailure;
             for (int ty = 0; ty < spec.HeightTiles; ty++)
             {
                 for (int tx = 0; tx < spec.WidthTiles; tx++)
@@ -7020,11 +7054,11 @@ namespace ForsakenLords.Rendering
                                 { nearOre = true; break; }
                     }
                     var cellR = new Rect2(wx * WorldMap.TileSize + 1f, wy * WorldMap.TileSize + 1f, WorldMap.TileSize - 2f, WorldMap.TileSize - 2f);
-                    ci.DrawRect(cellR, (!tileOk || !valid) ? badCell : (nearOre ? oreBufCell : okCell));
+                    ci.DrawRect(cellR, !tileOk ? badCell : (nearOre ? oreBufCell : (globalFail ? badCell : okCell)));
                 }
             }
             if (!valid && !string.IsNullOrEmpty(invalidReason))
-                DrawHoverPill(ci, new Vector2(rect.GetCenter().X, rect.End.Y + 18f), invalidReason, new Color(1f, 0.44f, 0.34f));
+                DrawHoverPill(ci, new Vector2(rect.GetCenter().X, rect.End.Y + 18f), invalidReason, ColorblindMode ? new Color(1f, 0.64f, 0.14f) : new Color(1f, 0.44f, 0.34f));
             // Tile footprint grid lines
             for (int x = 1; x < spec.WidthTiles; x++)
                 ci.DrawLine(new Vector2(rect.Position.X + x * WorldMap.TileSize, rect.Position.Y), new Vector2(rect.Position.X + x * WorldMap.TileSize, rect.End.Y), new Color(tint.R, tint.G, tint.B, 0.40f), 1.5f);

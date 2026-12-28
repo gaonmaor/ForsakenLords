@@ -540,6 +540,8 @@ namespace ForsakenLords.Tests
             Run("v1.68.0 Wave-54: Drone gather/Militia carry pose, phantom HealBeam clear, North-attack/Stormrider/Dreadlord-corpse/windup fixes, ArcaneFrost Watchtower & mastery pips, Xeno tooltip/Lore hygiene, HeroicAwakening Survival & RapidSiege Xeno parity, CrystalBasilisk Boss, SideQuest instant Tome, Survival Blessing guard/queue & LAN HeroAscended", TestV168Wave54AnimationContinuityCampaignMutatorsAndAchievements);
             Run("v1.69.0 Wave-55A: AI boss-camp expansion guard, Iron Crown worker headroom, siege oreReserve override, Acolyte/Cerebrate 185px mobile true-sight & base-alert sweep, orthogonal siege counter, Hero micro & Doctrine hooks", TestV169Wave55AStrategicAiCounterplayAndMacroFixes);
             Run("v1.69.0 Wave-55B: Replay/Editor MENU settings & camera restore, Medals/EndModal overlay cleanup, narrow 430x932 War Ledger/Overview, TouchGoldSlider release-commit & MAX clamp, Colorblind live refresh, nested modal return stack, LAN chat/Web polish & modal-safe subtitle anchor", TestV169Wave55BUxModalsMobileScaleAndColorblindFixes);
+            Run("v1.69.0 Wave-56B: Replay/Editor modal input & step lock, WebAudio appMuted/tabHidden split + voiceLru + TTL retries, per-material faction shader caching, reachable Ore-buffer ghost highlight, PlayVoiceId pre-validation, Colorblind MatchTimelineGraph, Xeno HeroLineage/Sapper art & Judge v6 Stages 123-125", TestV169Wave56BWebAudioShadersClarityAndJudge125);
+            Run("v1.69.0 Wave-56A: CarveRoad preserves central Ore & moats, IssueSquadOrder/Merge clears unit overrides, burrowed Lurker range-break, strict Hold-Position, head-on lane-slide fix, FormCompany Hero/Summon/field-hold guards, Shift-Queue Point A preserve, Neutral leash Retreat & ground-only Sapper/Leviathan splash", TestV169Wave56ACombatPathingFormationsAndMapIntegrity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4920,7 +4922,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Lair\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 122") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 125") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Lair'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -5083,7 +5085,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 122)"),
+                && judge.Contains("if (_stage > 125)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -5205,7 +5207,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 122") && judge.Contains("if (_stage > 122)"),
+                && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5280,7 +5282,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{st.Timber} Timb / {st.Ore} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 122") && judge.Contains("if (_stage > 122)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5423,7 +5425,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 122") && judge.Contains("if (_stage > 122)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5488,7 +5490,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 122") && judge.Contains("if (_stage > 122)"),
+                && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -6316,7 +6318,7 @@ namespace ForsakenLords.Tests
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("99_iphone_short_map_editor.png") && judge.Contains("100_iphone_short_replay_theater.png")
-                && judge.Contains("_stage <= 122") && judge.Contains("if (_stage > 122)"),
+                && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)"),
                 "Judge v6 must audit Map Editor and Replay Theater on 844x390 phones (stages 98-99).");
         }
 
@@ -8084,7 +8086,7 @@ namespace ForsakenLords.Tests
 
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("103_phone_land_1920_to_phone_cmd.png") && judge.Contains("104_phone_land_tap_no_auto_cmd.png")
-                && judge.Contains("_stage <= 122") && judge.Contains("if (_stage > 122)")
+                && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)")
                 && judge.Contains("Phone UI must NOT show a BOX button") && judge.Contains("Phone HUD drawer too large"),
                 "Judge v6 must regression-test 1920->915 CMD, no auto-CMD on phone tap, no phone BOX button, and compact phone HUD size.");
         }
@@ -9878,7 +9880,7 @@ namespace ForsakenLords.Tests
             string root = FindRepoRoot()!;
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
             Assert(main.Contains("_editorTouchDown") && main.Contains("InputEventScreenDrag esd && _editorTouchDown")
-                && main.Contains("bool mouseDown = (_editorTouchDown || Godot.Input.IsMouseButtonPressed(MouseButton.Left))"),
+                && main.Contains("(_editorTouchDown || Godot.Input.IsMouseButtonPressed(MouseButton.Left))"),
                 "Main.cs Map Editor must support continuous single-finger touch painting while deferring 2-finger pinch/pan.");
         }
 
@@ -12361,7 +12363,7 @@ namespace ForsakenLords.Tests
             // 4. Ghost placement paints !valid cells red/amber (never contradictory green), hides over desktop HUD, centers on mobile
             Assert(wr.Contains("public bool SuppressBuildingGhost { get; set; }")
                 && wr.Contains("if (PlacingBuildingType.HasValue && !SuppressBuildingGhost)")
-                && wr.Contains("(!tileOk || !valid) ? badCell : (nearOre ? oreBufCell : okCell)"),
+                && wr.Contains("!tileOk ? badCell : (nearOre ? oreBufCell : (globalFail ? badCell : okCell))"),
                 "Building ghost must match CheckPlaceBuilding validity on cells and hide over desktop HUD chrome.");
 
             // 5. Map Editor active stamp toggle state + CameraTouchController.SetZoomImmediate
@@ -13011,7 +13013,7 @@ namespace ForsakenLords.Tests
 
             // 1. WebAudio lazy music/ambience + LRU eviction + failed guard + iOS 'interrupted' + cancelAndHoldAtTime + #canvas callout lock
             Assert(html.Contains("function trackStreamLru(id)")
-                && html.Contains("if (failed.has(id)) return Promise.resolve(null);")
+                && html.Contains("if (isAssetTemporarilyFailed(id)) return Promise.resolve(null);")
                 && html.Contains("c.state === 'interrupted'")
                 && html.Contains("cancelAndHoldAtTime")
                 && html.Contains("-webkit-touch-callout: none;")
@@ -13602,6 +13604,142 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void ScrollLanChatToBottom()")
                 && hud.Contains("LAN / Direct-IP multiplayer is available in the Desktop & Android editions."),
                 "RtsHud.cs must contain all Wave-55B modal stack, release-commit scale slider, narrow ledger, colorblind, LAN, tooltip & subtitle fixes.");
+        }
+
+        private static void TestV169Wave56BWebAudioShadersClarityAndJudge125()
+        {
+            string root = FindRepoRoot()!;
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            string audio = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            Assert(html.Contains("const isAudioBlocked = () => appMuted || tabHidden || document.hidden;")
+                && html.Contains("const voiceLru = [];")
+                && html.Contains("while (voiceLru.length > 44)")
+                && html.Contains("function isAssetTemporarilyFailed(id)")
+                && html.Contains("if (appMuted || document.hidden) return;"),
+                "WebAudio index.html must separate appMuted from tabHidden, bound voice PCM cache via voiceLru, and retry transient failures.");
+            Assert(audio.Contains("_webVoicePlaying = false;")
+                && audio.Contains("if (!HasVoiceClip(id)) return;")
+                && audio.Contains("if (!isNarration && _narrationPlayer != null && _narrationPlayer.Playing) return;"),
+                "RtsAudioEngine must pre-validate voice clips before mutating priority/ducking, block narration overlap on Desktop, and clear _webVoicePlaying on StopVoice.");
+            Assert(wr.Contains("_unitShaderCache") && wr.Contains("_buildingShaderCache")
+                && wr.Contains("bool globalFail = !valid && !anyTileFailure;")
+                && wr.Contains("!tileOk ? badCell : (nearOre ? oreBufCell : (globalFail ? badCell : okCell))"),
+                "WorldRenderer must cache faction shader uniforms per sprite and preserve reachable per-tile Ore-buffer highlight.");
+            Assert(sv.Contains("HeroLineage.ApexBehemoth =>") && sv.Contains("HeroLineage.ElderCerebrate =>")
+                && sv.Contains("if (u.Type == UnitType.Sapper && !u.IsHero)"),
+                "SpriteVault must map all 4 Xeno HeroLineages and exclude ascended Heroes from base Sapper sprite override.");
+            Assert(main.Contains("bool audioSoftened = _pauseMenuOpen || _hud.HasOpenSubModal;")
+                && main.Contains("if (!_hud.HasOpenSubModal)")
+                && main.Contains("if (_hud.HasOpenSubModal) { _editorDragging = false; return; }"),
+                "Main.cs must lock Replay stepping, Map Editor painting/stamping, and camera while Settings modal is open.");
+            Assert(hud.Contains("if (timber <= 0 && ore <= 0) return \"Free\";")
+                && hud.Contains("if (_endTimelineGraph != null) _endTimelineGraph.ColorblindMode = value;")
+                && hud.Contains("float padL = 10f, padR = 10f, padT = compactLegend ? 32f : 22f"),
+                "RtsHud must format 0/0 cost as Free and support Colorblind + 2-row narrow legend on MatchTimelineGraph.");
+            Assert(judge.Contains("PhonePort_EndModalWarLedgerColorblind_430x932")
+                && judge.Contains("Desktop_NestedModalBackStack_1280x720")
+                && judge.Contains("PhoneLand_ReplayEditorSettings_915x412"),
+                "RtsAiJudge must include Wave-56B live verification Stages 123-125.");
+        }
+
+        private static void TestV169Wave56ACombatPathingFormationsAndMapIntegrity()
+        {
+            // 1. CarveRoad preserves central Ore veins on ShatteredHighland, ObsidianCaldera, SunkenCitadel & CrownBasin!
+            foreach (MapPreset mp in new[] { MapPreset.ShatteredHighland, MapPreset.ObsidianCaldera, MapPreset.SunkenCitadel, MapPreset.CrownBasin })
+            {
+                var mw = new SimulationWorld(5601, mp, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+                var wm = mw.Map;
+                int cx = wm.Width / 2, cy = wm.Height / 2;
+                int centerOre = 0;
+                for (int y = cy - 5; y <= cy + 5; y++)
+                    for (int x = cx - 5; x <= cx + 5; x++)
+                        if (wm.GetTile(x, y) == TileKind.OreVein && wm.GetResource(x, y) > 0) centerOre++;
+                Assert(centerOre >= 3, $"{mp} must preserve central Ore veins after CarveRoad (got {centerOre}).");
+            }
+
+            // 2. IssueSquadOrder clears HoldManualPosition & Patrol overrides so Companies obey immediately
+            var w = new SimulationWorld(5602, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var f1 = w.SpawnUnit(FactionId.Player, UnitType.Footman, pk.Center + new Vec2(90f, 0f));
+            var f2 = w.SpawnUnit(FactionId.Player, UnitType.Archer, pk.Center + new Vec2(120f, 0f));
+            var sq = w.FormCompanyFromUnits(FactionId.Player, new[] { f1.Id, f2.Id }, out int cnt);
+            Assert(sq != null && cnt == 2, "FormCompanyFromUnits must form a 2-unit company.");
+            w.IssueGroupHold(new[] { f1.Id, f2.Id });
+            Assert(f1.HoldManualPosition && f2.HoldManualPosition, "IssueGroupHold must set HoldManualPosition.");
+            w.IssueSquadOrder(sq!.Id, SquadOrderType.AttackTarget, pk.Center + new Vec2(420f, 0f), manualOverride: true);
+            Assert(!f1.HoldManualPosition && !f2.HoldManualPosition, "IssueSquadOrder must clear HoldManualPosition on Lieutenant & members.");
+
+            // 3. FormCompanyFromUnits must NOT promote a Hero (no free +35% HP exploit!) and sets HoldZone when formed in the field (>300px from Keep)
+            var fieldPos = pk.Center + new Vec2(460f, -120f);
+            var h = w.SpawnUnit(FactionId.Player, UnitType.Champion, fieldPos);
+            h.IsHero = true; h.HeroLevel = 3; h.HeroLineage = HeroLineage.Warlord; h.Name = "Aldric";
+            float heroHpBefore = h.MaxHp;
+            var sField = w.SpawnUnit(FactionId.Player, UnitType.Footman, fieldPos + new Vec2(28f, 0f));
+            var fieldSq = w.FormCompanyFromUnits(FactionId.Player, new[] { h.Id, sField.Id }, out _);
+            Assert(fieldSq != null && !h.IsLieutenant && h.MaxHp == heroHpBefore && sField.IsLieutenant,
+                "FormCompanyFromUnits must promote the non-Hero soldier, never giving a Hero a free Lieutenant stat boost.");
+            Assert(fieldSq!.Order == SquadOrderType.HoldZone && Vec2.Distance(fieldSq.ZoneCenter, sField.Position) < 40f,
+                "FormCompanyFromUnits in the field (>300px from Keep) must HoldZone locally instead of marching back to Keep.");
+
+            // 4. Burrowed SporeLurker clears out-of-range focus TargetUnitId instead of deadlocking
+            var wx = new SimulationWorld(5603, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var xk = wx.GetKeep(FactionId.Player)!;
+            var lurk = wx.SpawnUnit(FactionId.Player, UnitType.SporeLurker, xk.Center + new Vec2(120f, 0f));
+            lurk.IsBurrowed = true;
+            var farFoe = wx.SpawnUnit(FactionId.Enemy, UnitType.Footman, lurk.Position + new Vec2(500f, 0f));
+            lurk.TargetUnitId = farFoe.Id;
+            StepSeconds(wx, 0.3f, 0.1f);
+            Assert(lurk.TargetUnitId < 0, "Burrowed SporeLurker must clear out-of-range focus TargetUnitId instead of deadlocking.");
+
+            // 5. Hold-Position unit does NOT step forward & shoots in-range melee foe even when a wounded healer stands just outside weapon range
+            var wh = new SimulationWorld(5604, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var hpk = wh.GetKeep(FactionId.Player)!;
+            var holder = wh.SpawnUnit(FactionId.Player, UnitType.Archer, hpk.Center + new Vec2(240f, -120f));
+            Vec2 startHoldPos = holder.Position;
+            wh.IssueGroupHold(new[] { holder.Id });
+            var inRangeFoe = wh.SpawnUnit(FactionId.Enemy, UnitType.Footman, startHoldPos + new Vec2(95f, 0f));
+            inRangeFoe.Position = startHoldPos + new Vec2(95f, 0f);
+            inRangeFoe.HoldManualPosition = true;
+            var outRangeHealer = wh.SpawnUnit(FactionId.Enemy, UnitType.Acolyte, startHoldPos + new Vec2(holder.Spec.AttackRange + 22f, 0f));
+            outRangeHealer.Position = startHoldPos + new Vec2(holder.Spec.AttackRange + 22f, 0f);
+            outRangeHealer.Hp = outRangeHealer.MaxHp * 0.25f;
+            outRangeHealer.HoldManualPosition = true;
+            float foeHp0 = inRangeFoe.Hp;
+            StepSeconds(wh, 2.0f, 0.1f);
+            Assert(Vec2.Distance(holder.Position, startHoldPos) < 4f && inRangeFoe.Hp < foeHp0,
+                $"Hold-Position Archer must stay anchored (moved={Vec2.Distance(holder.Position, startHoldPos):F1}) and shoot in-range Footman (hp {inRangeFoe.Hp:F1}/{foeHp0:F1}).");
+
+            // 6. EnqueueGroupWaypoint preserves Point A on a marching Company before queueing Point B
+            var wq = new SimulationWorld(5605, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var qk = wq.GetKeep(FactionId.Player)!;
+            var ql = wq.SpawnUnit(FactionId.Player, UnitType.Footman, qk.Center + new Vec2(80f, 0f));
+            var qm = wq.SpawnUnit(FactionId.Player, UnitType.Archer, qk.Center + new Vec2(105f, 0f));
+            var qsq = wq.FormCompanyFromUnits(FactionId.Player, new[] { ql.Id, qm.Id }, out _)!;
+            Vec2 ptA = qk.Center + new Vec2(320f, 0f);
+            Vec2 ptB = qk.Center + new Vec2(320f, -240f);
+            wq.IssueSquadOrder(qsq.Id, SquadOrderType.HoldZone, ptA, manualOverride: true);
+            int qCnt = wq.EnqueueGroupWaypoint(new[] { ql.Id, qm.Id }, ptB, attackMove: false);
+            Assert(qCnt == 2 && ql.ManualMoveTarget.HasValue && Vec2.Distance(ql.ManualMoveTarget.Value, ptA) < 48f && ql.WaypointQueue.Count == 1,
+                $"EnqueueGroupWaypoint must preserve Point A before queueing Point B (manual={ql.ManualMoveTarget}, qLen={ql.WaypointQueue.Count}).");
+
+            // 7. Ground-only HiveLeviathan Attack-Ground must NOT splash flying Emberwyrm Dragon
+            var wg = new SimulationWorld(5606, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var isoPos = new Vec2(wg.Map.WorldWidth * 0.5f, wg.Map.WorldHeight * 0.5f);
+            var lev = wg.SpawnUnit(FactionId.Player, UnitType.HiveLeviathan, isoPos);
+            lev.Position = isoPos;
+            var drg = wg.SpawnUnit(FactionId.Enemy, UnitType.Dragon, isoPos + new Vec2(28f, 0f));
+            drg.Position = isoPos + new Vec2(28f, 0f);
+            drg.HoldManualPosition = true;
+            float drgHp0 = drg.Hp;
+            wg.IssueUnitAttackGround(lev.Id, drg.Position);
+            StepSeconds(wg, 1.8f, 0.1f);
+            Assert(drg.Hp >= drgHp0 - 0.1f, $"Ground-only HiveLeviathan Attack-Ground must not splash flying Dragon (hp {drg.Hp:F1}/{drgHp0:F1}).");
         }
     }
 }

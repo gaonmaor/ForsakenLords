@@ -734,8 +734,8 @@ namespace ForsakenLords.Core
                         if (x > 1 && y > 1 && x < Width - 2 && y < Height - 2)
                         {
                             TileKind cur = GetTile(x, y);
-                            if (cur == TileKind.Bridge) continue;
-                            if (cur == TileKind.Forest || cur == TileKind.Water || cur == TileKind.Stone || (Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1))
+                            if (cur is TileKind.Bridge or TileKind.OreVein or TileKind.Lava or TileKind.Water) continue;
+                            if (cur == TileKind.Forest || cur == TileKind.Stone || (Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1))
                                 SetTile(x, y, Math.Abs(dx) + Math.Abs(dy) <= 1 ? TileKind.Dirt : TileKind.Grass, 0);
                         }
                     }
