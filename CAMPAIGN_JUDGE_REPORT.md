@@ -1,6 +1,6 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.69.0`)
 
-> **Generated:** `2026-12-28 15:00:09` | **Wall Runtime:** `8.3s` | **Runs:** `48` (`47` W / `1` L / `0` Timeout)
+> **Generated:** `2026-12-28 15:11:02` | **Wall Runtime:** `8.5s` | **Runs:** `48` (`47` W / `1` L / `0` Timeout)
 
 ## Composite Playtest Score: **`91 / 100`**
 
@@ -92,14 +92,14 @@
 
 ## Compressed Retrospective Highlights (`judge_output/retrospectives/`)
 
-> **Total SSD Footprint:** **`409.8 KB`** / `10 MB` cap (raw `8396.2 KB` -> **`95.1%` gzip reduction**)
+> **Total SSD Footprint:** **`414.9 KB`** / `10 MB` cap (raw `8627.5 KB` -> **`95.2%` gzip reduction**)
 
 | Highlight | File | Mission | Diff | Outcome | Time | Raw | GZip | Saved |
 | :--- | :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: |
-| Failure / Anomaly | `highlight_anomaly.flrep.gz` | `X4` | Forsaken | `Defeat` | 84s | 1751.9 KB | 85.1 KB | 95.1% |
-| Closest Victory | `highlight_closest_win.flrep.gz` | `X1` | Forsaken | `Victory` | 193s | 690.3 KB | 41.2 KB | 94.0% |
-| Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2450.0 KB | 116.4 KB | 95.2% |
-| Fastest Clear | `highlight_fastest.flrep.gz` | `M5` | Veteran | `Victory` | 42s | 926.5 KB | 50.2 KB | 94.6% |
-| Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Veteran | `Victory` | 53s | 1278.5 KB | 63.9 KB | 95.0% |
-| Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1299.0 KB | 53.0 KB | 95.9% |
+| Failure / Anomaly | `highlight_anomaly.flrep.gz` | `X4` | Forsaken | `Defeat` | 84s | 1789.1 KB | 85.7 KB | 95.2% |
+| Closest Victory | `highlight_closest_win.flrep.gz` | `X1` | Forsaken | `Victory` | 193s | 724.3 KB | 42.0 KB | 94.2% |
+| Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2532.6 KB | 117.7 KB | 95.4% |
+| Fastest Clear | `highlight_fastest.flrep.gz` | `M5` | Veteran | `Victory` | 42s | 942.8 KB | 50.5 KB | 94.6% |
+| Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Veteran | `Victory` | 53s | 1300.3 KB | 64.3 KB | 95.1% |
+| Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1338.4 KB | 54.7 KB | 95.9% |
 

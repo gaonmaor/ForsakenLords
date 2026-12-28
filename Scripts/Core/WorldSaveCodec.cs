@@ -218,6 +218,13 @@ namespace ForsakenLords.Core
                 w.WriteNumber("eht", st.EnemyHarassTimer);
                 w.WriteNumber("ecrt", st.EnemyCreepTimer);
                 w.WriteNumber("ebt", st.EnemyBeaconTimer);
+                w.WriteNumber("emrt", st.EnemyMerchantTimer);
+                w.WriteNumber("eect", st.EnemyExpandClearTimer);
+                w.WriteNumber("ewrt", st.EnemyWorkerRebalanceTimer);
+                w.WriteNumber("tlt", st.TimelineTimer);
+                w.WriteNumber("etc", st.EnemyTauntCooldown);
+                if (st.EnemyNeedsSiege) w.WriteBoolean("ens", true);
+                if (st.EnemyNeedsDetection) w.WriteBoolean("end", true);
                 w.WriteNumber("bsc", st.BossesSlainCount);
                 w.WriteNumber("bcc", st.BeaconsCapturedCount);
                 w.WriteNumber("rcc", st.RelicsCollectedCount);
@@ -246,6 +253,12 @@ namespace ForsakenLords.Core
                     w.WriteNumberValue(st.CampStates[i].Center.X);
                     w.WriteNumberValue(st.CampStates[i].Center.Y);
                     w.WriteBooleanValue(st.CampStates[i].Rewarded);
+                    if (st.CampGuardIds.TryGetValue(i, out var gIds) && gIds.Count > 0)
+                    {
+                        w.WriteStartArray();
+                        for (int gi = 0; gi < gIds.Count; gi++) w.WriteNumberValue(gIds[gi]);
+                        w.WriteEndArray();
+                    }
                     w.WriteEndArray();
                 }
                 w.WriteEndArray();
@@ -381,6 +394,7 @@ namespace ForsakenLords.Core
                     w.WriteNumber("hcd", u.HealCooldownTimer);
                     w.WriteNumber("sl", u.SlowTimer);
                     w.WriteNumber("bf", u.BuffTimer);
+                    if (u.WarcallerAuraTimer > 0.01f) w.WriteNumber("wat", u.WarcallerAuraTimer);
                     w.WriteBoolean("sum", u.IsSummoned);
                     w.WriteNumber("slr", u.SummonLifeRemaining);
                     w.WriteBoolean("h", u.IsHero);
@@ -862,6 +876,13 @@ namespace ForsakenLords.Core
                     EnemyHarassTimer = we.TryGetProperty("eht", out var ehtEl) ? (float)ehtEl.GetDouble() : 52f,
                     EnemyCreepTimer = we.TryGetProperty("ecrt", out var ecrtEl) ? (float)ecrtEl.GetDouble() : 26f,
                     EnemyBeaconTimer = we.TryGetProperty("ebt", out var ebtEl) ? (float)ebtEl.GetDouble() : 65f,
+                    EnemyMerchantTimer = we.TryGetProperty("emrt", out var emrtEl) ? (float)emrtEl.GetDouble() : 45f,
+                    EnemyExpandClearTimer = we.TryGetProperty("eect", out var eectEl) ? (float)eectEl.GetDouble() : 0f,
+                    EnemyWorkerRebalanceTimer = we.TryGetProperty("ewrt", out var ewrtEl) ? (float)ewrtEl.GetDouble() : 3.5f,
+                    TimelineTimer = we.TryGetProperty("tlt", out var tltEl) ? (float)tltEl.GetDouble() : 0f,
+                    EnemyTauntCooldown = we.TryGetProperty("etc", out var etcEl) ? (float)etcEl.GetDouble() : 12f,
+                    EnemyNeedsSiege = we.TryGetProperty("ens", out var ensEl) && ensEl.GetBoolean(),
+                    EnemyNeedsDetection = we.TryGetProperty("end", out var endEl) && endEl.GetBoolean(),
                     BossesSlainCount = we.TryGetProperty("bsc", out var bscEl) ? bscEl.GetInt32() : 0,
                     BeaconsCapturedCount = we.TryGetProperty("bcc", out var bccEl) ? bccEl.GetInt32() : 0,
                     RelicsCollectedCount = we.TryGetProperty("rcc", out var rccEl) ? rccEl.GetInt32() : 0,
@@ -890,8 +911,18 @@ namespace ForsakenLords.Core
                 if (we.TryGetProperty("elut", out var elutEl) && elutEl.ValueKind == JsonValueKind.Array) st.EnemyUnitsTrained = ReadCappedLedger(elutEl);
                 if (we.TryGetProperty("elul", out var elulEl) && elulEl.ValueKind == JsonValueKind.Array) st.EnemyUnitsLost = ReadCappedLedger(elulEl);
                 if (we.TryGetProperty("eluk", out var elukEl) && elukEl.ValueKind == JsonValueKind.Array) st.EnemyKills = ReadCappedLedger(elukEl);
+                int campIdx = 0;
                 foreach (var ce in we.GetProperty("camps").EnumerateArray())
+                {
                     st.CampStates.Add((new Vec2((float)ce[0].GetDouble(), (float)ce[1].GetDouble()), ce[2].GetBoolean()));
+                    if (ce.GetArrayLength() >= 4 && ce[3].ValueKind == JsonValueKind.Array)
+                    {
+                        var gList = new List<int>();
+                        foreach (var ge in ce[3].EnumerateArray()) gList.Add(ge.GetInt32());
+                        st.CampGuardIds[campIdx] = gList;
+                    }
+                    campIdx++;
+                }
                 if (we.TryGetProperty("tl", out var tlEl) && tlEl.ValueKind == JsonValueKind.Array)
                 {
                     world.Timeline.Clear();
@@ -969,6 +1000,7 @@ namespace ForsakenLords.Core
                         HealCooldownTimer = (float)ue.GetProperty("hcd").GetDouble(),
                         SlowTimer = (float)ue.GetProperty("sl").GetDouble(),
                         BuffTimer = (float)ue.GetProperty("bf").GetDouble(),
+                        WarcallerAuraTimer = ue.TryGetProperty("wat", out var watEl) ? (float)watEl.GetDouble() : 0f,
                         IsSummoned = ue.GetProperty("sum").GetBoolean(),
                         SummonLifeRemaining = (float)ue.GetProperty("slr").GetDouble(),
                         IsHero = ue.GetProperty("h").GetBoolean(),

@@ -737,6 +737,7 @@ namespace ForsakenLords.Core
         {
             public bool TutMovedOrAttacked, TutTrainedOrBuilt, TutEvolved, TutUpgradedTower;
             public List<(Vec2 Center, bool Rewarded)> CampStates = new();
+            public Dictionary<int, List<int>> CampGuardIds = new();
             public int CampaignEventStage;
             public float LastCampaignBeatTime = -30f;
             public bool CampaignPhase2Triggered;
@@ -776,6 +777,8 @@ namespace ForsakenLords.Core
             public float EnemyAlertTimer;
             public AiCounterFocus EnemyCounterFocus;
             public float EnemyMacroTimer, EnemyScoutTimer, EnemyCounterTimer, EnemyTacticsTimer, EnemyHarassTimer, EnemyCreepTimer, EnemyBeaconTimer;
+            public float EnemyMerchantTimer = 45f, EnemyExpandClearTimer, EnemyWorkerRebalanceTimer = 3.5f, TimelineTimer, EnemyTauntCooldown = 12f;
+            public bool EnemyNeedsSiege, EnemyNeedsDetection;
             public int BossesSlainCount, BeaconsCapturedCount, RelicsCollectedCount;
             public float TotalDamageDealt;
             public int EnemyUnitsTrainedCount, EnemyEnemiesSlainCount, EnemyBuildingsRazedCount;
@@ -826,6 +829,30 @@ namespace ForsakenLords.Core
             CurrentWeather = curWeather;
             WeatherIntensity = weatherIntensity;
             WindStrength = windStrength;
+        }
+
+        internal void ApplySyncedModeProgress(
+            int survivalWave, int survivalScore, float survivalWaveTimer, List<SurvivalBlessingKind>? blessings,
+            float missionGoalTimer, int missionRelicsCollected, int missionTargetsDestroyed, bool sideQuestCompleted)
+        {
+            if (IsSurvivalMode)
+            {
+                SurvivalWave = survivalWave;
+                SurvivalScore = survivalScore;
+                SurvivalWaveTimer = survivalWaveTimer;
+                if (blessings != null)
+                {
+                    ActiveBlessings.Clear();
+                    for (int i = 0; i < blessings.Count; i++) ActiveBlessings.Add(blessings[i]);
+                }
+            }
+            if (ActiveMissionId > 0)
+            {
+                MissionGoalTimer = missionGoalTimer;
+                MissionRelicsCollectedCount = missionRelicsCollected;
+                MissionTargetsDestroyedCount = missionTargetsDestroyed;
+                SideQuestCompleted = sideQuestCompleted;
+            }
         }
 
         internal SavedInternalState ExportInternalState()
@@ -881,6 +908,13 @@ namespace ForsakenLords.Core
                 EnemyHarassTimer = _enemyHarassTimer,
                 EnemyCreepTimer = _enemyCreepTimer,
                 EnemyBeaconTimer = _enemyBeaconTimer,
+                EnemyMerchantTimer = _enemyMerchantTimer,
+                EnemyExpandClearTimer = _enemyExpandClearTimer,
+                EnemyWorkerRebalanceTimer = _enemyWorkerRebalanceTimer,
+                TimelineTimer = _timelineTimer,
+                EnemyTauntCooldown = _enemyTauntCooldown,
+                EnemyNeedsSiege = _enemyNeedsSiege,
+                EnemyNeedsDetection = _enemyNeedsDetection,
                 BossesSlainCount = BossesSlainCount,
                 BeaconsCapturedCount = BeaconsCapturedCount,
                 RelicsCollectedCount = RelicsCollectedCount,
@@ -903,6 +937,8 @@ namespace ForsakenLords.Core
                 EnemyKills = (int[])EnemyKillsByType.Clone()
             };
             st.CampStates.AddRange(_campStates);
+            foreach (var kv in _campGuardIds)
+                st.CampGuardIds[kv.Key] = new List<int>(kv.Value);
             return st;
         }
 
@@ -914,6 +950,9 @@ namespace ForsakenLords.Core
             _tutUpgradedTower = st.TutUpgradedTower;
             _campStates.Clear();
             _campStates.AddRange(st.CampStates);
+            _campGuardIds.Clear();
+            foreach (var kv in st.CampGuardIds)
+                _campGuardIds[kv.Key] = new List<int>(kv.Value);
             _campaignEventStage = st.CampaignEventStage;
             _lastCampaignBeatTime = st.LastCampaignBeatTime;
             _campaignPhase2Triggered = st.CampaignPhase2Triggered;
@@ -959,6 +998,13 @@ namespace ForsakenLords.Core
             _enemyHarassTimer = st.EnemyHarassTimer;
             _enemyCreepTimer = st.EnemyCreepTimer;
             _enemyBeaconTimer = st.EnemyBeaconTimer;
+            _enemyMerchantTimer = st.EnemyMerchantTimer;
+            _enemyExpandClearTimer = st.EnemyExpandClearTimer;
+            _enemyWorkerRebalanceTimer = st.EnemyWorkerRebalanceTimer;
+            _timelineTimer = st.TimelineTimer;
+            _enemyTauntCooldown = st.EnemyTauntCooldown;
+            _enemyNeedsSiege = st.EnemyNeedsSiege;
+            _enemyNeedsDetection = st.EnemyNeedsDetection;
             BossesSlainCount = st.BossesSlainCount;
             BeaconsCapturedCount = st.BeaconsCapturedCount;
             RelicsCollectedCount = st.RelicsCollectedCount;

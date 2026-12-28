@@ -545,6 +545,7 @@ namespace ForsakenLords.Tests
             Run("v1.69.0 Wave-57A: M4 Xeno raid, VisitShrine Fountain-only, RescueScouts landmark match, Survival VanguardChampion revive/cap & QueuedBlessingDrafts save-load, Hero-Commander stats+orders, Survival Boss 12-relic pool, SideQuest relic event/shield fallback & clean camp rebuild", TestV169Wave57ACampaignSurvivalRelicsAndHeroCommanderFixes);
             Run("v1.69.0 Wave-57B: Hybrid touch tap unblocked, right-click marquee cleanup, touch BOX drag over HUD, inertia reset on pause, HandleWorldDoubleClick pending/enemy guard, RevealAllUnits Spectator/Replay-ALL burrowed Lurker parity, Minimap CustomMinimumSize zero, subgroup prune, fogged Relic guard & multi-unit Hero hotkey", TestV169Wave57BControlsMinimapFogAndSpectatorFixes);
             Run("v1.70.0 Wave-58B: SpineCrawler/BroodQueen burrow detection, Xeno Hero CDR stack floor (0.38), live Building HP & Shield/Broodlord chips, Colorblind Shield strip, Detected Lurker badge, true Bombard splash, Tower upgrade glow, Bestiary/Relics/Tooltip parity & Judge v6 Stages 126-128", TestV170Wave58BRenderingBalanceHudAndCodexFixes);
+            Run("v1.70.0 Wave-58A: LAN GroupOrder RPC preserves Companies/Formations, New-Co Lieutenant fallback, Key.P expansion routing, NetUnitState ManualMove/TargetTile/Velocity/EvolutionStats, NetSnapshot Timeline/Survival/Campaign sync, Replay sim-time/Velocity/backward-scrub/DrainEvents & SaveCodec Wave-55A AI/CampGuardIds/WarcallerAura", TestV170Wave58ALanGroupOrderReplayAndSaveCodecFidelity);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -13935,6 +13936,146 @@ namespace ForsakenLords.Tests
                 && judge.Contains("Desktop_LiveBuildingHpAndMerchant_1280x720")
                 && judge.Contains("PhonePort_CodexRelicsBestiary_430x932"),
                 "RtsAiJudge must include Stages 126-128.");
+        }
+
+        private static void TestV170Wave58ALanGroupOrderReplayAndSaveCodecFidelity()
+        {
+            // 1. LAN GroupOrder RPC preserves Company membership & Wedge formation (never evicts troops!)
+            var host = new SimulationWorld(5810, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var ek = host.GetKeep(FactionId.Enemy)!;
+            var u1 = host.SpawnUnit(FactionId.Enemy, UnitType.Footman, ek.Center + new Vec2(-80f, 0f));
+            var u2 = host.SpawnUnit(FactionId.Enemy, UnitType.Archer, ek.Center + new Vec2(-110f, 20f));
+            var sq = host.FormCompanyFromUnits(FactionId.Enemy, new[] { u1.Id, u2.Id }, out _)!;
+            int sqId = sq.Id;
+            int packedHold = 3 | (((int)FormationKind.Wedge & 0xF) << 8);
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, new NetCommandMsg
+            {
+                Kind = NetCmdKind.GroupOrder,
+                IntArg = packedHold,
+                Text = $"{u1.Id},{u2.Id}"
+            }), "LAN GroupOrder Hold must succeed.");
+            Assert(u1.SquadId == sqId && u2.SquadId == sqId && u1.HoldManualPosition && u2.HoldManualPosition,
+                "LAN GroupOrder Hold must keep both troops inside their Company.");
+
+            int packedMove = 0 | (((int)FormationKind.Wedge & 0xF) << 8);
+            Vec2 moveDest = ek.Center + new Vec2(-220f, 100f);
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, new NetCommandMsg
+            {
+                Kind = NetCmdKind.GroupOrder,
+                IntArg = packedMove,
+                X = moveDest.X,
+                Y = moveDest.Y,
+                Text = $"{u1.Id},{u2.Id}"
+            }), "LAN GroupOrder Move must succeed.");
+            Assert(u1.SquadId == sqId && u2.SquadId == sqId && u1.ManualMoveTarget.HasValue && u2.ManualMoveTarget.HasValue,
+                "LAN GroupOrder Move must preserve Company membership and set ManualMoveTarget.");
+
+            // 2. LAN CompanyAction(IntArg=1) Lieutenant smart-fallback pulls nearby loose unit into existing Lieutenant's Company
+            var loose = host.SpawnUnit(FactionId.Enemy, UnitType.Footman, u1.Position + new Vec2(-40f, -20f));
+            Assert(loose.SquadId < 0, "Loose troop starts unassigned.");
+            Assert(NetProtocol.ApplyCommandToWorld(host, FactionId.Enemy, new NetCommandMsg
+            {
+                Kind = NetCmdKind.CompanyAction,
+                IntArg = 1,
+                Text = $"{u1.Id}"
+            }), "LAN CompanyAction(1) with existing Lieutenant must fall back to GatherNearbyToSquad.");
+            Assert(loose.SquadId == sqId, $"Loose troop must join Lieutenant's Company {sqId} (got {loose.SquadId}).");
+
+            // 3. NetSnapshotMsg round-trips ManualMoveTarget, TargetTile, Velocity, Evolution stats, Timeline, and Survival progress
+            var survHost = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.IronVanguard, 5811);
+            survHost.DisableEnemyAi = true;
+            survHost.ApplySurvivalBlessing(SurvivalBlessingKind.ForgeOfTitans);
+            StepSeconds(survHost, 16f, 0.1f); // triggers Timeline sample at 15s
+            var worker = survHost.Units.First(u => u.Faction == FactionId.Player && u.IsWorker);
+            worker.TargetTile = new Int2(12, 14);
+            var soldier = survHost.SpawnUnit(FactionId.Player, UnitType.Footman, survHost.GetKeep(FactionId.Player)!.Center + new Vec2(100f, 0f));
+            soldier.ManualMoveTarget = soldier.Position + new Vec2(90f, 40f);
+            var client = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.IronVanguard, 5811);
+            client.DisableEnemyAi = true;
+            var snap1 = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(survHost)))!;
+            NetProtocol.ApplySnapshot(client, snap1, snapPositions: true);
+            var cWorker = client.GetUnit(worker.Id)!;
+            var cSoldier = client.GetUnit(soldier.Id)!;
+            Assert(cWorker.TargetTile == new Int2(12, 14), "NetSnapshot must sync TargetTile for worker mining VFX.");
+            Assert(cSoldier.ManualMoveTarget.HasValue && Vec2.Distance(cSoldier.ManualMoveTarget.Value, soldier.ManualMoveTarget.Value) < 1f,
+                "NetSnapshot must sync ManualMoveTarget for move lines & waypoint chains.");
+            Assert(client.Timeline.Count == survHost.Timeline.Count && client.Timeline.Count >= 2,
+                $"NetSnapshot must sync Timeline (host={survHost.Timeline.Count}, client={client.Timeline.Count}).");
+            Assert(client.ActiveBlessings.Contains(SurvivalBlessingKind.ForgeOfTitans),
+                "NetSnapshot must sync Survival ActiveBlessings.");
+
+            // Evolution frame stats + Velocity derivation on non-snap update
+            soldier.Position += new Vec2(30f, 0f);
+            soldier.Type = UnitType.Templar;
+            soldier.AttackDamage = 44f;
+            soldier.Armor = 7f;
+            var snap2 = NetProtocol.DeserializeSnapshot(NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(survHost)))!;
+            NetProtocol.ApplySnapshot(client, snap2, snapPositions: false);
+            Assert(cSoldier.Velocity.Length() > 5f, $"ApplySnapshot must derive non-zero Velocity for walk animation (got {cSoldier.Velocity.Length():F1}).");
+            Assert(MathF.Abs(cSoldier.AttackDamage - 44f) < 0.2f && MathF.Abs(cSoldier.Armor - 7f) < 0.2f,
+                $"ApplySnapshot must preserve synced AttackDamage/Armor on evolution frame (dmg={cSoldier.AttackDamage}, arm={cSoldier.Armor}).");
+
+            // 4. ReplayRecorder + ReplayPlayer Velocity & backward-scrub DepletedForestTiles clear
+            var rw = new SimulationWorld(5812, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var rec = new ReplayRecorder();
+            rec.Begin(rw, "1.70.0");
+            var rU = rw.SpawnUnit(FactionId.Player, UnitType.Footman, rw.GetKeep(FactionId.Player)!.Center + new Vec2(80f, 0f));
+            rw.IssueUnitMove(rU.Id, rU.Position + new Vec2(200f, 0f));
+            for (int step = 0; step < 30; step++)
+            {
+                rw.Step(0.1f);
+                rec.RecordTick(rw, 0.1f, rw.DrainEvents());
+            }
+            var rData = rec.FinalizeMatch(rw);
+            Assert(rData.Frames.Count >= 3, $"ReplayRecorder must record >=3 keyframes over 3.0s sim time (frames={rData.Frames.Count}).");
+            var playW = new SimulationWorld(5812, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var player = new ReplayPlayer(rData) { Playing = true };
+            player.Seek(1.5f, playW);
+            var pU = playW.GetUnit(rU.Id)!;
+            Assert(pU.Velocity.Length() > 5f, $"ReplayPlayer must derive non-zero Velocity while playing (got {pU.Velocity.Length():F1}).");
+            player.Playing = false;
+            player.Seek(1.5f, playW);
+            Assert(pU.Velocity.Length() < 0.1f, "ReplayPlayer must zero Velocity when paused.");
+            player.Seek(0f, playW);
+            Assert(playW.Map.DepletedForestTiles.Count == 0 && playW.Map.DepletedOreTiles.Count == 0,
+                "ReplayPlayer backward scrub must clear DepletedForestTiles/DepletedOreTiles to avoid tree-fall bursts.");
+
+            // 5. WorldSaveCodec round-trips Wave-55A AI flags, CampGuardIds, and UnitEntity.WarcallerAuraTimer
+            var sw = new SimulationWorld(5813, MapPreset.TwinFords, SkirmishDifficulty.Lord);
+            var su = sw.SpawnUnit(FactionId.Player, UnitType.Footman, sw.GetKeep(FactionId.Player)!.Center + new Vec2(90f, 0f));
+            su.WarcallerAuraTimer = 3.25f;
+            var stBefore = sw.ExportInternalState();
+            stBefore.EnemyMerchantTimer = 17.5f;
+            stBefore.EnemyExpandClearTimer = 9.5f;
+            stBefore.EnemyWorkerRebalanceTimer = 1.25f;
+            stBefore.TimelineTimer = 8.5f;
+            stBefore.EnemyTauntCooldown = 4.5f;
+            stBefore.EnemyNeedsSiege = true;
+            stBefore.EnemyNeedsDetection = true;
+            sw.ImportInternalState(stBefore);
+            string saveJson = WorldSaveCodec.Serialize(sw, WorldSaveCodec.BuildMeta(sw, 1, "1.70.0", "Wave58A"));
+            var loaded = WorldSaveCodec.Deserialize(saveJson)!;
+            var stAfter = loaded.ExportInternalState();
+            Assert(MathF.Abs(stAfter.EnemyMerchantTimer - 17.5f) < 0.1f
+                && MathF.Abs(stAfter.EnemyExpandClearTimer - 9.5f) < 0.1f
+                && MathF.Abs(stAfter.EnemyWorkerRebalanceTimer - 1.25f) < 0.1f
+                && MathF.Abs(stAfter.TimelineTimer - 8.5f) < 0.1f
+                && MathF.Abs(stAfter.EnemyTauntCooldown - 4.5f) < 0.1f
+                && stAfter.EnemyNeedsSiege && stAfter.EnemyNeedsDetection,
+                "WorldSaveCodec must persist all Wave-55A AI flags and timers.");
+            Assert(stAfter.CampGuardIds.Count > 0 && stAfter.CampGuardIds.Count == stBefore.CampGuardIds.Count,
+                $"WorldSaveCodec must persist CampGuardIds (before={stBefore.CampGuardIds.Count}, after={stAfter.CampGuardIds.Count}).");
+            Assert(MathF.Abs(loaded.GetUnit(su.Id)!.WarcallerAuraTimer - 3.25f) < 0.1f,
+                "WorldSaveCodec must persist UnitEntity.WarcallerAuraTimer.");
+
+            // 6. Main.cs static checks: Key.P expansion routing, sealed relic SquadOrder, Replay DrainEvents
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(main.Contains("Kind = NetCmdKind.QueueUnit, IntArg = (int)ut")
+                && main.Contains("Kind = NetCmdKind.GroupOrder,")
+                && main.Contains("_replayRecorder.RecordTick(_world, (float)delta * recStepScale * _world.SimSpeed, events);")
+                && main.Contains("_world.DrainEvents();"),
+                "Main.cs must route Key.P without EntityId, dispatch LAN group orders via GroupOrder, pass sim-scaled dt to ReplayRecorder, and drain events in Replay mode.");
         }
     }
 }

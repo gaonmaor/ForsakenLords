@@ -56,7 +56,8 @@ namespace ForsakenLords.Core
         SetWorkerDuty = 45,
         SendUnitToBuilding = 46,
         AssignWorkersToTile = 47,
-        EnqueueWaypoint = 48
+        EnqueueWaypoint = 48,
+        GroupOrder = 49
     }
 
     public sealed class NetCommandMsg
@@ -153,6 +154,12 @@ namespace ForsakenLords.Core
         public bool HasAttackMove { get; set; }
         public float AttackMoveX { get; set; }
         public float AttackMoveY { get; set; }
+        public bool HasManualMove { get; set; }
+        public float ManualMoveX { get; set; }
+        public float ManualMoveY { get; set; }
+        public bool HasTargetTile { get; set; }
+        public int TargetTileX { get; set; }
+        public int TargetTileY { get; set; }
         public int TargetUnitId { get; set; } = -1;
         public int TargetBuildingId { get; set; } = -1;
         public float WarcallerAuraTimer { get; set; }
@@ -317,6 +324,15 @@ namespace ForsakenLords.Core
         public int EnemyAlertCategory { get; set; }
         public string DepletedTilesCsv { get; set; } = "";
         public string IncomePerMinCsv { get; set; } = "";
+        public string TimelineCsv { get; set; } = "";
+        public int SurvivalWave { get; set; }
+        public int SurvivalScore { get; set; }
+        public float SurvivalWaveTimer { get; set; }
+        public string ActiveBlessingsCsv { get; set; } = "";
+        public float MissionGoalTimer { get; set; }
+        public int MissionRelicsCollected { get; set; }
+        public int MissionTargetsDestroyed { get; set; }
+        public bool SideQuestCompleted { get; set; }
         public List<NetCommanderState> Commanders { get; } = new();
         public List<NetFallenHeroState> PlayerFallenHeroes { get; } = new();
         public List<NetFallenHeroState> EnemyFallenHeroes { get; } = new();
@@ -399,6 +415,15 @@ namespace ForsakenLords.Core
                 w.WriteNumber("epc", s.EnemyPopCap);
                 w.WriteNumber("ekt", s.EnemyKeepTier);
                 if (!string.IsNullOrEmpty(s.IncomePerMinCsv)) w.WriteString("inc", s.IncomePerMinCsv);
+                if (!string.IsNullOrEmpty(s.TimelineCsv)) w.WriteString("tl", s.TimelineCsv);
+                if (s.SurvivalWave > 0) w.WriteNumber("sw", s.SurvivalWave);
+                if (s.SurvivalScore > 0) w.WriteNumber("ss", s.SurvivalScore);
+                if (s.SurvivalWaveTimer > 0.01f) w.WriteNumber("swt", MathF.Round(s.SurvivalWaveTimer, 2));
+                if (!string.IsNullOrEmpty(s.ActiveBlessingsCsv)) w.WriteString("sbl", s.ActiveBlessingsCsv);
+                if (s.MissionGoalTimer > 0.01f) w.WriteNumber("mgt", MathF.Round(s.MissionGoalTimer, 2));
+                if (s.MissionRelicsCollected > 0) w.WriteNumber("mrc", s.MissionRelicsCollected);
+                if (s.MissionTargetsDestroyed > 0) w.WriteNumber("mtd", s.MissionTargetsDestroyed);
+                if (s.SideQuestCompleted) w.WriteBoolean("sqc", true);
 
                 w.WriteStartArray("u");
                 for (int i = 0; i < s.Units.Count; i++)
@@ -479,6 +504,16 @@ namespace ForsakenLords.Core
                     {
                         w.WriteNumber("amx", MathF.Round(u.AttackMoveX, 1));
                         w.WriteNumber("amy", MathF.Round(u.AttackMoveY, 1));
+                    }
+                    if (u.HasManualMove)
+                    {
+                        w.WriteNumber("mmx", MathF.Round(u.ManualMoveX, 1));
+                        w.WriteNumber("mmy", MathF.Round(u.ManualMoveY, 1));
+                    }
+                    if (u.HasTargetTile)
+                    {
+                        w.WriteNumber("ttx", u.TargetTileX);
+                        w.WriteNumber("tty", u.TargetTileY);
                     }
                     if (u.TargetUnitId >= 0) w.WriteNumber("tu", u.TargetUnitId);
                     if (u.TargetBuildingId >= 0) w.WriteNumber("tbi", u.TargetBuildingId);
@@ -721,7 +756,16 @@ namespace ForsakenLords.Core
                 EnemyAlertY = r.TryGetProperty("ealy", out var ealyEl) ? (float)ealyEl.GetDouble() : 0f,
                 EnemyAlertCategory = r.TryGetProperty("ealc", out var ealcEl) ? ealcEl.GetInt32() : 0,
                 DepletedTilesCsv = r.TryGetProperty("dt", out var dtEl) ? (dtEl.GetString() ?? "") : "",
-                IncomePerMinCsv = r.TryGetProperty("inc", out var incEl) ? (incEl.GetString() ?? "") : ""
+                IncomePerMinCsv = r.TryGetProperty("inc", out var incEl) ? (incEl.GetString() ?? "") : "",
+                TimelineCsv = r.TryGetProperty("tl", out var tlEl) ? (tlEl.GetString() ?? "") : "",
+                SurvivalWave = r.TryGetProperty("sw", out var swEl) ? swEl.GetInt32() : 0,
+                SurvivalScore = r.TryGetProperty("ss", out var ssEl) ? ssEl.GetInt32() : 0,
+                SurvivalWaveTimer = r.TryGetProperty("swt", out var swtEl) ? (float)swtEl.GetDouble() : 0f,
+                ActiveBlessingsCsv = r.TryGetProperty("sbl", out var sblEl) ? (sblEl.GetString() ?? "") : "",
+                MissionGoalTimer = r.TryGetProperty("mgt", out var mgtEl) ? (float)mgtEl.GetDouble() : 0f,
+                MissionRelicsCollected = r.TryGetProperty("mrc", out var mrcEl) ? mrcEl.GetInt32() : 0,
+                MissionTargetsDestroyed = r.TryGetProperty("mtd", out var mtdEl) ? mtdEl.GetInt32() : 0,
+                SideQuestCompleted = r.TryGetProperty("sqc", out var sqcEl) && sqcEl.GetBoolean()
             };
             if (r.TryGetProperty("cmd", out var cmdArr))
             {
@@ -826,6 +870,12 @@ namespace ForsakenLords.Core
                     HasAttackMove = eu.TryGetProperty("amx", out var amxEl) && eu.TryGetProperty("amy", out var amyEl),
                     AttackMoveX = eu.TryGetProperty("amx", out var amxv) ? (float)amxv.GetDouble() : 0f,
                     AttackMoveY = eu.TryGetProperty("amy", out var amyv) ? (float)amyv.GetDouble() : 0f,
+                    HasManualMove = eu.TryGetProperty("mmx", out var mmxEl) && eu.TryGetProperty("mmy", out var mmyEl),
+                    ManualMoveX = eu.TryGetProperty("mmx", out var mmxv) ? (float)mmxv.GetDouble() : 0f,
+                    ManualMoveY = eu.TryGetProperty("mmy", out var mmyv) ? (float)mmyv.GetDouble() : 0f,
+                    HasTargetTile = eu.TryGetProperty("ttx", out var ttxEl) && eu.TryGetProperty("tty", out var ttyEl),
+                    TargetTileX = eu.TryGetProperty("ttx", out var ttxv) ? ttxv.GetInt32() : 0,
+                    TargetTileY = eu.TryGetProperty("tty", out var ttyv) ? ttyv.GetInt32() : 0,
                     TargetUnitId = eu.TryGetProperty("tu", out var tuEl) ? tuEl.GetInt32() : -1,
                     TargetBuildingId = eu.TryGetProperty("tbi", out var tbiEl) ? tbiEl.GetInt32() : -1,
                     WarcallerAuraTimer = eu.TryGetProperty("wat", out var watEl) ? (float)watEl.GetDouble() : 0f,
@@ -989,7 +1039,16 @@ namespace ForsakenLords.Core
                 EnemyAlertY = w.GetAlertState(FactionId.Enemy).Position.Y,
                 EnemyAlertCategory = (int)w.GetAlertState(FactionId.Enemy).Category,
                 DepletedTilesCsv = FormatIntListCsv(w.Map.DepletedTileIndices),
-                IncomePerMinCsv = $"{w.PlayerTimberIncomePerMin},{w.PlayerOreIncomePerMin},{w.EnemyTimberIncomePerMin},{w.EnemyOreIncomePerMin}"
+                IncomePerMinCsv = $"{w.PlayerTimberIncomePerMin},{w.PlayerOreIncomePerMin},{w.EnemyTimberIncomePerMin},{w.EnemyOreIncomePerMin}",
+                TimelineCsv = FormatTimelineCsv(w.Timeline),
+                SurvivalWave = w.IsSurvivalMode ? w.SurvivalWave : 0,
+                SurvivalScore = w.IsSurvivalMode ? w.SurvivalScore : 0,
+                SurvivalWaveTimer = w.IsSurvivalMode ? w.SurvivalWaveTimer : 0f,
+                ActiveBlessingsCsv = w.IsSurvivalMode && w.ActiveBlessings.Count > 0 ? FormatBlessingsCsv(w.ActiveBlessings) : "",
+                MissionGoalTimer = w.ActiveMissionId > 0 ? w.MissionGoalTimer : 0f,
+                MissionRelicsCollected = w.ActiveMissionId > 0 ? w.MissionRelicsCollectedCount : 0,
+                MissionTargetsDestroyed = w.ActiveMissionId > 0 ? w.MissionTargetsDestroyedCount : 0,
+                SideQuestCompleted = w.ActiveMissionId > 0 && w.SideQuestCompleted
             };
             for (int i = 0; i < w.Commanders.Count; i++)
             {
@@ -1129,6 +1188,12 @@ namespace ForsakenLords.Core
                     HasAttackMove = u.AttackMoveTarget.HasValue,
                     AttackMoveX = u.AttackMoveTarget?.X ?? 0f,
                     AttackMoveY = u.AttackMoveTarget?.Y ?? 0f,
+                    HasManualMove = u.ManualMoveTarget.HasValue,
+                    ManualMoveX = u.ManualMoveTarget?.X ?? 0f,
+                    ManualMoveY = u.ManualMoveTarget?.Y ?? 0f,
+                    HasTargetTile = u.TargetTile.HasValue,
+                    TargetTileX = u.TargetTile?.X ?? 0,
+                    TargetTileY = u.TargetTile?.Y ?? 0,
                     TargetUnitId = u.TargetUnitId,
                     TargetBuildingId = u.TargetBuildingId,
                     WarcallerAuraTimer = u.WarcallerAuraTimer,
@@ -1235,9 +1300,11 @@ namespace ForsakenLords.Core
                         existing.Armor = newSpec.Armor;
                         existing.AttackDamage = newSpec.AttackDamage;
                     }
+                    Vec2 prevPos = existing.Position;
                     Vec2 targetPos = new(su.X, su.Y);
-                    float d = Vec2.Distance(existing.Position, targetPos);
-                    existing.Position = (!snapPositions && d > 1f && d < 120f) ? Vec2.Lerp(existing.Position, targetPos, 0.55f) : targetPos;
+                    float d = Vec2.Distance(prevPos, targetPos);
+                    existing.Position = (!snapPositions && d > 1f && d < 120f) ? Vec2.Lerp(prevPos, targetPos, 0.55f) : targetPos;
+                    existing.Velocity = (!snapPositions && d > 1f && d < 120f) ? (targetPos - prevPos) * 10f : Vec2.Zero;
                     existing.Hp = su.Hp;
                     existing.MaxHp = su.MaxHp;
                     existing.State = (UnitState)su.State;
@@ -1262,6 +1329,8 @@ namespace ForsakenLords.Core
                     existing.TargetUnitId = su.TargetUnitId;
                     existing.TargetBuildingId = su.TargetBuildingId;
                     existing.AttackMoveTarget = su.HasAttackMove ? new Vec2(su.AttackMoveX, su.AttackMoveY) : null;
+                    existing.ManualMoveTarget = su.HasManualMove ? new Vec2(su.ManualMoveX, su.ManualMoveY) : null;
+                    existing.TargetTile = su.HasTargetTile ? new Int2(su.TargetTileX, su.TargetTileY) : null;
                     existing.CarriedResourceKind = (TileKind)su.CarriedResourceKind;
                     existing.CarriedAmount = su.CarriedAmount;
                     existing.HeroLineage = (HeroLineage)su.HeroLineage;
@@ -1279,6 +1348,11 @@ namespace ForsakenLords.Core
                     {
                         if (su.AttackDamage > 0f) existing.AttackDamage = su.AttackDamage;
                         if (su.AttackDamage > 0f || su.Armor != 0f) existing.Armor = su.Armor;
+                    }
+                    else
+                    {
+                        if (su.AttackDamage > existing.AttackDamage) existing.AttackDamage = su.AttackDamage;
+                        if (su.Armor > existing.Armor) existing.Armor = su.Armor;
                     }
                     existing.HeroSkillCooldown = su.HeroSkillCd;
                     existing.HeroUltCooldown = su.HeroUltCd;
@@ -1380,6 +1454,8 @@ namespace ForsakenLords.Core
                         IsSleeping = su.IsSleeping,
                         AttackGroundTarget = su.HasAttackGround ? new Vec2(su.AttackGroundX, su.AttackGroundY) : null,
                         AttackMoveTarget = su.HasAttackMove ? new Vec2(su.AttackMoveX, su.AttackMoveY) : null,
+                        ManualMoveTarget = su.HasManualMove ? new Vec2(su.ManualMoveX, su.ManualMoveY) : null,
+                        TargetTile = su.HasTargetTile ? new Int2(su.TargetTileX, su.TargetTileY) : null,
                         TargetUnitId = su.TargetUnitId,
                         TargetBuildingId = su.TargetBuildingId,
                         WarcallerAuraTimer = su.WarcallerAuraTimer,
@@ -1674,6 +1750,24 @@ namespace ForsakenLords.Core
                 var inc = ParseUnitIdsCsv(s.IncomePerMinCsv);
                 if (inc.Count >= 4) w.ApplySyncedIncomePerMin(inc[0], inc[1], inc[2], inc[3]);
             }
+            if (!string.IsNullOrEmpty(s.TimelineCsv))
+                ApplyTimelineCsv(s.TimelineCsv, w.Timeline);
+            if (w.IsSurvivalMode || w.ActiveMissionId > 0)
+            {
+                List<SurvivalBlessingKind>? bl = null;
+                if (w.IsSurvivalMode)
+                {
+                    bl = new List<SurvivalBlessingKind>();
+                    if (!string.IsNullOrEmpty(s.ActiveBlessingsCsv))
+                    {
+                        var bIds = ParseUnitIdsCsv(s.ActiveBlessingsCsv);
+                        for (int bi = 0; bi < bIds.Count; bi++)
+                            if (Enum.IsDefined((SurvivalBlessingKind)bIds[bi])) bl.Add((SurvivalBlessingKind)bIds[bi]);
+                    }
+                }
+                w.ApplySyncedModeProgress(s.SurvivalWave, s.SurvivalScore, s.SurvivalWaveTimer, bl,
+                    s.MissionGoalTimer, s.MissionRelicsCollected, s.MissionTargetsDestroyed, s.SideQuestCompleted);
+            }
             w.RefreshPopulation();
             w.Player.PopUsed = s.PlayerPopUsed;
             w.Player.PopCap = s.PlayerPopCap;
@@ -1924,7 +2018,22 @@ namespace ForsakenLords.Core
                                     return u != null && u.Faction == senderFaction && sq != null && sq.Faction == senderFaction && w.AssignUnitToSquad(u.Id, sq.Id);
                                 }
                             case 1:
-                                return w.FormCompanyFromUnits(senderFaction, ParseUnitIdsCsv(cmd.Text), out _) != null;
+                                {
+                                    var ids = ParseUnitIdsCsv(cmd.Text);
+                                    if (w.FormCompanyFromUnits(senderFaction, ids, out _) != null) return true;
+                                    UnitEntity? selLt = null;
+                                    for (int i = 0; i < ids.Count; i++)
+                                    {
+                                        var cand = w.GetUnit(ids[i]);
+                                        if (cand != null && cand.IsAlive && cand.Faction == senderFaction && cand.IsLieutenant && cand.SquadId >= 0) { selLt = cand; break; }
+                                    }
+                                    if (selLt != null)
+                                    {
+                                        if (w.AssignUnitsToSquad(senderFaction, ids, selLt.SquadId) > 0) return true;
+                                        return w.GatherNearbyToSquad(selLt.SquadId, 380f) > 0;
+                                    }
+                                    return false;
+                                }
                             case 2:
                                 {
                                     var sq = w.GetSquad(cmd.TargetId);
@@ -2067,9 +2176,79 @@ namespace ForsakenLords.Core
                         var u = w.GetUnit(cmd.EntityId);
                         return u != null && u.Faction == senderFaction && w.EnqueueUnitWaypoint(u.Id, new Vec2(cmd.X, cmd.Y), cmd.IntArg != 0);
                     }
+                case NetCmdKind.GroupOrder:
+                    {
+                        var rawIds = ParseUnitIdsCsv(cmd.Text);
+                        var owned = new List<int>(rawIds.Count);
+                        for (int i = 0; i < rawIds.Count; i++)
+                        {
+                            var u = w.GetUnit(rawIds[i]);
+                            if (u != null && u.IsAlive && !u.IsHiddenInside && u.Faction == senderFaction) owned.Add(u.Id);
+                        }
+                        if (owned.Count == 0) return false;
+                        int subOp = cmd.IntArg & 0xFF;
+                        int formIdx = (cmd.IntArg >> 8) & 0xF;
+                        int extra = (cmd.IntArg >> 12) & 0xF;
+                        FormationKind form = Enum.IsDefined((FormationKind)formIdx) ? (FormationKind)formIdx : FormationKind.Line;
+                        Vec2 pos = new(float.IsFinite(cmd.X) ? cmd.X : 0f, float.IsFinite(cmd.Y) ? cmd.Y : 0f);
+                        return subOp switch
+                        {
+                            0 => w.IssueGroupMove(owned, pos, form) > 0,
+                            1 => w.IssueGroupAttackMove(owned, pos, form) > 0,
+                            2 => w.IssueGroupPatrol(owned, pos, form) > 0,
+                            3 => w.IssueGroupHold(owned) > 0,
+                            4 => w.IssueGroupStop(owned) > 0,
+                            5 => w.EnqueueGroupWaypoint(owned, pos, extra != 0, form) > 0,
+                            6 => w.IssueGroupAttackUnit(owned, cmd.TargetId) > 0,
+                            7 => w.IssueGroupAttackBuilding(owned, cmd.TargetId) > 0,
+                            _ => false
+                        };
+                    }
                 default:
                     return false;
             }
+        }
+
+        private static string FormatTimelineCsv(List<MatchTimelinePoint> tl)
+        {
+            if (tl.Count == 0) return "";
+            var sb = new StringBuilder(tl.Count * 18);
+            for (int i = 0; i < tl.Count; i++)
+            {
+                if (i > 0) sb.Append(';');
+                var pt = tl[i];
+                sb.Append((int)MathF.Round(pt.TimeSec)).Append(':')
+                  .Append(pt.PlayerEco).Append(':')
+                  .Append(pt.EnemyEco).Append(':')
+                  .Append(pt.PlayerArmy).Append(':')
+                  .Append(pt.EnemyArmy);
+            }
+            return sb.ToString();
+        }
+
+        private static void ApplyTimelineCsv(string csv, List<MatchTimelinePoint> dst)
+        {
+            dst.Clear();
+            var rows = csv.Split(';');
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var cols = rows[i].Split(':');
+                if (cols.Length < 5) continue;
+                if (int.TryParse(cols[0], out int t) && int.TryParse(cols[1], out int pe) && int.TryParse(cols[2], out int ee)
+                    && int.TryParse(cols[3], out int pa) && int.TryParse(cols[4], out int ea))
+                    dst.Add(new MatchTimelinePoint(t, pe, ee, pa, ea));
+            }
+        }
+
+        private static string FormatBlessingsCsv(List<SurvivalBlessingKind> blessings)
+        {
+            var sb = new StringBuilder(blessings.Count * 3);
+            for (int i = 0; i < blessings.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append((int)blessings[i]);
+            }
+            return sb.ToString();
         }
 
         private static string FormatIntListCsv(List<int> ids)

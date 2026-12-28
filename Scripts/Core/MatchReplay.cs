@@ -359,6 +359,7 @@ namespace ForsakenLords.Core
             var a = Data.Frames[idx];
             if (idx != _lastAppliedFrameIdx)
             {
+                int prevIdx = _lastAppliedFrameIdx;
                 bool scrubbingBackward = idx < _lastAppliedFrameIdx;
                 _lastAppliedFrameIdx = idx;
                 // Restore original Forest/Ore tiles before applying frame's depleted mask so backward scrubbing restores trees & ore without leaking stumps!
@@ -387,6 +388,11 @@ namespace ForsakenLords.Core
                     if (!AutoRevealFog) world.Map.ResetFog();
                 }
                 NetProtocol.ApplySnapshot(world, a, snapPositions: true);
+                if (scrubbingBackward || (prevIdx >= 0 && idx != prevIdx + 1))
+                {
+                    world.Map.DepletedForestTiles.Clear();
+                    world.Map.DepletedOreTiles.Clear();
+                }
                 _frameAPosCache.Clear();
                 for (int i = 0; i < a.Units.Count; i++) _frameAPosCache[a.Units[i].Id] = (a.Units[i].X, a.Units[i].Y);
             }
@@ -413,12 +419,25 @@ namespace ForsakenLords.Core
                             if (d2 <= maxInterpDist * maxInterpDist)
                             {
                                 u.Position = new Vec2(ap.X + dx * frac, ap.Y + dy * frac);
+                                u.Velocity = (Playing && d2 > 1f) ? new Vec2(dx / span, dy / span) : Vec2.Zero;
                                 if (d2 > 1f)
                                     u.FacingAngle = MathF.Atan2(dy, dx);
                             }
+                            else
+                            {
+                                u.Velocity = Vec2.Zero;
+                            }
+                        }
+                        else
+                        {
+                            u.Velocity = Vec2.Zero;
                         }
                     }
                 }
+            }
+            else
+            {
+                for (int i = 0; i < world.Units.Count; i++) world.Units[i].Velocity = Vec2.Zero;
             }
 
             world.ElapsedTime = CurrentTime;
