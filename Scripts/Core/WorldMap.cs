@@ -574,6 +574,19 @@ namespace ForsakenLords.Core
                 ExpansionOreTiles.Add(camp);
             }
 
+            // 2 Tournament-Symmetric Natural Expansions (safe unguarded 2nd-base Ore clusters flanking each Keep on full-size maps!)
+            if (Width >= 76 && Height >= 52)
+            {
+                Int2 natP = new(Math.Max(23, (int)(Width * 0.26f)), Height - 7);
+                Int2 natE = new(Width - 1 - natP.X, Height - 1 - natP.Y);
+                foreach (var nat in new[] { natP, natE })
+                {
+                    CarveClearing(nat.X, nat.Y, 4.0f);
+                    PaintOreVein(nat.X - 1, nat.Y - 1, 2);
+                    ExpansionOreTiles.Add(nat);
+                }
+            }
+
             // Iconic world Landmarks framing story & sightlines (safe clear of Keeps)
             Landmarks.Add(new MapLandmark(LandmarkKind.VarionStatue, TileToWorldCenter(PlayerKeepTile.X + 9, PlayerKeepTile.Y - 6)));
             Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(camps[0].X - 3, camps[0].Y + 4)));

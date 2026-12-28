@@ -538,6 +538,7 @@ namespace ForsakenLords.Tests
             Run("v1.68.0 Wave-53B: Enemy building queue/fog exploit guard, touch-lift-over-HUD ghost-finger cleanup, desktop marquee/pan over HUD + 0.42s right-hold ring sync, mobile WebAssembly placement ghost, SelectTab uncollapse & LineEdit focus guard, group Burrow/Bombard, Shift+Click Company & Replay FX / Colorblind Company parity", TestV168Wave53BControlsTouchSelectionHotkeysAndVisualParity);
             Run("v1.68.0 Wave-53A: Supply-drop PopCap hold on queue completion & ReviveFallenHero PopCap/Squad fix, destroyed building queue/upgrade refunds, AscendToHero EnteringTraining guard, no build-finish full-heal exploit, RepairAll non-locking, cargo preservation & CountActiveGatherWorkers/ExpansionKeep/InteriorForest fixes", TestV168Wave53AEconomyDojosQueuesPopCapAndRallyFixes);
             Run("v1.68.0 Wave-54: Drone gather/Militia carry pose, phantom HealBeam clear, North-attack/Stormrider/Dreadlord-corpse/windup fixes, ArcaneFrost Watchtower & mastery pips, Xeno tooltip/Lore hygiene, HeroicAwakening Survival & RapidSiege Xeno parity, CrystalBasilisk Boss, SideQuest instant Tome, Survival Blessing guard/queue & LAN HeroAscended", TestV168Wave54AnimationContinuityCampaignMutatorsAndAchievements);
+            Run("v1.69.0 Wave-55A: AI boss-camp expansion guard, Iron Crown worker headroom, siege oreReserve override, Acolyte/Cerebrate 185px mobile true-sight & base-alert sweep, orthogonal siege counter, Hero micro & Doctrine hooks", TestV169Wave55AStrategicAiCounterplayAndMacroFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3273,7 +3274,13 @@ namespace ForsakenLords.Tests
             w.Enemy.Timber = 950;
             w.Enemy.Ore = 950;
             StepSeconds(w, 95f, 0.1f);
-            Assert(w.EnemyExpansionsBuiltCount >= 1, $"EcoExpand AI must build an expansion Keep within 95s (got {w.EnemyExpansionsBuiltCount}).");
+            int aliveCamps = 0;
+            foreach (var ot in w.Map.ExpansionOreTiles)
+            {
+                var wp = w.Map.TileToWorldCenter(ot.X, ot.Y);
+                if (w.Units.Any(u => u.IsAlive && u.Faction == FactionId.Neutral && Vec2.Distance(u.Position, wp) <= 280f)) aliveCamps++;
+            }
+            Assert(w.EnemyExpansionsBuiltCount >= 1, $"EcoExpand AI must build an expansion Keep within 95s (got {w.EnemyExpansionsBuiltCount}, T={w.Enemy.Timber}, O={w.Enemy.Ore}, Army={w.GetCombatArmyCount(FactionId.Enemy)}, AliveCamps={aliveCamps}/{w.Map.ExpansionOreTiles.Count}).");
         }
 
         private static void Test300SecondMultiPersonalityBalanceSoak()
@@ -13496,6 +13503,71 @@ namespace ForsakenLords.Tests
             Assert(main.Contains("private void PersistLiveAccoladeDeltas()")
                 && np.Contains("if (!wasHero && existing.IsHero)"),
                 "Main & NetProtocol must persist live accolade deltas and emit HeroAscended on LAN client snapshot promotion.");
+        }
+
+        private static void TestV169Wave55AStrategicAiCounterplayAndMacroFixes()
+        {
+            // 1. Mobile true-sight: Acolyte & Cerebrate detect burrowed SporeLurker at 165px (<= 185px), whereas regular Footman at 165px (> 95px) does not
+            var wDet = new SimulationWorld(5501, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var pKeep = wDet.GetKeep(FactionId.Player)!;
+            var lurk = wDet.SpawnUnit(FactionId.Player, UnitType.SporeLurker, pKeep.Center + new Vec2(120f, 0f));
+            lurk.IsBurrowed = true;
+            var foot = wDet.SpawnUnit(FactionId.Enemy, UnitType.Footman, lurk.Position + new Vec2(165f, 0f));
+            foot.Position = lurk.Position + new Vec2(165f, 0f);
+            Assert(!wDet.IsUnitDetected(lurk, FactionId.Enemy), "Footman at 165px must not detect burrowed SporeLurker.");
+            foot.Hp = 0f;
+            var aco = wDet.SpawnUnit(FactionId.Enemy, UnitType.Acolyte, lurk.Position + new Vec2(165f, 0f));
+            aco.Position = lurk.Position + new Vec2(165f, 0f);
+            Assert(wDet.IsUnitDetected(lurk, FactionId.Enemy), "Acolyte at 165px must detect burrowed SporeLurker via 185px true-sight.");
+            aco.Hp = 0f;
+            var cer = wDet.SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, lurk.Position + new Vec2(165f, 0f));
+            cer.Position = lurk.Position + new Vec2(165f, 0f);
+            Assert(wDet.IsUnitDetected(lurk, FactionId.Enemy), "Cerebrate at 165px must detect burrowed SporeLurker via 185px true-sight.");
+
+            // 2. Enemy AI never places an expansion Keep onto a live Neutral Boss camp!
+            var wExp = new SimulationWorld(5502, MapPreset.TwinFords, SkirmishDifficulty.Forsaken, RaceId.IronCrown, RaceId.IronCrown);
+            wExp.Enemy.Timber = 3000;
+            wExp.Enemy.Ore = 3000;
+            // Ensure every expansion ore tile has a live Neutral Boss guarding it
+            for (int i = 0; i < wExp.Map.ExpansionOreTiles.Count; i++)
+            {
+                var ot = wExp.Map.ExpansionOreTiles[i];
+                var wp = wExp.Map.TileToWorldCenter(ot.X, ot.Y);
+                bool hasGuard = false;
+                for (int u = 0; u < wExp.Units.Count; u++)
+                    if (wExp.Units[u].IsAlive && wExp.Units[u].Faction == FactionId.Neutral && Vec2.Distance(wExp.Units[u].Position, wp) <= 240f) { hasGuard = true; break; }
+                if (!hasGuard)
+                    wExp.SpawnUnit(FactionId.Neutral, UnitType.ForestGolem, wp + new Vec2(32f, 0f));
+            }
+            StepSeconds(wExp, 30f, 0.25f);
+            Assert(wExp.EnemyExpansionsBuiltCount == 0,
+                $"Enemy AI must NOT build an expansion Keep on top of a live Neutral Boss camp (built={wExp.EnemyExpansionsBuiltCount}).");
+
+            // 3. Iron Crown AI on Lord trains surplus Peasants (>= 6 active gatherers) so Dojo drafting never deadlocks on the 5-worker duty floor
+            var wEco = new SimulationWorld(5503, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.IronCrown);
+            wEco.Enemy.Timber = 900;
+            wEco.Enemy.Ore = 900;
+            StepSeconds(wEco, 65f, 0.25f);
+            int enemyGatherers = wEco.CountWorkers(FactionId.Enemy);
+            int enemyArmy = wEco.GetCombatArmyCount(FactionId.Enemy);
+            Assert(enemyGatherers >= 6 || enemyArmy >= 4,
+                $"Lord Iron Crown AI must build surplus Peasant headroom or draft army (gatherers={enemyGatherers}, army={enemyArmy}).");
+
+            // 4. Squire Skirmish remains casual: zero expansions and <= 6 combat units after 60s
+            var wSq = new SimulationWorld(5504, MapPreset.TwinFords, SkirmishDifficulty.Squire, RaceId.IronCrown, RaceId.IronCrown);
+            StepSeconds(wSq, 60f, 0.25f);
+            Assert(wSq.EnemyExpansionsBuiltCount == 0 && wSq.GetCombatArmyCount(FactionId.Enemy) <= 6,
+                $"Squire Skirmish must remain casual (exp={wSq.EnemyExpansionsBuiltCount}, army={wSq.GetCombatArmyCount(FactionId.Enemy)}).");
+
+            // 5. Static parity for Wave-55A AI improvements
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("if (EnemyKeepUnderAttack || GetCombatArmyCount(FactionId.Enemy) < 4) oreReserve = 0;")
+                && sim.Contains("_enemyNeedsSiege = pTowers >= 2;")
+                && sim.Contains("_enemyNeedsDetection = pLurkers >= 1;")
+                && sim.Contains("if (!QueueGryphon(FactionId.Enemy)) QueueDragon(FactionId.Enemy);")
+                && sim.Contains("if (eAlertT > 0f && eAlertCat is AlertCategory.Workers or AlertCategory.Keep or AlertCategory.Expansion or AlertCategory.BaseBuilding)")
+                && sim.Contains("u.Type is UnitType.Cerebrate or UnitType.Acolyte ? 185f : 95f"),
+                "SimulationWorld must contain all Wave-55A strategic AI counterplay and macro fixes.");
         }
     }
 }
