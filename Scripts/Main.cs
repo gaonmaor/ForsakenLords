@@ -1353,7 +1353,9 @@ namespace ForsakenLords
             _hud.OnStartCampaignMission += StartCampaignMission;
             _hud.OnNextMission += () =>
             {
-                if (_world == null || _world.ActiveMissionId <= 0) return;
+                if (_world == null) return;
+                if (_world.IsTutorialMode) { _hud.OpenMissionBriefing(1); return; }
+                if (_world.ActiveMissionId <= 0) return;
                 if (_world.ActiveMissionId != 8 && _world.ActiveMissionId < CampaignCatalog.Missions.Length)
                     _hud.OpenMissionBriefing(_world.ActiveMissionId + 1);
                 else if (_world.ActiveMissionId == 8)
@@ -4038,6 +4040,7 @@ namespace ForsakenLords
                             _hud.ShowToast(wLabel, new Color(1f, 0.28f, 0.24f));
                             _hud.AddMinimapPing(ev.Position, AlertCategory.Army);
                             RecordAlertHistory(ev.Position, wLabel);
+                            PersistLiveSurvivalProgress();
                         }
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.StartsWith("SURVIVAL_WAVE|", StringComparison.Ordinal))
                         {
@@ -4084,7 +4087,7 @@ namespace ForsakenLords
                 SaveCurrentReplayIfMeaningful();
                 if (!_lan.IsSpectator)
                 {
-                _profile.Data.MatchesPlayed++;
+                if (!_world.IsTutorialMode && !_world.IsSurvivalMode) _profile.Data.MatchesPlayed++;
                 if (localStatus == MatchStatus.Victory && !_world.IsTutorialMode)
                 {
                     _profile.Data.Wins++;

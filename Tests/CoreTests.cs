@@ -518,6 +518,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-43A: Zero summon bounty/XP, no melee-cleave double/air hit, no AoE O(N^2) splash, AcidGlob/Bile scaling, persistent TomeOfWisdom, Leviathan/RoyalGuard/Forge progression, Officer-Hero revival & Xeno self-aura", TestV166Wave43ACombatSummonsCleaveSplashAcidWisdomAndProgression);
             Run("v1.66.0 Wave-43B: SaveCodec IsCustomScaledBoss, LAN ground AttackTarget & lobby disconnect, Replay beacon fallback & decimated interp, MapEditor walkability/elevation/brushes/focus/undo", TestV166Wave43BSaveReplayLanAndMapEditor);
             Run("v1.66.0 Wave-44A: O(1) entity index & spatial-hash melee saturation, zero-alloc counts, StringName shader cache, frustum culling, in-place HP ContextDock, StyleBox cache, FogVersion minimap & WebAudio interface", TestV166Wave44APerformanceGcO1IndexAndWebAudio);
+            Run("v1.66.0 Wave-44B: Xeno Drone no-repair (M8 fix), Tutorial Step 3/5 no auto-skip, X4/M2/M4/X2 story triggers, Survival boss persistence & capped blessings, Endgame MVP/Survival/Profile polish", TestV166Wave44BCampaignM8TutorialSurvivalAndEndgame);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5935,11 +5936,13 @@ namespace ForsakenLords.Tests
             Assert(!f.IsPatrolling && f.AttackMoveTarget == null && f.WaypointQueue.Count == 0,
                 "IssueUnitAttackBuilding must clear Patrol, AttackMove, and WaypointQueue.");
 
-            var dr = w.SpawnUnit(FactionId.Player, UnitType.Drone, pk.Center + new Vec2(40, 20));
-            dr.IsPatrolling = true; dr.AttackMoveTarget = pk.Center; dr.WaypointQueue.Add((pk.Center, false));
-            pk.Hp = pk.MaxHp * 0.5f;
-            Assert(w.OrderWorkerToBuildOrRepair(dr.Id, pk.Id), "OrderWorkerToBuildOrRepair failed.");
-            Assert(!dr.IsPatrolling && dr.AttackMoveTarget == null && dr.WaypointQueue.Count == 0,
+            var cwRep = new SimulationWorld(191, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var cPk = cwRep.GetKeep(FactionId.Player)!;
+            var ps = cwRep.SpawnUnit(FactionId.Player, UnitType.Peasant, cPk.Center + new Vec2(40, 20));
+            ps.IsPatrolling = true; ps.AttackMoveTarget = cPk.Center; ps.WaypointQueue.Add((cPk.Center, false));
+            cPk.Hp = cPk.MaxHp * 0.5f;
+            Assert(cwRep.OrderWorkerToBuildOrRepair(ps.Id, cPk.Id), "OrderWorkerToBuildOrRepair failed.");
+            Assert(!ps.IsPatrolling && ps.AttackMoveTarget == null && ps.WaypointQueue.Count == 0,
                 "OrderWorkerToBuildOrRepair must clear Patrol, AttackMove, and WaypointQueue.");
 
             var eUnit = w.SpawnUnit(FactionId.Enemy, UnitType.Footman, pk.Center + new Vec2(120, 0));
@@ -12234,6 +12237,71 @@ namespace ForsakenLords.Tests
                 && aud.Contains("JavaScriptBridge.GetInterface(\"__flWebAudio\")")
                 && aud.Contains("_voiceIdSet ??= new HashSet<string>(VoiceIds"),
                 "Wave 44A performance optimizations must be wired across Sim, WorldRenderer, RtsHud, and RtsAudioEngine.");
+        }
+
+        private static void TestV166Wave44BCampaignM8TutorialSurvivalAndEndgame()
+        {
+            // 1. Xeno Drones cannot hammer-repair constructed organic buildings (fixes M8 Forsaken 420s stalemate!)
+            var xw = new SimulationWorld(seed: 4410, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = xw.GetKeep(FactionId.Player)!;
+            ov.Hp = ov.MaxHp * 0.5f;
+            var drone = xw.SpawnUnit(FactionId.Player, UnitType.Drone, ov.Center + new Vec2(70, 0));
+            Assert(!xw.OrderWorkerToBuildOrRepair(drone.Id, ov.Id), "Xeno Drone must NOT be able to hammer-repair constructed Overhive.");
+            drone.AssignedDuty = WorkerDuty.BuildAndRepair;
+            float ovHpBefore = ov.Hp;
+            StepSeconds(xw, 1.0f);
+            Assert(ov.Hp - ovHpBefore < 10f, $"Organic Overhive must only self-regen, not get +28 HP/s Drone hammer repair (gained {ov.Hp - ovHpBefore:F1}).");
+
+            // 2. Tutorial Step 3/5 does NOT auto-skip immediately from starting 2 Footmen, & SquadOrder advances Step 0->1
+            var tw = SimulationWorld.CreateTutorialWorld(4411);
+            var sq = tw.GetFactionSquads(FactionId.Player)[0];
+            tw.IssueSquadOrder(sq.Id, SquadOrderType.AttackTarget, tw.GetKeep(FactionId.Player)!.Center + new Vec2(160, 0));
+            StepSeconds(tw, 0.2f);
+            Assert(tw.TutorialStep == 1, $"Tutorial Step 0->1 must advance via IssueSquadOrder (got {tw.TutorialStep}).");
+            tw.QueuePeasant(tw.GetKeep(FactionId.Player)!.Id);
+            StepSeconds(tw, 6.0f);
+            Assert(tw.TutorialStep == 2, $"Tutorial Step 3/5 must NOT auto-skip on starting 2 Footmen (expected step 2, got {tw.TutorialStep}).");
+
+            // 3. Survival 2.0 capped blessings are filtered out of RollSurvivalBlessingChoices
+            var sw = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 4412);
+            sw.RestoreMutatorsAndBlessings(BattleMutator.None, 2.5f, 1.6f, 2.0f);
+            sw.ActiveBlessings.Add(SurvivalBlessingKind.VampiricFury);
+            sw.ActiveBlessings.Add(SurvivalBlessingKind.BastionArtillery);
+            var kpS = sw.GetKeep(FactionId.Player)!;
+            var hCap = sw.SpawnUnit(FactionId.Player, UnitType.Champion, kpS.Center + new Vec2(90, 0));
+            hCap.IsHero = true; hCap.HeroLevel = 10;
+            for (int k = 0; k < 400 && sw.SurvivalWave < 1; k++) sw.Step(0.1f);
+            Assert(sw.SurvivalWave >= 1 && sw.CallNextSurvivalWaveEarly(), $"Survival Wave 2 early call should succeed (w={sw.SurvivalWave} t={sw.SurvivalWaveTimer:F1}).");
+            StepSeconds(sw, 0.5f);
+            Assert(sw.PendingBlessingChoices.Count == 3
+                && !sw.PendingBlessingChoices.Contains(SurvivalBlessingKind.ForgeOfTitans)
+                && !sw.PendingBlessingChoices.Contains(SurvivalBlessingKind.AegisBastion)
+                && !sw.PendingBlessingChoices.Contains(SurvivalBlessingKind.SwiftMarch)
+                && !sw.PendingBlessingChoices.Contains(SurvivalBlessingKind.ArcaneSurge),
+                "Capped Survival blessings (2.5x dmg, 2.0x hp, 1.6x spd, Lv.10 ArcaneSurge) must be excluded from draft choices.");
+
+            // 4. GetHeroMvpSummary picks top FallenHero (with KillCount) ahead of a 1-kill regular veteran
+            var mw = new SimulationWorld(seed: 4413) { DisableEnemyAi = true };
+            var kpM = mw.GetKeep(FactionId.Player)!;
+            var foot = mw.SpawnUnit(FactionId.Player, UnitType.Footman, kpM.Center + new Vec2(80, 0));
+            foot.KillCount = 1;
+            mw.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Fallen Aldric", BaseType = UnitType.Champion, Lineage = HeroLineage.Warlord, Level = 7, KillCount = 14 });
+            var mvp = mw.GetHeroMvpSummary(FactionId.Player);
+            Assert(mvp.Name == "Fallen Aldric" && mvp.Level == 7 && mvp.Kills == 14,
+                $"GetHeroMvpSummary must prefer FallenHero with recorded KillCount ahead of 1-kill Footman (got {mvp.Name} Lv.{mvp.Level} {mvp.Kills}K).");
+
+            // 5. Static Campaign/Survival/Endgame/Profile polish guards
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(sim.Contains("spec.Id is 5 or 12 && _campaignEventStage == 1 && MissionRelicsCollectedCount >= 1")
+                && sim.Contains("spec.Id is 2 or 4 or 10 && _campaignEventStage == 1 && eKeep.HpRatio < 0.88f")
+                && main.Contains("if (!_world.IsTutorialMode && !_world.IsSurvivalMode) _profile.Data.MatchesPlayed++;")
+                && main.Contains("if (_world.IsTutorialMode) { _hud.OpenMissionBriefing(1); return; }")
+                && hud.Contains("_endTitle.Text = \"SURVIVAL COMPLETE\";")
+                && hud.Contains("_nextMissionBtn.Text = \"START CAMPAIGN\";"),
+                "Campaign X4/M2/M4/X2 triggers, Survival/Tutorial profile & EndModal polish must be wired.");
         }
     }
 }

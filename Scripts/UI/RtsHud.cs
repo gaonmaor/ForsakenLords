@@ -4329,9 +4329,17 @@ namespace ForsakenLords.UI
             _endModal.Visible = true;
             _toastLane?.MoveToFront();
             bool won = status == MatchStatus.Victory;
-            _endTitle.Text = won ? "VICTORY" : "DEFEAT";
-            _endTitle.AddThemeColorOverride("font_color", won ? new Color(1f, 0.86f, 0.36f) : new Color(0.95f, 0.34f, 0.30f));
             string rank = world != null ? world.ComputeMatchRating(status, LocalFaction) : (won ? "A" : "B");
+            if (world != null && world.IsSurvivalMode)
+            {
+                _endTitle.Text = "SURVIVAL COMPLETE";
+                _endTitle.AddThemeColorOverride("font_color", (rank == "S" || rank == "A") ? new Color(1f, 0.86f, 0.36f) : new Color(0.76f, 0.82f, 0.92f));
+            }
+            else
+            {
+                _endTitle.Text = won ? "VICTORY" : "DEFEAT";
+                _endTitle.AddThemeColorOverride("font_color", won ? new Color(1f, 0.86f, 0.36f) : new Color(0.95f, 0.34f, 0.30f));
+            }
             if (_endRankBadgeLbl != null)
             {
                 _endRankBadgeLbl.Text = $"RANK [{rank}]";
@@ -4369,7 +4377,12 @@ namespace ForsakenLords.UI
                     vl.AddThemeFontOverride("font", _fontTitle); vl.AddThemeFontSizeOverride("font_size", 15); vl.AddThemeColorOverride("font_color", vc);
                     vb.AddChild(kl); vb.AddChild(vl); pc.AddChild(vb); _endReportGrid.AddChild(pc);
                 }
-                string diffTxt = world != null ? (world.Difficulty == SkirmishDifficulty.Squire ? "STORY *" : (world.Difficulty == SkirmishDifficulty.Forsaken ? "FORSAKEN ***" : "VETERAN **")) : "VETERAN";
+                string diffTxt = world == null ? "VETERAN"
+                    : (world.IsSurvivalMode ? "ENDLESS"
+                    : (world.IsTutorialMode ? "TUTORIAL"
+                    : (world.ActiveMissionId > 0
+                        ? (world.Difficulty == SkirmishDifficulty.Squire ? "STORY *" : (world.Difficulty == SkirmishDifficulty.Forsaken ? "FORSAKEN ***" : "VETERAN **"))
+                        : (world.Difficulty == SkirmishDifficulty.Squire ? "SQUIRE" : (world.Difficulty == SkirmishDifficulty.Forsaken ? "FORSAKEN" : "LORD")))));
                 AddCell("TIME & DIFFICULTY", $"{timeStr} • {diffTxt}", new Color(0.98f, 0.88f, 0.48f));
                 var st = world != null ? world.GetFactionStats(LocalFaction) : (Timber: 0, Ore: 0, Slain: 0, Razed: 0, Trained: 0, PeakArmy: 0);
                 AddCell("HARVESTED", world != null ? $"{st.Timber} Timb / {st.Ore} Ore" : "—", new Color(0.56f, 0.94f, 0.62f));
@@ -4459,10 +4472,13 @@ namespace ForsakenLords.UI
             }
             if (_nextMissionBtn != null)
             {
+                bool tutorialWin = won && world != null && world.IsTutorialMode;
                 bool hasNext = activeMissionId > 0 && activeMissionId != 8 && activeMissionId < CampaignCatalog.Missions.Length;
                 bool arcFinale = won && (activeMissionId == 8 || activeMissionId == 16);
-                _nextMissionBtn.Visible = (won && hasNext) || arcFinale;
-                if (arcFinale)
+                _nextMissionBtn.Visible = tutorialWin || (won && hasNext) || arcFinale;
+                if (tutorialWin)
+                    _nextMissionBtn.Text = "START CAMPAIGN";
+                else if (arcFinale)
                     _nextMissionBtn.Text = activeMissionId == 8 ? "BEGIN XENO ARC" : "BEGIN CROWN ARC";
                 else
                     _nextMissionBtn.Text = "NEXT MISSION";

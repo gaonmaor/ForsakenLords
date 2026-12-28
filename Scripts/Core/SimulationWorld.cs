@@ -421,9 +421,19 @@ namespace ForsakenLords.Core
                 }
             }
             if (bestHero != null) return (bestHero.DisplayName, bestHero.HeroLevel, bestHero.KillCount);
-            if (bestVet != null) return (bestVet.DisplayName, 0, bestVet.KillCount);
             var fallen = GetFaction(faction).FallenHeroes;
-            if (fallen.Count > 0) return (fallen[0].Name, fallen[0].Level, 0);
+            if (fallen.Count > 0)
+            {
+                var bestFallen = fallen[0];
+                for (int fi = 1; fi < fallen.Count; fi++)
+                {
+                    var cand = fallen[fi];
+                    if (cand.Level > bestFallen.Level || (cand.Level == bestFallen.Level && cand.KillCount > bestFallen.KillCount))
+                        bestFallen = cand;
+                }
+                return (bestFallen.Name, bestFallen.Level, bestFallen.KillCount);
+            }
+            if (bestVet != null) return (bestVet.DisplayName, 0, bestVet.KillCount);
             return ("None", 0, 0);
         }
 
@@ -1008,6 +1018,8 @@ namespace ForsakenLords.Core
                     var guardType = Enemy.Race == RaceId.XenoHive ? UnitType.Scytheling : UnitType.Footman;
                     SpawnCampaignUnitSafe(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-82f, 52f));
                     SpawnCampaignUnitSafe(FactionId.Enemy, guardType, starterEnemyKeep.Center + new Vec2(-56f, 88f));
+                    if (starterForgiving && pKeep != null)
+                        SpawnCampaignUnitSafe(FactionId.Enemy, guardType, Vec2.Lerp(pKeep.Center, starterEnemyKeep.Center, 0.58f));
                     if (!starterForgiving)
                     {
                         SpawnCampaignUnitSafe(FactionId.Enemy, Enemy.Race == RaceId.XenoHive ? UnitType.AcidSpitter : UnitType.Archer, starterEnemyKeep.Center + new Vec2(-108f, 34f));
@@ -1794,16 +1806,25 @@ namespace ForsakenLords.Core
             if (PendingBlessingChoices.Count > 0) return;
             var pool = new List<SurvivalBlessingKind>
             {
-                SurvivalBlessingKind.ForgeOfTitans, SurvivalBlessingKind.AegisBastion,
-                SurvivalBlessingKind.GoldenTribute, SurvivalBlessingKind.SwiftMarch,
-                SurvivalBlessingKind.EliteReinforcements, SurvivalBlessingKind.VanguardChampion
+                SurvivalBlessingKind.GoldenTribute,
+                SurvivalBlessingKind.EliteReinforcements,
+                SurvivalBlessingKind.VanguardChampion
             };
+            if (PlayerDamageMult < 2.49f) pool.Add(SurvivalBlessingKind.ForgeOfTitans);
+            if (PlayerHpMult < 1.99f) pool.Add(SurvivalBlessingKind.AegisBastion);
+            if (PlayerSpeedMult < 1.59f) pool.Add(SurvivalBlessingKind.SwiftMarch);
             if (!ActiveBlessings.Contains(SurvivalBlessingKind.VampiricFury))
                 pool.Add(SurvivalBlessingKind.VampiricFury);
             if (!ActiveBlessings.Contains(SurvivalBlessingKind.BastionArtillery))
                 pool.Add(SurvivalBlessingKind.BastionArtillery);
             if (GetActiveHeroes(FactionId.Player).Count > 0)
-                pool.Add(SurvivalBlessingKind.ArcaneSurge);
+            {
+                var activeHeroes = GetActiveHeroes(FactionId.Player);
+                bool anyBelowCap = false;
+                for (int hi = 0; hi < activeHeroes.Count; hi++)
+                    if (activeHeroes[hi].HeroLevel < 10) { anyBelowCap = true; break; }
+                if (anyBelowCap) pool.Add(SurvivalBlessingKind.ArcaneSurge);
+            }
             for (int i = 0; i < 3 && pool.Count > 0; i++)
             {
                 int idx = _rng.Next(pool.Count);
@@ -4934,6 +4955,7 @@ namespace ForsakenLords.Core
             squad.ZoneRadius = Math.Clamp(zoneRadius, 120f, 380f);
             if (manualOverride || squad.Order != order) squad.IsRetreating = false;
             if (manualOverride) squad.AttachedToCommander = false;
+            if (squad.Faction == FactionId.Player && manualOverride) _tutMovedOrAttacked = true;
 
             if (order == SquadOrderType.GuardCamp)
                 squad.ZoneCenter = GetKeep(squad.Faction)?.Center ?? zoneCenter;
@@ -5304,6 +5326,7 @@ namespace ForsakenLords.Core
             if (u.State == UnitState.TrainingInside) return false;
             CancelPendingDojoIfEntering(u);
             if (b == null || !b.IsAlive || b.Faction != u.Faction) return false;
+            if (b.Spec.IsOrganic && (b.IsConstructed || b.IsMorphing)) return false;
             if (b.IsConstructed && b.Hp >= b.MaxHp) return false;
 
             u.AssignedDuty = WorkerDuty.BuildAndRepair;
@@ -6278,7 +6301,7 @@ namespace ForsakenLords.Core
                 int footmen = 0;
                 for (int i = 0; i < Units.Count; i++)
                     if (Units[i].IsAlive && Units[i].Faction == FactionId.Player && Units[i].Type == UnitType.Footman) footmen++;
-                if (_tutEvolved || footmen >= 2)
+                if (_tutEvolved || footmen >= 3)
                 {
                     TutorialStep = 3;
                     Events.Add(new SimEvent(SimEventKind.OrderIssued, GetKeep(FactionId.Player)?.Center ?? Vec2.Zero, FactionId.Player, 3, "Tutorial 4/5: Upgrade your Watchtower!"));
@@ -7085,7 +7108,7 @@ namespace ForsakenLords.Core
                                 Events.Add(new SimEvent(SimEventKind.BuildingComplete, buildTarget.Center, buildTarget.Faction, 0f, $"{buildTarget.Spec.Name} Built!"));
                             }
                         }
-                        else if (buildTarget.Hp < buildTarget.MaxHp)
+                        else if (buildTarget.Hp < buildTarget.MaxHp && !buildTarget.Spec.IsOrganic)
                             buildTarget.Hp = Math.Min(buildTarget.MaxHp, buildTarget.Hp + dt * 28f);
                     }
                     else MoveAlongPath(u, NearestPointAroundBuilding(buildTarget, u.Position), dt);
@@ -10794,7 +10817,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var b = Buildings[i];
-                if (!b.IsAlive || !b.IsConstructed || b.Faction != faction || b.HpRatio >= lowest) continue;
+                if (!b.IsAlive || !b.IsConstructed || b.Spec.IsOrganic || b.Faction != faction || b.HpRatio >= lowest) continue;
                 bool alreadyBeingRepaired = false;
                 for (int j = 0; j < Units.Count; j++)
                 {
@@ -10997,11 +11020,11 @@ namespace ForsakenLords.Core
                     earlyObjectiveTrigger = true;
                 else if (spec.Id is 1 or 9 && _campaignEventStage == 2 && GetCombatArmyCount(FactionId.Player) >= 3)
                     earlyObjectiveTrigger = true;
-                else if (spec.Id == 5 && _campaignEventStage == 1 && MissionRelicsCollectedCount >= 1)
+                else if (spec.Id is 5 or 12 && _campaignEventStage == 1 && MissionRelicsCollectedCount >= 1)
                     earlyObjectiveTrigger = true;
                 else if (spec.Id == 6 && _campaignEventStage >= 1 && MissionTargetsDestroyedCount >= 1)
                     earlyObjectiveTrigger = true;
-                else if (spec.Id == 8 && _campaignEventStage >= 2 && (eKeep.HpRatio < 0.72f || EnemiesSlainCount >= 10))
+                else if (spec.Id is 2 or 4 or 10 && _campaignEventStage == 1 && eKeep.HpRatio < 0.88f)
                     earlyObjectiveTrigger = true;
             }
             if (ElapsedTime < beat.TriggerTimeSec && !earlyObjectiveTrigger) return;
@@ -11474,7 +11497,13 @@ namespace ForsakenLords.Core
 
         private void CheckVictoryDefeat()
         {
-            if (IsTutorialMode && (TutorialStep < 4 || GetKeep(FactionId.Player) != null)) return;
+            if (IsTutorialMode)
+            {
+                bool anyPlayerKeep = GetKeep(FactionId.Player) != null
+                    || GetBuildingOfType(FactionId.Player, BuildingType.Keep, requireConstructed: false) != null
+                    || GetBuildingOfType(FactionId.Player, BuildingType.Overhive, requireConstructed: false) != null;
+                if (anyPlayerKeep) return;
+            }
             if (GetKeep(FactionId.Player) == null)
             {
                 Status = MatchStatus.Defeat;
@@ -11738,7 +11767,7 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var b = Buildings[i];
-                if (!b.IsAlive || b.Faction != faction || (b.IsConstructed && b.Hp >= b.MaxHp) || (b.Spec.IsOrganic && b.IsMorphing)) continue;
+                if (!b.IsAlive || b.Faction != faction || (b.IsConstructed && b.Hp >= b.MaxHp) || (b.Spec.IsOrganic && (b.IsMorphing || b.IsConstructed))) continue;
                 float score = Vec2.Distance(pos, b.Center) + (b.IsConstructed ? 400f : 0f);
                 if (score < bestScore) { bestScore = score; best = b; }
             }
