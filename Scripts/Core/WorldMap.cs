@@ -330,7 +330,7 @@ namespace ForsakenLords.Core
             return best;
         }
 
-        public Int2 FindNearestWalkableTile(int tx, int ty, int maxRadius = 10, int ignoreBuildingId = -1)
+        public Int2 FindNearestWalkableTile(int tx, int ty, int maxRadius = 10, int ignoreBuildingId = -1, Int2? biasFrom = null)
         {
             tx = Math.Clamp(tx, 0, Width - 1);
             ty = Math.Clamp(ty, 0, Height - 1);
@@ -340,6 +340,7 @@ namespace ForsakenLords.Core
             {
                 Int2 best = new(tx, ty);
                 float bestDist = float.MaxValue;
+                float bestBias = float.MaxValue;
                 bool found = false;
                 for (int dy = -r; dy <= r; dy++)
                 {
@@ -349,7 +350,16 @@ namespace ForsakenLords.Core
                         int nx = tx + dx, ny = ty + dy;
                         if (!IsWalkableIgnoringBuilding(nx, ny, ignoreBuildingId)) continue;
                         float d2 = dx * dx + dy * dy;
-                        if (d2 < bestDist) { bestDist = d2; best = new Int2(nx, ny); found = true; }
+                        float b2 = biasFrom.HasValue
+                            ? (nx - biasFrom.Value.X) * (nx - biasFrom.Value.X) + (ny - biasFrom.Value.Y) * (ny - biasFrom.Value.Y)
+                            : 0f;
+                        if (d2 < bestDist - 0.01f || (MathF.Abs(d2 - bestDist) <= 0.01f && b2 < bestBias))
+                        {
+                            bestDist = d2;
+                            bestBias = b2;
+                            best = new Int2(nx, ny);
+                            found = true;
+                        }
                     }
                 }
                 if (found) return best;
@@ -770,11 +780,18 @@ namespace ForsakenLords.Core
             float dist = d.Length();
             if (dist <= TileSize * 0.5f) return true;
             int steps = Math.Max(2, (int)MathF.Ceiling(dist / (TileSize * 0.45f)));
+            Int2 prev = WorldToTile(a);
             for (int i = 1; i < steps; i++)
             {
                 float t = i / (float)steps;
                 Int2 tile = WorldToTile(new Vec2(a.X + d.X * t, a.Y + d.Y * t));
                 if (!IsWalkable(tile.X, tile.Y)) return false;
+                if (tile.X != prev.X && tile.Y != prev.Y)
+                {
+                    // Prevent diagonal corner-cutting through narrow orthogonal cliff/building pinches
+                    if (!IsWalkable(prev.X, tile.Y) || !IsWalkable(tile.X, prev.Y)) return false;
+                }
+                prev = tile;
             }
             return true;
         }
@@ -798,9 +815,9 @@ namespace ForsakenLords.Core
             Int2 start = WorldToTile(from);
             Int2 rawGoal = WorldToTile(to);
             bool exactGoalWalkable = IsWalkableIgnoringBuilding(rawGoal.X, rawGoal.Y, ignoreBuildingId);
-            Int2 goal = exactGoalWalkable ? rawGoal : FindNearestWalkableTile(rawGoal.X, rawGoal.Y, 8, ignoreBuildingId);
+            Int2 goal = exactGoalWalkable ? rawGoal : FindNearestWalkableTile(rawGoal.X, rawGoal.Y, 8, ignoreBuildingId, start);
             if (!IsWalkableIgnoringBuilding(start.X, start.Y, ignoreBuildingId))
-                start = FindNearestWalkableTile(start.X, start.Y, 6, ignoreBuildingId);
+                start = FindNearestWalkableTile(start.X, start.Y, 6, ignoreBuildingId, goal);
             if (start == goal || Width * Height != _gScore.Length)
             {
                 result.Add(exactGoalWalkable ? to : TileToWorldCenter(goal.X, goal.Y));

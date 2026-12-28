@@ -7733,15 +7733,17 @@ namespace ForsakenLords.Core
                     ExecuteCombatAgainstUnit(u, tu, dt);
                     return;
                 }
-                var tb = FindNearestHostileBuilding(u.Faction, u.Position, 340f);
-                if (tb != null) { ExecuteCombatAgainstBuilding(u, tb, dt); return; }
+                float aiTbRange = u.IsBurrowed ? (GetEffectiveUnitRange(u) + u.Spec.Radius + 12f) : 340f;
+                var tb = FindNearestHostileBuilding(u.Faction, u.Position, aiTbRange);
+                if (tb != null && (!u.IsBurrowed || DistanceToBuildingFootprint(u.Position, tb) <= aiTbRange)) { ExecuteCombatAgainstBuilding(u, tb, dt); return; }
+                if (u.IsBurrowed) { u.State = UnitState.Idle; u.Velocity = Vec2.Zero; return; }
                 if (u.MoveGoal != Vec2.Zero && Vec2.Distance(u.Position, u.MoveGoal) > 65f)
                 { u.State = UnitState.Moving; MoveAlongPath(u, u.MoveGoal, dt); }
                 else { u.State = UnitState.Idle; u.Velocity = Vec2.Zero; }
                 return;
             }
 
-            if (squad != null && squad.IsRetreating)
+            if (squad != null && squad.IsRetreating && !u.IsBurrowed)
             {
                 var keep = GetKeep(u.Faction);
                 if (keep != null)
@@ -7870,13 +7872,15 @@ namespace ForsakenLords.Core
 
             // Search from unit's own position when near the squad's battle area so every warrior participates,
             // while far-away reinforcements march intact in formation to rejoin the squad instead of trickling 1-by-1!
+            if (u.IsBurrowed)
+                aggroRadius = GetEffectiveUnitRange(u) + 18f;
             float distToSquad = squad != null ? Vec2.Distance(u.Position, squad.ZoneCenter) : 0f;
-            UnitEntity? hostile = (squad == null || distToSquad <= leashRadius + 140f)
+            UnitEntity? hostile = (u.IsBurrowed || squad == null || distToSquad <= leashRadius + 140f)
                 ? FindNearestHostileUnit(u.Faction, u.Position, aggroRadius, u)
                 : null;
-            if (hostile == null && squad != null && distToSquad <= leashRadius + 180f)
+            if (!u.IsBurrowed && hostile == null && squad != null && distToSquad <= leashRadius + 180f)
                 hostile = FindNearestHostileUnit(u.Faction, squad.ZoneCenter, aggroRadius, u);
-            if (hostile == null && squad != null && squad.Order != SquadOrderType.HoldZone)
+            if (!u.IsBurrowed && hostile == null && squad != null && squad.Order != SquadOrderType.HoldZone)
             {
                 var closeAmbush = FindNearestHostileUnit(u.Faction, u.Position, 220f, u);
                 if (closeAmbush != null && closeAmbush.Faction != FactionId.Neutral)
@@ -7886,7 +7890,9 @@ namespace ForsakenLords.Core
             bool canEngageHostile = false;
             if (hostile != null)
             {
-                if (squad == null)
+                if (u.IsBurrowed)
+                    canEngageHostile = Vec2.Distance(hostile.Position, u.Position) <= GetEffectiveUnitRange(u) + hostile.Spec.Radius + 12f;
+                else if (squad == null)
                     canEngageHostile = Vec2.Distance(hostile.Position, u.Position) <= leashRadius + 140f;
                 else if (Vec2.Distance(hostile.Position, squad.ZoneCenter) <= leashRadius + 140f)
                     canEngageHostile = true;
@@ -7897,6 +7903,13 @@ namespace ForsakenLords.Core
             {
                 if (TryCombatAutoSupportAndSkills(u, hostile)) return;
                 ExecuteCombatAgainstUnit(u, hostile, dt);
+                return;
+            }
+
+            if (u.IsBurrowed)
+            {
+                u.State = UnitState.Idle;
+                u.Velocity = Vec2.Zero;
                 return;
             }
 
@@ -7917,7 +7930,15 @@ namespace ForsakenLords.Core
             var enemyKeep = GetKeep(squad.Faction == FactionId.Player ? FactionId.Enemy : FactionId.Player);
             Vec2 towardEnemy = enemyKeep != null ? (enemyKeep.Center - anchor).Normalized() : new Vec2(0.707f, -0.707f);
             if (towardEnemy.LengthSquared() < 0.01f) towardEnemy = new Vec2(1f, 0f);
-            if (u.Id == squad.LieutenantUnitId) return anchor + towardEnemy * (squad.Formation == FormationKind.Wedge ? 44f : 12f);
+            Vec2 safeAnchor = anchor;
+            if (squad.Order == SquadOrderType.GuardCamp)
+            {
+                var ownKeep = GetKeep(squad.Faction);
+                if (ownKeep != null && DistanceToBuildingFootprint(safeAnchor, ownKeep) < 42f)
+                    safeAnchor = ownKeep.Center + towardEnemy * (MathF.Max(ownKeep.WidthTiles, ownKeep.HeightTiles) * WorldMap.TileSize * 0.5f + 58f);
+            }
+            if (u.Id == squad.LieutenantUnitId)
+                return ResolveGroupFormationGoal(u, safeAnchor, safeAnchor + towardEnemy * (squad.Formation == FormationKind.Wedge ? 44f : 12f));
             int myTier = GetUnitFormationRoleTier(u);
             int myRawIdx = squad.MemberIds.IndexOf(u.Id);
             if (myRawIdx < 0) myRawIdx = 0;
@@ -7934,7 +7955,8 @@ namespace ForsakenLords.Core
             }
             // In Wedge, Lieutenant occupies apex slot 0 (+44 fwd), so squad members start at rank 1 behind the officer
             int effIdx = squad.Formation == FormationKind.Wedge ? (sortedIdx + 1) : sortedIdx;
-            return anchor + ComputeFormationOffset(squad.Formation, effIdx, Math.Max(1, squad.MemberIds.Count), towardEnemy, myTier);
+            Vec2 rawSlot = safeAnchor + ComputeFormationOffset(squad.Formation, effIdx, Math.Max(1, squad.MemberIds.Count), towardEnemy, myTier);
+            return ResolveGroupFormationGoal(u, safeAnchor, rawSlot);
         }
 
         public bool ToggleAutoCast(int unitId)
@@ -8010,7 +8032,10 @@ namespace ForsakenLords.Core
                 Vec2 away = u.Position - target.Position;
                 if (away.LengthSquared() > 1f)
                 {
-                    Vec2 kitePt = ClampWalkable(u.Position, u.Position + away.Normalized() * 55f);
+                    Vec2 rawKite = u.Position + away.Normalized() * 55f;
+                    Vec2 kitePt = u.Spec.IsFlying
+                        ? new Vec2(Math.Clamp(rawKite.X, 24f, Map.WorldWidth - 24f), Math.Clamp(rawKite.Y, 24f, Map.WorldHeight - 24f))
+                        : ClampWalkable(u.Position, rawKite);
                     if (Vec2.Distance(kitePt, u.Position) > 6f)
                     {
                         MoveDirect(u, kitePt, dt);
@@ -8025,7 +8050,11 @@ namespace ForsakenLords.Core
             if (dist <= effectiveRange + target.Spec.Radius + meleeReachBonus)
             {
                 u.Velocity = Vec2.Zero;
-                u.StuckTimer = 0f; u.StuckRetries = 0; u.LastProgressPos = u.Position;
+                // Only reset stuck tracking when engaging our primary target (so smart-assist melee blockers don't bounce every 0.20s)
+                if (u.TargetUnitId < 0 || target.Id == u.TargetUnitId)
+                {
+                    u.StuckTimer = 0f; u.StuckRetries = 0; u.LastProgressPos = u.Position;
+                }
                 if (u.AttackCooldownTimer <= 0f)
                 {
                     u.AttackCooldownTimer = ComputeEffectiveAttackCooldown(u);
@@ -8333,7 +8362,49 @@ namespace ForsakenLords.Core
                     }
                 }
             }
-            else MoveAlongPath(u, NearestPointAroundBuilding(target, u.Position), dt);
+            else
+            {
+                Vec2 approach = !u.Spec.IsRanged
+                    ? FindBestMeleeBuildingSlot(u, target)
+                    : NearestPointAroundBuilding(target, u.Position);
+                MoveAlongPath(u, approach, dt);
+            }
+        }
+
+        private Vec2 FindBestMeleeBuildingSlot(UnitEntity u, BuildingEntity b)
+        {
+            float pad = MathF.Max(14f, u.Spec.Radius + 4f);
+            float x0 = b.TileOrigin.X * WorldMap.TileSize - pad;
+            float y0 = b.TileOrigin.Y * WorldMap.TileSize - pad;
+            float x1 = (b.TileOrigin.X + b.WidthTiles) * WorldMap.TileSize + pad;
+            float y1 = (b.TileOrigin.Y + b.HeightTiles) * WorldMap.TileSize + pad;
+            float xm = (x0 + x1) * 0.5f, ym = (y0 + y1) * 0.5f;
+            float xq1 = x0 + (x1 - x0) * 0.25f, xq3 = x0 + (x1 - x0) * 0.75f;
+            float yq1 = y0 + (y1 - y0) * 0.25f, yq3 = y0 + (y1 - y0) * 0.75f;
+            Span<Vec2> slots = stackalloc Vec2[12]
+            {
+                new Vec2(xm, y0), new Vec2(xm, y1), new Vec2(x0, ym), new Vec2(x1, ym),
+                new Vec2(xq1, y0), new Vec2(xq3, y0), new Vec2(xq1, y1), new Vec2(xq3, y1),
+                new Vec2(x0, yq1), new Vec2(x0, yq3), new Vec2(x1, yq1), new Vec2(x1, yq3)
+            };
+            Vec2 best = NearestPointAroundBuilding(b, u.Position);
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                Vec2 cand = slots[i];
+                Int2 ct = Map.WorldToTile(cand);
+                if (!Map.IsWalkable(ct.X, ct.Y)) continue;
+                int crowd = 0;
+                for (int ui = 0; ui < Units.Count; ui++)
+                {
+                    var o = Units[ui];
+                    if (!o.IsAlive || o.IsHiddenInside || o.Spec.IsFlying || o.Id == u.Id) continue;
+                    if (Vec2.DistanceSquared(o.Position, cand) <= 28f * 28f) crowd++;
+                }
+                float score = Vec2.Distance(u.Position, cand) + crowd * 68f;
+                if (score < bestScore) { bestScore = score; best = cand; }
+            }
+            return best;
         }
 
         private void DamageEnemiesInRadius(FactionId myFaction, Vec2 center, float radius, float dmg, bool applySlow, bool hitsAir = true, int excludeUnitId = -1, int attackerUnitId = -1)
@@ -9088,7 +9159,8 @@ namespace ForsakenLords.Core
                     bool enteringDojoNear = a.State == UnitState.EnteringTraining && a.TrainingBuildingId >= 0
                         && GetBuilding(a.TrainingBuildingId) is { IsAlive: true } dtb
                         && DistanceToBuildingFootprint(a.Position, dtb) <= 96f;
-                    float heavyWeight = (a.HoldManualPosition || a.State == UnitState.Combat || a.Spec.IsSiege || enteringDojoNear
+                    bool stationaryCombat = a.State == UnitState.Combat && a.Velocity.LengthSquared() < 16f;
+                    float heavyWeight = (a.HoldManualPosition || stationaryCombat || a.Spec.IsSiege || enteringDojoNear
                         || a.Type is UnitType.HiveLeviathan or UnitType.Ravager or UnitType.Dragon) ? 0.28f : 1.0f;
                     if (pLen > 55f) push = push * (55f / pLen);
                     Vec2 next = a.Position + push * (dt * heavyWeight);
@@ -9107,8 +9179,13 @@ namespace ForsakenLords.Core
                 Int2 wpt = Map.WorldToTile(u.Path[u.PathIndex]);
                 if (!Map.IsWalkable(wpt.X, wpt.Y)) wpBlocked = true;
             }
-            bool needRepath = u.Path.Count == 0 || u.PathIndex >= u.Path.Count || wpBlocked ||
-                              (u.RepathTimer <= 0f && Vec2.Distance(u.MoveGoal, destination) > WorldMap.TileSize * 1.4f);
+            bool goalShifted = Vec2.Distance(u.MoveGoal, destination) > WorldMap.TileSize * 1.4f;
+            bool cachedUnreachable = !u.Spec.IsFlying && u.Path.Count > 0 && !IsPathReachable(u.Position, u.MoveGoal, u.Path);
+            bool needRepath;
+            if (cachedUnreachable && !goalShifted && u.RepathTimer > 0f)
+                needRepath = false;
+            else
+                needRepath = u.Path.Count == 0 || u.PathIndex >= u.Path.Count || wpBlocked || (u.RepathTimer <= 0f && goalShifted);
             if (needRepath) AssignPath(u, destination);
             if (u.PathIndex < u.Path.Count)
             {
@@ -9133,6 +9210,8 @@ namespace ForsakenLords.Core
                 }
                 MoveDirect(u, wp, dt);
             }
+            else if (!u.Spec.IsFlying && !IsPathReachable(u.Position, destination, u.Path))
+                u.Velocity = Vec2.Zero;
             else MoveDirect(u, destination, dt);
 
             float progThreshold = u.StuckRetries > 0 ? 18f : 10f;
@@ -9165,6 +9244,7 @@ namespace ForsakenLords.Core
                             {
                                 Vec2 altPt = TryFindReachableBuildingPerimeter(u, drop) ?? NearestPointAroundBuilding(drop, u.Position);
                                 AssignPath(u, altPt);
+                                u.RepathTimer = 3.5f;
                             }
                         }
                         else if (u.IsWorker && u.State == UnitState.Gathering)
@@ -9185,6 +9265,7 @@ namespace ForsakenLords.Core
                                 if (altDoor.HasValue)
                                 {
                                     AssignPath(u, altDoor.Value);
+                                    u.RepathTimer = 3.5f;
                                 }
                                 else
                                 {
@@ -9204,9 +9285,11 @@ namespace ForsakenLords.Core
                             AssignPath(u, destination);
                             if (!u.Spec.IsFlying && !IsPathReachable(u.Position, destination, u.Path))
                             {
-                                // Unreachable destination: release move order instead of stalling forever
+                                // Unreachable destination: release move & combat target orders instead of stalling forever
                                 u.ManualMoveTarget = null;
                                 u.AttackMoveTarget = null;
+                                u.TargetUnitId = -1;
+                                u.TargetBuildingId = -1;
                                 if (!AdvanceWaypointOrPatrol(u))
                                 {
                                     u.State = UnitState.Idle;
@@ -9466,7 +9549,8 @@ namespace ForsakenLords.Core
                 u.Path.Add(new Vec2(Math.Clamp(destination.X, 24f, Map.WorldWidth - 24f), Math.Clamp(destination.Y, 24f, Map.WorldHeight - 24f)));
             else
                 Map.FindPathInto(u.Position, destination, u.Path);
-            u.PathIndex = 0; u.RepathTimer = 0.75f;
+            u.PathIndex = 0;
+            u.RepathTimer = (!u.Spec.IsFlying && !IsPathReachable(u.Position, destination, u.Path)) ? 1.25f : 0.75f;
         }
 
         private void RebalanceWorkerDuties(FactionId faction)

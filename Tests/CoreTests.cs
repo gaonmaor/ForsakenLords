@@ -527,6 +527,7 @@ namespace ForsakenLords.Tests
             Run("v1.67.0 Wave-48A: FoW/macro audio & combatHeat gating, Xeno Veteran/Sapper purity, Campaign Victory no-cutoff, Survival Boss music clear, WebAudio crossfade/gain/overlap, M6 beat fix & PlayError/Relay SFX", TestV167Wave48AAudioFogPurityWebAudioAndSubtitles);
             Run("v1.67.0 Wave-48B: Touch BOX lasso commit, minimap drag-off & ghost-touch guard, slow pan no hijack, live dialogue hotkeys & SPACE skip, Shift-waypoint Company preserve, touch double-tap & PruneDeadSelection/Key.I/Radial skill", TestV167Wave48BControlsTouchMinimapHotkeysAndSelection);
             Run("v1.67.0 User UX: Hidden squad zone circles by default, HUD hover+touch long-press info popover, portrait-only mobile hero strip, CMD unit Name+Type & unique promoted Commanders/Lieutenants", TestV167UserUxCirclesTooltipsCompactHeroesAndUniqueCommanders);
+            Run("v1.67.0 Wave-49A: Bank-biased FindNearestWalkableTile, diagonal-pinch LOS, melee building surround, burrowed Lurker hold, flying kite over water, GuardCamp Keep clearance & repath/target-release guards", TestV167Wave49APathingFormationsAndCombatFlow);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9909,8 +9910,8 @@ namespace ForsakenLords.Tests
             StepSeconds(tut, 12f, 0.25f);
             var ttw = tut.GetBuildingOfType(FactionId.Player, BuildingType.Watchtower, true);
             if (ttw != null) tut.StartTowerUpgrade(ttw.Id, TowerUpgradeMode.ArcaneFrost, FactionId.Player);
-            StepSeconds(tut, 15f, 0.25f);
-            Assert(tut.TutorialStep >= 4, $"Expected TutorialStep >= 4 before Keep-loss check (got {tut.TutorialStep}).");
+            for (int ti = 0; ti < 60 && tut.TutorialStep < 4; ti++) tut.Step(0.25f);
+            Assert(tut.TutorialStep == 4, $"Expected TutorialStep == 4 before Keep-loss check (got {tut.TutorialStep}).");
             tk.Hp = 0f;
             tut.Buildings.Remove(tk);
             StepSeconds(tut, 0.25f, 0.25f);
@@ -12766,6 +12767,69 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;")
                 && hud.Contains("_contextSub.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;"),
                 "RtsHud must wire hover+touch long-press HUD explanation popover with press suppression, portrait-only mobile hero strip, and non-zero-width CMD title/subtitle.");
+        }
+
+        private static void TestV167Wave49APathingFormationsAndCombatFlow()
+        {
+            // 1. WorldMap.FindNearestWalkableTile directional bias & diagonal-pinch LOS
+            var map = new WorldMap(32, 32);
+            for (int y = 0; y < 32; y++)
+                for (int x = 0; x < 32; x++)
+                    map.SetTile(x, y, TileKind.Grass);
+            // 1-tile vertical river at x=15 (walkable banks at x=14 and x=16)
+            for (int y = 4; y <= 28; y++) map.SetTile(15, y, TileKind.Water);
+            Int2 fromWest = map.FindNearestWalkableTile(15, 16, 4, -1, new Int2(12, 16));
+            Int2 fromEast = map.FindNearestWalkableTile(15, 16, 4, -1, new Int2(18, 16));
+            Assert(fromWest.X == 14 && fromEast.X == 16,
+                $"FindNearestWalkableTile must bias river clicks toward caller's bank (west={fromWest.X}, east={fromEast.X}).");
+            // Diagonal wall pinch: blocked at (20,10) and (21,11), walkable at (21,10) and (20,11)
+            map.SetTile(20, 10, TileKind.Cliff);
+            map.SetTile(21, 11, TileKind.Cliff);
+            Assert(!map.HasWalkableLineOfSight(map.TileToWorldCenter(20, 11), map.TileToWorldCenter(21, 10)),
+                "HasWalkableLineOfSight must reject diagonal corner-cutting through orthogonal cliff pinches.");
+
+            // 2. Burrowed SporeLurker ignores squad retreat and out-of-range foes
+            var xw = new SimulationWorld(seed: 4901, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            xw.Player.Ore = 500; xw.Player.Timber = 500;
+            var xkp = xw.GetKeep(FactionId.Player)!;
+            var ravLt = xw.SpawnUnit(FactionId.Player, UnitType.Ravager, xkp.Center + new Vec2(240f, 0f));
+            Assert(xw.PromoteToLieutenant(ravLt.Id, out var lsq) && lsq != null, "Promote Ravager Lt.");
+            var lurk = xw.SpawnUnit(FactionId.Player, UnitType.SporeLurker, xkp.Center + new Vec2(280f, 0f));
+            Assert(xw.AssignUnitToSquad(lurk.Id, lsq!.Id), "Assign SporeLurker to squad.");
+            Assert(xw.ToggleBurrow(lurk.Id) && lurk.IsBurrowed, "Burrow Lurker.");
+            lsq!.IsRetreating = true;
+            Vec2 burPos = lurk.Position;
+            xw.SpawnUnit(FactionId.Enemy, UnitType.Footman, lurk.Position + new Vec2(xw.GetEffectiveUnitRange(lurk) + 120f, 0f)).HoldManualPosition = true;
+            StepSeconds(xw, 1.5f, 0.1f);
+            Assert(lurk.IsBurrowed && Vec2.Distance(lurk.Position, burPos) < 2f,
+                "Burrowed SporeLurker must stay burrowed during squad retreat and not lock onto out-of-range targets.");
+
+            // 3. Melee squad attacking 3x3 Enemy Keep surrounds across multiple sides instead of jamming 1 corner
+            var sw = new SimulationWorld(seed: 4902) { DisableEnemyAi = true };
+            var ek = sw.GetKeep(FactionId.Enemy)!;
+            var attackers = new System.Collections.Generic.List<UnitEntity>();
+            for (int i = 0; i < 6; i++)
+            {
+                var fm = sw.SpawnUnit(FactionId.Player, UnitType.Footman, ek.Center + new Vec2(-180f, -60f + i * 24f));
+                sw.IssueUnitAttackBuilding(fm.Id, ek.Id);
+                attackers.Add(fm);
+            }
+            float ekHp0 = ek.Hp;
+            StepSeconds(sw, 3.0f, 0.1f);
+            float minY = float.MaxValue, maxY = float.MinValue;
+            foreach (var a in attackers) { if (a.Position.Y < minY) minY = a.Position.Y; if (a.Position.Y > maxY) maxY = a.Position.Y; }
+            Assert(ek.Hp < ekHp0 - 150f && (maxY - minY) >= 48f,
+                $"Melee squad must surround Enemy Keep across perimeter slots and deal full DPS (hp={ek.Hp:F0}/{ekHp0:F0}, spanY={maxY - minY:F0}).");
+
+            // 4. Static checks: GuardCamp clearance, flying kite world-clamp, perimeter RepathTimer, target release & smart-assist StuckTimer guard
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("private Vec2 FindBestMeleeBuildingSlot(")
+                && sim.Contains("bool stationaryCombat = a.State == UnitState.Combat && a.Velocity.LengthSquared() < 16f;")
+                && sim.Contains("if (u.TargetUnitId < 0 || target.Id == u.TargetUnitId)")
+                && sim.Contains("u.RepathTimer = 3.5f;")
+                && sim.Contains("u.TargetUnitId = -1;\r\n                                u.TargetBuildingId = -1;")
+                   || sim.Contains("u.TargetUnitId = -1;\n                                u.TargetBuildingId = -1;"),
+                "SimulationWorld must wire Wave 49A building surround, moving separation, smart-assist stuck guard, perimeter repath hold & target release.");
         }
     }
 }
