@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.71.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.72.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.71.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.72.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -570,6 +570,7 @@ namespace ForsakenLords.Tests
             Run("v1.72.0 Wave-69B: RtsHud pin/StyleBox cache & _buildCards bob gate, NetProtocol O(N) ApplySnapshot & zero-LINQ RelicsCsv, WorldSaveCodec AllowOnHitSplash & CustomObjectives round-trip, Neutral Boss FoW audio guard, Ambience ducking, WebAudio flushRawCache inflight & Judge transition frame skip", TestV172Wave69BPerfNetProtocolSaveCodecAudioFoWAndWebBridgeFixes);
             Run("v1.72.0 Wave-70A: M4/M6/X6/X7/X8 Forsaken fortifications & M7 flying-boss/supply bot parity, Xeno Skirmish AI tempo symmetry, Depleted-resource duty anti-thrash & lone-Peasant build, ReviveFallenHero Keep/Playing guard, SideQuest hidden-Hero skip & Survival Blessing/Wave safety", TestV172Wave70ACampaignPacingSkirmishSymmetryDutiesRevivalAndSurvivalFixes);
             Run("v1.72.0 Wave-70B: Subtitle-over-modal headroom suppression, Title-Screen _hudInfoPopover _root parent, HUD long-press release & charge ring, RtsHud HashCode/zero-alloc hot paths, WorldRenderer badge caches, MapEditor pinned Undo/Redo, QuickMenu avoidance & Judge Stage 125/132 checks", TestV172Wave70BSubtitleModalTooltipParentTouchHoldPerfAndMapEditorFixes);
+            Run("v1.72.0 Wave-71: Terrain/Fog shader branch & 4-tap bilinear optimization, Fog GPU diff-upload, Judge Stage 33 skipFrame parity, M5/M8/X2/X6 Forsaken fortification & Skirmish CrownBasin expansion/reserve", TestV172Wave71ShaderFogDiffJudgeStage33AndCampaignPacingFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -15600,6 +15601,45 @@ namespace ForsakenLords.Tests
             Assert(judge.Contains("hud.HasMapEditorButtonsOnScreenForJudge(\"UNDO\", \"REDO\")")
                 && judge.Contains("hud.IsSubtitleOverlappingModalForJudge()"),
                 "RtsAiJudge must audit onscreen MapEditor UNDO/REDO (Stage 125) and zero subtitle-over-modal overlap (Stage 132).");
+        }
+
+        private static void TestV172Wave71ShaderFogDiffJudgeStage33AndCampaignPacingFixes()
+        {
+            // 1. X2 Forsaken fortifies enemy Keep & M8 Forsaken upgrades SpineCrawlers/SporeCannon
+            var wx2 = SimulationWorld.CreateCampaignWorld(10, SkirmishDifficulty.Forsaken);
+            var ekX2 = wx2.GetKeep(FactionId.Enemy);
+            Assert(ekX2 != null && ekX2.MaxHp > GameCatalog.Keep.MaxHp * 1.5f,
+                $"X2 Forsaken must fortify enemy Keep (got MaxHp={ekX2?.MaxHp ?? 0f}).");
+            var wm8 = SimulationWorld.CreateCampaignWorld(8, SkirmishDifficulty.Forsaken);
+            bool hasUpgradedXenoTower = false;
+            for (int bi = 0; bi < wm8.Buildings.Count; bi++)
+            {
+                var bd = wm8.Buildings[bi];
+                if (bd.IsAlive && bd.Faction == FactionId.Enemy && (bd.TowerMode == TowerUpgradeMode.VenomAcid || bd.TowerMode == TowerUpgradeMode.BioPlasma))
+                { hasUpgradedXenoTower = true; break; }
+            }
+            Assert(hasUpgradedXenoTower, "M8 Forsaken must upgrade enemy SpineCrawlers/SporeCannon to VenomAcid/BioPlasma.");
+
+            // 2. Static checks for shader optimizations, Fog diff-upload, Judge Stage 33 _skipNextFrame & Skirmish bot expansion/reserve
+            string root = FindRepoRoot()!;
+            string terrainSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
+            string fogSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fog_of_war.gdshader"));
+            string ren = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+            string cpj = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+
+            Assert(terrainSh.Contains("if (on_seam)") && terrainSh.Contains("if (water_w > 0.20 || lava_w > 0.20)"),
+                "fantasy_terrain.gdshader must gate seam_n and shoreline foam noise to actual seam/shoreline pixels.");
+            Assert(fogSh.Contains("vec2 texel = 0.75 / vec2(textureSize(fog_tex, 0));") && fogSh.Contains("4-tap hardware-bilinear"),
+                "fog_of_war.gdshader must use 4-tap hardware-bilinear diagonal blur.");
+            Assert(ren.Contains("if (_fogBytes[idx] != b) { _fogBytes[idx] = b; changed = true; }")
+                && ren.Contains("if (changed)"),
+                "WorldRenderer.SyncFogTexture must diff _fogBytes before GPU ImageTexture.Update.");
+            Assert(judge.Contains("if (!skipFrame && _stage == 33 && _stressWorld != null && _stressStepped)"),
+                "RtsAiJudge Stage 33 must skip warmup/screenshot frames when sampling _calderaFrameTimesMs.");
+            Assert(cpj.Contains("bool crownCanSpendOre = !(workers < 6 && fs.Ore < 90);")
+                && cpj.Contains("w.Map.ExpansionOreTiles.Count > 0"),
+                "CampaignPlaytestJudge must keep Iron Crown worker Ore reserve and Skirmish expansion logic.");
         }
     }
 }

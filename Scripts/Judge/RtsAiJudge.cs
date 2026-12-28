@@ -192,10 +192,11 @@ namespace ForsakenLords.Judge
             if (!Active || Done) return;
 
             ulong now = Time.GetTicksUsec();
-            if (!_skipNextFrame && _stage < 38)
+            bool skipFrame = _skipNextFrame;
+            float wallFrameMs = (now - _lastTicksUsec) / 1000f;
+            if (!skipFrame && _stage < 38)
             {
-                float ms = (now - _lastTicksUsec) / 1000f;
-                if (ms > 0.5f && ms < 250f) _frameTimesMs.Add(ms);
+                if (wallFrameMs > 0.5f && wallFrameMs < 250f) _frameTimesMs.Add(wallFrameMs);
             }
             _skipNextFrame = false;
             _lastTicksUsec = now;
@@ -208,10 +209,9 @@ namespace ForsakenLords.Judge
                 int sc = world.Units.Count(u => u.IsAlive && u.Faction == FactionId.Neutral && u.IsSleeping);
                 if (sc > _sleepingCreepsObserved) _sleepingCreepsObserved = sc;
             }
-            if (_stage == 33 && _stressWorld != null && _stressStepped)
+            if (!skipFrame && _stage == 33 && _stressWorld != null && _stressStepped)
             {
-                float ms = (float)(Math.Max(0.5, dt * 1000.0));
-                _calderaFrameTimesMs.Add(ms);
+                if (wallFrameMs > 0.5f && wallFrameMs < 250f) _calderaFrameTimesMs.Add(wallFrameMs);
             }
             // Continuously preserve highest Skirmish Strategic AI stats before world resets!
             void SnapshotAiMetrics(SimulationWorld w)
@@ -1290,6 +1290,7 @@ namespace ForsakenLords.Judge
                     }
                     _stage = 33;
                     _stageWallTimer = 0f;
+                    _skipNextFrame = true;
                     return;
                 }
             }
@@ -1309,6 +1310,7 @@ namespace ForsakenLords.Judge
                         camera.FocusWorldPosition(new Vector2(ek.Center.X - 40f, ek.Center.Y + 40f));
                     }
                     _stageWallTimer = 0f;
+                    _skipNextFrame = true;
                     return;
                 }
                 _stressWorld.Step(dt);
@@ -1332,6 +1334,7 @@ namespace ForsakenLords.Judge
                     hud.ShowEndModal(MatchStatus.Victory, _stressWorld.ElapsedTime, 1, _stressWorld);
                     _stage = 35;
                     _stageWallTimer = 0f;
+                    _skipNextFrame = true;
                     return;
                 }
             }
@@ -3478,7 +3481,7 @@ namespace ForsakenLords.Judge
                             hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
                             hud.RefreshResponsiveLayoutForJudge();
                             var sampleMetas = new SaveSlotMeta?[3];
-                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.71.0", "Xeno Hive Skirmish");
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.72.0", "Xeno Hive Skirmish");
                             hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
                             bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
                             if (!confirmOk)

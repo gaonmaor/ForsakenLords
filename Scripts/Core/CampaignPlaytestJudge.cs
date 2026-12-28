@@ -64,7 +64,7 @@ namespace ForsakenLords.Core
     public sealed class FullPlaythroughReport
     {
         public string GeneratedAt { get; set; } = "";
-        public string Version { get; set; } = "1.71.0";
+        public string Version { get; set; } = "1.72.0";
         public float WallSeconds { get; set; }
         public int TotalRuns { get; set; }
         public int Wins { get; set; }
@@ -331,8 +331,18 @@ namespace ForsakenLords.Core
             if (keep == null || !keep.IsAlive) return;
             bool isXeno = fs.Race == RaceId.XenoHive;
 
-            // Keep idle workers productive
+            // Keep idle workers productive & rebalance Timber/Ore duties when resources skew
             w.AssignAllIdleWorkersToAuto(FactionId.Player);
+            if (fs.Timber > fs.Ore + 160 && fs.Ore < 140 && fs.DesiredOreWorkers < 6 && fs.DesiredTimberWorkers > 1)
+            {
+                w.AdjustDutyTarget(FactionId.Player, WorkerDuty.MineOre, +1);
+                w.AdjustDutyTarget(FactionId.Player, WorkerDuty.GatherTimber, -1);
+            }
+            else if (fs.Ore > fs.Timber + 350 && fs.Timber < 120 && fs.DesiredTimberWorkers < 5 && fs.DesiredOreWorkers > 2)
+            {
+                w.AdjustDutyTarget(FactionId.Player, WorkerDuty.GatherTimber, +1);
+                w.AdjustDutyTarget(FactionId.Player, WorkerDuty.MineOre, -1);
+            }
 
             // Train workers up to 9 (11 for Iron Crown so Dojos always have surplus Peasants above duty quotas!)
             int workers = 0;
@@ -349,8 +359,8 @@ namespace ForsakenLords.Core
                 if (w.Units[i].IsAlive && w.Units[i].Faction == FactionId.Enemy && w.Units[i].Spec.IsFlying) { enemyHasAir = true; break; }
             bool enemyIsXeno = w.Enemy.Race == RaceId.XenoHive;
 
-            // Supply houses when tight (never spam multiple foundations while one is already constructing!)
-            if (fs.PopFree <= 2 && fs.PopCap < 54)
+            // Supply houses proactively (prevent PopCappedSec stalls while avoiding multi-foundation Ore drain!)
+            if (fs.PopFree <= 4 && fs.PopCap < 54)
             {
                 BuildingType supBt = isXeno ? BuildingType.BroodPit : BuildingType.Hovel;
                 bool hasSupInProgress = false;
@@ -415,6 +425,43 @@ namespace ForsakenLords.Core
                 }
                 if (existingCount == 1 && w.IsBuildingUnlockedInCampaign(FactionId.Player, macroBt) && TryBotPlaceBuilding(w, keep, macroBt))
                     tel.BuildingsBuilt++;
+            }
+            // Skirmish natural expansion Keep/Overhive once past 120s with surplus economy (never starve Squire/Lord pushes!)
+            if (w.ActiveMissionId == 0 && !w.IsSurvivalMode && w.ElapsedTime >= 120f && workers >= 7 && w.Map.ExpansionOreTiles.Count > 0)
+            {
+                BuildingType expBt = isXeno ? BuildingType.Overhive : BuildingType.Keep;
+                var expSpec = GameCatalog.GetBuilding(expBt);
+                int myKeeps = 0;
+                for (int bi = 0; bi < w.Buildings.Count; bi++)
+                    if (w.Buildings[bi].IsAlive && w.Buildings[bi].Faction == FactionId.Player && w.Buildings[bi].Type == expBt) myKeeps++;
+                if (myKeeps < 2 && fs.Timber >= expSpec.CostTimber + 100 && fs.Ore >= expSpec.CostOre + 120)
+                {
+                    Int2 bestExp = default;
+                    float bestD = float.MaxValue;
+                    for (int ei = 0; ei < w.Map.ExpansionOreTiles.Count; ei++)
+                    {
+                        Int2 et = w.Map.ExpansionOreTiles[ei];
+                        Vec2 ew = w.Map.TileToWorldCenter(et.X, et.Y);
+                        float d = Vec2.Distance(ew, keep.Center);
+                        if (d < bestD && d > 220f) { bestD = d; bestExp = et; }
+                    }
+                    if (bestD < float.MaxValue)
+                    {
+                        bool placedExp = false;
+                        for (int r = 2; r <= 6 && !placedExp; r++)
+                        {
+                            for (int dy = -r; dy <= r && !placedExp; dy++)
+                            {
+                                for (int dx = -r; dx <= r && !placedExp; dx++)
+                                {
+                                    if (Math.Abs(dx) != r && Math.Abs(dy) != r) continue;
+                                    if (w.PlaceBuilding(FactionId.Player, expBt, new Int2(bestExp.X + dx, bestExp.Y + dy), out _))
+                                    { tel.BuildingsBuilt++; placedExp = true; }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Research upgrades (wait until Barracks/SpawningPool exists before spending 140 Ore on KeepTierUpgrade!)
@@ -488,6 +535,7 @@ namespace ForsakenLords.Core
                 bool hasArc = w.GetBuildingOfType(FactionId.Player, BuildingType.ArcheryRange, true) != null;
                 bool hasSanc = w.GetBuildingOfType(FactionId.Player, BuildingType.ArcaneSanctum, true) != null;
                 bool hasForge = w.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true) != null;
+                bool crownCanSpendOre = !(workers < 6 && fs.Ore < 90);
                 int spareWorkers = Math.Max(0, workers - 6);
                 if (!keepWorkersForEcon && spareWorkers > 0 && hasArc && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Archer) && w.CountAliveUnitsOfType(FactionId.Player, UnitType.Archer) < 6)
                     if (w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.ArcheryRange)) spareWorkers--;
@@ -498,31 +546,31 @@ namespace ForsakenLords.Core
                     if (!keepWorkersForEcon && spareWorkers > 0 && w.CountAliveUnitsOfType(FactionId.Player, UnitType.Footman) < 7)
                         if (w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks)) spareWorkers--;
                     var bar = w.GetBuildingOfType(FactionId.Player, BuildingType.Barracks, true)!;
-                    if (fs.KeepTier >= 2 && fs.PopFree > 0 && bar.TrainQueue.Count < 2 && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.RoyalGuard))
+                    if (crownCanSpendOre && fs.KeepTier >= 2 && fs.PopFree > 0 && bar.TrainQueue.Count < 2 && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.RoyalGuard))
                         w.QueueBuildingUnit(bar.Id, UnitType.RoyalGuard);
                 }
-                if (hasForge)
+                if (hasForge && crownCanSpendOre)
                 {
                     if (w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Berserker))
                         w.OrderForgeSpecialist(FactionId.Player, UnitType.Berserker, -1, out _, out _);
                     if (w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Crossbowman))
                         w.OrderForgeSpecialist(FactionId.Player, UnitType.Crossbowman, -1, out _, out _);
                 }
-                if (hasBar && hasArc && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Warden))
+                if (hasBar && hasArc && crownCanSpendOre && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Warden))
                     w.OrderCrossTrain(FactionId.Player, UnitType.Warden, -1, out _, out _);
-                if (w.GetBuildingOfType(FactionId.Player, BuildingType.Stables, true) != null && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.KnightRider))
+                if (w.GetBuildingOfType(FactionId.Player, BuildingType.Stables, true) != null && crownCanSpendOre && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.KnightRider))
                 {
                     w.OrderMountCavalry(FactionId.Player, UnitType.KnightRider, -1, out _, out _);
                     var stab = w.GetBuildingOfType(FactionId.Player, BuildingType.Stables, true)!;
                     if (fs.KeepTier >= 2 && fs.PopFree > 0 && stab.TrainQueue.Count < (enemyHasAir ? 2 : 1) && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.GryphonRider))
                         w.QueueBuildingUnit(stab.Id, UnitType.GryphonRider);
                 }
-                if (w.GetBuildingOfType(FactionId.Player, BuildingType.DragonRoost, true) != null && fs.PopFree > 0 && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Dragon))
+                if (w.GetBuildingOfType(FactionId.Player, BuildingType.DragonRoost, true) != null && crownCanSpendOre && fs.PopFree > 0 && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Dragon))
                 {
                     var dr = w.GetBuildingOfType(FactionId.Player, BuildingType.DragonRoost, true)!;
                     if (dr.TrainQueue.Count < 2) w.QueueBuildingUnit(dr.Id, UnitType.Dragon);
                 }
-                if (w.GetBuildingOfType(FactionId.Player, BuildingType.SiegeWorkshop, true) != null && fs.PopFree > 0)
+                if (w.GetBuildingOfType(FactionId.Player, BuildingType.SiegeWorkshop, true) != null && crownCanSpendOre && fs.PopFree > 0)
                 {
                     var sw = w.GetBuildingOfType(FactionId.Player, BuildingType.SiegeWorkshop, true)!;
                     if (sw.TrainQueue.Count < 2)
@@ -606,23 +654,34 @@ namespace ForsakenLords.Core
             // Bonus Side-Quest: send a small detachment on VisitShrine/RescueScouts once army >= 4, >= 8 for boss side-quests, or >= 10 on Survive/Relay
             var activeSq = w.ActiveMissionId > 0 ? CampaignCatalog.GetSideQuest(w.ActiveMissionId) : null;
             bool isDefOrRelay = w.ActiveMissionGoalKind is MissionGoalKind.SurviveTimer or MissionGoalKind.CaptureRelays;
-            int sqMinArmy = isDefOrRelay ? 10 : ((activeSq != null && activeSq.Kind is SideQuestKind.VisitShrine or SideQuestKind.RescueScouts) ? 4 : 6);
+            int sqMinArmy = isDefOrRelay ? 10
+                : ((activeSq != null && activeSq.Kind is SideQuestKind.VisitShrine or SideQuestKind.RescueScouts) ? 4
+                : (w.Difficulty == SkirmishDifficulty.Forsaken ? 9 : 6));
             if (w.SideQuestActive && !w.SideQuestCompleted
                 && armyIds.Count >= sqMinArmy)
             {
                 bool flyingBossSq = activeSq != null && activeSq.Kind == SideQuestKind.SlayBoss && GameCatalog.GetUnit(activeSq.TargetBossType).IsFlying;
                 var sqSquad = new List<int>(3);
-                for (int hi = 0; hi < armyIds.Count && sqSquad.Count < 3; hi++)
+                if (flyingBossSq)
                 {
-                    var hu = w.GetUnit(armyIds[hi]);
-                    if (hu == null) continue;
-                    if (flyingBossSq)
+                    for (int hi = 0; hi < armyIds.Count && sqSquad.Count < 3; hi++)
                     {
-                        if (hu.Spec.IsRanged || hu.Spec.IsFlying) sqSquad.Add(hu.Id);
+                        var hu = w.GetUnit(armyIds[hi]);
+                        if (hu != null && (hu.Spec.IsRanged || hu.Spec.IsFlying)) sqSquad.Add(hu.Id);
                     }
-                    else if (hu.IsHero || sqSquad.Count > 0)
+                }
+                else
+                {
+                    // 2-pass pick: always pair a Hero with 2 escorts even when Hero spawned late in armyIds!
+                    for (int hi = 0; hi < armyIds.Count && sqSquad.Count < 1; hi++)
                     {
-                        sqSquad.Add(hu.Id);
+                        var hu = w.GetUnit(armyIds[hi]);
+                        if (hu != null && hu.IsHero) sqSquad.Add(hu.Id);
+                    }
+                    for (int hi = 0; hi < armyIds.Count && sqSquad.Count < 3; hi++)
+                    {
+                        int id = armyIds[hi];
+                        if (!sqSquad.Contains(id)) sqSquad.Add(id);
                     }
                 }
                 if (sqSquad.Count >= (flyingBossSq ? 2 : 1))

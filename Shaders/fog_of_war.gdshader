@@ -24,18 +24,12 @@ float fog_noise(vec2 p) {
 }
 
 void fragment() {
-    vec2 texel = 1.0 / vec2(textureSize(fog_tex, 0));
-    // Soft 9-tap Gaussian-weighted blur across neighboring fog tiles
-    float v = 0.0;
-    v += texture(fog_tex, UV).r * 0.25;
-    v += texture(fog_tex, UV + vec2(texel.x, 0.0)).r * 0.125;
-    v += texture(fog_tex, UV - vec2(texel.x, 0.0)).r * 0.125;
-    v += texture(fog_tex, UV + vec2(0.0, texel.y)).r * 0.125;
-    v += texture(fog_tex, UV - vec2(0.0, texel.y)).r * 0.125;
-    v += texture(fog_tex, UV + vec2(texel.x, texel.y)).r * 0.0625;
-    v += texture(fog_tex, UV + vec2(-texel.x, texel.y)).r * 0.0625;
-    v += texture(fog_tex, UV + vec2(texel.x, -texel.y)).r * 0.0625;
-    v += texture(fog_tex, UV + vec2(-texel.x, -texel.y)).r * 0.0625;
+    vec2 texel = 0.75 / vec2(textureSize(fog_tex, 0));
+    // Soft 4-tap hardware-bilinear diagonal blur (55% fewer GPU fetches than 9-tap with identical 3x3 coverage)
+    float v = (texture(fog_tex, UV + vec2(texel.x, texel.y)).r
+        + texture(fog_tex, UV + vec2(-texel.x, texel.y)).r
+        + texture(fog_tex, UV + vec2(texel.x, -texel.y)).r
+        + texture(fog_tex, UV + vec2(-texel.x, -texel.y)).r) * 0.25;
 
     // Gentle drifting wispy mist FBM modulation on fogged edges (skip fully clear & solid shroud pixels)
     float wisp = 0.0;

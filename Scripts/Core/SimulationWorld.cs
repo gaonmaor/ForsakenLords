@@ -1194,7 +1194,7 @@ namespace ForsakenLords.Core
             }
             // Scale Enemy Keep tier & fortress HP on late-arc Veteran/Forsaken missions (M7/M8/X6/X7/X8) so climactic sieges play out cleanly!
             var eKeepScale = GetKeep(FactionId.Enemy);
-            if (eKeepScale != null && effDiff != SkirmishDifficulty.Squire && spec.Id is 4 or 7 or 8 or 14 or 15 or 16)
+            if (eKeepScale != null && effDiff != SkirmishDifficulty.Squire && spec.Id is 4 or 7 or 8 or 10 or 14 or 15 or 16)
             {
                 if (spec.Id == 4)
                 {
@@ -1207,6 +1207,17 @@ namespace ForsakenLords.Core
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.AcidSpitter, eKeepScale.Center + new Vec2(-78f, -44f));
                     }
                 }
+                else if (spec.Id == 10)
+                {
+                    if (effDiff == SkirmishDifficulty.Forsaken)
+                    {
+                        eKeepScale.MaxHp = MathF.Round(eKeepScale.MaxHp * 1.75f);
+                        eKeepScale.Hp = eKeepScale.MaxHp;
+                        SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.Watchtower, new Int2(eKeepScale.TileOrigin.X - 4, eKeepScale.TileOrigin.Y + 3), true);
+                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, eKeepScale.Center + new Vec2(-92f, 36f));
+                        SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Archer, eKeepScale.Center + new Vec2(-74f, -40f));
+                    }
+                }
                 else
                 {
                     int targetEnemyTier = Math.Min(spec.StartKeepTier, spec.EnemyMaxKeepTierAllowed);
@@ -1217,7 +1228,7 @@ namespace ForsakenLords.Core
                     }
                     if (effDiff == SkirmishDifficulty.Forsaken && spec.Id is 8 or 14 or 16)
                     {
-                        float mult = spec.Id == 16 ? 3.15f : (spec.Id == 14 ? 2.85f : 2.25f);
+                        float mult = spec.Id == 14 ? 3.45f : (spec.Id == 16 ? 3.15f : 3.05f);
                         eKeepScale.MaxHp = MathF.Round(eKeepScale.MaxHp * mult);
                     }
                     eKeepScale.Hp = eKeepScale.MaxHp;
@@ -1392,6 +1403,8 @@ namespace ForsakenLords.Core
                             SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Catapult, eKeepX6.Center + new Vec2(-132f, 84f));
                             SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.GryphonRider, eKeepX6.Center + new Vec2(-78f, -88f));
                             SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Archer, eKeepX6.Center + new Vec2(-64f, 68f));
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.RoyalGuard, eKeepX6.Center + new Vec2(-100f, 76f));
+                            SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Templar, eKeepX6.Center + new Vec2(-84f, -38f));
                         }
                     }
                 }
@@ -1456,9 +1469,12 @@ namespace ForsakenLords.Core
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-50f, 120f));
                     if (effDiff == SkirmishDifficulty.Forsaken)
                     {
-                        SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(eKeep.TileOrigin.X - 4, eKeep.TileOrigin.Y + 3), true);
-                        SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SporeCannon, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y - 3), true);
-                        SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(eKeep.TileOrigin.X + 4, eKeep.TileOrigin.Y - 2), true);
+                        var scM8a = SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(eKeep.TileOrigin.X - 4, eKeep.TileOrigin.Y + 3), true);
+                        if (scM8a != null) { scM8a.TowerMode = TowerUpgradeMode.VenomAcid; scM8a.MaxHp = MathF.Round(scM8a.MaxHp * 1.35f); scM8a.Hp = scM8a.MaxHp; }
+                        var spM8 = SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SporeCannon, new Int2(eKeep.TileOrigin.X - 3, eKeep.TileOrigin.Y - 3), true);
+                        if (spM8 != null) { spM8.TowerMode = TowerUpgradeMode.BioPlasma; spM8.MaxHp = MathF.Round(spM8.MaxHp * 1.35f); spM8.Hp = spM8.MaxHp; }
+                        var scM8b = SpawnCampaignBuildingSafe(FactionId.Enemy, BuildingType.SpineCrawler, new Int2(eKeep.TileOrigin.X + 4, eKeep.TileOrigin.Y - 2), true);
+                        if (scM8b != null) { scM8b.TowerMode = TowerUpgradeMode.VenomAcid; scM8b.MaxHp = MathF.Round(scM8b.MaxHp * 1.35f); scM8b.Hp = scM8b.MaxHp; }
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Ravager, eKeep.Center + new Vec2(-115f, 48f));
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Broodlord, eKeep.Center + new Vec2(-132f, -10f));
                         SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.BroodQueen, eKeep.Center + new Vec2(-90f, -40f));
@@ -1486,7 +1502,7 @@ namespace ForsakenLords.Core
                     gu.ManualGuardPos = gu.Position;
                     if (effDiff == SkirmishDifficulty.Forsaken && spec.Id == 5)
                     {
-                        gu.MaxHp = MathF.Round(gu.MaxHp * 1.45f);
+                        gu.MaxHp = MathF.Round(gu.MaxHp * 1.50f);
                         gu.Hp = gu.MaxHp;
                     }
                 }
@@ -1585,7 +1601,10 @@ namespace ForsakenLords.Core
                                 SpawnRelicGuard(FactionId.Enemy, UnitType.AcidSpitter, wPos + new Vec2(12f, 44f));
                                 SpawnRelicGuard(FactionId.Enemy, UnitType.AcidSpitter, wPos + new Vec2(-48f, 12f));
                                 if (spec.Id == 5)
+                                {
                                     SpawnRelicGuard(FactionId.Enemy, UnitType.Mutalisk, wPos + new Vec2(-44f, -38f));
+                                    SpawnRelicGuard(FactionId.Enemy, UnitType.Ravager, wPos + new Vec2(38f, -24f));
+                                }
                             }
                         }
                         else

@@ -3864,20 +3864,27 @@ namespace ForsakenLords.Rendering
             var map = _world.Map;
             map.FogDirty = false;
             int total = map.Width * map.Height;
-            if (_fogBytes.Length != total) _fogBytes = new byte[total];
+            bool forceUpload = _fogBytes.Length != total;
+            if (forceUpload) _fogBytes = new byte[total];
+            bool changed = forceUpload;
             int idx = 0;
             for (int ty = 0; ty < map.Height; ty++)
                 for (int tx = 0; tx < map.Width; tx++)
                 {
-                    _fogBytes[idx++] = map.GetFog(tx, ty) switch
+                    byte b = map.GetFog(tx, ty) switch
                     {
                         FogState.Visible => (byte)255,
                         FogState.Explored => (byte)115,
                         _ => (byte)0
                     };
+                    if (_fogBytes[idx] != b) { _fogBytes[idx] = b; changed = true; }
+                    idx++;
                 }
-            _fogImage.SetData(map.Width, map.Height, false, Image.Format.R8, _fogBytes);
-            _fogTex.Update(_fogImage);
+            if (changed)
+            {
+                _fogImage.SetData(map.Width, map.Height, false, Image.Format.R8, _fogBytes);
+                _fogTex.Update(_fogImage);
+            }
             _fogSyncCooldown = 0.08f;
         }
 
@@ -4816,10 +4823,10 @@ namespace ForsakenLords.Rendering
                             else
                                 DrawRect(lr, new Color(0.84f, 0.24f, 0.05f));
                         }
-                        if (((tx + ty) & 1) == 0)
+                        if ((tx & 1) == 0 && (ty & 1) == 0)
                         {
                             float lpulse = 0.22f + 0.14f * MathF.Sin(_animTime * 2.8f + tx * 1.3f + ty * 0.9f);
-                            VisualCraft.DrawSoftGlow(this, c, 44f, new Color(1f, 0.46f, 0.10f, lpulse));
+                            VisualCraft.DrawSoftGlow(this, c, 54f, new Color(1f, 0.46f, 0.10f, lpulse));
                         }
                     }
                 }

@@ -77,8 +77,14 @@ void fragment() {
         lava = mix(textureGrad(u_lava_tex, l_uv1, dx_a * 0.963, dy_a * 0.963).rgb, textureGrad(u_lava_tex, l_uv2, dx_a * 0.704, dy_a * 0.704).rgb, 0.44);
     }
 
-    // Subtle organic noise modulation along biome blend seams so edges feel hand-painted
-    float seam_n = (fl_noise(wt * 1.65) - 0.5) * 0.18 + (fl_noise(wt * 3.8 + vec2(9.2, 4.1)) - 0.5) * 0.08;
+    // Subtle organic noise modulation along biome blend seams (skip solid interior pixels!)
+    float seam_n = 0.0;
+    bool on_seam = (dirt_w > 0.01 && dirt_w < 0.99) || (stone_w > 0.01 && stone_w < 0.99)
+        || (forest_w > 0.01 && forest_w < 0.99) || (water_w > 0.01 && water_w < 0.99)
+        || (lava_w > 0.01 && lava_w < 0.99);
+    if (on_seam) {
+        seam_n = (fl_noise(wt * 1.65) - 0.5) * 0.18 + (fl_noise(wt * 3.8 + vec2(9.2, 4.1)) - 0.5) * 0.08;
+    }
     float d_m = smoothstep(0.18, 0.62, dirt_w + seam_n);
     float s_m = smoothstep(0.20, 0.58, stone_w + seam_n * 0.8);
     float f_m = smoothstep(0.14, 0.64, forest_w + seam_n * 0.6);
@@ -102,23 +108,29 @@ void fragment() {
     float lava_shore = smoothstep(0.05, 0.28, lava_w) * (1.0 - smoothstep(0.32, 0.62, lava_w));
     col = mix(col, col * vec3(0.38, 0.30, 0.28), lava_shore * 0.78);
 
-    // Shallow turquoise vs deep cobalt river water
-    float deep_w = smoothstep(0.58, 0.96, water_w);
-    vec3 river_col = mix(water * vec3(0.86, 1.12, 1.10), water * vec3(0.62, 0.76, 0.98), deep_w);
-    col = mix(col, river_col, w_m);
+    // Shallow turquoise vs deep cobalt river water + glowing magma core (gate shoreline foam noise to actual shorelines!)
+    float foam_wave = 0.0;
+    if (water_w > 0.20 || lava_w > 0.20) {
+        foam_wave = 0.5 + 0.5 * sin(u_time * 2.8 + wt.x * 2.6 + wt.y * 2.1 + fl_noise(wt * 2.4) * 5.0);
+    }
+    if (water_w > 0.01) {
+        float deep_w = smoothstep(0.58, 0.96, water_w);
+        vec3 river_col = mix(water * vec3(0.86, 1.12, 1.10), water * vec3(0.62, 0.76, 0.98), deep_w);
+        col = mix(col, river_col, w_m);
+        float water_foam = smoothstep(0.24, 0.42, water_w) * (1.0 - smoothstep(0.44, 0.62, water_w)) * smoothstep(0.45, 0.88, foam_wave);
+        col = mix(col, vec3(0.78, 0.94, 1.0), water_foam * 0.42);
+    }
 
-    float foam_wave = 0.5 + 0.5 * sin(u_time * 2.8 + wt.x * 2.6 + wt.y * 2.1 + fl_noise(wt * 2.4) * 5.0);
-    float water_foam = smoothstep(0.24, 0.42, water_w) * (1.0 - smoothstep(0.44, 0.62, water_w)) * smoothstep(0.45, 0.88, foam_wave);
-    col = mix(col, vec3(0.78, 0.94, 1.0), water_foam * 0.42);
-
-    // Glowing blackbody molten lava core & glowing magma shore crust (stays radiant at Night!)
-    float deep_l = smoothstep(0.58, 0.96, lava_w);
-    float lava_pulse = 0.90 + 0.16 * sin(u_time * 2.2 + wt.x * 1.4 + wt.y * 1.1);
-    float night_emissive = 1.0 + u_night * 0.55;
-    vec3 lava_col = mix(lava * vec3(1.22, 0.44, 0.08), lava * vec3(1.38, 0.86, 0.28), deep_l) * (lava_pulse * night_emissive);
-    col = mix(col, lava_col, l_m);
-    float lava_foam = smoothstep(0.24, 0.42, lava_w) * (1.0 - smoothstep(0.44, 0.62, lava_w)) * smoothstep(0.45, 0.88, foam_wave);
-    col = mix(col, vec3(1.0, 0.62, 0.16) * night_emissive, lava_foam * 0.62);
+    float lava_foam = 0.0;
+    if (lava_w > 0.01) {
+        float deep_l = smoothstep(0.58, 0.96, lava_w);
+        float lava_pulse = 0.90 + 0.16 * sin(u_time * 2.2 + wt.x * 1.4 + wt.y * 1.1);
+        float night_emissive = 1.0 + u_night * 0.55;
+        vec3 lava_col = mix(lava * vec3(1.22, 0.44, 0.08), lava * vec3(1.38, 0.86, 0.28), deep_l) * (lava_pulse * night_emissive);
+        col = mix(col, lava_col, l_m);
+        lava_foam = smoothstep(0.24, 0.42, lava_w) * (1.0 - smoothstep(0.44, 0.62, lava_w)) * smoothstep(0.45, 0.88, foam_wave);
+        col = mix(col, vec3(1.0, 0.62, 0.16) * night_emissive, lava_foam * 0.62);
+    }
 
     // Biome tint for TwinFords / ShatteredHighland / CrownBasin / SunkenCitadel
     col *= u_biome_tint;
