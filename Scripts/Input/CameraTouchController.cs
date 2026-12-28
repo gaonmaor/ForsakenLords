@@ -159,6 +159,14 @@ namespace ForsakenLords.Input
             }
         }
 
+        public void SetZoomImmediate(float zoom)
+        {
+            float z = Math.Clamp(zoom, MinZoom, MaxZoom);
+            _targetZoom = new Vector2(z, z);
+            Zoom = _targetZoom;
+            _hasZoomAnchor = false;
+        }
+
         public override void _Process(double delta)
         {
             float dt = (float)delta;

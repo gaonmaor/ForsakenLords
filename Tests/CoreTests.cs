@@ -519,6 +519,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-43B: SaveCodec IsCustomScaledBoss, LAN ground AttackTarget & lobby disconnect, Replay beacon fallback & decimated interp, MapEditor walkability/elevation/brushes/focus/undo", TestV166Wave43BSaveReplayLanAndMapEditor);
             Run("v1.66.0 Wave-44A: O(1) entity index & spatial-hash melee saturation, zero-alloc counts, StringName shader cache, frustum culling, in-place HP ContextDock, StyleBox cache, FogVersion minimap & WebAudio interface", TestV166Wave44APerformanceGcO1IndexAndWebAudio);
             Run("v1.66.0 Wave-44B: Xeno Drone no-repair (M8 fix), Tutorial Step 3/5 no auto-skip, X4/M2/M4/X2 story triggers, Survival boss persistence & capped blessings, Endgame MVP/Survival/Profile polish", TestV166Wave44BCampaignM8TutorialSurvivalAndEndgame);
+            Run("v1.66.0 Wave-45B: Victory->Briefing->Back & Title->Settings->Medals modal traps fixed, QuickMenu touch/cost/research/Xeno unlock parity, Alert history touch parity, Ghost validation & MapEditor stamps/zoom", TestV166Wave45BUxModalsQuickMenuAlertGhostAndEditor);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5155,7 +5156,7 @@ namespace ForsakenLords.Tests
             string bwBody = hud.Substring(bwIdx, Math.Min(450, hud.Length - bwIdx));
             Assert(hud.Contains("public void ClearSubtitle()") && bwBody.Contains("ClearSubtitle();"),
                 "BindWorld must call ClearSubtitle() to prevent stale subtitles leaking across matches.");
-            Assert(hud.Contains("float tileW = hasBothCosts ? 68f : (hasAnyCost ? 58f : 52f);"),
+            Assert(hud.Contains("float tileW = hasBothCosts ? 70f : (hasAnyCost ? 60f : (largeTouch ? 56f : 52f));"),
                 "AddQuickPopupTile must widen dual-cost tiles so costs like '90 / 140' never clip.");
             Assert(hud.Contains("public void ShowTitleScreen()\r\n        {\r\n            ClearSubtitle();")
                 || hud.Contains("public void ShowTitleScreen()\n        {\n            ClearSubtitle();"),
@@ -8648,7 +8649,7 @@ namespace ForsakenLords.Tests
             // 5. Portrait 430px CMD/QuickMenu sizing guards in RtsHud
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "UI", "RtsHud.cs"));
             Assert((hud.Contains("float portraitReserve = narrowPortCtx ? 78f : 118f;") || hud.Contains("float portraitReserve = narrowPortCtx ? 24f : 118f;"))
-                && hud.Contains("int maxCols = IsPortraitPhoneLayout"),
+                && hud.Contains("int maxCols = Math.Clamp((int)MathF.Floor((qVpW - 36f) / 72f)"),
                 "RtsHud must dynamically size portrait CMD dock and cap ShowUnitQuickMenu columns on 430px screens.");
         }
 
@@ -12302,6 +12303,46 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_endTitle.Text = \"SURVIVAL COMPLETE\";")
                 && hud.Contains("_nextMissionBtn.Text = \"START CAMPAIGN\";"),
                 "Campaign X4/M2/M4/X2 triggers, Survival/Tutorial profile & EndModal polish must be wired.");
+        }
+
+        private static void TestV166Wave45BUxModalsQuickMenuAlertGhostAndEditor()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+
+            // 1. Victory->Briefing->Back/Escape returns cleanly to _endModal (no empty Campaign modal soft-lock) & Title->Settings->Medals Escape restored
+            Assert(hud.Contains("_briefingReturnToEndModal")
+                && hud.Contains("if (_pauseSettingsOnly) _activeTopModal = _pauseModal;")
+                && hud.Contains("_pauseDoneBtn.Pressed += () => { _pauseSettingsOnly = false; CloseTopModal(_pauseModal); };"),
+                "Modal navigation must return cleanly from Briefing->EndModal and preserve _activeTopModal on Title Settings.");
+
+            // 2. Quick Menu landscape column clamp, affordability red text, HasUpgradeInProgress & Xeno campaign unlock guards
+            Assert(hud.Contains("Math.Clamp((int)MathF.Floor((qVpW - 36f) / 72f), 2, IsLargeTouchActionMode ? 5 : 6)")
+                && hud.Contains("bool inProg = _world.HasUpgradeInProgress(LocalFaction, uk);")
+                && hud.Contains("if (pfK.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Cerebrate))")
+                && hud.Contains("if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.HiveLeviathan))"),
+                "Quick Menu must clamp landscape columns, show research in-progress & affordability, and enforce Xeno campaign unlocks.");
+
+            // 3. Touch Alert button shares CycleAlertHistoryOrKeep with Desktop [Space]
+            Assert(main.Contains("_hud.OnSnapAlert += CycleAlertHistoryOrKeep;")
+                && main.Contains("private void CycleAlertHistoryOrKeep()"),
+                "Touch Alert button must share 5-entry alert cycling with Spacebar.");
+
+            // 4. Ghost placement paints !valid cells red/amber (never contradictory green), hides over desktop HUD, centers on mobile
+            Assert(wr.Contains("public bool SuppressBuildingGhost { get; set; }")
+                && wr.Contains("if (PlacingBuildingType.HasValue && !SuppressBuildingGhost)")
+                && wr.Contains("(!tileOk || !valid) ? badCell : (nearOre ? oreBufCell : okCell)"),
+                "Building ghost must match CheckPlaceBuilding validity on cells and hide over desktop HUD chrome.");
+
+            // 5. Map Editor active stamp toggle state + CameraTouchController.SetZoomImmediate
+            Assert(hud.Contains("public void SetActiveEditorStamp(int stampKind)")
+                && main.Contains("_hud.SetActiveEditorStamp(_editorStampKind);")
+                && cam.Contains("public void SetZoomImmediate(float zoom)")
+                && main.Contains("_camera.SetZoomImmediate(0.76f);"),
+                "Map Editor must visually highlight active stamps and apply initial zoom via SetZoomImmediate.");
         }
     }
 }

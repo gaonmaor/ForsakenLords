@@ -660,26 +660,7 @@ namespace ForsakenLords
                 case Key.Space:
                     {
                         if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); break; }
-                        if (_alertHistory.Count > 0)
-                        {
-                            if (_alertHistoryCursor >= _alertHistory.Count) _alertHistoryCursor = 0;
-                            var entry = _alertHistory[_alertHistoryCursor];
-                            int shownIdx = _alertHistoryCursor + 1;
-                            _alertHistoryCursor = (_alertHistoryCursor + 1) % _alertHistory.Count;
-                            _camera.FocusWorldPosition(new Vector2(entry.Pos.X, entry.Pos.Y));
-                            _hud.ShowToast($"Alert ({shownIdx}/{_alertHistory.Count}): {entry.Label}", new Color(1f, 0.86f, 0.40f));
-                        }
-                        else
-                        {
-                            var (alT, alPos, _) = _world.GetAlertState(_localFaction);
-                            if (alT > 0f && alPos.LengthSquared() > 1f)
-                                _camera.FocusWorldPosition(new Vector2(alPos.X, alPos.Y));
-                            else
-                            {
-                                var k = _world.GetKeep(_localFaction);
-                                if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y));
-                            }
-                        }
+                        CycleAlertHistoryOrKeep();
                         GetViewport().SetInputAsHandled();
                         break;
                     }
@@ -1454,6 +1435,7 @@ namespace ForsakenLords
             _hud.OnMapEditorStampSelect += kind =>
             {
                 _editorStampKind = _editorStampKind == kind ? -1 : kind;
+                _hud.SetActiveEditorStamp(_editorStampKind);
                 string nm = kind == 0 ? "Healing Fountain" : (kind == 1 ? "Merchant Camp" : "Starwarden Relay");
                 _hud.ShowToast(_editorStampKind >= 0 ? $"Stamp Mode: {nm} (tap map)" : "Stamp Mode Off (terrain brush)", new Color(0.56f, 0.90f, 1f));
                 _audio.PlayUiClick();
@@ -2342,7 +2324,7 @@ namespace ForsakenLords
                 if (u != null && _world.CastUnitSpecial2(uid)) PlaySpecialVoice(u, 2);
             };
             _renderer.OnThunderStrike += () => _audio.PlayThunderStrike();
-            _hud.OnSnapAlert += () => { if (_world != null) { var al = _world.GetAlertState(_localFaction); _camera.FocusWorldPosition(new Vector2(al.Position.X, al.Position.Y)); } };
+            _hud.OnSnapAlert += CycleAlertHistoryOrKeep;
             _hud.OnToggleZones += () => _renderer.ShowAllZones = !_renderer.ShowAllZones;
             _hud.OnSelectPlaceBuilding += bt =>
             {
@@ -2354,7 +2336,12 @@ namespace ForsakenLords
                 }
                 CancelPendingModes(); _placingBuilding = bt; _renderer.PlacingBuildingType = bt; _hud.SetActivePlacingBuilding(bt);
                 _audio.PlayUiClick();
-                if (bt.HasValue) { var s = GameCatalog.GetBuilding(bt.Value); _hud.SetModeBanner($"Tap map to place {s.Name} ({s.CostTimber} Timb • {s.CostOre} Ore)"); }
+                if (bt.HasValue)
+                {
+                    _renderer.CursorWorldPos = _camera.Position;
+                    var s = GameCatalog.GetBuilding(bt.Value);
+                    _hud.SetModeBanner($"Tap map to place {s.Name} ({s.CostTimber} Timb • {s.CostOre} Ore)");
+                }
             };
             _hud.OnQueuePeasant += () =>
             {
@@ -3545,8 +3532,31 @@ namespace ForsakenLords
             _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
             _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
             _camera.InputEnabled = true;
-            _camera.Zoom = new Vector2(0.76f, 0.76f);
+            _camera.SetZoomImmediate(0.76f);
             _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
+        }
+
+        private void CycleAlertHistoryOrKeep()
+        {
+            if (_world == null) return;
+            if (_alertHistory.Count > 0)
+            {
+                if (_alertHistoryCursor >= _alertHistory.Count) _alertHistoryCursor = 0;
+                var entry = _alertHistory[_alertHistoryCursor];
+                int shownIdx = _alertHistoryCursor + 1;
+                _alertHistoryCursor = (_alertHistoryCursor + 1) % _alertHistory.Count;
+                _camera.FocusWorldPosition(new Vector2(entry.Pos.X, entry.Pos.Y));
+                _hud.ShowToast($"Alert ({shownIdx}/{_alertHistory.Count}): {entry.Label}", new Color(1f, 0.86f, 0.40f));
+                return;
+            }
+            var (alT, alPos, _) = _world.GetAlertState(_localFaction);
+            if (alT > 0f && alPos.LengthSquared() > 1f)
+            {
+                _camera.FocusWorldPosition(new Vector2(alPos.X, alPos.Y));
+                return;
+            }
+            var k = _world.GetKeep(_localFaction);
+            if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y));
         }
 
         private void ExitMapEditorToTitle()
@@ -3885,9 +3895,13 @@ namespace ForsakenLords
             {
                 _camera.InputEnabled = _inMatch && !_pauseMenuOpen && !_hud.HasOpenSubModal && !_hud.IsBlockingCutsceneVisible && !_endModalShown;
                 _camera.AllowLongPress = !HasPendingMode();
-                _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
                 bool isMobileOs = OS.HasFeature("android") || OS.HasFeature("ios");
-                _renderer.SuppressWorldHover = _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsRadialOrQuickMenuOpen || GetViewport().GuiGetHoveredControl() != null || isMobileOs;
+                _renderer.CursorWorldPos = (isMobileOs && _placingBuilding.HasValue)
+                    ? _camera.Position
+                    : _camera.ScreenToWorld(GetViewport().GetMousePosition());
+                bool guiHovered = GetViewport().GuiGetHoveredControl() != null;
+                _renderer.SuppressWorldHover = _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsRadialOrQuickMenuOpen || guiHovered || isMobileOs;
+                _renderer.SuppressBuildingGhost = _pauseMenuOpen || _hud.HasOpenSubModal || (!isMobileOs && guiHovered);
             }
             _camera.SuppressSingleFingerDrag = false;
             if ((!_pauseMenuOpen && !_hud.HasOpenSubModal) || _lan.IsConnectedMatch)

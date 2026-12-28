@@ -1018,6 +1018,9 @@ namespace ForsakenLords.UI
         private LineEdit _editorCodeEdit = null!;
         private Button _editorBrushSizeBtn = null!;
         private readonly Dictionary<TileKind, Button> _editorBrushBtns = new();
+        private readonly Button?[] _editorStampBtns = new Button?[3];
+        private int _activeEditorStamp = -1;
+        private bool _briefingReturnToEndModal;
         private TileKind _activeEditorBrush = TileKind.Forest;
         private int _activeEditorRadius = 1;
         private PanelContainer _spectatorBanner = null!;
@@ -2910,17 +2913,28 @@ namespace ForsakenLords.UI
             if (_quickUnitGrid == null) return;
             bool hasBothCosts = costTimber > 0 && costOre > 0;
             bool hasAnyCost = costTimber > 0 || costOre > 0;
-            float tileW = hasBothCosts ? 68f : (hasAnyCost ? 58f : 52f);
-            float tileH = hasAnyCost ? 52f : 46f;
+            bool canAfford = true;
+            bool okT = true, okO = true;
+            if (hasAnyCost && _world != null)
+            {
+                var pFs = _world.GetFaction(LocalFaction);
+                okT = pFs.Timber >= costTimber;
+                okO = pFs.Ore >= costOre;
+                canAfford = okT && okO;
+            }
+            bool effDimmed = dimmed || !canAfford;
+            bool largeTouch = IsLargeTouchActionMode;
+            float tileW = hasBothCosts ? 70f : (hasAnyCost ? 60f : (largeTouch ? 56f : 52f));
+            float tileH = hasAnyCost ? 54f : (largeTouch ? 50f : 46f);
             if (label.Contains('\n')) { tileW = Math.Max(tileW, 82f); tileH = Math.Max(tileH, 62f); }
-            Color effTint = dimmed ? new Color(tint.R * 0.55f, tint.G * 0.55f, tint.B * 0.55f, 0.90f) : tint;
+            Color effTint = effDimmed ? new Color(tint.R * 0.55f, tint.G * 0.55f, tint.B * 0.55f, 0.90f) : tint;
             var btn = new Button
             {
                 CustomMinimumSize = new Vector2(tileW, tileH),
                 FocusMode = Control.FocusModeEnum.None,
                 TooltipText = string.IsNullOrWhiteSpace(tooltip) ? label : tooltip,
                 ClipContents = true,
-                Modulate = dimmed ? new Color(0.76f, 0.78f, 0.84f, 0.88f) : Colors.White
+                Modulate = effDimmed ? new Color(0.76f, 0.78f, 0.84f, 0.88f) : Colors.White
             };
             btn.AddThemeStyleboxOverride("normal", MakeModernButtonStyle(effTint, false, false, false, 6, 3));
             btn.AddThemeStyleboxOverride("hover", MakeModernButtonStyle(effTint.Lightened(0.10f), false, true, false, 6, 3));
@@ -2953,8 +2967,13 @@ namespace ForsakenLords.UI
             lbl.AddThemeFontSizeOverride("font_size", 10);
             lbl.AddThemeColorOverride("font_color", new Color(0.99f, 0.97f, 0.92f));
             vb.AddChild(lbl);
-            if (costTimber > 0 || costOre > 0)
-                vb.AddChild(MakeCostIconRow(costTimber, costOre, _fontSemi, 9, 8, true, out _, out _));
+            if (hasAnyCost)
+            {
+                var cRow = MakeCostIconRow(costTimber, costOre, _fontSemi, 9, 8, true, out var tLbl, out var oLbl);
+                if (tLbl != null && !okT) tLbl.AddThemeColorOverride("font_color", new Color(1f, 0.42f, 0.36f));
+                if (oLbl != null && !okO) oLbl.AddThemeColorOverride("font_color", new Color(1f, 0.42f, 0.36f));
+                vb.AddChild(cRow);
+            }
             btn.AddChild(vb);
             btn.Pressed += () => { HideRadialWheel(); onPress(); };
             _quickUnitGrid.AddChild(btn);
@@ -3163,7 +3182,7 @@ namespace ForsakenLords.UI
 
             int cnt = _quickUnitGrid.GetChildCount();
             float qVpW = MathF.Max(260f, GetViewport().GetVisibleRect().Size.X);
-            int maxCols = IsPortraitPhoneLayout ? Math.Max(2, (int)MathF.Floor((qVpW - 36f) / 68f)) : 9;
+            int maxCols = Math.Clamp((int)MathF.Floor((qVpW - 36f) / 72f), 2, IsLargeTouchActionMode ? 5 : 6);
             _quickUnitGrid.Columns = Math.Max(1, Math.Min(cnt, maxCols));
             PositionQuickPopupNextTo(screenPos);
         }
@@ -3223,7 +3242,7 @@ namespace ForsakenLords.UI
             {
                 bool popFull = pfK.PopFree <= 0;
                 AddQuickPopupTile("Drone", SpriteVault.ForUnitType(UnitType.Drone), new Color(0.42f, 0.82f, 0.54f), () => OnQueueXenoUnit?.Invoke(UnitType.Drone), GameCatalog.Drone.TrainCostTimber, GameCatalog.Drone.TrainCostOre, popFull, popFull ? $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)" : "Spawn Drone (+1 Pop)");
-                if (pfK.KeepTier >= 2)
+                if (pfK.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Cerebrate))
                     AddQuickPopupTile("Synapse", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.84f, 0.36f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.Cerebrate), GameCatalog.Cerebrate.TrainCostTimber, GameCatalog.Cerebrate.TrainCostOre, popFull, popFull ? $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)" : "Spawn Synapse");
                 int xMaxTier = _world.ActiveMissionId > 0 ? _world.ActiveMaxKeepTier : 3;
                 if (pfK.KeepTier < xMaxTier && !_world.HasUpgradeInProgress(LocalFaction, UpgradeKind.KeepTierUpgrade) && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.KeepTierUpgrade))
@@ -3333,16 +3352,20 @@ namespace ForsakenLords.UI
             {
                 bool popFull = pfK.PopFree <= 0;
                 string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
-                AddQuickPopupTile("Queen", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), GameCatalog.BroodQueen.TrainCostTimber, GameCatalog.BroodQueen.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.BroodQueen));
-                AddQuickPopupTile("Broodlord", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Broodlord));
-                AddQuickPopupTile("Leviathan", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.BroodQueen))
+                    AddQuickPopupTile("Queen", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), GameCatalog.BroodQueen.TrainCostTimber, GameCatalog.BroodQueen.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.BroodQueen));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Broodlord))
+                    AddQuickPopupTile("Broodlord", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Broodlord));
+                if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.HiveLeviathan))
+                    AddQuickPopupTile("Leviathan", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre, popFull, popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan));
             }
             void AddQuickUpgradeTile(UpgradeKind uk, string shortLbl, Color accent)
             {
                 int curLvl = pfK.GetUpgradeLevel(uk);
                 if (curLvl >= GameCatalog.GetMaxUpgradeLevel(uk) || !_world.IsUpgradeUnlockedInCampaign(LocalFaction, uk)) return;
+                bool inProg = _world.HasUpgradeInProgress(LocalFaction, uk);
                 var (ut, uo) = GameCatalog.GetUpgradeCost(uk, curLvl);
-                AddQuickPopupTile(shortLbl, SpriteVault.ForUpgrade(uk), accent, () => OnResearchUpgrade?.Invoke(uk), ut, uo, tooltip: GameCatalog.GetUpgradeTooltip(uk, curLvl, pfK.Race));
+                AddQuickPopupTile(inProg ? $"{shortLbl}..." : shortLbl, SpriteVault.ForUpgrade(uk), accent, () => OnResearchUpgrade?.Invoke(uk), inProg ? 0 : ut, inProg ? 0 : uo, dimmed: inProg, tooltip: inProg ? $"{GameCatalog.GetUpgradeShortName(uk, pfK.Race)} researching..." : GameCatalog.GetUpgradeTooltip(uk, curLvl, pfK.Race));
             }
             switch (b.Type)
             {
@@ -3541,6 +3564,7 @@ namespace ForsakenLords.UI
                     {
                         _pauseModal.MoveToFront();
                         _pauseModal.Visible = true;
+                        if (_pauseSettingsOnly) _activeTopModal = _pauseModal;
                     }
                 }
                 else if (_titleOverlay != null && _titleOverlay.Visible && _titleMenuChrome != null)
@@ -3565,6 +3589,15 @@ namespace ForsakenLords.UI
             if (_activeTopModal == _briefingModal && _campaignModal != null)
             {
                 OnStopLoreVoice?.Invoke();
+                if (_briefingReturnToEndModal && _endModal != null)
+                {
+                    _briefingReturnToEndModal = false;
+                    CloseTopModal(_briefingModal);
+                    _endModal.Visible = true;
+                    _endModal.MoveToFront();
+                    return true;
+                }
+                PopulateCampaignList();
                 OpenTopModal(_campaignModal, preservePauseReturn: false);
                 return true;
             }
@@ -3794,6 +3827,7 @@ namespace ForsakenLords.UI
         {
             _activeEditorBrush = kind;
             _activeEditorRadius = radius;
+            _activeEditorStamp = -1;
             foreach (var kv in _editorBrushBtns)
                 ApplyToggleStyle(kv.Value, kv.Key switch
                 {
@@ -3807,8 +3841,32 @@ namespace ForsakenLords.UI
                     TileKind.Dirt => new Color(0.46f, 0.36f, 0.24f),
                     _ => new Color(0.28f, 0.46f, 0.28f)
                 }, kv.Key == kind);
+            RefreshEditorStampHighlights();
             if (_editorBrushSizeBtn != null)
                 _editorBrushSizeBtn.Text = radius <= 0 ? "1×1" : (radius == 1 ? "3×3" : "5×5");
+        }
+
+        public void SetActiveEditorStamp(int stampKind)
+        {
+            _activeEditorStamp = stampKind;
+            if (stampKind >= 0)
+            {
+                foreach (var kv in _editorBrushBtns)
+                    ApplyToggleStyle(kv.Value, new Color(0.28f, 0.40f, 0.36f), false);
+            }
+            else
+            {
+                SetActiveBrush(_activeEditorBrush, _activeEditorRadius);
+                return;
+            }
+            RefreshEditorStampHighlights();
+        }
+
+        private void RefreshEditorStampHighlights()
+        {
+            Color[] cols = { new Color(0.22f, 0.58f, 0.52f), new Color(0.66f, 0.52f, 0.22f), new Color(0.26f, 0.56f, 0.76f) };
+            for (int i = 0; i < _editorStampBtns.Length; i++)
+                if (_editorStampBtns[i] != null) ApplyToggleStyle(_editorStampBtns[i]!, cols[i], _activeEditorStamp == i);
         }
 
         public void ClearMapEditorCodeFocus()
@@ -3907,6 +3965,7 @@ namespace ForsakenLords.UI
         public void ShowCampaignModal(PlayerProfileData profile)
         {
             if (_campaignModal == null) return;
+            _briefingReturnToEndModal = false;
             _lastCampaignProfile = profile;
             _selectedCampDiff = (SkirmishDifficulty)Math.Clamp(profile.CampaignDifficulty, 0, 2);
             PopulateCampaignList();
@@ -3965,7 +4024,7 @@ namespace ForsakenLords.UI
         }
 
         public void ShowBriefingModalForJudge(int missionId) => ShowBriefingModal(missionId, playVoice: false);
-        public void OpenMissionBriefing(int missionId) { if (_endModal != null) _endModal.Visible = false; ShowBriefingModal(missionId, playVoice: true); }
+        public void OpenMissionBriefing(int missionId) { _briefingReturnToEndModal = _endModal != null && _endModal.Visible; if (_endModal != null) _endModal.Visible = false; ShowBriefingModal(missionId, playVoice: true); }
         public void ShowWorkshopModalForJudge() { if (_workshopModal != null) OpenTopModal(_workshopModal, preservePauseReturn: false); }
         public void ShowHowToPlayModalForJudge() { if (_howToPlayModal != null) OpenTopModal(_howToPlayModal, preservePauseReturn: false); }
         public void ShowSaveLoadModalForJudge() => ShowSaveLoadModal(new SaveSlotMeta?[3], true);
@@ -6126,16 +6185,21 @@ namespace ForsakenLords.UI
                         {
                             bool popFull = pf.PopFree <= 0;
                             string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
-                            AddCmdTile("Vesperwing", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre, dimmed: popFull);
-                            AddCmdTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, dimmed: popFull);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Mutalisk))
+                                AddCmdTile("Vesperwing", SpriteVault.ForUnitType(UnitType.Mutalisk), new Color(0.64f, 0.36f, 0.92f), () => OnQueueXenoUnit?.Invoke(UnitType.Mutalisk), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Mutalisk), GameCatalog.Mutalisk.TrainCostTimber, GameCatalog.Mutalisk.TrainCostOre, dimmed: popFull);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.VoidStinger))
+                                AddCmdTile("V.Stinger", SpriteVault.ForUnitType(UnitType.VoidStinger), new Color(0.58f, 0.28f, 0.94f), () => OnQueueXenoUnit?.Invoke(UnitType.VoidStinger), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.VoidStinger), GameCatalog.VoidStinger.TrainCostTimber, GameCatalog.VoidStinger.TrainCostOre, dimmed: popFull);
                         }
                         else if (b.Type == BuildingType.AbyssalDen)
                         {
                             bool popFull = pf.PopFree <= 0;
                             string pfTip = $"Population Full — morph a Brood Pit (+{GameCatalog.BroodPit.PopBonus} Pop)";
-                            AddCmdTile("Queen", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.BroodQueen), GameCatalog.BroodQueen.TrainCostTimber, GameCatalog.BroodQueen.TrainCostOre, dimmed: popFull);
-                            AddCmdTile("Broodlord", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Broodlord), GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre, dimmed: popFull);
-                            AddCmdTile("Leviathan", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan), GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre, dimmed: popFull);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.BroodQueen))
+                                AddCmdTile("Queen", SpriteVault.ForUnitType(UnitType.BroodQueen), new Color(0.42f, 0.88f, 0.44f), () => OnQueueXenoUnit?.Invoke(UnitType.BroodQueen), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.BroodQueen), GameCatalog.BroodQueen.TrainCostTimber, GameCatalog.BroodQueen.TrainCostOre, dimmed: popFull);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Broodlord))
+                                AddCmdTile("Broodlord", SpriteVault.ForUnitType(UnitType.Broodlord), new Color(0.62f, 0.92f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.Broodlord), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.Broodlord), GameCatalog.Broodlord.TrainCostTimber, GameCatalog.Broodlord.TrainCostOre, dimmed: popFull);
+                            if (_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.HiveLeviathan))
+                                AddCmdTile("Leviathan", SpriteVault.ForUnitType(UnitType.HiveLeviathan), new Color(0.86f, 0.34f, 0.28f), () => OnQueueXenoUnit?.Invoke(UnitType.HiveLeviathan), popFull ? pfTip : GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan), GameCatalog.HiveLeviathan.TrainCostTimber, GameCatalog.HiveLeviathan.TrainCostOre, dimmed: popFull);
                         }
                         if (b.TowerMode == TowerUpgradeMode.None && b.PendingTowerUpgrade == TowerUpgradeMode.None)
                         {
@@ -7533,22 +7597,24 @@ namespace ForsakenLords.UI
             edShop.Pressed += () => OnMapEditorStampSelect?.Invoke(1);
             var edRelay = MakeButton("+RELAY", new Color(0.26f, 0.56f, 0.76f), 44, 11); edRelay.CustomMinimumSize = new Vector2(72, 44);
             edRelay.Pressed += () => OnMapEditorStampSelect?.Invoke(2);
+            _editorStampBtns[0] = edHeal; _editorStampBtns[1] = edShop; _editorStampBtns[2] = edRelay;
             edRow1.AddChild(_editorBrushSizeBtn); edRow1.AddChild(edPreset); edRow1.AddChild(edSeed); edRow1.AddChild(edUndo); edRow1.AddChild(edRedo); edRow1.AddChild(edHeal); edRow1.AddChild(edShop); edRow1.AddChild(edRelay);
             edRow1Scroll.AddChild(edRow1);
             ApplySleekScrollbarTheme(edRow1Scroll);
             RegisterTouchScroll(edRow1Scroll);
             edBox.AddChild(edRow1Scroll);
-            var edRow2 = new HBoxContainer(); edRow2.AddThemeConstantOverride("separation", 6);
-            _editorCodeEdit = new LineEdit { Text = "", PlaceholderText = "FLMAP2:... or numeric seed", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
-            _editorCodeEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.56f, 0.72f, 0.54f, 0.80f), 1, 10, 6));
-            _editorCodeEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 10, 6));
-            var edCopy = MakeButton("COPY", new Color(0.36f, 0.56f, 0.68f), 44, 12); edCopy.CustomMinimumSize = new Vector2(78, 44);
+            var edRow2 = new HBoxContainer(); edRow2.AddThemeConstantOverride("separation", 4);
+            _editorCodeEdit = new LineEdit { Text = "", PlaceholderText = "FLMAP2:... or seed", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(120, 44) };
+            _editorCodeEdit.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.56f, 0.72f, 0.54f, 0.80f), 1, 8, 6));
+            _editorCodeEdit.AddThemeStyleboxOverride("focus", MakePanelStyle(new Color(0.07f, 0.09f, 0.14f, 0.98f), new Color(1f, 0.84f, 0.34f, 0.98f), 2, 8, 6));
+            var edCopy = MakeButton("COPY", new Color(0.36f, 0.56f, 0.68f), 44, 11); edCopy.CustomMinimumSize = new Vector2(54, 44);
             edCopy.Pressed += () => OnMapEditorCopyCode?.Invoke();
-            var edLoad = MakeButton("LOAD", new Color(0.68f, 0.54f, 0.28f), 44, 12); edLoad.CustomMinimumSize = new Vector2(78, 44);
+            var edLoad = MakeButton("LOAD", new Color(0.68f, 0.54f, 0.28f), 44, 11); edLoad.CustomMinimumSize = new Vector2(54, 44);
             edLoad.Pressed += () => OnMapEditorLoadCode?.Invoke(_editorCodeEdit.Text);
-            var edPlay = MakeButton("PLAY MAP", new Color(0.28f, 0.64f, 0.34f), 44, 13); edPlay.CustomMinimumSize = new Vector2(116, 44);
+            var edPlay = MakeButton("PLAY", new Color(0.28f, 0.64f, 0.34f), 44, 12); edPlay.CustomMinimumSize = new Vector2(68, 44);
+            edPlay.TooltipText = "Validate and play this custom map";
             edPlay.Pressed += () => OnMapEditorPlay?.Invoke(_editorCodeEdit.Text);
-            var edBack = MakeButton("BACK", new Color(0.62f, 0.34f, 0.32f), 44, 12); edBack.CustomMinimumSize = new Vector2(82, 44);
+            var edBack = MakeButton("BACK", new Color(0.62f, 0.34f, 0.32f), 44, 11); edBack.CustomMinimumSize = new Vector2(56, 44);
             edBack.Pressed += () => OnMapEditorExit?.Invoke();
             edRow2.AddChild(_editorCodeEdit); edRow2.AddChild(edCopy); edRow2.AddChild(edLoad); edRow2.AddChild(edPlay); edRow2.AddChild(edBack);
             edBox.AddChild(edRow2);
@@ -10853,7 +10919,7 @@ namespace ForsakenLords.UI
             _pauseDoneBtn.Visible = false;
             _pauseDoneBtn.CustomMinimumSize = new Vector2(180, 48);
             _pauseDoneBtn.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
-            _pauseDoneBtn.Pressed += () => CloseTopModal(_pauseModal);
+            _pauseDoneBtn.Pressed += () => { _pauseSettingsOnly = false; CloseTopModal(_pauseModal); };
             rootBox.AddChild(_pauseDoneBtn);
 
             SelectPauseTab(0);
@@ -11254,7 +11320,22 @@ namespace ForsakenLords.UI
             bGo.Pressed += () => { OnStopLoreVoice?.Invoke(); CloseTopModal(_briefingModal); OnStartCampaignMission?.Invoke(_pendingMissionId); };
             var bBack = MakeButton("BACK", new Color(0.32f, 0.34f, 0.40f), 44, 14);
             bBack.CustomMinimumSize = new Vector2(114, 44);
-            bBack.Pressed += () => { OnStopLoreVoice?.Invoke(); OpenTopModal(_campaignModal, preservePauseReturn: false); };
+            bBack.Pressed += () =>
+            {
+                OnStopLoreVoice?.Invoke();
+                if (_briefingReturnToEndModal && _endModal != null)
+                {
+                    _briefingReturnToEndModal = false;
+                    CloseTopModal(_briefingModal);
+                    _endModal.Visible = true;
+                    _endModal.MoveToFront();
+                }
+                else
+                {
+                    PopulateCampaignList();
+                    OpenTopModal(_campaignModal, preservePauseReturn: false);
+                }
+            };
             bRow.AddChild(bGo); bRow.AddChild(bBack); bRootBox.AddChild(bRow);
 
             // LAN / Direct-IP Multiplayer Modal

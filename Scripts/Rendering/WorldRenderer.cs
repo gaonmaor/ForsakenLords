@@ -343,6 +343,7 @@ namespace ForsakenLords.Rendering
         public bool PendingMoveMode { get; set; }
         public PendingOrderCursorKind? PendingOrderCursor { get; set; }
         public bool SuppressWorldHover { get; set; }
+        public bool SuppressBuildingGhost { get; set; }
         public int PendingRallyBuildingId { get; set; } = -1;
         public int PendingAssignSquadId { get; set; } = -1;
 
@@ -3973,8 +3974,8 @@ namespace ForsakenLords.Rendering
                     new Color(pt.Color.R, pt.Color.G, pt.Color.B, a * pt.Color.A));
             }
 
-            // 10. Animated Building placement ghost
-            if (PlacingBuildingType.HasValue) DrawBuildingGhost(ci, PlacingBuildingType.Value);
+            // 10. Animated Building placement ghost (skip when cursor is over HUD chrome so it never peeks under menus!)
+            if (PlacingBuildingType.HasValue && !SuppressBuildingGhost) DrawBuildingGhost(ci, PlacingBuildingType.Value);
 
             // 11. Pending zone order reticle
             if (PendingZoneOrder.HasValue)
@@ -6681,7 +6682,7 @@ namespace ForsakenLords.Rendering
                                 { nearOre = true; break; }
                     }
                     var cellR = new Rect2(wx * WorldMap.TileSize + 1f, wy * WorldMap.TileSize + 1f, WorldMap.TileSize - 2f, WorldMap.TileSize - 2f);
-                    ci.DrawRect(cellR, !tileOk ? badCell : (nearOre ? oreBufCell : okCell));
+                    ci.DrawRect(cellR, (!tileOk || !valid) ? badCell : (nearOre ? oreBufCell : okCell));
                 }
             }
             if (!valid && !string.IsNullOrEmpty(invalidReason))
