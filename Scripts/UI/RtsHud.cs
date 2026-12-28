@@ -132,6 +132,23 @@ namespace ForsakenLords.UI
             }
         }
 
+        public override void _Input(InputEvent @event)
+        {
+            if (!_dragging || _dragTouchIndex < 0 || _world == null) return;
+            if (@event is InputEventScreenDrag sd && sd.Index == _dragTouchIndex)
+            {
+                Vector2 localPos = GetGlobalTransformWithCanvas().AffineInverse() * sd.Position;
+                EmitJump(localPos);
+                GetViewport().SetInputAsHandled();
+            }
+            else if (@event is InputEventScreenTouch st && !st.Pressed && st.Index == _dragTouchIndex)
+            {
+                _dragging = false;
+                _dragTouchIndex = -1;
+                GetViewport().SetInputAsHandled();
+            }
+        }
+
         public override void _GuiInput(InputEvent @event)
         {
             if (_world == null) return;
@@ -148,7 +165,11 @@ namespace ForsakenLords.UI
                 else if (st.Index == _dragTouchIndex) { _dragging = false; _dragTouchIndex = -1; }
                 AcceptEvent();
             }
-            else if (@event is InputEventScreenDrag sd && _dragging && sd.Index == _dragTouchIndex) { EmitJump(sd.Position); AcceptEvent(); }
+            else if (@event is InputEventScreenDrag sd)
+            {
+                if (_dragging && sd.Index == _dragTouchIndex) EmitJump(sd.Position);
+                AcceptEvent();
+            }
             else if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
             {
                 if (mb.Pressed)
@@ -5528,6 +5549,8 @@ namespace ForsakenLords.UI
             if (_selectedUnitIds.Count > 1 && _selectedSquadId < 0)
             {
                 _selectedUnitIds.RemoveAll(id => { var cu = _world.GetUnit(id); return cu == null || !cu.IsAlive || cu.IsHiddenInside; });
+                if (_selectedUnitIds.Count == 1)
+                    _selectedUnitId = _selectedUnitIds[0];
                 if (_selectedUnitIds.Count > 1)
                 {
                     int xorIds = 0;

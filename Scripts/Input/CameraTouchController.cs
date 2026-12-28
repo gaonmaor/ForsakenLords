@@ -79,7 +79,7 @@ namespace ForsakenLords.Input
             progress = 0f;
             if (!InputEnabled || !AllowLongPress) return false;
             double nowSec = Time.GetTicksMsec() * 0.001;
-            if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive)
+            if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchIsDragging && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive)
             {
                 double elapsed = nowSec - _touchDownTimeSec;
                 if (elapsed >= 0.08 && elapsed < LongPressDelaySec)
@@ -213,7 +213,7 @@ namespace ForsakenLords.Input
             if (InputEnabled && AllowLongPress)
             {
                 double nowSec = Time.GetTicksMsec() * 0.001;
-                if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive && (nowSec - _touchDownTimeSec) >= LongPressDelaySec)
+                if (_activeTouches.Count == 1 && _primaryTouchId >= 0 && !_touchIsDragging && !_touchHoldCancelled && !_touchLongPressFired && !_lassoActive && (nowSec - _touchDownTimeSec) >= LongPressDelaySec)
                 {
                     _touchLongPressFired = true;
                     OnWorldLongPress?.Invoke(_touchStartPos, ScreenToWorld(_touchStartPos));
@@ -309,16 +309,20 @@ namespace ForsakenLords.Input
                     GetViewport().SetInputAsHandled();
                     return;
                 }
-                if (!st.Pressed && _holdDragLasso && st.Index == _primaryTouchId)
+                if (!st.Pressed && (_holdDragLasso || _lassoActive) && st.Index == _primaryTouchId)
                 {
+                    bool wasHoldDrag = _holdDragLasso;
                     _holdDragLasso = false;
                     _lassoActive = false;
+                    _touchIsDragging = false;
+                    _touchHoldCancelled = false;
                     _touchLongPressFired = false;
                     _activeTouches.Remove(st.Index);
                     _primaryTouchId = -1;
                     Rect2 wr = MakeWorldRect(_lassoStartScreen, st.Position);
                     OnLassoUpdate?.Invoke(null);
                     if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
+                    else if (!wasHoldDrag) OnWorldTap?.Invoke(ScreenToWorld(st.Position));
                     GetViewport().SetInputAsHandled();
                     return;
                 }
@@ -558,13 +562,18 @@ namespace ForsakenLords.Input
 
         private void HandleScreenDrag(InputEventScreenDrag sd)
         {
+            // Never inject ghost touches that originated on HUD/Minimap controls into world camera tracking!
+            if (!_activeTouches.ContainsKey(sd.Index)) return;
             _activeTouches[sd.Index] = sd.Position;
 
             if (_activeTouches.Count == 1 && sd.Index == _primaryTouchId)
             {
                 float moveDist = sd.Position.DistanceTo(_touchStartPos);
                 if (!_touchIsDragging && moveDist >= TapThresholdPx)
+                {
                     _touchIsDragging = true;
+                    _touchHoldCancelled = true;
+                }
                 if (!_touchHoldCancelled && moveDist >= LongPressWobblePx)
                     _touchHoldCancelled = true;
 

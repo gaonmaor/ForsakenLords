@@ -4583,12 +4583,26 @@ namespace ForsakenLords.Core
             return issued;
         }
 
-        public bool EnqueueUnitWaypoint(int unitId, Vec2 worldPos, bool attackMove)
+        public bool EnqueueUnitWaypoint(int unitId, Vec2 worldPos, bool attackMove) =>
+            EnqueueUnitWaypointInternal(unitId, worldPos, attackMove, keepSquad: false);
+
+        private bool EnqueueUnitWaypointInternal(int unitId, Vec2 worldPos, bool attackMove, bool keepSquad)
         {
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.State == UnitState.TrainingInside) return false;
+            // If a Company member is marching to squad.ZoneCenter (no individual ManualMoveTarget yet), preserve Point A before queueing Point B!
+            if (keepSquad && !u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue && u.TargetUnitId < 0 && u.TargetBuildingId < 0 && u.SquadId >= 0)
+            {
+                var sq = GetSquad(u.SquadId);
+                if (sq != null && Vec2.Distance(u.Position, sq.ZoneCenter) > 48f)
+                {
+                    Vec2 curLeg = ResolveExactOrWalkableGoal(u, sq.ZoneCenter);
+                    if (sq.Order == SquadOrderType.AttackTarget || sq.Order == SquadOrderType.HuntArea) u.AttackMoveTarget = curLeg;
+                    else u.ManualMoveTarget = curLeg;
+                }
+            }
             if (!u.ManualMoveTarget.HasValue && !u.AttackMoveTarget.HasValue && u.TargetUnitId < 0 && u.TargetBuildingId < 0)
-                return attackMove ? IssueUnitAttackMove(unitId, worldPos) : IssueUnitMove(unitId, worldPos);
+                return attackMove ? IssueUnitAttackMoveInternal(unitId, worldPos, keepSquad) : IssueUnitMoveInternal(unitId, worldPos, keepSquad);
             if (u.WaypointQueue.Count >= 6) return false;
             Vec2 goal = ResolveExactOrWalkableGoal(u, worldPos);
             u.IsPatrolling = false; u.PatrolAnchorA = null; u.PatrolAnchorB = null;
@@ -4599,12 +4613,15 @@ namespace ForsakenLords.Core
         public int EnqueueGroupWaypoint(IReadOnlyList<int> unitIds, Vec2 worldPos, bool attackMove, FormationKind formation = FormationKind.Line)
         {
             int queued = 0;
+            var keptSquads = CollectGroupOfficerSquads(unitIds, worldPos, attackMove ? SquadOrderType.AttackTarget : SquadOrderType.HoldZone);
             var sorted = SortUnitsForFormation(unitIds, out Vec2 centroid);
             Vec2 fwd = (worldPos - centroid).LengthSquared() > 4f ? (worldPos - centroid).Normalized() : new Vec2(1f, 0f);
             for (int i = 0; i < sorted.Count; i++)
             {
                 Vec2 offset = ComputeFormationOffset(formation, i, sorted.Count, fwd, GetUnitFormationRoleTier(sorted[i]));
-                if (EnqueueUnitWaypoint(sorted[i].Id, worldPos + offset, attackMove)) queued++;
+                bool keepSq = keptSquads != null && sorted[i].SquadId >= 0 && keptSquads.Contains(sorted[i].SquadId);
+                Vec2 goal = ResolveGroupFormationGoal(sorted[i], worldPos, worldPos + offset);
+                if (EnqueueUnitWaypointInternal(sorted[i].Id, goal, attackMove, keepSq)) queued++;
             }
             return queued;
         }

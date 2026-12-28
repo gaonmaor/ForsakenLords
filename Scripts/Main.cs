@@ -425,8 +425,16 @@ namespace ForsakenLords
                 GetViewport().SetInputAsHandled();
                 return;
             }
+            if (key.Keycode == Key.Space && _hud.IsCutsceneVisible && !_pauseMenuOpen && !_hud.HasOpenSubModal)
+            {
+                _hud.HideCutscene();
+                _audio.StopVoice();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (!_inMatch || _inReplayMode || _inMapEditor || _lan.IsSpectator || _world == null || _world.Status != MatchStatus.Playing
-                || _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsCutsceneVisible) return;
+                || _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsBlockingCutsceneVisible) return;
+            if (_hud.IsRadialOrQuickMenuOpen) _hud.HideRadialWheel();
 
             // Alt hotkeys for quick tactical actions (never collide with W/A/S/D or plain unit keys)
             if (key.AltPressed)
@@ -490,7 +498,9 @@ namespace ForsakenLords
                             _selectedUnitId = wounded[0].Id;
                             _selectedBuildingId = -1;
                             _selectedSquadId = -1;
-                            _hud.UpdateSelection(_selectedUnitId, -1, -1, _selectedUnitIds);
+                            _activeSubgroupType = null;
+                            _hud.SetActiveSubgroup(null);
+                            SyncSelectionToViews();
                             _camera.FocusWorldPosition(new Vector2(wounded[0].Position.X, wounded[0].Position.Y));
                             _audio.PlaySelectUnit();
                             _hud.ShowToast($"Selected {wounded.Count} wounded unit{(wounded.Count == 1 ? "" : "s")} (<40% HP) [I]", new Color(0.98f, 0.62f, 0.34f));
@@ -1991,20 +2001,32 @@ namespace ForsakenLords
                 }
                 else if (cmd == "skill")
                 {
-                    UnitEntity? su = _selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null;
-                    if (su == null && _selectedSquadId >= 0)
+                    UnitEntity? su = null;
+                    if (_selectedUnitIds.Count > 0)
                     {
-                        var sq = _world.GetSquad(_selectedSquadId);
-                        if (sq != null) su = _world.GetUnit(sq.LieutenantUnitId);
-                    }
-                    if (su == null && _selectedUnitIds.Count > 0)
-                    {
+                        // Prefer active subgroup (matching Key.Q), then any live Hero/SporeLurker/skill bearer in the Warband
+                        if (_activeSubgroupType.HasValue)
+                        {
+                            for (int gi = 0; gi < _selectedUnitIds.Count && su == null; gi++)
+                            {
+                                var cand = _world.GetUnit(_selectedUnitIds[gi]);
+                                if (cand != null && cand.IsAlive && cand.Type == _activeSubgroupType.Value
+                                    && (cand.IsHero || cand.Type == UnitType.SporeLurker || GameCatalog.HasSpecialSkill1(cand)))
+                                    su = cand;
+                            }
+                        }
                         for (int gi = 0; gi < _selectedUnitIds.Count && su == null; gi++)
                         {
                             var cand = _world.GetUnit(_selectedUnitIds[gi]);
                             if (cand != null && cand.IsAlive && (cand.IsHero || cand.Type == UnitType.SporeLurker || GameCatalog.HasSpecialSkill1(cand)))
                                 su = cand;
                         }
+                    }
+                    if (su == null && _selectedUnitId >= 0) su = _world.GetUnit(_selectedUnitId);
+                    if (su == null && _selectedSquadId >= 0)
+                    {
+                        var sq = _world.GetSquad(_selectedSquadId);
+                        if (sq != null) su = _world.GetUnit(sq.LieutenantUnitId);
                     }
                     if (su != null)
                     {
@@ -3748,6 +3770,7 @@ namespace ForsakenLords
             }
             if (_inMatch && _world != null)
             {
+                PruneDeadSelection();
                 _pinSyncTimer -= (float)delta;
                 if (_pinSyncTimer <= 0f) { _pinSyncTimer = 0.5f; SyncControlGroupPinsToHud(); }
             }
@@ -4970,13 +4993,15 @@ namespace ForsakenLords
                 SyncSelectionToViews();
             }
 
-            // Touch double-tap selects all visible same-type combat units (for easy New Co. / ->Co.# / Split!)
+            // Touch double-tap selects all visible same-type units (including Workers!) or focuses lone unit without interrupting orders
             if (fromTouchDoubleTap)
             {
                 UnitEntity? tappedSelf = FindUnitAt(worldPos, _localFaction, 40f);
-                if (tappedSelf != null && tappedSelf.IsCombatUnit && !tappedSelf.IsWorker && !tappedSelf.IsLieutenant && _selectedUnitId == tappedSelf.Id && _selectedSquadId < 0)
+                if (tappedSelf != null && !tappedSelf.IsLieutenant && _selectedUnitId == tappedSelf.Id && _selectedSquadId < 0)
                 {
                     if (TrySelectVisibleSameType(tappedSelf)) return;
+                    _camera.FocusWorldPosition(new Vector2(tappedSelf.Position.X, tappedSelf.Position.Y));
+                    return;
                 }
                 else if (tappedSelf != null && tappedSelf.IsCombatUnit && tappedSelf.IsLieutenant && tappedSelf.SquadId >= 0
                     && (_selectedUnitId == tappedSelf.Id || _selectedSquadId == tappedSelf.SquadId))
@@ -4989,12 +5014,17 @@ namespace ForsakenLords
                 }
             }
 
-            // 1. Production building Rally Point
+            // 1. Production building Rally Point (touch double-tap on the building itself focuses camera instead of self-rallying!)
             if (_selectedBuildingId >= 0)
             {
                 var sb = _world.GetBuilding(_selectedBuildingId);
                 if (sb != null && sb.IsAlive && sb.Faction == _localFaction && sb.SupportsRallyPoint && sb.IsConstructed)
                 {
+                    if (fromTouchDoubleTap && FindBuildingAt(worldPos)?.Id == _selectedBuildingId)
+                    {
+                        _camera.FocusWorldPosition(new Vector2(sb.Center.X, sb.Center.Y));
+                        return;
+                    }
                     if (IsLanClient)
                     {
                         _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SetBuildingRally, EntityId = sb.Id, X = worldPos.X, Y = worldPos.Y });
@@ -6112,6 +6142,52 @@ namespace ForsakenLords
             _hud?.SetActiveSubgroup(null);
             _selectedUnitId = -1; _selectedBuildingId = -1; _selectedSquadId = -1;
             SyncSelectionToViews();
+        }
+
+        private void PruneDeadSelection()
+        {
+            if (_world == null) return;
+            bool changed = false;
+            if (_selectedUnitIds.Count > 0)
+            {
+                for (int i = _selectedUnitIds.Count - 1; i >= 0; i--)
+                {
+                    var u = _world.GetUnit(_selectedUnitIds[i]);
+                    if (u == null || !u.IsAlive || u.IsHiddenInside)
+                    {
+                        _selectedUnitIds.RemoveAt(i);
+                        changed = true;
+                    }
+                }
+            }
+            if (_selectedUnitId >= 0)
+            {
+                var lead = _world.GetUnit(_selectedUnitId);
+                if (lead == null || !lead.IsAlive || lead.IsHiddenInside)
+                {
+                    _selectedUnitId = _selectedUnitIds.Count > 0 ? _selectedUnitIds[0] : -1;
+                    changed = true;
+                }
+            }
+            if (_selectedBuildingId >= 0)
+            {
+                var b = _world.GetBuilding(_selectedBuildingId);
+                if (b == null || !b.IsAlive) { _selectedBuildingId = -1; changed = true; }
+            }
+            if (_selectedSquadId >= 0 && _world.GetSquad(_selectedSquadId) == null)
+            {
+                _selectedSquadId = -1;
+                changed = true;
+            }
+            if (changed)
+            {
+                if (_selectedUnitId < 0 && _selectedUnitIds.Count == 0 && _selectedBuildingId < 0 && _selectedSquadId < 0)
+                {
+                    _activeSubgroupType = null;
+                    _hud?.SetActiveSubgroup(null);
+                }
+                SyncSelectionToViews();
+            }
         }
 
         private void SyncSelectionToViews()

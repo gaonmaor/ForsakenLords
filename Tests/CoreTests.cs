@@ -525,6 +525,7 @@ namespace ForsakenLords.Tests
             Run("v1.67.0 Wave-47B: Colorblind palettes/notches/hero-auras/telegraph, bespoke boss/hero VFX, facing/wheel/RoyalGuard poses, brawl readability, over-fog Z, E-W bridges & particle budget", TestV167Wave47BVisualReadabilityCombatJuiceAndAnimations);
             Run("v1.67.0 Wave-47A: AI worker-quota conservation, 100% siege-tick base defense, beacon capture hold, boss telegraph dodge, smart Hero Ult/Scroll, Enemy Lurker unburrow & Squad Wedge/Expand/Cohesion", TestV167Wave47AAiStrategicMasteryAndMicro);
             Run("v1.67.0 Wave-48A: FoW/macro audio & combatHeat gating, Xeno Veteran/Sapper purity, Campaign Victory no-cutoff, Survival Boss music clear, WebAudio crossfade/gain/overlap, M6 beat fix & PlayError/Relay SFX", TestV167Wave48AAudioFogPurityWebAudioAndSubtitles);
+            Run("v1.67.0 Wave-48B: Touch BOX lasso commit, minimap drag-off & ghost-touch guard, slow pan no hijack, live dialogue hotkeys & SPACE skip, Shift-waypoint Company preserve, touch double-tap & PruneDeadSelection/Key.I/Radial skill", TestV167Wave48BControlsTouchMinimapHotkeysAndSelection);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10915,7 +10916,7 @@ namespace ForsakenLords.Tests
             Assert(cam.Contains("public bool AllowLongPress { get; set; } = true;")
                 && cam.Contains("_mouseRightPressedInWorld") && cam.Contains("else if (!_mouseLeftDragged)"),
                 "CameraTouchController must gate long-press on AllowLongPress, guard world right-click origin & handle slow left-clicks cleanly.");
-            Assert(main.Contains("|| _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsCutsceneVisible")
+            Assert(main.Contains("|| _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsBlockingCutsceneVisible")
                 && main.Contains("_camera.AllowLongPress = !HasPendingMode();")
                 && main.Contains("\"lore_iron_crown_prologue\"") && main.Contains("\"lore_xeno_hive_prologue\""),
                 "Main.cs must block hotkeys/camera during Pause/Modals/Cutscenes, sync AllowLongPress & map all Lore prologue subtitles.");
@@ -12665,6 +12666,54 @@ namespace ForsakenLords.Tests
             Assert(aud.Contains("public void PlayError()") && main.Contains("_audio.PlayError();")
                 && main.Contains("if (!_profile.Data.SubtitlesEnabled) _hud.ClearSubtitle();"),
                 "RtsAudioEngine/Main must wire PlayError() on rejected commands and clear active subtitles when toggled off.");
+        }
+
+        private static void TestV167Wave48BControlsTouchMinimapHotkeysAndSelection()
+        {
+            // 1. Behavioral test: Shift+Right-Click EnqueueGroupWaypoint preserves Company membership & Point A -> Point B queue!
+            var w = new SimulationWorld(seed: 4802) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var lt = w.SpawnUnit(FactionId.Player, UnitType.Warden, kp.Center + new Vec2(120f, 0f));
+            Assert(w.PromoteToLieutenant(lt.Id, out _), "Promote Lt.");
+            var sq = w.GetSquad(lt.SquadId)!;
+            var f1 = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(100f, 20f));
+            var f2 = w.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(100f, -20f));
+            w.AssignUnitToSquad(f1.Id, sq.Id);
+            w.AssignUnitToSquad(f2.Id, sq.Id);
+            Vec2 ptA = kp.Center + new Vec2(360f, 0f);
+            Vec2 ptB = kp.Center + new Vec2(560f, 120f);
+            Assert(w.IssueSquadMove(sq.Id, ptA), "IssueSquadMove Point A.");
+            var ids = new System.Collections.Generic.List<int> { lt.Id, f1.Id, f2.Id };
+            Assert(w.EnqueueGroupWaypoint(ids, ptB, attackMove: false) == 3, "EnqueueGroupWaypoint Point B must succeed for all 3.");
+            Assert(f1.SquadId == sq.Id && f2.SquadId == sq.Id && sq.MemberIds.Count == 2,
+                $"Shift+Right-Click EnqueueGroupWaypoint must NEVER disband Company (f1.sq={f1.SquadId}, f2.sq={f2.SquadId}, members={sq.MemberIds.Count}).");
+            Assert(lt.WaypointQueue.Count == 1 && f1.WaypointQueue.Count == 1 && f2.WaypointQueue.Count == 1,
+                "Company members marching to Point A must queue Point B instead of overwriting Point A.");
+
+            string root = FindRepoRoot()!;
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            // 2. Touch BOX ON lasso commit, ghost-touch guard & slow-pan long-press cancellation
+            Assert(cam.Contains("if (!st.Pressed && (_holdDragLasso || _lassoActive) && st.Index == _primaryTouchId)")
+                && cam.Contains("if (!_activeTouches.ContainsKey(sd.Index)) return;")
+                && cam.Contains("!_touchIsDragging && !_touchHoldCancelled && !_touchLongPressFired"),
+                "CameraTouchController must commit touch BOX lasso, reject ghost touches, and never hijack slow 1-finger pans.");
+
+            // 3. Minimap drag-off _Input completion + drag AcceptEvent + Warband survivor lead promotion
+            Assert(hud.Contains("Vector2 localPos = GetGlobalTransformWithCanvas().AffineInverse() * sd.Position;")
+                && hud.Contains("if (_selectedUnitIds.Count == 1)\r\n                    _selectedUnitId = _selectedUnitIds[0];")
+                   || hud.Contains("if (_selectedUnitIds.Count == 1)\n                    _selectedUnitId = _selectedUnitIds[0];"),
+                "MinimapControl must track drag-off touches in _Input and RtsHud must promote sole survivor in RefreshContextDock.");
+
+            // 4. Live mid-mission dialogue hotkeys & reachable SPACE skip, Key.I sync, touch double-tap & PruneDeadSelection + Radial skill scan
+            Assert(main.Contains("if (key.Keycode == Key.Space && _hud.IsCutsceneVisible && !_pauseMenuOpen && !_hud.HasOpenSubModal)")
+                && main.Contains("|| _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsBlockingCutsceneVisible) return;")
+                && main.Contains("private void PruneDeadSelection()")
+                && main.Contains("if (fromTouchDoubleTap && FindBuildingAt(worldPos)?.Id == _selectedBuildingId)")
+                && main.Contains("if (_activeSubgroupType.HasValue)"),
+                "Main.cs must keep hotkeys live during non-blocking dialogue, enable SPACE skip, prune dead selection, guard touch double-tap, and scan Warbands for Radial SKILL.");
         }
     }
 }
