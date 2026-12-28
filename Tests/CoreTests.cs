@@ -534,6 +534,7 @@ namespace ForsakenLords.Tests
             Run("v1.68.0 Wave-51B: WebAudio lazy music/ambience + LRU + iOS interrupted/callout/cancelAndHold, FP16 fog_of_war + splat-guarded terrain + NaN-safe title shader, SyncEntitySprites culling & zero-alloc HUD/Minimap/Title arrays", TestV168Wave51BPerformanceShadersAndWebAudioOptimizations);
             Run("v1.68.0 Wave-51A: LAN chat RemoveChild freeze fix, Spectator disconnect Rival guard, burrowed Lurker stealth targeting/squad guard, Replay LAN disconnect & Mutators, FallenHero KillCount, numeric seed preset preservation & SaveCodec LastCampaignBeatTime", TestV168Wave51ASaveLanReplayAndMapEditorFixes);
             Run("v1.68.0 Wave-52B: Touch popover global-coord fix, scrollable CMD dock, Desktop Fallen-Hero Revive & empty HeroStrip hide, narrow Save/Load 2-tap DEL, Xeno officer voices, FoW shake/spatial destroy, Neutral Boss no-Dreadlord leak, Subtitle parity & Judge v6 stages 121-122", TestV168Wave52BUiAudioSubtitlesAndJudgeEvolution);
+            Run("v1.68.0 Wave-52A: Dedicated Neutral faction (no Enemy Doctrine/upgrade leak), ground-only elevation (fair anti-air), ranged Hero auto-cast ranges, Commander exclusive auto-cast, Attack-Ground/FrostBolt splash, Neutral camp guard-tracking/leash, summon squad/Broodlord fixes, TownPortal squad sync & Xeno CDR floor", TestV168Wave52ACombatSpellsSummonsCampsAndTownPortalFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -13115,6 +13116,148 @@ namespace ForsakenLords.Tests
                 && judge.Contains("123_phone_port_popover_3hero_cmd.png")
                 && judge.Contains("SquadZoneCirclesDrawnLastFrame"),
                 "WorldRenderer & RtsAiJudge must include live QA Stages 121-122 verifying HUD popover, compact 3-Hero+1-Fallen strip, unique CMD Name+Type, and squad zone circle visibility.");
+        }
+
+        private static void TestV168Wave52ACombatSpellsSummonsCampsAndTownPortalFixes()
+        {
+            // 1. GetFaction(Neutral) never leaks Enemy Doctrine or upgrades onto Neutral Creeps/Bosses
+            var w = new SimulationWorld(seed: 5201, playerRace: RaceId.IronCrown, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            w.Enemy.Doctrine = CommanderDoctrine.IronVanguard;
+            w.Enemy.WeaponUpgradeLevel = 2;
+            w.Enemy.ArmorUpgradeLevel = 2;
+            w.Enemy.ArcaneUpgradeLevel = 2;
+            Assert(w.GetFaction(FactionId.Neutral).Id == FactionId.Neutral && w.GetFaction(FactionId.Neutral).Doctrine == CommanderDoctrine.Default,
+                "GetFaction(Neutral) must return dedicated zero-upgrade Neutral faction.");
+            var golem = w.SpawnUnit(FactionId.Neutral, UnitType.ForestGolem, new Vec2(700f, 700f));
+            Assert(MathF.Abs(golem.MaxHp - GameCatalog.GetUnit(UnitType.ForestGolem).MaxHp) < 0.5f,
+                $"Neutral ForestGolem must not inherit Enemy IronVanguard +15% HP (got {golem.MaxHp} vs {GameCatalog.GetUnit(UnitType.ForestGolem).MaxHp}).");
+
+            // 2. Ground-vs-Air combat has zero uphill (-18%) penalty on Archer vs Dragon on flat ground (Elevation 1)
+            var wAir = new SimulationWorld(seed: 5202, playerRace: RaceId.IronCrown, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            wAir.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+            Vec2 flatPos = wAir.GetKeep(FactionId.Player)!.Center + new Vec2(96f, 0f);
+            var arc = wAir.SpawnUnit(FactionId.Player, UnitType.Archer, flatPos);
+            var drg = wAir.SpawnUnit(FactionId.Enemy, UnitType.Dragon, flatPos + new Vec2(120f, 0f));
+            float drgStartHp = drg.Hp;
+            StepSeconds(wAir, 1.3f, 0.05f);
+            float dealt = drgStartHp - drg.Hp;
+            Assert(dealt >= 16f, $"Archer anti-air shot on flat ground must deal full +25% bonus without -18% uphill penalty (dealt {dealt:F1}).");
+
+            // 3. Ranged Shadowstalker Crossbowman auto-casts Volley at 215px attack range
+            var wHero = new SimulationWorld(seed: 5203, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            wHero.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+            Vec2 hBase = wHero.GetKeep(FactionId.Player)!.Center + new Vec2(120f, 0f);
+            var ss = wHero.SpawnUnit(FactionId.Player, UnitType.Crossbowman, hBase);
+            ss.IsHero = true; ss.HeroLevel = 3; ss.HeroLineage = HeroLineage.Shadowstalker; ss.Name = "Lyra";
+            var tgt = wHero.SpawnUnit(FactionId.Enemy, UnitType.Ravager, hBase + new Vec2(215f, 0f));
+            tgt.ManualGuardPos = tgt.Position;
+            StepSeconds(wHero, 0.8f, 0.05f);
+            Assert(ss.HeroSkillCooldown > 0.5f, $"Shadowstalker Crossbowman must auto-cast Volley at 215px attack range (cd={ss.HeroSkillCooldown:F2}).");
+
+            // 4. Promoted BroodQueen Commander must NOT burn Hive Call out of combat next to Overhive
+            var wCmd = new SimulationWorld(seed: 5204, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            wCmd.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+            wCmd.Player.Ore = 500;
+            var ov = wCmd.GetKeep(FactionId.Player)!;
+            ov.LarvaCharges = 1;
+            var bq = wCmd.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ov.Center + new Vec2(70f, 0f));
+            Assert(wCmd.PromoteToLieutenant(bq.Id, out _) && wCmd.PromoteToCommander(bq.Id, out _), "Promote BroodQueen to Commander.");
+            StepSeconds(wCmd, 1.5f, 0.1f);
+            Assert(bq.SpecialSkill1Cooldown <= 0.01f && bq.SpecialSkill2Cooldown <= 0.01f,
+                $"BroodQueen Commander must not waste Hive Pulse/Hive Call out of combat (cd1={bq.SpecialSkill1Cooldown:F1}, cd2={bq.SpecialSkill2Cooldown:F1}).");
+
+            // 5. Attack-Ground Boulder splash > 60% (not 28%!) and CrystalBasilisk FrostBolt splashes nearby targets
+            var wSpl = new SimulationWorld(seed: 5205, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            wSpl.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+            Vec2 spBase = wSpl.GetKeep(FactionId.Player)!.Center + new Vec2(120f, 0f);
+            var cat = wSpl.SpawnUnit(FactionId.Player, UnitType.Catapult, spBase);
+            var dummy = wSpl.SpawnUnit(FactionId.Enemy, UnitType.Footman, spBase + new Vec2(220f, 18f));
+            dummy.Armor = 0f; dummy.MaxHp = 300f; dummy.Hp = 300f; dummy.ManualGuardPos = dummy.Position;
+            wSpl.IssueUnitAttackGround(cat.Id, spBase + new Vec2(220f, 0f));
+            StepSeconds(wSpl, 2.5f, 0.05f);
+            float agDmg = 300f - dummy.Hp;
+            Assert(agDmg >= 28f, $"Attack-Ground Boulder splash must not be slashed to 28% (dealt {agDmg:F1}).");
+
+            // 6. Neutral Camp kite-to-clear blocked + guards leash back
+            var wCamp = new SimulationWorld(seed: 5206, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            int relicsBefore = wCamp.RelicDrops.Count;
+            Vec2 camp0 = wCamp.Map.TileToWorldCenter(wCamp.Map.NeutralCampTiles[0].X, wCamp.Map.NeutralCampTiles[0].Y);
+            var campGuards = new System.Collections.Generic.List<UnitEntity>();
+            foreach (var nu in wCamp.Units)
+                if (nu.Faction == FactionId.Neutral && Vec2.Distance(nu.Position, camp0) < 120f) campGuards.Add(nu);
+            Assert(campGuards.Count >= 2, "Camp 0 must have spawned Neutral guards.");
+            // Displace all camp 0 guards >300px away while alive — camp must NOT reward and guards must leash back!
+            foreach (var g in campGuards) g.Position = camp0 + new Vec2(310f, 0f);
+            StepSeconds(wCamp, 1.0f, 0.1f);
+            Assert(wCamp.RelicDrops.Count == relicsBefore, "Kiting live Neutral guards >220px from camp must NOT clear camp or drop a Relic!");
+            Assert(Vec2.Distance(campGuards[0].Position, camp0) < 305f, "Displaced Neutral camp guard must leash back toward camp anchor.");
+
+            // 7. Summons never AutoRecruit into squads, never become Lieutenant, and never starve Broodlord hatches
+            var wSum = new SimulationWorld(seed: 5207, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            wSum.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+            var sumKeep = wSum.GetKeep(FactionId.Player)!;
+            var sq0 = wSum.GetFactionSquads(FactionId.Player)[0];
+            sq0.AutoRecruit = true;
+            var sumUnit = wSum.SpawnUnit(FactionId.Player, UnitType.Scytheling, sumKeep.Center + new Vec2(75f, 0f));
+            sumUnit.IsSummoned = true; sumUnit.SummonLifeRemaining = 18f; sumUnit.Name = "Broodling";
+            StepSeconds(wSum, 1.0f, 0.1f);
+            Assert(sumUnit.SquadId < 0, "Temporary summoned unit must NEVER AutoRecruit into a permanent Squad.");
+            // 5 active non-Broodlord summons must not prevent Broodlord from hatching Broodlord Spawn
+            for (int si = 0; si < 4; si++)
+            {
+                var exSum = wSum.SpawnUnit(FactionId.Player, UnitType.Scytheling, sumKeep.Center + new Vec2(90f + si * 12f, 20f));
+                exSum.IsSummoned = true; exSum.SummonLifeRemaining = 20f; exSum.Name = "Broodling";
+            }
+            var bl = wSum.SpawnUnit(FactionId.Player, UnitType.Broodlord, sumKeep.Center + new Vec2(160f, 0f));
+            var blTgt = wSum.SpawnUnit(FactionId.Enemy, UnitType.Footman, sumKeep.Center + new Vec2(320f, 0f));
+            blTgt.MaxHp = 500f; blTgt.Hp = 500f; blTgt.ManualGuardPos = blTgt.Position;
+            StepSeconds(wSum, 3.0f, 0.05f);
+            int blSpawns = 0;
+            foreach (var u in wSum.Units) if (u.IsAlive && u.IsSummoned && u.Name == "Broodlord Spawn") blSpawns++;
+            Assert(blSpawns >= 1, $"Broodlord must still hatch Broodlord Spawns despite 5 other faction summons (got {blSpawns}).");
+
+            // 8. TownPortal updates teleported Lieutenant's Squad ZoneCenter to Keep & detaches stranded members
+            var wTp = new SimulationWorld(seed: 5208, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            wTp.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+            wTp.Player.Ore = 500;
+            var tpKeep = wTp.GetKeep(FactionId.Player)!;
+            Vec2 farSpot = new(wTp.Map.WorldWidth * 0.65f, wTp.Map.WorldHeight * 0.50f);
+            var tpHero = wTp.SpawnUnit(FactionId.Player, UnitType.Champion, farSpot);
+            tpHero.IsHero = true; tpHero.HeroLevel = 4; tpHero.HeroLineage = HeroLineage.Warlord;
+            tpHero.Consumables.Add(HeroConsumableKind.TownPortal);
+            var tpLt = wTp.SpawnUnit(FactionId.Player, UnitType.Warden, farSpot + new Vec2(24f, 0f));
+            Assert(wTp.PromoteToLieutenant(tpLt.Id, out _), "Promote tpLt to Lieutenant.");
+            var tpSq = wTp.GetSquad(tpLt.SquadId)!;
+            tpSq.Order = SquadOrderType.HoldZone;
+            tpSq.ZoneCenter = farSpot;
+            var tpAlly = wTp.SpawnUnit(FactionId.Player, UnitType.Footman, farSpot + new Vec2(48f, 0f));
+            wTp.AssignUnitToSquad(tpAlly.Id, tpSq.Id);
+            // Second squad whose Lieutenant stays far away while one member teleports home
+            var farLt = wTp.SpawnUnit(FactionId.Player, UnitType.Warden, farSpot + new Vec2(320f, 0f));
+            Assert(wTp.PromoteToLieutenant(farLt.Id, out _), "Promote farLt to Lieutenant.");
+            var tpStranded = wTp.SpawnUnit(FactionId.Player, UnitType.Archer, farSpot + new Vec2(-24f, 0f));
+            wTp.AssignUnitToSquad(tpStranded.Id, farLt.SquadId);
+            Assert(wTp.UseHeroConsumable(tpHero.Id, 0), "Use TownPortal.");
+            Assert(tpSq.Order == SquadOrderType.GuardCamp && Vec2.Distance(tpSq.ZoneCenter, tpKeep.Center) < 10f,
+                "TownPortal must update teleported Lieutenant's Squad to GuardCamp at Keep.");
+            Assert(tpStranded.SquadId < 0, "TownPortal must detach teleported squad member whose Lieutenant was not teleported.");
+            StepSeconds(wTp, 3.0f, 0.1f);
+            Assert(Vec2.Distance(tpHero.Position, tpKeep.Center) < 260f && Vec2.Distance(tpLt.Position, tpKeep.Center) < 260f && Vec2.Distance(tpAlly.Position, tpKeep.Center) < 260f,
+                "Teleported Hero & Squad must stay at Keep instead of marching back across the map.");
+
+            // 9. Xeno Hero CDR floor allows ArcaneSwiftness & TomeOfWisdom to still reduce cooldown at maxed upgrades
+            var wCd = new SimulationWorld(seed: 5209, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            wCd.Player.SanctuaryUpgradeLevel = 2;
+            wCd.Player.BattleTacticsLevel = 2;
+            var xhA = wCd.SpawnUnit(FactionId.Player, UnitType.Ravager, wCd.GetKeep(FactionId.Player)!.Center + new Vec2(90f, 0f));
+            xhA.IsHero = true; xhA.HeroLevel = 6; xhA.HeroLineage = HeroLineage.ApexBehemoth;
+            var xhB = wCd.SpawnUnit(FactionId.Player, UnitType.Ravager, wCd.GetKeep(FactionId.Player)!.Center + new Vec2(120f, 0f));
+            xhB.IsHero = true; xhB.HeroLevel = 6; xhB.HeroLineage = HeroLineage.ApexBehemoth;
+            xhB.TalentTier1 = HeroTalent.ArcaneSwiftness;
+            xhB.BonusTomeWisdomCount = 1;
+            Assert(wCd.CastHeroSkill(xhA.Id) && wCd.CastHeroSkill(xhB.Id), "Both maxed Xeno Heroes cast skill.");
+            Assert(xhB.HeroSkillCooldown < xhA.HeroSkillCooldown - 0.5f,
+                $"ArcaneSwiftness + TomeOfWisdom must still reduce cooldown on maxed Xeno Hero (plain={xhA.HeroSkillCooldown:F2}s, swift+tome={xhB.HeroSkillCooldown:F2}s).");
         }
     }
 }
