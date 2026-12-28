@@ -504,6 +504,7 @@ namespace ForsakenLords.Tests
             Run("v1.64.0 Wave-35B: Guardian-sealed Relics, on-site rescues, Survival 2.0 3 blessings & Boss loot, RelicStorm/BountyFrenzy", TestV164Wave35BCampaignFunSurvival2AndDoctrines);
             Run("v1.64.0 Wave-35C: Obsidian Caldera Lava GPU shader, Xeno VFX purity, CommandPingKind, Hero HP bar, Tech detail refresh & zero-GC polygons", TestV164Wave35CVisualLavaXenoVfxDangerHudAndTechProgress);
             Run("v1.64.0 Wave-36: Guardian Seal feedback, Survival 2.0 Blessing cards/dedupe/pings, RapidSiege Dojo 2x, FIFO UI, Xeno audio purity & WebAudio race", TestV164Wave36UxAudioGuardianSealSurvival2AndWebFixes);
+            Run("v1.64.0 Wave-37: Ground-siege vs air, Leviathan/Boss splash & Heavy armor, Crossbowman counter, IronVanguard/Adrenal, LAN symmetry, Save flags, Replay & MapEditor", TestV164Wave37BalanceAiLanSaveReplayAndMapEditor);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -11259,6 +11260,71 @@ namespace ForsakenLords.Tests
                 "Main.cs must route Survival wave/boss/cache pings, % 5 boss music, Web clipboard, and Squad Shift-waypoints.");
             Assert(profCs.Contains("LastMutators") && profCs.Contains("__flStorageRemove") && saveCs.Contains("\"rst\""),
                 "PlayerProfile & WorldSaveCodec must persist LastMutators, RelicStormTimer, and Web localStorage quota recovery.");
+        }
+
+        private static void TestV164Wave37BalanceAiLanSaveReplayAndMapEditor()
+        {
+            // 1. Ground-only siege engines cannot attack flying units; HiveLeviathan is Heavy armor & splashes melee
+            var w = new SimulationWorld(16439, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive, disableEnemyAi: true);
+            Assert(w.Enemy.Doctrine == CommanderDoctrine.Default, "LAN PvP (disableEnemyAi=true) must NOT assign an AI Commander Doctrine to Player 2.");
+            var kp = w.GetKeep(FactionId.Player)!;
+            var ballista = w.SpawnUnit(FactionId.Player, UnitType.Ballista, kp.Center + new Vec2(120f, 0f));
+            var lurker = w.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, kp.Center + new Vec2(150f, 0f));
+            var dragon = w.SpawnUnit(FactionId.Enemy, UnitType.Dragon, kp.Center + new Vec2(200f, 0f));
+            var archer = w.SpawnUnit(FactionId.Player, UnitType.Archer, kp.Center + new Vec2(120f, 30f));
+            Assert(!SimulationWorld.CanAttackUnit(ballista, dragon) && !SimulationWorld.CanAttackUnit(lurker, dragon),
+                "Ground-only siege engines (Ballista/SporeLurker) must NOT be able to shoot flying units.");
+            Assert(SimulationWorld.CanAttackUnit(archer, dragon), "Ranged archers must still hit flying units.");
+
+            var levi = w.SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, kp.Center + new Vec2(260f, 0f));
+            Assert(GameCatalog.GetUnitArmorType(levi) == ArmorType.Heavy && GameCatalog.GetUnitSpecArmorType(GameCatalog.HiveLeviathan) == ArmorType.Heavy,
+                "HiveLeviathan must be classified as Heavy armor (not Fortified).");
+            var f1 = w.SpawnUnit(FactionId.Player, UnitType.Footman, levi.Position + new Vec2(-22f, 0f));
+            var f2 = w.SpawnUnit(FactionId.Player, UnitType.Footman, levi.Position + new Vec2(-22f, 24f));
+            float f2Hp0 = f2.Hp;
+            w.IssueUnitAttackUnit(levi.Id, f1.Id);
+            StepSeconds(w, 2.2f, 0.1f);
+            Assert(f2.Hp < f2Hp0, "HiveLeviathan melee strikes must splash adjacent enemy units via SplashRadius.");
+
+            // 2. Crossbowman shreds Heavy armor (exempt from 0.85x Pierce penalty) & Catapult tooltip says 315 range
+            var xbow = w.SpawnUnit(FactionId.Player, UnitType.Crossbowman, kp.Center + new Vec2(120f, 120f));
+            var rav = w.SpawnUnit(FactionId.Enemy, UnitType.Ravager, xbow.Position + new Vec2(120f, 0f));
+            float ravHp0 = rav.Hp;
+            w.IssueUnitAttackUnit(xbow.Id, rav.Id);
+            StepSeconds(w, 2.0f, 0.1f);
+            float xbowDmgDealt = ravHp0 - rav.Hp;
+            Assert(xbowDmgDealt >= 30f, $"Crossbowman must deal strong Heavy-armor-piercing damage (dealt {xbowDmgDealt:F1}).");
+            Assert(GameCatalog.GetUnitTooltip(UnitType.Catapult).Contains("315 range"), "Catapult tooltip must match 315f AttackRange.");
+
+            // 3. IronVanguard Militia CD = 56.25s & Xeno BattleTactics reduces Hero skill CD
+            var wIv = new SimulationWorld(16440, MapPreset.TwinFords, SkirmishDifficulty.Squire, RaceId.IronCrown, RaceId.IronCrown, playerDoctrine: CommanderDoctrine.IronVanguard, disableEnemyAi: true);
+            Assert(wIv.TriggerCallToArms(FactionId.Player) > 0, "TriggerCallToArms must arm Peasants.");
+            Assert(wIv.Player.CallToArmsCooldown <= 57f, $"IronVanguard Militia CD must be 56.25s (got {wIv.Player.CallToArmsCooldown:F2}s).");
+
+            var wX = new SimulationWorld(16441, MapPreset.TwinFords, SkirmishDifficulty.Squire, RaceId.XenoHive, RaceId.IronCrown, disableEnemyAi: true);
+            wX.Player.BattleTacticsLevel = 2;
+            var xHero = wX.SpawnUnit(FactionId.Player, UnitType.Ravager, wX.GetKeep(FactionId.Player)!.Center + new Vec2(120f, 0f));
+            xHero.IsHero = true; xHero.HeroLineage = HeroLineage.ApexBehemoth; xHero.HeroLevel = 3;
+            Assert(wX.CastHeroSkill(xHero.Id), "Xeno Hero skill cast must succeed.");
+            Assert(xHero.HeroSkillCooldown < 6.0f, $"Xeno BattleTactics Lv.2 must reduce Hero skill CD below 6.0s (got {xHero.HeroSkillCooldown:F2}s).");
+
+            // 4. ReplayRecorder skips paused frames, WorldMap clears Redo stack on new seed, NetProtocol replaces colliding Faction/Type, SaveCodec preserves fers/hrs
+            var rec = new ReplayRecorder();
+            rec.Begin(wX, "1.64.0");
+            wX.SimSpeed = 0f;
+            for (int i = 0; i < 10; i++) rec.RecordTick(wX, 1.0f, wX.Events);
+            Assert(rec.FrameCount == 1, $"ReplayRecorder must not capture duplicate frames while paused (got {rec.FrameCount}).");
+
+            var wm = new WorldMap();
+            wm.GenerateSkirmishMap(100, MapPreset.TwinFords);
+            wm.PushEditorUndo();
+            wm.PaintTileBrush(20, 20, TileKind.Forest, 1);
+            Assert(wm.UndoEditorStroke(), "Undo must revert painted stroke.");
+            wm.GenerateSkirmishMap(200, MapPreset.TwinFords);
+            Assert(!wm.RedoEditorStroke(), "GenerateSkirmishMap must clear stale Editor Redo stack.");
+
+            string saveJson = WorldSaveCodec.Serialize(wX, new SaveSlotMeta { Slot = 1 });
+            Assert(saveJson.Contains("\"fers\":") && saveJson.Contains("\"hrs\":"), "WorldSaveCodec must serialize _forsakenEarlyRaidSent & _holdoutReliefSent.");
         }
     }
 }

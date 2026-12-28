@@ -1218,6 +1218,11 @@ namespace ForsakenLords.Core
                 var su = s.Units[i];
                 seenUnits.Add(su.Id);
                 var existing = w.GetUnit(su.Id);
+                if (existing != null && existing.Faction != (FactionId)su.Faction)
+                {
+                    w.Units.Remove(existing);
+                    existing = null;
+                }
                 if (existing != null)
                 {
                     UnitType newType = (UnitType)su.Type;
@@ -1400,6 +1405,12 @@ namespace ForsakenLords.Core
                 var sb = s.Buildings[i];
                 seenBldgs.Add(sb.Id);
                 var existing = w.GetBuilding(sb.Id);
+                if (existing != null && (existing.Faction != (FactionId)sb.Faction || existing.Type != (BuildingType)sb.Type || existing.TileOrigin.X != sb.TileX || existing.TileOrigin.Y != sb.TileY))
+                {
+                    w.Map.ClearBuildingOccupancy(existing.Id, existing.TileOrigin.X, existing.TileOrigin.Y, existing.WidthTiles, existing.HeightTiles);
+                    w.Buildings.Remove(existing);
+                    existing = null;
+                }
                 if (existing != null)
                 {
                     existing.Hp = sb.Hp;

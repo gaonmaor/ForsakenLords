@@ -358,6 +358,7 @@ namespace ForsakenLords.Core
             DepletedTileIndices.Clear();
             CustomObjectives.Clear();
             _editorUndoStack.Clear();
+            _editorRedoStack.Clear();
 
             for (int x = 0; x < Width; x++) { SetTile(x, 0, TileKind.Stone); SetTile(x, Height - 1, TileKind.Stone); }
             for (int y = 0; y < Height; y++) { SetTile(0, y, TileKind.Stone); SetTile(Width - 1, y, TileKind.Stone); }

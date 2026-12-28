@@ -544,7 +544,7 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Crossbowman = new()
         {
             Type = UnitType.Crossbowman, Name = "Arbalest", Tier = 2,
-            MaxHp = 145f, AttackDamage = 28f, Armor = 2f, AttackRange = 205f, AttackCooldown = 1.35f,
+            MaxHp = 145f, AttackDamage = 28f, Armor = 2f, AttackRange = 205f, AttackCooldown = 1.22f,
             MoveSpeed = 108f, Radius = 11f, VisionTiles = 11f,
             TrainCostOre = 60, TrainCostTimber = 35, TrainTime = 5.5f,
             IsRanged = true, Style = CombatStyle.Ranged,
@@ -1440,7 +1440,7 @@ namespace ForsakenLords.Core
                 UnitType.HorseArcher => "Mounted Archer Specialist (Warhorse Stables): swift kiting bowman. Promotes to Stormrider Captain!",
                 UnitType.PaladinRider => "Mounted Dawnstrider (Warhorse Stables): fast healer + heavy lance. Promotes to Stormrider Captain!",
                 UnitType.Ballista => "Heavy Siege Engine (Blacksmith): 2.75× building damage, outranges Watchtowers (268 > 235), splashes foes.",
-                UnitType.Catapult => "Brimstone Trebuchet (Siege Foundry): massive 3.2× siege splash & long-range bombardment (286 range).",
+                UnitType.Catapult => "Brimstone Trebuchet (Siege Foundry): massive 3.2× siege splash & long-range bombardment (315 range).",
                 UnitType.Berserker => "Fierce melee cleaver (Blacksmith): Bloodlust strikes cleave nearby foes and shred frontline ranks.",
                 UnitType.Crossbowman => "Heavy Arbalest (Blacksmith): pierces 60% of enemy armor; excels vs armored tanks and air units.",
                 UnitType.Warlock => "Arcane Pyromancer (Blacksmith): calls down Meteor AoE strikes and Ignite fire rings.",
@@ -1932,7 +1932,7 @@ namespace ForsakenLords.Core
         public static ArmorType GetUnitArmorType(UnitEntity u)
         {
             if (u.IsHero) return ArmorType.Hero;
-            if (u.Spec.IsSiege) return ArmorType.Fortified;
+            if (u.Spec.IsSiege && u.Type != UnitType.HiveLeviathan) return ArmorType.Fortified;
             if (u.Spec.Armor >= 5f || u.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth) return ArmorType.Heavy;
             if (u.Spec.Armor >= 1f || u.Spec.IsFlying) return ArmorType.Light;
             return ArmorType.Unarmored;
@@ -1949,7 +1949,7 @@ namespace ForsakenLords.Core
 
         public static ArmorType GetUnitSpecArmorType(UnitSpec spec)
         {
-            if (spec.IsSiege) return ArmorType.Fortified;
+            if (spec.IsSiege && spec.Type != UnitType.HiveLeviathan) return ArmorType.Fortified;
             if (spec.Armor >= 5f || spec.Type is UnitType.Ravager or UnitType.HiveLeviathan or UnitType.ForestGolem or UnitType.BoneColossus or UnitType.CrystalBasilisk or UnitType.MagmaBehemoth) return ArmorType.Heavy;
             if (spec.Armor >= 1f || spec.IsFlying) return ArmorType.Light;
             return ArmorType.Unarmored;

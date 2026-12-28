@@ -28,6 +28,7 @@ namespace ForsakenLords.Input
         public Vector2 WorldBounds { get; set; } = new(3072f, 2112f);
         public bool InputEnabled { get; set; } = true;
         public bool AllowLongPress { get; set; } = true;
+        public bool SuppressSingleFingerDrag { get; set; }
 
         private readonly Dictionary<int, Vector2> _activeTouches = new();
         private Vector2 _touchStartPos;
@@ -521,7 +522,7 @@ namespace ForsakenLords.Input
                 {
                     OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, sd.Position));
                 }
-                else if (_touchIsDragging)
+                else if (_touchIsDragging && !SuppressSingleFingerDrag)
                 {
                     _hasZoomAnchor = false;
                     _lastDragTimeSec = Time.GetTicksMsec() * 0.001;

@@ -882,15 +882,16 @@ namespace ForsakenLords.UI
         {
             private readonly List<(float Ratio, Color Col)> _marks = new();
 
-            public void SetMarks(IReadOnlyList<ReplayBookmark>? bookmarks, float duration)
+            public void SetMarks(IReadOnlyList<ReplayBookmark>? bookmarks, float duration, float startTime = 0f)
             {
                 _marks.Clear();
-                if (bookmarks != null && duration > 0.5f)
+                float span = MathF.Max(0.5f, duration - startTime);
+                if (bookmarks != null && duration > startTime + 0.1f)
                 {
                     for (int i = 0; i < bookmarks.Count; i++)
                     {
                         var b = bookmarks[i];
-                        float ratio = Math.Clamp(b.TimeSec / duration, 0f, 1f);
+                        float ratio = Math.Clamp((b.TimeSec - startTime) / span, 0f, 1f);
                         string lbl = b.Label ?? "";
                         Color c = lbl.Contains("Hero", StringComparison.OrdinalIgnoreCase) ? new Color(1f, 0.86f, 0.30f)
                             : (lbl.Contains("Razed", StringComparison.OrdinalIgnoreCase) || lbl.Contains("Destroyed", StringComparison.OrdinalIgnoreCase) || lbl.Contains("Fell", StringComparison.OrdinalIgnoreCase) || lbl.Contains("Boss", StringComparison.OrdinalIgnoreCase)
@@ -3591,7 +3592,7 @@ namespace ForsakenLords.UI
             ApplyToolsVisibility();
         }
 
-        public void UpdateReplayBar(float cur, float dur, bool playing, float speed, SimulationWorld world, int bookmarkCount, IReadOnlyList<ReplayBookmark>? bookmarks = null)
+        public void UpdateReplayBar(float cur, float dur, bool playing, float speed, SimulationWorld world, int bookmarkCount, IReadOnlyList<ReplayBookmark>? bookmarks = null, float startTime = 0f)
         {
             if (_replayBar == null || !_replayBar.Visible) return;
             string pTag = world.Player.Race == RaceId.XenoHive ? "Xeno" : "Crown";
@@ -3619,10 +3620,11 @@ namespace ForsakenLords.UI
                 _replayVsLabel.Text = $"ARMY POWER  {pArmy}  vs  {eArmy}";
             }
             _syncingReplaySlider = true;
-            _replaySlider.MaxValue = Math.Max(1f, dur);
-            _replaySlider.Value = Math.Clamp(cur, 0f, Math.Max(1f, dur));
+            _replaySlider.MinValue = MathF.Max(0f, startTime);
+            _replaySlider.MaxValue = Math.Max(startTime + 1f, dur);
+            _replaySlider.Value = Math.Clamp(cur, _replaySlider.MinValue, _replaySlider.MaxValue);
             _syncingReplaySlider = false;
-            _replayBookmarkTrack?.SetMarks(bookmarks, dur);
+            _replayBookmarkTrack?.SetMarks(bookmarks, dur, startTime);
         }
 
         public void SetMapEditorMode(bool active)

@@ -1083,9 +1083,9 @@ namespace ForsakenLords
             return ids;
         }
 
-        private void SendLanGroupCommand(NetCmdKind kind, System.Collections.Generic.List<int> unitIds, Vec2 dest, int targetId = -1)
+        private void SendLanGroupCommand(NetCmdKind kind, System.Collections.Generic.List<int> unitIds, Vec2 dest, int targetId = -1, int intArg = 0)
         {
-            bool spread = kind is NetCmdKind.MoveUnit or NetCmdKind.AttackMove or NetCmdKind.Patrol;
+            bool spread = kind is NetCmdKind.MoveUnit or NetCmdKind.AttackMove or NetCmdKind.Patrol or NetCmdKind.EnqueueWaypoint;
             int cols = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(unitIds.Count)));
             float spacing = 30f;
             for (int i = 0; i < unitIds.Count; i++)
@@ -1097,7 +1097,7 @@ namespace ForsakenLords
                     x += (c - (cols - 1) * 0.5f) * spacing;
                     y += (r - (cols - 1) * 0.5f) * spacing;
                 }
-                _lan.SendCommandToHost(new NetCommandMsg { Kind = kind, EntityId = unitIds[i], TargetId = targetId, X = x, Y = y });
+                _lan.SendCommandToHost(new NetCommandMsg { Kind = kind, EntityId = unitIds[i], TargetId = targetId, IntArg = intArg, X = x, Y = y });
             }
         }
 
@@ -1145,8 +1145,17 @@ namespace ForsakenLords
         {
             if (_world == null || open == _pauseMenuOpen) return;
             _pauseMenuOpen = open;
-            if (open) { _prePauseSpeed = _world.SimSpeed > 0.01f ? _world.SimSpeed : 1.0f; _world.SimSpeed = 0f; _camera.InputEnabled = false; }
-            else { _world.SimSpeed = _prePauseSpeed; _camera.InputEnabled = _inMatch; }
+            bool isLanLive = _lan != null && _lan.IsConnectedMatch;
+            if (open)
+            {
+                if (!isLanLive) { _prePauseSpeed = _world.SimSpeed > 0.01f ? _world.SimSpeed : 1.0f; _world.SimSpeed = 0f; }
+                _camera.InputEnabled = false;
+            }
+            else
+            {
+                if (!isLanLive) _world.SimSpeed = _prePauseSpeed;
+                _camera.InputEnabled = _inMatch;
+            }
             _hud.SetPauseMenuVisible(open);
         }
 
@@ -1939,9 +1948,12 @@ namespace ForsakenLords
             {
                 if (!_inMapEditor || _world == null) return;
                 int newSeed = (int)(Time.GetTicksMsec() % 899999UL) + 1000;
-                _world.Map.GenerateSkirmishMap(newSeed, _world.Map.Preset);
+                var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+                var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
+                _world = new SimulationWorld(newSeed, _world.Map.Preset, SkirmishDifficulty.Lord, pRace, eRace) { DisableEnemyAi = true };
                 _world.Map.RevealAll();
                 _renderer.BindWorld(_world);
+                _hud.BindWorld(_world, _camera);
                 _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
                 _hud.ShowToast($"Seed: {newSeed}", new Color(0.84f, 0.72f, 1f));
             };
@@ -1964,32 +1976,24 @@ namespace ForsakenLords
             _hud.OnMapEditorLoadCode += code =>
             {
                 if (!_inMapEditor || _world == null) return;
-                if (WorldMap.TryPeekCustomMapPreset(code, out var peekMp))
+                var targetMp = WorldMap.TryPeekCustomMapPreset(code, out var peekMp) ? peekMp : _world.Map.Preset;
+                var (tw, th) = WorldMap.GetPresetDimensions(targetMp);
+                var testMap = new WorldMap(tw, th);
+                if (!testMap.TryApplyCustomMapCode(code, out int s, out MapPreset mp))
                 {
-                    var (pw, ph) = WorldMap.GetPresetDimensions(peekMp);
-                    if (pw != _world.Map.Width || ph != _world.Map.Height)
-                    {
-                        var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
-                        var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
-                        _world = new SimulationWorld(1337, peekMp, SkirmishDifficulty.Lord, pRace, eRace, customMapCode: code) { DisableEnemyAi = true };
-                        _world.Map.RevealAll();
-                        _renderer.BindWorld(_world);
-                        _hud.BindWorld(_world, _camera);
-                        _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
-                        _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
-                        _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
-                        _hud.ShowToast($"Loaded {peekMp} ({pw}×{ph}, seed {_world.Map.Seed})!", new Color(0.54f, 0.94f, 0.62f));
-                        return;
-                    }
+                    _hud.ShowToast("Invalid map code or seed.", new Color(1f, 0.44f, 0.38f));
+                    return;
                 }
-                if (_world.Map.TryApplyCustomMapCode(code, out int s, out MapPreset mp))
-                {
-                    _world.Map.RevealAll();
-                    _renderer.BindWorld(_world);
-                    _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
-                    _hud.ShowToast($"Loaded {mp} (seed {s})!", new Color(0.54f, 0.94f, 0.62f));
-                }
-                else _hud.ShowToast("Invalid map code or seed.", new Color(1f, 0.44f, 0.38f));
+                var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
+                var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
+                _world = new SimulationWorld(s, mp, SkirmishDifficulty.Lord, pRace, eRace, customMapCode: code) { DisableEnemyAi = true };
+                _world.Map.RevealAll();
+                _renderer.BindWorld(_world);
+                _hud.BindWorld(_world, _camera);
+                _camera.WorldBounds = new Vector2(_world.Map.WorldWidth, _world.Map.WorldHeight);
+                _camera.FocusWorldPosition(new Vector2(_world.Map.WorldWidth * 0.5f, _world.Map.WorldHeight * 0.5f));
+                _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                _hud.ShowToast($"Loaded {mp} ({_world.Map.Width}×{_world.Map.Height}, seed {s})!", new Color(0.54f, 0.94f, 0.62f));
             };
             _hud.OnMapEditorPlay += code =>
             {
@@ -2004,9 +2008,22 @@ namespace ForsakenLords
                         return;
                     }
                 }
+                else if (!string.IsNullOrWhiteSpace(finalCode))
+                {
+                    var valMp = WorldMap.TryPeekCustomMapPreset(finalCode, out var pm) ? pm : MapPreset.TwinFords;
+                    var (vw, vh) = WorldMap.GetPresetDimensions(valMp);
+                    var tmpMap = new WorldMap(vw, vh);
+                    if (!tmpMap.TryApplyCustomMapCode(finalCode, out _, out _) || !tmpMap.ValidateCustomMap(out string valErr))
+                    {
+                        _hud.ShowToast("Invalid or unplayable map code!", new Color(1f, 0.42f, 0.36f));
+                        _audio.PlayUiClick();
+                        return;
+                    }
+                }
                 _profile.Data.CustomMapCode = finalCode;
                 _profile.Save();
                 _inMapEditor = false; _editorDragging = false; _editorTouchDown = false; _editorTouchId = -1; _editorStampKind = -1;
+                _camera.SuppressSingleFingerDrag = false;
                 _hud.SetMapEditorMode(false);
                 StartCustomMatch(finalCode);
             };
@@ -2133,7 +2150,12 @@ namespace ForsakenLords
                     _hud.ShowToast("Need resources, Hatchery tier, or Brood Pit!", new Color(1f, 0.46f, 0.64f));
                 }
             };
-            _hud.OnSetSimSpeed += spd => { if (_world != null) { _world.SimSpeed = spd; if (spd > 0.01f) _prePauseSpeed = spd; } };
+            _hud.OnSetSimSpeed += spd =>
+            {
+                if (_world == null || (_lan != null && _lan.IsConnectedMatch)) return;
+                _world.SimSpeed = spd;
+                if (spd > 0.01f) _prePauseSpeed = spd;
+            };
             _hud.OnSnapCamp += () => { var k = _world?.GetKeep(_localFaction); if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y)); };
             _hud.OnSnapCommander += () =>
             {
@@ -3184,7 +3206,10 @@ namespace ForsakenLords
             var diff = (SkirmishDifficulty)Math.Clamp(_profile.Data.LastDifficulty, 0, 2);
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
-            _world = new SimulationWorld(seed: 1337, preset: preset, difficulty: diff, playerRace: pRace, enemyRace: eRace, customMapCode: mapCode);
+            var doc = (CommanderDoctrine)Math.Clamp(_profile.Data.LastDoctrine, 0, 4);
+            AiStrategyStyle? forcedAi = _profile.Data.LastAiStrategy is >= 0 and <= 4 ? (AiStrategyStyle)_profile.Data.LastAiStrategy : null;
+            _world = new SimulationWorld(seed: 1337, preset: preset, difficulty: diff, playerRace: pRace, enemyRace: eRace, customMapCode: mapCode, playerDoctrine: doc, forcedAiStrategy: forcedAi);
+            if (_selectedMutators != BattleMutator.None) _world.ApplyMutators(_selectedMutators);
             ActivateMatchWorld();
             _hud.ShowToast($"Custom Map: {_world.Preset} (seed {_world.Seed})", new Color(0.54f, 0.94f, 0.62f));
         }
@@ -3288,6 +3313,13 @@ namespace ForsakenLords
             else
                 _world = new SimulationWorld(data.Header.Seed, repPreset, repDiff, repPRace, repERace, data.Header.CustomMapCode);
             _world.DisableEnemyAi = true;
+            // Clear pre-spawned match entities so snapshot Seek reconstructs exact recorded Factions/Types/TileOrigins
+            _world.Units.Clear();
+            _world.Buildings.Clear();
+            Array.Fill(_world.Map.BuildingOccupancy, -1);
+            _world.Squads.Clear();
+            _world.Commanders.Clear();
+            _world.RelicDrops.Clear();
             _world.Map.RevealAll();
             _localFaction = FactionId.Player;
             _renderer.LocalFaction = _localFaction;
@@ -3393,6 +3425,8 @@ namespace ForsakenLords
                 StartTutorialMatch();
             else if (_world != null && _world.IsSurvivalMode)
                 StartSurvivalMatch();
+            else if (_world != null && !string.IsNullOrWhiteSpace(_world.CustomMapCode))
+                StartCustomMatch(_world.CustomMapCode);
             else
                 StartNewMatch();
         }
@@ -3552,12 +3586,13 @@ namespace ForsakenLords
                     _hud.LocalFaction = rf;
                     _world.UpdateFogOfWar(rf);
                 }
-                _hud.UpdateReplayBar(_replayPlayer.CurrentTime, _replayPlayer.Duration, _replayPlayer.Playing, _replayPlayer.Speed, _world, _replayPlayer.Data.Bookmarks.Count, _replayPlayer.Data.Bookmarks);
+                _hud.UpdateReplayBar(_replayPlayer.CurrentTime, _replayPlayer.Duration, _replayPlayer.Playing, _replayPlayer.Speed, _world, _replayPlayer.Data.Bookmarks.Count, _replayPlayer.Data.Bookmarks, _replayPlayer.StartTime);
                 _hud.Refresh(0f, false);
                 return;
             }
             if (_inMapEditor && _world != null)
             {
+                _camera.SuppressSingleFingerDrag = _editorStampKind < 0;
                 Vector2 ptrScreen = _editorTouchDown ? _editorTouchPos : GetViewport().GetMousePosition();
                 Vector2 mWorld = _camera.ScreenToWorld(ptrScreen);
                 _renderer.CursorWorldPos = mWorld;
@@ -3598,7 +3633,8 @@ namespace ForsakenLords
                 bool isMobileOs = OS.HasFeature("android") || OS.HasFeature("ios");
                 _renderer.SuppressWorldHover = _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsRadialOrQuickMenuOpen || GetViewport().GuiGetHoveredControl() != null || isMobileOs;
             }
-            if (!_pauseMenuOpen)
+            _camera.SuppressSingleFingerDrag = false;
+            if (!_pauseMenuOpen || _lan.IsConnectedMatch)
             {
                 if (!_lan.IsClient && !_lan.IsSpectator)
                 {
@@ -3846,11 +3882,15 @@ namespace ForsakenLords
                     }
                     return;
                 }
-                _world.Map.PushEditorUndo();
-                if (_world.Map.PaintTileBrush(tile.X, tile.Y, _editorBrush, _editorBrushRadius))
+                // Single-click brush painting is already pushed + painted on press by _Process; avoid double undo push on tap release!
+                if (!_editorDragging && _world.Map.GetTile(tile.X, tile.Y) != _editorBrush)
                 {
-                    _audio.PlayUiClick();
-                    _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                    _world.Map.PushEditorUndo();
+                    if (_world.Map.PaintTileBrush(tile.X, tile.Y, _editorBrush, _editorBrushRadius))
+                    {
+                        _audio.PlayUiClick();
+                        _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode());
+                    }
                 }
                 return;
             }

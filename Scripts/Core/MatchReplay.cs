@@ -107,6 +107,7 @@ namespace ForsakenLords.Core
                 }
             }
 
+            if (world.SimSpeed <= 0.01f) return;
             _sampleTimer += dt;
             if (_sampleTimer >= _sampleInterval)
             {

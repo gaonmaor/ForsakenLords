@@ -3452,6 +3452,28 @@ namespace ForsakenLords.Rendering
             }
 
             // 4b. Neutral Map Shrines (Healing Fountain, Merchant Camp & Shrine of Fury)
+            // Also preview stamped CustomObjectives in Map Editor (when not yet materialized as live Shrines/Beacons)
+            for (int oi = 0; oi < _world.Map.CustomObjectives.Count; oi++)
+            {
+                var (ot, okind) = _world.Map.CustomObjectives[oi];
+                Vec2 ow = _world.Map.TileToWorldCenter(ot.X, ot.Y);
+                bool alreadyLive = false;
+                for (int si = 0; si < _world.Shrines.Count; si++)
+                    if (Vec2.DistanceSquared(_world.Shrines[si].Position, ow) <= 48f * 48f) { alreadyLive = true; break; }
+                for (int bi = 0; !alreadyLive && bi < _world.ControlBeacons.Count; bi++)
+                    if (Vec2.DistanceSquared(_world.ControlBeacons[bi].Position, ow) <= 48f * 48f) { alreadyLive = true; break; }
+                if (alreadyLive) continue;
+                Vector2 op = new(ow.X, ow.Y);
+                float opPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 3.6f + oi);
+                Color oCol = okind == 0 ? new Color(0.32f, 0.90f, 1f) : (okind == 1 ? new Color(1f, 0.84f, 0.30f) : new Color(0.76f, 0.44f, 1f));
+                VisualCraft.DrawSoftGlow(ci, op, 54f + opPulse * 10f, new Color(oCol.R, oCol.G, oCol.B, 0.28f));
+                ci.DrawArc(op, 28f + opPulse * 6f, 0, Mathf.Tau, 24, oCol, 2.4f);
+                if (_fontBold != null)
+                {
+                    string oLbl = okind == 0 ? "+FOUNTAIN" : (okind == 1 ? "+MERCHANT" : "+RELAY");
+                    ci.DrawString(_fontBold, op + new Vector2(-34f, -34f), oLbl, HorizontalAlignment.Left, -1, 11, oCol);
+                }
+            }
             if (_world.SideQuestActive && !_world.SideQuestCompleted)
             {
                 Int2 qt = _world.Map.WorldToTile(_world.SideQuestTargetPos);

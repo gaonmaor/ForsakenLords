@@ -147,6 +147,10 @@ namespace ForsakenLords.Core
                 w.WriteBoolean("cPh2", st.CampaignPhase2Triggered);
                 w.WriteNumber("sqB", st.SideQuestBossUnitId);
                 w.WriteNumber("rst", st.RelicStormTimer);
+                w.WriteBoolean("fers", st.ForsakenEarlyRaidSent);
+                w.WriteBoolean("hrs", st.HoldoutReliefSent);
+                w.WriteBoolean("etts", st.EnemyTurtleTauntSent);
+                w.WriteBoolean("eets", st.EnemyExpandTauntSent);
                 w.WriteNumber("aiStr", (int)st.EnemyStrategy);
                 w.WriteNumber("mut", (int)world.Mutators);
                 w.WriteNumber("pdm", world.PlayerDamageMult);
@@ -812,6 +816,10 @@ namespace ForsakenLords.Core
                     CampaignPhase2Triggered = we.TryGetProperty("cPh2", out var cp2El) && cp2El.GetBoolean(),
                     SideQuestBossUnitId = we.TryGetProperty("sqB", out var sqbEl) ? sqbEl.GetInt32() : -1,
                     RelicStormTimer = we.TryGetProperty("rst", out var rstEl) ? (float)rstEl.GetDouble() : 60f,
+                    ForsakenEarlyRaidSent = we.TryGetProperty("fers", out var fersEl) && fersEl.GetBoolean(),
+                    HoldoutReliefSent = we.TryGetProperty("hrs", out var hrsEl) && hrsEl.GetBoolean(),
+                    EnemyTurtleTauntSent = we.TryGetProperty("etts", out var ettsEl) && ettsEl.GetBoolean(),
+                    EnemyExpandTauntSent = we.TryGetProperty("eets", out var eetsEl) && eetsEl.GetBoolean(),
                     EnemyStrategy = we.TryGetProperty("aiStr", out var aiStrEl) ? (AiStrategyStyle)aiStrEl.GetInt32() : AiStrategyStyle.Balanced,
                     TargetWeather = (WeatherKind)we.GetProperty("tw").GetInt32(),
                     WeatherTimer = (float)we.GetProperty("wt").GetDouble(),
