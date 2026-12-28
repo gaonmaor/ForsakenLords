@@ -2348,16 +2348,31 @@ namespace ForsakenLords.UI
                 {
                     int mmWBl = shortPhone ? 156 : 186;
                     float blTop = 82f + inTopB;
+                    if (_bannerPanel != null && _bannerPanel.Visible)
+                        blTop = MathF.Max(blTop, _bannerPanel.OffsetBottom + 6f);
+                    float leftEdge = 10f + inLeftB;
+                    float rightMargin = mmWBl + 16f + inRightB;
+                    if (_heroStrip != null && _heroStrip.Visible)
+                    {
+                        float heroW = MathF.Max(52f, _heroStrip.GetCombinedMinimumSize().X * _heroStrip.Scale.X);
+                        float heroH = MathF.Max(48f, _heroStrip.GetCombinedMinimumSize().Y * _heroStrip.Scale.Y);
+                        float heroRight = _heroStrip.Position.X + heroW;
+                        float heroBot = _heroStrip.Position.Y + heroH;
+                        if (realVpW - rightMargin - (heroRight + 8f) >= 360f)
+                            leftEdge = MathF.Max(leftEdge, heroRight + 8f);
+                        else
+                            blTop = MathF.Max(blTop, heroBot + 6f);
+                    }
                     _blessingOverlay.AnchorLeft = 0f; _blessingOverlay.AnchorRight = 1f;
-                    _blessingOverlay.OffsetLeft = 10f + inLeftB;
-                    _blessingOverlay.OffsetRight = -(mmWBl + 16f + inRightB);
+                    _blessingOverlay.OffsetLeft = leftEdge;
+                    _blessingOverlay.OffsetRight = -rightMargin;
                     _blessingOverlay.OffsetTop = blTop;
                     _blessingOverlay.OffsetBottom = blTop + 108f;
                     if (_blessingRow != null)
                     {
                         _blessingRow.Columns = 3;
-                        float availW = MathF.Max(360f, realVpW - mmWBl - 26f - inLeftB - inRightB);
-                        float btnW = Math.Clamp((availW - 44f) / 3f, 118f, 206f);
+                        float availW = MathF.Max(360f, realVpW - rightMargin - leftEdge);
+                        float btnW = Math.Clamp((availW - 44f) / 3f, 110f, 206f);
                         foreach (Node ch in _blessingRow.GetChildren())
                             if (ch is Button bb) bb.CustomMinimumSize = new Vector2(btnW, 62f);
                     }
@@ -3040,12 +3055,28 @@ namespace ForsakenLords.UI
             if (_subtitleLbl != null) _subtitleLbl.Text = "";
         }
 
+        public void ResetPinHold()
+        {
+            _pinHoldIdx = -1;
+            _pinHoldFired = false;
+            _pinHoldElapsed = 0f;
+        }
+
+        private void ResetBlessingOverlayState()
+        {
+            if (_blessingOverlay != null) _blessingOverlay.Visible = false;
+            _lastBlessingKey = "";
+        }
+
         public void BindWorld(SimulationWorld world, Camera2D camera)
         {
             _world = world;
             ClearToasts();
             HideRadialWheel(restoreContext: false);
             ClearSubtitle();
+            TryCloseInMatchChat();
+            ResetPinHold();
+            ResetBlessingOverlayState();
             SetLassoRect(null);
             SetLassoActive(false);
             _hidContextForQuickPopup = false;
@@ -3971,6 +4002,12 @@ namespace ForsakenLords.UI
         {
             var m = modal ?? _activeTopModal;
             if (m == null) return;
+            if (m == _lanModal)
+            {
+                _lanChatInput?.ReleaseFocus();
+                _lanIpEdit?.ReleaseFocus();
+                _lanPortEdit?.ReleaseFocus();
+            }
             m.Visible = false;
             if (_activeTopModal == m) _activeTopModal = null;
             if (_activeTopModal == null)
@@ -4149,6 +4186,9 @@ namespace ForsakenLords.UI
         public void HideAll()
         {
             HideCutscene();
+            TryCloseInMatchChat();
+            ResetPinHold();
+            ResetBlessingOverlayState();
             ResetHudTooltipState();
             _activeTopModal = null;
             _modalReturnStack.Clear();
@@ -4324,23 +4364,25 @@ namespace ForsakenLords.UI
         public void ToggleInMatchChatBar()
         {
             if (_inMatchChatBar == null) return;
-            _inMatchChatBar.Visible = !_inMatchChatBar.Visible;
-            if (_inMatchChatBar.Visible) _inMatchChatInput.GrabFocus();
+            if (_inMatchChatBar.Visible) { TryCloseInMatchChat(); return; }
+            _inMatchChatBar.Visible = true;
+            _inMatchChatInput.GrabFocus();
         }
 
         public bool TryCloseInMatchChat()
         {
-            if (_inMatchChatBar == null || !_inMatchChatBar.Visible) return false;
+            if (_inMatchChatBar == null) return false;
+            bool wasVisible = _inMatchChatBar.Visible;
             _inMatchChatBar.Visible = false;
-            _inMatchChatInput?.ReleaseFocus();
-            return true;
+            if (_inMatchChatInput != null && _inMatchChatInput.HasFocus()) _inMatchChatInput.ReleaseFocus();
+            return wasVisible;
         }
 
-        public bool IsChatInputFocused => (_lanChatInput != null && _lanChatInput.HasFocus())
-            || (_lanIpEdit != null && _lanIpEdit.HasFocus())
-            || (_lanPortEdit != null && _lanPortEdit.HasFocus())
-            || (_inMatchChatInput != null && _inMatchChatInput.HasFocus())
-            || (_editorCodeEdit != null && _editorCodeEdit.HasFocus());
+        public bool IsChatInputFocused => (_lanChatInput != null && _lanChatInput.IsVisibleInTree() && _lanChatInput.HasFocus())
+            || (_lanIpEdit != null && _lanIpEdit.IsVisibleInTree() && _lanIpEdit.HasFocus())
+            || (_lanPortEdit != null && _lanPortEdit.IsVisibleInTree() && _lanPortEdit.HasFocus())
+            || (_inMatchChatInput != null && _inMatchChatInput.IsVisibleInTree() && _inMatchChatInput.HasFocus())
+            || (_editorCodeEdit != null && _editorCodeEdit.IsVisibleInTree() && _editorCodeEdit.HasFocus());
 
         public void SetLanLobbyControls(bool inLobby, bool isHost, bool localReady, bool canLaunch)
         {
@@ -4503,6 +4545,9 @@ namespace ForsakenLords.UI
         {
             HideCutscene();
             ClearSubtitle();
+            TryCloseInMatchChat();
+            ResetPinHold();
+            ResetBlessingOverlayState();
             HideRadialWheel();
             if (_campaignModal != null) _campaignModal.Visible = false;
             if (_briefingModal != null) _briefingModal.Visible = false;
@@ -4761,6 +4806,9 @@ namespace ForsakenLords.UI
         public void ShowTitleScreen()
         {
             ClearSubtitle();
+            TryCloseInMatchChat();
+            ResetPinHold();
+            ResetBlessingOverlayState();
             ResetHudTooltipState();
             _activeTopModal = null;
             _modalReturnStack.Clear();
@@ -4783,6 +4831,7 @@ namespace ForsakenLords.UI
         public void ShowGameplayHud()
         {
             ResetHudTooltipState();
+            ResetBlessingOverlayState();
             _activeTopModal = null;
             _modalReturnStack.Clear();
             _pauseSettingsOnly = false;
@@ -4856,6 +4905,8 @@ namespace ForsakenLords.UI
             if (visible)
             {
                 HideCutscene();
+                TryCloseInMatchChat();
+                ResetPinHold();
                 if (_activeTopModal != null) { _activeTopModal.Visible = false; _activeTopModal = null; }
                 _modalReturnStack.Clear();
                 _pauseSettingsOnly = false;
@@ -4917,14 +4968,18 @@ namespace ForsakenLords.UI
         public string EndModalSummaryText => _endStats?.Text ?? "";
 
         public void SetEndModalTabForJudge(bool showLedger) => SetEndModalTab(showLedger);
-        public (bool Visible, bool TimelineColorblind, int LedgerRows, bool MinimapColorblind) GetEndModalAuditForJudge() => (
+        public (bool Visible, bool TimelineColorblind, int LedgerRows, bool MinimapColorblind, bool RewardsBannerVisible) GetEndModalAuditForJudge() => (
             _endModal != null && _endModal.Visible,
             _endTimelineGraph != null && _endTimelineGraph.ColorblindMode,
             _endWarLedgerBox != null ? _endWarLedgerBox.GetChildCount() : 0,
-            _minimap != null && _minimap.ColorblindMode);
+            _minimap != null && _minimap.ColorblindMode,
+            _endRewardsBanner != null && _endRewardsBanner.Visible);
 
         public void ShowEndModal(MatchStatus status, float elapsedSeconds, int activeMissionId = 0, SimulationWorld? world = null, IReadOnlyList<string>? rewards = null)
         {
+            TryCloseInMatchChat();
+            ResetPinHold();
+            ResetBlessingOverlayState();
             if (status == MatchStatus.Playing && world != null && world.Status != MatchStatus.Playing)
             {
                 status = (LocalFaction == FactionId.Enemy && world.Status is MatchStatus.Victory or MatchStatus.Defeat)
@@ -6591,10 +6646,42 @@ namespace ForsakenLords.UI
                             if (score < bestScore) { bestScore = score; mergeTarget = cand; }
                         }
                     }
+                    // Collect distinct live UnitTypes across Company (Lieutenant + Members) for mobile/desktop Subgroup [Tab] parity!
+                    var sqOrderedTypes = new List<UnitType>();
+                    var sqAllUnits = new List<UnitEntity>(sq.MemberIds.Count + 1);
+                    if (lt != null && lt.IsAlive && !lt.IsHiddenInside)
+                    {
+                        sqAllUnits.Add(lt);
+                        sqOrderedTypes.Add(lt.Type);
+                    }
+                    for (int mi = 0; mi < sq.MemberIds.Count; mi++)
+                    {
+                        var mu = _world.GetUnit(sq.MemberIds[mi]);
+                        if (mu == null || !mu.IsAlive || mu.IsHiddenInside || (lt != null && mu.Id == lt.Id)) continue;
+                        sqAllUnits.Add(mu);
+                        if (!sqOrderedTypes.Contains(mu.Type)) sqOrderedTypes.Add(mu.Type);
+                    }
+                    UnitType? sqEffSub = (ActiveSubgroupType.HasValue && sqOrderedTypes.Contains(ActiveSubgroupType.Value))
+                        ? ActiveSubgroupType.Value
+                        : (sqOrderedTypes.Count > 0 ? sqOrderedTypes[0] : (UnitType?)null);
+                    UnitEntity? sqSubCaster = null;
+                    UnitEntity? sqSubLurker = null;
+                    for (int mi = 0; mi < sqAllUnits.Count; mi++)
+                    {
+                        var mu = sqAllUnits[mi];
+                        if (sqEffSub.HasValue && mu.Type != sqEffSub.Value) continue;
+                        if (mu.Type == UnitType.SporeLurker) sqSubLurker ??= mu;
+                        if (lt != null && mu.Id == lt.Id) continue; // Officer's own skills already have dedicated tiles
+                        if (mu.IsHero || GameCatalog.HasSpecialSkill1(mu))
+                        {
+                            if (sqSubCaster == null || (mu.IsHero && mu.HeroSkillCooldown <= 0.05f) || (!mu.IsHero && mu.SpecialSkill1Cooldown <= 0.05f))
+                                sqSubCaster = mu;
+                        }
+                    }
                     string ltRelicKey = "";
                     if (lt != null && lt.Relics.Count > 0)
                         for (int ri = 0; ri < lt.Relics.Count; ri++) ltRelicKey += $"{(int)lt.Relics[ri]},";
-                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.HeroLevel}_{lt?.TalentTier1}_{lt?.TalentTier2}_{lt?.Relics.Count}_{ltRelicKey}_{lt?.Consumables.Count}_{lt?.HasVenomOrb}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{cmdr?.Directive}_{mergeTarget?.Id ?? -1}_{(int)MathF.Ceiling(lt?.HeroSkillCooldown ?? 0f)}_{(int)MathF.Ceiling(lt?.HeroUltCooldown ?? 0f)}_{(int)MathF.Ceiling(lt?.SpecialSkill1Cooldown ?? 0f)}_{(int)MathF.Ceiling(lt?.SpecialSkill2Cooldown ?? 0f)}_{(lt != null && _world.IsHeroNearMerchant(lt))}_{(lt != null && _world.IsUnitNearMerchant(lt))}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
+                    key += $"_{sq.Order}_{sq.Formation}_{sq.MemberIds.Count}_{sq.AutoRecruit}_{sq.AttachedToCommander}_{sqOrderedTypes.Count}_{sqEffSub}_{sqSubCaster?.Id ?? -1}_{sqSubLurker?.IsBurrowed}_{lt?.IsCommander}_{lt?.IsHero}_{lt?.HeroLevel}_{lt?.TalentTier1}_{lt?.TalentTier2}_{lt?.Relics.Count}_{ltRelicKey}_{lt?.Consumables.Count}_{lt?.HasVenomOrb}_{lt?.Disciplines}_{lt?.LtArchetype}_{cmdr != null}_{cmdr?.Directive}_{mergeTarget?.Id ?? -1}_{(int)MathF.Ceiling(lt?.HeroSkillCooldown ?? 0f)}_{(int)MathF.Ceiling(lt?.HeroUltCooldown ?? 0f)}_{(int)MathF.Ceiling(lt?.SpecialSkill1Cooldown ?? 0f)}_{(int)MathF.Ceiling(lt?.SpecialSkill2Cooldown ?? 0f)}_{(lt != null && _world.IsHeroNearMerchant(lt))}_{(lt != null && _world.IsUnitNearMerchant(lt))}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
                     if (!force && key == _lastContextKey) return;
                     _lastContextKey = key;
 
@@ -6607,7 +6694,8 @@ namespace ForsakenLords.UI
                     string coTag = FormatCompanyNumberTag(sq.Id);
                     _contextTitle.Text = (lt?.IsCommander == true ? "CMDR " : "") + $"{coTag}{sq.Name.ToUpperInvariant()}";
                     string leadLabel = lt != null ? $"{lt.DisplayName} ({lt.Spec.Name}) • " : "";
-                    _contextSub.Text = $"{leadLabel}{sq.MemberIds.Count + 1}/{GameCatalog.MaxSquadMembers + 1} • {FormatSquadOrder(sq.Order)}";
+                    string subTag = (sqOrderedTypes.Count > 1 && sqEffSub.HasValue) ? $" • [{GameCatalog.GetUnit(sqEffSub.Value).Name}]" : "";
+                    _contextSub.Text = $"{leadLabel}{sq.MemberIds.Count + 1}/{GameCatalog.MaxSquadMembers + 1} • {FormatSquadOrder(sq.Order)}{subTag}";
                     RebuildCompanyStatChips(sq, lt);
                     _heroXpBar.Visible = lt?.IsHero == true;
                     _heroXpLabel.Visible = lt?.IsHero == true;
@@ -6737,6 +6825,33 @@ namespace ForsakenLords.UI
                             AddCmdTile($"Outrider ×{_world.MercenaryStock[1]}", SpriteVault.ForUnitType(ms1.BaseType), new Color(0.46f, 0.80f, 0.92f), () => OnHireMercenary?.Invoke(ltHireId, MercenaryKind.FrostbowOutrider), mPopFull ? mPfTip : "Mercenary Guild: Hire Frostbow Outrider (+25 HP, +4 Dmg, Frost slow arrows).", 0, ms1.CostOre, dimmed: mPopFull || mFs.Ore < ms1.CostOre);
                         if (_world.MercenaryStock[2] > 0)
                             AddCmdTile($"Sapper ×{_world.MercenaryStock[2]}", SpriteVault.ForUnitType(ms2.BaseType), new Color(0.96f, 0.56f, 0.28f), () => OnHireMercenary?.Invoke(ltHireId, MercenaryKind.PowderSapper), mPopFull ? mPfTip : "Mercenary Guild: Hire Powder Sapper (+35 HP, +8 Dmg).", 0, ms2.CostOre, dimmed: mPopFull || mFs.Ore < ms2.CostOre);
+                    }
+                    if (sqOrderedTypes.Count > 1 && sqEffSub.HasValue)
+                    {
+                        int curSqSubIdx = sqOrderedTypes.IndexOf(sqEffSub.Value);
+                        UnitType nextSqSub = sqOrderedTypes[(curSqSubIdx + 1) % sqOrderedTypes.Count];
+                        string curSqName = GameCatalog.GetUnit(sqEffSub.Value).Name;
+                        if (curSqName.Length > 10) curSqName = curSqName[..10];
+                        AddCmdTile($"Sub: {curSqName}\n[Tab]", SpriteVault.ForUnitType(sqEffSub.Value) ?? SpriteVault.IconCmdAssign, new Color(0.48f, 0.72f, 0.96f), () => OnSelectSubgroupType?.Invoke(nextSqSub), $"Cycle Company subgroup [Tab] ({curSqSubIdx + 1}/{sqOrderedTypes.Count}) to cast member skills with [Q]/[E].");
+                    }
+                    if (sqSubCaster != null)
+                    {
+                        int capSqCasterId = sqSubCaster.Id;
+                        if (sqSubCaster.IsHero)
+                        {
+                            string skNm = GameCatalog.GetHeroSkillName(sqSubCaster.HeroLineage);
+                            AddCmdTile($"{(skNm.Length > 10 ? skNm[..10] : skNm)}\n[Q]", SpriteVault.IconStatMagic, new Color(0.96f, 0.78f, 0.28f), () => OnCastHeroSkill?.Invoke(capSqCasterId), $"Cast {skNm} [Q] with Company Hero {sqSubCaster.DisplayName}.");
+                        }
+                        else if (GameCatalog.HasSpecialSkill1(sqSubCaster))
+                        {
+                            string skNm = GameCatalog.GetSpecialSkill1Name(sqSubCaster);
+                            AddCmdTile($"{(skNm.Length > 10 ? skNm[..10] : skNm)}\n[Q]", SpriteVault.IconStatMagic, new Color(0.54f, 0.76f, 1f), () => OnCastUnitSpecial1?.Invoke(capSqCasterId), $"Cast {skNm} [Q] with Company {sqSubCaster.Spec.Name}.");
+                        }
+                    }
+                    if (sqSubLurker != null)
+                    {
+                        int capSqLurkId = sqSubLurker.Id;
+                        AddCmdTile(sqSubLurker.IsBurrowed ? "Unburrow\n[B]" : "Burrow\n[B]", SpriteVault.ForUnitType(UnitType.SporeLurker) ?? SpriteVault.IconCmdHold, new Color(0.76f, 0.36f, 0.96f), () => OnToggleBurrow?.Invoke(capSqLurkId), "Toggle Burrow ambush on Company Spore Lurker(s) [B].");
                     }
                     if (lt != null)
                         AddHeroAscendOrHintTile(lt, canAscendMore, hasAltar, heroCount, locRace);
@@ -8549,10 +8664,10 @@ namespace ForsakenLords.UI
             var mcRow = new HBoxContainer(); mcRow.AddThemeConstantOverride("separation", 6);
             _inMatchChatInput = new LineEdit { PlaceholderText = "Send LAN message (Enter)...", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
             _inMatchChatInput.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.04f, 0.05f, 0.08f), new Color(0.46f, 0.56f, 0.72f), 1, 8, 4));
-            _inMatchChatInput.TextSubmitted += txt => { if (!string.IsNullOrWhiteSpace(txt)) OnLanSendChat?.Invoke(txt); _inMatchChatInput.Text = ""; _inMatchChatBar.Visible = false; };
+            _inMatchChatInput.TextSubmitted += txt => { if (!string.IsNullOrWhiteSpace(txt)) OnLanSendChat?.Invoke(txt); _inMatchChatInput.Text = ""; TryCloseInMatchChat(); };
             var mcSend = MakeButton("SEND", new Color(0.28f, 0.54f, 0.84f), 44, 12);
             mcSend.CustomMinimumSize = new Vector2(74, 44);
-            mcSend.Pressed += () => { if (!string.IsNullOrWhiteSpace(_inMatchChatInput.Text)) OnLanSendChat?.Invoke(_inMatchChatInput.Text); _inMatchChatInput.Text = ""; _inMatchChatBar.Visible = false; };
+            mcSend.Pressed += () => { if (!string.IsNullOrWhiteSpace(_inMatchChatInput.Text)) OnLanSendChat?.Invoke(_inMatchChatInput.Text); _inMatchChatInput.Text = ""; TryCloseInMatchChat(); };
             mcRow.AddChild(_inMatchChatInput); mcRow.AddChild(mcSend);
             _inMatchChatBar.AddChild(mcRow);
             _hudLayer.AddChild(_inMatchChatBar);

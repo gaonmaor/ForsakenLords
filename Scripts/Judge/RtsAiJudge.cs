@@ -30,6 +30,7 @@ namespace ForsakenLords.Judge
         private float _decisionTimer;
         private float _pendingShotDelay = -1f;
         private string _pendingShotName = "";
+        private static readonly string[] Stage132SampleRewards = { "+1 Mastery Star (1/48)", "Aura Unlocked: Solar Halo", "Medal: First Blood" };
         private readonly HashSet<string> _shots = new();
         private readonly List<float> _frameTimesMs = new();
         private ulong _lastTicksUsec;
@@ -1445,8 +1446,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..131)
-            if (_stage >= 38 && _stage <= 131)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..132)
+            if (_stage >= 38 && _stage <= 132)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio, startNewMatch, triggerWorldLongPress);
                 return;
@@ -1876,6 +1877,10 @@ namespace ForsakenLords.Judge
                 case 131:
                     w = 430; h = 932; portrait = true; tag = "PhonePort_SurvivalBlessingOverlay_430x932"; shotName = "132_phone_port_survival_blessing.png";
                     requiredVisibleButtons = new[] { "MENU", "HUD +" };
+                    break;
+                case 132:
+                    w = 915; h = 412; portrait = false; tag = "PhoneLand_RewardsLedgerBlessingLava_915x412"; shotName = "133_phone_land_end_rewards_ledger.png";
+                    requiredVisibleButtons = new[] { "OVERVIEW", "WAR LEDGER", "PLAY AGAIN", "MAIN MENU" };
                     break;
             }
 
@@ -3496,6 +3501,68 @@ namespace ForsakenLords.Judge
                             camera.FocusWorldPosition(new Vector2(sk131.Center.X + 80f, sk131.Center.Y));
                         }
                         break;
+                    case 132:
+                        hud.HideAllModalsForJudge();
+                        hud.HideHudInfoPopover();
+                        hud.SetReplayMode(false);
+                        hud.SetMapEditorMode(false);
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetDrawerCollapsedForJudge(true);
+                        hud.SetContextCollapsedForJudge(true);
+                        {
+                            // 1. Mixed Lava + Water Map Editor round-trip audit
+                            var lw = new SimulationWorld(17268, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                            lw.Map.PaintTileBrush(24, 22, TileKind.Lava, 0);
+                            lw.Map.PaintTileBrush(28, 22, TileKind.Water, 0);
+                            string mixCode = lw.Map.EncodeCustomMapCode();
+                            var lwCheck = new WorldMap(lw.Map.Width, lw.Map.Height);
+                            bool mixOk = lwCheck.TryApplyCustomMapCode(mixCode, out _, out _, MapPreset.TwinFords)
+                                && lwCheck.GetTile(24, 22) == TileKind.Lava
+                                && lwCheck.GetTile(28, 22) == TileKind.Water;
+                            if (!mixOk)
+                            {
+                                _multiResOverlaps++;
+                                _multiResIssueSamples.Add($"[{tag}] Mixed Lava/Water FLMAP2 round-trip FAILED.");
+                                GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Mixed Lava/Water round-trip failed!");
+                            }
+
+                            // 2. Landscape phone (915x412) Survival Blessing + HeroStrip zero-overlap audit
+                            var sw132 = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 17268);
+                            sw132.DisableEnemyAi = true;
+                            sw132.Map.RevealAll(); sw132.Map.FogDirty = true;
+                            var sk132 = sw132.GetKeep(FactionId.Player)!;
+                            var sh132 = sw132.SpawnUnit(FactionId.Player, UnitType.Templar, sk132.Center + new Vec2(90f, -20f));
+                            sh132.IsHero = true; sh132.HeroLevel = 3; sh132.HeroLineage = HeroLineage.Warlord; sh132.Name = "Aldric";
+                            sw132.PendingBlessingChoices.Clear();
+                            sw132.PendingBlessingChoices.Add(SurvivalBlessingKind.ForgeOfTitans);
+                            sw132.PendingBlessingChoices.Add(SurvivalBlessingKind.AegisBastion);
+                            sw132.PendingBlessingChoices.Add(SurvivalBlessingKind.GoldenTribute);
+                            renderer.BindWorld(sw132); hud.BindWorld(sw132, camera);
+                            hud.Refresh(1f, false);
+                            hud.RefreshResponsiveLayoutForJudge();
+                            var (blVisL, blCardsL, blMinHL, blOvL, blSampL) = hud.GetBlessingAuditForJudge();
+                            if (!blVisL || blCardsL != 3 || blMinHL < 44f || blOvL > 0)
+                            {
+                                _multiResOverlaps += Math.Max(1, blOvL);
+                                _multiResIssueSamples.Add($"[{tag}] Landscape BlessingOverlay FAIL: vis={blVisL} cards={blCardsL} minH={blMinHL:F0} overlaps={blOvL} {blSampL}");
+                                GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Landscape BlessingOverlay vis={blVisL} cards={blCardsL} minH={blMinHL:F0} overlaps={blOvL} {blSampL}");
+                            }
+
+                            // 3. End Modal + active _endRewardsBanner + 6-row War Ledger on 915x412
+                            for (int ui = 0; ui < 6; ui++)
+                            {
+                                sw132.PlayerUnitsTrainedByType[ui + 1] = 4 + ui;
+                                sw132.PlayerKillsByType[ui + 1] = 3 + ui * 2;
+                                sw132.PlayerUnitsLostByType[ui + 1] = 1 + (ui % 2);
+                            }
+                            hud.ShowEndModal(MatchStatus.Victory, 312f, 1, sw132, Stage132SampleRewards);
+                            hud.SetEndModalTabForJudge(showLedger: true);
+                            hud.RefreshResponsiveLayoutForJudge();
+                            camera.FocusWorldPosition(new Vector2(sk132.Center.X + 80f, sk132.Center.Y));
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -3627,12 +3694,22 @@ namespace ForsakenLords.Judge
                 }
                 if (_stage == 123)
                 {
-                    var (eVis, eTlCb, eRows, eMmCb) = hud.GetEndModalAuditForJudge();
+                    var (eVis, eTlCb, eRows, eMmCb, _) = hud.GetEndModalAuditForJudge();
                     if (!eVis || !eTlCb || !eMmCb || eRows < 6)
                     {
                         _multiResOverlaps++;
                         _multiResIssueSamples.Add($"[{tag}] EndModal WarLedger/CB FAIL: vis={eVis} tlCb={eTlCb} mmCb={eMmCb} rows={eRows}");
                         GD.PrintErr($"[RtsAiJudge] FAIL {tag}: vis={eVis} tlCb={eTlCb} mmCb={eMmCb} rows={eRows}");
+                    }
+                }
+                if (_stage == 132)
+                {
+                    var (emVis132, _, emLedRows132, _, emRewVis132) = hud.GetEndModalAuditForJudge();
+                    if (!emVis132 || !emRewVis132 || emLedRows132 < 6)
+                    {
+                        _multiResOverlaps++;
+                        _multiResIssueSamples.Add($"[{tag}] EndModal Rewards+Ledger FAIL: vis={emVis132} rewardsVis={emRewVis132} rows={emLedRows132}");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: EndModal vis={emVis132} rewardsVis={emRewVis132} rows={emLedRows132}!");
                     }
                 }
                 if (_stage == 131)
@@ -3660,7 +3737,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 131)
+                if (_stage > 132)
                 {
                     renderer.ColorblindMode = false;
                     hud.ColorblindMode = false;

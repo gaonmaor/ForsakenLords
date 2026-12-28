@@ -412,6 +412,7 @@ namespace ForsakenLords.Core
         public float BuildingDamageMult { get; init; } = 1.0f;
         public bool AppliesSlow { get; init; }
         public int ShooterUnitId { get; init; } = -1;
+        public bool AllowOnHitSplash { get; init; } = true;
         public float LifeRemaining { get; set; } = 4f;
     }
 

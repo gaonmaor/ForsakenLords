@@ -407,6 +407,12 @@ namespace ForsakenLords
             if (key.Keycode == Key.Escape)
             {
                 if (_hud.TryCloseInMatchChat()) { GetViewport().SetInputAsHandled(); return; }
+                if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit)
+                {
+                    GetViewport().GuiGetFocusOwner()?.ReleaseFocus();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
                 if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); return; }
                 if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel(); GetViewport().SetInputAsHandled(); return; }
                 if (_hud.TryCloseTopModal()) { GetViewport().SetInputAsHandled(); return; }
@@ -431,7 +437,7 @@ namespace ForsakenLords
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if ((key.Keycode == Key.Enter || key.Keycode == Key.KpEnter) && _inMatch && (_lan.IsHost || _lan.IsClient || _lan.IsSpectator))
+            if ((key.Keycode == Key.Enter || key.Keycode == Key.KpEnter) && _inMatch && !_pauseMenuOpen && !_hud.HasOpenSubModal && !_hud.IsEndModalVisible && !_hud.IsBlockingCutsceneVisible && (_lan.IsHost || _lan.IsClient || _lan.IsSpectator))
             {
                 _hud.ToggleInMatchChatBar();
                 GetViewport().SetInputAsHandled();
@@ -639,9 +645,9 @@ namespace ForsakenLords
                         if (!RecallControlGroup(idx, snap, allowSquadFallback: true))
                         {
                             var sqs = _world.GetFactionSquads(_localFaction);
-                            if (idx >= 0 && idx < sqs.Count)
+                            var sq = ResolveSlotSquad(idx, sqs);
+                            if (sq != null)
                             {
-                                var sq = sqs[idx];
                                 SelectSquad(sq.Id);
                                 _audio.PlaySelectUnit();
                                 if (snap)
@@ -1277,6 +1283,7 @@ namespace ForsakenLords
             bool isWeb = OperatingSystem.IsBrowser() || OS.HasFeature("web");
             if (what == NotificationApplicationPaused || (!isWeb && what == NotificationWMWindowFocusOut))
             {
+                _hud?.ResetPinHold();
                 _audio?.SetMuted(true);
                 if (_profile?.Data.PauseOnUnfocus != false && _inMatch && !_inReplayMode && !_inMapEditor
                     && (_judge == null || !_judge.Active)
@@ -1784,11 +1791,10 @@ namespace ForsakenLords
                 if (cg.BuildingId >= 0) { var bd = _world.GetBuilding(cg.BuildingId); if (bd == null || !bd.IsAlive) cg.BuildingId = -1; }
                 if (cg.SquadId >= 0 && _world.GetSquad(cg.SquadId) == null) cg.SquadId = -1;
 
-                // Existing Company in slot idx (only when no custom Ctrl+1..4 pin occupies it)
-                bool slotHasCustomPin = !cg.IsEmpty;
-                if (!slotHasCustomPin && idx < squads.Count)
+                // Existing Company in slot idx (assign sequentially into non-custom slots so Ctrl+1..4 never shadows a Company!)
+                var targetSq = ResolveSlotSquad(idx, squads);
+                if (targetSq != null)
                 {
-                    var targetSq = squads[idx];
                     // Force-bind (Shift+Tap / Right-click) with combat units selected -> ADD them directly into this Group!
                     if (forceBind && selCombatIds.Count > 0)
                     {
@@ -2124,22 +2130,30 @@ namespace ForsakenLords
                 else if (cmd == "skill")
                 {
                     UnitEntity? su = null;
-                    if (_selectedUnitIds.Count > 0)
+                    var activeIds = CollectActiveSelectionUnitIds();
+                    if (activeIds.Count > 0)
                     {
-                        // Prefer active subgroup (matching Key.Q), then any live Hero/SporeLurker/skill bearer in the Warband
+                        // Prefer active subgroup (matching Key.Q) across both Warbands and Companies, then any Hero/SporeLurker/skill bearer
                         if (_activeSubgroupType.HasValue)
                         {
-                            for (int gi = 0; gi < _selectedUnitIds.Count && su == null; gi++)
+                            for (int gi = 0; gi < activeIds.Count && su == null; gi++)
                             {
-                                var cand = _world.GetUnit(_selectedUnitIds[gi]);
+                                var cand = _world.GetUnit(activeIds[gi]);
                                 if (cand != null && cand.IsAlive && cand.Type == _activeSubgroupType.Value
                                     && (cand.IsHero || cand.Type == UnitType.SporeLurker || GameCatalog.HasSpecialSkill1(cand)))
                                     su = cand;
                             }
                         }
-                        for (int gi = 0; gi < _selectedUnitIds.Count && su == null; gi++)
+                        if (su == null && _selectedSquadId >= 0)
                         {
-                            var cand = _world.GetUnit(_selectedUnitIds[gi]);
+                            var sqLead = _world.GetSquad(_selectedSquadId);
+                            var ltLead = sqLead != null ? _world.GetUnit(sqLead.LieutenantUnitId) : null;
+                            if (ltLead != null && ltLead.IsAlive && (ltLead.IsHero || ltLead.Type == UnitType.SporeLurker || GameCatalog.HasSpecialSkill1(ltLead)))
+                                su = ltLead;
+                        }
+                        for (int gi = 0; gi < activeIds.Count && su == null; gi++)
+                        {
+                            var cand = _world.GetUnit(activeIds[gi]);
                             if (cand != null && cand.IsAlive && (cand.IsHero || cand.Type == UnitType.SporeLurker || GameCatalog.HasSpecialSkill1(cand)))
                                 su = cand;
                         }
@@ -6585,15 +6599,14 @@ namespace ForsakenLords
                     if (cg.BuildingId >= 0) { var bd = _world.GetBuilding(cg.BuildingId); if (bd == null || !bd.IsAlive) cg.BuildingId = -1; }
                     if (cg.SquadId >= 0 && _world.GetSquad(cg.SquadId) == null) cg.SquadId = -1;
                 }
-                bool hasCustomPin = !cg.IsEmpty;
-                if (!hasCustomPin && squads != null && i < squads.Count)
+                var sqSlot = ResolveSlotSquad(i, squads);
+                if (sqSlot != null)
                 {
-                    var sq = squads[i];
-                    int totalTroops = sq.MemberIds.Count + (_world?.GetUnit(sq.LieutenantUnitId) is { IsAlive: true } ? 1 : 0);
+                    int totalTroops = sqSlot.MemberIds.Count + (_world?.GetUnit(sqSlot.LieutenantUnitId) is { IsAlive: true } ? 1 : 0);
                     labels[i] = $"G{i + 1}:{totalTroops}";
                     filled[i] = true;
-                    colors[i] = WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode);
-                    tooltips[i] = $"{sq.Name} ({totalTroops} troops • {sq.Order})\nTap: Select • Double-tap: Center • Shift/Right-click: Add selected";
+                    colors[i] = WorldRenderer.GetSquadColor(sqSlot.ColorIndex, _profile.Data.ColorblindMode);
+                    tooltips[i] = $"{sqSlot.Name} ({totalTroops} troops • {sqSlot.Order})\nTap: Select • Double-tap: Center • Shift/Right-click: Add selected";
                 }
                 else if (cg.UnitIds.Count > 1)
                 {
@@ -6632,6 +6645,18 @@ namespace ForsakenLords
                 }
             }
             _hud.UpdateControlGroupPins(labels, filled, colors, tooltips);
+        }
+
+        private SquadEntity? ResolveSlotSquad(int slotIdx, List<SquadEntity>? squads)
+        {
+            if (squads == null || slotIdx < 0 || slotIdx >= _controlGroups.Length) return null;
+            if (!_controlGroups[slotIdx].IsEmpty) return null;
+            int freeRank = 0;
+            for (int s = 0; s < slotIdx; s++)
+            {
+                if (_controlGroups[s].IsEmpty) freeRank++;
+            }
+            return freeRank < squads.Count ? squads[freeRank] : null;
         }
         private void ClearSelection(bool rememberPrevious = false)
         {

@@ -564,6 +564,8 @@ namespace ForsakenLords.Tests
             Run("v1.71.0 Wave-66B: Instant dead Commander prune on quick Hero revive, worker-blocked dictionary prune & manual override clear, Commander AttachedSquadIds atomic sync, AI T2 Ore reserve & frontline combat-abduction guard, Survival unstick recovery, full perimeter pathing & custom map objective validation", TestV171Wave66BLifecycleAiSurvivalPathingAndMapFixes);
             Run("v1.72.0 Wave-67A: Selected/Shift dashed paths & WindGust shader cache, in-fog Boss Telegraph ring & 72f floor + OrderIssued system ping filter, Terrain mipmaps & independent Lava/Water splat, SporeCannon/Building fog-leak guard, Boss post-telegraph slam & Dragon EmissiveBoost, Anti-air FlyLift projectile interpolation & Colorblind Bio-Creep/Over-Fog/Rings", TestV172Wave67AVisualsShadersFlyLiftAndColorblindFixes);
             Run("v1.72.0 Wave-67B: M4/M6 Xeno queue throttle & siege vanguard, M5/M8/X5/X6/X8 Forsaken fortifications & X8 Aldric boss, 16-mission frontier caches & Veteran scout raids, FlushActiveMatchTelemetry & Hero tutorial guard, Timeline even downsampling & time-proportional X-axis, Dojo UnitsTrained/Building damage/Accolades & End Modal Progression Rewards strip", TestV172Wave67BCampaignBalanceTimelineTelemetryAndPostMatchFixes);
+            Run("v1.72.0 Wave-68A: On-hit splash baseRawDamage & reflect non-double-dip, spell projectile AllowOnHitSplash=false, ground hybrid !IsFlying melee fix, CanJoinSquadAsMember summon/burrow/Dojo guard, TomeOfWisdom single-Hero XP, BileBomber no fake veterancy & VampiricFury alive guard, Boss telegraph attackerUnitId & safe VoidStalker snap, squadless Officer self-aura & Enemy Stormrider skip Hero", TestV172Wave68ACombatSpellsRelicsAurasAndCampaignFixes);
+            Run("v1.72.0 Wave-68B: Landscape Survival Blessing vs HeroStrip clearance & stale reset, In-Match LAN Chat focus-leak & modal/Enter guards, Escape LineEdit blur before MapEditor/LAN close, Desktop RMB Quick Menu drift fix, Company Subgroup [Tab] touch parity, non-shadowing Control Group pins & Judge v6 Stage 132", TestV172Wave68BHudTouchHotkeysSubgroupPinsAndJudgeStage132);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4946,7 +4948,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Lair\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 131") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 132") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Lair'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -5109,7 +5111,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 131)"),
+                && judge.Contains("if (_stage > 132)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -5231,7 +5233,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)"),
+                && judge.Contains("_stage <= 132") && judge.Contains("if (_stage > 132)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5306,7 +5308,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{st.Timber} Timb / {st.Ore} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 132") && judge.Contains("if (_stage > 132)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5449,7 +5451,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 132") && judge.Contains("if (_stage > 132)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5514,7 +5516,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)"),
+                && judge.Contains("_stage <= 132") && judge.Contains("if (_stage > 132)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -6342,7 +6344,7 @@ namespace ForsakenLords.Tests
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("99_iphone_short_map_editor.png") && judge.Contains("100_iphone_short_replay_theater.png")
-                && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)"),
+                && judge.Contains("_stage <= 132") && judge.Contains("if (_stage > 132)"),
                 "Judge v6 must audit Map Editor and Replay Theater on 844x390 phones (stages 98-99).");
         }
 
@@ -8111,7 +8113,7 @@ namespace ForsakenLords.Tests
 
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("103_phone_land_1920_to_phone_cmd.png") && judge.Contains("104_phone_land_tap_no_auto_cmd.png")
-                && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)")
+                && judge.Contains("_stage <= 132") && judge.Contains("if (_stage > 132)")
                 && judge.Contains("Phone UI must NOT show a BOX button") && judge.Contains("Phone HUD drawer too large"),
                 "Judge v6 must regression-test 1920->915 CMD, no auto-CMD on phone tap, no phone BOX button, and compact phone HUD size.");
         }
@@ -11430,9 +11432,9 @@ namespace ForsakenLords.Tests
                 "MinimapControl must clear _dragging on focus-out/mouse-release and draw CustomObjectives.");
 
             // 2. Control groups Shift+1..4 append, !cg.IsEmpty HUD/key parity & touch 0.38s hold
-            Assert(mainCs.Contains("AppendToControlGroup(idx)") && mainCs.Contains("bool slotHasCustomPin = !cg.IsEmpty;")
-                && mainCs.Contains("bool hasCustomPin = !cg.IsEmpty;"),
-                "Main.cs must support Shift+1..4 append and use !cg.IsEmpty for HUD pin parity.");
+            Assert(mainCs.Contains("AppendToControlGroup(idx)") && mainCs.Contains("ResolveSlotSquad(idx, squads)")
+                && mainCs.Contains("ResolveSlotSquad(i, squads)") && mainCs.Contains("if (!_controlGroups[slotIdx].IsEmpty) return null;"),
+                "Main.cs must support Shift+1..4 append and use ResolveSlotSquad for non-shadowing HUD pin parity.");
             Assert(hudCs.Contains("_pinHoldElapsed >= 0.38f") && hudCs.Contains("pinBtn.ButtonDown +="),
                 "RtsHud must support touch press-and-hold (0.38s) rebind/append on control group pins.");
 
@@ -14561,8 +14563,8 @@ namespace ForsakenLords.Tests
             // 5. Judge v6 Stage 129 Hero-Commander & Relic Popover + Custom Map round-trip
             Assert(judge.Contains("Desktop_HeroCmdrAndRelicPopover_1280x720")
                 && judge.Contains("130_desktop_hero_cmdr_relic_popover.png")
-                && judge.Contains("_stage <= 131")
-                && judge.Contains("if (_stage > 131)"),
+                && judge.Contains("_stage <= 132")
+                && judge.Contains("if (_stage > 132)"),
                 "RtsAiJudge must include Stage 129 (Desktop_HeroCmdrAndRelicPopover_1280x720).");
         }
 
@@ -14748,8 +14750,8 @@ namespace ForsakenLords.Tests
             Assert(judge.Contains("PhonePort_ReplayTheaterAndSaveConfirm_430x932")
                 && judge.Contains("131_phone_port_replay_save_confirm.png")
                 && judge.Contains("AuditSaveOverwriteConfirmForJudge()")
-                && judge.Contains("_stage <= 131")
-                && judge.Contains("if (_stage > 131)"),
+                && judge.Contains("_stage <= 132")
+                && judge.Contains("if (_stage > 132)"),
                 "RtsAiJudge must include Stage 130 (PhonePort_ReplayTheaterAndSaveConfirm_430x932).");
         }
 
@@ -15068,8 +15070,8 @@ namespace ForsakenLords.Tests
             Assert(judge.Contains("PhonePort_SurvivalBlessingOverlay_430x932")
                 && judge.Contains("132_phone_port_survival_blessing.png")
                 && judge.Contains("GetBlessingAuditForJudge()")
-                && judge.Contains("_stage <= 131")
-                && judge.Contains("if (_stage > 131)"),
+                && judge.Contains("_stage <= 132")
+                && judge.Contains("if (_stage > 132)"),
                 "RtsAiJudge must include Stage 131 (PhonePort_SurvivalBlessingOverlay_430x932).");
         }
 
@@ -15286,6 +15288,105 @@ namespace ForsakenLords.Tests
                 && hud.Contains("* Relic Hunter")
                 && hud.Contains("(_pts[i].TimeSec - t0) / tSpan"),
                 "RtsHud must render Progression & Rewards strip, Boss Slayer/Relic Hunter accolades, and time-proportional War Timeline X-axis.");
+        }
+
+        private static void TestV172Wave68ACombatSpellsRelicsAurasAndCampaignFixes()
+        {
+            // 1. TomeOfWisdom awards +120 XP ONLY to the Hero who reads it, NOT all nearby Heroes!
+            var w1 = new SimulationWorld(1726801, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk1 = w1.GetKeep(FactionId.Player)!;
+            var h1 = w1.SpawnUnit(FactionId.Player, UnitType.Templar, pk1.Center + new Vec2(90f, 0f));
+            h1.IsHero = true; h1.HeroLevel = 2; h1.HeroXp = 0; h1.HeroXpNext = 200; h1.HeroLineage = HeroLineage.Warlord;
+            var h2 = w1.SpawnUnit(FactionId.Player, UnitType.Spellbow, pk1.Center + new Vec2(160f, 0f));
+            h2.IsHero = true; h2.HeroLevel = 2; h2.HeroXp = 0; h2.HeroXpNext = 200; h2.HeroLineage = HeroLineage.Archmage;
+            w1.RelicDrops.Add(new RelicDropEntity { Id = 99911, Kind = RelicKind.TomeOfWisdom, Position = h1.Position });
+            StepSeconds(w1, 0.4f, 0.1f);
+            Assert(h1.HeroXp == 120 && h2.HeroXp == 0,
+                $"TomeOfWisdom must grant +120 XP only to reader h1, not nearby h2 (h1={h1.HeroXp}, h2={h2.HeroXp}).");
+
+            // 2. Ground hybrid Champion attacks overhead flying Dragon with ranged FrostBolt (never melee slash!)
+            var w2 = new SimulationWorld(1726802, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk2 = w2.GetKeep(FactionId.Player)!;
+            var ch = w2.SpawnUnit(FactionId.Player, UnitType.Champion, pk2.Center + new Vec2(120f, 0f));
+            var dr = w2.SpawnUnit(FactionId.Enemy, UnitType.Mutalisk, ch.Position + new Vec2(12f, 0f));
+            w2.IssueUnitAttackUnit(ch.Id, dr.Id);
+            w2.DrainEvents();
+            StepSeconds(w2, 0.6f, 0.1f);
+            bool firedFrost = false, swungMelee = false;
+            for (int i = 0; i < w2.Projectiles.Count; i++)
+                if (w2.Projectiles[i].ShooterUnitId == ch.Id && w2.Projectiles[i].Kind == ProjectileKind.FrostBolt) firedFrost = true;
+            var evs2 = w2.DrainEvents();
+            for (int i = 0; i < evs2.Count; i++)
+            {
+                if (evs2[i].Kind == SimEventKind.AttackMagic && evs2[i].Faction == FactionId.Player) firedFrost = true;
+                if (evs2[i].Kind == SimEventKind.AttackMelee && evs2[i].Faction == FactionId.Player) swungMelee = true;
+            }
+            Assert(firedFrost && !swungMelee, $"Champion must fire FrostBolt at overhead flyer, never melee slash (frost={firedFrost}, melee={swungMelee}).");
+
+            // 3. Squad APIs reject Summoned units and Burrowed SporeLurkers; Squadless Officers still get self-aura
+            var w3 = new SimulationWorld(1726803, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var pk3 = w3.GetKeep(FactionId.Player)!;
+            var lt3 = w3.SpawnUnit(FactionId.Player, UnitType.Ravager, pk3.Center + new Vec2(90f, 0f));
+            w3.Player.Ore = 1000;
+            Assert(w3.PromoteToLieutenant(lt3.Id, out var sq3) && sq3 != null, "Lieutenant promotion must succeed.");
+            var summ = w3.SpawnUnit(FactionId.Player, UnitType.Scytheling, lt3.Position + new Vec2(20f, 0f));
+            summ.IsSummoned = true; summ.SummonLifeRemaining = 10f;
+            var lurk = w3.SpawnUnit(FactionId.Player, UnitType.SporeLurker, lt3.Position + new Vec2(-20f, 0f));
+            lurk.IsBurrowed = true;
+            Assert(!w3.AssignUnitToSquad(summ.Id, sq3!.Id), "AssignUnitToSquad must reject summoned units.");
+            Assert(!w3.AssignUnitToSquad(lurk.Id, sq3.Id), "AssignUnitToSquad must reject burrowed SporeLurkers.");
+            Assert(!w3.JoinNearestSquad(summ.Id), "JoinNearestSquad must reject summoned units.");
+            Assert(w3.GatherNearbyToSquad(sq3.Id) == 0, "GatherNearbyToSquad must skip summoned and burrowed units.");
+            var loneOfficer = w3.SpawnUnit(FactionId.Enemy, UnitType.KnightRider, pk3.Center + new Vec2(400f, 0f));
+            loneOfficer.Rank = OfficerRank.Lieutenant; loneOfficer.LtArchetype = LieutenantArchetype.StormriderCaptain;
+            StepSeconds(w3, 0.3f, 0.1f);
+            Assert(loneOfficer.HasLieutenantAura && loneOfficer.ActiveSquadAura == LieutenantArchetype.StormriderCaptain,
+                "Squadless Officers must receive their own Officer aura.");
+
+            // 4. Multi-projectile Hero Volley sets AllowOnHitSplash=false on spell projectiles
+            var w4 = new SimulationWorld(1726804, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk4 = w4.GetKeep(FactionId.Player)!;
+            var sh4 = w4.SpawnUnit(FactionId.Player, UnitType.Archer, pk4.Center + new Vec2(100f, 0f));
+            sh4.IsHero = true; sh4.HeroLevel = 3; sh4.HeroLineage = HeroLineage.Shadowstalker;
+            sh4.Relics.Add(RelicKind.RunebladeOfDawn);
+            w4.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, sh4.Position + new Vec2(90f, 0f));
+            Assert(w4.CastHeroSkill(sh4.Id), "Shadowstalker Volley must cast.");
+            bool foundSpellProj = false;
+            for (int i = 0; i < w4.Projectiles.Count; i++)
+                if (w4.Projectiles[i].ShooterUnitId == sh4.Id)
+                {
+                    foundSpellProj = true;
+                    Assert(!w4.Projectiles[i].AllowOnHitSplash, "Hero Volley spell projectiles must set AllowOnHitSplash=false.");
+                }
+            Assert(foundSpellProj, "Hero Volley must spawn at least one spell projectile.");
+        }
+
+        private static void TestV172Wave68BHudTouchHotkeysSubgroupPinsAndJudgeStage132()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            Assert(hud.Contains("private void ResetBlessingOverlayState()")
+                && hud.Contains("if (realVpW - rightMargin - (heroRight + 8f) >= 360f)")
+                && hud.Contains("public void ResetPinHold()")
+                && hud.Contains("_inMatchChatInput.IsVisibleInTree() && _inMatchChatInput.HasFocus()")
+                && hud.Contains("Cycle Company subgroup [Tab]")
+                && hud.Contains("_endRewardsBanner != null && _endRewardsBanner.Visible"),
+                "RtsHud must clear blessing overlay/pin hold, avoid landscape HeroStrip collision, gate IsChatInputFocused by visibility, add Company Subgroup [Tab] UI, and audit RewardsBannerVisible.");
+            Assert(main.Contains("if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit)")
+                && main.Contains("!_pauseMenuOpen && !_hud.HasOpenSubModal && !_hud.IsEndModalVisible && !_hud.IsBlockingCutsceneVisible")
+                && main.Contains("private SquadEntity? ResolveSlotSquad(int slotIdx, List<SquadEntity>? squads)"),
+                "Main.cs must blur LineEdit on Escape before closing editor/LAN, guard Enter LAN chat against open modals, and map Companies into non-shadowed pin slots.");
+            Assert(cam.Contains("if (@event is InputEventMouseMotion mm && _mousePanIsRight && _mousePanning && _mouseRightLongPressFired)"),
+                "CameraTouchController must keep desktop RMB Quick Menu open on mouse drift instead of hijacking into lasso.");
+            Assert(judge.Contains("PhoneLand_RewardsLedgerBlessingLava_915x412")
+                && judge.Contains("133_phone_land_end_rewards_ledger.png")
+                && judge.Contains("_stage <= 132")
+                && judge.Contains("if (_stage > 132)"),
+                "RtsAiJudge must include Stage 132 (PhoneLand_RewardsLedgerBlessingLava_915x412).");
         }
     }
 }

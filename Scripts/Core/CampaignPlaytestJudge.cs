@@ -553,7 +553,7 @@ namespace ForsakenLords.Core
             // Bonus Side-Quest: send a small detachment on VisitShrine/RescueScouts once army >= 4, >= 8 for boss side-quests, or >= 10 on Survive/Relay
             var activeSq = w.ActiveMissionId > 0 ? CampaignCatalog.GetSideQuest(w.ActiveMissionId) : null;
             bool isDefOrRelay = w.ActiveMissionGoalKind is MissionGoalKind.SurviveTimer or MissionGoalKind.CaptureRelays;
-            int sqMinArmy = isDefOrRelay ? 10 : ((activeSq != null && activeSq.Kind is SideQuestKind.VisitShrine or SideQuestKind.RescueScouts) ? 4 : 8);
+            int sqMinArmy = isDefOrRelay ? 10 : ((activeSq != null && activeSq.Kind is SideQuestKind.VisitShrine or SideQuestKind.RescueScouts) ? 4 : 6);
             if (w.SideQuestActive && !w.SideQuestCompleted
                 && armyIds.Count >= sqMinArmy)
             {

@@ -416,25 +416,31 @@ namespace ForsakenLords.Input
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (@event is InputEventMouseMotion mm && ((_mouseLeftDown && (_holdDragLasso || _mouseLeftLongPressFired)) || (_mousePanIsRight && _mousePanning && _mouseRightLongPressFired)))
+            if (@event is InputEventMouseMotion mm && _mousePanIsRight && _mousePanning && _mouseRightLongPressFired)
             {
-                Vector2 downAnchor = _mouseLeftDown ? _mouseDownPos : _mouseDownPos;
+                // Keep desktop right-hold Quick Menu / Radial Wheel open without hijacking into box-select lasso on cursor drift
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (@event is InputEventMouseMotion mmL && _mouseLeftDown && (_holdDragLasso || _mouseLeftLongPressFired))
+            {
+                Vector2 downAnchor = _mouseDownPos;
                 if (!_holdDragLasso)
                 {
-                    if (mm.Position.DistanceTo(downAnchor) >= HoldDragStartThresholdPx)
+                    if (mmL.Position.DistanceTo(downAnchor) >= HoldDragStartThresholdPx)
                     {
                         _holdDragLasso = true;
                         _lassoActive = true;
                         _mouseLeftDragged = true;
                         _lassoStartScreen = downAnchor;
                         OnHoldDragStart?.Invoke();
-                        OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));
+                        OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mmL.Position));
                         GetViewport().SetInputAsHandled();
                     }
                     GetViewport().SetInputAsHandled();
                     return;
                 }
-                OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));
+                OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mmL.Position));
                 GetViewport().SetInputAsHandled();
                 return;
             }
