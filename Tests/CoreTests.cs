@@ -9754,7 +9754,7 @@ namespace ForsakenLords.Tests
             string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
             Assert(sim.Contains("oCur > oTgt && tCur < tTgt && !oreStarved"),
                 "RebalanceWorkerDuties must guard MineOre->GatherTimber reversal with !oreStarved to stop ping-pong.");
-            Assert(aud.Contains("CineVoiceDurations") && aud.Contains("\"cine_kraxthul_x1_hatch\", 14.14f"),
+            Assert(aud.Contains("CineVoiceDurations") && aud.Contains("\"cine_kraxthul_x1_hatch\", 14.95f"),
                 "RtsAudioEngine must carry measured CineVoiceDurations for WebAssembly subtitle sync.");
             Assert(hud.Contains("PositionCutsceneAboveDocks()") && hud.Contains("_cineTopBar.Visible = hideHud;"),
                 "RtsHud must dock-clear non-focus transmissions above bottom HUD panels and hide letterbox.");
