@@ -3422,7 +3422,8 @@ namespace ForsakenLords.UI
                 bool bellReady = pfK.CallToArmsCooldown <= 0.1f;
                 bool popFull = pfK.PopFree <= 0;
                 AddQuickPopupTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre, popFull, popFull ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : "Train Peasant (+1 Pop)");
-                AddQuickPopupTile(bellReady ? "Bell" : $"Bell {(int)MathF.Ceiling(pfK.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), tooltip: "Call to Arms (75s CD): arms nearby Peasants as Militia (+40 HP, +2 Armor) for 35s.");
+                string bellCdStr = pfK.Doctrine == CommanderDoctrine.IronVanguard ? "56s" : "75s";
+                AddQuickPopupTile(bellReady ? "Bell" : $"Bell {(int)MathF.Ceiling(pfK.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), dimmed: !bellReady, tooltip: $"Call to Arms ({bellCdStr} CD): arms nearby Peasants as Militia (+40 HP, +2 Armor) for 35s.");
                 AddQuickPopupTile("Repair", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), tooltip: "Dispatch up to 2 nearest Peasants to repair your most damaged structure.");
                 int kMaxTier = _world.ActiveMissionId > 0 ? _world.ActiveMaxKeepTier : 3;
                 if (pfK.KeepTier < kMaxTier && !_world.HasUpgradeInProgress(LocalFaction, UpgradeKind.KeepTierUpgrade) && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.KeepTierUpgrade))
@@ -6338,7 +6339,7 @@ namespace ForsakenLords.UI
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive)
                 {
-                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{u.HealCooldownTimer <= 0.1f}_{u.IsHero}_{u.HeroLevel}_{u.TalentTier1}_{u.TalentTier2}_{u.HasVenomOrb}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)MathF.Ceiling(u.HeroSkillCooldown)}_{(int)MathF.Ceiling(u.HeroUltCooldown)}_{(int)MathF.Ceiling(u.SpecialSkill1Cooldown)}_{(int)MathF.Ceiling(u.SpecialSkill2Cooldown)}_{(int)MathF.Ceiling(u.CreepNodeCooldown)}_{u.IsMilitia}_{u.IsShielded}_{_world.IsUnitNearMerchant(u)}_{_world.IsHeroNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
+                    key += $"_{u.Type}_{u.Rank}_{u.State}_{u.SquadId}_{u.TrainingBuildingId}_{u.HoldManualPosition}_{u.IsBurrowed}_{u.AutoCastEnabled}_{u.HealCooldownTimer <= 0.1f}_{u.IsHero}_{u.HeroLevel}_{u.TalentTier1}_{u.TalentTier2}_{u.HasVenomOrb}_{(int)u.AttackDamage}_{(int)u.Armor}_{u.AssignedDuty}_{u.Relics.Count}_{u.Consumables.Count}_{u.Disciplines}_{u.LtArchetype}_{(int)MathF.Ceiling(u.HeroSkillCooldown)}_{(int)MathF.Ceiling(u.HeroUltCooldown)}_{(int)MathF.Ceiling(u.SpecialSkill1Cooldown)}_{(int)MathF.Ceiling(u.SpecialSkill2Cooldown)}_{(int)MathF.Ceiling(u.CreepNodeCooldown)}_{u.IsMilitia}_{(u.IsShielded ? (int)MathF.Ceiling(u.ShieldHp) : 0)}_{_world.IsUnitNearMerchant(u)}_{_world.IsHeroNearMerchant(u)}_{_world.MercenaryStock[0]}{_world.MercenaryStock[1]}{_world.MercenaryStock[2]}";
                     if (!force && key == _lastContextKey)
                     {
                         if (_contextHpChipLbl != null && IsInstanceValid(_contextHpChipLbl))
@@ -6463,7 +6464,7 @@ namespace ForsakenLords.UI
                                 string n1 = GameCatalog.GetSpecialSkill1Name(u);
                                 string lbl1 = r1 ? n1 : $"{(n1.Length > 4 ? n1.Substring(0, 4) : n1)} {(int)MathF.Ceiling(u.SpecialSkill1Cooldown)}s";
                                 Color c1 = u.IsCommander ? new Color(0.96f, 0.72f, 0.24f) : (u.Type == UnitType.Acolyte ? new Color(0.98f, 0.54f, 0.22f) : new Color(0.46f, 0.74f, 0.98f));
-                                AddCmdTile(lbl1, SpriteVault.IconStatMagic, r1 ? c1 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial1?.Invoke(u.Id), GameCatalog.GetSpecialSkill1Tooltip(u));
+                                AddCmdTile(lbl1, SpriteVault.IconStatMagic, r1 ? c1 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial1?.Invoke(u.Id), GameCatalog.GetSpecialSkill1Tooltip(u), dimmed: !r1);
                             }
                             if (GameCatalog.HasSpecialSkill2(u))
                             {
@@ -6471,14 +6472,14 @@ namespace ForsakenLords.UI
                                 string n2 = GameCatalog.GetSpecialSkill2Name(u);
                                 string lbl2 = r2 ? n2 : $"{(n2.Length > 4 ? n2.Substring(0, 4) : n2)} {(int)MathF.Ceiling(u.SpecialSkill2Cooldown)}s";
                                 Color c2 = u.IsCommander ? new Color(0.92f, 0.52f, 0.28f) : new Color(0.42f, 0.86f, 0.96f);
-                                AddCmdTile(lbl2, u.IsCommander ? SpriteVault.IconRelicCrown : SpriteVault.IconStatArmor, r2 ? c2 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial2?.Invoke(u.Id), GameCatalog.GetSpecialSkill2Tooltip(u));
+                                AddCmdTile(lbl2, u.IsCommander ? SpriteVault.IconRelicCrown : SpriteVault.IconStatArmor, r2 ? c2 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial2?.Invoke(u.Id), GameCatalog.GetSpecialSkill2Tooltip(u), dimmed: !r2);
                             }
                         }
                         if (u.Type == UnitType.BroodQueen)
                         {
                             bool rc = u.CreepNodeCooldown <= 0.1f;
                             string clbl = rc ? "Creep\nNode" : $"Node\n{(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
-                            AddCmdTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), "Plant Bio-Creep Node (22s CD): extends Xeno Creep aura & grants fog vision.");
+                            AddCmdTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), "Plant Bio-Creep Node (22s CD): extends Xeno Creep aura & grants fog vision.", dimmed: !rc);
                         }
                         if (_world.IsUnitNearMerchant(u) && u.Faction == LocalFaction)
                         {
@@ -6491,7 +6492,7 @@ namespace ForsakenLords.UI
                             if (_world.MercenaryStock[0] > 0)
                                 AddCmdTile($"Sellsword ×{_world.MercenaryStock[0]}", SpriteVault.ForUnitType(ms0.BaseType), new Color(0.84f, 0.72f, 0.40f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.IroncladSellsword), mPopFull ? mPfTip : "Mercenary Guild: Hire Ironclad Sellsword (+55 HP, +2 Armor, +4 Dmg).", 0, ms0.CostOre, dimmed: mPopFull || mFs.Ore < ms0.CostOre);
                             if (_world.MercenaryStock[1] > 0)
-                                AddCmdTile($"Outrider ×{_world.MercenaryStock[1]}", SpriteVault.ForUnitType(ms1.BaseType), new Color(0.46f, 0.80f, 0.92f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.FrostbowOutrider), mPopFull ? mPfTip : "Mercenary Guild: Hire Frostbow Outrider (+25 HP, +4 Dmg).", 0, ms1.CostOre, dimmed: mPopFull || mFs.Ore < ms1.CostOre);
+                                AddCmdTile($"Outrider ×{_world.MercenaryStock[1]}", SpriteVault.ForUnitType(ms1.BaseType), new Color(0.46f, 0.80f, 0.92f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.FrostbowOutrider), mPopFull ? mPfTip : "Mercenary Guild: Hire Frostbow Outrider (+25 HP, +4 Dmg, Frost slow arrows).", 0, ms1.CostOre, dimmed: mPopFull || mFs.Ore < ms1.CostOre);
                             if (_world.MercenaryStock[2] > 0)
                                 AddCmdTile($"Sapper ×{_world.MercenaryStock[2]}", SpriteVault.ForUnitType(ms2.BaseType), new Color(0.96f, 0.56f, 0.28f), () => OnHireMercenary?.Invoke(u.Id, MercenaryKind.PowderSapper), mPopFull ? mPfTip : "Mercenary Guild: Hire Powder Sapper (+35 HP, +8 Dmg).", 0, ms2.CostOre, dimmed: mPopFull || mFs.Ore < ms2.CostOre);
                         }
@@ -6596,7 +6597,8 @@ namespace ForsakenLords.UI
                         {
                             AddCmdTile("Peasant", SpriteVault.UnitPeasant, new Color(0.48f, 0.78f, 0.52f), () => OnQueuePeasant?.Invoke(), pf.PopFree <= 0 ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.Peasant), GameCatalog.Peasant.TrainCostTimber, GameCatalog.Peasant.TrainCostOre, dimmed: pf.PopFree <= 0);
                             AddCmdTile(b.AutoTrainPeasants ? "Auto:On" : "Auto:Off", SpriteVault.IconCmdEvolve, new Color(0.50f, 0.62f, 0.74f), () => OnToggleAutoTrain?.Invoke(), "Toggle auto-training Peasants");
-                            AddCmdTile(bellReady ? "Militia\nBell" : $"Bell\n{(int)MathF.Ceiling(pf.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), "Call to Arms (75s CD): arms nearby Peasants as Militia for 35s (+40 HP, +2 Armor).");
+                            string bellCdDock = pf.Doctrine == CommanderDoctrine.IronVanguard ? "56s" : "75s";
+                            AddCmdTile(bellReady ? "Militia\nBell" : $"Bell\n{(int)MathF.Ceiling(pf.CallToArmsCooldown)}s", SpriteVault.IconCmdMilitiaBell ?? SpriteVault.IconCmdCrown, bellReady ? new Color(0.96f, 0.74f, 0.24f) : new Color(0.48f, 0.46f, 0.40f), () => OnCallToArms?.Invoke(), $"Call to Arms ({bellCdDock} CD): arms nearby Peasants as Militia for 35s (+40 HP, +2 Armor).", dimmed: !bellReady);
                             AddCmdTile("Repair\nAll", SpriteVault.IconDutyBuild, new Color(0.46f, 0.76f, 0.96f), () => OnRepairAll?.Invoke(), "Send up to 2 nearest Peasants to repair your most damaged structure.");
                             AddCmdTile(pf.AutoRepairEnabled ? "AutoRep:\nOn" : "AutoRep:\nOff", SpriteVault.IconStatArmor, pf.AutoRepairEnabled ? new Color(0.44f, 0.84f, 0.58f) : new Color(0.50f, 0.50f, 0.56f), () => OnToggleAutoRepair?.Invoke(), "Toggle automatic Peasant repair for damaged buildings (<75% HP).");
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
@@ -6926,6 +6928,9 @@ namespace ForsakenLords.UI
             if (hpChip.GetChildCount() > 0 && hpChip.GetChild(0) is HBoxContainer hpRow && hpRow.GetChildCount() > 0)
                 _contextHpChipLbl = hpRow.GetChild(hpRow.GetChildCount() - 1) as Label;
             _unitStatsRow.AddChild(hpChip);
+            if (u.IsShielded)
+                _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatArmor, $"+{(int)MathF.Ceiling(u.ShieldHp)} Shld", new Color(0.62f, 0.94f, 1f),
+                    $"Active Barrier Shield: absorbs {(int)MathF.Ceiling(u.ShieldHp)} incoming damage ({u.ShieldTimer:F1}s left)"));
             Texture2D? atkIcon = u.Spec.Style switch
             {
                 CombatStyle.Hybrid => SpriteVault.IconStatHybrid,
@@ -6944,9 +6949,9 @@ namespace ForsakenLords.UI
                 $"Armor: {(int)u.Armor} ({aTypeName} armor)"));
             if (u.Spec.IsFlying)
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdEvolve, "FLY", new Color(1f, 0.66f, 0.26f), "Flying: crosses water/forests & immune to ground melee!"));
-            else if (u.Spec.IsSiege)
+            if (u.Spec.IsSiege)
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconUpgWeapon, $"SIEGE {u.Spec.BuildingDamageMult:F1}×", new Color(1f, 0.80f, 0.36f), "Siege: bonus damage vs buildings!"));
-            else if (u.Spec.IsMounted)
+            else if (!u.Spec.IsFlying && u.Spec.IsMounted)
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconCmdMove, "MOUNTED", new Color(0.54f, 0.90f, 1f), "Warsteed Cavalry: fast speed & promotes to Stormrider Captain!"));
             if (!u.IsHero && u.VeterancyRank > 0)
                 _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconRelicCrown, new string('*', u.VeterancyRank), new Color(1f, 0.88f, 0.26f), $"Veteran Rank {u.VeterancyRank} ({u.KillCount} kills): +HP, +DMG, +Armor"));
@@ -7008,7 +7013,10 @@ namespace ForsakenLords.UI
             if (_world == null) return;
             ClearStatChips();
             _unitStatsRow.Visible = true;
-            _unitStatsRow.AddChild(MakeStatChip(SpriteVault.IconStatHp, $"{(int)b.Hp}/{(int)b.MaxHp}", new Color(1f, 0.68f, 0.62f), "Structure HP"));
+            var bHpChip = MakeStatChip(SpriteVault.IconStatHp, $"{(int)b.Hp}/{(int)b.MaxHp}", new Color(1f, 0.68f, 0.62f), "Structure HP");
+            if (bHpChip.GetChildCount() > 0 && bHpChip.GetChild(0) is HBoxContainer bHpRow && bHpRow.GetChildCount() > 0)
+                _contextHpChipLbl = bHpRow.GetChild(bHpRow.GetChildCount() - 1) as Label;
+            _unitStatsRow.AddChild(bHpChip);
             if (b.Type == BuildingType.Hovel || b.Type == BuildingType.Keep || b.Type == BuildingType.Overhive || b.Type == BuildingType.BroodPit)
             {
                 var pf = _world.GetFaction(b.Faction);
@@ -11261,8 +11269,9 @@ namespace ForsakenLords.UI
                     head.AddChild(nm);
                     if (isBoss)
                     {
-                        var bossTag = new Label { Text = "BOSS" };
-                        bossTag.AddThemeFontOverride("font", _fontBold); bossTag.AddThemeFontSizeOverride("font_size", 11); bossTag.AddThemeColorOverride("font_color", new Color(1f, 0.56f, 0.40f));
+                        bool trueBoss = SimulationWorld.IsNeutralBoss(ut);
+                        var bossTag = new Label { Text = trueBoss ? "BOSS" : "CREEP" };
+                        bossTag.AddThemeFontOverride("font", _fontBold); bossTag.AddThemeFontSizeOverride("font_size", 11); bossTag.AddThemeColorOverride("font_color", trueBoss ? new Color(1f, 0.56f, 0.40f) : new Color(0.84f, 0.78f, 0.52f));
                         head.AddChild(bossTag);
                     }
                     else
@@ -11277,7 +11286,8 @@ namespace ForsakenLords.UI
                     bars.AddThemeConstantOverride("h_separation", 8); bars.AddThemeConstantOverride("v_separation", 2);
                     bars.AddChild(MakeManualMiniBar("HP", spec.MaxHp, 1000f, new Color(0.32f, 0.88f, 0.46f), $"{(int)spec.MaxHp}"));
                     bars.AddChild(MakeManualMiniBar("DMG", spec.AttackDamage, 70f, new Color(0.96f, 0.44f, 0.34f), $"{(int)spec.AttackDamage}"));
-                    bars.AddChild(MakeManualMiniBar("ARM", spec.Armor, 12f, new Color(0.46f, 0.74f, 0.98f), $"{(int)spec.Armor}"));
+                    string armTxt = spec.Armor % 1f > 0.01f ? $"{spec.Armor:F1}" : $"{(int)spec.Armor}";
+                    bars.AddChild(MakeManualMiniBar("ARM", spec.Armor, 12f, new Color(0.46f, 0.74f, 0.98f), armTxt));
                     bars.AddChild(MakeManualMiniBar("RNG", spec.AttackRange, 320f, new Color(0.96f, 0.80f, 0.32f), $"{(int)spec.AttackRange}"));
                     var counters = new Label { Text = $"+ {info.StrongVs}   •   × {info.WeakVs}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
                     counters.AddThemeFontOverride("font", _fontBold); counters.AddThemeFontSizeOverride("font_size", 11); counters.AddThemeColorOverride("font_color", new Color(0.62f, 0.96f, 0.68f));
@@ -11335,7 +11345,7 @@ namespace ForsakenLords.UI
                     var hd = new HBoxContainer();
                     var nm = new Label { Text = r.Name, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                     nm.AddThemeFontOverride("font", _fontTitle); nm.AddThemeFontSizeOverride("font_size", 14); nm.AddThemeColorOverride("font_color", badgeCol);
-                    var bg = new Label { Text = instant ? "INSTANT" : "RELIC" };
+                    var bg = new Label { Text = r.Kind == RelicKind.ScrollOfProtection ? "CONSUMABLE" : (instant ? "INSTANT" : "RELIC") };
                     bg.AddThemeFontOverride("font", _fontBold); bg.AddThemeFontSizeOverride("font_size", 11); bg.AddThemeColorOverride("font_color", badgeCol.Lightened(0.25f));
                     hd.AddChild(nm); hd.AddChild(bg);
                     var ol = new Label { Text = r.OriginLore, AutowrapMode = TextServer.AutowrapMode.WordSmart };

@@ -544,6 +544,7 @@ namespace ForsakenLords.Tests
             Run("v1.69.0 Wave-56A: CarveRoad preserves central Ore & moats, IssueSquadOrder/Merge clears unit overrides, burrowed Lurker range-break, strict Hold-Position, head-on lane-slide fix, FormCompany Hero/Summon/field-hold guards, Shift-Queue Point A preserve, Neutral leash Retreat & ground-only Sapper/Leviathan splash", TestV169Wave56ACombatPathingFormationsAndMapIntegrity);
             Run("v1.69.0 Wave-57A: M4 Xeno raid, VisitShrine Fountain-only, RescueScouts landmark match, Survival VanguardChampion revive/cap & QueuedBlessingDrafts save-load, Hero-Commander stats+orders, Survival Boss 12-relic pool, SideQuest relic event/shield fallback & clean camp rebuild", TestV169Wave57ACampaignSurvivalRelicsAndHeroCommanderFixes);
             Run("v1.69.0 Wave-57B: Hybrid touch tap unblocked, right-click marquee cleanup, touch BOX drag over HUD, inertia reset on pause, HandleWorldDoubleClick pending/enemy guard, RevealAllUnits Spectator/Replay-ALL burrowed Lurker parity, Minimap CustomMinimumSize zero, subgroup prune, fogged Relic guard & multi-unit Hero hotkey", TestV169Wave57BControlsMinimapFogAndSpectatorFixes);
+            Run("v1.70.0 Wave-58B: SpineCrawler/BroodQueen burrow detection, Xeno Hero CDR stack floor (0.38), live Building HP & Shield/Broodlord chips, Colorblind Shield strip, Detected Lurker badge, true Bombard splash, Tower upgrade glow, Bestiary/Relics/Tooltip parity & Judge v6 Stages 126-128", TestV170Wave58BRenderingBalanceHudAndCodexFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4924,7 +4925,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Lair\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 125") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 128") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Lair'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -5087,7 +5088,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 125)"),
+                && judge.Contains("if (_stage > 128)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -5209,7 +5210,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)"),
+                && judge.Contains("_stage <= 128") && judge.Contains("if (_stage > 128)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5284,7 +5285,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{st.Timber} Timb / {st.Ore} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 128") && judge.Contains("if (_stage > 128)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5427,7 +5428,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 128") && judge.Contains("if (_stage > 128)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5492,7 +5493,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)"),
+                && judge.Contains("_stage <= 128") && judge.Contains("if (_stage > 128)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -6320,7 +6321,7 @@ namespace ForsakenLords.Tests
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("99_iphone_short_map_editor.png") && judge.Contains("100_iphone_short_replay_theater.png")
-                && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)"),
+                && judge.Contains("_stage <= 128") && judge.Contains("if (_stage > 128)"),
                 "Judge v6 must audit Map Editor and Replay Theater on 844x390 phones (stages 98-99).");
         }
 
@@ -8088,7 +8089,7 @@ namespace ForsakenLords.Tests
 
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("103_phone_land_1920_to_phone_cmd.png") && judge.Contains("104_phone_land_tap_no_auto_cmd.png")
-                && judge.Contains("_stage <= 125") && judge.Contains("if (_stage > 125)")
+                && judge.Contains("_stage <= 128") && judge.Contains("if (_stage > 128)")
                 && judge.Contains("Phone UI must NOT show a BOX button") && judge.Contains("Phone HUD drawer too large"),
                 "Judge v6 must regression-test 1920->915 CMD, no auto-CMD on phone tap, no phone BOX button, and compact phone HUD size.");
         }
@@ -13571,7 +13572,7 @@ namespace ForsakenLords.Tests
                 && sim.Contains("_enemyNeedsDetection = pLurkers >= 1;")
                 && sim.Contains("if (!QueueGryphon(FactionId.Enemy)) QueueDragon(FactionId.Enemy);")
                 && sim.Contains("if (eAlertT > 0f && eAlertCat is AlertCategory.Workers or AlertCategory.Keep or AlertCategory.Expansion or AlertCategory.BaseBuilding)")
-                && sim.Contains("u.Type is UnitType.Cerebrate or UnitType.Acolyte ? 185f : 95f"),
+                && sim.Contains("u.Type is UnitType.Cerebrate or UnitType.Acolyte or UnitType.BroodQueen ? 185f : 95f"),
                 "SimulationWorld must contain all Wave-55A strategic AI counterplay and macro fixes.");
         }
 
@@ -13866,6 +13867,74 @@ namespace ForsakenLords.Tests
                 && main.Contains("for (int i = 0; i < _selectedUnitIds.Count; i++)")
                 && main.Contains("if (!hasMultipleTypes || !hasActiveType)"),
                 "Main must gate non-objective fogged Relics, allow +/- zoom in Replay/Editor/Spectator, scan multi-unit/Company heroes for R/T hotkeys, and prune stale _activeSubgroupType.");
+        }
+
+        private static void TestV170Wave58BRenderingBalanceHudAndCodexFixes()
+        {
+            // 1. Xeno mirror burrow detection: SpineCrawler (220px base / 250px VenomAcid) & BroodQueen (185px) detect burrowed SporeLurker
+            var wx = new SimulationWorld(5801, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.XenoHive) { DisableEnemyAi = true };
+            var xk = wx.GetKeep(FactionId.Player)!;
+            var sc = wx.SpawnBuilding(FactionId.Player, BuildingType.SpineCrawler, new Int2(xk.TileOrigin.X + 4, xk.TileOrigin.Y - 1), true);
+            var lurk = wx.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, sc.Center + new Vec2(200f, 0f));
+            lurk.Position = sc.Center + new Vec2(200f, 0f);
+            lurk.IsBurrowed = true;
+            Assert(wx.IsUnitDetected(lurk, FactionId.Player), "Constructed SpineCrawler at 200px must detect burrowed SporeLurker.");
+            lurk.Position = sc.Center + new Vec2(240f, 0f);
+            Assert(!wx.IsUnitDetected(lurk, FactionId.Player), "Base SpineCrawler must not detect at 240px.");
+            sc.TowerMode = TowerUpgradeMode.VenomAcid;
+            Assert(wx.IsUnitDetected(lurk, FactionId.Player), "VenomAcid SpineCrawler must detect burrowed SporeLurker up to 250px.");
+            sc.Hp = 0f;
+            var bq = wx.SpawnUnit(FactionId.Player, UnitType.BroodQueen, lurk.Position + new Vec2(-165f, 0f));
+            bq.Position = lurk.Position + new Vec2(-165f, 0f);
+            Assert(wx.IsUnitDetected(lurk, FactionId.Player), "BroodQueen at 165px must detect burrowed SporeLurker via 185px true-sight.");
+
+            // 2. Xeno Hero CDR stacking: Sanctuary Lv.2 + BattleTactics Lv.2 gives strictly shorter CD than Lv.1 (not early-capped at 0.55)
+            var wc = new SimulationWorld(5802, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var xh = wc.SpawnUnit(FactionId.Player, UnitType.Ravager, wc.GetKeep(FactionId.Player)!.Center + new Vec2(120f, 0f));
+            xh.IsHero = true; xh.HeroLevel = 6; xh.HeroLineage = HeroLineage.ApexBehemoth; xh.Name = "Vex'ara";
+            wc.Player.SanctuaryUpgradeLevel = 2;
+            wc.Player.BattleTacticsLevel = 1;
+            Assert(wc.CastHeroSkill(xh.Id), "Xeno Hero skill cast at BattleTactics Lv.1 must succeed.");
+            float cdLv1 = xh.HeroSkillCooldown;
+            xh.HeroSkillCooldown = 0f;
+            wc.Player.BattleTacticsLevel = 2;
+            Assert(wc.CastHeroSkill(xh.Id), "Xeno Hero skill cast at BattleTactics Lv.2 must succeed.");
+            float cdLv2 = xh.HeroSkillCooldown;
+            Assert(cdLv2 < cdLv1 - 0.5f, $"BattleTactics Lv.2 must reduce Xeno Hero CD below Lv.1 (lv1={cdLv1:F2}s, lv2={cdLv2:F2}s).");
+
+            // 3. GetUnitMagicSummary stat drift parity + TomeOfWisdom LoreCatalog clarity
+            var dummySapper = new UnitEntity { Type = UnitType.Sapper };
+            var dummyScythe = new UnitEntity { Type = UnitType.Scytheling };
+            var dummyLev = new UnitEntity { Type = UnitType.HiveLeviathan };
+            Assert(GameCatalog.GetUnitMagicSummary(dummySapper).Contains("2.8×"), "Sapper magic summary must match 2.8x BuildingDamageMult.");
+            Assert(GameCatalog.GetUnitMagicSummary(dummyScythe).Contains("+18% speed"), "Scytheling magic summary must match +18% Bio-Creep speed.");
+            Assert(GameCatalog.GetUnitMagicSummary(dummyLev).Contains("2.4× Siege"), "HiveLeviathan magic summary must match 2.4x BuildingDamageMult.");
+            var wisLore = Array.Find(LoreCatalog.Relics, r => r.Kind == RelicKind.TomeOfWisdom);
+            Assert(wisLore != null && wisLore.EffectSummary.Contains("permanent -15% Skill/Ult cooldowns"),
+                "TomeOfWisdom LoreCatalog summary must note permanent -15% Skill/Ult cooldowns.");
+
+            // 4. Static checks: WorldRenderer + RtsHud + Judge v6 Stages 126-128
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+            Assert(wr.Contains("else if (b.PendingTowerUpgrade != TowerUpgradeMode.None && b.Faction == LocalFaction && b.IsConstructed)")
+                && wr.Contains("\"DETECTED\"")
+                && wr.Contains("float dragonSplashScale = u.Type == UnitType.Dragon")
+                && wr.Contains("ColorblindMode ? new Color(0.94f, 0.96f, 1f, 0.98f)"),
+                "WorldRenderer must render PendingTowerUpgrade glow, enemy DETECTED burrow badge, true Bombard splash radius, and high-contrast Colorblind shield strip.");
+            Assert(hud.Contains("var bHpChip = MakeStatChip(SpriteVault.IconStatHp")
+                && hud.Contains("_contextHpChipLbl = bHpRow.GetChild(bHpRow.GetChildCount() - 1) as Label;")
+                && hud.Contains("if (u.IsShielded)")
+                && hud.Contains("bool trueBoss = SimulationWorld.IsNeutralBoss(ut);")
+                && hud.Contains("r.Kind == RelicKind.ScrollOfProtection ? \"CONSUMABLE\"")
+                && hud.Contains("dimmed: !r1") && hud.Contains("dimmed: !bellReady")
+                && hud.Contains("Frost slow arrows"),
+                "RtsHud must wire live Building HP label, Shield chip, Broodlord FLY+SIEGE, DireWolf CREEP badge, ScrollOfProtection CONSUMABLE badge, cooldown dimming, and Frostbow Outrider tooltip.");
+            Assert(judge.Contains("Desktop_ColorblindBurrowBombard_1280x720")
+                && judge.Contains("Desktop_LiveBuildingHpAndMerchant_1280x720")
+                && judge.Contains("PhonePort_CodexRelicsBestiary_430x932"),
+                "RtsAiJudge must include Stages 126-128.");
         }
     }
 }

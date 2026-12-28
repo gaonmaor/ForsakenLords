@@ -313,7 +313,7 @@ namespace ForsakenLords.Core
                 Kind = RelicKind.TomeOfWisdom,
                 Name = "Tome of Wisdom",
                 OriginLore = "Astral star-charts etched onto thin silver plates by the mages of the Fallen Citadel before the sky split open.",
-                EffectSummary = "Instant: +120 XP & -15% remaining skill cooldowns."
+                EffectSummary = "Instant: +120 XP & permanent -15% Skill/Ult cooldowns."
             },
             new()
             {

@@ -5346,6 +5346,18 @@ namespace ForsakenLords.Rendering
                 };
                 VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -10), 48f + MathF.Sin(_animTime * 8f) * 6f, new Color(glowCol.R, glowCol.G, glowCol.B, 0.32f));
             }
+            else if (b.PendingTowerUpgrade != TowerUpgradeMode.None && b.Faction == LocalFaction && b.IsConstructed)
+            {
+                Color tGlow = b.PendingTowerUpgrade switch
+                {
+                    TowerUpgradeMode.ArcaneFrost => new Color(0.34f, 0.86f, 1f),
+                    TowerUpgradeMode.HeavyCannon => new Color(1f, 0.56f, 0.22f),
+                    TowerUpgradeMode.VenomAcid => new Color(0.56f, 0.96f, 0.26f),
+                    TowerUpgradeMode.BioPlasma => new Color(0.32f, 0.96f, 0.68f),
+                    _ => new Color(1f, 0.80f, 0.30f)
+                };
+                VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -10), 42f + MathF.Sin(_animTime * 7.5f) * 5f, new Color(tGlow.R, tGlow.G, tGlow.B, 0.30f));
+            }
 
             // Always-visible compact Building HP & Construction status bar with crisp frame
             // For enemy buildings, only show live HP/build overlays while footprint is currently Visible (zero fog leak!)
@@ -6072,6 +6084,14 @@ namespace ForsakenLords.Rendering
                     ci.DrawRect(new Rect2(pillPos, new Vector2(56f, 13f)), new Color(0.76f, 0.36f, 0.98f, isSelLurk ? 0.92f : 0.55f), false, 1f);
                     ci.DrawString(_fontBold, pillPos + new Vector2(4f, 10f), "BURROW", HorizontalAlignment.Left, -1, 9, new Color(0.86f, 0.62f, 1f, isSelLurk ? 1f : 0.82f));
                 }
+                else if (_fontBold != null && u.Faction != LocalFaction)
+                {
+                    Vector2 pillPos = p + new Vector2(-33f, r + 6f);
+                    Color detCol = ColorblindMode ? new Color(1f, 0.70f, 0.16f) : new Color(1f, 0.34f, 0.28f);
+                    ci.DrawRect(new Rect2(pillPos, new Vector2(66f, 13f)), new Color(0.18f, 0.04f, 0.04f, 0.92f));
+                    ci.DrawRect(new Rect2(pillPos, new Vector2(66f, 13f)), new Color(detCol.R, detCol.G, detCol.B, 0.95f), false, 1.1f);
+                    ci.DrawString(_fontBold, pillPos + new Vector2(5f, 10f), "DETECTED", HorizontalAlignment.Left, -1, 9, detCol.Lightened(0.16f));
+                }
             }
 
             // Animated spinning wheel-spoke overlays aligned flush inside the Ironbolt Ballista & Trebuchet painted rims
@@ -6382,7 +6402,8 @@ namespace ForsakenLords.Rendering
                         float bPhase = (_animTime * 40f) % 18f;
                         for (float d = 14f + bPhase; d < distB - 14f; d += 18f)
                             ci.DrawLine(p + dirB * d, p + dirB * MathF.Min(d + 9f, distB - 14f), bCol, 1.8f);
-                        float splashR = MathF.Max(22f, u.Spec.SplashRadius * 0.65f);
+                        float dragonSplashScale = u.Type == UnitType.Dragon ? 1f + _world.GetFaction(u.Faction).DragonScaleLevel * 0.25f : 1f;
+                        float splashR = MathF.Max(22f, u.Spec.SplashRadius * dragonSplashScale);
                         ci.DrawArc(bombPt, splashR, 0, Mathf.Tau, 24, new Color(1f, 0.56f, 0.16f, 0.68f), 1.8f);
                         ci.DrawLine(bombPt + new Vector2(-7f, 0), bombPt + new Vector2(7f, 0), bCol, 1.8f);
                         ci.DrawLine(bombPt + new Vector2(0, -7f), bombPt + new Vector2(0, 7f), bCol, 1.8f);
@@ -6439,13 +6460,13 @@ namespace ForsakenLords.Rendering
                         ci.DrawLine(new Vector2(tx, bar.Position.Y), new Vector2(tx, bar.End.Y), tickCol, 1.0f);
                     }
                 }
-                // Cyan ShieldHp overlay strip atop HP bar
+                // ShieldHp overlay strip atop HP bar (crisp white-silver in ColorblindMode so it contrasts sharply vs cyan HP)
                 if (hasShield)
                 {
                     float sRatio = Math.Clamp(u.ShieldHp / Math.Max(40f, u.MaxHp * 0.55f), 0.08f, 1f);
                     Rect2 sBar = new(bar.Position.X, bar.Position.Y - 3.2f, bw * sRatio, 2.6f);
                     ci.DrawRect(new Rect2(bar.Position.X, bar.Position.Y - 3.2f, bw, 2.6f), new Color(0.05f, 0.10f, 0.16f, 0.78f));
-                    ci.DrawRect(sBar, new Color(0.34f, 0.92f, 1f, 0.96f));
+                    ci.DrawRect(sBar, ColorblindMode ? new Color(0.94f, 0.96f, 1f, 0.98f) : new Color(0.34f, 0.92f, 1f, 0.96f));
                 }
                 // Timed-life expiration bar beneath HP bar for summoned units
                 if (u.IsSummoned && u.SummonLifeRemaining > 0f)

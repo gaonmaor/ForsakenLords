@@ -4076,7 +4076,7 @@ namespace ForsakenLords.Core
             if (h == null || !h.IsAlive || h.IsHiddenInside || !h.IsHero || h.HeroSkillCooldown > 0f) return false;
             float dmgScale = 1f + (h.HeroLevel - 1) * 0.14f;
             var hFs = GetFaction(h.Faction);
-            float baseVigor = Math.Max(0.55f, 1f - hFs.SanctuaryUpgradeLevel * 0.15f - (hFs.Race == RaceId.XenoHive ? hFs.BattleTacticsLevel * 0.18f : 0f));
+            float baseVigor = Math.Max(0.42f, (1f - hFs.SanctuaryUpgradeLevel * 0.15f) * (hFs.Race == RaceId.XenoHive ? (1f - hFs.BattleTacticsLevel * 0.18f) : 1f));
             float wisdomMult = h.BonusTomeWisdomCount > 0 ? MathF.Pow(0.85f, h.BonusTomeWisdomCount) : 1f;
             float vigorCdMult = Math.Max(0.35f, baseVigor * (h.TalentTier1 == HeroTalent.ArcaneSwiftness ? 0.78f : 1f) * wisdomMult);
             float arcaneMult = 1f + hFs.ArcaneUpgradeLevel * 0.25f;
@@ -4162,7 +4162,7 @@ namespace ForsakenLords.Core
             if (h == null || !h.IsAlive || h.IsHiddenInside || !h.IsHero || h.HeroLevel < 6 || h.HeroUltCooldown > 0f) return false;
             float dmgScale = 1f + (h.HeroLevel - 1) * 0.16f;
             var hFs = GetFaction(h.Faction);
-            float baseVigor = Math.Max(0.55f, 1f - hFs.SanctuaryUpgradeLevel * 0.15f - (hFs.Race == RaceId.XenoHive ? hFs.BattleTacticsLevel * 0.18f : 0f));
+            float baseVigor = Math.Max(0.42f, (1f - hFs.SanctuaryUpgradeLevel * 0.15f) * (hFs.Race == RaceId.XenoHive ? (1f - hFs.BattleTacticsLevel * 0.18f) : 1f));
             float wisdomMult = h.BonusTomeWisdomCount > 0 ? MathF.Pow(0.85f, h.BonusTomeWisdomCount) : 1f;
             float vigorCdMult = Math.Max(0.35f, baseVigor * (h.TalentTier1 == HeroTalent.ArcaneSwiftness ? 0.78f : 1f) * wisdomMult);
             float arcaneMult = 1f + hFs.ArcaneUpgradeLevel * 0.25f;
@@ -12864,15 +12864,17 @@ namespace ForsakenLords.Core
             {
                 var b = Buildings[i];
                 if (!b.IsAlive || !b.IsConstructed || b.Faction != viewerFaction) continue;
-                if (b.Type is not (BuildingType.Watchtower or BuildingType.SporeCannon)) continue;
-                float tr = (b.TowerMode is TowerUpgradeMode.ArcaneFrost or TowerUpgradeMode.BioPlasma) ? 265f : 220f;
+                if (b.Type is not (BuildingType.Watchtower or BuildingType.SporeCannon or BuildingType.SpineCrawler)) continue;
+                float tr = b.TowerMode is TowerUpgradeMode.ArcaneFrost or TowerUpgradeMode.BioPlasma
+                    ? 265f
+                    : (b.TowerMode == TowerUpgradeMode.VenomAcid ? 250f : 220f);
                 if (Vec2.DistanceSquared(b.Center, target.Position) <= tr * tr) return true;
             }
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != viewerFaction) continue;
-                float dr = u.IsHero ? 170f : (u.Type is UnitType.Cerebrate or UnitType.Acolyte ? 185f : 95f);
+                float dr = u.IsHero ? 170f : (u.Type is UnitType.Cerebrate or UnitType.Acolyte or UnitType.BroodQueen ? 185f : 95f);
                 if (Vec2.DistanceSquared(u.Position, target.Position) <= dr * dr) return true;
             }
             return false;

@@ -1,6 +1,6 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.69.0`)
 
-> **Generated:** `2026-12-28 14:21:01` | **Wall Runtime:** `8.5s` | **Runs:** `48` (`47` W / `1` L / `0` Timeout)
+> **Generated:** `2026-12-28 15:00:09` | **Wall Runtime:** `8.3s` | **Runs:** `48` (`47` W / `1` L / `0` Timeout)
 
 ## Composite Playtest Score: **`91 / 100`**
 
@@ -101,5 +101,5 @@
 | Highest Action/Fun | `highlight_most_fun.flrep.gz` | `M3` | Forsaken | `Victory` | 180s | 2450.0 KB | 116.4 KB | 95.2% |
 | Fastest Clear | `highlight_fastest.flrep.gz` | `M5` | Veteran | `Victory` | 42s | 926.5 KB | 50.2 KB | 94.6% |
 | Xeno Apex Showcase | `highlight_xeno_apex.flrep.gz` | `X8` | Veteran | `Victory` | 53s | 1278.5 KB | 63.9 KB | 95.0% |
-| Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1299.0 KB | 53.1 KB | 95.9% |
+| Survival 2.0 Run | `highlight_survival.flrep.gz` | `SURV` | Lord | `Playing` | 220s | 1299.0 KB | 53.0 KB | 95.9% |
 

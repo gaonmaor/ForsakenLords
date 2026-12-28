@@ -1446,7 +1446,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..120)
-            if (_stage >= 38 && _stage <= 125)
+            if (_stage >= 38 && _stage <= 128)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio, startNewMatch, triggerWorldLongPress);
                 return;
@@ -1852,6 +1852,18 @@ namespace ForsakenLords.Judge
                     w = 915; h = 412; tag = "PhoneLand_ReplayEditorSettings_915x412"; shotName = "126_phone_land_editor_settings.png";
                     requiredVisibleButtons = new[] { "DONE" };
                     allowTechHScroll = true;
+                    break;
+                case 126:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_ColorblindBurrowBombard_1280x720"; shotName = "127_desktop_cb_burrow_bombard.png";
+                    requiredVisibleButtons = new[] { "MENU", "HIDE" };
+                    break;
+                case 127:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_LiveBuildingHpAndMerchant_1280x720"; shotName = "128_desktop_building_hp_merchant.png";
+                    requiredVisibleButtons = new[] { "MENU", "HIDE" };
+                    break;
+                case 128:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_CodexRelicsBestiary_430x932"; shotName = "129_phone_port_codex_relics.png";
+                    requiredVisibleButtons = new[] { "CLOSE" };
                     break;
             }
 
@@ -3265,6 +3277,104 @@ namespace ForsakenLords.Judge
                             GD.PrintErr($"[RtsAiJudge] FAIL Stage 125: top={hud.GetTopVisibleModalName()}");
                         }
                         break;
+                    case 126:
+                        hud.HideHudInfoPopover();
+                        hud.HideAllModalsForJudge();
+                        hud.SetMapEditorMode(false);
+                        hud.SetReplayMode(false);
+                        renderer.IsTitleDiorama = false;
+                        renderer.ColorblindMode = true;
+                        hud.ColorblindMode = true;
+                        hud.ShowGameplayHud();
+                        {
+                            var w126 = new SimulationWorld(12601, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.XenoHive) { DisableEnemyAi = true };
+                            w126.Map.RevealAll(); w126.Map.FogDirty = true;
+                            var xk126 = w126.GetKeep(FactionId.Player)!;
+                            var sc126 = w126.SpawnBuilding(FactionId.Player, BuildingType.SpineCrawler, new Int2(xk126.TileOrigin.X + 4, xk126.TileOrigin.Y - 1), true);
+                            var bq126 = w126.SpawnUnit(FactionId.Player, UnitType.BroodQueen, xk126.Center + new Vec2(150f, -20f));
+                            var bl126 = w126.SpawnUnit(FactionId.Player, UnitType.Broodlord, xk126.Center + new Vec2(100f, -60f));
+                            bl126.ShieldHp = 120f; bl126.ShieldTimer = 12f;
+                            var lurk126 = w126.SpawnUnit(FactionId.Enemy, UnitType.SporeLurker, sc126.Center + new Vec2(140f, 0f));
+                            lurk126.IsBurrowed = true;
+                            bool detOk = w126.IsUnitDetected(lurk126, FactionId.Player);
+                            w126.IssueUnitAttackGround(bl126.Id, lurk126.Position);
+                            if (!detOk)
+                            {
+                                _multiResOverlaps++;
+                                _multiResIssueSamples.Add("[Stage 126] SpineCrawler/BroodQueen failed to detect burrowed enemy SporeLurker.");
+                                GD.PrintErr("[RtsAiJudge] FAIL Stage 126: Burrowed SporeLurker not detected.");
+                            }
+                            renderer.BindWorld(w126);
+                            hud.BindWorld(w126, camera);
+                            renderer.SelectedUnitId = bl126.Id;
+                            hud.UpdateSelection(bl126.Id, -1, -1);
+                            hud.Refresh(0.016f, true);
+                            camera.FocusWorldPosition(new Vector2(sc126.Center.X + 60f, sc126.Center.Y));
+                        }
+                        break;
+                    case 127:
+                        hud.HideHudInfoPopover();
+                        hud.HideAllModalsForJudge();
+                        renderer.ColorblindMode = false;
+                        hud.ColorblindMode = false;
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        {
+                            var w127 = new SimulationWorld(12701, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+                            w127.Map.RevealAll(); w127.Map.FogDirty = true;
+                            w127.Player.Ore = 1200; w127.Player.Timber = 1200;
+                            var pk127 = w127.GetKeep(FactionId.Player)!;
+                            var merch127 = w127.Shrines.Find(s => s.Kind == ShrineKind.MerchantCamp);
+                            var hero127 = w127.SpawnUnit(FactionId.Player, UnitType.Champion, merch127 != null ? merch127.Position + new Vec2(28f, 0f) : pk127.Center + new Vec2(120f, 0f));
+                            hero127.IsHero = true; hero127.HeroLevel = 6; hero127.HeroLineage = HeroLineage.Warlord; hero127.Name = "Aldric";
+                            bool t1 = w127.ChooseHeroTalent(hero127.Id, HeroTalent.VanguardMight);
+                            bool t2 = w127.ChooseHeroTalent(hero127.Id, HeroTalent.TitanResilience);
+                            bool bought = merch127 == null || (w127.BuyMerchantItem(hero127.Id, MerchantItemKind.HealingSalve) && w127.BuyMerchantItem(hero127.Id, MerchantItemKind.OrbOfVenom));
+                            bool used = merch127 == null || w127.UseHeroConsumable(hero127.Id, 0);
+                            var tw127 = w127.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(pk127.TileOrigin.X + 4, pk127.TileOrigin.Y - 1), true);
+                            tw127.PendingTowerUpgrade = TowerUpgradeMode.ArcaneFrost;
+                            tw127.TowerUpgradeTotalTime = 12f; tw127.TowerUpgradeTimer = 6f;
+                            tw127.Hp = 220f;
+                            renderer.BindWorld(w127);
+                            hud.BindWorld(w127, camera);
+                            renderer.SelectedBuildingId = tw127.Id;
+                            hud.UpdateSelection(-1, tw127.Id, -1);
+                            hud.Refresh(0.016f, true);
+                            tw127.Hp = 180f;
+                            hud.Refresh(0.016f, false);
+                            camera.FocusWorldPosition(new Vector2(tw127.Center.X, tw127.Center.Y));
+                            if (!(t1 && t2 && bought && used))
+                            {
+                                _multiResOverlaps++;
+                                _multiResIssueSamples.Add($"[Stage 127] Merchant/Talent check failed: t1={t1} t2={t2} bought={bought} used={used}");
+                                GD.PrintErr($"[RtsAiJudge] FAIL Stage 127: t1={t1} t2={t2} bought={bought} used={used}");
+                            }
+                        }
+                        break;
+                    case 128:
+                        hud.HideHudInfoPopover();
+                        hud.HideAllModalsForJudge();
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        {
+                            // Verify all 39 UnitTypes have valid GameCatalog + LoreCatalog tactical entries
+                            bool allCodexOk = true;
+                            foreach (UnitType ut in Enum.GetValues<UnitType>())
+                            {
+                                var sp = GameCatalog.GetUnit(ut);
+                                var ti = LoreCatalog.GetUnitTacticalInfo(ut);
+                                if (string.IsNullOrEmpty(sp.Name) || string.IsNullOrEmpty(ti.RoleTag)) { allCodexOk = false; break; }
+                            }
+                            if (!allCodexOk)
+                            {
+                                _multiResOverlaps++;
+                                _multiResIssueSamples.Add("[Stage 128] Missing GameCatalog/LoreCatalog tactical info for a UnitType.");
+                                GD.PrintErr("[RtsAiJudge] FAIL Stage 128: Missing codex tactical info.");
+                            }
+                            hud.ShowLoreCodex(3);
+                            hud.ShowLoreCodex(4);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -3419,7 +3529,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 125)
+                if (_stage > 128)
                 {
                     renderer.ColorblindMode = false;
                     hud.ColorblindMode = false;

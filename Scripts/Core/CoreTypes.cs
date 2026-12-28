@@ -1450,7 +1450,7 @@ namespace ForsakenLords.Core
             else if (u.Type == UnitType.RoyalGuard)
                 parts.Add("Passive: Sunshield reflects 22% melee damage back to attackers");
             else if (u.Type == UnitType.Sapper)
-                parts.Add("Siege: Demolition bombs deal 3.2× splash damage to structures & towers");
+                parts.Add("Siege: Demolition bombs deal 2.8× splash damage to structures & towers");
             else if (u.Type == UnitType.Catapult)
                 parts.Add("Siege: Extreme-range Brimstone Boulders (3.2× vs buildings) • Supports Bombard");
             else if (u.Type == UnitType.GryphonRider)
@@ -1470,7 +1470,7 @@ namespace ForsakenLords.Core
             else if (u.Type == UnitType.Warden)
                 parts.Add("Kit: Sword up close + Crossbow bolts at mid-range");
             else if (u.Type == UnitType.Scytheling)
-                parts.Add("Swarm: Fast Bio-Creep predator (+25% speed & regen on Creep)");
+                parts.Add("Swarm: Fast Bio-Creep predator (+18% speed & regen on Creep)");
             else if (u.Type == UnitType.AcidSpitter)
                 parts.Add("Corrosive: Acid Glob splash slows foes • +35% vs Air");
             else if (u.Type == UnitType.Ravager)
@@ -1486,7 +1486,7 @@ namespace ForsakenLords.Core
             else if (u.Type == UnitType.BroodQueen)
                 parts.Add("Hive Support: Transfuse heal, Inject Larva, Plant Bio-Creep [Alt+C] & +35% vs Air");
             else if (u.Type == UnitType.HiveLeviathan)
-                parts.Add("Titan: Tectonic Gore AoE stomp, 2.25× Siege & heavy armored regeneration");
+                parts.Add("Titan: Tectonic Gore AoE stomp, 2.4× Siege & heavy armored regeneration");
             else if (u.Type == UnitType.Broodlord)
                 parts.Add("Flying Siege: Launches acid sacs that hatch swarming Scythelings");
             else if (u.Type == UnitType.VoidStinger)
