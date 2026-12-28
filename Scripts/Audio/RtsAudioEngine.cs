@@ -638,15 +638,22 @@ namespace ForsakenLords.Audio
             if (_musicTrackAge >= 85f) { _musicTrackAge = 0f; _musicVariantIndex++; }
             if (_webVoiceDuckTimer > 0f) _webVoiceDuckTimer = Math.Max(0f, _webVoiceDuckTimer - dt);
             if (_webVoiceStartGrace > 0f) _webVoiceStartGrace = Math.Max(0f, _webVoiceStartGrace - dt);
-            if (IsWeb && (_webVoiceDuckTimer > 0f || _webVoicePlaying || _webVoiceStartGrace > 0f))
+            if (IsWeb && (_webVoiceDuckTimer > 0f || _webVoicePlaying || _webVoiceStartGrace > 0f || _activeVoicePriority >= 3))
             {
                 _webVoicePollTimer -= dt;
                 if (_webVoicePollTimer <= 0f)
                 {
                     _webVoicePollTimer = 0.2f;
                     var vpRes = JavaScriptBridge.Eval("!!(window.__flWebAudio&&window.__flWebAudio.isVoicePlaying&&window.__flWebAudio.isVoicePlaying())");
-                    _webVoicePlaying = vpRes.VariantType == Variant.Type.Bool && vpRes.AsBool();
-                    if (!_webVoicePlaying && _webVoiceStartGrace <= 0f && _webVoiceDuckTimer > 0.5f) _webVoiceDuckTimer = 0.25f;
+                    bool nowPlaying = vpRes.VariantType == Variant.Type.Bool && vpRes.AsBool();
+                    if (nowPlaying && !_webVoicePlaying)
+                        _webVoiceDuckTimer = MathF.Max(_webVoiceDuckTimer, 1.5f);
+                    _webVoicePlaying = nowPlaying;
+                    if (!_webVoicePlaying && _webVoiceStartGrace <= 0f)
+                    {
+                        if (_webVoiceDuckTimer > 0.5f) _webVoiceDuckTimer = 0.25f;
+                        if (_activeVoicePriority >= 3 && _clock >= _activeVoiceUntilClock) _activeVoicePriority = 0;
+                    }
                 }
             }
             bool voiceSpeaking = (_voicePlayer != null && _voicePlayer.Playing)
@@ -672,6 +679,7 @@ namespace ForsakenLords.Audio
                 {
                     _lastWebMusicGain = -1f;
                     _lastWebAmbGain = -1f;
+                    _webVoiceStartGrace = MathF.Max(_webVoiceStartGrace, 0.8f);
                     JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.resume();");
                 }
             }
@@ -683,6 +691,25 @@ namespace ForsakenLords.Audio
                 if (_ambiencePlayerB != null) _ambiencePlayerB.StreamPaused = muted;
                 if (_voicePlayer != null) _voicePlayer.StreamPaused = muted;
                 if (_narrationPlayer != null) _narrationPlayer.StreamPaused = muted;
+                if (_pool != null)
+                    for (int i = 0; i < _pool.Count; i++)
+                        if (_pool[i] != null) _pool[i].StreamPaused = muted;
+            }
+        }
+
+        public override void _ExitTree()
+        {
+            StopVoice();
+            if (IsWeb)
+            {
+                JavaScriptBridge.Eval("window.__flWebAudio&&(window.__flWebAudio.stopMusic&&window.__flWebAudio.stopMusic(),window.__flWebAudio.stopAmbience&&window.__flWebAudio.stopAmbience());");
+            }
+            else
+            {
+                if (_musicDeckA != null && _musicDeckA.Playing) _musicDeckA.Stop();
+                if (_musicDeckB != null && _musicDeckB.Playing) _musicDeckB.Stop();
+                if (_ambiencePlayer != null && _ambiencePlayer.Playing) _ambiencePlayer.Stop();
+                if (_ambiencePlayerB != null && _ambiencePlayerB.Playing) _ambiencePlayerB.Stop();
             }
         }
 
@@ -1370,12 +1397,14 @@ namespace ForsakenLords.Audio
                                 else if (ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")
                                     || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD")
                                     || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL")
-                                    || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("WAR_BANNER"))
+                                    || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("WAR_BANNER")
+                                    || ev.Text.Contains("AVATAR") || ev.Text.Contains("BARRAGE") || ev.Text.Contains("STARFALL"))
                                     PlayVoiceId("cerebrate_cast_swarm", -0.5f);
                                 else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("HIVE_PULSE")
                                     || ev.Text.Contains("CHITIN_SLAM") || ev.Text.Contains("ACID_VOLLEY")
                                     || ev.Text.Contains("GLAIVE_STORM") || ev.Text.Contains("PSIONIC_BILE")
-                                    || ev.Text.Contains("RALLY") || ev.Text.Contains("WARHORN"))
+                                    || ev.Text.Contains("RALLY") || ev.Text.Contains("WARHORN")
+                                    || ev.Text.Contains("VOLLEY") || ev.Text.Contains("CLEAVE") || ev.Text.Contains("NOVA"))
                                     PlayVoiceId("cerebrate_cast_nova", -0.5f);
                             }
                             else
@@ -1713,7 +1742,7 @@ namespace ForsakenLords.Audio
                     : PickVoice($"hero_camp_{slug}_select", $"hero_camp_{slug}_select");
                 if (HasVoiceClip(vid)) { _lastVoiceTime = _clock; PlayVoiceId(vid, -0.8f); return; }
             }
-            if (u.Spec.IsXeno)
+            if (u.Spec.IsXeno || _xenoMode)
             {
                 if (u.Type == UnitType.BroodQueen)
                 {
@@ -1771,7 +1800,7 @@ namespace ForsakenLords.Audio
                 string vid = PickVoice(poolKey, poolKey);
                 if (HasVoiceClip(vid)) { PlayVoiceId(vid, -0.8f); return; }
             }
-            if (u.Spec.IsXeno)
+            if (u.Spec.IsXeno || _xenoMode)
             {
                 if (action == "warcry") { PlayVoiceId("cerebrate_cast_nova", -0.6f); return; }
                 if (action == "banner") { PlayVoiceId("cerebrate_cast_swarm", -0.6f); return; }
@@ -1960,12 +1989,11 @@ namespace ForsakenLords.Audio
 
         public void UpdateAmbience(bool inMatch, bool paused, bool isNight, WeatherKind weather, MapPreset preset, RaceId playerRace)
         {
-            if (_suspended) return;
             if (IsWeb)
             {
                 if (!inMatch || _suspended || (MusicMuted && SfxMuted) || _ambienceVolume <= 0.005f)
                 {
-                    if (!string.IsNullOrEmpty(_activeAmbienceId))
+                    if (!string.IsNullOrEmpty(_activeAmbienceId) && !(_suspended && inMatch))
                     {
                         _activeAmbienceId = "";
                         _lastWebAmbGain = -1f;
@@ -2040,6 +2068,18 @@ namespace ForsakenLords.Audio
             _combatHeat = 0f;
             _musicTrackAge = 0f;
             _lastBossSlainVoiceTime = -10f;
+            _activeAmbienceId = "";
+            _lastWebAmbGain = -1f;
+            if (IsWeb)
+            {
+                JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopAmbience&&window.__flWebAudio.stopAmbience();");
+            }
+            else
+            {
+                if (_ambiencePlayer != null && _ambiencePlayer.Playing) _ambiencePlayer.Stop();
+                if (_ambiencePlayerB != null && _ambiencePlayerB.Playing) _ambiencePlayerB.Stop();
+                _ambCrossfade = 1f;
+            }
         }
 
         public void StopVoice()

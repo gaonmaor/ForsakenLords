@@ -1116,7 +1116,10 @@ namespace ForsakenLords.Core
                     if (tok.Length != 3 || tok[2].Length != 1) continue;
                     if (!int.TryParse(tok[0], System.Globalization.NumberStyles.HexNumber, null, out int tx)) continue;
                     if (!int.TryParse(tok[1], System.Globalization.NumberStyles.HexNumber, null, out int ty)) continue;
-                    PaintTileBrush(tx, ty, CodeToTile(tok[2][0]), 0);
+                    if (!InBounds(tx, ty) || tx == 0 || ty == 0 || tx == Width - 1 || ty == Height - 1 || IsProtectedSpawnTile(tx, ty)) continue;
+                    TileKind tk = CodeToTile(tok[2][0]);
+                    int res = tk == TileKind.Forest ? 120 : (tk == TileKind.OreVein ? 240 : 0);
+                    SetTile(tx, ty, tk, res);
                 }
             }
             if (!string.IsNullOrEmpty(objSection))
@@ -1129,7 +1132,7 @@ namespace ForsakenLords.Core
                     if (!int.TryParse(tok[0], System.Globalization.NumberStyles.HexNumber, null, out int tx)) continue;
                     if (!int.TryParse(tok[1], System.Globalization.NumberStyles.HexNumber, null, out int ty)) continue;
                     if (!byte.TryParse(tok[2], out byte okind)) continue;
-                    if (!InBounds(tx, ty) || okind > 2) continue;
+                    if (okind > 2 || tx <= 2 || ty <= 2 || tx >= Width - 3 || ty >= Height - 3 || !IsWalkable(tx, ty) || IsProtectedSpawnTile(tx, ty)) continue;
                     if (CustomObjectives.Count >= 8) break;
                     CustomObjectives.Add((new Int2(tx, ty), okind));
                 }

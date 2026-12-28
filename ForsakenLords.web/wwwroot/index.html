@@ -23,9 +23,9 @@
     <link rel="modulepreload" href="_framework/dotnet.native.js">
     <style>
         html, body {
-            width: 100%; height: 100%; margin: 0; padding: 0; border: 0;
+            width: 100%; height: 100%; height: 100dvh; margin: 0; padding: 0; border: 0;
             color: #f6eedc; background-color: #0b0c12; overflow: hidden;
-            touch-action: none; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            overscroll-behavior: none; touch-action: none; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
         }
         #canvas {
             position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none;
@@ -228,6 +228,7 @@
                         failedAt.delete(id);
                         if (pendingMusic && pendingMusic.id === id) tryStartPendingMusic();
                         if (pendingAmbience && pendingAmbience.id === id) tryStartPendingAmbience();
+                        if (pendingNarration && pendingNarration.id === id) tryStartPendingMusic();
                         resolve(buf);
                     };
                     const onErr = err => {
@@ -352,7 +353,8 @@
             };
 
             const unlock = () => {
-                if (appMuted || document.hidden) return;
+                if (document.hidden) return;
+                appMuted = false;
                 tabHidden = false;
                 const c = ensureCtx();
                 if (!c) return;
@@ -411,9 +413,12 @@
                 },
                 playVoice(id, gain, isNarration) {
                     try {
-                        if (isAudioBlocked()) return;
-                        const c = ensureCtx(); if (!c) return;
                         const useNarr = !!isNarration;
+                        if (isAudioBlocked()) {
+                            if (useNarr) pendingNarration = { id, gain };
+                            return;
+                        }
+                        const c = ensureCtx(); if (!c) return;
                         const stopCurrent = () => {
                             if (useNarr) {
                                 if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; narrationGainNode = null; activeNarrationId = null; }
@@ -422,6 +427,11 @@
                                 if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; activeVoiceId = null; }
                             }
                         };
+                        if (useNarr) {
+                            pendingNarration = null;
+                            stopCurrent();
+                            sfxVoiceSeq++;
+                        }
                         const seq = useNarr ? ++narrSeq : ++sfxVoiceSeq;
                         const isCur = () => seq === (useNarr ? narrSeq : sfxVoiceSeq);
                         const startBuf = buf => {
@@ -498,7 +508,7 @@
                     return pendingNarrationLoads > 0;
                 },
                 isVoicePlaying() {
-                    return !!(voiceNode || narrationNode || pendingVoiceLoads > 0);
+                    return !!(voiceNode || narrationNode || pendingVoiceLoads > 0 || pendingNarration);
                 },
                 register(id, b64, rate, channels) {
                     try {
@@ -714,21 +724,26 @@
                     const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
                     const touchPoints = navigator.maxTouchPoints || 0;
                     const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+                    const vv = window.visualViewport;
+                    const w = Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 1280);
+                    const h = Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 720);
                     return JSON.stringify({
-                        w: Math.round(window.innerWidth || document.documentElement.clientWidth || 1280),
-                        h: Math.round(window.innerHeight || document.documentElement.clientHeight || 720),
+                        w,
+                        h,
                         dpr: Number(window.devicePixelRatio || 1),
                         touch: coarse || touchPoints > 0 || mobileUa
                     });
                 } catch (_) { return ''; }
             };
+            document.addEventListener('gesturestart', e => { try { e.preventDefault(); } catch (_) { } }, { passive: false });
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) {
                     tabHidden = true;
                     if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { });
                 } else {
                     tabHidden = false;
-                    if (!appMuted && ctx) {
+                    appMuted = false;
+                    if (ctx) {
                         if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
                             ctx.resume().then(() => {
                                 if (isAudioBlocked()) return;

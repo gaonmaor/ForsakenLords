@@ -1087,7 +1087,7 @@ namespace ForsakenLords.Core
             HeroLineage.Warlord => "AVATAR",
             HeroLineage.Shadowstalker => "BARRAGE",
             HeroLineage.Archmage => "STARFALL",
-            HeroLineage.FolkSovereign => "MILITIA",
+            HeroLineage.FolkSovereign => "CALL BANNER",
             HeroLineage.ApexBehemoth => "APEX FRENZY",
             HeroLineage.VenomMatriarch => "PLAGUE CLOUD",
             HeroLineage.BroodSovereign => "BROOD SURGE",
@@ -1160,7 +1160,7 @@ namespace ForsakenLords.Core
                 UnitType.Acolyte => "Aegis Ward (14s CD): Shields up to 4 allies (+48 Shield, 8.5s) & heals +18 HP.",
                 UnitType.Warlock => "Ignite (14s CD): Explosive 130px fire ring dealing 38 AoE damage around self.",
                 UnitType.Cerebrate => "Spawn Broodlings (16s CD): Summons 2 rapid Scytheling broodlings (22s).",
-                UnitType.BroodQueen => "Inject Larva (18s CD): Restores +2 Larva charges to an Overhive below 4.",
+                UnitType.BroodQueen => "Inject Larva (18s CD, 680px range): Restores +2 Larva charges to an Overhive below 4.",
                 _ => ""
             };
         }
@@ -1485,7 +1485,7 @@ namespace ForsakenLords.Core
             else if (u.Type == UnitType.BileBomber)
                 parts.Add("Detonator: Volatile toxic suicide blast (3× damage vs buildings)");
             else if (u.Type == UnitType.SporeLurker)
-                parts.Add("Siege: Burrow [B] for stealth, +35% DMG, +30% range & 50% armor pierce");
+                parts.Add("Siege: 50% armor pierce spines; Burrow [B] for stealth, +35% DMG & +30% range");
             else if (u.Type == UnitType.BroodQueen)
                 parts.Add("Hive Support: Transfuse heal, Inject Larva, Plant Bio-Creep [Alt+C] & +35% vs Air");
             else if (u.Type == UnitType.HiveLeviathan)
@@ -1821,7 +1821,7 @@ namespace ForsakenLords.Core
             UpgradeKind.DragonfireScale => race == RaceId.XenoHive ? "+60 Max HP for all flying Hive organisms per level." : "+25% Dragon splash radius & +60 Max HP for all flying units per level.",
             UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
             UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Synapse Lord/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
-            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Hatchery -> Lair -> Apex Overhive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar & Wyrmspire!",
+            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Hatchery -> Lair -> Apex Overhive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar, Foundry, Bulwark & Griffins; Altar unlocks Wyrmspire!",
             _ => ""
         };
 

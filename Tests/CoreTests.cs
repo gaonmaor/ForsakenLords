@@ -560,6 +560,8 @@ namespace ForsakenLords.Tests
             Run("v1.71.0 Wave-64B: X4 Forsaken anti-air fairness, Iron Crown vs Xeno Hive Skirmish balance, Endgame Keep scaling, M1/X1 pacing, Ranged Hero Nova/PsionicBile 200px target-centered cast, X3 Holdout waves & 16-mission 3-beat unique voiced story parity", TestV171Wave64BCampaignBalancePacingHeroRangeAndStoryFixes);
             Run("v1.71.0 Wave-65A: Enemy Hero relic-strip guard, Survival Blessing double-click exploit guard, CrystalBasilisk hitsAir telegraph dodge, Neutral Camp 380px provoked aggro & campmate wake, Burrowed Lurker beacon block, Squad Relic key & Mercenary tiles, Aegis/Bastion unconstructed HP preserve", TestV171Wave65ANeutralCampsRelicsBeaconsAndSurvivalFixes);
             Run("v1.71.0 Wave-65B: Survival Blessing Overlay mobile safe-zones, Map Editor portrait fit, DisplaySafeArea insets, QuickMenu minimap/drawer avoidance, 44px phone touch targets, Colorblind EndModal/Lasso/Supply parity, LongPressWobblePx/ghost-touch/editor-touch/scroll-unpress & Judge v6 Stage 131", TestV171Wave65BMobileErgonomicsSafeAreaTouchAndJudgeStage131);
+            Run("v1.71.0 Wave-66A: Xeno Mercenary voice isolation, Ambience suspend/ResetMatchAudio/_ExitTree teardown, WebAudio pendingNarration/unlock/visibilitychange/ducking fixes, Web localStorage eviction & mobile CSS, Xeno Hive Regen & tooltip/copy parity", TestV171Wave66AAudioWebBridgeAndTooltipHygieneFixes);
+            Run("v1.71.0 Wave-66B: Instant dead Commander prune on quick Hero revive, worker-blocked dictionary prune & manual override clear, Commander AttachedSquadIds atomic sync, AI T2 Ore reserve & frontline combat-abduction guard, Survival unstick recovery, full perimeter pathing & custom map objective validation", TestV171Wave66BLifecycleAiSurvivalPathingAndMapFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -13653,7 +13655,7 @@ namespace ForsakenLords.Tests
                 && html.Contains("const voiceLru = [];")
                 && html.Contains("while (voiceLru.length > 96)")
                 && html.Contains("function isAssetTemporarilyFailed(id)")
-                && html.Contains("if (appMuted || document.hidden) return;"),
+                && html.Contains("if (document.hidden) return;"),
                 "WebAudio index.html must separate appMuted from tabHidden, bound voice PCM cache via voiceLru, and retry transient failures.");
             Assert(audio.Contains("_webVoicePlaying = false;")
                 && audio.Contains("if (!HasVoiceClip(id)) return;")
@@ -14676,7 +14678,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
 
             Assert(aud.Contains("PlayVoiceId(PickVoice(dirVoice, dirVoice), -1f, priority: 1);")
-                && (aud.Contains("if (_suspended) return;\r\n            if (IsWeb)") || aud.Contains("if (_suspended) return;\n            if (IsWeb)")),
+                && aud.Contains("!(_suspended && inMatch)"),
                 "RtsAudioEngine must cycle Commander directive voices via PickVoice and pause ambience cleanly while _suspended.");
             Assert(web.Contains("pendingNarration = { id, gain };")
                 && web.Contains("musicFadeUntil = now + 1.8;")
@@ -15067,6 +15069,98 @@ namespace ForsakenLords.Tests
                 && judge.Contains("_stage <= 131")
                 && judge.Contains("if (_stage > 131)"),
                 "RtsAiJudge must include Stage 131 (PhonePort_SurvivalBlessingOverlay_430x932).");
+        }
+
+        private static void TestV171Wave66AAudioWebBridgeAndTooltipHygieneFixes()
+        {
+            // 1. Xeno Hive Regen (SanctuaryUpgradeLevel) genuinely heals elite Xeno beasts/casters
+            var wx = new SimulationWorld(1716601, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = wx.GetKeep(FactionId.Player)!;
+            wx.Player.SanctuaryUpgradeLevel = 2;
+            var rav = wx.SpawnUnit(FactionId.Player, UnitType.Cerebrate, ov.Center + new Vec2(350f, 0f)); // outside Keep regen
+            rav.Hp = rav.MaxHp * 0.5f;
+            float hpBefore = rav.Hp;
+            StepSeconds(wx, 1.0f, 0.1f);
+            Assert(rav.Hp >= hpBefore + 3.8f, $"Xeno Hive Regen Lv.2 must heal Synapse Lord by +4 HP/s (before={hpBefore:F1}, after={rav.Hp:F1}).");
+
+            // 2. Tooltip & copy parity
+            Assert(GameCatalog.GetHeroUltName(HeroLineage.FolkSovereign) == "CALL BANNER", "FolkSovereign ult label must match CALL BANNER.");
+            Assert(GameCatalog.GetSpecialSkill2Tooltip(new UnitEntity { Type = UnitType.BroodQueen }).Contains("680px"), "Inject Larva tooltip must mention 680px range.");
+            Assert(GameCatalog.GetUpgradeEffectText(UpgradeKind.KeepTierUpgrade, RaceId.IronCrown).Contains("Foundry"), "KeepTierUpgrade description must list Foundry/Bulwark/Griffins.");
+
+            // 3. Static checks for Xeno Mercenary voice isolation, Ambience/ResetMatchAudio/_ExitTree, WebAudio unlock/pendingNarration & localStorage eviction
+            string root = FindRepoRoot()!;
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Persistence", "PlayerProfile.cs"));
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(aud.Contains("if (u.Spec.IsXeno || _xenoMode)")
+                && aud.Contains("public override void _ExitTree()")
+                && aud.Contains("_activeAmbienceId = \"\";\n            _lastWebAmbGain = -1f;".Replace("\n", System.Environment.NewLine))
+                   || (aud.Contains("if (u.Spec.IsXeno || _xenoMode)") && aud.Contains("public override void _ExitTree()") && aud.Contains("_activeAmbienceId = \"\";")),
+                "RtsAudioEngine must isolate Xeno Mercenary voices, stop ambience in ResetMatchAudio, and clean up in _ExitTree.");
+            Assert(html.Contains("|| pendingNarration")
+                && html.Contains("overscroll-behavior: none")
+                && html.Contains("height: 100dvh")
+                && html.Contains("gesturestart")
+                && html.Contains("window.visualViewport")
+                && html.Contains("appMuted = false;"),
+                "Web index.html must include pendingNarration in isVoicePlaying, fix unlock/visibilitychange appMuted deadlock, and add mobile dvh/overscroll/gesturestart/visualViewport guards.");
+            Assert(prof.Contains("window.__flStorageRemove('save_slot_0')"),
+                "PlayerProfile must evict save_slot_0 as fallback when Web localStorage is full.");
+            Assert(!sim.Contains("Paladin relief column"), "SimulationWorld must say Dawnstrider relief column, not Paladin.");
+        }
+
+        private static void TestV171Wave66BLifecycleAiSurvivalPathingAndMapFixes()
+        {
+            // 1. Dead Commander is pruned on CleanupDeadEntities so immediate Fallen Hero revive keeps Commander rank!
+            var w1 = new SimulationWorld(1716602, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk1 = w1.GetKeep(FactionId.Player)!;
+            w1.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pk1.TileOrigin.X + 4, pk1.TileOrigin.Y), true);
+            w1.Player.Ore = 1000;
+            var h1 = w1.SpawnUnit(FactionId.Player, UnitType.Templar, pk1.Center + new Vec2(90f, 0f));
+            Assert(w1.PromoteToLieutenant(h1.Id, out _), "Lieutenant promotion must succeed.");
+            Assert(w1.PromoteToCommander(h1.Id, out _), "Commander promotion must succeed.");
+            Assert(w1.AscendToHero(h1.Id), "Hero ascension must succeed.");
+            h1.Hp = 0f;
+            h1.State = UnitState.Dead;
+            // Record fallen hero & run 1 tick (well below 2.5s _commanderTimer!)
+            w1.Player.FallenHeroes.Add(new FallenHeroRecord { Name = h1.Name, BaseType = h1.Type, Lineage = h1.HeroLineage, Level = h1.HeroLevel, Rank = OfficerRank.Commander, LtArchetype = h1.LtArchetype });
+            w1.Step(0.05f);
+            Assert(w1.GetCommander(FactionId.Player) == null && w1.Commanders.Count == 0,
+                "Dead Commander must be pruned immediately on CleanupDeadEntities without waiting 2.5s.");
+            Assert(w1.ReviveFallenHero(FactionId.Player, 0), "Immediate Hero revive must succeed.");
+            Assert(w1.GetCommander(FactionId.Player) != null, "Revived Commander Hero must keep Commander rank immediately after death.");
+
+            // 2. Manual Squad Order atomically detaches squad from Commander.AttachedSquadIds
+            var sqs = w1.GetFactionSquads(FactionId.Player);
+            if (sqs.Count > 0)
+            {
+                w1.AttachAllSquadsToCommander(FactionId.Player);
+                var cmdr = w1.GetCommander(FactionId.Player)!;
+                Assert(cmdr.AttachedSquadIds.Contains(sqs[0].Id), "AttachAllSquadsToCommander must add squad ID.");
+                w1.IssueSquadOrder(sqs[0].Id, SquadOrderType.HoldZone, pk1.Center + new Vec2(120f, 0f), manualOverride: true);
+                Assert(!sqs[0].AttachedToCommander && !cmdr.AttachedSquadIds.Contains(sqs[0].Id),
+                    "Manual Squad Order must remove squad ID from Commander.AttachedSquadIds.");
+            }
+
+            // 3. Survival Wave AI unstick recovery re-orders stranded Idle wave enemies toward Player Keep
+            var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 1716603);
+            var farPos = ws.Map.TileToWorldCenter(ws.Map.EnemyKeepTile.X, ws.Map.EnemyKeepTile.Y);
+            var stranded = ws.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, farPos);
+            stranded.State = UnitState.Idle;
+            stranded.HoldManualPosition = true;
+            stranded.AttackMoveTarget = null;
+            StepSeconds(ws, 2.3f, 0.1f);
+            Assert(stranded.IsAlive && stranded.AttackMoveTarget.HasValue && !stranded.HoldManualPosition,
+                $"Survival unstick recovery must clear HoldManualPosition and re-issue AttackMove for stranded wave units (alive={stranded.IsAlive}, hold={stranded.HoldManualPosition}, am={stranded.AttackMoveTarget.HasValue}).");
+
+            // 4. Custom Map Decode validates CustomObjectives against border/water/lava/spawn footprints
+            var wm = new WorldMap();
+            wm.GenerateSkirmishMap(777, MapPreset.TwinFords);
+            string badObjCode = "FLMAP2:0:777:|0,0,0;1,1,1"; // border stone tiles (0,0) and (1,1) must be rejected!
+            Assert(wm.TryApplyCustomMapCode(badObjCode, out _, out _), "FLMAP2 code must parse cleanly.");
+            Assert(wm.CustomObjectives.Count == 0, $"Border/unwalkable decoded objectives must be rejected (got {wm.CustomObjectives.Count}).");
         }
     }
 }

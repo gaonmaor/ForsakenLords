@@ -328,6 +328,9 @@ namespace ForsakenLords.Persistence
                     if (json.Length > 800_000) return false;
                     string escaped = EscapeJsString(json);
                     var res = JavaScriptBridge.Eval($"window.__flStorageSet?window.__flStorageSet('{SlotKey(slot)}','{escaped}'):false;");
+                    if (res.VariantType == Variant.Type.Bool && res.AsBool()) return true;
+                    JavaScriptBridge.Eval("window.__flStorageRemove&&window.__flStorageRemove('latest_replay');");
+                    res = JavaScriptBridge.Eval($"window.__flStorageSet?window.__flStorageSet('{SlotKey(slot)}','{escaped}'):false;");
                     return res.VariantType == Variant.Type.Bool && res.AsBool();
                 }
                 string path = SlotPath(slot);
@@ -445,7 +448,12 @@ namespace ForsakenLords.Persistence
                     if (!(ok.VariantType == Variant.Type.Bool && ok.AsBool()))
                     {
                         JavaScriptBridge.Eval("window.__flStorageRemove&&window.__flStorageRemove('latest_replay');");
-                        JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SaveKey}','{escaped}');");
+                        ok = JavaScriptBridge.Eval($"window.__flStorageSet?window.__flStorageSet('{SaveKey}','{escaped}'):false;");
+                        if (!(ok.VariantType == Variant.Type.Bool && ok.AsBool()))
+                        {
+                            JavaScriptBridge.Eval("window.__flStorageRemove&&window.__flStorageRemove('save_slot_0');");
+                            JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SaveKey}','{escaped}');");
+                        }
                     }
                     return;
                 }

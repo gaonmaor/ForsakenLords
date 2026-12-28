@@ -510,7 +510,7 @@ namespace ForsakenLords.Core
                 AllowedBuildingsMask = XenoX3Mask, MaxKeepTierAllowed = 2,
                 EnemyAllowedBuildingsMask = CrownM3Mask, EnemyMaxKeepTierAllowed = 2,
                 MaxNeutralCamps = 5, CampBossPool = CampsT2Ground, CampEscortPool = EscortsT2Mixed,
-                UnlockCallout = "NEW UNLOCKS: Spore Nest (Spitter & Lurker), Ravager, Synapse Lord, Hive Lair T2 & Hero Ascension",
+                UnlockCallout = "NEW UNLOCKS: Spore Nest (Spitter, Void Stinger & Lurker), Ravager, Synapse Lord, Hive Lair T2 & Hero Ascension",
                 HeroSpawns = new[]
                 {
                     new CampaignHeroSpawn { HeroId = CampaignHeroId.Vexara, Faction = FactionId.Player, BaseType = UnitType.Ravager, Name = "Vex'ara", Level = 2, OffsetX = 120f, OffsetY = -20f }
@@ -519,7 +519,7 @@ namespace ForsakenLords.Core
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x2_ambush", Dialogue = "Armored prey approaches the Spawning Grounds. Burrow the Lurkers... let them bleed." },
                     new CampaignCutsceneBeat { TriggerTimeSec = 65.0f, SpeakerName = "DREADLORD KAEL", SpeakerTitle = "Secret Ally of the Rift", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_kael_x2_ally", FocusMidMap = true, Dialogue = "You fight well, alien herald. Break their shields, and the Caldera seal opens for both of us!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 138.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "hero_camp_vexara_attack", Dialogue = "Fresh Apex Ravagers erupt from the Hatchery! Shred the final crusader wave!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 138.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "hero_camp_vexara_attack", Dialogue = "Fresh Apex Ravagers erupt from the Spawning Pool! Shred the final crusader wave!" }
                 }
             },
             new()
