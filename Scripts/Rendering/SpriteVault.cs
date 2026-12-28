@@ -1294,9 +1294,11 @@ namespace ForsakenLords.Rendering
                 return UnitDragon;
             }
 
-            // Ironbolt Ballista & Brimstone Trebuchet: sprung post-fire recoil/reloading pose
+            // Ironbolt Ballista & Brimstone Trebuchet: sprung post-fire recoil/reloading pose (allow North travel to switch cleanly to Back sprite!)
             if (u.Type == UnitType.Ballista && !u.IsHero)
             {
+                if (facingNorth && u.AttackAnimTimer <= 0.02f && u.Velocity.LengthSquared() > 25f && UnitBallistaBack != null)
+                    return UnitBallistaBack;
                 if (u.AttackAnimTimer > 0.02f || u.AttackCooldownTimer > u.Spec.AttackCooldown * 0.45f)
                     return UnitBallistaFired ?? UnitBallista;
                 if (facingNorth && UnitBallistaBack != null)
@@ -1305,6 +1307,8 @@ namespace ForsakenLords.Rendering
             }
             if (u.Type == UnitType.Catapult && !u.IsHero)
             {
+                if (facingNorth && u.AttackAnimTimer <= 0.02f && u.Velocity.LengthSquared() > 25f && UnitCatapultBack != null)
+                    return UnitCatapultBack;
                 if (u.AttackAnimTimer > 0.02f || u.AttackCooldownTimer > u.Spec.AttackCooldown * 0.50f)
                     return UnitCatapultFired ?? UnitCatapult;
                 if (facingNorth && UnitCatapultBack != null)

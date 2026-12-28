@@ -2505,6 +2505,7 @@ namespace ForsakenLords
                 if (u != null && _world.CastUnitSpecial2(uid)) PlaySpecialVoice(u, 2);
             };
             _renderer.OnThunderStrike += () => _audio.PlayThunderStrike();
+            _renderer.OnWingFlap += isDragon => _audio.PlayDragonWingSfx();
             _hud.OnSnapAlert += CycleAlertHistoryOrKeep;
             _hud.OnToggleZones += () => _renderer.ShowAllZones = !_renderer.ShowAllZones;
             _hud.OnSelectPlaceBuilding += bt =>
@@ -6295,6 +6296,17 @@ namespace ForsakenLords
                 "lore_caldera_finale" => "Ash chokes the Obsidian Caldera. Above the magma rim, every blade, dragon, and brood-beast gathers for the final reckoning of Valenreach.",
                 _ => null
             };
+            if (text == null && voiceId.StartsWith("brief_", StringComparison.Ordinal))
+            {
+                for (int mi = 0; mi < CampaignCatalog.Missions.Length; mi++)
+                {
+                    if (string.Equals(CampaignCatalog.Missions[mi].NarratorVoiceId, voiceId, StringComparison.Ordinal))
+                    {
+                        text = CampaignCatalog.Missions[mi].StoryPrologue;
+                        break;
+                    }
+                }
+            }
             if (text != null)
                 _hud.ShowSubtitle(text, MathF.Max(6.5f, _audio.GetVoiceDurationSec(voiceId) + 0.5f));
         }

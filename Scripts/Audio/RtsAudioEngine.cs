@@ -329,6 +329,8 @@ namespace ForsakenLords.Audio
             "ironbreaker_attack", "ironbreaker_move", "ironbreaker_ready", "ironbreaker_select_1",
             "lore_caldera_finale", "lore_chronicle_intro", "lore_iron_crown_prologue",
             "lore_survival_chronicle", "lore_victory_chronicler", "lore_xeno_hive_prologue",
+            "brief_m1", "brief_m2", "brief_m3", "brief_m4", "brief_m5", "brief_m6", "brief_m7", "brief_m8",
+            "brief_x1", "brief_x2", "brief_x3", "brief_x4", "brief_x5", "brief_x6", "brief_x7", "brief_x8",
             "officer_cast_banner", "officer_cast_warcry",
             "officer_order_assault", "officer_order_hold", "officer_order_hunt",
             "officer_order_move", "officer_order_retreat",
@@ -896,7 +898,8 @@ namespace ForsakenLords.Audio
                             else if (ev.Text == "BOULDER_HIT") PlayThrottled("sfx_ballista_impact", -5.0f + spDb, 0.22f, 0.10f);
                             else if (ev.Text == "SIEGE") PlayThrottled("sfx_ballista_fire", -6.5f + spDb, 0.22f, 0.06f);
                             else if (ev.Text == "SIEGE_HIT") PlayThrottled("sfx_ballista_impact", -7.5f + spDb, 0.25f, 0.10f);
-                            else { PlayThrottled("sfx_bow_shoot", -12f + spDb, 0.12f, 0.10f); PlayThrottled("sfx_arrow_hit", -18f + spDb, 0.14f, 0.22f); }
+                            else if (ev.Text == "ARROW_HIT") PlayThrottled("sfx_arrow_hit", -16f + spDb, 0.14f, 0.22f);
+                            else PlayThrottled("sfx_bow_shoot", -12f + spDb, 0.12f, 0.10f);
                         }
                         break;
                     case SimEventKind.AttackMagic:
@@ -1041,7 +1044,7 @@ namespace ForsakenLords.Audio
                             if (culled && ev.Faction != LocalFaction) break;
                             float bDb = ev.Faction == LocalFaction ? 0f : spDb;
                             var dbt = (BuildingType)(int)MathF.Round(ev.Value);
-                            if (GameCatalog.IsXenoBuilding(dbt))
+                            if (GameCatalog.IsXenoBuilding(dbt) || ev.Text == "Bio-Creep Node")
                             {
                                 PlayThrottled("sfx_bile_explode", -4.5f + bDb, 0.22f, 0.06f);
                                 PlayThrottled("sfx_xeno_bleed", -6.5f + bDb, 0.24f, 0.08f);
@@ -1145,9 +1148,9 @@ namespace ForsakenLords.Audio
                                 : et.Contains("Pyromancer") ? "pyromancer_ready"
                                 : et.Contains("Bladewarden") ? "warden_ready"
                                 : et.Contains("Dawnblade") ? "templar_ready"
-                                : et.Contains("Starweaver") ? "spellbow_ready"
+                                : et.Contains("Starweaver") || et.Contains("Starfall") ? "spellbow_ready"
                                 : et.Contains("Archon") ? "champion_ready"
-                                : et.Contains("Sunlance") || et.Contains("Dawnstrider") ? "cavalry_ready"
+                                : et.Contains("Sunlance") || et.Contains("Dawnstrider") || et.Contains("Stormrider") ? "cavalry_ready"
                                 : et.Contains("Windstrider") ? "windstrider_ready"
                                 : et.Contains("Skyclaw") ? "griffin_ready"
                                 : "";
@@ -1770,7 +1773,7 @@ namespace ForsakenLords.Audio
                 else if (u.Type == UnitType.HiveLeviathan)
                 {
                     _lastVoiceTime = _clock;
-                    PlayThrottled("sfx_xeno_screech", -9f, 0.55f, 0.14f);
+                    PlayThrottled("sfx_xeno_ravager_roar", -7.5f, 0.55f, 0.10f);
                     string id = consecutiveClicks >= 4
                         ? PickPokeVoice("leviathan_poked", consecutiveClicks, "leviathan_poked_1")
                         : PickVoice("leviathan_select", "leviathan_select_1");
@@ -1826,7 +1829,7 @@ namespace ForsakenLords.Audio
                 }
                 else if (u.Type == UnitType.HiveLeviathan)
                 {
-                    PlayThrottled("sfx_xeno_screech", -9f, 0.65f, 0.14f);
+                    PlayThrottled("sfx_xeno_ravager_roar", -7.5f, 0.65f, 0.10f);
                     PlayVoiceId(PickVoice(atk ? "leviathan_attack" : "leviathan_move", atk ? "leviathan_attack_1" : "leviathan_move"), -0.6f);
                 }
                 else if (u.Type == UnitType.Cerebrate || u.IsHero || u.IsCommander || u.IsLieutenant)
@@ -1967,6 +1970,22 @@ namespace ForsakenLords.Audio
             { "lore_iron_crown_prologue", 14.66f },
             { "lore_xeno_hive_prologue", 18.82f },
             { "lore_chronicle_intro", 25.19f },
+            { "brief_m1", 14.91f },
+            { "brief_m2", 19.39f },
+            { "brief_m3", 14.93f },
+            { "brief_m4", 18.32f },
+            { "brief_m5", 13.66f },
+            { "brief_m6", 16.26f },
+            { "brief_m7", 14.97f },
+            { "brief_m8", 20.81f },
+            { "brief_x1", 23.69f },
+            { "brief_x2", 25.72f },
+            { "brief_x3", 22.65f },
+            { "brief_x4", 20.17f },
+            { "brief_x5", 22.14f },
+            { "brief_x6", 21.61f },
+            { "brief_x7", 22.14f },
+            { "brief_x8", 25.37f },
         };
 
         public float GetVoiceDurationSec(string voiceId)

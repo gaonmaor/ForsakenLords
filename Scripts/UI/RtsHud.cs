@@ -4697,7 +4697,9 @@ namespace ForsakenLords.UI
             if (m == null || _briefingModal == null) { OnStartCampaignMission?.Invoke(missionId); return; }
             _pendingMissionId = m.Id;
             _briefActLbl.Text = m.ActLabel;
-            _briefPortrait.Texture = SpriteVault.ForSpeakerPortrait(m.HeroSpawns.Length > 0 ? m.HeroSpawns[0].Name : "", m.PortraitUnit);
+            // Show each mission's own distinct showcase unit/hero portrait instead of repeating Aldric/Krax'thul on 12/16 missions!
+            _briefPortrait.Texture = SpriteVault.ForUnitPortrait(m.PortraitUnit)
+                ?? SpriteVault.ForSpeakerPortrait(m.HeroSpawns.Length > 0 ? m.HeroSpawns[0].Name : "", m.PortraitUnit);
             _briefTitleLbl.Text = $"{m.Code}: {m.Title}";
             string pTag = m.PlayerRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";
             string eTag = m.EnemyRace == RaceId.XenoHive ? "XENO HIVE" : "IRON CROWN";

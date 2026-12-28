@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.72.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.73.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.72.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.73.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -575,6 +575,8 @@ namespace ForsakenLords.Tests
             Run("v1.73.0 Wave-72B: Acid vs Frost SlowIsAcid visuals, formatted centered floating ability text, BossTelegraph pos/radius parity, Awaiting Builder/Drone & bio-lime morph bars, Rally Follow pill & Lurker EXPOSED badge, Replay/Briefing/Editor/Boss music, Xeno UI click & onboarding hotkey sync", TestV173Wave72BVisualJuiceAudioMusicAndOnboardingFixes);
             Run("v1.73.0 Wave-73A: NetProtocol & SaveCodec SlowIsAcid/RallyResourceKind parity, Replay SideQuestTargetPos/MissionWaveIndex/TutorialStep sync, SlowIsAcid expiry clear & Campaign Forsaken M1/X1/X2/M5/X5/X6 tuning", TestV173Wave73ANetSaveReplayParityAndCampaign);
             Run("v1.73.0 Wave-73B: MapEditor SyncMapEditorUndoRedoUi & audio polish, Shift additive/flying box-select, ResolveSlotSquad Shift+1-4, modal/pinch/scroll lasso guards, Xeno Tech Tree wording, mobile Company crest & LoreCatalog sync", TestV173Wave73BTouchLassoCompanyAndEditorUx);
+            Run("v1.73.0 Wave-74A: Giant Hero/Officer sizing, Siege wheel/sling/back-pose, Ambient Critter map-clear/Raven Z/FoW, Enemy Keep/Tower FoW cache, Burrow VFX, CreepNode SFX, Flyer lift, WingFlap SFX, Hybrid cleave, Mounted Hero/Archer & Worker carry polish", TestV173Wave74AAnimationVfxCrittersAndFowFixes);
+            Run("v1.73.0 Wave-74B: X7 relay HoldManualPosition, Campaign start PopCap headroom, Lord Turtle tower deadlock, Survival W8-20 cap/rosters/clear, Dojo promo/merge/succession guards, Idle worker rescan throttle, Unique Commander kits, 16 unique Campaign briefings & Trailer pacing", TestV173Wave74BAiSurvivalCommandersAndCampaignBriefings);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4994,7 +4996,7 @@ namespace ForsakenLords.Tests
             Assert(bqm.Contains("BuildingType.Keep") && bqm.Contains("\"Peasant\"") && bqm.Contains("\"Bell\"")
                 && bqm.Contains("\"Repair\"") && bqm.Contains("BuildingType.Overhive") && bqm.Contains("\"Drone\"")
                 && bqm.Contains("int maxBCols = Math.Clamp(")
-                && trailer.Contains("v1.36.0") && !trailer.Contains("v1.14.0")
+                && trailer.Contains("v1.73.0") && !trailer.Contains("v1.14.0")
                 && System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs")).Contains("90_phone_land_keep_quick_menu.png"),
                 "ShowBuildingQuickMenu must expose Keep (Peasant/Bell/Repair/Rally) and Overhive (Drone/Rally) quick tiles, and TrailerDirector must reference v1.36.0.");
         }
@@ -5808,7 +5810,7 @@ namespace ForsakenLords.Tests
             Assert(repoRoot != null, "Could not locate repository root.");
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("CountUnitType(FactionId.Enemy, UnitType.BroodQueen) < 2")
-                && sim.Contains("CountUnitType(FactionId.Enemy, UnitType.Mutalisk) < 3")
+                && sim.Contains("CountUnitType(FactionId.Enemy, UnitType.Mutalisk) < mutaCap")
                 && sim.Contains("int targetWeapArm = Enemy.KeepTier >= 3 ? GameCatalog.MaxUpgradeLevel : 2;")
                 && sim.Contains("Enemy.MasonryUpgradeLevel < targetMasonry")
                 && sim.Contains("Enemy.BattleTacticsLevel < 1"),
@@ -8255,8 +8257,8 @@ namespace ForsakenLords.Tests
             // 2. Survival keeps spawning waves even after enemy Keep is destroyed
             var sw = new SimulationWorld(302, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive);
             sw.StartSurvival();
-            var eKeep = sw.GetKeep(FactionId.Enemy)!;
-            eKeep.Hp = 0f;
+            var eKeep = sw.GetKeep(FactionId.Enemy);
+            if (eKeep != null) eKeep.Hp = 0f;
             int before = sw.SurvivalWave;
             StepSeconds(sw, 40f);
             Assert(sw.SurvivalWave >= before + 1, $"Survival must keep advancing waves after enemy Keep is razed (got {sw.SurvivalWave} vs {before + 1}).");
@@ -10559,7 +10561,7 @@ namespace ForsakenLords.Tests
             Assert(aud.Contains("if (ev.Text == \"XENO_MELEE\")")
                 && aud.Contains("else if (ev.Text == \"ACID\") PlayThrottled(\"sfx_xeno_acid_spit\"")
                 && aud.Contains("bool isXenoDeath = parsedMeta && GameCatalog.GetUnit(diedType).IsXeno;")
-                && aud.Contains("if (GameCatalog.IsXenoBuilding(dbt))"),
+                && aud.Contains("GameCatalog.IsXenoBuilding(dbt)"),
                 "RtsAudioEngine must route Xeno melee, acid/plasma towers, building collapses & unit deaths to organic SFX.");
             Assert(wr.Contains("if (ev.Text == \"XENO_MELEE\")")
                 && wr.Contains("else if (u.Spec.IsXeno)")
@@ -15827,6 +15829,131 @@ namespace ForsakenLords.Tests
             Assert(ren.Contains("ci.DrawCircle(bp, 8.8f,")
                 && lore.Contains("Shift+1-4 Add Group"),
                 "WorldRenderer must render 8.8px/12pt mobile Company crests and LoreCatalog must document Shift+1-4 and mouse/touch gestures.");
+        }
+
+        private static void TestV173Wave74AAnimationVfxCrittersAndFowFixes()
+        {
+            // 1. Hybrid unit close-range attack sets LastAttackWasMelee=true
+            var wHyb = new SimulationWorld(1737401, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = wHyb.GetKeep(FactionId.Player)!;
+            var champ = wHyb.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(120f, 0f));
+            var foe = wHyb.SpawnUnit(FactionId.Enemy, UnitType.Ravager, champ.Position + new Vec2(28f, 0f));
+            foe.MaxHp = 900f; foe.Hp = 900f;
+            StepSeconds(wHyb, 1.4f);
+            Assert(champ.LastAttackWasMelee, "Hybrid Champion close-range melee attack must set LastAttackWasMelee=true.");
+
+            // 2. Single-target ChainLightning still emits LIGHTNING impact event
+            var wCl = new SimulationWorld(1737402, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk2 = wCl.GetKeep(FactionId.Player)!;
+            var gr = wCl.SpawnUnit(FactionId.Player, UnitType.GryphonRider, pk2.Center + new Vec2(100f, 0f));
+            var solo = wCl.SpawnUnit(FactionId.Enemy, UnitType.Ravager, gr.Position + new Vec2(110f, 0f));
+            solo.MaxHp = 1200f; solo.Hp = 1200f;
+            bool sawLightningImpact = false;
+            for (int s = 0; s < 75; s++)
+            {
+                wCl.Step(1f / 30f);
+                var evs = wCl.DrainEvents();
+                for (int ei = 0; ei < evs.Count; ei++)
+                    if (evs[ei].Kind == SimEventKind.AttackMagic && evs[ei].Text == "LIGHTNING" && Vec2.Distance(evs[ei].Position, solo.Position) < 40f)
+                        sawLightningImpact = true;
+            }
+            Assert(sawLightningImpact, "Single-target ChainLightning impact must emit LIGHTNING AttackMagic event even with 0 chain jumps.");
+
+            // 3. Static checks for WorldRenderer, SpriteVault, RtsAudioEngine, Main
+            string root = FindRepoRoot()!;
+            string ren = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            Assert(ren.Contains("MathF.Min(114f, MathF.Max(baseSize * 1.08f, 78f))")
+                && ren.Contains("Array.Clear(_critters, 0, _critters.Length);")
+                && ren.Contains("public int SeenKeepTier;")
+                && ren.Contains("public TowerUpgradeMode SeenTowerMode;")
+                && ren.Contains("public event Action<bool>? OnWingFlap;")
+                && ren.Contains("bool isMounted = u.Spec.IsMounted && !u.IsHero;")
+                && ren.Contains("float startA = facingSign >= 0f ? -MathF.PI * 0.85f : -MathF.PI * 0.15f;")
+                && ren.Contains("u.Spec.Style == CombatStyle.Hybrid && u.LastAttackWasMelee")
+                && ren.Contains("if (oTxt is \"XENO_BURROW\" or \"XENO_UNBURROW\")")
+                && ren.Contains("pAir.Y - r - 64f"),
+                "WorldRenderer must include Wave-74A giant sizing, critter reset/FoW/Raven Z, building FoW tier/tower cache, OnWingFlap, mounted Hero/HorseArcher fix, Catapult sling mirror, Hybrid cleave, Burrow VFX & LV pill clearance.");
+            Assert(sv.Contains("facingNorth && u.AttackAnimTimer <= 0.02f && u.Velocity.LengthSquared() > 25f && UnitBallistaBack != null")
+                && aud.Contains("GameCatalog.IsXenoBuilding(dbt) || ev.Text == \"Bio-Creep Node\"")
+                && aud.Contains("et.Contains(\"Starweaver\") || et.Contains(\"Starfall\")")
+                && main.Contains("_renderer.OnWingFlap += isDragon => _audio.PlayDragonWingSfx();"),
+                "SpriteVault, RtsAudioEngine & Main must include siege North-back pose, Bio-Creep Node Xeno SFX, Starfall/Stormrider ready voices & OnWingFlap SFX wiring.");
+        }
+
+        private static void TestV173Wave74BAiSurvivalCommandersAndCampaignBriefings()
+        {
+            // 1. All 16 campaign missions have 16 distinct NarratorVoiceIds with real .ogg & .mp3 files on disk!
+            string root = FindRepoRoot()!;
+            var briefIds = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < CampaignCatalog.Missions.Length; i++)
+            {
+                var m = CampaignCatalog.Missions[i];
+                Assert(briefIds.Add(m.NarratorVoiceId), $"Mission {m.Code} duplicates NarratorVoiceId '{m.NarratorVoiceId}'!");
+                string oggPath = System.IO.Path.Combine(root, "Assets", "Audio", "Voices", $"{m.NarratorVoiceId}.ogg");
+                string mp3Path = System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "audio", "voices", $"{m.NarratorVoiceId}.mp3");
+                Assert(System.IO.File.Exists(oggPath) && new System.IO.FileInfo(oggPath).Length > 4000,
+                    $"Missing or empty campaign briefing .ogg for {m.Code}: {oggPath}");
+                Assert(System.IO.File.Exists(mp3Path) && new System.IO.FileInfo(mp3Path).Length > 4000,
+                    $"Missing or empty campaign briefing .mp3 for {m.Code}: {mp3Path}");
+            }
+            Assert(briefIds.Count == 16, $"Expected 16 unique campaign briefing NarratorVoiceIds, got {briefIds.Count}.");
+
+            // 2. Mid/late campaign missions never launch already pop-capped (PopFree >= 5 on X6, M8, X8)
+            foreach (int mid in new[] { 6, 8, 14, 16 })
+            {
+                var wm = SimulationWorld.CreateCampaignWorld(mid, SkirmishDifficulty.Squire);
+                Assert(wm.Player.PopCap - wm.Player.PopUsed >= 5,
+                    $"Campaign M{mid} Story must start with >= 5 free Pop headroom (got {wm.Player.PopUsed}/{wm.Player.PopCap}).");
+            }
+
+            // 3. X7 Relay Garrisons have HoldManualPosition=true so AI doesn't abandon relays
+            var wx7 = SimulationWorld.CreateCampaignWorld(15, SkirmishDifficulty.Lord);
+            int x7Hold = 0;
+            for (int i = 0; i < wx7.Units.Count; i++)
+                if (wx7.Units[i].IsAlive && wx7.Units[i].Faction == FactionId.Enemy && wx7.Units[i].HoldManualPosition) x7Hold++;
+            Assert(x7Hold >= 6, $"X7 Relay Garrisons must hold their beacons (got {x7Hold} hold guards).");
+
+            // 4. Survival starts with 0 enemy structures & caps active wave enemies under W15 stress
+            var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 1737405);
+            int enemyBldgs = 0;
+            for (int i = 0; i < ws.Buildings.Count; i++) if (ws.Buildings[i].IsAlive && ws.Buildings[i].Faction == FactionId.Enemy) enemyBldgs++;
+            Assert(enemyBldgs == 0, $"Survival mode must clear starter Enemy structures (got {enemyBldgs}).");
+            var pkS = ws.GetKeep(FactionId.Player)!;
+            pkS.MaxHp = 500000f; pkS.Hp = 500000f;
+            for (int w = 0; w < 14; w++)
+            {
+                if (ws.PendingBlessingChoices.Count > 0) ws.ApplySurvivalBlessing(ws.PendingBlessingChoices[0]);
+                StepSeconds(ws, ws.SurvivalWaveTimer + 0.3f, 0.1f);
+            }
+            Assert(ws.GetCombatArmyCount(FactionId.Enemy) <= 56,
+                $"Survival W14 active enemies must stay bounded by safety cap (got {ws.GetCombatArmyCount(FactionId.Enemy)}).");
+
+            // 5. Mounted Mage (PaladinRider) Commander keeps mounted class identity on War Banner & Warhorn!
+            var wCmd = new SimulationWorld(1737406, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            wCmd.Player.Ore = 999;
+            var pkC = wCmd.GetKeep(FactionId.Player)!;
+            var pal = wCmd.SpawnUnit(FactionId.Player, UnitType.PaladinRider, pkC.Center + new Vec2(120f, 0f));
+            Assert(wCmd.PromoteToLieutenant(pal.Id, out _), "PaladinRider must promote to Lieutenant.");
+            Assert(wCmd.PromoteToCommander(pal.Id, out _), "PaladinRider Lieutenant must promote to Commander.");
+            Assert(wCmd.CastUnitSpecial2(pal.Id), "PaladinRider Commander must cast War Banner.");
+            int dawnGuards = 0;
+            for (int i = 0; i < wCmd.Units.Count; i++)
+                if (wCmd.Units[i].IsAlive && wCmd.Units[i].IsSummoned && wCmd.Units[i].Type == UnitType.PaladinRider) dawnGuards++;
+            Assert(dawnGuards == 2, $"PaladinRider Commander War Banner must summon 2 spectral PaladinRider Dawnstrider Guards (got {dawnGuards}).");
+
+            // 6. Static checks for Lord Turtle deadlock fix, TrailerDirector extended two-line phrases & briefing subtitles
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string tr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "TrailerDirector.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(sim.Contains("int turtleTowerTarget = Difficulty == SkirmishDifficulty.Lord ? 1 : 2;")
+                && sim.Contains("const int MaxActiveSurvivalEnemies = 42;")
+                && tr.Contains("_captionSubLbl") && tr.Contains("66.5f")
+                && main.Contains("voiceId.StartsWith(\"brief_\", StringComparison.Ordinal)"),
+                "SimulationWorld, TrailerDirector & Main must include Lord Turtle fix, Survival cap, extended Trailer phrases & per-mission briefing subtitles.");
         }
     }
 }
