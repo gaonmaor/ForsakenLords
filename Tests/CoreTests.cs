@@ -524,6 +524,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-46: Zero-GC WorldRenderer building HP/progress/relay overlay string caches", TestV166Wave46ZeroGcOverlayStringCache);
             Run("v1.67.0 Wave-47B: Colorblind palettes/notches/hero-auras/telegraph, bespoke boss/hero VFX, facing/wheel/RoyalGuard poses, brawl readability, over-fog Z, E-W bridges & particle budget", TestV167Wave47BVisualReadabilityCombatJuiceAndAnimations);
             Run("v1.67.0 Wave-47A: AI worker-quota conservation, 100% siege-tick base defense, beacon capture hold, boss telegraph dodge, smart Hero Ult/Scroll, Enemy Lurker unburrow & Squad Wedge/Expand/Cohesion", TestV167Wave47AAiStrategicMasteryAndMicro);
+            Run("v1.67.0 Wave-48A: FoW/macro audio & combatHeat gating, Xeno Veteran/Sapper purity, Campaign Victory no-cutoff, Survival Boss music clear, WebAudio crossfade/gain/overlap, M6 beat fix & PlayError/Relay SFX", TestV167Wave48AAudioFogPurityWebAudioAndSubtitles);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10175,7 +10176,7 @@ namespace ForsakenLords.Tests
                 "Main.cs must sync _audio.LocalRaceIsXeno on match start and every frame.");
 
             // 2. Promoted, CommanderOrder, HeroAscended & HeroAbilityCast must branch on _xenoMode and never leak human officer/hero/dreadlord clips
-            Assert(aud.Contains("else if (ev.Faction != LocalFaction)")
+            Assert(aud.Contains("if (ev.Faction != LocalFaction)")
                 && aud.Contains("else if (_xenoMode)")
                 && aud.Contains("PlayVoiceId(isCmdrPromo ? \"hivemind_tier_up\""),
                 "SimEventKind.Promoted must play alien Hive Mind/Cerebrate voices when LocalRaceIsXeno is true.");
@@ -11775,7 +11776,7 @@ namespace ForsakenLords.Tests
             // 2. WebAssembly 0% music volume deadzone fix & Fog-safe enemy promotion/directive/hero SFX
             Assert(aud.Contains("bool zeroCrossing = (gain <= 0.001f) != (_lastWebMusicGain <= 0.001f);")
                 && aud.Contains("MathF.Abs(gain - _lastWebMusicGain) > 0.018f")
-                && aud.Contains("else if (ev.Faction != LocalFaction)")
+                && aud.Contains("Never leak enemy Xeno/Crown promotions or veteran stars")
                 && (aud.Contains("case SimEventKind.CommanderOrder:\r\n                        if (ev.Faction != LocalFaction) break;") || aud.Contains("case SimEventKind.CommanderOrder:\n                        if (ev.Faction != LocalFaction) break;")),
                 "RtsAudioEngine must fix Web 0% music deadzone and block enemy promotion/directive SFX across Fog of War.");
 
@@ -12618,6 +12619,52 @@ namespace ForsakenLords.Tests
                 && sim.Contains("AlertCategory.Workers")
                 && sim.Contains("u.HpRatio < 0.72f || heroCloseFoes >= 2"),
                 "SimulationWorld must evaluate keepUnderThreat unconditionally every tick, defend harassed workers, and guard ScrollOfProtection.");
+        }
+
+        private static void TestV167Wave48AAudioFogPurityWebAudioAndSubtitles()
+        {
+            string root = FindRepoRoot()!;
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+
+            // 1. FoW visibility callback & peacetime combatHeat protection (XENO_BLEED / INJECT_LARVA / TRANSFUSE / CREEP_NODE)
+            Assert(aud.Contains("Func<Vec2, bool>? isVisible = null, bool suppressVictoryVoice = false")
+                && aud.Contains("bool IsHeard(SimEvent e)")
+                && aud.Contains("bool isMacroCast = ev.Text.Contains(\"INJECT_LARVA\")"),
+                "RtsAudioEngine must gate hostile/fog SFX and macro casts from leaking across fog or triggering combat music.");
+
+            // 2. Xeno Veteran/Sapper purity & break after Hired mercenary
+            Assert(aud.Contains("PlayVoiceId(_xenoMode ? \"hivemind_evo_done\" : \"herald_merc_hired\", -0.5f);\n                            break;")
+                || aud.Contains("PlayVoiceId(_xenoMode ? \"hivemind_evo_done\" : \"herald_merc_hired\", -0.5f);\r\n                            break;"),
+                "UnitTrained Hired mercenary block must break so Powder Sapper does not overwrite Hive Mind/Herald voice.");
+            Assert(aud.IndexOf("Never leak enemy Xeno/Crown promotions or veteran stars", StringComparison.Ordinal) < aud.IndexOf("ev.Text.StartsWith(\"VETERAN\"", StringComparison.Ordinal),
+                "Promoted must reject non-local factions BEFORE the VETERAN branch.");
+
+            // 3. Campaign victory voice no frame-0 cutoff + Survival boss music clears on boss death
+            Assert(main.Contains("bool suppressCampaignWinVoice = _world.ActiveMissionId > 0")
+                && main.Contains("if (bu.IsHero || bu.IsCustomScaledBoss || bu.Type is UnitType.HiveLeviathan"),
+                "Main.cs must suppress duplicate campaign victory voice and clear Survival boss music once the boss dies.");
+
+            // 4. WebAudio crossfade stop, voice gain sync, narration overlap guard & async subtitle pause
+            Assert(html.Contains("fadingMusicNode") && html.Contains("fadingAmbNode")
+                && html.Contains("setVoiceGain(g)") && html.Contains("isVoiceLoading()")
+                && html.Contains("if (!useNarr && narrationNode) return;"),
+                "index.html must stop fading music/ambience on mute, expose setVoiceGain/isVoiceLoading, and prevent voice-over-narration overlap.");
+            Assert(aud.Contains("SyncLiveVoiceGain()") && aud.Contains("IsWebVoiceLoading()")
+                && hud.Contains("if (!webVoiceLoading) _cineTimer -= cdt;"),
+                "RtsAudioEngine & RtsHud must sync live voice gain and pause subtitle/cutscene timers while WebAudio fetches MP3s.");
+
+            // 5. M6 beat 2->3 guard, ToggleSubtitles clear, PlayError & Enemy Relay capture event
+            Assert(sim.Contains("else if (spec.Id == 6 && _campaignEventStage == 1 && MissionTargetsDestroyedCount >= 1)")
+                && sim.Contains("ElapsedTime - _lastCampaignBeatTime < 10f")
+                && sim.Contains("Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, cb.Position, FactionId.Enemy, cb.Radius, \"RELAY_CAPTURED!\"));"),
+                "SimulationWorld must fix M6 double-beat cutoff, space consecutive beats, and emit RELAY_CAPTURED! for Enemy/LAN captures.");
+            Assert(aud.Contains("public void PlayError()") && main.Contains("_audio.PlayError();")
+                && main.Contains("if (!_profile.Data.SubtitlesEnabled) _hud.ClearSubtitle();"),
+                "RtsAudioEngine/Main must wire PlayError() on rejected commands and clear active subtitles when toggled off.");
         }
     }
 }

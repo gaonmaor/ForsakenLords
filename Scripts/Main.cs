@@ -1277,10 +1277,12 @@ namespace ForsakenLords
             {
                 _profile.Data.SubtitlesEnabled = !_profile.Data.SubtitlesEnabled;
                 _profile.Save();
+                if (!_profile.Data.SubtitlesEnabled) _hud.ClearSubtitle();
                 _hud.SyncMasteryArmory(_profile.Data);
                 _hud.ShowToast(_profile.Data.SubtitlesEnabled ? "Voice Subtitles: ON" : "Voice Subtitles: OFF", new Color(0.76f, 0.92f, 1f));
                 _audio.PlayUiClick();
             };
+            _hud.IsVoiceLoadingCheck = _audio.IsWebVoiceLoading;
             _hud.OnCycleShakeScale += () =>
             {
                 _profile.Data.ShakeScalePct = _profile.Data.ShakeScalePct switch { 100 => 50, 50 => 0, _ => 100 };
@@ -2592,6 +2594,7 @@ namespace ForsakenLords
                 }
                 else if (u != null)
                 {
+                    _audio.PlayError();
                     _renderer.SpawnFloatingText(new Vector2(u.Position.X, u.Position.Y), "Need dojo / resources", new Color(1f, 0.44f, 0.36f), 0.9f);
                 }
             };
@@ -2612,6 +2615,7 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    _audio.PlayError();
                     var fs = _world.GetFaction(_localFaction);
                     int curLv = fs.GetUpgradeLevel(kind);
                     if (curLv >= GameCatalog.GetMaxUpgradeLevel(kind))
@@ -2643,6 +2647,7 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    _audio.PlayError();
                     _hud.ShowToast("Need more resources!", new Color(1f, 0.44f, 0.36f));
                 }
             };
@@ -2657,6 +2662,7 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    _audio.PlayError();
                     var fs = _world.GetFaction(_localFaction);
                     int cost = (idx >= 0 && idx < fs.FallenHeroes.Count) ? fs.FallenHeroes[idx].ReviveCostOre : 80;
                     _hud.ShowToast($"Need {cost} Ore & constructed {(fs.Race == RaceId.XenoHive ? "Overhive" : "Altar of Lords")} to revive", new Color(1f, 0.48f, 0.36f));
@@ -3749,7 +3755,17 @@ namespace ForsakenLords
             bool bossActive = false;
             if (_inMatch && _world != null && _world.Status == MatchStatus.Playing)
             {
-                if (_world.IsSurvivalMode && _world.SurvivalWave > 0 && _world.SurvivalWave % 5 == 0) bossActive = true;
+                if (_world.IsSurvivalMode && _world.SurvivalWave > 0 && _world.SurvivalWave % 5 == 0)
+                {
+                    // Only keep Boss music active while a Survival Boss is actually alive (clears cleanly on boss death!)
+                    for (int bi = 0; bi < _world.Units.Count; bi++)
+                    {
+                        var bu = _world.Units[bi];
+                        if (!bu.IsAlive || bu.Faction != FactionId.Enemy) continue;
+                        if (bu.IsHero || bu.IsCustomScaledBoss || bu.Type is UnitType.HiveLeviathan or UnitType.BroodQueen or UnitType.Dragon or UnitType.Champion)
+                        { bossActive = true; break; }
+                    }
+                }
                 else if (_audio.CombatHeat > 0.25f)
                 {
                     Vec2 camWorld = new(_camera.Position.X, _camera.Position.Y);
@@ -3934,7 +3950,11 @@ namespace ForsakenLords
                 {
                     _judge?.ObserveEvents(events);
                     _renderer.ConsumeSimEvents(events);
-                    _audio.ConsumeSimEvents(events, new Vec2(_camera.Position.X, _camera.Position.Y));
+                    bool suppressCampaignWinVoice = _world.ActiveMissionId > 0 && ResolveLocalMatchStatus() == MatchStatus.Victory
+                        && !string.IsNullOrEmpty(CampaignCatalog.GetMission(_world.ActiveMissionId)?.VictoryEpilogue);
+                    _audio.ConsumeSimEvents(events, new Vec2(_camera.Position.X, _camera.Position.Y),
+                        isVisible: pos => { var vt = _world.Map.WorldToTile(pos); return _world.Map.GetFog(vt.X, vt.Y) == FogState.Visible; },
+                        suppressVictoryVoice: suppressCampaignWinVoice);
                     for (int i = 0; i < events.Count; i++)
                     {
                         var ev = events[i];
@@ -4214,6 +4234,7 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    _audio.PlayError();
                     _world.CheckPlaceBuilding(_localFaction, bt, origin, out string failReason);
                     string msg = string.IsNullOrEmpty(failReason) ? "Cannot place here" : failReason;
                     _renderer.SpawnFloatingText(worldPos, msg, new Color(1f, 0.42f, 0.36f), 1.0f);

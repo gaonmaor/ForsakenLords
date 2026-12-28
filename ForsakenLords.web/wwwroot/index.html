@@ -59,10 +59,10 @@
     <script>
         (function () {
             let ctx = null, masterGain = null, tabSuspended = false, activeSfx = 0;
-            let musicNode = null, musicGainNode = null, musicId = null, pendingMusic = null;
+            let musicNode = null, musicGainNode = null, fadingMusicNode = null, musicId = null, pendingMusic = null;
             let pendingAmbience = null, sfxVoiceSeq = 0, narrSeq = 0;
-            let voiceNode = null;
-            let narrationNode = null;
+            let voiceNode = null, voiceGainNode = null;
+            let narrationNode = null, narrationGainNode = null;
             let pendingVoiceLoads = 0;
             let sfxPlayedCount = 0, musicStartedCount = 0, voicesPlayedCount = 0;
             const buffers = new Map();
@@ -75,6 +75,7 @@
             const voiceUrls = new Map();
             let ambNode = null;
             let ambGainNode = null;
+            let fadingAmbNode = null;
             let ambId = null;
             const fetchQueue = [];
             let activeFetches = 0;
@@ -106,7 +107,10 @@
                 }
                 const now = c.currentTime;
                 if (musicNode && musicGainNode) {
+                    if (fadingMusicNode) { try { fadingMusicNode.stop(); } catch (_) { } fadingMusicNode = null; }
                     const oldNode = musicNode, oldGain = musicGainNode;
+                    fadingMusicNode = oldNode;
+                    oldNode.onended = () => { if (fadingMusicNode === oldNode) fadingMusicNode = null; };
                     try {
                         oldGain.gain.cancelScheduledValues(now);
                         oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
@@ -359,26 +363,29 @@
                         const useNarr = !!isNarration;
                         const stopCurrent = () => {
                             if (useNarr) {
-                                if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; }
+                                if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; narrationGainNode = null; }
+                                if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; }
                             } else {
-                                if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; }
+                                if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; }
                             }
                         };
                         const seq = useNarr ? ++narrSeq : ++sfxVoiceSeq;
                         const isCur = () => seq === (useNarr ? narrSeq : sfxVoiceSeq);
                         const startBuf = buf => {
                             if (!isCur()) return;
+                            if (!useNarr && narrationNode) return; // Never talk over active cutscene/lore narration
                             stopCurrent();
                             const src = c.createBufferSource();
                             src.buffer = buf;
                             const gn = c.createGain();
-                            gn.gain.value = Math.max(0.01, Math.min(1.5, gain || 0.85));
+                            gn.gain.value = Math.max(0.001, Math.min(1.5, gain || 0.85));
                             src.connect(gn); gn.connect(masterGain);
-                            if (useNarr) narrationNode = src; else voiceNode = src;
+                            if (useNarr) { narrationNode = src; narrationGainNode = gn; }
+                            else { voiceNode = src; voiceGainNode = gn; }
                             voicesPlayedCount++;
                             src.onended = () => {
-                                if (useNarr) { if (narrationNode === src) narrationNode = null; }
-                                else { if (voiceNode === src) voiceNode = null; }
+                                if (useNarr) { if (narrationNode === src) { narrationNode = null; narrationGainNode = null; } }
+                                else { if (voiceNode === src) { voiceNode = null; voiceGainNode = null; } }
                             };
                             src.start();
                         };
@@ -411,9 +418,20 @@
                 stopVoice() {
                     try {
                         sfxVoiceSeq++; narrSeq++;
-                        if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; }
-                        if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; }
+                        if (voiceNode) { try { voiceNode.stop(); } catch (_) { } voiceNode = null; voiceGainNode = null; }
+                        if (narrationNode) { try { narrationNode.stop(); } catch (_) { } narrationNode = null; narrationGainNode = null; }
                     } catch (_) { }
+                },
+                setVoiceGain(g) {
+                    try {
+                        if (g <= 0.001) { this.stopVoice(); return; }
+                        const v = Math.max(0.001, Math.min(1.5, g));
+                        if (voiceGainNode && ctx) voiceGainNode.gain.setTargetAtTime(v, ctx.currentTime, 0.04);
+                        if (narrationGainNode && ctx) narrationGainNode.gain.setTargetAtTime(v, ctx.currentTime, 0.04);
+                    } catch (_) { }
+                },
+                isVoiceLoading() {
+                    return pendingVoiceLoads > 0;
                 },
                 isVoicePlaying() {
                     return !!(voiceNode || narrationNode || pendingVoiceLoads > 0);
@@ -502,6 +520,7 @@
                 stopMusic() {
                     try {
                         pendingMusic = null;
+                        if (fadingMusicNode) { try { fadingMusicNode.stop(); } catch (_) { } fadingMusicNode = null; }
                         if (musicNode) {
                             musicNode.stop();
                             musicNode = null;
@@ -538,7 +557,10 @@
                             return;
                         }
                         if (ambNode) {
+                            if (fadingAmbNode) { try { fadingAmbNode.stop(); } catch (_) { } fadingAmbNode = null; }
                             const oldNode = ambNode, oldGain = ambGainNode;
+                            fadingAmbNode = oldNode;
+                            oldNode.onended = () => { if (fadingAmbNode === oldNode) fadingAmbNode = null; };
                             try {
                                 if (oldGain) oldGain.gain.setTargetAtTime(0.0001, c.currentTime, 0.35);
                                 oldNode.stop(c.currentTime + 1.4);
@@ -560,6 +582,7 @@
                 stopAmbience() {
                     try {
                         pendingAmbience = null;
+                        if (fadingAmbNode) { try { fadingAmbNode.stop(); } catch (_) { } fadingAmbNode = null; }
                         if (ambNode) { ambNode.stop(); ambNode = null; ambGainNode = null; ambId = null; }
                     } catch (_) { }
                 },

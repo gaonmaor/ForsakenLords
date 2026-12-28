@@ -36,7 +36,7 @@ namespace ForsakenLords.Audio
         public float SfxVolume
         {
             get => _sfxVolume;
-            set => _sfxVolume = Math.Clamp(value, 0f, 1f);
+            set { _sfxVolume = Math.Clamp(value, 0f, 1f); SyncLiveVoiceGain(); }
         }
         public float AmbienceVolume
         {
@@ -46,7 +46,39 @@ namespace ForsakenLords.Audio
         public float VoiceVolume
         {
             get => _voiceVolume;
-            set => _voiceVolume = Math.Clamp(value, 0f, 1f);
+            set { _voiceVolume = Math.Clamp(value, 0f, 1f); SyncLiveVoiceGain(); }
+        }
+
+        private float _lastVoiceVolDb;
+        private void SyncLiveVoiceGain()
+        {
+            float eff = Math.Clamp(_sfxVolume * _voiceVolume, 0f, 1.5f);
+            if (_sfxMuted || eff <= 0.001f)
+            {
+                StopVoice();
+                return;
+            }
+            if (IsWeb)
+            {
+                float g = Math.Clamp(MathF.Pow(10f, _lastVoiceVolDb / 20f) * eff, 0.001f, 1.35f);
+                string gs = g.ToString("F3", CultureInfo.InvariantCulture);
+                JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.setVoiceGain&&window.__flWebAudio.setVoiceGain({gs});");
+                return;
+            }
+            float db = _lastVoiceVolDb + Mathf.LinearToDb(eff);
+            if (_voicePlayer != null && _voicePlayer.Playing) _voicePlayer.VolumeDb = db;
+            if (_narrationPlayer != null && _narrationPlayer.Playing) _narrationPlayer.VolumeDb = db;
+        }
+
+        public bool IsWebVoiceLoading()
+        {
+            if (!IsWeb) return false;
+            try
+            {
+                var r = _webAudioObj != null ? _webAudioObj.Call("isVoiceLoading") : JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.isVoiceLoading?window.__flWebAudio.isVoiceLoading():false;");
+                return r.VariantType == Variant.Type.Bool && r.AsBool();
+            }
+            catch { return false; }
         }
         public bool MusicMuted
         {
@@ -802,14 +834,16 @@ namespace ForsakenLords.Audio
             return -16f * ((dist - 760f) / (1850f - 760f));
         }
 
-        public void ConsumeSimEvents(List<SimEvent> events, Vec2? cameraWorldPos = null)
+        public void ConsumeSimEvents(List<SimEvent> events, Vec2? cameraWorldPos = null, Func<Vec2, bool>? isVisible = null, bool suppressVictoryVoice = false)
         {
+            bool IsHeard(SimEvent e) => e.Faction == LocalFaction || isVisible == null || isVisible(e.Position);
             for (int i = 0; i < events.Count; i++)
             {
                 var ev = events[i];
                 switch (ev.Kind)
                 {
                     case SimEventKind.AttackMelee:
+                        if (!IsHeard(ev)) break;
                         _combatHeat = Math.Min(1f, _combatHeat + 0.14f);
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
@@ -824,6 +858,7 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.AttackRanged:
+                        if (!IsHeard(ev)) break;
                         _combatHeat = Math.Min(1f, _combatHeat + 0.10f);
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
@@ -836,6 +871,7 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.AttackMagic:
+                        if (!IsHeard(ev)) break;
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (ev.Text == "HEAL") { if (!culled) PlayThrottled("sfx_heal", -10f + spDb, 0.22f, 0.06f); }
@@ -899,14 +935,19 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.Damage:
-                        _combatHeat = Math.Min(1f, _combatHeat + 0.08f);
+                        if (!IsHeard(ev)) break;
                         if (ev.Text == "XENO_BLEED")
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (!culled) PlayThrottled("sfx_xeno_bleed", -11f + spDb, 0.65f, 0.10f);
                         }
+                        else
+                        {
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.08f);
+                        }
                         break;
                     case SimEventKind.TowerFired:
+                        if (!IsHeard(ev)) break;
                         _combatHeat = Math.Min(1f, _combatHeat + 0.12f);
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
@@ -922,12 +963,14 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.GatherChop:
+                        if (!IsHeard(ev)) break;
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (!culled) PlayThrottled(ev.Text == "XENO" ? "sfx_xeno_bleed" : "sfx_chop_wood", -14f + spDb, 0.22f, 0.10f);
                         }
                         break;
                     case SimEventKind.GatherMine:
+                        if (!IsHeard(ev)) break;
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (!culled) PlayThrottled(ev.Text == "XENO" ? "sfx_xeno_chitter" : "sfx_mine_ore", -14f + spDb, 0.22f, 0.10f);
@@ -937,7 +980,13 @@ namespace ForsakenLords.Audio
                         if (ev.Faction == LocalFaction) PlayThrottled(_xenoMode ? "sfx_xeno_bleed" : "sfx_deposit", _xenoMode ? -17f : -15f, 0.35f, 0.06f);
                         break;
                     case SimEventKind.BuildHammer:
-                        if (ev.Text == "XENO_MORPH") Play("sfx_xeno_morph", -5.5f, Jitter(0.06f));
+                        if (!IsHeard(ev)) break;
+                        if (ev.Text == "XENO_MORPH")
+                        {
+                            float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
+                            if (!culled || ev.Faction == LocalFaction)
+                                PlayThrottled("sfx_xeno_morph", (ev.Faction == LocalFaction ? -5.5f : -7.5f + spDb), 0.24f, 0.06f);
+                        }
                         else
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
@@ -956,6 +1005,7 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.BuildingDestroyed:
+                        if (!IsHeard(ev)) break;
                         _combatHeat = Math.Min(1f, _combatHeat + 0.40f);
                         {
                             var dbt = (BuildingType)(int)MathF.Round(ev.Value);
@@ -968,6 +1018,7 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.Heal:
+                        if (!IsHeard(ev)) break;
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (!culled) PlayThrottled("sfx_heal", -11f + spDb, 0.22f, 0.05f);
@@ -977,7 +1028,8 @@ namespace ForsakenLords.Audio
                     case SimEventKind.UnitEvolved:
                         if (ev.Faction != LocalFaction)
                         {
-                            // Gate hostile production SFX to local proximity (avoid leaking enemy macro through Fog of War!)
+                            // Gate hostile production SFX to visible local proximity (avoid leaking enemy macro through Fog of War!)
+                            if (!IsHeard(ev)) break;
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             if (!culled && (ev.Text == "XENO_LEVIATHAN" || ev.Text == "XENO_BROOD_QUEEN"))
                                 PlayThrottled(ev.Text == "XENO_LEVIATHAN" ? "sfx_xeno_ravager_roar" : "sfx_xeno_screech", -5.5f + spDb, 0.45f, 0.05f);
@@ -986,7 +1038,9 @@ namespace ForsakenLords.Audio
                         if (ev.Text != null && ev.Text.StartsWith("Hired ", StringComparison.Ordinal))
                         {
                             PlayThrottled("sfx_merc_hire", -4.5f, 0.6f, 0.04f);
+                            _lastReadyVoiceTime = _clock;
                             PlayVoiceId(_xenoMode ? "hivemind_evo_done" : "herald_merc_hired", -0.5f);
+                            break;
                         }
                         else if (ev.Text == "XENO_CEREBRATE")
                             PlayThrottled("sfx_cerebrate_call", -4.5f, 0.35f, 0.04f);
@@ -1073,18 +1127,18 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.Promoted:
+                        if (ev.Faction != LocalFaction)
+                        {
+                            // Never leak enemy Xeno/Crown promotions or veteran stars as local trumpets across Fog of War
+                            break;
+                        }
                         if (ev.Text.StartsWith("TALENT:", StringComparison.Ordinal))
                         {
-                            if (ev.Faction == LocalFaction)
-                                PlayThrottled(_xenoMode ? "sfx_hivemind_evo_done" : "sfx_hero_levelup", -4.5f, 0.30f, 0.03f);
+                            PlayThrottled(_xenoMode ? "sfx_hivemind_evo_done" : "sfx_hero_levelup", -4.5f, 0.30f, 0.03f);
                         }
                         else if (ev.Text.StartsWith("VETERAN", StringComparison.Ordinal))
                         {
-                            PlayThrottled(_xenoMode && ev.Faction == LocalFaction ? "sfx_xeno_ravager_roar" : "sfx_veteran_rankup", -5.5f, 0.45f, 0.05f);
-                        }
-                        else if (ev.Faction != LocalFaction)
-                        {
-                            // Never leak enemy Xeno/Crown promotions as loud local trumpets across Fog of War
+                            PlayThrottled(_xenoMode ? "sfx_xeno_ravager_roar" : "sfx_veteran_rankup", -5.5f, 0.45f, 0.05f);
                         }
                         else if (_xenoMode)
                         {
@@ -1103,14 +1157,28 @@ namespace ForsakenLords.Audio
                         break;
                     case SimEventKind.OrderIssued:
                         if (ev.Text is "XENO_BURROW" or "XENO_UNBURROW")
-                            PlayThrottled("sfx_lurker_burrow", -5.5f, 0.18f, 0.06f);
+                        {
+                            if (IsHeard(ev))
+                            {
+                                float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
+                                if (!culled || ev.Faction == LocalFaction)
+                                    PlayThrottled("sfx_lurker_burrow", (ev.Faction == LocalFaction ? -5.5f : -7.5f + spDb), 0.18f, 0.06f);
+                            }
+                        }
                         else if (ev.Text == "BOSS_TELEGRAPH_WARN")
                         {
-                            if (!cameraWorldPos.HasValue || Vec2.Distance(cameraWorldPos.Value, ev.Position) <= 1400f)
+                            if (IsHeard(ev) && (!cameraWorldPos.HasValue || Vec2.Distance(cameraWorldPos.Value, ev.Position) <= 1400f))
                                 PlayThrottled("sfx_boss_telegraph_warn", -4.5f, 1.2f, 0.04f);
                         }
                         else if (ev.Text == "CONSUMABLE_USED")
-                            PlayThrottled("sfx_consumable_use", -5.0f, 0.25f, 0.04f);
+                        {
+                            if (IsHeard(ev))
+                            {
+                                float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
+                                if (!culled || ev.Faction == LocalFaction)
+                                    PlayThrottled("sfx_consumable_use", (ev.Faction == LocalFaction ? -5.0f : -7.5f + spDb), 0.25f, 0.04f);
+                            }
+                        }
                         else if (ev.Text.Contains("Bombard Ground") && ev.Faction == LocalFaction && !_xenoMode)
                             PlayVoiceId("herald_bombard_ready", -0.5f);
                         else if (ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == LocalFaction)
@@ -1214,14 +1282,25 @@ namespace ForsakenLords.Audio
                         }
                         if (ev.Text == "RELAY_CAPTURED!")
                         {
-                            PlayThrottled("sfx_relay_capture", -3.5f, 0.50f, 0.03f);
                             if (ev.Faction == LocalFaction)
+                            {
+                                PlayThrottled("sfx_relay_capture", -3.5f, 0.50f, 0.03f);
                                 PlayVoiceId(_xenoMode ? "hivemind_relay_captured" : "herald_shrine_captured", -0.5f);
+                            }
+                            else
+                            {
+                                PlayThrottled(_xenoMode ? "sfx_hivemind_under_attack" : "sfx_alert", -5.5f, 1.0f, 0.02f);
+                            }
                             break;
                         }
                         if (ev.Text == "CREEP_NODE!")
                         {
-                            PlayThrottled("sfx_creep_node", -4.5f, 0.8f, 0.06f);
+                            if (IsHeard(ev))
+                            {
+                                float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
+                                if (!culled || ev.Faction == LocalFaction)
+                                    PlayThrottled("sfx_creep_node", (ev.Faction == LocalFaction ? -4.5f : -7.5f + spDb), 0.8f, 0.06f);
+                            }
                             if (ev.Faction == LocalFaction && _xenoMode) PlayVoiceId("hivemind_creep_node", -0.8f);
                             break;
                         }
@@ -1231,30 +1310,35 @@ namespace ForsakenLords.Audio
                             if (ev.Faction == LocalFaction) PlayHeraldVoice("blessing");
                             break;
                         }
-                        _combatHeat = Math.Min(1f, _combatHeat + 0.35f);
+                        if (!IsHeard(ev)) break;
+                        bool isMacroCast = ev.Text.Contains("INJECT_LARVA") || ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("CREEP_NODE");
+                        if (!isMacroCast)
+                            _combatHeat = Math.Min(1f, _combatHeat + 0.35f);
+                        float castSpDb = ev.Faction == LocalFaction ? 0f : SpatialDbOffset(ev.Position, cameraWorldPos, out bool castCulled) - (castCulled ? 100f : 0f);
+                        if (ev.Faction != LocalFaction && castSpDb < -50f) break;
                         if (ev.Text.Contains("WARHORN") || ev.Text.Contains("WAR_BANNER") || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("RALLY"))
-                            PlayThrottled(_xenoMode && ev.Faction == LocalFaction ? "sfx_cerebrate_call" : "sfx_commander_horn", -4.0f, 0.35f, 0.03f);
+                            PlayThrottled(_xenoMode && ev.Faction == LocalFaction ? "sfx_cerebrate_call" : "sfx_commander_horn", -4.0f + castSpDb, 0.35f, 0.03f);
                         else if (ev.Text.Contains("ARCHON_SLAM") || ev.Text.Contains("CHITIN_SLAM") || ev.Text.Contains("QUAKE_SLAM") || ev.Text.Contains("MOLTEN_SLAM"))
-                            PlayThrottled("sfx_champion_slam", -4.5f, 0.25f, 0.04f);
+                            PlayThrottled("sfx_champion_slam", -4.5f + castSpDb, 0.25f, 0.04f);
                         else if (ev.Text.Contains("HOLY_SMITE"))
                         {
-                            PlayThrottled("sfx_heal", -7.5f, 0.22f, 0.04f);
-                            PlayThrottled("sfx_arcane_cast", -6.5f, 0.22f, 0.04f);
+                            PlayThrottled("sfx_heal", -7.5f + castSpDb, 0.22f, 0.04f);
+                            PlayThrottled("sfx_arcane_cast", -6.5f + castSpDb, 0.22f, 0.04f);
                         }
                         else if (ev.Text.Contains("ASTRAL_STORM"))
-                            PlayThrottled("sfx_frost_cast", -5.0f, 0.25f, 0.04f);
+                            PlayThrottled("sfx_frost_cast", -5.0f + castSpDb, 0.25f, 0.04f);
                         else if (ev.Text.Contains("BILE_NOVA") || ev.Text.Contains("BROODLINGS") || ev.Text.Contains("HIVE_CALL")
                             || ev.Text.Contains("ACID_VOLLEY") || ev.Text.Contains("GLAIVE_STORM") || ev.Text.Contains("PSIONIC_BILE")
                             || ev.Text.Contains("APEX FRENZY") || ev.Text.Contains("PLAGUE CLOUD") || ev.Text.Contains("BROOD SURGE") || ev.Text.Contains("SWARM CALL"))
-                            PlayThrottled("sfx_cerebrate_call", -4.5f, 0.30f, 0.05f);
+                            PlayThrottled("sfx_cerebrate_call", -4.5f + castSpDb, 0.30f, 0.05f);
                         else if (ev.Text.Contains("TECTONIC_GORE"))
-                            PlayThrottled("sfx_champion_slam", -3.5f, 0.30f, 0.04f);
+                            PlayThrottled("sfx_champion_slam", -3.5f + castSpDb, 0.30f, 0.04f);
                         else if (ev.Text.Contains("TRANSFUSE") || ev.Text.Contains("INJECT_LARVA") || ev.Text.Contains("HIVE_PULSE") || ev.Text.Contains("CREEP_NODE"))
-                            PlayThrottled("sfx_hivemind_pulse", -5.5f, 0.30f, 0.05f);
+                            PlayThrottled("sfx_hivemind_pulse", -5.5f + castSpDb, 0.30f, 0.05f);
                         else if (ev.Text.Contains("METEOR") || ev.Text.Contains("IGNITE") || ev.Text.Contains("MAGMA_NOVA"))
-                            PlayThrottled("sfx_mage_fireball", -4.5f, 0.25f, 0.04f);
+                            PlayThrottled("sfx_mage_fireball", -4.5f + castSpDb, 0.25f, 0.04f);
                         else if (ev.Text.Contains("FIREBREATH"))
-                            PlayThrottled("sfx_dragon_fire", -9.0f, 0.35f, 0.07f);
+                            PlayThrottled("sfx_dragon_fire", -9.0f + castSpDb, 0.35f, 0.07f);
                         else if (ev.Text == "SUNFIRE_HIT")
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
@@ -1265,7 +1349,7 @@ namespace ForsakenLords.Audio
                             // Handled by CONSUMABLE_USED SFX (avoid double-firing sfx_hero_skill)
                         }
                         else
-                            PlayThrottled(ev.Text.Contains("ULT") ? "sfx_hero_ult" : "sfx_hero_skill", ev.Text.Contains("ULT") ? -3f : -6f, 0.25f, 0.04f);
+                            PlayThrottled(ev.Text.Contains("ULT") ? "sfx_hero_ult" : "sfx_hero_skill", (ev.Text.Contains("ULT") ? -3f : -6f) + castSpDb, 0.25f, 0.04f);
 
                         if (ev.Faction == LocalFaction && _clock - _lastVoiceTime > 1.0f)
                         {
@@ -1346,7 +1430,8 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.SquadOrder:
-                        PlayThrottled(_xenoMode ? "sfx_hivemind_pulse" : "sfx_order_move", _xenoMode ? -11f : -8f, 0.15f, 0.05f);
+                        if (ev.Faction == LocalFaction)
+                            PlayThrottled(_xenoMode ? "sfx_hivemind_pulse" : "sfx_order_move", _xenoMode ? -11f : -8f, 0.15f, 0.05f);
                         break;
                     case SimEventKind.CommanderOrder:
                         if (ev.Faction != LocalFaction) break;
@@ -1399,7 +1484,7 @@ namespace ForsakenLords.Audio
                         }
                         break;
                     case SimEventKind.UnitDied:
-                        _combatHeat = Math.Min(1f, _combatHeat + 0.16f);
+                        if (IsHeard(ev)) _combatHeat = Math.Min(1f, _combatHeat + 0.16f);
                         {
                             float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
                             bool parsedMeta = false;
@@ -1415,7 +1500,7 @@ namespace ForsakenLords.Audio
                                     diedLin = (HeroLineage)dli;
                                 }
                             }
-                            if (!culled)
+                            if (!culled && IsHeard(ev))
                             {
                                 bool isXenoDeath = parsedMeta && GameCatalog.GetUnit(diedType).IsXeno;
                                 PlayThrottled(isXenoDeath ? "sfx_xeno_screech" : "sfx_unit_die", (isXenoDeath ? -11.5f : -10f) + spDb, 0.16f, 0.12f);
@@ -1447,10 +1532,18 @@ namespace ForsakenLords.Audio
                         }
                         else
                             Play(ev.Faction == LocalFaction ? "sfx_victory" : "sfx_defeat", -4f);
-                        PlayHeraldVoice(ev.Faction == LocalFaction ? "victory" : "defeat");
+                        if (!(suppressVictoryVoice && ev.Faction == LocalFaction))
+                            PlayHeraldVoice(ev.Faction == LocalFaction ? "victory" : "defeat");
                         break;
                 }
             }
+        }
+
+        public void PlayError()
+        {
+            if (_lastPlayedAt.TryGetValue("__ui_err", out float prev) && _clock - prev < 0.22f) return;
+            _lastPlayedAt["__ui_err"] = _clock;
+            Play(_xenoMode ? "sfx_xeno_chitter" : "sfx_tactical_ping", _xenoMode ? -10.5f : -9.0f, _xenoMode ? 0.66f : 0.68f);
         }
 
         public void PlaySelectUnit() => PlayThrottled(_xenoMode ? "sfx_xeno_chitter" : "sfx_select_unit", _xenoMode ? -12.5f : -10f, 0.06f, 0.04f);
@@ -1996,6 +2089,7 @@ namespace ForsakenLords.Audio
                 if (stillPlaying) return; // Never let low-priority unit click cut off urgent alerts, Hero Fallen, Boss Slain, or Narration!
             }
             _lastVoiceTime = _clock;
+            _lastVoiceVolDb = volumeDb;
             float durSec = GetVoiceDurationSec(id);
             _activeVoicePriority = effPrio;
             _activeVoiceUntilClock = _clock + (durSec > 0.1f ? durSec : (isNarration ? 8.0f : (effPrio >= 2 ? 3.2f : 1.8f)));
@@ -2005,7 +2099,7 @@ namespace ForsakenLords.Audio
                 bool longNarration = isNarration || id.StartsWith("cine_", StringComparison.Ordinal) || id.StartsWith("lore_", StringComparison.Ordinal);
                 _webVoiceDuckTimer = MathF.Max(longNarration ? 9.5f : 3.2f, durSec > 0.1f ? durSec + 1.0f : 0f);
                 _webVoiceStartGrace = 1.6f; // Allow async MP3 fetch/decode before shrinking duck timer
-                float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * effVol, 0.05f, 1.35f);
+                float gain = Math.Clamp(MathF.Pow(10f, volumeDb / 20f) * effVol, 0.001f, 1.35f);
                 string g = gain.ToString("F3", CultureInfo.InvariantCulture);
                 string narrFlag = longNarration ? "true" : "false";
                 if (isNarration) JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopVoice&&window.__flWebAudio.stopVoice();");

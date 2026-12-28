@@ -1068,6 +1068,7 @@ namespace ForsakenLords.UI
         private Button? _subtitlesBtn;
         private Button? _shakeScaleBtn;
         private Button? _replayFollowBtn;
+        public Func<bool>? IsVoiceLoadingCheck;
         private PanelContainer? _subtitlePanel;
         private Label? _subtitleLbl;
         private float _subtitleTimer;
@@ -2534,11 +2535,12 @@ namespace ForsakenLords.UI
                 _titleBgMat?.SetShaderParameter("u_lightning", bolt);
                 _titleAtmos?.Step(dtT, bolt);
             }
+            bool webVoiceLoading = IsVoiceLoadingCheck?.Invoke() ?? false;
             if (_cutsceneOverlay != null && _cutsceneOverlay.Visible)
             {
                 if (!_cineHideHud) PositionCutsceneAboveDocks();
                 float cdt = (float)delta;
-                _cineTimer -= cdt;
+                if (!webVoiceLoading) _cineTimer -= cdt;
                 _cineTypeProgress += cdt * 52f;
                 int vis = Math.Min(_cineFullLen, (int)_cineTypeProgress);
                 _cineDialogueLbl.VisibleCharacters = vis;
@@ -2546,7 +2548,7 @@ namespace ForsakenLords.UI
             }
             if (_subtitlePanel != null && _subtitlePanel.Visible)
             {
-                _subtitleTimer -= (float)delta;
+                if (!webVoiceLoading) _subtitleTimer -= (float)delta;
                 if (_subtitleTimer <= 0f) _subtitlePanel.Visible = false;
                 else
                 {

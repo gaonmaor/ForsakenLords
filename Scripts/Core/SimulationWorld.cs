@@ -389,6 +389,7 @@ namespace ForsakenLords.Core
         public Vec2 SideQuestTargetPos { get; private set; }
         private int _sideQuestBossUnitId = -1;
         private int _campaignEventStage;
+        private float _lastCampaignBeatTime = -30f;
         private bool _campaignPhase2Triggered;
 
         internal void RestoreSideQuestState(bool active, bool completed, string title, string reward, Vec2 pos, int totT, int totO, int pkA)
@@ -6125,6 +6126,7 @@ namespace ForsakenLords.Core
                         cb.CapturingFaction = FactionId.Neutral;
                         cb.IncomeTimer = 12f;
                         EnemyBeaconsCapturedCount++;
+                        Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, cb.Position, FactionId.Enemy, cb.Radius, "RELAY_CAPTURED!"));
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, cb.Position, FactionId.Enemy, 0f, $"ALERT: Enemy captured {cb.Label}!"));
                         UpdateFogOfWar();
                     }
@@ -11258,13 +11260,15 @@ namespace ForsakenLords.Core
                     earlyObjectiveTrigger = true;
                 else if (spec.Id is 5 or 12 && _campaignEventStage == 1 && MissionRelicsCollectedCount >= 1)
                     earlyObjectiveTrigger = true;
-                else if (spec.Id == 6 && _campaignEventStage >= 1 && MissionTargetsDestroyedCount >= 1)
+                else if (spec.Id == 6 && _campaignEventStage == 1 && MissionTargetsDestroyedCount >= 1)
                     earlyObjectiveTrigger = true;
                 else if (spec.Id is 2 or 4 or 10 && _campaignEventStage == 1 && eKeep.HpRatio < 0.88f)
                     earlyObjectiveTrigger = true;
             }
             if (ElapsedTime < beat.TriggerTimeSec && !earlyObjectiveTrigger) return;
+            if (_campaignEventStage > 0 && ElapsedTime - _lastCampaignBeatTime < 10f && !earlyObjectiveTrigger && string.IsNullOrEmpty(beat.SpawnAction)) return;
             _campaignEventStage++;
+            _lastCampaignBeatTime = ElapsedTime;
 
             // Execute scripted mid-mission twist/reinforcement actions
             if (beat.SpawnAction == "M3_FLANK_SWARM")
