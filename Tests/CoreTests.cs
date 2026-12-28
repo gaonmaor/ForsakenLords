@@ -548,6 +548,8 @@ namespace ForsakenLords.Tests
             Run("v1.70.0 Wave-58A: LAN GroupOrder RPC preserves Companies/Formations, New-Co Lieutenant fallback, Key.P expansion routing, NetUnitState ManualMove/TargetTile/Velocity/EvolutionStats, NetSnapshot Timeline/Survival/Campaign sync, Replay sim-time/Velocity/backward-scrub/DrainEvents & SaveCodec Wave-55A AI/CampGuardIds/WarcallerAura", TestV170Wave58ALanGroupOrderReplayAndSaveCodecFidelity);
             Run("v1.70.0 Wave-59B: Mobile WASM stuck hover popover fix, RtsHud focus-loss/scroll-drag & 10Hz voice poll + Tech hash guard, WorldRenderer pre-alloc view cull + dirty shader uniforms + _animTime wrap, terrain textureGrad, WebAudio 96-LRU + pendingNarrationLoads + ambience ramp, FoW CallToArms bell & Replay music/pinch-cancel", TestV170Wave59BWebAudioShadersPerfAndMobileFixes);
             Run("v1.70.0 Wave-59A: Supply-block never freezes Keep upgrades, SetWorkerDuty refunds EnteringTraining, blocked building/tile cooldown + perimeter preserve, cargo preserved on gather/Dojo, FoW & enemy-unit placement guard + blueprint vision cap, Multi-Keep AutoTrain, Militia no AutoTrain spam, Xeno LAN Overhive deposit, Raid-safe AutoRepair & Resource rally hop/non-lock", TestV170Wave59AEconomyWorkerDojoPlacementAndPopCapFixes);
+            Run("v1.70.0 Wave-60A: AegisShard preserveHpRatio anti-heal exploit, mid-flight destroyed target siege splash fix, VanguardChampion/ReviveFallenHero officer/4-squad Commander restore, Hero-Commander Warhorn/Banner HUD & auto-cast, AttachedSquadIds sync, no flying Lieutenant exploit, SplitSquadHalf fallback, PromoteToLieutenant 4-squad cap & AstralRanger range", TestV170Wave60AHeroOfficerCompanyAndProjectileFixes);
+            Run("v1.70.0 Wave-60B: Map Editor lasso/long-press/code-focus/numeric-seed/custom-objective strip fixes, AutoSave timer reset & Tutorial skip, Briefing difficulty sync, DeserializeMeta FormatVersion/Web guard, Tutorial/Survival objective pill & _unitsById cleanup, RevealAllUnits reset & _ExitTree profile flush", TestV170Wave60BMapEditorSetupProfileAndSaveUiFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -14226,6 +14228,146 @@ namespace ForsakenLords.Tests
                 && main.Contains("!bld.Spec.IsOrganic && bld.Hp < bld.MaxHp")
                 && wr.Contains("_world.Map.GetResource(b.RallyResourceTile.Value.X, b.RallyResourceTile.Value.Y) > 0"),
                 "Main & WorldRenderer must support Multi-Keep AutoTrain, Xeno LAN Overhive cargo deposit, and non-depleted rally flags.");
+        }
+
+        private static void TestV170Wave60AHeroOfficerCompanyAndProjectileFixes()
+        {
+            // 1. AegisShard transfer exploit blocked: passing AegisShard back & forth must preserve HP ratio, NOT heal wounded heroes!
+            var w = new SimulationWorld(6001, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            var h1 = w.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(90f, 0f));
+            var h2 = w.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(120f, 0f));
+            h1.IsHero = true; h1.HeroLevel = 4; h1.HeroLineage = HeroLineage.Warlord; h1.Name = "H1";
+            h2.IsHero = true; h2.HeroLevel = 4; h2.HeroLineage = HeroLineage.Warlord; h2.Name = "H2";
+            h1.Relics.Add(RelicKind.AegisShard);
+            w.RecalculateHeroStats(h1, fullHeal: true);
+            w.RecalculateHeroStats(h2, fullHeal: true);
+            h1.Hp = h1.MaxHp * 0.40f;
+            h2.Hp = h2.MaxHp * 0.40f;
+            float r1Before = h1.HpRatio, r2Before = h2.HpRatio;
+            for (int t = 0; t < 4; t++)
+            {
+                Assert(w.TransferHeroRelic(h1.Id, 0, h2.Id), "Transfer H1->H2 must succeed.");
+                Assert(w.TransferHeroRelic(h2.Id, 0, h1.Id), "Transfer H2->H1 must succeed.");
+            }
+            Assert(MathF.Abs(h1.HpRatio - r1Before) < 0.02f && MathF.Abs(h2.HpRatio - r2Before) < 0.02f,
+                $"AegisShard transfer loop must not heal heroes (r1={h1.HpRatio:F3} vs {r1Before:F3}, r2={h2.HpRatio:F3} vs {r2Before:F3}).");
+
+            // 2. Hero-Commander HasSpecialSkill1/2 == true + Warhorn reaches newly promoted attached squad
+            var w2 = new SimulationWorld(6002, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            w2.Player.Ore = 1000;
+            var pk2 = w2.GetKeep(FactionId.Player)!;
+            var hc = w2.SpawnUnit(FactionId.Player, UnitType.Champion, pk2.Center + new Vec2(80f, 0f));
+            hc.IsHero = true; hc.HeroLevel = 5; hc.HeroLineage = HeroLineage.Warlord; hc.Name = "Aldric";
+            hc.Rank = OfficerRank.Lieutenant;
+            Assert(w2.PromoteToCommander(hc.Id, out _), "Hero Lieutenant promotes to Commander.");
+            Assert(GameCatalog.HasSpecialSkill1(hc) && GameCatalog.HasSpecialSkill2(hc),
+                "Hero-Commander must expose Warhorn & War Banner via HasSpecialSkill1/2.");
+            var farSold = w2.SpawnUnit(FactionId.Player, UnitType.Templar, pk2.Center + new Vec2(520f, 0f));
+            Assert(w2.PromoteToLieutenant(farSold.Id, out var farSq) && farSq != null, "Promote far Templar after Commander exists.");
+            Assert(w2.CastUnitSpecial1(hc.Id), "Hero-Commander Warhorn must cast.");
+            Assert(farSold.BuffTimer > 1f && farSold.ShieldHp > 1f, "Warhorn must buff newly promoted attached squad across the map.");
+
+            // 3. FormCompanyFromUnits refuses to promote flying Dragon to Lieutenant; SplitSquadHalf detaches Hero tail cleanly
+            var w3 = new SimulationWorld(6003, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var pk3 = w3.GetKeep(FactionId.Player)!;
+            var drg = w3.SpawnUnit(FactionId.Player, UnitType.Dragon, pk3.Center + new Vec2(90f, 0f));
+            var ft = w3.SpawnUnit(FactionId.Player, UnitType.Footman, pk3.Center + new Vec2(115f, 0f));
+            var fSq = w3.FormCompanyFromUnits(FactionId.Player, new[] { drg.Id, ft.Id }, out _);
+            Assert(fSq != null && !drg.IsLieutenant && ft.IsLieutenant,
+                "FormCompanyFromUnits must promote ground Footman, never flying Dragon.");
+            var heroMem = w3.SpawnUnit(FactionId.Player, UnitType.Champion, pk3.Center + new Vec2(140f, 0f));
+            heroMem.IsHero = true; heroMem.HeroLevel = 2; heroMem.HeroLineage = HeroLineage.Warlord; heroMem.Name = "SoloH";
+            w3.AssignUnitToSquad(heroMem.Id, fSq!.Id);
+            // Make sure tail half is ONLY Hero + Dragon (both leader-ineligible!)
+            w3.SplitSquadHalf(fSq.Id, out int movedSplit);
+            Assert(movedSplit >= 1 && heroMem.SquadId < 0,
+                $"SplitSquadHalf with leader-ineligible tail must still detach units instead of returning 0 (moved={movedSplit}, sq={heroMem.SquadId}).");
+
+            // 4. PromoteToLieutenant enforces 4-squad cap AND ReviveFallenHero restores Hero-Commander even at 4-squad cap
+            var w4 = new SimulationWorld(6004, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            w4.Player.Ore = 2000;
+            var pk4 = w4.GetKeep(FactionId.Player)!;
+            w4.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(pk4.TileOrigin.X - 3, pk4.TileOrigin.Y), true);
+            w4.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(pk4.TileOrigin.X - 3, pk4.TileOrigin.Y - 3), true);
+            var altar4 = w4.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pk4.TileOrigin.X + 4, pk4.TileOrigin.Y), true);
+            w4.RefreshPopulation();
+            int k = 0;
+            while (w4.GetFactionSquads(FactionId.Player).Count < 4 && k < 6)
+            {
+                var s = w4.SpawnUnit(FactionId.Player, UnitType.Templar, pk4.Center + new Vec2(80f + k * 24f, 0f));
+                Assert(w4.PromoteToLieutenant(s.Id, out _), $"Squad promotion #{k + 1} up to 4-squad cap must succeed.");
+                k++;
+            }
+            var extra5 = w4.SpawnUnit(FactionId.Player, UnitType.Templar, pk4.Center + new Vec2(200f, 0f));
+            Assert(!w4.PromoteToLieutenant(extra5.Id, out _), "PromoteToLieutenant must enforce 4-squad cap.");
+            w4.Player.FallenHeroes.Add(new FallenHeroRecord
+            {
+                Name = "Cmdr. Fallen", BaseType = UnitType.Champion, Lineage = HeroLineage.Warlord,
+                Level = 5, Rank = OfficerRank.Commander, LtArchetype = LieutenantArchetype.GrandChampionOfficer
+            });
+            Assert(w4.ReviveFallenHero(FactionId.Player, 0), "ReviveFallenHero at 4-squad cap must succeed.");
+            var revCmdr = w4.GetActiveHeroes(FactionId.Player).First(x => x.Name == "Cmdr. Fallen");
+            Assert(revCmdr.IsCommander && w4.GetCommander(FactionId.Player)?.CommanderUnitId == revCmdr.Id && w4.GetFactionSquads(FactionId.Player).Count == 4,
+                "Revived Hero-Commander at 4-squad cap must keep Commander rank without spawning a 5th squad.");
+
+            // 5. Mid-flight destroyed building shot must NOT trigger Attack-Ground building splash onto adjacent structures
+            var w5 = new SimulationWorld(6005, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var ek5 = w5.GetKeep(FactionId.Enemy)!;
+            var bDead = w5.SpawnBuilding(FactionId.Enemy, BuildingType.Hovel, new Int2(ek5.TileOrigin.X - 4, ek5.TileOrigin.Y), true);
+            var bAdj = w5.SpawnBuilding(FactionId.Enemy, BuildingType.Hovel, new Int2(ek5.TileOrigin.X - 6, ek5.TileOrigin.Y), true);
+            float adjHp0 = bAdj.Hp;
+            w5.Projectiles.Add(new ProjectileEntity
+            {
+                Id = 99999, Kind = ProjectileKind.Boulder, Faction = FactionId.Player,
+                StartPos = bDead.Center + new Vec2(-200f, 0f), Position = bDead.Center + new Vec2(-12f, 0f),
+                TargetUnitId = -1, TargetBuildingId = bDead.Id, FallbackTarget = bDead.Center,
+                Speed = 300f, Amount = 160f, SplashRadius = 110f, BuildingDamageMult = 3.2f, LifeRemaining = 2f
+            });
+            // Destroy & clean up bDead BEFORE projectile impacts
+            bDead.Hp = 0f;
+            StepSeconds(w5, 0.25f, 0.05f);
+            Assert(bAdj.Hp >= adjHp0 - 0.1f, $"Mid-flight destroyed-building shot must NOT splash adjacent building as Attack-Ground (hp {bAdj.Hp}/{adjHp0}).");
+        }
+
+        private static void TestV170Wave60BMapEditorSetupProfileAndSaveUiFixes()
+        {
+            // 1. WorldSaveCodec.DeserializeMeta rejects future/invalid FormatVersion & missing 'w'
+            Assert(WorldSaveCodec.DeserializeMeta("{\"fv\":999,\"meta\":{\"slot\":1,\"lbl\":\"X\",\"ts\":\"\",\"ver\":\"\",\"mode\":\"\",\"mp\":0,\"pr\":0,\"er\":0,\"el\":0,\"au\":0,\"sw\":0,\"mid\":0,\"mc\":\"\"},\"w\":{}}") == null,
+                "DeserializeMeta must reject unsupported future FormatVersion.");
+            Assert(WorldSaveCodec.DeserializeMeta("{\"fv\":1,\"meta\":{\"slot\":1,\"lbl\":\"X\",\"ts\":\"\",\"ver\":\"\",\"mode\":\"\",\"mp\":0,\"pr\":0,\"er\":0,\"el\":0,\"au\":0,\"sw\":0,\"mid\":0,\"mc\":\"\"}}") == null,
+                "DeserializeMeta must reject saves missing the 'w' world payload.");
+
+            // 2. StartTutorial cleans _unitsById when stripping enemy units
+            var wt = SimulationWorld.CreateTutorialWorld();
+            for (int id = 1; id < 200; id++)
+            {
+                var u = wt.GetUnit(id);
+                if (u != null) Assert(u.Faction != FactionId.Enemy, $"StartTutorial must not leave ghost enemy unit {id} in _unitsById.");
+            }
+
+            // 3. Static checks across Main, RtsHud, CameraTouchController, PlayerProfile
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Persistence", "PlayerProfile.cs"));
+
+            Assert(cam.Contains("!_mouseLeftDragged && !SuppressSingleFingerDrag && mm.Position.DistanceTo(_mouseDownPos) >= TapThresholdPx"),
+                "CameraTouchController must suppress desktop marquee lasso while SuppressSingleFingerDrag is active in Map Editor.");
+            Assert(main.Contains("!screenRect.HasValue || _world == null || !_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen")
+                && main.Contains("_camera.AllowLongPress = false;")
+                && main.Contains("_autoSaveTimer = 120f;")
+                && main.Contains("!_world.IsTutorialMode && _world.Status == MatchStatus.Playing")
+                && main.Contains("StripMaterializedCustomObjectivesForEditor(_world);")
+                && main.Contains("if (_world.IsTutorialMode || _world.IsSurvivalMode)")
+                && main.Contains("if (_profileSaveDebounce > 0f)"),
+                "Main must guard Map Editor lasso/long-press/custom-objectives, reset AutoSave timer & skip Tutorial, handle Tutorial/Survival objective pill, and flush profile save on _ExitTree.");
+            Assert(hud.Contains("_selectedCampDiff = (SkirmishDifficulty)Math.Clamp(profile.CampaignDifficulty, 0, 2);")
+                && hud.Contains("if (!u.IsHero || u.IsCommander)"),
+                "RtsHud must sync Campaign difficulty in SyncTitleConfig and show Commander skills for Hero-Commanders.");
+            Assert(prof.Contains("return raw != null && WorldSaveCodec.DeserializeMeta(raw) != null ? raw : null;"),
+                "PlayerProfileStore Web LoadMatchSlot must validate save metadata before returning.");
         }
     }
 }

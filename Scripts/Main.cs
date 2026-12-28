@@ -1512,12 +1512,14 @@ namespace ForsakenLords
             _hud.OnMapEditorUndo += () =>
             {
                 if (!_inMapEditor || _world == null) return;
+                _hud.ClearMapEditorCodeFocus();
                 if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
                 else _hud.ShowToast("Nothing to undo", new Color(0.76f, 0.78f, 0.84f));
             };
             _hud.OnMapEditorRedo += () =>
             {
                 if (!_inMapEditor || _world == null) return;
+                _hud.ClearMapEditorCodeFocus();
                 if (_world.Map.RedoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Redid edit", new Color(0.54f, 0.92f, 0.74f)); _audio.PlayUiClick(); }
                 else _hud.ShowToast("Nothing to redo", new Color(0.76f, 0.78f, 0.84f));
             };
@@ -2184,6 +2186,7 @@ namespace ForsakenLords
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
                 var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
                 _world = new SimulationWorld(s, mp, SkirmishDifficulty.Lord, pRace, eRace, customMapCode: code) { DisableEnemyAi = true };
+                StripMaterializedCustomObjectivesForEditor(_world);
                 _world.Map.RevealAll();
                 _renderer.BindWorld(_world);
                 _hud.BindWorld(_world, _camera);
@@ -2211,12 +2214,14 @@ namespace ForsakenLords
                     var valMp = WorldMap.TryPeekCustomMapPreset(finalCode, out var pm) ? pm : (_world?.Preset ?? MapPreset.TwinFords);
                     var (vw, vh) = WorldMap.GetPresetDimensions(valMp);
                     var tmpMap = new WorldMap(vw, vh);
-                    if (!tmpMap.TryApplyCustomMapCode(finalCode, out _, out _, valMp) || !tmpMap.ValidateCustomMap(out string valErr))
+                    if (!tmpMap.TryApplyCustomMapCode(finalCode, out int parsedSeed, out _, valMp) || !tmpMap.ValidateCustomMap(out string valErr))
                     {
                         _hud.ShowToast("Invalid or unplayable map code!", new Color(1f, 0.42f, 0.36f));
                         _audio.PlayUiClick();
                         return;
                     }
+                    if (!finalCode.StartsWith("FLMAP", StringComparison.OrdinalIgnoreCase))
+                        finalCode = $"FLMAP2:{(int)valMp}:{parsedSeed}:|";
                 }
                 _profile.Data.CustomMapCode = finalCode;
                 _profile.Save();
@@ -2230,13 +2235,14 @@ namespace ForsakenLords
             {
                 PersistLiveSurvivalProgress();
                 PersistLiveAccoladeDeltas();
-                if (_inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch && _world != null && _world.Status == MatchStatus.Playing && _world.ElapsedTime >= 5f)
+                if (_inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch && _world != null && !_world.IsTutorialMode && _world.Status == MatchStatus.Playing && _world.ElapsedTime >= 5f)
                     SaveGameToSlot(0, silent: true);
                 if (_lan.IsHost || _lan.IsClient || _lan.IsSpectator) _lan.Disconnect();
                 SaveCurrentReplayIfMeaningful();
                 _inMatch = false; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
                 _replayPlayer = null; _replayFogMode = 0; _editorDragging = false; _editorStampKind = -1;
                 _localFaction = FactionId.Player; _renderer.LocalFaction = FactionId.Player; _hud.LocalFaction = FactionId.Player; _audio.LocalFaction = FactionId.Player;
+                SyncRevealAllUnits();
                 _hud.SetReplayFogModeLabel(0);
                 _hud.SetReplayMode(false); _hud.SetMapEditorMode(false); _hud.SetSpectatorMode(false);
                 CancelPendingModes(); _audio.ResetMatchAudio(); _hud.ClearSubtitle(); _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
@@ -3395,7 +3401,7 @@ namespace ForsakenLords
 
         private void HandleLassoUpdate(Rect2? screenRect)
         {
-            if (!screenRect.HasValue || _world == null) { _hud.SetLassoRect(null); return; }
+            if (!screenRect.HasValue || _world == null || !_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen) { _hud.SetLassoRect(null); return; }
             var sr = screenRect.Value;
             Vector2 wa = _camera.ScreenToWorld(sr.Position);
             Vector2 wb = _camera.ScreenToWorld(sr.End);
@@ -3646,6 +3652,7 @@ namespace ForsakenLords
             var eRace = (RaceId)Math.Clamp(_profile.Data.LastEnemyRace, 0, 1);
             _world = new SimulationWorld(1337, preset, SkirmishDifficulty.Lord, pRace, eRace, _profile.Data.CustomMapCode);
             _world.DisableEnemyAi = true;
+            StripMaterializedCustomObjectivesForEditor(_world);
             _world.Map.RevealAll();
             _localFaction = FactionId.Player;
             _renderer.LocalFaction = _localFaction;
@@ -3692,6 +3699,18 @@ namespace ForsakenLords
             if (k != null) _camera.FocusWorldPosition(new Vector2(k.Center.X, k.Center.Y));
         }
 
+        private static void StripMaterializedCustomObjectivesForEditor(SimulationWorld w)
+        {
+            if (w.Map.CustomObjectives.Count == 0) return;
+            for (int i = 0; i < w.Map.CustomObjectives.Count; i++)
+            {
+                var (tile, _) = w.Map.CustomObjectives[i];
+                Vec2 wp = w.Map.TileToWorldCenter(tile.X, tile.Y);
+                w.Shrines.RemoveAll(s => Vec2.Distance(s.Position, wp) < WorldMap.TileSize * 1.5f);
+                w.ControlBeacons.RemoveAll(cb => Vec2.Distance(cb.Position, wp) < WorldMap.TileSize * 1.5f);
+            }
+        }
+
         private void ExitMapEditorToTitle()
         {
             _inMapEditor = false; _editorDragging = false; _editorTouchDown = false; _editorTouchId = -1; _editorStampKind = -1;
@@ -3700,12 +3719,16 @@ namespace ForsakenLords
             CancelPendingModes();
             _localFaction = FactionId.Player;
             _renderer.LocalFaction = FactionId.Player;
+            _hud.LocalFaction = FactionId.Player;
+            _audio.LocalFaction = FactionId.Player;
+            SyncRevealAllUnits();
             _hud.SetMapEditorMode(false);
             _camera.InputEnabled = false;
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
+            _audio.ResetMatchAudio(); _hud.ClearSubtitle();
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
         }
 
@@ -3714,6 +3737,24 @@ namespace ForsakenLords
         private void FocusMissionOrSideQuest()
         {
             if (_world == null || !_inMatch) return;
+            if (_world.IsTutorialMode || _world.IsSurvivalMode)
+            {
+                Vec2? focusPt = null;
+                if (_world.IsTutorialMode && _world.TutorialStep >= 4)
+                {
+                    for (int i = 0; i < _world.Units.Count; i++)
+                        if (_world.Units[i].IsAlive && _world.Units[i].Faction == FactionId.Enemy) { focusPt = _world.Units[i].Position; break; }
+                }
+                focusPt ??= _world.GetKeep(_localFaction)?.Center;
+                if (focusPt.HasValue)
+                {
+                    _camera.FocusWorldPosition(new Vector2(focusPt.Value.X, focusPt.Value.Y));
+                    _hud.AddMinimapPing(focusPt.Value, new Color(0.56f, 0.94f, 0.62f));
+                    _hud.ShowToast(_world.GetMissionProgressText(), new Color(0.98f, 0.88f, 0.42f));
+                    _audio.PlayUiClick();
+                }
+                return;
+            }
             _missionPillToggleFocus = !_missionPillToggleFocus;
             if (_world.SideQuestActive && !_world.SideQuestCompleted && _world.SideQuestTargetPos.LengthSquared() > 1f && _missionPillToggleFocus)
             {
@@ -3846,7 +3887,7 @@ namespace ForsakenLords
         private void ActivateMatchWorld()
         {
             if (_world == null) return;
-            _inMatch = true; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _wasTacticallyPausedBeforeMenu = false; _prePauseSpeed = _world.SimSpeed > 0.01f ? _world.SimSpeed : 1.0f; _endModalShown = false; _accum = 0f;
+            _inMatch = true; _inReplayMode = false; _inMapEditor = false; _pauseMenuOpen = false; _wasTacticallyPausedBeforeMenu = false; _prePauseSpeed = _world.SimSpeed > 0.01f ? _world.SimSpeed : 1.0f; _endModalShown = false; _accum = 0f; _autoSaveTimer = 120f;
             var initAcc = _world.GetFactionAccoladeStats(_localFaction);
             _persistedSlain = _world.GetFactionStats(_localFaction).Slain;
             _persistedBosses = initAcc.Bosses;
@@ -4001,6 +4042,7 @@ namespace ForsakenLords
             }
             if (_inReplayMode && _replayPlayer != null && _world != null)
             {
+                _camera.AllowLongPress = false;
                 if (_judge?.Active != true)
                     _camera.InputEnabled = !_hud.HasOpenSubModal;
                 if (!_hud.HasOpenSubModal)
@@ -4038,6 +4080,7 @@ namespace ForsakenLords
             if (_inMapEditor && _world != null)
             {
                 bool modalBlocking = _hud.HasOpenSubModal;
+                _camera.AllowLongPress = false;
                 if (_judge?.Active != true)
                     _camera.InputEnabled = !modalBlocking;
                 _camera.SuppressSingleFingerDrag = !modalBlocking && _editorStampKind < 0;
@@ -4106,7 +4149,7 @@ namespace ForsakenLords
                     _netSnapTimer -= (float)delta;
                     if (_netSnapTimer <= 0f) { _netSnapTimer = 0.10f; _lan.BroadcastSnapshot(_world); }
                 }
-                else if (!_inReplayMode && !_inMapEditor && _world.Status == MatchStatus.Playing)
+                else if (!_inReplayMode && !_inMapEditor && !_world.IsTutorialMode && _world.Status == MatchStatus.Playing)
                 {
                     _autoSaveTimer -= (float)delta;
                     if (_autoSaveTimer <= 0f)
@@ -6503,6 +6546,11 @@ namespace ForsakenLords
 
         public override void _ExitTree()
         {
+            if (_profileSaveDebounce > 0f)
+            {
+                _profileSaveDebounce = 0f;
+                _profile?.Save();
+            }
             if (GetViewport() != null)
                 GetViewport().SizeChanged -= OnRootViewportResized;
 #if DEBUG

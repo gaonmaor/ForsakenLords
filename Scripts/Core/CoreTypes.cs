@@ -1096,10 +1096,10 @@ namespace ForsakenLords.Core
         };
 
         public static bool HasSpecialSkill1(UnitEntity u) =>
-            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Templar or UnitType.Warlock or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.HiveLeviathan);
+            u.IsCommander || (!u.IsHero && u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Templar or UnitType.Warlock or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.HiveLeviathan);
 
         public static bool HasSpecialSkill2(UnitEntity u) =>
-            !u.IsHero && (u.IsCommander || u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Warlock or UnitType.Cerebrate or UnitType.BroodQueen);
+            u.IsCommander || (!u.IsHero && u.Type is UnitType.Champion or UnitType.Acolyte or UnitType.Warlock or UnitType.Cerebrate or UnitType.BroodQueen);
 
         public static string GetSpecialSkill1Name(UnitEntity u)
         {

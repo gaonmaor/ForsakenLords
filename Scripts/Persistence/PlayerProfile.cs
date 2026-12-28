@@ -346,7 +346,8 @@ namespace ForsakenLords.Persistence
                 if (IsWeb)
                 {
                     var res = JavaScriptBridge.Eval($"window.__flStorageGet?window.__flStorageGet('{SlotKey(slot)}'):'';");
-                    return res.VariantType == Variant.Type.String && !string.IsNullOrWhiteSpace(res.AsString()) ? res.AsString() : null;
+                    string? raw = res.VariantType == Variant.Type.String && !string.IsNullOrWhiteSpace(res.AsString()) ? res.AsString() : null;
+                    return raw != null && WorldSaveCodec.DeserializeMeta(raw) != null ? raw : null;
                 }
                 string path = SlotPath(slot);
                 if (File.Exists(path))

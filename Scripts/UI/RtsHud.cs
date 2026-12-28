@@ -3323,7 +3323,7 @@ namespace ForsakenLords.UI
                     AddQuickPopupTile(GameCatalog.GetConsumableShort(ck), SpriteVault.ForConsumable(ck), cCol, () => OnUseHeroConsumable?.Invoke(u.Id, slot), tooltip: $"{GameCatalog.GetConsumableName(ck)}: {GameCatalog.GetConsumableSummary(ck)}");
                 }
             }
-            else
+            if (!u.IsHero || u.IsCommander)
             {
                 if (GameCatalog.HasSpecialSkill1(u))
                 {
@@ -3692,6 +3692,8 @@ namespace ForsakenLords.UI
 
         public void SyncTitleConfig(PlayerProfileData profile)
         {
+            _lastCampaignProfile = profile;
+            _selectedCampDiff = (SkirmishDifficulty)Math.Clamp(profile.CampaignDifficulty, 0, 2);
             SyncMasteryArmory(profile);
             foreach (var kv in _mapBtns)
                 ApplyToggleStyle(kv.Value, new Color(0.20f, 0.30f, 0.40f), (int)kv.Key == profile.LastMapPreset);
@@ -6539,7 +6541,7 @@ namespace ForsakenLords.UI
                                     $"{GameCatalog.GetConsumableName(ck)} {keyTag}: {GameCatalog.GetConsumableSummary(ck)}");
                             }
                         }
-                        else
+                        if (!u.IsHero || u.IsCommander)
                         {
                             if (GameCatalog.HasSpecialSkill1(u))
                             {

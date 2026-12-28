@@ -678,7 +678,12 @@ namespace ForsakenLords.Core
             try
             {
                 using var doc = JsonDocument.Parse(json);
-                var m = doc.RootElement.GetProperty("meta");
+                var root = doc.RootElement;
+                if (!root.TryGetProperty("fv", out var fvEl)) return null;
+                int fv = fvEl.GetInt32();
+                if (fv < 1 || fv > FormatVersion) return null;
+                if (!root.TryGetProperty("w", out var wEl) || wEl.ValueKind != JsonValueKind.Object) return null;
+                var m = root.GetProperty("meta");
                 return new SaveSlotMeta
                 {
                     Slot = m.GetProperty("slot").GetInt32(),

@@ -760,7 +760,7 @@ namespace ForsakenLords.Input
                     OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));
                     return;
                 }
-                if (!_mouseLeftDragged && mm.Position.DistanceTo(_mouseDownPos) >= TapThresholdPx)
+                if (!_mouseLeftDragged && !SuppressSingleFingerDrag && mm.Position.DistanceTo(_mouseDownPos) >= TapThresholdPx)
                 {
                     _mouseLeftDragged = true;
                     _lassoActive = true;
