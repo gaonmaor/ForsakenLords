@@ -1445,8 +1445,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..120)
-            if (_stage >= 38 && _stage <= 128)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..129)
+            if (_stage >= 38 && _stage <= 129)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio, startNewMatch, triggerWorldLongPress);
                 return;
@@ -1864,6 +1864,10 @@ namespace ForsakenLords.Judge
                 case 128:
                     w = 430; h = 932; portrait = true; tag = "PhonePort_CodexRelicsBestiary_430x932"; shotName = "129_phone_port_codex_relics.png";
                     requiredVisibleButtons = new[] { "CLOSE" };
+                    break;
+                case 129:
+                    w = 1280; h = 720; touch = false; tag = "Desktop_HeroCmdrAndRelicPopover_1280x720"; shotName = "130_desktop_hero_cmdr_relic_popover.png";
+                    requiredVisibleButtons = new[] { "MENU", "HIDE" };
                     break;
             }
 
@@ -3375,6 +3379,60 @@ namespace ForsakenLords.Judge
                             hud.ShowLoreCodex(4);
                         }
                         break;
+                    case 129:
+                        hud.HideHudInfoPopover();
+                        hud.HideAllModalsForJudge();
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        {
+                            // Wave-60A/60B + Wave-61B live verification:
+                            // 1) Hero-Commander hybrid skills (Hero Skill/Ult + Commander Warhorn/Banner) + Oathguard spawn
+                            // 2) Relic socket popover inspection + Company controls on single-selected Hero-Commander
+                            // 3) Custom Map code with stamped Fountain & Relay round-trips without duplicate shrines
+                            var hcw = new SimulationWorld(seed: 17061, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+                            var hpk = hcw.GetKeep(FactionId.Player)!;
+                            hcw.Player.Timber = 1400; hcw.Player.Ore = 1400; hcw.Player.KeepTier = 2;
+                            hcw.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(hpk.TileOrigin.X + 4, hpk.TileOrigin.Y), true);
+                            var hc = hcw.SpawnUnit(FactionId.Player, UnitType.PaladinRider, hpk.Center + new Vec2(125f, -20f));
+                            hc.IsHero = true; hc.HeroLevel = 6; hc.HeroLineage = HeroLineage.Warlord; hc.Name = "Aldric";
+                            hc.Relics.Add(RelicKind.CrownOfValor);
+                            hc.Rank = OfficerRank.Lieutenant;
+                            var hSq = new SquadEntity { Id = 9101, Faction = FactionId.Player, Name = "1st Dawnstriders", LieutenantUnitId = hc.Id, Order = SquadOrderType.GuardCamp, ColorIndex = 0 };
+                            hc.SquadId = hSq.Id;
+                            hcw.Squads.Add(hSq);
+                            bool promOk = hcw.PromoteToCommander(hc.Id, out _);
+                            int aliveBefore = hcw.Units.Count;
+                            bool warhornOk = hcw.CastUnitSpecial1(hc.Id);
+                            bool bannerOk = hcw.CastUnitSpecial2(hc.Id);
+                            bool spawnedGuards = hcw.Units.Count >= aliveBefore + 2 && hc.SpecialSkill1Cooldown > 10f && hc.SpecialSkill2Cooldown > 10f;
+                            // Reset cooldowns slightly so both Hero + Commander tiles & Relic popover render cleanly in the shot
+                            hc.SpecialSkill1Cooldown = 0f; hc.SpecialSkill2Cooldown = 0f;
+                            hcw.Map.RevealAll(); hcw.Map.FogDirty = true;
+                            renderer.BindWorld(hcw); hud.BindWorld(hcw, camera);
+                            renderer.SelectedSquadId = -1; renderer.SelectedUnitId = hc.Id;
+                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.SetContextCollapsedForJudge(false);
+                            hud.UpdateSelection(hc.Id, -1, -1);
+                            hud.Refresh(1f, false);
+                            hud.RefreshResponsiveLayoutForJudge();
+                            hud.TriggerHudTooltipPopoverForJudge("Crown of Valor", "Hero Relic: +15% Attack Damage & +60 Max HP.\nLong-press Relic sockets, Stat Chips, or Queue slots to inspect.", fromTouch: false);
+                            camera.FocusWorldPosition(new Vector2(hc.Position.X, hc.Position.Y));
+                            camera.Zoom = new Vector2(1.06f, 1.06f);
+                            // Also verify FLMAP2 custom objective encode/decode round-trip cleanly
+                            hcw.Map.CustomObjectives.Clear();
+                            hcw.Map.CustomObjectives.Add((new Int2(20, 20), 0));
+                            hcw.Map.CustomObjectives.Add((new Int2(28, 22), 2));
+                            string mapCode = hcw.Map.EncodeCustomMapCode();
+                            var checkMap = new WorldMap(hcw.Map.Width, hcw.Map.Height);
+                            bool codeOk = checkMap.TryApplyCustomMapCode(mapCode, out _, out _) && checkMap.CustomObjectives.Count == 2;
+                            if (!promOk || !warhornOk || !bannerOk || !spawnedGuards || !codeOk)
+                            {
+                                _multiResOverlaps++;
+                                _multiResIssueSamples.Add($"[Stage 129] HeroCmdr/MapCode FAIL: prom={promOk} s1={warhornOk} s2={bannerOk} guards={spawnedGuards} code={codeOk}");
+                                GD.PrintErr($"[RtsAiJudge] FAIL Stage 129: prom={promOk} s1={warhornOk} s2={bannerOk} guards={spawnedGuards} code={codeOk}");
+                            }
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -3529,7 +3587,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 128)
+                if (_stage > 129)
                 {
                     renderer.ColorblindMode = false;
                     hud.ColorblindMode = false;

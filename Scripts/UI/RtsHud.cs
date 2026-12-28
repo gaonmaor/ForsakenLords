@@ -3341,12 +3341,12 @@ namespace ForsakenLords.UI
                     Color c2 = u.IsCommander ? new Color(0.92f, 0.52f, 0.28f) : new Color(0.42f, 0.86f, 0.96f);
                     AddQuickPopupTile(lbl2, u.IsCommander ? SpriteVault.IconRelicCrown : SpriteVault.IconStatArmor, r2 ? c2 : new Color(0.46f, 0.46f, 0.52f), () => OnCastUnitSpecial2?.Invoke(u.Id), dimmed: !r2, tooltip: GameCatalog.GetSpecialSkill2Tooltip(u));
                 }
-                if (u.Type == UnitType.BroodQueen)
-                {
-                    bool rc = u.CreepNodeCooldown <= 0.1f;
-                    string clbl = rc ? "Creep" : $"Node {(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
-                    AddQuickPopupTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), dimmed: !rc, tooltip: "Plant Bio-Creep Node [Alt+C] — expands living creep & self-heal aura.");
-                }
+            }
+            if (u.Type == UnitType.BroodQueen)
+            {
+                bool rc = u.CreepNodeCooldown <= 0.1f;
+                string clbl = rc ? "Creep" : $"Node {(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
+                AddQuickPopupTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), dimmed: !rc, tooltip: "Plant Bio-Creep Node [Alt+C] (22s CD): extends Xeno Creep aura (+18% spd, +2 HP/s) & grants fog vision.");
             }
 
             BuildingType ascBt = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
@@ -3419,7 +3419,7 @@ namespace ForsakenLords.UI
             int qHeroCnt = _world.CountTotalHeroes(LocalFaction);
             bool canAscendMore = hasAscBld && qHeroCnt < GameCatalog.MaxHeroesPerPlayer;
             if (u.CanAscendToHero && canAscendMore)
-                AddQuickPopupTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), 0, GameCatalog.HeroAscendCostOre);
+                AddQuickPopupTile("Hero", SpriteVault.IconRelicCrown, new Color(0.98f, 0.84f, 0.36f), () => OnAscendHero?.Invoke(u.Id), 0, GameCatalog.HeroAscendCostOre, tooltip: $"Ascend veteran to {UnitEntity.FormatHeroLineage(GameCatalog.LineageForUnit(u.Type))} Hero ({GameCatalog.HeroAscendCostOre} Ore)");
             else if (!u.IsHero && u.IsCombatUnit && !u.Spec.IsSiege && !multiCombatSelected && qHeroCnt < GameCatalog.MaxHeroesPerPlayer)
             {
                 string hintLbl = !hasAscBld ? (qRace == RaceId.XenoHive ? "Need Lair" : "Need Altar") : "Need T2+";
@@ -3485,7 +3485,7 @@ namespace ForsakenLords.UI
                 if (pfK.KeepTier < kMaxTier && !_world.HasUpgradeInProgress(LocalFaction, UpgradeKind.KeepTierUpgrade) && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.KeepTierUpgrade))
                 {
                     var (kt, ko) = GameCatalog.GetUpgradeCost(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1);
-                    AddQuickPopupTile(pfK.KeepTier == 1 ? "Stronghld" : "Citadel", SpriteVault.IconUpgKeepTier ?? SpriteVault.IconCmdCrown, new Color(0.96f, 0.78f, 0.26f), () => OnResearchUpgrade?.Invoke(UpgradeKind.KeepTierUpgrade), kt, ko, tooltip: $"Upgrade to {GameCatalog.GetKeepTierName(pfK.KeepTier + 1, RaceId.IronCrown)}");
+                    AddQuickPopupTile(pfK.KeepTier == 1 ? "Stronghld" : "Citadel", SpriteVault.IconUpgKeepTier ?? SpriteVault.IconCmdCrown, new Color(0.96f, 0.78f, 0.26f), () => OnResearchUpgrade?.Invoke(UpgradeKind.KeepTierUpgrade), kt, ko, tooltip: GameCatalog.GetUpgradeTooltip(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1, RaceId.IronCrown));
                 }
             }
             else if (b.Type == BuildingType.Overhive)
@@ -3498,9 +3498,9 @@ namespace ForsakenLords.UI
                 if (pfK.KeepTier < xMaxTier && !_world.HasUpgradeInProgress(LocalFaction, UpgradeKind.KeepTierUpgrade) && _world.IsUpgradeUnlockedInCampaign(LocalFaction, UpgradeKind.KeepTierUpgrade))
                 {
                     var (kt, ko) = GameCatalog.GetUpgradeCost(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1);
-                    AddQuickPopupTile(pfK.KeepTier == 1 ? "Hive Lair" : "Apex Hive", SpriteVault.IconUpgKeepTier ?? SpriteVault.IconCmdCrown, new Color(0.82f, 0.36f, 0.96f), () => OnResearchUpgrade?.Invoke(UpgradeKind.KeepTierUpgrade), kt, ko, tooltip: $"Evolve to {GameCatalog.GetKeepTierName(pfK.KeepTier + 1, RaceId.XenoHive)}");
+                    AddQuickPopupTile(pfK.KeepTier == 1 ? "Hive Lair" : "Apex Hive", SpriteVault.IconUpgKeepTier ?? SpriteVault.IconCmdCrown, new Color(0.82f, 0.36f, 0.96f), () => OnResearchUpgrade?.Invoke(UpgradeKind.KeepTierUpgrade), kt, ko, tooltip: GameCatalog.GetUpgradeTooltip(UpgradeKind.KeepTierUpgrade, pfK.KeepTier - 1, RaceId.XenoHive));
                 }
-                if (pfK.FallenHeroes.Count > 0 && _world.IsHeroReviveUnlockedInCampaign(LocalFaction))
+                if (pfK.FallenHeroes.Count > 0 && (pfK.KeepTier >= 2 || _world.IsSurvivalMode) && _world.IsHeroReviveUnlockedInCampaign(LocalFaction))
                 {
                     var fh = pfK.FallenHeroes[0];
                     AddQuickPopupTile("Revive", SpriteVault.IconRelicCrown, new Color(0.86f, 0.42f, 0.94f), () => OnReviveHero?.Invoke(0), 0, fh.ReviveCostOre, tooltip: $"Revive fallen Hero {fh.Name} (Lv.{fh.Level})");
@@ -3514,7 +3514,7 @@ namespace ForsakenLords.UI
                 int availWorkers = _world.CountAvailableWorkersForDojo(LocalFaction);
                 bool noWorker = availWorkers == 0;
                 AddQuickPopupTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(btCap), evSpec.TrainCostTimber, evSpec.TrainCostOre, noWorker, noWorker ? "No idle or surplus Peasant! Train one at the Keep or lower DUTY targets." : $"Evolves 1 idle/surplus Peasant -> {evSpec.Name} (net +0 Pop)");
-                if (b.Type == BuildingType.Barracks && pfK.KeepTier >= 2)
+                if (b.Type == BuildingType.Barracks && pfK.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.RoyalGuard))
                 {
                     int bIdCap = b.Id;
                     bool popFull = pfK.PopFree <= 0;
@@ -3641,7 +3641,7 @@ namespace ForsakenLords.UI
                     AddQuickUpgradeTile(UpgradeKind.FortifiedMasonry, "Masonry", new Color(0.56f, 0.72f, 0.88f));
                     break;
                 case BuildingType.AltarOfLords:
-                    if (pfK.FallenHeroes.Count > 0)
+                    if (pfK.FallenHeroes.Count > 0 && _world.IsHeroReviveUnlockedInCampaign(LocalFaction))
                     {
                         var fh = pfK.FallenHeroes[0];
                         AddQuickPopupTile("Revive", SpriteVault.IconRelicCrown, new Color(0.98f, 0.78f, 0.32f), () => OnReviveHero?.Invoke(0), 0, fh.ReviveCostOre, tooltip: $"Revive fallen Hero {fh.Name} (Lv.{fh.Level} {UnitEntity.FormatHeroLineage(fh.Lineage)})");
@@ -3663,7 +3663,7 @@ namespace ForsakenLords.UI
                     break;
             }
             if (b.SupportsRallyPoint)
-                AddQuickPopupTile("Rally", SpriteVault.IconCmdRally, new Color(0.92f, 0.74f, 0.30f), () => OnBeginSetRally?.Invoke(b.Id));
+                AddQuickPopupTile("Rally", SpriteVault.IconCmdRally, new Color(0.92f, 0.74f, 0.30f), () => OnBeginSetRally?.Invoke(b.Id), tooltip: "Set Rally Point: newly trained units march directly to the tapped point or resource.");
 
             if (_quickUnitGrid.GetChildCount() == 0)
             {
@@ -6072,6 +6072,10 @@ namespace ForsakenLords.UI
                     b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                     b.ClipText = false;
                     b.TooltipText = $"{meta.Title}: {meta.ShortDesc}";
+                    string bTitle = meta.Title;
+                    string bDesc = meta.ShortDesc;
+                    Texture2D? bIcon = icon;
+                    AttachHudTooltipInspector(b, () => (bTitle, bDesc, bIcon));
                     var cardBox = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
                     cardBox.SetAnchorsPreset(Control.LayoutPreset.FullRect);
                     cardBox.OffsetLeft = 8; cardBox.OffsetRight = -8; cardBox.OffsetTop = 5; cardBox.OffsetBottom = -5;
@@ -6100,7 +6104,12 @@ namespace ForsakenLords.UI
                     cardBox.AddChild(txtBox);
                     b.AddChild(cardBox);
                     SurvivalBlessingKind cap = kind;
-                    b.Pressed += () => OnPickSurvivalBlessing?.Invoke(cap);
+                    b.Pressed += () =>
+                    {
+                        if (ConsumeSuppressedHudPress(b)) return;
+                        HideHudInfoPopover();
+                        OnPickSurvivalBlessing?.Invoke(cap);
+                    };
                     _blessingRow.AddChild(b);
                 }
             }
@@ -6291,7 +6300,11 @@ namespace ForsakenLords.UI
                     _lastContextKey = key;
 
                     SetContextSelectionVisible(true);
-                    _contextPortrait.Texture = lt != null ? (SpriteVault.ForUnitPortrait(lt.Type) ?? SpriteVault.ForUnit(lt)) : SpriteVault.UnitLieutenant;
+                    _contextPortrait.Texture = lt != null
+                        ? (lt.IsHero
+                            ? (SpriteVault.ForCampaignHero(lt.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(lt.HeroLineage))
+                            : (SpriteVault.ForUnitPortrait(lt.Type) ?? SpriteVault.ForUnit(lt)))
+                        : SpriteVault.UnitLieutenant;
                     string coTag = FormatCompanyNumberTag(sq.Id);
                     _contextTitle.Text = (lt?.IsCommander == true ? "CMDR " : "") + $"{coTag}{sq.Name.ToUpperInvariant()}";
                     string leadLabel = lt != null ? $"{lt.DisplayName} ({lt.Spec.Name}) • " : "";
@@ -6319,10 +6332,10 @@ namespace ForsakenLords.UI
                         bool isXCmdr = lt.Spec.IsXeno;
                         AddCmdTile(s1Ready ? (isXCmdr ? "Hive\nPulse" : "Warhorn") : $"{(isXCmdr ? "Pulse" : "Horn")} {(int)MathF.Ceiling(lt.SpecialSkill1Cooldown)}s", SpriteVault.IconCmdCrown,
                             s1Ready ? (isXCmdr ? new Color(0.64f, 0.92f, 0.30f) : new Color(0.96f, 0.72f, 0.24f)) : new Color(0.46f, 0.46f, 0.52f),
-                            () => OnCastUnitSpecial1?.Invoke(cid), GameCatalog.GetSpecialSkill1Tooltip(lt));
+                            () => OnCastUnitSpecial1?.Invoke(cid), GameCatalog.GetSpecialSkill1Tooltip(lt), dimmed: !s1Ready);
                         AddCmdTile(s2Ready ? (isXCmdr ? "Hive\nCall" : "Banner") : $"{(isXCmdr ? "Call" : "Ban")} {(int)MathF.Ceiling(lt.SpecialSkill2Cooldown)}s", SpriteVault.IconRelicCrown,
                             s2Ready ? (isXCmdr ? new Color(0.76f, 0.38f, 0.92f) : new Color(0.92f, 0.52f, 0.28f)) : new Color(0.46f, 0.46f, 0.52f),
-                            () => OnCastUnitSpecial2?.Invoke(cid), GameCatalog.GetSpecialSkill2Tooltip(lt));
+                            () => OnCastUnitSpecial2?.Invoke(cid), GameCatalog.GetSpecialSkill2Tooltip(lt), dimmed: !s2Ready);
                         var curDir = cmdr?.Directive ?? CommanderDirective.DefendRealm;
                         AddCmdTile(curDir == CommanderDirective.DefendRealm ? "* Defend" : "Defend", SpriteVault.IconCmdGuard, curDir == CommanderDirective.DefendRealm ? new Color(0.58f, 0.86f, 1.0f) : new Color(0.46f, 0.72f, 0.96f), () => OnCommanderDirective?.Invoke(CommanderDirective.DefendRealm), "All squads guard camp");
                         AddCmdTile(curDir == CommanderDirective.CreepAndLevel ? "* Creep" : "Creep", SpriteVault.IconCmdHunt, curDir == CommanderDirective.CreepAndLevel ? new Color(1.0f, 0.86f, 0.48f) : new Color(0.96f, 0.72f, 0.36f), () => OnCommanderDirective?.Invoke(CommanderDirective.CreepAndLevel), "Hunt neutral camps for relics & XP");
@@ -6564,7 +6577,7 @@ namespace ForsakenLords.UI
                         {
                             bool rc = u.CreepNodeCooldown <= 0.1f;
                             string clbl = rc ? "Creep\nNode" : $"Node\n{(int)MathF.Ceiling(u.CreepNodeCooldown)}s";
-                            AddCmdTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), "Plant Bio-Creep Node (22s CD): extends Xeno Creep aura & grants fog vision.", dimmed: !rc);
+                            AddCmdTile(clbl, SpriteVault.PropBioCreepNode ?? SpriteVault.IconStatMagic, rc ? new Color(0.72f, 0.30f, 0.94f) : new Color(0.46f, 0.40f, 0.52f), () => OnPlantCreepNode?.Invoke(u.Id), "Plant Bio-Creep Node [Alt+C] (22s CD): extends Xeno Creep aura (+18% spd, +2 HP/s) & grants fog vision.", dimmed: !rc);
                         }
                         if (_world.IsUnitNearMerchant(u) && u.Faction == LocalFaction)
                         {
@@ -6585,9 +6598,18 @@ namespace ForsakenLords.UI
                         {
                             AddMissingDojoButtons(u, compactChampionLabel: false);
                         }
-                        if (u.IsCombatUnit && !u.IsLieutenant && !u.IsHero)
+                        if ((u.IsLieutenant || u.IsCommander) && u.SquadId >= 0)
                         {
-                            if (u.CanPromoteToLieutenant)
+                            int gSqId = u.SquadId;
+                            var offSq = _world.GetSquad(gSqId);
+                            AddCmdTile("Select Co.", SpriteVault.IconCmdCrown, new Color(0.44f, 0.72f, 0.96f), () => OnSelectSquad?.Invoke(gSqId), "Select entire Company led by this Officer");
+                            AddCmdTile("Gather", SpriteVault.IconCmdAssign, new Color(0.36f, 0.84f, 0.60f), () => OnGatherToSquad?.Invoke(gSqId), "Pull nearby free combat units (never workers) into this Company");
+                            if (offSq != null && offSq.MemberIds.Count >= 2 && _world.GetFactionSquads(LocalFaction).Count < 4)
+                                AddCmdTile("Split 1/2", SpriteVault.IconCmdLeave, new Color(0.84f, 0.56f, 0.32f), () => OnSplitSquadHalf?.Invoke(gSqId), "Split half of this Company into a new Company");
+                        }
+                        else if (u.IsCombatUnit && !u.IsLieutenant)
+                        {
+                            if (!u.IsHero && u.CanPromoteToLieutenant)
                             {
                                 var targetArch = GameCatalog.ResolveLieutenantArchetype(u);
                                 string ltShort = targetArch switch
@@ -6604,14 +6626,14 @@ namespace ForsakenLords.UI
                             if (u.SquadId >= 0)
                             {
                                 int coId = u.SquadId;
-                                AddCmdTile(FormatCompanyBadge(coId), SpriteVault.IconCmdGuard, new Color(0.44f, 0.72f, 0.94f), () => OnSelectSquad?.Invoke(coId), "Select this soldier's company");
-                                AddCmdTile("Leave", SpriteVault.IconCmdLeave, new Color(0.72f, 0.42f, 0.40f), () => OnLeaveSquad?.Invoke(u.Id), "Detach soldier from company");
+                                AddCmdTile(FormatCompanyBadge(coId), SpriteVault.IconCmdGuard, new Color(0.44f, 0.72f, 0.94f), () => OnSelectSquad?.Invoke(coId), "Select this warrior's company");
+                                AddCmdTile("Leave", SpriteVault.IconCmdLeave, new Color(0.72f, 0.42f, 0.40f), () => OnLeaveSquad?.Invoke(u.Id), "Detach warrior from company");
                             }
                             else
                             {
                                 var pSquads = _world.GetFactionSquads(LocalFaction);
                                 if (pSquads.Count < 4)
-                                    AddCmdTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), "Start a new Company led by this soldier");
+                                    AddCmdTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), "Start a new Company led by this warrior");
                                 int addedAssign = 0;
                                 for (int si = 0; si < pSquads.Count && addedAssign < 4; si++)
                                 {
@@ -6696,7 +6718,7 @@ namespace ForsakenLords.UI
                                 AddCmdTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.52f, 0.72f, 0.94f), () => OnEvolveByBuildingType?.Invoke(b.Type), $"{GameCatalog.GetUnitTooltip(evType)}\nEvolves 1 idle/surplus Peasant (net +0 Pop) • {availWorkers} ready", evSpec.TrainCostTimber, evSpec.TrainCostOre);
                             else
                                 AddCmdTile(evSpec.Name, SpriteVault.ForUnitType(evType), new Color(0.36f, 0.38f, 0.44f), () => OnEvolveByBuildingType?.Invoke(b.Type), "No idle or surplus Peasant! Train one at the Keep or lower DUTY targets.", evSpec.TrainCostTimber, evSpec.TrainCostOre, dimmed: true);
-                            if (b.Type == BuildingType.Barracks && pf.KeepTier >= 2)
+                            if (b.Type == BuildingType.Barracks && pf.KeepTier >= 2 && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.RoyalGuard))
                                 AddCmdTile("Bulwark", SpriteVault.ForUnitType(UnitType.RoyalGuard), new Color(0.92f, 0.76f, 0.32f), () => OnQueueUnitAtBuilding?.Invoke(b.Id, UnitType.RoyalGuard), pf.PopFree <= 0 ? $"Population Full — build a Hovel (+{GameCatalog.Hovel.PopBonus} Pop)" : GameCatalog.GetUnitTooltip(UnitType.RoyalGuard), GameCatalog.RoyalGuard.TrainCostTimber, GameCatalog.RoyalGuard.TrainCostOre, dimmed: pf.PopFree <= 0);
                             // Direct Hybrid Cross-Train tiles right inside the Dojo context dock!
                             bool hasBarD = _world.GetBuildingOfType(LocalFaction, BuildingType.Barracks, true) != null;
@@ -6770,7 +6792,7 @@ namespace ForsakenLords.UI
                             else if (_world.ActiveMissionId <= 0 || _world.ActiveMaxKeepTier >= 2)
                                 AddCmdTile("Synapse T2", SpriteVault.ForUnitType(UnitType.Cerebrate), new Color(0.36f, 0.38f, 0.44f), () => ShowToast("Evolve Overhive to Lair (T2) to hatch Synapse Lord.", new Color(0.84f, 0.48f, 0.98f)), "Requires Overhive Tier 2 (Lair).", dimmed: true);
                             AddUpgradeCmdTile(UpgradeKind.KeepTierUpgrade);
-                            if (pf.FallenHeroes.Count > 0 && _world.IsHeroReviveUnlockedInCampaign(LocalFaction))
+                            if (pf.FallenHeroes.Count > 0 && (pf.KeepTier >= 2 || _world.IsSurvivalMode) && _world.IsHeroReviveUnlockedInCampaign(LocalFaction))
                             {
                                 var fh = pf.FallenHeroes[0];
                                 AddCmdTile("Revive", SpriteVault.IconCmdCrown, new Color(0.86f, 0.42f, 0.94f), () => OnReviveHero?.Invoke(0), $"Revive {fh.Name} (Lv.{fh.Level})", 0, fh.ReviveCostOre);
@@ -6876,7 +6898,7 @@ namespace ForsakenLords.UI
                         else if (b.Type == BuildingType.AltarOfLords)
                         {
                             AddUpgradeCmdTile(UpgradeKind.SacredVigor);
-                            if (pf.FallenHeroes.Count > 0)
+                            if (pf.FallenHeroes.Count > 0 && _world.IsHeroReviveUnlockedInCampaign(LocalFaction))
                             {
                                 var fh = pf.FallenHeroes[0];
                                 AddCmdTile("Revive", SpriteVault.IconCmdCrown, new Color(0.92f, 0.70f, 0.34f), () => OnReviveHero?.Invoke(0), $"Revive {fh.Name} (Lv.{fh.Level})", 0, fh.ReviveCostOre);
@@ -6996,13 +7018,20 @@ namespace ForsakenLords.UI
             lbl.AddThemeColorOverride("font_color", textColor);
             row.AddChild(lbl);
             chip.AddChild(row);
+            if (!string.IsNullOrEmpty(tooltip))
+            {
+                string chipTitle = text;
+                string chipTip = tooltip;
+                Texture2D? chipIcon = icon;
+                AttachHudTooltipInspector(chip, () => (chipTitle, chipTip, chipIcon));
+            }
             return chip;
         }
 
         private void ClearStatChips()
         {
             _contextHpChipLbl = null;
-            foreach (Node ch in _unitStatsRow.GetChildren()) ch.QueueFree();
+            foreach (Node ch in _unitStatsRow.GetChildren()) { _unitStatsRow.RemoveChild(ch); ch.QueueFree(); }
         }
 
         private void RebuildUnitStatChips(UnitEntity u)
@@ -7408,7 +7437,7 @@ namespace ForsakenLords.UI
             if (key == cacheKey) return;
             cacheKey = key;
 
-            foreach (Node ch in row.GetChildren()) ch.QueueFree();
+            foreach (Node ch in row.GetChildren()) { row.RemoveChild(ch); ch.QueueFree(); }
             int show = Math.Min(b.TrainQueue.Count, GameCatalog.MaxKeepQueue);
             int bIdCap = b.Id;
             for (int i = 0; i < show; i++)
@@ -7416,13 +7445,15 @@ namespace ForsakenLords.UI
                 UnitType ut = b.TrainQueue[i];
                 int idxCap = i;
                 bool activeSlot = i == 0;
+                string qTitle = GameCatalog.GetUnit(ut).Name;
+                string qTip = activeSlot
+                    ? $"Training #{i + 1}: {qTitle} (tap to cancel, 100% refund)"
+                    : $"Queued #{i + 1}: {qTitle} (tap to cancel, 100% refund)";
                 var slot = new Button
                 {
                     CustomMinimumSize = new Vector2(iconPx + 4, iconPx + 4),
                     FocusMode = Control.FocusModeEnum.None,
-                    TooltipText = activeSlot
-                        ? $"Training #{i + 1}: {GameCatalog.GetUnit(ut).Name} (tap to cancel, 100% refund)"
-                        : $"Queued #{i + 1}: {GameCatalog.GetUnit(ut).Name} (tap to cancel, 100% refund)",
+                    TooltipText = qTip,
                     ClipContents = true
                 };
                 slot.SetMeta("compact_chip", true);
@@ -7445,8 +7476,11 @@ namespace ForsakenLords.UI
                     tr.OffsetLeft = 2; tr.OffsetRight = -2; tr.OffsetTop = 2; tr.OffsetBottom = -2;
                     slot.AddChild(tr);
                 }
+                AttachHudTooltipInspector(slot, () => (qTitle, qTip, tex));
                 slot.Pressed += () =>
                 {
+                    if (ConsumeSuppressedHudPress(slot)) return;
+                    HideHudInfoPopover();
                     if (OnCancelQueueAt != null) OnCancelQueueAt.Invoke(bIdCap, idxCap);
                     else OnCancelQueue?.Invoke(bIdCap);
                 };
@@ -7454,12 +7488,13 @@ namespace ForsakenLords.UI
             }
             if (b.TrainQueue.Count >= 2)
             {
+                string clrTip = $"Cancel ALL {b.TrainQueue.Count} queued units (100% refund)";
                 var clearAll = new Button
                 {
                     Text = "×",
                     CustomMinimumSize = new Vector2(iconPx + 2, iconPx + 4),
                     FocusMode = Control.FocusModeEnum.None,
-                    TooltipText = $"Cancel ALL {b.TrainQueue.Count} queued units (100% refund)"
+                    TooltipText = clrTip
                 };
                 clearAll.SetMeta("compact_chip", true);
                 clearAll.AddThemeFontOverride("font", _fontBold);
@@ -7467,8 +7502,11 @@ namespace ForsakenLords.UI
                 clearAll.AddThemeColorOverride("font_color", new Color(1f, 0.78f, 0.72f));
                 clearAll.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.28f, 0.10f, 0.10f, 0.94f), new Color(0.88f, 0.36f, 0.32f, 0.88f), 1, 1, 1));
                 clearAll.AddThemeStyleboxOverride("hover", MakePanelStyle(new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(1f, 0.50f, 0.42f), 2, 1, 1));
+                AttachHudTooltipInspector(clearAll, () => ("Clear Queue", clrTip, SpriteVault.IconCmdLeave));
                 clearAll.Pressed += () =>
                 {
+                    if (ConsumeSuppressedHudPress(clearAll)) return;
+                    HideHudInfoPopover();
                     if (OnCancelQueueAt != null)
                     {
                         for (int k = b.TrainQueue.Count - 1; k >= 0; k--) OnCancelQueueAt.Invoke(bIdCap, k);
@@ -7498,7 +7536,7 @@ namespace ForsakenLords.UI
             if (key == cacheKey) return;
             cacheKey = key;
 
-            foreach (Node ch in row.GetChildren()) ch.QueueFree();
+            foreach (Node ch in row.GetChildren()) { row.RemoveChild(ch); ch.QueueFree(); }
             int show = Math.Min(b.ActiveTraineeIds.Count, GameCatalog.MaxDojoQueue);
             int bIdCap = b.Id;
             var activeTr = _world.GetActiveDojoTrainee(b);
@@ -7510,16 +7548,18 @@ namespace ForsakenLords.UI
                 UnitType ut = tr.TrainingTargetType ?? tr.Type;
                 bool activeSlot = activeTr != null && tr.Id == activeTr.Id && tr.State == UnitState.TrainingInside;
                 bool waitingInside = !activeSlot && tr.State == UnitState.TrainingInside;
+                string dTitle = GameCatalog.GetUnit(ut).Name;
+                string dTip = activeSlot
+                    ? $"Training now: {dTitle} (tap to cancel & refund 100%)"
+                    : (waitingInside
+                        ? $"Queued inside #{i + 1}: {dTitle} (tap to cancel & refund 100%)"
+                        : $"Walking in #{i + 1}: -> {dTitle} (tap to cancel & refund 100%)");
                 var slot = new Button
                 {
                     CustomMinimumSize = new Vector2(iconPx + 4, iconPx + 4),
                     FocusMode = Control.FocusModeEnum.None,
                     ClipContents = true,
-                    TooltipText = activeSlot
-                        ? $"Training now: {GameCatalog.GetUnit(ut).Name} (tap to cancel & refund 100%)"
-                        : (waitingInside
-                            ? $"Queued inside #{i + 1}: {GameCatalog.GetUnit(ut).Name} (tap to cancel & refund 100%)"
-                            : $"Walking in #{i + 1}: -> {GameCatalog.GetUnit(ut).Name} (tap to cancel & refund 100%)")
+                    TooltipText = dTip
                 };
                 slot.SetMeta("compact_chip", true);
                 Color border = activeSlot ? new Color(1f, 0.84f, 0.30f, 0.98f) : new Color(0.46f, 0.68f, 0.92f, 0.78f);
@@ -7542,17 +7582,24 @@ namespace ForsakenLords.UI
                     trImg.OffsetLeft = 2; trImg.OffsetRight = -2; trImg.OffsetTop = 2; trImg.OffsetBottom = -2;
                     slot.AddChild(trImg);
                 }
-                slot.Pressed += () => OnCancelDojoTrainee?.Invoke(bIdCap, uIdCap);
+                AttachHudTooltipInspector(slot, () => (dTitle, dTip, tex));
+                slot.Pressed += () =>
+                {
+                    if (ConsumeSuppressedHudPress(slot)) return;
+                    HideHudInfoPopover();
+                    OnCancelDojoTrainee?.Invoke(bIdCap, uIdCap);
+                };
                 row.AddChild(slot);
             }
             if (b.ActiveTraineeIds.Count >= 2)
             {
+                string dClrTip = $"Cancel ALL {b.ActiveTraineeIds.Count} evolving trainees (100% refund & release Peasants)";
                 var clearAll = new Button
                 {
                     Text = "×",
                     CustomMinimumSize = new Vector2(iconPx + 2, iconPx + 4),
                     FocusMode = Control.FocusModeEnum.None,
-                    TooltipText = $"Cancel ALL {b.ActiveTraineeIds.Count} evolving trainees (100% refund & release Peasants)"
+                    TooltipText = dClrTip
                 };
                 clearAll.SetMeta("compact_chip", true);
                 clearAll.AddThemeFontOverride("font", _fontBold);
@@ -7561,8 +7608,11 @@ namespace ForsakenLords.UI
                 clearAll.AddThemeStyleboxOverride("normal", MakePanelStyle(new Color(0.28f, 0.10f, 0.10f, 0.94f), new Color(0.88f, 0.36f, 0.32f, 0.88f), 1, 1, 1));
                 clearAll.AddThemeStyleboxOverride("hover", MakePanelStyle(new Color(0.46f, 0.14f, 0.14f, 0.98f), new Color(1f, 0.50f, 0.42f), 2, 1, 1));
                 var snapshotIds = b.ActiveTraineeIds.ToArray();
+                AttachHudTooltipInspector(clearAll, () => ("Clear Dojo Queue", dClrTip, SpriteVault.IconCmdLeave));
                 clearAll.Pressed += () =>
                 {
+                    if (ConsumeSuppressedHudPress(clearAll)) return;
+                    HideHudInfoPopover();
                     for (int k = snapshotIds.Length - 1; k >= 0; k--)
                         OnCancelDojoTrainee?.Invoke(bIdCap, snapshotIds[k]);
                 };
@@ -7658,7 +7708,7 @@ namespace ForsakenLords.UI
         private void RefreshRelicSockets(UnitEntity hero)
         {
             _relicSocketRow.Visible = true;
-            foreach (Node ch in _relicSocketRow.GetChildren()) ch.QueueFree();
+            foreach (Node ch in _relicSocketRow.GetChildren()) { _relicSocketRow.RemoveChild(ch); ch.QueueFree(); }
             bool portRelic = GetViewport().GetVisibleRect().Size.X < 520f;
             for (int i = 0; i < GameCatalog.MaxRelicsPerHero; i++)
             {
@@ -7676,12 +7726,17 @@ namespace ForsakenLords.UI
                 int slotIdx = i;
                 var rk = hero.Relics[i];
                 string badgeTxt = FormatRelicShort(rk);
-                string tipText = $"{GameCatalog.GetRelicName(rk)}\n{GameCatalog.GetRelicBonusSummary(rk)}\n1x Tap/Click: Inspect • 2x Tap/Click: Pass to allied Hero (or Drop)";
-                var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), portRelic ? 44 : 40, portRelic ? 10 : 11, SpriteVault.ForRelic(rk), portRelic ? 18 : 22);
+                string rName = GameCatalog.GetRelicName(rk);
+                string tipText = $"{rName}\n{GameCatalog.GetRelicBonusSummary(rk)}\n1x Tap/Click: Inspect • 2x Tap/Click: Pass to allied Hero (or Drop)";
+                Texture2D? rIcon = SpriteVault.ForRelic(rk);
+                var sockBtn = MakeButton(badgeTxt, new Color(0.48f, 0.34f, 0.14f), portRelic ? 44 : 40, portRelic ? 10 : 11, rIcon, portRelic ? 18 : 22);
                 sockBtn.CustomMinimumSize = portRelic ? new Vector2(64, 44) : new Vector2(96, 40);
                 sockBtn.TooltipText = tipText;
+                AttachHudTooltipInspector(sockBtn, () => (rName, tipText, rIcon));
                 sockBtn.Pressed += () =>
                 {
+                    if (ConsumeSuppressedHudPress(sockBtn)) return;
+                    HideHudInfoPopover();
                     if (_world == null) return;
                     double nowSec = Time.GetTicksMsec() * 0.001;
                     bool confirmed = _pendingRelicDropHeroId == hero.Id && _pendingRelicDropSlot == slotIdx && nowSec <= _pendingRelicDropUntilSec;
@@ -7971,9 +8026,16 @@ namespace ForsakenLords.UI
             AttachHudTooltipInspector(_missionPill, () => ("Active Objective", string.IsNullOrEmpty(_missionPill.TooltipText) ? (_missionPillLbl?.Text ?? "Tap to pan camera to the active objective or Side Quest.") : _missionPill.TooltipText, SpriteVault.IconRelicCrown));
             _missionPill.GuiInput += ev =>
             {
-                if ((ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
-                    || (ev is InputEventScreenTouch st && st.Pressed))
+                if (ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
                 {
+                    HideHudInfoPopover();
+                    OnClickMissionPill?.Invoke();
+                    _missionPill.AcceptEvent();
+                }
+                else if (ev is InputEventScreenTouch st && !st.Pressed)
+                {
+                    if (ConsumeSuppressedHudPress(_missionPill)) return;
+                    HideHudInfoPopover();
                     OnClickMissionPill?.Invoke();
                     _missionPill.AcceptEvent();
                 }
@@ -7996,7 +8058,13 @@ namespace ForsakenLords.UI
             _callWaveBtn.CustomMinimumSize = new Vector2(96, 20);
             _callWaveBtn.Visible = false;
             _callWaveBtn.TooltipText = "Call the next Survival wave immediately for +50 Bonus Ore!";
-            _callWaveBtn.Pressed += () => OnCallSurvivalWaveEarly?.Invoke();
+            AttachHudTooltipInspector(_callWaveBtn, () => ("Call Next Wave", "Call the next Survival wave immediately for +50 Bonus Ore!", SpriteVault.IconOre));
+            _callWaveBtn.Pressed += () =>
+            {
+                if (ConsumeSuppressedHudPress(_callWaveBtn)) return;
+                HideHudInfoPopover();
+                OnCallSurvivalWaveEarly?.Invoke();
+            };
             pillRow.AddChild(_missionPillLbl);
             pillRow.AddChild(_callWaveBtn);
             _missionPill.AddChild(pillRow);
@@ -10600,11 +10668,19 @@ namespace ForsakenLords.UI
             _docRow.AddThemeConstantOverride("h_separation", 8); _docRow.AddThemeConstantOverride("v_separation", 8);
             foreach (CommanderDoctrine doc in Enum.GetValues<CommanderDoctrine>())
             {
-                var db = MakeAppleButton(GameCatalog.GetDoctrineName(doc).ToUpperInvariant(), new Color(0.32f, 0.27f, 0.20f), 46, 13);
+                string dName = GameCatalog.GetDoctrineName(doc);
+                string dTip = GameCatalog.GetDoctrineTooltip(doc);
+                var db = MakeAppleButton(dName.ToUpperInvariant(), new Color(0.32f, 0.27f, 0.20f), 46, 13);
                 db.CustomMinimumSize = new Vector2(146, 46);
-                db.TooltipText = GameCatalog.GetDoctrineTooltip(doc);
+                db.TooltipText = dTip;
+                AttachHudTooltipInspector(db, () => (dName, dTip, SpriteVault.IconCmdCrown));
                 CommanderDoctrine capDoc = doc;
-                db.Pressed += () => OnSelectDoctrine?.Invoke(capDoc);
+                db.Pressed += () =>
+                {
+                    if (ConsumeSuppressedHudPress(db)) return;
+                    HideHudInfoPopover();
+                    OnSelectDoctrine?.Invoke(capDoc);
+                };
                 _docBtns[doc] = db;
                 _docRow.AddChild(db);
             }
@@ -10657,8 +10733,16 @@ namespace ForsakenLords.UI
                 var mb = MakeAppleButton(md.Name, new Color(0.22f, 0.21f, 0.28f), 44, 13);
                 mb.CustomMinimumSize = new Vector2(126, 44);
                 mb.TooltipText = md.Tip;
+                string mTitle = md.Name;
+                string mTip = md.Tip;
+                AttachHudTooltipInspector(mb, () => (mTitle, mTip, SpriteVault.IconRelicCrown));
                 BattleMutator capFlag = md.Flag;
-                mb.Pressed += () => OnToggleMutator?.Invoke(capFlag);
+                mb.Pressed += () =>
+                {
+                    if (ConsumeSuppressedHudPress(mb)) return;
+                    HideHudInfoPopover();
+                    OnToggleMutator?.Invoke(capFlag);
+                };
                 _mutatorBtns[md.Flag] = mb;
                 mutRow.AddChild(mb);
             }

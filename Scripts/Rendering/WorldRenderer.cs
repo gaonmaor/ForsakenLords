@@ -2731,7 +2731,8 @@ namespace ForsakenLords.Rendering
                 bool isCarrying = (u.Type == UnitType.Peasant || u.Type == UnitType.Drone)
                     && !u.IsMilitia
                     && u.CarriedAmount > 0
-                    && (u.State == UnitState.ReturningResource || u.State == UnitState.Moving || u.State == UnitState.Idle);
+                    && (u.State == UnitState.ReturningResource || u.State == UnitState.Moving || u.State == UnitState.Idle
+                        || (movingEarly && (u.State == UnitState.Gathering || u.State == UnitState.Building)));
                 bool inWindup = false;
                 bool inAction = false;
                 TileKind? gatherKind = null;
@@ -5771,19 +5772,22 @@ namespace ForsakenLords.Rendering
             if (u.IsLieutenant && !IsTitleDiorama)
             {
                 float auraPulse = 1f + MathF.Sin(_animTime * 4f + u.Id) * 0.07f;
-                Color auraCol = u.LtArchetype switch
+                if (!u.IsHero)
                 {
-                    LieutenantArchetype.VanguardCaptain => ColorblindMode ? new Color(0.24f, 0.90f, 1.0f, isSelected ? 0.86f : 0.46f) : new Color(0.96f, 0.34f, 0.26f, isSelected ? 0.82f : 0.42f),
-                    LieutenantArchetype.RunebladeMarshal => new Color(0.32f, 0.86f, 1.0f, isSelected ? 0.84f : 0.44f),
-                    LieutenantArchetype.AstralRanger => new Color(0.56f, 0.76f, 1.0f, isSelected ? 0.84f : 0.44f),
-                    LieutenantArchetype.StormriderCaptain => new Color(0.28f, 0.82f, 1.0f, isSelected ? 0.88f : 0.50f),
-                    LieutenantArchetype.GrandChampionOfficer => new Color(1.0f, 0.86f, 0.30f, isSelected ? 0.90f : 0.56f),
-                    _ => u.Spec.IsXeno
-                        ? new Color(0.68f, 0.96f, 0.34f, isSelected ? 0.82f : 0.42f)
-                        : new Color(1f, 0.82f, 0.28f, isSelected ? 0.72f : 0.34f)
-                };
-                if (auraCol.A > 0.02f)
-                    VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 18f) * auraPulse, auraCol);
+                    Color auraCol = u.LtArchetype switch
+                    {
+                        LieutenantArchetype.VanguardCaptain => ColorblindMode ? new Color(0.24f, 0.90f, 1.0f, isSelected ? 0.86f : 0.46f) : new Color(0.96f, 0.34f, 0.26f, isSelected ? 0.82f : 0.42f),
+                        LieutenantArchetype.RunebladeMarshal => new Color(0.32f, 0.86f, 1.0f, isSelected ? 0.84f : 0.44f),
+                        LieutenantArchetype.AstralRanger => new Color(0.56f, 0.76f, 1.0f, isSelected ? 0.84f : 0.44f),
+                        LieutenantArchetype.StormriderCaptain => new Color(0.28f, 0.82f, 1.0f, isSelected ? 0.88f : 0.50f),
+                        LieutenantArchetype.GrandChampionOfficer => new Color(1.0f, 0.86f, 0.30f, isSelected ? 0.90f : 0.56f),
+                        _ => u.Spec.IsXeno
+                            ? new Color(0.68f, 0.96f, 0.34f, isSelected ? 0.82f : 0.42f)
+                            : new Color(1f, 0.82f, 0.28f, isSelected ? 0.72f : 0.34f)
+                    };
+                    if (auraCol.A > 0.02f)
+                        VisualCraft.DrawSoftRing(this, p + new Vector2(0, 3), (r + 18f) * auraPulse, auraCol);
+                }
                 if (u.IsCommander)
                     DrawArc(p + new Vector2(0, 3), (r + 22f) * auraPulse, 0f, Mathf.Tau, 28, new Color(1f, 0.88f, 0.30f, isSelected ? 0.88f : 0.50f), 1.8f);
             }
@@ -6370,9 +6374,16 @@ namespace ForsakenLords.Rendering
 
             if (u.IsWorker && !u.IsMilitia && u.CarriedAmount > 0)
             {
-                Color resCol = u.CarriedResourceKind == TileKind.Forest ? new Color(0.58f, 0.36f, 0.16f) : new Color(1f, 0.84f, 0.24f);
-                ci.DrawCircle(p + new Vector2(r * 0.85f, -6), 5.5f, new Color(0.08f, 0.08f, 0.1f));
-                ci.DrawCircle(p + new Vector2(r * 0.85f, -6), 4.2f, resCol);
+                bool hasBespokeCarryArt = (u.Type == UnitType.Peasant
+                        && (u.CarriedResourceKind == TileKind.OreVein ? SpriteVault.UnitPeasantCarryOre != null : SpriteVault.UnitPeasantCarry != null))
+                    || (u.Type == UnitType.Drone
+                        && (u.CarriedResourceKind == TileKind.Forest ? SpriteVault.UnitXenoDroneCarryTimber != null : SpriteVault.UnitXenoDroneCarry != null));
+                if (!hasBespokeCarryArt)
+                {
+                    Color resCol = u.CarriedResourceKind == TileKind.Forest ? new Color(0.58f, 0.36f, 0.16f) : new Color(1f, 0.84f, 0.24f);
+                    ci.DrawCircle(p + new Vector2(r * 0.85f, -6), 5.5f, new Color(0.08f, 0.08f, 0.1f));
+                    ci.DrawCircle(p + new Vector2(r * 0.85f, -6), 4.2f, resCol);
+                }
             }
 
             if (u.IsHero)
