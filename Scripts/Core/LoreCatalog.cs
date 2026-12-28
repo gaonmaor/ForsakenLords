@@ -234,7 +234,7 @@ namespace ForsakenLords.Core
             {
                 Title = "Venom Spine & Bio-Plasma Spire",
                 RoleTag = "XENO HIVE • DEFENSE SPIRES",
-                Lore = "Living defensive tendrils guard the perimeter of every Hive. Spine Crawlers evolve into dripping Venom Acid Crowns against ground armor, while anti-air Spore Cannons mature into glowing Bio-Plasma Spires.",
+                Lore = "Living defensive tendrils guard the perimeter of every Hive. Spine Crawlers evolve into dripping Venom Spine Crowns against ground armor, while anti-air Spore Cannons mature into glowing Bio-Plasma Spires.",
                 Tip = "Place Spore Cannons beside your Overhive to shred Emberwyrm Dragons and Skyclaw Griffins.",
                 BuildingIcon = BuildingType.SporeCannon,
                 Race = RaceId.XenoHive
@@ -347,7 +347,7 @@ namespace ForsakenLords.Core
             {
                 Kind = RelicKind.VoidSymbioteCore,
                 Name = "Void Symbiote Core",
-                OriginLore = "A harvested Bio-Core pulsing with cold violet ichor; bonds cautiously to its bearer to mend flesh and chill enemies.",
+                OriginLore = "A harvested Bio-Core pulsing with corrosive violet ichor; bonds cautiously to its bearer to mend flesh and corrode and slow enemies.",
                 EffectSummary = "+5 HP/s Regen & attacks slow foes."
             },
             new()

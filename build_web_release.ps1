@@ -88,14 +88,19 @@ if (Test-Path "$ProjectDir\Assets\Audio\Ambience") {
     }
 }
 
-# Transcode Warcraft-style character voice lines to compact universal 64k mono MP3
+# Transcode Warcraft-style character voice lines to compact universal 64k mono MP3 & prune orphan MP3s
 if (Test-Path "$ProjectDir\Assets\Audio\Voices") {
+    $validVoices = @{}
     Get-ChildItem "$ProjectDir\Assets\Audio\Voices\*.ogg" | ForEach-Object {
+        $validVoices[$_.BaseName + ".mp3"] = $true
         $mp3Out = Join-Path $webVoiceDir ($_.BaseName + ".mp3")
         if ((-not (Test-Path $mp3Out)) -or ((Get-Item $mp3Out).LastWriteTimeUtc -lt $_.LastWriteTimeUtc)) {
             & $ffmpegPath -y -loglevel error -i $_.FullName -codec:a libmp3lame -b:a 64k -ar 22050 -ac 1 $mp3Out
             if ($LASTEXITCODE -ne 0) { throw "FFmpeg failed transcoding voice $($_.Name) (exit $LASTEXITCODE)" }
         }
+    }
+    Get-ChildItem "$webVoiceDir\*.mp3" -ErrorAction SilentlyContinue | ForEach-Object {
+        if (-not $validVoices.ContainsKey($_.Name)) { Remove-Item $_.FullName -Force }
     }
 }
 
@@ -167,7 +172,10 @@ with zipfile.ZipFile(out_zip, 'r') as zf:
     assert music_count >= 20, f'Expected >= 20 music mp3s in ZIP, found {music_count}'
     assert amb_count >= 5, f'Expected >= 5 ambience mp3s in ZIP, found {amb_count}'
     assert sfx_count >= 76, f'Expected >= 76 SFX wavs in ZIP, found {sfx_count}'
-    assert voice_count >= 456, f'Expected >= 456 voice mp3s in ZIP, found {voice_count}'
+    assert voice_count >= 487, f'Expected >= 487 voice mp3s in ZIP, found {voice_count}'
+    for arc in ('m', 'x'):
+        for n in range(1, 9):
+            assert f'audio/voices/brief_{arc}{n}.mp3' in names, f'Missing audio/voices/brief_{arc}{n}.mp3 in ZIP!'
     assert len(names) < 1000, f'ZIP has {len(names)} files — exceeds itch.io 1000-file limit!'
     print(f'Verified POSIX ZIP: {len(names)} files ({sfx_count} SFX wavs + {music_count} music mp3s + {amb_count} ambience mp3s + {voice_count} voice mp3s), {os.path.getsize(out_zip)/(1024*1024):.2f} MB')
 "@

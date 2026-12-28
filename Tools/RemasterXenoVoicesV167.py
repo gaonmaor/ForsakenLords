@@ -49,7 +49,7 @@ SCRIPT_JSON = REPO / "Tools" / "voice_script.json"
 
 # Texts & menacing vocal directions for the 23 lines that don't have cached dry batch WAVs
 EXTRA_LINES = {
-    "broodqueen_select_2": ("Algenib", "predatory venomous alien brood queen hissing with cruel hunger, slow guttural menace", "My brood hungers, Overmind."),
+    "broodqueen_select_2": ("Algenib", "predatory venomous alien brood queen hissing with cruel hunger, slow guttural menace", "My brood hungers, Apex Will."),
     "broodqueen_move_2": ("Algenib", "predatory venomous alien brood queen slithering across living flesh, dark menacing whisper-growl", "The creep spreads where I tread."),
     "broodqueen_poked_2": ("Algenib", "furious hissing predatory alien queen snapping with murderous impatience", "Do not prod the matriarch, little drone."),
     "cerebrate_move_2": ("Sadaltager", "cold alien telepathic monstrosity speaking slowly with sinister void resonance", "The nexus drifts onward. Obey."),

@@ -577,6 +577,7 @@ namespace ForsakenLords.Tests
             Run("v1.73.0 Wave-73B: MapEditor SyncMapEditorUndoRedoUi & audio polish, Shift additive/flying box-select, ResolveSlotSquad Shift+1-4, modal/pinch/scroll lasso guards, Xeno Tech Tree wording, mobile Company crest & LoreCatalog sync", TestV173Wave73BTouchLassoCompanyAndEditorUx);
             Run("v1.73.0 Wave-74A: Giant Hero/Officer sizing, Siege wheel/sling/back-pose, Ambient Critter map-clear/Raven Z/FoW, Enemy Keep/Tower FoW cache, Burrow VFX, CreepNode SFX, Flyer lift, WingFlap SFX, Hybrid cleave, Mounted Hero/Archer & Worker carry polish", TestV173Wave74AAnimationVfxCrittersAndFowFixes);
             Run("v1.73.0 Wave-74B: X7 relay HoldManualPosition, Campaign start PopCap headroom, Lord Turtle tower deadlock, Survival W8-20 cap/rosters/clear, Dojo promo/merge/succession guards, Idle worker rescan throttle, Unique Commander kits, 16 unique Campaign briefings & Trailer pacing", TestV173Wave74BAiSurvivalCommandersAndCampaignBriefings);
+            Run("v1.73.0 Wave-75: TouchGoldSlider _Input, safe-area inset sx/sy & docks, HUD hold drift guard, WebAudio tab-hide/decode-queue/appMuted/LRU, Settings SFX->Voice visual sync, 48/48 bespoke cutscene voices & franchise-clean Xeno audio, Tutorial Step 1-4 UX & Commander/Codex tooltips", TestV173Wave75TouchWebAudioVoicesTutorialAndTooltips);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4812,7 +4813,7 @@ namespace ForsakenLords.Tests
             string? repoRoot = FindRepoRoot();
             Assert(repoRoot != null, "Could not locate repository root.");
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
-            Assert(src.Contains("public int CostTimber;") && src.Contains("DrawTextureRect(SpriteVault.IconTimber") && src.Contains("Math.Clamp(vpW - drawerW - 220f, 700f, 920f)"),
+            Assert(src.Contains("public int CostTimber;") && src.Contains("DrawTextureRect(SpriteVault.IconTimber") && src.Contains("Math.Clamp(vpW - drawerW - 220f - inLeft - inRight, 700f, 920f)"),
                 "TechTreeCanvas must render IconTimber/IconOre inside node cards and 1080p+ desktops must cap Action dock width.");
         }
 
@@ -4831,7 +4832,7 @@ namespace ForsakenLords.Tests
             Assert(repoRoot != null, "Could not locate repository root.");
             string src = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(src.Contains("public void ClearToasts()") && src.Contains("ClearToasts();")
-                && src.Contains("pillVis ? (shortPhone ? 90f : 104f)") && !src.Contains("_toastLane.OffsetTop = show ? 142f : 72f;"),
+                && src.Contains("pillVis ? (pillTop + pillH + 14f)") && !src.Contains("_toastLane.OffsetTop = show ? 142f : 72f;"),
                 "RtsHud must clear stale toasts on BindWorld and compute _toastLane.OffsetTop below _missionPill & _bannerPanel via ApplyOverlaySafeZones.");
         }
 
@@ -5684,7 +5685,7 @@ namespace ForsakenLords.Tests
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
             Assert(main.Contains("NetCmdKind.BuyMerchantItem"), "Main.cs must forward NetCmdKind.BuyMerchantItem from LAN clients.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("pillVis ? (shortPhone ? 90f : 104f)"), "Toast lane must clear expanded _missionPill height (90px short phone / 104px desktop).");
+            Assert(hud.Contains("pillVis ? (pillTop + pillH + 14f)"), "Toast lane must clear expanded _missionPill height dynamically (including safe-area inTop).");
         }
 
         private static void TestLanSnapshotFullCompanyInventoryRallyAndDutySync()
@@ -5732,7 +5733,7 @@ namespace ForsakenLords.Tests
             Assert(repoRoot != null, "Could not locate repository root.");
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("private void UpdateArmyButtonVisibility()")
-                && hud.Contains("_contextPanel.OffsetTop = top;\r\n            UpdateArmyButtonVisibility();") || hud.Contains("_contextPanel.OffsetTop = top;\n            UpdateArmyButtonVisibility();"),
+                && (hud.Contains("_contextPanel.OffsetTop = top - inBotCtx;\r\n            UpdateArmyButtonVisibility();") || hud.Contains("_contextPanel.OffsetTop = top - inBotCtx;\n            UpdateArmyButtonVisibility();")),
                 "RtsHud must call UpdateArmyButtonVisibility() from AutoFitContextDockHeight() so ARMY hides cleanly under 2-row phone docks.");
         }
 
@@ -8110,7 +8111,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             int pmIdx = hud.IndexOf("if (phoneMode)", StringComparison.Ordinal);
             Assert(pmIdx > 0, "ApplyResponsiveBottomLayout phoneMode block missing.");
-            string pmBlock = hud.Substring(pmIdx, 1600);
+            string pmBlock = hud.Substring(pmIdx, 1900);
             Assert(pmBlock.Contains("_contextPanel.AnchorLeft = 0f; _contextPanel.AnchorRight = 1f;"),
                 "phoneMode MUST reset _contextPanel.AnchorLeft=0f/AnchorRight=1f so it never renders off-screen after 1920x1080 boot!");
             Assert(!hud.Contains("_lassoBtnPhone") && hud.Contains("ZIndex = 190"),
@@ -8894,7 +8895,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(hud.Contains("_buildGrid.Columns = narrowPortrait ? 4 : 6;")
                 && hud.Contains("ApplyDrawerCompactSizing(_compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || rvpW < 1040f);")
-                && hud.Contains("10f + heroRowW > (vpW * 0.5f - bpHalfW - 6f)"),
+                && hud.Contains("10f + inLeft + heroRowW > (vpW * 0.5f - bpHalfW - 6f)"),
                 "RtsHud must resize Xeno 430px BUILD grid on rebuild and push HeroStrip dynamically from banner/mission pill.");
 
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
@@ -9282,7 +9283,7 @@ namespace ForsakenLords.Tests
                 "Audio & WebAudio must handle BIOGLAIVE SFX, ambience crossfade through masterGain, narrationNode & stopVoice().");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("OffsetRight = -164f; // stay clear of 148px minimap")
+            Assert(hud.Contains("OffsetRight = -(164f + inRight); // stay clear of 148px minimap")
                 && hud.Contains("Merge\\n-> {dstTag}")
                 && !hud.Contains("if (_contextTitle != null) _contextTitle.AddThemeFontSizeOverride(\"font_size\", phoneMode ? 18 : 16);"),
                 "RtsHud must protect portrait minimap from pill/banner, keep portrait _contextTitle size, and label Merge target.");
@@ -9395,7 +9396,7 @@ namespace ForsakenLords.Tests
             Assert(np.Contains("cmd.TargetId > 0 ? cmd.TargetId : cmd.IntArg")
                 && mr.Contains("float.IsFinite(data.Header.DurationSec)")
                 && sim.Contains("UnitType.Cerebrate => \"Elder Synapse\"")
-                && cc.Contains("Hive Lair T2 & Hero Ascension"),
+                && cc.Contains("Lair T2 & Hero Ascension"),
                 "NetProtocol, MatchReplay, SimulationWorld & CampaignCatalog must carry Wave-19 fixes.");
         }
 
@@ -9691,8 +9692,8 @@ namespace ForsakenLords.Tests
                 "RtsHud must hide portrait header spacer, touch-scroll edRow1Scroll, and include IsHeroNearMerchant in cache key.");
             Assert(wr.Contains("ev.Text.Contains(\"ACID_VOLLEY\")") && wr.Contains("ev.Text.Contains(\"MAGMA_NOVA\")")
                 && main.Contains("_hud.SyncTitleConfig(_profile.Data);")
-                && webPs1.Contains("voice_count >= 456"),
-                "WorldRenderer, Main & build_web_release.ps1 must carry Wave-23 VFX, global Alt+M, and 456-voice check.");
+                && webPs1.Contains("voice_count >= 487"),
+                "WorldRenderer, Main & build_web_release.ps1 must carry Wave-23 VFX, global Alt+M, and 487-voice check.");
         }
 
         private static void TestV156M10VoiceHooks4kScaleAndDebounce()
@@ -13672,7 +13673,7 @@ namespace ForsakenLords.Tests
                 && html.Contains("const voiceLru = [];")
                 && html.Contains("while (voiceLru.length > 96)")
                 && html.Contains("function isAssetTemporarilyFailed(id)")
-                && html.Contains("if (document.hidden) return;"),
+                && html.Contains("if (document.hidden || appMuted) return;"),
                 "WebAudio index.html must separate appMuted from tabHidden, bound voice PCM cache via voiceLru, and retry transient failures.");
             Assert(audio.Contains("_webVoicePlaying = false;")
                 && audio.Contains("if (!HasVoiceClip(id)) return;")
@@ -15954,6 +15955,59 @@ namespace ForsakenLords.Tests
                 && tr.Contains("_captionSubLbl") && tr.Contains("66.5f")
                 && main.Contains("voiceId.StartsWith(\"brief_\", StringComparison.Ordinal)"),
                 "SimulationWorld, TrailerDirector & Main must include Lord Turtle fix, Survival cap, extended Trailer phrases & per-mission briefing subtitles.");
+        }
+
+        private static void TestV173Wave75TouchWebAudioVoicesTutorialAndTooltips()
+        {
+            string root = FindRepoRoot()!;
+
+            // 1. All 48 campaign cutscene beats have bespoke cine_* VoiceIds with MinDurationSec > 0 and valid audio files
+            int totalBeats = 0;
+            for (int mi = 0; mi < CampaignCatalog.Missions.Length; mi++)
+            {
+                var m = CampaignCatalog.Missions[mi];
+                for (int bi = 0; bi < m.CutsceneBeats.Length; bi++)
+                {
+                    var b = m.CutsceneBeats[bi];
+                    totalBeats++;
+                    Assert(b.VoiceId.StartsWith("cine_", StringComparison.Ordinal), $"Mission {m.Code} beat {bi} must use bespoke cine_* voice (got {b.VoiceId}).");
+                    Assert(b.MinDurationSec > 2f, $"Mission {m.Code} beat {bi} must set MinDurationSec > 2s.");
+                    Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Audio", "Voices", b.VoiceId + ".ogg")),
+                        $"Missing OGG for cutscene voice {b.VoiceId}.");
+                }
+            }
+            Assert(totalBeats == 48, $"Expected 48 campaign cutscene beats, got {totalBeats}.");
+
+            // 2. Tutorial spawns an extra free trainee Peasant so Step 3/5 Barracks evolution is never blocked, and Step 1 says Double-Tap ground
+            var wTut = SimulationWorld.CreateTutorialWorld(1737501);
+            Assert(wTut.GetTutorialObjectiveText().Contains("Double-Tap ground"), "Tutorial Step 1 must instruct Double-Tap ground.");
+            Assert(wTut.CountAvailableWorkersForDojo(FactionId.Player) >= 1, "Tutorial must start with >= 1 Peasant available for Barracks evolution.");
+
+            // 3. Commander tooltips reflect Wave-74 class echoes & honor guards, and neutral bosses have bespoke tooltips
+            var wCmd = new SimulationWorld(1737502, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = wCmd.GetKeep(FactionId.Player)!;
+            var pal = wCmd.SpawnUnit(FactionId.Player, UnitType.PaladinRider, pk.Center + new Vec2(90f, 0f));
+            pal.Rank = OfficerRank.Commander;
+            Assert(GameCatalog.GetSpecialSkill1Tooltip(pal).Contains("Solar Mend"), "PaladinRider Commander Skill 1 tooltip must describe Solar Mend echo.");
+            Assert(GameCatalog.GetSpecialSkill2Tooltip(pal).Contains("Dawnstrider Guards"), "PaladinRider Commander Skill 2 tooltip must describe Dawnstrider Guards.");
+            Assert(GameCatalog.GetUnitTooltip(UnitType.ForestGolem).Contains("Ancient timber sentinel"), "ForestGolem must have bespoke tooltip.");
+            Assert(GameCatalog.GetUnitTooltip(UnitType.BoneColossus).Contains("Ossuary Slams"), "BoneColossus must have bespoke tooltip.");
+            Assert(GameCatalog.GetKeepTierName(3, RaceId.XenoHive) == "Apex Overhive", "Xeno T3 Keep name must be standardized as Apex Overhive.");
+            Assert(GameCatalog.GetUpgradeShortName(UpgradeKind.DragonfireScale, RaceId.IronCrown) == "Volcanic Scales", "DragonfireScale short name must be Volcanic Scales.");
+
+            // 4. Static checks for Wave-75A Touch/WebAudio/Settings/Save & Wave-75B Franchise purity
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Persistence", "PlayerProfile.cs"));
+            string vs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Tools", "voice_script.json"));
+            Assert(hud.Contains("RefreshVoiceSliderMuteVisual(") && hud.Contains("public override void _ExitTree()")
+                && hud.Contains("u.IsHeroAscendCandidate && !u.IsMilitia") && hud.Contains("shownSpd > 1.75f ? \"2×\""),
+                "RtsHud must include SFX->Voice refresh, _ExitTree, QuickMenu Hero candidate guard, and 2x speed badge.");
+            Assert(html.Contains("MAX_CONCURRENT_DECODES") && html.Contains("if (document.hidden || appMuted) return;")
+                && html.Contains("useNarr && (isAudioBlocked() || c.state !== 'running')"),
+                "Web index.html must include decode concurrency queue, appMuted unlock guard, and tab-hide narration queue.");
+            Assert(prof.Contains("save_slot_0") && !vs.Contains("Overmind.") && !vs.Contains("Overmind ") && !vs.Contains("Cerebrate online"),
+                "PlayerProfile must evict save_slot_0 fallback on web and voice_script.json must be free of legacy franchise terms.");
         }
     }
 }

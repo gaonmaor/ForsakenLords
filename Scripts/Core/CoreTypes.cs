@@ -1133,9 +1133,24 @@ namespace ForsakenLords.Core
 
         public static string GetSpecialSkill1Tooltip(UnitEntity u)
         {
-            if (u.IsCommander) return u.Spec.IsXeno
-                ? "Hive Pulse (18s CD): Buffs & shields nearby brood + all attached companies (+35 Shield, +35% Dmg, +3 Armor, +18% Spd & Haste, 9s)."
-                : "Warhorn (18s CD): Buffs & shields nearby army + all attached companies (+35 Shield, +35% Dmg, +3 Armor, +18% Spd & Haste, 9s).";
+            if (u.IsCommander)
+            {
+                string echo = u.Type switch
+                {
+                    UnitType.PaladinRider => " + Solar Mend (+30 HP) & Runic Smite (36 AoE)",
+                    UnitType.HorseArcher => " + 3 FrostBolts volley",
+                    UnitType.Champion => " + Archon Slam (52 AoE + slow)",
+                    UnitType.Templar => " + Holy Smite (AoE + Heal)",
+                    UnitType.Warlock => " + Meteor strike (48 AoE)",
+                    UnitType.Cerebrate => " + Bile Nova (44 AoE + slow)",
+                    UnitType.BroodQueen => " + AoE Heal (+48 HP) & +1 Overhive Larva",
+                    UnitType.HiveLeviathan => " + Tectonic Gore (56 AoE + slow)",
+                    _ => ""
+                };
+                return u.Spec.IsXeno
+                    ? $"Hive Pulse (18s CD): Buffs & shields nearby brood + attached companies (+35 Shield, +35% Dmg, +3 Armor, +18% Spd & Haste, 9s){echo}."
+                    : $"Warhorn (18s CD): Buffs & shields nearby army + attached companies (+35 Shield, +35% Dmg, +3 Armor, +18% Spd & Haste, 9s){echo}.";
+            }
             return u.Type switch
             {
                 UnitType.Champion => "Archon Slam (11s CD): 120px seismic AoE shockwave + 2.8s slow.",
@@ -1151,9 +1166,20 @@ namespace ForsakenLords.Core
 
         public static string GetSpecialSkill2Tooltip(UnitEntity u)
         {
-            if (u.IsCommander) return u.Spec.IsXeno
-                ? "Hive Call (28s CD): Heals & buffs brood (240px) and hatches 2 Scytheling Broodguards (24s)."
-                : "War Banner (28s CD): Heals & buffs allies (240px) and summons 2 spectral Oathguards (24s).";
+            if (u.IsCommander)
+            {
+                string guard = u.Type switch
+                {
+                    UnitType.PaladinRider => "2 Dawnstrider Guards",
+                    UnitType.HorseArcher => "2 Outrider Guards",
+                    UnitType.KnightRider => "2 Sunlance Guards",
+                    UnitType.HiveLeviathan => "2 Ravager Broodguards",
+                    _ => u.Spec.IsXeno ? "2 Scytheling Broodguards" : "2 spectral Oathguards"
+                };
+                return u.Spec.IsXeno
+                    ? $"Hive Call (28s CD): Heals & buffs brood (240px) and hatches {guard} (24s)."
+                    : $"War Banner (28s CD): Heals & buffs allies (240px) and summons {guard} (24s).";
+            }
             return u.Type switch
             {
                 UnitType.Champion => "Astral Storm (18s CD): Fires 5 homing FrostBolts, heals self +65 HP & grants 55 Shield.",
@@ -1424,9 +1450,31 @@ namespace ForsakenLords.Core
                 parts.Add($"Hero: {skDesc} — Auto or tap Skill");
             }
             if (u.IsCommander)
+            {
+                string echoTag = u.Type switch
+                {
+                    UnitType.PaladinRider => "+Solar Smite",
+                    UnitType.HorseArcher => "+Frost Volley",
+                    UnitType.Champion => "+Archon Slam",
+                    UnitType.Templar => "+Holy Smite",
+                    UnitType.Warlock => "+Meteor",
+                    UnitType.Cerebrate => "+Bile Nova",
+                    UnitType.BroodQueen => "+Heal/Larva",
+                    UnitType.HiveLeviathan => "+Tectonic Gore",
+                    _ => ""
+                };
+                string guardTag = u.Type switch
+                {
+                    UnitType.PaladinRider => "2 Dawnstriders",
+                    UnitType.HorseArcher => "2 Outriders",
+                    UnitType.KnightRider => "2 Sunlances",
+                    UnitType.HiveLeviathan => "2 Ravagers",
+                    _ => u.Spec.IsXeno ? "2 Broodguards" : "2 Oathguards"
+                };
                 parts.Add(u.Spec.IsXeno
-                    ? "Commander: Hive Pulse (Swarm Buff+Shield) & Hive Call (Heal + 2 Broodguards)"
-                    : "Commander: Warhorn (Army Buff+Shield) & War Banner (Heal + 2 Oathguards)");
+                    ? $"Commander: Hive Pulse (Buff+Shield{echoTag}) & Hive Call (Heal + {guardTag})"
+                    : $"Commander: Warhorn (Buff+Shield{echoTag}) & War Banner (Heal + {guardTag})");
+            }
             else if (u.LtArchetype == LieutenantArchetype.StormriderCaptain)
                 parts.Add("Mounted Officer • Aura: +16% Move Speed & +15% Attack Dmg");
             else if (u.LtArchetype == LieutenantArchetype.VanguardCaptain)
@@ -1553,6 +1601,10 @@ namespace ForsakenLords.Core
                 UnitType.DireWolf => "Swift forest predator: hunts in packs around borderland timberlines.",
                 UnitType.CrystalBasilisk => "Armored frost-spit guardian: chills invaders protecting highland Relic shrines.",
                 UnitType.MagmaBehemoth => "Volcanic titan mini-boss: telegraphs devastating Molten Slams across the crater floor.",
+                UnitType.ForestGolem => "Ancient timber sentinel: high-armor melee guardian protecting frontier Relic glades.",
+                UnitType.EmberDrake => "Volcanic flying drake: breathes splash fire across highland Relic ridges.",
+                UnitType.VoidStalker => "Rift-touched shadow assassin: blinks toward intruders with Phase Strike and shields.",
+                UnitType.BoneColossus => "Undead dread titan: cleaves frontline armies and telegraphs crushing Ossuary Slams.",
                 UnitType.RoyalGuard => "Gilded royal defender (Barracks, Keep T2+): 430 HP, 8 Armor, Sunshield reflects 22% of melee damage back to attackers!",
                 UnitType.VoidStinger => "Swift bio-assassin (Spawning Pool / Bio-Spire, Lair T2+): ultra-fast Chaos stinger blades shred Unarmored & Light backlines (+35%, +20% Night Ambush).",
                 _ => s.Name
@@ -1650,7 +1702,7 @@ namespace ForsakenLords.Core
         public static string GetKeepTierName(int tier) => GetKeepTierName(tier, RaceId.IronCrown);
 
         public static string GetKeepTierName(int tier, RaceId race) => race == RaceId.XenoHive
-            ? (tier switch { 2 => "Lair", 3 => "Overhive Apex", _ => "Overhive" })
+            ? (tier switch { 2 => "Lair", 3 => "Apex Overhive", _ => "Overhive" })
             : (tier switch { 2 => "Stronghold", 3 => "Grand Citadel", _ => "Keep" });
 
         public static bool IsXenoBuilding(BuildingType bt) => GetBuilding(bt).IsOrganic;
@@ -1701,7 +1753,7 @@ namespace ForsakenLords.Core
             BuildingType.Overhive => "Drones, Larva Inject, Hive Tier upgrades, Hero Ascend/Revive (T2), Synapse Lord (T2)",
             BuildingType.BroodPit => "+5 Pop (+7 with Bio-Walls Lv.2), Bio-Creep",
             BuildingType.SpawningPool => "Scytheling, Bile Bomber, Ravager (T2), Void Stinger (T2), Adrenal Glands",
-            BuildingType.SpineCrawler => "Living Bio-Defense (upgrades to Venom Spire)",
+            BuildingType.SpineCrawler => "Living Bio-Defense (upgrades to Venom Spine Crown)",
             BuildingType.SporeNest => "Acid Spitter, Spore Lurker (T2)",
             BuildingType.EvoChamber => "Claws, Bio-Carapace, Venom & Siege Upgrades",
             BuildingType.SporeCannon => "Anti-Air Defense (upgrades to Bio-Plasma Spire)",
@@ -1767,7 +1819,7 @@ namespace ForsakenLords.Core
                 UpgradeKind.FortifiedMasonry => "Masonry",
                 UpgradeKind.TimberAxes => "Keen Axes",
                 UpgradeKind.WarBarding => "Barding",
-                UpgradeKind.DragonfireScale => "Scales",
+                UpgradeKind.DragonfireScale => "Volcanic Scales",
                 UpgradeKind.SiegeEngineering => "Torsion",
                 UpgradeKind.BattleTactics => "War Drums",
                 UpgradeKind.KeepTierUpgrade => "Keep Tier",
@@ -1821,7 +1873,7 @@ namespace ForsakenLords.Core
             UpgradeKind.DragonfireScale => race == RaceId.XenoHive ? "+60 Max HP for all flying Hive organisms per level." : "+25% Dragon splash radius & +60 Max HP for all flying units per level.",
             UpgradeKind.SiegeEngineering => "+22% Siege attack range & +30% building damage per level.",
             UpgradeKind.BattleTactics => race == RaceId.XenoHive ? "+20% Hive aura radius & -18% Synapse Lord/Hero skill cooldowns per level." : "+20% Officer Aura radius & -18% unit special skill cooldowns per level.",
-            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Overhive -> Lair -> Apex Overhive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Synapse Lord & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar, Foundry, Bulwark & Griffins; Altar unlocks Wyrmspire!",
+            UpgradeKind.KeepTierUpgrade => race == RaceId.XenoHive ? "Overhive -> Lair -> Apex Overhive. +260 HP & +3 Pop Cap per tier. Unlocks Ravager, Lurker, Void Stinger, Synapse Lord, Bio-Spire, Abyssal Den & Heroes!" : "Keep -> Stronghold -> Grand Citadel. +260 Keep HP & +3 Pop Cap per tier. Stronghold unlocks Altar, Foundry, Bulwark & Griffins; Altar unlocks Wyrmspire!",
             _ => ""
         };
 

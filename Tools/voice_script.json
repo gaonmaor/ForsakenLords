@@ -1518,7 +1518,7 @@
       "voice": "Sadaltager",
       "dsp": "hivemind",
       "style": "cold sinister telepathic alien node awakening, slow echo",
-      "text": "Cerebrate online. The Swarm hungers."
+      "text": "Synapse Lord online. The Hive hungers."
     },
     {
       "id": "cerebrate_select_1",
@@ -2071,7 +2071,7 @@
       "voice": "Sadaltager",
       "dsp": "hivemind",
       "style": "deep resonant alien elder cerebrate",
-      "text": "The Overmind listens through my mind."
+      "text": "The Apex Will listens through my mind."
     },
     {
       "id": "hero_camp_kraxthul_move",
@@ -2750,7 +2750,7 @@
       "voice": "Algenib",
       "dsp": "hivemind",
       "style": "regal ominous alien brood matriarch",
-      "text": "My brood hungers, Overmind."
+      "text": "My brood hungers, Apex Will."
     },
     {
       "id": "broodqueen_move_2",

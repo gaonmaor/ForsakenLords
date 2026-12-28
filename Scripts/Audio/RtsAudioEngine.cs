@@ -61,8 +61,12 @@ namespace ForsakenLords.Audio
             if (IsWeb)
             {
                 float g = Math.Clamp(MathF.Pow(10f, _lastVoiceVolDb / 20f) * eff, 0.001f, 1.35f);
-                string gs = g.ToString("F3", CultureInfo.InvariantCulture);
-                JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.setVoiceGain&&window.__flWebAudio.setVoiceGain({gs});");
+                if (_webAudioObj != null) _webAudioObj.Call("setVoiceGain", g);
+                else
+                {
+                    string gs = g.ToString("F3", CultureInfo.InvariantCulture);
+                    JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.setVoiceGain&&window.__flWebAudio.setVoiceGain({gs});");
+                }
                 return;
             }
             float db = _lastVoiceVolDb + Mathf.LinearToDb(eff);
@@ -331,6 +335,10 @@ namespace ForsakenLords.Audio
             "lore_survival_chronicle", "lore_victory_chronicler", "lore_xeno_hive_prologue",
             "brief_m1", "brief_m2", "brief_m3", "brief_m4", "brief_m5", "brief_m6", "brief_m7", "brief_m8",
             "brief_x1", "brief_x2", "brief_x3", "brief_x4", "brief_x5", "brief_x6", "brief_x7", "brief_x8",
+            "cine_steward_m1_hovel", "cine_aldric_m1_march", "cine_aldric_m2_press", "cine_bram_m3_dawn",
+            "cine_aldric_m4_sanctum", "cine_lyra_m5_relic", "cine_lyra_m8_siege", "cine_hivemind_x1_creep",
+            "cine_kraxthul_x1_larva", "cine_kraxthul_x2_push", "cine_vexara_x3_ravagers", "cine_kraxthul_x4_evo",
+            "cine_vexara_x6_wyrms", "cine_vexara_x7_relays", "cine_kraxthul_x8_eclipse",
             "officer_cast_banner", "officer_cast_warcry",
             "officer_order_assault", "officer_order_hold", "officer_order_hunt",
             "officer_order_move", "officer_order_retreat",
@@ -646,7 +654,9 @@ namespace ForsakenLords.Audio
                 if (_webVoicePollTimer <= 0f)
                 {
                     _webVoicePollTimer = 0.2f;
-                    var vpRes = JavaScriptBridge.Eval("!!(window.__flWebAudio&&window.__flWebAudio.isVoicePlaying&&window.__flWebAudio.isVoicePlaying())");
+                    var vpRes = _webAudioObj != null
+                        ? _webAudioObj.Call("isVoicePlaying")
+                        : JavaScriptBridge.Eval("!!(window.__flWebAudio&&window.__flWebAudio.isVoicePlaying&&window.__flWebAudio.isVoicePlaying())");
                     bool nowPlaying = vpRes.VariantType == Variant.Type.Bool && vpRes.AsBool();
                     if (nowPlaying && !_webVoicePlaying)
                         _webVoiceDuckTimer = MathF.Max(_webVoiceDuckTimer, 1.5f);
@@ -1949,21 +1959,36 @@ namespace ForsakenLords.Audio
             { "cine_kael_m7_corrupted", 10.20f },
             { "cine_kael_x2_ally", 9.10f },
             { "cine_kraxthul_m3_root", 9.28f },
-            { "cine_kraxthul_x1_awake", 10.20f },
+            { "cine_kraxthul_x1_awake", 12.42f },
             { "cine_kraxthul_x1_hatch", 14.95f },
+            { "cine_kraxthul_x1_larva", 9.93f },
+            { "cine_kraxthul_x2_push", 12.02f },
             { "cine_kraxthul_x3_relics", 10.35f },
+            { "cine_kraxthul_x4_evo", 10.22f },
             { "cine_kraxthul_x5_dominion", 10.83f },
             { "cine_kraxthul_x6_relays", 11.40f },
+            { "cine_kraxthul_x8_eclipse", 13.25f },
+            { "cine_hivemind_x1_creep", 10.86f },
+            { "cine_steward_m1_hovel", 5.91f },
+            { "cine_aldric_m1_march", 5.97f },
+            { "cine_aldric_m2_press", 4.72f },
+            { "cine_bram_m3_dawn", 6.22f },
+            { "cine_aldric_m4_sanctum", 5.55f },
             { "cine_lyra_m3_contact", 7.50f },
             { "cine_lyra_m4_seal", 6.70f },
+            { "cine_lyra_m5_relic", 7.33f },
+            { "cine_lyra_m8_siege", 7.95f },
             { "cine_lyra_x3_stop", 6.30f },
             { "cine_lyra_x6_counter", 5.19f },
             { "cine_vexara_m6_banter", 11.56f },
             { "cine_vexara_m7_banter", 11.48f },
             { "cine_vexara_x2_ambush", 9.58f },
+            { "cine_vexara_x3_ravagers", 10.18f },
             { "cine_vexara_x4_drop", 7.29f },
             { "cine_vexara_x4_towers", 10.69f },
+            { "cine_vexara_x6_wyrms", 10.85f },
             { "cine_vexara_x7_eclipse", 11.78f },
+            { "cine_vexara_x7_relays", 11.38f },
             { "lore_victory_chronicler", 7.89f },
             { "lore_survival_chronicle", 10.54f },
             { "lore_caldera_finale", 11.68f },
@@ -2030,7 +2055,8 @@ namespace ForsakenLords.Audio
                     {
                         _activeAmbienceId = "";
                         _lastWebAmbGain = -1f;
-                        JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopAmbience&&window.__flWebAudio.stopAmbience();");
+                        if (_webAudioObj != null) _webAudioObj.Call("stopAmbience");
+                        else JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopAmbience&&window.__flWebAudio.stopAmbience();");
                     }
                     return;
                 }
@@ -2043,8 +2069,12 @@ namespace ForsakenLords.Audio
                 {
                     _activeAmbienceId = wDesired;
                     _lastWebAmbGain = g;
-                    string gStr = g.ToString("F3", CultureInfo.InvariantCulture);
-                    JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playAmbience&&window.__flWebAudio.playAmbience('{wDesired}',{gStr});");
+                    if (_webAudioObj != null) _webAudioObj.Call("playAmbience", wDesired, g);
+                    else
+                    {
+                        string gStr = g.ToString("F3", CultureInfo.InvariantCulture);
+                        JavaScriptBridge.Eval($"window.__flWebAudio&&window.__flWebAudio.playAmbience&&window.__flWebAudio.playAmbience('{wDesired}',{gStr});");
+                    }
                 }
                 return;
             }
@@ -2105,7 +2135,8 @@ namespace ForsakenLords.Audio
             _lastWebAmbGain = -1f;
             if (IsWeb)
             {
-                JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopAmbience&&window.__flWebAudio.stopAmbience();");
+                if (_webAudioObj != null) _webAudioObj.Call("stopAmbience");
+                else JavaScriptBridge.Eval("window.__flWebAudio&&window.__flWebAudio.stopAmbience&&window.__flWebAudio.stopAmbience();");
             }
             else
             {

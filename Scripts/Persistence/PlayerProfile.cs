@@ -331,7 +331,14 @@ namespace ForsakenLords.Persistence
                     if (res.VariantType == Variant.Type.Bool && res.AsBool()) return true;
                     JavaScriptBridge.Eval("window.__flStorageRemove&&window.__flStorageRemove('latest_replay');");
                     res = JavaScriptBridge.Eval($"window.__flStorageSet?window.__flStorageSet('{SlotKey(slot)}','{escaped}'):false;");
-                    return res.VariantType == Variant.Type.Bool && res.AsBool();
+                    if (res.VariantType == Variant.Type.Bool && res.AsBool()) return true;
+                    if (slot != 0)
+                    {
+                        JavaScriptBridge.Eval("window.__flStorageRemove&&window.__flStorageRemove('save_slot_0');");
+                        res = JavaScriptBridge.Eval($"window.__flStorageSet?window.__flStorageSet('{SlotKey(slot)}','{escaped}'):false;");
+                        return res.VariantType == Variant.Type.Bool && res.AsBool();
+                    }
+                    return false;
                 }
                 string path = SlotPath(slot);
                 string? dir = Path.GetDirectoryName(path);

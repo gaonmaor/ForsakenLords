@@ -3846,6 +3846,14 @@ namespace ForsakenLords
         }
 
         private bool _missionPillToggleFocus;
+        private Func<Vec2, bool>? _isPosVisibleDelegate;
+
+        private bool IsWorldPosVisible(Vec2 pos)
+        {
+            if (_world == null) return false;
+            var vt = _world.Map.WorldToTile(pos);
+            return _world.Map.GetFog(vt.X, vt.Y) == FogState.Visible;
+        }
 
         private void FocusMissionOrSideQuest()
         {
@@ -3853,10 +3861,17 @@ namespace ForsakenLords
             if (_world.IsTutorialMode || _world.IsSurvivalMode)
             {
                 Vec2? focusPt = null;
-                if (_world.IsTutorialMode && _world.TutorialStep >= 4)
+                if (_world.IsTutorialMode)
                 {
-                    for (int i = 0; i < _world.Units.Count; i++)
-                        if (_world.Units[i].IsAlive && _world.Units[i].Faction == FactionId.Enemy) { focusPt = _world.Units[i].Position; break; }
+                    if (_world.TutorialStep == 2)
+                        focusPt = _world.GetBuildingOfType(_localFaction, BuildingType.Barracks, true)?.Center;
+                    else if (_world.TutorialStep == 3)
+                        focusPt = _world.GetBuildingOfType(_localFaction, BuildingType.Watchtower, true)?.Center;
+                    else if (_world.TutorialStep >= 4)
+                    {
+                        for (int i = 0; i < _world.Units.Count; i++)
+                            if (_world.Units[i].IsAlive && _world.Units[i].Faction == FactionId.Enemy) { focusPt = _world.Units[i].Position; break; }
+                    }
                 }
                 focusPt ??= _world.GetKeep(_localFaction)?.Center;
                 if (focusPt.HasValue)
@@ -4326,8 +4341,9 @@ namespace ForsakenLords
                     _renderer.ConsumeSimEvents(events);
                     bool suppressCampaignWinVoice = _world.ActiveMissionId > 0 && ResolveLocalMatchStatus() == MatchStatus.Victory
                         && !string.IsNullOrEmpty(CampaignCatalog.GetMission(_world.ActiveMissionId)?.VictoryEpilogue);
+                    _isPosVisibleDelegate ??= IsWorldPosVisible;
                     _audio.ConsumeSimEvents(events, new Vec2(_camera.Position.X, _camera.Position.Y),
-                        isVisible: pos => { var vt = _world.Map.WorldToTile(pos); return _world.Map.GetFog(vt.X, vt.Y) == FogState.Visible; },
+                        isVisible: _isPosVisibleDelegate,
                         suppressVictoryVoice: suppressCampaignWinVoice);
                     for (int i = 0; i < events.Count; i++)
                     {

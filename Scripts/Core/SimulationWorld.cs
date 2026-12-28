@@ -1948,10 +1948,10 @@ namespace ForsakenLords.Core
 
         public string GetTutorialObjectiveText() => TutorialStep switch
         {
-            0 => "STEP 1/5: Move or Attack-Move a unit [Tap ground / R-Click / M / V]",
+            0 => "STEP 1/5: Move or Attack-Move a unit [Double-Tap ground / R-Click / M / V]",
             1 => "STEP 2/5: Train a Peasant or build a structure",
-            2 => "STEP 3/5: Send a Peasant to Barracks/Archery to evolve",
-            3 => "STEP 4/5: Select a Watchtower and upgrade it",
+            2 => "STEP 3/5: Select a Peasant & tap Barracks (or click Barracks -> Shieldguard)",
+            3 => "STEP 4/5: Select Watchtower & upgrade (Frost/Cannon in CMD or Long-Press)",
             4 => "STEP 5/5: Defeat the incoming scout raiders!",
             _ => "TUTORIAL COMPLETE!"
         };
@@ -2367,6 +2367,10 @@ namespace ForsakenLords.Core
                     SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y), true);
                 if (GetBuildingOfType(FactionId.Player, BuildingType.Watchtower, true) == null)
                     SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Watchtower, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 3), true);
+                // Reserve 1 surplus Peasant (4 workers vs 3 duty quota) so Step 3/5 Barracks evolution is never blocked by DUTY quotas
+                Player.DesiredTimberWorkers = 2;
+                Player.DesiredOreWorkers = 1;
+                Player.DesiredBuilderWorkers = 0;
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "TUTORIAL_WELCOME"));
             }
             RefreshPopulation();
@@ -13164,10 +13168,16 @@ namespace ForsakenLords.Core
                     earlyObjectiveTrigger = true;
             }
             if (ElapsedTime < beat.TriggerTimeSec && !earlyObjectiveTrigger) return;
-            if (_campaignEventStage > 0 && string.IsNullOrEmpty(beat.SpawnAction))
+            if (_campaignEventStage > 0 && (string.IsNullOrEmpty(beat.SpawnAction) || ElapsedTime - beat.TriggerTimeSec < 10f))
             {
+                var prevBeat = spec.CutsceneBeats[_campaignEventStage - 1];
+                float prevVoiceDur = prevBeat.MinDurationSec > 0.1f ? prevBeat.MinDurationSec : 8.0f;
+                float scaledVoiceGap = (prevVoiceDur + 0.8f) * MathF.Max(1f, SimSpeed);
                 float minBeatGap = earlyObjectiveTrigger ? 6f : 10f;
-                if (ElapsedTime - _lastCampaignBeatTime < minBeatGap) return;
+                float effectiveGap = string.IsNullOrEmpty(beat.SpawnAction)
+                    ? MathF.Max(minBeatGap, scaledVoiceGap)
+                    : MathF.Max(6f, scaledVoiceGap);
+                if (ElapsedTime - _lastCampaignBeatTime < effectiveGap) return;
             }
             _campaignEventStage++;
             _lastCampaignBeatTime = ElapsedTime;
