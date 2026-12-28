@@ -46,6 +46,7 @@ namespace ForsakenLords
         private MatchReplayData? _lastReplayData;
         private bool _pauseMenuOpen;
         private bool _applyingUiScale;
+        private bool _isTouchDevice;
         private float _profileSaveDebounce;
         private float _pinSyncTimer;
         private float _prePauseSpeed = 1.0f;
@@ -327,6 +328,7 @@ namespace ForsakenLords
                     w, h, dpi, isMobileOs, isWebTouch,
                     _profile.Data.HudScalePct,
                     _profile.Data.UiLayoutOverride);
+                _isTouchDevice = isMobileOs || isWebTouch;
 
                 var rootWin = GetTree().Root;
                 if (rootWin != null && MathF.Abs(rootWin.ContentScaleFactor - decision.ContentScale) > 0.01f)
@@ -350,6 +352,7 @@ namespace ForsakenLords
         public override void _UnhandledInput(InputEvent @event)
         {
             if (_splash.IsPlaying) return;
+            if (@event is InputEventScreenTouch) _isTouchDevice = true;
             if (_inMapEditor && _world != null && _editorStampKind < 0)
             {
                 if (@event is InputEventScreenTouch est)
@@ -380,19 +383,6 @@ namespace ForsakenLords
             }
             if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
 
-            if (_inMapEditor && key.CtrlPressed && _world != null && (key.Keycode == Key.Y || (key.Keycode == Key.Z && key.ShiftPressed)))
-            {
-                if (_world.Map.RedoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Redid map edit", new Color(0.68f, 0.96f, 0.56f)); _audio.PlayUiClick(); }
-                else _hud.ShowToast("Nothing to redo", new Color(0.76f, 0.78f, 0.84f));
-                GetViewport().SetInputAsHandled();
-                return;
-            }
-            if (_inMapEditor && key.Keycode == Key.Z && key.CtrlPressed && _world != null)
-            {
-                if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
-                GetViewport().SetInputAsHandled();
-                return;
-            }
             if (key.Keycode == Key.Escape)
             {
                 if (_hud.TryCloseInMatchChat()) { GetViewport().SetInputAsHandled(); return; }
@@ -405,7 +395,21 @@ namespace ForsakenLords
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (_hud.IsChatInputFocused) return;
+            if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit || _hud.IsChatInputFocused) return;
+            if (_inMapEditor && key.CtrlPressed && _world != null && (key.Keycode == Key.Y || (key.Keycode == Key.Z && key.ShiftPressed)))
+            {
+                if (_world.Map.RedoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Redid map edit", new Color(0.68f, 0.96f, 0.56f)); _audio.PlayUiClick(); }
+                else _hud.ShowToast("Nothing to redo", new Color(0.76f, 0.78f, 0.84f));
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+            if (_inMapEditor && key.Keycode == Key.Z && key.CtrlPressed && _world != null)
+            {
+                if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
+                else _hud.ShowToast("Nothing to undo", new Color(0.76f, 0.78f, 0.84f));
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if ((key.Keycode == Key.Enter || key.Keycode == Key.KpEnter) && _inMatch && (_lan.IsHost || _lan.IsClient || _lan.IsSpectator))
             {
                 _hud.ToggleInMatchChatBar();
@@ -453,12 +457,32 @@ namespace ForsakenLords
                     GetViewport().SetInputAsHandled();
                     return;
                 }
-                if (key.Keycode == Key.C && _selectedUnitId >= 0)
+                if (key.Keycode == Key.C)
                 {
-                    if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.PlantCreepNode, EntityId = _selectedUnitId });
-                    else if (_world.OrderPlantCreepNode(_selectedUnitId)) _hud.ShowToast("Bio-Creep Node planted!", new Color(0.76f, 0.34f, 0.98f));
-                    GetViewport().SetInputAsHandled();
-                    return;
+                    UnitEntity? queen = null;
+                    var qIds = CollectActiveSelectionUnitIds();
+                    for (int qi = 0; qi < qIds.Count; qi++)
+                    {
+                        var qu = _world.GetUnit(qIds[qi]);
+                        if (qu != null && qu.IsAlive && !qu.IsHiddenInside && qu.Faction == _localFaction && qu.Type == UnitType.BroodQueen)
+                        {
+                            if (queen == null || qu.CreepNodeCooldown < queen.CreepNodeCooldown) queen = qu;
+                        }
+                    }
+                    if (queen != null)
+                    {
+                        if (IsLanClient) _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.PlantCreepNode, EntityId = queen.Id });
+                        else if (_world.OrderPlantCreepNode(queen.Id)) _hud.ShowToast("Bio-Creep Node planted!", new Color(0.76f, 0.34f, 0.98f));
+                        else
+                        {
+                            _audio.PlayError();
+                            _hud.ShowToast(queen.CreepNodeCooldown > 0.1f
+                                ? $"Creep Node recharging ({(int)MathF.Ceiling(queen.CreepNodeCooldown)}s)!"
+                                : "Cannot plant Bio-Creep Node here!", new Color(1f, 0.50f, 0.40f));
+                        }
+                        GetViewport().SetInputAsHandled();
+                        return;
+                    }
                 }
             }
 
@@ -966,6 +990,8 @@ namespace ForsakenLords
                 case Key.P:
                     {
                         var kp = _world.GetKeep(_localFaction);
+                        var pFs = _world.GetFaction(_localFaction);
+                        bool isXenoP = pFs.Race == RaceId.XenoHive;
                         if (IsLanClient && kp != null)
                         {
                             var ut = kp.Type == BuildingType.Overhive ? UnitType.Drone : UnitType.Peasant;
@@ -975,44 +1001,29 @@ namespace ForsakenLords
                         else if (_world.QueuePeasantAtAnyKeep(_localFaction))
                         {
                             _audio.PlayUiClick();
-                            string msg = kp?.Type == BuildingType.Overhive ? "Drone queued at Overhive" : "Peasant queued at Keep";
+                            string msg = isXenoP ? "Drone queued at Overhive" : "Peasant queued at Keep";
                             _hud.ShowToast(msg, new Color(0.55f, 0.94f, 0.48f));
+                        }
+                        else
+                        {
+                            _audio.PlayError();
+                            if (pFs.PopFree <= 0)
+                            {
+                                _audio.PlayHeraldVoice("pop_full");
+                                _hud.ShowToast(isXenoP ? "Swarm Supply Full — morph a Brood Pit!" : "Population Full — build a Hovel!", new Color(1f, 0.42f, 0.30f));
+                            }
+                            else
+                            {
+                                _audio.PlayHeraldVoice("need_ore");
+                                _hud.ShowToast(isXenoP ? "Need 40 Ore (or free queue slot) for Drone!" : "Need 45 Ore (or free queue slot) for Peasant!", new Color(1f, 0.56f, 0.32f));
+                            }
                         }
                         GetViewport().SetInputAsHandled();
                         break;
                     }
                 case Key.B:
                     {
-                        var lurkers = new List<UnitEntity>();
-                        var bIds = CollectActiveSelectionUnitIds();
-                        for (int bi = 0; bi < bIds.Count; bi++)
-                        {
-                            var lu = _world.GetUnit(bIds[bi]);
-                            if (lu != null && lu.IsAlive && !lu.IsHiddenInside && lu.Faction == _localFaction && lu.Type == UnitType.SporeLurker)
-                                lurkers.Add(lu);
-                        }
-                        if (lurkers.Count > 0)
-                        {
-                            // Classic RTS group burrow: if any selected Lurker is unburrowed, burrow them; else unburrow all
-                            bool anyUnburrowed = false;
-                            for (int li = 0; li < lurkers.Count; li++)
-                                if (!lurkers[li].IsBurrowed) { anyUnburrowed = true; break; }
-                            int toggled = 0;
-                            for (int li = 0; li < lurkers.Count; li++)
-                            {
-                                var lurk = lurkers[li];
-                                if (anyUnburrowed && lurk.IsBurrowed) continue;
-                                if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
-                                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = lurk.Id });
-                                else
-                                    _world.ToggleBurrow(lurk.Id);
-                                toggled++;
-                            }
-                            _audio.PlayUiClick();
-                            if (toggled > 0)
-                                _hud.ShowToast(anyUnburrowed ? $"Burrowed {toggled} Spore Lurker{(toggled == 1 ? "" : "s")}" : $"Unburrowed {toggled} Spore Lurker{(toggled == 1 ? "" : "s")}", new Color(0.76f, 0.42f, 1f));
-                        }
-                        else
+                        if (!ToggleSelectedLurkersBurrow(-1))
                         {
                             _hud.SelectTab(0);
                             _audio.PlayUiClick();
@@ -1395,7 +1406,10 @@ namespace ForsakenLords
             {
                 if (_replayPlayer == null) return;
                 if (!_replayPlayer.Playing && _replayPlayer.CurrentTime >= _replayPlayer.Duration - 0.05f && _world != null)
+                {
                     _replayPlayer.Seek(_replayPlayer.StartTime, _world);
+                    _renderer.ClearTransientFx();
+                }
                 _replayPlayer.Playing = !_replayPlayer.Playing;
             };
             _hud.OnReplayCycleSpeed += () =>
@@ -1403,13 +1417,14 @@ namespace ForsakenLords
                 if (_replayPlayer == null) return;
                 _replayPlayer.Speed = _replayPlayer.Speed < 1.5f ? 2.0f : (_replayPlayer.Speed < 3.0f ? 4.0f : 1.0f);
             };
-            _hud.OnReplaySeek += sec => { if (_replayPlayer != null && _world != null) _replayPlayer.Seek(sec, _world); };
+            _hud.OnReplaySeek += sec => { if (_replayPlayer != null && _world != null) { _replayPlayer.Seek(sec, _world); _renderer.ClearTransientFx(); } };
             _hud.OnReplayNextBookmark += () =>
             {
                 if (_replayPlayer == null || _world == null) return;
                 var bm = _replayPlayer.NextBookmark();
                 if (bm == null) return;
                 _replayPlayer.Seek(bm.TimeSec, _world);
+                _renderer.ClearTransientFx();
                 _camera.FocusWorldPosition(new Vector2(bm.X, bm.Y));
                 _hud.ShowToast($"* {bm.Label}", new Color(1f, 0.86f, 0.34f));
             };
@@ -1684,7 +1699,7 @@ namespace ForsakenLords
                         int added = _world.AssignUnitsToSquad(_localFaction, selCombatIds, targetSq.Id);
                         if (added > 0)
                         {
-                            Color sc = WorldRenderer.SquadColors[targetSq.ColorIndex % WorldRenderer.SquadColors.Length];
+                            Color sc = WorldRenderer.GetSquadColor(targetSq.ColorIndex, _profile.Data.ColorblindMode);
                             _audio.PlayOrderHorn();
                             _hud.ShowToast($"Added {added} troop{(added == 1 ? "" : "s")} -> Group {idx + 1} ({targetSq.Name})", sc);
                             SelectSquad(targetSq.Id);
@@ -1718,7 +1733,7 @@ namespace ForsakenLords
                     var newSq = _world.FormCompanyFromUnits(_localFaction, selCombatIds, out int cnt);
                     if (newSq != null)
                     {
-                        Color sc = WorldRenderer.SquadColors[newSq.ColorIndex % WorldRenderer.SquadColors.Length];
+                        Color sc = WorldRenderer.GetSquadColor(newSq.ColorIndex, _profile.Data.ColorblindMode);
                         _audio.PlayOrderHorn();
                         _renderer.SpawnCommandPing(new Vector2(newSq.ZoneCenter.X, newSq.ZoneCenter.Y), sc);
                         int grpNum = _world.GetFactionSquads(_localFaction).Count;
@@ -1984,7 +1999,7 @@ namespace ForsakenLords
                     int g = _world.GatherNearbyCombatUnitsUnderNearestOfficer(_localFaction, dest, out var gSq);
                     if (g > 0 && gSq != null)
                     {
-                        Color sc = WorldRenderer.SquadColors[gSq.ColorIndex % WorldRenderer.SquadColors.Length];
+                        Color sc = WorldRenderer.GetSquadColor(gSq.ColorIndex, _profile.Data.ColorblindMode);
                         _audio.PlayOrderHorn();
                         _renderer.SpawnCommandPing(wp, sc);
                         _hud.ShowToast($"Gathered {g} troop{(g == 1 ? "" : "s")} under {gSq.Name}!", sc);
@@ -2032,11 +2047,7 @@ namespace ForsakenLords
                     {
                         if (su.Type == UnitType.SporeLurker)
                         {
-                            if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
-                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = su.Id });
-                            else
-                                _world.ToggleBurrow(su.Id);
-                            _audio.PlayUiClick();
+                            ToggleSelectedLurkersBurrow(su.Id);
                         }
                         else if (IsLanClient)
                         {
@@ -2753,16 +2764,14 @@ namespace ForsakenLords
                 _hud.OnToggleBurrow += uid =>
                 {
                     if (_world == null) return;
-                    if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
-                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = uid });
-                    else
-                        _world.ToggleBurrow(uid);
-                    _audio.PlayUiClick();
+                    ToggleSelectedLurkersBurrow(uid);
                     _hud.UpdateSelection(_selectedUnitId, _selectedBuildingId, _selectedSquadId, _selectedUnitIds);
                 };
             _hud.OnCancelQueue += bid =>
             {
                 if (_world == null) return;
+                var qb = _world.GetBuilding(bid);
+                if (qb == null || qb.Faction != _localFaction) return;
                 if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
                 {
                     _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CancelQueue, EntityId = bid, IntArg = -1 });
@@ -2778,6 +2787,8 @@ namespace ForsakenLords
             _hud.OnCancelQueueAt += (bid, idx) =>
             {
                 if (_world == null) return;
+                var qb = _world.GetBuilding(bid);
+                if (qb == null || qb.Faction != _localFaction) return;
                 if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
                 {
                     _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CancelQueue, EntityId = bid, IntArg = idx });
@@ -2793,6 +2804,8 @@ namespace ForsakenLords
             _hud.OnCancelDojoTrainee += (bid, uid) =>
             {
                 if (_world == null) return;
+                var qb = _world.GetBuilding(bid);
+                if (qb == null || qb.Faction != _localFaction) return;
                 if (_lan != null && _lan.IsClient && _lan.IsConnectedMatch)
                 {
                     _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CancelDojoTrainee, EntityId = bid, IntArg = uid, TargetId = uid });
@@ -2843,7 +2856,7 @@ namespace ForsakenLords
                     _audio.PlayOrderHorn();
                     if (u != null && sq != null)
                     {
-                        Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                        Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode);
                         _renderer.SpawnCommandPing(new Vector2(u.Position.X, u.Position.Y), sc);
                         _hud.ShowToast($"{u.DisplayName} -> {sq.Name}", sc);
                     }
@@ -2863,7 +2876,7 @@ namespace ForsakenLords
                 var sq = _world.FormCompanyFromUnits(_localFaction, srcIds, out int cnt);
                 if (sq != null)
                 {
-                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode);
                     _audio.PlayOrderHorn();
                     _renderer.SpawnCommandPing(new Vector2(sq.ZoneCenter.X, sq.ZoneCenter.Y), sc);
                     _hud.ShowToast($"Formed {sq.Name} ({cnt} troop{(cnt == 1 ? "" : "s")})!", sc);
@@ -2886,7 +2899,7 @@ namespace ForsakenLords
                         var ltSq = _world.GetSquad(selLt.SquadId);
                         if (added > 0 && ltSq != null)
                         {
-                            Color sc = WorldRenderer.SquadColors[ltSq.ColorIndex % WorldRenderer.SquadColors.Length];
+                            Color sc = WorldRenderer.GetSquadColor(ltSq.ColorIndex, _profile.Data.ColorblindMode);
                             _audio.PlayOrderHorn();
                             _hud.ShowToast($"Added {added} troop{(added == 1 ? "" : "s")} -> {ltSq.Name}!", sc);
                             SelectSquad(ltSq.Id);
@@ -2912,7 +2925,7 @@ namespace ForsakenLords
                 var sq = _world.GetSquad(sqId);
                 if (moved > 0 && sq != null)
                 {
-                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode);
                     _audio.PlayOrderHorn();
                     _hud.ShowToast($"Assigned {moved} troop{(moved == 1 ? "" : "s")} -> {sq.Name}", sc);
                     SelectSquad(sq.Id);
@@ -2954,7 +2967,7 @@ namespace ForsakenLords
                 var sq = _world.GetSquad(sqId);
                 if (added > 0 && sq != null)
                 {
-                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode);
                     _audio.PlayOrderHorn();
                     _hud.ShowToast($"Gathered {added} troop{(added == 1 ? "" : "s")} under {sq.Name}!", sc);
                     SyncSelectionToViews();
@@ -2979,7 +2992,7 @@ namespace ForsakenLords
                 var dst = _world.GetSquad(dstId);
                 if (moved > 0 && dst != null)
                 {
-                    Color sc = WorldRenderer.SquadColors[dst.ColorIndex % WorldRenderer.SquadColors.Length];
+                    Color sc = WorldRenderer.GetSquadColor(dst.ColorIndex, _profile.Data.ColorblindMode);
                     _audio.PlayOrderHorn();
                     _hud.ShowToast($"Merged {moved} troop{(moved == 1 ? "" : "s")} into {dst.Name}!", sc);
                     SelectSquad(dst.Id);
@@ -3001,7 +3014,7 @@ namespace ForsakenLords
                 var newSq = _world.SplitSquadHalf(sqId, out int moved);
                 if (newSq != null)
                 {
-                    Color sc = WorldRenderer.SquadColors[newSq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    Color sc = WorldRenderer.GetSquadColor(newSq.ColorIndex, _profile.Data.ColorblindMode);
                     _audio.PlayOrderHorn();
                     _hud.ShowToast($"Split off {newSq.Name} ({moved} troops)!", sc);
                     SelectSquad(newSq.Id);
@@ -3951,14 +3964,14 @@ namespace ForsakenLords
             {
                 _camera.InputEnabled = _inMatch && !_pauseMenuOpen && !_hud.HasOpenSubModal && !_hud.IsBlockingCutsceneVisible && !_endModalShown;
                 _camera.AllowLongPress = !HasPendingMode();
-                bool isMobileOs = OS.HasFeature("android") || OS.HasFeature("ios");
-                _renderer.CursorWorldPos = (isMobileOs && _placingBuilding.HasValue)
+                bool isTouch = _isTouchDevice || OS.HasFeature("android") || OS.HasFeature("ios");
+                _renderer.CursorWorldPos = (isTouch && _placingBuilding.HasValue)
                     ? _camera.Position
                     : _camera.ScreenToWorld(GetViewport().GetMousePosition());
                 bool guiHovered = GetViewport().GuiGetHoveredControl() != null;
-                _renderer.SuppressWorldHover = _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsRadialOrQuickMenuOpen || guiHovered || isMobileOs;
-                _renderer.SuppressBuildingGhost = _pauseMenuOpen || _hud.HasOpenSubModal || (!isMobileOs && guiHovered);
-                _renderer.SuppressPendingReticle = _pauseMenuOpen || _hud.HasOpenSubModal || (!isMobileOs && guiHovered) || (isMobileOs && HasPendingTacticalMapOrder());
+                _renderer.SuppressWorldHover = _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsRadialOrQuickMenuOpen || guiHovered || isTouch;
+                _renderer.SuppressBuildingGhost = _pauseMenuOpen || _hud.HasOpenSubModal || (!isTouch && guiHovered);
+                _renderer.SuppressPendingReticle = _pauseMenuOpen || _hud.HasOpenSubModal || (!isTouch && guiHovered) || (isTouch && HasPendingTacticalMapOrder());
             }
             _camera.SuppressSingleFingerDrag = false;
             if ((!_pauseMenuOpen && !_hud.HasOpenSubModal) || _lan.IsConnectedMatch)
@@ -4398,20 +4411,34 @@ namespace ForsakenLords
 
             if (_pendingBombardUnitId >= 0)
             {
-                bool ok;
-                if (IsLanClient)
+                var bombIds = new List<int>();
+                var activeIds = CollectActiveSelectionUnitIds();
+                for (int bi = 0; bi < activeIds.Count; bi++)
                 {
-                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackGround, EntityId = _pendingBombardUnitId, X = worldPos.X, Y = worldPos.Y });
-                    ok = true;
+                    var bu = _world.GetUnit(activeIds[bi]);
+                    if (bu != null && bu.IsAlive && !bu.IsHiddenInside && bu.Faction == _localFaction && bu.CanAttackGround)
+                        bombIds.Add(bu.Id);
                 }
-                else ok = _world.IssueUnitAttackGround(_pendingBombardUnitId, new Vec2(worldPos.X, worldPos.Y));
-                if (ok)
+                if (bombIds.Count == 0) bombIds.Add(_pendingBombardUnitId);
+                int ordered = 0;
+                for (int bi = 0; bi < bombIds.Count; bi++)
+                {
+                    int bid = bombIds[bi];
+                    if (IsLanClient)
+                    {
+                        _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.AttackGround, EntityId = bid, X = worldPos.X, Y = worldPos.Y });
+                        ordered++;
+                    }
+                    else if (_world.IssueUnitAttackGround(bid, new Vec2(worldPos.X, worldPos.Y)))
+                        ordered++;
+                }
+                if (ordered > 0)
                 {
                     _audio.PlayOrderMove();
-                    var bombU = _world.GetUnit(_pendingBombardUnitId);
+                    var bombU = _world.GetUnit(bombIds[0]);
                     if (bombU != null) _audio.PlayUnitOrderVoice(bombU, "siege");
                     _renderer.SpawnCommandPing(worldPos, new Color(1.0f, 0.56f, 0.16f));
-                    _hud.ShowToast("Bombardment target locked!", new Color(1.0f, 0.72f, 0.28f));
+                    _hud.ShowToast(ordered > 1 ? $"Bombardment locked ({ordered} siege)!" : "Bombardment target locked!", new Color(1.0f, 0.72f, 0.28f));
                 }
                 CancelPendingModes();
                 return;
@@ -4478,7 +4505,7 @@ namespace ForsakenLords
                             return;
                         }
                         _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CompanyAction, IntArg = 0, EntityId = pick.Id, TargetId = sq.Id });
-                        Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                        Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode);
                         _audio.PlayOrderHorn();
                         _renderer.SpawnCommandPing(new Vector2(pick.Position.X, pick.Position.Y), sc);
                         _hud.ShowToast($"{pick.Spec.Name} -> {sq.Name}", sc);
@@ -4489,7 +4516,7 @@ namespace ForsakenLords
                     }
                     if (_world.AssignUnitToSquad(pick.Id, sq.Id))
                     {
-                        Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                        Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode);
                         _audio.PlayOrderHorn();
                         _renderer.SpawnCommandPing(new Vector2(pick.Position.X, pick.Position.Y), sc);
                         _hud.ShowToast($"{pick.Spec.Name} -> {sq.Name}", sc);
@@ -4546,9 +4573,14 @@ namespace ForsakenLords
                 }
                 _audio.PlaySelectUnit();
                 TriggerUnitSelectVoice(friendly);
-                if (Godot.Input.IsKeyPressed(Key.Shift) && (_selectedUnitIds.Count > 0 || _selectedUnitId >= 0))
+                if (Godot.Input.IsKeyPressed(Key.Shift) && (_selectedUnitIds.Count > 0 || _selectedUnitId >= 0 || _selectedSquadId >= 0))
                 {
-                    if (_selectedUnitIds.Count == 0 && _selectedUnitId >= 0) _selectedUnitIds.Add(_selectedUnitId);
+                    if (_selectedUnitIds.Count == 0)
+                    {
+                        var seeded = CollectActiveSelectionUnitIds();
+                        for (int si = 0; si < seeded.Count; si++)
+                            if (!_selectedUnitIds.Contains(seeded[si])) _selectedUnitIds.Add(seeded[si]);
+                    }
                     if (_selectedUnitIds.Contains(friendly.Id))
                     {
                         if (_selectedUnitIds.Count > 1) _selectedUnitIds.Remove(friendly.Id);
@@ -5006,7 +5038,7 @@ namespace ForsakenLords
                 {
                     SelectSquad(u.SquadId);
                     var sq = _world.GetSquad(u.SquadId);
-                    if (sq != null) _hud.ShowToast($"Selected {sq.Name}", WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length]);
+                    if (sq != null) _hud.ShowToast($"Selected {sq.Name}", WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode));
                 }
                 else SelectUnit(u.Id);
                 _audio.PlaySelectUnit();
@@ -5053,7 +5085,7 @@ namespace ForsakenLords
                 {
                     SelectSquad(tappedSelf.SquadId);
                     var sq = _world.GetSquad(tappedSelf.SquadId);
-                    if (sq != null) _hud.ShowToast($"Selected {sq.Name}", WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length]);
+                    if (sq != null) _hud.ShowToast($"Selected {sq.Name}", WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode));
                     _audio.PlaySelectUnit();
                     return;
                 }
@@ -5732,6 +5764,44 @@ namespace ForsakenLords
             return best;
         }
 
+        private bool ToggleSelectedLurkersBurrow(int fallbackUid)
+        {
+            if (_world == null) return false;
+            var lurkers = new List<UnitEntity>();
+            var bIds = CollectActiveSelectionUnitIds();
+            for (int bi = 0; bi < bIds.Count; bi++)
+            {
+                var lu = _world.GetUnit(bIds[bi]);
+                if (lu != null && lu.IsAlive && !lu.IsHiddenInside && lu.Faction == _localFaction && lu.Type == UnitType.SporeLurker)
+                    lurkers.Add(lu);
+            }
+            if (lurkers.Count == 0 && fallbackUid >= 0)
+            {
+                var fb = _world.GetUnit(fallbackUid);
+                if (fb != null && fb.IsAlive && !fb.IsHiddenInside && fb.Faction == _localFaction && fb.Type == UnitType.SporeLurker)
+                    lurkers.Add(fb);
+            }
+            if (lurkers.Count == 0) return false;
+            bool anyUnburrowed = false;
+            for (int li = 0; li < lurkers.Count; li++)
+                if (!lurkers[li].IsBurrowed) { anyUnburrowed = true; break; }
+            int toggled = 0;
+            for (int li = 0; li < lurkers.Count; li++)
+            {
+                var lurk = lurkers[li];
+                if (anyUnburrowed && lurk.IsBurrowed) continue;
+                if (IsLanClient)
+                    _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.ToggleBurrow, EntityId = lurk.Id });
+                else
+                    _world.ToggleBurrow(lurk.Id);
+                toggled++;
+            }
+            _audio.PlayUiClick();
+            if (toggled > 0)
+                _hud.ShowToast(anyUnburrowed ? $"Burrowed {toggled} Spore Lurker{(toggled == 1 ? "" : "s")}" : $"Unburrowed {toggled} Spore Lurker{(toggled == 1 ? "" : "s")}", new Color(0.76f, 0.42f, 1f));
+            return true;
+        }
+
         private BuildingEntity? FindBuildingAt(Vector2 worldPos, float roofPadY = 0f)
         {
             if (_world == null) return null;
@@ -5739,7 +5809,15 @@ namespace ForsakenLords
             {
                 var b = _world.Buildings[i];
                 if (!b.IsAlive) continue;
-                if (b.Faction != _localFaction && _world.Map.GetFog(b.TileOrigin.X + 1, b.TileOrigin.Y + 1) == FogState.Unexplored) continue;
+                if (b.Faction != _localFaction)
+                {
+                    bool anyExplored = false;
+                    for (int dy = 0; dy < b.HeightTiles && !anyExplored; dy++)
+                        for (int dx = 0; dx < b.WidthTiles && !anyExplored; dx++)
+                            if (_world.Map.GetFog(b.TileOrigin.X + dx, b.TileOrigin.Y + dy) != FogState.Unexplored)
+                                anyExplored = true;
+                    if (!anyExplored) continue;
+                }
                 if (new Rect2(b.TileOrigin.X * WorldMap.TileSize, b.TileOrigin.Y * WorldMap.TileSize - roofPadY,
                     b.WidthTiles * WorldMap.TileSize, b.HeightTiles * WorldMap.TileSize + roofPadY).HasPoint(worldPos))
                     return b;
@@ -5979,7 +6057,7 @@ namespace ForsakenLords
                     int addedSq = _world.AssignUnitsToSquad(_localFaction, combatIds, targetSq.Id);
                     if (addedSq > 0)
                     {
-                        Color sc = WorldRenderer.SquadColors[targetSq.ColorIndex % WorldRenderer.SquadColors.Length];
+                        Color sc = WorldRenderer.GetSquadColor(targetSq.ColorIndex, _profile.Data.ColorblindMode);
                         _audio.PlayOrderHorn();
                         _hud.ShowToast($"Added {addedSq} troop{(addedSq == 1 ? "" : "s")} -> Group {idx + 1} ({targetSq.Name})", sc);
                         SyncControlGroupPinsToHud();
@@ -6130,7 +6208,7 @@ namespace ForsakenLords
                     int totalTroops = sq.MemberIds.Count + (_world?.GetUnit(sq.LieutenantUnitId) is { IsAlive: true } ? 1 : 0);
                     labels[i] = $"G{i + 1}:{totalTroops}";
                     filled[i] = true;
-                    colors[i] = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    colors[i] = WorldRenderer.GetSquadColor(sq.ColorIndex, _profile.Data.ColorblindMode);
                     tooltips[i] = $"{sq.Name} ({totalTroops} troops • {sq.Order})\nTap: Select • Double-tap: Center • Shift/Right-click: Add selected";
                 }
                 else if (cg.UnitIds.Count > 1)

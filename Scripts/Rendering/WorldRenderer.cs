@@ -396,11 +396,13 @@ namespace ForsakenLords.Rendering
             new(0.76f, 0.86f, 1.00f)  // Co. 6: Ice Lavender
         };
 
-        private Color GetSquadPaletteColor(int colorIndex)
+        public static Color GetSquadColor(int colorIndex, bool colorblind)
         {
-            var pal = ColorblindMode ? SquadColorsColorblind : SquadColors;
+            var pal = colorblind ? SquadColorsColorblind : SquadColors;
             return pal[(uint)colorIndex % (uint)pal.Length];
         }
+
+        private Color GetSquadPaletteColor(int colorIndex) => GetSquadColor(colorIndex, ColorblindMode);
 
         private readonly Dictionary<int, (int Num, Color Col)> _localSquadLookup = new();
         private bool _frameAltShowBars;
@@ -555,6 +557,32 @@ namespace ForsakenLords.Rendering
             InitAmbientCritters();
             InitFogOverlay();
             SyncFogTexture();
+        }
+
+        public void ClearTransientFx()
+        {
+            _floats.Clear();
+            _particles.Clear();
+            _spellRings.Clear();
+            _commandPings.Clear();
+            _pillars.Clear();
+            _skyBeams.Clear();
+            _hurricanes.Clear();
+            _arrowFans.Clear();
+            _lightningArcs.Clear();
+            _ruins.Clear();
+            _dragonBreaths.Clear();
+            _scorchPatches.Clear();
+            foreach (var ft in _fallingTrees) ft.Sprite.QueueFree();
+            foreach (var c in _corpses) c.Sprite.QueueFree();
+            _fallingTrees.Clear();
+            _corpses.Clear();
+            _propShakeTimers.Clear();
+            _hitStopTimers.Clear();
+            _hitStopFired.Clear();
+            _lightningAlpha = 0f;
+            QueueRedraw();
+            _topFxLayer?.QueueRedraw();
         }
 
         private void ClearDynamicSprites()
@@ -2661,7 +2689,9 @@ namespace ForsakenLords.Rendering
                     animSt.WheelAngle += disp * (dirX >= -0.05f ? 1f : -1f) * 0.11f;
                 }
 
-                bool isCarrying = (u.Type == UnitType.Peasant || u.Type == UnitType.Drone) && u.State == UnitState.ReturningResource && u.CarriedAmount > 0;
+                bool isCarrying = (u.Type == UnitType.Peasant || u.Type == UnitType.Drone)
+                    && u.CarriedAmount > 0
+                    && (u.State == UnitState.ReturningResource || u.State == UnitState.Moving || u.State == UnitState.Idle);
                 bool inWindup = false;
                 bool inAction = false;
                 TileKind? gatherKind = null;
@@ -4925,7 +4955,7 @@ namespace ForsakenLords.Rendering
                             Vector2 flag = c + new Vector2(0, -76);
                             int banIdx = b.Faction == LocalFaction ? CosmeticKeepBanner : 0;
                             Color fc = b.Faction != LocalFaction
-                                ? new Color(0.92f, 0.26f, 0.24f)
+                                ? (ColorblindMode ? new Color(1.0f, 0.64f, 0.14f) : new Color(0.92f, 0.26f, 0.24f))
                                 : banIdx switch
                                 {
                                     1 => new Color(1.0f, 0.82f, 0.22f), // Gilded Sun
@@ -4986,7 +5016,9 @@ namespace ForsakenLords.Rendering
                         {
                             float fl = MathF.Sin(_animTime * (6.0f + _currentWindGust * 4.5f) + b.Id) * (2.6f + _currentWindGust * 2.5f);
                             Vector2 pnt = c + new Vector2(-34f, -44f);
-                            Color fc = b.Faction == LocalFaction ? new Color(0.24f, 0.64f, 1f) : new Color(0.92f, 0.26f, 0.24f);
+                            Color fc = b.Faction == LocalFaction
+                                ? (ColorblindMode ? new Color(0.18f, 0.88f, 1f) : new Color(0.24f, 0.64f, 1f))
+                                : (ColorblindMode ? new Color(1.0f, 0.64f, 0.14f) : new Color(0.92f, 0.26f, 0.24f));
                             ci.DrawLine(pnt + new Vector2(0, 14), pnt, new Color(0.92f, 0.78f, 0.40f), 2f);
                             DrawTri(ci, pnt, pnt + new Vector2(15 + _currentWindGust * 3f, 3 + fl), pnt + new Vector2(0, 9), fc);
                             Vector2 lantern = c + new Vector2(36f, -8f + MathF.Sin(_animTime * 4.2f + b.Id) * 1.4f);

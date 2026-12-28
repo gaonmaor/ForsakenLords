@@ -134,6 +134,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? UnitPeasantChopUp { get; private set; }
         public static Texture2D? UnitPeasantMineUp { get; private set; }
         public static Texture2D? UnitPeasantCarry { get; private set; }
+        public static Texture2D? UnitPeasantCarryOre { get; private set; }
+        public static Texture2D? UnitPeasantCarryOreBack { get; private set; }
         public static Texture2D? UnitPeasantAction { get; private set; }
         public static Texture2D? UnitPeasantMine { get; private set; }
         public static Texture2D? UnitPeasantBuild { get; private set; }
@@ -378,6 +380,8 @@ namespace ForsakenLords.Rendering
         public static Texture2D? DecalCrater { get; private set; }
         public static Texture2D? UnitPeasantCarryBack { get; private set; }
         public static Texture2D? UnitXenoDroneCarry { get; private set; }
+        public static Texture2D? UnitXenoDroneCarryTimber { get; private set; }
+        public static Texture2D? UnitXenoDroneCarryTimberBack { get; private set; }
         public static Texture2D? UnitFootmanAttackBack { get; private set; }
         public static Texture2D? UnitArcherAttackBack { get; private set; }
         public static Texture2D? UnitSunlanceAttackBack { get; private set; }
@@ -579,6 +583,8 @@ namespace ForsakenLords.Rendering
             UnitPeasantChopUp = LoadTex("res://Assets/Sprites/units/unit_peasant_chop_up.png");
             UnitPeasantMineUp = LoadTex("res://Assets/Sprites/units/unit_peasant_mine_up.png");
             UnitPeasantCarry = LoadTex("res://Assets/Sprites/units/unit_peasant_carry.png");
+            UnitPeasantCarryOre = LoadTex("res://Assets/Sprites/units/unit_peasant_carry_ore.png");
+            UnitPeasantCarryOreBack = LoadTex("res://Assets/Sprites/units/unit_peasant_carry_ore_back.png");
             UnitPeasantAction = LoadTex("res://Assets/Sprites/units/unit_peasant_action.png");
             UnitPeasantMine = LoadTex("res://Assets/Sprites/units/unit_peasant_mine.png");
             UnitPeasantBuild = LoadTex("res://Assets/Sprites/units/unit_peasant_build.png");
@@ -819,6 +825,8 @@ namespace ForsakenLords.Rendering
             DecalCrater = LoadTex("res://Assets/Sprites/props/decal_crater.png");
             UnitPeasantCarryBack = LoadTex("res://Assets/Sprites/units/unit_peasant_carry_back.png");
             UnitXenoDroneCarry = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_carry.png");
+            UnitXenoDroneCarryTimber = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_carry_timber.png");
+            UnitXenoDroneCarryTimberBack = LoadTex("res://Assets/Sprites/units/unit_xeno_drone_carry_timber_back.png");
             UnitFootmanAttackBack = LoadTex("res://Assets/Sprites/units/unit_footman_attack_back.png");
             UnitArcherAttackBack = LoadTex("res://Assets/Sprites/units/unit_archer_attack_back.png");
             UnitSunlanceAttackBack = LoadTex("res://Assets/Sprites/units/unit_sunlance_attack_back.png");
@@ -1327,6 +1335,11 @@ namespace ForsakenLords.Rendering
                     return UnitXenoBileBomberAttack ?? UnitXenoBileBomber;
                 if (u.Type == UnitType.Drone && isCarrying)
                 {
+                    if (u.CarriedResourceKind == TileKind.Forest)
+                    {
+                        if (facingNorth && UnitXenoDroneCarryTimberBack != null) return UnitXenoDroneCarryTimberBack;
+                        if (!facingNorth && UnitXenoDroneCarryTimber != null) return UnitXenoDroneCarryTimber;
+                    }
                     if (facingNorth && UnitXenoDroneCarryBack != null) return UnitXenoDroneCarryBack;
                     if (!facingNorth && UnitXenoDroneCarry != null) return UnitXenoDroneCarry;
                 }
@@ -1367,9 +1380,14 @@ namespace ForsakenLords.Rendering
                 return ForUnitType(u.Type);
             }
 
-            // Peasant carrying timber/ore shoulder pack (front & back 3/4!)
+            // Peasant carrying timber logs or golden ore sack (front & back 3/4!)
             if (u.Type == UnitType.Peasant && isCarrying)
             {
+                if (u.CarriedResourceKind == TileKind.OreVein)
+                {
+                    if (facingNorth && UnitPeasantCarryOreBack != null) return UnitPeasantCarryOreBack;
+                    if (!facingNorth && UnitPeasantCarryOre != null) return UnitPeasantCarryOre;
+                }
                 if (facingNorth && UnitPeasantCarryBack != null) return UnitPeasantCarryBack;
                 if (!facingNorth && UnitPeasantCarry != null) return UnitPeasantCarry;
             }

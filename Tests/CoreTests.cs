@@ -535,6 +535,8 @@ namespace ForsakenLords.Tests
             Run("v1.68.0 Wave-51A: LAN chat RemoveChild freeze fix, Spectator disconnect Rival guard, burrowed Lurker stealth targeting/squad guard, Replay LAN disconnect & Mutators, FallenHero KillCount, numeric seed preset preservation & SaveCodec LastCampaignBeatTime", TestV168Wave51ASaveLanReplayAndMapEditorFixes);
             Run("v1.68.0 Wave-52B: Touch popover global-coord fix, scrollable CMD dock, Desktop Fallen-Hero Revive & empty HeroStrip hide, narrow Save/Load 2-tap DEL, Xeno officer voices, FoW shake/spatial destroy, Neutral Boss no-Dreadlord leak, Subtitle parity & Judge v6 stages 121-122", TestV168Wave52BUiAudioSubtitlesAndJudgeEvolution);
             Run("v1.68.0 Wave-52A: Dedicated Neutral faction (no Enemy Doctrine/upgrade leak), ground-only elevation (fair anti-air), ranged Hero auto-cast ranges, Commander exclusive auto-cast, Attack-Ground/FrostBolt splash, Neutral camp guard-tracking/leash, summon squad/Broodlord fixes, TownPortal squad sync & Xeno CDR floor", TestV168Wave52ACombatSpellsSummonsCampsAndTownPortalFixes);
+            Run("v1.68.0 Wave-53B: Enemy building queue/fog exploit guard, touch-lift-over-HUD ghost-finger cleanup, desktop marquee/pan over HUD + 0.42s right-hold ring sync, mobile WebAssembly placement ghost, SelectTab uncollapse & LineEdit focus guard, group Burrow/Bombard, Shift+Click Company & Replay FX / Colorblind Company parity", TestV168Wave53BControlsTouchSelectionHotkeysAndVisualParity);
+            Run("v1.68.0 Wave-53A: Supply-drop PopCap hold on queue completion & ReviveFallenHero PopCap/Squad fix, destroyed building queue/upgrade refunds, AscendToHero EnteringTraining guard, no build-finish full-heal exploit, RepairAll non-locking, cargo preservation & CountActiveGatherWorkers/ExpansionKeep/InteriorForest fixes", TestV168Wave53AEconomyDojosQueuesPopCapAndRallyFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6591,7 +6593,7 @@ namespace ForsakenLords.Tests
             Assert(mainCs.Contains("SendLanGroupCommand(NetCmdKind.HoldPosition, _selectedUnitIds, dest);"), "Radial hold must route group over LAN.");
             Assert(mainCs.Contains("NetCmdKind.SquadMove, EntityId = _pendingMoveSquadId"), "Pending squad move must route over LAN.");
             Assert(mainCs.Contains("NetCmdKind.SquadMove, EntityId = _selectedSquadId"), "Smart squad click move must route over LAN.");
-            Assert(mainCs.Contains("NetCmdKind.AttackGround, EntityId = _pendingBombardUnitId"), "Pending bombard must route over LAN.");
+            Assert(mainCs.Contains("NetCmdKind.AttackGround, EntityId = bid") || mainCs.Contains("NetCmdKind.AttackGround, EntityId = _pendingBombardUnitId"), "Pending bombard must route over LAN.");
         }
 
         private static void TestAiExpansionSpacingAndSafeHeroAscension()
@@ -10538,7 +10540,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("foreach (var unitBtn in new[] { _radialMoveBtn, _radialPatrolBtn, _radialStopBtn })")
                 && hud.Contains("Plant Bio-Creep Node [Alt+C]"),
                 "RtsHud must disable unit-only radial buttons on empty ground and show accurate [Alt+C] Brood Queen hotkey.");
-            Assert(cam.Contains("else if (_mousePanning && _mousePanIsRight && !_mouseRightLongPressFired)")
+            Assert(cam.Contains("else if (_mousePanning && _mousePanIsRight && _mouseRightPressedInWorld && !_mouseRightDragged && !_mouseRightLongPressFired)")
                 && cam.Contains("else if (hadRightLongPress)"),
                 "CameraTouchController must prevent middle-mouse pan charge ring and consume right-hold release.");
         }
@@ -11895,7 +11897,7 @@ namespace ForsakenLords.Tests
             Assert(cam.Contains("else if (!wasHoldDrag) OnWorldTap?.Invoke(ScreenToWorld(lmb.Position));")
                 && !cam.Contains("if (LassoModeEnabled || Godot.Input.IsKeyPressed(Key.Shift))")
                 && cam.Contains("NotificationWMWindowFocusOut")
-                && cam.Contains("if (!st.Pressed && _activeTouches.ContainsKey(st.Index) && (_touchIsDragging || _activeTouches.Count >= 2))")
+                && cam.Contains("if (!st.Pressed && _activeTouches.ContainsKey(st.Index) && (_touchIsDragging || _activeTouches.Count >= 2")
                 && cam.Contains("if ((mm.ButtonMask & MouseButtonMask.Left) == 0)"),
                 "CameraTouchController must preserve Shift+Click/Lasso taps, self-heal HUD-swallowed releases, and reset on WM focus-out.");
 
@@ -12982,7 +12984,7 @@ namespace ForsakenLords.Tests
                 && wr.Contains("if (u.IsCommander)")
                 && wr.Contains("Gleaming golden Commander crown crest")
                 && main.Contains("_renderer.SuppressPendingReticle =")
-                && cam.Contains("MathF.Max(0.42f, LongPressDelaySec)")
+                && cam.Contains("DesktopRightLongPressDelaySec = 0.42f")
                 && ent.Contains("LieutenantArchetype.StormriderCaptain => \"Stormrider Cmdr. \""),
                 "WorldRenderer/Main/Camera/Entities must wire reticle guards/pills, Commander crown & Stormrider Cmdr. title, and 0.42s desktop right-click hold.");
         }
@@ -13258,6 +13260,174 @@ namespace ForsakenLords.Tests
             Assert(wCd.CastHeroSkill(xhA.Id) && wCd.CastHeroSkill(xhB.Id), "Both maxed Xeno Heroes cast skill.");
             Assert(xhB.HeroSkillCooldown < xhA.HeroSkillCooldown - 0.5f,
                 $"ArcaneSwiftness + TomeOfWisdom must still reduce cooldown on maxed Xeno Hero (plain={xhA.HeroSkillCooldown:F2}s, swift+tome={xhB.HeroSkillCooldown:F2}s).");
+        }
+
+        private static void TestV168Wave53BControlsTouchSelectionHotkeysAndVisualParity()
+        {
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            // 1. Enemy building fog/queue exploit fix
+            Assert(hud.Contains("if (b.Faction != LocalFaction)")
+                && hud.Contains("\"ENEMY STRUCTURE\"")
+                && main.Contains("if (qb == null || qb.Faction != _localFaction) return;"),
+                "RtsHud & Main must never expose or allow canceling enemy building queues/upgrades.");
+
+            // 2. Touch ghost-finger cleanup + Desktop marquee/pan over HUD + 0.42s right-hold ring sync
+            Assert(cam.Contains("DesktopRightLongPressDelaySec = 0.42f")
+                && cam.Contains("_touchIsDragging || _activeTouches.Count >= 2 || GetViewport().GuiGetHoveredControl() != null")
+                && cam.Contains("if (@event is InputEventMouseMotion mmActive && (_mousePanning || _mouseLeftDown))"),
+                "CameraTouchController must clean up touches lifted over HUD, keep marquee/pan alive over HUD, and sync 0.42s desktop right-hold charge ring.");
+
+            // 3. Mobile WebAssembly placement ghost + SelectTab uncollapse + LineEdit focus guard + Patrol [L]
+            Assert(main.Contains("_isTouchDevice = isMobileOs || isWebTouch;")
+                && main.Contains("if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit || _hud.IsChatInputFocused) return;")
+                && (hud.Contains("_drawerCollapsed = false;\n            SwitchDrawerTab(tabIdx);") || hud.Contains("_drawerCollapsed = false;\r\n            SwitchDrawerTab(tabIdx);")),
+                "Main & RtsHud must detect WebAssembly touch devices for placement ghost, guard LineEdit focus before Map Editor undo/redo, and uncollapse drawer on SelectTab.");
+            Assert(hud.Contains("target point [L].") && hud.Contains("_lanIpEdit.HasFocus()"),
+                "RtsHud QuickMenu must label Patrol as [L] and include LAN IP/Port LineEdits in IsChatInputFocused.");
+
+            // 4. Group Burrow/Bombard + Shift+Click Company + full footprint FindBuildingAt + Replay ClearTransientFx + Colorblind GetSquadColor
+            Assert(main.Contains("private bool ToggleSelectedLurkersBurrow(int fallbackUid)")
+                && main.Contains("Bombardment locked ({ordered} siege)!")
+                && main.Contains("_selectedUnitIds.Count > 0 || _selectedUnitId >= 0 || _selectedSquadId >= 0")
+                && main.Contains("_renderer.ClearTransientFx();")
+                && wr.Contains("public void ClearTransientFx()")
+                && wr.Contains("public static Color GetSquadColor(int colorIndex, bool colorblind)"),
+                "Main & WorldRenderer must support Group Burrow/Bombard, Shift+Click Company, full-footprint FindBuildingAt, Replay ClearTransientFx, and Colorblind GetSquadColor.");
+        }
+
+        private static void TestV168Wave53AEconomyDojosQueuesPopCapAndRallyFixes()
+        {
+            // 1. Supply-drop PopCap hold: losing Hovel after queueing must hold spawn at 0s instead of exceeding PopCap
+            var wPop = new SimulationWorld(seed: 5301, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            wPop.Player.Timber = 900; wPop.Player.Ore = 900;
+            var kp = wPop.GetKeep(FactionId.Player)!;
+            // Fill pop to just below cap, queue 1 peasant, then destroy Hovel (away from Footmen) so AliveUnits >= PopCap!
+            var hov = wPop.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(kp.TileOrigin.X + 8, kp.TileOrigin.Y + 6), true);
+            wPop.RefreshPopulation();
+            for (int g = 0; g < 30 && wPop.Player.PopUsed < wPop.Player.PopCap - 1; g++)
+            {
+                wPop.SpawnUnit(FactionId.Player, UnitType.Footman, kp.Center + new Vec2(-80f, -60f));
+                wPop.RefreshPopulation();
+            }
+            Assert(wPop.QueuePeasantAtAnyKeep(FactionId.Player), "Queue peasant while PopFree == 1.");
+            hov.Hp = 1f;
+            var killer = wPop.SpawnUnit(FactionId.Enemy, UnitType.Ravager, hov.Center + new Vec2(36f, 0f));
+            wPop.IssueUnitAttackBuilding(killer.Id, hov.Id);
+            StepSeconds(wPop, 6.0f, 0.1f);
+            Assert(!hov.IsAlive && wPop.Player.AliveUnits > wPop.Player.PopCap && kp.TrainQueue.Count == 1,
+                $"Queued peasant must hold when Hovel dies and supply drops (alive={wPop.Player.AliveUnits}, cap={wPop.Player.PopCap}, q={kp.TrainQueue.Count}).");
+
+            // 2. ReviveFallenHero enforces PopCap and never ghost-adds Officer Hero to another squad via Altar rally
+            var wRev = new SimulationWorld(seed: 5302, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            wRev.Player.Timber = 900; wRev.Player.Ore = 900;
+            var rkp = wRev.GetKeep(FactionId.Player)!;
+            var altar = wRev.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(rkp.TileOrigin.X + 4, rkp.TileOrigin.Y), true);
+            wRev.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Aldric", BaseType = UnitType.Champion, Lineage = HeroLineage.Warlord, Level = 3, Rank = OfficerRank.Lieutenant });
+            for (int g = 0; g < 30 && wRev.Player.PopUsed < wRev.Player.PopCap; g++)
+            {
+                wRev.SpawnUnit(FactionId.Player, UnitType.Footman, rkp.Center + new Vec2(90f, 0f));
+                wRev.RefreshPopulation();
+            }
+            wRev.RefreshPopulation();
+            Assert(!wRev.ReviveFallenHero(FactionId.Player, 0), "ReviveFallenHero must fail when PopUsed >= PopCap.");
+            // Add Hovel so PopCap opens, rally Altar onto Squad 1's unit, revive Lieutenant Hero -> must NOT ghost-join Squad 1!
+            wRev.SpawnBuilding(FactionId.Player, BuildingType.Hovel, new Int2(rkp.TileOrigin.X - 3, rkp.TileOrigin.Y), true);
+            wRev.RefreshPopulation();
+            var sq1 = wRev.GetFactionSquads(FactionId.Player)[0];
+            var sq1Lt = wRev.GetUnit(sq1.LieutenantUnitId)!;
+            altar.RallyTargetUnitId = sq1Lt.Id;
+            Assert(wRev.ReviveFallenHero(FactionId.Player, 0), "ReviveFallenHero must succeed once PopCap has room.");
+            var revivedHero = wRev.GetActiveHeroes(FactionId.Player)[0];
+            Assert(revivedHero.SquadId != sq1.Id && !sq1.MemberIds.Contains(revivedHero.Id),
+                "Revived Officer Hero must own its own squad and never be ghost-added to Altar's rallied squad.");
+
+            // 3. Destroyed building refunds prepaid TrainQueue & ActiveUpgrade resources
+            var wRef = new SimulationWorld(seed: 5303, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            wRef.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
+            wRef.Player.Timber = 800; wRef.Player.Ore = 800;
+            var refKp = wRef.GetKeep(FactionId.Player)!;
+            var refForge = wRef.SpawnBuilding(FactionId.Player, BuildingType.Blacksmith, new Int2(refKp.TileOrigin.X + 5, refKp.TileOrigin.Y), true);
+            int tBefore = wRef.Player.Timber, oBefore = wRef.Player.Ore;
+            Assert(wRef.ResearchUpgrade(FactionId.Player, UpgradeKind.Weapons), "Start Weapons upgrade at Forge.");
+            Assert(wRef.Player.Timber < tBefore || wRef.Player.Ore < oBefore, "Upgrade cost deducted.");
+            refForge.Hp = 1f;
+            var refKiller = wRef.SpawnUnit(FactionId.Enemy, UnitType.Ravager, refForge.Center + new Vec2(36f, 0f));
+            wRef.IssueUnitAttackBuilding(refKiller.Id, refForge.Id);
+            StepSeconds(wRef, 2.0f, 0.1f);
+            Assert(!refForge.IsAlive && wRef.Player.Timber == tBefore && wRef.Player.Ore == oBefore,
+                $"Destroyed Blacksmith must refund prepaid Weapons upgrade (T={wRef.Player.Timber}/{tBefore}, O={wRef.Player.Ore}/{oBefore}).");
+
+            // 4. AscendToHero while EnteringTraining cancels pending Dojo so Hero stats aren't wiped
+            var wAsc = new SimulationWorld(seed: 5304, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            wAsc.Player.Timber = 900; wAsc.Player.Ore = 900;
+            var akp = wAsc.GetKeep(FactionId.Player)!;
+            wAsc.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(akp.TileOrigin.X - 4, akp.TileOrigin.Y), true);
+            var bar = wAsc.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(akp.TileOrigin.X + 5, akp.TileOrigin.Y), true);
+            var wdn = wAsc.SpawnUnit(FactionId.Player, UnitType.Warden, akp.Center + new Vec2(10f, 95f));
+            wdn.Disciplines = TrainingDiscipline.Combat | TrainingDiscipline.Archery;
+            var snc = wAsc.SpawnBuilding(FactionId.Player, BuildingType.ArcaneSanctum, new Int2(akp.TileOrigin.X + 8, akp.TileOrigin.Y), true);
+            Assert(wAsc.SendUnitToBuilding(wdn.Id, snc.Id) && wdn.State == UnitState.EnteringTraining, "Warden enters Sanctum training.");
+            Assert(wAsc.AscendToHero(wdn.Id), "Ascend Warden to Hero.");
+            Assert(wdn.State != UnitState.EnteringTraining && !snc.ActiveTraineeIds.Contains(wdn.Id),
+                "AscendToHero must cancel pending Dojo entry so Hero stats cannot be overwritten on graduation.");
+
+            // 5. Completing construction under fire does NOT full-heal building from damaged HP to 100%
+            var wBld = new SimulationWorld(seed: 5305, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = wBld.GetKeep(FactionId.Player)!;
+            var pool = wBld.SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(ov.TileOrigin.X + 5, ov.TileOrigin.Y), false);
+            pool.IsMorphing = true;
+            pool.BuildProgress = pool.Spec.BuildTime - 0.05f;
+            pool.Hp = 15f;
+            StepSeconds(wBld, 0.2f, 0.05f);
+            Assert(pool.IsConstructed && pool.Hp < pool.MaxHp * 0.50f,
+                $"Damaged morphing building must keep combat damage on completion instead of jumping to 100% HP (hp={pool.Hp:F1}/{pool.MaxHp:F1}).");
+
+            // 6. IssueRepairAll does NOT permanently lock gatherers into ManualDutyOverride BuildAndRepair
+            var wRep = new SimulationWorld(seed: 5306, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            var r2kp = wRep.GetKeep(FactionId.Player)!;
+            r2kp.Hp = r2kp.MaxHp - 20f;
+            int sentRep = wRep.IssueRepairAll(FactionId.Player);
+            Assert(sentRep >= 1, "IssueRepairAll dispatches nearby workers.");
+            int lockedManualBuilders = 0;
+            foreach (var u in wRep.Units)
+                if (u.Faction == FactionId.Player && u.IsWorker && u.AssignedDuty == WorkerDuty.BuildAndRepair && u.ManualDutyOverride)
+                    lockedManualBuilders++;
+            Assert(lockedManualBuilders == 0, "IssueRepairAll must NOT permanently lock gatherers into ManualDutyOverride BuildAndRepair.");
+
+            // 7. OrderWorkerToBuildOrRepair on full-HP building must NOT prematurely cancel EnteringTraining
+            var pTrain = wAsc.SpawnUnit(FactionId.Player, UnitType.Peasant, akp.Center + new Vec2(30f, 80f));
+            Assert(wAsc.SendUnitToBuilding(pTrain.Id, bar.Id) && pTrain.State == UnitState.EnteringTraining, "Peasant enters Barracks.");
+            Assert(!wAsc.OrderWorkerToBuildOrRepair(pTrain.Id, akp.Id), "OrderWorkerToBuildOrRepair rejects full-HP Keep.");
+            Assert(pTrain.State == UnitState.EnteringTraining && bar.ActiveTraineeIds.Contains(pTrain.Id),
+                "Rejected repair click on full-HP building must NOT cancel Peasant's pending Dojo entry.");
+
+            // 8. QueuePeasantAtAnyKeep uses expansion Keep when primary Keep is full (6/6)
+            var wExp = new SimulationWorld(seed: 5308, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+            wExp.Player.Timber = 900; wExp.Player.Ore = 900; wExp.Player.PopCap = 40;
+            var k1 = wExp.GetKeep(FactionId.Player)!;
+            var k2 = wExp.SpawnBuilding(FactionId.Player, BuildingType.Keep, new Int2(k1.TileOrigin.X + 7, k1.TileOrigin.Y), true);
+            wExp.RefreshPopulation();
+            for (int qi = 0; qi < GameCatalog.MaxKeepQueue; qi++)
+                Assert(wExp.QueueBuildingUnit(k1.Id, UnitType.Peasant), "Fill primary Keep queue.");
+            Assert(wExp.QueuePeasantAtAnyKeep(FactionId.Player) && k2.TrainQueue.Count == 1,
+                "QueuePeasantAtAnyKeep must route to expansion Keep when primary Keep queue is full.");
+
+            // 9. Workers show dedicated Gold/Ore carry sprites when mining OreVein and Timber sprites when chopping Forest
+            string root = FindRepoRoot()!;
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            Assert(System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_peasant_carry_ore.png"))
+                && System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_peasant_carry_ore_back.png"))
+                && System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_drone_carry_timber.png"))
+                && System.IO.File.Exists(System.IO.Path.Combine(root, "Assets", "Sprites", "units", "unit_xeno_drone_carry_timber_back.png"))
+                && sv.Contains("u.CarriedResourceKind == TileKind.OreVein")
+                && sv.Contains("UnitPeasantCarryOre")
+                && sv.Contains("UnitXenoDroneCarryTimber"),
+                "SpriteVault must load and select dedicated Peasant Gold-Ore and Xeno Drone Timber carry sprites based on CarriedResourceKind.");
         }
     }
 }

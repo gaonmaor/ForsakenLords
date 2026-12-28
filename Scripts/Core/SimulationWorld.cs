@@ -1778,7 +1778,8 @@ namespace ForsakenLords.Core
                             else { u.MaxHp = MathF.Round(u.MaxHp * 1.14f); u.AttackDamage = MathF.Round(u.AttackDamage * 1.12f); u.Hp = u.MaxHp; }
                             Events.Add(new SimEvent(SimEventKind.HeroLevelUp, u.Position, u.Faction, u.HeroLevel, $"LV.{u.HeroLevel}!"));
                         }
-                        u.Hp = u.MaxHp;
+                        if (u.IsHero) RecalculateHeroStats(u, fullHeal: true);
+                    else u.Hp = u.MaxHp;
                     }
                     break;
                 case SurvivalBlessingKind.EliteReinforcements:
@@ -2812,7 +2813,8 @@ namespace ForsakenLords.Core
 
         public bool QueuePeasantAtAnyKeep(FactionId faction)
         {
-            var keep = GetKeep(faction);
+            var bt = GetFaction(faction).Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.Keep;
+            var keep = GetLeastBusyQueueBuilding(faction, bt) ?? GetKeep(faction);
             if (keep == null) return false;
             return keep.Type == BuildingType.Overhive
                 ? QueueBuildingUnit(keep.Id, UnitType.Drone)
@@ -2988,7 +2990,14 @@ namespace ForsakenLords.Core
             candidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
             for (int i = 0; i < candidates.Count && sent < 2; i++)
             {
-                if (OrderWorkerToBuildOrRepair(candidates[i].Unit.Id, damaged.Id)) sent++;
+                var rw = candidates[i].Unit;
+                ClearTransientOrders(rw);
+                rw.TargetTile = null;
+                rw.TargetUnitId = -1;
+                rw.TargetBuildingId = damaged.Id;
+                rw.State = UnitState.Building;
+                AssignPath(rw, NearestPointAroundBuilding(damaged, rw.Position));
+                sent++;
             }
             if (sent > 0)
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, damaged.Center, faction, sent, $"Repairing {damaged.Spec.ShortName} ({sent})"));
@@ -3295,7 +3304,8 @@ namespace ForsakenLords.Core
                 var u = Units[i];
                 if (u.Faction != faction || !IsWorkerEligibleForDojo(u, fs, tBusy, oBusy, bBusy, anyBuildWork)) continue;
                 float bias = u.State == UnitState.Idle ? -600f : (u.AssignedDuty == WorkerDuty.Auto ? -400f : -120f);
-                float score = Vec2.Distance(u.Position, targetPos) + bias;
+                float cargoPenalty = u.CarriedAmount > 0 ? 260f : 0f;
+                float score = Vec2.Distance(u.Position, targetPos) + bias + cargoPenalty;
                 if (score < bestScore) { bestScore = score; best = u; }
             }
             return best;
@@ -3773,6 +3783,7 @@ namespace ForsakenLords.Core
             if (CountTotalHeroes(u.Faction) >= GameCatalog.MaxHeroesPerPlayer) return false;
 
             if (fs.Ore < GameCatalog.HeroAscendCostOre) return false;
+            CancelPendingDojoIfEntering(u);
             fs.Ore -= GameCatalog.HeroAscendCostOre;
 
             u.IsHero = true;
@@ -3805,7 +3816,9 @@ namespace ForsakenLords.Core
         public bool ReviveFallenHero(FactionId faction, int fallenIndex)
         {
             if (ActiveMissionId > 0 && !IsHeroReviveUnlockedInCampaign(faction)) return false;
+            RefreshPopulation();
             FactionState fs = GetFaction(faction);
+            if (fs.PopUsed >= fs.PopCap) return false;
             var altar = fs.Race == RaceId.XenoHive
                 ? GetBuildingOfType(faction, BuildingType.Overhive, requireConstructed: true)
                 : GetBuildingOfType(faction, BuildingType.AltarOfLords, requireConstructed: true);
@@ -3822,14 +3835,6 @@ namespace ForsakenLords.Core
             if (!Map.IsWalkable(sTile.X, sTile.Y)) sTile = Map.FindNearestWalkableTile(sTile.X, sTile.Y, 6);
             spawnPt = Map.TileToWorldCenter(sTile.X, sTile.Y);
             var h = SpawnUnit(faction, rec.BaseType, spawnPt);
-            Vec2 revRally = ResolveBuildingRallyDest(altar, h);
-            if (Vec2.Distance(spawnPt, revRally) > 64f)
-            {
-                h.ManualMoveTarget = revRally;
-                h.State = UnitState.Moving;
-                AssignPath(h, revRally);
-            }
-            RefreshPopulation();
             h.Name = rec.Name;
             h.IsHero = true;
             h.CampaignHeroId = rec.CampaignHeroId;
@@ -3887,6 +3892,15 @@ namespace ForsakenLords.Core
             h.Consumables.AddRange(rec.Consumables);
             h.Relics.AddRange(rec.Relics);
             RecalculateHeroStats(h, fullHeal: true);
+            // Resolve rally AFTER restoring IsHero/Rank/SquadId so Officer Heroes are never ghost-added to another squad!
+            Vec2 revRally = ResolveBuildingRallyDest(altar, h);
+            if (h.SquadId < 0 && Vec2.Distance(spawnPt, revRally) > 64f)
+            {
+                h.ManualMoveTarget = revRally;
+                h.State = UnitState.Moving;
+                AssignPath(h, revRally);
+            }
+            RefreshPopulation();
             Events.Add(new SimEvent(SimEventKind.HeroAscended, h.Position, faction, 0f, $"REVIVED: {h.DisplayName}"));
             return true;
         }
@@ -4961,9 +4975,15 @@ namespace ForsakenLords.Core
                 }
                 if (resSnap.HasValue)
                 {
-                    b.RallyResourceTile = resSnap.Value;
+                    Int2 rTile = resSnap.Value;
+                    if (!Map.HasAdjacentWalkable(rTile.X, rTile.Y))
+                    {
+                        var reachable = Map.FindNearestResourceTile(Map.TileToWorldCenter(rTile.X, rTile.Y), resKind, 6);
+                        if (reachable.HasValue) rTile = reachable.Value;
+                    }
+                    b.RallyResourceTile = rTile;
                     b.RallyTargetUnitId = -1;
-                    b.RallyPoint = Map.TileToWorldCenter(resSnap.Value.X, resSnap.Value.Y);
+                    b.RallyPoint = Map.TileToWorldCenter(rTile.X, rTile.Y);
                     string tag = resKind == TileKind.OreVein ? "Ore" : "Timber";
                     Events.Add(new SimEvent(SimEventKind.OrderIssued, b.RallyPoint, b.Faction, 0f, $"{b.Spec.ShortName} Rally -> {tag}"));
                     return true;
@@ -5451,10 +5471,16 @@ namespace ForsakenLords.Core
             var u = GetUnit(unitId);
             if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsWorker || u.IsMilitia) return false;
             if (u.State == UnitState.TrainingInside) return false;
-            CancelPendingDojoIfEntering(u);
             TileKind kind = Map.GetTile(tile.X, tile.Y);
             if (kind != TileKind.Forest && kind != TileKind.OreVein) return false;
             if (Map.GetResource(tile.X, tile.Y) <= 0) return false;
+            if (!Map.HasAdjacentWalkable(tile.X, tile.Y))
+            {
+                var edgeTile = Map.FindNearestResourceTile(Map.TileToWorldCenter(tile.X, tile.Y), kind, 6);
+                if (!edgeTile.HasValue) return false;
+                tile = edgeTile.Value;
+            }
+            CancelPendingDojoIfEntering(u);
 
             u.AssignedDuty = kind == TileKind.Forest ? WorkerDuty.GatherTimber : WorkerDuty.MineOre;
             u.ManualDutyOverride = true;
@@ -5475,10 +5501,10 @@ namespace ForsakenLords.Core
             var b = GetBuilding(buildingId);
             if (u == null || !u.IsAlive || u.IsHiddenInside || !u.IsWorker || u.IsMilitia) return false;
             if (u.State == UnitState.TrainingInside) return false;
-            CancelPendingDojoIfEntering(u);
             if (b == null || !b.IsAlive || b.Faction != u.Faction) return false;
             if (b.Spec.IsOrganic && (b.IsConstructed || b.IsMorphing)) return false;
             if (b.IsConstructed && b.Hp >= b.MaxHp) return false;
+            CancelPendingDojoIfEntering(u);
 
             u.AssignedDuty = WorkerDuty.BuildAndRepair;
             u.ManualDutyOverride = true;
@@ -5647,6 +5673,12 @@ namespace ForsakenLords.Core
         {
             TileKind kind = Map.GetTile(tile.X, tile.Y);
             if (kind != TileKind.Forest && kind != TileKind.OreVein) return;
+            if (!Map.HasAdjacentWalkable(tile.X, tile.Y))
+            {
+                var edgeTile = Map.FindNearestResourceTile(Map.TileToWorldCenter(tile.X, tile.Y), kind, 6);
+                if (!edgeTile.HasValue) return;
+                tile = edgeTile.Value;
+            }
             WorkerDuty duty = kind == TileKind.Forest ? WorkerDuty.GatherTimber : WorkerDuty.MineOre;
             int assigned = 0;
             for (int i = 0; i < Units.Count && assigned < 2; i++)
@@ -6148,6 +6180,7 @@ namespace ForsakenLords.Core
             int idx = (int)kind;
             if (idx < 0 || idx >= MercenaryStock.Length || MercenaryStock[idx] <= 0) return false;
             var spec = GetMercenarySpec(kind);
+            RefreshPopulation();
             var fs = GetFaction(buyer.Faction);
             if (fs.Ore < spec.CostOre || fs.PopUsed >= fs.PopCap) return false;
 
@@ -6595,7 +6628,7 @@ namespace ForsakenLords.Core
                             b.IsConstructed = true;
                             b.IsMorphing = false;
                             b.BuildProgress = b.Spec.BuildTime;
-                            b.Hp = b.MaxHp;
+                            b.Hp = Math.Clamp(b.Hp, 1f, b.MaxHp);
                             if (b.Faction == FactionId.Player) _tutTrainedOrBuilt = true;
                             Events.Add(new SimEvent(SimEventKind.BuildingComplete, b.Center, b.Faction, (float)b.Type, "XENO_HIVE_READY"));
                             RefreshPopulation();
@@ -6633,6 +6666,13 @@ namespace ForsakenLords.Core
                     b.CurrentTrainTimer -= dt * ((Mutators & BattleMutator.RapidSiege) != 0 ? 2.0f : 1.0f);
                     if (b.CurrentTrainTimer <= 0f)
                     {
+                        var qFs = GetFaction(b.Faction);
+                        if (qFs.AliveUnits >= qFs.PopCap)
+                        {
+                            // Supply-blocked after Hovel/SporeMound loss: hold at 0s until Pop frees up!
+                            b.CurrentTrainTimer = 0f;
+                            continue;
+                        }
                         UnitType trained = b.TrainQueue[0];
                         b.TrainQueue.RemoveAt(0);
                         Vec2 doorPt = NearestPointAroundBuilding(b, b.RallyPoint);
@@ -7250,6 +7290,16 @@ namespace ForsakenLords.Core
                     buildTarget = FindBuildingNeedingWork(u.Faction, u.Position);
                     u.TargetBuildingId = buildTarget?.Id ?? -1;
                 }
+                if (buildTarget == null && u.CarriedAmount > 0)
+                {
+                    var drop = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
+                    if (drop != null)
+                    {
+                        u.State = UnitState.ReturningResource;
+                        AssignPath(u, NearestPointAroundBuilding(drop, u.Position));
+                        return;
+                    }
+                }
                 if (buildTarget == null && u.AssignedDuty == WorkerDuty.BuildAndRepair && u.ManualDutyOverride)
                 {
                     bool wasWorking = u.State != UnitState.Idle;
@@ -7300,7 +7350,7 @@ namespace ForsakenLords.Core
                             buildTarget.Hp = Math.Min(buildTarget.MaxHp, buildTarget.Hp + (buildTarget.MaxHp * 0.8f / buildTarget.Spec.BuildTime) * dt * buildMult);
                             if (buildTarget.BuildProgress >= buildTarget.Spec.BuildTime)
                             {
-                                buildTarget.IsConstructed = true; buildTarget.BuildProgress = buildTarget.Spec.BuildTime; buildTarget.Hp = buildTarget.MaxHp;
+                                buildTarget.IsConstructed = true; buildTarget.BuildProgress = buildTarget.Spec.BuildTime; buildTarget.Hp = Math.Clamp(buildTarget.Hp, 1f, buildTarget.MaxHp);
                                 if (buildTarget.Faction == FactionId.Player) _tutTrainedOrBuilt = true;
                                 RefreshPopulation();
                                 Events.Add(new SimEvent(SimEventKind.BuildingComplete, buildTarget.Center, buildTarget.Faction, 0f, $"{buildTarget.Spec.Name} Built!"));
@@ -7494,7 +7544,8 @@ namespace ForsakenLords.Core
                             u.AttackDamage *= GameCatalog.CommanderDamageMult;
                         }
                     }
-                    u.Hp = u.MaxHp;
+                    if (u.IsHero) RecalculateHeroStats(u, fullHeal: true);
+                    else u.Hp = u.MaxHp;
                     if (u.Faction == FactionId.Player) _tutEvolved = true;
                     u.AssignedDuty = WorkerDuty.Auto;
                     u.TrainingBuildingId = -1; u.TrainingTargetType = null; u.TrainingTimer = 0f; u.TrainingTotalTime = 0f;
@@ -8925,6 +8976,29 @@ namespace ForsakenLords.Core
                     }
                 }
                 target.ActiveTraineeIds.Clear();
+                var dfsDestroy = GetFaction(target.Faction);
+                if (target.TrainQueue.Count > 0)
+                {
+                    RefundLarvaChargeIfBoosted(dfsDestroy, GameCatalog.GetUnit(target.TrainQueue[0]), target.CurrentTrainTotal);
+                    for (int qi = 0; qi < target.TrainQueue.Count; qi++)
+                    {
+                        var qSpec = GameCatalog.GetUnit(target.TrainQueue[qi]);
+                        dfsDestroy.Timber += qSpec.TrainCostTimber;
+                        dfsDestroy.Ore += qSpec.TrainCostOre;
+                    }
+                }
+                if (target.ActiveUpgrade != UpgradeKind.None)
+                {
+                    var (ut, uo) = GameCatalog.GetUpgradeCost(target.ActiveUpgrade, dfsDestroy.GetUpgradeLevel(target.ActiveUpgrade));
+                    dfsDestroy.Timber += ut;
+                    dfsDestroy.Ore += uo;
+                }
+                if (target.PendingTowerUpgrade != TowerUpgradeMode.None)
+                {
+                    var (tt, to) = GameCatalog.GetTowerUpgradeCost(target.PendingTowerUpgrade);
+                    dfsDestroy.Timber += tt;
+                    dfsDestroy.Ore += to;
+                }
                 target.TrainQueue.Clear();
                 target.ActiveUpgrade = UpgradeKind.None;
                 target.UpgradeTimer = 0f;
@@ -8932,6 +9006,7 @@ namespace ForsakenLords.Core
                 target.PendingTowerUpgrade = TowerUpgradeMode.None;
                 target.TowerUpgradeTimer = 0f;
                 target.TowerUpgradeTotalTime = 0f;
+                RefreshPopulation();
                 Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, target.Center, target.Faction, (float)target.Type, $"{target.WidthTiles}x{target.HeightTiles}"));
                 if (attackerFaction == FactionId.Enemy && target.Faction == FactionId.Player)
                 {
@@ -9522,7 +9597,7 @@ namespace ForsakenLords.Core
 
         private int CountWorkersAndQueued(FactionId faction)
         {
-            int c = CountWorkers(faction);
+            int c = CountActiveGatherWorkers(faction);
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var kb = Buildings[i];

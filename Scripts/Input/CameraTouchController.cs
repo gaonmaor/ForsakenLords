@@ -68,6 +68,7 @@ namespace ForsakenLords.Input
         private const float TapThresholdPx = 15f;
         private const float LongPressWobblePx = 26f;
         private const float LongPressDelaySec = 0.28f;
+        private const float DesktopRightLongPressDelaySec = 0.42f;
         private const float HoldDragStartThresholdPx = 14f;
         private const float KeyPanSpeed = 680f;
 
@@ -89,16 +90,16 @@ namespace ForsakenLords.Input
                     return true;
                 }
             }
-            else if (_mousePanning && _mousePanIsRight && !_mouseRightLongPressFired)
+            else if (_mousePanning && _mousePanIsRight && _mouseRightPressedInWorld && !_mouseRightDragged && !_mouseRightLongPressFired)
             {
                 Vector2 curMouse = GetViewport().GetMousePosition();
                 if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)
                 {
                     double elapsed = nowSec - _mouseRightDownTimeSec;
-                    if (elapsed >= 0.08 && elapsed < LongPressDelaySec)
+                    if (elapsed >= 0.08 && elapsed < DesktopRightLongPressDelaySec)
                     {
                         screenPos = _mouseDownPos;
-                        progress = (float)Math.Clamp((elapsed - 0.08) / (LongPressDelaySec - 0.08), 0.0, 1.0);
+                        progress = (float)Math.Clamp((elapsed - 0.08) / (DesktopRightLongPressDelaySec - 0.08), 0.0, 1.0);
                         return true;
                     }
                 }
@@ -218,7 +219,7 @@ namespace ForsakenLords.Input
                     _touchLongPressFired = true;
                     OnWorldLongPress?.Invoke(_touchStartPos, ScreenToWorld(_touchStartPos));
                 }
-                else if (_mousePanning && _mousePanIsRight && _mouseRightPressedInWorld && !_mouseRightDragged && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= MathF.Max(0.42f, LongPressDelaySec))
+                else if (_mousePanning && _mousePanIsRight && _mouseRightPressedInWorld && !_mouseRightDragged && !_mouseRightLongPressFired && (nowSec - _mouseRightDownTimeSec) >= DesktopRightLongPressDelaySec)
                 {
                     Vector2 curMouse = GetViewport().GetMousePosition();
                     if (curMouse.DistanceTo(_mouseDownPos) < LongPressWobblePx)
@@ -334,8 +335,8 @@ namespace ForsakenLords.Input
                     _primaryTouchId = -1;
                     return;
                 }
-                // Clean up world-started drags/pinches even if finger lifts over a HUD control that swallows ScreenTouch!
-                if (!st.Pressed && _activeTouches.ContainsKey(st.Index) && (_touchIsDragging || _activeTouches.Count >= 2))
+                // Clean up world-started touches/drags/pinches even if finger slides onto and lifts over a HUD control that swallows ScreenTouch!
+                if (!st.Pressed && _activeTouches.ContainsKey(st.Index) && (_touchIsDragging || _activeTouches.Count >= 2 || GetViewport().GuiGetHoveredControl() != null))
                 {
                     _activeTouches.Remove(st.Index);
                     if (st.Index == _primaryTouchId)
@@ -343,10 +344,13 @@ namespace ForsakenLords.Input
                         _primaryTouchId = -1;
                         foreach (var kv in _activeTouches) { _primaryTouchId = kv.Key; break; }
                     }
+                    if (_activeTouches.Count < 2) _prevPinchDist = 0f;
                     if (_activeTouches.Count == 0)
                     {
                         _touchIsDragging = false;
                         _touchHoldCancelled = false;
+                        _touchLongPressFired = false;
+                        if (Time.GetTicksMsec() * 0.001 - _lastDragTimeSec > 0.08) _inertia = Vector2.Zero;
                     }
                 }
                 return;
@@ -393,6 +397,14 @@ namespace ForsakenLords.Input
                 }
                 OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));
                 GetViewport().SetInputAsHandled();
+                return;
+            }
+            // Keep world-started left-drag marquee box-select and right/middle-drag camera pan alive even when cursor crosses HUD chrome!
+            if (@event is InputEventMouseMotion mmActive && (_mousePanning || _mouseLeftDown))
+            {
+                HandleMouseMotion(mmActive);
+                if (_lassoActive || _mouseRightDragged || (_mousePanning && !_mousePanIsRight))
+                    GetViewport().SetInputAsHandled();
                 return;
             }
             if (@event is InputEventMouseButton mb && !mb.Pressed)

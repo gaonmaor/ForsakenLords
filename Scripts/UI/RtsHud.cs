@@ -1239,7 +1239,16 @@ namespace ForsakenLords.UI
             if (_briefingModal != null && _briefingModal.Visible) CloseTopModal(_briefingModal);
             if (_campaignModal != null && _campaignModal.Visible) CloseTopModal(_campaignModal);
         }
-        public void SelectTab(int tabIdx) => SwitchDrawerTab(tabIdx);
+        public void SelectTab(int tabIdx)
+        {
+            if ((tabIdx == 2 && _tabEliteBtn != null && !_tabEliteBtn.Visible)
+                || (tabIdx == 3 && _tabTechBtn != null && !_tabTechBtn.Visible))
+                return;
+            _toolsHidden = false;
+            _drawerCollapsed = false;
+            SwitchDrawerTab(tabIdx);
+            ApplyToolsVisibility();
+        }
 
         private readonly Dictionary<float, Button> _speedBtns = new();
 
@@ -3188,11 +3197,11 @@ namespace ForsakenLords.UI
             {
                 AddQuickPopupTile("A-Move", SpriteVault.IconCmdAttack, new Color(0.92f, 0.42f, 0.30f), () => { if (multiCombatSelected) OnGroupAttackMove?.Invoke(); else OnBeginAttackMoveUnit?.Invoke(u.Id); }, tooltip: "Attack-Move toward destination, engaging all enemies along the way [V].");
                 AddQuickPopupTile("Defend", SpriteVault.IconCmdHold, new Color(0.46f, 0.68f, 0.90f), () => { if (multiCombatSelected) OnGroupHold?.Invoke(); else OnHoldUnit?.Invoke(u.Id); }, tooltip: "Hold Position: stand ground and fight enemies in range without chasing.");
-                AddQuickPopupTile("Patrol", SpriteVault.IconCmdHunt, new Color(0.36f, 0.78f, 0.98f), () => OnBeginPatrolUnit?.Invoke(u.Id), tooltip: "Patrol back and forth between current location and target point [P].");
-                AddQuickPopupTile("Stop", SpriteVault.IconCmdLeave, new Color(0.76f, 0.40f, 0.40f), () => { if (multiCombatSelected) OnGroupStop?.Invoke(); else OnStopUnit?.Invoke(u.Id); }, tooltip: "Cancel current orders and stand ready.");
+                AddQuickPopupTile("Patrol", SpriteVault.IconCmdHunt, new Color(0.36f, 0.78f, 0.98f), () => OnBeginPatrolUnit?.Invoke(u.Id), tooltip: "Patrol back and forth between current location and target point [L].");
+                AddQuickPopupTile("Stop", SpriteVault.IconCmdLeave, new Color(0.76f, 0.40f, 0.40f), () => { if (multiCombatSelected) OnGroupStop?.Invoke(); else OnStopUnit?.Invoke(u.Id); }, tooltip: "Cancel current orders and stand ready [X].");
             }
             if (u.CanAttackGround)
-                AddQuickPopupTile("Bombard", SpriteVault.IconCmdAttack, new Color(1.0f, 0.62f, 0.20f), () => OnBeginBombardUnit?.Invoke(u.Id), tooltip: "Attack-Ground Bombardment: shell target terrain area even through fog [G].");
+                AddQuickPopupTile("Bombard", SpriteVault.IconCmdAttack, new Color(1.0f, 0.62f, 0.20f), () => OnBeginBombardUnit?.Invoke(u.Id), tooltip: "Attack-Ground Bombardment: shell target terrain area even through fog.");
             if (u.Type == UnitType.SporeLurker)
                 AddQuickPopupTile(u.IsBurrowed ? "Rise" : "Burrow", SpriteVault.IconCmdHold, new Color(0.66f, 0.42f, 0.94f), () => OnToggleBurrow?.Invoke(u.Id), tooltip: "Toggle Burrow [B]: stealth ambush, +35% DMG, +30% range & rapid bio-regen.");
             if (u.CanHeal)
@@ -3269,7 +3278,7 @@ namespace ForsakenLords.UI
                     var sq = qSquads[si];
                     if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
                     int sqIdCap = sq.Id;
-                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _colorblindMode);
                     AddQuickPopupTile($"->Co.{si + 1}", SpriteVault.IconCmdAssign, sc.Darkened(0.16f), () => OnAssignSelectionToSquad?.Invoke(sqIdCap), tooltip: $"Assign selected troops into {sq.Name}");
                     addedTargets++;
                 }
@@ -3312,7 +3321,7 @@ namespace ForsakenLords.UI
                     var sq = qSquads[si];
                     if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
                     int sqIdCap = sq.Id;
-                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _colorblindMode);
                     AddQuickPopupTile($"->Co.{si + 1}", SpriteVault.IconCmdAssign, sc.Darkened(0.16f), () =>
                     {
                         if (_selectedUnitIds.Count > 1) OnAssignSelectionToSquad?.Invoke(sqIdCap);
@@ -4064,6 +4073,8 @@ namespace ForsakenLords.UI
         }
 
         public bool IsChatInputFocused => (_lanChatInput != null && _lanChatInput.HasFocus())
+            || (_lanIpEdit != null && _lanIpEdit.HasFocus())
+            || (_lanPortEdit != null && _lanPortEdit.HasFocus())
             || (_inMatchChatInput != null && _inMatchChatInput.HasFocus())
             || (_editorCodeEdit != null && _editorCodeEdit.HasFocus());
 
@@ -4987,7 +4998,7 @@ namespace ForsakenLords.UI
                 _coBtns[ci].Visible = vis;
                 if (vis)
                 {
-                    Color sc = WorldRenderer.SquadColors[squads[ci].ColorIndex % WorldRenderer.SquadColors.Length];
+                    Color sc = WorldRenderer.GetSquadColor(squads[ci].ColorIndex, _colorblindMode);
                     _coBtns[ci].Modulate = squads[ci].Id == _selectedSquadId ? sc.Lightened(0.28f) : sc;
                 }
             }
@@ -6061,7 +6072,7 @@ namespace ForsakenLords.UI
                             var sq = pSquads[si];
                             if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
                             int sqIdCap = sq.Id;
-                            Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                            Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _colorblindMode);
                             AddCmdTile($"->Co.{si + 1}", SpriteVault.IconCmdAssign, sc.Darkened(0.18f), () => OnAssignSelectionToSquad?.Invoke(sqIdCap), $"Assign all selected troops to {sq.Name}");
                             addedAssign++;
                         }
@@ -6432,7 +6443,7 @@ namespace ForsakenLords.UI
                                     var sq = pSquads[si];
                                     if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
                                     int sqId = sq.Id;
-                                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                                    Color sc = WorldRenderer.GetSquadColor(sq.ColorIndex, _colorblindMode);
                                     AddCmdTile($"->Co.{si + 1}", SpriteVault.IconCmdAssign, sc.Darkened(0.18f), () => OnAssignUnitToSquad?.Invoke(u.Id, sqId), $"Assign to {sq.Name}");
                                     addedAssign++;
                                 }
@@ -6464,9 +6475,11 @@ namespace ForsakenLords.UI
                             string bHpTxt = $"{(int)b.Hp}/{(int)b.MaxHp}";
                             if (_contextHpChipLbl.Text != bHpTxt) _contextHpChipLbl.Text = bHpTxt;
                         }
-                        _contextSub.Text = b.IsConstructed
-                        ? (b.Spec.EvolvesTo.HasValue ? $"Idle/Surplus Peasants: {availWorkers}" : "")
-                        : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%");
+                        _contextSub.Text = b.Faction == LocalFaction
+                            ? (b.IsConstructed
+                                ? (b.Spec.EvolvesTo.HasValue ? $"Idle/Surplus Peasants: {availWorkers}" : "")
+                                : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%"))
+                            : "ENEMY STRUCTURE";
                         RefreshBuildingProgressBar(b);
                         return;
                     }
@@ -6477,9 +6490,11 @@ namespace ForsakenLords.UI
                     _contextTitle.Text = b.Type == BuildingType.Keep || b.Type == BuildingType.Overhive
                         ? GameCatalog.GetKeepTierName(_world.GetFaction(b.Faction).KeepTier, _world.GetFaction(b.Faction).Race).ToUpperInvariant()
                         : (b.TowerMode != TowerUpgradeMode.None ? GameCatalog.GetTowerUpgradeName(b.TowerMode).ToUpperInvariant() : b.Spec.Name.ToUpperInvariant());
-                    _contextSub.Text = b.IsConstructed
-                        ? (b.Spec.EvolvesTo.HasValue ? $"Idle/Surplus Peasants: {availWorkers}" : "")
-                        : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%");
+                    _contextSub.Text = b.Faction == LocalFaction
+                        ? (b.IsConstructed
+                            ? (b.Spec.EvolvesTo.HasValue ? $"Idle/Surplus Peasants: {availWorkers}" : "")
+                            : (b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%"))
+                        : "ENEMY STRUCTURE";
                     RebuildBuildingStatChips(b);
                     _heroXpBar.Visible = false;
                     _heroXpLabel.Visible = false;
@@ -7376,6 +7391,26 @@ namespace ForsakenLords.UI
         private void RefreshBuildingProgressBar(BuildingEntity b)
         {
             if (_world == null) { _buildingProgRow.Visible = false; return; }
+            if (b.Faction != LocalFaction)
+            {
+                if (_bldgQueueIconRow != null) _bldgQueueIconRow.Visible = false;
+                if (!b.IsConstructed)
+                {
+                    bool vis = false;
+                    for (int dy = 0; dy < b.HeightTiles && !vis; dy++)
+                        for (int dx = 0; dx < b.WidthTiles && !vis; dx++)
+                            if (_world.Map.GetFog(b.TileOrigin.X + dx, b.TileOrigin.Y + dy) == FogState.Visible) vis = true;
+                    if (vis)
+                    {
+                        _buildingProgRow.Visible = true;
+                        _buildingProgLbl.Text = b.Spec.IsOrganic ? $"MORPHING {(int)(b.BuildRatio * 100)}%" : $"BUILDING {(int)(b.BuildRatio * 100)}%";
+                        _buildingProgBar.Value = b.BuildRatio * 100f;
+                        return;
+                    }
+                }
+                _buildingProgRow.Visible = false;
+                return;
+            }
             if (!b.IsConstructed)
             {
                 _buildingProgRow.Visible = true;
