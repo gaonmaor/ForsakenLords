@@ -389,6 +389,7 @@ namespace ForsakenLords
             }
             if (key.Keycode == Key.Escape)
             {
+                if (_hud.TryCloseInMatchChat()) { GetViewport().SetInputAsHandled(); return; }
                 if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); GetViewport().SetInputAsHandled(); return; }
                 if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel(); GetViewport().SetInputAsHandled(); return; }
                 if (_hud.TryCloseTopModal()) { GetViewport().SetInputAsHandled(); return; }
@@ -1193,10 +1194,14 @@ namespace ForsakenLords
             || _pendingBombardUnitId >= 0
             || _pendingMoveSquadId >= 0
             || _pendingRallyBuildingId >= 0
-            || _pendingAssignSquadId >= 0;
+            || _pendingAssignSquadId >= 0
+            || _lassoModeEnabled;
+
+        private bool _wasTacticallyPausedBeforeMenu;
 
         private void HandleBackOrMenuAction()
         {
+            if (_hud.TryCloseInMatchChat()) return;
             if (_hud.IsCutsceneVisible) { _hud.HideCutscene(); _audio.StopVoice(); return; }
             if (_hud.IsRadialOrQuickMenuOpen) { _hud.HideRadialWheel(); return; }
             if (_hud.TryCloseTopModal()) return;
@@ -1215,12 +1220,17 @@ namespace ForsakenLords
             bool isLanLive = _lan != null && _lan.IsConnectedMatch;
             if (open)
             {
-                if (!isLanLive) { _prePauseSpeed = _world.SimSpeed > 0.01f ? _world.SimSpeed : 1.0f; _world.SimSpeed = 0f; }
+                if (!isLanLive)
+                {
+                    _wasTacticallyPausedBeforeMenu = _world.SimSpeed <= 0.01f;
+                    _prePauseSpeed = _wasTacticallyPausedBeforeMenu ? 0f : _world.SimSpeed;
+                    _world.SimSpeed = 0f;
+                }
                 _camera.InputEnabled = false;
             }
             else
             {
-                if (!isLanLive) _world.SimSpeed = _prePauseSpeed;
+                if (!isLanLive) _world.SimSpeed = _wasTacticallyPausedBeforeMenu ? 0f : (_prePauseSpeed > 0.01f ? _prePauseSpeed : 1.0f);
                 _camera.InputEnabled = _inMatch;
             }
             _hud.SetPauseMenuVisible(open);
@@ -1253,7 +1263,7 @@ namespace ForsakenLords
             {
                 _profile.Data.ColorblindMode = !_profile.Data.ColorblindMode;
                 _profile.Save();
-                _renderer.ColorblindMode = _profile.Data.ColorblindMode;
+                SyncProfileCosmeticsAndVisuals();
                 _hud.SyncMasteryArmory(_profile.Data);
                 _audio.PlayUiClick();
                 _hud.ShowToast(_profile.Data.ColorblindMode ? "Colorblind Palette: Cyan/Amber" : "Standard Palette: Blue/Red", new Color(0.56f, 0.90f, 1f));
@@ -3062,6 +3072,14 @@ namespace ForsakenLords
                 _audio.PlayUiClick();
                 _hud.ShowToast($"Subgroup: {GameCatalog.GetUnit(subType).Name} [Tab]", new Color(0.56f, 0.88f, 1f));
             };
+            _hud.OnMinimapConsumeTacticalOrder = pos =>
+            {
+                if (!HasPendingTacticalMapOrder()) return false;
+                Color pingCol = GetPendingTacticalPingColor();
+                HandleWorldTap(pos);
+                _hud.AddMinimapPing(new Vec2(pos.X, pos.Y), pingCol);
+                return true;
+            };
             _hud.OnMinimapJump += pos =>
             {
                 if (HasPendingTacticalMapOrder())
@@ -3860,7 +3878,7 @@ namespace ForsakenLords
                 _renderer.SuppressWorldHover = _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsRadialOrQuickMenuOpen || GetViewport().GuiGetHoveredControl() != null || isMobileOs;
             }
             _camera.SuppressSingleFingerDrag = false;
-            if (!_pauseMenuOpen || _lan.IsConnectedMatch)
+            if ((!_pauseMenuOpen && !_hud.HasOpenSubModal) || _lan.IsConnectedMatch)
             {
                 if (!_lan.IsClient && !_lan.IsSpectator)
                 {
@@ -6009,11 +6027,11 @@ namespace ForsakenLords
                     labels[i] = $"{i + 1}:SQ"; filled[i] = true; colors[i] = new Color(0.40f, 0.62f, 0.86f);
                     tooltips[i] = $"Control Group {i + 1}: {(sq != null ? sq.Name : "Company")}\nTap: Select • Double-tap: Center";
                 }
-                else if (hasCombatSelected && squads != null && i == squads.Count && squads.Count < 4)
+                else if (hasCombatSelected && squads != null && squads.Count < 4 && !Array.Exists(labels, l => l != null && l.EndsWith('+')))
                 {
                     labels[i] = $"{i + 1}+";
                     filled[i] = true;
-                    colors[i] = new Color(0.94f, 0.76f, 0.30f); // Golden 1-tap "Form Group" cue!
+                    colors[i] = new Color(0.94f, 0.76f, 0.30f); // Golden 1-tap "Form Group" cue on first empty slot!
                     tooltips[i] = $"Tap to form Group {i + 1} from selected combat troops!";
                 }
                 else

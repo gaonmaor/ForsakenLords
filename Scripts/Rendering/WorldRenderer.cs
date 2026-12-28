@@ -5219,7 +5219,7 @@ namespace ForsakenLords.Rendering
                 float auraPulse = 1f + MathF.Sin(_animTime * 4f + u.Id) * 0.07f;
                 Color auraCol = u.LtArchetype switch
                 {
-                    LieutenantArchetype.VanguardCaptain => new Color(0.96f, 0.34f, 0.26f, isSelected ? 0.82f : 0.42f),
+                    LieutenantArchetype.VanguardCaptain => ColorblindMode ? new Color(0.24f, 0.90f, 1.0f, isSelected ? 0.86f : 0.46f) : new Color(0.96f, 0.34f, 0.26f, isSelected ? 0.82f : 0.42f),
                     LieutenantArchetype.RunebladeMarshal => new Color(0.32f, 0.86f, 1.0f, isSelected ? 0.84f : 0.44f),
                     LieutenantArchetype.AstralRanger => new Color(0.56f, 0.76f, 1.0f, isSelected ? 0.84f : 0.44f),
                     LieutenantArchetype.StormriderCaptain => new Color(0.28f, 0.82f, 1.0f, isSelected ? 0.88f : 0.50f),

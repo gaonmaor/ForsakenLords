@@ -10,6 +10,7 @@ namespace ForsakenLords.UI
     public partial class MinimapControl : Control
     {
         public event Action<Vector2>? OnJumpWorld;
+        public Func<Vector2, bool>? OnConsumeTacticalOrder;
         public event Action<Vector2>? OnOrderWorld;
         private SimulationWorld? _world;
         public FactionId LocalFaction { get; set; } = FactionId.Player;
@@ -127,13 +128,27 @@ namespace ForsakenLords.UI
             {
                 if (st.Pressed)
                 {
-                    if (!_dragging) { _dragging = true; _dragTouchIndex = st.Index; EmitJump(st.Position); }
+                    if (!_dragging)
+                    {
+                        if (TryConsumeTacticalOrder(st.Position)) { _dragging = false; _dragTouchIndex = -1; AcceptEvent(); return; }
+                        _dragging = true; _dragTouchIndex = st.Index; EmitJump(st.Position);
+                    }
                 }
                 else if (st.Index == _dragTouchIndex) { _dragging = false; _dragTouchIndex = -1; }
                 AcceptEvent();
             }
             else if (@event is InputEventScreenDrag sd && _dragging && sd.Index == _dragTouchIndex) { EmitJump(sd.Position); AcceptEvent(); }
-            else if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left) { _dragging = mb.Pressed; if (mb.Pressed) EmitJump(mb.Position); AcceptEvent(); }
+            else if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left)
+            {
+                if (mb.Pressed)
+                {
+                    if (TryConsumeTacticalOrder(mb.Position)) { _dragging = false; AcceptEvent(); return; }
+                    _dragging = true;
+                    EmitJump(mb.Position);
+                }
+                else _dragging = false;
+                AcceptEvent();
+            }
             else if (@event is InputEventMouseButton rmb && rmb.ButtonIndex == MouseButton.Right && rmb.Pressed) { EmitOrder(rmb.Position); AcceptEvent(); }
             else if (@event is InputEventMouseMotion mm && _dragging)
             {
@@ -141,6 +156,13 @@ namespace ForsakenLords.UI
                 EmitJump(mm.Position);
                 AcceptEvent();
             }
+        }
+
+        private bool TryConsumeTacticalOrder(Vector2 localPos)
+        {
+            if (_world == null || Size.X <= 1f || Size.Y <= 1f || OnConsumeTacticalOrder == null) return false;
+            Vector2 wPos = new(Math.Clamp(localPos.X / Size.X, 0f, 1f) * _world.Map.WorldWidth, Math.Clamp(localPos.Y / Size.Y, 0f, 1f) * _world.Map.WorldHeight);
+            return OnConsumeTacticalOrder(wPos);
         }
 
         private void EmitOrder(Vector2 localPos)
@@ -269,7 +291,7 @@ namespace ForsakenLords.UI
                 {
                     float tPulse = 0.5f + 0.5f * MathF.Sin((float)(Time.GetTicksMsec() % 1100UL) / 1100f * Mathf.Tau);
                     Vector2 tc = new((b.TileOrigin.X + b.WidthTiles * 0.5f) * sx, (b.TileOrigin.Y + b.HeightTiles * 0.5f) * sy);
-                    DrawArc(tc, 5.2f + tPulse * 3.0f, 0, Mathf.Tau, 14, new Color(1f, 0.42f, 0.24f, 0.90f), 1.6f);
+                    DrawArc(tc, 5.2f + tPulse * 3.0f, 0, Mathf.Tau, 14, ColorblindMode ? new Color(1f, 0.72f, 0.14f, 0.94f) : new Color(1f, 0.42f, 0.24f, 0.90f), 1.6f);
                 }
                 if (b.Faction != LocalFaction && !IsFootprintExplored(map, b)) continue;
                 Color c = b.Faction == LocalFaction
@@ -486,6 +508,7 @@ namespace ForsakenLords.UI
         public event Action<int>? OnAscendHero;
         public event Action<int>? OnJoinNearestSquad;
         public event Action<Vector2>? OnMinimapJump;
+        public Func<Vector2, bool>? OnMinimapConsumeTacticalOrder;
         public event Action<Vector2>? OnMinimapOrder;
         public event Action? OnCycleIdleWorker;
         public event Action? OnAssignAllIdleToWork;
@@ -3065,7 +3088,24 @@ namespace ForsakenLords.UI
             }
 
             BuildingType ascBt = _world.GetFaction(LocalFaction).Race == RaceId.XenoHive ? BuildingType.Overhive : BuildingType.AltarOfLords;
-            if ((u.IsLieutenant || u.IsCommander) && u.SquadId >= 0)
+            if (multiCombatSelected)
+            {
+                var qSquads = _world.GetFactionSquads(LocalFaction);
+                if (qSquads.Count < 4)
+                    AddQuickPopupTile("New Co.", SpriteVault.IconCmdCrown, new Color(0.94f, 0.76f, 0.32f), () => OnFormCompanyFromSelection?.Invoke(), tooltip: "Create a new Group (Company) from selected troops");
+                int addedTargets = 0;
+                for (int si = 0; si < qSquads.Count && addedTargets < 2; si++)
+                {
+                    var sq = qSquads[si];
+                    if (sq.MemberIds.Count >= GameCatalog.MaxSquadMembers) continue;
+                    int sqIdCap = sq.Id;
+                    Color sc = WorldRenderer.SquadColors[sq.ColorIndex % WorldRenderer.SquadColors.Length];
+                    AddQuickPopupTile($"->Co.{si + 1}", SpriteVault.IconCmdAssign, sc.Darkened(0.16f), () => OnAssignSelectionToSquad?.Invoke(sqIdCap), tooltip: $"Assign selected troops into {sq.Name}");
+                    addedTargets++;
+                }
+                AddQuickPopupTile("Split", SpriteVault.IconCmdLeave, new Color(0.76f, 0.46f, 0.38f), () => OnSplitSelectionFromCompanies?.Invoke(), tooltip: "Detach selected troops from their Companies");
+            }
+            else if ((u.IsLieutenant || u.IsCommander) && u.SquadId >= 0)
             {
                 int gSqId = u.SquadId;
                 AddQuickPopupTile("Gather", SpriteVault.IconCmdAssign, new Color(0.36f, 0.84f, 0.60f), () => OnGatherToSquad?.Invoke(gSqId));
@@ -3502,8 +3542,15 @@ namespace ForsakenLords.UI
         public bool TryCloseTopModal()
         {
             if (!HasOpenSubModal) return false;
+            if (_activeTopModal == _loreCodexModal)
+            {
+                OnStopLoreVoice?.Invoke();
+                CloseTopModal(_loreCodexModal);
+                return true;
+            }
             if (_activeTopModal == _briefingModal && _campaignModal != null)
             {
+                OnStopLoreVoice?.Invoke();
                 OpenTopModal(_campaignModal, preservePauseReturn: false);
                 return true;
             }
@@ -3765,6 +3812,14 @@ namespace ForsakenLords.UI
             if (_inMatchChatBar == null) return;
             _inMatchChatBar.Visible = !_inMatchChatBar.Visible;
             if (_inMatchChatBar.Visible) _inMatchChatInput.GrabFocus();
+        }
+
+        public bool TryCloseInMatchChat()
+        {
+            if (_inMatchChatBar == null || !_inMatchChatBar.Visible) return false;
+            _inMatchChatBar.Visible = false;
+            _inMatchChatInput?.ReleaseFocus();
+            return true;
         }
 
         public bool IsChatInputFocused => (_lanChatInput != null && _lanChatInput.HasFocus())
@@ -4619,12 +4674,12 @@ namespace ForsakenLords.UI
                 bool xenoAlert = p.Race == RaceId.XenoHive;
                 var (tag, tip, col) = alertCat switch
                 {
-                    AlertCategory.Keep => (xenoAlert ? "!HIVE" : "!KEEP", xenoAlert ? "Jump to Overhive under siege" : "Jump to Keep under siege", new Color(1f, 0.20f, 0.22f)),
+                    AlertCategory.Keep => (xenoAlert ? "!HIVE" : "!KEEP", xenoAlert ? "Jump to Overhive under siege" : "Jump to Keep under siege", _colorblindMode ? new Color(1f, 0.62f, 0.10f) : new Color(1f, 0.20f, 0.22f)),
                     AlertCategory.Workers => (xenoAlert ? "!DRN" : "!WRK", xenoAlert ? "Jump to Drones under attack" : "Jump to Peasants under attack", new Color(1f, 0.78f, 0.20f)),
                     AlertCategory.Hero => ("!HERO", "Jump to wounded Hero in danger", new Color(1f, 0.44f, 0.90f)),
                     AlertCategory.Expansion => (xenoAlert ? "!OUTP" : "!OUTP", xenoAlert ? "Jump to Hive Outpost under assault" : "Jump to Outpost under assault", new Color(1f, 0.54f, 0.18f)),
                     AlertCategory.Army => (xenoAlert ? "!BROOD" : "!ARMY", xenoAlert ? "Jump to engaged Brood" : "Jump to engaged Army", new Color(1f, 0.48f, 0.42f)),
-                    _ => (xenoAlert ? "!NEST" : "!BASE", xenoAlert ? "Jump to Hive Nest under attack" : "Jump to Settlement under attack", new Color(0.98f, 0.36f, 0.34f))
+                    _ => (xenoAlert ? "!NEST" : "!BASE", xenoAlert ? "Jump to Hive Nest under attack" : "Jump to Settlement under attack", _colorblindMode ? new Color(1f, 0.68f, 0.16f) : new Color(0.98f, 0.36f, 0.34f))
                 };
                 _alertBtn.Text = tag;
                 _alertBtn.TooltipText = tip;
@@ -4643,10 +4698,10 @@ namespace ForsakenLords.UI
             _cycleSpeedBtn.Text = shownSpd < 0.6f ? ".35×" : (shownSpd > 1.25f ? "1.5×" : "1×");
             _cycleSpeedBtn.Modulate = Math.Abs(shownSpd - 1f) > 0.1f ? new Color(0.68f, 0.94f, 1f) : Colors.White;
 
-            _cmdBtn.Visible = _world.GetCommander(LocalFaction) != null;
+            _cmdBtn.Visible = !IsPortraitPhoneLayout && _world.GetCommander(LocalFaction) != null;
             float realCoW = GetViewport().GetVisibleRect().Size.X;
             float coVpW = Math.Max(480f, realCoW);
-            bool portraitTight = IsPortraitPhoneLayout && (_alertBtn.Visible || _cmdBtn.Visible);
+            bool portraitTight = IsPortraitPhoneLayout;
             var squads = _world.GetFactionSquads(LocalFaction);
             for (int ci = 0; ci < _coBtns.Length; ci++)
             {
@@ -5076,7 +5131,9 @@ namespace ForsakenLords.UI
                 pill.CustomMinimumSize = new Vector2(184, 44);
                 var hpBar = new ColorRect
                 {
-                    Color = h.HpRatio > 0.55f ? new Color(0.32f, 0.90f, 0.40f, 0.94f) : (h.HpRatio > 0.30f ? new Color(0.98f, 0.76f, 0.22f, 0.94f) : new Color(1f, 0.26f, 0.22f, 0.98f)),
+                    Color = h.HpRatio > 0.55f ? (_colorblindMode ? new Color(0.18f, 0.88f, 1f, 0.95f) : new Color(0.32f, 0.90f, 0.40f, 0.94f))
+                        : (h.HpRatio > 0.30f ? new Color(0.98f, 0.76f, 0.22f, 0.94f)
+                        : (_colorblindMode ? new Color(1f, 0.56f, 0.12f, 0.98f) : new Color(1f, 0.26f, 0.22f, 0.98f))),
                     MouseFilter = Control.MouseFilterEnum.Ignore
                 };
                 hpBar.AnchorLeft = 0; hpBar.AnchorRight = Math.Clamp(h.HpRatio, 0.04f, 1f); hpBar.AnchorTop = 1; hpBar.AnchorBottom = 1;
@@ -7048,6 +7105,7 @@ namespace ForsakenLords.UI
 
             _minimap = new MinimapControl { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             _minimap.OnJumpWorld += pos => OnMinimapJump?.Invoke(pos);
+            _minimap.OnConsumeTacticalOrder = pos => OnMinimapConsumeTacticalOrder?.Invoke(pos) == true;
             _minimap.OnOrderWorld += pos => OnMinimapOrder?.Invoke(pos);
             _minimapFrame.AddChild(_minimap);
 
@@ -10807,6 +10865,7 @@ namespace ForsakenLords.UI
                     : (!profile.IsBannerUnlocked(3) ? "Next Banner: Starwarden (8* or Survival W3)" : "All Keep Banners Unlocked!"));
                 _armoryHintLbl.Text = $"{nextAura}  •  {nextBanner}";
             }
+            ColorblindMode = profile.ColorblindMode;
             if (_minimap != null) _minimap.ColorblindMode = profile.ColorblindMode;
             if (_colorblindBtn != null) _colorblindBtn.Text = profile.ColorblindMode ? "PALETTE: COLORBLIND" : "PALETTE: STANDARD";
             if (_hudScaleBtn != null) _hudScaleBtn.Text = UiScalePolicy.SnapScalePct(profile.HudScalePct) == 100 ? "SCALE: DEFAULT" : "RESET TO 100%";

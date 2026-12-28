@@ -137,7 +137,7 @@ namespace ForsakenLords.Input
 
         public override void _Notification(int what)
         {
-            if (what == NotificationApplicationFocusOut || what == NotificationApplicationPaused)
+            if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut || what == NotificationApplicationPaused)
             {
                 _holdDragLasso = false;
                 _lassoActive = false;
@@ -149,6 +149,8 @@ namespace ForsakenLords.Input
                 _mouseLeftLongPressFired = false;
                 _mousePanning = false;
                 _mousePanIsRight = false;
+                _mouseRightPressedInWorld = false;
+                _mouseRightDragged = false;
                 _mouseRightLongPressFired = false;
                 _activeTouches.Clear();
                 _primaryTouchId = -1;
@@ -269,6 +271,7 @@ namespace ForsakenLords.Input
 
             if (@event is InputEventMouseButton lmb && lmb.ButtonIndex == MouseButton.Left && !lmb.Pressed && _lassoActive && _mouseLeftDown)
             {
+                bool wasHoldDrag = _holdDragLasso;
                 _mouseLeftDown = false;
                 _mouseLeftDragged = false;
                 _mouseLeftLongPressFired = false;
@@ -277,6 +280,7 @@ namespace ForsakenLords.Input
                 Rect2 wr = MakeWorldRect(_lassoStartScreen, lmb.Position);
                 OnLassoUpdate?.Invoke(null);
                 if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
+                else if (!wasHoldDrag) OnWorldTap?.Invoke(ScreenToWorld(lmb.Position));
                 GetViewport().SetInputAsHandled();
                 return;
             }
@@ -285,14 +289,16 @@ namespace ForsakenLords.Input
             {
                 if (st.Pressed && (_holdDragLasso || _touchLongPressFired) && st.Index != _primaryTouchId)
                 {
-                    // Second finger cancels hold-drag box selection and hands off cleanly to pinch zoom
+                    // Second finger cancels hold-drag/Quick Menu and hands off cleanly to pinch zoom
                     _holdDragLasso = false;
                     _lassoActive = false;
                     _touchLongPressFired = false;
                     _touchHoldCancelled = true;
                     _activeTouches[st.Index] = st.Position;
                     _prevPinchDist = ComputePinchDistance();
+                    OnHoldDragStart?.Invoke();
                     OnLassoUpdate?.Invoke(null);
+                    GetViewport().SetInputAsHandled();
                     return;
                 }
                 if (!st.Pressed && _holdDragLasso && st.Index == _primaryTouchId)
@@ -315,6 +321,21 @@ namespace ForsakenLords.Input
                     _activeTouches.Remove(st.Index);
                     _primaryTouchId = -1;
                     return;
+                }
+                // Clean up world-started drags/pinches even if finger lifts over a HUD control that swallows ScreenTouch!
+                if (!st.Pressed && _activeTouches.ContainsKey(st.Index) && (_touchIsDragging || _activeTouches.Count >= 2))
+                {
+                    _activeTouches.Remove(st.Index);
+                    if (st.Index == _primaryTouchId)
+                    {
+                        _primaryTouchId = -1;
+                        foreach (var kv in _activeTouches) { _primaryTouchId = kv.Key; break; }
+                    }
+                    if (_activeTouches.Count == 0)
+                    {
+                        _touchIsDragging = false;
+                        _touchHoldCancelled = false;
+                    }
                 }
                 return;
             }
@@ -362,36 +383,56 @@ namespace ForsakenLords.Input
                 GetViewport().SetInputAsHandled();
                 return;
             }
-            if (@event is InputEventMouseButton mb && (mb.ButtonIndex == MouseButton.Left || mb.ButtonIndex == MouseButton.Right) && !mb.Pressed && (_holdDragLasso || (mb.ButtonIndex == MouseButton.Right && (_mousePanning || _mouseRightLongPressFired))))
+            if (@event is InputEventMouseButton mb && !mb.Pressed)
             {
-                bool hadLasso = _holdDragLasso;
-                bool hadRightLongPress = mb.ButtonIndex == MouseButton.Right && _mouseRightLongPressFired;
-                bool rightShortClick = mb.ButtonIndex == MouseButton.Right && _mouseRightPressedInWorld && !_mouseRightLongPressFired && !_mouseRightDragged && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
-                _holdDragLasso = false;
-                _lassoActive = false;
-                _mouseLeftDown = false;
-                _mousePanning = false;
-                _mousePanIsRight = false;
-                _mouseRightPressedInWorld = false;
-                _mouseRightDragged = false;
-                _mouseLeftLongPressFired = false;
-                _mouseRightLongPressFired = false;
-                if (hadLasso)
+                if (mb.ButtonIndex == MouseButton.Middle && _mousePanning && !_mousePanIsRight)
                 {
-                    Rect2 wr = MakeWorldRect(_lassoStartScreen, mb.Position);
-                    OnLassoUpdate?.Invoke(null);
-                    if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
-                    GetViewport().SetInputAsHandled();
+                    _mousePanning = false;
+                    return;
                 }
-                else if (hadRightLongPress)
+                if (mb.ButtonIndex == MouseButton.Left && _mouseLeftDown && !_holdDragLasso && !_lassoActive)
                 {
-                    // Consume release so stationary right-hold never leaks into OnWorldRightClick
-                    GetViewport().SetInputAsHandled();
+                    // If Left was pressed in world and released over a HUD widget, do not leave _mouseLeftDown stuck
+                    if (GetViewport().GuiGetHoveredControl() != null)
+                    {
+                        _mouseLeftDown = false;
+                        _mouseLeftDragged = false;
+                        _mouseLeftLongPressFired = false;
+                        return;
+                    }
                 }
-                else if (rightShortClick)
+                if ((mb.ButtonIndex == MouseButton.Left || mb.ButtonIndex == MouseButton.Right)
+                    && (_holdDragLasso || (mb.ButtonIndex == MouseButton.Right && (_mousePanning || _mouseRightLongPressFired))))
                 {
-                    OnWorldRightClick?.Invoke(ScreenToWorld(mb.Position));
-                    GetViewport().SetInputAsHandled();
+                    bool hadLasso = _holdDragLasso;
+                    bool hadRightLongPress = mb.ButtonIndex == MouseButton.Right && _mouseRightLongPressFired;
+                    bool rightShortClick = mb.ButtonIndex == MouseButton.Right && _mouseRightPressedInWorld && !_mouseRightLongPressFired && !_mouseRightDragged && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
+                    _holdDragLasso = false;
+                    _lassoActive = false;
+                    _mouseLeftDown = false;
+                    _mousePanning = false;
+                    _mousePanIsRight = false;
+                    _mouseRightPressedInWorld = false;
+                    _mouseRightDragged = false;
+                    _mouseLeftLongPressFired = false;
+                    _mouseRightLongPressFired = false;
+                    if (hadLasso)
+                    {
+                        Rect2 wr = MakeWorldRect(_lassoStartScreen, mb.Position);
+                        OnLassoUpdate?.Invoke(null);
+                        if (wr.Size.X > 10f || wr.Size.Y > 10f) OnLassoCommit?.Invoke(wr);
+                        GetViewport().SetInputAsHandled();
+                    }
+                    else if (hadRightLongPress)
+                    {
+                        // Consume release so stationary right-hold never leaks into OnWorldRightClick
+                        GetViewport().SetInputAsHandled();
+                    }
+                    else if (rightShortClick)
+                    {
+                        OnWorldRightClick?.Invoke(ScreenToWorld(mb.Position));
+                        GetViewport().SetInputAsHandled();
+                    }
                 }
             }
         }
@@ -604,7 +645,7 @@ namespace ForsakenLords.Input
                     _mouseLeftLongPressFired = false;
                     _mouseLeftDownTimeSec = Time.GetTicksMsec() * 0.001;
                     _mouseDownPos = mb.Position;
-                    if (LassoModeEnabled || Godot.Input.IsKeyPressed(Key.Shift))
+                    if (LassoModeEnabled)
                     {
                         _lassoActive = true;
                         _lassoStartScreen = mb.Position;
@@ -648,6 +689,15 @@ namespace ForsakenLords.Input
         {
             if (_mousePanning)
             {
+                MouseButtonMask panMask = _mousePanIsRight ? MouseButtonMask.Right : MouseButtonMask.Middle;
+                if ((mm.ButtonMask & panMask) == 0)
+                {
+                    _mousePanning = false;
+                    _mousePanIsRight = false;
+                    _mouseRightPressedInWorld = false;
+                    _mouseRightDragged = false;
+                    return;
+                }
                 if (_mousePanIsRight && !_mouseRightDragged)
                 {
                     if (mm.Position.DistanceTo(_mouseDownPos) >= TapThresholdPx)
@@ -659,6 +709,14 @@ namespace ForsakenLords.Input
             }
             else if (_mouseLeftDown)
             {
+                if ((mm.ButtonMask & MouseButtonMask.Left) == 0)
+                {
+                    _mouseLeftDown = false;
+                    _mouseLeftDragged = false;
+                    _mouseLeftLongPressFired = false;
+                    if (_lassoActive) { _lassoActive = false; OnLassoUpdate?.Invoke(null); }
+                    return;
+                }
                 if (_lassoActive)
                 {
                     OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));

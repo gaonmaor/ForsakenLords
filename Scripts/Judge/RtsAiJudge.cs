@@ -2934,8 +2934,9 @@ namespace ForsakenLords.Judge
                             var enemies = new List<UnitEntity>();
                             for (int ei = 0; ei < 4; ei++)
                             {
-                                var eu = mvW.SpawnUnit(FactionId.Enemy, UnitType.Footman, dest + new Vec2(185f + (ei % 2) * 30f, -30f + (ei / 2) * 45f));
+                                var eu = mvW.SpawnUnit(FactionId.Enemy, UnitType.Footman, dest + new Vec2(145f + (ei % 2) * 28f, -120f + (ei / 2) * 38f));
                                 eu.MaxHp = 130f; eu.Hp = 130f;
+                                eu.ManualGuardPos = eu.Position;
                                 enemies.Add(eu);
                             }
                             mvW.IssueGroupAttackUnit(moveIds, enemies[0].Id);

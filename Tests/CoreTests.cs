@@ -513,6 +513,7 @@ namespace ForsakenLords.Tests
             Run("v1.65.0 Wave-40B: Xeno name purity (Elder Synapse/Hive Marshal), Counter-Intel/LoreCatalog parity, Quick Menu/Dock parity (Ballista/EvoChamber/Rally/live tooltips), mounted promotion & responsive Codex", TestV165Wave40BUiCodexTooltipsQuickMenuAndNamePurity);
             Run("v1.66.0 Wave-41A: Voice priority arbitration & victory narration preemption, verbatim Lore/Xeno subtitles, Fog-gated Boss music, Web 0% music deadzone & Fog-safe enemy SFX", TestV166Wave41AAudioPrioritySubtitlesMusicAndWebParity);
             Run("v1.66.0 Wave-41B: Scripted boss no-revive (M6 fix), Forsaken Xeno AI eco/scout fixes, Survival overlap/scaling/caps, symmetric maps & preserved Ore/Bridges", TestV166Wave41BAiCampaignSurvivalAndMapSymmetry);
+            Run("v1.66.0 Wave-42A: Shift+Click/Lasso tap fallback, stuck touch/mouse self-heal, minimap tactical order lock, Colorblind live sync, Escape/modal pause & warband quick-menu", TestV166Wave42AControlsTouchMinimapColorblindAndEscape);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9309,7 +9310,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
             Assert(!hud.Contains("\u2212")
                 && hud.Contains("RESTART TUTORIAL")
-                && hud.Contains("bool portraitTight = IsPortraitPhoneLayout && (_alertBtn.Visible || _cmdBtn.Visible);"),
+                && hud.Contains("bool portraitTight = IsPortraitPhoneLayout;"),
                 "RtsHud must avoid U+2212 tofu minus, show RESTART TUTORIAL, and keep portrait topBar MENU unclipped.");
 
             string np = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "NetProtocol.cs"));
@@ -11856,6 +11857,50 @@ namespace ForsakenLords.Tests
                 && sim.Contains("BuyMerchantItem(u.Id, MerchantItemKind.TownPortal)")
                 && sim.Contains("else if (Enemy.ArcaneUpgradeLevel < targetArc) ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);"),
                 "SimulationWorld must include all Wave 41B AI self-sabotage, AA fallback, TownPortal & EvoChamber ArcaneMastery fixes.");
+        }
+
+        private static void TestV166Wave42AControlsTouchMinimapColorblindAndEscape()
+        {
+            string root = FindRepoRoot()!;
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+
+            // 1. Shift+Left-Click / Lasso tap fallback & stuck touch/mouse release cleanup
+            Assert(cam.Contains("else if (!wasHoldDrag) OnWorldTap?.Invoke(ScreenToWorld(lmb.Position));")
+                && !cam.Contains("if (LassoModeEnabled || Godot.Input.IsKeyPressed(Key.Shift))")
+                && cam.Contains("NotificationWMWindowFocusOut")
+                && cam.Contains("if (!st.Pressed && _activeTouches.ContainsKey(st.Index) && (_touchIsDragging || _activeTouches.Count >= 2))")
+                && cam.Contains("if ((mm.ButtonMask & MouseButtonMask.Left) == 0)"),
+                "CameraTouchController must preserve Shift+Click/Lasso taps, self-heal HUD-swallowed releases, and reset on WM focus-out.");
+
+            // 2. Minimap tactical order lock prevents camera yank-jump & duplicate waypoint spam
+            Assert(hud.Contains("public Func<Vector2, bool>? OnConsumeTacticalOrder;")
+                && hud.Contains("if (TryConsumeTacticalOrder(mb.Position)) { _dragging = false; AcceptEvent(); return; }")
+                && main.Contains("_hud.OnMinimapConsumeTacticalOrder = pos =>"),
+                "MinimapControl must consume tactical map orders on press without entering drag mode.");
+
+            // 3. Runtime Colorblind sync & coverage across HUD, Minimap, Hero strip & Vanguard aura
+            Assert(hud.Contains("ColorblindMode = profile.ColorblindMode;")
+                && main.Contains("SyncProfileCosmeticsAndVisuals();\r\n                _hud.SyncMasteryArmory(_profile.Data);") || main.Contains("SyncProfileCosmeticsAndVisuals();\n                _hud.SyncMasteryArmory(_profile.Data);")
+                && wr.Contains("LieutenantArchetype.VanguardCaptain => ColorblindMode ?"),
+                "Colorblind toggle must sync RtsHud._colorblindMode, Minimap, Hero HP bars & Vanguard aura live.");
+
+            // 4. Escape/Chat priority, BOX ON cancel, Lore voice stop on Escape, modal solo-sim pause & tactical pause preservation
+            Assert(hud.Contains("public bool TryCloseInMatchChat()")
+                && hud.Contains("if (_activeTopModal == _loreCodexModal)")
+                && main.Contains("if (_hud.TryCloseInMatchChat())")
+                && main.Contains("|| _lassoModeEnabled;")
+                && main.Contains("_wasTacticallyPausedBeforeMenu = _world.SimSpeed <= 0.01f;")
+                && main.Contains("if ((!_pauseMenuOpen && !_hud.HasOpenSubModal) || _lan.IsConnectedMatch)"),
+                "Main & RtsHud must close chat before pause, cancel BOX ON on Escape, pause solo sim under modals, and preserve tactical pause.");
+
+            // 5. Multi-unit Quick Menu Company formation, first-empty pin '+' cue & portrait top-bar MENU safety
+            Assert(hud.Contains("if (multiCombatSelected)")
+                && hud.Contains("_cmdBtn.Visible = !IsPortraitPhoneLayout")
+                && main.Contains("!Array.Exists(labels, l => l != null && l.EndsWith('+'))"),
+                "Warband Quick Menu must show New Co./Assign/Split, portrait top-bar must never clip MENU, and '+' pin cue must use first empty slot.");
         }
     }
 }
