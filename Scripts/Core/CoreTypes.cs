@@ -1291,8 +1291,53 @@ namespace ForsakenLords.Core
             _ => UnitType.Peasant
         };
 
-        public static LieutenantArchetype ResolveLieutenantArchetype(UnitEntity u) =>
-            u.Spec.IsMounted ? LieutenantArchetype.StormriderCaptain : ResolveLieutenantArchetype(u.Disciplines);
+        public static LieutenantArchetype ResolveLieutenantArchetype(UnitEntity u) => u.Type switch
+        {
+            UnitType.PaladinRider => LieutenantArchetype.RunebladeMarshal, // Mounted Mage-Paladin keeps Runic/Arcane mastery
+            UnitType.HorseArcher => LieutenantArchetype.AstralRanger,      // Mounted Archer keeps Ranged/Volley mastery
+            UnitType.KnightRider => LieutenantArchetype.StormriderCaptain, // Heavy Lancer keeps Thunder Charge mastery
+            UnitType.Warlock => LieutenantArchetype.RunebladeMarshal,
+            UnitType.Crossbowman => LieutenantArchetype.AstralRanger,
+            UnitType.GryphonRider or UnitType.Dragon => LieutenantArchetype.VanguardCaptain,
+            _ => u.Spec.IsMounted ? LieutenantArchetype.StormriderCaptain : ResolveLieutenantArchetype(u.Disciplines)
+        };
+
+        public static string GetUnitClassBadge(UnitType type) => type switch
+        {
+            UnitType.Peasant => "Worker",
+            UnitType.Footman => "Shield Infantry",
+            UnitType.Archer => "Ranged Bowman",
+            UnitType.Acolyte => "Arcane Healer",
+            UnitType.Warden => "Hybrid Skirmisher",
+            UnitType.Templar => "Holy Melee",
+            UnitType.Spellbow => "Arcane Archer",
+            UnitType.Champion => "Tri-Art Archon",
+            UnitType.KnightRider => "Mounted Lancer",
+            UnitType.HorseArcher => "Mounted Archer",
+            UnitType.PaladinRider => "Mounted Mage",
+            UnitType.Ballista => "Siege Bolt",
+            UnitType.Catapult => "Heavy Siege",
+            UnitType.Sapper => "Alchemist Siege",
+            UnitType.Dragon => "Flying Dragon",
+            UnitType.GryphonRider => "Flying Rider",
+            UnitType.Berserker => "Heavy Shock",
+            UnitType.Crossbowman => "Armor-Piercer",
+            UnitType.Warlock => "Fire Mage",
+            UnitType.RoyalGuard => "Heavy Guard",
+            UnitType.Drone => "Hive Worker",
+            UnitType.Scytheling => "Swarm Melee",
+            UnitType.AcidSpitter => "Ranged Acid",
+            UnitType.Ravager => "Heavy Bio-Brute",
+            UnitType.Mutalisk => "Flying Glider",
+            UnitType.BileBomber => "Volatile Acid",
+            UnitType.SporeLurker => "Burrow Siege",
+            UnitType.Cerebrate => "Psionic Caster",
+            UnitType.BroodQueen => "Hive Support",
+            UnitType.HiveLeviathan => "Apex Titan",
+            UnitType.VoidStinger => "Ambush Assassin",
+            UnitType.Broodlord => "Flying Siege",
+            _ => GetUnit(type).Name
+        };
 
         public static LieutenantArchetype ResolveLieutenantArchetype(TrainingDiscipline d) => d switch
         {

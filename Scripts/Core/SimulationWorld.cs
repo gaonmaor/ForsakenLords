@@ -3575,14 +3575,26 @@ namespace ForsakenLords.Core
 
             string defaultSquadName = u.Spec.IsXeno
                 ? $"Brood {_nextSquadNumber}"
-                : u.LtArchetype switch
+                : u.Type switch
                 {
-                    LieutenantArchetype.VanguardCaptain => $"{_nextSquadNumber} Marshals",
-                    LieutenantArchetype.RunebladeMarshal => $"{_nextSquadNumber} Dawnblades",
-                    LieutenantArchetype.AstralRanger => $"{_nextSquadNumber} Starfalls",
-                    LieutenantArchetype.StormriderCaptain => $"{_nextSquadNumber} Stormriders",
-                    LieutenantArchetype.GrandChampionOfficer => $"{_nextSquadNumber} Archons",
-                    _ => $"{_nextSquadNumber} Company"
+                    UnitType.PaladinRider => $"{_nextSquadNumber} Dawnstriders",
+                    UnitType.HorseArcher => $"{_nextSquadNumber} Windstriders",
+                    UnitType.KnightRider => $"{_nextSquadNumber} Sunlances",
+                    UnitType.Warlock => $"{_nextSquadNumber} Pyromancers",
+                    UnitType.Crossbowman => $"{_nextSquadNumber} Arbalests",
+                    UnitType.Berserker => $"{_nextSquadNumber} Ironbreakers",
+                    UnitType.RoyalGuard => $"{_nextSquadNumber} Bulwarks",
+                    UnitType.GryphonRider => $"{_nextSquadNumber} Skyclaws",
+                    UnitType.Dragon => $"{_nextSquadNumber} Emberwyrms",
+                    _ => u.LtArchetype switch
+                    {
+                        LieutenantArchetype.VanguardCaptain => $"{_nextSquadNumber} Marshals",
+                        LieutenantArchetype.RunebladeMarshal => $"{_nextSquadNumber} Dawnblades",
+                        LieutenantArchetype.AstralRanger => $"{_nextSquadNumber} Starfalls",
+                        LieutenantArchetype.StormriderCaptain => $"{_nextSquadNumber} Stormriders",
+                        LieutenantArchetype.GrandChampionOfficer => $"{_nextSquadNumber} Archons",
+                        _ => $"{_nextSquadNumber} Company"
+                    }
                 };
 
             var squad = new SquadEntity

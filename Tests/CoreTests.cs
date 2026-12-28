@@ -526,6 +526,7 @@ namespace ForsakenLords.Tests
             Run("v1.67.0 Wave-47A: AI worker-quota conservation, 100% siege-tick base defense, beacon capture hold, boss telegraph dodge, smart Hero Ult/Scroll, Enemy Lurker unburrow & Squad Wedge/Expand/Cohesion", TestV167Wave47AAiStrategicMasteryAndMicro);
             Run("v1.67.0 Wave-48A: FoW/macro audio & combatHeat gating, Xeno Veteran/Sapper purity, Campaign Victory no-cutoff, Survival Boss music clear, WebAudio crossfade/gain/overlap, M6 beat fix & PlayError/Relay SFX", TestV167Wave48AAudioFogPurityWebAudioAndSubtitles);
             Run("v1.67.0 Wave-48B: Touch BOX lasso commit, minimap drag-off & ghost-touch guard, slow pan no hijack, live dialogue hotkeys & SPACE skip, Shift-waypoint Company preserve, touch double-tap & PruneDeadSelection/Key.I/Radial skill", TestV167Wave48BControlsTouchMinimapHotkeysAndSelection);
+            Run("v1.67.0 User UX: Hidden squad zone circles by default, HUD hover+touch long-press info popover, portrait-only mobile hero strip, CMD unit Name+Type & unique promoted Commanders/Lieutenants", TestV167UserUxCirclesTooltipsCompactHeroesAndUniqueCommanders);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9539,10 +9540,10 @@ namespace ForsakenLords.Tests
                 && sw.Contains("if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);")
                 && sw.Contains("hb.LarvaCharges < 4 && Vec2.Distance(u.Position, hb.Center) <= 680f"),
                 "SimulationWorld must respect LAN AutoCastEnabled, avoid starving BroodQueen Inject Larva, and sync AI queen range 680f.");
-            Assert(hud.Contains("bool portraitHeroWrap =")
+            Assert(hud.Contains("bool compactHeroIcons =")
                 && hud.Contains("_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Warlock)")
                 && hud.Contains("_world.IsHeroReviveUnlockedInCampaign(LocalFaction)"),
-                "RtsHud must wrap portrait Hero Strip cleanly and gate campaign units/revive in building docks & quick menus.");
+                "RtsHud must render compact portrait-only mobile Hero Strip cleanly and gate campaign units/revive in building docks & quick menus.");
 
             var w = new SimulationWorld(15607, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
             var ek = w.GetKeep(FactionId.Enemy)!;
@@ -10653,8 +10654,9 @@ namespace ForsakenLords.Tests
 
             Assert(hud.Contains("private readonly List<Control> _touchSliders = new();")
                 && hud.Contains("_techStyleCache")
-                && hud.Contains("if (portraitHeroWrap)\r\n                {\r\n                    var entryBox = new VBoxContainer();") || hud.Contains("if (portraitHeroWrap)\n                {\n                    var entryBox = new VBoxContainer();"),
-                "RtsHud must fix orphaned entryBox CanvasItem leak, instance-scope _touchSliders & cache tech StyleBoxes.");
+                && hud.Contains("if (compactHeroIcons)")
+                && !hud.Contains("var entryBox = new VBoxContainer();"),
+                "RtsHud must keep zero orphaned entryBox CanvasItem leaks, instance-scope _touchSliders & cache tech StyleBoxes.");
             Assert(hud.Contains("float blHalfW = MathF.Min(portBl ? 196f : 330f") && hud.Contains("bool multiLine = label.Contains('\\n');"),
                 "RtsHud must clamp portrait overlays and size multi-line AddCmdTile buttons cleanly.");
             Assert(wr.Contains("FOLLOW {followU.DisplayName}") && wr.Contains("_slashOuter26") && wr.Contains("Xeno organic Bio-Creep radius preview"),
@@ -12486,8 +12488,8 @@ namespace ForsakenLords.Tests
                 "WorldRenderer must guard DragonBreathFx on shooterId >= 0 and render bespoke boss/hero ability VFX.");
 
             // 3. SpriteVault RoyalGuard Hero/Lt guard, North-facing attack safety, wheel flipH sync, visFacing FX & heavy hit-stop bosses
-            Assert(sv.Contains("u.Type == UnitType.RoyalGuard && !u.IsHero && !u.IsLieutenant"),
-                "SpriteVault must not override Hero/Lieutenant RoyalGuard sprites.");
+            Assert(sv.Contains("u.Type == UnitType.RoyalGuard && !u.IsHero") && sv.Contains("public static bool PreservesOwnOfficerSprite(UnitType type)"),
+                "SpriteVault must not override Hero RoyalGuard sprites while preserving unique officer sprites for RoyalGuard Lieutenants/Commanders.");
             Assert(wr.Contains("float facingSign = (uAnim != null && uAnim.FacingFlipH) ? -1f : 1f;")
                 && wr.Contains("UnitType.ForestGolem or UnitType.BoneColossus or UnitType.MagmaBehemoth"),
                 "Siege wheels must sync with FacingFlipH and boss brutes must trigger heavy hit-stop.");
@@ -12714,6 +12716,56 @@ namespace ForsakenLords.Tests
                 && main.Contains("if (fromTouchDoubleTap && FindBuildingAt(worldPos)?.Id == _selectedBuildingId)")
                 && main.Contains("if (_activeSubgroupType.HasValue)"),
                 "Main.cs must keep hotkeys live during non-blocking dialogue, enable SPACE skip, prune dead selection, guard touch double-tap, and scan Warbands for Radial SKILL.");
+        }
+
+        private static void TestV167UserUxCirclesTooltipsCompactHeroesAndUniqueCommanders()
+        {
+            // 1. Unique promoted commanders preserve unit identity (Mounted Mage -> RunebladeMarshal + Dawnstrider Cmdr., Mounted Archer -> AstralRanger + Windstrider Cmdr.)
+            var w = new SimulationWorld(seed: 4850) { DisableEnemyAi = true };
+            w.Player.Ore = 2000; w.Player.Timber = 2000;
+            var kp = w.GetKeep(FactionId.Player)!;
+            var horseMage = w.SpawnUnit(FactionId.Player, UnitType.PaladinRider, kp.Center + new Vec2(120f, 0f));
+            Assert(w.PromoteToLieutenant(horseMage.Id, out var ltSq) && ltSq != null, "Promote PaladinRider to Lt must succeed.");
+            Assert(horseMage.LtArchetype == LieutenantArchetype.RunebladeMarshal,
+                $"Mounted Mage Lieutenant must resolve RunebladeMarshal, got {horseMage.LtArchetype}.");
+            Assert(horseMage.DisplayName.StartsWith("Dawnstrider ", StringComparison.Ordinal),
+                $"Mounted Mage Lieutenant DisplayName must preserve Dawnstrider prefix, got '{horseMage.DisplayName}'.");
+            Assert(ltSq!.Name.Contains("Dawnstriders", StringComparison.Ordinal),
+                $"Mounted Mage Company name must reflect Dawnstriders, got '{ltSq.Name}'.");
+            Assert(w.PromoteToCommander(horseMage.Id, out var cmdEnt) && cmdEnt != null, "Promote PaladinRider to Cmdr must succeed.");
+            Assert(horseMage.DisplayName.StartsWith("Dawnstrider Cmdr.", StringComparison.Ordinal),
+                $"Mounted Mage Commander DisplayName must show Dawnstrider Cmdr., got '{horseMage.DisplayName}'.");
+
+            var horseArch = w.SpawnUnit(FactionId.Player, UnitType.HorseArcher, kp.Center + new Vec2(160f, 40f));
+            Assert(w.PromoteToLieutenant(horseArch.Id, out _), "Promote HorseArcher to Lt.");
+            Assert(horseArch.LtArchetype == LieutenantArchetype.AstralRanger
+                && horseArch.DisplayName.StartsWith("Windstrider ", StringComparison.Ordinal),
+                $"Mounted Archer Lieutenant must resolve AstralRanger + Windstrider title (got {horseArch.LtArchetype}, '{horseArch.DisplayName}').");
+
+            Assert(GameCatalog.GetUnitClassBadge(UnitType.PaladinRider) == "Mounted Mage"
+                && GameCatalog.GetUnitClassBadge(UnitType.HorseArcher) == "Mounted Archer"
+                && GameCatalog.GetUnitClassBadge(UnitType.KnightRider) == "Mounted Lancer",
+                "GetUnitClassBadge must provide concise class descriptors for mounted and specialist units.");
+
+            // 2. Static checks: squad zone circles hidden by default, HUD hover+touch popover, portrait-only mobile hero strip, CMD name+type, and officer sprite preservation
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(wr.Contains("public bool ShowAllZones { get; set; }") && !wr.Contains("public bool ShowAllZones { get; set; } = true;")
+                && wr.Contains("if (!ShowAllZones && !PendingZoneOrder.HasValue) return;"),
+                "WorldRenderer must hide squad zone circles and banners by default unless ShowAllZones or PendingZoneOrder is active.");
+            Assert(sv.Contains("public static bool PreservesOwnOfficerSprite(UnitType type)")
+                && sv.Contains("UnitType.PaladinRider"),
+                "SpriteVault must preserve unique sprites for promoted mounted and specialist officers.");
+            Assert(hud.Contains("private void AttachHudTooltipInspector(")
+                && hud.Contains("private bool ConsumeSuppressedHudPress(Control btn)")
+                && hud.Contains("_hudInfoPopover")
+                && hud.Contains("if (ConsumeSuppressedHudPress(pb)) return; HideHudInfoPopover();")
+                && hud.Contains("if (compactHeroIcons)")
+                && hud.Contains("_contextTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;")
+                && hud.Contains("_contextSub.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;"),
+                "RtsHud must wire hover+touch long-press HUD explanation popover with press suppression, portrait-only mobile hero strip, and non-zero-width CMD title/subtitle.");
         }
     }
 }

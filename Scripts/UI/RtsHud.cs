@@ -1093,6 +1093,19 @@ namespace ForsakenLords.UI
         private PanelContainer? _subtitlePanel;
         private Label? _subtitleLbl;
         private float _subtitleTimer;
+        private PanelContainer? _hudInfoPopover;
+        private TextureRect? _hudInfoIcon;
+        private Label? _hudInfoTitle;
+        private Label? _hudInfoBody;
+        private Label? _hudInfoHint;
+        private Control? _hudInfoOwnerBtn;
+        private Control? _hudHoldBtn;
+        private Func<(string Title, string Body, Texture2D? Icon)>? _hudHoldProvider;
+        private float _hudHoldTimer;
+        private bool _hudHoldTriggered;
+        private bool _hudInfoPinnedByTouch;
+        private float _hudInfoAutoHideTimer;
+        private Control? _hudSuppressNextPressBtn;
         private PanelContainer? _medalsModal;
         private Label? _medalsStatsLbl;
         private GridContainer? _medalsGrid;
@@ -1232,10 +1245,13 @@ namespace ForsakenLords.UI
         private sealed class HeroStripRefs
         {
             public int HeroId;
+            public bool CompactIconOnly;
             public Button Pill = null!;
+            public Label? LevelBadge;
+            public Label? TalentPip;
             public ColorRect HpBar = null!;
-            public Button SkillBtn = null!;
-            public ColorRect SkillBar = null!;
+            public Button? SkillBtn;
+            public ColorRect? SkillBar;
             public Button? UltBtn;
             public ColorRect? UltBar;
             public Button? TalentBtn;
@@ -1470,6 +1486,14 @@ namespace ForsakenLords.UI
 
         public override void _Input(InputEvent @event)
         {
+            if (_hudInfoPinnedByTouch && _hudInfoPopover != null && _hudInfoPopover.Visible)
+            {
+                if ((@event is InputEventScreenTouch stPop && stPop.Pressed)
+                    || (@event is InputEventMouseButton mbPop && mbPop.Pressed))
+                {
+                    HideHudInfoPopover();
+                }
+            }
             if (@event is InputEventScreenTouch st)
             {
                 if (st.Pressed)
@@ -1922,17 +1946,18 @@ namespace ForsakenLords.UI
             {
                 _contextTitle.ClipText = true;
                 _contextTitle.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-                _contextTitle.SizeFlagsHorizontal = portraitPhone ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
-                _contextTitle.AddThemeFontSizeOverride("font_size", portraitPhone ? 13 : (phoneMode ? 18 : 16));
+                _contextTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                _contextTitle.AddThemeFontSizeOverride("font_size", portraitPhone ? 13 : (shortPhone ? 14 : 16));
             }
             if (_contextSub != null)
             {
-                _contextSub.Visible = !portraitPhone;
+                _contextSub.Visible = true;
                 _contextSub.ClipText = true;
                 _contextSub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+                _contextSub.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             }
             if (_ctxHeaderSpacer != null) _ctxHeaderSpacer.Visible = !portraitPhone;
-            if (_ctxHeaderRow != null) _ctxHeaderRow.AddThemeConstantOverride("separation", portraitPhone ? 6 : 12);
+            if (_ctxHeaderRow != null) _ctxHeaderRow.AddThemeConstantOverride("separation", portraitPhone ? 6 : 10);
             if (_ctxHideBtn != null)
                 _ctxHideBtn.CustomMinimumSize = new Vector2(portraitPhone ? 54 : 74, portraitPhone || shortPhone ? 36 : 44);
             if (_contextPortrait != null)
@@ -1946,7 +1971,7 @@ namespace ForsakenLords.UI
                 _contextActions.AddThemeConstantOverride("h_separation", phoneMode ? 6 : 4);
                 _contextActions.AddThemeConstantOverride("v_separation", phoneMode ? 6 : 5);
             }
-            if (_contextSub != null) _contextSub.AddThemeFontSizeOverride("font_size", phoneMode ? 14 : 13);
+            if (_contextSub != null) _contextSub.AddThemeFontSizeOverride("font_size", portraitPhone ? 11 : (shortPhone ? 11 : 12));
 
             bool curLarge = IsLargeTouchActionMode;
             if (curLarge != _prevLargeTouchActions)
@@ -2577,6 +2602,38 @@ namespace ForsakenLords.UI
                     PositionSubtitleAboveDocks();
                 }
             }
+            // Touch long-press HUD inspector timer (0.35s hold on any HUD building/unit/upgrade/action card shows explanation without triggering buy/train)
+            if (_hudHoldBtn != null)
+            {
+                if (!IsInstanceValid(_hudHoldBtn) || !_hudHoldBtn.IsVisibleInTree())
+                {
+                    _hudHoldBtn = null; _hudHoldProvider = null; _hudHoldTimer = 0f; _hudHoldTriggered = false;
+                }
+                else if (!_hudHoldTriggered)
+                {
+                    _hudHoldTimer += (float)delta;
+                    if (_hudHoldTimer >= 0.35f)
+                    {
+                        _hudHoldTriggered = true;
+                        _hudSuppressNextPressBtn = _hudHoldBtn;
+                        if (_hudHoldProvider != null)
+                        {
+                            var info = _hudHoldProvider();
+                            ShowHudInfoPopover(_hudHoldBtn, info.Title, info.Body, info.Icon, fromTouch: true);
+                        }
+                    }
+                }
+            }
+            if (_hudInfoPopover != null && _hudInfoPopover.Visible)
+            {
+                if (_hudInfoOwnerBtn != null && (!IsInstanceValid(_hudInfoOwnerBtn) || !_hudInfoOwnerBtn.IsVisibleInTree()))
+                    HideHudInfoPopover();
+                else if (_hudInfoPinnedByTouch)
+                {
+                    _hudInfoAutoHideTimer -= (float)delta;
+                    if (_hudInfoAutoHideTimer <= 0f) HideHudInfoPopover();
+                }
+            }
             // Subtle animated bob on active build menu card icon & context portrait
             for (int i = 0; i < _buildCards.Count; i++)
             {
@@ -2998,7 +3055,16 @@ namespace ForsakenLords.UI
                 vb.AddChild(cRow);
             }
             btn.AddChild(vb);
-            btn.Pressed += () => { HideRadialWheel(); onPress(); };
+            string qTitle = label.Replace("\n", " ");
+            string qBody = string.IsNullOrWhiteSpace(tooltip) ? qTitle : tooltip;
+            AttachHudTooltipInspector(btn, () => (qTitle, qBody, icon));
+            btn.Pressed += () =>
+            {
+                if (ConsumeSuppressedHudPress(btn)) return;
+                HideHudInfoPopover();
+                HideRadialWheel();
+                onPress();
+            };
             _quickUnitGrid.AddChild(btn);
         }
 
@@ -3059,7 +3125,11 @@ namespace ForsakenLords.UI
             bool multiCombatSelected = u.IsCombatUnit && !u.IsWorker && _selectedUnitIds.Count > 1;
             _quickUnitTitle.Text = multiCombatSelected
                 ? $"WARBAND (×{_selectedUnitIds.Count})"
-                : (u.IsHero ? $"{u.DisplayName.ToUpperInvariant()} (LV.{u.HeroLevel})" : u.DisplayName.ToUpperInvariant());
+                : (u.IsHero
+                    ? $"{u.DisplayName.ToUpperInvariant()} • {u.Spec.Name.ToUpperInvariant()} (LV.{u.HeroLevel})"
+                    : (string.Equals(u.DisplayName, u.Spec.Name, StringComparison.OrdinalIgnoreCase)
+                        ? $"{u.DisplayName.ToUpperInvariant()} • {GameCatalog.GetUnitClassBadge(u.Type).ToUpperInvariant()}"
+                        : $"{u.DisplayName.ToUpperInvariant()} • {u.Spec.Name.ToUpperInvariant()}"));
 
             AddQuickPopupTile("Move", SpriteVault.IconCmdMove, new Color(0.32f, 0.80f, 0.68f), () => OnBeginMoveUnit?.Invoke(u.Id));
             if (u.IsWorker)
@@ -5174,8 +5244,9 @@ namespace ForsakenLords.UI
         {
             if (_world == null) return;
             var heroes = _world.GetActiveHeroes(LocalFaction);
-            bool portraitHeroWrap = IsPortraitPhoneLayout;
-            string hKey = portraitHeroWrap ? "P|" : "L|";
+            float vpW = GetViewport() != null ? GetViewport().GetVisibleRect().Size.X : 1280f;
+            bool compactHeroIcons = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || IsPortraitPhoneLayout || vpW < 1040f;
+            string hKey = compactHeroIcons ? "C|" : "D|";
             for (int i = 0; i < heroes.Count; i++)
             {
                 var h = heroes[i];
@@ -5194,7 +5265,24 @@ namespace ForsakenLords.UI
                 {
                     var h = heroes[i];
                     var rf = _heroRefs[i];
-                    rf.Pill.Text = $"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}";
+                    if (rf.CompactIconOnly)
+                    {
+                        if (rf.LevelBadge != null) rf.LevelBadge.Text = $"L{h.HeroLevel}";
+                        if (rf.TalentPip != null)
+                        {
+                            bool hasTal = (h.HeroLevel >= 3 && h.TalentTier1 == HeroTalent.None) || (h.HeroLevel >= 6 && h.TalentTier2 == HeroTalent.None);
+                            rf.TalentPip.Visible = hasTal;
+                            if (hasTal)
+                            {
+                                float tp = 0.65f + 0.35f * MathF.Sin(_uiAnimTime * 6.0f);
+                                rf.TalentPip.Modulate = new Color(1f, 0.94f, 0.48f, tp);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        rf.Pill.Text = $"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}";
+                    }
                     rf.HpBar.AnchorRight = Math.Clamp(h.HpRatio, 0.04f, 1f);
                     rf.HpBar.Color = _colorblindMode
                         ? (h.HpRatio > 0.55f ? new Color(0.18f, 0.88f, 1f, 0.94f) : (h.HpRatio > 0.30f ? new Color(1f, 0.78f, 0.16f, 0.94f) : new Color(0.98f, 0.46f, 0.08f, 0.98f)))
@@ -5210,12 +5298,15 @@ namespace ForsakenLords.UI
                         float tp = 0.5f + 0.5f * MathF.Sin(_uiAnimTime * 5.8f);
                         rf.TalentBtn.Modulate = new Color(1f + tp * 0.14f, 0.90f + tp * 0.14f, 0.44f + tp * 0.24f);
                     }
-                    bool skReady = h.HeroSkillCooldown <= 0.05f;
-                    string skCompact = GameCatalog.GetHeroSkillShortLabel(h.HeroLineage);
-                    string skShort = skCompact.Length > 3 ? skCompact.Substring(0, 3) : skCompact;
-                    rf.SkillBtn.Text = skReady ? skCompact : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s";
-                    rf.SkillBar.Visible = !skReady;
-                    if (!skReady) rf.SkillBar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f);
+                    if (rf.SkillBtn != null && rf.SkillBar != null)
+                    {
+                        bool skReady = h.HeroSkillCooldown <= 0.05f;
+                        string skCompact = GameCatalog.GetHeroSkillShortLabel(h.HeroLineage);
+                        string skShort = skCompact.Length > 3 ? skCompact.Substring(0, 3) : skCompact;
+                        rf.SkillBtn.Text = skReady ? skCompact : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s";
+                        rf.SkillBar.Visible = !skReady;
+                        if (!skReady) rf.SkillBar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f);
+                    }
                     if (rf.UltBtn != null && rf.UltBar != null && h.HeroLevel >= 6)
                     {
                         bool uReady = h.HeroUltCooldown <= 0.05f;
@@ -5232,111 +5323,214 @@ namespace ForsakenLords.UI
             _heroRefs.Clear();
 
             foreach (Node ch in _heroStrip.GetChildren()) ch.QueueFree();
-            for (int i = 0; i < heroes.Count; i++)
+            if (compactHeroIcons)
             {
-                var h = heroes[i];
-                var row = new HBoxContainer();
-                row.AddThemeConstantOverride("separation", 4);
-                var actionRow = portraitHeroWrap ? new HBoxContainer() : row;
-                if (portraitHeroWrap) actionRow.AddThemeConstantOverride("separation", 4);
-                var portrait = SpriteVault.ForCampaignHero(h.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(h.HeroLineage);
-                if (portrait != null)
+                // Mobile / Compact: sleek portrait-only horizontal row (52x52 each) — actions live in Quick Menu & Full CMD!
+                var iconRow = new HBoxContainer();
+                iconRow.AddThemeConstantOverride("separation", 6);
+                for (int i = 0; i < heroes.Count; i++)
                 {
-                    row.AddChild(new TextureRect
+                    var h = heroes[i];
+                    int hid = h.Id;
+                    var portrait = SpriteVault.ForCampaignHero(h.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(h.HeroLineage) ?? SpriteVault.ForUnit(h);
+                    var btn = new Button
                     {
-                        Texture = portrait,
-                        CustomMinimumSize = new Vector2(32, 32),
-                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        CustomMinimumSize = new Vector2(52, 52),
+                        FocusMode = Control.FocusModeEnum.None,
+                        ClipContents = true,
+                        TooltipText = $"{h.DisplayName} (Lv.{h.HeroLevel} {h.Spec.Name}) — Tap to focus; skills in Quick Menu & CMD"
+                    };
+                    btn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.84f, 0.68f, 0.34f), false, false, 3, 3));
+                    btn.AddThemeStyleboxOverride("hover", MakeOrnateButtonStyle(new Color(1f, 0.86f, 0.46f), true, false, 3, 3));
+                    btn.AddThemeStyleboxOverride("pressed", MakeOrnateButtonStyle(new Color(0.72f, 0.56f, 0.24f), false, true, 3, 3));
+                    if (portrait != null)
+                    {
+                        var tr = new TextureRect
+                        {
+                            Texture = portrait,
+                            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                            MouseFilter = Control.MouseFilterEnum.Ignore
+                        };
+                        tr.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+                        tr.OffsetLeft = 3; tr.OffsetRight = -3; tr.OffsetTop = 3; tr.OffsetBottom = -6;
+                        btn.AddChild(tr);
+                    }
+                    var lvLbl = new Label
+                    {
+                        Text = $"L{h.HeroLevel}",
+                        Position = new Vector2(3, 1),
                         MouseFilter = Control.MouseFilterEnum.Ignore
+                    };
+                    lvLbl.AddThemeFontOverride("font", _fontBold);
+                    lvLbl.AddThemeFontSizeOverride("font_size", 10);
+                    lvLbl.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.52f));
+                    lvLbl.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.96f));
+                    lvLbl.AddThemeConstantOverride("shadow_offset_y", 1);
+                    btn.AddChild(lvLbl);
+
+                    bool hasTal = (h.HeroLevel >= 3 && h.TalentTier1 == HeroTalent.None) || (h.HeroLevel >= 6 && h.TalentTier2 == HeroTalent.None);
+                    var talPip = new Label
+                    {
+                        Text = "+",
+                        Visible = hasTal,
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        MouseFilter = Control.MouseFilterEnum.Ignore
+                    };
+                    talPip.AnchorLeft = 1; talPip.AnchorRight = 1; talPip.OffsetLeft = -16; talPip.OffsetRight = -3; talPip.OffsetTop = 0; talPip.OffsetBottom = 16;
+                    talPip.AddThemeFontOverride("font", _fontBold);
+                    talPip.AddThemeFontSizeOverride("font_size", 13);
+                    talPip.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.22f));
+                    talPip.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.96f));
+                    btn.AddChild(talPip);
+
+                    var hpBar = new ColorRect
+                    {
+                        Color = h.HpRatio > 0.55f ? (_colorblindMode ? new Color(0.18f, 0.88f, 1f, 0.95f) : new Color(0.32f, 0.90f, 0.40f, 0.94f))
+                            : (h.HpRatio > 0.30f ? new Color(0.98f, 0.76f, 0.22f, 0.94f)
+                            : (_colorblindMode ? new Color(1f, 0.56f, 0.12f, 0.98f) : new Color(1f, 0.26f, 0.22f, 0.98f))),
+                        MouseFilter = Control.MouseFilterEnum.Ignore
+                    };
+                    hpBar.AnchorLeft = 0; hpBar.AnchorRight = Math.Clamp(h.HpRatio, 0.04f, 1f); hpBar.AnchorTop = 1; hpBar.AnchorBottom = 1;
+                    hpBar.OffsetTop = -4; hpBar.OffsetBottom = 0;
+                    btn.AddChild(hpBar);
+
+                    AttachHudTooltipInspector(btn, () =>
+                    {
+                        var liveH = _world?.GetUnit(hid);
+                        if (liveH == null) return ("Hero", "Tap to select Hero", portrait);
+                        return ($"{liveH.DisplayName} • Lv.{liveH.HeroLevel} {liveH.Spec.Name}",
+                            $"HP {(int)liveH.Hp}/{(int)liveH.MaxHp} • DMG {(int)liveH.AttackDamage} • ARM {(int)liveH.Armor}\n{GameCatalog.GetUnitMagicSummary(liveH)}\nTap portrait to select & use skills in Quick Menu or CMD.",
+                            portrait);
                     });
+                    btn.Pressed += () =>
+                    {
+                        if (ConsumeSuppressedHudPress(btn)) return;
+                        HideHudInfoPopover();
+                        OnSnapHero?.Invoke(hid);
+                    };
+                    iconRow.AddChild(btn);
+                    _heroRefs.Add(new HeroStripRefs { HeroId = hid, CompactIconOnly = true, Pill = btn, LevelBadge = lvLbl, TalentPip = talPip, HpBar = hpBar });
                 }
-                var pill = MakeButton($"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}",
-                    new Color(0.68f, 0.54f, 0.30f), 44, 12);
-                pill.CustomMinimumSize = new Vector2(184, 44);
-                var hpBar = new ColorRect
+                _heroStrip.AddChild(iconRow);
+            }
+            else
+            {
+                for (int i = 0; i < heroes.Count; i++)
                 {
-                    Color = h.HpRatio > 0.55f ? (_colorblindMode ? new Color(0.18f, 0.88f, 1f, 0.95f) : new Color(0.32f, 0.90f, 0.40f, 0.94f))
-                        : (h.HpRatio > 0.30f ? new Color(0.98f, 0.76f, 0.22f, 0.94f)
-                        : (_colorblindMode ? new Color(1f, 0.56f, 0.12f, 0.98f) : new Color(1f, 0.26f, 0.22f, 0.98f))),
-                    MouseFilter = Control.MouseFilterEnum.Ignore
-                };
-                hpBar.AnchorLeft = 0; hpBar.AnchorRight = Math.Clamp(h.HpRatio, 0.04f, 1f); hpBar.AnchorTop = 1; hpBar.AnchorBottom = 1;
-                hpBar.OffsetTop = -4; hpBar.OffsetBottom = 0;
-                pill.AddChild(hpBar);
-                int hid = h.Id;
-                pill.Pressed += () => OnSnapHero?.Invoke(hid);
-                row.AddChild(pill);
+                    var h = heroes[i];
+                    var row = new HBoxContainer();
+                    row.AddThemeConstantOverride("separation", 4);
+                    var portrait = SpriteVault.ForCampaignHero(h.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(h.HeroLineage);
+                    if (portrait != null)
+                    {
+                        row.AddChild(new TextureRect
+                        {
+                            Texture = portrait,
+                            CustomMinimumSize = new Vector2(32, 32),
+                            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                            MouseFilter = Control.MouseFilterEnum.Ignore
+                        });
+                    }
+                    var pill = MakeButton($"{h.Name} L{h.HeroLevel} {(int)(h.HpRatio * 100)}%{(h.Relics.Count > 0 ? $" *{h.Relics.Count}" : "")}",
+                        new Color(0.68f, 0.54f, 0.30f), 44, 12);
+                    pill.CustomMinimumSize = new Vector2(184, 44);
+                    var hpBar = new ColorRect
+                    {
+                        Color = h.HpRatio > 0.55f ? (_colorblindMode ? new Color(0.18f, 0.88f, 1f, 0.95f) : new Color(0.32f, 0.90f, 0.40f, 0.94f))
+                            : (h.HpRatio > 0.30f ? new Color(0.98f, 0.76f, 0.22f, 0.94f)
+                            : (_colorblindMode ? new Color(1f, 0.56f, 0.12f, 0.98f) : new Color(1f, 0.26f, 0.22f, 0.98f))),
+                        MouseFilter = Control.MouseFilterEnum.Ignore
+                    };
+                    hpBar.AnchorLeft = 0; hpBar.AnchorRight = Math.Clamp(h.HpRatio, 0.04f, 1f); hpBar.AnchorTop = 1; hpBar.AnchorBottom = 1;
+                    hpBar.OffsetTop = -4; hpBar.OffsetBottom = 0;
+                    pill.AddChild(hpBar);
+                    int hid = h.Id;
+                    AttachHudTooltipInspector(pill, () =>
+                    {
+                        var liveH = _world?.GetUnit(hid);
+                        if (liveH == null) return ("Hero", "Click to select Hero", portrait);
+                        return ($"{liveH.DisplayName} • Lv.{liveH.HeroLevel} {liveH.Spec.Name}",
+                            $"HP {(int)liveH.Hp}/{(int)liveH.MaxHp} • DMG {(int)liveH.AttackDamage} • ARM {(int)liveH.Armor}\n{GameCatalog.GetUnitMagicSummary(liveH)}",
+                            portrait);
+                    });
+                    pill.Pressed += () => { if (ConsumeSuppressedHudPress(pill)) return; OnSnapHero?.Invoke(hid); };
+                    row.AddChild(pill);
 
-                bool skReady = h.HeroSkillCooldown <= 0.05f;
-                string skName = GameCatalog.GetHeroSkillName(h.HeroLineage);
-                string skCompact = GameCatalog.GetHeroSkillShortLabel(h.HeroLineage);
-                string skShort = skCompact.Length > 3 ? skCompact.Substring(0, 3) : skCompact;
-                var skBtn = MakeButton(skReady ? skCompact : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
-                    skReady ? new Color(0.28f, 0.56f, 0.84f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
-                skBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 64 : 74, 44);
-                skBtn.TooltipText = $"{skName} [Q] — {GameCatalog.GetUnitMagicSummary(h)}";
-                var bar = new ColorRect { Visible = !skReady, Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
-                bar.AnchorLeft = 0; bar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f); bar.AnchorTop = 1; bar.AnchorBottom = 1;
-                bar.OffsetTop = -4; bar.OffsetBottom = 0;
-                skBtn.AddChild(bar);
-                skBtn.Pressed += () => OnCastHeroSkill?.Invoke(hid);
-                actionRow.AddChild(skBtn);
+                    bool skReady = h.HeroSkillCooldown <= 0.05f;
+                    string skName = GameCatalog.GetHeroSkillName(h.HeroLineage);
+                    string skCompact = GameCatalog.GetHeroSkillShortLabel(h.HeroLineage);
+                    string skShort = skCompact.Length > 3 ? skCompact.Substring(0, 3) : skCompact;
+                    var skBtn = MakeButton(skReady ? skCompact : $"{skShort} {(int)MathF.Ceiling(h.HeroSkillCooldown)}s",
+                        skReady ? new Color(0.28f, 0.56f, 0.84f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
+                    skBtn.CustomMinimumSize = new Vector2(74, 44);
+                    skBtn.TooltipText = $"{skName} [Q] — {GameCatalog.GetUnitMagicSummary(h)}";
+                    var bar = new ColorRect { Visible = !skReady, Color = new Color(0.42f, 0.84f, 1f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
+                    bar.AnchorLeft = 0; bar.AnchorRight = Math.Clamp(1f - h.HeroSkillCooldown / GameCatalog.GetHeroSkillBaseCooldown(h.HeroLineage), 0.06f, 0.96f); bar.AnchorTop = 1; bar.AnchorBottom = 1;
+                    bar.OffsetTop = -4; bar.OffsetBottom = 0;
+                    skBtn.AddChild(bar);
+                    AttachHudTooltipInspector(skBtn, () => (skName, skBtn.TooltipText, SpriteVault.IconStatMagic));
+                    skBtn.Pressed += () => { if (ConsumeSuppressedHudPress(skBtn)) return; OnCastHeroSkill?.Invoke(hid); };
+                    row.AddChild(skBtn);
 
-                Button? uBtn = null;
-                ColorRect? uBar = null;
-                if (h.HeroLevel >= 6)
-                {
-                    bool uReady = h.HeroUltCooldown <= 0.05f;
-                    string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
-                    string uCompact = GameCatalog.GetHeroUltShortLabel(h.HeroLineage);
-                    string uShort = uCompact.Length > 3 ? uCompact.Substring(0, 3) : uCompact;
-                    uBtn = MakeButton(uReady ? uCompact : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
-                        uReady ? new Color(0.84f, 0.52f, 0.16f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
-                    uBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 68 : 78, 44);
-                    uBtn.TooltipText = $"{uName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(h)}";
-                    uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
-                    uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / GameCatalog.GetHeroUltBaseCooldown(h.HeroLineage), 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
-                    uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
-                    uBtn.AddChild(uBar);
-                    uBtn.Pressed += () => OnCastHeroUlt?.Invoke(hid);
-                    actionRow.AddChild(uBtn);
+                    Button? uBtn = null;
+                    ColorRect? uBar = null;
+                    if (h.HeroLevel >= 6)
+                    {
+                        bool uReady = h.HeroUltCooldown <= 0.05f;
+                        string uName = GameCatalog.GetHeroUltName(h.HeroLineage);
+                        string uCompact = GameCatalog.GetHeroUltShortLabel(h.HeroLineage);
+                        string uShort = uCompact.Length > 3 ? uCompact.Substring(0, 3) : uCompact;
+                        uBtn = MakeButton(uReady ? uCompact : $"{uShort} {(int)MathF.Ceiling(h.HeroUltCooldown)}s",
+                            uReady ? new Color(0.84f, 0.52f, 0.16f) : new Color(0.32f, 0.34f, 0.42f), 44, 12);
+                        uBtn.CustomMinimumSize = new Vector2(78, 44);
+                        uBtn.TooltipText = $"{uName} [E] — Ultimate — {GameCatalog.GetUnitMagicSummary(h)}";
+                        uBar = new ColorRect { Visible = !uReady, Color = new Color(1f, 0.76f, 0.26f, 0.92f), MouseFilter = Control.MouseFilterEnum.Ignore };
+                        uBar.AnchorLeft = 0; uBar.AnchorRight = Math.Clamp(1f - h.HeroUltCooldown / GameCatalog.GetHeroUltBaseCooldown(h.HeroLineage), 0.06f, 0.96f); uBar.AnchorTop = 1; uBar.AnchorBottom = 1;
+                        uBar.OffsetTop = -4; uBar.OffsetBottom = 0;
+                        uBtn.AddChild(uBar);
+                        var capUBtn = uBtn;
+                        AttachHudTooltipInspector(uBtn, () => (uName, capUBtn.TooltipText, SpriteVault.IconRelicCrown));
+                        uBtn.Pressed += () => { if (ConsumeSuppressedHudPress(capUBtn)) return; OnCastHeroUlt?.Invoke(hid); };
+                        row.AddChild(uBtn);
+                    }
+                    for (int ci = 0; ci < h.Consumables.Count && ci < 2; ci++)
+                    {
+                        var ck = h.Consumables[ci];
+                        int slotIdx = ci;
+                        Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.22f, 0.62f, 0.34f)
+                            : (ck == HeroConsumableKind.TownPortal ? new Color(0.24f, 0.52f, 0.80f) : new Color(0.60f, 0.40f, 0.78f));
+                        var cBtn = MakeButton(GameCatalog.GetConsumableShort(ck), cCol, 44, 12, SpriteVault.ForConsumable(ck), 20);
+                        cBtn.CustomMinimumSize = new Vector2(MathF.Max(cBtn.CustomMinimumSize.X, 102f), 44);
+                        cBtn.TooltipText = $"{GameCatalog.GetConsumableName(ck)}: {GameCatalog.GetConsumableSummary(ck)}";
+                        AttachHudTooltipInspector(cBtn, () => (GameCatalog.GetConsumableName(ck), GameCatalog.GetConsumableSummary(ck), SpriteVault.ForConsumable(ck)));
+                        cBtn.Pressed += () => { if (ConsumeSuppressedHudPress(cBtn)) return; OnUseHeroConsumable?.Invoke(hid, slotIdx); };
+                        row.AddChild(cBtn);
+                    }
+                    Button? tBtn = null;
+                    bool pendTalent1 = h.HeroLevel >= 3 && h.TalentTier1 == HeroTalent.None;
+                    bool pendTalent2 = h.HeroLevel >= 6 && h.TalentTier2 == HeroTalent.None;
+                    if (pendTalent1 || pendTalent2)
+                    {
+                        tBtn = MakeButton("+TALENT", new Color(0.96f, 0.74f, 0.18f), 44, 11, SpriteVault.IconCmdCrown, 16);
+                        tBtn.CustomMinimumSize = new Vector2(96, 44);
+                        tBtn.TooltipText = pendTalent1
+                            ? $"Choose {h.Name}'s Level 3 Hero Talent!"
+                            : $"Choose {h.Name}'s Level 6 Hero Talent!";
+                        tBtn.Pressed += () => ShowHeroTalentPicker(hid, tBtn.GetGlobalRect().GetCenter() + new Vector2(0f, 34f));
+                        row.AddChild(tBtn);
+                    }
+                    _heroRefs.Add(new HeroStripRefs { HeroId = hid, CompactIconOnly = false, Pill = pill, HpBar = hpBar, SkillBtn = skBtn, SkillBar = bar, UltBtn = uBtn, UltBar = uBar, TalentBtn = tBtn });
+                    _heroStrip.AddChild(row);
                 }
-                for (int ci = 0; ci < h.Consumables.Count && ci < 2; ci++)
-                {
-                    var ck = h.Consumables[ci];
-                    int slotIdx = ci;
-                    Color cCol = ck == HeroConsumableKind.HealingSalve ? new Color(0.22f, 0.62f, 0.34f)
-                        : (ck == HeroConsumableKind.TownPortal ? new Color(0.24f, 0.52f, 0.80f) : new Color(0.60f, 0.40f, 0.78f));
-                    var cBtn = MakeButton(portraitHeroWrap ? "" : GameCatalog.GetConsumableShort(ck), cCol, 44, 12, SpriteVault.ForConsumable(ck), 20);
-                    cBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 46 : MathF.Max(cBtn.CustomMinimumSize.X, 102f), 44);
-                    cBtn.TooltipText = $"{GameCatalog.GetConsumableName(ck)}: {GameCatalog.GetConsumableSummary(ck)}";
-                    cBtn.Pressed += () => OnUseHeroConsumable?.Invoke(hid, slotIdx);
-                    actionRow.AddChild(cBtn);
-                }
-                Button? tBtn = null;
-                bool pendTalent1 = h.HeroLevel >= 3 && h.TalentTier1 == HeroTalent.None;
-                bool pendTalent2 = h.HeroLevel >= 6 && h.TalentTier2 == HeroTalent.None;
-                if (pendTalent1 || pendTalent2)
-                {
-                    tBtn = MakeButton("+TALENT", new Color(0.96f, 0.74f, 0.18f), 44, 11, SpriteVault.IconCmdCrown, 16);
-                    tBtn.CustomMinimumSize = new Vector2(portraitHeroWrap ? 86 : 96, 44);
-                    tBtn.TooltipText = pendTalent1
-                        ? $"Choose {h.Name}'s Level 3 Hero Talent!"
-                        : $"Choose {h.Name}'s Level 6 Hero Talent!";
-                    tBtn.Pressed += () => ShowHeroTalentPicker(hid, tBtn.GetGlobalRect().GetCenter() + new Vector2(0f, 34f));
-                    actionRow.AddChild(tBtn);
-                }
-                _heroRefs.Add(new HeroStripRefs { HeroId = hid, Pill = pill, HpBar = hpBar, SkillBtn = skBtn, SkillBar = bar, UltBtn = uBtn, UltBar = uBar, TalentBtn = tBtn });
-                if (portraitHeroWrap)
-                {
-                    var entryBox = new VBoxContainer();
-                    entryBox.AddThemeConstantOverride("separation", 3);
-                    entryBox.AddChild(row);
-                    entryBox.AddChild(actionRow);
-                    _heroStrip.AddChild(entryBox);
-                }
-                else _heroStrip.AddChild(row);
+            }
+            if (GetViewport() != null)
+            {
+                Vector2 vsz = GetViewport().GetVisibleRect().Size;
+                bool sp = vsz.Y < 520f && _layoutDecision.Tier != UiLayoutTier.Desktop;
+                int mmH = IsPortraitPhoneLayout ? 104 : (sp ? 106 : 128);
+                ApplyOverlaySafeZones(MathF.Max(430f, vsz.X), MathF.Max(390f, vsz.Y), sp, mmH);
             }
         }
 
@@ -5709,7 +5903,8 @@ namespace ForsakenLords.UI
                     _contextPortrait.Texture = lt != null ? (SpriteVault.ForUnitPortrait(lt.Type) ?? SpriteVault.ForUnit(lt)) : SpriteVault.UnitLieutenant;
                     string coTag = FormatCompanyNumberTag(sq.Id);
                     _contextTitle.Text = (lt?.IsCommander == true ? "CMDR " : "") + $"{coTag}{sq.Name.ToUpperInvariant()}";
-                    _contextSub.Text = $"{sq.MemberIds.Count + 1}/{GameCatalog.MaxSquadMembers + 1} • {FormatSquadOrder(sq.Order)}";
+                    string leadLabel = lt != null ? $"{lt.DisplayName} ({lt.Spec.Name}) • " : "";
+                    _contextSub.Text = $"{leadLabel}{sq.MemberIds.Count + 1}/{GameCatalog.MaxSquadMembers + 1} • {FormatSquadOrder(sq.Order)}";
                     RebuildCompanyStatChips(sq, lt);
                     _heroXpBar.Visible = lt?.IsHero == true;
                     _heroXpLabel.Visible = lt?.IsHero == true;
@@ -5863,7 +6058,11 @@ namespace ForsakenLords.UI
                         : (SpriteVault.ForUnitPortrait(u.Type) ?? SpriteVault.ForUnit(u));
                     _contextTitle.Text = u.DisplayName.ToUpperInvariant();
                     string coBadge = u.IsCombatUnit ? (u.SquadId >= 0 ? FormatCompanyBadge(u.SquadId) : "FREE") : FormatUnitAction(u);
-                    _contextSub.Text = u.IsHero ? $"LV.{u.HeroLevel} • {coBadge}" : coBadge;
+                    string clsBadge = GameCatalog.GetUnitClassBadge(u.Type);
+                    string unitTypeTag = string.Equals(u.DisplayName, u.Spec.Name, StringComparison.OrdinalIgnoreCase)
+                        ? clsBadge
+                        : $"{u.Spec.Name} ({clsBadge})";
+                    _contextSub.Text = u.IsHero ? $"LV.{u.HeroLevel} • {unitTypeTag} • {coBadge}" : $"{unitTypeTag} • {coBadge}";
                     RebuildUnitStatChips(u);
                     _heroXpBar.Visible = u.IsHero;
                     _heroXpLabel.Visible = u.IsHero;
@@ -6654,7 +6853,15 @@ namespace ForsakenLords.UI
             if (dimmed)
                 btn.Modulate = new Color(0.76f, 0.76f, 0.82f, 0.88f);
             btn.AddChild(vb);
-            btn.Pressed += onPress;
+            string cmdTitle = label.Replace("\n", " ");
+            string cmdBody = string.IsNullOrWhiteSpace(tooltip) ? cmdTitle : tooltip;
+            AttachHudTooltipInspector(btn, () => (cmdTitle, cmdBody, icon));
+            btn.Pressed += () =>
+            {
+                if (ConsumeSuppressedHudPress(btn)) return;
+                HideHudInfoPopover();
+                onPress();
+            };
             _contextActions.AddChild(btn);
         }
 
@@ -7683,7 +7890,7 @@ namespace ForsakenLords.UI
 
             var kr = new HBoxContainer(); kr.AddThemeConstantOverride("separation", 5);
             var pb = MakePortraitButton("Peasant", UnitType.Peasant, new Color(0.50f, 0.78f, 0.52f), 44, 11, "Peasant", showIconCost: true);
-            pb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; pb.Pressed += () => OnQueuePeasant?.Invoke();
+            pb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; pb.Pressed += () => { if (ConsumeSuppressedHudPress(pb)) return; HideHudInfoPopover(); OnQueuePeasant?.Invoke(); };
             _drawerCompactBtns.Add((pb, 34f, 44f));
             _autoTrainBtn = MakeButton("AUTO: OFF", new Color(0.58f, 0.60f, 0.68f), 44, 11);
             _autoTrainBtn.CustomMinimumSize = new Vector2(82, 44);
@@ -7750,7 +7957,7 @@ namespace ForsakenLords.UI
                 var xb = MakePortraitButton(lbl, ut, col, 52, 10, xTpl, showIconCost: true, compactPortrait: 20);
                 xb.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
-                xb.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
+                xb.Pressed += () => { if (ConsumeSuppressedHudPress(xb)) return; HideHudInfoPopover(); OnQueueXenoUnit?.Invoke(capUt); };
                 _drawerCompactBtns.Add((xb, 46f, 52f));
                 xenoGrid.AddChild(xb);
             }
@@ -7778,6 +7985,8 @@ namespace ForsakenLords.UI
                 UnitType capFt = ft;
                 fBtn.Pressed += () =>
                 {
+                    if (ConsumeSuppressedHudPress(fBtn)) return;
+                    HideHudInfoPopover();
                     if (capFt == UnitType.RoyalGuard)
                     {
                         var bar = _world?.GetBuildingOfType(LocalFaction, BuildingType.Barracks, true);
@@ -7798,31 +8007,31 @@ namespace ForsakenLords.UI
             _legGridRef = legRow;
             var ballBtn = MakePortraitButton("Ballista", UnitType.Ballista, new Color(0.76f, 0.54f, 0.32f), 44, 10, "Ballista{C}", showIconCost: true, compactPortrait: 20);
             ballBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            ballBtn.Pressed += () => OnQueueBallista?.Invoke();
+            ballBtn.Pressed += () => { if (ConsumeSuppressedHudPress(ballBtn)) return; HideHudInfoPopover(); OnQueueBallista?.Invoke(); };
             _drawerCompactBtns.Add((ballBtn, 38f, 44f));
             legRow.AddChild(ballBtn);
 
             var sapBtn = MakePortraitButton("Sapper", UnitType.Sapper, new Color(0.96f, 0.62f, 0.22f), 44, 10, "Sapper{C}", showIconCost: true, compactPortrait: 20);
             sapBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            sapBtn.Pressed += () => OnQueueSapper?.Invoke();
+            sapBtn.Pressed += () => { if (ConsumeSuppressedHudPress(sapBtn)) return; HideHudInfoPopover(); OnQueueSapper?.Invoke(); };
             _drawerCompactBtns.Add((sapBtn, 38f, 44f));
             legRow.AddChild(sapBtn);
 
             var trebBtn = MakePortraitButton("Trebuchet", UnitType.Catapult, new Color(0.88f, 0.48f, 0.26f), 44, 10, "Trebuchet{C}", showIconCost: true, compactPortrait: 20);
             trebBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            trebBtn.Pressed += () => OnQueueCatapult?.Invoke();
+            trebBtn.Pressed += () => { if (ConsumeSuppressedHudPress(trebBtn)) return; HideHudInfoPopover(); OnQueueCatapult?.Invoke(); };
             _drawerCompactBtns.Add((trebBtn, 38f, 44f));
             legRow.AddChild(trebBtn);
 
             var grifBtn = MakePortraitButton("Griffin", UnitType.GryphonRider, new Color(0.42f, 0.80f, 0.96f), 44, 10, "Griffin{C}", showIconCost: true, compactPortrait: 20);
             grifBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            grifBtn.Pressed += () => OnQueueGryphon?.Invoke();
+            grifBtn.Pressed += () => { if (ConsumeSuppressedHudPress(grifBtn)) return; HideHudInfoPopover(); OnQueueGryphon?.Invoke(); };
             _drawerCompactBtns.Add((grifBtn, 38f, 44f));
             legRow.AddChild(grifBtn);
 
             var drgBtn = MakePortraitButton("Dragon", UnitType.Dragon, new Color(0.94f, 0.44f, 0.24f), 44, 10, "Dragon{C}", showIconCost: true, compactPortrait: 20);
             drgBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            drgBtn.Pressed += () => OnQueueDragon?.Invoke();
+            drgBtn.Pressed += () => { if (ConsumeSuppressedHudPress(drgBtn)) return; HideHudInfoPopover(); OnQueueDragon?.Invoke(); };
             _drawerCompactBtns.Add((drgBtn, 38f, 44f));
             legRow.AddChild(drgBtn);
             eliteVBox.AddChild(legRow);
@@ -7861,7 +8070,7 @@ namespace ForsakenLords.UI
                 var ab = MakePortraitButton(lbl, ut, col, 52, 10, aTpl, showIconCost: true, compactPortrait: 20);
                 ab.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 UnitType capUt = ut;
-                ab.Pressed += () => OnQueueXenoUnit?.Invoke(capUt);
+                ab.Pressed += () => { if (ConsumeSuppressedHudPress(ab)) return; HideHudInfoPopover(); OnQueueXenoUnit?.Invoke(capUt); };
                 _drawerCompactBtns.Add((ab, 46f, 52f));
                 xApexRow.AddChild(ab);
             }
@@ -7998,15 +8207,22 @@ namespace ForsakenLords.UI
             ctxRow.AddChild(_portraitFrame);
 
             var ctxVBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; ctxVBox.AddThemeConstantOverride("separation", 3); ctxRow.AddChild(ctxVBox);
-            var ctxHeader = new HBoxContainer(); ctxHeader.AddThemeConstantOverride("separation", 12);
+            var ctxHeader = new HBoxContainer(); ctxHeader.AddThemeConstantOverride("separation", 10);
             _ctxHeaderRow = ctxHeader;
-            _contextTitle = new Label(); _contextTitle.AddThemeFontOverride("font", _fontTitle);
+            var ctxTitleStack = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+            ctxTitleStack.AddThemeConstantOverride("separation", 0);
+            _contextTitle = new Label { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+            _contextTitle.AddThemeFontOverride("font", _fontTitle);
             _contextTitle.AddThemeFontSizeOverride("font_size", 16);
             _contextTitle.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.44f));
-            _contextSub = MakeStatLabel("", new Color(0.82f, 0.84f, 0.88f));
-            ctxHeader.AddChild(_contextTitle);
-            ctxHeader.AddChild(_contextSub);
-            _ctxHeaderSpacer = new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _contextSub = MakeStatLabel("", new Color(0.82f, 0.86f, 0.94f));
+            _contextSub.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _contextSub.ClipText = true;
+            _contextSub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            ctxTitleStack.AddChild(_contextTitle);
+            ctxTitleStack.AddChild(_contextSub);
+            ctxHeader.AddChild(ctxTitleStack);
+            _ctxHeaderSpacer = new Control { CustomMinimumSize = Vector2.Zero, MouseFilter = Control.MouseFilterEnum.Ignore };
             ctxHeader.AddChild(_ctxHeaderSpacer);
             _ctxHideBtn = MakeButton("HIDE", new Color(0.32f, 0.38f, 0.50f), 44, 11);
             _ctxHideBtn.CustomMinimumSize = new Vector2(74, 44);
@@ -8050,6 +8266,143 @@ namespace ForsakenLords.UI
             _contextActions.AddThemeConstantOverride("h_separation", 3);
             _contextActions.AddThemeConstantOverride("v_separation", 4);
             ctxVBox.AddChild(_contextActions);
+
+            // Desktop hover & Touch long-press HUD Explanation Popover (buildings, upgrades, units & actions)
+            _hudInfoPopover = new PanelContainer
+            {
+                Visible = false,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                ZAsRelative = false,
+                ZIndex = 245,
+                CustomMinimumSize = new Vector2(220, 0)
+            };
+            _hudInfoPopover.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.04f, 0.05f, 0.09f, 0.96f), new Color(0.95f, 0.78f, 0.30f, 0.94f), 2, 10, 8));
+            var hiRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            hiRow.AddThemeConstantOverride("separation", 8);
+            _hudInfoIcon = new TextureRect
+            {
+                CustomMinimumSize = new Vector2(36, 36),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkBegin,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
+            var hiCol = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            hiCol.AddThemeConstantOverride("separation", 3);
+            _hudInfoTitle = new Label { Text = "", MouseFilter = Control.MouseFilterEnum.Ignore, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(210, 0) };
+            _hudInfoTitle.AddThemeFontOverride("font", _fontBold);
+            _hudInfoTitle.AddThemeFontSizeOverride("font_size", 12);
+            _hudInfoTitle.AddThemeColorOverride("font_color", new Color(1f, 0.88f, 0.44f));
+            _hudInfoBody = new Label { Text = "", MouseFilter = Control.MouseFilterEnum.Ignore, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(210, 0) };
+            _hudInfoBody.AddThemeFontOverride("font", _fontSemi);
+            _hudInfoBody.AddThemeFontSizeOverride("font_size", 11);
+            _hudInfoBody.AddThemeColorOverride("font_color", new Color(0.90f, 0.93f, 0.98f));
+            _hudInfoHint = new Label { Text = "Tap anywhere to close", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _hudInfoHint.AddThemeFontOverride("font", _fontSemi);
+            _hudInfoHint.AddThemeFontSizeOverride("font_size", 9);
+            _hudInfoHint.AddThemeColorOverride("font_color", new Color(0.72f, 0.76f, 0.86f));
+            hiCol.AddChild(_hudInfoTitle);
+            hiCol.AddChild(_hudInfoBody);
+            hiCol.AddChild(_hudInfoHint);
+            hiRow.AddChild(_hudInfoIcon);
+            hiRow.AddChild(hiCol);
+            _hudInfoPopover.AddChild(hiRow);
+            _hudLayer.AddChild(_hudInfoPopover);
+        }
+
+        private bool ConsumeSuppressedHudPress(Control btn)
+        {
+            if (_hudSuppressNextPressBtn == btn)
+            {
+                _hudSuppressNextPressBtn = null;
+                return true;
+            }
+            return false;
+        }
+
+        public void HideHudInfoPopover()
+        {
+            if (_hudInfoPopover != null) _hudInfoPopover.Visible = false;
+            _hudInfoOwnerBtn = null;
+            _hudInfoPinnedByTouch = false;
+            _hudInfoAutoHideTimer = 0f;
+        }
+
+        public bool IsHudInfoPopoverVisibleForJudge() =>
+            _hudInfoPopover != null && _hudInfoPopover.IsVisibleInTree();
+
+        private void ShowHudInfoPopover(Control anchor, string title, string body, Texture2D? icon, bool fromTouch)
+        {
+            if (_hudInfoPopover == null || _hudInfoTitle == null || _hudInfoBody == null || _hudInfoIcon == null || _hudInfoHint == null) return;
+            if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(body)) return;
+            _hudInfoOwnerBtn = anchor;
+            _hudInfoPinnedByTouch = fromTouch;
+            _hudInfoAutoHideTimer = fromTouch ? 6.5f : 0f;
+            _hudInfoTitle.Text = title;
+            _hudInfoBody.Text = body;
+            _hudInfoIcon.Texture = icon;
+            _hudInfoIcon.Visible = icon != null;
+            _hudInfoHint.Visible = fromTouch;
+
+            Vector2 vp = GetViewport() != null ? GetViewport().GetVisibleRect().Size : new Vector2(1280f, 720f);
+            float maxW = MathF.Min(310f, MathF.Max(220f, vp.X - 24f));
+            float txtW = MathF.Max(150f, maxW - (icon != null ? 64f : 24f));
+            _hudInfoTitle.CustomMinimumSize = new Vector2(txtW, 0);
+            _hudInfoBody.CustomMinimumSize = new Vector2(txtW, 0);
+            _hudInfoPopover.Visible = true;
+            _hudInfoPopover.ResetSize();
+            Vector2 popSz = _hudInfoPopover.GetCombinedMinimumSize();
+            popSz.X = MathF.Min(maxW, MathF.Max(popSz.X, 220f));
+            Rect2 ar = anchor.GetGlobalRect();
+            float px = Math.Clamp(ar.GetCenter().X - popSz.X * 0.5f, 8f, Math.Max(8f, vp.X - popSz.X - 8f));
+            float py = ar.Position.Y - popSz.Y - 10f;
+            if (py < 54f) py = Math.Min(vp.Y - popSz.Y - 8f, ar.End.Y + 10f);
+            py = Math.Clamp(py, 8f, Math.Max(8f, vp.Y - popSz.Y - 8f));
+            _hudInfoPopover.Position = new Vector2(px, py);
+            _hudLayer?.MoveChild(_hudInfoPopover, _hudLayer.GetChildCount() - 1);
+        }
+
+        private void AttachHudTooltipInspector(Control btn, Func<(string Title, string Body, Texture2D? Icon)> provider)
+        {
+            btn.MouseEntered += () =>
+            {
+                if (OS.HasFeature("android") || OS.HasFeature("ios")) return;
+                if (_hudHoldBtn != null) return;
+                var info = provider();
+                ShowHudInfoPopover(btn, info.Title, info.Body, info.Icon, fromTouch: false);
+            };
+            btn.MouseExited += () =>
+            {
+                if (_hudInfoOwnerBtn == btn && !_hudInfoPinnedByTouch)
+                    HideHudInfoPopover();
+            };
+            btn.GuiInput += ev =>
+            {
+                if (ev is InputEventScreenTouch st)
+                {
+                    if (st.Pressed)
+                    {
+                        if (_hudInfoPinnedByTouch && _hudInfoOwnerBtn != btn) HideHudInfoPopover();
+                        _hudHoldBtn = btn;
+                        _hudHoldProvider = provider;
+                        _hudHoldTimer = 0f;
+                        _hudHoldTriggered = false;
+                    }
+                    else if (_hudHoldBtn == btn)
+                    {
+                        bool wasLong = _hudHoldTriggered;
+                        _hudHoldBtn = null;
+                        _hudHoldProvider = null;
+                        _hudHoldTimer = 0f;
+                        _hudHoldTriggered = false;
+                        if (wasLong)
+                        {
+                            if (btn is BaseButton bb) bb.ButtonPressed = false;
+                            btn.AcceptEvent();
+                        }
+                    }
+                }
+            };
         }
 
         private void RebuildBuildCards(RaceId race)
@@ -8127,7 +8480,18 @@ namespace ForsakenLords.UI
             tierBadge.AddThemeConstantOverride("shadow_offset_y", 1);
             btn.AddChild(tierBadge);
             BuildingType captured = bt;
-            btn.Pressed += () => OnSelectPlaceBuilding?.Invoke(captured);
+            AttachHudTooltipInspector(btn, () =>
+            {
+                var bs = GameCatalog.GetBuilding(captured);
+                string tip = !string.IsNullOrWhiteSpace(btn.TooltipText) ? btn.TooltipText : $"{bs.Name}: {bs.CostTimber} Timb • {bs.CostOre} Ore • {bs.MaxHp} HP";
+                return ($"{bs.Name} (Tier {GameCatalog.GetBuildingVisualTier(captured)})", tip, SpriteVault.ForBuilding(captured));
+            });
+            btn.Pressed += () =>
+            {
+                if (ConsumeSuppressedHudPress(btn)) return;
+                HideHudInfoPopover();
+                OnSelectPlaceBuilding?.Invoke(captured);
+            };
             _buildCards.Add(new BuildCardRefs { Type = bt, Button = btn, Icon = icon, CostLabel = costLbl, CostRow = costRow, TimberLabel = tLbl, OreLabel = oLbl });
             return btn;
         }
@@ -8295,8 +8659,18 @@ namespace ForsakenLords.UI
 
             btn.AddChild(vb);
             UpgradeKind captured = kind;
+            AttachHudTooltipInspector(btn, () =>
+            {
+                var race = _world?.GetFaction(LocalFaction).Race ?? RaceId.IronCrown;
+                int lv = _world?.GetFaction(LocalFaction).GetUpgradeLevel(captured) ?? 0;
+                int maxLv = GameCatalog.GetMaxUpgradeLevel(captured);
+                string name = GameCatalog.GetUpgradeShortName(captured, race);
+                string tip = !string.IsNullOrWhiteSpace(btn.TooltipText) ? btn.TooltipText : GameCatalog.GetUpgradeTooltip(captured, lv, race);
+                return ($"{name} (Lv.{lv}/{maxLv})", tip, SpriteVault.ForUpgrade(captured));
+            });
             btn.Pressed += () =>
             {
+                if (ConsumeSuppressedHudPress(btn)) return;
                 _selectedTechKind = captured;
                 _selectedTechIsRevive = false;
                 _techHasExplicitSelection = true;
@@ -8346,8 +8720,13 @@ namespace ForsakenLords.UI
             col.AddChild(_reviveCardTitle); col.AddChild(_reviveCardSub);
             row.AddChild(col);
             _reviveCardBtn.AddChild(row);
+            AttachHudTooltipInspector(_reviveCardBtn, () =>
+                ("Hero Ascension & Revival",
+                 string.IsNullOrWhiteSpace(_reviveCardBtn.TooltipText) ? "Ascend Tier 2+ units into Heroes or revive fallen Heroes." : _reviveCardBtn.TooltipText,
+                 SpriteVault.IconCmdCrown));
             _reviveCardBtn.Pressed += () =>
             {
+                if (ConsumeSuppressedHudPress(_reviveCardBtn)) return;
                 _selectedTechIsRevive = true;
                 _techHasExplicitSelection = true;
                 if (_world != null)
@@ -8441,6 +8820,13 @@ namespace ForsakenLords.UI
                 btn.AddChild(row);
             }
 
+            UnitType capturedUt = ut;
+            AttachHudTooltipInspector(btn, () =>
+            {
+                var us = GameCatalog.GetUnit(capturedUt);
+                string tip = !string.IsNullOrWhiteSpace(btn.TooltipText) ? btn.TooltipText : GameCatalog.GetUnitTooltip(capturedUt);
+                return ($"{us.Name} • {GameCatalog.GetUnitClassBadge(capturedUt)}", tip, SpriteVault.ForUnitPortrait(capturedUt) ?? SpriteVault.ForUnitType(capturedUt));
+            });
             _trainBtns.Add(new TrainBtnRefs { UnitType = ut, Button = btn, BaseTag = baseTag, TitleLabel = titleLbl, TimberLabel = timberLbl, OreLabel = oreLbl });
             return btn;
         }
@@ -8461,7 +8847,7 @@ namespace ForsakenLords.UI
             var b = MakePortraitButton(label, ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _drawerCompactBtns.Add((b, 38f, 44f));
-            b.Pressed += () => OnOrderMountCavalry?.Invoke(ut);
+            b.Pressed += () => { if (ConsumeSuppressedHudPress(b)) return; HideHudInfoPopover(); OnOrderMountCavalry?.Invoke(ut); };
             row.AddChild(b);
         }
 
@@ -8481,7 +8867,7 @@ namespace ForsakenLords.UI
             var b = MakePortraitButton($"{label} [{tag}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _drawerCompactBtns.Add((b, 34f, 44f));
-            b.Pressed += () => OnEvolveByBuildingType?.Invoke(bt); row.AddChild(b);
+            b.Pressed += () => { if (ConsumeSuppressedHudPress(b)) return; HideHudInfoPopover(); OnEvolveByBuildingType?.Invoke(bt); }; row.AddChild(b);
         }
 
         private void AddCrossBtn(HBoxContainer row, string label, UnitType ut, Color col)
@@ -8491,7 +8877,7 @@ namespace ForsakenLords.UI
             var b = MakePortraitButton($"{label} [{mode}]", ut, col, 44, 10, tpl, showIconCost: true, compactPortrait: 20, subTextOverride: ut == UnitType.Champion ? "All 3 Arts" : null);
             b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _drawerCompactBtns.Add((b, 34f, 44f));
-            b.Pressed += () => OnCrossTrainUnit?.Invoke(ut); row.AddChild(b);
+            b.Pressed += () => { if (ConsumeSuppressedHudPress(b)) return; HideHudInfoPopover(); OnCrossTrainUnit?.Invoke(ut); }; row.AddChild(b);
         }
 
         private Label AddDutyCard(GridContainer grid, string title, WorkerDuty duty, Color tint, Texture2D? icon = null)

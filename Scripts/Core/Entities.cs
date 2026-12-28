@@ -178,6 +178,22 @@ namespace ForsakenLords.Core
                         ? Name
                         : $"{Name} ({lin})";
                 }
+                string unitPrefix = Type switch
+                {
+                    UnitType.PaladinRider => "Dawnstrider ",
+                    UnitType.HorseArcher => "Windstrider ",
+                    UnitType.KnightRider => "Sunlance ",
+                    UnitType.Warlock => "Pyromancer ",
+                    UnitType.Crossbowman => "Arbalest ",
+                    UnitType.Berserker => "Ironbreaker ",
+                    UnitType.RoyalGuard => "Bulwark ",
+                    UnitType.GryphonRider => "Skyclaw ",
+                    UnitType.Dragon => "Emberwyrm ",
+                    UnitType.Acolyte => "Sunpriest ",
+                    UnitType.Archer => "Longbow ",
+                    UnitType.Champion => "Archon ",
+                    _ => ""
+                };
                 string title = Spec.IsXeno
                     ? Rank switch
                     {
@@ -187,16 +203,27 @@ namespace ForsakenLords.Core
                     }
                     : Rank switch
                     {
-                        OfficerRank.Lieutenant => LtArchetype switch
-                        {
-                            LieutenantArchetype.VanguardCaptain => "High Marshal ",
-                            LieutenantArchetype.RunebladeMarshal => "Dawnblade Lord ",
-                            LieutenantArchetype.AstralRanger => "Starfall ",
-                            LieutenantArchetype.StormriderCaptain => "Stormrider ",
-                            LieutenantArchetype.GrandChampionOfficer => "Archon ",
-                            _ => "Capt. "
-                        },
-                        OfficerRank.Commander => "Cmdr. ",
+                        OfficerRank.Lieutenant => !string.IsNullOrEmpty(unitPrefix)
+                            ? $"{unitPrefix}Capt. "
+                            : LtArchetype switch
+                            {
+                                LieutenantArchetype.VanguardCaptain => "High Marshal ",
+                                LieutenantArchetype.RunebladeMarshal => "Dawnblade Lord ",
+                                LieutenantArchetype.AstralRanger => "Starfall ",
+                                LieutenantArchetype.StormriderCaptain => "Stormrider ",
+                                LieutenantArchetype.GrandChampionOfficer => "Archon ",
+                                _ => "Capt. "
+                            },
+                        OfficerRank.Commander => !string.IsNullOrEmpty(unitPrefix)
+                            ? $"{unitPrefix}Cmdr. "
+                            : LtArchetype switch
+                            {
+                                LieutenantArchetype.VanguardCaptain => "Vanguard Cmdr. ",
+                                LieutenantArchetype.RunebladeMarshal => "Dawnblade Cmdr. ",
+                                LieutenantArchetype.AstralRanger => "Starfall Cmdr. ",
+                                LieutenantArchetype.GrandChampionOfficer => "Archon Cmdr. ",
+                                _ => "Cmdr. "
+                            },
                         _ => ""
                     };
                 return string.IsNullOrEmpty(Name) ? $"{title}{Spec.Name}" : $"{title}{Name}";

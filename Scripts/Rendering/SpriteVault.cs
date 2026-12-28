@@ -920,6 +920,16 @@ namespace ForsakenLords.Rendering
             };
         }
 
+        /// <summary>
+        /// Specialist, mounted, ranged, arcane, siege &amp; flying units preserve their own unique sprite when promoted
+        /// to Lieutenant or Commander (e.g. a Dawnstrider mounted mage stays a mounted mage commander, never a generic foot/horse knight).
+        /// </summary>
+        public static bool PreservesOwnOfficerSprite(UnitType type) => type is
+            UnitType.PaladinRider or UnitType.HorseArcher or UnitType.KnightRider
+            or UnitType.Warlock or UnitType.Crossbowman or UnitType.Berserker or UnitType.RoyalGuard
+            or UnitType.GryphonRider or UnitType.Dragon or UnitType.Acolyte or UnitType.Archer
+            or UnitType.Sapper or UnitType.Ballista or UnitType.Catapult or UnitType.Champion;
+
         public static Texture2D? ForUnit(UnitEntity u)
         {
             EnsureLoaded();
@@ -927,6 +937,8 @@ namespace ForsakenLords.Rendering
                 return ForUnitType(u.Type);
             if (u.IsHero && u.Faction == FactionId.Enemy && HeroDreadlord != null)
                 return HeroDreadlord;
+            if (!u.IsHero && PreservesOwnOfficerSprite(u.Type))
+                return ForUnitType(u.Type);
             if (!u.IsHero && u.IsLieutenant && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
             {
                 Texture2D? ltTex = ForLieutenantArchetype(u.LtArchetype);
@@ -1245,7 +1257,7 @@ namespace ForsakenLords.Rendering
                 if (inWindupPose) return UnitXenoBroodlordDown ?? UnitXenoBroodlord;
                 return UnitXenoBroodlord;
             }
-            if (u.Type == UnitType.RoyalGuard && !u.IsHero && !u.IsLieutenant)
+            if (u.Type == UnitType.RoyalGuard && !u.IsHero)
             {
                 if (facingNorth && UnitRoyalGuardBack != null) return UnitRoyalGuardBack;
                 if (inActionPose) return UnitRoyalGuardAttack ?? UnitRoyalGuard;
@@ -1403,7 +1415,7 @@ namespace ForsakenLords.Rendering
                         _ => UnitCommanderAttack ?? UnitLieutenantAttack
                     };
                 }
-                else if (!u.IsHero && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
+                else if (!u.IsHero && !PreservesOwnOfficerSprite(u.Type) && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
                 {
                     act = u.LtArchetype switch
                     {
@@ -1418,11 +1430,11 @@ namespace ForsakenLords.Rendering
                 {
                     act = (u.CastAnimTimer > 0.08f && UnitChampionCast != null) ? UnitChampionCast : (UnitChampionAttack ?? UnitChampion);
                 }
-                else if (u.IsCommander)
+                else if (u.IsCommander && !PreservesOwnOfficerSprite(u.Type))
                 {
                     act = UnitCommanderAttack ?? UnitLieutenantAttack;
                 }
-                else if (u.IsLieutenant)
+                else if (u.IsLieutenant && !PreservesOwnOfficerSprite(u.Type))
                 {
                     act = UnitLieutenantAttack ?? UnitFootmanAttack;
                 }
@@ -1482,7 +1494,7 @@ namespace ForsakenLords.Rendering
                         };
                         if (hab != null) return hab;
                     }
-                    if (!u.IsHero && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
+                    if (!u.IsHero && !PreservesOwnOfficerSprite(u.Type) && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
                     {
                         Texture2D? ltab = u.LtArchetype switch
                         {
@@ -1494,22 +1506,22 @@ namespace ForsakenLords.Rendering
                         };
                         if (ltab != null) return ltab;
                     }
-                    if (!u.IsHero && u.IsCommander && UnitCommanderAttackBack != null)
+                    if (!u.IsHero && u.IsCommander && !PreservesOwnOfficerSprite(u.Type) && UnitCommanderAttackBack != null)
                         return UnitCommanderAttackBack;
                     Texture2D? nb = u.Type switch
                     {
                         UnitType.Footman when !u.IsHero && !u.IsLieutenant => UnitFootmanAttackBack,
-                        UnitType.Archer when !u.IsHero && !u.IsLieutenant => UnitArcherAttackBack,
-                        UnitType.KnightRider when !u.IsHero && !u.IsLieutenant => UnitSunlanceAttackBack,
-                        UnitType.PaladinRider when !u.IsHero && !u.IsLieutenant => UnitDawnstriderAttackBack,
-                        UnitType.HorseArcher when !u.IsHero && !u.IsLieutenant => UnitWindstriderAttackBack,
+                        UnitType.Archer when !u.IsHero => UnitArcherAttackBack,
+                        UnitType.KnightRider when !u.IsHero => UnitSunlanceAttackBack,
+                        UnitType.PaladinRider when !u.IsHero => UnitDawnstriderAttackBack,
+                        UnitType.HorseArcher when !u.IsHero => UnitWindstriderAttackBack,
                         UnitType.Warden when !u.IsHero && !u.IsLieutenant => UnitWardenAttackBack,
                         UnitType.Templar when !u.IsHero && !u.IsLieutenant => UnitTemplarAttackBack,
                         UnitType.Spellbow when !u.IsHero && !u.IsLieutenant => UnitSpellbowAttackBack,
-                        UnitType.Berserker when !u.IsHero && !u.IsLieutenant => UnitBerserkerAttackBack,
-                        UnitType.Crossbowman when !u.IsHero && !u.IsLieutenant => UnitCrossbowmanAttackBack,
-                        UnitType.Warlock when !u.IsHero && !u.IsLieutenant => UnitWarlockCastBack,
-                        UnitType.Acolyte when !u.IsHero && !u.IsLieutenant => UnitAcolyteCastBack,
+                        UnitType.Berserker when !u.IsHero => UnitBerserkerAttackBack,
+                        UnitType.Crossbowman when !u.IsHero => UnitCrossbowmanAttackBack,
+                        UnitType.Warlock when !u.IsHero => UnitWarlockCastBack,
+                        UnitType.Acolyte when !u.IsHero => UnitAcolyteCastBack,
                         UnitType.Champion when !u.IsHero => UnitChampionAttackBack,
                         _ => null
                     };
@@ -1527,7 +1539,7 @@ namespace ForsakenLords.Rendering
                     };
                     if (hb != null) return hb;
                 }
-                if (!u.IsHero && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
+                if (!u.IsHero && !PreservesOwnOfficerSprite(u.Type) && u.LtArchetype != LieutenantArchetype.None && u.LtArchetype != LieutenantArchetype.GrandChampionOfficer)
                 {
                     Texture2D? ltb = u.LtArchetype switch
                     {
@@ -1539,8 +1551,8 @@ namespace ForsakenLords.Rendering
                     };
                     if (ltb != null) return ltb;
                 }
-                if (u.IsCommander && UnitCommanderBack != null) return UnitCommanderBack;
-                if (u.IsLieutenant && UnitLieutenantBack != null) return UnitLieutenantBack;
+                if (u.IsCommander && !PreservesOwnOfficerSprite(u.Type) && UnitCommanderBack != null) return UnitCommanderBack;
+                if (u.IsLieutenant && !PreservesOwnOfficerSprite(u.Type) && UnitLieutenantBack != null) return UnitLieutenantBack;
                 Texture2D? ub = u.Type switch
                 {
                     UnitType.Peasant => UnitPeasantBack,
@@ -1592,6 +1604,8 @@ namespace ForsakenLords.Rendering
                 Texture2D? h = ForHeroLineage(lineage);
                 if (h != null) return h;
             }
+            if (PreservesOwnOfficerSprite(type))
+                return ForUnitType(type);
             if (ltArchetype != LieutenantArchetype.None && ltArchetype != LieutenantArchetype.GrandChampionOfficer)
             {
                 Texture2D? lt = ForLieutenantArchetype(ltArchetype);

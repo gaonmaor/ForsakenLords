@@ -362,7 +362,7 @@ namespace ForsakenLords.Rendering
         public List<int> SelectedUnitIds { get; } = new();
         public int SelectedBuildingId { get; set; } = -1;
         public int SelectedSquadId { get; set; } = -1;
-        public bool ShowAllZones { get; set; } = true;
+        public bool ShowAllZones { get; set; }
         public BuildingType? PlacingBuildingType { get; set; }
         public Vector2 CursorWorldPos { get; set; }
         public SquadOrderType? PendingZoneOrder { get; set; }
@@ -4204,8 +4204,8 @@ namespace ForsakenLords.Rendering
             if (!IsTitleDiorama && _world != null && _fontBold != null)
                 DrawBuildingProgressPills(ci);
 
-            // 12b. Squad zone labels drawn above all decor grass/props with Y-stagger anti-overlap pills
-            if (!IsTitleDiorama && _fontBold != null && _world != null)
+            // 12b. Squad zone labels drawn above all decor grass/props (only when ZONE overlay is toggled ON or placing a zone order)
+            if (!IsTitleDiorama && _fontBold != null && _world != null && (ShowAllZones || PendingZoneOrder.HasValue))
             {
                 _placedLabels.Clear();
                 var placedLabels = _placedLabels;
@@ -4658,6 +4658,7 @@ namespace ForsakenLords.Rendering
         private void DrawSquadZones()
         {
             if (_world == null || IsTitleDiorama) return;
+            if (!ShowAllZones && !PendingZoneOrder.HasValue) return;
             int selUnitSquadId = SelectedUnitId >= 0 ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
             for (int i = 0; i < _world.Squads.Count; i++)
             {
