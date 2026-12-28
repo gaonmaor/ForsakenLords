@@ -157,10 +157,12 @@ void fragment() {
             rgb *= (1.0 - max(0.0, bank_inner) * 0.10 + max(0.0, -bank_inner) * 0.06);
         }
 
-        // Faction color shift (enemy crimson / neutral bronze) targeting cool blue/mid-tone cloth & steel
+        // Faction color shift (enemy crimson / neutral bronze / colorblind cyan-amber) targeting Iron Crown blue & Xeno bio-lime accents
         if (u_team_tint > 0.01) {
             float blue_bias = clamp((tex.b - max(tex.r * 0.85, tex.g * 0.85)) * 2.8, 0.0, 1.0);
-            float mask = clamp(max(blue_bias, 0.28) * (1.0 - smoothstep(0.75, 0.98, lum) * 0.55), 0.0, 1.0);
+            float xeno_bias = clamp((tex.g - max(tex.r * 0.90, tex.b * 0.90)) * 2.5, 0.0, 1.0);
+            float accent_bias = max(blue_bias, xeno_bias);
+            float mask = clamp(max(accent_bias, 0.28) * (1.0 - smoothstep(0.75, 0.98, lum) * 0.55), 0.0, 1.0);
             vec3 tinted = mix(rgb, u_team_col.rgb * (0.42 + lum * 1.15), u_team_tint * mask);
             rgb = tinted;
         }

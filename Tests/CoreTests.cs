@@ -514,6 +514,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-41A: Voice priority arbitration & victory narration preemption, verbatim Lore/Xeno subtitles, Fog-gated Boss music, Web 0% music deadzone & Fog-safe enemy SFX", TestV166Wave41AAudioPrioritySubtitlesMusicAndWebParity);
             Run("v1.66.0 Wave-41B: Scripted boss no-revive (M6 fix), Forsaken Xeno AI eco/scout fixes, Survival overlap/scaling/caps, symmetric maps & preserved Ore/Bridges", TestV166Wave41BAiCampaignSurvivalAndMapSymmetry);
             Run("v1.66.0 Wave-42A: Shift+Click/Lasso tap fallback, stuck touch/mouse self-heal, minimap tactical order lock, Colorblind live sync, Escape/modal pause & warband quick-menu", TestV166Wave42AControlsTouchMinimapColorblindAndEscape);
+            Run("v1.66.0 Wave-42B: Flyer/Shrine/Relay Z-order, LocalFaction/Xeno/Colorblind shaders, Night lava emissive, exact organic Bio-Creep, burrowed Lurker art & forge pulse", TestV166Wave42BVisualCraftZOrderShadersCreepAndVfx);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -11379,7 +11380,7 @@ namespace ForsakenLords.Tests
                 "CameraTouchController must prevent right-click micro-drift before TapThresholdPx and ignore WASD with Ctrl/Alt.");
 
             // 5. Burrowed Spore Lurker submerged sprite + no standing shadow + BURROW pill & upgraded tower badges
-            Assert(wrCs.Contains("Submerge burrowed Spore Lurker") && wrCs.Contains("else if (!u.IsBurrowed)")
+            Assert(wrCs.Contains("bool hasBurrowedArt = u.Type == UnitType.SporeLurker") && wrCs.Contains("else if (!u.IsBurrowed)")
                 && wrCs.Contains("\"BURROW\"") && wrCs.Contains("Zoom-readable Arcane Frost crest badge")
                 && wrCs.Contains("Zoom-readable Bio-Plasma crest badge"),
                 "WorldRenderer must submerge burrowed Lurker sprites, suppress standing drop shadow, and render zoomed-out tower upgrade badges.");
@@ -11901,6 +11902,45 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_cmdBtn.Visible = !IsPortraitPhoneLayout")
                 && main.Contains("!Array.Exists(labels, l => l != null && l.EndsWith('+'))"),
                 "Warband Quick Menu must show New Co./Assign/Split, portrait top-bar must never clip MENU, and '+' pin cue must use first empty slot.");
+        }
+
+        private static void TestV166Wave42BVisualCraftZOrderShadersCreepAndVfx()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string sprSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_sprite.gdshader"));
+            string terSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
+
+            // 1. Flying unit Z-Order strictly below _topFxLayer (10) & Y-sorted _worldObjSprites for Shrines/Relays/CreepNodes
+            Assert(wr.Contains("sp.ZIndex = isFlying ? 5 : 0;")
+                && wr.Contains("private void SyncWorldObjectSprites()")
+                && wr.Contains("foreach (var sp in _worldObjSprites.Values) sp.QueueFree();"),
+                "Flyers must render below _topFxLayer and Shrines/Relays/CreepNodes must Y-sort inside _spriteLayer with clean teardown.");
+
+            // 2. LocalFaction & Colorblind tint in ApplyFactionShaderParams + Xeno bio-lime tint in fantasy_sprite.gdshader
+            Assert(wr.Contains("if (faction == localFaction)")
+                && wr.Contains("u_team_tint\", colorblind ? 0.36f : 0.0f")
+                && sprSh.Contains("float xeno_bias = clamp((tex.g - max(tex.r * 0.90, tex.b * 0.90)) * 2.5, 0.0, 1.0);"),
+                "Faction shader params must respect LocalFaction, Colorblind friendly cyan, and Xeno bio-lime team tinting.");
+
+            // 3. Organic Bio-Creep synced to exact sim 225/145px radii + bespoke Burrowed Lurker art without squash/mound
+            Assert(wr.Contains("float simCreepR = b.Type == BuildingType.Overhive ? 225f : 145f;")
+                && wr.Contains("float creepR = type == BuildingType.Overhive ? 225f : 145f;")
+                && wr.Contains("private static void DrawOrganicCreepPerimeter(")
+                && wr.Contains("bool hasBurrowedArt = u.Type == UnitType.SporeLurker && SpriteVault.UnitXenoSporeLurkerBurrowed != null;")
+                && wr.Contains("if (SpriteVault.UnitXenoSporeLurkerBurrowed == null)"),
+                "Bio-Creep must match sim 225/145px radii organically and Burrowed Lurker must preserve its bespoke sprite.");
+
+            // 4. Night Lava HDR headroom + depleted Ore rubble + 48-FIFO acid-tinted craters + rhythmic forge pulse + FolkSovereign/Catapult fixes
+            Assert(terSh.Contains("vec3 night_comp = mix(vec3(1.0), vec3(1.0 + u_night * 1.45, 1.0 + u_night * 0.95, 1.0), em);")
+                && wr.Contains("while (_scorchPatches.Count > 48) _scorchPatches.RemoveAt(0);")
+                && wr.Contains("Color decalTint = spf.IsAcid ? new Color(0.62f, 1f, 0.44f, a * 0.86f)")
+                && wr.Contains("MathF.Sin(_animTime * 11f + b.Id)")
+                && wr.Contains("u.Type != UnitType.Catapult && u.Type != UnitType.Dragon && u.Type != UnitType.EmberDrake")
+                && sv.Contains("HeroLineage.FolkSovereign => HeroDreadlordAttack ?? HeroDreadlord")
+                && sv.Contains("HeroLineage.FolkSovereign => HeroDreadlordBack ?? HeroDreadlord"),
+                "Night lava emissive headroom, depleted Ore rubble, acid craters, rhythmic forge pulse, FolkSovereign & Catapult/EmberDrake FX must be wired.");
         }
     }
 }

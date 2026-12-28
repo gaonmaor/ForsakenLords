@@ -256,6 +256,10 @@ namespace ForsakenLords.Rendering
         private readonly List<BuildingRuinAnim> _ruins = new();
         private readonly List<DragonBreathFx> _dragonBreaths = new();
         private readonly List<ScorchPatchFx> _scorchPatches = new();
+        private readonly Dictionary<int, Sprite2D> _worldObjSprites = new();
+        private readonly HashSet<int> _worldObjSeen = new();
+        private readonly HashSet<int> _selectedUnitSet = new();
+        private static readonly Vector2[] _creepRingBuf = new Vector2[33];
         private readonly Dictionary<int, UnitAnimState> _unitAnimStates = new();
         private readonly List<(int tx, int ty)> _staleProps = new();
         private readonly Dictionary<int, float> _unitAmbientTimers = new();
@@ -461,6 +465,7 @@ namespace ForsakenLords.Rendering
         {
             foreach (var sp in _unitSprites.Values) sp.QueueFree();
             foreach (var sp in _buildingSprites.Values) sp.QueueFree();
+            foreach (var sp in _worldObjSprites.Values) sp.QueueFree();
             foreach (var sp in _propSprites) sp.QueueFree();
             foreach (var sp in _decorSprites) sp.QueueFree();
             foreach (var sp in _stumpSprites) sp.QueueFree();
@@ -473,6 +478,9 @@ namespace ForsakenLords.Rendering
             _buildingSprites.Clear();
             _buildingMats.Clear();
             _buildingSmokeTimers.Clear();
+            _worldObjSprites.Clear();
+            _worldObjSeen.Clear();
+            _selectedUnitSet.Clear();
             _propSpritesByTile.Clear();
             _propShakeTimers.Clear();
             _hitStopTimers.Clear();
@@ -1179,7 +1187,7 @@ namespace ForsakenLords.Rendering
                 mat.SetShaderParameter("u_hit_flash", 0.55f);
                 mat.SetShaderParameter("u_dissolve", 0f);
                 mat.SetShaderParameter("u_dissolve_col", spec.IsXeno ? new Color(0.46f, 0.96f, 0.24f, 1f) : new Color(0.95f, 0.42f, 0.14f, 1f));
-                ApplyFactionShaderParams(mat, faction, false, Colors.White, ColorblindMode);
+                ApplyFactionShaderParams(mat, faction, LocalFaction, false, Colors.White, ColorblindMode);
             }
 
             float size = GetDesiredUnitSize(ut, lineage != HeroLineage.None, rank == OfficerRank.Commander, rank == OfficerRank.Lieutenant, spec.IsMounted);
@@ -1305,12 +1313,15 @@ namespace ForsakenLords.Rendering
                 else _dragonBreaths[i] = db;
             }
 
+            while (_scorchPatches.Count > 48) _scorchPatches.RemoveAt(0);
             for (int i = _scorchPatches.Count - 1; i >= 0; i--)
             {
                 var spf = _scorchPatches[i];
-                spf.Life -= dt;
+                // Linger scorched craters & acid pools for ~12s while emitting embers/fumes only during initial 3.5s
+                float decayScale = spf.Life < spf.MaxLife * 0.72f ? 0.25f : 1.0f;
+                spf.Life -= dt * decayScale;
                 if (spf.Life <= 0f) { _scorchPatches.RemoveAt(i); continue; }
-                if (spf.Life > 0.6f && _fxRng.NextDouble() < dt * 3.5)
+                if (spf.Life > spf.MaxLife * 0.45f && _fxRng.NextDouble() < dt * 3.5)
                     SpawnBurst(spf.Pos + new Vector2((float)(_fxRng.NextDouble() - 0.5) * spf.Radius * 0.8f, (float)(_fxRng.NextDouble() - 0.5) * spf.Radius * 0.4f),
                         spf.IsAcid ? new Color(0.50f, 0.98f, 0.24f, 0.82f) : new Color(1f, 0.48f, 0.12f, 0.78f), 1, 34f, 2.4f, 0.55f, rise: true);
                 _scorchPatches[i] = spf;
@@ -2357,7 +2368,7 @@ namespace ForsakenLords.Rendering
                 };
                 float recoilY = b.Type is BuildingType.Watchtower or BuildingType.SporeCannon or BuildingType.SpineCrawler && b.FireAnimTimer > 0f
                     ? MathF.Sin((b.FireAnimTimer / 0.35f) * MathF.PI) * 3.5f : 0f;
-                float workSquash = b.WorkPulseTimer > 0f ? MathF.Sin((b.WorkPulseTimer / 0.50f) * MathF.PI) * 0.032f : 0f;
+                float workSquash = b.WorkPulseTimer > 0f ? (0.5f + 0.5f * MathF.Sin(_animTime * 11f + b.Id)) * 0.032f : 0f;
                 float baseScale = targetW / Math.Max(1, tex.GetWidth());
 
                 float shakeX = b.HitFlashTimer > 0f ? MathF.Sin(_animTime * 95f + b.Id) * 2.8f : 0f;
@@ -2392,7 +2403,7 @@ namespace ForsakenLords.Rendering
                         BuildingType.AltarOfLords => new Color(1f, 0.86f, 0.32f),
                         _ => new Color(0.45f, 0.88f, 1f)
                     };
-                    ApplyFactionShaderParams(bm, b.Faction, emissive, eCol, ColorblindMode);
+                    ApplyFactionShaderParams(bm, b.Faction, LocalFaction, emissive, eCol, ColorblindMode);
                 }
             }
 
@@ -2741,18 +2752,28 @@ namespace ForsakenLords.Rendering
                 float flyLift = isFlying ? (30f + MathF.Sin(animSt.WingPhase - 1.1f) * 8.5f) : 0f;
                 animSt.FlyLift = flyLift;
                 if (isFlying) hop = 0f;
-                sp.ZIndex = isFlying ? 12 : 0;
+                sp.ZIndex = isFlying ? 5 : 0; // Effective Z=7: strictly above ground sprites (2), strictly below _topFxLayer (10)!
                 float baseScale = desiredSize / Math.Max(1, tex.GetWidth());
                 sp.Position = new Vector2(u.Position.X, u.Position.Y + 6f - hop - flyLift) + lunge + recoil;
                 sp.Offset = new Vector2(0, -tex.GetHeight() * 0.24f);
                 sp.Rotation = tilt;
                 sp.Scale = new Vector2(baseScale * (1f - squash * 0.5f) * actScaleX, baseScale * (1f + squash) * dirScaleY * actScaleY);
+                bool hasBurrowedArt = u.Type == UnitType.SporeLurker && SpriteVault.UnitXenoSporeLurkerBurrowed != null;
                 if (u.IsBurrowed)
                 {
-                    // Submerge burrowed Spore Lurker into its ambush mound so standing sprite doesn't float above ground
-                    sp.Position = new Vector2(u.Position.X, u.Position.Y + 14f);
-                    sp.Rotation = 0f;
-                    sp.Scale = new Vector2(baseScale * 0.72f, baseScale * 0.28f);
+                    if (hasBurrowedArt)
+                    {
+                        sp.Position = new Vector2(u.Position.X, u.Position.Y + 6f);
+                        sp.Rotation = 0f;
+                        sp.Scale = new Vector2(baseScale * 0.92f, baseScale * 0.92f);
+                    }
+                    else
+                    {
+                        // Legacy fallback squash when bespoke burrowed sprite is absent
+                        sp.Position = new Vector2(u.Position.X, u.Position.Y + 14f);
+                        sp.Rotation = 0f;
+                        sp.Scale = new Vector2(baseScale * 0.72f, baseScale * 0.28f);
+                    }
                 }
 
                 var um = _unitMats[u.Id];
@@ -2774,12 +2795,12 @@ namespace ForsakenLords.Rendering
                     um.SetShaderParameter("u_dissolve", 0f);
                     bool emissive = isDragon || u.Type == UnitType.Acolyte || u.IsHero || u.BuffTimer > 0f || u.CastAnimTimer > 0f || u.OnCreep;
                     Color eCol = isDragon ? new Color(1f, 0.48f, 0.10f) : (u.IsHero ? (u.Spec.IsXeno ? new Color(0.84f, 0.36f, 0.98f) : new Color(1f, 0.86f, 0.34f)) : (u.OnCreep ? new Color(0.46f, 0.96f, 0.34f) : new Color(0.45f, 0.96f, 0.88f)));
-                    ApplyFactionShaderParams(um, u.Faction, emissive, eCol, ColorblindMode);
+                    ApplyFactionShaderParams(um, u.Faction, LocalFaction, emissive, eCol, ColorblindMode);
                     if (isDragon)
                         um.SetShaderParameter("u_emissive_boost", u.CastAnimTimer > 0f ? 1.85f : 0.52f);
                     float unitAlpha = u.IsSummoned ? 0.82f : 1f;
                     if (u.IsBurrowed)
-                        sp.Modulate = new Color(0.54f, 0.34f, 0.76f, 0.24f);
+                        sp.Modulate = hasBurrowedArt ? new Color(0.88f, 0.78f, 1f, 0.88f) : new Color(0.54f, 0.34f, 0.76f, 0.24f);
                     else if (u.SlowTimer > 0f)
                         sp.Modulate = new Color(0.68f, 0.86f, 1f, unitAlpha);
                     else if (u.IsSummoned)
@@ -2788,18 +2809,85 @@ namespace ForsakenLords.Rendering
                         sp.Modulate = Colors.White;
                 }
             }
+
+            SyncWorldObjectSprites();
         }
 
-        private static void ApplyFactionShaderParams(ShaderMaterial mat, FactionId faction, bool emissive, Color emissiveCol, bool colorblind = false)
+        private void SyncWorldObjectSprites()
         {
-            if (faction == FactionId.Player)
+            if (_world == null || _spriteLayer == null) return;
+            _worldObjSeen.Clear();
+
+            void UpsertObjSprite(int key, Texture2D? tex, Vector2 pos, float targetPx, float offsetYFrac, bool visible)
+            {
+                if (tex == null) return;
+                _worldObjSeen.Add(key);
+                if (!_worldObjSprites.TryGetValue(key, out var sp) || !IsInstanceValid(sp))
+                {
+                    sp = new Sprite2D { TextureFilter = TextureFilterEnum.Linear, ZIndex = 0 };
+                    _spriteLayer.AddChild(sp);
+                    _worldObjSprites[key] = sp;
+                }
+                sp.Texture = tex;
+                sp.Visible = visible;
+                if (!visible) return;
+                float sc = targetPx / Math.Max(1, tex.GetWidth());
+                sp.Position = pos;
+                sp.Offset = new Vector2(0, -tex.GetHeight() * offsetYFrac);
+                sp.Scale = new Vector2(sc, sc);
+            }
+
+            for (int i = 0; i < _world.CreepNodes.Count; i++)
+            {
+                var cn = _world.CreepNodes[i];
+                if (!cn.IsAlive || SpriteVault.PropBioCreepNode == null) continue;
+                Int2 cnt = _world.Map.WorldToTile(cn.Position);
+                bool vis = cn.Faction == LocalFaction || _world.Map.GetFog(cnt.X, cnt.Y) == FogState.Visible;
+                float pulse = 0.94f + 0.06f * MathF.Sin(_animTime * 3.0f + cn.PulsePhase);
+                UpsertObjSprite(100000 + cn.Id, SpriteVault.PropBioCreepNode, new Vector2(cn.Position.X, cn.Position.Y), 58f * pulse, 0.08f, vis);
+            }
+            for (int i = 0; i < _world.ControlBeacons.Count; i++)
+            {
+                var cb = _world.ControlBeacons[i];
+                if (SpriteVault.PropStarwardenRelay == null) continue;
+                Int2 bt = _world.Map.WorldToTile(cb.Position);
+                bool vis = cb.Owner == LocalFaction || _world.Map.GetFog(bt.X, bt.Y) != FogState.Unexplored;
+                UpsertObjSprite(200000 + cb.Id, SpriteVault.PropStarwardenRelay, new Vector2(cb.Position.X, cb.Position.Y), 76f, 0.18f, vis);
+            }
+            for (int i = 0; i < _world.Shrines.Count; i++)
+            {
+                var sh = _world.Shrines[i];
+                Int2 st = _world.Map.WorldToTile(sh.Position);
+                bool vis = _world.Map.GetFog(st.X, st.Y) != FogState.Unexplored;
+                Texture2D? tex = sh.Kind == ShrineKind.HealingFountain ? SpriteVault.PropShrineFountain
+                    : (sh.Kind == ShrineKind.ShrineOfFury ? SpriteVault.PropShrineFury : SpriteVault.PropMerchantCamp);
+                float sz = sh.Kind == ShrineKind.MerchantCamp ? 100f : 92f;
+                UpsertObjSprite(300000 + sh.Id, tex, new Vector2(sh.Position.X, sh.Position.Y + 6f), sz, 0.08f, vis);
+            }
+
+            List<int>? staleObjs = null;
+            foreach (var kv in _worldObjSprites)
+                if (!_worldObjSeen.Contains(kv.Key)) (staleObjs ??= new List<int>()).Add(kv.Key);
+            if (staleObjs != null)
+            {
+                for (int i = 0; i < staleObjs.Count; i++)
+                {
+                    if (_worldObjSprites.TryGetValue(staleObjs[i], out var sp) && IsInstanceValid(sp)) sp.QueueFree();
+                    _worldObjSprites.Remove(staleObjs[i]);
+                }
+            }
+        }
+
+        private static void ApplyFactionShaderParams(ShaderMaterial mat, FactionId faction, FactionId localFaction, bool emissive, Color emissiveCol, bool colorblind = false)
+        {
+            if (faction == localFaction)
             {
                 mat.SetShaderParameter("u_team_col", colorblind ? new Color(0.16f, 0.80f, 1.0f) : new Color(0.24f, 0.58f, 0.98f));
-                mat.SetShaderParameter("u_team_tint", 0.0f);
+                mat.SetShaderParameter("u_team_tint", colorblind ? 0.36f : 0.0f);
                 mat.SetShaderParameter("u_rim_col", colorblind ? new Color(0.42f, 0.94f, 1.0f) : new Color(0.55f, 0.84f, 1.0f));
-                mat.SetShaderParameter("u_rim_strength", 0.24f);
+                mat.SetShaderParameter("u_rim_strength", colorblind ? 0.32f : 0.24f);
             }
-            else if (faction == FactionId.Enemy)
+            else if (faction != FactionId.Neutral)
             {
                 mat.SetShaderParameter("u_team_col", colorblind ? new Color(0.98f, 0.62f, 0.12f) : new Color(0.88f, 0.20f, 0.18f));
                 mat.SetShaderParameter("u_team_tint", 0.72f);
@@ -3163,11 +3251,29 @@ namespace ForsakenLords.Rendering
                 for (int i = 0; i < map.DepletedOreTiles.Count; i++)
                 {
                     var ot = map.DepletedOreTiles[i];
+                    Vector2 orePos = new((ot.X + 0.5f) * WorldMap.TileSize, (ot.Y + 0.5f) * WorldMap.TileSize);
                     if (_propSpritesByTile.TryGetValue((ot.X, ot.Y), out var entry))
                     {
+                        orePos = entry.BasePos;
                         _propSpritesByTile.Remove((ot.X, ot.Y));
                         _propSprites.Remove(entry.Sprite);
                         entry.Sprite.QueueFree();
+                    }
+                    SpawnBurst(orePos + new Vector2(0, -4f), new Color(0.78f, 0.68f, 0.48f, 0.90f), 8, 56f, 3.2f, 0.55f, rise: true);
+                    Texture2D? pitTex = SpriteVault.DecalCrater ?? SpriteVault.PropRubbleCrown;
+                    if (pitTex != null && _spriteLayer != null)
+                    {
+                        var pit = new Sprite2D
+                        {
+                            Texture = pitTex,
+                            Position = orePos + new Vector2(0, 2f),
+                            Scale = Vector2.One * (38f / Math.Max(1, pitTex.GetWidth())),
+                            Modulate = new Color(0.68f, 0.62f, 0.56f, 0.78f),
+                            TextureFilter = TextureFilterEnum.Linear,
+                            ZIndex = -1
+                        };
+                        _spriteLayer.AddChild(pit);
+                        _stumpSprites.Add(pit);
                     }
                 }
                 map.DepletedOreTiles.Clear();
@@ -3272,9 +3378,23 @@ namespace ForsakenLords.Rendering
             _fogSyncCooldown = 0.08f;
         }
 
+        private static void DrawOrganicCreepPerimeter(CanvasItem ci, Vector2 center, float radius, float phase, Color lineCol, float width)
+        {
+            for (int i = 0; i < 32; i++)
+            {
+                float a = (i / 32f) * Mathf.Tau;
+                float lobe = 1.0f + 0.055f * MathF.Sin(a * 6f + phase) + 0.030f * MathF.Cos(a * 11f - phase * 1.4f);
+                _creepRingBuf[i] = center + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (radius * lobe);
+            }
+            _creepRingBuf[32] = _creepRingBuf[0];
+            ci.DrawPolyline(_creepRingBuf, lineCol, width, true);
+        }
+
         public override void _Draw()
         {
             if (_world == null) return;
+            _selectedUnitSet.Clear();
+            for (int si = 0; si < SelectedUnitIds.Count; si++) _selectedUnitSet.Add(SelectedUnitIds[si]);
             var map = _world.Map;
             if (_terrainSprite == null || !_terrainSprite.Visible)
                 if (_terrainTex != null) DrawTextureRect(_terrainTex, new Rect2(0, 0, map.WorldWidth, map.WorldHeight), false);
@@ -3301,7 +3421,8 @@ namespace ForsakenLords.Rendering
                 if (SpriteVault.DecalCrater != null)
                 {
                     float cs = spf.Radius * 2.1f;
-                    DrawTextureRect(SpriteVault.DecalCrater, new Rect2(spf.Pos.X - cs * 0.5f, spf.Pos.Y - cs * 0.44f, cs, cs * 0.88f), false, new Color(1f, 1f, 1f, a * 0.86f));
+                    Color decalTint = spf.IsAcid ? new Color(0.62f, 1f, 0.44f, a * 0.86f) : new Color(1f, 1f, 1f, a * 0.86f);
+                    DrawTextureRect(SpriteVault.DecalCrater, new Rect2(spf.Pos.X - cs * 0.5f, spf.Pos.Y - cs * 0.44f, cs, cs * 0.88f), false, decalTint);
                 }
                 else
                 {
@@ -3312,6 +3433,44 @@ namespace ForsakenLords.Rendering
                     ? new Color(0.42f, 0.96f, 0.24f, a * 0.26f * pulse)
                     : new Color(1f, 0.38f, 0.06f, a * 0.24f * pulse);
                 VisualCraft.DrawSoftGlow(this, spf.Pos, spf.Radius * 0.92f, glowC);
+            }
+
+            // Ground-layer carpets, aura rings & drop shadows for Bio-Creep Nodes, Starwarden Relays & Shrines (Z=0 beneath units!)
+            for (int i = 0; i < _world.CreepNodes.Count; i++)
+            {
+                var cn = _world.CreepNodes[i];
+                if (!cn.IsAlive) continue;
+                Int2 cnt = map.WorldToTile(cn.Position);
+                if (cn.Faction != LocalFaction && map.GetFog(cnt.X, cnt.Y) != FogState.Visible) continue;
+                Vector2 cp = new(cn.Position.X, cn.Position.Y);
+                float pulse = 0.94f + 0.06f * MathF.Sin(_animTime * 2.8f + cn.PulsePhase);
+                bool hostileCreep = cn.Faction != LocalFaction;
+                VisualCraft.DrawSoftGlow(this, cp, cn.CreepRadius * 0.86f * pulse, hostileCreep ? new Color(0.56f, 0.10f, 0.28f, 0.30f) : new Color(0.36f, 0.08f, 0.42f, 0.30f));
+                DrawOrganicCreepPerimeter(this, cp, cn.CreepRadius * pulse, _animTime * 1.4f + cn.PulsePhase, hostileCreep ? new Color(0.96f, 0.28f, 0.42f, 0.42f) : new Color(0.66f, 0.22f, 0.78f, 0.36f), 2.1f);
+            }
+            for (int i = 0; i < _world.ControlBeacons.Count; i++)
+            {
+                var cb = _world.ControlBeacons[i];
+                Int2 bt = map.WorldToTile(cb.Position);
+                if (cb.Owner != LocalFaction && map.GetFog(bt.X, bt.Y) == FogState.Unexplored) continue;
+                Vector2 bp = new(cb.Position.X, cb.Position.Y);
+                Color baseCol = cb.Owner == LocalFaction
+                    ? (ColorblindMode ? new Color(0.18f, 0.92f, 1f) : new Color(0.28f, 0.72f, 1f))
+                    : (cb.Owner != FactionId.Neutral ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.30f, 0.26f)) : new Color(0.56f, 0.90f, 0.96f));
+                float pulse = 0.72f + 0.28f * MathF.Sin(_animTime * 2.6f + cb.PulsePhase);
+                DrawArc(bp, cb.Radius, 0, Mathf.Tau, 48, new Color(baseCol.R, baseCol.G, baseCol.B, 0.26f * pulse), 2.2f);
+                VisualCraft.DrawDropShadow(this, bp + new Vector2(2f, 12f), 34f, 16f, 0.44f);
+            }
+            for (int i = 0; i < _world.Shrines.Count; i++)
+            {
+                var sh = _world.Shrines[i];
+                Int2 st = map.WorldToTile(sh.Position);
+                if (map.GetFog(st.X, st.Y) == FogState.Unexplored) continue;
+                Vector2 sp = new(sh.Position.X, sh.Position.Y);
+                Color ringCol = sh.Kind == ShrineKind.HealingFountain ? new Color(0.32f, 0.88f, 1f, 0.20f)
+                    : (sh.Kind == ShrineKind.ShrineOfFury ? new Color(1f, 0.38f, 0.14f, 0.22f) : new Color(1f, 0.84f, 0.30f, 0.18f));
+                DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, ringCol, 1.6f);
+                VisualCraft.DrawDropShadow(this, sp + new Vector2(2f, 20f), sh.Kind == ShrineKind.MerchantCamp ? 44f : 40f, 18f, 0.46f);
             }
 
             DrawSquadZones();
@@ -3347,7 +3506,7 @@ namespace ForsakenLords.Rendering
                 DrawBuildingOverlay(ci, b);
             }
 
-            // 1b. Living Bio-Creep Nodes (planted by Brood Queen)
+            // 1b. Living Bio-Creep Nodes (planted by Brood Queen — sprite Y-sorted in _spriteLayer; overlay draws fallback & HP)
             for (int i = 0; i < _world.CreepNodes.Count; i++)
             {
                 var cn = _world.CreepNodes[i];
@@ -3356,15 +3515,7 @@ namespace ForsakenLords.Rendering
                 if (cn.Faction != LocalFaction && _world.Map.GetFog(cnt.X, cnt.Y) != FogState.Visible) continue;
                 Vector2 cp = new(cn.Position.X, cn.Position.Y);
                 float pulse = 0.92f + 0.08f * MathF.Sin(_animTime * 3.0f + cn.PulsePhase);
-                bool hostileCreep = cn.Faction != LocalFaction;
-                VisualCraft.DrawSoftGlow(ci, cp, cn.CreepRadius * 0.78f * pulse, hostileCreep ? new Color(0.56f, 0.10f, 0.28f, 0.28f) : new Color(0.36f, 0.08f, 0.42f, 0.28f));
-                ci.DrawArc(cp, cn.CreepRadius * 0.94f * pulse, 0, Mathf.Tau, 32, hostileCreep ? new Color(0.96f, 0.28f, 0.42f, 0.40f) : new Color(0.66f, 0.22f, 0.78f, 0.34f), 2.0f);
-                if (SpriteVault.PropBioCreepNode != null)
-                {
-                    float sz = 58f * pulse;
-                    ci.DrawTextureRect(SpriteVault.PropBioCreepNode, new Rect2(cp.X - sz * 0.5f, cp.Y - sz * 0.58f, sz, sz), false);
-                }
-                else
+                if (SpriteVault.PropBioCreepNode == null)
                 {
                     ci.DrawCircle(cp, 17f * pulse, new Color(0.26f, 0.08f, 0.30f, 0.92f));
                     ci.DrawCircle(cp + new Vector2(0, -2), 11f * pulse, new Color(0.56f, 0.22f, 0.68f, 0.96f));
@@ -3384,7 +3535,7 @@ namespace ForsakenLords.Rendering
                 }
             }
 
-            // 1c. Contested Mid-Map Starwarden Relays (captureable control beacons)
+            // 1c. Contested Mid-Map Starwarden Relays (sprite Y-sorted in _spriteLayer; overlay draws capture arc, glow & label)
             for (int i = 0; i < _world.ControlBeacons.Count; i++)
             {
                 var cb = _world.ControlBeacons[i];
@@ -3395,7 +3546,6 @@ namespace ForsakenLords.Rendering
                     ? (ColorblindMode ? new Color(0.18f, 0.92f, 1f) : new Color(0.28f, 0.72f, 1f))
                     : (cb.Owner != FactionId.Neutral ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.30f, 0.26f)) : new Color(0.56f, 0.90f, 0.96f));
                 float pulse = 0.72f + 0.28f * MathF.Sin(_animTime * 2.6f + cb.PulsePhase);
-                ci.DrawArc(bp, cb.Radius, 0, Mathf.Tau, 48, new Color(baseCol.R, baseCol.G, baseCol.B, 0.26f * pulse), 2.2f);
                 if (cb.CaptureProgress > 0.01f && cb.CapturingFaction != FactionId.Neutral
                     && (cb.CapturingFaction == LocalFaction || _world.Map.GetFog(bt.X, bt.Y) == FogState.Visible))
                 {
@@ -3404,13 +3554,8 @@ namespace ForsakenLords.Rendering
                         : (ColorblindMode ? new Color(1f, 0.68f, 0.14f) : new Color(1f, 0.36f, 0.28f));
                     ci.DrawArc(bp, cb.Radius - 6f, -MathF.PI * 0.5f, -MathF.PI * 0.5f + cb.CaptureProgress * Mathf.Tau, 40, new Color(capCol.R, capCol.G, capCol.B, 0.90f), 4.2f);
                 }
-                VisualCraft.DrawSoftGlow(ci, bp, 58f * pulse, new Color(baseCol.R, baseCol.G, baseCol.B, 0.30f));
-                if (SpriteVault.PropStarwardenRelay != null)
-                {
-                    float rsz = 76f;
-                    ci.DrawTextureRect(SpriteVault.PropStarwardenRelay, new Rect2(bp.X - rsz * 0.5f, bp.Y - rsz * 0.68f, rsz, rsz), false);
-                }
-                else
+                VisualCraft.DrawSoftGlow(ci, bp + new Vector2(0, -14f), 44f * pulse, new Color(baseCol.R, baseCol.G, baseCol.B, 0.26f));
+                if (SpriteVault.PropStarwardenRelay == null)
                 {
                     ci.DrawCircle(bp, 18f, new Color(0.14f, 0.16f, 0.22f, 0.92f));
                     ci.DrawArc(bp, 18f, 0, Mathf.Tau, 20, new Color(0.66f, 0.72f, 0.82f, 0.78f), 2.0f);
@@ -3556,51 +3701,34 @@ namespace ForsakenLords.Rendering
                 float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 2.8f + sh.Id);
                 if (sh.Kind == ShrineKind.HealingFountain)
                 {
-                    VisualCraft.DrawSoftGlow(ci, sp, 70f + pulse * 14f, new Color(0.28f, 0.86f, 1f, 0.24f + pulse * 0.10f));
-                    if (SpriteVault.PropShrineFountain != null)
-                    {
-                        VisualCraft.DrawDropShadow(ci, sp + new Vector2(2f, 18f), 40f, 18f, 0.45f);
-                        ci.DrawTextureRect(SpriteVault.PropShrineFountain, new Rect2(sp - new Vector2(46f, 52f), new Vector2(92f, 92f)), false);
-                    }
-                    else
+                    VisualCraft.DrawSoftGlow(ci, sp + new Vector2(0, -6f), 58f + pulse * 12f, new Color(0.28f, 0.86f, 1f, 0.22f + pulse * 0.08f));
+                    if (SpriteVault.PropShrineFountain == null)
                     {
                         ci.DrawCircle(sp, 34f, new Color(0.46f, 0.50f, 0.56f));
                         ci.DrawCircle(sp, 27f, new Color(0.14f, 0.58f, 0.88f));
                         ci.DrawCircle(sp, 6f, new Color(0.84f, 0.98f, 1f));
                     }
-                    ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(0.76f, 0.96f, 1f, 0.55f * (1f - pulse * 0.5f)), 2.0f);
-                    ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(0.32f, 0.88f, 1f, 0.18f), 1.5f);
+                    ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(0.76f, 0.96f, 1f, 0.52f * (1f - pulse * 0.5f)), 2.0f);
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, sp + new Vector2(-32f, -54f), "FOUNTAIN", HorizontalAlignment.Left, -1, 12, new Color(0.68f, 0.94f, 1f));
                 }
                 else if (sh.Kind == ShrineKind.ShrineOfFury)
                 {
-                    VisualCraft.DrawSoftGlow(ci, sp, 72f + pulse * 14f, new Color(1f, 0.32f, 0.12f, 0.30f + pulse * 0.12f));
-                    if (SpriteVault.PropShrineFury != null)
-                    {
-                        VisualCraft.DrawDropShadow(ci, sp + new Vector2(2f, 18f), 40f, 18f, 0.48f);
-                        ci.DrawTextureRect(SpriteVault.PropShrineFury, new Rect2(sp - new Vector2(46f, 52f), new Vector2(92f, 92f)), false);
-                    }
-                    else
+                    VisualCraft.DrawSoftGlow(ci, sp + new Vector2(0, -6f), 60f + pulse * 12f, new Color(1f, 0.32f, 0.12f, 0.26f + pulse * 0.10f));
+                    if (SpriteVault.PropShrineFury == null)
                     {
                         ci.DrawCircle(sp, 32f, new Color(0.32f, 0.12f, 0.10f));
                         ci.DrawCircle(sp, 24f, new Color(0.86f, 0.22f, 0.10f));
                         DrawTri(ci, sp + new Vector2(-10, 6), sp + new Vector2(0, -28f - pulse * 6f), sp + new Vector2(10, 6), new Color(1f, 0.84f, 0.26f, 0.92f));
                     }
-                    ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(1f, 0.72f, 0.20f, 0.58f * (1f - pulse * 0.4f)), 2.2f);
-                    ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(1f, 0.38f, 0.14f, 0.22f), 1.6f);
+                    ci.DrawArc(sp, 14f + pulse * 18f, 0, Mathf.Tau, 24, new Color(1f, 0.72f, 0.20f, 0.55f * (1f - pulse * 0.4f)), 2.2f);
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, sp + new Vector2(-19f, -54f), "FURY", HorizontalAlignment.Left, -1, 12, new Color(1f, 0.74f, 0.32f));
                 }
                 else
                 {
-                    VisualCraft.DrawSoftGlow(ci, sp, 62f + pulse * 10f, new Color(1f, 0.78f, 0.26f, 0.26f));
-                    if (SpriteVault.PropMerchantCamp != null)
-                    {
-                        VisualCraft.DrawDropShadow(ci, sp + new Vector2(2f, 20f), 44f, 19f, 0.46f);
-                        ci.DrawTextureRect(SpriteVault.PropMerchantCamp, new Rect2(sp - new Vector2(50f, 54f), new Vector2(100f, 100f)), false);
-                    }
-                    else
+                    VisualCraft.DrawSoftGlow(ci, sp + new Vector2(0, -6f), 54f + pulse * 8f, new Color(1f, 0.78f, 0.26f, 0.22f));
+                    if (SpriteVault.PropMerchantCamp == null)
                     {
                         Rect2 tent = new(sp - new Vector2(28f, 22f), new Vector2(56f, 44f));
                         ci.DrawRect(tent, new Color(0.48f, 0.18f, 0.14f));
@@ -3608,7 +3736,6 @@ namespace ForsakenLords.Rendering
                         DrawTri(ci, sp + new Vector2(-32, -16), sp + new Vector2(0, -40), sp + new Vector2(32, -16), new Color(0.78f, 0.24f, 0.18f));
                         ci.DrawCircle(sp + new Vector2(20, 14), 5f, new Color(1f, 0.90f, 0.36f));
                     }
-                    ci.DrawArc(sp, sh.Radius, 0, Mathf.Tau, 40, new Color(1f, 0.84f, 0.30f, 0.16f), 1.5f);
                     if (_fontBold != null)
                         ci.DrawString(_fontBold, sp + new Vector2(-33f, -56f), "MERCHANT", HorizontalAlignment.Left, -1, 12, new Color(1f, 0.88f, 0.42f));
                 }
@@ -4395,11 +4522,12 @@ namespace ForsakenLords.Rendering
 
             if (b.Spec.IsOrganic)
             {
-                // Pulsing living purple-violet Bio-Creep carpet drawn underneath building sprites
-                float creepPulse = 0.94f + 0.06f * MathF.Sin(_animTime * 2.2f + b.Id);
-                float cr = MathF.Max(w, h) * 0.72f * creepPulse;
-                VisualCraft.DrawSoftGlow(this, new Vector2(b.Center.X, b.Center.Y + h * 0.14f), cr * 1.15f, new Color(0.32f, 0.08f, 0.36f, 0.52f));
-                DrawArc(new Vector2(b.Center.X, b.Center.Y + h * 0.14f), cr * 0.90f, 0, Mathf.Tau, 32, new Color(0.58f, 0.20f, 0.68f, 0.42f), 2.4f);
+                // Pulsing living purple-violet Bio-Creep synced to EXACT simulation buff radius (225px Overhive / 145px organic)!
+                float simCreepR = b.Type == BuildingType.Overhive ? 225f : 145f;
+                float creepPulse = 0.97f + 0.03f * MathF.Sin(_animTime * 2.2f + b.Id);
+                Vector2 creepC = new(b.Center.X, b.Center.Y + h * 0.10f);
+                VisualCraft.DrawSoftGlow(this, creepC, simCreepR * 0.92f * creepPulse, new Color(0.32f, 0.08f, 0.36f, 0.34f));
+                DrawOrganicCreepPerimeter(this, creepC, simCreepR * creepPulse, _animTime * 1.1f + b.Id * 0.7f, new Color(0.58f, 0.20f, 0.68f, 0.38f), 2.2f);
             }
             VisualCraft.DrawDropShadow(this, new Vector2(b.Center.X + 4, b.Center.Y + h * 0.28f), w * 0.62f, h * 0.40f, 0.54f);
             Vector2 c = new(b.Center.X, b.Center.Y);
@@ -4607,7 +4735,7 @@ namespace ForsakenLords.Rendering
                     case BuildingType.Blacksmith:
                         if (b.WorkPulseTimer > 0f)
                         {
-                            float flash = MathF.Sin((b.WorkPulseTimer / 0.50f) * MathF.PI);
+                            float flash = 0.5f + 0.5f * MathF.Sin(_animTime * 11f + b.Id);
                             Vector2 anvil = c + new Vector2(10f, 2f);
                             VisualCraft.DrawSoftGlow(ci, anvil, 28f * flash + 10f, new Color(1f, 0.82f, 0.30f, flash * 0.72f));
                             ci.DrawLine(anvil - new Vector2(9f * flash, 0), anvil + new Vector2(9f * flash, 0), new Color(1f, 0.96f, 0.70f, flash), 2.2f);
@@ -5540,20 +5668,23 @@ namespace ForsakenLords.Rendering
                 DrawCrown(ci, cpTop, 8f, 6f, -2f, -5f, crestCol, outlineCol: new Color(0.12f, 0.08f, 0.04f, 0.90f));
             }
 
-            // Burrowed Spore Lurker ambush mound: dark cracked earth + 5 glowing violet-bone spines + stealth ring
+            // Burrowed Spore Lurker ambush mound: stealth ring + BURROW badge (legacy vector mound only if bespoke sprite missing)
             if (u.IsBurrowed)
             {
                 float bp = 0.5f + 0.5f * MathF.Sin(_animTime * 3.8f + u.Id);
                 ci.DrawArc(p + new Vector2(0, 2), r + 14f, 0, Mathf.Tau, 24, new Color(0.76f, 0.32f, 0.98f, 0.32f + 0.16f * bp), 1.8f);
-                ci.DrawCircle(p + new Vector2(0, 2), r + 4f, new Color(0.14f, 0.09f, 0.13f, 0.85f));
-                for (int si = -2; si <= 2; si++)
+                if (SpriteVault.UnitXenoSporeLurkerBurrowed == null)
                 {
-                    Vector2 sb = p + new Vector2(si * 5.8f, 3f + MathF.Abs(si) * 1.4f);
-                    Vector2 st = sb + new Vector2(si * 1.6f, -(14f - MathF.Abs(si) * 2.5f) - bp * 2.2f);
-                    ci.DrawLine(sb, st, new Color(0.84f, 0.38f, 0.98f, 0.94f), 2.8f);
-                    ci.DrawCircle(st, 1.8f, new Color(0.56f, 1f, 0.34f, 0.90f));
+                    ci.DrawCircle(p + new Vector2(0, 2), r + 4f, new Color(0.14f, 0.09f, 0.13f, 0.85f));
+                    for (int si = -2; si <= 2; si++)
+                    {
+                        Vector2 sb = p + new Vector2(si * 5.8f, 3f + MathF.Abs(si) * 1.4f);
+                        Vector2 st = sb + new Vector2(si * 1.6f, -(14f - MathF.Abs(si) * 2.5f) - bp * 2.2f);
+                        ci.DrawLine(sb, st, new Color(0.84f, 0.38f, 0.98f, 0.94f), 2.8f);
+                        ci.DrawCircle(st, 1.8f, new Color(0.56f, 1f, 0.34f, 0.90f));
+                    }
                 }
-                bool isSelLurk = u.Id == SelectedUnitId || SelectedUnitIds.Contains(u.Id);
+                bool isSelLurk = u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id);
                 if (_fontBold != null && (isSelLurk || u.Faction == LocalFaction))
                 {
                     Vector2 pillPos = p + new Vector2(-28f, r + 6f);
@@ -5603,7 +5734,7 @@ namespace ForsakenLords.Rendering
             }
 
             // Directional class-specific combat, gather & build action FX
-            if (u.AttackAnimTimer > 0.04f && u.Type != UnitType.Ballista && u.Type != UnitType.Dragon)
+            if (u.AttackAnimTimer > 0.04f && u.Type != UnitType.Ballista && u.Type != UnitType.Catapult && u.Type != UnitType.Dragon && u.Type != UnitType.EmberDrake)
             {
                 float t = Math.Clamp((u.AttackAnimTimer - 0.04f) / 0.24f, 0f, 1f);
                 float sweepSign = u.AttackSwingParity == 0 ? 1f : -1f;
@@ -6514,11 +6645,11 @@ namespace ForsakenLords.Rendering
                 ci.DrawLine(new Vector2(rect.Position.X + x * WorldMap.TileSize, rect.Position.Y), new Vector2(rect.Position.X + x * WorldMap.TileSize, rect.End.Y), new Color(tint.R, tint.G, tint.B, 0.40f), 1.5f);
             for (int y = 1; y < spec.HeightTiles; y++)
                 ci.DrawLine(new Vector2(rect.Position.X, rect.Position.Y + y * WorldMap.TileSize), new Vector2(rect.End.X, rect.Position.Y + y * WorldMap.TileSize), new Color(tint.R, tint.G, tint.B, 0.40f), 1.5f);
-            // Xeno organic Bio-Creep radius preview
+            // Xeno organic Bio-Creep radius preview (matches exact sim radius: 225px Overhive / 145px organic)
             if (spec.IsOrganic)
             {
-                float creepR = type == BuildingType.Overhive ? 360f : 220f;
-                ci.DrawArc(rect.GetCenter(), creepR, 0f, Mathf.Tau, 44, new Color(0.66f, 0.28f, 0.96f, 0.42f), 2.2f);
+                float creepR = type == BuildingType.Overhive ? 225f : 145f;
+                DrawOrganicCreepPerimeter(ci, rect.GetCenter(), creepR, _animTime * 1.4f, new Color(0.66f, 0.28f, 0.96f, 0.46f), 2.2f);
             }
 
             // Actual hand-painted building sprite ghost preview

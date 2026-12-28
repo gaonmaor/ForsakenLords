@@ -1399,6 +1399,7 @@ namespace ForsakenLords.Rendering
                         HeroLineage.Warlord => HeroWarlordAttack,
                         HeroLineage.Shadowstalker => HeroShadowstalkerAttack,
                         HeroLineage.Archmage => HeroArchmageCast,
+                        HeroLineage.FolkSovereign => HeroDreadlordAttack ?? HeroDreadlord,
                         _ => UnitCommanderAttack ?? UnitLieutenantAttack
                     };
                 }
@@ -1476,6 +1477,7 @@ namespace ForsakenLords.Rendering
                             HeroLineage.Warlord => HeroWarlordAttackBack,
                             HeroLineage.Shadowstalker => HeroShadowstalkerAttackBack,
                             HeroLineage.Archmage => HeroArchmageCastBack,
+                            HeroLineage.FolkSovereign => HeroDreadlordAttackBack ?? HeroDreadlordAttack ?? HeroDreadlord,
                             _ => UnitCommanderAttackBack
                         };
                         if (hab != null) return hab;
@@ -1520,6 +1522,7 @@ namespace ForsakenLords.Rendering
                         HeroLineage.Warlord => HeroWarlordBack,
                         HeroLineage.Shadowstalker => HeroShadowstalkerBack,
                         HeroLineage.Archmage => HeroArchmageBack,
+                        HeroLineage.FolkSovereign => HeroDreadlordBack ?? HeroDreadlord,
                         _ => UnitCommanderBack ?? UnitLieutenantBack
                     };
                     if (hb != null) return hb;

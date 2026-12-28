@@ -107,5 +107,8 @@ void fragment() {
         col = mix(vec3(0.028, 0.055, 0.036), col, vig);
     }
 
-    COLOR = vec4(clamp(col, 0.0, 1.0), 1.0);
+    // Preserve emissive headroom for molten lava & glowing shore crusts so CanvasModulate never dulls lava to purple at Night!
+    float em = clamp(lava_mask + foam * u_is_lava, 0.0, 1.0);
+    vec3 night_comp = mix(vec3(1.0), vec3(1.0 + u_night * 1.45, 1.0 + u_night * 0.95, 1.0), em);
+    COLOR = vec4(clamp(col * night_comp, vec3(0.0), mix(vec3(1.0), vec3(2.6), em)), 1.0);
 }
