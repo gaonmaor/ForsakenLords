@@ -250,7 +250,11 @@ namespace ForsakenLords.Persistence
                     parsed.TotalRelicsClaimed = Math.Max(0, parsed.TotalRelicsClaimed);
                     parsed.CrownWins = Math.Max(0, parsed.CrownWins);
                     parsed.XenoWins = Math.Max(0, parsed.XenoWins);
-                    if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length < 17)
+                    parsed.CompletedMissionMask &= 0xFFFF;
+                    parsed.SideQuestsCompletedMask &= 0x1FFFE;
+                    parsed.UnlockedAchievementMask &= 0xFFFF;
+                    parsed.LastMutators &= 0x7F;
+                    if (parsed.MissionBestDifficulty == null || parsed.MissionBestDifficulty.Length != 17)
                     {
                         var arr = new int[17];
                         if (parsed.MissionBestDifficulty != null)
@@ -331,7 +335,16 @@ namespace ForsakenLords.Persistence
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 string tmp = path + ".tmp";
                 File.WriteAllText(tmp, json);
-                if (File.Exists(path) && new FileInfo(path).Length > 16) File.Copy(path, path + ".bak", overwrite: true);
+                if (File.Exists(path) && new FileInfo(path).Length > 16)
+                {
+                    try
+                    {
+                        string prev = File.ReadAllText(path);
+                        if (WorldSaveCodec.DeserializeMeta(prev) != null)
+                            File.Copy(path, path + ".bak", overwrite: true);
+                    }
+                    catch { /* preserve existing .bak if previous slot was corrupted */ }
+                }
                 File.Move(tmp, path, overwrite: true);
                 return true;
             }

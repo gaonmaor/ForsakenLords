@@ -399,17 +399,17 @@ namespace ForsakenLords.Core
         {
             Type = UnitType.Peasant, Name = "Peasant", Tier = 0,
             MaxHp = 65f, AttackDamage = 6f, Armor = 0f, AttackRange = 24f, AttackCooldown = 1.15f,
-            MoveSpeed = 92f, Radius = 10f, VisionTiles = 7f,
+            MoveSpeed = 100f, Radius = 10f, VisionTiles = 7f,
             TrainCostOre = 45, TrainCostTimber = 0, TrainTime = 5.0f,
-            TimberCarry = 12, OreCarry = 11
+            TimberCarry = 12, OreCarry = 12
         };
 
         public static readonly UnitSpec Footman = new()
         {
             Type = UnitType.Footman, Name = "Shieldguard", Tier = 1,
-            MaxHp = 170f, AttackDamage = 16f, Armor = 3f, AttackRange = 28f, AttackCooldown = 1.0f,
+            MaxHp = 185f, AttackDamage = 16f, Armor = 4f, AttackRange = 28f, AttackCooldown = 1.0f,
             MoveSpeed = 104f, Radius = 12f, VisionTiles = 8f,
-            TrainCostOre = 35, TrainCostTimber = 15, TrainTime = 4.5f,
+            TrainCostOre = 25, TrainCostTimber = 15, TrainTime = 4.5f,
             Style = CombatStyle.Melee,
             TrainedAt = BuildingType.Barracks, EvolvesFrom = UnitType.Peasant
         };
@@ -417,9 +417,9 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Archer = new()
         {
             Type = UnitType.Archer, Name = "Longbowman", Tier = 1,
-            MaxHp = 110f, AttackDamage = 17f, Armor = 0f, AttackRange = 175f, AttackCooldown = 1.15f,
+            MaxHp = 120f, AttackDamage = 18f, Armor = 0f, AttackRange = 175f, AttackCooldown = 1.15f,
             MoveSpeed = 112f, Radius = 11f, VisionTiles = 10f,
-            TrainCostOre = 40, TrainCostTimber = 30, TrainTime = 4.5f,
+            TrainCostOre = 30, TrainCostTimber = 30, TrainTime = 4.5f,
             IsRanged = true, Style = CombatStyle.Ranged,
             TrainedAt = BuildingType.ArcheryRange, EvolvesFrom = UnitType.Peasant
         };
@@ -598,9 +598,9 @@ namespace ForsakenLords.Core
         public static readonly UnitSpec Scytheling = new()
         {
             Type = UnitType.Scytheling, Name = "Scytheling", Tier = 1,
-            MaxHp = 94f, AttackDamage = 15f, Armor = 1f, AttackRange = 24f, AttackCooldown = 0.75f,
+            MaxHp = 94f, AttackDamage = 15f, Armor = 1f, AttackRange = 24f, AttackCooldown = 0.84f,
             MoveSpeed = 156f, Radius = 9f, VisionTiles = 8.5f,
-            TrainCostOre = 30, TrainCostTimber = 10, TrainTime = 3.2f,
+            TrainCostOre = 35, TrainCostTimber = 10, TrainTime = 3.2f,
             SelfRegen = 1.6f, IsXeno = true, Style = CombatStyle.Melee,
             TrainedAt = BuildingType.SpawningPool
         };
@@ -610,7 +610,7 @@ namespace ForsakenLords.Core
             Type = UnitType.AcidSpitter, Name = "Acid Spitter", Tier = 2,
             MaxHp = 120f, AttackDamage = 20f, Armor = 1f, AttackRange = 185f, AttackCooldown = 1.24f,
             MoveSpeed = 122f, Radius = 11f, VisionTiles = 10f,
-            TrainCostOre = 60, TrainCostTimber = 30, TrainTime = 4.8f,
+            TrainCostOre = 65, TrainCostTimber = 30, TrainTime = 4.8f,
             IsRanged = true, AppliesSlow = true, SplashRadius = 36f, SelfRegen = 1.8f, IsXeno = true,
             Style = CombatStyle.Ranged, TrainedAt = BuildingType.SporeNest
         };

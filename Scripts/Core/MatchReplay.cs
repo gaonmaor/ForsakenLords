@@ -21,6 +21,7 @@ namespace ForsakenLords.Core
         public int Difficulty { get; set; } = 1;
         public int MissionId { get; set; }
         public bool IsSurvivalMode { get; set; }
+        public bool IsTutorialMode { get; set; }
         public bool DisableEnemyAi { get; set; }
         public int Mutators { get; set; }
     }
@@ -74,6 +75,7 @@ namespace ForsakenLords.Core
                     Difficulty = (int)world.Difficulty,
                     MissionId = world.ActiveMissionId,
                     IsSurvivalMode = world.IsSurvivalMode,
+                    IsTutorialMode = world.IsTutorialMode,
                     DisableEnemyAi = world.DisableEnemyAi,
                     Mutators = (int)world.Mutators
                 }
@@ -173,6 +175,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("df", data.Header.Difficulty);
                 w.WriteNumber("mid", data.Header.MissionId);
                 w.WriteBoolean("srv", data.Header.IsSurvivalMode);
+                if (data.Header.IsTutorialMode) w.WriteBoolean("tut", true);
                 if (data.Header.DisableEnemyAi) w.WriteBoolean("noAi", true);
                 if (data.Header.Mutators != 0) w.WriteNumber("mut", data.Header.Mutators);
                 w.WriteEndObject();
@@ -266,6 +269,7 @@ namespace ForsakenLords.Core
                         Difficulty = h.TryGetProperty("df", out var dfp) ? dfp.GetInt32() : 1,
                         MissionId = h.TryGetProperty("mid", out var midp) ? midp.GetInt32() : 0,
                         IsSurvivalMode = h.TryGetProperty("srv", out var srvp) && srvp.GetBoolean(),
+                        IsTutorialMode = h.TryGetProperty("tut", out var tutp) && tutp.GetBoolean(),
                         DisableEnemyAi = h.TryGetProperty("noAi", out var noAiP) && noAiP.GetBoolean(),
                         Mutators = h.TryGetProperty("mut", out var mutp) ? mutp.GetInt32() : 0
                     }
@@ -438,6 +442,41 @@ namespace ForsakenLords.Core
             else
             {
                 for (int i = 0; i < world.Units.Count; i++) world.Units[i].Velocity = Vec2.Zero;
+            }
+
+            // Smoothly advance & expire snapshot projectiles between keyframes instead of freezing them mid-air!
+            float projDt = Math.Max(0f, CurrentTime - a.ElapsedTime);
+            world.Projectiles.Clear();
+            if (projDt <= 0.45f)
+            {
+                for (int i = 0; i < a.Projectiles.Count; i++)
+                {
+                    var sp = a.Projectiles[i];
+                    Vec2 p0 = new(sp.X, sp.Y);
+                    Vec2 pt = new(sp.Tx, sp.Ty);
+                    Vec2 delta = pt - p0;
+                    float dist = delta.Length();
+                    float speed = (ProjectileKind)sp.Kind switch
+                    {
+                        ProjectileKind.Boulder or ProjectileKind.AcidGlob => 280f,
+                        ProjectileKind.DragonFire => 320f,
+                        _ => 420f
+                    };
+                    float travel = speed * projDt;
+                    if (dist <= 6f || travel >= dist) continue;
+                    Vec2 curPos = p0 + delta * (travel / dist);
+                    world.Projectiles.Add(new ProjectileEntity
+                    {
+                        Id = 900000 + i,
+                        Kind = (ProjectileKind)sp.Kind,
+                        Faction = (FactionId)sp.Faction,
+                        StartPos = sp.HasStart ? new Vec2(sp.Sx, sp.Sy) : p0,
+                        Position = curPos,
+                        FallbackTarget = pt,
+                        Speed = speed,
+                        LifeRemaining = Math.Max(0.05f, 0.45f - projDt)
+                    });
+                }
             }
 
             world.ElapsedTime = CurrentTime;

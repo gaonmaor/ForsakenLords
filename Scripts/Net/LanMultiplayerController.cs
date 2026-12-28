@@ -45,6 +45,7 @@ namespace ForsakenLords.Net
         public event Action<string, string>? OnChatMessageReceived;
         public event Action<string>? OnLobbyStateChanged;
         public event Action<List<DiscoveredLanHost>>? OnDiscoveredHostsChanged;
+        public event Action<int>? OnSpectatorJoinedMidMatch;
         public event Action? OnPeerDisconnected;
 
         private readonly List<int> _spectatorPeerIds = new();
@@ -452,7 +453,10 @@ namespace ForsakenLords.Net
                 if (!_spectatorPeerIds.Contains(peerId)) _spectatorPeerIds.Add(peerId);
                 BroadcastChat("Lobby", "Spectator joined!");
                 if (IsConnectedMatch)
+                {
                     RpcId(peerId, MethodName.RpcStartMatch, _matchSeed, (int)_hostPreset, (int)_hostRace, (int)_clientRace, true);
+                    OnSpectatorJoinedMidMatch?.Invoke(peerId);
+                }
                 else
                     BroadcastLobbyState();
                 return;

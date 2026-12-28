@@ -116,6 +116,8 @@ namespace ForsakenLords.Core
         public string RelicsCsv { get; set; } = "";
         public int SquadId { get; set; } = -1;
         public bool HasVenomOrb { get; set; }
+        public bool HasFrostArrows { get; set; }
+        public bool IsCustomScaledBoss { get; set; }
         public string ConsumablesCsv { get; set; } = "";
         public int KillCount { get; set; }
         public int LtArchetype { get; set; }
@@ -213,6 +215,8 @@ namespace ForsakenLords.Core
         public float Y { get; set; }
         public float Hp { get; set; }
         public float MaxHp { get; set; }
+        public float CreepRadius { get; set; } = 195f;
+        public float VisionTiles { get; set; } = 6f;
     }
 
     public sealed class NetBuildingState
@@ -260,7 +264,15 @@ namespace ForsakenLords.Core
         public int TalentTier1 { get; set; }
         public int TalentTier2 { get; set; }
         public bool HasVenomOrb { get; set; }
+        public bool HasFrostArrows { get; set; }
         public int KillCount { get; set; }
+        public int VeterancyRank { get; set; }
+        public int Rank { get; set; }
+        public int LtArchetype { get; set; }
+        public float BonusTomeHp { get; set; }
+        public float BonusTomeDamage { get; set; }
+        public float BonusTomeArmor { get; set; }
+        public int BonusTomeWisdomCount { get; set; }
         public string RelicsCsv { get; set; } = "";
         public string ConsumablesCsv { get; set; } = "";
     }
@@ -459,6 +471,8 @@ namespace ForsakenLords.Core
                     if (!string.IsNullOrEmpty(u.RelicsCsv)) w.WriteString("rel", u.RelicsCsv);
                     if (u.SquadId >= 0) w.WriteNumber("sq", u.SquadId);
                     if (u.HasVenomOrb) w.WriteBoolean("vo", true);
+                    if (u.HasFrostArrows) w.WriteBoolean("farr", true);
+                    if (u.IsCustomScaledBoss) w.WriteBoolean("csb", true);
                     if (!string.IsNullOrEmpty(u.ConsumablesCsv)) w.WriteString("con", u.ConsumablesCsv);
                     if (u.KillCount > 0) w.WriteNumber("kc", u.KillCount);
                     if (u.LtArchetype > 0) w.WriteNumber("lta", u.LtArchetype);
@@ -695,6 +709,8 @@ namespace ForsakenLords.Core
                     w.WriteNumber("y", MathF.Round(cn.Y, 1));
                     w.WriteNumber("hp", MathF.Round(cn.Hp, 1));
                     w.WriteNumber("mhp", MathF.Round(cn.MaxHp, 1));
+                    if (MathF.Abs(cn.CreepRadius - 195f) > 0.5f) w.WriteNumber("cr", MathF.Round(cn.CreepRadius, 1));
+                    if (MathF.Abs(cn.VisionTiles - 6f) > 0.05f) w.WriteNumber("vt", MathF.Round(cn.VisionTiles, 1));
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -832,6 +848,8 @@ namespace ForsakenLords.Core
                     RelicsCsv = eu.TryGetProperty("rel", out var relEl) ? (relEl.GetString() ?? "") : "",
                     SquadId = eu.TryGetProperty("sq", out var sqEl) ? sqEl.GetInt32() : -1,
                     HasVenomOrb = eu.TryGetProperty("vo", out var voEl) && voEl.GetBoolean(),
+                    HasFrostArrows = eu.TryGetProperty("farr", out var farrEl) && farrEl.GetBoolean(),
+                    IsCustomScaledBoss = eu.TryGetProperty("csb", out var csbEl) && csbEl.GetBoolean(),
                     ConsumablesCsv = eu.TryGetProperty("con", out var conEl) ? (conEl.GetString() ?? "") : "",
                     KillCount = eu.TryGetProperty("kc", out var kcEl) ? kcEl.GetInt32() : 0,
                     LtArchetype = eu.TryGetProperty("lta", out var ltaEl) ? ltaEl.GetInt32() : 0,
@@ -959,7 +977,9 @@ namespace ForsakenLords.Core
                         X = (float)en.GetProperty("x").GetDouble(),
                         Y = (float)en.GetProperty("y").GetDouble(),
                         Hp = (float)en.GetProperty("hp").GetDouble(),
-                        MaxHp = (float)en.GetProperty("mhp").GetDouble()
+                        MaxHp = (float)en.GetProperty("mhp").GetDouble(),
+                        CreepRadius = en.TryGetProperty("cr", out var crEl) ? (float)crEl.GetDouble() : 195f,
+                        VisionTiles = en.TryGetProperty("vt", out var vtEl) ? (float)vtEl.GetDouble() : 6f
                     });
             }
             if (r.TryGetProperty("sq", out var sqa))
@@ -1112,7 +1132,7 @@ namespace ForsakenLords.Core
             {
                 var cn = w.CreepNodes[i];
                 if (!cn.IsAlive) continue;
-                s.CreepNodes.Add(new NetCreepNodeState { Id = cn.Id, Faction = (int)cn.Faction, X = cn.Position.X, Y = cn.Position.Y, Hp = cn.Hp, MaxHp = cn.MaxHp });
+                s.CreepNodes.Add(new NetCreepNodeState { Id = cn.Id, Faction = (int)cn.Faction, X = cn.Position.X, Y = cn.Position.Y, Hp = cn.Hp, MaxHp = cn.MaxHp, CreepRadius = cn.CreepRadius, VisionTiles = cn.VisionTiles });
             }
             for (int i = 0; i < w.Units.Count; i++)
             {
@@ -1150,6 +1170,8 @@ namespace ForsakenLords.Core
                     RelicsCsv = u.Relics.Count > 0 ? string.Join(",", u.Relics.ConvertAll(rk => ((int)rk).ToString())) : "",
                     SquadId = u.SquadId,
                     HasVenomOrb = u.HasVenomOrb,
+                    HasFrostArrows = u.HasFrostArrows,
+                    IsCustomScaledBoss = u.IsCustomScaledBoss,
                     ConsumablesCsv = FormatConsumablesCsv(u.Consumables),
                     KillCount = u.KillCount,
                     LtArchetype = (int)u.LtArchetype,
@@ -1341,6 +1363,8 @@ namespace ForsakenLords.Core
                     existing.TalentTier2 = (HeroTalent)su.TalentTier2;
                     existing.SquadId = su.SquadId;
                     existing.HasVenomOrb = su.HasVenomOrb;
+                    existing.HasFrostArrows = su.HasFrostArrows;
+                    existing.IsCustomScaledBoss = su.IsCustomScaledBoss;
                     existing.KillCount = su.KillCount;
                     existing.LtArchetype = (LieutenantArchetype)su.LtArchetype;
                     existing.ActiveSquadAura = (LieutenantArchetype)su.ActiveSquadAura;
@@ -1426,6 +1450,8 @@ namespace ForsakenLords.Core
                         TalentTier2 = (HeroTalent)su.TalentTier2,
                         SquadId = su.SquadId,
                         HasVenomOrb = su.HasVenomOrb,
+                        HasFrostArrows = su.HasFrostArrows,
+                        IsCustomScaledBoss = su.IsCustomScaledBoss,
                         KillCount = su.KillCount,
                         LtArchetype = (LieutenantArchetype)su.LtArchetype,
                         ActiveSquadAura = (LieutenantArchetype)su.ActiveSquadAura,
@@ -1722,12 +1748,41 @@ namespace ForsakenLords.Core
             }
             if (s.CreepNodes.Count > 0 || w.CreepNodes.Count > 0)
             {
-                w.CreepNodes.Clear();
+                var seenCn = new HashSet<int>(s.CreepNodes.Count);
                 for (int i = 0; i < s.CreepNodes.Count; i++)
                 {
                     var sn = s.CreepNodes[i];
-                    w.CreepNodes.Add(new CreepNodeEntity { Id = sn.Id, Faction = (FactionId)sn.Faction, Position = new Vec2(sn.X, sn.Y), Hp = sn.Hp, MaxHp = sn.MaxHp });
+                    seenCn.Add(sn.Id);
+                    CreepNodeEntity? existingCn = null;
+                    for (int j = 0; j < w.CreepNodes.Count; j++)
+                    {
+                        if (w.CreepNodes[j].Id == sn.Id) { existingCn = w.CreepNodes[j]; break; }
+                    }
+                    if (existingCn != null)
+                    {
+                        existingCn.Faction = (FactionId)sn.Faction;
+                        existingCn.Position = new Vec2(sn.X, sn.Y);
+                        existingCn.Hp = sn.Hp;
+                        existingCn.MaxHp = sn.MaxHp;
+                        existingCn.CreepRadius = sn.CreepRadius;
+                        existingCn.VisionTiles = sn.VisionTiles;
+                    }
+                    else
+                    {
+                        w.CreepNodes.Add(new CreepNodeEntity
+                        {
+                            Id = sn.Id,
+                            Faction = (FactionId)sn.Faction,
+                            Position = new Vec2(sn.X, sn.Y),
+                            Hp = sn.Hp,
+                            MaxHp = sn.MaxHp,
+                            CreepRadius = sn.CreepRadius,
+                            VisionTiles = sn.VisionTiles
+                        });
+                    }
                 }
+                for (int i = w.CreepNodes.Count - 1; i >= 0; i--)
+                    if (!seenCn.Contains(w.CreepNodes[i].Id)) w.CreepNodes.RemoveAt(i);
             }
             w.RebuildEntityIndex();
             w.Projectiles.Clear();
@@ -2364,7 +2419,15 @@ namespace ForsakenLords.Core
                     TalentTier1 = (int)fh.TalentTier1,
                     TalentTier2 = (int)fh.TalentTier2,
                     HasVenomOrb = fh.HasVenomOrb,
+                    HasFrostArrows = fh.HasFrostArrows,
                     KillCount = fh.KillCount,
+                    VeterancyRank = fh.VeterancyRank,
+                    Rank = (int)fh.Rank,
+                    LtArchetype = (int)fh.LtArchetype,
+                    BonusTomeHp = fh.BonusTomeHp,
+                    BonusTomeDamage = fh.BonusTomeDamage,
+                    BonusTomeArmor = fh.BonusTomeArmor,
+                    BonusTomeWisdomCount = fh.BonusTomeWisdomCount,
                     RelicsCsv = fh.Relics.Count > 0 ? string.Join(",", fh.Relics.ConvertAll(rk => ((int)rk).ToString())) : "",
                     ConsumablesCsv = FormatConsumablesCsv(fh.Consumables)
                 });
@@ -2388,7 +2451,15 @@ namespace ForsakenLords.Core
                 if (fh.TalentTier1 > 0) w.WriteNumber("t1", fh.TalentTier1);
                 if (fh.TalentTier2 > 0) w.WriteNumber("t2", fh.TalentTier2);
                 if (fh.HasVenomOrb) w.WriteBoolean("vo", true);
+                if (fh.HasFrostArrows) w.WriteBoolean("fa", true);
                 if (fh.KillCount > 0) w.WriteNumber("kc", fh.KillCount);
+                if (fh.VeterancyRank > 0) w.WriteNumber("vr", fh.VeterancyRank);
+                if (fh.Rank != 0) w.WriteNumber("rk", fh.Rank);
+                if (fh.LtArchetype != 0) w.WriteNumber("lta", fh.LtArchetype);
+                if (fh.BonusTomeHp > 0f) w.WriteNumber("bth", MathF.Round(fh.BonusTomeHp, 1));
+                if (fh.BonusTomeDamage > 0f) w.WriteNumber("btd", MathF.Round(fh.BonusTomeDamage, 1));
+                if (fh.BonusTomeArmor > 0f) w.WriteNumber("bta", MathF.Round(fh.BonusTomeArmor, 1));
+                if (fh.BonusTomeWisdomCount > 0) w.WriteNumber("btw", fh.BonusTomeWisdomCount);
                 if (!string.IsNullOrEmpty(fh.RelicsCsv)) w.WriteString("rel", fh.RelicsCsv);
                 if (!string.IsNullOrEmpty(fh.ConsumablesCsv)) w.WriteString("con", fh.ConsumablesCsv);
                 w.WriteEndObject();
@@ -2412,7 +2483,15 @@ namespace ForsakenLords.Core
                     TalentTier1 = ef.TryGetProperty("t1", out var t1El) ? t1El.GetInt32() : 0,
                     TalentTier2 = ef.TryGetProperty("t2", out var t2El) ? t2El.GetInt32() : 0,
                     HasVenomOrb = ef.TryGetProperty("vo", out var voEl) && voEl.GetBoolean(),
+                    HasFrostArrows = ef.TryGetProperty("fa", out var faEl) && faEl.GetBoolean(),
                     KillCount = ef.TryGetProperty("kc", out var kcEl) ? kcEl.GetInt32() : 0,
+                    VeterancyRank = ef.TryGetProperty("vr", out var vrEl) ? vrEl.GetInt32() : 0,
+                    Rank = ef.TryGetProperty("rk", out var rkEl) ? rkEl.GetInt32() : 0,
+                    LtArchetype = ef.TryGetProperty("lta", out var ltaEl) ? ltaEl.GetInt32() : 0,
+                    BonusTomeHp = ef.TryGetProperty("bth", out var bthEl) ? (float)bthEl.GetDouble() : 0f,
+                    BonusTomeDamage = ef.TryGetProperty("btd", out var btdEl) ? (float)btdEl.GetDouble() : 0f,
+                    BonusTomeArmor = ef.TryGetProperty("bta", out var btaEl) ? (float)btaEl.GetDouble() : 0f,
+                    BonusTomeWisdomCount = ef.TryGetProperty("btw", out var btwEl) ? btwEl.GetInt32() : 0,
                     RelicsCsv = ef.TryGetProperty("rel", out var relEl) ? (relEl.GetString() ?? "") : "",
                     ConsumablesCsv = ef.TryGetProperty("con", out var conEl) ? (conEl.GetString() ?? "") : ""
                 });
@@ -2436,7 +2515,15 @@ namespace ForsakenLords.Core
                     TalentTier1 = (HeroTalent)nf.TalentTier1,
                     TalentTier2 = (HeroTalent)nf.TalentTier2,
                     HasVenomOrb = nf.HasVenomOrb,
-                    KillCount = nf.KillCount
+                    HasFrostArrows = nf.HasFrostArrows,
+                    KillCount = nf.KillCount,
+                    VeterancyRank = nf.VeterancyRank,
+                    Rank = Enum.IsDefined((OfficerRank)nf.Rank) ? (OfficerRank)nf.Rank : OfficerRank.Soldier,
+                    LtArchetype = Enum.IsDefined((LieutenantArchetype)nf.LtArchetype) ? (LieutenantArchetype)nf.LtArchetype : LieutenantArchetype.None,
+                    BonusTomeHp = nf.BonusTomeHp,
+                    BonusTomeDamage = nf.BonusTomeDamage,
+                    BonusTomeArmor = nf.BonusTomeArmor,
+                    BonusTomeWisdomCount = nf.BonusTomeWisdomCount
                 };
                 if (!string.IsNullOrEmpty(nf.RelicsCsv))
                 {

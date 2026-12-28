@@ -4165,6 +4165,7 @@ namespace ForsakenLords.UI
         {
             _spectatorModeActive = active;
             if (_spectatorBanner != null) _spectatorBanner.Visible = active;
+            ApplyToolsVisibility();
             ApplyResponsiveBottomLayout();
         }
 
@@ -5173,8 +5174,9 @@ namespace ForsakenLords.UI
                         _missionPill.TooltipText = $"Objective: {_world.ActiveMissionObjective}{sqTip}\nClick to pan camera to objective / Side Quest!";
                     }
                 }
+                bool inSpecial = _replayModeActive || _editorModeActive || _spectatorModeActive;
                 if (_callWaveBtn != null)
-                    _callWaveBtn.Visible = showPill && _world.CanCallSurvivalWaveEarly;
+                    _callWaveBtn.Visible = !inSpecial && showPill && _world.CanCallSurvivalWaveEarly;
                 if (pillChanged)
                 {
                     Vector2 vpNow = GetViewport().GetVisibleRect().Size;
@@ -5182,9 +5184,10 @@ namespace ForsakenLords.UI
                     ApplyOverlaySafeZones(Math.Max(480f, vpNow.X), Math.Max(320f, vpNow.Y), vpNow.Y < 520f, mmHNow);
                 }
             }
+            bool inSpecialMode = _replayModeActive || _editorModeActive || _spectatorModeActive;
             RefreshBlessingOverlay();
             var (alertTimer, _, alertCat) = _world.GetAlertState(LocalFaction);
-            _alertBtn.Visible = alertTimer > 0.1f;
+            _alertBtn.Visible = !inSpecialMode && alertTimer > 0.1f;
             if (_alertBtn.Visible)
             {
                 bool xenoAlert = p.Race == RaceId.XenoHive;
@@ -5214,14 +5217,14 @@ namespace ForsakenLords.UI
             _cycleSpeedBtn.Text = shownSpd < 0.6f ? ".35×" : (shownSpd > 1.25f ? "1.5×" : "1×");
             _cycleSpeedBtn.Modulate = Math.Abs(shownSpd - 1f) > 0.1f ? new Color(0.68f, 0.94f, 1f) : Colors.White;
 
-            _cmdBtn.Visible = !IsPortraitPhoneLayout && _world.GetCommander(LocalFaction) != null;
+            _cmdBtn.Visible = !inSpecialMode && !IsPortraitPhoneLayout && _world.GetCommander(LocalFaction) != null;
             float realCoW = GetViewport().GetVisibleRect().Size.X;
             float coVpW = Math.Max(480f, realCoW);
             bool portraitTight = IsPortraitPhoneLayout;
             var squads = _world.GetFactionSquads(LocalFaction);
             for (int ci = 0; ci < _coBtns.Length; ci++)
             {
-                bool vis = ci < squads.Count && (ci == 0 ? !portraitTight : coVpW >= 1020f);
+                bool vis = !inSpecialMode && ci < squads.Count && (ci == 0 ? !portraitTight : coVpW >= 1020f);
                 _coBtns[ci].Visible = vis;
                 if (vis)
                 {
@@ -5596,6 +5599,11 @@ namespace ForsakenLords.UI
         private void RefreshHeroStrip()
         {
             if (_world == null) return;
+            if (_replayModeActive || _editorModeActive || _spectatorModeActive)
+            {
+                if (_heroStrip != null) _heroStrip.Visible = false;
+                return;
+            }
             var heroes = _world.GetActiveHeroes(LocalFaction);
             var pfHero = _world.GetFaction(LocalFaction);
             var fallenHeroes = _world.IsHeroReviveUnlockedInCampaign(LocalFaction) ? pfHero.FallenHeroes : null;

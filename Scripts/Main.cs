@@ -23,6 +23,7 @@ namespace ForsakenLords
         private RtsHud _hud = null!;
         private LanMultiplayerController _lan = null!;
         private float _netSnapTimer;
+        private bool _needsInitialNetSnap;
         private float _autoSaveTimer = 120f;
         private StudioSplashOverlay _splash = null!;
 #pragma warning disable CS0169, CS0649
@@ -154,9 +155,11 @@ namespace ForsakenLords
                 _hud.SetLanLobbyControls(false, false, false, false);
                 _localFaction = _lan.IsSpectator ? FactionId.Player : (_lan.IsClient ? FactionId.Enemy : FactionId.Player);
                 _world = new SimulationWorld(seed, (MapPreset)presetInt, SkirmishDifficulty.Lord, (RaceId)hostRaceInt, (RaceId)clientRaceInt, disableEnemyAi: true);
+                _needsInitialNetSnap = _lan.IsClient || _lan.IsSpectator;
                 ActivateMatchWorld();
                 if (_lan.IsSpectator)
                 {
+                    ClearSelection();
                     _world.Map.RevealAll();
                     _hud.SetSpectatorMode(true);
                     SyncRevealAllUnits();
@@ -188,9 +191,16 @@ namespace ForsakenLords
             {
                 if (_world != null && _inMatch && !_inReplayMode && !_inMapEditor && (_lan.IsClient || _lan.IsSpectator))
                 {
-                    NetProtocol.ApplySnapshot(_world, snap);
+                    bool wasInitial = _needsInitialNetSnap;
+                    _needsInitialNetSnap = false;
+                    NetProtocol.ApplySnapshot(_world, snap, snapPositions: wasInitial);
+                    if (wasInitial) _world.DrainEvents();
                     if (!_lan.IsSpectator) _world.UpdateFogOfWar(_localFaction);
                 }
+            };
+            _lan.OnSpectatorJoinedMidMatch += _ =>
+            {
+                if (_world != null && _inMatch && _lan.IsHost) _lan.BroadcastSnapshot(_world);
             };
             _lan.OnDiscoveredHostsChanged += hosts => _hud.SetDiscoveredLanHosts(hosts);
             _lan.OnChatPingReceived += (px, py, msg) =>
@@ -1107,12 +1117,17 @@ namespace ForsakenLords
                     if (_inMatch && _world != null)
                     {
                         Vector2 pingPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
-                        _renderer.SpawnCommandPing(pingPos, new Color(0.28f, 0.96f, 1f));
-                        _hud.AddMinimapPing(new Vec2(pingPos.X, pingPos.Y), AlertCategory.Army);
-                        _audio.PlayTacticalPing();
-                        _hud.ShowToast("Tactical Ping!", new Color(0.36f, 0.96f, 1f));
                         if (_lan != null && _lan.IsConnectedMatch)
+                        {
                             _lan.SendChatPing(new Vec2(pingPos.X, pingPos.Y), "Attention here!");
+                        }
+                        else
+                        {
+                            _renderer.SpawnCommandPing(pingPos, new Color(0.28f, 0.96f, 1f));
+                            _hud.AddMinimapPing(new Vec2(pingPos.X, pingPos.Y), AlertCategory.Army);
+                            _audio.PlayTacticalPing();
+                            _hud.ShowToast("Tactical Ping!", new Color(0.36f, 0.96f, 1f));
+                        }
                         GetViewport().SetInputAsHandled();
                     }
                     break;
@@ -1496,7 +1511,7 @@ namespace ForsakenLords
             _hud.OnReplayCycleSpeed += () =>
             {
                 if (_replayPlayer == null) return;
-                _replayPlayer.Speed = _replayPlayer.Speed < 1.5f ? 2.0f : (_replayPlayer.Speed < 3.0f ? 4.0f : 1.0f);
+                _replayPlayer.Speed = _replayPlayer.Speed < 0.75f ? 1.0f : (_replayPlayer.Speed < 1.5f ? 2.0f : (_replayPlayer.Speed < 3.0f ? 4.0f : 0.5f));
             };
             _hud.OnReplaySeek += sec => { if (_replayPlayer != null && _world != null) { _replayPlayer.Seek(sec, _world); _renderer.ClearTransientFx(); } };
             _hud.OnReplayNextBookmark += () =>
@@ -2053,12 +2068,17 @@ namespace ForsakenLords
                     else
                     {
                         // Empty-ground long-press "PING" drops a tactical ping!
-                        _renderer.SpawnCommandPing(wp, new Color(0.28f, 0.96f, 1f));
-                        _hud.AddMinimapPing(dest, AlertCategory.Army);
-                        _audio.PlayTacticalPing();
-                        _hud.ShowToast("Tactical Ping!", new Color(0.36f, 0.96f, 1f));
                         if (_lan != null && _lan.IsConnectedMatch)
+                        {
                             _lan.SendChatPing(dest, "Attention here!");
+                        }
+                        else
+                        {
+                            _renderer.SpawnCommandPing(wp, new Color(0.28f, 0.96f, 1f));
+                            _hud.AddMinimapPing(dest, AlertCategory.Army);
+                            _audio.PlayTacticalPing();
+                            _hud.ShowToast("Tactical Ping!", new Color(0.36f, 0.96f, 1f));
+                        }
                     }
                 }
                 else if (cmd == "rally")
@@ -3603,6 +3623,8 @@ namespace ForsakenLords
             var repDiff = (SkirmishDifficulty)Math.Clamp(data.Header.Difficulty, 0, 2);
             if (data.Header.MissionId > 0)
                 _world = SimulationWorld.CreateCampaignWorld(data.Header.MissionId, repDiff);
+            else if (data.Header.IsTutorialMode)
+                _world = SimulationWorld.CreateTutorialWorld();
             else if (data.Header.IsSurvivalMode)
                 _world = SimulationWorld.CreateSurvivalWorld(repPRace, (CommanderDoctrine)0, data.Header.Seed);
             else
@@ -3656,6 +3678,9 @@ namespace ForsakenLords
             _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
             _renderer.ColorblindMode = _profile.Data.ColorblindMode;
             _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
+            _audio.ResetMatchAudio();
+            _hud.ClearSubtitle();
+            _hud.SetReplayFogModeLabel(0);
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
         }
 
@@ -4011,7 +4036,7 @@ namespace ForsakenLords
             bool matchOrReplayAudio = _inMatch || _inReplayMode;
             _audio.LocalRaceIsXeno = matchOrReplayAudio && localRace == RaceId.XenoHive;
             bool dramaActive = (!matchOrReplayAudio && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
-            bool audioSoftened = _pauseMenuOpen || _hud.HasOpenSubModal;
+            bool audioSoftened = _pauseMenuOpen || _hud.HasOpenSubModal || (_inReplayMode && _replayPlayer != null && !_replayPlayer.Playing);
             _audio.SetMusicState(matchOrReplayAudio, audioSoftened, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world?.Preset ?? MapPreset.TwinFords);
             _audio.UpdateAmbience(matchOrReplayAudio, audioSoftened, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, localRace);
 #if DEBUG
@@ -4164,6 +4189,21 @@ namespace ForsakenLords
                     _accum += (float)delta * stepScale;
                     int steps = 0;
                     while (_accum >= FixedDt && steps < 4) { _world.Step(FixedDt); _accum -= FixedDt; steps++; }
+                }
+                else
+                {
+                    // Smoothly extrapolate remote units between 10 Hz LAN snapshots so Client & Spectator motion stays fluid
+                    float rdt = MathF.Min((float)delta, 0.05f);
+                    float decay = MathF.Exp(-8.5f * rdt);
+                    for (int ri = 0; ri < _world.Units.Count; ri++)
+                    {
+                        var ru = _world.Units[ri];
+                        if (!ru.IsAlive || ru.IsHiddenInside || ru.Velocity.LengthSquared() < 1f) continue;
+                        ru.Position = new Vec2(
+                            Math.Clamp(ru.Position.X + ru.Velocity.X * rdt, 0f, _world.Map.WorldWidth),
+                            Math.Clamp(ru.Position.Y + ru.Velocity.Y * rdt, 0f, _world.Map.WorldHeight));
+                        ru.Velocity *= decay;
+                    }
                 }
                 if (_lan.IsHost && _lan.IsConnectedMatch)
                 {
@@ -5017,13 +5057,14 @@ namespace ForsakenLords
                     if (_selectedUnitIds.Count > 1 && bld.IsConstructed)
                     {
                         int sentW = 0;
+                        int maxLanSlots = Math.Max(0, GameCatalog.MaxDojoQueue - bld.ActiveTraineeIds.Count);
                         for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
                         {
                             var gu = _world.GetUnit(_selectedUnitIds[gi]);
                             if (gu == null || !gu.IsAlive || !gu.IsWorker) continue;
                             if (IsLanClient)
                             {
-                                if (bld.Spec.EvolvesTo.HasValue)
+                                if (sentW < maxLanSlots && _world.CanSendUnitToBuilding(gu.Id, bld.Id, out _))
                                 {
                                     _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SendUnitToBuilding, EntityId = gu.Id, TargetId = bld.Id });
                                     sentW++;
@@ -5394,6 +5435,8 @@ namespace ForsakenLords
                 if (bld != null && bld.Faction == _localFaction && bld.IsConstructed && sqObj != null)
                 {
                     int sentSq = 0;
+                    int sentMembers = 0;
+                    int maxLanSlots = Math.Max(0, GameCatalog.MaxDojoQueue - bld.ActiveTraineeIds.Count);
                     if (sqObj.LieutenantUnitId >= 0 && TrySmartTrainAtBuilding(sqObj.LieutenantUnitId, bld)) sentSq++;
                     for (int mi = 0; mi < sqObj.MemberIds.Count; mi++)
                     {
@@ -5402,19 +5445,27 @@ namespace ForsakenLords
                         if (mu == null || !mu.IsAlive || mu.IsHiddenInside) continue;
                         if (IsLanClient)
                         {
-                            if (bld.Spec.EvolvesTo.HasValue || bld.Type is BuildingType.Stables or BuildingType.Blacksmith)
-                            { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SendUnitToBuilding, EntityId = mid, TargetId = bld.Id }); sentSq++; }
+                            if (sentSq < maxLanSlots && _world.CanSendUnitToBuilding(mid, bld.Id, out _))
+                            {
+                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.SendUnitToBuilding, EntityId = mid, TargetId = bld.Id });
+                                sentSq++;
+                                sentMembers++;
+                            }
                         }
                         else if (_world.CanSendUnitToBuilding(mid, bld.Id, out _) && _world.SendUnitToBuilding(mid, bld.Id))
                         {
                             sentSq++;
+                            sentMembers++;
                         }
                     }
                     if (sentSq > 0)
                     {
-                        _audio.PlayBuildClick();
-                        _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.98f, 0.84f, 0.36f), CommandPingKind.Gather);
-                        _hud.ShowToast($"Company sending {sentSq} unit{(sentSq == 1 ? "" : "s")} -> {bld.Spec.ShortName}", new Color(0.98f, 0.86f, 0.42f));
+                        if (sentMembers > 0)
+                        {
+                            _audio.PlayBuildClick();
+                            _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(0.98f, 0.84f, 0.36f), CommandPingKind.Gather);
+                            _hud.ShowToast($"Company sending {sentSq} unit{(sentSq == 1 ? "" : "s")} -> {bld.Spec.ShortName}", new Color(0.98f, 0.86f, 0.42f));
+                        }
                         return;
                     }
                 }

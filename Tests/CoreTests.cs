@@ -556,6 +556,8 @@ namespace ForsakenLords.Tests
             Run("v1.71.0 Wave-62B: Commander directive PickVoice cycling, Focus-loss ambience pause & WebAudio pendingNarration/musicFadeUntil, Touch pinch-to-drag/pinch-cancel/CMD-preserve, Company/multi-worker/touch-doubletap Dojo training, Replay phone overflow & Space/speed hotkeys, Save Overwrite 2-tap confirm, Pause SFX->Voices cue & LAN restart guard", TestV171Wave62BAudioWebInputReplaySaveAndPauseFixes);
             Run("v1.71.0 Wave-63B: GLSL ES 3.00 smoothstep & textureLod fixes, enemy building Fog-of-War live state/HP/FX gating, Griffin/Vesperwing attack kinetics & burrowed Lurker shader fix, _unitAnimStates leak & capped wingbeat VFX, Minimap ClipContents & CreepNode fog parity, Codex/TechTree parity & Judge v6 Stage 130", TestV171Wave63BShadersFogAnimMinimapCodexAndJudgeStage130);
             Run("v1.71.0 Wave-63A: Acolyte Sunfire single ArcaneMastery scaling, FrostbowOutrider HasFrostArrows anti-relic-farm, Xeno Drone morph cargo deposit & flee resume, Bio-Creep Node Hold/Guard/Tower targeting & fog/pulse, Shrine/Beacon/Relic placement guard, BroodQueen InjectLarva <=2 & lowest-Larva targeting, Multi-Keep CallToArms/Regen & Xeno Officer/BroodPit tooltips", TestV171Wave63AEconomyMorphCreepLarvaAndMultiKeepFixes);
+            Run("v1.71.0 Wave-64A: NetSnapshot HasFrostArrows/Boss/FallenHero/CreepNode in-place reconcile, LAN Dojo caps & Spectator/Replay HUD gating, Replay projectile interp/IsTutorialMode/0.5x speed & exit audio reset, SaveCodec NaN/fv/length/enum guards, Profile .bak validation & bitmask clamp, LAN ping dedup & initial snap", TestV171Wave64ALanSpectatorReplayAndSaveCodecFixes);
+            Run("v1.71.0 Wave-64B: X4 Forsaken anti-air fairness, Iron Crown vs Xeno Hive Skirmish balance, Endgame Keep scaling, M1/X1 pacing, Ranged Hero Nova/PsionicBile 200px target-centered cast, X3 Holdout waves & 16-mission 3-beat unique voiced story parity", TestV171Wave64BCampaignBalancePacingHeroRangeAndStoryFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -11951,7 +11953,7 @@ namespace ForsakenLords.Tests
 
             // 5. Multi-unit Quick Menu Company formation, first-empty pin '+' cue & portrait top-bar MENU safety
             Assert(hud.Contains("if (multiCombatSelected)")
-                && hud.Contains("_cmdBtn.Visible = !IsPortraitPhoneLayout")
+                && hud.Contains("_cmdBtn.Visible = !inSpecialMode && !IsPortraitPhoneLayout")
                 && main.Contains("!Array.Exists(labels, l => l != null && l.EndsWith('+'))"),
                 "Warband Quick Menu must show New Co./Assign/Split, portrait top-bar must never clip MENU, and '+' pin cue must use first empty slot.");
         }
@@ -13653,7 +13655,7 @@ namespace ForsakenLords.Tests
             Assert(sv.Contains("HeroLineage.ApexBehemoth =>") && sv.Contains("HeroLineage.ElderCerebrate =>")
                 && sv.Contains("if (u.Type == UnitType.Sapper && !u.IsHero)"),
                 "SpriteVault must map all 4 Xeno HeroLineages and exclude ascended Heroes from base Sapper sprite override.");
-            Assert(main.Contains("bool audioSoftened = _pauseMenuOpen || _hud.HasOpenSubModal;")
+            Assert(main.Contains("bool audioSoftened = _pauseMenuOpen || _hud.HasOpenSubModal")
                 && main.Contains("if (!_hud.HasOpenSubModal)")
                 && main.Contains("if (_hud.HasOpenSubModal) { _editorDragging = false; return; }"),
                 "Main.cs must lock Replay stepping, Map Editor painting/stamping, and camera while Settings modal is open.");
@@ -14819,6 +14821,126 @@ namespace ForsakenLords.Tests
             var mutU = new UnitEntity { Type = UnitType.Mutalisk };
             Assert(!GameCatalog.GetUnitMagicSummary(mutU).Contains("& Officer!"), "Mutalisk magic summary must not claim Officer eligibility.");
             Assert(GameCatalog.GetBuildingUnlocksSummary(BuildingType.BroodPit).Contains("Bio-Walls Lv.2"), "BroodPit unlocks summary must mention Bio-Walls Lv.2.");
+        }
+
+        private static void TestV171Wave64ALanSpectatorReplayAndSaveCodecFixes()
+        {
+            // 1. NetSnapshot preserves HasFrostArrows, IsCustomScaledBoss, full FallenHeroRecord & CreepNode Radius/Vision/PulsePhase in-place
+            var wSrc = new SimulationWorld(1716401, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = wSrc.GetKeep(FactionId.Player)!;
+            var uFrost = wSrc.SpawnUnit(FactionId.Player, UnitType.HorseArcher, pk.Center + new Vec2(90f, 0f));
+            uFrost.HasFrostArrows = true;
+            uFrost.IsCustomScaledBoss = true;
+            wSrc.Player.FallenHeroes.Add(new FallenHeroRecord
+            {
+                Name = "Fallen Frost", BaseType = UnitType.HorseArcher, Lineage = HeroLineage.Shadowstalker,
+                Level = 5, Xp = 220, HasFrostArrows = true, VeterancyRank = 3, Rank = OfficerRank.Lieutenant,
+                LtArchetype = LieutenantArchetype.VanguardCaptain, BonusTomeHp = 45f, BonusTomeDamage = 9f, BonusTomeArmor = 2f, BonusTomeWisdomCount = 2
+            });
+            wSrc.CreepNodes.Add(new CreepNodeEntity { Id = 77001, Faction = FactionId.Enemy, Position = pk.Center + new Vec2(240f, 0f), Hp = 75f, MaxHp = 100f, CreepRadius = 230f, VisionTiles = 8f, PulsePhase = 2.5f });
+
+            var snapJson = NetProtocol.SerializeSnapshot(NetProtocol.BuildSnapshot(wSrc));
+            var snap = NetProtocol.DeserializeSnapshot(snapJson);
+            Assert(snap != null, "NetSnapshot round-trip must deserialize.");
+
+            var wDst = new SimulationWorld(1716401, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            wDst.CreepNodes.Add(new CreepNodeEntity { Id = 77001, Faction = FactionId.Enemy, Position = pk.Center + new Vec2(240f, 0f), Hp = 100f, MaxHp = 100f, PulsePhase = 4.2f });
+            NetProtocol.ApplySnapshot(wDst, snap!, snapPositions: true);
+            var uDst = wDst.GetUnit(uFrost.Id);
+            Assert(uDst != null && uDst.HasFrostArrows && uDst.IsCustomScaledBoss, "NetSnapshot must sync HasFrostArrows and IsCustomScaledBoss.");
+            Assert(wDst.Player.FallenHeroes.Count == 1 && wDst.Player.FallenHeroes[0].HasFrostArrows
+                && wDst.Player.FallenHeroes[0].VeterancyRank == 3 && wDst.Player.FallenHeroes[0].Rank == OfficerRank.Lieutenant
+                && wDst.Player.FallenHeroes[0].BonusTomeHp >= 44f && wDst.Player.FallenHeroes[0].BonusTomeWisdomCount == 2,
+                "NetSnapshot must preserve full FallenHeroRecord metadata.");
+            var cnDst = wDst.CreepNodes.FirstOrDefault(c => c.Id == 77001);
+            Assert(cnDst != null && MathF.Abs(cnDst.PulsePhase - 4.2f) < 0.01f && MathF.Abs(cnDst.CreepRadius - 230f) < 1f && MathF.Abs(cnDst.VisionTiles - 8f) < 0.2f,
+                "NetSnapshot must reconcile CreepNodes in-place preserving PulsePhase & syncing CreepRadius/VisionTiles.");
+
+            // 2. MatchReplay preserves IsTutorialMode and interpolates/expires snapshot projectiles during Seek
+            var wTut = SimulationWorld.CreateTutorialWorld();
+            var rec = new ReplayRecorder();
+            rec.Begin(wTut, "1.70.0");
+            wTut.Projectiles.Add(new ProjectileEntity
+            {
+                Id = 88001, Kind = ProjectileKind.Arrow, Faction = FactionId.Player,
+                StartPos = new Vec2(100f, 100f), Position = new Vec2(100f, 100f), FallbackTarget = new Vec2(220f, 100f), Speed = 420f, LifeRemaining = 0.5f
+            });
+            wTut.ElapsedTime = 1.0f;
+            rec.RecordTick(wTut, 1.05f, new System.Collections.Generic.List<SimEvent>());
+            wTut.ElapsedTime = 2.0f;
+            rec.FinalizeMatch(wTut);
+            var repRound = MatchReplayCodec.Deserialize(MatchReplayCodec.Serialize(rec.CurrentData));
+            Assert(repRound != null && repRound.Header.IsTutorialMode, "MatchReplayCodec must preserve IsTutorialMode.");
+            var player = new ReplayPlayer(repRound!);
+            var wPlay = SimulationWorld.CreateTutorialWorld();
+            player.Seek(1.10f, wPlay);
+            Assert(wPlay.Projectiles.Count == 1 && wPlay.Projectiles[0].Position.X > 130f && wPlay.Projectiles[0].Position.X < 215f,
+                "ReplayPlayer.Seek must advance projectiles between keyframes.");
+            player.Seek(1.60f, wPlay);
+            Assert(wPlay.Projectiles.Count == 0, "ReplayPlayer.Seek must expire finished snapshot projectiles instead of freezing them mid-air.");
+
+            // 3. WorldSaveCodec guards NaN/Inf on serialize and rejects missing fv / truncated map / invalid enum / MaxHp<=0 on deserialize
+            var wSave = new SimulationWorld(1716403, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            wSave.Units[0].FacingAngle = float.NaN;
+            string cleanSave = WorldSaveCodec.Serialize(wSave, WorldSaveCodec.BuildMeta(wSave, 1, "1.70.0", "NaNTest"));
+            Assert(WorldSaveCodec.Deserialize(cleanSave) != null, "WorldSaveCodec.Serialize must sanitize non-finite floats so save remains valid.");
+            string noFv = cleanSave.Replace("\"fv\":2,", "");
+            Assert(WorldSaveCodec.Deserialize(noFv) == null, "WorldSaveCodec.Deserialize must reject saves missing 'fv'.");
+            string badMhp = cleanSave.Replace($"\"mhp\":{wSave.Units[0].MaxHp}", "\"mhp\":0");
+            Assert(WorldSaveCodec.Deserialize(badMhp) == null, "WorldSaveCodec.Deserialize must reject units with MaxHp <= 0.");
+
+            // 4. Static checks for LAN Spectator/Replay HUD gating, LAN Dojo cap, LAN ping dedup, initial snap, Replay 0.5x & Profile .bak guard
+            string root = FindRepoRoot()!;
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string prof = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Persistence", "PlayerProfile.cs"));
+            string lan = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Net", "LanMultiplayerController.cs"));
+            Assert(hud.Contains("bool inSpecialMode = _replayModeActive || _editorModeActive || _spectatorModeActive;")
+                && hud.Contains("_alertBtn.Visible = !inSpecialMode && alertTimer > 0.1f;")
+                && hud.Contains("_cmdBtn.Visible = !inSpecialMode")
+                && hud.Contains("if (_replayModeActive || _editorModeActive || _spectatorModeActive)"),
+                "RtsHud must hide interactive alert/commander/company/hero-strip controls in Replay/Editor/Spectator modes.");
+            Assert(main.Contains("_needsInitialNetSnap") && main.Contains("OnSpectatorJoinedMidMatch")
+                && main.Contains("_replayPlayer.Speed < 0.75f ? 1.0f")
+                && main.Contains("data.Header.IsTutorialMode")
+                && main.Contains("int maxLanSlots = Math.Max(0, GameCatalog.MaxDojoQueue - bld.ActiveTraineeIds.Count);"),
+                "Main.cs must implement Wave-64A initial LAN snap, late Spectator sync, 0.5x replay speed, Tutorial replay, and LAN Dojo caps.");
+            Assert(prof.Contains("if (WorldSaveCodec.DeserializeMeta(prev) != null)")
+                && prof.Contains("parsed.MissionBestDifficulty.Length != 17")
+                && prof.Contains("parsed.CompletedMissionMask &= 0xFFFF"),
+                "PlayerProfile must validate slot before overwriting .bak and clamp bitmasks/MissionBestDifficulty.");
+            Assert(lan.Contains("OnSpectatorJoinedMidMatch?.Invoke(peerId);"),
+                "LanMultiplayerController must fire OnSpectatorJoinedMidMatch on late spectator join.");
+        }
+
+        private static void TestV171Wave64BCampaignBalancePacingHeroRangeAndStoryFixes()
+        {
+            // 1. All 16 missions have >= 3 voiced CutsceneBeats with 100% unique VoiceIds across the entire campaign
+            var seenVoice = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in CampaignCatalog.Missions)
+            {
+                Assert(m.CutsceneBeats.Length >= 3, $"Mission {m.Code} must have >= 3 cutscene beats (got {m.CutsceneBeats.Length}).");
+                foreach (var b in m.CutsceneBeats)
+                {
+                    Assert(!string.IsNullOrWhiteSpace(b.VoiceId), $"Mission {m.Code} beat '{b.SpeakerName}' must have a non-empty VoiceId.");
+                    Assert(seenVoice.Add(b.VoiceId), $"Duplicate campaign cutscene VoiceId '{b.VoiceId}' on {m.Code}.");
+                }
+            }
+
+            // 2. Ranged Hero skills (Archmage Nova / Cerebrate Psionic Bile) center on hostile target up to 200px away
+            var wH = new SimulationWorld(1716405, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pkH = wH.GetKeep(FactionId.Player)!;
+            var arch = wH.SpawnUnit(FactionId.Player, UnitType.Spellbow, pkH.Center + new Vec2(90f, 0f));
+            arch.IsHero = true; arch.HeroLineage = HeroLineage.Archmage; arch.HeroLevel = 3;
+            var target = wH.SpawnUnit(FactionId.Enemy, UnitType.Ravager, arch.Position + new Vec2(185f, 0f));
+            float hp0 = target.Hp;
+            Assert(wH.CastHeroSkill(arch.Id), "Archmage Hero Skill (Arcane Nova) must cast.");
+            Assert(target.Hp < hp0, $"Archmage Arcane Nova must hit hostile target at 185px range (hp={target.Hp}/{hp0}).");
+
+            // 3. Iron Crown vs Xeno Hive Wave-64B unit economy/stat rebalance
+            Assert(GameCatalog.Peasant.MoveSpeed >= 100f && GameCatalog.Footman.MaxHp >= 185f && GameCatalog.Footman.TrainCostOre <= 25
+                && GameCatalog.Archer.TrainCostOre <= 30 && GameCatalog.Scytheling.TrainCostOre >= 35,
+                "Wave-64B Iron Crown vs Xeno Hive unit stat & cost tuning must be intact.");
         }
     }
 }

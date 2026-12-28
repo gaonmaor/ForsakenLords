@@ -345,12 +345,12 @@ namespace ForsakenLords.Core
     public sealed class CreepNodeEntity
     {
         public int Id { get; init; }
-        public FactionId Faction { get; init; }
-        public Vec2 Position { get; init; }
+        public FactionId Faction { get; set; }
+        public Vec2 Position { get; set; }
         public float Hp { get; set; } = 220f;
         public float MaxHp { get; set; } = 220f;
-        public float CreepRadius { get; init; } = 195f;
-        public float VisionTiles { get; init; } = 6f;
+        public float CreepRadius { get; set; } = 195f;
+        public float VisionTiles { get; set; } = 6f;
         public float PulsePhase { get; set; }
         public bool IsAlive => Hp > 0f;
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;

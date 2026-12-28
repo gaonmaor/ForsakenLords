@@ -30,6 +30,7 @@ namespace ForsakenLords.Core
     public static class WorldSaveCodec
     {
         public const int FormatVersion = 2;
+        private static float Fin(float v, float fallback = 0f) => float.IsFinite(v) ? v : fallback;
 
         public static string DetectModeTag(SimulationWorld world)
         {
@@ -330,10 +331,10 @@ namespace ForsakenLords.Core
                     w.WriteNumber("oy", b.TileOrigin.Y);
                     w.WriteNumber("wt", b.WidthTiles);
                     w.WriteNumber("ht", b.HeightTiles);
-                    w.WriteNumber("cx", b.Center.X);
-                    w.WriteNumber("cy", b.Center.Y);
-                    w.WriteNumber("hp", b.Hp);
-                    w.WriteNumber("mhp", b.MaxHp);
+                    w.WriteNumber("cx", Fin(b.Center.X));
+                    w.WriteNumber("cy", Fin(b.Center.Y));
+                    w.WriteNumber("hp", Fin(b.Hp, 1f));
+                    w.WriteNumber("mhp", Fin(b.MaxHp, 1f));
                     w.WriteBoolean("con", b.IsConstructed);
                     w.WriteBoolean("mrp", b.IsMorphing);
                     w.WriteNumber("lc", b.LarvaCharges);
@@ -381,15 +382,15 @@ namespace ForsakenLords.Core
                     w.WriteNumber("t", (int)u.Type);
                     w.WriteNumber("rk", (int)u.Rank);
                     w.WriteString("nm", u.Name ?? "");
-                    w.WriteNumber("x", u.Position.X);
-                    w.WriteNumber("y", u.Position.Y);
-                    w.WriteNumber("vx", u.Velocity.X);
-                    w.WriteNumber("vy", u.Velocity.Y);
-                    w.WriteNumber("fa", u.FacingAngle);
-                    w.WriteNumber("hp", u.Hp);
-                    w.WriteNumber("mhp", u.MaxHp);
-                    w.WriteNumber("arm", u.Armor);
-                    w.WriteNumber("dmg", u.AttackDamage);
+                    w.WriteNumber("x", Fin(u.Position.X));
+                    w.WriteNumber("y", Fin(u.Position.Y));
+                    w.WriteNumber("vx", Fin(u.Velocity.X));
+                    w.WriteNumber("vy", Fin(u.Velocity.Y));
+                    w.WriteNumber("fa", Fin(u.FacingAngle));
+                    w.WriteNumber("hp", Fin(u.Hp, 1f));
+                    w.WriteNumber("mhp", Fin(u.MaxHp, 1f));
+                    w.WriteNumber("arm", Fin(u.Armor));
+                    w.WriteNumber("dmg", Fin(u.AttackDamage));
                     w.WriteNumber("acd", u.AttackCooldownTimer);
                     w.WriteNumber("hcd", u.HealCooldownTimer);
                     w.WriteNumber("sl", u.SlowTimer);
@@ -647,23 +648,23 @@ namespace ForsakenLords.Core
                     w.WriteNumber("id", p.Id);
                     w.WriteNumber("k", (int)p.Kind);
                     w.WriteNumber("f", (int)p.Faction);
-                    w.WriteNumber("sx", p.StartPos.X);
-                    w.WriteNumber("sy", p.StartPos.Y);
-                    w.WriteNumber("x", p.Position.X);
-                    w.WriteNumber("y", p.Position.Y);
-                    w.WriteNumber("vx", p.Velocity.X);
-                    w.WriteNumber("vy", p.Velocity.Y);
+                    w.WriteNumber("sx", Fin(p.StartPos.X));
+                    w.WriteNumber("sy", Fin(p.StartPos.Y));
+                    w.WriteNumber("x", Fin(p.Position.X));
+                    w.WriteNumber("y", Fin(p.Position.Y));
+                    w.WriteNumber("vx", Fin(p.Velocity.X));
+                    w.WriteNumber("vy", Fin(p.Velocity.Y));
                     w.WriteNumber("tu", p.TargetUnitId);
                     w.WriteNumber("tb", p.TargetBuildingId);
-                    w.WriteNumber("fx", p.FallbackTarget.X);
-                    w.WriteNumber("fy", p.FallbackTarget.Y);
-                    w.WriteNumber("sp", p.Speed);
-                    w.WriteNumber("amt", p.Amount);
-                    w.WriteNumber("sr", p.SplashRadius);
-                    w.WriteNumber("bdm", p.BuildingDamageMult);
+                    w.WriteNumber("fx", Fin(p.FallbackTarget.X));
+                    w.WriteNumber("fy", Fin(p.FallbackTarget.Y));
+                    w.WriteNumber("sp", Fin(p.Speed, 300f));
+                    w.WriteNumber("amt", Fin(p.Amount));
+                    w.WriteNumber("sr", Fin(p.SplashRadius));
+                    w.WriteNumber("bdm", Fin(p.BuildingDamageMult, 1f));
                     w.WriteBoolean("sl", p.AppliesSlow);
                     w.WriteNumber("su", p.ShooterUnitId);
-                    w.WriteNumber("lr", p.LifeRemaining);
+                    w.WriteNumber("lr", Fin(p.LifeRemaining, 0.1f));
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -712,7 +713,8 @@ namespace ForsakenLords.Core
             {
                 using var doc = JsonDocument.Parse(json);
                 var root = doc.RootElement;
-                int fv = root.TryGetProperty("fv", out var fvEl) ? fvEl.GetInt32() : FormatVersion;
+                if (!root.TryGetProperty("fv", out var fvEl)) return null;
+                int fv = fvEl.GetInt32();
                 if (fv < 1 || fv > FormatVersion) return null;
                 var we = root.GetProperty("w");
                 var me = root.GetProperty("map");
@@ -721,7 +723,12 @@ namespace ForsakenLords.Core
                 int mh = me.GetProperty("h").GetInt32();
                 if (mw < 16 || mw > 256 || mh < 16 || mh > 256) return null;
                 var map = new WorldMap(mw, mh);
-                var preset = (MapPreset)we.GetProperty("preset").GetInt32();
+                int presetRaw = we.GetProperty("preset").GetInt32();
+                int diffRaw = we.GetProperty("diff").GetInt32();
+                int statusRaw = we.GetProperty("status").GetInt32();
+                if (!Enum.IsDefined((MapPreset)presetRaw) || !Enum.IsDefined((SkirmishDifficulty)diffRaw) || !Enum.IsDefined((MatchStatus)statusRaw))
+                    return null;
+                var preset = (MapPreset)presetRaw;
                 int seed = we.GetProperty("seed").GetInt32();
                 map.RestoreMetadata(
                     preset,
@@ -730,8 +737,17 @@ namespace ForsakenLords.Core
                     new Int2(me.GetProperty("ekx").GetInt32(), me.GetProperty("eky").GetInt32()));
                 byte[] tileBytes = me.GetProperty("tiles").GetBytesFromBase64();
                 byte[] fogBytes = me.GetProperty("fog").GetBytesFromBase64();
-                for (int i = 0; i < Math.Min(tileBytes.Length, map.Tiles.Length); i++) map.Tiles[i] = (TileKind)tileBytes[i];
-                for (int i = 0; i < Math.Min(fogBytes.Length, map.FogOfWar.Length); i++) map.FogOfWar[i] = (FogState)fogBytes[i];
+                if (tileBytes.Length != map.Tiles.Length || fogBytes.Length != map.FogOfWar.Length) return null;
+                for (int i = 0; i < tileBytes.Length; i++)
+                {
+                    if (!Enum.IsDefined((TileKind)tileBytes[i])) return null;
+                    map.Tiles[i] = (TileKind)tileBytes[i];
+                }
+                for (int i = 0; i < fogBytes.Length; i++)
+                {
+                    if (!Enum.IsDefined((FogState)fogBytes[i])) return null;
+                    map.FogOfWar[i] = (FogState)fogBytes[i];
+                }
                 if (me.TryGetProperty("elev", out var elevEl))
                 {
                     byte[] elevBytes = elevEl.GetBytesFromBase64();
@@ -947,17 +963,25 @@ namespace ForsakenLords.Core
                 // Buildings + occupancy rebuild
                 foreach (var be in root.GetProperty("bld").EnumerateArray())
                 {
+                    int bfRaw = be.GetProperty("f").GetInt32();
+                    int btRaw = be.GetProperty("t").GetInt32();
+                    if (!Enum.IsDefined((FactionId)bfRaw) || !Enum.IsDefined((BuildingType)btRaw)) return null;
+                    float bcx = (float)be.GetProperty("cx").GetDouble();
+                    float bcy = (float)be.GetProperty("cy").GetDouble();
+                    float bhp = (float)be.GetProperty("hp").GetDouble();
+                    float bmhp = (float)be.GetProperty("mhp").GetDouble();
+                    if (!float.IsFinite(bcx) || !float.IsFinite(bcy) || !float.IsFinite(bhp) || !float.IsFinite(bmhp) || bmhp <= 0f) return null;
                     var b = new BuildingEntity
                     {
                         Id = be.GetProperty("id").GetInt32(),
-                        Faction = (FactionId)be.GetProperty("f").GetInt32(),
-                        Type = (BuildingType)be.GetProperty("t").GetInt32(),
+                        Faction = (FactionId)bfRaw,
+                        Type = (BuildingType)btRaw,
                         TileOrigin = new Int2(be.GetProperty("ox").GetInt32(), be.GetProperty("oy").GetInt32()),
                         WidthTiles = Math.Clamp(be.GetProperty("wt").GetInt32(), 1, 6),
                         HeightTiles = Math.Clamp(be.GetProperty("ht").GetInt32(), 1, 6),
-                        Center = new Vec2((float)be.GetProperty("cx").GetDouble(), (float)be.GetProperty("cy").GetDouble()),
-                        Hp = (float)be.GetProperty("hp").GetDouble(),
-                        MaxHp = (float)be.GetProperty("mhp").GetDouble(),
+                        Center = new Vec2(bcx, bcy),
+                        Hp = bhp,
+                        MaxHp = bmhp,
                         IsConstructed = be.GetProperty("con").GetBoolean(),
                         IsMorphing = be.GetProperty("mrp").GetBoolean(),
                         LarvaCharges = be.GetProperty("lc").GetInt32(),
@@ -988,18 +1012,26 @@ namespace ForsakenLords.Core
                 // Units
                 foreach (var ue in root.GetProperty("u").EnumerateArray())
                 {
+                    int ufRaw = ue.GetProperty("f").GetInt32();
+                    int utRaw = ue.GetProperty("t").GetInt32();
+                    if (!Enum.IsDefined((FactionId)ufRaw) || !Enum.IsDefined((UnitType)utRaw)) return null;
+                    float ux = (float)ue.GetProperty("x").GetDouble();
+                    float uy = (float)ue.GetProperty("y").GetDouble();
+                    float uhp = (float)ue.GetProperty("hp").GetDouble();
+                    float umhp = (float)ue.GetProperty("mhp").GetDouble();
+                    if (!float.IsFinite(ux) || !float.IsFinite(uy) || !float.IsFinite(uhp) || !float.IsFinite(umhp) || umhp <= 0f) return null;
                     var u = new UnitEntity
                     {
                         Id = ue.GetProperty("id").GetInt32(),
-                        Faction = (FactionId)ue.GetProperty("f").GetInt32(),
-                        Type = (UnitType)ue.GetProperty("t").GetInt32(),
+                        Faction = (FactionId)ufRaw,
+                        Type = (UnitType)utRaw,
                         Rank = (OfficerRank)ue.GetProperty("rk").GetInt32(),
                         Name = ue.GetProperty("nm").GetString() ?? "",
-                        Position = new Vec2((float)ue.GetProperty("x").GetDouble(), (float)ue.GetProperty("y").GetDouble()),
+                        Position = new Vec2(ux, uy),
                         Velocity = new Vec2((float)ue.GetProperty("vx").GetDouble(), (float)ue.GetProperty("vy").GetDouble()),
                         FacingAngle = (float)ue.GetProperty("fa").GetDouble(),
-                        Hp = (float)ue.GetProperty("hp").GetDouble(),
-                        MaxHp = (float)ue.GetProperty("mhp").GetDouble(),
+                        Hp = uhp,
+                        MaxHp = umhp,
                         Armor = (float)ue.GetProperty("arm").GetDouble(),
                         AttackDamage = (float)ue.GetProperty("dmg").GetDouble(),
                         AttackCooldownTimer = (float)ue.GetProperty("acd").GetDouble(),
