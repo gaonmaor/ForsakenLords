@@ -472,6 +472,7 @@ namespace ForsakenLords.Core
                     if (u.BonusTomeHp > 0f) w.WriteNumber("bth", u.BonusTomeHp);
                     if (u.BonusTomeDamage > 0f) w.WriteNumber("btd", u.BonusTomeDamage);
                     if (u.BonusTomeArmor > 0f) w.WriteNumber("bta", u.BonusTomeArmor);
+                    if (u.BonusTomeWisdomCount > 0) w.WriteNumber("btw", u.BonusTomeWisdomCount);
                     w.WriteBoolean("oc", u.OnCreep);
                     w.WriteBoolean("bur", u.IsBurrowed);
                     w.WriteNumber("kc", u.KillCount);
@@ -999,6 +1000,7 @@ namespace ForsakenLords.Core
                         BonusTomeHp = ue.TryGetProperty("bth", out var bthEl) ? (float)bthEl.GetDouble() : 0f,
                         BonusTomeDamage = ue.TryGetProperty("btd", out var btdEl) ? (float)btdEl.GetDouble() : 0f,
                         BonusTomeArmor = ue.TryGetProperty("bta", out var btaEl) ? (float)btaEl.GetDouble() : 0f,
+                        BonusTomeWisdomCount = ue.TryGetProperty("btw", out var btwEl) ? btwEl.GetInt32() : 0,
                         OnCreep = ue.TryGetProperty("oc", out var ocEl) && ocEl.GetBoolean(),
                         IsBurrowed = ue.TryGetProperty("bur", out var brEl) && brEl.GetBoolean(),
                         KillCount = ue.TryGetProperty("kc", out var kcEl) ? kcEl.GetInt32() : 0,
@@ -1240,6 +1242,9 @@ namespace ForsakenLords.Core
                 w.WriteNumber("lv", fh.Level);
                 w.WriteNumber("xp", fh.Xp);
                 if (fh.VeterancyRank > 0) w.WriteNumber("vr", fh.VeterancyRank);
+                if (fh.KillCount > 0) w.WriteNumber("kc", fh.KillCount);
+                if (fh.Rank != OfficerRank.Soldier) w.WriteNumber("rk", (int)fh.Rank);
+                if (fh.LtArchetype != LieutenantArchetype.None) w.WriteNumber("lta", (int)fh.LtArchetype);
                 w.WriteNumber("cId", (int)fh.CampaignHeroId);
                 w.WriteNumber("t1", (int)fh.TalentTier1);
                 w.WriteNumber("t2", (int)fh.TalentTier2);
@@ -1247,6 +1252,7 @@ namespace ForsakenLords.Core
                 if (fh.BonusTomeHp > 0f) w.WriteNumber("bth", fh.BonusTomeHp);
                 if (fh.BonusTomeDamage > 0f) w.WriteNumber("btd", fh.BonusTomeDamage);
                 if (fh.BonusTomeArmor > 0f) w.WriteNumber("bta", fh.BonusTomeArmor);
+                if (fh.BonusTomeWisdomCount > 0) w.WriteNumber("btw", fh.BonusTomeWisdomCount);
                 w.WriteStartArray("rel");
                 for (int r = 0; r < fh.Relics.Count; r++) w.WriteNumberValue((int)fh.Relics[r]);
                 w.WriteEndArray();
@@ -1292,13 +1298,17 @@ namespace ForsakenLords.Core
                     Level = fe.GetProperty("lv").GetInt32(),
                     Xp = fe.GetProperty("xp").GetInt32(),
                     VeterancyRank = fe.TryGetProperty("vr", out var vrEl) ? vrEl.GetInt32() : 0,
+                    KillCount = fe.TryGetProperty("kc", out var kcEl) ? kcEl.GetInt32() : 0,
+                    Rank = fe.TryGetProperty("rk", out var rkEl) ? (OfficerRank)rkEl.GetInt32() : OfficerRank.Soldier,
+                    LtArchetype = fe.TryGetProperty("lta", out var ltaEl) ? (LieutenantArchetype)ltaEl.GetInt32() : LieutenantArchetype.None,
                     CampaignHeroId = fe.TryGetProperty("cId", out var cIdEl) ? (CampaignHeroId)cIdEl.GetInt32() : CampaignHeroId.None,
                     TalentTier1 = fe.TryGetProperty("t1", out var t1El) ? (HeroTalent)t1El.GetInt32() : HeroTalent.None,
                     TalentTier2 = fe.TryGetProperty("t2", out var t2El) ? (HeroTalent)t2El.GetInt32() : HeroTalent.None,
                     HasVenomOrb = fe.TryGetProperty("vo", out var voEl) && voEl.GetBoolean(),
                     BonusTomeHp = fe.TryGetProperty("bth", out var bthEl) ? (float)bthEl.GetDouble() : 0f,
                     BonusTomeDamage = fe.TryGetProperty("btd", out var btdEl) ? (float)btdEl.GetDouble() : 0f,
-                    BonusTomeArmor = fe.TryGetProperty("bta", out var btaEl) ? (float)btaEl.GetDouble() : 0f
+                    BonusTomeArmor = fe.TryGetProperty("bta", out var btaEl) ? (float)btaEl.GetDouble() : 0f,
+                    BonusTomeWisdomCount = fe.TryGetProperty("btw", out var btwEl) ? btwEl.GetInt32() : 0
                 };
                 foreach (var re in fe.GetProperty("rel").EnumerateArray()) fh.Relics.Add((RelicKind)re.GetInt32());
                 if (fe.TryGetProperty("cons", out var consEl) && consEl.ValueKind == JsonValueKind.Array)

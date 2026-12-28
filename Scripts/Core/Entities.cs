@@ -99,6 +99,7 @@ namespace ForsakenLords.Core
         public float BonusTomeHp { get; set; }
         public float BonusTomeDamage { get; set; }
         public float BonusTomeArmor { get; set; }
+        public int BonusTomeWisdomCount { get; set; }
         public float RepathTimer { get; set; }
         public float StuckTimer { get; set; }
         public int StuckRetries { get; set; }
@@ -135,9 +136,9 @@ namespace ForsakenLords.Core
         public bool IsCombatUnit => !IsWorker;
         public bool IsLieutenant => Rank == OfficerRank.Lieutenant || Rank == OfficerRank.Commander;
         public bool IsCommander => Rank == OfficerRank.Commander;
-        public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && !IsSummoned && !Spec.IsSiege && Type != UnitType.BileBomber && (!Spec.IsFlying || Type == UnitType.Cerebrate) && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Type is UnitType.Ravager or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.HiveLeviathan);
-        public bool IsHeroAscendCandidate => IsAlive && !IsHero && !IsSummoned && !IsWorker && !Spec.IsSiege && Type != UnitType.BileBomber && (!Spec.IsFlying || Type is UnitType.Mutalisk or UnitType.Cerebrate);
-        public bool CanAscendToHero => IsHeroAscendCandidate && Spec.Tier >= 2 && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Spec.IsXeno);
+        public bool CanPromoteToLieutenant => IsAlive && !IsHero && !IsLieutenant && !IsSummoned && (!Spec.IsSiege || Type == UnitType.HiveLeviathan) && Type != UnitType.BileBomber && (!Spec.IsFlying || Type == UnitType.Cerebrate) && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Type is UnitType.Ravager or UnitType.Cerebrate or UnitType.BroodQueen or UnitType.HiveLeviathan or UnitType.Berserker or UnitType.Crossbowman or UnitType.Warlock or UnitType.RoyalGuard);
+        public bool IsHeroAscendCandidate => IsAlive && !IsHero && !IsSummoned && !IsWorker && (!Spec.IsSiege || Type == UnitType.HiveLeviathan) && Type != UnitType.BileBomber && (!Spec.IsFlying || Type is UnitType.Mutalisk or UnitType.Cerebrate);
+        public bool CanAscendToHero => IsHeroAscendCandidate && Spec.Tier >= 2 && (GameCatalog.CountDisciplines(Disciplines) >= 2 || Spec.IsMounted || Spec.IsXeno || Type is UnitType.Berserker or UnitType.Crossbowman or UnitType.Warlock or UnitType.RoyalGuard);
         public bool CanHeal => GameCatalog.GetUnit(Type).CanHeal;
         public bool IsShielded => ShieldHp > 0.5f && ShieldTimer > 0f;
         public float HpRatio => MaxHp > 0f ? Math.Clamp(Hp / MaxHp, 0f, 1f) : 0f;
@@ -348,6 +349,9 @@ namespace ForsakenLords.Core
         public int Level { get; init; }
         public int Xp { get; init; }
         public int VeterancyRank { get; init; }
+        public int KillCount { get; init; }
+        public OfficerRank Rank { get; init; }
+        public LieutenantArchetype LtArchetype { get; init; }
         public CampaignHeroId CampaignHeroId { get; init; }
         public HeroTalent TalentTier1 { get; init; }
         public HeroTalent TalentTier2 { get; init; }
@@ -355,6 +359,7 @@ namespace ForsakenLords.Core
         public float BonusTomeHp { get; init; }
         public float BonusTomeDamage { get; init; }
         public float BonusTomeArmor { get; init; }
+        public int BonusTomeWisdomCount { get; init; }
         public List<RelicKind> Relics { get; } = new();
         public List<HeroConsumableKind> Consumables { get; } = new();
         public int ReviveCostOre => 65 + Level * 15;

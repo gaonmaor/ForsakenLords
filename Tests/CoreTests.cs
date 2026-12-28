@@ -515,6 +515,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-41B: Scripted boss no-revive (M6 fix), Forsaken Xeno AI eco/scout fixes, Survival overlap/scaling/caps, symmetric maps & preserved Ore/Bridges", TestV166Wave41BAiCampaignSurvivalAndMapSymmetry);
             Run("v1.66.0 Wave-42A: Shift+Click/Lasso tap fallback, stuck touch/mouse self-heal, minimap tactical order lock, Colorblind live sync, Escape/modal pause & warband quick-menu", TestV166Wave42AControlsTouchMinimapColorblindAndEscape);
             Run("v1.66.0 Wave-42B: Flyer/Shrine/Relay Z-order, LocalFaction/Xeno/Colorblind shaders, Night lava emissive, exact organic Bio-Creep, burrowed Lurker art & forge pulse", TestV166Wave42BVisualCraftZOrderShadersCreepAndVfx);
+            Run("v1.66.0 Wave-43A: Zero summon bounty/XP, no melee-cleave double/air hit, no AoE O(N^2) splash, AcidGlob/Bile scaling, persistent TomeOfWisdom, Leviathan/RoyalGuard/Forge progression, Officer-Hero revival & Xeno self-aura", TestV166Wave43ACombatSummonsCleaveSplashAcidWisdomAndProgression);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -11941,6 +11942,155 @@ namespace ForsakenLords.Tests
                 && sv.Contains("HeroLineage.FolkSovereign => HeroDreadlordAttack ?? HeroDreadlord")
                 && sv.Contains("HeroLineage.FolkSovereign => HeroDreadlordBack ?? HeroDreadlord"),
                 "Night lava emissive headroom, depleted Ore rubble, acid craters, rhythmic forge pulse, FolkSovereign & Catapult/EmberDrake FX must be wired.");
+        }
+
+        private static void TestV166Wave43ACombatSummonsCleaveSplashAcidWisdomAndProgression()
+        {
+            var w = new SimulationWorld(seed: 4301) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+
+            // 1. Summoned units grant (0, 0) rewards and do not feed Ore, XP, slain count, War Ledger, or veterancy
+            var sum = w.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, kp.Center + new Vec2(120, 0));
+            sum.IsSummoned = true;
+            sum.Hp = 1f;
+            var (sb, sx) = SimulationWorld.ComputeKillRewards(sum);
+            Assert(sb == 0 && sx == 0, $"Summoned units must return (0,0) rewards, got ({sb},{sx}).");
+            var slayer = w.SpawnUnit(FactionId.Player, UnitType.Champion, kp.Center + new Vec2(105, 0));
+            slayer.IsHero = true;
+            int ore0 = w.Player.Ore;
+            int xp0 = slayer.HeroXp;
+            int slain0 = w.EnemiesSlainCount;
+            int kc0 = slayer.KillCount;
+            w.IssueUnitAttackUnit(slayer.Id, sum.Id);
+            StepSeconds(w, 0.8f);
+            Assert(!sum.IsAlive && w.Player.Ore == ore0 && slayer.HeroXp == xp0 && w.EnemiesSlainCount == slain0 && slayer.KillCount == kc0,
+                $"Killing a summoned unit must not grant Ore/XP/Slain/KillCount (ore={w.Player.Ore - ore0}, xp={slayer.HeroXp - xp0}, slain={w.EnemiesSlainCount - slain0}, kc={slayer.KillCount - kc0}).");
+
+            // 2. Champion close-range cleave must NOT double-hit primary target and must NOT cleave flying air units
+            var w2 = new SimulationWorld(seed: 4302) { DisableEnemyAi = true };
+            var kp2 = w2.GetKeep(FactionId.Player)!;
+            for (int i = w2.Units.Count - 1; i >= 0; i--)
+                if (w2.Units[i].Faction == FactionId.Player && w2.Units[i].IsCombatUnit) w2.Units.RemoveAt(i);
+            var champ = w2.SpawnUnit(FactionId.Player, UnitType.Champion, kp2.Center + new Vec2(420, 0));
+            champ.AttackDamage = 20f;
+            champ.AutoCastEnabled = false;
+            var eGround = w2.SpawnUnit(FactionId.Enemy, UnitType.Footman, champ.Position + new Vec2(28, 0));
+            eGround.Armor = 0f; eGround.MaxHp = 500f; eGround.Hp = 500f;
+            var eAir = w2.SpawnUnit(FactionId.Enemy, UnitType.Dragon, champ.Position + new Vec2(30, 8));
+            eAir.Hp = eAir.MaxHp;
+            float airHp0 = eAir.Hp;
+            w2.IssueUnitAttackUnit(champ.Id, eGround.Id);
+            w2.Step(0.05f);
+            float groundLoss = 500f - eGround.Hp;
+            Assert(groundLoss > 10f && groundLoss < 32f,
+                $"Champion cleave must hit primary ground target once (expected ~23 dmg, got {groundLoss:F1}).");
+            Assert(MathF.Abs(eAir.Hp - airHp0) < 0.01f,
+                $"Champion melee cleave must NOT damage flying units (air lost {airHp0 - eAir.Hp:F1}).");
+
+            // 3. RunebladeOfDawn & OrbOfVenom must NOT chain-splash from AoE hero spells (no O(N^2) explosion)
+            var w3 = new SimulationWorld(seed: 4303) { DisableEnemyAi = true };
+            var kp3 = w3.GetKeep(FactionId.Player)!;
+            var aoeHero = w3.SpawnUnit(FactionId.Player, UnitType.Champion, kp3.Center + new Vec2(250, 0));
+            aoeHero.IsHero = true;
+            aoeHero.HeroLineage = HeroLineage.Warlord;
+            aoeHero.Relics.Add(RelicKind.RunebladeOfDawn);
+            aoeHero.HasVenomOrb = true;
+            var cluster = new System.Collections.Generic.List<UnitEntity>();
+            for (int i = 0; i < 6; i++)
+            {
+                var u = w3.SpawnUnit(FactionId.Enemy, UnitType.Footman, aoeHero.Position + new Vec2(24 + (i % 3) * 14, (i / 3) * 14));
+                u.Armor = 0f; u.MaxHp = 500f; u.Hp = 500f;
+                cluster.Add(u);
+            }
+            Assert(w3.CastHeroSkill(aoeHero.Id), "Warlord Cleave should cast.");
+            float avgLoss = 0f;
+            for (int i = 0; i < cluster.Count; i++) avgLoss += (500f - cluster[i].Hp);
+            avgLoss /= cluster.Count;
+            Assert(avgLoss > 30f && avgLoss < 65f,
+                $"AoE Cleave with Runeblade+VenomOrb must not O(N^2) chain-splash (expected ~44-50 dmg/unit, got {avgLoss:F1}).");
+
+            // 4. Xeno Acid Glands scales AcidGlob & BileBomber blast (and VenomMatriarch does not double-scale)
+            var wx = new SimulationWorld(seed: 4304, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov = wx.GetKeep(FactionId.Player)!;
+            wx.Player.ArcaneUpgradeLevel = 2; // +50%
+            var bb = wx.SpawnUnit(FactionId.Player, UnitType.BileBomber, ov.Center + new Vec2(200, 0));
+            var dummy = wx.SpawnUnit(FactionId.Enemy, UnitType.Footman, bb.Position + new Vec2(22, 0));
+            dummy.Armor = 0f; dummy.MaxHp = 500f; dummy.Hp = 500f;
+            wx.IssueUnitAttackUnit(bb.Id, dummy.Id);
+            StepSeconds(wx, 0.5f);
+            float bbLoss = 500f - dummy.Hp;
+            Assert(!bb.IsAlive && bbLoss > 110f,
+                $"BileBomber blast with Acid Glands Lv.2 (+50%) must deal >110 dmg (got {bbLoss:F1}).");
+
+            // 5. TomeOfWisdom persistent -15% Skill/Ult cooldown + Save/Load + Officer-Ascended Hero Revival
+            var w5 = new SimulationWorld(seed: 4305) { DisableEnemyAi = true };
+            var kp5 = w5.GetKeep(FactionId.Player)!;
+            w5.Player.Ore = 2000;
+            w5.Player.Timber = 2000;
+            var altar = w5.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(kp5.TileOrigin.X + 4, kp5.TileOrigin.Y), constructed: true);
+            var h5 = w5.SpawnUnit(FactionId.Player, UnitType.Champion, kp5.Center + new Vec2(160, 0));
+            Assert(w5.PromoteToLieutenant(h5.Id, out _), "Champion must promote to Lieutenant.");
+            Assert(w5.AscendToHero(h5.Id), "Officer Champion must ascend to Hero.");
+            h5.HeroLevel = 6;
+            h5.KillCount = 7;
+            w5.RecalculateHeroStats(h5, fullHeal: true);
+            w5.RelicDrops.Add(new RelicDropEntity { Id = 88431, Kind = RelicKind.TomeOfWisdom, Position = h5.Position });
+            w5.Step(0.05f);
+            float preDeathMaxHp = h5.MaxHp;
+            Assert(h5.BonusTomeWisdomCount == 1, $"TomeOfWisdom must increment BonusTomeWisdomCount (got {h5.BonusTomeWisdomCount}).");
+            Assert(w5.CastHeroSkill(h5.Id), "Hero should cast skill.");
+            float expectedCd = 8.5f * 0.85f;
+            Assert(MathF.Abs(h5.HeroSkillCooldown - expectedCd) < 0.25f,
+                $"TomeOfWisdom must persistently cut Skill CD to ~{expectedCd:F2}s (got {h5.HeroSkillCooldown:F2}s).");
+            // Save/Load preserves BonusTomeWisdomCount
+            string saveJson = WorldSaveCodec.Serialize(w5, new SaveSlotMeta { Slot = 1, Label = "Wave43A" });
+            var loaded = WorldSaveCodec.Deserialize(saveJson)!;
+            var loadedH = loaded.GetUnit(h5.Id)!;
+            Assert(loadedH.BonusTomeWisdomCount == 1, "Save/Load must preserve BonusTomeWisdomCount.");
+            // Kill & revive Officer-Ascended Hero -> preserves Rank, LtArchetype, KillCount, BonusTomeWisdomCount & Officer HP
+            var killer5 = loaded.SpawnUnit(FactionId.Enemy, UnitType.HiveLeviathan, loadedH.Position + new Vec2(24, 0));
+            killer5.AttackDamage = 999f;
+            loadedH.AutoCastEnabled = false;
+            loadedH.ShieldHp = 0f;
+            loadedH.Hp = 1f;
+            loaded.IssueUnitAttackUnit(killer5.Id, loadedH.Id);
+            StepSeconds(loaded, 1.0f);
+            Assert(!loadedH.IsAlive && loaded.Player.FallenHeroes.Count == 1, "Fallen hero must enter FallenHeroes.");
+            Assert(loaded.ReviveFallenHero(FactionId.Player, 0), "Altar must revive officer hero.");
+            UnitEntity? revived = null;
+            for (int i = 0; i < loaded.Units.Count; i++) if (loaded.Units[i].IsHero && loaded.Units[i].Faction == FactionId.Player && loaded.Units[i].IsAlive) revived = loaded.Units[i];
+            Assert(revived != null && revived.Rank == OfficerRank.Lieutenant && revived.LtArchetype == LieutenantArchetype.GrandChampionOfficer
+                && revived.KillCount == 7 && revived.BonusTomeWisdomCount == 1 && MathF.Abs(revived.MaxHp - preDeathMaxHp) < 1f,
+                $"Revived Officer-Hero must keep Rank/Archetype/Kills/Wisdom/MaxHp (rk={revived?.Rank}, arch={revived?.LtArchetype}, kc={revived?.KillCount}, btw={revived?.BonusTomeWisdomCount}, hp={revived?.MaxHp:F0} vs {preDeathMaxHp:F0}).");
+
+            // 6. HiveLeviathan, RoyalGuard & Forge specialists can promote/ascend and cannot be downgraded at T1 Dojos
+            var levi = wx.SpawnUnit(FactionId.Player, UnitType.HiveLeviathan, ov.Center + new Vec2(160, 40));
+            Assert(levi.CanPromoteToLieutenant && levi.CanAscendToHero, "HiveLeviathan must be eligible for Lt & Hero progression.");
+            var rg = w5.SpawnUnit(FactionId.Player, UnitType.RoyalGuard, kp5.Center + new Vec2(120, 40));
+            var bers = w5.SpawnUnit(FactionId.Player, UnitType.Berserker, kp5.Center + new Vec2(140, 40));
+            var xbow = w5.SpawnUnit(FactionId.Player, UnitType.Crossbowman, kp5.Center + new Vec2(160, 40));
+            var wlk = w5.SpawnUnit(FactionId.Player, UnitType.Warlock, kp5.Center + new Vec2(180, 40));
+            Assert(rg.CanPromoteToLieutenant && rg.CanAscendToHero && bers.CanPromoteToLieutenant && bers.CanAscendToHero
+                && xbow.CanPromoteToLieutenant && xbow.CanAscendToHero && wlk.CanPromoteToLieutenant && wlk.CanAscendToHero,
+                "RoyalGuard, Berserker, Crossbowman & Warlock must be eligible for Lt & Hero progression.");
+            var arcDojo = w5.SpawnBuilding(FactionId.Player, BuildingType.ArcheryRange, new Int2(kp5.TileOrigin.X, kp5.TileOrigin.Y + 4), constructed: true);
+            Assert(!w5.SendUnitToBuilding(rg.Id, arcDojo.Id) && !w5.SendUnitToBuilding(bers.Id, arcDojo.Id),
+                "RoyalGuard and Forge specialists must not downgrade by entering T1 Dojos.");
+
+            // 7. Xeno Hive Lieutenant receives own Command Aura & Squad successor uses standard Lieutenant multipliers
+            wx.Player.Ore = 1000;
+            var rav = wx.SpawnUnit(FactionId.Player, UnitType.Ravager, ov.Center + new Vec2(120, 0));
+            Assert(wx.PromoteToLieutenant(rav.Id, out var xSq) && xSq != null, "Ravager must promote to Hive Lieutenant.");
+            wx.Step(0.05f);
+            Assert(rav.HasLieutenantAura, "Xeno Hive Lieutenant must receive its own Command Aura.");
+
+            // 8. Sapper SunfireOrb Attack-Ground splashes hostile buildings
+            var sap = w5.SpawnUnit(FactionId.Player, UnitType.Sapper, kp5.Center + new Vec2(300, 0));
+            var eHov = w5.SpawnBuilding(FactionId.Enemy, BuildingType.Hovel, new Int2(kp5.TileOrigin.X + 12, kp5.TileOrigin.Y), constructed: true);
+            float eHovHp0 = eHov.Hp;
+            w5.IssueUnitAttackGround(sap.Id, eHov.Center + new Vec2(10, 0));
+            StepSeconds(w5, 2.5f);
+            Assert(eHov.Hp < eHovHp0, $"Sapper SunfireOrb Attack-Ground must splash hostile buildings (hp {eHov.Hp:F0}/{eHovHp0:F0}).");
         }
     }
 }
