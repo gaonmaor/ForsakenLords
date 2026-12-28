@@ -66,7 +66,7 @@ void fragment() {
     // 2. Dragon fire breath directional turbulent flow (outward from jaws toward bottom-right; guarded to flame box)
     float breath_box = tka_box(uv, vec2(0.56, 0.25), vec2(0.78, 0.62), 0.045);
     vec4 base_peek = texture(TEXTURE, uv);
-    float warm_mask = smoothstep(0.52, 0.85, base_peek.r) * smoothstep(0.22, 0.56, base_peek.g) * smoothstep(0.68, 0.22, base_peek.b);
+    float warm_mask = smoothstep(0.52, 0.85, base_peek.r) * smoothstep(0.22, 0.56, base_peek.g) * (1.0 - smoothstep(0.22, 0.68, base_peek.b));
     float fire_mask = breath_box * warm_mask;
     float fire_n = 0.5;
     if (breath_box > 0.001) {
@@ -129,7 +129,7 @@ void fragment() {
 
     // Distant storm cloud lightning illumination
     if (u_lightning > 0.001) {
-        float sky_mask = smoothstep(0.50, 0.08, uv.y) * tka_box(uv, vec2(0.02, 0.0), vec2(0.78, 0.48), 0.08);
+        float sky_mask = (1.0 - smoothstep(0.08, 0.50, uv.y)) * tka_box(uv, vec2(0.02, 0.0), vec2(0.78, 0.48), 0.08);
         float cloud_luma = smoothstep(0.14, 0.52, dot(col.rgb, vec3(0.3, 0.59, 0.11)));
         col.rgb += vec3(0.78, 0.86, 1.0) * u_lightning * sky_mask * (0.35 + 0.65 * cloud_luma) * 0.42;
     }

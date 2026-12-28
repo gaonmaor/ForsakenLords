@@ -1445,8 +1445,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..129)
-            if (_stage >= 38 && _stage <= 129)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..130)
+            if (_stage >= 38 && _stage <= 130)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio, startNewMatch, triggerWorldLongPress);
                 return;
@@ -1868,6 +1868,10 @@ namespace ForsakenLords.Judge
                 case 129:
                     w = 1280; h = 720; touch = false; tag = "Desktop_HeroCmdrAndRelicPopover_1280x720"; shotName = "130_desktop_hero_cmdr_relic_popover.png";
                     requiredVisibleButtons = new[] { "MENU", "HIDE" };
+                    break;
+                case 130:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_ReplayTheaterAndSaveConfirm_430x932"; shotName = "131_phone_port_replay_save_confirm.png";
+                    requiredVisibleButtons = new[] { "CLOSE", "LOAD" };
                     break;
             }
 
@@ -3433,6 +3437,31 @@ namespace ForsakenLords.Judge
                             }
                         }
                         break;
+                    case 130:
+                        hud.HideHudInfoPopover();
+                        hud.HideAllModalsForJudge();
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        {
+                            // Wave-62B + Wave-63B live verification: Phone Portrait 430x932 Replay Theater bar wrap + Save Overwrite/Delete 2-tap confirm!
+                            var rpw = new SimulationWorld(seed: 17163, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord, playerRace: RaceId.XenoHive, enemyRace: RaceId.IronCrown) { DisableEnemyAi = true };
+                            rpw.Map.RevealAll(); rpw.Map.FogDirty = true;
+                            renderer.BindWorld(rpw); hud.BindWorld(rpw, camera);
+                            hud.SetReplayMode(true);
+                            hud.UpdateReplayBar(92f, 240f, true, 2f, rpw, 3);
+                            hud.RefreshResponsiveLayoutForJudge();
+                            var sampleMetas = new SaveSlotMeta?[3];
+                            sampleMetas[1] = WorldSaveCodec.BuildMeta(rpw, 1, "1.70.0", "Xeno Hive Skirmish");
+                            hud.ShowSaveLoadModal(sampleMetas, allowSave: true);
+                            bool confirmOk = hud.AuditSaveOverwriteConfirmForJudge();
+                            if (!confirmOk)
+                            {
+                                _multiResOverlaps++;
+                                _multiResIssueSamples.Add("[Stage 130] Save/Load OVERWRITE->CONFIRM? / DEL->SURE? 2-tap disarm audit failed.");
+                                GD.PrintErr("[RtsAiJudge] FAIL Stage 130: AuditSaveOverwriteConfirmForJudge returned false.");
+                            }
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -3587,7 +3616,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 129)
+                if (_stage > 130)
                 {
                     renderer.ColorblindMode = false;
                     hud.ColorblindMode = false;

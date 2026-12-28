@@ -1503,8 +1503,12 @@ namespace ForsakenLords.Core
                 parts.Add("1/2 Arts — Train at 2nd Dojo or mount at Stables");
             else if (!u.IsHero && !u.IsWorker && u.CanAscendToHero && !u.IsLieutenant)
                 parts.Add(u.Spec.IsXeno
-                    ? "Apex Strain — Eligible for Hero (Overhive Lair) & Officer!"
-                    : "Veteran — Eligible for Hero (Altar) & Officer!");
+                    ? (u.CanPromoteToLieutenant
+                        ? "Apex Strain — Eligible for Hero (Overhive Lair) & Officer!"
+                        : "Apex Strain — Eligible for Hero (Overhive Lair)!")
+                    : (u.CanPromoteToLieutenant
+                        ? "Veteran — Eligible for Hero (Altar) & Officer!"
+                        : "Veteran — Eligible for Hero (Altar)!"));
             else if (parts.Count == 0)
                 parts.Add("No active spells — Frontline melee fighter");
 
@@ -1692,10 +1696,10 @@ namespace ForsakenLords.Core
             BuildingType.Stables => "Mounted Cavalry, Stormrider, Skyclaw Griffin (T2)",
             BuildingType.ArcaneSanctum => "Sunpriest, Arcane Dojo, Arcane Mastery",
             BuildingType.AltarOfLords => "Hero Ascension (max 3), Hero Revival, Sacred Vigor",
-            BuildingType.SiegeWorkshop => "Sapper, Trebuchet",
+            BuildingType.SiegeWorkshop => "Ballista, Sapper, Trebuchet",
             BuildingType.DragonRoost => "Emberwyrm Dragon, Volcanic Scales",
             BuildingType.Overhive => "Drones, Larva Inject, Hive Tier upgrades, Hero Ascend/Revive (T2), Synapse Lord (T2)",
-            BuildingType.BroodPit => "+5 Pop Supply, Bio-Creep",
+            BuildingType.BroodPit => "+5 Pop (+7 with Bio-Walls Lv.2), Bio-Creep",
             BuildingType.SpawningPool => "Scytheling, Bile Bomber, Ravager (T2), Void Stinger (T2), Adrenal Glands",
             BuildingType.SpineCrawler => "Living Bio-Defense (upgrades to Venom Spire)",
             BuildingType.SporeNest => "Acid Spitter, Spore Lurker (T2)",

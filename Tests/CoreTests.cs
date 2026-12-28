@@ -554,6 +554,8 @@ namespace ForsakenLords.Tests
             Run("v1.70.0 Wave-61B: Unified popover/long-press on Relics/StatChips/Queues/Blessings/Doctrines/Mutators/CallWave + RemoveChild flash fix, MissionPill touch-up long-press fix, Hero-Commander/Officer/BroodQueen CMD vs QuickMenu parity, Altar/Barracks campaign guards, Hero-Officer ring declutter & bespoke carry art, Judge v6 Stage 129", TestV170Wave61BHudTooltipsVisualsAndJudgeStage129Fixes);
             Run("v1.71.0 Wave-62A: Tower-range/Hero/T2-caster stealth detection parity, IssueGroupAttackUnit mixed-army air advance & undetected guard, Hold auto-cast/building-reach & GroupStop detach, preShieldDmg thorns/splash, ArcaneMastery physical-bow/VenomMatriarch/building fixes, FindHostilesInRadius distance-priority & CanAttackUnit, LOS endpoint & AttackGround unblock, Officer tooltips & Box Move/Patrol ring split", TestV171Wave62ACombatDetectionPathingAndAbilityFixes);
             Run("v1.71.0 Wave-62B: Commander directive PickVoice cycling, Focus-loss ambience pause & WebAudio pendingNarration/musicFadeUntil, Touch pinch-to-drag/pinch-cancel/CMD-preserve, Company/multi-worker/touch-doubletap Dojo training, Replay phone overflow & Space/speed hotkeys, Save Overwrite 2-tap confirm, Pause SFX->Voices cue & LAN restart guard", TestV171Wave62BAudioWebInputReplaySaveAndPauseFixes);
+            Run("v1.71.0 Wave-63B: GLSL ES 3.00 smoothstep & textureLod fixes, enemy building Fog-of-War live state/HP/FX gating, Griffin/Vesperwing attack kinetics & burrowed Lurker shader fix, _unitAnimStates leak & capped wingbeat VFX, Minimap ClipContents & CreepNode fog parity, Codex/TechTree parity & Judge v6 Stage 130", TestV171Wave63BShadersFogAnimMinimapCodexAndJudgeStage130);
+            Run("v1.71.0 Wave-63A: Acolyte Sunfire single ArcaneMastery scaling, FrostbowOutrider HasFrostArrows anti-relic-farm, Xeno Drone morph cargo deposit & flee resume, Bio-Creep Node Hold/Guard/Tower targeting & fog/pulse, Shrine/Beacon/Relic placement guard, BroodQueen InjectLarva <=2 & lowest-Larva targeting, Multi-Keep CallToArms/Regen & Xeno Officer/BroodPit tooltips", TestV171Wave63AEconomyMorphCreepLarvaAndMultiKeepFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -4935,7 +4937,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Lair\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 129") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 130") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Lair'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -5098,7 +5100,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 129)"),
+                && judge.Contains("if (_stage > 130)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -5220,7 +5222,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 129") && judge.Contains("if (_stage > 129)"),
+                && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5295,7 +5297,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{st.Timber} Timb / {st.Ore} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 129") && judge.Contains("if (_stage > 129)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5438,7 +5440,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 129") && judge.Contains("if (_stage > 129)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5503,7 +5505,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 129") && judge.Contains("if (_stage > 129)"),
+                && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -6331,7 +6333,7 @@ namespace ForsakenLords.Tests
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("99_iphone_short_map_editor.png") && judge.Contains("100_iphone_short_replay_theater.png")
-                && judge.Contains("_stage <= 129") && judge.Contains("if (_stage > 129)"),
+                && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)"),
                 "Judge v6 must audit Map Editor and Replay Theater on 844x390 phones (stages 98-99).");
         }
 
@@ -8099,7 +8101,7 @@ namespace ForsakenLords.Tests
 
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("103_phone_land_1920_to_phone_cmd.png") && judge.Contains("104_phone_land_tap_no_auto_cmd.png")
-                && judge.Contains("_stage <= 129") && judge.Contains("if (_stage > 129)")
+                && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)")
                 && judge.Contains("Phone UI must NOT show a BOX button") && judge.Contains("Phone HUD drawer too large"),
                 "Judge v6 must regression-test 1920->915 CMD, no auto-CMD on phone tap, no phone BOX button, and compact phone HUD size.");
         }
@@ -9572,7 +9574,8 @@ namespace ForsakenLords.Tests
             Assert(sw.Contains("CultureInfo.InvariantCulture, $\"{(int)target.Type}")
                 && !sw.Contains("u.AutoCastEnabled || u.Faction == FactionId.Enemy")
                 && sw.Contains("if (!castTransfuse && u.SpecialSkill2Cooldown <= 0f) CastUnitSpecial2(u.Id);")
-                && sw.Contains("hb.LarvaCharges < 4 && Vec2.Distance(u.Position, hb.Center) <= 680f"),
+                && (sw.Contains("hb.LarvaCharges < 4 && Vec2.Distance(u.Position, hb.Center) <= 680f")
+                    || sw.Contains("hb.LarvaCharges <= 2 && Vec2.Distance(u.Position, hb.Center) <= 680f")),
                 "SimulationWorld must respect LAN AutoCastEnabled, avoid starving BroodQueen Inject Larva, and sync AI queen range 680f.");
             Assert(hud.Contains("bool compactHeroIcons =")
                 && hud.Contains("_world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Warlock)")
@@ -12891,8 +12894,8 @@ namespace ForsakenLords.Tests
             int beforeCount = mw.Units.Count;
             Assert(mw.HireMercenary(buyer.Id, MercenaryKind.FrostbowOutrider), "Hire FrostbowOutrider must succeed.");
             var outrider = mw.Units[beforeCount];
-            Assert(outrider.Type == UnitType.HorseArcher && outrider.HasRelic(RelicKind.FrostbiteOrb),
-                "Hired FrostbowOutrider must be a HorseArcher carrying FrostbiteOrb so its arrows actually apply frost slow.");
+            Assert(outrider.Type == UnitType.HorseArcher && (outrider.HasFrostArrows || outrider.HasRelic(RelicKind.FrostbiteOrb)),
+                "Hired FrostbowOutrider must be a HorseArcher with innate Frost Arrows so its arrows actually apply frost slow.");
             int beforeSap = mw.Units.Count;
             Assert(mw.HireMercenary(buyer.Id, MercenaryKind.PowderSapper), "Hire PowderSapper must succeed.");
             Assert(mw.Units[beforeSap].Type == UnitType.Sapper, "Hired PowderSapper must spawn as actual UnitType.Sapper.");
@@ -14538,8 +14541,8 @@ namespace ForsakenLords.Tests
             // 5. Judge v6 Stage 129 Hero-Commander & Relic Popover + Custom Map round-trip
             Assert(judge.Contains("Desktop_HeroCmdrAndRelicPopover_1280x720")
                 && judge.Contains("130_desktop_hero_cmdr_relic_popover.png")
-                && judge.Contains("_stage <= 129")
-                && judge.Contains("if (_stage > 129)"),
+                && judge.Contains("_stage <= 130")
+                && judge.Contains("if (_stage > 130)"),
                 "RtsAiJudge must include Stage 129 (Desktop_HeroCmdrAndRelicPopover_1280x720).");
         }
 
@@ -14680,6 +14683,142 @@ namespace ForsakenLords.Tests
                 && hud.Contains("\"LORE CODEX\"")
                 && hud.Contains("_pauseRestartBtn.Disabled = isLanLive;"),
                 "RtsHud must guard Save Overwrite with 2-tap CONFIRM?, clip Replay bar on phones, surface SFX->Voices coupling, distinguish LORE CODEX, and disable Restart in LAN.");
+        }
+
+        private static void TestV171Wave63BShadersFogAnimMinimapCodexAndJudgeStage130()
+        {
+            string root = FindRepoRoot()!;
+            string sprSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_sprite.gdshader"));
+            string tkaSh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "title_key_art.gdshader"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            // 1. Shaders: zero inverted smoothstep(hi, lo, x) UB and textureLod in rim branch
+            Assert(!sprSh.Contains("smoothstep(0.62, 0.14") && !sprSh.Contains("smoothstep(0.55, 0.12")
+                && !sprSh.Contains("smoothstep(0.68, 0.25") && !sprSh.Contains("smoothstep(0.36, 0.08")
+                && !sprSh.Contains("smoothstep(0.75, 0.52") && !sprSh.Contains("smoothstep(0.65, 0.18")
+                && !sprSh.Contains("smoothstep(0.72, 0.14") && sprSh.Contains("textureLod(TEXTURE,"),
+                "fantasy_sprite.gdshader must avoid inverted smoothstep UB and use textureLod for non-uniform rim sample.");
+            Assert(!tkaSh.Contains("smoothstep(0.68, 0.22") && !tkaSh.Contains("smoothstep(0.50, 0.08"),
+                "title_key_art.gdshader must avoid inverted smoothstep UB.");
+
+            // 2. WorldRenderer: enemy building live Fog gating, flyer AttackAnimTimer kinetics, burrowed shader zeroing, _unitAnimStates prune & capped wingbeat VFX
+            Assert(wr.Contains("bool bLive = IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b);")
+                && wr.Contains("bool showLiveHp = b.Faction == LocalFaction || IsBuildingFootprintVisible(b);")
+                && wr.Contains("float flyAtkNorm = u.CastAnimTimer > 0f")
+                && wr.Contains("if (u.IsBurrowed) actionSwing = 0f;")
+                && wr.Contains("if (_unitAnimStates.Count > _seenUnitIds.Count)")
+                && wr.Contains("if (_spellRings.Count >= 64) _spellRings.RemoveAt(0);")
+                && wr.Contains("visible && spriteCull.HasPoint(curPos)"),
+                "WorldRenderer must gate live enemy building state on visible fog, animate Griffin/Vesperwing attacks, zero burrowed mound shear, prune _unitAnimStates & cap/cull wingbeat VFX.");
+
+            // 3. Minimap ClipContents + CreepNode Visible fog + Codex/TechTree parity
+            Assert(hud.Contains("ClipContents = true; CustomMinimumSize = new Vector2(192, 132);")
+                && hud.Contains("if (cn.Faction != LocalFaction && map.GetFog(cnt.X, cnt.Y) != FogState.Visible) continue;")
+                && hud.Contains("Altar of Lords (Requires Keep T2 + Barracks)")
+                && hud.Contains("Dawnblade (Holy Melee)"),
+                "RtsHud must clip minimap contents, gate enemy CreepNodes on Visible fog, and fix Altar/Dawnblade Codex strings.");
+            Assert(LoreCatalog.GetUnitTacticalInfo(UnitType.Templar).RoleTag == "T2 MELEE • DAWNBLADE",
+                "LoreCatalog Dawnblade RoleTag must say DAWNBLADE.");
+            Assert(GameCatalog.GetBuildingUnlocksSummary(BuildingType.SiegeWorkshop).Contains("Ballista"),
+                "SiegeWorkshop unlocks summary must include Ballista.");
+
+            // 4. Judge v6 Stage 130 PhonePort Replay Theater + Save Confirm
+            Assert(judge.Contains("PhonePort_ReplayTheaterAndSaveConfirm_430x932")
+                && judge.Contains("131_phone_port_replay_save_confirm.png")
+                && judge.Contains("AuditSaveOverwriteConfirmForJudge()")
+                && judge.Contains("_stage <= 130")
+                && judge.Contains("if (_stage > 130)"),
+                "RtsAiJudge must include Stage 130 (PhonePort_ReplayTheaterAndSaveConfirm_430x932).");
+        }
+
+        private static void TestV171Wave63AEconomyMorphCreepLarvaAndMultiKeepFixes()
+        {
+            // 1. Acolyte Sunfire must NOT double-dip ArcaneMastery (Lv.2 = 1.50x -> 45 dmg, NOT 2.25x = 67.5 dmg!)
+            var w1 = new SimulationWorld(1716301, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk1 = w1.GetKeep(FactionId.Player)!;
+            w1.Player.ArcaneUpgradeLevel = 2; // +50%
+            var ac = w1.SpawnUnit(FactionId.Player, UnitType.Acolyte, pk1.Center + new Vec2(90f, 0f));
+            var foe1 = w1.SpawnUnit(FactionId.Enemy, UnitType.Ravager, ac.Position + new Vec2(120f, 0f));
+            w1.Projectiles.Clear();
+            Assert(w1.CastUnitSpecial1(ac.Id), "Acolyte Sunfire must cast.");
+            Assert(w1.Projectiles.Count == 1 && w1.Projectiles[0].Amount >= 44f && w1.Projectiles[0].Amount <= 47f,
+                $"Acolyte Sunfire at Arcane Lv.2 must deal ~45 dmg (1.50x), not double-dipped 67.5 (got {w1.Projectiles.FirstOrDefault()?.Amount:F1}).");
+
+            // 2. FrostbowOutrider uses HasFrostArrows (no droppable FrostbiteOrb relic farm exploit!)
+            var w2 = new SimulationWorld(1716302, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var merch = w2.Shrines.FirstOrDefault(s => s.Kind == ShrineKind.MerchantCamp);
+            if (merch != null)
+            {
+                w2.Player.Ore = 500;
+                var buyer = w2.SpawnUnit(FactionId.Player, UnitType.Footman, merch.Position + new Vec2(20f, 0f));
+                int uBefore = w2.Units.Count;
+                Assert(w2.HireMercenary(buyer.Id, MercenaryKind.FrostbowOutrider), "Hiring FrostbowOutrider must succeed.");
+                var outrider = w2.Units[uBefore];
+                Assert(outrider.HasFrostArrows && outrider.Relics.Count == 0, "FrostbowOutrider must use HasFrostArrows instead of adding a droppable FrostbiteOrb relic.");
+                // Verify HasFrostArrows survives SaveCodec round-trip
+                string saveJson = WorldSaveCodec.Serialize(w2, WorldSaveCodec.BuildMeta(w2, 1, "1.70.0", "FrostTest"));
+                var loaded2 = WorldSaveCodec.Deserialize(saveJson);
+                Assert(loaded2 != null && loaded2.Units.Any(u => u.HasFrostArrows && u.Relics.Count == 0), "HasFrostArrows must survive SaveCodec round-trip.");
+            }
+
+            // 3. Xeno Drone morphing deposits carried Ore instead of destroying it
+            var w3 = new SimulationWorld(1716303, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ov3 = w3.GetKeep(FactionId.Player)!;
+            int ore0 = w3.Player.Ore;
+            var spBld = w3.SpawnBuilding(FactionId.Player, BuildingType.BroodPit, new Int2(ov3.TileOrigin.X + 4, ov3.TileOrigin.Y), false);
+            var dr3 = w3.SpawnUnit(FactionId.Player, UnitType.Drone, spBld.Center + new Vec2(10f, 0f));
+            dr3.CarriedAmount = 16;
+            dr3.CarriedResourceKind = TileKind.OreVein;
+            dr3.TargetBuildingId = spBld.Id;
+            dr3.State = UnitState.Building;
+            w3.Step(0.1f);
+            Assert(spBld.IsMorphing && !dr3.IsAlive && w3.Player.Ore >= ore0 + 16,
+                $"Xeno Drone morphing must deposit carried 16 Ore (before={ore0}, after={w3.Player.Ore}).");
+
+            // 4. Bio-Creep Nodes are attacked by Hold/Guard units & Defense Towers, and PulsePhase advances
+            var w4 = new SimulationWorld(1716304, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk4 = w4.GetKeep(FactionId.Player)!;
+            var tw4 = w4.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(pk4.TileOrigin.X + 4, pk4.TileOrigin.Y), true);
+            var cn4 = new CreepNodeEntity { Id = 98001, Faction = FactionId.Enemy, Position = tw4.Center + new Vec2(120f, 0f), Hp = 90f, MaxHp = 90f, PulsePhase = 0f };
+            w4.CreepNodes.Add(cn4);
+            float hp0 = cn4.Hp;
+            w4.Step(0.1f);
+            Assert(cn4.Hp < hp0 && cn4.PulsePhase > 0f, $"Watchtower must attack hostile CreepNode in range and PulsePhase must tick (hp={cn4.Hp}/{hp0}, phase={cn4.PulsePhase:F2}).");
+
+            // 5. Building placement rejects overlap with Shrines/Beacons/uncollected Relics
+            var w5 = new SimulationWorld(1716305, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            w5.Map.RevealAll();
+            w5.Player.Timber = 500; w5.Player.Ore = 500;
+            var pk5 = w5.GetKeep(FactionId.Player)!;
+            Int2 relOrigin = new(pk5.TileOrigin.X + 4, pk5.TileOrigin.Y);
+            w5.RelicDrops.Add(new RelicDropEntity { Id = 99001, Kind = RelicKind.CrownOfValor, Position = w5.Map.TileToWorldCenter(relOrigin.X, relOrigin.Y) });
+            Assert(!w5.CheckPlaceBuilding(FactionId.Player, BuildingType.Hovel, relOrigin, out string blockReason) && blockReason.Contains("Relic"),
+                $"CheckPlaceBuilding must block placing over uncollected Relic (reason='{blockReason}').");
+
+            // 6. BroodQueen InjectLarva targets lowest-Larva Overhive first & auto-cast waits until LarvaCharges <= 2
+            var w6 = new SimulationWorld(1716306, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            var ovA = w6.GetKeep(FactionId.Player)!;
+            ovA.LarvaCharges = 3;
+            var ovB = w6.SpawnBuilding(FactionId.Player, BuildingType.Overhive, new Int2(ovA.TileOrigin.X + 6, ovA.TileOrigin.Y), true);
+            ovB.LarvaCharges = 0;
+            var bq = w6.SpawnUnit(FactionId.Player, UnitType.BroodQueen, ovA.Center + new Vec2(30f, 0f)); // closer to ovA (3) than ovB (0)
+            Assert(w6.CastUnitSpecial2(bq.Id), "BroodQueen InjectLarva must succeed.");
+            Assert(ovB.LarvaCharges == 2 && ovA.LarvaCharges == 3, $"InjectLarva must target lowest-Larva Overhive (ovA={ovA.LarvaCharges}, ovB={ovB.LarvaCharges}).");
+
+            // 7. Multi-Keep CallToArms arms Peasants near expansion Keep too, and tooltips match CanPromoteToLieutenant / Bio-Walls
+            var w7 = new SimulationWorld(1716307, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var k1 = w7.GetKeep(FactionId.Player)!;
+            // Remove starter peasants near k1 so only expansion peasant is eligible
+            for (int i = w7.Units.Count - 1; i >= 0; i--)
+                if (w7.Units[i].Faction == FactionId.Player && w7.Units[i].Type == UnitType.Peasant) w7.Units.RemoveAt(i);
+            var k2 = w7.SpawnBuilding(FactionId.Player, BuildingType.Keep, new Int2(k1.TileOrigin.X + 20, k1.TileOrigin.Y + 12), true);
+            var expP = w7.SpawnUnit(FactionId.Player, UnitType.Peasant, k2.Center + new Vec2(80f, 0f));
+            Assert(w7.TriggerCallToArms(FactionId.Player) >= 1 && expP.IsMilitia, "CallToArms must arm Peasants near constructed expansion Keeps too.");
+            var mutU = new UnitEntity { Type = UnitType.Mutalisk };
+            Assert(!GameCatalog.GetUnitMagicSummary(mutU).Contains("& Officer!"), "Mutalisk magic summary must not claim Officer eligibility.");
+            Assert(GameCatalog.GetBuildingUnlocksSummary(BuildingType.BroodPit).Contains("Bio-Walls Lv.2"), "BroodPit unlocks summary must mention Bio-Walls Lv.2.");
         }
     }
 }

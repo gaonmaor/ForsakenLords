@@ -1998,6 +1998,7 @@ namespace ForsakenLords.Core
                                 RestoreRevivedHeroOfficerRank(rev, rec, FactionId.Player, pKeep.Center);
                                 rev.CampaignHeroId = rec.CampaignHeroId;
                                 rev.HasVenomOrb = rec.HasVenomOrb;
+                                rev.HasFrostArrows = rec.HasFrostArrows;
                                 rev.BonusTomeDamage = rec.BonusTomeDamage;
                                 rev.BonusTomeHp = rec.BonusTomeHp;
                                 rev.BonusTomeArmor = rec.BonusTomeArmor;
@@ -3058,6 +3059,36 @@ namespace ForsakenLords.Core
             return false;
         }
 
+        private bool HasMapObjectiveInBuildingFootprint(BuildingType type, Int2 tileOrigin, out string reason)
+        {
+            reason = "";
+            BuildingSpec spec = GameCatalog.GetBuilding(type);
+            float minX = tileOrigin.X * WorldMap.TileSize - 24f;
+            float minY = tileOrigin.Y * WorldMap.TileSize - 24f;
+            float maxX = (tileOrigin.X + spec.WidthTiles) * WorldMap.TileSize + 24f;
+            float maxY = (tileOrigin.Y + spec.HeightTiles) * WorldMap.TileSize + 24f;
+            for (int i = 0; i < Shrines.Count; i++)
+            {
+                var p = Shrines[i].Position;
+                if (p.X >= minX && p.X <= maxX && p.Y >= minY && p.Y <= maxY)
+                { reason = "Blocked by Shrine/Merchant"; return true; }
+            }
+            for (int i = 0; i < ControlBeacons.Count; i++)
+            {
+                var p = ControlBeacons[i].Position;
+                if (p.X >= minX && p.X <= maxX && p.Y >= minY && p.Y <= maxY)
+                { reason = "Blocked by Starwarden Relay"; return true; }
+            }
+            for (int i = 0; i < RelicDrops.Count; i++)
+            {
+                if (RelicDrops[i].Collected) continue;
+                var p = RelicDrops[i].Position;
+                if (p.X >= minX && p.X <= maxX && p.Y >= minY && p.Y <= maxY)
+                { reason = "Blocked by uncollected Relic"; return true; }
+            }
+            return false;
+        }
+
         public bool CheckPlaceBuilding(FactionId faction, BuildingType type, Int2 tileOrigin, out string reason)
         {
             reason = "";
@@ -3070,6 +3101,7 @@ namespace ForsakenLords.Core
             if (spec.IsOrganic && CountWorkers(faction) <= CountUnmorphedOrganicBuildings(faction)) { reason = "Need a Drone to morph"; return false; }
             if (IsFootprintUnexplored(type, tileOrigin)) { reason = "Explore area first"; return false; }
             if (HasHostileUnitInBuildingFootprint(faction, type, tileOrigin, checkDetection: true)) { reason = "Blocked by enemy unit"; return false; }
+            if (HasMapObjectiveInBuildingFootprint(type, tileOrigin, out reason)) return false;
             return Map.CheckCanPlaceBuilding(type, tileOrigin.X, tileOrigin.Y, out reason);
         }
 
@@ -3083,6 +3115,7 @@ namespace ForsakenLords.Core
             if (spec.IsOrganic && CountWorkers(faction) <= CountUnmorphedOrganicBuildings(faction)) return false;
             if (faction == FactionId.Player && !ignoreDependencies && IsFootprintUnexplored(type, tileOrigin)) return false;
             if (HasHostileUnitInBuildingFootprint(faction, type, tileOrigin, checkDetection: false)) return false;
+            if (HasMapObjectiveInBuildingFootprint(type, tileOrigin, out _)) return false;
             if (!Map.CanPlaceBuilding(type, tileOrigin.X, tileOrigin.Y)) return false;
 
             fs.Timber -= spec.CostTimber;
@@ -3234,8 +3267,16 @@ namespace ForsakenLords.Core
         {
             var fs = GetFaction(faction);
             if (fs.Race != RaceId.IronCrown || fs.CallToArmsCooldown > 0.05f) return 0;
-            var keep = GetKeep(faction);
-            if (keep == null || !keep.IsConstructed) return 0;
+            BuildingEntity? keep = null;
+            for (int bi = 0; bi < Buildings.Count; bi++)
+            {
+                var kb = Buildings[bi];
+                if (kb.IsAlive && kb.IsConstructed && kb.Faction == faction && kb.Type == BuildingType.Keep)
+                {
+                    if (keep == null || kb.HpRatio < keep.HpRatio) keep = kb;
+                }
+            }
+            if (keep == null) return 0;
 
             int armed = 0;
             float r2 = 480f * 480f;
@@ -3244,7 +3285,15 @@ namespace ForsakenLords.Core
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.Type != UnitType.Peasant || u.IsHero || u.IsMilitia) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
-                if (Vec2.DistanceSquared(u.Position, keep.Center) > r2) continue;
+                bool nearAnyKeep = false;
+                for (int bi = 0; bi < Buildings.Count; bi++)
+                {
+                    var kb = Buildings[bi];
+                    if (kb.IsAlive && kb.IsConstructed && kb.Faction == faction && kb.Type == BuildingType.Keep
+                        && Vec2.DistanceSquared(u.Position, kb.Center) <= r2)
+                    { nearAnyKeep = true; break; }
+                }
+                if (!nearAnyKeep) continue;
                 u.MilitiaTimer = 35f;
                 u.MaxHp += 40f;
                 u.Hp = Math.Min(u.MaxHp, u.Hp + 40f);
@@ -4161,6 +4210,7 @@ namespace ForsakenLords.Core
             h.TalentTier1 = rec.TalentTier1;
             h.TalentTier2 = rec.TalentTier2;
             h.HasVenomOrb = rec.HasVenomOrb;
+            h.HasFrostArrows = rec.HasFrostArrows;
             h.BonusTomeHp = rec.BonusTomeHp;
             h.BonusTomeDamage = rec.BonusTomeDamage;
             h.BonusTomeArmor = rec.BonusTomeArmor;
@@ -4435,7 +4485,7 @@ namespace ForsakenLords.Core
                 float sunDmg = 30f * arcaneMult * (targetB != null ? 1.35f : 1f);
                 SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -10f),
                     targetU?.Id ?? -1, targetB?.Id ?? -1, dest, 340f, sunDmg,
-                    appliesSlow: false, shooterUnitId: u.Id, splashRadius: 62f, buildingDamageMult: 1.35f);
+                    appliesSlow: false, shooterUnitId: u.Id, splashRadius: 62f, buildingDamageMult: 1.35f, forceArcaneScale: false);
                 Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "SUNFIRE"));
                 return true;
             }
@@ -4656,15 +4706,18 @@ namespace ForsakenLords.Core
 
                 if (u.Type == UnitType.BroodQueen)
                 {
-                    // INJECT_LARVA: grants +2 Larva charges to nearest constructed Overhive under cap (max 4) within 680f
+                    // INJECT_LARVA: grants +2 Larva charges to lowest-Larva constructed Overhive under cap (max 4) within 680f (tie-break by distance)
                     BuildingEntity? ov = null;
+                    int bestLarva = int.MaxValue;
                     float bestD2 = 680f * 680f;
                     for (int i = 0; i < Buildings.Count; i++)
                     {
                         var b = Buildings[i];
                         if (!b.IsAlive || !b.IsConstructed || b.Faction != u.Faction || b.Type != BuildingType.Overhive || b.LarvaCharges >= 4) continue;
                         float d2 = Vec2.DistanceSquared(u.Position, b.Center);
-                        if (d2 <= bestD2) { bestD2 = d2; ov = b; }
+                        if (d2 > 680f * 680f) continue;
+                        if (b.LarvaCharges < bestLarva || (b.LarvaCharges == bestLarva && d2 < bestD2))
+                        { bestLarva = b.LarvaCharges; bestD2 = d2; ov = b; }
                     }
                 if (ov == null) return false;
                 u.SpecialSkill2Cooldown = 18f * cdMult2;
@@ -6210,6 +6263,8 @@ namespace ForsakenLords.Core
             }
             if (curArmy > PeakArmySize) PeakArmySize = curArmy;
             if (curEnemyArmy > EnemyPeakArmySize) EnemyPeakArmySize = curEnemyArmy;
+            for (int ci = 0; ci < CreepNodes.Count; ci++)
+                if (CreepNodes[ci].IsAlive) CreepNodes[ci].PulsePhase += dt * 3.0f;
             CleanupDeadEntities();
             RefreshPopulation();
 
@@ -6614,7 +6669,7 @@ namespace ForsakenLords.Core
             else if (kind == MercenaryKind.FrostbowOutrider)
             {
                 merc.MaxHp += 25f; merc.Hp = merc.MaxHp; merc.AttackDamage += 4f;
-                merc.Relics.Add(RelicKind.FrostbiteOrb); // Actual frost-slowing arrows matching Frostbow Outrider!
+                merc.HasFrostArrows = true; // Innate frost-slowing arrows (never injects a droppable FrostbiteOrb relic!)
             }
             else { merc.MaxHp += 35f; merc.Hp = merc.MaxHp; merc.AttackDamage += 8f; }
             RefreshPopulation();
@@ -7389,6 +7444,23 @@ namespace ForsakenLords.Core
                                 : (pk == ProjectileKind.AcidGlob ? "ACID" : ""));
                             Events.Add(new SimEvent(SimEventKind.TowerFired, b.Center + new Vec2(0f, -24f), b.Faction, 0f, tTag));
                         }
+                        else
+                        {
+                            var creepTgt = FindNearestHostileCreepNode(b.Faction, b.Center, tRange);
+                            if (creepTgt != null)
+                            {
+                                b.AttackCooldownTimer = tCd;
+                                b.FireAnimTimer = 0.35f;
+                                creepTgt.Hp -= MathF.Max(4f, tDmg);
+                                Events.Add(new SimEvent(SimEventKind.TowerFired, b.Center + new Vec2(0f, -24f), b.Faction, 0f, ""));
+                                Events.Add(new SimEvent(SimEventKind.Damage, creepTgt.Position, creepTgt.Faction, tDmg, "CREEP_HIT"));
+                                if (creepTgt.Hp <= 0f)
+                                {
+                                    Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, creepTgt.Position, creepTgt.Faction, 0f, "Bio-Creep Node"));
+                                    UpdateFogOfWar();
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -7602,7 +7674,20 @@ namespace ForsakenLords.Core
                     regen += 2.5f;
                 if (u.VeterancyRank >= 2)
                     regen += 2.0f;
+                bool nearAnyHomeKeep = false;
                 if (homeKeep != null && Vec2.DistanceSquared(u.Position, homeKeep.Center) <= 220f * 220f)
+                    nearAnyHomeKeep = true;
+                else
+                {
+                    for (int kbIdx = 0; kbIdx < Buildings.Count; kbIdx++)
+                    {
+                        var kb = Buildings[kbIdx];
+                        if (kb.IsAlive && kb.IsConstructed && kb.Faction == u.Faction && kb.Type is BuildingType.Keep or BuildingType.Overhive
+                            && Vec2.DistanceSquared(u.Position, kb.Center) <= 220f * 220f)
+                        { nearAnyHomeKeep = true; break; }
+                    }
+                }
+                if (nearAnyHomeKeep)
                     regen += 4.5f;
                 if (regen > 0f && u.Hp < u.MaxHp)
                     u.Hp = Math.Min(u.MaxHp, u.Hp + dt * regen);
@@ -7635,18 +7720,7 @@ namespace ForsakenLords.Core
                 var amNode = FindNearestHostileCreepNode(u.Faction, u.Position, 160f);
                 if (amNode != null)
                 {
-                    if (Vec2.Distance(u.Position, amNode.Position) <= MathF.Max(u.Spec.AttackRange + 14f, 44f))
-                    {
-                        u.Velocity = Vec2.Zero;
-                        if (u.AttackCooldownTimer <= 0f)
-                        {
-                            u.AttackCooldownTimer = u.Spec.AttackCooldown;
-                            u.AttackAnimTimer = 0.24f;
-                            amNode.Hp -= MathF.Max(4f, u.AttackDamage);
-                            Events.Add(new SimEvent(SimEventKind.Damage, amNode.Position, amNode.Faction, u.AttackDamage, "CREEP_HIT"));
-                        }
-                    }
-                    else MoveAlongPath(u, amNode.Position, dt);
+                    EngageHostileCreepNode(u, amNode, dt, allowChase: true);
                     return;
                 }
                 if (Vec2.Distance(u.Position, u.AttackMoveTarget.Value) <= 26f)
@@ -7685,6 +7759,12 @@ namespace ForsakenLords.Core
                 var shelter = FindNearestDropOff(u.Faction, u.Position, TileKind.OreVein) ?? GetKeep(u.Faction);
                 if (shelter != null) { u.State = UnitState.Retreating; MoveAlongPath(u, NearestPointAroundBuilding(shelter, u.Position), dt); }
                 return;
+            }
+            if (u.State == UnitState.Retreating && u.TargetBuildingId >= 0)
+            {
+                var resumeBld = GetBuilding(u.TargetBuildingId);
+                if (resumeBld != null && resumeBld.IsAlive && resumeBld.Faction == u.Faction && (!resumeBld.IsConstructed || (!resumeBld.Spec.IsOrganic && resumeBld.Hp < resumeBld.MaxHp)))
+                    u.State = UnitState.Building;
             }
 
             if (u.HoldManualPosition && !u.ManualMoveTarget.HasValue)
@@ -7766,6 +7846,13 @@ namespace ForsakenLords.Core
                         {
                             if (!buildTarget.IsMorphing)
                             {
+                                if (u.CarriedAmount > 0)
+                                {
+                                    var mFs = GetFaction(u.Faction);
+                                    if (u.CarriedResourceKind == TileKind.Forest) { mFs.Timber += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalTimberHarvested += u.CarriedAmount; else if (u.Faction == FactionId.Enemy) EnemyTotalTimberHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, u.CarriedAmount, 0); }
+                                    else { mFs.Ore += u.CarriedAmount; if (u.Faction == FactionId.Player) TotalOreHarvested += u.CarriedAmount; else if (u.Faction == FactionId.Enemy) EnemyTotalOreHarvested += u.CarriedAmount; RecordFactionIncome(u.Faction, 0, u.CarriedAmount); }
+                                    u.CarriedAmount = 0;
+                                }
                                 buildTarget.IsMorphing = true;
                                 buildTarget.BuildProgress = Math.Max(buildTarget.BuildProgress, 0.1f);
                                 buildTarget.Hp = Math.Max(buildTarget.Hp, buildTarget.MaxHp * 0.20f);
@@ -8120,18 +8207,7 @@ namespace ForsakenLords.Core
                 var amNode = FindNearestHostileCreepNode(u.Faction, u.Position, 160f);
                 if (amNode != null)
                 {
-                    if (Vec2.Distance(u.Position, amNode.Position) <= MathF.Max(u.Spec.AttackRange + 14f, 44f))
-                    {
-                        u.Velocity = Vec2.Zero;
-                        if (u.AttackCooldownTimer <= 0f)
-                        {
-                            u.AttackCooldownTimer = u.Spec.AttackCooldown;
-                            u.AttackAnimTimer = 0.24f;
-                            amNode.Hp -= MathF.Max(4f, u.AttackDamage);
-                            Events.Add(new SimEvent(SimEventKind.Damage, amNode.Position, amNode.Faction, u.AttackDamage, "CREEP_HIT"));
-                        }
-                    }
-                    else MoveAlongPath(u, amNode.Position, dt);
+                    EngageHostileCreepNode(u, amNode, dt, allowChase: true);
                     return;
                 }
                 float amArriveDist = u.StuckTimer > 0.55f ? 56f : 32f;
@@ -8415,7 +8491,7 @@ namespace ForsakenLords.Core
                 }
             }
 
-            // BroodQueen proactive base macro (Inject Larva + Transfuse out of combat; skip Commanders whose Specials are Hive Pulse/Hive Call!)
+            // BroodQueen proactive base macro (Inject Larva at <=2 charges so +2 isn't wasted + Transfuse out of combat; skip Commanders whose Specials are Hive Pulse/Hive Call!)
             if (u.Type == UnitType.BroodQueen && !u.IsHero && !u.IsCommander && u.AutoCastEnabled)
             {
                 if (u.SpecialSkill2Cooldown <= 0f)
@@ -8424,7 +8500,7 @@ namespace ForsakenLords.Core
                     {
                         var ov = Buildings[bi];
                         if (ov.IsAlive && ov.IsConstructed && ov.Faction == u.Faction && ov.Type == BuildingType.Overhive
-                            && ov.LarvaCharges < 4 && Vec2.DistanceSquared(u.Position, ov.Center) <= 680f * 680f)
+                            && ov.LarvaCharges <= 2 && Vec2.DistanceSquared(u.Position, ov.Center) <= 680f * 680f)
                         {
                             CastUnitSpecial2(u.Id);
                             break;
@@ -8501,6 +8577,12 @@ namespace ForsakenLords.Core
                     ExecuteCombatAgainstBuilding(u, bInRange, dt);
                     return;
                 }
+                var holdNode = FindNearestHostileCreepNode(u.Faction, u.Position, MathF.Max(effR + 14f, 44f));
+                if (holdNode != null)
+                {
+                    EngageHostileCreepNode(u, holdNode, dt, allowChase: false);
+                    return;
+                }
                 u.State = UnitState.Idle;
                 u.Velocity = Vec2.Zero;
                 return;
@@ -8568,11 +8650,45 @@ namespace ForsakenLords.Core
                 var hb = FindNearestHostileBuilding(u.Faction, u.Position, 340f);
                 if (hb != null) { ExecuteCombatAgainstBuilding(u, hb, dt); return; }
             }
+            var nearCreep = FindNearestHostileCreepNode(u.Faction, u.Position, 190f);
+            if (nearCreep != null)
+            {
+                EngageHostileCreepNode(u, nearCreep, dt, allowChase: true);
+                return;
+            }
 
             Vec2 slot = squad != null ? ComputeFormationSlot(u, squad, anchor) : anchor;
             float settleTol = squad != null ? ((u.StuckTimer > 0.55f || u.StuckRetries > 0) ? 54f : 26f) : 140f;
             if (Vec2.Distance(u.Position, slot) > settleTol) { u.State = UnitState.Moving; MoveAlongPath(u, slot, dt); }
             else { u.State = UnitState.Idle; u.Velocity = Vec2.Zero; }
+        }
+
+        private void EngageHostileCreepNode(UnitEntity u, CreepNodeEntity cn, float dt, bool allowChase)
+        {
+            float reach = MathF.Max(GetEffectiveUnitRange(u) + 14f, 44f);
+            if (Vec2.Distance(u.Position, cn.Position) <= reach)
+            {
+                u.Velocity = Vec2.Zero;
+                u.FacingAngle = MathF.Atan2(cn.Position.Y - u.Position.Y, cn.Position.X - u.Position.X);
+                if (u.AttackCooldownTimer <= 0f)
+                {
+                    u.AttackCooldownTimer = ComputeEffectiveAttackCooldown(u);
+                    u.AttackAnimTimer = 0.24f;
+                    float dmg = MathF.Max(4f, u.AttackDamage);
+                    cn.Hp -= dmg;
+                    Events.Add(new SimEvent(SimEventKind.Damage, cn.Position, cn.Faction, dmg, "CREEP_HIT"));
+                    if (cn.Hp <= 0f)
+                    {
+                        Events.Add(new SimEvent(SimEventKind.BuildingDestroyed, cn.Position, cn.Faction, 0f, "Bio-Creep Node"));
+                        UpdateFogOfWar();
+                    }
+                }
+            }
+            else if (allowChase)
+            {
+                u.State = UnitState.Moving;
+                MoveAlongPath(u, cn.Position, dt);
+            }
         }
 
         private Vec2 ComputeFormationSlot(UnitEntity u, SquadEntity squad, Vec2 anchor)
@@ -8720,7 +8836,7 @@ namespace ForsakenLords.Core
                     u.AttackAnimTimer = 0.28f;
                     u.AttackSwingParity ^= 1;
                     bool auraFrost = u.Spec.IsRanged && (u.ActiveSquadAura == LieutenantArchetype.AstralRanger || u.ActiveSquadAura == LieutenantArchetype.GrandChampionOfficer);
-                    bool frost = u.Spec.AppliesSlow || u.HasRelic(RelicKind.FrostbiteOrb) || auraFrost;
+                    bool frost = u.Spec.AppliesSlow || u.HasFrostArrows || u.HasRelic(RelicKind.FrostbiteOrb) || auraFrost;
                     float chargeDmgMult = u.ActiveSquadAura == LieutenantArchetype.StormriderCaptain ? 1.15f : 1f;
                     float dmg = u.AttackDamage * chargeDmgMult * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f) * (u.WarcallerAuraTimer > 0f ? 1.14f : 1f);
 
@@ -9301,6 +9417,7 @@ namespace ForsakenLords.Core
                         TalentTier1 = target.TalentTier1,
                         TalentTier2 = target.TalentTier2,
                         HasVenomOrb = target.HasVenomOrb,
+                        HasFrostArrows = target.HasFrostArrows,
                         BonusTomeHp = target.BonusTomeHp,
                         BonusTomeDamage = target.BonusTomeDamage,
                         BonusTomeArmor = target.BonusTomeArmor,
@@ -10390,6 +10507,7 @@ namespace ForsakenLords.Core
                 {
                     var u = pool[i];
                     if (u.ManualDutyOverride || u.AssignedDuty == WorkerDuty.MineOre) continue;
+                    if (u.Type == UnitType.Drone && u.State == UnitState.Building && u.TargetBuildingId >= 0) continue;
                     if (u.AssignedDuty == WorkerDuty.BuildAndRepair && keepCritical) continue;
                     if (u.AssignedDuty == WorkerDuty.GatherTimber) tCur--;
                     else if (u.AssignedDuty == WorkerDuty.BuildAndRepair) bCur--;
@@ -11238,7 +11356,7 @@ namespace ForsakenLords.Core
                     {
                         var hb = Buildings[h];
                         if (hb.IsAlive && hb.IsConstructed && hb.Faction == FactionId.Enemy && hb.Type == BuildingType.Overhive
-                            && hb.LarvaCharges < 4 && Vec2.Distance(u.Position, hb.Center) <= 680f)
+                            && hb.LarvaCharges <= 2 && Vec2.Distance(u.Position, hb.Center) <= 680f)
                         { hasNeedHive = true; break; }
                     }
                 }

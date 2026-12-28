@@ -74,13 +74,13 @@ void fragment() {
     // 2. Archetype-aware motion cycles
     if (u_anim_mode == 1) {
         // Flying Dragon: sweeping wing-membrane arc + subtle wing-tip flutter + serpentine tail whip
-        float wing_mask = smoothstep(0.62, 0.14, uv.y) * smoothstep(0.10, 0.44, abs(uv.x - 0.5));
+        float wing_mask = (1.0 - smoothstep(0.14, 0.62, uv.y)) * smoothstep(0.10, 0.44, abs(uv.x - 0.5));
         float side_s = uv.x < 0.5 ? -1.0 : 1.0;
-        float tip_mask = smoothstep(0.28, 0.48, abs(uv.x - 0.5)) * smoothstep(0.55, 0.12, uv.y);
+        float tip_mask = smoothstep(0.28, 0.48, abs(uv.x - 0.5)) * (1.0 - smoothstep(0.12, 0.55, uv.y));
         float tip_flutter = sin(u_wing_phase * 2.0 - 0.9) * 0.024 * tip_mask;
         uv.y += sin(u_wing_phase) * 0.088 * wing_mask + tip_flutter;
         uv.x += cos(u_wing_phase) * 0.030 * wing_mask * side_s;
-        float tail_mask = smoothstep(0.58, 0.92, uv.y) * smoothstep(0.68, 0.25, uv.x);
+        float tail_mask = smoothstep(0.58, 0.92, uv.y) * (1.0 - smoothstep(0.25, 0.68, uv.x));
         uv.x += sin(u_time * 4.2 + uv.y * 8.0) * 0.025 * tail_mask;
     } else if (u_anim_mode == 2) {
         // Wheeled Siege Ballista: cobblestone axle rolling rumble + subtle wheel shimmer
@@ -99,14 +99,14 @@ void fragment() {
             float gs = sin(gp);
             uv.x += gs * u_walk_amp * 1.15 * leg_mask;
             uv.y += max(0.0, gs) * u_walk_amp * 0.55 * leg_mask;
-            float plume_mask = smoothstep(0.36, 0.08, uv.y);
+            float plume_mask = 1.0 - smoothstep(0.08, 0.36, uv.y);
             uv.x += sin(u_time * 8.5 + uv.y * 10.0) * u_walk_amp * 0.55 * plume_mask;
         }
     } else {
         // Humanoid biped: articulated leg-stride shear & subtle hip counter-sway
         if (u_walk_amp > 0.001) {
             float leg_mask = smoothstep(0.54, 0.92, uv.y);
-            float torso_mask = smoothstep(0.25, 0.52, uv.y) * smoothstep(0.75, 0.52, uv.y);
+            float torso_mask = smoothstep(0.25, 0.52, uv.y) * (1.0 - smoothstep(0.52, 0.75, uv.y));
             float side = uv.x < 0.5 ? -1.0 : 1.0;
             float stride = sin(u_walk_phase);
             uv.x += stride * u_walk_amp * 1.10 * leg_mask * (0.65 + 0.35 * side);
@@ -119,11 +119,11 @@ void fragment() {
     if (abs(u_action_swing) > 0.002) {
         if (u_anim_mode == 2) {
             // Ballista torsion bow-arm flex (back during cocking, snaps forward on release)
-            float arm_mask = smoothstep(0.65, 0.18, uv.y);
+            float arm_mask = 1.0 - smoothstep(0.18, 0.65, uv.y);
             uv.x += u_action_swing * 0.042 * arm_mask * (uv.x < 0.5 ? -0.6 : 1.0);
             uv.y += u_action_swing * 0.018 * arm_mask;
         } else {
-            float upper = smoothstep(0.72, 0.14, uv.y);
+            float upper = 1.0 - smoothstep(0.14, 0.72, uv.y);
             uv.x -= u_action_swing * 0.062 * upper;
             uv.y += abs(u_action_swing) * 0.024 * upper * (uv.x - 0.5);
         }
@@ -182,7 +182,7 @@ void fragment() {
 
         // Directional top-rim highlight for crisp silhouette separation over dark terrain
         if (u_rim_strength > 0.01) {
-            float below_a = texture(TEXTURE, clamp(uv + vec2(0.0, -0.022), vec2(0.002), vec2(0.998))).a;
+            float below_a = textureLod(TEXTURE, clamp(uv + vec2(0.0, -0.022), vec2(0.002), vec2(0.998)), 0.0).a;
             float rim_edge = clamp((tex.a - below_a) * 2.2, 0.0, 1.0);
             rgb += u_rim_col.rgb * (rim_edge * u_rim_strength);
         }

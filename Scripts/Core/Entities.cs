@@ -95,6 +95,7 @@ namespace ForsakenLords.Core
         public HeroTalent TalentTier1 { get; set; } = HeroTalent.None;
         public HeroTalent TalentTier2 { get; set; } = HeroTalent.None;
         public bool HasVenomOrb { get; set; }
+        public bool HasFrostArrows { get; set; }
         public bool IsCustomScaledBoss { get; set; }
         public float BonusTomeHp { get; set; }
         public float BonusTomeDamage { get; set; }
@@ -384,6 +385,7 @@ namespace ForsakenLords.Core
         public HeroTalent TalentTier1 { get; init; }
         public HeroTalent TalentTier2 { get; init; }
         public bool HasVenomOrb { get; init; }
+        public bool HasFrostArrows { get; init; }
         public float BonusTomeHp { get; init; }
         public float BonusTomeDamage { get; init; }
         public float BonusTomeArmor { get; init; }

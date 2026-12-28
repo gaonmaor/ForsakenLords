@@ -1,6 +1,6 @@
 ﻿# Forsaken Lords — Full Campaign & Feature Playthrough Report (`v1.70.0`)
 
-> **Generated:** `2026-12-28 16:44:30` | **Wall Runtime:** `10.2s` | **Runs:** `48` (`46` W / `2` L / `0` Timeout)
+> **Generated:** `2026-12-28 17:01:17` | **Wall Runtime:** `10.2s` | **Runs:** `48` (`46` W / `2` L / `0` Timeout)
 
 ## Composite Playtest Score: **`91 / 100`**
 
@@ -14,16 +14,16 @@
 
 ### Skirmish 3-Tier Matrix Details
 - Squire TwinFords IronCrownvXenoHive: Victory 158s K=11/L=5 eKeep=0% pArmy=13 eArmy=0 pW=9 eW=3 pBld=11 eBld=4 pPop=25/26 T=17 O=1443
-- Squire TwinFords XenoHivevIronCrown: Victory 141s K=12/L=9 eKeep=0% pArmy=26 eArmy=0 pW=9 eW=2 pBld=14 eBld=4 pPop=38/41 T=4 O=320
+- Squire TwinFords XenoHivevIronCrown: Victory 141s K=12/L=9 eKeep=0% pArmy=26 eArmy=0 pW=10 eW=2 pBld=13 eBld=4 pPop=39/41 T=1 O=281
 - Squire CrownBasin IronCrownvXenoHive: Victory 170s K=11/L=6 eKeep=0% pArmy=17 eArmy=0 pW=10 eW=2 pBld=12 eBld=3 pPop=30/36 T=18 O=684
 - Squire CrownBasin XenoHivevIronCrown: Victory 113s K=10/L=7 eKeep=0% pArmy=13 eArmy=0 pW=11 eW=2 pBld=11 eBld=4 pPop=29/36 T=156 O=102
-- Lord TwinFords IronCrownvXenoHive: Playing 360s K=22/L=45 eKeep=100% pArmy=6 eArmy=13 pW=11 eW=9 pBld=14 eBld=15 pPop=17/36 T=353 O=5
+- Lord TwinFords IronCrownvXenoHive: Playing 360s K=24/L=48 eKeep=100% pArmy=2 eArmy=4 pW=11 eW=7 pBld=14 eBld=14 pPop=14/36 T=410 O=5
 - Lord TwinFords XenoHivevIronCrown: Victory 129s K=16/L=7 eKeep=0% pArmy=13 eArmy=0 pW=10 eW=0 pBld=11 eBld=4 pPop=24/39 T=53 O=86
-- Lord CrownBasin IronCrownvXenoHive: Victory 182s K=11/L=7 eKeep=0% pArmy=15 eArmy=0 pW=10 eW=3 pBld=16 eBld=2 pPop=28/46 T=34 O=179
-- Lord CrownBasin XenoHivevIronCrown: Victory 189s K=16/L=12 eKeep=0% pArmy=22 eArmy=1 pW=9 eW=0 pBld=15 eBld=1 pPop=31/49 T=53 O=204
+- Lord CrownBasin IronCrownvXenoHive: Victory 183s K=11/L=9 eKeep=0% pArmy=13 eArmy=0 pW=10 eW=4 pBld=16 eBld=5 pPop=25/46 T=114 O=114
+- Lord CrownBasin XenoHivevIronCrown: Victory 150s K=18/L=9 eKeep=0% pArmy=14 eArmy=0 pW=11 eW=0 pBld=13 eBld=6 pPop=26/49 T=52 O=125
 - Forsaken TwinFords IronCrownvXenoHive: Defeat 207s K=5/L=37 eKeep=100% pArmy=0 eArmy=21 pW=0 eW=6 pBld=11 eBld=12 pPop=0/25 T=269 O=9
 - Forsaken TwinFords XenoHivevIronCrown: Victory 161s K=13/L=14 eKeep=0% pArmy=18 eArmy=0 pW=9 eW=1 pBld=11 eBld=4 pPop=27/39 T=26 O=339
-- Forsaken CrownBasin IronCrownvXenoHive: Defeat 269s K=12/L=49 eKeep=100% pArmy=0 eArmy=23 pW=0 eW=7 pBld=8 eBld=13 pPop=0/15 T=407 O=13
+- Forsaken CrownBasin IronCrownvXenoHive: Defeat 261s K=13/L=49 eKeep=100% pArmy=1 eArmy=23 pW=0 eW=6 pBld=9 eBld=12 pPop=1/20 T=358 O=13
 - Forsaken CrownBasin XenoHivevIronCrown: Victory 123s K=15/L=8 eKeep=0% pArmy=14 eArmy=0 pW=10 eW=0 pBld=11 eBld=3 pPop=28/36 T=93 O=104
 
 ## Genre RTS Benchmark Comparison

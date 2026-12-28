@@ -485,6 +485,7 @@ namespace ForsakenLords.Core
                     w.WriteNumber("tal1", (int)u.TalentTier1);
                     w.WriteNumber("tal2", (int)u.TalentTier2);
                     w.WriteBoolean("vorb", u.HasVenomOrb);
+                    w.WriteBoolean("farr", u.HasFrostArrows);
                     if (u.IsCustomScaledBoss) w.WriteBoolean("csb", true);
                     if (u.BonusTomeHp > 0f) w.WriteNumber("bth", u.BonusTomeHp);
                     if (u.BonusTomeDamage > 0f) w.WriteNumber("btd", u.BonusTomeDamage);
@@ -1039,6 +1040,7 @@ namespace ForsakenLords.Core
                         TalentTier1 = ue.TryGetProperty("tal1", out var t1El) ? (HeroTalent)t1El.GetInt32() : HeroTalent.None,
                         TalentTier2 = ue.TryGetProperty("tal2", out var t2El) ? (HeroTalent)t2El.GetInt32() : HeroTalent.None,
                         HasVenomOrb = ue.TryGetProperty("vorb", out var vbEl) && vbEl.GetBoolean(),
+                        HasFrostArrows = ue.TryGetProperty("farr", out var faEl) && faEl.GetBoolean(),
                         IsCustomScaledBoss = ue.TryGetProperty("csb", out var csbEl) && csbEl.GetBoolean(),
                         BonusTomeHp = ue.TryGetProperty("bth", out var bthEl) ? (float)bthEl.GetDouble() : 0f,
                         BonusTomeDamage = ue.TryGetProperty("btd", out var btdEl) ? (float)btdEl.GetDouble() : 0f,
@@ -1293,6 +1295,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("t1", (int)fh.TalentTier1);
                 w.WriteNumber("t2", (int)fh.TalentTier2);
                 w.WriteBoolean("vo", fh.HasVenomOrb);
+                w.WriteBoolean("fa", fh.HasFrostArrows);
                 if (fh.BonusTomeHp > 0f) w.WriteNumber("bth", fh.BonusTomeHp);
                 if (fh.BonusTomeDamage > 0f) w.WriteNumber("btd", fh.BonusTomeDamage);
                 if (fh.BonusTomeArmor > 0f) w.WriteNumber("bta", fh.BonusTomeArmor);
@@ -1349,6 +1352,7 @@ namespace ForsakenLords.Core
                     TalentTier1 = fe.TryGetProperty("t1", out var t1El) ? (HeroTalent)t1El.GetInt32() : HeroTalent.None,
                     TalentTier2 = fe.TryGetProperty("t2", out var t2El) ? (HeroTalent)t2El.GetInt32() : HeroTalent.None,
                     HasVenomOrb = fe.TryGetProperty("vo", out var voEl) && voEl.GetBoolean(),
+                    HasFrostArrows = fe.TryGetProperty("fa", out var faEl) && faEl.GetBoolean(),
                     BonusTomeHp = fe.TryGetProperty("bth", out var bthEl) ? (float)bthEl.GetDouble() : 0f,
                     BonusTomeDamage = fe.TryGetProperty("btd", out var btdEl) ? (float)btdEl.GetDouble() : 0f,
                     BonusTomeArmor = fe.TryGetProperty("bta", out var btaEl) ? (float)btaEl.GetDouble() : 0f,

@@ -2530,6 +2530,8 @@ namespace ForsakenLords.Rendering
                     if (_buildingSprites.TryGetValue(b.Id, out var offSp)) offSp.Visible = false;
                     continue;
                 }
+                bool visible = IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintExplored(b);
+                bool bLive = IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b);
                 int bKeepTier = _world.GetFaction(b.Faction).KeepTier;
                 Texture2D? tex = SpriteVault.ForBuilding(b, bKeepTier);
                 if (tex == null) continue;
@@ -2561,12 +2563,11 @@ namespace ForsakenLords.Rendering
                     _buildingSprites[b.Id] = sp;
                     _buildingMats[b.Id] = mat;
                 }
-                else if (sp.Texture != tex)
+                else if (bLive && sp.Texture != tex)
                 {
                     sp.Texture = tex;
                 }
 
-                bool visible = IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintExplored(b);
                 sp.Visible = visible;
                 if (!visible) continue;
 
@@ -2586,25 +2587,25 @@ namespace ForsakenLords.Rendering
                     BuildingType.SporeCannon => 142f,
                     _ => 132f
                 };
-                float recoilY = b.Type is BuildingType.Watchtower or BuildingType.SporeCannon or BuildingType.SpineCrawler && b.FireAnimTimer > 0f
+                float recoilY = bLive && b.Type is BuildingType.Watchtower or BuildingType.SporeCannon or BuildingType.SpineCrawler && b.FireAnimTimer > 0f
                     ? MathF.Sin((b.FireAnimTimer / 0.35f) * MathF.PI) * 3.5f : 0f;
-                float workSquash = b.WorkPulseTimer > 0f ? (0.5f + 0.5f * MathF.Sin(_animTime * 11f + b.Id)) * 0.032f : 0f;
-                float baseScale = targetW / Math.Max(1, tex.GetWidth());
+                float workSquash = bLive && b.WorkPulseTimer > 0f ? (0.5f + 0.5f * MathF.Sin(_animTime * 11f + b.Id)) * 0.032f : 0f;
+                float baseScale = targetW / Math.Max(1, (sp.Texture ?? tex).GetWidth());
 
-                float shakeX = b.HitFlashTimer > 0f ? MathF.Sin(_animTime * 95f + b.Id) * 2.8f : 0f;
+                float shakeX = bLive && b.HitFlashTimer > 0f ? MathF.Sin(_animTime * 95f + b.Id) * 2.8f : 0f;
                 sp.Position = new Vector2(b.Center.X + shakeX, b.Center.Y + b.HeightTiles * WorldMap.TileSize * 0.14f + recoilY);
-                sp.Offset = new Vector2(0, -tex.GetHeight() * 0.12f);
+                sp.Offset = new Vector2(0, -(sp.Texture ?? tex).GetHeight() * 0.12f);
                 sp.Scale = new Vector2(baseScale * (1f + workSquash), baseScale * (1f - workSquash));
 
                 var bm = _buildingMats[b.Id];
                 if (bm != null)
                 {
                     bm.SetShaderParameter(SnTime, _animTime + b.Id * 0.7f);
-                    float bBreath = b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && (b.ActiveTraineeIds.Count > 0 || b.TrainQueue.Count > 0) ? 0.008f : 0.0f);
-                    float bHit = b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f;
-                    float bBuild = b.BuildRatio;
-                    float bDmg = b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f;
                     bool hadBState = _buildingDynShaderCache.TryGetValue(b.Id, out var prevB);
+                    float bBreath = b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && (b.ActiveTraineeIds.Count > 0 || b.TrainQueue.Count > 0) ? 0.008f : 0.0f);
+                    float bHit = bLive && b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f;
+                    float bBuild = (bLive || !hadBState) ? b.BuildRatio : prevB.BuildPct;
+                    float bDmg = (bLive || !hadBState) ? (b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f) : prevB.Damage;
                     if (!hadBState || MathF.Abs(prevB.BreathAmp - bBreath) > 0.0005f) bm.SetShaderParameter(SnBreathAmp, bBreath);
                     if (!hadBState || MathF.Abs(prevB.HitFlash - bHit) > 0.005f) bm.SetShaderParameter(SnHitFlash, bHit);
                     if (!hadBState || MathF.Abs(prevB.BuildPct - bBuild) > 0.002f) bm.SetShaderParameter(SnBuildPct, bBuild);
@@ -2651,6 +2652,13 @@ namespace ForsakenLords.Rendering
                 _unitAnimStates.Remove(id);
                 _lastStrideSign.Remove(id);
                 _hitStopFired.Remove(id);
+            }
+            // Also prune off-screen/fogged dead units that created _unitAnimStates without ever allocating a Sprite2D
+            if (_unitAnimStates.Count > _seenUnitIds.Count)
+            {
+                _staleIds.Clear();
+                foreach (var kv in _unitAnimStates) if (!_seenUnitIds.Contains(kv.Key)) _staleIds.Add(kv.Key);
+                for (int si = 0; si < _staleIds.Count; si++) _unitAnimStates.Remove(_staleIds[si]);
             }
 
             for (int i = 0; i < _world.Units.Count; i++)
@@ -2706,10 +2714,11 @@ namespace ForsakenLords.Rendering
                 {
                     animSt.WingPhase += dt * (movingEarly ? 9.2f : 6.4f);
                     int wingSign = MathF.Sin(animSt.WingPhase) >= 0f ? 1 : -1;
-                    if (visible && wingSign == 1 && animSt.LastWingSign == -1)
+                    if (visible && spriteCull.HasPoint(curPos) && wingSign == 1 && animSt.LastWingSign == -1)
                     {
                         bool isXenoFlyer = u.Type is UnitType.Mutalisk or UnitType.Broodlord;
                         Color ringCol = isXenoFlyer ? new Color(0.68f, 0.92f, 0.72f, 0.20f) : new Color(0.96f, 0.88f, 0.72f, 0.24f);
+                        if (_spellRings.Count >= 64) _spellRings.RemoveAt(0);
                         _spellRings.Add(new SpellRingFx
                         {
                             Pos = curPos + new Vector2(6f, 14f),
@@ -2719,7 +2728,7 @@ namespace ForsakenLords.Rendering
                             MaxLife = 0.44f
                         });
                         if (!isXenoFlyer)
-                            SpawnBurst(curPos + new Vector2(6f, 16f), new Color(0.82f, 0.72f, 0.56f, 0.40f), 4, 48f, 3.6f, 0.42f, rise: true);
+                            SpawnBurst(curPos + new Vector2(6f, 16f), new Color(0.82f, 0.72f, 0.56f, 0.40f), 4, 48f, 3.6f, 0.42f, rise: true, ambient: true);
                     }
                     animSt.LastWingSign = wingSign;
                 }
@@ -2825,11 +2834,14 @@ namespace ForsakenLords.Rendering
 
                 if (isDragon || isGryphon)
                 {
-                    // True soaring aerodynamic pitch + head-thrust when breathing fire
+                    // True soaring aerodynamic pitch + head-thrust when breathing fire or diving on attack (Dragon, Griffin & Vesperwing!)
                     tilt = moving ? Math.Clamp(u.Velocity.X / 140f, -1f, 1f) * 0.14f : MathF.Sin(_animTime * 2.1f + u.Id) * 0.03f;
-                    if (u.CastAnimTimer > 0f)
+                    float flyAtkNorm = u.CastAnimTimer > 0f
+                        ? Math.Clamp(u.CastAnimTimer / 0.50f, 0f, 1f)
+                        : (u.AttackAnimTimer > 0f ? Math.Clamp(u.AttackAnimTimer / 0.28f, 0f, 1f) : 0f);
+                    if (flyAtkNorm > 0f)
                     {
-                        float bp = MathF.Sin(Math.Clamp(u.CastAnimTimer / 0.50f, 0f, 1f) * MathF.PI);
+                        float bp = MathF.Sin(flyAtkNorm * MathF.PI);
                         lunge = new Vector2(dirX, dirY) * (bp * 13.5f);
                         tilt += (sp.FlipH ? -1f : 1f) * bp * 0.16f;
                         actScaleX = 1f + bp * 0.09f;
@@ -3025,10 +3037,11 @@ namespace ForsakenLords.Rendering
                 {
                     um.SetShaderParameter(SnTime, _animTime + u.Id * 0.43f);
                     um.SetShaderParameter(SnWindGust, _currentWindGust * 0.45f);
-                    float uSway = u.IsLieutenant ? 0.015f : 0.008f;
-                    float uBreath = isBallista ? 0.0f : 0.018f;
-                    float uBank = isBallista ? 0f : bank;
-                    float uWalkAmp = (moving && !isHoverPsi) ? (isBallista ? 0.028f : (isMounted ? 0.044f : (retreating ? 0.042f : 0.032f))) : 0.0f;
+                    float uSway = u.IsBurrowed ? 0f : (u.IsLieutenant ? 0.015f : 0.008f);
+                    float uBreath = u.IsBurrowed ? 0.010f : (isBallista ? 0.0f : 0.018f);
+                    float uBank = (isBallista || u.IsBurrowed) ? 0f : bank;
+                    float uWalkAmp = ((moving && !isHoverPsi) && !u.IsBurrowed) ? (isBallista ? 0.028f : (isMounted ? 0.044f : (retreating ? 0.042f : 0.032f))) : 0.0f;
+                    if (u.IsBurrowed) actionSwing = 0f;
                     float uHit = u.HitFlashTimer > 0f ? Math.Clamp(u.HitFlashTimer / 0.14f, 0f, 1f) : 0f;
                     float uHeal = u.HealFlashTimer > 0f ? Math.Clamp(u.HealFlashTimer / 0.45f, 0f, 1f) : 0f;
                     float uEmBoost = isDragon ? (u.CastAnimTimer > 0f ? 1.85f : 0.52f) : -1f;
@@ -5078,7 +5091,7 @@ namespace ForsakenLords.Rendering
                             break;
                         }
                     case BuildingType.Blacksmith:
-                        if (b.WorkPulseTimer > 0f)
+                        if ((IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b)) && b.WorkPulseTimer > 0f)
                         {
                             float flash = 0.5f + 0.5f * MathF.Sin(_animTime * 11f + b.Id);
                             Vector2 anvil = c + new Vector2(10f, 2f);
@@ -5147,14 +5160,18 @@ namespace ForsakenLords.Rendering
                     case BuildingType.Overhive:
                         {
                             int kTier = _world?.GetFaction(b.Faction).KeepTier ?? 1;
-                            // Orbiting living Larva eggs around the Overhive (1..4)
-                            for (int li = 0; li < b.LarvaCharges; li++)
+                            bool showLiveLarva = IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b);
+                            // Orbiting living Larva eggs around the Overhive (1..4; visible fog only for enemy!)
+                            if (showLiveLarva)
                             {
-                                float ang = _animTime * 0.9f + li * (MathF.Tau / Math.Max(1, b.LarvaCharges));
-                                Vector2 lp = c + new Vector2(MathF.Cos(ang) * 58f, MathF.Sin(ang) * 28f + 16f);
-                                VisualCraft.DrawSoftGlow(ci, lp, 14f, new Color(0.56f, 1f, 0.28f, 0.45f));
-                                ci.DrawCircle(lp, 4.8f, new Color(0.46f, 0.98f, 0.26f, 0.96f));
-                                ci.DrawCircle(lp + new Vector2(-1.4f, -1.4f), 2.0f, new Color(0.88f, 1f, 0.72f));
+                                for (int li = 0; li < b.LarvaCharges; li++)
+                                {
+                                    float ang = _animTime * 0.9f + li * (MathF.Tau / Math.Max(1, b.LarvaCharges));
+                                    Vector2 lp = c + new Vector2(MathF.Cos(ang) * 58f, MathF.Sin(ang) * 28f + 16f);
+                                    VisualCraft.DrawSoftGlow(ci, lp, 14f, new Color(0.56f, 1f, 0.28f, 0.45f));
+                                    ci.DrawCircle(lp, 4.8f, new Color(0.46f, 0.98f, 0.26f, 0.96f));
+                                    ci.DrawCircle(lp + new Vector2(-1.4f, -1.4f), 2.0f, new Color(0.88f, 1f, 0.72f));
+                                }
                             }
                             if (kTier >= 2)
                             {
@@ -5230,7 +5247,7 @@ namespace ForsakenLords.Rendering
                             ci.DrawCircle(cb, 4.4f, new Color(1f, 0.52f, 0.18f));
                             ci.DrawCircle(cb + new Vector2(2.6f, -2.6f), 2.0f, new Color(1f, 0.92f, 0.44f));
                         }
-                        if (b.FireAnimTimer > 0f)
+                        if ((IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b)) && b.FireAnimTimer > 0f)
                         {
                             float mt = b.FireAnimTimer / 0.35f;
                             Color mc = b.TowerMode == TowerUpgradeMode.ArcaneFrost ? new Color(0.44f, 0.92f, 1f, mt * 0.85f) : new Color(1f, 0.74f, 0.24f, mt * 0.88f);
@@ -5249,7 +5266,7 @@ namespace ForsakenLords.Rendering
                             ci.DrawArc(vb, 9.5f, 0, Mathf.Tau, 14, new Color(0.56f, 1f, 0.24f, 0.95f), 1.8f);
                             DrawTri(ci, vb + new Vector2(0, -5.5f), vb + new Vector2(4.5f, 3.5f), vb + new Vector2(-4.5f, 3.5f), new Color(0.62f, 1f, 0.28f));
                         }
-                        if (b.FireAnimTimer > 0f)
+                        if ((IsTitleDiorama || b.Faction == LocalFaction || IsBuildingFootprintVisible(b)) && b.FireAnimTimer > 0f)
                             VisualCraft.DrawSoftGlow(ci, c + new Vector2(0, -32f), 28f * (b.FireAnimTimer / 0.35f) + 8f, new Color(0.46f, 1f, 0.28f, 0.70f));
                         break;
                     case BuildingType.SporeCannon:
@@ -7037,7 +7054,9 @@ namespace ForsakenLords.Rendering
                         : new Color(0.42f, 0.92f, 1f, 0.78f);
                     ci.DrawRect(br.Grow(3f), col, false, 2.0f);
                     string hint = hostile && hasSelectedCombat ? "SIEGE " : (!hostile && hasSelectedWorker && (!b.IsConstructed || b.Hp < b.MaxHp) ? (b.IsConstructed ? "REPAIR " : "BUILD ") : "");
-                    DrawHoverPill(ci, new Vector2(b.Center.X, br.Position.Y - 14f), $"{hint}{b.Spec.ShortName} • {(int)b.Hp}/{(int)b.MaxHp}", col);
+                    bool showLiveHp = b.Faction == LocalFaction || IsBuildingFootprintVisible(b);
+                    string hpSuffix = showLiveHp ? $" • {(int)b.Hp}/{(int)b.MaxHp}" : "";
+                    DrawHoverPill(ci, new Vector2(b.Center.X, br.Position.Y - 14f), $"{hint}{b.Spec.ShortName}{hpSuffix}", col);
                     return;
                 }
             }

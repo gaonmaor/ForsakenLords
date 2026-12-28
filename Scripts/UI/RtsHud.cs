@@ -50,7 +50,7 @@ namespace ForsakenLords.UI
             _pings.Add(new BattlePing { WorldPos = worldPos, Life = 3.2f, MaxLife = 3.2f, RingColor = ringColor ?? new Color(1f, 0.24f, 0.20f) });
         }
 
-        public override void _Ready() { MouseFilter = MouseFilterEnum.Stop; CustomMinimumSize = new Vector2(192, 132); }
+        public override void _Ready() { MouseFilter = MouseFilterEnum.Stop; ClipContents = true; CustomMinimumSize = new Vector2(192, 132); }
         public override void _Process(double delta)
         {
             float dt = (float)delta;
@@ -238,7 +238,7 @@ namespace ForsakenLords.UI
                 var cn = _world.CreepNodes[i];
                 if (!cn.IsAlive) continue;
                 Int2 cnt = map.WorldToTile(cn.Position);
-                if (cn.Faction != LocalFaction && map.GetFog(cnt.X, cnt.Y) == FogState.Unexplored) continue;
+                if (cn.Faction != LocalFaction && map.GetFog(cnt.X, cnt.Y) != FogState.Visible) continue;
                 float rPx = (cn.CreepRadius / map.WorldWidth) * Size.X;
                 Vector2 cp = new(cn.Position.X / map.WorldWidth * Size.X, cn.Position.Y / map.WorldHeight * Size.Y);
                 DrawCircle(cp, rPx, new Color(0.56f, 0.18f, 0.66f, 0.36f));
@@ -4323,6 +4323,28 @@ namespace ForsakenLords.UI
         public void ShowWorkshopModalForJudge() { if (_workshopModal != null) OpenTopModal(_workshopModal, preservePauseReturn: false); }
         public void ShowHowToPlayModalForJudge() { if (_howToPlayModal != null) OpenTopModal(_howToPlayModal, preservePauseReturn: false); }
         public void ShowSaveLoadModalForJudge() => ShowSaveLoadModal(new SaveSlotMeta?[3], true);
+
+        public bool AuditSaveOverwriteConfirmForJudge()
+        {
+            if (_saveLoadListBox == null) return false;
+            Button? ovBtn = null, delBtn = null;
+            void Scan(Node n)
+            {
+                if (n is Button b)
+                {
+                    if (b.Text == "OVERWRITE" && ovBtn == null) ovBtn = b;
+                    else if (b.Text == "DEL" && delBtn == null) delBtn = b;
+                }
+                foreach (Node ch in n.GetChildren()) Scan(ch);
+            }
+            Scan(_saveLoadListBox);
+            if (ovBtn == null || delBtn == null) return false;
+            ovBtn.EmitSignal(BaseButton.SignalName.Pressed);
+            bool armedOv = ovBtn.Text == "CONFIRM?";
+            delBtn.EmitSignal(BaseButton.SignalName.Pressed);
+            bool armedDelDisarmedOv = delBtn.Text == "SURE?" && ovBtn.Text == "OVERWRITE";
+            return armedOv && armedDelDisarmedOv;
+        }
 
         public void HideAllModalsForJudge()
         {
@@ -11313,7 +11335,7 @@ namespace ForsakenLords.UI
                 tree.Nodes.Add(new TechNode { Label = "WATCHTOWER", SubLabel = "Frost / Cannon", CostTimber = GameCatalog.Watchtower.CostTimber, CostOre = GameCatalog.Watchtower.CostOre, Pos = new(540, 74), Icon = SpriteVault.BldWatchtower, Accent = steel, Detail = "Watchtower — Upgrades into Arcane Frost Spire (single-target slow) or Heavy Cannon Bastion (AoE splash)." });
                 tree.Nodes.Add(new TechNode { Label = "STABLES", SubLabel = "Mounted • Griffin", CostTimber = GameCatalog.Stables.CostTimber, CostOre = GameCatalog.Stables.CostOre, Pos = new(540, 152), Icon = SpriteVault.BldStables, Accent = gold, Detail = "Warhorse Stables — Mounts Shieldguard->Sunlance, Longbowman->Windstrider, Sunpriest->Dawnstrider, Stormrider Captain & Skyclaw Griffins (Keep T2+)." });
                 tree.Nodes.Add(new TechNode { Label = "BLACKSMITH", SubLabel = "Arms • Siege Tech", CostTimber = GameCatalog.Blacksmith.CostTimber, CostOre = GameCatalog.Blacksmith.CostOre, Pos = new(540, 232), Icon = SpriteVault.BldBlacksmith, Accent = fire, Detail = "Blacksmith — Researches Weapons, Armor & Torsion Guild siege upgrades; crafts Ironbolt Ballistas and trains Ironbreaker, Arbalest & Pyromancer." });
-                tree.Nodes.Add(new TechNode { Label = "ALTAR", SubLabel = "3 Heroes • Vigor", CostTimber = GameCatalog.AltarOfLords.CostTimber, CostOre = GameCatalog.AltarOfLords.CostOre, Pos = new(540, 310), Icon = SpriteVault.BldAltar, Accent = arc, Detail = "Altar of Lords — Ascends up to 3 Heroes, revives fallen Heroes keeping Relics, and researches Sacred Vigor." });
+                tree.Nodes.Add(new TechNode { Label = "ALTAR", SubLabel = "3 Heroes • Vigor", CostTimber = GameCatalog.AltarOfLords.CostTimber, CostOre = GameCatalog.AltarOfLords.CostOre, Pos = new(540, 310), Icon = SpriteVault.BldAltar, Accent = arc, Detail = "Altar of Lords (Requires Keep T2 + Barracks) — Ascends up to 3 Heroes, revives fallen Heroes keeping Relics, and researches Sacred Vigor." });
                 tree.Nodes.Add(new TechNode { Label = "FOUNDRY", SubLabel = "Sapper • Trebuchet", CostTimber = GameCatalog.SiegeWorkshop.CostTimber, CostOre = GameCatalog.SiegeWorkshop.CostOre, Pos = new(756, 134), Icon = SpriteVault.BldSiegeWorkshop, Accent = fire, Detail = "Siege Foundry (Requires Keep T2 + Blacksmith) — Builds Ballistas, Alchemist Sappers (2.8× fire splash) & Brimstone Trebuchets." });
                 tree.Nodes.Add(new TechNode { Label = "WYRMSPIRE", SubLabel = "Emberwyrm Dragon", CostTimber = GameCatalog.DragonRoost.CostTimber, CostOre = GameCatalog.DragonRoost.CostOre, Pos = new(756, 252), Icon = SpriteVault.BldDragonRoost, Accent = fire, Detail = "Wyrmspire (Requires Keep T2 + Altar) — Hatches flying Emberwyrm Dragons & researches Volcanic Scales." });
 
@@ -11340,7 +11362,7 @@ namespace ForsakenLords.UI
                 (string formula, string result, UnitType ut)[] combos =
                 {
                     ("Combat + Archery", "Bladewarden (Hybrid)", UnitType.Warden),
-                    ("Combat + Arcane", "Dawnblade (Templar)", UnitType.Templar),
+                    ("Combat + Arcane", "Dawnblade (Holy Melee)", UnitType.Templar),
                     ("Archery + Arcane", "Starweaver (Frost)", UnitType.Spellbow),
                     ("All 3 Arts", "Grand Archon (T3)", UnitType.Champion),
                     ("Stables + Shieldguard", "Sunlance (Cavalry)", UnitType.KnightRider),
