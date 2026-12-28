@@ -493,6 +493,7 @@ namespace ForsakenLords.Tests
             Run("v1.62.0 Wave-30A: Zero CanvasItem leak, StyleBox cache, Portrait overlays, Rally-Follow VFX, Camera chat guard & WebAudio priority", TestV162Wave30ALeakGcHudAndAudioGuards);
             Run("v1.62.0 Wave-30B: TownPortal hygiene, AutoCast range/air guard, SwiftMarch persistent CD, LAN sync, FindPathInto & Split/Militia fixes", TestV162Wave30BSimTownPortalAutoCastAndLanParity);
             Run("v1.63.0 Wave-31A: Paused Save SimSpeed!=0, Replay stump-leak/scrub/fog, Map Editor 96x64/path, LAN fog & AI Retreat/AntiAir", TestV163Wave31ASaveReplayEditorLanAndAiMicro);
+            Run("v1.63.0 Wave-31B: World Hover affordance, Ghost Ore-buffer/reason, Xeno Bio-SFX, Order reticles, Hero LvUp toast & Tutorial 5/5", TestV163Wave31BRtsFeelHoverGhostXenoAudioAndTutorial5);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10715,6 +10716,47 @@ namespace ForsakenLords.Tests
             Assert(main.Contains("if (_localFaction != FactionId.Player) _world.Map.ResetFog();")
                 && main.Contains("if (data.Header.MissionId > 0)"),
                 "Main.cs must reset LAN Client fog and reconstruct Campaign/Survival worlds in OpenReplayTheater.");
+        }
+
+        private static void TestV163Wave31BRtsFeelHoverGhostXenoAudioAndTutorial5()
+        {
+            // 1. Bespoke Xeno spawn event tags for VoidStinger & Broodlord
+            var xw = new SimulationWorld(16310, MapPreset.TwinFords, SkirmishDifficulty.Squire, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            xw.Player.Timber = 900; xw.Player.Ore = 900; xw.Player.KeepTier = 3; xw.Player.PopCap = 40;
+            var ov = xw.GetKeep(FactionId.Player)!;
+            var pool = xw.SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(ov.TileOrigin.X + 4, ov.TileOrigin.Y - 3), true);
+            Assert(xw.QueueBuildingUnit(pool.Id, UnitType.VoidStinger), "SpawningPool must queue VoidStinger.");
+            bool sawStingerTag = false;
+            for (int i = 0; i < 180 && !sawStingerTag; i++)
+            {
+                xw.Step(0.1f);
+                for (int ei = 0; ei < xw.Events.Count; ei++)
+                    if (xw.Events[ei].Kind == SimEventKind.UnitTrained && xw.Events[ei].Text == "XENO_VOID_STINGER")
+                        sawStingerTag = true;
+            }
+            Assert(sawStingerTag, "Training VoidStinger must emit bespoke XENO_VOID_STINGER bio-SFX tag.");
+
+            // 2. Static checks across Renderer, Main, Audio, HUD & CampaignPlaytestJudge
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string cpj = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+
+            Assert(wr.Contains("DrawWorldHoverAffordance(") && wr.Contains("PendingOrderCursorKind")
+                && wr.Contains("Color oreBufCell") && wr.Contains("invalidReason"),
+                "WorldRenderer must draw pre-click World Hover affordance, distinct AttackMove/Patrol/Bombard reticles & Ore-buffer/reason ghost feedback.");
+            Assert(main.Contains("CheckPlaceBuilding(_localFaction, bt, origin, out string failReason)")
+                && main.Contains("— LV.3 TALENT READY!")
+                && main.Contains("SuppressWorldHover"),
+                "Main.cs must surface exact building placement failure reasons, suppress hover over GUI/touch & celebrate Hero Level-Up toasts.");
+            Assert(aud.Contains("XENO_VOID_STINGER") && aud.Contains("XENO_BROODLORD") && aud.Contains("XENO_SPORE_LURKER") && aud.Contains("XENO_BILE_BOMBER"),
+                "RtsAudioEngine must route bespoke Xeno unit-ready tags to pitch-sculpted bio-SFX.");
+            Assert(hud.Contains("ARMY ×{armyCnt} ({idleArmyCnt})") && hud.Contains("$\"DUTY ({idleCnt})\""),
+                "RtsHud must display idle combat counts on ARMY button and idle worker counts on inactive DUTY tab.");
+            Assert(cpj.Contains("w.TutorialStep == 5 && w.Status == MatchStatus.Victory"),
+                "CampaignPlaytestJudge must verify full 5/5 Tutorial Victory.");
         }
     }
 }

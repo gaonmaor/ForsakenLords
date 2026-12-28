@@ -969,6 +969,29 @@ namespace ForsakenLords.Audio
                             PlayThrottled("sfx_xeno_ravager_roar", -3.0f, 0.40f, 0.04f);
                             if (ev.Faction == LocalFaction && _xenoMode) { _lastReadyVoiceTime = _clock; PlayVoiceId("hivemind_leviathan", -0.4f); }
                         }
+                        else if (ev.Text == "XENO_VOID_STINGER")
+                        {
+                            PlayThrottled("sfx_xeno_wing_buzz", -6.0f, 0.30f, 0.06f);
+                            PlayThrottled("sfx_xeno_screech", -9.0f, 0.35f, 0.08f);
+                        }
+                        else if (ev.Text == "XENO_BROODLORD")
+                        {
+                            PlayThrottled("sfx_xeno_wing_buzz", -5.0f, 0.35f, 0.05f);
+                            PlayThrottled("sfx_xeno_ravager_roar", -6.5f, 0.40f, 0.05f);
+                        }
+                        else if (ev.Text == "XENO_SPORE_LURKER")
+                        {
+                            PlayThrottled("sfx_lurker_burrow", -6.0f, 0.35f, 0.05f);
+                            PlayThrottled("sfx_xeno_spitter_hiss", -8.5f, 0.35f, 0.06f);
+                        }
+                        else if (ev.Text == "XENO_BILE_BOMBER")
+                            PlayThrottled("sfx_xeno_bomber_bubble", -6.0f, 0.35f, 0.06f);
+                        else if (ev.Text == "XENO_RAVAGER")
+                            PlayThrottled("sfx_xeno_ravager_roar", -6.0f, 0.35f, 0.06f);
+                        else if (ev.Text == "XENO_SPITTER")
+                            PlayThrottled("sfx_xeno_spitter_hiss", -6.5f, 0.35f, 0.06f);
+                        else if (ev.Text == "XENO_MUTALISK")
+                            PlayThrottled("sfx_xeno_wing_buzz", -6.0f, 0.35f, 0.06f);
                         else if (ev.Text == "XENO_SPAWN")
                             PlayThrottled("sfx_xeno_screech", -8.0f, 0.35f, 0.10f);
                         else

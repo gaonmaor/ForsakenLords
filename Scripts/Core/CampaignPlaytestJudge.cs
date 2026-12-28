@@ -546,10 +546,12 @@ namespace ForsakenLords.Core
                 return;
             }
 
-            // Bonus Side-Quest: send Hero + up to 2 escorts ONLY on siege goals when we have a healthy 8+ army (never derail CollectRelics or split small early squads!)
+            // Bonus Side-Quest: send a small detachment on VisitShrine/RescueScouts once army >= 4, or >= 8 for boss side-quests
+            var activeSq = w.ActiveMissionId > 0 ? CampaignCatalog.GetSideQuest(w.ActiveMissionId) : null;
+            int sqMinArmy = (activeSq != null && activeSq.Kind is SideQuestKind.VisitShrine or SideQuestKind.RescueScouts) ? 4 : 8;
             if (w.SideQuestActive && !w.SideQuestCompleted
-                && w.ActiveMissionGoalKind is MissionGoalKind.DestroyStronghold or MissionGoalKind.DestroyStructures
-                && armyIds.Count >= 8)
+                && w.ActiveMissionGoalKind is MissionGoalKind.DestroyStronghold or MissionGoalKind.DestroyStructures or MissionGoalKind.CollectRelics
+                && armyIds.Count >= sqMinArmy)
             {
                 var sqSquad = new List<int>(3);
                 for (int hi = 0; hi < armyIds.Count && sqSquad.Count < 3; hi++)
@@ -671,9 +673,19 @@ namespace ForsakenLords.Core
             for (int i = 0; i < 48; i++) w.Step(0.25f);
             var tw = w.GetBuildingOfType(FactionId.Player, BuildingType.Watchtower, true);
             if (tw != null) w.StartTowerUpgrade(tw.Id, TowerUpgradeMode.ArcaneFrost, FactionId.Player);
-            for (int i = 0; i < 60; i++) w.Step(0.25f);
+            for (int i = 0; i < 160 && w.Status == MatchStatus.Playing; i++)
+            {
+                w.Step(0.25f);
+                if (w.TutorialStep == 4 && i % 8 == 0)
+                {
+                    var combat = w.GetCombatUnits(FactionId.Player);
+                    var ids = new List<int>(combat.Count);
+                    for (int ci = 0; ci < combat.Count; ci++) ids.Add(combat[ci].Id);
+                    if (ids.Count > 0) w.IssueGroupAttackMove(ids, keep.Center + new Vec2(280f, -140f), FormationKind.Line);
+                }
+            }
             report.TutorialStepReached = w.TutorialStep;
-            report.TutorialPassed = w.TutorialStep >= 3;
+            report.TutorialPassed = w.TutorialStep == 5 && w.Status == MatchStatus.Victory;
         }
 
         private static MatchReplayData? RunSurvivalPlaytest(FullPlaythroughReport report, string version, bool recordReplay)

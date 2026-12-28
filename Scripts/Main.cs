@@ -454,6 +454,7 @@ namespace ForsakenLords
                         {
                             _pendingAttackMoveUnitId = _selectedUnitId >= 0 ? _selectedUnitId : _selectedUnitIds[0];
                             _renderer.PendingMoveMode = true;
+                            _renderer.PendingOrderCursor = PendingOrderCursorKind.AttackMove;
                             _hud.SetModeBanner("Tap map to Attack-Move [V]");
                         }
                         _audio.PlayUiClick();
@@ -497,6 +498,7 @@ namespace ForsakenLords
                         {
                             _pendingPatrolUnitId = _selectedUnitId >= 0 ? _selectedUnitId : _selectedUnitIds[0];
                             _renderer.PendingMoveMode = true;
+                            _renderer.PendingOrderCursor = PendingOrderCursorKind.Patrol;
                             _hud.SetModeBanner("Tap map to set Patrol route [L]");
                         }
                         _audio.PlayUiClick();
@@ -1267,6 +1269,7 @@ namespace ForsakenLords
                 CancelPendingModes();
                 _pendingAttackMoveUnitId = uid;
                 _renderer.PendingMoveMode = true;
+                _renderer.PendingOrderCursor = PendingOrderCursorKind.AttackMove;
                 _audio.PlayUiClick();
                 _hud.SetModeBanner("Tap map to Attack-Move [V]");
             };
@@ -1276,6 +1279,7 @@ namespace ForsakenLords
                 CancelPendingModes();
                 _pendingPatrolUnitId = uid;
                 _renderer.PendingMoveMode = true;
+                _renderer.PendingOrderCursor = PendingOrderCursorKind.Patrol;
                 _audio.PlayUiClick();
                 _hud.SetModeBanner("Tap map to set Patrol route [L]");
             };
@@ -1285,6 +1289,7 @@ namespace ForsakenLords
                 CancelPendingModes();
                 _pendingBombardUnitId = uid;
                 _renderer.PendingMoveMode = true;
+                _renderer.PendingOrderCursor = PendingOrderCursorKind.Bombard;
                 _audio.PlayUiClick();
                 _hud.SetModeBanner("Tap ground to Bombard with splash");
             };
@@ -1296,6 +1301,7 @@ namespace ForsakenLords
                 CancelPendingModes();
                 _pendingAttackMoveUnitId = _selectedUnitIds[0];
                 _renderer.PendingMoveMode = true;
+                _renderer.PendingOrderCursor = PendingOrderCursorKind.AttackMove;
                 _audio.PlayUiClick();
                 _hud.SetModeBanner($"Tap map to Attack-Move ({_selectedUnitIds.Count} units) [V]");
             };
@@ -1383,6 +1389,8 @@ namespace ForsakenLords
                 if (_world.ChooseHeroTalent(hid, tal))
                 {
                     _audio.PlayUiClick();
+                    var th = _world.GetUnit(hid);
+                    if (th != null) _renderer.SpawnCommandPing(new Vector2(th.Position.X, th.Position.Y), new Color(1f, 0.88f, 0.30f));
                     _hud.ShowToast($"Talent: {GameCatalog.GetTalentName(tal)}!", new Color(1f, 0.86f, 0.34f));
                 }
             };
@@ -3391,7 +3399,11 @@ namespace ForsakenLords
             }
 
             if (_judge?.Active != true)
+            {
                 _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
+                bool isMobileOs = OS.HasFeature("android") || OS.HasFeature("ios");
+                _renderer.SuppressWorldHover = _pauseMenuOpen || _hud.IsRadialOrQuickMenuOpen || GetViewport().GuiGetHoveredControl() != null || isMobileOs;
+            }
             if (!_pauseMenuOpen)
             {
                 if (!_lan.IsClient && !_lan.IsSpectator)
@@ -3469,6 +3481,14 @@ namespace ForsakenLords
                                 _hud.ShowToast(alertMsg, alertCol);
                                 if (_profile.Data.SubtitlesEnabled) _hud.ShowSubtitle($"[ALERT] {alertMsg}", 3.5f);
                             }
+                        }
+                        else if (ev.Kind == SimEventKind.HeroLevelUp && ev.Faction == _localFaction)
+                        {
+                            string lvMsg = string.IsNullOrEmpty(ev.Text) ? "Hero Leveled Up!" : ev.Text;
+                            if ((int)ev.Value == 3) lvMsg += " — LV.3 TALENT READY!";
+                            else if ((int)ev.Value == 6) lvMsg += " — ULTIMATE + TALENT READY!";
+                            _hud.ShowToast(lvMsg, new Color(1f, 0.88f, 0.32f));
+                            RecordAlertHistory(ev.Position, lvMsg);
                         }
                         else if (ev.Kind == SimEventKind.BuildingDestroyed) _camera.AddShake(9f);
                         else if (ev.Kind == SimEventKind.HeroAbilityCast || (ev.Kind == SimEventKind.AttackRanged && ev.Text == "BOULDER_HIT"))
@@ -3624,7 +3644,13 @@ namespace ForsakenLords
                     _renderer.SpawnCommandPing(worldPos, new Color(0.45f, 1f, 0.56f));
                     CancelPendingModes();
                 }
-                else _renderer.SpawnFloatingText(worldPos, "Cannot place here", new Color(1f, 0.42f, 0.36f), 0.9f);
+                else
+                {
+                    _world.CheckPlaceBuilding(_localFaction, bt, origin, out string failReason);
+                    string msg = string.IsNullOrEmpty(failReason) ? "Cannot place here" : failReason;
+                    _renderer.SpawnFloatingText(worldPos, msg, new Color(1f, 0.42f, 0.36f), 1.0f);
+                    _hud.ShowToast(msg, new Color(1f, 0.46f, 0.36f));
+                }
                 return;
             }
 
@@ -5341,7 +5367,7 @@ namespace ForsakenLords
             _placingBuilding = null; _pendingOrderSquadId = -1; _pendingOrderType = null;
             _pendingMoveUnitId = -1; _pendingAttackMoveUnitId = -1; _pendingPatrolUnitId = -1; _pendingBombardUnitId = -1; _pendingMoveSquadId = -1; _pendingRallyBuildingId = -1; _pendingAssignSquadId = -1;
             _renderer.PlacingBuildingType = null; _renderer.PendingZoneOrder = null;
-            _renderer.PendingMoveMode = false; _renderer.PendingRallyBuildingId = -1; _renderer.PendingAssignSquadId = -1;
+            _renderer.PendingMoveMode = false; _renderer.PendingOrderCursor = null; _renderer.PendingRallyBuildingId = -1; _renderer.PendingAssignSquadId = -1;
             _lassoModeEnabled = false;
             if (_camera != null) _camera.LassoModeEnabled = false;
             _hud.SetLassoActive(false); _hud.SetLassoRect(null);

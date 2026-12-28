@@ -2012,9 +2012,14 @@ namespace ForsakenLords.UI
             float armyBot = 6f + (vpArmy.Y < 520f ? 106f : (vpArmy.X < 1180f ? 128f : (vpArmy.X >= 1760f ? 172f : 152f))) + (vpArmy.Y < 520f ? 46f + 34f : 56f + 44f);
             bool shortCtxOverlap = vpArmy.Y < 520f && _contextPanel != null && _contextPanel.Visible && (vpArmy.Y + _contextPanel.OffsetTop) < armyBot + 10f;
             int armyCnt = _world.GetCombatUnits(LocalFaction).Count;
+            int idleArmyCnt = _world.GetIdleCombatUnits(LocalFaction).Count;
             _armyBtn.Visible = armyCnt > 0 && !phoneOpenDrawer && !shortCtxOverlap && !_replayModeActive && !_editorModeActive && !_spectatorModeActive;
-            if (_armyBtnLbl != null) _armyBtnLbl.Text = $"ARMY ×{armyCnt}";
-            else _armyBtn.Text = $"ARMY ×{armyCnt}";
+            string armyTxt = idleArmyCnt > 0 ? $"ARMY ×{armyCnt} ({idleArmyCnt})" : $"ARMY ×{armyCnt}";
+            if (_armyBtnLbl != null) _armyBtnLbl.Text = armyTxt;
+            else _armyBtn.Text = armyTxt;
+            _armyBtn.TooltipText = idleArmyCnt > 0
+                ? $"Select All Combat Army ({armyCnt} total, {idleArmyCnt} idle) • [F6] All • [,]/[F7] Idle Army"
+                : $"Select All Combat Army ({armyCnt} units) • [F6]";
         }
 
         private void TriggerCmdToggle()
@@ -4175,8 +4180,8 @@ namespace ForsakenLords.UI
                 _dutyFindIdleBtn.Modulate = idleCnt > 0 ? Colors.White : new Color(0.55f, 0.55f, 0.60f);
                 _dutyWorkAllBtn.Modulate = idleCnt > 0 ? Colors.White : new Color(0.55f, 0.55f, 0.60f);
             }
-            // Live subtle tab notification dots (zero width shift, only when tab is inactive)
-            SetTabBadge(_tabDutiesBtn, _activeTab != 4 && idleCnt > 0, "DUTY");
+            // Live subtle tab notification dots (show exact idle worker count on inactive DUTY tab so phone players never miss lazy workers!)
+            SetTabBadge(_tabDutiesBtn, _activeTab != 4 && idleCnt > 0, idleCnt > 0 && _activeTab != 4 ? $"DUTY ({idleCnt})" : "DUTY");
             {
                 var kp = _world.GetKeep(LocalFaction);
                 bool trainReady = kp != null && kp.TrainQueue.Count == 0 && p.PopFree > 0 && p.Ore >= GameCatalog.GetUnit(p.Race == RaceId.XenoHive ? UnitType.Drone : UnitType.Peasant).TrainCostOre;

@@ -5619,7 +5619,9 @@ namespace ForsakenLords.Core
                 var pKeep = GetKeep(FactionId.Player)!;
                 for (int i = 0; i < 3; i++)
                 {
-                    var raider = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, pKeep.Center + new Vec2(280f + i * 24f, -150f));
+                    var raider = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Footman, pKeep.Center + new Vec2(360f + i * 24f, -180f));
+                    raider.MaxHp = MathF.Round(raider.MaxHp * 0.72f);
+                    raider.Hp = raider.MaxHp;
                     IssueUnitAttackMove(raider.Id, pKeep.Center);
                 }
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Enemy, 4, "Tutorial 5/5: Defeat the scout raiders!"));
@@ -5802,6 +5804,13 @@ namespace ForsakenLords.Core
                                 UnitType.Cerebrate => "XENO_CEREBRATE",
                                 UnitType.BroodQueen => "XENO_BROOD_QUEEN",
                                 UnitType.HiveLeviathan => "XENO_LEVIATHAN",
+                                UnitType.VoidStinger => "XENO_VOID_STINGER",
+                                UnitType.Broodlord => "XENO_BROODLORD",
+                                UnitType.SporeLurker => "XENO_SPORE_LURKER",
+                                UnitType.BileBomber => "XENO_BILE_BOMBER",
+                                UnitType.Ravager => "XENO_RAVAGER",
+                                UnitType.AcidSpitter => "XENO_SPITTER",
+                                UnitType.Mutalisk => "XENO_MUTALISK",
                                 _ => "XENO_SPAWN"
                             };
                             Events.Add(new SimEvent(SimEventKind.UnitTrained, u.Position, b.Faction, 0f, xTag));

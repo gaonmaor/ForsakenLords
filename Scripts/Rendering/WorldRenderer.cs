@@ -37,6 +37,7 @@ namespace ForsakenLords.Rendering
     }
 
     public enum CommandPingKind { Move, AttackMove, AttackTarget, Gather }
+    public enum PendingOrderCursorKind { Move, AttackMove, Patrol, Bombard }
 
     public struct CommandPingFx
     {
@@ -292,6 +293,8 @@ namespace ForsakenLords.Rendering
         public Vector2 CursorWorldPos { get; set; }
         public SquadOrderType? PendingZoneOrder { get; set; }
         public bool PendingMoveMode { get; set; }
+        public PendingOrderCursorKind? PendingOrderCursor { get; set; }
+        public bool SuppressWorldHover { get; set; }
         public int PendingRallyBuildingId { get; set; } = -1;
         public int PendingAssignSquadId { get; set; } = -1;
 
@@ -3635,13 +3638,50 @@ namespace ForsakenLords.Rendering
                 ci.DrawCircle(CursorWorldPos, 10f, c);
             }
 
-            // 11b. Pending Move order reticle
+            // 11b. Pending Move / Attack-Move / Patrol / Bombard order reticle
             if (PendingMoveMode)
             {
+                var curKind = PendingOrderCursor ?? PendingOrderCursorKind.Move;
                 float p = 1f + MathF.Sin(_animTime * 7f) * 0.14f;
-                ci.DrawArc(CursorWorldPos, 22f * p, 0, Mathf.Tau, 28, new Color(0.28f, 0.96f, 0.78f, 0.90f), 2.6f);
-                ci.DrawArc(CursorWorldPos, 10f, 0, Mathf.Tau, 20, new Color(1f, 0.92f, 0.42f, 0.85f), 2.0f);
-                ci.DrawCircle(CursorWorldPos, 4f, new Color(0.62f, 1f, 0.90f));
+                if (curKind == PendingOrderCursorKind.AttackMove)
+                {
+                    Color amCol = ColorblindMode ? new Color(1f, 0.72f, 0.14f, 0.94f) : new Color(1f, 0.32f, 0.26f, 0.94f);
+                    float r = 20f * p;
+                    ci.DrawArc(CursorWorldPos, r, 0, Mathf.Tau, 28, amCol, 2.8f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(-r - 8f, 0), CursorWorldPos + new Vector2(-6f, 0), amCol, 2.4f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(6f, 0), CursorWorldPos + new Vector2(r + 8f, 0), amCol, 2.4f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(0, -r - 8f), CursorWorldPos + new Vector2(0, -6f), amCol, 2.4f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(0, 6f), CursorWorldPos + new Vector2(0, r + 8f), amCol, 2.4f);
+                    if (_fontBold != null) ci.DrawString(_fontBold, CursorWorldPos + new Vector2(-40f, -r - 12f), "ATTACK-MOVE", HorizontalAlignment.Left, -1, 11, amCol);
+                }
+                else if (curKind == PendingOrderCursorKind.Patrol)
+                {
+                    Color ptCol = new(0.36f, 0.84f, 1f, 0.94f);
+                    float d = 18f * p;
+                    ci.DrawLine(CursorWorldPos + new Vector2(0, -d), CursorWorldPos + new Vector2(d, 0), ptCol, 2.6f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(d, 0), CursorWorldPos + new Vector2(0, d), ptCol, 2.6f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(0, d), CursorWorldPos + new Vector2(-d, 0), ptCol, 2.6f);
+                    ci.DrawLine(CursorWorldPos + new Vector2(-d, 0), CursorWorldPos + new Vector2(0, -d), ptCol, 2.6f);
+                    if (_fontBold != null) ci.DrawString(_fontBold, CursorWorldPos + new Vector2(-24f, -d - 10f), "PATROL", HorizontalAlignment.Left, -1, 11, ptCol);
+                }
+                else if (curKind == PendingOrderCursorKind.Bombard)
+                {
+                    Color bmCol = new(1f, 0.56f, 0.16f, 0.92f);
+                    ci.DrawCircle(CursorWorldPos, 68f, new Color(bmCol.R, bmCol.G, bmCol.B, 0.14f));
+                    ci.DrawArc(CursorWorldPos, 68f * (0.96f + 0.04f * p), 0, Mathf.Tau, 36, bmCol, 2.6f);
+                    ci.DrawArc(CursorWorldPos, 14f * p, 0, Mathf.Tau, 20, new Color(1f, 0.88f, 0.36f, 0.90f), 2.2f);
+                    if (_fontBold != null) ci.DrawString(_fontBold, CursorWorldPos + new Vector2(-30f, -74f), "BOMBARD", HorizontalAlignment.Left, -1, 11, bmCol);
+                }
+                else
+                {
+                    ci.DrawArc(CursorWorldPos, 22f * p, 0, Mathf.Tau, 28, new Color(0.28f, 0.96f, 0.78f, 0.90f), 2.6f);
+                    ci.DrawArc(CursorWorldPos, 10f, 0, Mathf.Tau, 20, new Color(1f, 0.92f, 0.42f, 0.85f), 2.0f);
+                    ci.DrawCircle(CursorWorldPos, 4f, new Color(0.62f, 1f, 0.90f));
+                }
+            }
+            else if (!IsTitleDiorama && !SuppressWorldHover && !PlacingBuildingType.HasValue && !PendingZoneOrder.HasValue && PendingRallyBuildingId < 0)
+            {
+                DrawWorldHoverAffordance(ci);
             }
 
             // 11c. Pending Rally Point live flag preview (tints Gold on Ore, Emerald on Timber, Cyan on Hero/Officer)
@@ -5353,7 +5393,15 @@ namespace ForsakenLords.Rendering
                         new Color(1f, 0.86f, 0.28f));
                 }
                 if (_fontBold != null)
+                {
+                    bool hasTalent = u.Faction == LocalFaction && ((u.HeroLevel >= 3 && u.TalentTier1 == HeroTalent.None) || (u.HeroLevel >= 6 && u.TalentTier2 == HeroTalent.None));
                     ci.DrawString(_fontBold, pAir + new Vector2(-14, -r - 44f), $"LV.{u.HeroLevel}", HorizontalAlignment.Left, -1, 13, new Color(1f, 0.92f, 0.42f));
+                    if (hasTalent)
+                    {
+                        float tBob = MathF.Sin(_animTime * 6.5f) * 3f;
+                        ci.DrawString(_fontBold, pAir + new Vector2(18f, -r - 44f + tBob), "*+", HorizontalAlignment.Left, -1, 13, new Color(1f, 0.86f, 0.22f));
+                    }
+                }
             }
             else if (u.IsLieutenant)
             {
@@ -5830,13 +5878,125 @@ namespace ForsakenLords.Rendering
             }
         }
 
+        private void DrawWorldHoverAffordance(CanvasItem ci)
+        {
+            if (_world == null || _fontBold == null) return;
+            Vec2 cw = new(CursorWorldPos.X, CursorWorldPos.Y);
+            if (cw.X < 8f || cw.Y < 8f || cw.X > _world.Map.WorldWidth - 8f || cw.Y > _world.Map.WorldHeight - 8f) return;
+
+            bool hasSelectedCombat = SelectedSquadId >= 0;
+            bool hasSelectedWorker = false;
+            if (SelectedUnitId >= 0)
+            {
+                var su = _world.GetUnit(SelectedUnitId);
+                if (su != null && su.IsAlive && su.Faction == LocalFaction) { if (su.IsWorker) hasSelectedWorker = true; else hasSelectedCombat = true; }
+            }
+            for (int i = 0; i < SelectedUnitIds.Count && (!hasSelectedCombat || !hasSelectedWorker); i++)
+            {
+                var su = _world.GetUnit(SelectedUnitIds[i]);
+                if (su != null && su.IsAlive && su.Faction == LocalFaction) { if (su.IsWorker) hasSelectedWorker = true; else hasSelectedCombat = true; }
+            }
+
+            // 1. Hovered visible Unit
+            UnitEntity? hovU = null;
+            float bestUd = 30f;
+            for (int i = 0; i < _world.Units.Count; i++)
+            {
+                var u = _world.Units[i];
+                if (!u.IsAlive || u.IsHiddenInside) continue;
+                if (u.Faction != LocalFaction)
+                {
+                    Int2 ut = _world.Map.WorldToTile(u.Position);
+                    if (_world.Map.GetFog(ut.X, ut.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction)) continue;
+                }
+                float d = Vec2.Distance(cw, u.Position);
+                if (d < bestUd) { bestUd = d; hovU = u; }
+            }
+            if (hovU != null)
+            {
+                bool hostile = SimulationWorld.AreHostile(LocalFaction, hovU.Faction);
+                Color col = hostile
+                    ? (ColorblindMode ? new Color(1f, 0.68f, 0.14f, 0.88f) : new Color(1f, 0.36f, 0.30f, 0.88f))
+                    : new Color(0.38f, 0.94f, 1f, 0.82f);
+                Vector2 up = new(hovU.Position.X, hovU.Position.Y);
+                ci.DrawArc(up, hovU.Spec.Radius + 7f + MathF.Sin(_animTime * 6f) * 1.5f, 0, Mathf.Tau, 24, col, 2.0f);
+                string tag = hostile && hasSelectedCombat
+                    ? $"ATTACK {hovU.DisplayName} ({(int)hovU.Hp}/{(int)hovU.MaxHp})"
+                    : $"{hovU.DisplayName} • {(int)hovU.Hp}/{(int)hovU.MaxHp} HP";
+                DrawHoverPill(ci, up + new Vector2(0f, -hovU.Spec.Radius - 30f), tag, col);
+                return;
+            }
+
+            // 2. Hovered RelicDrop
+            for (int i = 0; i < _world.RelicDrops.Count; i++)
+            {
+                var rd = _world.RelicDrops[i];
+                if (rd.Collected) continue;
+                Int2 rt = _world.Map.WorldToTile(rd.Position);
+                if (_world.Map.GetFog(rt.X, rt.Y) == FogState.Unexplored && !rd.IsObjectiveRelic) continue;
+                if (Vec2.Distance(cw, rd.Position) <= 32f)
+                {
+                    Vector2 rp = new(rd.Position.X, rd.Position.Y);
+                    Color gc = new(1f, 0.88f, 0.32f, 0.92f);
+                    ci.DrawArc(rp, 22f, 0, Mathf.Tau, 20, gc, 2.2f);
+                    DrawHoverPill(ci, rp + new Vector2(0f, -34f), $"{GameCatalog.GetRelicName(rd.Kind)} (Hero Pickup)", gc);
+                    return;
+                }
+            }
+
+            // 3. Hovered Building
+            for (int i = 0; i < _world.Buildings.Count; i++)
+            {
+                var b = _world.Buildings[i];
+                if (!b.IsAlive) continue;
+                if (b.Faction != LocalFaction && _world.Map.GetFog(b.TileOrigin.X + 1, b.TileOrigin.Y + 1) == FogState.Unexplored) continue;
+                var br = new Rect2(b.TileOrigin.X * WorldMap.TileSize, b.TileOrigin.Y * WorldMap.TileSize, b.WidthTiles * WorldMap.TileSize, b.HeightTiles * WorldMap.TileSize);
+                if (br.HasPoint(CursorWorldPos))
+                {
+                    bool hostile = SimulationWorld.AreHostile(LocalFaction, b.Faction);
+                    Color col = hostile ? new Color(1f, 0.38f, 0.30f, 0.85f) : new Color(0.42f, 0.92f, 1f, 0.78f);
+                    ci.DrawRect(br.Grow(3f), col, false, 2.0f);
+                    string hint = hostile && hasSelectedCombat ? "SIEGE " : (!hostile && hasSelectedWorker && (!b.IsConstructed || b.Hp < b.MaxHp) ? (b.IsConstructed ? "REPAIR " : "BUILD ") : "");
+                    DrawHoverPill(ci, new Vector2(b.Center.X, br.Position.Y - 14f), $"{hint}{b.Spec.ShortName} • {(int)b.Hp}/{(int)b.MaxHp}", col);
+                    return;
+                }
+            }
+
+            // 4. Hovered Resource Tile (Ore / Forest)
+            Int2 ht = _world.Map.WorldToTile(cw);
+            if (_world.Map.InBounds(ht.X, ht.Y) && _world.Map.GetFog(ht.X, ht.Y) != FogState.Unexplored)
+            {
+                TileKind tk = _world.Map.GetTile(ht.X, ht.Y);
+                int amt = _world.Map.GetResource(ht.X, ht.Y);
+                if ((tk == TileKind.OreVein || tk == TileKind.Forest) && amt > 0)
+                {
+                    bool isOre = tk == TileKind.OreVein;
+                    Color rc = isOre ? new Color(1f, 0.84f, 0.26f, 0.86f) : new Color(0.38f, 0.94f, 0.48f, 0.84f);
+                    var tr = new Rect2(ht.X * WorldMap.TileSize + 2f, ht.Y * WorldMap.TileSize + 2f, WorldMap.TileSize - 4f, WorldMap.TileSize - 4f);
+                    ci.DrawRect(tr, rc, false, 2.0f);
+                    string verb = hasSelectedWorker ? (isOre ? "MINE ORE" : "CHOP TIMBER") : (isOre ? "Ore Vein" : "Forest");
+                    DrawHoverPill(ci, new Vector2(tr.GetCenter().X, tr.Position.Y - 12f), $"{verb} • {amt}", rc);
+                }
+            }
+        }
+
+        private void DrawHoverPill(CanvasItem ci, Vector2 center, string text, Color accent)
+        {
+            if (_fontBold == null) return;
+            float pw = MathF.Max(82f, text.Length * 6.8f + 16f);
+            Rect2 pill = new(center.X - pw * 0.5f, center.Y - 14f, pw, 19f);
+            ci.DrawRect(pill, new Color(0.05f, 0.06f, 0.10f, 0.88f));
+            ci.DrawRect(pill, new Color(accent.R, accent.G, accent.B, 0.78f), false, 1.2f);
+            ci.DrawString(_fontBold, new Vector2(pill.Position.X + 8f, pill.Position.Y + 13.5f), text, HorizontalAlignment.Left, -1, 11, new Color(0.98f, 0.96f, 0.90f));
+        }
+
         private void DrawBuildingGhost(CanvasItem ci, BuildingType type)
         {
             if (_world == null) return;
             BuildingSpec spec = GameCatalog.GetBuilding(type);
             Int2 origin = _world.Map.WorldToTile(new Vec2(CursorWorldPos.X, CursorWorldPos.Y));
             origin = new Int2(origin.X - spec.WidthTiles / 2, origin.Y - spec.HeightTiles / 2);
-            bool valid = _world.Map.CanPlaceBuilding(type, origin.X, origin.Y);
+            bool valid = _world.CheckPlaceBuilding(LocalFaction, type, origin, out string invalidReason);
 
             Rect2 rect = new(
                 origin.X * WorldMap.TileSize,
@@ -5856,8 +6016,9 @@ namespace ForsakenLords.Rendering
                 ci.DrawLine(new Vector2(rect.End.X, rect.Position.Y), new Vector2(rect.Position.X, rect.End.Y), tint, 2.5f);
             }
 
-            // Per-tile buildability cells (green/cyan = clear, crimson/amber = blocked) for instant WC3/SC2 placement clarity
+            // Per-tile buildability cells (green/cyan = clear, amber = 1-tile Ore buffer, crimson = blocked)
             Color okCell = ColorblindMode ? new Color(0.18f, 0.90f, 1.0f, 0.24f) : new Color(0.36f, 0.96f, 0.52f, 0.24f);
+            Color oreBufCell = new(1.0f, 0.76f, 0.18f, 0.38f);
             Color badCell = ColorblindMode ? new Color(1.0f, 0.52f, 0.12f, 0.44f) : new Color(1.0f, 0.26f, 0.24f, 0.44f);
             for (int ty = 0; ty < spec.HeightTiles; ty++)
             {
@@ -5867,10 +6028,20 @@ namespace ForsakenLords.Rendering
                     bool tileOk = _world.Map.InBounds(wx, wy)
                         && _world.Map.BuildingOccupancy[_world.Map.Index(wx, wy)] < 0
                         && _world.Map.GetTile(wx, wy) is TileKind.Grass or TileKind.Dirt;
+                    bool nearOre = false;
+                    if (tileOk)
+                    {
+                        for (int oy = -1; oy <= 1 && !nearOre; oy++)
+                            for (int ox = -1; ox <= 1; ox++)
+                                if (_world.Map.InBounds(wx + ox, wy + oy) && _world.Map.GetTile(wx + ox, wy + oy) == TileKind.OreVein)
+                                { nearOre = true; break; }
+                    }
                     var cellR = new Rect2(wx * WorldMap.TileSize + 1f, wy * WorldMap.TileSize + 1f, WorldMap.TileSize - 2f, WorldMap.TileSize - 2f);
-                    ci.DrawRect(cellR, tileOk ? okCell : badCell);
+                    ci.DrawRect(cellR, !tileOk ? badCell : (nearOre ? oreBufCell : okCell));
                 }
             }
+            if (!valid && !string.IsNullOrEmpty(invalidReason))
+                DrawHoverPill(ci, new Vector2(rect.GetCenter().X, rect.End.Y + 18f), invalidReason, new Color(1f, 0.44f, 0.34f));
             // Tile footprint grid lines
             for (int x = 1; x < spec.WidthTiles; x++)
                 ci.DrawLine(new Vector2(rect.Position.X + x * WorldMap.TileSize, rect.Position.Y), new Vector2(rect.Position.X + x * WorldMap.TileSize, rect.End.Y), new Color(tint.R, tint.G, tint.B, 0.40f), 1.5f);
