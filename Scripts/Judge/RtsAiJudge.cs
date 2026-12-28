@@ -3296,6 +3296,13 @@ namespace ForsakenLords.Judge
                         renderer.IsTitleDiorama = false;
                         hud.ShowGameplayHud();
                         hud.SetMapEditorMode(true);
+                        hud.RefreshResponsiveLayoutForJudge();
+                        if (!hud.HasMapEditorButtonsOnScreenForJudge("UNDO", "REDO"))
+                        {
+                            _multiResClips++;
+                            _multiResIssueSamples.Add("[Stage 125] MapEditor UNDO/REDO scrolled offscreen on 915x412!");
+                            GD.PrintErr("[RtsAiJudge] FAIL Stage 125: MapEditor UNDO/REDO not visible onscreen!");
+                        }
                         hud.ShowSettingsModal();
                         hud.RefreshResponsiveLayoutForJudge();
                         if (hud.GetTopVisibleModalName() != "Settings")
@@ -3569,6 +3576,7 @@ namespace ForsakenLords.Judge
                                 sw132.PlayerUnitsLostByType[ui + 1] = 1 + (ui % 2);
                             }
                             hud.ShowEndModal(MatchStatus.Victory, 312f, 1, sw132, Stage132SampleRewards);
+                            hud.ShowSubtitle("[MATCH] Victory! The enemy stronghold has fallen.", 4.5f);
                             hud.SetEndModalTabForJudge(showLedger: true);
                             hud.RefreshResponsiveLayoutForJudge();
                             camera.FocusWorldPosition(new Vector2(sk132.Center.X + 80f, sk132.Center.Y));
@@ -3721,6 +3729,12 @@ namespace ForsakenLords.Judge
                         _multiResOverlaps++;
                         _multiResIssueSamples.Add($"[{tag}] EndModal Rewards+Ledger FAIL: vis={emVis132} rewardsVis={emRewVis132} rows={emLedRows132}");
                         GD.PrintErr($"[RtsAiJudge] FAIL {tag}: EndModal vis={emVis132} rewardsVis={emRewVis132} rows={emLedRows132}!");
+                    }
+                    if (hud.IsSubtitleOverlappingModalForJudge())
+                    {
+                        _multiResOverlaps++;
+                        _multiResIssueSamples.Add($"[{tag}] Subtitle overlapped EndModal header on 915x412!");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Subtitle overlapped EndModal header!");
                     }
                 }
                 if (_stage == 131)

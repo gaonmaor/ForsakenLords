@@ -251,6 +251,16 @@ namespace ForsakenLords.Rendering
         private readonly List<Sprite2D> _stumpSprites = new();
         private readonly List<FallingTreeAnim> _fallingTrees = new();
         private readonly List<RainRippleFx> _rainRipples = new();
+        private static readonly string[] _sealedRelicLabels =
+        {
+            "SEALED (0)", "SEALED (1)", "SEALED (2)", "SEALED (3)", "SEALED (4)",
+            "SEALED (5)", "SEALED (6)", "SEALED (7)", "SEALED (8)", "SEALED (9)"
+        };
+        private readonly Dictionary<BuildingType, string> _dojoBadgeCache = new();
+        private readonly Dictionary<(int Id, SquadOrderType Order, string Name), string> _squadZoneLabelCache = new();
+        private int _lastFollowUnitId = -1;
+        private string _lastFollowUnitName = "";
+        private string _lastFollowTag = "RALLY";
         private readonly WeatherParticle[] _weatherPool = new WeatherParticle[120];
         private readonly AmbientCritter[] _critters = new AmbientCritter[22];
         private bool _crittersReady;
@@ -3689,7 +3699,7 @@ namespace ForsakenLords.Rendering
                 ci.DrawArc(rp, 26f, 0, Mathf.Tau, 24, innerRing, 2.0f);
                 if (_fontBold != null)
                 {
-                    string rLbl = sealedByGuards ? $"SEALED ({sealGuards})" : "RELIC";
+                    string rLbl = sealedByGuards ? (sealGuards >= 0 && sealGuards < _sealedRelicLabels.Length ? _sealedRelicLabels[sealGuards] : $"SEALED ({sealGuards})") : "RELIC";
                     ci.DrawString(_fontBold, rp + new Vector2(sealedByGuards ? -34f : -20f, -34f - pulse * 4f), rLbl, HorizontalAlignment.Left, -1, 11,
                         sealedByGuards ? (ColorblindMode ? new Color(1f, 0.78f, 0.26f) : new Color(1f, 0.58f, 0.40f)) : new Color(0.56f, 0.99f, 1f));
                 }
@@ -4164,7 +4174,7 @@ namespace ForsakenLords.Rendering
                     else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), innerRing, false, 2.5f); }
                     if (_fontBold != null)
                     {
-                        string rLbl = sealedByGuards ? $"SEALED ({sealGuards})" : "RELIC";
+                        string rLbl = sealedByGuards ? (sealGuards >= 0 && sealGuards < _sealedRelicLabels.Length ? _sealedRelicLabels[sealGuards] : $"SEALED ({sealGuards})") : "RELIC";
                         ci.DrawString(_fontBold, rp + new Vector2(sealedByGuards ? -34f : -20f, -34f - pulse * 4f), rLbl, HorizontalAlignment.Left, -1, 11,
                             sealedByGuards ? (ColorblindMode ? new Color(1f, 0.78f, 0.26f) : new Color(1f, 0.56f, 0.38f)) : new Color(0.52f, 0.98f, 1f));
                     }
@@ -4486,14 +4496,20 @@ namespace ForsakenLords.Rendering
                     if (!ShowAllZones && !isSel) continue;
                     Color col = GetSquadPaletteColor(sq.ColorIndex);
                     Vector2 zc = new(sq.ZoneCenter.X, sq.ZoneCenter.Y);
-                    string glyph = sq.Order switch
+                    var sqLblKey = (sq.Id, sq.Order, sq.Name);
+                    if (!_squadZoneLabelCache.TryGetValue(sqLblKey, out string? glyph))
                     {
-                        SquadOrderType.GuardCamp => $"{sq.Name} [GUARD]",
-                        SquadOrderType.HoldZone => $"{sq.Name} [HOLD]",
-                        SquadOrderType.HuntArea => $"{sq.Name} [HUNT]",
-                        SquadOrderType.AttackTarget => $"{sq.Name} [ATTACK]",
-                        _ => sq.Name
-                    };
+                        glyph = sq.Order switch
+                        {
+                            SquadOrderType.GuardCamp => $"{sq.Name} [GUARD]",
+                            SquadOrderType.HoldZone => $"{sq.Name} [HOLD]",
+                            SquadOrderType.HuntArea => $"{sq.Name} [HUNT]",
+                            SquadOrderType.AttackTarget => $"{sq.Name} [ATTACK]",
+                            _ => sq.Name
+                        };
+                        if (_squadZoneLabelCache.Count > 64) _squadZoneLabelCache.Clear();
+                        _squadZoneLabelCache[sqLblKey] = glyph;
+                    }
                     float pillW = MathF.Max(110f, glyph.Length * 7.6f + 14f);
                     Vector2 lp = zc + new Vector2(-60f, -sq.ZoneRadius + 20f);
                     // Keep squad pill clear of the top HUD bar whenever its zone circle is visible
@@ -5635,7 +5651,19 @@ namespace ForsakenLords.Rendering
                 DrawTri(ci, rp + new Vector2(0, -30), rp + new Vector2(22, -22 + fl), rp + new Vector2(0, -14), flagCol);
                 if (_fontBold != null)
                 {
-                    string rpTag = followU != null ? $"FOLLOW {followU.DisplayName}" : (isResRally ? (isOre ? "ORE" : "TIMBER") : "RALLY");
+                    string rpTag;
+                    if (followU != null)
+                    {
+                        string fn = followU.DisplayName;
+                        if (_lastFollowUnitId != followU.Id || _lastFollowUnitName != fn)
+                        {
+                            _lastFollowUnitId = followU.Id;
+                            _lastFollowUnitName = fn;
+                            _lastFollowTag = $"FOLLOW {fn}";
+                        }
+                        rpTag = _lastFollowTag;
+                    }
+                    else rpTag = isResRally ? (isOre ? "ORE" : "TIMBER") : "RALLY";
                     ci.DrawString(_fontBold, rp + new Vector2(followU != null ? -38f : -18f, -36f), rpTag, HorizontalAlignment.Left, -1, 12, flagCol.Lightened(0.28f));
                 }
             }
@@ -6673,7 +6701,11 @@ namespace ForsakenLords.Rendering
                 var dojo = _world.GetBuilding(u.TrainingBuildingId);
                 if (dojo != null && dojo.IsAlive)
                 {
-                    string badge = $"-> {dojo.Spec.ShortName}";
+                    if (!_dojoBadgeCache.TryGetValue(dojo.Type, out string? badge))
+                    {
+                        badge = $"-> {dojo.Spec.ShortName}";
+                        _dojoBadgeCache[dojo.Type] = badge;
+                    }
                     float pw = MathF.Max(70f, badge.Length * 7.2f + 12f);
                     Rect2 pill = new(p.X - pw * 0.5f, p.Y - r - 48f, pw, 18f);
                     ci.DrawRect(pill, new Color(0.06f, 0.07f, 0.11f, 0.92f));

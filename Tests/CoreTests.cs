@@ -568,6 +568,8 @@ namespace ForsakenLords.Tests
             Run("v1.72.0 Wave-68B: Landscape Survival Blessing vs HeroStrip clearance & stale reset, In-Match LAN Chat focus-leak & modal/Enter guards, Escape LineEdit blur before MapEditor/LAN close, Desktop RMB Quick Menu drift fix, Company Subgroup [Tab] touch parity, non-shadowing Control Group pins & Judge v6 Stage 132", TestV172Wave68BHudTouchHotkeysSubgroupPinsAndJudgeStage132);
             Run("v1.72.0 Wave-69A: Xeno AI single-Drone morph dispatch, Worker blocklist fallback/AutoRepair/drop-off parity, AutoRepair siege-flee safety, CallToArms AttackMove & Militia veterancy restore, Enemy multi-Keep CountWorkersAndQueued, RallyResourceKind & flying/Dojo follow-rally & M6 starting Hovel", TestV172Wave69AEconomyWorkersMilitiaRallyAiAndCampaign48Fixes);
             Run("v1.72.0 Wave-69B: RtsHud pin/StyleBox cache & _buildCards bob gate, NetProtocol O(N) ApplySnapshot & zero-LINQ RelicsCsv, WorldSaveCodec AllowOnHitSplash & CustomObjectives round-trip, Neutral Boss FoW audio guard, Ambience ducking, WebAudio flushRawCache inflight & Judge transition frame skip", TestV172Wave69BPerfNetProtocolSaveCodecAudioFoWAndWebBridgeFixes);
+            Run("v1.72.0 Wave-70A: M4/M6/X6/X7/X8 Forsaken fortifications & M7 flying-boss/supply bot parity, Xeno Skirmish AI tempo symmetry, Depleted-resource duty anti-thrash & lone-Peasant build, ReviveFallenHero Keep/Playing guard, SideQuest hidden-Hero skip & Survival Blessing/Wave safety", TestV172Wave70ACampaignPacingSkirmishSymmetryDutiesRevivalAndSurvivalFixes);
+            Run("v1.72.0 Wave-70B: Subtitle-over-modal headroom suppression, Title-Screen _hudInfoPopover _root parent, HUD long-press release & charge ring, RtsHud HashCode/zero-alloc hot paths, WorldRenderer badge caches, MapEditor pinned Undo/Redo, QuickMenu avoidance & Judge Stage 125/132 checks", TestV172Wave70BSubtitleModalTooltipParentTouchHoldPerfAndMapEditorFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -8820,9 +8822,9 @@ namespace ForsakenLords.Tests
                 "Main.cs must guard long-press/back/smart-cmd with HasPendingMode() and attack with full multi-unit selection.");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
-            Assert(hud.Contains("_{(int)p.Race}_{p.KeepTier}_")
+            Assert((hud.Contains("_{(int)p.Race}_{p.KeepTier}_") || (hud.Contains("tHc.Add(p.Race);") && hud.Contains("tHc.Add(p.KeepTier);")))
                 && hud.Contains("tc.TitleLabel.AddThemeColorOverride(\"font_color\", new Color(1f, 0.94f, 0.72f));"),
-                "RtsHud must include Race/KeepTier in tKey and restore TECH title font color when researching.");
+                "RtsHud must include Race/KeepTier in train card cache and restore TECH title font color when researching.");
 
             string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
             Assert(wr.Contains("IsBuildingFootprintVisible(b)") && wr.Contains("ColorblindMode\n                    ? (u.HpRatio > 0.55f") || wr.Contains("IsBuildingFootprintVisible(b)") && wr.Contains("u.HpRatio > 0.55f ? new Color(0.18f, 0.88f, 1f)"),
@@ -10711,7 +10713,7 @@ namespace ForsakenLords.Tests
                 "RtsHud must keep zero orphaned entryBox CanvasItem leaks, instance-scope _touchSliders & cache tech StyleBoxes.");
             Assert(hud.Contains("float blHalfW = MathF.Min(196f, MathF.Max(150f") && hud.Contains("bool multiLine = label.Contains('\\n');"),
                 "RtsHud must clamp portrait overlays and size multi-line AddCmdTile buttons cleanly.");
-            Assert(wr.Contains("FOLLOW {followU.DisplayName}") && wr.Contains("_slashOuter26") && wr.Contains("Xeno organic Bio-Creep radius preview"),
+            Assert((wr.Contains("FOLLOW {followU.DisplayName}") || wr.Contains("_lastFollowTag = $\"FOLLOW {fn}\"")) && wr.Contains("_slashOuter26") && wr.Contains("Xeno organic Bio-Creep radius preview"),
                 "WorldRenderer must track moving RallyTargetUnitId, reuse slash scratch buffers & show per-tile/Bio-Creep ghost cells.");
             Assert(cam.Contains("GuiGetFocusOwner() is not LineEdit and not TextEdit") && cam.Contains("_mouseRightDragged"),
                 "CameraTouchController must block WASD/arrow panning in text inputs and suppress right-drag radial pops.");
@@ -11265,7 +11267,7 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("TileKind.Lava") && wr.Contains("u_is_lava") && wr.Contains("u_damage_col"), "WorldRenderer must wire Lava GPU splatmap & organic u_damage_col.");
             Assert(wr.Contains("BIOGLAIVE|") && wr.Contains("IsAcid") && wr.Contains("ImpactFired") && wr.Contains("APEX FRENZY"), "WorldRenderer must render Xeno-pure Glaive/Acid/Hero Ultimates & SkyBeam shockwaves.");
             Assert(!wr.Contains("DrawColoredPolygon(new[]"), "WorldRenderer must have zero per-frame DrawColoredPolygon(new[]) allocations.");
-            Assert(hud.Contains("HpBar = hpBar") && hud.Contains("rf.HpBar.AnchorRight") && hud.Contains("techDetailKey"), "RtsHud must wire live HeroStrip HpBar and ticking TECH detail progress.");
+            Assert(hud.Contains("HpBar = hpBar") && hud.Contains("rf.HpBar.AnchorRight") && (hud.Contains("techDetailKey") || hud.Contains("techDetailHash")), "RtsHud must wire live HeroStrip HpBar and ticking TECH detail progress.");
             Assert(mainCs.Contains("CommandPingKind.AttackTarget") && mainCs.Contains("CommandPingKind.Gather"), "Main.cs must dispatch distinct AttackTarget & Gather command pings.");
         }
 
@@ -12300,7 +12302,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_lastMapFogVer")
                 && hud.Contains("_modernBtnStyleCache")
                 && hud.Contains("_contextHpChipLbl")
-                && hud.Contains("_lastBuildCardsKey")
+                && (hud.Contains("_lastBuildCardsKey") || hud.Contains("_lastBuildCardsHash"))
                 && aud.Contains("JavaScriptBridge.GetInterface(\"__flWebAudio\")")
                 && aud.Contains("_voiceIdSet ??= new HashSet<string>(VoiceIds"),
                 "Wave 44A performance optimizations must be wired across Sim, WorldRenderer, RtsHud, and RtsAudioEngine.");
@@ -15485,6 +15487,119 @@ namespace ForsakenLords.Tests
                 && html.Contains("narrationNode || pendingNarrationLoads > 0 || pendingNarration")
                 && html.Contains("if (pendingNarration) pendingNarration.gain = v;"),
                 "Web index.html must register flushRawCache decodes in inflight, guard pendingNarration, and update pendingNarration.gain.");
+        }
+
+        private static void TestV172Wave70ACampaignPacingSkirmishSymmetryDutiesRevivalAndSurvivalFixes()
+        {
+            // 1. ReviveFallenHero refuses revival if Keep is destroyed or match is no longer Playing
+            var wRev = new SimulationWorld(1727001, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pkRev = wRev.GetKeep(FactionId.Player)!;
+            wRev.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pkRev.TileOrigin.X + 4, pkRev.TileOrigin.Y - 2), true);
+            wRev.Player.Ore = 500;
+            wRev.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Aldric", BaseType = UnitType.Champion, Lineage = HeroLineage.Warlord, Level = 4 });
+            pkRev.Hp = 0f; wRev.Buildings.Remove(pkRev);
+            Assert(!wRev.ReviveFallenHero(FactionId.Player, 0),
+                "ReviveFallenHero must fail when faction Keep is destroyed.");
+
+            // 2. Survival wave rush waits while PendingBlessingChoices is open & VanguardChampion revives FallenHero when active hero is maxed
+            var wSurv = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 1727002);
+            StepSeconds(wSurv, wSurv.SurvivalWaveTimer + 0.4f, 0.1f); // Wave 1
+            StepSeconds(wSurv, wSurv.SurvivalWaveTimer + 0.4f, 0.1f); // Wave 2 -> opens PendingBlessingChoices!
+            for (int i = wSurv.Units.Count - 1; i >= 0; i--)
+                if (wSurv.Units[i].Faction == FactionId.Enemy) { wSurv.Units[i].Hp = 0f; wSurv.Units[i].State = UnitState.Dead; }
+            Assert(wSurv.PendingBlessingChoices.Count > 0, "Wave 2 must open PendingBlessingChoices.");
+            wSurv.Step(0.1f);
+            Assert(wSurv.SurvivalWaveTimer > 15f,
+                $"SurvivalWaveTimer must not rush down to 6s while player is drafting a Blessing (got {wSurv.SurvivalWaveTimer:F1}s).");
+            var pkS = wSurv.GetKeep(FactionId.Player)!;
+            var maxedH = wSurv.SpawnUnit(FactionId.Player, UnitType.Champion, pkS.Center + new Vec2(80f, 0f));
+            maxedH.IsHero = true;
+            var activeSurvHeroes = wSurv.GetActiveHeroes(FactionId.Player);
+            int beforeHeroCnt = activeSurvHeroes.Count;
+            for (int hi = 0; hi < activeSurvHeroes.Count; hi++)
+            {
+                var ah = activeSurvHeroes[hi];
+                ah.HeroLevel = 10;
+                ah.Relics.Clear();
+                ah.Relics.Add(RelicKind.RunebladeOfDawn);
+                ah.Relics.Add(RelicKind.AegisShard);
+                ah.Relics.Add(RelicKind.CrownOfValor);
+                ah.Relics.Add(RelicKind.VampiricFang);
+            }
+            wSurv.Player.FallenHeroes.Clear();
+            wSurv.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Lyra", BaseType = UnitType.Spellbow, Lineage = HeroLineage.Archmage, Level = 5 });
+            wSurv.PendingBlessingChoices.Clear();
+            wSurv.PendingBlessingChoices.Add(SurvivalBlessingKind.VanguardChampion);
+            Assert(wSurv.ApplySurvivalBlessing(SurvivalBlessingKind.VanguardChampion), "VanguardChampion blessing must apply.");
+            Assert(wSurv.Player.FallenHeroes.Count == 0 && wSurv.CountActiveHeroes(FactionId.Player) == beforeHeroCnt + 1,
+                "VanguardChampion must revive FallenHero when all active Heroes are already maxed Lv.10 with 3/3 Relics.");
+
+            // 3. RebalanceWorkerDuties redirects non-manual MineOre workers to Timber when map has zero Ore left
+            var wDep = new SimulationWorld(1727003, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            for (int y = 0; y < wDep.Map.Height; y++)
+                for (int x = 0; x < wDep.Map.Width; x++)
+                    if (wDep.Map.GetTile(x, y) == TileKind.OreVein) wDep.Map.HarvestTile(x, y, 99999);
+            for (int i = 0; i < wDep.Units.Count; i++)
+                if (wDep.Units[i].Faction == FactionId.Player && wDep.Units[i].IsWorker)
+                { wDep.Units[i].AssignedDuty = WorkerDuty.MineOre; wDep.Units[i].ManualDutyOverride = false; }
+            wDep.Step(1.2f);
+            bool anyOreDutyLeft = false;
+            for (int i = 0; i < wDep.Units.Count; i++)
+                if (wDep.Units[i].IsAlive && wDep.Units[i].Faction == FactionId.Player && wDep.Units[i].IsWorker && wDep.Units[i].AssignedDuty == WorkerDuty.MineOre)
+                    anyOreDutyLeft = true;
+            Assert(!anyOreDutyLeft, "RebalanceWorkerDuties must shift non-manual MineOre workers to Timber when all Ore on the map is depleted.");
+
+            // 4. M6 Forsaken fortifies enemy SporeNests above base 450 HP
+            var wm6 = SimulationWorld.CreateCampaignWorld(6, SkirmishDifficulty.Forsaken);
+            var sn6 = wm6.GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true);
+            Assert(sn6 != null && sn6.MaxHp > GameCatalog.SporeNest.MaxHp * 1.5f,
+                $"M6 Forsaken must fortify enemy SporeNests (got MaxHp={sn6?.MaxHp ?? 0f}).");
+
+            // 5. Static checks for Xeno AI tempo symmetry & CampaignPlaytestJudge flying-boss + supply-spam fixes
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string cpj = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+            Assert(sim.Contains("bool allowXenoHeroNow = !(ActiveMissionId > 0 && ElapsedTime < 28f)")
+                && sim.Contains("&& (EnemyStrategy == AiStrategyStyle.Turtle || ElapsedTime >= 24f || GetBuildingOfType(FactionId.Enemy, BuildingType.SporeNest, true) != null)"),
+                "SimulationWorld must keep Xeno AI Hero/T2 tempo balanced with Iron Crown.");
+            Assert(cpj.Contains("bool hasSupInProgress = false;")
+                && cpj.Contains("int spareWorkers = Math.Max(0, workers - 6);")
+                && cpj.Contains("bool flyingBossSq = activeSq != null && activeSq.Kind == SideQuestKind.SlayBoss && GameCatalog.GetUnit(activeSq.TargetBossType).IsFlying;"),
+                "CampaignPlaytestJudge must prevent Hovel spam, single-tick multi-Dojo Peasant drain, and melee-only flying-boss suicide squads.");
+        }
+
+        private static void TestV172Wave70BSubtitleModalTooltipParentTouchHoldPerfAndMapEditorFixes()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string ren = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            Assert(hud.Contains("private float GetActiveModalCardTop(float vpH)")
+                && hud.Contains("if (headroom < subH + 14f)")
+                && hud.Contains("public bool IsSubtitleOverlappingModalForJudge()"),
+                "RtsHud must suppress subtitles when modal top headroom is insufficient so End Modal / Codex headers are never obscured.");
+            Assert(hud.Contains("_root.AddChild(_hudInfoPopover);")
+                && hud.Contains("_hudInfoPopover.MoveToFront();")
+                && !hud.Contains("_hudLayer.AddChild(_hudInfoPopover);"),
+                "RtsHud must parent _hudInfoPopover under _root (not _hudLayer) so Title Screen Battle Setup Doctrine/Mutator tooltips render.");
+            Assert(hud.Contains("if (_hudHoldTriggered && _hudHoldBtn is BaseButton hbb && IsInstanceValid(hbb))")
+                && hud.Contains("public bool IsHudButtonHoldCharging =>")
+                && main.Contains("else if (!_hud.IsHudButtonHoldCharging)"),
+                "RtsHud + Main must fix touch HUD long-press release race and render charge ring feedback without Main clearing it.");
+            Assert(hud.Contains("int activeH = _world.CountActiveHeroes(LocalFaction);")
+                && hud.Contains("private readonly Dictionary<Button, Label> _tabLabelCache = new();")
+                && hud.Contains("private string FormatBuildingContextSubtitle(BuildingEntity b, int availWorkers)")
+                && hud.Contains("var edPinnedTools = new HBoxContainer();"),
+                "RtsHud must use zero-alloc CountActiveHeroes/HashCode/tab-label caches, display live building Rally status, and pin MapEditor Undo/Redo.");
+            Assert(ren.Contains("_sealedRelicLabels")
+                && ren.Contains("_dojoBadgeCache")
+                && ren.Contains("_squadZoneLabelCache"),
+                "WorldRenderer must cache sealed relic, dojo march, and squad zone labels to eliminate per-frame string churn.");
+            Assert(judge.Contains("hud.HasMapEditorButtonsOnScreenForJudge(\"UNDO\", \"REDO\")")
+                && judge.Contains("hud.IsSubtitleOverlappingModalForJudge()"),
+                "RtsAiJudge must audit onscreen MapEditor UNDO/REDO (Stage 125) and zero subtitle-over-modal overlap (Stage 132).");
         }
     }
 }

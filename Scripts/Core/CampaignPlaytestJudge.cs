@@ -349,15 +349,22 @@ namespace ForsakenLords.Core
                 if (w.Units[i].IsAlive && w.Units[i].Faction == FactionId.Enemy && w.Units[i].Spec.IsFlying) { enemyHasAir = true; break; }
             bool enemyIsXeno = w.Enemy.Race == RaceId.XenoHive;
 
-            // Supply houses when tight
+            // Supply houses when tight (never spam multiple foundations while one is already constructing!)
             if (fs.PopFree <= 2 && fs.PopCap < 54)
             {
                 BuildingType supBt = isXeno ? BuildingType.BroodPit : BuildingType.Hovel;
-                if (w.IsBuildingUnlockedInCampaign(FactionId.Player, supBt) && TryBotPlaceBuilding(w, keep, supBt))
+                bool hasSupInProgress = false;
+                for (int bi = 0; bi < w.Buildings.Count; bi++)
+                {
+                    var bd = w.Buildings[bi];
+                    if (bd.IsAlive && bd.Faction == FactionId.Player && bd.Type == supBt && !bd.IsConstructed)
+                    { hasSupInProgress = true; break; }
+                }
+                if (!hasSupInProgress && w.IsBuildingUnlockedInCampaign(FactionId.Player, supBt) && TryBotPlaceBuilding(w, keep, supBt))
                     tel.BuildingsBuilt++;
             }
 
-            // Priority tech: Altar when FallenHeroes exist, ArcaneSanctum vs Xeno (detectors+healing), ArcheryRange vs enemy air
+            // Priority tech: Altar when FallenHeroes exist, Watchtower+ArcheryRange vs enemy air, ArcaneSanctum vs Xeno
             if (!isXeno)
             {
                 BuildingType? urgentBt = null;
@@ -365,6 +372,8 @@ namespace ForsakenLords.Core
                     urgentBt = BuildingType.AltarOfLords;
                 else if (enemyHasAir && w.IsBuildingUnlockedInCampaign(FactionId.Player, BuildingType.ArcheryRange) && w.GetBuildingOfType(FactionId.Player, BuildingType.ArcheryRange, false) == null)
                     urgentBt = BuildingType.ArcheryRange;
+                else if (enemyHasAir && w.IsBuildingUnlockedInCampaign(FactionId.Player, BuildingType.Watchtower) && w.GetBuildingOfType(FactionId.Player, BuildingType.Watchtower, false) == null)
+                    urgentBt = BuildingType.Watchtower;
                 else if (enemyIsXeno && fs.KeepTier >= 2 && w.IsBuildingUnlockedInCampaign(FactionId.Player, BuildingType.ArcaneSanctum) && w.GetBuildingOfType(FactionId.Player, BuildingType.ArcaneSanctum, false) == null)
                     urgentBt = BuildingType.ArcaneSanctum;
                 if (urgentBt.HasValue)
@@ -479,14 +488,15 @@ namespace ForsakenLords.Core
                 bool hasArc = w.GetBuildingOfType(FactionId.Player, BuildingType.ArcheryRange, true) != null;
                 bool hasSanc = w.GetBuildingOfType(FactionId.Player, BuildingType.ArcaneSanctum, true) != null;
                 bool hasForge = w.GetBuildingOfType(FactionId.Player, BuildingType.Blacksmith, true) != null;
-                if (!keepWorkersForEcon && hasArc && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Archer) && w.CountAliveUnitsOfType(FactionId.Player, UnitType.Archer) < 6)
-                    w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.ArcheryRange);
-                if (!keepWorkersForEcon && hasSanc && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Acolyte) && w.CountAliveUnitsOfType(FactionId.Player, UnitType.Acolyte) < 2)
-                    w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.ArcaneSanctum);
+                int spareWorkers = Math.Max(0, workers - 6);
+                if (!keepWorkersForEcon && spareWorkers > 0 && hasArc && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Archer) && w.CountAliveUnitsOfType(FactionId.Player, UnitType.Archer) < 6)
+                    if (w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.ArcheryRange)) spareWorkers--;
+                if (!keepWorkersForEcon && spareWorkers > 0 && hasSanc && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Acolyte) && w.CountAliveUnitsOfType(FactionId.Player, UnitType.Acolyte) < 2)
+                    if (w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.ArcaneSanctum)) spareWorkers--;
                 if (hasBar)
                 {
-                    if (!keepWorkersForEcon && w.CountAliveUnitsOfType(FactionId.Player, UnitType.Footman) < 7)
-                        w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks);
+                    if (!keepWorkersForEcon && spareWorkers > 0 && w.CountAliveUnitsOfType(FactionId.Player, UnitType.Footman) < 7)
+                        if (w.OrderEvolveByBuildingType(FactionId.Player, BuildingType.Barracks)) spareWorkers--;
                     var bar = w.GetBuildingOfType(FactionId.Player, BuildingType.Barracks, true)!;
                     if (fs.KeepTier >= 2 && fs.PopFree > 0 && bar.TrainQueue.Count < 2 && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.RoyalGuard))
                         w.QueueBuildingUnit(bar.Id, UnitType.RoyalGuard);
@@ -600,14 +610,22 @@ namespace ForsakenLords.Core
             if (w.SideQuestActive && !w.SideQuestCompleted
                 && armyIds.Count >= sqMinArmy)
             {
+                bool flyingBossSq = activeSq != null && activeSq.Kind == SideQuestKind.SlayBoss && GameCatalog.GetUnit(activeSq.TargetBossType).IsFlying;
                 var sqSquad = new List<int>(3);
                 for (int hi = 0; hi < armyIds.Count && sqSquad.Count < 3; hi++)
                 {
                     var hu = w.GetUnit(armyIds[hi]);
-                    if (hu != null && (hu.IsHero || sqSquad.Count > 0))
+                    if (hu == null) continue;
+                    if (flyingBossSq)
+                    {
+                        if (hu.Spec.IsRanged || hu.Spec.IsFlying) sqSquad.Add(hu.Id);
+                    }
+                    else if (hu.IsHero || sqSquad.Count > 0)
+                    {
                         sqSquad.Add(hu.Id);
+                    }
                 }
-                if (sqSquad.Count > 0)
+                if (sqSquad.Count >= (flyingBossSq ? 2 : 1))
                 {
                     w.IssueGroupAttackMove(sqSquad, w.SideQuestTargetPos, FormationKind.Wedge);
                     for (int ri = 0; ri < sqSquad.Count; ri++) armyIds.Remove(sqSquad[ri]);

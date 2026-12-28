@@ -4021,7 +4021,7 @@ namespace ForsakenLords
                     || (FindBuildingAt(wp, 16f) is { } lb && lb.Faction == _localFaction);
                 _hud.SetLongPressCharge(true, lpScreen, lpProg, onEntity);
             }
-            else
+            else if (!_hud.IsHudButtonHoldCharging)
             {
                 _hud.SetLongPressCharge(false, Vector2.Zero, 0f, false);
             }
