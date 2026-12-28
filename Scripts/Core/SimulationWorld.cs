@@ -543,15 +543,15 @@ namespace ForsakenLords.Core
             {
                 Map.GenerateSkirmishMap(seed, preset);
             }
-            SetupInitialMatch();
             EnemyStrategy = forcedAiStrategy ?? (difficulty == SkirmishDifficulty.Squire ? AiStrategyStyle.Balanced : (AiStrategyStyle)(Math.Abs(seed) % 5));
-            // Assign varied AI Commander Doctrine in Lord/Forsaken Skirmish (never in LAN PvP or Squire!)
+            // Assign varied AI Commander Doctrine in Lord/Forsaken Skirmish BEFORE SetupInitialMatch so starting units/Larva receive doctrine perks!
             if (!disableEnemyAi && difficulty != SkirmishDifficulty.Squire && ActiveMissionId == 0 && !IsSurvivalMode && !IsTutorialMode)
             {
                 Enemy.Doctrine = Enemy.Race == RaceId.XenoHive
                     ? (EnemyStrategy == AiStrategyStyle.Rush ? CommanderDoctrine.SwarmSurge : (EnemyStrategy is AiStrategyStyle.TechAirSiege or AiStrategyStyle.Turtle ? CommanderDoctrine.ApexBrood : CommanderDoctrine.Default))
                     : (EnemyStrategy is AiStrategyStyle.TechAirSiege ? CommanderDoctrine.SkyAndSiege : (EnemyStrategy is AiStrategyStyle.Rush or AiStrategyStyle.Turtle ? CommanderDoctrine.IronVanguard : CommanderDoctrine.Default));
             }
+            SetupInitialMatch();
             var ekInit = GetKeep(FactionId.Enemy);
             if (ekInit != null)
             {
@@ -922,6 +922,7 @@ namespace ForsakenLords.Core
             var spec = CampaignCatalog.GetMission(missionId);
             if (spec == null) return;
             SkirmishDifficulty effDiff = difficultyOverride ?? spec.Difficulty;
+            Enemy.Doctrine = CommanderDoctrine.Default;
             ActiveMissionId = spec.Id;
             ActiveMissionTitle = $"{spec.Code}: {spec.Title}";
             ActiveMissionObjective = spec.Objective;
@@ -1036,11 +1037,19 @@ namespace ForsakenLords.Core
                 }
                 if (pKeep != null)
                 {
-                    if (spec.Id == 9 && Player.Race == RaceId.XenoHive)
-                        SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.BroodPit, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y + 2), true);
+                    // Strip out-of-tier skirmish starter units locked in M1/X1 so beginners only see unlocked Tier-1 units
+                    for (int ui = Units.Count - 1; ui >= 0; ui--)
+                    {
+                        var su = Units[ui];
+                        if (su.Faction == FactionId.Player && !su.IsWorker && !su.IsHero && !IsUnitUnlockedInCampaign(FactionId.Player, su.Type))
+                        {
+                            RemoveUnitFromSquad(su);
+                            _unitsById.Remove(su.Id);
+                            Units.RemoveAt(ui);
+                        }
+                    }
                     var allyType = Player.Race == RaceId.XenoHive ? UnitType.Scytheling : UnitType.Footman;
                     SpawnCampaignUnitSafe(FactionId.Player, allyType, pKeep.Center + new Vec2(128f, 20f));
-                    SpawnCampaignUnitSafe(FactionId.Player, allyType, pKeep.Center + new Vec2(104f, 48f));
                 }
             }
             if (pKeep != null && spec.StartKeepTier >= 2)
@@ -1390,9 +1399,11 @@ namespace ForsakenLords.Core
                 if (hs.Faction == FactionId.Enemy)
                 {
                     hu.IsCustomScaledBoss = true;
+                    float diffHp = effDiff switch { SkirmishDifficulty.Squire => 0.80f, SkirmishDifficulty.Lord => 1.00f, _ => 1.15f };
+                    float diffDmg = effDiff switch { SkirmishDifficulty.Squire => 0.86f, SkirmishDifficulty.Lord => 1.00f, _ => 1.10f };
                     float lvScale = 1f + (hu.HeroLevel - 1) * 0.12f;
-                    hu.MaxHp = MathF.Round(hu.MaxHp * 2.0f * lvScale);
-                    hu.AttackDamage = MathF.Round(hu.AttackDamage * 1.38f * lvScale);
+                    hu.MaxHp = MathF.Round(hu.MaxHp * 2.0f * lvScale * diffHp);
+                    hu.AttackDamage = MathF.Round(hu.AttackDamage * 1.38f * lvScale * diffDmg);
                     hu.Armor += 1.5f;
                 }
                 else
@@ -1591,6 +1602,17 @@ namespace ForsakenLords.Core
             IsTutorialMode = false;
             DisableEnemyAi = true;
             Player.Doctrine = doctrine;
+            Enemy.Doctrine = CommanderDoctrine.Default;
+            // Remove AFK skirmish starter enemy garrison so GetCombatArmyCount(Enemy) == 0 triggers the 6s fast-wave clear timer!
+            for (int ui = Units.Count - 1; ui >= 0; ui--)
+            {
+                if (Units[ui].Faction == FactionId.Enemy)
+                {
+                    RemoveUnitFromSquad(Units[ui]);
+                    _unitsById.Remove(Units[ui].Id);
+                    Units.RemoveAt(ui);
+                }
+            }
             SurvivalWave = 0;
             SurvivalScore = 0;
             SurvivalWaveTimer = 16f;
@@ -1810,9 +1832,11 @@ namespace ForsakenLords.Core
             var pool = new List<SurvivalBlessingKind>
             {
                 SurvivalBlessingKind.GoldenTribute,
-                SurvivalBlessingKind.EliteReinforcements,
-                SurvivalBlessingKind.VanguardChampion
+                SurvivalBlessingKind.EliteReinforcements
             };
+            var curSurvHeroes = GetActiveHeroes(FactionId.Player);
+            if (curSurvHeroes.Count == 0 || curSurvHeroes[0].HeroLevel < 10 || curSurvHeroes[0].Relics.Count < GameCatalog.MaxRelicsPerHero)
+                pool.Add(SurvivalBlessingKind.VanguardChampion);
             if (PlayerDamageMult < 2.49f) pool.Add(SurvivalBlessingKind.ForgeOfTitans);
             if (PlayerHpMult < 1.99f) pool.Add(SurvivalBlessingKind.AegisBastion);
             if (PlayerSpeedMult < 1.59f) pool.Add(SurvivalBlessingKind.SwiftMarch);
@@ -2026,10 +2050,10 @@ namespace ForsakenLords.Core
             float heroHp, heroDmg, heroArmor;
             if (h.CampaignHeroId != CampaignHeroId.None)
             {
-                float lvScale = 1f + (lv - 1) * 0.12f;
-                heroHp = MathF.Round(baseHp * 2.0f * lvScale);
-                heroDmg = MathF.Round(baseDmg * 1.38f * lvScale);
-                heroArmor = baseArmor + 1.5f;
+                float lvScale = 1f + (lv - 1) * 0.13f;
+                heroHp = MathF.Round(baseHp * 2.05f * lvScale);
+                heroDmg = MathF.Round(baseDmg * 1.45f * lvScale);
+                heroArmor = baseArmor + 2.5f;
             }
             else
             {
@@ -6359,12 +6383,12 @@ namespace ForsakenLords.Core
             if (isBossWave)
             {
                 UnitType bossType = isXeno
-                    ? ((SurvivalWave % 10 == 0) ? UnitType.HiveLeviathan : UnitType.BroodQueen)
+                    ? ((SurvivalWave % 10 == 0) ? UnitType.HiveLeviathan : UnitType.Cerebrate)
                     : ((SurvivalWave % 10 == 0) ? UnitType.Dragon : UnitType.Champion);
                 var boss = SpawnUnit(FactionId.Enemy, bossType, spawnA);
                 boss.MaxHp = MathF.Round(boss.MaxHp * (1.35f + SurvivalWave * 0.08f));
                 boss.Hp = boss.MaxHp;
-                boss.AttackDamage = MathF.Round(boss.AttackDamage * 1.30f);
+                boss.AttackDamage = MathF.Round(boss.AttackDamage * (1.25f + MathF.Min(1.0f, SurvivalWave * 0.05f)));
                 boss.Name = isXeno ? $"Apex Titan W{SurvivalWave}" : $"Dreadlord W{SurvivalWave}";
                 SendCampaignWaveAttackMove(boss, pKeep.Center);
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, spawnA, FactionId.Enemy, SurvivalWave, $"SURVIVAL_BOSS|{SurvivalWave}|{themeName}"));
@@ -7572,34 +7596,35 @@ namespace ForsakenLords.Core
                         u.AttackAnimTimer = 0.30f;
                         u.AttackSwingParity ^= 1;
                         float dmg = u.AttackDamage * (u.IsBurrowed ? 1.35f : 1f) * (u.BuffTimer > 0f ? 1.35f : 1f) * (u.WarcallerAuraTimer > 0f ? 1.14f : 1f);
+                        float skySiegeDoc = (atkFs.Doctrine == CommanderDoctrine.SkyAndSiege && (u.Spec.IsSiege || u.Spec.IsFlying)) ? 1.20f : 1f;
                         if (u.Type == UnitType.Catapult)
                         {
-                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f) * skySiegeDoc;
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.4f, "TREBUCHET"));
                             SpawnProjectile(ProjectileKind.Boulder, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 275f, dmg, false, u.Id, Math.Max(48f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.Ballista)
                         {
-                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f) * skySiegeDoc;
                             Events.Add(new SimEvent(SimEventKind.AttackRanged, u.Position, u.Faction, 1.2f, "SIEGE"));
                             SpawnProjectile(ProjectileKind.SiegeBolt, u.Faction, u.Position, -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(36f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.Sapper)
                         {
-                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f) * skySiegeDoc;
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.2f, "SUNFIRE"));
                             SpawnProjectile(ProjectileKind.SunfireOrb, u.Faction, u.Position + new Vec2(0, -10f), -1, -1, gt, 310f, dmg, false, u.Id, Math.Max(52f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.SporeLurker)
                         {
-                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f) * skySiegeDoc;
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.0f, "ACID_HIT"));
                             SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -10f), -1, -1, gt, 385f, dmg, true, u.Id, Math.Max(44f, u.Spec.SplashRadius), bldgMult);
                         }
                         else if (u.Type == UnitType.Broodlord)
                         {
                             u.CastAnimTimer = 0.36f;
-                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f) * skySiegeDoc;
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.35f, "ACID"));
                             SpawnProjectile(ProjectileKind.AcidGlob, u.Faction, u.Position + new Vec2(0, -18f), -1, -1, gt, 330f, dmg, true, u.Id, Math.Max(52f, u.Spec.SplashRadius), bldgMult);
                         }
@@ -7609,11 +7634,11 @@ namespace ForsakenLords.Core
                             float drSplash = Math.Max(52f, u.Spec.SplashRadius * (1f + atkFs.DragonScaleLevel * 0.25f));
                             string fireMeta = string.Format(CultureInfo.InvariantCulture, "FIRE|{0:F0}|{1:F0}", gt.X, gt.Y);
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 0.8f, fireMeta));
-                            SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), -1, -1, gt, 320f, dmg, false, u.Id, drSplash, u.Spec.BuildingDamageMult);
+                            SpawnProjectile(ProjectileKind.DragonFire, u.Faction, u.Position + new Vec2(0, -18f), -1, -1, gt, 320f, dmg, false, u.Id, drSplash, u.Spec.BuildingDamageMult * skySiegeDoc);
                         }
                         else if (u.Type == UnitType.HiveLeviathan)
                         {
-                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f);
+                            float bldgMult = u.Spec.BuildingDamageMult * (1f + atkFs.SiegeEngineeringLevel * 0.30f) * skySiegeDoc;
                             Events.Add(new SimEvent(SimEventKind.AttackMagic, u.Position, u.Faction, 1.1f, "ACID_HIT"));
                             SpawnProjectile(ProjectileKind.BioPlasma, u.Faction, u.Position + new Vec2(0, -14f), -1, -1, gt, 420f, dmg, false, u.Id, Math.Max(56f, u.Spec.SplashRadius), bldgMult);
                         }
@@ -8748,7 +8773,7 @@ namespace ForsakenLords.Core
             float scaledDmg = unitDmg * (1f + GetFaction(u.Faction).ArcaneUpgradeLevel * 0.25f);
             Events.Add(new SimEvent(SimEventKind.AttackMagic, blastPos, u.Faction, 1.8f, "BILE_BURST"));
             DamageEnemiesInRadius(u.Faction, blastPos, blastRadius, scaledDmg, true, hitsAir: false, attackerUnitId: u.Id);
-            float bldgBlastDmg = scaledDmg * u.Spec.BuildingDamageMult;
+            float bldgBlastDmg = scaledDmg * u.Spec.BuildingDamageMult * (1f + GetFaction(u.Faction).SiegeEngineeringLevel * 0.30f);
             for (int bi = 0; bi < Buildings.Count; bi++)
             {
                 var bd = Buildings[bi];
@@ -8912,8 +8937,15 @@ namespace ForsakenLords.Core
             Vec2 fallback, float speed, float amount, bool appliesSlow = false, int shooterUnitId = -1, float splashRadius = 0f, float buildingDamageMult = 1.0f)
         {
             float amt = amount;
-            if (kind == ProjectileKind.ArcaneBolt || kind == ProjectileKind.FrostBolt || kind == ProjectileKind.AcidGlob)
-                amt *= 1f + GetFaction(faction).ArcaneUpgradeLevel * 0.25f;
+            if (shooterUnitId >= 0)
+            {
+                var shooterU = GetUnit(shooterUnitId);
+                bool isCasterProj = (kind is ProjectileKind.ArcaneBolt or ProjectileKind.FrostBolt or ProjectileKind.AcidGlob)
+                    || (kind == ProjectileKind.SunfireOrb && shooterU?.Type == UnitType.Warlock);
+                bool isSiegeShooter = shooterU != null && (shooterU.Type is UnitType.SporeLurker or UnitType.Broodlord);
+                if (isCasterProj && !isSiegeShooter)
+                    amt *= 1f + GetFaction(faction).ArcaneUpgradeLevel * 0.25f;
+            }
             if (kind != ProjectileKind.HealOrb && targetUnitId >= 0)
             {
                 var ptu = GetUnit(targetUnitId);
@@ -9693,13 +9725,13 @@ namespace ForsakenLords.Core
             var pKeep = GetKeep(FactionId.Player);
             if (eKeep == null || pKeep == null) return;
 
-            // Fair macro gather-rate assist (Squire=0 honest gathering, Lord=+7/7.0s, Forsaken=+12/6s matching prior Easy)
+            // Fair macro gather-rate assist (Squire=0 honest gathering, Lord=+5/8s light assist, Forsaken=+12/6s)
             _enemyIncomeTimer += dt;
-            float incPeriod = Difficulty switch { SkirmishDifficulty.Squire => 10.0f, SkirmishDifficulty.Lord => 7.0f, _ => 6.0f };
+            float incPeriod = Difficulty switch { SkirmishDifficulty.Squire => 10.0f, SkirmishDifficulty.Lord => 8.0f, _ => 6.0f };
             if (_enemyIncomeTimer >= incPeriod)
             {
                 _enemyIncomeTimer = 0f;
-                int inc = Difficulty switch { SkirmishDifficulty.Squire => 0, SkirmishDifficulty.Lord => 7, _ => 12 };
+                int inc = Difficulty switch { SkirmishDifficulty.Squire => 0, SkirmishDifficulty.Lord => 5, _ => 12 };
                 if (ActiveMissionId > 0 && ActiveMissionGoalKind == MissionGoalKind.SurviveTimer)
                     inc = inc > 0 ? Math.Max(4, (int)MathF.Round(inc * 0.5f)) : 0;
                 if (ActiveMissionId > 0 && CampaignCatalog.GetMission(ActiveMissionId)?.GentleStarterMission == true)
@@ -9756,7 +9788,9 @@ namespace ForsakenLords.Core
                 _enemyMacroTimer = Difficulty switch { SkirmishDifficulty.Squire => 5.5f, SkirmishDifficulty.Lord => 3.8f, _ => 2.6f };
                 bool altarUnlockedForAi = IsBuildingUnlockedInCampaign(FactionId.Enemy, BuildingType.AltarOfLords);
                 bool saveForCrownAltar = Enemy.Race == RaceId.IronCrown && altarUnlockedForAi && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null;
-                bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && !_enemyHeroAscended
+                bool xenoT2AllowedForAi = !(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire)
+                    && (ActiveMissionId == 0 || ActiveEnemyMaxKeepTier >= 2);
+                bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && xenoT2AllowedForAi && !_enemyHeroAscended && CountTotalHeroes(FactionId.Enemy) == 0
                     && (Enemy.KeepTier >= 2 || (ElapsedTime >= 55f && CountActiveGatherWorkers(FactionId.Enemy) >= 5 && EnemyStrategy != AiStrategyStyle.Rush && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null));
                 bool saveForCrownHero = Enemy.Race == RaceId.IronCrown && altarUnlockedForAi && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null && !_enemyHeroAscended;
                 bool saveForTurtleTowers = EnemyStrategy == AiStrategyStyle.Turtle && EnemyTowersUpgradedCount < 2
@@ -10053,15 +10087,23 @@ namespace ForsakenLords.Core
                     if (candidate == null) { /* wait for an eligible veteran or Sanctum+funds */ }
                     else if (AscendToHero(candidate.Id))
                     {
-                        candidate.Name = "Dreadlord Kael";
-                        candidate.HeroLevel = Difficulty == SkirmishDifficulty.Forsaken ? 2 : 1;
-                        candidate.HeroXpNext = 100 + (candidate.HeroLevel - 1) * 85;
+                        bool firstHero = CountTotalHeroes(FactionId.Enemy) <= 1;
+                        candidate.Name = firstHero ? "Dreadlord Kael" : "Lord Malakor";
+                        if (Difficulty == SkirmishDifficulty.Forsaken)
+                        {
+                            candidate.HeroLevel = 2;
+                            candidate.HeroXpNext = 100 + (candidate.HeroLevel - 1) * 85;
+                            RecalculateHeroStats(candidate, fullHeal: true);
+                        }
                         _enemyHeroAscended = true;
-                        Events.Add(new SimEvent(SimEventKind.HeroAscended, candidate.Position, FactionId.Enemy, 0f, "DREADLORD KAEL RISES!"));
-                        EmitAiTaunt(candidate.Position, "DREADLORD KAEL: Kneel before steel, mortal commander!");
+                        Events.Add(new SimEvent(SimEventKind.HeroAscended, candidate.Position, FactionId.Enemy, 0f, $"{candidate.Name.ToUpperInvariant()} RISES!"));
+                        EmitAiTaunt(candidate.Position, $"{candidate.Name.ToUpperInvariant()}: Kneel before steel, mortal commander!");
                     }
                     else if (spawnedFallback)
                     {
+                        Enemy.Ore += GameCatalog.Templar.TrainCostOre;
+                        Enemy.Timber += GameCatalog.Templar.TrainCostTimber;
+                        _unitsById.Remove(candidate.Id);
                         Units.Remove(candidate);
                     }
                 }
@@ -10884,7 +10926,7 @@ namespace ForsakenLords.Core
             bool suppressAiAssault = ActiveMissionId > 0 && ActiveMissionGoalKind == MissionGoalKind.SurviveTimer;
             // Give casual/normal Skirmish players breathing room before the first enemy attack wave & between waves
             float skirmishFirstWaveMinTime = ActiveMissionId == 0
-                ? (Difficulty switch { SkirmishDifficulty.Squire => 135f, SkirmishDifficulty.Lord => 80f, _ => 0f })
+                ? (Difficulty switch { SkirmishDifficulty.Squire => 135f, SkirmishDifficulty.Lord => 75f, _ => 0f })
                 : 0f;
             if (ElapsedTime < skirmishFirstWaveMinTime || _enemyAttackCooldown > 0f)
                 suppressAiAssault = true;
@@ -11024,8 +11066,12 @@ namespace ForsakenLords.Core
                     if (candidate != null && AscendToHero(candidate.Id))
                     {
                         candidate.Name = candidate.Type == UnitType.Cerebrate ? "Elder Krax'thul" : "Apex Stalker Vex";
-                        candidate.HeroLevel = Difficulty == SkirmishDifficulty.Forsaken ? 2 : 1;
-                        candidate.HeroXpNext = 100 + (candidate.HeroLevel - 1) * 85;
+                        if (Difficulty == SkirmishDifficulty.Forsaken)
+                        {
+                            candidate.HeroLevel = 2;
+                            candidate.HeroXpNext = 100 + (candidate.HeroLevel - 1) * 85;
+                            RecalculateHeroStats(candidate, fullHeal: true);
+                        }
                         _enemyHeroAscended = true;
                         Events.Add(new SimEvent(SimEventKind.HeroAscended, candidate.Position, FactionId.Enemy, 0f, $"{candidate.Name} AWAKENS!"));
                     }
@@ -11369,11 +11415,11 @@ namespace ForsakenLords.Core
             // Event-drive key non-spawn story twists & onboarding beats so fast victories never skip them!
             if (!earlyObjectiveTrigger && _campaignEventStage >= 1)
             {
-                if (spec.Id == 1 && _campaignEventStage == 1 && (CountBuildingsOfType(FactionId.Player, BuildingType.Barracks) > 0 || CountBuildingsOfType(FactionId.Player, BuildingType.Hovel) > 0))
+                if (spec.Id == 1 && _campaignEventStage == 1 && (CountBuildingsOfType(FactionId.Player, BuildingType.Barracks) > 0 || CountBuildingsOfType(FactionId.Player, BuildingType.Hovel) >= 2))
                     earlyObjectiveTrigger = true;
-                else if (spec.Id == 9 && _campaignEventStage == 1 && (CountBuildingsOfType(FactionId.Player, BuildingType.SpawningPool) > 0 || CountBuildingsOfType(FactionId.Player, BuildingType.BroodPit) > 0))
+                else if (spec.Id == 9 && _campaignEventStage == 1 && (CountBuildingsOfType(FactionId.Player, BuildingType.SpawningPool) > 0 || CountBuildingsOfType(FactionId.Player, BuildingType.BroodPit) >= 2))
                     earlyObjectiveTrigger = true;
-                else if (spec.Id is 1 or 9 && _campaignEventStage == 2 && GetCombatArmyCount(FactionId.Player) >= 3)
+                else if (spec.Id is 1 or 9 && _campaignEventStage == 2 && GetCombatArmyCount(FactionId.Player) >= 5)
                     earlyObjectiveTrigger = true;
                 else if (spec.Id is 5 or 12 && _campaignEventStage == 1 && MissionRelicsCollectedCount >= 1)
                     earlyObjectiveTrigger = true;
@@ -11383,7 +11429,11 @@ namespace ForsakenLords.Core
                     earlyObjectiveTrigger = true;
             }
             if (ElapsedTime < beat.TriggerTimeSec && !earlyObjectiveTrigger) return;
-            if (_campaignEventStage > 0 && ElapsedTime - _lastCampaignBeatTime < 10f && !earlyObjectiveTrigger && string.IsNullOrEmpty(beat.SpawnAction)) return;
+            if (_campaignEventStage > 0 && string.IsNullOrEmpty(beat.SpawnAction))
+            {
+                float minBeatGap = earlyObjectiveTrigger ? 6f : 10f;
+                if (ElapsedTime - _lastCampaignBeatTime < minBeatGap) return;
+            }
             _campaignEventStage++;
             _lastCampaignBeatTime = ElapsedTime;
 
@@ -11414,14 +11464,15 @@ namespace ForsakenLords.Core
             }
             else if (beat.SpawnAction == "M7_KRAXTHUL_FINALE")
             {
+                Vec2 siegeTarget = FindNearestHostileUnit(FactionId.Enemy, eKeep.Center, 680f)?.Position ?? pKeep.Center;
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ALERT: Elder Krax'thul & Vesperwing brood awakening!"));
                 var cer = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Cerebrate, eKeep.Center + new Vec2(-80f, 100f));
                 PromoteScriptedBoss(cer, CampaignHeroId.Kraxthul, "Elder Krax'thul", 6, 2.4f, 1.60f, 3f);
-                SendCampaignWaveAttackMove(cer, pKeep.Center);
+                SendCampaignWaveAttackMove(cer, siegeTarget);
                 for (int i = 0; i < 2; i++)
                 {
                     var m = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-110f + i * 35f, 80f));
-                    SendCampaignWaveAttackMove(m, pKeep.Center);
+                    SendCampaignWaveAttackMove(m, siegeTarget);
                 }
             }
             else if (beat.SpawnAction == "X4_BILE_DROP")
@@ -11464,12 +11515,13 @@ namespace ForsakenLords.Core
             }
             else if (beat.SpawnAction == "X7_CROWN_ARMADA")
             {
+                Vec2 siegeTarget = FindNearestHostileUnit(FactionId.Enemy, eKeep.Center, 680f)?.Position ?? pKeep.Center;
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "IRON CROWN: Grand Armada unleashed in defense of Valenreach!"));
                 var d1 = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-85f, 80f));
                 var d2 = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-130f, 110f));
-                SendCampaignWaveAttackMove(d1, pKeep.Center); SendCampaignWaveAttackMove(d2, pKeep.Center);
+                SendCampaignWaveAttackMove(d1, siegeTarget); SendCampaignWaveAttackMove(d2, siegeTarget);
                 var tr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-105f, 130f));
-                SendCampaignWaveAttackMove(tr, pKeep.Center);
+                SendCampaignWaveAttackMove(tr, siegeTarget);
             }
 
             Vec2 focusPos = beat.FocusEnemyBase ? eKeep.Center
@@ -11709,12 +11761,13 @@ namespace ForsakenLords.Core
                     if (eKeep.HpRatio < (Difficulty == SkirmishDifficulty.Forsaken ? 0.78f : 0.60f))
                     {
                         _campaignPhase2Triggered = true;
+                        Vec2 siegeTarget = FindNearestHostileUnit(FactionId.Enemy, eKeep.Center, 680f)?.Position ?? pKeep.Center;
                         var lev = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.HiveLeviathan, eKeep.Center + new Vec2(-70f, 95f));
-                        SendCampaignWaveAttackMove(lev, pKeep.Center);
+                        SendCampaignWaveAttackMove(lev, siegeTarget);
                         for (int i = 0; i < 2; i++)
                         {
                             var v = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Mutalisk, eKeep.Center + new Vec2(-110f + i * 40f, 70f));
-                            SendCampaignWaveAttackMove(v, pKeep.Center);
+                            SendCampaignWaveAttackMove(v, siegeTarget);
                         }
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "LAST STAND: Hive Leviathan & Vesperwings awaken!"));
                     }
@@ -11821,16 +11874,17 @@ namespace ForsakenLords.Core
                     }
                     break;
                 case "X8":
-                    if (eKeep.HpRatio < 0.55f)
+                    if (eKeep.HpRatio < 0.72f)
                     {
                         _campaignPhase2Triggered = true;
-                        var ald = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Templar, eKeep.Center + new Vec2(-78f, 92f));
-                        PromoteScriptedBoss(ald, CampaignHeroId.Aldric, "Cmdr. Aldric", 6, 2.5f, 1.60f, 3f);
-                        SendCampaignWaveAttackMove(ald, pKeep.Center);
+                        Vec2 siegeTarget = FindNearestHostileUnit(FactionId.Enemy, eKeep.Center, 680f)?.Position ?? pKeep.Center;
+                        var ald = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Champion, eKeep.Center + new Vec2(-78f, 92f));
+                        PromoteScriptedBoss(ald, CampaignHeroId.Aldric, "Cmdr. Aldric", 6, 2.3f, 1.45f, 3f);
+                        SendCampaignWaveAttackMove(ald, siegeTarget);
                         var dr = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Dragon, eKeep.Center + new Vec2(-115f, 76f));
-                        SendCampaignWaveAttackMove(dr, pKeep.Center);
+                        SendCampaignWaveAttackMove(dr, siegeTarget);
                         var cat = SpawnCampaignUnitSafe(FactionId.Enemy, UnitType.Catapult, eKeep.Center + new Vec2(-132f, 118f));
-                        SendCampaignWaveAttackMove(cat, pKeep.Center);
+                        SendCampaignWaveAttackMove(cat, siegeTarget);
                         Events.Add(new SimEvent(SimEventKind.OrderIssued, eKeep.Center, FactionId.Enemy, 0f, "ECLIPSE CLIMAX: Cmdr. Aldric leads the last Citadel defense!"));
                     }
                     break;
@@ -11839,6 +11893,8 @@ namespace ForsakenLords.Core
 
         public void PromoteScriptedBoss(UnitEntity u, CampaignHeroId heroId, string name, int level, float hpMult, float dmgMult, float bonusArmor)
         {
+            float diffHp = Difficulty switch { SkirmishDifficulty.Squire => 0.80f, SkirmishDifficulty.Lord => 1.00f, _ => 1.15f };
+            float diffDmg = Difficulty switch { SkirmishDifficulty.Squire => 0.86f, SkirmishDifficulty.Lord => 1.00f, _ => 1.10f };
             u.IsHero = true;
             u.IsCustomScaledBoss = true;
             u.CampaignHeroId = heroId;
@@ -11846,9 +11902,10 @@ namespace ForsakenLords.Core
             u.HeroLineage = GameCatalog.LineageForUnit(u.Type);
             u.HeroLevel = level;
             u.HeroXpNext = 100 + (level - 1) * 85;
-            u.MaxHp = MathF.Round(u.MaxHp * hpMult);
+            float minBossHp = level >= 5 ? MathF.Round(580f * diffHp) : 0f;
+            u.MaxHp = MathF.Max(minBossHp, MathF.Round(u.MaxHp * hpMult * diffHp));
             u.Hp = u.MaxHp;
-            u.AttackDamage = MathF.Round(u.AttackDamage * dmgMult);
+            u.AttackDamage = MathF.Round(u.AttackDamage * dmgMult * diffDmg);
             u.Armor += bonusArmor;
         }
 

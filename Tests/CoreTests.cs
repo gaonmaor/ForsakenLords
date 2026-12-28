@@ -529,6 +529,7 @@ namespace ForsakenLords.Tests
             Run("v1.67.0 User UX: Hidden squad zone circles by default, HUD hover+touch long-press info popover, portrait-only mobile hero strip, CMD unit Name+Type & unique promoted Commanders/Lieutenants", TestV167UserUxCirclesTooltipsCompactHeroesAndUniqueCommanders);
             Run("v1.67.0 Wave-49A: Bank-biased FindNearestWalkableTile, diagonal-pinch LOS, melee building surround, burrowed Lurker hold, flying kite over water, GuardCamp Keep clearance & repath/target-release guards", TestV167Wave49APathingFormationsAndCombatFlow);
             Run("v1.67.0 Wave-49B: Bestiary Chaos Boss parity, Mercenary PowderSapper/FrostbowOutrider fix, Counter-Intel/LoreCatalog Lair parity, ContextDock ceiling CDs & Company/QuickMenu/Desktop-150% UX", TestV167Wave49BCodexMercenaryAndHudUxParity);
+            Run("v1.68.0 Wave-50A: X1/X2 Scytheling ApexBehemoth lineage, M1/X1 unlocked-only starter & spaced beats, Survival fast-wave clear & Lv10 blessing filter, AI Doctrine/Squire-Xeno/Lv2-Hero fixes, Arcane/Bile/SkyAndSiege & Boss scaling", TestV168Wave50ACampaignAiSurvivalAndBalanceFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -7028,9 +7029,9 @@ namespace ForsakenLords.Tests
             float dmgWith = hHeir.AttackDamage;
             float hpWith = hHeir.MaxHp;
             Assert(wHeir.DropHeroRelic(hHeir.Id, 0), "Heirloom Relic must be droppable.");
-            // Match exact formula without Relic: base * 1.38 * lvScale
-            float lvScale = 1f + (hHeir.HeroLevel - 1) * 0.12f;
-            float expectedNoRelicDmg = MathF.Round(GameCatalog.GetUnit(hHeir.Type).AttackDamage * 1.38f * lvScale);
+            // Match exact formula without Relic: base * 1.45 * lvScale (1 + 0.13*(lv-1))
+            float lvScale = 1f + (hHeir.HeroLevel - 1) * 0.13f;
+            float expectedNoRelicDmg = MathF.Round(GameCatalog.GetUnit(hHeir.Type).AttackDamage * 1.45f * lvScale);
             Assert(MathF.Abs(hHeir.AttackDamage - expectedNoRelicDmg) < 0.02f,
                 $"Dropping heirloom Relic left phantom dmg! got={hHeir.AttackDamage} expected={expectedNoRelicDmg} (with={dmgWith})");
             Assert(hpWith > hHeir.MaxHp || hHeir.AttackDamage < dmgWith, "Relic drop must lower hero stats.");
@@ -11868,7 +11869,7 @@ namespace ForsakenLords.Tests
             // 4. Static checks for Forsaken Xeno AI fixes, Lurker building burrow, TownPortal purchase & EvoChamber ArcaneMastery
             string root = FindRepoRoot()!;
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
-            Assert(sim.Contains("bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && !_enemyHeroAscended")
+            Assert(sim.Contains("bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && xenoT2AllowedForAi && !_enemyHeroAscended")
                 && sim.Contains("ElapsedTime >= 55f && CountActiveGatherWorkers(FactionId.Enemy) >= 5")
                 && sim.Contains("if (Enemy.Race == RaceId.XenoHive && CountWorkers(FactionId.Enemy) <= 2) return false;")
                 && sim.Contains("if (queuedThisTick > 0) return; // Fall through to ground core if AA structures were razed!")
@@ -12664,7 +12665,7 @@ namespace ForsakenLords.Tests
 
             // 5. M6 beat 2->3 guard, ToggleSubtitles clear, PlayError & Enemy Relay capture event
             Assert(sim.Contains("else if (spec.Id == 6 && _campaignEventStage == 1 && MissionTargetsDestroyedCount >= 1)")
-                && sim.Contains("ElapsedTime - _lastCampaignBeatTime < 10f")
+                && sim.Contains("float minBeatGap = earlyObjectiveTrigger ? 6f : 10f;")
                 && sim.Contains("Events.Add(new SimEvent(SimEventKind.HeroAbilityCast, cb.Position, FactionId.Enemy, cb.Radius, \"RELAY_CAPTURED!\"));"),
                 "SimulationWorld must fix M6 double-beat cutoff, space consecutive beats, and emit RELAY_CAPTURED! for Enemy/LAN captures.");
             Assert(aud.Contains("public void PlayError()") && main.Contains("_audio.PlayError();")
@@ -12883,6 +12884,64 @@ namespace ForsakenLords.Tests
                 "RtsHud must fix Counter-Intel, ceiling cooldown keys, building HP/Larva/Bell keys, Quick Menu Officer Split/Hero hints & Desktop-150% layout.");
             Assert(main.Contains("Cannot promote Lieutenant") && main.Contains("Cannot ascend Hero") && main.Contains("No open Company nearby"),
                 "Main.cs must show failure toasts and PlayError() on failed promotion, Hero ascension, and JoinNearestSquad.");
+        }
+
+        private static void TestV168Wave50ACampaignAiSurvivalAndBalanceFixes()
+        {
+            // 1. X1/X2 Scytheling Elder Krax'thul resolves ApexBehemoth (never FolkSovereign!), & Berserker/RoyalGuard get officer archetypes
+            Assert(GameCatalog.LineageForUnit(UnitType.Scytheling) == HeroLineage.ApexBehemoth
+                && GameCatalog.LineageForUnit(UnitType.Drone) == HeroLineage.ElderCerebrate
+                && GameCatalog.LineageForUnit(UnitType.BileBomber) == HeroLineage.ElderCerebrate,
+                "All Xeno units including Scytheling must resolve Xeno HeroLineages (never medieval FolkSovereign).");
+            var bDummy = new UnitEntity { Type = UnitType.Berserker };
+            var rDummy = new UnitEntity { Type = UnitType.RoyalGuard };
+            Assert(GameCatalog.ResolveLieutenantArchetype(bDummy) == LieutenantArchetype.VanguardCaptain
+                && GameCatalog.ResolveLieutenantArchetype(rDummy) == LieutenantArchetype.RunebladeMarshal,
+                "Promoted Berserker & RoyalGuard must resolve VanguardCaptain and RunebladeMarshal.");
+
+            // 2. M1 & X1 strip locked starter units, avoid duplicate X1 BroodPit, reset Enemy.Doctrine & don't clump all 3 beats at t=2s
+            var m1 = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Squire);
+            Assert(m1.Enemy.Doctrine == CommanderDoctrine.Default, "Campaign M1 must reset Enemy.Doctrine to Default.");
+            foreach (var u in m1.Units)
+                if (u.Faction == FactionId.Player && !u.IsWorker && !u.IsHero)
+                    Assert(m1.IsUnitUnlockedInCampaign(FactionId.Player, u.Type), $"M1 must not spawn locked starter unit {u.Type}.");
+            int m1BeatsAt3s = 0;
+            for (int i = 0; i < 30; i++)
+            {
+                m1.Events.Clear();
+                m1.Step(0.1f);
+                foreach (var ev in m1.Events) if (ev.Kind == SimEventKind.CinematicLine) m1BeatsAt3s++;
+            }
+            Assert(m1BeatsAt3s == 1, $"M1 must fire only intro Beat 0 by t=3s (no 0.1s 3-beat clump!), got {m1BeatsAt3s}.");
+
+            var x1 = SimulationWorld.CreateCampaignWorld(9, SkirmishDifficulty.Squire);
+            foreach (var u in x1.Units)
+            {
+                if (u.Faction == FactionId.Player && u.IsHero)
+                    Assert(u.HeroLineage == HeroLineage.ApexBehemoth, $"X1 Elder Krax'thul must have ApexBehemoth lineage, got {u.HeroLineage}.");
+                if (u.Faction == FactionId.Player && !u.IsWorker && !u.IsHero)
+                    Assert(x1.IsUnitUnlockedInCampaign(FactionId.Player, u.Type), $"X1 must not spawn locked starter unit {u.Type}.");
+            }
+
+            // 3. Survival starts with 0 AFK enemy units (enabling 6s fast-wave clear timer!) & resets Enemy.Doctrine
+            var sw = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 5501);
+            Assert(sw.Enemy.Doctrine == CommanderDoctrine.Default && sw.GetCombatArmyCount(FactionId.Enemy) == 0,
+                $"Survival must reset Enemy.Doctrine and start with 0 AFK Enemy guards (got {sw.GetCombatArmyCount(FactionId.Enemy)}).");
+
+            // 4. PromoteScriptedBoss enforces Act III HP floor (X7 Archmage Lyra >= 580 HP on Lord) & difficulty scaling
+            var bLord = new SimulationWorld(seed: 5001, difficulty: SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var lyra = bLord.SpawnUnit(FactionId.Enemy, UnitType.Spellbow, bLord.GetKeep(FactionId.Enemy)!.Center + new Vec2(-80f, 0f));
+            bLord.PromoteScriptedBoss(lyra, CampaignHeroId.Lyra, "Archmage Lyra", 5, 2.2f, 1.50f, 3f);
+            Assert(lyra.MaxHp >= 580f, $"Act III Lv.5 Archmage Lyra boss must meet >=580 HP floor on Lord, got {lyra.MaxHp:F0}.");
+
+            // 5. ArcaneMastery boosts Warlock SunfireOrb, excludes SpineCrawler & SporeLurker; BileBomber uses SiegeEngineering
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("kind == ProjectileKind.SunfireOrb && shooterU?.Type == UnitType.Warlock")
+                && sim.Contains("bool isSiegeShooter = shooterU != null && (shooterU.Type is UnitType.SporeLurker or UnitType.Broodlord);")
+                && sim.Contains("float bldgBlastDmg = scaledDmg * u.Spec.BuildingDamageMult * (1f + GetFaction(u.Faction).SiegeEngineeringLevel * 0.30f);")
+                && sim.Contains("RecalculateHeroStats(candidate, fullHeal: true);")
+                && sim.Contains("bool xenoT2AllowedForAi = !(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire)"),
+                "SimulationWorld must wire Wave 50A Arcane/Bile/SkyAndSiege parity, Forsaken Lv2 stat recalc, and Squire Xeno reserve fix.");
         }
     }
 }

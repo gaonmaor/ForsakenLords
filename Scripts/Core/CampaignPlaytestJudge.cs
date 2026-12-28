@@ -795,9 +795,7 @@ namespace ForsakenLords.Core
                             if (t % 12 == 0) StepAutonomousPlayerBot(w, ref dummy);
                         }
                         runs++;
-                        bool won = diff == SkirmishDifficulty.Squire
-                            ? w.Status == MatchStatus.Victory
-                            : (w.Status == MatchStatus.Victory || (w.Status == MatchStatus.Playing && w.EnemiesSlainCount > w.EnemyEnemiesSlainCount + 4));
+                        bool won = w.Status == MatchStatus.Victory;
                         if (won) wins++;
                         int pBld = 0, eBld = 0;
                         for (int bi = 0; bi < w.Buildings.Count; bi++)

@@ -1018,10 +1018,10 @@ namespace ForsakenLords.Core
             UnitType.Footman or UnitType.Templar or UnitType.Champion or UnitType.KnightRider or UnitType.PaladinRider or UnitType.Berserker or UnitType.RoyalGuard => HeroLineage.Warlord,
             UnitType.Archer or UnitType.Warden or UnitType.HorseArcher or UnitType.Crossbowman => HeroLineage.Shadowstalker,
             UnitType.Acolyte or UnitType.Spellbow or UnitType.Warlock => HeroLineage.Archmage,
-            UnitType.Ravager or UnitType.HiveLeviathan or UnitType.Broodlord => HeroLineage.ApexBehemoth,
+            UnitType.Ravager or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.Scytheling => HeroLineage.ApexBehemoth,
             UnitType.AcidSpitter or UnitType.SporeLurker or UnitType.BroodQueen => HeroLineage.VenomMatriarch,
             UnitType.Mutalisk or UnitType.VoidStinger => HeroLineage.BroodSovereign,
-            UnitType.Cerebrate => HeroLineage.ElderCerebrate,
+            UnitType.Cerebrate or UnitType.Drone or UnitType.BileBomber => HeroLineage.ElderCerebrate,
             _ => HeroLineage.FolkSovereign
         };
 
@@ -1296,9 +1296,9 @@ namespace ForsakenLords.Core
             UnitType.PaladinRider => LieutenantArchetype.RunebladeMarshal, // Mounted Mage-Paladin keeps Runic/Arcane mastery
             UnitType.HorseArcher => LieutenantArchetype.AstralRanger,      // Mounted Archer keeps Ranged/Volley mastery
             UnitType.KnightRider => LieutenantArchetype.StormriderCaptain, // Heavy Lancer keeps Thunder Charge mastery
-            UnitType.Warlock => LieutenantArchetype.RunebladeMarshal,
+            UnitType.Warlock or UnitType.RoyalGuard => LieutenantArchetype.RunebladeMarshal,
             UnitType.Crossbowman => LieutenantArchetype.AstralRanger,
-            UnitType.GryphonRider or UnitType.Dragon => LieutenantArchetype.VanguardCaptain,
+            UnitType.Berserker or UnitType.GryphonRider or UnitType.Dragon => LieutenantArchetype.VanguardCaptain,
             _ => u.Spec.IsMounted ? LieutenantArchetype.StormriderCaptain : ResolveLieutenantArchetype(u.Disciplines)
         };
 
