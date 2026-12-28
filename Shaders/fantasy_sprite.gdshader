@@ -169,7 +169,7 @@ void fragment() {
 
         // Emissive magic/fire core boost (Sanctum crystal, Watchtower brazier, Acolyte staff, Altar, Dragon magma)
         if (u_emissive_boost > 0.01) {
-            if (u_anim_mode == 1 && tex.r > tex.g * 1.25 && tex.r > 0.35) {
+            if (u_anim_mode == 1 && u_emissive_col.r > 0.9 && u_emissive_col.b < 0.25 && tex.r > tex.g * 1.25 && tex.r > 0.35) {
                 float breath_hot = smoothstep(1.1, 1.8, u_emissive_boost);
                 float magma_pulse = 0.72 + 0.28 * sin(u_time * (7.5 + breath_hot * 5.0) + uv.y * 6.0);
                 rgb += mix(vec3(1.0, 0.48, 0.10), vec3(1.0, 0.82, 0.28), breath_hot * 0.55) * (u_emissive_boost * magma_pulse * 0.72);

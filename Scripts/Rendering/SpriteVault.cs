@@ -1217,26 +1217,26 @@ namespace ForsakenLords.Rendering
             if (u.Type == UnitType.MagmaBehemoth)
             {
                 if (u.BossTelegraphTimer > 0f || inWindupPose) return UnitNeutralMagmaBehemothWindup ?? UnitNeutralMagmaBehemoth;
-                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralMagmaBehemothAttack ?? UnitNeutralMagmaBehemoth;
                 if (facingNorth && UnitNeutralMagmaBehemothBack != null) return UnitNeutralMagmaBehemothBack;
+                if (inActionPose) return UnitNeutralMagmaBehemothAttack ?? UnitNeutralMagmaBehemoth;
                 return UnitNeutralMagmaBehemoth;
             }
             if (u.Type == UnitType.CrystalBasilisk)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f || u.CastAnimTimer > 0.04f) return UnitNeutralCrystalBasiliskAttack ?? UnitNeutralCrystalBasilisk;
                 if (facingNorth && UnitNeutralCrystalBasiliskBack != null) return UnitNeutralCrystalBasiliskBack;
+                if (inActionPose || u.CastAnimTimer > 0.04f) return UnitNeutralCrystalBasiliskAttack ?? UnitNeutralCrystalBasilisk;
                 return UnitNeutralCrystalBasilisk;
             }
             if (u.Type == UnitType.DireWolf)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitNeutralDireWolfAttack ?? UnitNeutralDireWolf;
                 if (facingNorth && UnitNeutralDireWolfBack != null) return UnitNeutralDireWolfBack;
+                if (inActionPose) return UnitNeutralDireWolfAttack ?? UnitNeutralDireWolf;
                 return UnitNeutralDireWolf;
             }
             if (u.Type == UnitType.Sapper)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitSapperAttack ?? UnitSapper;
                 if (facingNorth && UnitSapperBack != null) return UnitSapperBack;
+                if (inActionPose) return UnitSapperAttack ?? UnitSapper;
                 return UnitSapper;
             }
             if (u.Type == UnitType.Broodlord)
@@ -1245,16 +1245,16 @@ namespace ForsakenLords.Rendering
                 if (inWindupPose) return UnitXenoBroodlordDown ?? UnitXenoBroodlord;
                 return UnitXenoBroodlord;
             }
-            if (u.Type == UnitType.RoyalGuard)
+            if (u.Type == UnitType.RoyalGuard && !u.IsHero && !u.IsLieutenant)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitRoyalGuardAttack ?? UnitRoyalGuard;
                 if (facingNorth && UnitRoyalGuardBack != null) return UnitRoyalGuardBack;
+                if (inActionPose) return UnitRoyalGuardAttack ?? UnitRoyalGuard;
                 return UnitRoyalGuard;
             }
             if (u.Type == UnitType.VoidStinger)
             {
-                if (inActionPose || u.AttackAnimTimer > 0.04f) return UnitXenoVoidStingerAttack ?? UnitXenoVoidStinger;
                 if (facingNorth && UnitXenoVoidStingerBack != null) return UnitXenoVoidStingerBack;
+                if (inActionPose) return UnitXenoVoidStingerAttack ?? UnitXenoVoidStinger;
                 return UnitXenoVoidStinger;
             }
 

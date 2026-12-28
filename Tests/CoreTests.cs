@@ -522,6 +522,7 @@ namespace ForsakenLords.Tests
             Run("v1.66.0 Wave-45B: Victory->Briefing->Back & Title->Settings->Medals modal traps fixed, QuickMenu touch/cost/research/Xeno unlock parity, Alert history touch parity, Ghost validation & MapEditor stamps/zoom", TestV166Wave45BUxModalsQuickMenuAlertGhostAndEditor);
             Run("v1.66.0 Wave-45A: Xeno organic Drone guard, burrowed Lurker/Siege range aggro, Frostbite Orb on Warlock/Mutalisk/Siege, Revived Officer Squad, BroodQueen macro/Transfuse/Hero CreepNode, Dojo arrival FIFO & Warhorn/Slam tooltips", TestV166Wave45AMechanicsPlacementSiegeFrostbiteOfficerQueenAndDojoFifo);
             Run("v1.66.0 Wave-46: Zero-GC WorldRenderer building HP/progress/relay overlay string caches", TestV166Wave46ZeroGcOverlayStringCache);
+            Run("v1.67.0 Wave-47B: Colorblind palettes/notches/hero-auras/telegraph, bespoke boss/hero VFX, facing/wheel/RoyalGuard poses, brawl readability, over-fog Z, E-W bridges & particle budget", TestV167Wave47BVisualReadabilityCombatJuiceAndAnimations);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9266,7 +9267,7 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("IsBuildingFootprintExplored(b)")
                 && wr.Contains("if (u.CampaignHeroId == CampaignHeroId.None)")
                 && wr.Contains("if (!valid && ColorblindMode)")
-                && wr.Contains("bool sqExplored = _world.Map.GetFog(qt.X, qt.Y) != FogState.Unexplored;"),
+                && wr.Contains("if (_world.Map.GetFog(qt.X, qt.Y) == FogState.Unexplored)"),
                 "WorldRenderer must check full building footprints, prevent double campaign crowns, fog-gate side quest, and support colorblind placement ghost.");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
@@ -9753,7 +9754,7 @@ namespace ForsakenLords.Tests
                 "RtsAudioEngine must carry measured CineVoiceDurations for WebAssembly subtitle sync.");
             Assert(hud.Contains("PositionCutsceneAboveDocks()") && hud.Contains("_cineTopBar.Visible = hideHud;"),
                 "RtsHud must dock-clear non-focus transmissions above bottom HUD panels and hide letterbox.");
-            Assert(ren.Contains("\"RELIC\"") && ren.Contains("if (unexplored && !rd.IsObjectiveRelic) continue;"),
+            Assert(ren.Contains("\"RELIC\"") && ren.Contains("if (_world.Map.GetFog(rt.X, rt.Y) != FogState.Unexplored) continue;"),
                 "WorldRenderer must show fog-safe pulsing RELIC beacon for Objective Relics.");
             Assert(html.Contains("const maxFetchMs = useNarr ? 8000 : 2200;"),
                 "WebAssembly audio bridge must allow longer fetch timeout for narration/cutscene voices.");
@@ -11575,7 +11576,7 @@ namespace ForsakenLords.Tests
             Assert(hudCs.Contains("IsBlockingCutsceneVisible") && hudCs.Contains("OnClickMissionPill") && hudCs.Contains("OnCallSurvivalWaveEarly")
                 && hudCs.Contains("hivemind_victory") && hudCs.Contains("BEGIN XENO ARC"),
                 "RtsHud must expose IsBlockingCutsceneVisible, clickable Mission Pill, NEXT WAVE +50 button, Xeno victory voice, and M8/X8 cross-arc CTA.");
-            Assert(wrCs.Contains("bool sqExplored = _world.Map.GetFog(qt.X, qt.Y) != FogState.Unexplored;"),
+            Assert(wrCs.Contains("if (_world.Map.GetFog(qt.X, qt.Y) == FogState.Unexplored)") && wrCs.Contains("\"* BONUS\""),
                 "WorldRenderer must render Side Quest gold beacon softly through unexplored fog.");
         }
 
@@ -11596,7 +11597,7 @@ namespace ForsakenLords.Tests
 
             // 2. All 4 Hero Aura tiers visible on ALL Heroes with distinct geometric motifs
             Assert(wr.Contains("Tier 1: Solar Halo") && wr.Contains("Tier 2: Astral Frost")
-                && wr.Contains("Tier 3: Voidflame") && wr.Contains("Tier 0: Classic Gold"),
+                && wr.Contains("Tier 3: Voidflame") && wr.Contains("Tier 0: Hostile Hero"),
                 "WorldRenderer must render distinct 4-tier Armory aura silhouettes on all living Heroes.");
 
             // 3. Texture-space double-inversion fix (bankMag + uv.x -= u_action_swing)
@@ -12457,6 +12458,56 @@ namespace ForsakenLords.Tests
                 && wr.Contains("GetCachedUpperUnitName") && wr.Contains("GetCachedUpperLabel")
                 && wr.Contains("_bldgHpTextCache.Clear();") && wr.Contains("_bldgPillTextCache.Clear();"),
                 "WorldRenderer must cache building HP, progress pill, and uppercase unit/relay labels with clean BindWorld teardown.");
+        }
+
+        private static void TestV167Wave47BVisualReadabilityCombatJuiceAndAnimations()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string sh = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_sprite.gdshader"));
+
+            // 1. Colorblind cool company palette, 4 hostile notches, enemy Hero aura tint, exact MagmaBehemoth telegraph + cull bypass
+            Assert(wr.Contains("SquadColorsColorblind") && wr.Contains("GetSquadPaletteColor"),
+                "WorldRenderer must provide a cool colorblind company palette.");
+            Assert(wr.Contains("float nIn = er + 0.5f, nOut = er + 5.2f;"),
+                "Enemy unit rings must draw 4 distinct hostile outer notches.");
+            Assert(wr.Contains("bool isEnemyHeroUnit = u.Faction != LocalFaction;"),
+                "Enemy Hero Tier-0 auras must use hostile crimson/amber tint instead of friendly gold.");
+            Assert(wr.Contains("u.Type == UnitType.MagmaBehemoth ? 14f : 0f") && wr.Contains("u.BossTelegraphTimer <= 0f && u.Id != SelectedUnitId"),
+                "Boss telegraph must match exact MagmaBehemoth hit radius and bypass frustum culling.");
+
+            // 2. Bespoke Boss/Hero ability VFX & no floating mid-air Dragon breath for ground fire
+            Assert(wr.Contains("if (shooterId >= 0)") && wr.Contains("MOLTEN_SLAM") && wr.Contains("QUAKE_SLAM")
+                && wr.Contains("PHASE_STRIKE") && wr.Contains("GLAIVE_STORM") && wr.Contains("WARD_SCROLL"),
+                "WorldRenderer must guard DragonBreathFx on shooterId >= 0 and render bespoke boss/hero ability VFX.");
+
+            // 3. SpriteVault RoyalGuard Hero/Lt guard, North-facing attack safety, wheel flipH sync, visFacing FX & heavy hit-stop bosses
+            Assert(sv.Contains("u.Type == UnitType.RoyalGuard && !u.IsHero && !u.IsLieutenant"),
+                "SpriteVault must not override Hero/Lieutenant RoyalGuard sprites.");
+            Assert(wr.Contains("float facingSign = (uAnim != null && uAnim.FacingFlipH) ? -1f : 1f;")
+                && wr.Contains("UnitType.ForestGolem or UnitType.BoneColossus or UnitType.MagmaBehemoth"),
+                "Siege wheels must sync with FacingFlipH and boss brutes must trigger heavy hit-stop.");
+
+            // 4. 40-unit brawl readability: airborne heal beam FlyLift, double buff chevrons, shadow+offset vet stars, Modulate outside um!=null
+            Assert(wr.Contains("float htLift = _unitAnimStates.TryGetValue(ht.Id, out var htAnim)")
+                && wr.Contains("float vetY = pAir.Y - r - (u.IsLieutenant ? 33f : 26f) - (hasShield ? 4f : 0f);"),
+                "Heal beams must track airborne FlyLift and veterancy stars must clear shield strips with shadow.");
+
+            // 5. Over-fog Z=25 beacons, weather & pending reticles
+            Assert(wr.Contains("DrawPendingOrderReticles(ci);") && wr.Contains("DrawWeatherOverlay(ci);"),
+                "Over-fog layer must draw unexplored bonus/sealed-relic beacons, weather, and pending order reticles above fog.");
+
+            // 6. E-W bridge orientation & non-Dragon flyer shader gate
+            Assert(wr.Contains("bool ewBridge = hazardNS && !hazardEW;")
+                && sh.Contains("u_emissive_col.r > 0.9 && u_emissive_col.b < 0.25"),
+                "Bridges must detect E-W plank orientation and fantasy_sprite.gdshader must gate Dragon magma glow on emissive color.");
+
+            // 7. Zero-GC StringName shader uniforms & particle budget protection
+            Assert(wr.Contains("SnNight") && wr.Contains("SnDissolveCol")
+                && wr.Contains("private const int MaxParticles = 384;")
+                && wr.Contains("if (ambient && _particles.Count >= (MaxParticles * 3) / 4) return;"),
+                "WorldRenderer must use StringName uniforms in _Process/corpses and protect combat VFX from ambient particle eviction.");
         }
     }
 }
