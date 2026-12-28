@@ -163,6 +163,7 @@ namespace ForsakenLords.Core
                 w.WriteStartArray("sbp");
                 for (int i = 0; i < world.PendingBlessingChoices.Count; i++) w.WriteNumberValue((int)world.PendingBlessingChoices[i]);
                 w.WriteEndArray();
+                w.WriteNumber("qbd", world.QueuedBlessingDrafts);
                 w.WriteStartArray("tl");
                 for (int ti = 0; ti < world.Timeline.Count; ti++)
                 {
@@ -776,6 +777,7 @@ namespace ForsakenLords.Core
                 world.PendingBlessingChoices.Clear();
                 if (we.TryGetProperty("sbp", out var sbpArr) && sbpArr.ValueKind == JsonValueKind.Array)
                     foreach (var el in sbpArr.EnumerateArray()) world.PendingBlessingChoices.Add((SurvivalBlessingKind)el.GetInt32());
+                world.RestoreQueuedBlessingDrafts(we.TryGetProperty("qbd", out var qbdEl) ? qbdEl.GetInt32() : 0);
                 world.RestoreSideQuestState(
                     we.TryGetProperty("sqA", out var sqAE) && sqAE.GetBoolean(),
                     we.TryGetProperty("sqC", out var sqCE) && sqCE.GetBoolean(),

@@ -542,6 +542,8 @@ namespace ForsakenLords.Tests
             Run("v1.69.0 Wave-55B: Replay/Editor MENU settings & camera restore, Medals/EndModal overlay cleanup, narrow 430x932 War Ledger/Overview, TouchGoldSlider release-commit & MAX clamp, Colorblind live refresh, nested modal return stack, LAN chat/Web polish & modal-safe subtitle anchor", TestV169Wave55BUxModalsMobileScaleAndColorblindFixes);
             Run("v1.69.0 Wave-56B: Replay/Editor modal input & step lock, WebAudio appMuted/tabHidden split + voiceLru + TTL retries, per-material faction shader caching, reachable Ore-buffer ghost highlight, PlayVoiceId pre-validation, Colorblind MatchTimelineGraph, Xeno HeroLineage/Sapper art & Judge v6 Stages 123-125", TestV169Wave56BWebAudioShadersClarityAndJudge125);
             Run("v1.69.0 Wave-56A: CarveRoad preserves central Ore & moats, IssueSquadOrder/Merge clears unit overrides, burrowed Lurker range-break, strict Hold-Position, head-on lane-slide fix, FormCompany Hero/Summon/field-hold guards, Shift-Queue Point A preserve, Neutral leash Retreat & ground-only Sapper/Leviathan splash", TestV169Wave56ACombatPathingFormationsAndMapIntegrity);
+            Run("v1.69.0 Wave-57A: M4 Xeno raid, VisitShrine Fountain-only, RescueScouts landmark match, Survival VanguardChampion revive/cap & QueuedBlessingDrafts save-load, Hero-Commander stats+orders, Survival Boss 12-relic pool, SideQuest relic event/shield fallback & clean camp rebuild", TestV169Wave57ACampaignSurvivalRelicsAndHeroCommanderFixes);
+            Run("v1.69.0 Wave-57B: Hybrid touch tap unblocked, right-click marquee cleanup, touch BOX drag over HUD, inertia reset on pause, HandleWorldDoubleClick pending/enemy guard, RevealAllUnits Spectator/Replay-ALL burrowed Lurker parity, Minimap CustomMinimumSize zero, subgroup prune, fogged Relic guard & multi-unit Hero hotkey", TestV169Wave57BControlsMinimapFogAndSpectatorFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -13287,11 +13289,11 @@ namespace ForsakenLords.Tests
                 && main.Contains("if (qb == null || qb.Faction != _localFaction) return;"),
                 "RtsHud & Main must never expose or allow canceling enemy building queues/upgrades.");
 
-            // 2. Touch ghost-finger cleanup + Desktop marquee/pan over HUD + 0.42s right-hold ring sync
+            // 2. Touch ghost-finger cleanup (without swallowing short taps when desktop mouse hovers HUD) + Desktop marquee/pan over HUD + 0.42s right-hold ring sync
             Assert(cam.Contains("DesktopRightLongPressDelaySec = 0.42f")
-                && cam.Contains("_touchIsDragging || _activeTouches.Count >= 2 || GetViewport().GuiGetHoveredControl() != null")
+                && cam.Contains("_touchIsDragging || _activeTouches.Count >= 2")
                 && cam.Contains("if (@event is InputEventMouseMotion mmActive && (_mousePanning || _mouseLeftDown))"),
-                "CameraTouchController must clean up touches lifted over HUD, keep marquee/pan alive over HUD, and sync 0.42s desktop right-hold charge ring.");
+                "CameraTouchController must clean up drags/pinches lifted over HUD, keep marquee/pan alive over HUD, and sync 0.42s desktop right-hold charge ring.");
 
             // 3. Mobile WebAssembly placement ghost + SelectTab uncollapse + LineEdit focus guard + Patrol [L]
             Assert(main.Contains("_isTouchDevice = isMobileOs || isWebTouch;")
@@ -13740,6 +13742,130 @@ namespace ForsakenLords.Tests
             wg.IssueUnitAttackGround(lev.Id, drg.Position);
             StepSeconds(wg, 1.8f, 0.1f);
             Assert(drg.Hp >= drgHp0 - 0.1f, $"Ground-only HiveLeviathan Attack-Ground must not splash flying Dragon (hp {drg.Hp:F1}/{drgHp0:F1}).");
+        }
+
+        private static void TestV169Wave57ACampaignSurvivalRelicsAndHeroCommanderFixes()
+        {
+            // 1. M1 VisitShrine targets HealingFountain (never MerchantCamp); X4 RescueScouts targets CrashedPod landmark
+            var m1 = SimulationWorld.CreateCampaignWorld(1, SkirmishDifficulty.Lord);
+            bool matchedMerchant = false;
+            for (int i = 0; i < m1.Shrines.Count; i++)
+                if (m1.Shrines[i].Kind == ShrineKind.MerchantCamp && Vec2.Distance(m1.Shrines[i].Position, m1.SideQuestTargetPos) < 16f)
+                    matchedMerchant = true;
+            Assert(!matchedMerchant, "M1 VisitShrine bonus quest must never target MerchantCamp.");
+
+            var x4 = SimulationWorld.CreateCampaignWorld(12, SkirmishDifficulty.Lord);
+            bool matchedPod = false;
+            for (int i = 0; i < x4.Map.Landmarks.Count; i++)
+                if (x4.Map.Landmarks[i].Kind == LandmarkKind.CrashedPod && Vec2.Distance(x4.Map.Landmarks[i].Position, x4.SideQuestTargetPos) < 16f)
+                    matchedPod = true;
+            Assert(matchedPod, "X4 RescueScouts must target CrashedPod landmark when present.");
+
+            // 2. M5 Objective Relic spawns with 0 free camp-clear rewards on Tick 1 and no orphan neutral EmberDrake
+            var m5 = SimulationWorld.CreateCampaignWorld(5, SkirmishDifficulty.Lord);
+            m5.DisableEnemyAi = true;
+            int oreBefore = m5.Player.Ore;
+            m5.Events.Clear();
+            StepSeconds(m5, 0.5f, 0.1f);
+            Assert(m5.Player.Ore == oreBefore, $"M5 must not award a free camp-clear Ore bounty on Tick 1 (before={oreBefore}, after={m5.Player.Ore}).");
+            for (int i = 0; i < m5.Events.Count; i++)
+                Assert(!(m5.Events[i].Text ?? "").Contains("CLEARED", StringComparison.OrdinalIgnoreCase),
+                    $"M5 must not emit a free camp-clear event on Tick 1 (got '{m5.Events[i].Text}').");
+
+            // 3. Hero-Commander hybrid: PromoteToCommander keeps Hero scale + allows Warhorn / Rally Banner casts
+            var w = new SimulationWorld(5701, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            w.Player.Ore = 2000;
+            w.Player.Timber = 2000;
+            var pk = w.GetKeep(FactionId.Player)!;
+            var h = w.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(120f, 0f));
+            h.IsHero = true; h.HeroLevel = 3; h.HeroLineage = HeroLineage.Warlord; h.Name = "Aldric";
+            h.Rank = OfficerRank.Lieutenant;
+            float hpBefore = h.MaxHp;
+            Assert(w.PromoteToCommander(h.Id, out _), "Hero Lieutenant must be promotable to Commander.");
+            Assert(h.IsHero && h.IsCommander && h.MaxHp > hpBefore, "Promoted Hero-Commander must keep Hero identity and gain Commander HP bonus.");
+            Assert(w.CastUnitSpecial1(h.Id), "Hero-Commander must be able to cast Commander Special 1 (Warhorn).");
+            Assert(w.CastUnitSpecial2(h.Id), "Hero-Commander must be able to cast Commander Special 2 (Rally Banner).");
+
+            // 4. Survival VanguardChampion respects MaxHeroesPerPlayer (3) & revives FallenHero first; QueuedBlessingDrafts save/load round-trip
+            var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.IronVanguard, 5702);
+            ws.Player.Ore = 3000; ws.Player.Timber = 3000;
+            // Remove any starting heroes and seed 3 FallenHeroRecords (active == 0, fallen == 3)
+            ws.Units.RemoveAll(u => u.Faction == FactionId.Player && u.IsHero);
+            ws.Player.FallenHeroes.Clear();
+            ws.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Fallen Aldric", BaseType = UnitType.Champion, Lineage = HeroLineage.Warlord, Level = 4 });
+            ws.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Fallen Lyra", BaseType = UnitType.Archer, Lineage = HeroLineage.Warlord, Level = 3 });
+            ws.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Fallen Solen", BaseType = UnitType.Acolyte, Lineage = HeroLineage.Archmage, Level = 2 });
+            ws.ApplySurvivalBlessing(SurvivalBlessingKind.VanguardChampion);
+            Assert(ws.Player.FallenHeroes.Count == 2 && ws.GetActiveHeroes(FactionId.Player).Count == 1,
+                $"VanguardChampion must revive fallen hero rather than exceeding MaxHeroesPerPlayer (fallen={ws.Player.FallenHeroes.Count}, active={ws.GetActiveHeroes(FactionId.Player).Count}).");
+            Assert(ws.GetActiveHeroes(FactionId.Player)[0].Name == "Fallen Aldric" && ws.GetActiveHeroes(FactionId.Player)[0].HeroLevel == 5,
+                "Revived FallenHero must preserve name and gain +1 level.");
+            // Extra VanguardChampion with active hero present must level up rather than exceeding 3 total heroes
+            ws.ApplySurvivalBlessing(SurvivalBlessingKind.VanguardChampion);
+            Assert(ws.GetActiveHeroes(FactionId.Player).Count + ws.Player.FallenHeroes.Count == 3,
+                "Total heroes (active + fallen) must never exceed MaxHeroesPerPlayer (3).");
+
+            // QueuedBlessingDrafts round-trip via WorldSaveCodec
+            ws.RestoreQueuedBlessingDrafts(2);
+            var meta = WorldSaveCodec.BuildMeta(ws, 1, "1.69.0", "Wave57");
+            string json = WorldSaveCodec.Serialize(ws, meta);
+            var loaded = WorldSaveCodec.Deserialize(json);
+            Assert(loaded != null && loaded.QueuedBlessingDrafts == 2,
+                $"QueuedBlessingDrafts must round-trip via SaveCodec (got {loaded?.QueuedBlessingDrafts}).");
+
+            // 5. Static checks: M4 Forsaken Xeno raid + Survival Boss 12-relic pool + Main.cs live accolade persistence
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(sim.Contains("\"M4\" => new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.AcidSpitter }"),
+                "M4 Forsaken Vanguard Raid must spawn XenoHive Scythelings + AcidSpitter.");
+            Assert(sim.Contains("int startIdx = Math.Abs((Math.Max(0, SurvivalWave / 5 - 1) + Seed)) % bossPool.Length;")
+                && sim.Contains("SimEventKind.RelicCollected"),
+                "Survival Boss drops must use the 12-item permanent relic pool and SideQuest must emit RelicCollected.");
+            Assert(main.Contains("if (ok) PersistLiveAccoladeDeltas();")
+                && main.Contains("PersistLiveAccoladeDeltas();"),
+                "Main.cs must persist live accolade deltas on save, restart, and return to title.");
+        }
+
+        private static void TestV169Wave57BControlsMinimapFogAndSpectatorFixes()
+        {
+            string root = FindRepoRoot()!;
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            // 1. CameraTouchController fixes: inertia cleared when disabled, hybrid touch tap unblocked, touch BOX drag over HUD, right-click clears marquee
+            Assert(cam.Contains("_inertia = Vector2.Zero;\n                _activeTouches.Clear();")
+                || cam.Contains("_inertia = Vector2.Zero;\r\n                _activeTouches.Clear();"),
+                "CameraTouchController must clear touch inertia when InputEnabled becomes false.");
+            Assert(!cam.Contains("_touchIsDragging || _activeTouches.Count >= 2 || GetViewport().GuiGetHoveredControl() != null"),
+                "CameraTouchController must not swallow short 1-finger taps when mouse cursor hovers a HUD panel.");
+            Assert(cam.Contains("_holdDragLasso || _lassoActive || (_activeTouches.Count == 1 && _touchLongPressFired)")
+                && cam.Contains("bool hadAnyLasso = _holdDragLasso || _lassoActive;")
+                && cam.Contains("if (!hadLasso && hadAnyLasso) OnLassoUpdate?.Invoke(null);"),
+                "CameraTouchController must keep touch BOX drag alive over HUD and clear visual marquee on right-click.");
+
+            // 2. RevealAllUnits spectator & Replay ALL-Fog parity across WorldRenderer, MinimapControl, RtsHud, Main
+            Assert(wr.Contains("public bool RevealAllUnits { get; set; }")
+                && wr.Contains("IsTitleDiorama || RevealAllUnits || u.Faction == LocalFaction")
+                && wr.Contains("if (!RevealAllUnits && u.Faction != LocalFaction"),
+                "WorldRenderer must bypass IsUnitDetected when RevealAllUnits is true.");
+            Assert(hud.Contains("public bool RevealAllUnits { get; set; }")
+                && hud.Contains("bool fogOk = RevealAllUnits || u.Faction == LocalFaction")
+                && hud.Contains("if (_minimap != null) _minimap.RevealAllUnits = value;")
+                && hud.Contains("_minimap.CustomMinimumSize = Vector2.Zero;"),
+                "RtsHud & MinimapControl must forward RevealAllUnits and clear Minimap CustomMinimumSize in Replay/Editor/Spectator.");
+            Assert(main.Contains("private void SyncRevealAllUnits()")
+                && main.Contains("_lan.IsInLobby && !_lan.IsSpectator")
+                && main.Contains("if (HasPendingMode())\n            {\n                HandleWorldTap(worldPos);\n                return;\n            }")
+                || main.Contains("if (HasPendingMode())\r\n            {\r\n                HandleWorldTap(worldPos);\r\n                return;\r\n            }"),
+                "Main must sync RevealAllUnits, hide Spectator READY?, and delegate pending double-clicks to HandleWorldTap.");
+            Assert(main.Contains("if (!rd.IsObjectiveRelic && _world.Map.GetFog(rt.X, rt.Y) == FogState.Unexplored) continue;")
+                && main.Contains("if ((_inMatch || _inReplayMode || _inMapEditor) && !_pauseMenuOpen && !_hud.HasOpenSubModal && !_hud.IsBlockingCutsceneVisible)")
+                && main.Contains("for (int i = 0; i < _selectedUnitIds.Count; i++)")
+                && main.Contains("if (!hasMultipleTypes || !hasActiveType)"),
+                "Main must gate non-objective fogged Relics, allow +/- zoom in Replay/Editor/Spectator, scan multi-unit/Company heroes for R/T hotkeys, and prune stale _activeSubgroupType.");
         }
     }
 }

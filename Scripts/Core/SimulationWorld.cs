@@ -638,13 +638,23 @@ namespace ForsakenLords.Core
             {
                 var heroes = GetActiveHeroes(FactionId.Player);
                 bool instantRelic = GameCatalog.IsInstantConsumableRelic(sq.RewardRelic.Value);
-                UnitEntity? targetHero = heroes.Count > 0 && (instantRelic || heroes[0].Relics.Count < GameCatalog.MaxRelicsPerHero) ? heroes[0] : null;
+                UnitEntity? targetHero = null;
+                if (instantRelic)
+                {
+                    if (heroes.Count > 0) targetHero = heroes[0];
+                }
+                else
+                {
+                    for (int hi = 0; hi < heroes.Count; hi++)
+                        if (heroes[hi].Relics.Count < GameCatalog.MaxRelicsPerHero) { targetHero = heroes[hi]; break; }
+                }
                 if (targetHero != null && !instantRelic)
                 {
                     targetHero.Relics.Add(sq.RewardRelic.Value);
                     if (targetHero.IsHero && !targetHero.IsCustomScaledBoss) RecalculateHeroStats(targetHero);
                     else ApplyRelicFlatStats(targetHero, sq.RewardRelic.Value, +1);
                     RelicsCollectedCount++;
+                    Events.Add(new SimEvent(SimEventKind.RelicCollected, targetHero.Position, FactionId.Player, 0f, $"{targetHero.DisplayName} claimed {GameCatalog.GetRelicName(sq.RewardRelic.Value)}!"));
                 }
                 else if (targetHero != null && instantRelic)
                 {
@@ -668,9 +678,25 @@ namespace ForsakenLords.Core
                         if (!targetHero.IsCustomScaledBoss) RecalculateHeroStats(targetHero);
                         else { targetHero.Armor += 2f; targetHero.MaxHp += 65f; targetHero.Hp += 65f; }
                     }
-                    else if (rk == RelicKind.ScrollOfProtection && targetHero.Consumables.Count < GameCatalog.MaxConsumablesPerHero)
+                    else if (rk == RelicKind.ScrollOfProtection)
                     {
-                        targetHero.Consumables.Add(HeroConsumableKind.ScrollOfProtection);
+                        if (targetHero.Consumables.Count < GameCatalog.MaxConsumablesPerHero)
+                        {
+                            targetHero.Consumables.Add(HeroConsumableKind.ScrollOfProtection);
+                        }
+                        else
+                        {
+                            // Bag full fallback: trigger immediate +120 AoE shield matching UpdateRelicPickups
+                            for (int ai = 0; ai < Units.Count; ai++)
+                            {
+                                var al = Units[ai];
+                                if (al.IsAlive && !al.IsHiddenInside && al.Faction == targetHero.Faction && Vec2.DistanceSquared(al.Position, targetHero.Position) <= 240f * 240f)
+                                {
+                                    al.ShieldHp = MathF.Max(al.ShieldHp, 120f);
+                                    al.ShieldTimer = MathF.Max(al.ShieldTimer, 14f);
+                                }
+                            }
+                        }
                     }
                     RelicsCollectedCount++;
                     Events.Add(new SimEvent(SimEventKind.RelicCollected, targetHero.Position, FactionId.Player, 0f, $"{targetHero.DisplayName} claimed {GameCatalog.GetRelicName(rk)}!"));
@@ -969,18 +995,15 @@ namespace ForsakenLords.Core
             ActiveEnemyAllowedBuildingsMask = spec.EnemyAllowedBuildingsMask;
             ActiveEnemyMaxKeepTier = Math.Clamp(spec.EnemyMaxKeepTierAllowed, 1, 3);
             ActiveMissionUnlockCallout = spec.UnlockCallout;
-            // Rebuild neutral monster camps to match this mission's tech level (zero flying Drakes without anti-air!)
+            // Rebuild neutral monster camps to match this mission's tech level (remove ALL base neutrals so zero snapped EmberDrakes leak as orphans!)
             if (spec.CampBossPool.Length > 0)
             {
                 for (int ui = Units.Count - 1; ui >= 0; ui--)
                 {
                     var u = Units[ui];
                     if (u.Faction != FactionId.Neutral) continue;
-                    for (int ci = 0; ci < _campStates.Count; ci++)
-                    {
-                        if (Vec2.DistanceSquared(u.Position, _campStates[ci].Center) <= 105f * 105f)
-                        { Units.RemoveAt(ui); break; }
-                    }
+                    _unitsById.Remove(u.Id);
+                    Units.RemoveAt(ui);
                 }
                 int keepCamps = Math.Clamp(spec.MaxNeutralCamps, 1, Math.Max(1, _campStates.Count));
                 if (_campStates.Count > keepCamps)
@@ -1320,12 +1343,23 @@ namespace ForsakenLords.Core
                     Vec2 sp = spots[i % spots.Length];
                     Int2 tile = Map.FindNearestWalkableTile(Map.WorldToTile(sp).X, Map.WorldToTile(sp).Y, 6);
                     Vec2 wPos = Map.TileToWorldCenter(tile.X, tile.Y);
-                    // Clear any overlapping neutral creep camp near an Enemy-guarded Objective Relic so Neutral+Enemy never fight at t=0
+                    // Clear any overlapping neutral creep camp near an Enemy-guarded Objective Relic so Neutral+Enemy never fight at t=0 (and no Tick-1 free camp clear!)
                     for (int ni = Units.Count - 1; ni >= 0; ni--)
                     {
                         var nu = Units[ni];
                         if (nu.Faction == FactionId.Neutral && Vec2.Distance(nu.Position, wPos) <= 340f)
+                        {
+                            _unitsById.Remove(nu.Id);
                             Units.RemoveAt(ni);
+                        }
+                    }
+                    for (int ci = 0; ci < _campStates.Count; ci++)
+                    {
+                        if (Vec2.Distance(_campStates[ci].Center, wPos) <= 340f)
+                        {
+                            _campStates[ci] = (_campStates[ci].Center, true);
+                            if (_campGuardIds.TryGetValue(ci, out var gl)) gl.Clear();
+                        }
                     }
                     RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk[i % rk.Length], Position = wPos, IsObjectiveRelic = true });
                     // Pure thematic FactionId.Enemy Relic garrisons (never mix Neutral+Enemy at the same site or they slaughter each other at t=0!)
@@ -1529,6 +1563,7 @@ namespace ForsakenLords.Core
                         float bestD = float.MaxValue;
                         for (int si = 0; si < Shrines.Count; si++)
                         {
+                            if (Shrines[si].Kind == ShrineKind.MerchantCamp) continue;
                             float d = Vec2.Distance(Shrines[si].Position, pKeep.Center);
                             if (d < bestD) { bestD = d; sh = Shrines[si]; }
                         }
@@ -1544,12 +1579,32 @@ namespace ForsakenLords.Core
                 else
                 {
                     Vec2 mapCenter = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                    LandmarkKind? prefLm = spec.Id switch
+                    {
+                        12 => LandmarkKind.CrashedPod,
+                        6 => LandmarkKind.RuinedCastle,
+                        2 => LandmarkKind.Watermill,
+                        _ => null
+                    };
                     Vec2 bestLm = mapCenter;
                     float bestLmD = float.MaxValue;
-                    for (int li = 0; li < Map.Landmarks.Count; li++)
+                    bool foundPref = false;
+                    if (prefLm.HasValue)
                     {
-                        float d = Vec2.Distance(Map.Landmarks[li].Position, mapCenter);
-                        if (d < bestLmD) { bestLmD = d; bestLm = Map.Landmarks[li].Position; }
+                        for (int li = 0; li < Map.Landmarks.Count; li++)
+                        {
+                            if (Map.Landmarks[li].Kind != prefLm.Value) continue;
+                            float d = Vec2.Distance(Map.Landmarks[li].Position, mapCenter);
+                            if (d < bestLmD) { bestLmD = d; bestLm = Map.Landmarks[li].Position; foundPref = true; }
+                        }
+                    }
+                    if (!foundPref)
+                    {
+                        for (int li = 0; li < Map.Landmarks.Count; li++)
+                        {
+                            float d = Vec2.Distance(Map.Landmarks[li].Position, mapCenter);
+                            if (d < bestLmD) { bestLmD = d; bestLm = Map.Landmarks[li].Position; }
+                        }
                     }
                     SideQuestTargetPos = bestLm;
                     // Guard RescueScouts landmarks with 2 light captors so rescuing them sparks an immediate skirmish!
@@ -1677,6 +1732,7 @@ namespace ForsakenLords.Core
             SurvivalWaveTimer = 16f;
             ActiveBlessings.Clear();
             PendingBlessingChoices.Clear();
+            QueuedBlessingDrafts = 0;
             PlayerDamageMult = 1.0f;
             PlayerSpeedMult = 1.0f;
             PlayerHpMult = 1.0f;
@@ -1766,6 +1822,7 @@ namespace ForsakenLords.Core
         };
 
         public int QueuedBlessingDrafts { get; private set; }
+        public void RestoreQueuedBlessingDrafts(int q) => QueuedBlessingDrafts = Math.Max(0, q);
 
         public bool ApplySurvivalBlessing(SurvivalBlessingKind kind)
         {
@@ -1859,17 +1916,51 @@ namespace ForsakenLords.Core
                         var curHeroes = GetActiveHeroes(FactionId.Player);
                         if (curHeroes.Count == 0 && pKeep != null)
                         {
-                            UnitType hType = Player.Race == RaceId.XenoHive ? UnitType.Ravager : UnitType.Champion;
-                            var nh = SpawnCampaignUnitSafe(FactionId.Player, hType, pKeep.Center + new Vec2(95f, -35f));
-                            nh.IsHero = true;
-                            nh.HeroLineage = Player.Race == RaceId.XenoHive ? HeroLineage.ApexBehemoth : HeroLineage.Warlord;
-                            nh.Name = Player.Race == RaceId.XenoHive ? "Vex'ara" : "Vanguard Aldric";
-                            nh.HeroLevel = 3;
-                            nh.HeroXpNext = 100 + 2 * 85;
-                            RecalculateHeroStats(nh, fullHeal: true);
-                            if (nh.SquadId < 0) TryAutoJoinSquad(nh);
-                            RefreshPopulation();
-                            Events.Add(new SimEvent(SimEventKind.HeroLevelUp, nh.Position, FactionId.Player, 3f, $"{nh.DisplayName} Lv.3"));
+                            if (Player.FallenHeroes.Count > 0)
+                            {
+                                // Revive Fallen Hero for free so VanguardChampion never breaches MaxHeroesPerPlayer (3)!
+                                var rec = Player.FallenHeroes[0];
+                                Player.FallenHeroes.RemoveAt(0);
+                                var rev = SpawnCampaignUnitSafe(FactionId.Player, rec.BaseType, pKeep.Center + new Vec2(95f, -35f));
+                                rev.IsHero = true;
+                                rev.Name = rec.Name;
+                                rev.HeroLineage = rec.Lineage;
+                                rev.HeroLevel = Math.Min(10, Math.Max(3, rec.Level + 1));
+                                rev.HeroXp = rec.Xp;
+                                rev.HeroXpNext = 100 + (rev.HeroLevel - 1) * 85;
+                                rev.TalentTier1 = rec.TalentTier1;
+                                rev.TalentTier2 = rec.TalentTier2;
+                                rev.VeterancyRank = rec.VeterancyRank;
+                                rev.KillCount = rec.KillCount;
+                                rev.Rank = rec.Rank;
+                                rev.LtArchetype = rec.LtArchetype;
+                                rev.CampaignHeroId = rec.CampaignHeroId;
+                                rev.HasVenomOrb = rec.HasVenomOrb;
+                                rev.BonusTomeDamage = rec.BonusTomeDamage;
+                                rev.BonusTomeHp = rec.BonusTomeHp;
+                                rev.BonusTomeArmor = rec.BonusTomeArmor;
+                                rev.BonusTomeWisdomCount = rec.BonusTomeWisdomCount;
+                                foreach (var r in rec.Relics) rev.Relics.Add(r);
+                                foreach (var c in rec.Consumables) rev.Consumables.Add(c);
+                                RecalculateHeroStats(rev, fullHeal: true);
+                                if (rev.SquadId < 0) TryAutoJoinSquad(rev);
+                                RefreshPopulation();
+                                Events.Add(new SimEvent(SimEventKind.HeroLevelUp, rev.Position, FactionId.Player, rev.HeroLevel, $"{rev.DisplayName} REVIVED Lv.{rev.HeroLevel}!"));
+                            }
+                            else if (CountTotalHeroes(FactionId.Player) < GameCatalog.MaxHeroesPerPlayer)
+                            {
+                                UnitType hType = Player.Race == RaceId.XenoHive ? UnitType.Ravager : UnitType.Champion;
+                                var nh = SpawnCampaignUnitSafe(FactionId.Player, hType, pKeep.Center + new Vec2(95f, -35f));
+                                nh.IsHero = true;
+                                nh.HeroLineage = Player.Race == RaceId.XenoHive ? HeroLineage.ApexBehemoth : HeroLineage.Warlord;
+                                nh.Name = Player.Race == RaceId.XenoHive ? "Vex'ara" : "Vanguard Aldric";
+                                nh.HeroLevel = 3;
+                                nh.HeroXpNext = 100 + 2 * 85;
+                                RecalculateHeroStats(nh, fullHeal: true);
+                                if (nh.SquadId < 0) TryAutoJoinSquad(nh);
+                                RefreshPopulation();
+                                Events.Add(new SimEvent(SimEventKind.HeroLevelUp, nh.Position, FactionId.Player, 3f, $"{nh.DisplayName} Lv.3"));
+                            }
                         }
                         else if (curHeroes.Count > 0)
                         {
@@ -3772,9 +3863,16 @@ namespace ForsakenLords.Core
 
             fs.Ore -= GameCatalog.CommanderPromoteCostOre;
             u.Rank = OfficerRank.Commander;
-            u.MaxHp *= GameCatalog.CommanderHpMult;
-            u.Hp = u.MaxHp;
-            u.AttackDamage *= GameCatalog.CommanderDamageMult;
+            if (u.IsHero && !u.IsCustomScaledBoss)
+            {
+                RecalculateHeroStats(u, fullHeal: true);
+            }
+            else
+            {
+                u.MaxHp *= GameCatalog.CommanderHpMult;
+                u.Hp = u.MaxHp;
+                u.AttackDamage *= GameCatalog.CommanderDamageMult;
+            }
 
             cmdr = new CommanderEntity
             {
@@ -4172,7 +4270,7 @@ namespace ForsakenLords.Core
         public bool CastUnitSpecial1(int unitId)
         {
             var u = GetUnit(unitId);
-            if (u == null || !u.IsAlive || u.IsHero || u.IsHiddenInside || u.SpecialSkill1Cooldown > 0f) return false;
+            if (u == null || !u.IsAlive || (u.IsHero && !u.IsCommander) || u.IsHiddenInside || u.SpecialSkill1Cooldown > 0f) return false;
             var ufs = GetFaction(u.Faction);
             float arcaneMult = 1f + ufs.ArcaneUpgradeLevel * 0.25f;
             float cdMult = Math.Max(0.45f, 1f - ufs.BattleTacticsLevel * 0.18f);
@@ -4339,7 +4437,7 @@ namespace ForsakenLords.Core
         public bool CastUnitSpecial2(int unitId)
         {
             var u = GetUnit(unitId);
-            if (u == null || !u.IsAlive || u.IsHero || u.IsHiddenInside || u.SpecialSkill2Cooldown > 0f) return false;
+            if (u == null || !u.IsAlive || (u.IsHero && !u.IsCommander) || u.IsHiddenInside || u.SpecialSkill2Cooldown > 0f) return false;
             var ufs2 = GetFaction(u.Faction);
             float arcaneMult = 1f + ufs2.ArcaneUpgradeLevel * 0.25f;
             float cdMult2 = Math.Max(0.45f, 1f - ufs2.BattleTacticsLevel * 0.18f);
@@ -9004,7 +9102,22 @@ namespace ForsakenLords.Core
                         SurvivalScore += bossPts;
                         BossesSlainCount++;
                         Player.Ore += 150;
-                        RelicKind bossRelic = (RelicKind)((SurvivalWave * 3) % 12);
+                        RelicKind[] bossPool =
+                        {
+                            RelicKind.RunebladeOfDawn, RelicKind.VampiricFang, RelicKind.AegisShard, RelicKind.FrostbiteOrb,
+                            RelicKind.CrownOfValor, RelicKind.ChaliceOfRenewal, RelicKind.BootsOfSwiftness, RelicKind.BannerOfHaste,
+                            RelicKind.CrystalOfMana, RelicKind.HornOfTheAncients, RelicKind.VoidSymbioteCore, RelicKind.CloakOfShadows
+                        };
+                        int startIdx = Math.Abs((Math.Max(0, SurvivalWave / 5 - 1) + Seed)) % bossPool.Length;
+                        RelicKind bossRelic = bossPool[startIdx];
+                        var pHeroes = GetActiveHeroes(FactionId.Player);
+                        for (int ri = 0; ri < bossPool.Length; ri++)
+                        {
+                            var cand = bossPool[(startIdx + ri) % bossPool.Length];
+                            bool owned = false;
+                            for (int hi = 0; hi < pHeroes.Count; hi++) if (pHeroes[hi].HasRelic(cand)) { owned = true; break; }
+                            if (!owned) { bossRelic = cand; break; }
+                        }
                         RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = bossRelic, Position = SnapWalkableWorldPos(target.Position, 6) });
                         Events.Add(new SimEvent(SimEventKind.HeroAscended, target.Position, FactionId.Player, SurvivalWave, $"BOSS SLAIN! +{bossPts} PTS & RELIC DROPPED!"));
                     }
@@ -11866,7 +11979,7 @@ namespace ForsakenLords.Core
                 Vec2 raidSrc = SnapWalkableWorldPos(Vec2.Lerp(eKeep.Center, pKeep.Center, 0.35f), 8);
                 UnitType[] raidUnits = spec.Code switch
                 {
-                    "M4" => new[] { UnitType.KnightRider, UnitType.KnightRider, UnitType.Archer },
+                    "M4" => new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.AcidSpitter },
                     "M5" => new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.AcidSpitter },
                     "M6" => new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.Ravager },
                     "M7" => new[] { UnitType.Mutalisk, UnitType.Mutalisk },

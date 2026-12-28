@@ -155,6 +155,7 @@ namespace ForsakenLords
                 {
                     _world.Map.RevealAll();
                     _hud.SetSpectatorMode(true);
+                    SyncRevealAllUnits();
                     _hud.ShowToast("Spectating LAN Match Live!", new Color(0.84f, 0.68f, 1f));
                 }
                 else
@@ -162,6 +163,7 @@ namespace ForsakenLords
                     if (_localFaction != FactionId.Player) _world.Map.ResetFog();
                     _world.UpdateFogOfWar(_localFaction);
                     _hud.SetSpectatorMode(false);
+                    SyncRevealAllUnits();
                     _hud.ShowToast(_lan.IsHost ? "LAN Match Live — Host!" : "LAN Match Live — Client!", new Color(0.56f, 0.90f, 1f));
                 }
             };
@@ -172,7 +174,7 @@ namespace ForsakenLords
             };
             _lan.OnLobbyStateChanged += _ =>
             {
-                _hud.SetLanLobbyControls(_lan.IsInLobby, _lan.IsHost, _lan.LocalReady, _lan.IsHost && _lan.ConnectedPeerId > 0);
+                _hud.SetLanLobbyControls(_lan.IsInLobby && !_lan.IsSpectator, _lan.IsHost, _lan.LocalReady, _lan.IsHost && _lan.ConnectedPeerId > 0);
             };
             _lan.OnClientCommandReceived += cmd =>
             {
@@ -438,6 +440,21 @@ namespace ForsakenLords
                 _audio.StopVoice();
                 GetViewport().SetInputAsHandled();
                 return;
+            }
+            if ((_inMatch || _inReplayMode || _inMapEditor) && !_pauseMenuOpen && !_hud.HasOpenSubModal && !_hud.IsBlockingCutsceneVisible)
+            {
+                if (key.Keycode is Key.Equal or Key.KpAdd)
+                {
+                    _camera.AdjustZoom(1.15f);
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+                if (key.Keycode is Key.Minus or Key.KpSubtract)
+                {
+                    _camera.AdjustZoom(0.87f);
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
             }
             if (!_inMatch || _inReplayMode || _inMapEditor || _lan.IsSpectator || _world == null || _world.Status != MatchStatus.Playing
                 || _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsBlockingCutsceneVisible) return;
@@ -1124,6 +1141,25 @@ namespace ForsakenLords
                 var u = _world.GetUnit(_selectedUnitId);
                 if (u != null && u.IsAlive && u.IsHero && u.Faction == _localFaction) return u;
             }
+            for (int i = 0; i < _selectedUnitIds.Count; i++)
+            {
+                var u = _world.GetUnit(_selectedUnitIds[i]);
+                if (u != null && u.IsAlive && u.IsHero && u.Faction == _localFaction) return u;
+            }
+            if (_selectedSquadId >= 0)
+            {
+                var sq = _world.GetSquad(_selectedSquadId);
+                if (sq != null && sq.Faction == _localFaction)
+                {
+                    var lt = _world.GetUnit(sq.LieutenantUnitId);
+                    if (lt != null && lt.IsAlive && lt.IsHero) return lt;
+                    for (int i = 0; i < sq.MemberIds.Count; i++)
+                    {
+                        var m = _world.GetUnit(sq.MemberIds[i]);
+                        if (m != null && m.IsAlive && m.IsHero) return m;
+                    }
+                }
+            }
             var heroes = _world.GetActiveHeroes(_localFaction);
             return heroes.Count > 0 ? heroes[0] : null;
         }
@@ -1439,15 +1475,17 @@ namespace ForsakenLords
                 if (_replayPlayer != null) _replayPlayer.AutoRevealFog = _replayFogMode == 0;
                 if (_world != null)
                 {
-                    if (_replayFogMode == 0) { _renderer.LocalFaction = FactionId.Player; _world.Map.RevealAll(); }
+                    if (_replayFogMode == 0) { _renderer.LocalFaction = FactionId.Player; _hud.LocalFaction = FactionId.Player; _world.Map.RevealAll(); }
                     else
                     {
                         var rf = _replayFogMode == 1 ? FactionId.Player : FactionId.Enemy;
                         _renderer.LocalFaction = rf;
+                        _hud.LocalFaction = rf;
                         _world.Map.ResetFog();
                         _world.UpdateFogOfWar(rf);
                     }
                 }
+                SyncRevealAllUnits();
                 _audio.PlayUiClick();
             };
             _hud.OnMapEditorUndo += () =>
@@ -2170,6 +2208,7 @@ namespace ForsakenLords
             _hud.OnReturnToTitle += () =>
             {
                 PersistLiveSurvivalProgress();
+                PersistLiveAccoladeDeltas();
                 if (_inMatch && !_inReplayMode && !_inMapEditor && !_lan.IsConnectedMatch && _world != null && _world.Status == MatchStatus.Playing && _world.ElapsedTime >= 5f)
                     SaveGameToSlot(0, silent: true);
                 if (_lan.IsHost || _lan.IsClient || _lan.IsSpectator) _lan.Disconnect();
@@ -3441,6 +3480,7 @@ namespace ForsakenLords
             string json = WorldSaveCodec.Serialize(_world, meta);
             _world.SimSpeed = origSpeed;
             bool ok = _profile.SaveMatchSlot(slot, json);
+            if (ok) PersistLiveAccoladeDeltas();
             if (!silent)
             {
                 _audio.PlayUiClick();
@@ -3533,6 +3573,7 @@ namespace ForsakenLords
             _localFaction = FactionId.Player;
             _renderer.LocalFaction = _localFaction;
             _hud.LocalFaction = _localFaction;
+            SyncRevealAllUnits();
             _audio.LocalFaction = _localFaction;
             _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
             _audio.ResetMatchAudio();
@@ -3559,6 +3600,7 @@ namespace ForsakenLords
             _renderer.LocalFaction = FactionId.Player;
             _hud.LocalFaction = FactionId.Player;
             _audio.LocalFaction = FactionId.Player;
+            SyncRevealAllUnits();
             _hud.SetReplayMode(false);
             _camera.InputEnabled = false;
             _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
@@ -3586,6 +3628,7 @@ namespace ForsakenLords
             _localFaction = FactionId.Player;
             _renderer.LocalFaction = _localFaction;
             _hud.LocalFaction = _localFaction;
+            SyncRevealAllUnits();
             _audio.LocalFaction = _localFaction;
             _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
             _audio.ResetMatchAudio();
@@ -3765,6 +3808,7 @@ namespace ForsakenLords
                 return;
             }
             PersistLiveSurvivalProgress();
+            PersistLiveAccoladeDeltas();
             if (_world != null && _world.ActiveMissionId > 0)
                 StartCampaignMission(_world.ActiveMissionId);
             else if (_world != null && _world.IsTutorialMode)
@@ -3800,6 +3844,7 @@ namespace ForsakenLords
             _camera.InputEnabled = true;
             _renderer.LocalFaction = _localFaction;
             _hud.LocalFaction = _localFaction;
+            SyncRevealAllUnits();
             _audio.LocalFaction = _localFaction;
             _audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
             _audio.ResetMatchAudio();
@@ -3961,6 +4006,7 @@ namespace ForsakenLords
                     _hud.LocalFaction = rf;
                     _world.UpdateFogOfWar(rf);
                 }
+                SyncRevealAllUnits();
                 _hud.UpdateReplayBar(_replayPlayer.CurrentTime, _replayPlayer.Duration, _replayPlayer.Playing, _replayPlayer.Speed, _world, _replayPlayer.Data.Bookmarks.Count, _replayPlayer.Data.Bookmarks, _replayPlayer.StartTime);
                 _hud.Refresh(0f, false);
                 return;
@@ -4975,7 +5021,10 @@ namespace ForsakenLords
                 for (int i = 0; i < _world.RelicDrops.Count; i++)
                 {
                     var rd = _world.RelicDrops[i];
-                    if (!rd.Collected && Vec2.Distance(hTap, rd.Position) <= 44f) { clickedRelic = rd; break; }
+                    if (rd.Collected) continue;
+                    Int2 rt = _world.Map.WorldToTile(rd.Position);
+                    if (!rd.IsObjectiveRelic && _world.Map.GetFog(rt.X, rt.Y) == FogState.Unexplored) continue;
+                    if (Vec2.Distance(hTap, rd.Position) <= 44f) { clickedRelic = rd; break; }
                 }
                 if (clickedRelic != null)
                 {
@@ -5092,6 +5141,11 @@ namespace ForsakenLords
         private void HandleWorldDoubleClick(Vector2 worldPos)
         {
             if (!_inMatch || _inReplayMode || _inMapEditor || _pauseMenuOpen || _lan.IsSpectator || _world == null) return;
+            if (HasPendingMode())
+            {
+                HandleWorldTap(worldPos);
+                return;
+            }
             UnitEntity? u = FindUnitAt(worldPos, _localFaction, 40f);
             if (u != null)
             {
@@ -5110,9 +5164,16 @@ namespace ForsakenLords
             BuildingEntity? b = FindBuildingAt(worldPos);
             if (b != null)
             {
-                _camera.FocusWorldPosition(new Vector2(b.Center.X, b.Center.Y));
-                SelectBuilding(b.Id);
-                _audio.PlaySelectBuilding();
+                if (b.Faction == _localFaction)
+                {
+                    _camera.FocusWorldPosition(new Vector2(b.Center.X, b.Center.Y));
+                    SelectBuilding(b.Id);
+                    _audio.PlaySelectBuilding();
+                }
+                else
+                {
+                    HandleWorldTap(worldPos);
+                }
             }
         }
 
@@ -6376,8 +6437,35 @@ namespace ForsakenLords
             }
         }
 
+        private void SyncRevealAllUnits()
+        {
+            bool reveal = _inMapEditor || (_lan != null && _lan.IsSpectator) || (_inReplayMode && _replayFogMode == 0);
+            if (_renderer != null) _renderer.RevealAllUnits = reveal;
+            if (_hud != null) _hud.RevealAllUnits = reveal;
+        }
+
         private void SyncSelectionToViews()
         {
+            if (_world != null && _activeSubgroupType.HasValue)
+            {
+                var ids = CollectActiveSelectionUnitIds();
+                UnitType? firstType = null;
+                bool hasMultipleTypes = false;
+                bool hasActiveType = false;
+                for (int i = 0; i < ids.Count; i++)
+                {
+                    var u = _world.GetUnit(ids[i]);
+                    if (u == null || !u.IsAlive || u.IsHiddenInside) continue;
+                    if (!firstType.HasValue) firstType = u.Type;
+                    else if (firstType.Value != u.Type) hasMultipleTypes = true;
+                    if (u.Type == _activeSubgroupType.Value) hasActiveType = true;
+                }
+                if (!hasMultipleTypes || !hasActiveType)
+                {
+                    _activeSubgroupType = null;
+                    _hud.SetActiveSubgroup(null);
+                }
+            }
             _renderer.SelectedUnitId = _selectedUnitId;
             _renderer.SelectedUnitIds.Clear();
             _renderer.SelectedUnitIds.AddRange(_selectedUnitIds);

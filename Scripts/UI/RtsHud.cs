@@ -14,6 +14,7 @@ namespace ForsakenLords.UI
         public event Action<Vector2>? OnOrderWorld;
         private SimulationWorld? _world;
         public FactionId LocalFaction { get; set; } = FactionId.Player;
+        public bool RevealAllUnits { get; set; }
         public bool ColorblindMode { get; set; }
         private Camera2D? _camera;
         private bool _dragging;
@@ -377,7 +378,7 @@ namespace ForsakenLords.UI
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 Int2 t = map.WorldToTile(u.Position);
                 bool isBoss = u.Faction == FactionId.Neutral && SimulationWorld.IsNeutralBoss(u.Type);
-                bool fogOk = u.Faction == LocalFaction
+                bool fogOk = RevealAllUnits || u.Faction == LocalFaction
                     || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction));
                 if (!fogOk) continue;
                 Vector2 up = new(u.Position.X / map.WorldWidth * Size.X, u.Position.Y / map.WorldHeight * Size.Y);
@@ -1250,6 +1251,8 @@ namespace ForsakenLords.UI
         private SimulationWorld? _world;
         private FactionId _localFaction = FactionId.Player;
         public FactionId LocalFaction { get => _localFaction; set { _localFaction = value; if (_minimap != null) _minimap.LocalFaction = value; } }
+        private bool _revealAllUnits;
+        public bool RevealAllUnits { get => _revealAllUnits; set { _revealAllUnits = value; if (_minimap != null) _minimap.RevealAllUnits = value; } }
         private bool _colorblindMode;
         public bool ColorblindMode
         {
@@ -2062,7 +2065,7 @@ namespace ForsakenLords.UI
                 if (_idleBtn != null) _idleBtn.Visible = false;
                 for (int ci = 0; ci < _coBtns.Length; ci++) if (_coBtns[ci] != null) _coBtns[ci].Visible = false;
                 if (_minimap != null)
-                    _minimap.CustomMinimumSize = phoneMode ? new Vector2(150, 108) : new Vector2(200, 140);
+                    _minimap.CustomMinimumSize = Vector2.Zero;
                 return;
             }
             if (_pauseBtn != null) _pauseBtn.Visible = true;

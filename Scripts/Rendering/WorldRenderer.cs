@@ -356,6 +356,7 @@ namespace ForsakenLords.Rendering
         private readonly Dictionary<int, int> _lastStrideSign = new();
         public bool IsTitleDiorama { get; set; }
         public FactionId LocalFaction { get; set; } = FactionId.Player;
+        public bool RevealAllUnits { get; set; }
         private const int MaxParticles = 384;
         private readonly Random _fxRng = new(77);
 
@@ -1738,7 +1739,7 @@ namespace ForsakenLords.Rendering
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 if (!IsTitleDiorama && !ambCull.HasPoint(new Vector2(u.Position.X, u.Position.Y))) continue;
-                if (!IsTitleDiorama && u.Faction != LocalFaction)
+                if (!IsTitleDiorama && !RevealAllUnits && u.Faction != LocalFaction)
                 {
                     Int2 ut = map.WorldToTile(u.Position);
                     if (map.GetFog(ut.X, ut.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction)) continue;
@@ -2674,7 +2675,7 @@ namespace ForsakenLords.Rendering
                 bool isMounted = u.Spec.IsMounted;
 
                 Int2 t = map.WorldToTile(u.Position);
-                bool visible = !u.IsHiddenInside && (IsTitleDiorama || u.Faction == LocalFaction || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction)));
+                bool visible = !u.IsHiddenInside && (IsTitleDiorama || RevealAllUnits || u.Faction == LocalFaction || (map.GetFog(t.X, t.Y) == FogState.Visible && _world.IsUnitDetected(u, LocalFaction)));
 
                 if (isHoverPsi)
                     animSt.WingPhase += dt * 3.8f;
@@ -3852,7 +3853,7 @@ namespace ForsakenLords.Rendering
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 if (u.BossTelegraphTimer <= 0f && u.Id != SelectedUnitId && !_selectedUnitSet.Contains(u.Id) && !cullRect.HasPoint(new Vector2(u.Position.X, u.Position.Y))) continue;
                 Int2 t = map.WorldToTile(u.Position);
-                if (u.Faction != LocalFaction && (map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction))) continue;
+                if (!RevealAllUnits && u.Faction != LocalFaction && (map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction))) continue;
                 DrawUnitBase(u, selUnitSquadId);
             }
         }
@@ -3945,7 +3946,7 @@ namespace ForsakenLords.Rendering
                 if (!u.IsAlive || u.IsHiddenInside) continue;
                 if (u.BossTelegraphTimer <= 0f && u.Id != SelectedUnitId && !_selectedUnitSet.Contains(u.Id) && !cullRect.HasPoint(new Vector2(u.Position.X, u.Position.Y))) continue;
                 Int2 t = _world.Map.WorldToTile(u.Position);
-                if (u.Faction != LocalFaction && (_world.Map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction))) continue;
+                if (!RevealAllUnits && u.Faction != LocalFaction && (_world.Map.GetFog(t.X, t.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction))) continue;
                 DrawUnitOverlay(ci, u);
             }
 
@@ -6903,7 +6904,7 @@ namespace ForsakenLords.Rendering
             {
                 var u = _world.Units[i];
                 if (!u.IsAlive || u.IsHiddenInside) continue;
-                if (u.Faction != LocalFaction)
+                if (!RevealAllUnits && u.Faction != LocalFaction)
                 {
                     Int2 ut = _world.Map.WorldToTile(u.Position);
                     if (_world.Map.GetFog(ut.X, ut.Y) != FogState.Visible || !_world.IsUnitDetected(u, LocalFaction)) continue;

@@ -207,7 +207,9 @@ namespace ForsakenLords.Input
                 _mousePanning = false;
                 _mousePanIsRight = false;
                 _mouseRightPressedInWorld = false;
+                _mouseRightDragged = false;
                 _mouseRightLongPressFired = false;
+                _inertia = Vector2.Zero;
                 _activeTouches.Clear();
                 _primaryTouchId = -1;
             }
@@ -335,8 +337,9 @@ namespace ForsakenLords.Input
                     _primaryTouchId = -1;
                     return;
                 }
-                // Clean up world-started touches/drags/pinches even if finger slides onto and lifts over a HUD control that swallows ScreenTouch!
-                if (!st.Pressed && _activeTouches.ContainsKey(st.Index) && (_touchIsDragging || _activeTouches.Count >= 2 || GetViewport().GuiGetHoveredControl() != null))
+                // Clean up world-started drags/pinches even if finger slides onto and lifts over a HUD control that swallows ScreenTouch
+                // (never swallow short 1-finger taps when a desktop mouse cursor happens to hover a HUD widget on hybrid touch/mouse devices!)
+                if (!st.Pressed && _activeTouches.ContainsKey(st.Index) && (_touchIsDragging || _activeTouches.Count >= 2))
                 {
                     _activeTouches.Remove(st.Index);
                     if (st.Index == _primaryTouchId)
@@ -355,10 +358,10 @@ namespace ForsakenLords.Input
                 }
                 return;
             }
-            if (@event is InputEventScreenDrag sd && sd.Index == _primaryTouchId && (_holdDragLasso || (_activeTouches.Count == 1 && _touchLongPressFired)))
+            if (@event is InputEventScreenDrag sd && sd.Index == _primaryTouchId && (_holdDragLasso || _lassoActive || (_activeTouches.Count == 1 && _touchLongPressFired)))
             {
                 _activeTouches[sd.Index] = sd.Position;
-                if (!_holdDragLasso)
+                if (!_holdDragLasso && !_lassoActive)
                 {
                     if (sd.Position.DistanceTo(_touchStartPos) >= HoldDragStartThresholdPx)
                     {
@@ -429,6 +432,7 @@ namespace ForsakenLords.Input
                     && (_holdDragLasso || (mb.ButtonIndex == MouseButton.Right && (_mousePanning || _mouseRightLongPressFired))))
                 {
                     bool hadLasso = _holdDragLasso;
+                    bool hadAnyLasso = _holdDragLasso || _lassoActive;
                     bool hadRightLongPress = mb.ButtonIndex == MouseButton.Right && _mouseRightLongPressFired;
                     bool rightShortClick = mb.ButtonIndex == MouseButton.Right && _mouseRightPressedInWorld && !_mouseRightLongPressFired && !_mouseRightDragged && mb.Position.DistanceTo(_mouseDownPos) < TapThresholdPx;
                     _holdDragLasso = false;
@@ -440,6 +444,7 @@ namespace ForsakenLords.Input
                     _mouseRightDragged = false;
                     _mouseLeftLongPressFired = false;
                     _mouseRightLongPressFired = false;
+                    if (!hadLasso && hadAnyLasso) OnLassoUpdate?.Invoke(null);
                     if (hadLasso)
                     {
                         Rect2 wr = MakeWorldRect(_lassoStartScreen, mb.Position);
