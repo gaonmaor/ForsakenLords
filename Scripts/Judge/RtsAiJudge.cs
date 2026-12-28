@@ -1446,7 +1446,7 @@ namespace ForsakenLords.Judge
             }
 
             // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..120)
-            if (_stage >= 38 && _stage <= 120)
+            if (_stage >= 38 && _stage <= 122)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio, startNewMatch, triggerWorldLongPress);
                 return;
@@ -1831,6 +1831,14 @@ namespace ForsakenLords.Judge
                 case 120:
                     w = 1280; h = 720; touch = false; tag = "Desktop_DojoStressVoiceAndModes_1280x720"; shotName = "121_desktop_dojo_voice_modes.png";
                     requiredVisibleButtons = new[] { "MENU", "CAMP" };
+                    break;
+                case 121:
+                    w = 844; h = 390; tag = "iPhoneShort_PopoverHeroStripCmd_844x390"; shotName = "122_iphone_short_popover_3hero_cmd.png";
+                    requiredVisibleButtons = new[] { "CMD -", "HUD +", "Move", "Defend" };
+                    break;
+                case 122:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_Popover3HeroScrollCmd_430x932"; shotName = "123_phone_port_popover_3hero_cmd.png";
+                    requiredVisibleButtons = new[] { "CMD -", "HUD +", "Move" };
                     break;
             }
 
@@ -3106,6 +3114,76 @@ namespace ForsakenLords.Judge
                             camera.Zoom = new Vector2(1.05f, 1.05f);
                         }
                         break;
+                    case 121:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var pw = new SimulationWorld(seed: 16801, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+                            var pk = pw.GetKeep(FactionId.Player)!;
+                            pw.Player.Timber = 1200; pw.Player.Ore = 1200; pw.Player.KeepTier = 2;
+                            pw.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(pk.TileOrigin.X + 4, pk.TileOrigin.Y), true);
+                            var h1 = pw.SpawnUnit(FactionId.Player, UnitType.Champion, pk.Center + new Vec2(95f, -35f));
+                            h1.IsHero = true; h1.HeroLevel = 4; h1.HeroLineage = HeroLineage.Warlord; h1.Name = "Aldric";
+                            var h2 = pw.SpawnUnit(FactionId.Player, UnitType.Archer, pk.Center + new Vec2(125f, -35f));
+                            h2.IsHero = true; h2.HeroLevel = 3; h2.HeroLineage = HeroLineage.Shadowstalker; h2.Name = "Lyra";
+                            var h3 = pw.SpawnUnit(FactionId.Player, UnitType.Warlock, pk.Center + new Vec2(155f, -35f));
+                            h3.IsHero = true; h3.HeroLevel = 6; h3.HeroLineage = HeroLineage.Archmage; h3.Name = "Vael";
+                            pw.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Bram", BaseType = UnitType.Footman, Level = 2, Lineage = HeroLineage.Warlord });
+                            var cmdPr = pw.SpawnUnit(FactionId.Player, UnitType.PaladinRider, pk.Center + new Vec2(120f, 32f));
+                            cmdPr.Disciplines = TrainingDiscipline.AllThree;
+                            pw.PromoteToLieutenant(cmdPr.Id, out _);
+                            pw.PromoteToCommander(cmdPr.Id, out _);
+                            pw.Map.RevealAll(); pw.Map.FogDirty = true;
+                            renderer.BindWorld(pw); hud.BindWorld(pw, camera);
+                            renderer.ShowAllZones = false;
+                            renderer.SelectedSquadId = -1;
+                            renderer.SelectedUnitId = cmdPr.Id;
+                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.SetContextCollapsedForJudge(false);
+                            hud.UpdateSelection(cmdPr.Id, -1, -1);
+                            hud.Refresh(1f, false);
+                            hud.RefreshResponsiveLayoutForJudge();
+                            hud.TriggerHudTooltipPopoverForJudge("Dawnstrider Cmdr.", "Mounted Paladin Commander • Keeps Dawnstrider aura & skills.\nTap anywhere to close.", fromTouch: true);
+                            camera.FocusWorldPosition(new Vector2(cmdPr.Position.X, cmdPr.Position.Y));
+                            camera.Zoom = new Vector2(1.06f, 1.06f);
+                        }
+                        break;
+                    case 122:
+                        hud.HideRadialWheel(false);
+                        hud.SetModeBanner(null);
+                        hud.SetReplayMode(false);
+                        hud.ShowGameplayHud();
+                        {
+                            var ppw = new SimulationWorld(seed: 16802, preset: MapPreset.TwinFords, difficulty: SkirmishDifficulty.Lord, playerRace: RaceId.IronCrown, enemyRace: RaceId.XenoHive) { DisableEnemyAi = true };
+                            var ppk = ppw.GetKeep(FactionId.Player)!;
+                            ppw.Player.Timber = 1200; ppw.Player.Ore = 1200; ppw.Player.KeepTier = 2;
+                            ppw.SpawnBuilding(FactionId.Player, BuildingType.AltarOfLords, new Int2(ppk.TileOrigin.X + 4, ppk.TileOrigin.Y), true);
+                            var h1 = ppw.SpawnUnit(FactionId.Player, UnitType.Champion, ppk.Center + new Vec2(105f, -20f));
+                            h1.IsHero = true; h1.HeroLevel = 6; h1.HeroLineage = HeroLineage.Warlord; h1.Name = "Aldric";
+                            h1.Relics.Add(RelicKind.RunebladeOfDawn); h1.Relics.Add(RelicKind.AegisShard);
+                            h1.Consumables.Add(HeroConsumableKind.HealingSalve); h1.Consumables.Add(HeroConsumableKind.TownPortal);
+                            var h2 = ppw.SpawnUnit(FactionId.Player, UnitType.Archer, ppk.Center + new Vec2(138f, -20f));
+                            h2.IsHero = true; h2.HeroLevel = 3; h2.HeroLineage = HeroLineage.Shadowstalker; h2.Name = "Lyra";
+                            var h3 = ppw.SpawnUnit(FactionId.Player, UnitType.Warlock, ppk.Center + new Vec2(170f, -20f));
+                            h3.IsHero = true; h3.HeroLevel = 6; h3.HeroLineage = HeroLineage.Archmage; h3.Name = "Vael";
+                            ppw.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Bram", BaseType = UnitType.Footman, Level = 2, Lineage = HeroLineage.Warlord });
+                            ppw.Map.RevealAll(); ppw.Map.FogDirty = true;
+                            renderer.BindWorld(ppw); hud.BindWorld(ppw, camera);
+                            renderer.ShowAllZones = false;
+                            renderer.SelectedSquadId = -1;
+                            renderer.SelectedUnitId = h1.Id;
+                            hud.SetDrawerCollapsedForJudge(true);
+                            hud.SetContextCollapsedForJudge(false);
+                            hud.UpdateSelection(h1.Id, -1, -1);
+                            hud.Refresh(1f, false);
+                            hud.RefreshResponsiveLayoutForJudge();
+                            hud.TriggerHudTooltipPopoverForJudge("Avatar of War [E]", "Lv.6 Hero Ultimate • Massive armor & AoE slam.\nScrollable CMD keeps battlefield open.", fromTouch: true);
+                            camera.FocusWorldPosition(new Vector2(h1.Position.X, h1.Position.Y));
+                            camera.Zoom = new Vector2(1.06f, 1.06f);
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -3197,6 +3275,44 @@ namespace ForsakenLords.Judge
                         GD.Print($"[RtsAiJudge] PASS {tag}: Live organic Victory modal verified ('{hud.EndModalTitleText}' | '{hud.EndModalSummaryText}'), MoveStable={_armyMoveStabilityVerified}, CombatParticip={_armyCombatParticipationVerified}");
                     }
                 }
+                if (_stage == 121 || _stage == 122)
+                {
+                    var vpCur = rootNode.GetViewport().GetVisibleRect().Size;
+                    var (popVis, popRect) = hud.GetHudInfoPopoverAuditForJudge();
+                    if (!popVis || popRect.Position.X < -2f || popRect.Position.Y < -2f || popRect.End.X > vpCur.X + 2f || popRect.End.Y > vpCur.Y + 2f)
+                    {
+                        _multiResClips++;
+                        _multiResIssueSamples.Add($"[{tag}] HUD Popover clip/hidden: vis={popVis} rect={popRect} vp={vpCur}");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: HUD Popover vis={popVis} rect={popRect} vp={vpCur}!");
+                    }
+                    var (hsVis, hsRect, hsCnt, hsCompact) = hud.GetHeroStripAuditForJudge();
+                    if (!hsVis || !hsCompact || hsCnt != 4 || hsRect.Size.Y > 68f || hsRect.End.X > vpCur.X + 2f)
+                    {
+                        _multiResOverlaps++;
+                        _multiResIssueSamples.Add($"[{tag}] Compact HeroStrip FAIL: vis={hsVis} compact={hsCompact} cnt={hsCnt} rect={hsRect}");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Compact HeroStrip vis={hsVis} compact={hsCompact} cnt={hsCnt} rect={hsRect}!");
+                    }
+                    var (ctxTitle, ctxTitleW, ctxSub, ctxSubW) = hud.GetContextHeaderAuditForJudge();
+                    if (string.IsNullOrWhiteSpace(ctxTitle) || ctxTitleW < 60f || string.IsNullOrWhiteSpace(ctxSub) || ctxSubW < 60f)
+                    {
+                        _multiResClips++;
+                        _multiResIssueSamples.Add($"[{tag}] CMD Header collapsed: title='{ctxTitle}'({ctxTitleW:F0}px) sub='{ctxSub}'({ctxSubW:F0}px)");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: CMD Header collapsed title='{ctxTitle}'({ctxTitleW:F0}px) sub='{ctxSub}'({ctxSubW:F0}px)!");
+                    }
+                    if (_stage == 121 && !ctxTitle.Contains("Dawnstrider", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _multiResOverlaps++;
+                        _multiResIssueSamples.Add($"[{tag}] Unique Commander title lost: '{ctxTitle}'");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Unique PaladinRider Commander title lost ('{ctxTitle}')!");
+                    }
+                    int expectedZones = _stage == 121 ? 1 : 0;
+                    if (renderer.SquadZoneCirclesDrawnLastFrame != expectedZones)
+                    {
+                        _multiResOverlaps++;
+                        _multiResIssueSamples.Add($"[{tag}] SquadZoneCircles={renderer.SquadZoneCirclesDrawnLastFrame} != expected {expectedZones}");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: SquadZoneCirclesDrawnLastFrame={renderer.SquadZoneCirclesDrawnLastFrame}, expected {expectedZones}!");
+                    }
+                }
                 AuditViewportLayoutHealth(rootNode, hud, tag, requiredVisibleButtons, checkTitleOverlap, allowTechHScroll);
                 AuditButtonTextOverflow(rootNode, tag);
                 QueueShot(shotName, 0.22f);
@@ -3212,8 +3328,9 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 120)
+                if (_stage > 122)
                 {
+                    hud.HideHudInfoPopover();
                     hud.SetMapEditorMode(false);
                     hud.SetReplayMode(false);
                     RestoreJudgeViewport(rootNode);
@@ -3326,6 +3443,30 @@ namespace ForsakenLords.Judge
                         _multiResClips++;
                         if (_multiResIssueSamples.Count < 16)
                             _multiResIssueSamples.Add($"[{tag}] ScrollClip rect=({sr.Position.X:F0},{sr.Position.Y:F0}->{sr.End.X:F0},{sr.End.Y:F0}) vp={vp.X:F0}x{vp.Y:F0}");
+                    }
+                    // Still credit requiredVisibleButtons that are visibly rendered inside the ScrollContainer viewport (e.g. scrollable CMD action tiles).
+                    if (requiredVisibleButtons.Length > 0)
+                    {
+                        foreach (var ch in sc.FindChildren("*", "Button", true, false))
+                        {
+                            if (ch is Button sbtn && sbtn.IsVisibleInTree())
+                            {
+                                var sbr = sbtn.GetGlobalRect();
+                                if (sbr.Size.X > 4f && sbr.Size.Y > 4f && sr.Intersects(sbr))
+                                {
+                                    string stxt = (sbtn.FindChild("BtnLabel", true, false) as Label)?.Text ?? sbtn.Text ?? "";
+                                    if (string.IsNullOrWhiteSpace(stxt))
+                                    {
+                                        foreach (var lch in sbtn.FindChildren("*", "Label", true, false))
+                                            if (lch is Label lcl && !string.IsNullOrWhiteSpace(lcl.Text)) { stxt = lcl.Text; break; }
+                                    }
+                                    string sclean = stxt.Trim();
+                                    foreach (var req in requiredVisibleButtons)
+                                        if (sclean.Equals(req, StringComparison.OrdinalIgnoreCase) || sclean.Contains(req, StringComparison.OrdinalIgnoreCase))
+                                            foundReq.Add(req);
+                                }
+                            }
+                        }
                     }
                     continue;
                 }

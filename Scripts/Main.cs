@@ -4059,7 +4059,24 @@ namespace ForsakenLords
                             _hud.ShowToast(lvMsg, new Color(1f, 0.88f, 0.32f));
                             RecordAlertHistory(ev.Position, lvMsg);
                         }
-                        else if (ev.Kind == SimEventKind.BuildingDestroyed) _camera.AddShake(9f);
+                        else if (ev.Kind == SimEventKind.UnitDied && ev.Faction == _localFaction)
+                        {
+                            var dp = ev.Text.Split('|');
+                            if (dp.Length >= 3 && int.TryParse(dp[2], out int hLin) && hLin > 0)
+                            {
+                                bool isXenoP = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
+                                string fallMsg = isXenoP
+                                    ? "[HERO FALLEN] A Brood Hero has perished — revive at the Overhive!"
+                                    : "[HERO FALLEN] Your Hero has fallen — revive at the Altar of Lords!";
+                                if (_profile.Data.SubtitlesEnabled && !_hud.IsCutsceneVisible) _hud.ShowSubtitle(fallMsg, 4.5f);
+                            }
+                        }
+                        else if (ev.Kind == SimEventKind.BuildingDestroyed)
+                        {
+                            Int2 bTile = _world.Map.WorldToTile(ev.Position);
+                            if (ev.Faction == _localFaction || _world.Map.GetFog(bTile.X, bTile.Y) == FogState.Visible)
+                                _camera.AddShake(9f);
+                        }
                         else if (ev.Kind == SimEventKind.HeroAbilityCast || (ev.Kind == SimEventKind.AttackRanged && ev.Text == "BOULDER_HIT"))
                         {
                             Int2 shTile = _world.Map.WorldToTile(ev.Position);
@@ -4088,6 +4105,8 @@ namespace ForsakenLords
                                 ? clean
                                 : (isHostile ? (clean.Contains("DREADLORD") ? clean : $"ENEMY HERO: {clean}") : $"HERO: {clean}");
                             _hud.ShowToast(msg, isHostile ? new Color(1f, 0.30f, 0.26f) : new Color(1f, 0.86f, 0.32f));
+                            if (clean.StartsWith("BOSS SLAIN!", StringComparison.Ordinal) && _profile.Data.SubtitlesEnabled && !_hud.IsCutsceneVisible)
+                                _hud.ShowSubtitle($"[BOSS] {clean}", 4.2f);
                             if (IsLanClient && !isHostile && !standaloneBanner && ev.Text.StartsWith("HERO: ", StringComparison.Ordinal))
                             {
                                 _profile.Data.TotalHeroesAscended++;
@@ -4113,6 +4132,7 @@ namespace ForsakenLords
                             var sp = ev.Text.Split('|');
                             string wLabel = sp.Length >= 3 ? $"BOSS WAVE {sp[1]}: {sp[2]}!" : "BOSS WAVE INBOUND!";
                             _hud.ShowToast(wLabel, new Color(1f, 0.28f, 0.24f));
+                            if (_profile.Data.SubtitlesEnabled && !_hud.IsCutsceneVisible) _hud.ShowSubtitle($"[SURVIVAL] {wLabel}", 4.2f);
                             _hud.AddMinimapPing(ev.Position, AlertCategory.Army);
                             RecordAlertHistory(ev.Position, wLabel);
                             PersistLiveSurvivalProgress();
@@ -4122,6 +4142,7 @@ namespace ForsakenLords
                             var sp = ev.Text.Split('|');
                             string wLabel = sp.Length >= 3 ? $"WAVE {sp[1]}: {sp[2]}" : "SURVIVAL WAVE INBOUND";
                             _hud.ShowToast(wLabel, new Color(1f, 0.78f, 0.26f));
+                            if (_profile.Data.SubtitlesEnabled && !_hud.IsCutsceneVisible) _hud.ShowSubtitle($"[SURVIVAL] {wLabel}", 3.6f);
                             _hud.AddMinimapPing(ev.Position, AlertCategory.Army);
                             PersistLiveSurvivalProgress();
                         }
@@ -4143,7 +4164,11 @@ namespace ForsakenLords
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == _localFaction)
                             _hud.ShowToast("Builder finished & is now idle [.]", new Color(1f, 0.84f, 0.28f));
                         else if (ev.Kind == SimEventKind.OrderIssued && (ev.Text == "ORE_DEPLETED" || ev.Text == "TIMBER_DEPLETED") && ev.Faction == _localFaction)
-                            _hud.ShowToast(ev.Text == "ORE_DEPLETED" ? "Ore vein exhausted! Seek expansion" : "Forest grove cleared! Reassign workers", new Color(1f, 0.62f, 0.26f));
+                        {
+                            string depMsg = ev.Text == "ORE_DEPLETED" ? "Ore vein exhausted! Seek expansion" : "Forest grove cleared! Reassign workers";
+                            _hud.ShowToast(depMsg, new Color(1f, 0.62f, 0.26f));
+                            if (_profile.Data.SubtitlesEnabled && !_hud.IsCutsceneVisible) _hud.ShowSubtitle($"[ECONOMY] {depMsg}", 3.5f);
+                        }
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.Contains(':') &&
                             (ev.Faction == _localFaction || ev.Text.StartsWith("HIVE MIND:") || ev.Text.StartsWith("ALERT:") || ev.Text.StartsWith("IRON CROWN:") || ev.Text.StartsWith("REINFORCEMENTS:")))
                             _hud.ShowToast(ev.Text, ev.Text.StartsWith("HIVE") || ev.Text.StartsWith("Elder") ? new Color(0.86f, 0.42f, 1f) : new Color(0.96f, 0.86f, 0.42f));
@@ -4211,6 +4236,8 @@ namespace ForsakenLords
                 else if (newMedals > 1)
                     _hud.ShowToast($"* {newMedals} Medals Unlocked: {newMedalNames[0]} & more!", new Color(1f, 0.88f, 0.30f));
                 }
+                if (_profile.Data.SubtitlesEnabled && !_hud.IsCutsceneVisible)
+                    _hud.ShowSubtitle(localStatus == MatchStatus.Victory ? "[MATCH] Victory! The enemy stronghold has fallen." : "[MATCH] Defeat — your stronghold has fallen.", 4.5f);
                 _hud.ShowEndModal(localStatus, _world.ElapsedTime, _world.ActiveMissionId, _world);
             }
         }

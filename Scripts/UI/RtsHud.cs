@@ -2150,7 +2150,8 @@ namespace ForsakenLords.UI
             }
             if (_heroStrip != null)
             {
-                float heroRowW = _heroStrip.Visible ? MathF.Max(268f, _heroStrip.GetCombinedMinimumSize().X) : 0f;
+                if (_heroStrip.Visible) _heroStrip.ResetSize();
+                float heroRowW = _heroStrip.Visible ? MathF.Max(52f, _heroStrip.GetCombinedMinimumSize().X) : 0f;
                 bool bannerPush = _bannerPanel != null && _bannerPanel.Visible && (vpW < 1040f || 10f + heroRowW > (vpW * 0.5f - bpHalfW - 6f));
                 bool pillPush = _missionPill != null && _missionPill.Visible && (vpW < 1080f || 10f + heroRowW > (vpW * 0.5f - mpHalfW - 6f));
                 float hy = bannerPush
@@ -3690,6 +3691,7 @@ namespace ForsakenLords.UI
 
         private void OpenTopModal(Control modal, bool preservePauseReturn = true)
         {
+            ResetHudTooltipState();
             if (_activeTopModal != null && _activeTopModal != modal)
                 _activeTopModal.Visible = false;
             if (preservePauseReturn && _pauseModal != null && _pauseModal.Visible && modal != _pauseModal)
@@ -3800,6 +3802,8 @@ namespace ForsakenLords.UI
         public void ShowCutsceneLine(string speaker, string title, UnitType portrait, FactionId faction, string dialogue, float durationSec = 7.8f, bool hideHud = true)
         {
             if (_cutsceneOverlay == null) return;
+            ResetHudTooltipState();
+            ClearSubtitle();
             _cineSpeakerLbl.Text = string.IsNullOrWhiteSpace(title) ? speaker : $"{speaker}  •  {title}";
             bool isXeno = GameCatalog.GetUnit(portrait).IsXeno;
             Color accent = isXeno ? new Color(0.76f, 0.48f, 0.98f)
@@ -4305,7 +4309,9 @@ namespace ForsakenLords.UI
 
         private void PopulateSaveLoadSlots(SaveSlotMeta?[] metas)
         {
-            foreach (Node ch in _saveLoadListBox.GetChildren()) ch.QueueFree();
+            foreach (Node ch in _saveLoadListBox.GetChildren()) { _saveLoadListBox.RemoveChild(ch); ch.QueueFree(); }
+            float slVpW = GetViewport() != null ? GetViewport().GetVisibleRect().Size.X : 1280f;
+            bool narrowSaveCard = slVpW < 560f;
             for (int slot = 0; slot < metas.Length; slot++)
             {
                 var meta = metas[slot];
@@ -4316,10 +4322,10 @@ namespace ForsakenLords.UI
                 Color border = meta != null
                     ? (isAuto ? new Color(0.46f, 0.80f, 0.96f, 0.78f) : new Color(0.94f, 0.76f, 0.30f, 0.78f))
                     : new Color(0.42f, 0.44f, 0.50f, 0.48f);
-                card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.075f, 0.12f, 0.94f), border, 1, 14, 10));
+                card.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.06f, 0.075f, 0.12f, 0.94f), border, 1, narrowSaveCard ? 10 : 14, 10));
 
-                var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-                row.AddThemeConstantOverride("separation", 10);
+                BoxContainer row = narrowSaveCard ? new VBoxContainer() : new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+                row.AddThemeConstantOverride("separation", narrowSaveCard ? 8 : 10);
 
                 var info = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
                 info.AddThemeConstantOverride("separation", 2);
@@ -4357,28 +4363,43 @@ namespace ForsakenLords.UI
                 info.AddChild(subLbl);
                 row.AddChild(info);
 
+                var btnRow = new HBoxContainer { Alignment = narrowSaveCard ? BoxContainer.AlignmentMode.End : BoxContainer.AlignmentMode.Center };
+                btnRow.AddThemeConstantOverride("separation", 8);
+
                 if (_saveLoadAllowSave && !isAuto)
                 {
                     var saveBtn = MakeButton(meta != null ? "OVERWRITE" : "SAVE", new Color(0.30f, 0.60f, 0.36f), 44, 12);
-                    saveBtn.CustomMinimumSize = new Vector2(102, 44);
+                    saveBtn.CustomMinimumSize = new Vector2(narrowSaveCard ? 96 : 102, 44);
                     saveBtn.Pressed += () => OnSaveSlot?.Invoke(capSlot);
-                    row.AddChild(saveBtn);
+                    btnRow.AddChild(saveBtn);
                 }
 
                 var loadBtn = MakeButton("LOAD", new Color(0.30f, 0.52f, 0.84f), 44, 12);
-                loadBtn.CustomMinimumSize = new Vector2(82, 44);
+                loadBtn.CustomMinimumSize = new Vector2(narrowSaveCard ? 76 : 82, 44);
                 loadBtn.Disabled = meta == null;
                 loadBtn.Pressed += () => OnLoadSlot?.Invoke(capSlot);
-                row.AddChild(loadBtn);
+                btnRow.AddChild(loadBtn);
 
                 if (meta != null)
                 {
                     var delBtn = MakeButton("DEL", new Color(0.60f, 0.24f, 0.24f), 44, 12);
-                    delBtn.CustomMinimumSize = new Vector2(60, 44);
-                    delBtn.Pressed += () => OnDeleteSlot?.Invoke(capSlot);
-                    row.AddChild(delBtn);
+                    delBtn.CustomMinimumSize = new Vector2(64, 44);
+                    bool delArmed = false;
+                    delBtn.Pressed += () =>
+                    {
+                        if (!delArmed)
+                        {
+                            delArmed = true;
+                            delBtn.Text = "SURE?";
+                            delBtn.AddThemeStyleboxOverride("normal", MakeOrnateButtonStyle(new Color(0.88f, 0.22f, 0.18f), false, false, 8, 5));
+                            return;
+                        }
+                        OnDeleteSlot?.Invoke(capSlot);
+                    };
+                    btnRow.AddChild(delBtn);
                 }
 
+                row.AddChild(btnRow);
                 card.AddChild(row);
                 _saveLoadListBox.AddChild(card);
             }
@@ -5397,7 +5418,20 @@ namespace ForsakenLords.UI
             _lastHeroKey = hKey;
             _heroRefs.Clear();
 
-            foreach (Node ch in _heroStrip.GetChildren()) ch.QueueFree();
+            foreach (Node ch in _heroStrip.GetChildren()) { _heroStrip.RemoveChild(ch); ch.QueueFree(); }
+            bool hasAnyHeroCard = heroes.Count > 0 || fallenCnt > 0;
+            _heroStrip.Visible = hasAnyHeroCard;
+            if (!hasAnyHeroCard)
+            {
+                if (GetViewport() != null)
+                {
+                    Vector2 vszEmpty = GetViewport().GetVisibleRect().Size;
+                    bool spEmpty = vszEmpty.Y < 520f && _layoutDecision.Tier != UiLayoutTier.Desktop;
+                    int mmHEmpty = IsPortraitPhoneLayout ? 104 : (spEmpty ? 106 : 128);
+                    ApplyOverlaySafeZones(MathF.Max(430f, vszEmpty.X), MathF.Max(390f, vszEmpty.Y), spEmpty, mmHEmpty);
+                }
+                return;
+            }
             if (compactHeroIcons)
             {
                 // Mobile / Compact: sleek portrait-only horizontal row (52x52 each) — actions live in Quick Menu & Full CMD!
@@ -5648,13 +5682,48 @@ namespace ForsakenLords.UI
                         tBtn.TooltipText = pendTalent1
                             ? $"Choose {h.Name}'s Level 3 Hero Talent!"
                             : $"Choose {h.Name}'s Level 6 Hero Talent!";
-                        tBtn.Pressed += () => ShowHeroTalentPicker(hid, tBtn.GetGlobalRect().GetCenter() + new Vector2(0f, 34f));
+                        var capTBtn = tBtn;
+                        AttachHudTooltipInspector(tBtn, () => (pendTalent1 ? "Level 3 Hero Talent" : "Level 6 Hero Talent", capTBtn.TooltipText, SpriteVault.IconCmdCrown));
+                        tBtn.Pressed += () => { if (ConsumeSuppressedHudPress(capTBtn)) return; HideHudInfoPopover(); ShowHeroTalentPicker(hid, capTBtn.GetGlobalRect().GetCenter() + new Vector2(0f, 34f)); };
                         row.AddChild(tBtn);
                     }
                     _heroRefs.Add(new HeroStripRefs { HeroId = hid, CompactIconOnly = false, Pill = pill, HpBar = hpBar, SkillBtn = skBtn, SkillBar = bar, UltBtn = uBtn, UltBar = uBar, TalentBtn = tBtn });
                     _heroStrip.AddChild(row);
                 }
+                if (fallenHeroes != null)
+                {
+                    for (int fi = 0; fi < fallenHeroes.Count; fi++)
+                    {
+                        var fh = fallenHeroes[fi];
+                        int capIdx = fi;
+                        bool canAfford = pfHero.Ore >= fh.ReviveCostOre;
+                        var fRow = new HBoxContainer();
+                        fRow.AddThemeConstantOverride("separation", 4);
+                        var fPortrait = SpriteVault.ForCampaignHero(fh.CampaignHeroId) ?? SpriteVault.ForHeroPortrait(fh.Lineage) ?? SpriteVault.ForUnitType(fh.BaseType);
+                        if (fPortrait != null)
+                        {
+                            fRow.AddChild(new TextureRect
+                            {
+                                Texture = fPortrait,
+                                CustomMinimumSize = new Vector2(32, 32),
+                                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                                Modulate = new Color(0.55f, 0.48f, 0.56f, 0.88f),
+                                MouseFilter = Control.MouseFilterEnum.Ignore
+                            });
+                        }
+                        var revBtn = MakeButton($"REVIVE {fh.Name} L{fh.Level} ({fh.ReviveCostOre} Ore)",
+                            canAfford ? new Color(0.76f, 0.30f, 0.30f) : new Color(0.36f, 0.30f, 0.34f), 44, 12, SpriteVault.IconCmdCrown, 16);
+                        revBtn.CustomMinimumSize = new Vector2(MathF.Max(revBtn.CustomMinimumSize.X, 210f), 44);
+                        revBtn.TooltipText = $"Fallen Hero {fh.Name} (Lv.{fh.Level}) — Click to revive at Altar/Overhive for {fh.ReviveCostOre} Ore (keeps all {fh.Relics.Count} Relics & Talents)";
+                        AttachHudTooltipInspector(revBtn, () => ($"Revive {fh.Name} (Lv.{fh.Level})", $"Fallen Hero — Revive at Altar/Overhive for {fh.ReviveCostOre} Ore.\nKeeps Level, Talents & all {fh.Relics.Count} equipped Relics.", fPortrait));
+                        revBtn.Pressed += () => { if (ConsumeSuppressedHudPress(revBtn)) return; HideHudInfoPopover(); OnReviveHero?.Invoke(capIdx); };
+                        fRow.AddChild(revBtn);
+                        _heroStrip.AddChild(fRow);
+                    }
+                }
             }
+            _heroStrip.ResetSize();
             if (GetViewport() != null)
             {
                 Vector2 vsz = GetViewport().GetVisibleRect().Size;
@@ -7368,7 +7437,7 @@ namespace ForsakenLords.UI
             _buildingProgRow.Visible = false;
         }
 
-        private void ClearActions() { foreach (Node c in _contextActions.GetChildren()) c.QueueFree(); }
+        private void ClearActions() { foreach (Node c in _contextActions.GetChildren()) { _contextActions.RemoveChild(c); c.QueueFree(); } }
         private void RefreshRelicSockets(UnitEntity hero)
         {
             _relicSocketRow.Visible = true;
@@ -8342,7 +8411,7 @@ namespace ForsakenLords.UI
             _contextPanel.OffsetLeft = 498; _contextPanel.OffsetRight = -8; _contextPanel.OffsetTop = -174; _contextPanel.OffsetBottom = -8;
             _hudLayer.AddChild(_contextPanel);
 
-            var ctxRow = new HBoxContainer(); ctxRow.AddThemeConstantOverride("separation", 8); _contextPanel.AddChild(ctxRow);
+            var ctxRow = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill }; ctxRow.AddThemeConstantOverride("separation", 8); _contextPanel.AddChild(ctxRow);
             _portraitFrame = new PanelContainer { CustomMinimumSize = new Vector2(60, 60), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
             _portraitFrame.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.98f, 0.90f, 0.74f, 1f), 20, 6, 6));
             _contextPortrait = new TextureRect
@@ -8356,7 +8425,7 @@ namespace ForsakenLords.UI
             _portraitFrame.AddChild(_contextPortrait);
             ctxRow.AddChild(_portraitFrame);
 
-            var ctxVBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; ctxVBox.AddThemeConstantOverride("separation", 3); ctxRow.AddChild(ctxVBox);
+            var ctxVBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill }; ctxVBox.AddThemeConstantOverride("separation", 3); ctxRow.AddChild(ctxVBox);
             var ctxHeader = new HBoxContainer(); ctxHeader.AddThemeConstantOverride("separation", 10);
             _ctxHeaderRow = ctxHeader;
             var ctxTitleStack = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
@@ -8412,10 +8481,20 @@ namespace ForsakenLords.UI
             _relicSocketRow.AddThemeConstantOverride("v_separation", 3);
             ctxVBox.AddChild(_relicSocketRow);
 
-            _contextActions = new HFlowContainer();
+            var ctxActScroll = new ScrollContainer
+            {
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill
+            };
+            ApplySleekScrollbarTheme(ctxActScroll);
+            RegisterTouchScroll(ctxActScroll);
+            _contextActions = new HFlowContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             _contextActions.AddThemeConstantOverride("h_separation", 3);
             _contextActions.AddThemeConstantOverride("v_separation", 4);
-            ctxVBox.AddChild(_contextActions);
+            ctxActScroll.AddChild(_contextActions);
+            ctxVBox.AddChild(ctxActScroll);
 
             // Desktop hover & Touch long-press HUD Explanation Popover (buildings, upgrades, units & actions)
             _hudInfoPopover = new PanelContainer
@@ -8492,6 +8571,46 @@ namespace ForsakenLords.UI
         public bool IsHudInfoPopoverVisibleForJudge() =>
             _hudInfoPopover != null && _hudInfoPopover.IsVisibleInTree();
 
+        public (bool Visible, Rect2 Rect) GetHudInfoPopoverAuditForJudge() =>
+            (_hudInfoPopover != null && _hudInfoPopover.IsVisibleInTree(), _hudInfoPopover?.GetGlobalRect() ?? new Rect2());
+
+        public bool TriggerHudTooltipPopoverForJudge(string title, string body, bool fromTouch = true)
+        {
+            Control? anchor = null;
+            if (_toolsToggleBtn != null && _toolsToggleBtn.IsVisibleInTree())
+                anchor = _toolsToggleBtn;
+            else if (_drawerToggleBtn != null && _drawerToggleBtn.IsVisibleInTree())
+                anchor = _drawerToggleBtn;
+            else if (_buildCards.Count > 0 && _buildCards[0].Button != null && _buildCards[0].Button.IsVisibleInTree())
+                anchor = _buildCards[0].Button;
+            else if (_contextActions != null && _contextActions.GetChildCount() > 0 && _contextActions.GetChild(0) is Control c0 && c0.IsVisibleInTree())
+                anchor = c0;
+            if (anchor == null) return false;
+            ShowHudInfoPopover(anchor, title, body, SpriteVault.IconCmdCrown, fromTouch);
+            RepositionHudInfoPopoverDeferred();
+            return _hudInfoPopover != null && _hudInfoPopover.IsVisibleInTree();
+        }
+
+        public (string Title, float TitleW, string Sub, float SubW) GetContextHeaderAuditForJudge() =>
+            (_contextTitle?.Text ?? "", _contextTitle?.Size.X ?? 0f, _contextSub?.Text ?? "", _contextSub?.Size.X ?? 0f);
+
+        public (bool Visible, Rect2 Rect, int Count, bool CompactIcons) GetHeroStripAuditForJudge()
+        {
+            bool vis = _heroStrip != null && _heroStrip.IsVisibleInTree();
+            int cnt = 0;
+            bool compact = false;
+            if (_heroStrip != null && _heroStrip.GetChildCount() > 0)
+            {
+                if (_heroRefs.Count > 0 && _heroRefs[0].CompactIconOnly)
+                {
+                    compact = true;
+                    cnt = _heroStrip.GetChild(0).GetChildCount();
+                }
+                else cnt = _heroStrip.GetChildCount();
+            }
+            return (vis, _heroStrip?.GetGlobalRect() ?? new Rect2(), cnt, compact);
+        }
+
         private void RepositionHudInfoPopoverDeferred()
         {
             if (_hudInfoPopover == null || !_hudInfoPopover.Visible || _hudInfoOwnerBtn == null || !IsInstanceValid(_hudInfoOwnerBtn)) return;
@@ -8557,7 +8676,7 @@ namespace ForsakenLords.UI
                         if (_hudInfoPinnedByTouch && _hudInfoOwnerBtn != btn) HideHudInfoPopover();
                         _hudHoldBtn = btn;
                         _hudHoldFinger = st.Index;
-                        _hudHoldStartPos = st.Position;
+                        _hudHoldStartPos = btn.GetGlobalTransformWithCanvas() * st.Position;
                         _hudHoldProvider = provider;
                         _hudHoldTimer = 0f;
                         _hudHoldTriggered = false;
@@ -11627,6 +11746,7 @@ namespace ForsakenLords.UI
             _subtitlePanel.Modulate = Colors.White;
             _subtitlePanel.Visible = true;
             PositionSubtitleAboveDocks();
+            CallDeferred(nameof(PositionSubtitleAboveDocks));
         }
 
         private void PositionSubtitleAboveDocks()

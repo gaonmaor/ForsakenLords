@@ -1008,13 +1008,16 @@ namespace ForsakenLords.Audio
                         if (!IsHeard(ev)) break;
                         _combatHeat = Math.Min(1f, _combatHeat + 0.40f);
                         {
+                            float spDb = SpatialDbOffset(ev.Position, cameraWorldPos, out bool culled);
+                            if (culled && ev.Faction != LocalFaction) break;
+                            float bDb = ev.Faction == LocalFaction ? 0f : spDb;
                             var dbt = (BuildingType)(int)MathF.Round(ev.Value);
                             if (GameCatalog.IsXenoBuilding(dbt))
                             {
-                                PlayThrottled("sfx_bile_explode", -4.5f, 0.22f, 0.06f);
-                                PlayThrottled("sfx_xeno_bleed", -6.5f, 0.24f, 0.08f);
+                                PlayThrottled("sfx_bile_explode", -4.5f + bDb, 0.22f, 0.06f);
+                                PlayThrottled("sfx_xeno_bleed", -6.5f + bDb, 0.24f, 0.08f);
                             }
-                            else PlayThrottled("sfx_building_destroy", -4f, 0.22f, 0.06f);
+                            else PlayThrottled("sfx_building_destroy", -4f + bDb, 0.22f, 0.06f);
                         }
                         break;
                     case SimEventKind.Heal:
@@ -1387,7 +1390,7 @@ namespace ForsakenLords.Audio
                                 else if (ev.Text.Contains("HOLY_SMITE")) PlayVoiceId("templar_cast_smite", -0.5f);
                             }
                         }
-                        else if (ev.Faction != LocalFaction && _clock - _lastDreadlordVoiceTime > 14f && _clock - _lastVoiceTime > 2.0f
+                        else if (ev.Faction != LocalFaction && ev.Faction != FactionId.Neutral && _clock - _lastDreadlordVoiceTime > 14f && _clock - _lastVoiceTime > 2.0f
                             && (!cameraWorldPos.HasValue || Vec2.Distance(cameraWorldPos.Value, ev.Position) <= 950f)
                             && (ev.Text.Contains("AVATAR") || ev.Text.Contains("CLEAVE") || ev.Text.Contains("BARRAGE") || ev.Text.Contains("STARFALL") || ev.Text.Contains("NOVA")
                                 || ev.Text.Contains("RALLY") || ev.Text.Contains("CALL BANNER") || ev.Text.Contains("CHITIN_SLAM")
@@ -1442,14 +1445,22 @@ namespace ForsakenLords.Audio
                                 PlayVoiceId("hivemind_tier_up", -0.6f, priority: 1);
                             else if (ev.Text.Contains("Assault"))
                                 PlayVoiceId("cerebrate_cast_swarm", -0.8f, priority: 1);
+                            else if (ev.Text.Contains("Defend"))
+                                PlayVoiceId(PickVoice("cerebrate_select", "cerebrate_select_1"), -0.8f, priority: 1);
+                            else if (ev.Text.Contains("Expand"))
+                                PlayVoiceId(PickVoice("cerebrate_move", "cerebrate_move"), -0.8f, priority: 1);
                             else
                                 PlayVoiceId(PickVoice("cerebrate_attack", "cerebrate_attack"), -0.8f, priority: 1);
                         }
                         else
                         {
                             PlayThrottled("sfx_commander_directive", -6f, 0.30f, 0.03f);
-                            PlayVoiceId(ev.Text.Contains("Promoted") ? "officer_ready_cmdr"
-                                : (ev.Text.Contains("Assault") ? "officer_order_assault" : "officer_order_hunt"), -1f, priority: 1);
+                            string dirVoice = ev.Text.Contains("Promoted") ? "officer_ready_cmdr"
+                                : ev.Text.Contains("Assault") ? "officer_order_assault"
+                                : ev.Text.Contains("Defend") ? "officer_order_hold"
+                                : ev.Text.Contains("Expand") ? "officer_order_move"
+                                : "officer_order_hunt";
+                            PlayVoiceId(dirVoice, -1f, priority: 1);
                         }
                         break;
                     case SimEventKind.UnderAttack:
@@ -1717,7 +1728,7 @@ namespace ForsakenLords.Audio
                         : PickVoice("leviathan_select", "leviathan_select_1");
                     PlayVoiceId(id, -0.6f);
                 }
-                else if (u.Type == UnitType.Cerebrate || u.IsHero)
+                else if (u.Type == UnitType.Cerebrate || u.IsHero || u.IsCommander || u.IsLieutenant)
                 {
                     PlayThrottled("sfx_cerebrate_call", -9.5f, 0.45f, 0.06f);
                     string id = consecutiveClicks >= 4
@@ -1770,7 +1781,7 @@ namespace ForsakenLords.Audio
                     PlayThrottled("sfx_xeno_screech", -9f, 0.65f, 0.14f);
                     PlayVoiceId(PickVoice(atk ? "leviathan_attack" : "leviathan_move", atk ? "leviathan_attack_1" : "leviathan_move"), -0.6f);
                 }
-                else if (u.Type == UnitType.Cerebrate || u.IsHero)
+                else if (u.Type == UnitType.Cerebrate || u.IsHero || u.IsCommander || u.IsLieutenant)
                 {
                     PlayThrottled("sfx_cerebrate_call", -10f, 0.65f, 0.07f);
                     PlayVoiceId(PickVoice(atk ? "cerebrate_attack" : "cerebrate_move", atk ? "cerebrate_attack" : "cerebrate_move"), -1.2f);

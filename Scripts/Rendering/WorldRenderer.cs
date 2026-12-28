@@ -363,6 +363,7 @@ namespace ForsakenLords.Rendering
         public int SelectedBuildingId { get; set; } = -1;
         public int SelectedSquadId { get; set; } = -1;
         public bool ShowAllZones { get; set; }
+        public int SquadZoneCirclesDrawnLastFrame { get; private set; }
         public BuildingType? PlacingBuildingType { get; set; }
         public Vector2 CursorWorldPos { get; set; }
         public SquadOrderType? PendingZoneOrder { get; set; }
@@ -4700,6 +4701,7 @@ namespace ForsakenLords.Rendering
 
         private void DrawSquadZones()
         {
+            SquadZoneCirclesDrawnLastFrame = 0;
             if (_world == null || IsTitleDiorama) return;
             int selUnitSquadId = SelectedUnitId >= 0 ? (_world.GetUnit(SelectedUnitId)?.SquadId ?? -1) : -1;
             if (!ShowAllZones && !PendingZoneOrder.HasValue && SelectedSquadId < 0 && selUnitSquadId < 0 && PendingAssignSquadId < 0) return;
@@ -4710,6 +4712,7 @@ namespace ForsakenLords.Rendering
                 bool isSel = sq.Id == SelectedSquadId || sq.Id == selUnitSquadId || sq.Id == PendingAssignSquadId;
                 if (!ShowAllZones && !isSel) continue;
 
+                SquadZoneCirclesDrawnLastFrame++;
                 Color col = GetSquadPaletteColor(sq.ColorIndex);
                 float alpha = isSel ? 0.80f : 0.28f;
                 Vector2 zc = new(sq.ZoneCenter.X, sq.ZoneCenter.Y);
