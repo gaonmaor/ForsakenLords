@@ -103,8 +103,9 @@ namespace ForsakenLords.Core
                 w.WriteNumber("diff", (int)world.Difficulty);
                 w.WriteString("cmc", world.CustomMapCode ?? "");
                 w.WriteNumber("status", (int)world.Status);
-                w.WriteNumber("elapsed", world.ElapsedTime);
-                w.WriteNumber("speed", world.SimSpeed);
+                w.WriteNumber("elapsed", float.IsFinite(world.ElapsedTime) ? world.ElapsedTime : 0f);
+                float saveSpeed = (float.IsFinite(world.SimSpeed) && world.SimSpeed > 0.01f) ? Math.Clamp(world.SimSpeed, 0.5f, 2.0f) : 1.0f;
+                w.WriteNumber("speed", saveSpeed);
                 w.WriteBoolean("noAi", world.DisableEnemyAi);
                 w.WriteBoolean("isSurv", world.IsSurvivalMode);
                 w.WriteNumber("sWave", world.SurvivalWave);
@@ -483,7 +484,7 @@ namespace ForsakenLords.Core
                         w.WriteNumber("bty", u.BossTelegraphPos.Y);
                         w.WriteNumber("btr", u.BossTelegraphRadius);
                     }
-                    if (u.BossSpecialCooldown > 0f) w.WriteNumber("bsc", u.BossSpecialCooldown);
+                    if (u.BossSpecialCooldown > 0f || SimulationWorld.IsNeutralBoss(u.Type)) w.WriteNumber("bsc", float.IsFinite(u.BossSpecialCooldown) ? u.BossSpecialCooldown : 0f);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();
@@ -734,6 +735,7 @@ namespace ForsakenLords.Core
                 map.FullTerrainRebuildNeeded = true;
                 map.FogDirty = true;
 
+                float rawSpd = (float)we.GetProperty("speed").GetDouble();
                 var world = new SimulationWorld(
                     map,
                     seed,
@@ -743,7 +745,7 @@ namespace ForsakenLords.Core
                 {
                     Status = (MatchStatus)we.GetProperty("status").GetInt32(),
                     ElapsedTime = (float)we.GetProperty("elapsed").GetDouble(),
-                    SimSpeed = (float)we.GetProperty("speed").GetDouble(),
+                    SimSpeed = (float.IsFinite(rawSpd) && rawSpd > 0.01f) ? Math.Clamp(rawSpd, 0.5f, 2.0f) : 1.0f,
                     DisableEnemyAi = we.GetProperty("noAi").GetBoolean()
                 };
                 ulong mMask = we.TryGetProperty("mMask", out var mMaskEl) ? mMaskEl.GetUInt64() : ulong.MaxValue;

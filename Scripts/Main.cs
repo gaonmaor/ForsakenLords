@@ -152,6 +152,7 @@ namespace ForsakenLords
                 }
                 else
                 {
+                    if (_localFaction != FactionId.Player) _world.Map.ResetFog();
                     _world.UpdateFogOfWar(_localFaction);
                     _hud.SetSpectatorMode(false);
                     _hud.ShowToast(_lan.IsHost ? "LAN Match Live — Host!" : "LAN Match Live — Client!", new Color(0.56f, 0.90f, 1f));
@@ -1168,7 +1169,13 @@ namespace ForsakenLords
                 _hud.SetSpectatorMode(false);
             };
             _hud.OnOpenReplay += () => OpenReplayTheater(null);
-            _hud.OnReplayPlayPause += () => { if (_replayPlayer != null) _replayPlayer.Playing = !_replayPlayer.Playing; };
+            _hud.OnReplayPlayPause += () =>
+            {
+                if (_replayPlayer == null) return;
+                if (!_replayPlayer.Playing && _replayPlayer.CurrentTime >= _replayPlayer.Duration - 0.05f && _world != null)
+                    _replayPlayer.Seek(0f, _world);
+                _replayPlayer.Playing = !_replayPlayer.Playing;
+            };
             _hud.OnReplayCycleSpeed += () =>
             {
                 if (_replayPlayer == null) return;
@@ -1189,6 +1196,7 @@ namespace ForsakenLords
             {
                 _replayFogMode = (_replayFogMode + 1) % 3;
                 _hud.SetReplayFogModeLabel(_replayFogMode);
+                if (_replayPlayer != null) _replayPlayer.AutoRevealFog = _replayFogMode == 0;
                 if (_world != null)
                 {
                     if (_replayFogMode == 0) { _renderer.LocalFaction = FactionId.Player; _world.Map.RevealAll(); }
@@ -1196,6 +1204,7 @@ namespace ForsakenLords
                     {
                         var rf = _replayFogMode == 1 ? FactionId.Player : FactionId.Enemy;
                         _renderer.LocalFaction = rf;
+                        _world.Map.ResetFog();
                         _world.UpdateFogOfWar(rf);
                     }
                 }
@@ -3008,8 +3017,12 @@ namespace ForsakenLords
                 return false;
             }
             string appVer = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
+            float origSpeed = _world.SimSpeed;
+            if (_pauseMenuOpen && _world.SimSpeed <= 0.01f)
+                _world.SimSpeed = _prePauseSpeed > 0.01f ? _prePauseSpeed : 1.0f;
             var meta = WorldSaveCodec.BuildMeta(_world, slot, appVer);
             string json = WorldSaveCodec.Serialize(_world, meta);
+            _world.SimSpeed = origSpeed;
             bool ok = _profile.SaveMatchSlot(slot, json);
             if (!silent)
             {
@@ -3034,7 +3047,9 @@ namespace ForsakenLords
                 return false;
             }
             _localFaction = FactionId.Player;
+            loaded.SimSpeed = (float.IsFinite(loaded.SimSpeed) && loaded.SimSpeed > 0.01f) ? Math.Clamp(loaded.SimSpeed, 0.5f, 2.0f) : 1.0f;
             _world = loaded;
+            _prePauseSpeed = _world.SimSpeed;
             _autoSaveTimer = 120f;
             ActivateMatchWorld();
             _audio.PlayUiClick();
@@ -3068,7 +3083,12 @@ namespace ForsakenLords
             var repPRace = (RaceId)Math.Clamp(data.Header.PlayerRace, 0, 1);
             var repERace = (RaceId)Math.Clamp(data.Header.EnemyRace, 0, 1);
             var repDiff = (SkirmishDifficulty)Math.Clamp(data.Header.Difficulty, 0, 2);
-            _world = new SimulationWorld(data.Header.Seed, repPreset, repDiff, repPRace, repERace, data.Header.CustomMapCode);
+            if (data.Header.MissionId > 0)
+                _world = SimulationWorld.CreateCampaignWorld(data.Header.MissionId, repDiff);
+            else if (data.Header.IsSurvivalMode)
+                _world = SimulationWorld.CreateSurvivalWorld(repPRace, (CommanderDoctrine)0, data.Header.Seed);
+            else
+                _world = new SimulationWorld(data.Header.Seed, repPreset, repDiff, repPRace, repERace, data.Header.CustomMapCode);
             _world.DisableEnemyAi = true;
             _world.Map.RevealAll();
             _localFaction = FactionId.Player;

@@ -294,6 +294,7 @@ namespace ForsakenLords.Core
         public bool Playing { get; set; } = true;
         public float CurrentTime { get; private set; }
         public float Speed { get; set; } = 1.0f;
+        public bool AutoRevealFog { get; set; } = true;
         public float Duration { get; }
 
         public ReplayPlayer(MatchReplayData data)
@@ -305,7 +306,9 @@ namespace ForsakenLords.Core
         }
 
         private readonly Dictionary<int, NetUnitState> _nextByIdCache = new();
+        private readonly Dictionary<int, (float X, float Y)> _frameAPosCache = new();
         private SimulationWorld? _cachedWorld;
+        private int _lastAppliedFrameIdx = -1;
         private TileKind[]? _origTiles;
         private int[]? _origRes;
 
@@ -317,6 +320,7 @@ namespace ForsakenLords.Core
             if (!ReferenceEquals(_cachedWorld, world))
             {
                 _cachedWorld = world;
+                _lastAppliedFrameIdx = -1;
                 int tot = world.Map.Width * world.Map.Height;
                 _origTiles = new TileKind[tot];
                 _origRes = new int[tot];
@@ -336,24 +340,38 @@ namespace ForsakenLords.Core
                 else break;
             }
             var a = Data.Frames[idx];
-            // Restore original Forest/Ore tiles before applying frame's depleted mask so backward scrubbing restores trees & ore!
-            if (_origTiles != null && _origRes != null && world.Map.Width * world.Map.Height == _origTiles.Length)
+            if (idx != _lastAppliedFrameIdx)
             {
-                int k = 0;
-                bool anyRestored = false;
-                for (int y = 0; y < world.Map.Height; y++)
-                    for (int x = 0; x < world.Map.Width; x++, k++)
-                    {
-                        var cur = world.Map.GetTile(x, y);
-                        if (cur != _origTiles[k])
+                bool scrubbingBackward = idx < _lastAppliedFrameIdx;
+                _lastAppliedFrameIdx = idx;
+                // Restore original Forest/Ore tiles before applying frame's depleted mask so backward scrubbing restores trees & ore without leaking stumps!
+                if (scrubbingBackward && _origTiles != null && _origRes != null && world.Map.Width * world.Map.Height == _origTiles.Length)
+                {
+                    world.Map.DepletedTileIndices.Clear();
+                    world.Map.DepletedForestTiles.Clear();
+                    world.Map.DepletedOreTiles.Clear();
+                    int k = 0;
+                    bool anyRestored = false;
+                    for (int y = 0; y < world.Map.Height; y++)
+                        for (int x = 0; x < world.Map.Width; x++, k++)
                         {
-                            world.Map.SetTile(x, y, _origTiles[k], _origRes[k]);
-                            anyRestored = true;
+                            var cur = world.Map.GetTile(x, y);
+                            if (cur != _origTiles[k])
+                            {
+                                world.Map.SetTile(x, y, _origTiles[k], _origRes[k]);
+                                anyRestored = true;
+                            }
                         }
+                    if (anyRestored)
+                    {
+                        world.Map.TerrainDirty = true;
+                        world.Map.FullTerrainRebuildNeeded = true;
                     }
-                if (anyRestored) world.Map.TerrainDirty = true;
+                }
+                NetProtocol.ApplySnapshot(world, a, snapPositions: true);
+                _frameAPosCache.Clear();
+                for (int i = 0; i < a.Units.Count; i++) _frameAPosCache[a.Units[i].Id] = (a.Units[i].X, a.Units[i].Y);
             }
-            NetProtocol.ApplySnapshot(world, a, snapPositions: true);
 
             if (idx + 1 < Data.Frames.Count)
             {
@@ -368,14 +386,14 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < world.Units.Count; i++)
                     {
                         var u = world.Units[i];
-                        if (nextById.TryGetValue(u.Id, out var nb))
+                        if (_frameAPosCache.TryGetValue(u.Id, out var ap) && nextById.TryGetValue(u.Id, out var nb))
                         {
-                            float dx = nb.X - u.Position.X;
-                            float dy = nb.Y - u.Position.Y;
+                            float dx = nb.X - ap.X;
+                            float dy = nb.Y - ap.Y;
                             float d2 = dx * dx + dy * dy;
                             if (d2 <= 320f * 320f)
                             {
-                                u.Position = new Vec2(u.Position.X + dx * frac, u.Position.Y + dy * frac);
+                                u.Position = new Vec2(ap.X + dx * frac, ap.Y + dy * frac);
                                 if (d2 > 1f)
                                     u.FacingAngle = MathF.Atan2(dy, dx);
                             }
@@ -385,7 +403,7 @@ namespace ForsakenLords.Core
             }
 
             world.ElapsedTime = CurrentTime;
-            world.Map.RevealAll();
+            if (AutoRevealFog) world.Map.RevealAll();
         }
 
         public void Step(float dt, SimulationWorld world)

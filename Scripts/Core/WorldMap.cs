@@ -180,18 +180,32 @@ namespace ForsakenLords.Core
             return taken;
         }
 
-        public bool CanPlaceBuilding(BuildingType type, int tx, int ty)
+        public bool CanPlaceBuilding(BuildingType type, int tx, int ty) => CheckCanPlaceBuilding(type, tx, ty, out _);
+
+        public bool CheckCanPlaceBuilding(BuildingType type, int tx, int ty, out string reason)
         {
+            reason = "";
             BuildingSpec spec = GameCatalog.GetBuilding(type);
             for (int y = ty; y < ty + spec.HeightTiles; y++)
             {
                 for (int x = tx; x < tx + spec.WidthTiles; x++)
                 {
-                    if (!InBounds(x, y)) return false;
+                    if (!InBounds(x, y)) { reason = "Outside map bounds"; return false; }
                     int idx = Index(x, y);
-                    if (BuildingOccupancy[idx] >= 0) return false;
+                    if (BuildingOccupancy[idx] >= 0) { reason = "Blocked by structure"; return false; }
                     TileKind kind = Tiles[idx];
-                    if (kind != TileKind.Grass && kind != TileKind.Dirt) return false;
+                    if (kind != TileKind.Grass && kind != TileKind.Dirt)
+                    {
+                        reason = kind switch
+                        {
+                            TileKind.Water => "Cannot build on water",
+                            TileKind.Forest => "Clear forest first",
+                            TileKind.OreVein => "Cannot build on Ore Vein",
+                            TileKind.Bridge => "Cannot build on bridge",
+                            _ => "Blocked terrain"
+                        };
+                        return false;
+                    }
                 }
             }
             // Enforce a 1-tile clearance buffer around Ore veins so buildings never clip crystals
@@ -200,7 +214,21 @@ namespace ForsakenLords.Core
                 for (int x = tx - 1; x <= tx + spec.WidthTiles; x++)
                 {
                     if (!InBounds(x, y)) continue;
-                    if (Tiles[Index(x, y)] == TileKind.OreVein) return false;
+                    if (Tiles[Index(x, y)] == TileKind.OreVein) { reason = "Keep 1-tile buffer from Ore"; return false; }
+                }
+            }
+            return true;
+        }
+
+        public bool HasBuildingClearanceGap(BuildingType type, int tx, int ty)
+        {
+            BuildingSpec spec = GameCatalog.GetBuilding(type);
+            for (int y = ty - 1; y <= ty + spec.HeightTiles; y++)
+            {
+                for (int x = tx - 1; x <= tx + spec.WidthTiles; x++)
+                {
+                    if (!InBounds(x, y)) continue;
+                    if (BuildingOccupancy[Index(x, y)] >= 0) return false;
                 }
             }
             return true;
@@ -762,11 +790,44 @@ namespace ForsakenLords.Core
             FogDirty = true;
         }
 
+        public void ResetFog()
+        {
+            Array.Fill(FogOfWar, FogState.Unexplored);
+            FogDirty = true;
+        }
+
         public bool IsProtectedSpawnTile(int tx, int ty)
         {
-            if (Math.Abs(tx - PlayerKeepTile.X) <= 3 && Math.Abs(ty - PlayerKeepTile.Y) <= 3) return true;
-            if (Math.Abs(tx - EnemyKeepTile.X) <= 3 && Math.Abs(ty - EnemyKeepTile.Y) <= 3) return true;
+            if (tx >= PlayerKeepTile.X - 4 && tx <= PlayerKeepTile.X + 5 && ty >= PlayerKeepTile.Y - 3 && ty <= PlayerKeepTile.Y + 4) return true;
+            if (tx >= EnemyKeepTile.X - 4 && tx <= EnemyKeepTile.X + 5 && ty >= EnemyKeepTile.Y - 3 && ty <= EnemyKeepTile.Y + 4) return true;
             return false;
+        }
+
+        public static bool TryPeekCustomMapPreset(string? code, out MapPreset preset)
+        {
+            preset = MapPreset.TwinFords;
+            if (string.IsNullOrWhiteSpace(code)) return false;
+            string trimmed = code.Trim();
+            if (!trimmed.StartsWith("FLMAP2:", StringComparison.Ordinal) && !trimmed.StartsWith("FLMAP1:", StringComparison.Ordinal))
+                return false;
+            var parts = trimmed.Split(':', 4);
+            if (parts.Length < 4 || !int.TryParse(parts[1], out int pInt) || pInt < 0 || pInt > 4) return false;
+            preset = (MapPreset)pInt;
+            return true;
+        }
+
+        public bool ValidateCustomMap(out string reason)
+        {
+            reason = "";
+            Vec2 from = TileToWorldCenter(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1);
+            Vec2 to = TileToWorldCenter(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1);
+            var path = FindPath(from, to, maxExpansions: 5000);
+            if (path.Count == 0 || Vec2.Distance(path[path.Count - 1], to) > TileSize * 5.5f)
+            {
+                reason = "No walkable ground path between Player Keep and Enemy Keep!";
+                return false;
+            }
+            return true;
         }
 
         public bool PaintTileBrush(int cx, int cy, TileKind kind, int radius = 0)

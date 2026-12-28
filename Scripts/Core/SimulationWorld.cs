@@ -500,7 +500,8 @@ namespace ForsakenLords.Core
                 SkirmishDifficulty.Lord => 60f,
                 _ => 48f
             };
-            var (mapW, mapH) = WorldMap.GetPresetDimensions(preset);
+            MapPreset dimPreset = WorldMap.TryPeekCustomMapPreset(customMapCode, out var peekP) ? peekP : preset;
+            var (mapW, mapH) = WorldMap.GetPresetDimensions(dimPreset);
             Map = new WorldMap(mapW, mapH);
             if (!string.IsNullOrWhiteSpace(customMapCode) && Map.TryApplyCustomMapCode(customMapCode, out int cSeed, out MapPreset cPreset))
             {
@@ -2223,6 +2224,19 @@ namespace ForsakenLords.Core
             }
             missingReason = "";
             return true;
+        }
+
+        public bool CheckPlaceBuilding(FactionId faction, BuildingType type, Int2 tileOrigin, out string reason)
+        {
+            reason = "";
+            FactionState fs = GetFaction(faction);
+            if (!IsBuildingUnlockedInCampaign(faction, type)) { reason = "Locked in this mission"; return false; }
+            if (!HasBuildingRequirement(faction, type, out string reqMsg)) { reason = reqMsg; return false; }
+            BuildingSpec spec = GameCatalog.GetBuilding(type);
+            if (fs.Timber < spec.CostTimber) { reason = $"Need +{spec.CostTimber - fs.Timber} Timber"; return false; }
+            if (fs.Ore < spec.CostOre) { reason = $"Need +{spec.CostOre - fs.Ore} Ore"; return false; }
+            if (spec.IsOrganic && CountWorkers(faction) <= 0) { reason = "Need a Drone to morph"; return false; }
+            return Map.CheckCanPlaceBuilding(type, tileOrigin.X, tileOrigin.Y, out reason);
         }
 
         public bool PlaceBuilding(FactionId faction, BuildingType type, Int2 tileOrigin, out BuildingEntity? created, bool ignoreDependencies = false)
@@ -6604,7 +6618,7 @@ namespace ForsakenLords.Core
                     u.ManualMoveTarget = null;
                     if (!AdvanceWaypointOrPatrol(u)) { u.Velocity = Vec2.Zero; u.State = UnitState.Idle; }
                 }
-                else { u.State = UnitState.Moving; MoveAlongPath(u, u.ManualMoveTarget.Value, dt); return; }
+                else { if (u.State != UnitState.Retreating) u.State = UnitState.Moving; MoveAlongPath(u, u.ManualMoveTarget.Value, dt); return; }
             }
 
             // Player-focused hostile target override (Unit or Building) takes priority over Attack-Move fallback!
@@ -8646,14 +8660,20 @@ namespace ForsakenLords.Core
                 return false;
             if (Enemy.Timber < spec.CostTimber || Enemy.Ore < spec.CostOre) return false;
             if (!HasBuildingRequirement(FactionId.Enemy, type, out _)) return false;
-            for (int r = 0; r <= 7; r++)
+            // First pass: prefer 1-tile walkable clearance around existing structures so AI never boxes in workers/Dojos
+            for (int pass = 0; pass < 2; pass++)
             {
-                for (int ox = -r; ox <= r; ox++)
-                    for (int oy = -r; oy <= r; oy++)
-                    {
-                        if (PlaceBuilding(FactionId.Enemy, type, new Int2(origin.X + dx + ox, origin.Y + dy + oy), out _))
-                            return true;
-                    }
+                for (int r = 0; r <= 7; r++)
+                {
+                    for (int ox = -r; ox <= r; ox++)
+                        for (int oy = -r; oy <= r; oy++)
+                        {
+                            int tx = origin.X + dx + ox, ty = origin.Y + dy + oy;
+                            if (pass == 0 && !Map.HasBuildingClearanceGap(type, tx, ty)) continue;
+                            if (PlaceBuilding(FactionId.Enemy, type, new Int2(tx, ty), out _))
+                                return true;
+                        }
+                }
             }
             return false;
         }
@@ -8989,15 +9009,15 @@ namespace ForsakenLords.Core
                     OrderCrossTrain(FactionId.Enemy, hybrid);
             }
 
-            // Forge specialists & siege/air units using real paid queues
+            // Forge specialists & siege/air units using real paid queues (AntiAir prioritizes Crossbowman & skips ground-only siege!)
             var forge = GetBuildingOfType(FactionId.Enemy, BuildingType.Blacksmith, true);
             if (forge != null && Enemy.Ore >= oreReserve + 95 && Enemy.Timber >= 55)
             {
-                UnitType specUnit = EnemyCounterFocus == AiCounterFocus.AntiArmor ? UnitType.Crossbowman
+                UnitType specUnit = (EnemyCounterFocus is AiCounterFocus.AntiArmor or AiCounterFocus.AntiAir) ? UnitType.Crossbowman
                     : (EnemyCounterFocus == AiCounterFocus.AntiSwarm ? UnitType.Warlock : UnitType.Berserker);
                 OrderForgeSpecialist(FactionId.Enemy, specUnit, -1, out _, out _);
             }
-            if (EnemyCounterFocus == AiCounterFocus.AntiTurret || ElapsedTime >= 75f)
+            if (EnemyCounterFocus != AiCounterFocus.AntiAir && (EnemyCounterFocus == AiCounterFocus.AntiTurret || ElapsedTime >= 75f))
             {
                 if (GetBuildingOfType(FactionId.Enemy, BuildingType.SiegeWorkshop, true) != null)
                 {
@@ -9252,11 +9272,12 @@ namespace ForsakenLords.Core
                     // Smart Enemy Hero AoE ability & Ultimate usage when engaged or pressured!
                     if (u.State == UnitState.Combat && (u.HeroSkillCooldown <= 0f || (u.HeroLevel >= 6 && u.HeroUltCooldown <= 0f)))
                     {
+                        float skillEvalR = MathF.Max(185f, u.Spec.AttackRange + 40f);
                         int closeFoes = 0;
                         for (int jf = 0; jf < Units.Count; jf++)
                         {
                             var foe = Units[jf];
-                            if (foe.IsAlive && !foe.IsHiddenInside && foe.Faction == FactionId.Player && Vec2.Distance(u.Position, foe.Position) <= 165f)
+                            if (foe.IsAlive && !foe.IsHiddenInside && AreHostile(u.Faction, foe.Faction) && Vec2.Distance(u.Position, foe.Position) <= skillEvalR)
                                 closeFoes++;
                         }
                         if (u.HeroLevel >= 6 && u.HeroUltCooldown <= 0f && (closeFoes >= 3 || u.HpRatio < 0.45f))
@@ -9279,7 +9300,7 @@ namespace ForsakenLords.Core
                         if (!u.HasVenomOrb) BuyMerchantItem(u.Id, MerchantItemKind.OrbOfVenom);
                         else if (u.Consumables.Count < 2) BuyMerchantItem(u.Id, MerchantItemKind.HealingSalve);
                     }
-                    if (u.Hp < u.MaxHp * 0.28f && Vec2.Distance(u.Position, eKeep.Center) > 220f)
+                    if (u.State != UnitState.Retreating && u.Hp < u.MaxHp * 0.28f && Vec2.Distance(u.Position, eKeep.Center) > 220f)
                     {
                         Vec2 safeTarget = NearestPointAroundBuilding(eKeep, u.Position);
                         for (int s = 0; s < Shrines.Count; s++)
@@ -9297,7 +9318,7 @@ namespace ForsakenLords.Core
                         continue;
                     }
                 }
-                else if (!keepUnderThreat && !u.IsBurrowed && u.HpRatio < 0.35f && Vec2.Distance(u.Position, eKeep.Center) > 220f
+                else if (u.State != UnitState.Retreating && !keepUnderThreat && !u.IsBurrowed && u.HpRatio < 0.35f && Vec2.Distance(u.Position, eKeep.Center) > 220f
                     && u.Type is UnitType.Ballista or UnitType.Catapult or UnitType.Dragon or UnitType.GryphonRider or UnitType.HiveLeviathan or UnitType.Broodlord or UnitType.BroodQueen or UnitType.Acolyte or UnitType.Warlock)
                 {
                     Vec2 safePt = NearestPointAroundBuilding(eKeep, u.Position);

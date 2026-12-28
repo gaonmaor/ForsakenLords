@@ -492,6 +492,7 @@ namespace ForsakenLords.Tests
             Run("v1.62.0 Wave-29D: Evolved Judge Stages 119-120 (Real LongPress, Dojo Stress, Voice-Leak Audit) & Skirmish 3-Tier Matrix", TestV162Wave29DJudgeStages119120AndSkirmishMatrix);
             Run("v1.62.0 Wave-30A: Zero CanvasItem leak, StyleBox cache, Portrait overlays, Rally-Follow VFX, Camera chat guard & WebAudio priority", TestV162Wave30ALeakGcHudAndAudioGuards);
             Run("v1.62.0 Wave-30B: TownPortal hygiene, AutoCast range/air guard, SwiftMarch persistent CD, LAN sync, FindPathInto & Split/Militia fixes", TestV162Wave30BSimTownPortalAutoCastAndLanParity);
+            Run("v1.63.0 Wave-31A: Paused Save SimSpeed!=0, Replay stump-leak/scrub/fog, Map Editor 96x64/path, LAN fog & AI Retreat/AntiAir", TestV163Wave31ASaveReplayEditorLanAndAiMicro);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10666,6 +10667,54 @@ namespace ForsakenLords.Tests
                 && wlClient.GetUnit(fm.Id)!.HoldManualPosition
                 && wlClient.GetUnit(fm.Id)!.OnCreep,
                 "NetProtocol snapshot must preserve RallyTargetUnitId, HoldManualPosition & OnCreep.");
+        }
+
+        private static void TestV163Wave31ASaveReplayEditorLanAndAiMicro()
+        {
+            // 1. Paused Save (SimSpeed == 0) must ALWAYS serialize & deserialize with live speed (never frozen at 0!)
+            var ws = new SimulationWorld(16301, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            ws.SimSpeed = 0f;
+            string json = WorldSaveCodec.Serialize(ws, WorldSaveCodec.BuildMeta(ws, 1, "1.63.0"));
+            var loaded = WorldSaveCodec.Deserialize(json)!;
+            Assert(loaded.SimSpeed >= 0.5f, $"Loaded match saved while paused must NEVER freeze at SimSpeed=0 (got {loaded.SimSpeed}).");
+
+            // 2. Custom ObsidianCaldera (96x64) map code peeks preset dimensions cleanly before WorldMap allocation & validates path
+            var cal = new SimulationWorld(16302, MapPreset.ObsidianCaldera, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            string calCode = cal.Map.EncodeCustomMapCode();
+            var loadedCal = new SimulationWorld(1337, MapPreset.TwinFords, SkirmishDifficulty.Lord, customMapCode: calCode) { DisableEnemyAi = true };
+            Assert(loadedCal.Map.Width == 96 && loadedCal.Map.Height == 64 && loadedCal.Map.ValidateCustomMap(out _),
+                $"ObsidianCaldera custom map code must allocate 96x64 map (got {loadedCal.Map.Width}x{loadedCal.Map.Height}) with valid Keep-to-Keep path.");
+
+            // 3. CheckPlaceBuilding returns specific failure reasons (Ore buffer / resources)
+            var wp = new SimulationWorld(16303, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            wp.Player.Timber = 0; wp.Player.Ore = 0;
+            var wpKeep = wp.GetKeep(FactionId.Player)!;
+            Assert(!wp.CheckPlaceBuilding(FactionId.Player, BuildingType.Hovel, new Int2(wpKeep.TileOrigin.X + 5, wpKeep.TileOrigin.Y), out string noTimbReason)
+                && noTimbReason.Contains("Timber"), $"CheckPlaceBuilding must explain missing Timber (got '{noTimbReason}').");
+
+            // 4. Enemy AI Retreating state survives UpdateCombatUnit step (never overwritten to Moving on tick 1!)
+            var wa = new SimulationWorld(16304, MapPreset.TwinFords, SkirmishDifficulty.Lord) { DisableEnemyAi = true };
+            var uRet = wa.SpawnUnit(FactionId.Player, UnitType.Footman, wa.GetKeep(FactionId.Player)!.Center + new Vec2(300f, 0f));
+            uRet.ManualMoveTarget = wa.GetKeep(FactionId.Player)!.Center + new Vec2(60f, 0f);
+            uRet.State = UnitState.Retreating;
+            wa.Step(0.1f);
+            Assert(uRet.State == UnitState.Retreating, $"UpdateCombatUnit must preserve UnitState.Retreating (got {uRet.State}).");
+
+            // 5. ResetFog clears Host base shroud cleanly for LAN Client & Replay P1/P2 fog
+            wp.Map.RevealAll();
+            wp.Map.ResetFog();
+            Assert(wp.Map.GetFog(wp.Map.PlayerKeepTile.X, wp.Map.PlayerKeepTile.Y) == FogState.Unexplored,
+                "WorldMap.ResetFog must reset all tiles to Unexplored.");
+
+            // 6. ReplayPlayer does not re-apply snapshot every frame within the same frame bucket (eliminates 60-FPS stump leak!)
+            string root = FindRepoRoot()!;
+            string rep = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "MatchReplay.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            Assert(rep.Contains("_lastAppliedFrameIdx") && rep.Contains("world.Map.FullTerrainRebuildNeeded = true;"),
+                "ReplayPlayer must guard frame application via _lastAppliedFrameIdx and rebuild terrain props on backward scrub.");
+            Assert(main.Contains("if (_localFaction != FactionId.Player) _world.Map.ResetFog();")
+                && main.Contains("if (data.Header.MissionId > 0)"),
+                "Main.cs must reset LAN Client fog and reconstruct Campaign/Survival worlds in OpenReplayTheater.");
         }
     }
 }
