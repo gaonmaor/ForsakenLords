@@ -1588,17 +1588,17 @@ namespace ForsakenLords.Core
                 if (Player.Race == RaceId.IronCrown)
                 {
                     if (GetBuildingOfType(FactionId.Player, BuildingType.Barracks, true) == null)
-                        SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y), true);
+                        SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Barracks, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2));
                     if (GetBuildingOfType(FactionId.Player, BuildingType.Watchtower, true) == null)
-                        SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 3), true);
+                        SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Watchtower, new Int2(pKeep.TileOrigin.X + 5, pKeep.TileOrigin.Y - 4));
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.KnightRider, pKeep.Center + new Vec2(130f, -40f));
                 }
                 else
                 {
                     if (GetBuildingOfType(FactionId.Player, BuildingType.SpawningPool, true) == null)
-                        SpawnBuilding(FactionId.Player, BuildingType.SpawningPool, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y), true);
+                        SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SpawningPool, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 2));
                     if (GetBuildingOfType(FactionId.Player, BuildingType.SpineCrawler, true) == null)
-                        SpawnBuilding(FactionId.Player, BuildingType.SpineCrawler, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y - 3), true);
+                        SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SpineCrawler, new Int2(pKeep.TileOrigin.X + 5, pKeep.TileOrigin.Y - 4));
                     SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ravager, pKeep.Center + new Vec2(130f, -40f));
                 }
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Player, 0f, "SURVIVAL_START"));
@@ -1675,20 +1675,24 @@ namespace ForsakenLords.Core
                     PlayerDamageMult = MathF.Min(2.5f, PlayerDamageMult * 1.18f);
                     break;
                 case SurvivalBlessingKind.AegisBastion:
-                    PlayerHpMult = MathF.Min(2.0f, PlayerHpMult * 1.20f);
-                    for (int i = 0; i < Units.Count; i++)
                     {
-                        var u = Units[i];
-                        if (!u.IsAlive || u.Faction != FactionId.Player) continue;
-                        if (u.IsHero && !u.IsCustomScaledBoss) RecalculateHeroStats(u, fullHeal: true);
-                        else { u.MaxHp = MathF.Round(u.MaxHp * 1.20f); u.Hp = u.MaxHp; }
-                    }
-                    for (int i = 0; i < Buildings.Count; i++)
-                    {
-                        var b = Buildings[i];
-                        if (!b.IsAlive || b.Faction != FactionId.Player) continue;
-                        b.MaxHp = MathF.Round(b.MaxHp * 1.20f);
-                        b.Hp = b.MaxHp;
+                        float oldHpMult = PlayerHpMult;
+                        PlayerHpMult = MathF.Min(2.0f, PlayerHpMult * 1.20f);
+                        float hpDelta = oldHpMult > 0.01f ? (PlayerHpMult / oldHpMult) : 1.20f;
+                        for (int i = 0; i < Units.Count; i++)
+                        {
+                            var u = Units[i];
+                            if (!u.IsAlive || u.Faction != FactionId.Player) continue;
+                            if (u.IsHero && !u.IsCustomScaledBoss) RecalculateHeroStats(u, fullHeal: true);
+                            else { u.MaxHp = MathF.Round(u.MaxHp * hpDelta); u.Hp = u.MaxHp; }
+                        }
+                        for (int i = 0; i < Buildings.Count; i++)
+                        {
+                            var b = Buildings[i];
+                            if (!b.IsAlive || b.Faction != FactionId.Player) continue;
+                            b.MaxHp = MathF.Round(b.MaxHp * hpDelta);
+                            b.Hp = b.MaxHp;
+                        }
                     }
                     break;
                 case SurvivalBlessingKind.GoldenTribute:
@@ -2388,19 +2392,19 @@ namespace ForsakenLords.Core
                 RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = RelicKind.ScrollOfProtection, Position = Map.TileToWorldCenter(t2.X, t2.Y) });
             }
 
-            // Neutral Map Objectives: Healing Fountain + Merchant Camp + Shrine of Fury
-            Int2 ft = Map.FindNearestWalkableTile(Map.Width / 2 - 6, Map.Height / 2 - 3, 10);
+            // Neutral Map Objectives: Symmetric Healing Fountain + Merchant Camp + Shrine of Fury
+            Int2 ft = Map.FindNearestWalkableTile(Map.Width / 2 - 5, Map.Height / 2 - 5, 10);
             Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.HealingFountain, Position = Map.TileToWorldCenter(ft.X, ft.Y), Radius = 145f });
-            Int2 mt = Map.FindNearestWalkableTile(Map.Width / 2 + 3, Map.Height / 2 + 6, 10);
+            Int2 mt = Map.FindNearestWalkableTile(Map.Width / 2, Map.Height / 2 + 5, 10);
             Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.MerchantCamp, Position = Map.TileToWorldCenter(mt.X, mt.Y), Radius = 195f });
-            Int2 st = Map.FindNearestWalkableTile(Map.Width / 2 + 7, Map.Height / 2 - 2, 10);
+            Int2 st = Map.FindNearestWalkableTile(Map.Width / 2 + 5, Map.Height / 2 + 5, 10);
             Shrines.Add(new MapShrineEntity { Id = _nextId++, Kind = ShrineKind.ShrineOfFury, Position = Map.TileToWorldCenter(st.X, st.Y), Radius = 155f });
 
-            // Contested Mid-Map Starwarden Relays (3 captureable control beacons: center + 2 flanks)
+            // Contested Mid-Map Starwarden Relays (3 symmetric beacons >= 288px clear of Neutral Boss camps)
             ControlBeacons.Clear();
             Int2 b1 = Map.FindNearestWalkableTile(Map.Width / 2, Map.Height / 2, 10);
-            Int2 b2 = Map.FindNearestWalkableTile((int)(Map.Width * 0.28f), (int)(Map.Height * 0.30f), 10);
-            Int2 b3 = Map.FindNearestWalkableTile((int)(Map.Width * 0.72f), (int)(Map.Height * 0.70f), 10);
+            Int2 b2 = Map.FindNearestWalkableTile((int)(Map.Width * 0.28f), (int)(Map.Height * 0.42f), 10);
+            Int2 b3 = Map.FindNearestWalkableTile((int)(Map.Width * 0.72f), (int)(Map.Height * 0.58f), 10);
             ControlBeacons.Add(new ControlBeaconEntity { Id = _nextId++, Label = "Heart Relay", Position = Map.TileToWorldCenter(b1.X, b1.Y), PulsePhase = 0f });
             ControlBeacons.Add(new ControlBeaconEntity { Id = _nextId++, Label = "North Relay", Position = Map.TileToWorldCenter(b2.X, b2.Y), PulsePhase = 2.1f });
             ControlBeacons.Add(new ControlBeaconEntity { Id = _nextId++, Label = "South Relay", Position = Map.TileToWorldCenter(b3.X, b3.Y), PulsePhase = 4.2f });
@@ -2487,7 +2491,7 @@ namespace ForsakenLords.Core
             float rallyOffsetX = faction == FactionId.Player ? spec.WidthTiles * 0.5f * WorldMap.TileSize + 36f : -spec.WidthTiles * 0.5f * WorldMap.TileSize - 36f;
 
             FactionState bFs = GetFaction(faction);
-            float hpMult = 1f + bFs.MasonryUpgradeLevel * 0.25f;
+            float hpMult = (1f + bFs.MasonryUpgradeLevel * 0.25f) * (faction == FactionId.Player ? PlayerHpMult : 1f);
             float tierHpBonus = (type is BuildingType.Keep or BuildingType.Overhive) ? Math.Max(0, bFs.KeepTier - 1) * 260f : 0f;
             float maxHp = MathF.Round(spec.MaxHp * hpMult + tierHpBonus);
             Vec2 rawRally = new(
@@ -5965,21 +5969,31 @@ namespace ForsakenLords.Core
                 }
             }
 
-            if (!DisableEnemyAi && ElapsedTime >= 65f && ControlBeacons.Count > 0)
+            if (!DisableEnemyAi && Difficulty != SkirmishDifficulty.Squire && ElapsedTime >= 65f && ControlBeacons.Count > 0)
             {
                 _enemyBeaconTimer -= dt;
                 if (_enemyBeaconTimer <= 0f)
                 {
                     _enemyBeaconTimer = 25f;
                     var eKeep = GetKeep(FactionId.Enemy);
+                    if (eKeep != null && FindNearestHostileUnit(FactionId.Enemy, eKeep.Center, 420f) != null)
+                        return; // Never send relay squads while stronghold is under attack!
                     Vec2 refPos = eKeep != null ? eKeep.Center : new Vec2(Map.WorldWidth, 0f);
-                    // Prioritize actively contested relays first, then neutral/enemy relays (up to 2 split targets!)
+                    // Prioritize actively contested relays first, skipping any relay guarded by alive Neutral creeps
                     ControlBeaconEntity? prio1 = null, prio2 = null;
                     float bestScore1 = float.MaxValue, bestScore2 = float.MaxValue;
                     for (int i = 0; i < ControlBeacons.Count; i++)
                     {
                         var cb = ControlBeacons[i];
                         if (cb.Owner == FactionId.Enemy && cb.CapturingFaction != FactionId.Player) continue;
+                        bool neutralGuarded = false;
+                        for (int nu = 0; nu < Units.Count; nu++)
+                        {
+                            var u = Units[nu];
+                            if (u.IsAlive && u.Faction == FactionId.Neutral && Vec2.DistanceSquared(u.Position, cb.Position) <= 240f * 240f)
+                            { neutralGuarded = true; break; }
+                        }
+                        if (neutralGuarded) continue;
                         float score = Vec2.Distance(refPos, cb.Position) - (cb.CapturingFaction == FactionId.Player ? 1200f : 0f);
                         if (score < bestScore1) { bestScore2 = bestScore1; prio2 = prio1; bestScore1 = score; prio1 = cb; }
                         else if (score < bestScore2) { bestScore2 = score; prio2 = cb; }
@@ -6029,6 +6043,21 @@ namespace ForsakenLords.Core
 
         private void UpdateSurvivalWaves(float dt)
         {
+            // Auto-burrow Survival SporeLurkers when engaging Player forces even though DisableEnemyAi is true
+            if (Enemy.Race == RaceId.XenoHive && SurvivalWave > 0)
+            {
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var lu = Units[i];
+                    if (!lu.IsAlive || lu.IsHiddenInside || lu.Faction != FactionId.Enemy || lu.Type != UnitType.SporeLurker) continue;
+                    bool nearTarget = FindNearestHostileUnit(FactionId.Enemy, lu.Position, GetEffectiveUnitRange(lu) + 35f, lu) != null
+                        || FindNearestHostileBuilding(FactionId.Enemy, lu.Position, GetEffectiveUnitRange(lu) + 20f) != null;
+                    if (!lu.IsBurrowed && nearTarget) ToggleBurrow(lu.Id);
+                    else if (lu.IsBurrowed && !nearTarget) ToggleBurrow(lu.Id);
+                }
+            }
+            if (SurvivalWave > 0 && SurvivalWaveTimer > 6f && GetCombatArmyCount(FactionId.Enemy) == 0)
+                SurvivalWaveTimer = 6f; // Eliminate 25s dead-air wait once the previous wave is wiped clean!
             SurvivalWaveTimer -= dt;
             if (SurvivalWaveTimer > 0f) return;
             SurvivalWave++;
@@ -6099,6 +6128,14 @@ namespace ForsakenLords.Core
                     unitPos = Map.TileToWorldCenter(uTile.X, uTile.Y);
                 }
                 var eu = SpawnUnit(FactionId.Enemy, ut, unitPos);
+                if (SurvivalWave > 1)
+                {
+                    float waveHpScale = 1f + MathF.Min(1.5f, (SurvivalWave - 1) * 0.06f);
+                    float waveDmgScale = 1f + MathF.Min(0.9f, (SurvivalWave - 1) * 0.04f);
+                    eu.MaxHp = MathF.Round(eu.MaxHp * waveHpScale);
+                    eu.Hp = eu.MaxHp;
+                    eu.AttackDamage = MathF.Round(eu.AttackDamage * waveDmgScale);
+                }
                 SendCampaignWaveAttackMove(eu, pKeep.Center);
             }
             if (isBossWave)
@@ -6699,7 +6736,7 @@ namespace ForsakenLords.Core
                 {
                     for (int bi = 0; bi < ActiveBlessings.Count; bi++)
                         if (ActiveBlessings[bi] == SurvivalBlessingKind.SwiftMarch) swiftCdMult *= 1.25f;
-                    if (swiftCdMult > 2.0f) swiftCdMult = 2.0f;
+                    if (swiftCdMult > 1.75f) swiftCdMult = 1.75f;
                 }
                 if (u.HeroSkillCooldown > 0f)
                 {
@@ -8166,7 +8203,7 @@ namespace ForsakenLords.Core
                 }
                 RemoveUnitFromSquad(target);
 
-                if (target.IsHero && !target.IsSummoned)
+                if (target.IsHero && !target.IsSummoned && !target.IsCustomScaledBoss)
                 {
                     var rec = new FallenHeroRecord
                     {
@@ -9249,7 +9286,7 @@ namespace ForsakenLords.Core
                 bool altarUnlockedForAi = IsBuildingUnlockedInCampaign(FactionId.Enemy, BuildingType.AltarOfLords);
                 bool saveForCrownAltar = Enemy.Race == RaceId.IronCrown && altarUnlockedForAi && Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) == null;
                 bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && !_enemyHeroAscended
-                    && (Enemy.KeepTier >= 2 || (EnemyStrategy != AiStrategyStyle.Rush && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null));
+                    && (Enemy.KeepTier >= 2 || (ElapsedTime >= 55f && CountActiveGatherWorkers(FactionId.Enemy) >= 5 && EnemyStrategy != AiStrategyStyle.Rush && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null));
                 bool saveForCrownHero = Enemy.Race == RaceId.IronCrown && altarUnlockedForAi && GetBuildingOfType(FactionId.Enemy, BuildingType.AltarOfLords, false) != null && !_enemyHeroAscended;
                 bool saveForTurtleTowers = EnemyStrategy == AiStrategyStyle.Turtle && EnemyTowersUpgradedCount < 2
                     && (Enemy.Race == RaceId.IronCrown
@@ -9263,7 +9300,8 @@ namespace ForsakenLords.Core
                 int maxWorkers = Difficulty switch { SkirmishDifficulty.Squire => 6, SkirmishDifficulty.Lord => 9, _ => 12 };
                 int workerTarget = Math.Min(maxWorkers, baseWorkers + Math.Max(0, enemyKeeps - 1) * 3);
                 int curWorkers = CountActiveGatherWorkers(FactionId.Enemy);
-                if (curWorkers < workerTarget && Enemy.Ore >= oreReserve + 45)
+                int workerOreGate = curWorkers < 4 ? 45 : (oreReserve + 45);
+                if (curWorkers < workerTarget && Enemy.Ore >= workerOreGate)
                 {
                     for (int i = 0; i < Buildings.Count; i++)
                     {
@@ -9334,18 +9372,20 @@ namespace ForsakenLords.Core
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (!u.IsAlive || u.Faction != FactionId.Enemy || u.IsHero || u.IsHiddenInside || u.State == UnitState.Combat) continue;
+                if (!u.IsAlive || u.Faction != FactionId.Enemy || u.IsWorker || u.IsHero || u.IsHiddenInside || u.State == UnitState.Combat) continue;
                 if (u.Spec.IsSiege || u.State is UnitState.EnteringTraining or UnitState.TrainingInside or UnitState.Retreating or UnitState.Building) continue;
-                if (u.IsWorker && u.CarriedAmount > 0) continue;
-                float score = u.IsWorker ? 500f : (u.Spec.IsMounted || u.Spec.IsFlying || u.Type is UnitType.Scytheling or UnitType.VoidStinger ? -200f : 0f);
+                float score = u.Spec.IsMounted || u.Spec.IsFlying || u.Type is UnitType.Scytheling or UnitType.VoidStinger ? -200f : 0f;
                 score += Vec2.Distance(u.Position, eKeep.Center) * 0.25f;
                 if (score < bestScore) { bestScore = score; scout = u; }
             }
             if (scout == null) return;
-            Vec2 target = Map.ExpansionOreTiles.Count > 0
+            Vec2 rawTarget = Map.ExpansionOreTiles.Count > 0
                 ? Map.TileToWorldCenter(Map.ExpansionOreTiles[EnemyScoutsDispatchedCount % Map.ExpansionOreTiles.Count].X, Map.ExpansionOreTiles[EnemyScoutsDispatchedCount % Map.ExpansionOreTiles.Count].Y)
                 : new Vec2((eKeep.Center.X + pKeep.Center.X) * 0.5f, (eKeep.Center.Y + pKeep.Center.Y) * 0.5f);
-            IssueUnitAttackMove(scout.Id, target);
+            // Offset 250px short of Neutral Boss camps & use Move so scouts recon safely instead of suiciding into 600-HP bosses!
+            Vec2 toKeep = (eKeep.Center - rawTarget).LengthSquared() > 1f ? (eKeep.Center - rawTarget).Normalized() : new Vec2(1f, 0f);
+            Vec2 safeTarget = rawTarget + toKeep * 250f;
+            IssueUnitMove(scout.Id, safeTarget);
             EnemyScoutsDispatchedCount++;
         }
 
@@ -9399,6 +9439,7 @@ namespace ForsakenLords.Core
         private bool TryBuildEnemyExpansion(BuildingEntity eKeep)
         {
             if (Difficulty == SkirmishDifficulty.Squire) return false;
+            if (Enemy.Race == RaceId.XenoHive && CountWorkers(FactionId.Enemy) <= 2) return false; // Never morph the Hive's last Drones!
             float expTime = EnemyStrategy switch
             {
                 AiStrategyStyle.EcoExpand => 18f,
@@ -9937,7 +9978,7 @@ namespace ForsakenLords.Core
                     TryQueueXeno(UnitType.AcidSpitter);
                     if (Enemy.Ore >= oreReserve + 120) TryQueueXeno(UnitType.AcidSpitter);
                 }
-                return;
+                if (queuedThisTick > 0) return; // Fall through to ground core if AA structures were razed!
             }
             if (Enemy.KeepTier >= 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.AbyssalDen, true) != null)
             {
@@ -9950,7 +9991,10 @@ namespace ForsakenLords.Core
             if (GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null &&
                 (EnemyCounterFocus == AiCounterFocus.AntiAir || (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Mutalisk) < 3)))
                 TryQueueXeno(UnitType.Mutalisk);
-            if (EnemyCounterFocus == AiCounterFocus.AntiTurret && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
+            int pTowerCnt = CountBuildingsOfType(FactionId.Player, BuildingType.Watchtower)
+                + CountBuildingsOfType(FactionId.Player, BuildingType.SpineCrawler)
+                + CountBuildingsOfType(FactionId.Player, BuildingType.SporeCannon);
+            if ((EnemyCounterFocus == AiCounterFocus.AntiTurret || pTowerCnt >= 2) && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && CountUnitType(FactionId.Enemy, UnitType.BileBomber) < 2)
                 TryQueueXeno(UnitType.BileBomber);
             if (Enemy.KeepTier >= 2 && CountUnitType(FactionId.Enemy, UnitType.Cerebrate) < 2)
                 TryQueueXeno(UnitType.Cerebrate);
@@ -10042,9 +10086,10 @@ namespace ForsakenLords.Core
                     var lu = Units[i];
                     if (!lu.IsAlive || lu.IsHiddenInside || lu.Faction != FactionId.Enemy || lu.Type != UnitType.SporeLurker) continue;
                     var nearFoe = FindNearestHostileUnit(FactionId.Enemy, lu.Position, GetEffectiveUnitRange(lu) + 35f, lu);
-                    if (!lu.IsBurrowed && nearFoe != null && Vec2.Distance(lu.Position, nearFoe.Position) <= 245f)
+                    var nearBld = nearFoe == null ? FindNearestHostileBuilding(FactionId.Enemy, lu.Position, GetEffectiveUnitRange(lu) + 20f) : null;
+                    if (!lu.IsBurrowed && ((nearFoe != null && Vec2.Distance(lu.Position, nearFoe.Position) <= 245f) || nearBld != null))
                         ToggleBurrow(lu.Id);
-                    else if (lu.IsBurrowed && nearFoe == null)
+                    else if (lu.IsBurrowed && nearFoe == null && nearBld == null)
                         ToggleBurrow(lu.Id);
                 }
             }
@@ -10153,7 +10198,8 @@ namespace ForsakenLords.Core
                     if (Enemy.Ore >= 165 && IsHeroNearMerchant(u) && (!u.HasVenomOrb || u.Consumables.Count < 2))
                     {
                         if (!u.HasVenomOrb) BuyMerchantItem(u.Id, MerchantItemKind.OrbOfVenom);
-                        else if (u.Consumables.Count < 2) BuyMerchantItem(u.Id, MerchantItemKind.HealingSalve);
+                        else if (!u.Consumables.Contains(HeroConsumableKind.HealingSalve)) BuyMerchantItem(u.Id, MerchantItemKind.HealingSalve);
+                        else if (!u.Consumables.Contains(HeroConsumableKind.TownPortal)) BuyMerchantItem(u.Id, MerchantItemKind.TownPortal);
                     }
                     if (u.State != UnitState.Retreating && u.Hp < u.MaxHp * 0.28f && Vec2.Distance(u.Position, eKeep.Center) > 220f)
                     {
@@ -10606,9 +10652,11 @@ namespace ForsakenLords.Core
             {
                 int targetWeapArm = Difficulty == SkirmishDifficulty.Lord ? 1 : (Enemy.KeepTier >= 3 ? GameCatalog.MaxUpgradeLevel : 2);
                 int targetMasonry = (Difficulty == SkirmishDifficulty.Forsaken && Enemy.KeepTier >= 3) ? GameCatalog.MaxBuildingMagicLevel : 1;
+                int targetArc = (Difficulty == SkirmishDifficulty.Forsaken && Enemy.KeepTier >= 3) ? GameCatalog.MaxBuildingMagicLevel : 1;
                 if (EnemyStrategy == AiStrategyStyle.Turtle && Enemy.ArmorUpgradeLevel < targetWeapArm) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Armor);
                 else if (Enemy.WeaponUpgradeLevel < targetWeapArm) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Weapons);
                 else if (Enemy.ArmorUpgradeLevel < targetWeapArm) ResearchUpgrade(FactionId.Enemy, UpgradeKind.Armor);
+                else if (Enemy.ArcaneUpgradeLevel < targetArc) ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);
                 else if (Enemy.TimberAxesLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.TimberAxes);
                 else if (Enemy.MasonryUpgradeLevel < targetMasonry) ResearchUpgrade(FactionId.Enemy, UpgradeKind.FortifiedMasonry);
                 else if (Enemy.KeepTier >= 2 && Enemy.SanctuaryUpgradeLevel < targetMasonry) ResearchUpgrade(FactionId.Enemy, UpgradeKind.SacredVigor);
@@ -10617,12 +10665,9 @@ namespace ForsakenLords.Core
             }
             if (Difficulty == SkirmishDifficulty.Forsaken && !xenoTurtleSavingTowers && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null && Enemy.KeepTier >= 2 && Enemy.BattleTacticsLevel < 1)
                 ResearchUpgrade(FactionId.Enemy, UpgradeKind.BattleTactics);
-            if (Difficulty != SkirmishDifficulty.Squire && allowXenoTechUpg && !xenoTurtleSavingTowers && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null)
-            {
-                int targetArc = Difficulty == SkirmishDifficulty.Forsaken && Enemy.KeepTier >= 3 ? GameCatalog.MaxBuildingMagicLevel : 1;
-                if (Enemy.ArcaneUpgradeLevel < targetArc) ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);
-                else if (Difficulty == SkirmishDifficulty.Forsaken && Enemy.KeepTier >= 2 && Enemy.DragonScaleLevel < 1) ResearchUpgrade(FactionId.Enemy, UpgradeKind.DragonfireScale);
-            }
+            if (Difficulty == SkirmishDifficulty.Forsaken && allowXenoTechUpg && !xenoTurtleSavingTowers && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null
+                && Enemy.KeepTier >= 2 && Enemy.DragonScaleLevel < 1)
+                ResearchUpgrade(FactionId.Enemy, UpgradeKind.DragonfireScale);
         }
 
         private void TryAutoAssignRepair(FactionId faction)
@@ -10722,8 +10767,8 @@ namespace ForsakenLords.Core
             UpdateCampaignPhase2(spec, pKeep, eKeep);
 
             // Forsaken-only targeted early vanguard raids on missions that previously finished with 100% Keep HP
-            if (!_forsakenEarlyRaidSent && Difficulty == SkirmishDifficulty.Forsaken && ElapsedTime >= 28f
-                && spec.Code is "M6" or "M7" or "X2" or "X4" or "X6" or "X7")
+            if (!_forsakenEarlyRaidSent && Difficulty == SkirmishDifficulty.Forsaken && ElapsedTime >= 22f
+                && spec.Code is "M6" or "M7" or "M8" or "X2" or "X4" or "X5" or "X6" or "X7" or "X8")
             {
                 _forsakenEarlyRaidSent = true;
                 Vec2 raidSrc = eKeep.Center + new Vec2(-85f, 85f);
@@ -10731,9 +10776,12 @@ namespace ForsakenLords.Core
                 {
                     "M6" => new[] { UnitType.Scytheling, UnitType.Scytheling, UnitType.Ravager },
                     "M7" => new[] { UnitType.Mutalisk, UnitType.Mutalisk },
-                    "X2" => new[] { UnitType.Footman, UnitType.Footman, UnitType.Archer },
+                    "M8" => new[] { UnitType.Mutalisk, UnitType.Ravager, UnitType.Ravager },
+                    "X2" => new[] { UnitType.Footman, UnitType.Footman },
                     "X4" => new[] { UnitType.GryphonRider, UnitType.GryphonRider },
+                    "X5" => new[] { UnitType.KnightRider, UnitType.KnightRider, UnitType.Crossbowman },
                     "X6" => new[] { UnitType.GryphonRider, UnitType.KnightRider, UnitType.KnightRider },
+                    "X8" => new[] { UnitType.GryphonRider, UnitType.GryphonRider, UnitType.KnightRider },
                     _ => new[] { UnitType.KnightRider, UnitType.KnightRider, UnitType.Archer }
                 };
                 for (int ri = 0; ri < raidUnits.Length; ri++)

@@ -512,6 +512,7 @@ namespace ForsakenLords.Tests
             Run("v1.65.0 Wave-40A: Worker fallback stability & reachable-only resources, A* congestion/LOS, tangential separation, melee surround & Siege Hold, Dojo ManualGuardPos/64px entry & river-safe group formation", TestV165Wave40APathingMeleeSurroundDojoAndWorkerGathering);
             Run("v1.65.0 Wave-40B: Xeno name purity (Elder Synapse/Hive Marshal), Counter-Intel/LoreCatalog parity, Quick Menu/Dock parity (Ballista/EvoChamber/Rally/live tooltips), mounted promotion & responsive Codex", TestV165Wave40BUiCodexTooltipsQuickMenuAndNamePurity);
             Run("v1.66.0 Wave-41A: Voice priority arbitration & victory narration preemption, verbatim Lore/Xeno subtitles, Fog-gated Boss music, Web 0% music deadzone & Fog-safe enemy SFX", TestV166Wave41AAudioPrioritySubtitlesMusicAndWebParity);
+            Run("v1.66.0 Wave-41B: Scripted boss no-revive (M6 fix), Forsaken Xeno AI eco/scout fixes, Survival overlap/scaling/caps, symmetric maps & preserved Ore/Bridges", TestV166Wave41BAiCampaignSurvivalAndMapSymmetry);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -6575,8 +6576,8 @@ namespace ForsakenLords.Tests
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Core", "SimulationWorld.cs"));
             Assert(sim.Contains("eb.Faction == FactionId.Enemy && eb.Type is BuildingType.Keep or BuildingType.Overhive && Vec2.Distance(eb.Center, wp) < 300f"),
                 "TryBuildEnemyExpansion must space expansions away from ALL enemy Keeps/Overhives, not just the main Keep.");
-            Assert(sim.Contains("if (u.IsWorker && u.CarriedAmount > 0) continue;"),
-                "DispatchEnemyScout must not pull resource-carrying workers off economy.");
+            Assert(sim.Contains("if (!u.IsAlive || u.Faction != FactionId.Enemy || u.IsWorker || u.IsHero"),
+                "DispatchEnemyScout must never pull workers off economy.");
             Assert(sim.Contains("CountTotalHeroes(FactionId.Enemy) < GameCatalog.MaxHeroesPerPlayer") && sim.Contains("else if (spawnedFallback)"),
                 "Enemy AI Hero fallback must respect MaxHeroesPerPlayer and clean up if AscendToHero fails.");
         }
@@ -11782,6 +11783,79 @@ namespace ForsakenLords.Tests
                 && hud.Contains("public event Action? OnStopLoreVoice;")
                 && hud.Contains("Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 16f, 34f, 168f)"),
                 "Main & RtsHud must sync verbatim lore/Xeno subtitles, scope Boss music to visible engaged hostiles, and stop narration on modal close.");
+        }
+
+        private static void TestV166Wave41BAiCampaignSurvivalAndMapSymmetry()
+        {
+            // 1. Scripted campaign bosses (IsCustomScaledBoss) must NOT enter FallenHeroes when slain (prevents M6 Vex'ara 1538-HP infinite revive!)
+            var w6 = SimulationWorld.CreateCampaignWorld(6, SkirmishDifficulty.Lord, 0);
+            var eKp6 = w6.GetKeep(FactionId.Enemy)!;
+            var boss = w6.SpawnUnit(FactionId.Enemy, UnitType.Ravager, eKp6.Center + new Vec2(-90f, 40f));
+            boss.IsHero = true; boss.IsCustomScaledBoss = true; boss.HeroLineage = HeroLineage.ApexBehemoth; boss.Name = "Vex'ara";
+            boss.MaxHp = 602f; boss.Hp = 602f;
+            var killer = w6.SpawnUnit(FactionId.Player, UnitType.Champion, boss.Position + new Vec2(-24f, 0f));
+            killer.AttackDamage = 9999f;
+            w6.IssueUnitAttackUnit(killer.Id, boss.Id);
+            StepSeconds(w6, 1.5f, 0.1f);
+            Assert(!boss.IsAlive && w6.Enemy.FallenHeroes.Count == 0,
+                $"Slain scripted campaign boss must NOT enter FallenHeroes (count={w6.Enemy.FallenHeroes.Count}).");
+
+            // 2. Survival 2.0: zero overlapping starting buildings, AegisBastion delta cap & early wave timer acceleration
+            var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.IronVanguard, 16601);
+            for (int i = 0; i < ws.Buildings.Count; i++)
+            {
+                var a = ws.Buildings[i];
+                if (!a.IsAlive || a.Faction != FactionId.Player) continue;
+                for (int j = i + 1; j < ws.Buildings.Count; j++)
+                {
+                    var b = ws.Buildings[j];
+                    if (!b.IsAlive || b.Faction != FactionId.Player) continue;
+                    bool overlapX = a.TileOrigin.X < b.TileOrigin.X + b.WidthTiles && b.TileOrigin.X < a.TileOrigin.X + a.WidthTiles;
+                    bool overlapY = a.TileOrigin.Y < b.TileOrigin.Y + b.HeightTiles && b.TileOrigin.Y < a.TileOrigin.Y + a.HeightTiles;
+                    Assert(!(overlapX && overlapY), $"Survival starting buildings {a.Type} and {b.Type} must not overlap!");
+                }
+            }
+            var kpS = ws.GetKeep(FactionId.Player)!;
+            float keepBaseHp = kpS.MaxHp;
+            for (int k = 0; k < 6; k++) ws.ApplySurvivalBlessing(SurvivalBlessingKind.AegisBastion);
+            Assert(ws.PlayerHpMult <= 2.001f && kpS.MaxHp <= MathF.Round(keepBaseHp * 2.01f),
+                $"Repeated AegisBastion picks must respect 2.0x cap on existing Keep (base={keepBaseHp}, now={kpS.MaxHp}).");
+
+            // 3. Map symmetry, preserved starting Ore veins (all 3 tiles intact!), intact Bridges & neutral-clear Heart Relay
+            foreach (MapPreset mp in new[] { MapPreset.TwinFords, MapPreset.CrownBasin, MapPreset.ObsidianCaldera, MapPreset.SunkenCitadel })
+            {
+                var mw = new SimulationWorld(16602, mp, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive, disableEnemyAi: true);
+                int bridgeTiles = 0, pOre = 0, eOre = 0;
+                for (int y = 0; y < mw.Map.Height; y++)
+                    for (int x = 0; x < mw.Map.Width; x++)
+                    {
+                        var tk = mw.Map.GetTile(x, y);
+                        if (tk == TileKind.Bridge) bridgeTiles++;
+                        if (tk == TileKind.OreVein && mw.Map.GetResource(x, y) > 0)
+                        {
+                            float dpx = x - mw.Map.PlayerKeepTile.X, dpy = y - mw.Map.PlayerKeepTile.Y;
+                            float dex = x - mw.Map.EnemyKeepTile.X, dey = y - mw.Map.EnemyKeepTile.Y;
+                            if (dpx * dpx + dpy * dpy <= 81f) pOre++;
+                            if (dex * dex + dey * dey <= 81f) eOre++;
+                        }
+                    }
+                Assert(bridgeTiles >= 6, $"{mp} must preserve stone Bridges after CarveRoad (got {bridgeTiles}).");
+                Assert(pOre >= 4 && eOre >= 4, $"{mp} must preserve full starting Ore clusters for both bases (pOre={pOre}, eOre={eOre}).");
+                Assert(mw.Map.NeutralCampTiles.Count == 6, $"{mp} must have 6 symmetric neutral camps.");
+                var c0 = mw.Map.NeutralCampTiles[0]; var c1 = mw.Map.NeutralCampTiles[1];
+                Assert(c1.X == mw.Map.Width - 1 - c0.X && c1.Y == mw.Map.Height - 1 - c0.Y, $"{mp} camps[0]/[1] must be point-symmetric.");
+            }
+
+            // 4. Static checks for Forsaken Xeno AI fixes, Lurker building burrow, TownPortal purchase & EvoChamber ArcaneMastery
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("bool saveForXenoHero = Enemy.Race == RaceId.XenoHive && !_enemyHeroAscended")
+                && sim.Contains("ElapsedTime >= 55f && CountActiveGatherWorkers(FactionId.Enemy) >= 5")
+                && sim.Contains("if (Enemy.Race == RaceId.XenoHive && CountWorkers(FactionId.Enemy) <= 2) return false;")
+                && sim.Contains("if (queuedThisTick > 0) return; // Fall through to ground core if AA structures were razed!")
+                && sim.Contains("BuyMerchantItem(u.Id, MerchantItemKind.TownPortal)")
+                && sim.Contains("else if (Enemy.ArcaneUpgradeLevel < targetArc) ResearchUpgrade(FactionId.Enemy, UpgradeKind.ArcaneMastery);"),
+                "SimulationWorld must include all Wave 41B AI self-sabotage, AA fallback, TownPortal & EvoChamber ArcaneMastery fixes.");
         }
     }
 }

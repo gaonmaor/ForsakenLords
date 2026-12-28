@@ -389,16 +389,20 @@ namespace ForsakenLords.Core
 
             if (preset == MapPreset.TwinFords)
             {
-                for (int x = 4; x < Width - 4; x++)
+                int TwinFordRiverY(int x)
                 {
                     float t = (x - 4f) / (Width - 8f);
-                    int cy = (int)MathF.Round(7f + t * (Height - 14f) + MathF.Sin(t * MathF.PI * 2.5f) * 4.2f);
+                    return (int)MathF.Round(7f + t * (Height - 14f) + MathF.Sin(t * MathF.PI * 2.5f) * 4.2f);
+                }
+                for (int x = 4; x < Width - 4; x++)
+                {
+                    int cy = TwinFordRiverY(x);
                     for (int w = -1; w <= 1; w++)
                         if (cy + w > 2 && cy + w < Height - 3) SetTile(x, cy + w, TileKind.Water);
                 }
-                int bx1 = (int)(Width * 0.30f), by1 = (int)(Height * 0.34f);
-                int bx2 = midX, by2 = midY;
-                int bx3 = (int)(Width * 0.70f), by3 = (int)(Height * 0.66f);
+                int bx1 = (int)(Width * 0.30f), by1 = TwinFordRiverY(bx1);
+                int bx2 = midX, by2 = TwinFordRiverY(bx2);
+                int bx3 = (int)(Width * 0.70f), by3 = TwinFordRiverY(bx3);
                 CarveBridge(bx1, by1, 3);
                 CarveBridge(bx2, by2, 3);
                 CarveBridge(bx3, by3, 3);
@@ -524,15 +528,18 @@ namespace ForsakenLords.Core
             PaintOreVein(EnemyKeepTile.X + 5, EnemyKeepTile.Y - 3, 3);
             PaintOreVein(EnemyKeepTile.X - 5, EnemyKeepTile.Y + 5, 2);
 
-            // 6 Neutral Boss & Relic Camps guarding contested Ore expansions
+            // 6 Tournament-Symmetric Neutral Boss & Relic Camps guarding contested Ore expansions (clear of center bridge & Heart Relay!)
+            int c0x = (int)(Width * 0.24f), c0y = (int)(Height * 0.26f);
+            int c2x = (int)(Width * 0.34f), c2y = (int)(Height * 0.78f);
+            int c4x = (int)(Width * 0.16f), c4y = (int)(Height * 0.50f);
             Int2[] camps =
             {
-                new((int)(Width * 0.24f), (int)(Height * 0.26f)),
-                new((int)(Width * 0.74f), (int)(Height * 0.72f)),
-                new(midX, midY),
-                new((int)(Width * 0.34f), (int)(Height * 0.78f)),
-                new((int)(Width * 0.66f), (int)(Height * 0.22f)),
-                new((int)(Width * 0.16f), (int)(Height * 0.50f))
+                new(c0x, c0y),
+                new(Width - 1 - c0x, Height - 1 - c0y),
+                new(c2x, c2y),
+                new(Width - 1 - c2x, Height - 1 - c2y),
+                new(c4x, c4y),
+                new(Width - 1 - c4x, Height - 1 - c4y)
             };
             foreach (var camp in camps)
             {
@@ -547,10 +554,11 @@ namespace ForsakenLords.Core
             Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(camps[0].X - 3, camps[0].Y + 4)));
             Landmarks.Add(new MapLandmark(LandmarkKind.CrashedPod, TileToWorldCenter(camps[1].X + 3, camps[1].Y - 4)));
             Landmarks.Add(new MapLandmark(LandmarkKind.StarwardenObelisk, TileToWorldCenter(midX + 5, midY + 4)));
-            Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(camps[4].X + 4, camps[4].Y + 3)));
+            Landmarks.Add(new MapLandmark(LandmarkKind.RuinedCastle, TileToWorldCenter(camps[3].X + 4, camps[3].Y + 3)));
 
-            CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 6.0f);
-            CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 6.0f);
+            // Tight Keep footprint clearing (4.5f) so starting Ore veins at d=5.0..5.66 are 100% preserved!
+            CarveClearing(PlayerKeepTile.X + 1, PlayerKeepTile.Y + 1, 4.5f);
+            CarveClearing(EnemyKeepTile.X + 1, EnemyKeepTile.Y + 1, 4.5f);
             BuildElevationMap();
 
             FullTerrainRebuildNeeded = true;
@@ -688,6 +696,7 @@ namespace ForsakenLords.Core
                         if (x > 1 && y > 1 && x < Width - 2 && y < Height - 2)
                         {
                             TileKind cur = GetTile(x, y);
+                            if (cur == TileKind.Bridge) continue;
                             if (cur == TileKind.Forest || cur == TileKind.Water || cur == TileKind.Stone || (Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1))
                                 SetTile(x, y, Math.Abs(dx) + Math.Abs(dy) <= 1 ? TileKind.Dirt : TileKind.Grass, 0);
                         }
