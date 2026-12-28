@@ -3037,6 +3037,7 @@ namespace ForsakenLords
             var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
             var doc = (CommanderDoctrine)Math.Clamp(_profile.Data.LastDoctrine, 0, 4);
             _world = SimulationWorld.CreateSurvivalWorld(pRace, doc, 5501 + (int)(_profile.Data.MatchesPlayed * 17));
+            if (_selectedMutators != BattleMutator.None) _world.ApplyMutators(_selectedMutators);
             ActivateMatchWorld();
             _audio.PlayLoreVoice("lore_survival_chronicle");
             ShowLoreSubtitleIfEnabled("lore_survival_chronicle");

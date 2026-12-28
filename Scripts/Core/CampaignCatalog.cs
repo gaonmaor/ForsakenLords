@@ -352,8 +352,8 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_siege", Dialogue = "Let those acid nests spit all they like. Roll out the Siege Foundry and crack their shells!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 165.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_charge", FocusEnemyBase = true, SpawnAction = "M5_VEXARA_AMBUSH", Dialogue = "Watch the flank! A Brood Matriarch crawls from the mire — load heavy boulders!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 182.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_vexara_m6_banter", Dialogue = "Your wooden wheels creak in fear, mortal! My acid will melt your cannons to slag!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 42.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Master of Siegecraft", PortraitUnit = UnitType.KnightRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_bram_m5_charge", FocusEnemyBase = true, SpawnAction = "M5_VEXARA_AMBUSH", Dialogue = "Watch the flank! A Brood Matriarch crawls from the mire — load heavy boulders!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 52.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_vexara_m6_banter", Dialogue = "Your wooden wheels creak in fear, mortal! My acid will melt your cannons to slag!" }
                 }
             },
             new()
@@ -384,8 +384,8 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Vanguard of the Iron Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_wings", Dialogue = "The sky darkens with alien wings! Unchain Wyrmspire — let dragonfire cleanse the clouds!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 50.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Sky Reinforcements", PortraitUnit = UnitType.GryphonRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_reinforce", SpawnAction = "M6_GRIFFINS", Dialogue = "Skyclaw Griffins swoop from Dragonspire! Press the attack!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 92.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Mutalisk, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_vexara_m7_banter", Dialogue = "Pretty wings of ash and bone! My Vesperwings will tear your dragons from the clouds!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 34.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Sky Reinforcements", PortraitUnit = UnitType.GryphonRider, SpeakerFaction = FactionId.Player, VoiceId = "cine_aldric_m6_reinforce", SpawnAction = "M6_GRIFFINS", Dialogue = "Skyclaw Griffins swoop from Dragonspire! Press the attack!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 46.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Mutalisk, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_vexara_m7_banter", Dialogue = "Pretty wings of ash and bone! My Vesperwings will tear your dragons from the clouds!" }
                 }
             },
             new()
@@ -574,8 +574,8 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Brood Matriarch", PortraitUnit = UnitType.Ravager, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_towers", Dialogue = "Stone towers guard the volcanic road. Unleash Bile Bombers and darken the sky with Vesperwings!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 55.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Assault Brood Drop", PortraitUnit = UnitType.BileBomber, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_drop", SpawnAction = "X4_BILE_DROP", Dialogue = "Fresh Bile Bombers burst from the subterranean tunnels! Shatter their parapets!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 88.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Bastion Defender", PortraitUnit = UnitType.Ballista, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_bram_x5_banter", Dialogue = "Hold the parapets, men! Do not let those bloated horrors reach the Watchtowers!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 38.0f, SpeakerName = "VEX'ARA", SpeakerTitle = "Assault Brood Drop", PortraitUnit = UnitType.BileBomber, SpeakerFaction = FactionId.Player, VoiceId = "cine_vexara_x4_drop", SpawnAction = "X4_BILE_DROP", Dialogue = "Fresh Bile Bombers burst from the subterranean tunnels! Shatter their parapets!" },
+                    new CampaignCutsceneBeat { TriggerTimeSec = 52.0f, SpeakerName = "MARSHAL BRAM", SpeakerTitle = "Bastion Defender", PortraitUnit = UnitType.Ballista, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_bram_x5_banter", Dialogue = "Hold the parapets, men! Do not let those bloated horrors reach the Watchtowers!" }
                 }
             },
             new()
@@ -607,7 +607,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Apex Will", PortraitUnit = UnitType.HiveLeviathan, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x5_dominion", Dialogue = "All biomass converges on the Caldera Citadel. Awaken the Leviathans — consume this world!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 60.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Last Stand of the Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_x5_dragons", FocusEnemyBase = true, SpawnAction = "X5_DRAGONS", Dialogue = "Every banner of Valenreach stands beside us atop the Caldera. Loose the Dragons!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 36.0f, SpeakerName = "COMMANDER ALDRIC", SpeakerTitle = "Last Stand of the Crown", PortraitUnit = UnitType.Dragon, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_aldric_x5_dragons", FocusEnemyBase = true, SpawnAction = "X5_DRAGONS", Dialogue = "Every banner of Valenreach stands beside us atop the Caldera. Loose the Dragons!" }
                 }
             },
             new()
@@ -639,7 +639,7 @@ namespace ForsakenLords.Core
                 CutsceneBeats = new[]
                 {
                     new CampaignCutsceneBeat { TriggerTimeSec = 2.0f, SpeakerName = "ELDER KRAX'THUL", SpeakerTitle = "Voice of the Apex Will", PortraitUnit = UnitType.Cerebrate, SpeakerFaction = FactionId.Player, VoiceId = "cine_kraxthul_x6_relays", Dialogue = "Three Starwarden Relays crown these cliffs. Bind them to our creep — and blind the Iron Crown forever!" },
-                    new CampaignCutsceneBeat { TriggerTimeSec = 95.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Warden of the Sky-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_lyra_x6_counter", FocusMidMap = true, SpawnAction = "X6_RELAY_GUARD", Dialogue = "Do not let their spores touch the Starwarden crystals! Knights, retake the ridges!" }
+                    new CampaignCutsceneBeat { TriggerTimeSec = 45.0f, SpeakerName = "ARCHMAGE LYRA", SpeakerTitle = "Warden of the Sky-Seal", PortraitUnit = UnitType.Spellbow, SpeakerFaction = FactionId.Enemy, VoiceId = "cine_lyra_x6_counter", FocusMidMap = true, SpawnAction = "X6_RELAY_GUARD", Dialogue = "Do not let their spores touch the Starwarden crystals! Knights, retake the ridges!" }
                 }
             },
             new()
@@ -685,7 +685,7 @@ namespace ForsakenLords.Core
 
         public static CampaignSideQuest? GetSideQuest(int missionId) => missionId switch
         {
-            1 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Visit the Waystone", Description = "Send Aldric or a Shieldguard to inspect the village shrine.", RewardSummary = "+1 Shieldguard & +90 Ore", RewardUnit = UnitType.Footman, RewardUnitCount = 1, RewardOre = 90 },
+            1 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Visit the Waystone", Description = "Send Aldric or a Shieldguard to inspect the village shrine.", RewardSummary = "+2 Shieldguards, Tome of Wisdom & +90 Ore", RewardUnit = UnitType.Footman, RewardUnitCount = 2, RewardRelic = RelicKind.TomeOfWisdom, RewardOre = 90 },
             2 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Rescue Ford Watchers", Description = "Reach the ancient landmark along the river crossing.", RewardSummary = "+2 Shieldguards & +120 Ore", RewardUnit = UnitType.Footman, RewardUnitCount = 2, RewardOre = 120 },
             3 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Clear the Pass Golem", Description = "Defeat the ancient Forest Golem guarding the northern ridge.", RewardSummary = "Runeblade of Dawn & +150 Ore", TargetBossType = UnitType.ForestGolem, RewardRelic = RelicKind.RunebladeOfDawn, RewardOre = 150 },
             4 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Claim the Fury Brazier", Description = "Send a warrior to consecrate the Shrine of Fury.", RewardSummary = "+2 Longbowmen & +130 Ore", RewardUnit = UnitType.Archer, RewardUnitCount = 2, RewardOre = 130 },
@@ -693,7 +693,7 @@ namespace ForsakenLords.Core
             6 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Relieve the Siege Engineers", Description = "Escort troops to the ruined outpost landmark.", RewardSummary = "+1 Ironbolt Ballista & +150 Ore", RewardUnit = UnitType.Ballista, RewardUnitCount = 1, RewardOre = 150 },
             7 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Slay the Ember Drake", Description = "Bring down the wild magma drake above the cloud peaks.", RewardSummary = "Boots of Swiftness & +180 Ore", TargetBossType = UnitType.EmberDrake, RewardRelic = RelicKind.BootsOfSwiftness, RewardOre = 180 },
             8 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Shatter the Bone Colossus", Description = "Topple the towering skeletal titan guarding the Caldera vault.", RewardSummary = "Horn of the Ancients & +220 Ore", TargetBossType = UnitType.BoneColossus, RewardRelic = RelicKind.HornOfTheAncients, RewardOre = 220 },
-            9 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Feed on the First Well", Description = "Guide a Scytheling to taste the shallow forest spring.", RewardSummary = "+2 Scythelings & +90 Ore", RewardUnit = UnitType.Scytheling, RewardUnitCount = 2, RewardOre = 90 },
+            9 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Feed on the First Well", Description = "Guide a Scytheling to taste the shallow forest spring.", RewardSummary = "+1 Scytheling, Tome of Wisdom & +90 Ore", RewardUnit = UnitType.Scytheling, RewardUnitCount = 1, RewardRelic = RelicKind.TomeOfWisdom, RewardOre = 90 },
             10 => new CampaignSideQuest { Kind = SideQuestKind.VisitShrine, Title = "Corrupt the Sacred Spring", Description = "Send brood warriors to claim the contested shrine.", RewardSummary = "+3 Scythelings & +120 Ore", RewardUnit = UnitType.Scytheling, RewardUnitCount = 3, RewardOre = 120 },
             11 => new CampaignSideQuest { Kind = SideQuestKind.SlayBoss, Title = "Devour the Moss Guardian", Description = "Harvest the biomass of the northern Forest Golem.", RewardSummary = "Void Symbiote Core & +150 Ore", TargetBossType = UnitType.ForestGolem, RewardRelic = RelicKind.VoidSymbioteCore, RewardOre = 150 },
             12 => new CampaignSideQuest { Kind = SideQuestKind.RescueScouts, Title = "Retrieve the Fallen Pod", Description = "Reach the cracked alien pod landmark.", RewardSummary = "+2 Acid Spitters & +140 Ore", RewardUnit = UnitType.AcidSpitter, RewardUnitCount = 2, RewardOre = 140 },

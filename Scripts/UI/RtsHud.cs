@@ -5026,6 +5026,8 @@ namespace ForsakenLords.UI
                 if ((_hudSelectedMutators & BattleMutator.FoglessWar) != 0) activeMuts.Add("Fogless");
                 if ((_hudSelectedMutators & BattleMutator.HeroicAwakening) != 0) activeMuts.Add("Heroic");
                 if ((_hudSelectedMutators & BattleMutator.RapidSiege) != 0) activeMuts.Add("Rapid Siege");
+                if ((_hudSelectedMutators & BattleMutator.RelicStorm) != 0) activeMuts.Add("Relic Storm");
+                if ((_hudSelectedMutators & BattleMutator.BountyFrenzy) != 0) activeMuts.Add("Bounty Frenzy");
                 parts.Add(activeMuts.Count == 1 ? activeMuts[0] : $"{activeMuts.Count} Mutators");
             }
             _battleSummaryLbl.Text = string.Join("  •  ", parts);
@@ -9148,7 +9150,9 @@ namespace ForsakenLords.UI
                 (BattleMutator.RichVeins, "RICH VEINS", "2× Ore/Forest reserves & +180 starting resources."),
                 (BattleMutator.FoglessWar, "FOGLESS", "Entire battlefield revealed continuously."),
                 (BattleMutator.HeroicAwakening, "HEROIC", "Start with a Lv.2 Hero & +40% Hero XP."),
-                (BattleMutator.RapidSiege, "RAPID SIEGE", "2× construction & unit training speed.")
+                (BattleMutator.RapidSiege, "RAPID SIEGE", "2× construction, training & upgrade speed."),
+                (BattleMutator.RelicStorm, "RELIC STORM", "Drops a Relic or Tome at mid-map every 60s."),
+                (BattleMutator.BountyFrenzy, "BOUNTY FRENZY", "2× kill Ore, +30% XP & 15% heal on every kill.")
             };
             foreach (var md in mutDefs)
             {

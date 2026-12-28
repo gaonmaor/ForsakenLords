@@ -229,7 +229,9 @@ namespace ForsakenLords.Core
         RichVeins = 2,
         FoglessWar = 4,
         HeroicAwakening = 8,
-        RapidSiege = 16
+        RapidSiege = 16,
+        RelicStorm = 32,
+        BountyFrenzy = 64
     }
 
     public enum SurvivalBlessingKind : byte
@@ -239,7 +241,10 @@ namespace ForsakenLords.Core
         GoldenTribute = 2,
         SwiftMarch = 3,
         ArcaneSurge = 4,
-        EliteReinforcements = 5
+        EliteReinforcements = 5,
+        VampiricFury = 6,
+        BastionArtillery = 7,
+        VanguardChampion = 8
     }
 
     public enum BuildingType
@@ -1905,9 +1910,9 @@ namespace ForsakenLords.Core
 
         public static string GetDoctrineTooltip(CommanderDoctrine doc) => doc switch
         {
-            CommanderDoctrine.IronVanguard => "Iron Vanguard: +15% infantry HP & +12% melee damage.",
-            CommanderDoctrine.SkyAndSiege => "Sky & Siege: -15% Siege/Dragon/Griffin train time & +20% building damage.",
-            CommanderDoctrine.SwarmSurge => "Swarm Rush: +12% Scytheling/Bile Bomber speed & +1 starting Overhive Larva.",
+            CommanderDoctrine.IronVanguard => "Iron Vanguard: +15% infantry HP, +12% melee DMG, +1.5 Armor near Heroes/Officers & -25% Militia CD.",
+            CommanderDoctrine.SkyAndSiege => "Sky & Siege: -15% Siege/Dragon/Griffin train time, +20% building DMG & +12% Siege/Air range.",
+            CommanderDoctrine.SwarmSurge => "Swarm Rush: +12% Scytheling/Bile speed, +15% Scytheling creep DMG & +1 starting Overhive Larva.",
             CommanderDoctrine.ApexBrood => "Apex Brood: +16% HP on Ravager, Queen, Leviathan & Synapse Lord + extra Bio-Regen.",
             _ => "Balanced: Standard faction training & stats."
         };

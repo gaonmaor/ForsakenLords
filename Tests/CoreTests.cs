@@ -501,6 +501,7 @@ namespace ForsakenLords.Tests
             Run("v1.63.0 Wave-33B: LAN RefreshPop/Income/Orders, Host disconnect, FLGZ replay, StartTime scrub & SaveCodec fv/bounds", TestV163Wave33BLanSaveReplayAndProfileHardening);
             Run("v1.63.0 Wave-34: Codex/Tooltip parity, Modal UX, Squire cap, Spacebar 1-based alert & Judge v6 evolution", TestV163Wave34CodexModalUxAndJudgeEvolution);
             Run("v1.64.0 Wave-35A: >12 group orders, wounded squad micro, target priorities, Hold/Patrol squads, FIFO Dojo & Shift-queue", TestV164Wave35ACombatFeelPathingMicroAndCommands);
+            Run("v1.64.0 Wave-35B: Guardian-sealed Relics, on-site rescues, Survival 2.0 3 blessings & Boss loot, RelicStorm/BountyFrenzy", TestV164Wave35BCampaignFunSurvival2AndDoctrines);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -1733,6 +1734,7 @@ namespace ForsakenLords.Tests
 
             // CollectRelics victory test (M5: 3 Relics)
             var m5r = SimulationWorld.CreateCampaignWorld(5);
+            m5r.Units.RemoveAll(u => u.Faction != FactionId.Player);
             var champ = m5r.Units.First(u => u.Faction == FactionId.Player && u.Type == UnitType.Champion);
             m5r.Player.Ore = 500;
             Assert(m5r.AscendToHero(champ.Id), "Champion ascends to Hero for M5.");
@@ -1740,6 +1742,7 @@ namespace ForsakenLords.Tests
             Assert(objRelicsM5.Count == 3, $"M5 must spawn exactly 3 objective relics (got {objRelicsM5.Count}).");
             for (int r = 0; r < objRelicsM5.Count; r++)
             {
+                m5r.Units.RemoveAll(u => u.Faction != FactionId.Player);
                 champ.Position = objRelicsM5[r].Position;
                 StepSeconds(m5r, 0.2f);
             }
@@ -9652,6 +9655,7 @@ namespace ForsakenLords.Tests
         private static void TestV157M1ObjectiveRelicAndAiBalance()
         {
             var w = SimulationWorld.CreateCampaignWorld(5, SkirmishDifficulty.Lord);
+            w.Units.RemoveAll(u => u.Faction != FactionId.Player);
             var h = w.GetActiveHeroes(FactionId.Player).First();
             // Fill hero's relic bag to max (4/4) and confirm objective relic still collects without softlock!
             h.Relics.Clear();
@@ -11093,6 +11097,45 @@ namespace ForsakenLords.Tests
             w2.EnqueueUnitWaypoint(hitter.Id, k2.Center + new Vec2(260f, 80f), attackMove: false);
             Assert(hitter.TargetUnitId == eDummy.Id && hitter.WaypointQueue.Count == 1,
                 "EnqueueUnitWaypoint during combat must keep focus attack and queue the waypoint.");
+        }
+
+        private static void TestV164Wave35BCampaignFunSurvival2AndDoctrines()
+        {
+            // 1. Guardian Seal blocks Objective Relic snatch while guard stands within 135px; unlocks once guard falls + Relic Resonance Surge
+            var w = new SimulationWorld(16420, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Champion, kp.Center + new Vec2(200f, 0f));
+            hero.IsHero = true; hero.HeroLevel = 2; hero.Hp = hero.MaxHp * 0.5f;
+            var relPos = hero.Position + new Vec2(10f, 0f);
+            w.RelicDrops.Add(new RelicDropEntity { Id = 99901, Kind = RelicKind.AegisShard, Position = relPos, IsObjectiveRelic = true });
+            var guard = w.SpawnUnit(FactionId.Neutral, UnitType.ForestGolem, relPos + new Vec2(40f, 0f));
+            w.Step(0.1f);
+            Assert(w.MissionRelicsCollectedCount == 0, "Objective Relic must remain sealed while guardian stands within 135px.");
+            guard.Hp = 0f; guard.State = UnitState.Dead;
+            int oreBefore = w.Player.Ore;
+            float hpBefore = hero.Hp;
+            w.Step(0.1f);
+            Assert(w.MissionRelicsCollectedCount == 1 && w.Player.Ore >= oreBefore + 50 && hero.Hp > hpBefore,
+                "Objective Relic must unlock once guardian falls and trigger Relic Resonance Surge (+50 Ore & heal).");
+
+            // 2. Survival 2.0 new blessings (VampiricFury, BastionArtillery, VanguardChampion) & Boss loot
+            var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 16421);
+            Assert(ws.ApplySurvivalBlessing(SurvivalBlessingKind.VanguardChampion), "VanguardChampion blessing must succeed.");
+            Assert(ws.GetActiveHeroes(FactionId.Player).Count >= 1, "VanguardChampion must summon a Lv.3 Hero when no Hero is active.");
+            Assert(ws.ApplySurvivalBlessing(SurvivalBlessingKind.VampiricFury), "VampiricFury blessing must succeed.");
+            var tower = ws.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(ws.GetKeep(FactionId.Player)!.TileOrigin.X + 4, ws.GetKeep(FactionId.Player)!.TileOrigin.Y), true);
+            float rng0 = ws.GetEffectiveTowerRange(tower);
+            Assert(ws.ApplySurvivalBlessing(SurvivalBlessingKind.BastionArtillery), "BastionArtillery blessing must succeed.");
+            Assert(ws.GetEffectiveTowerRange(tower) > rng0 * 1.15f, "BastionArtillery must extend tower range by +18%.");
+
+            // 3. New Mutators (RelicStorm & BountyFrenzy) + AI Doctrines on Lord Skirmish (Default on Squire)
+            var wm = new SimulationWorld(16422, MapPreset.TwinFords, SkirmishDifficulty.Lord);
+            wm.ApplyMutators(BattleMutator.RelicStorm | BattleMutator.BountyFrenzy);
+            int rel0 = wm.RelicDrops.Count;
+            for (int i = 0; i < 610; i++) wm.Step(0.1f);
+            Assert(wm.RelicDrops.Count > rel0, "RelicStorm mutator must drop a mid-map Relic after 60s.");
+            var wSq = new SimulationWorld(16423, MapPreset.TwinFords, SkirmishDifficulty.Squire);
+            Assert(wSq.Enemy.Doctrine == CommanderDoctrine.Default, "Squire AI must stay on Default doctrine for casual fairness.");
         }
     }
 }
