@@ -1905,7 +1905,7 @@ namespace ForsakenLords.Core
 
         public bool ApplySurvivalBlessing(SurvivalBlessingKind kind)
         {
-            if (PendingBlessingChoices.Count > 0 && !PendingBlessingChoices.Contains(kind)) return false;
+            if (PendingBlessingChoices.Count == 0 || !PendingBlessingChoices.Contains(kind)) return false;
             ActiveBlessings.Add(kind);
             PendingBlessingChoices.Clear();
             var pKeep = GetKeep(FactionId.Player);
@@ -1932,7 +1932,7 @@ namespace ForsakenLords.Core
                             var b = Buildings[i];
                             if (!b.IsAlive || b.Faction != FactionId.Player) continue;
                             b.MaxHp = MathF.Round(b.MaxHp * hpDelta);
-                            b.Hp = b.MaxHp;
+                            b.Hp = b.IsConstructed ? b.MaxHp : MathF.Min(b.MaxHp, MathF.Round(b.Hp * hpDelta));
                         }
                     }
                     break;
@@ -1987,7 +1987,7 @@ namespace ForsakenLords.Core
                     for (int i = 0; i < Buildings.Count; i++)
                     {
                         var fb = Buildings[i];
-                        if (fb.IsAlive && fb.Faction == FactionId.Player) fb.Hp = fb.MaxHp;
+                        if (fb.IsAlive && fb.Faction == FactionId.Player && fb.IsConstructed) fb.Hp = fb.MaxHp;
                     }
                     break;
                 case SurvivalBlessingKind.VanguardChampion:
@@ -2420,10 +2420,11 @@ namespace ForsakenLords.Core
             return Map.TileToWorldCenter(t.X, t.Y);
         }
 
-        public bool DropHeroRelic(int heroUnitId, int slotIdx)
+        public bool DropHeroRelic(int heroUnitId, int slotIdx, FactionId? requester = null)
         {
             var h = GetUnit(heroUnitId);
             if (h == null || !h.IsAlive || h.IsHiddenInside || !h.IsHero || slotIdx < 0 || slotIdx >= h.Relics.Count) return false;
+            if (requester.HasValue && h.Faction != requester.Value) return false;
             var relic = h.Relics[slotIdx];
             h.Relics.RemoveAt(slotIdx);
             if (h.IsHero && !h.IsCustomScaledBoss) RecalculateHeroStats(h, preserveHpRatio: true);
@@ -2441,12 +2442,13 @@ namespace ForsakenLords.Core
             return true;
         }
 
-        public bool TransferHeroRelic(int fromHeroId, int slotIdx, int toHeroId)
+        public bool TransferHeroRelic(int fromHeroId, int slotIdx, int toHeroId, FactionId? requester = null)
         {
             if (fromHeroId == toHeroId) return false;
             var src = GetUnit(fromHeroId);
             var dst = GetUnit(toHeroId);
             if (src == null || !src.IsAlive || src.IsHiddenInside || !src.IsHero || dst == null || !dst.IsAlive || dst.IsHiddenInside || !dst.IsHero) return false;
+            if (requester.HasValue && src.Faction != requester.Value) return false;
             if (src.Faction != dst.Faction || slotIdx < 0 || slotIdx >= src.Relics.Count) return false;
             if (dst.Relics.Count >= GameCatalog.MaxRelicsPerHero) return false;
             var relic = src.Relics[slotIdx];
@@ -6736,7 +6738,7 @@ namespace ForsakenLords.Core
                 for (int u = 0; u < Units.Count; u++)
                 {
                     var un = Units[u];
-                    if (!un.IsAlive || un.IsHiddenInside || un.IsWorker) continue;
+                    if (!un.IsAlive || un.IsHiddenInside || un.IsWorker || un.IsBurrowed) continue;
                     if (Vec2.DistanceSquared(un.Position, cb.Position) > r2) continue;
                     if (un.Faction == FactionId.Player) pCount++;
                     else if (un.Faction == FactionId.Enemy) eCount++;
@@ -7607,8 +7609,8 @@ namespace ForsakenLords.Core
                 var bu = Units[ti];
                 if (bu.IsAlive && bu.BossTelegraphTimer > 0f)
                 {
-                    float rad = MathF.Max(60f, bu.BossTelegraphRadius) + (bu.Type == UnitType.MagmaBehemoth ? 14f : 0f);
-                    _activeBossTelegraphs.Add((bu.BossTelegraphPos, rad, bu.Type == UnitType.EmberDrake));
+                    float rad = MathF.Max(72f, bu.BossTelegraphRadius) + (bu.Type == UnitType.MagmaBehemoth ? 14f : 0f);
+                    _activeBossTelegraphs.Add((bu.BossTelegraphPos, rad, bu.Type is UnitType.EmberDrake or UnitType.CrystalBasilisk));
                 }
             }
             for (int i = 0; i < Units.Count; i++)
@@ -8380,7 +8382,7 @@ namespace ForsakenLords.Core
                     return;
                 }
                 bool provoked = u.SleepProvokeTimer > 0f || u.TargetUnitId >= 0;
-                float nAggro = provoked ? 255f : (IsNight ? 88f : 210f);
+                float nAggro = provoked ? 380f : (IsNight ? 88f : 210f);
                 var enemy = FindNearestHostileUnit(u.Faction, u.Position, nAggro, u);
                 if (enemy != null)
                 {
@@ -9312,6 +9314,17 @@ namespace ForsakenLords.Core
             {
                 target.IsSleeping = false;
                 target.SleepProvokeTimer = 7.0f;
+                const float wakeR2 = 110f * 110f;
+                for (int ni = 0; ni < Units.Count; ni++)
+                {
+                    var mate = Units[ni];
+                    if (mate.Id == target.Id || !mate.IsAlive || mate.Faction != FactionId.Neutral) continue;
+                    if (Vec2.DistanceSquared(mate.Position, target.Position) <= wakeR2)
+                    {
+                        mate.IsSleeping = false;
+                        mate.SleepProvokeTimer = MathF.Max(mate.SleepProvokeTimer, 7.0f);
+                    }
+                }
             }
             float vanguardArmorBonus = 0f;
             if (target.Faction is FactionId.Player or FactionId.Enemy && GetFaction(target.Faction).Doctrine == CommanderDoctrine.IronVanguard)

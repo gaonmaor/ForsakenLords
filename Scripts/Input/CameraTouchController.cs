@@ -34,6 +34,7 @@ namespace ForsakenLords.Input
         private readonly Dictionary<int, Vector2> _activeTouches = new();
         private Vector2 _touchStartPos;
         private int _primaryTouchId = -1;
+        private int _pendingReleaseTouchId = -1;
         private bool _touchIsDragging;
         private bool _touchHoldCancelled;
         private bool _touchLongPressFired;
@@ -213,6 +214,27 @@ namespace ForsakenLords.Input
                 _inertia = Vector2.Zero;
                 _activeTouches.Clear();
                 _primaryTouchId = -1;
+                _pendingReleaseTouchId = -1;
+            }
+            if (_pendingReleaseTouchId >= 0)
+            {
+                // A 1-finger press started on the world and lifted over a HUD widget that swallowed the release before _UnhandledInput
+                int relId = _pendingReleaseTouchId;
+                _pendingReleaseTouchId = -1;
+                if (_activeTouches.Remove(relId))
+                {
+                    if (relId == _primaryTouchId)
+                    {
+                        _primaryTouchId = -1;
+                        foreach (var kv in _activeTouches) { _primaryTouchId = kv.Key; break; }
+                    }
+                    if (_activeTouches.Count == 0)
+                    {
+                        _touchIsDragging = false;
+                        _touchHoldCancelled = false;
+                        _touchLongPressFired = false;
+                    }
+                }
             }
             if (InputEnabled && AllowLongPress)
             {
@@ -365,6 +387,11 @@ namespace ForsakenLords.Input
                         if (Time.GetTicksMsec() * 0.001 - _lastDragTimeSec > 0.08) _inertia = Vector2.Zero;
                     }
                 }
+                else if (!st.Pressed && _activeTouches.ContainsKey(st.Index))
+                {
+                    // Do not mark handled so normal world taps still reach _UnhandledInput; if HUD swallows the release, _Process purges it before long-press fires!
+                    _pendingReleaseTouchId = st.Index;
+                }
                 return;
             }
             if (@event is InputEventScreenDrag sd && sd.Index == _primaryTouchId && (_holdDragLasso || _lassoActive || (_activeTouches.Count == 1 && _touchLongPressFired)))
@@ -502,6 +529,8 @@ namespace ForsakenLords.Input
 
         private void HandleScreenTouch(InputEventScreenTouch st)
         {
+            if (!st.Pressed && st.Index == _pendingReleaseTouchId)
+                _pendingReleaseTouchId = -1;
             if (st.Pressed)
             {
                 _activeTouches[st.Index] = st.Position;
@@ -595,7 +624,10 @@ namespace ForsakenLords.Input
             if (_activeTouches.Count == 1 && sd.Index == _primaryTouchId)
             {
                 float moveDist = sd.Position.DistanceTo(_touchStartPos);
-                if (!_touchIsDragging && moveDist >= TapThresholdPx)
+                double heldSec = Time.GetTicksMsec() * 0.001 - _touchDownTimeSec;
+                bool inHoldWobbleWindow = AllowLongPress && !_touchHoldCancelled && !_touchIsDragging && heldSec >= 0.08;
+                float dragThresh = inHoldWobbleWindow ? LongPressWobblePx : TapThresholdPx;
+                if (!_touchIsDragging && moveDist >= dragThresh)
                 {
                     _touchIsDragging = true;
                     _touchHoldCancelled = true;

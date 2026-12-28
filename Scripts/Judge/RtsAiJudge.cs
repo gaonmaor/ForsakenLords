@@ -1445,8 +1445,8 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..130)
-            if (_stage >= 38 && _stage <= 130)
+            // Judge v6 EXHAUSTIVE MULTI-RESOLUTION, REGRESSION & LARGE-SCREEN QA PASSES (Stages 38..131)
+            if (_stage >= 38 && _stage <= 131)
             {
                 RunMultiResStage(rootNode, hud, camera, renderer, world, audio, startNewMatch, triggerWorldLongPress);
                 return;
@@ -1872,6 +1872,10 @@ namespace ForsakenLords.Judge
                 case 130:
                     w = 430; h = 932; portrait = true; tag = "PhonePort_ReplayTheaterAndSaveConfirm_430x932"; shotName = "131_phone_port_replay_save_confirm.png";
                     requiredVisibleButtons = new[] { "CLOSE", "LOAD" };
+                    break;
+                case 131:
+                    w = 430; h = 932; portrait = true; tag = "PhonePort_SurvivalBlessingOverlay_430x932"; shotName = "132_phone_port_survival_blessing.png";
+                    requiredVisibleButtons = new[] { "MENU", "HUD +" };
                     break;
             }
 
@@ -3462,6 +3466,36 @@ namespace ForsakenLords.Judge
                             }
                         }
                         break;
+                    case 131:
+                        hud.HideAllModalsForJudge();
+                        hud.HideHudInfoPopover();
+                        hud.SetReplayMode(false);
+                        hud.SetMapEditorMode(false);
+                        hud.SetSpectatorMode(false);
+                        renderer.IsTitleDiorama = false;
+                        hud.ShowGameplayHud();
+                        hud.SetDrawerCollapsedForJudge(true);
+                        hud.SetContextCollapsedForJudge(true);
+                        {
+                            var sw131 = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 17165);
+                            sw131.DisableEnemyAi = true;
+                            sw131.Map.RevealAll(); sw131.Map.FogDirty = true;
+                            var sk131 = sw131.GetKeep(FactionId.Player)!;
+                            var sh131 = sw131.SpawnUnit(FactionId.Player, UnitType.Templar, sk131.Center + new Vec2(90f, -20f));
+                            sh131.IsHero = true; sh131.HeroLevel = 3; sh131.HeroLineage = HeroLineage.Warlord; sh131.Name = "Aldric";
+                            for (int ui = 0; ui < 4; ui++)
+                                sw131.SpawnUnit(FactionId.Player, UnitType.Footman, sk131.Center + new Vec2(120f + ui * 18f, 20f));
+                            sw131.PendingBlessingChoices.Clear();
+                            sw131.PendingBlessingChoices.Add(SurvivalBlessingKind.ForgeOfTitans);
+                            sw131.PendingBlessingChoices.Add(SurvivalBlessingKind.AegisBastion);
+                            sw131.PendingBlessingChoices.Add(SurvivalBlessingKind.GoldenTribute);
+                            renderer.BindWorld(sw131); hud.BindWorld(sw131, camera);
+                            hud.Refresh(1f, false);
+                            hud.ShowToast("Wave 2 Cleared — Choose a War Blessing!", new Color(1f, 0.86f, 0.34f));
+                            hud.RefreshResponsiveLayoutForJudge();
+                            camera.FocusWorldPosition(new Vector2(sk131.Center.X + 80f, sk131.Center.Y));
+                        }
+                        break;
                 }
                 hud.RefreshResponsiveLayoutForJudge();
                 _multiResTested.Add(tag);
@@ -3601,6 +3635,16 @@ namespace ForsakenLords.Judge
                         GD.PrintErr($"[RtsAiJudge] FAIL {tag}: vis={eVis} tlCb={eTlCb} mmCb={eMmCb} rows={eRows}");
                     }
                 }
+                if (_stage == 131)
+                {
+                    var (blVis, blCards, blMinH, blOverlaps, blSample) = hud.GetBlessingAuditForJudge();
+                    if (!blVis || blCards != 3 || blMinH < 44f || blOverlaps > 0)
+                    {
+                        _multiResOverlaps += Math.Max(1, blOverlaps);
+                        _multiResIssueSamples.Add($"[{tag}] BlessingOverlay FAIL: vis={blVis} cards={blCards} minH={blMinH:F0} overlaps={blOverlaps} {blSample}");
+                        GD.PrintErr($"[RtsAiJudge] FAIL {tag}: BlessingOverlay vis={blVis} cards={blCards} minH={blMinH:F0} overlaps={blOverlaps} {blSample}");
+                    }
+                }
                 AuditViewportLayoutHealth(rootNode, hud, tag, requiredVisibleButtons, checkTitleOverlap, allowTechHScroll);
                 AuditButtonTextOverflow(rootNode, tag);
                 QueueShot(shotName, 0.22f);
@@ -3616,7 +3660,7 @@ namespace ForsakenLords.Judge
                 _multiResAudited = false;
                 if (_stage == 98) hud.SetLassoRect(null);
                 if (_stage == 107) hud.SetModeBanner(null);
-                if (_stage > 130)
+                if (_stage > 131)
                 {
                     renderer.ColorblindMode = false;
                     hud.ColorblindMode = false;

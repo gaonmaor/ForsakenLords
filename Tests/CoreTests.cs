@@ -558,6 +558,8 @@ namespace ForsakenLords.Tests
             Run("v1.71.0 Wave-63A: Acolyte Sunfire single ArcaneMastery scaling, FrostbowOutrider HasFrostArrows anti-relic-farm, Xeno Drone morph cargo deposit & flee resume, Bio-Creep Node Hold/Guard/Tower targeting & fog/pulse, Shrine/Beacon/Relic placement guard, BroodQueen InjectLarva <=2 & lowest-Larva targeting, Multi-Keep CallToArms/Regen & Xeno Officer/BroodPit tooltips", TestV171Wave63AEconomyMorphCreepLarvaAndMultiKeepFixes);
             Run("v1.71.0 Wave-64A: NetSnapshot HasFrostArrows/Boss/FallenHero/CreepNode in-place reconcile, LAN Dojo caps & Spectator/Replay HUD gating, Replay projectile interp/IsTutorialMode/0.5x speed & exit audio reset, SaveCodec NaN/fv/length/enum guards, Profile .bak validation & bitmask clamp, LAN ping dedup & initial snap", TestV171Wave64ALanSpectatorReplayAndSaveCodecFixes);
             Run("v1.71.0 Wave-64B: X4 Forsaken anti-air fairness, Iron Crown vs Xeno Hive Skirmish balance, Endgame Keep scaling, M1/X1 pacing, Ranged Hero Nova/PsionicBile 200px target-centered cast, X3 Holdout waves & 16-mission 3-beat unique voiced story parity", TestV171Wave64BCampaignBalancePacingHeroRangeAndStoryFixes);
+            Run("v1.71.0 Wave-65A: Enemy Hero relic-strip guard, Survival Blessing double-click exploit guard, CrystalBasilisk hitsAir telegraph dodge, Neutral Camp 380px provoked aggro & campmate wake, Burrowed Lurker beacon block, Squad Relic key & Mercenary tiles, Aegis/Bastion unconstructed HP preserve", TestV171Wave65ANeutralCampsRelicsBeaconsAndSurvivalFixes);
+            Run("v1.71.0 Wave-65B: Survival Blessing Overlay mobile safe-zones, Map Editor portrait fit, DisplaySafeArea insets, QuickMenu minimap/drawer avoidance, 44px phone touch targets, Colorblind EndModal/Lasso/Supply parity, LongPressWobblePx/ghost-touch/editor-touch/scroll-unpress & Judge v6 Stage 131", TestV171Wave65BMobileErgonomicsSafeAreaTouchAndJudgeStage131);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -3762,6 +3764,7 @@ namespace ForsakenLords.Tests
                 "GoldenTribute must grant +220 Ore.");
             Assert(w.PendingBlessingChoices.Count == 0 && w.ActiveBlessings.Contains(SurvivalBlessingKind.GoldenTribute),
                 "Applying a Blessing must clear pending choices & record active blessing.");
+            w.PendingBlessingChoices.Add(SurvivalBlessingKind.ForgeOfTitans);
             Assert(w.ApplySurvivalBlessing(SurvivalBlessingKind.ForgeOfTitans) && w.PlayerDamageMult > 1.15f,
                 "ForgeOfTitans must boost PlayerDamageMult.");
         }
@@ -4939,7 +4942,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("private void AddHeroAscendOrHintTile(")
                 && hud.Contains("\"Need Altar\"") && hud.Contains("\"Need Lair\"") && hud.Contains("\"Need T2+\"")
                 && judge.Contains("88_phone_land_xeno_quick_menu.png") && judge.Contains("89_desktop_hero_hint.png")
-                && judge.Contains("_stage <= 130") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
+                && judge.Contains("_stage <= 131") && judge.Contains("HasQuickPopupDockOverlapForJudge()")
                 && judge.Contains("IsQuickPopupVisibleForJudge()"),
                 "Hero-eligible units must display actionable Hero ascension requirement hints ('Need Altar'/'Need Lair'/'Need T2+'/'Max 3/3') and Judge must verify both Xeno Spore Lurker quick menu and Hero hint dock.");
         }
@@ -5102,7 +5105,7 @@ namespace ForsakenLords.Tests
                 "Long-press charge ring and touch double-tap same-type selection must be wired across CameraTouchController, RtsHud, and Main.");
             Assert(judge.Contains("91_phone_land_spawning_pool_quick_menu.png")
                 && judge.Contains("92_phone_land_hero_consumables_quick_menu.png")
-                && judge.Contains("if (_stage > 130)"),
+                && judge.Contains("if (_stage > 131)"),
                 "Judge v6 must verify Spawning Pool and Hero Consumables quick menus (stages 90-91).");
             Assert(hud.Contains("_buildingProgLbl = new Label { VerticalAlignment = VerticalAlignment.Center };")
                 && hud.Contains("AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill")
@@ -5224,7 +5227,7 @@ namespace ForsakenLords.Tests
 
             Assert(judge.Contains("93_phone_land_barracks_evolving.png")
                 && judge.Contains("94_phone_land_overhive_quick_menu.png")
-                && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)"),
+                && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)"),
                 "Judge v6 must verify Barracks evolving + subtitle wrapping (stage 92) and Overhive quick menu (stage 93).");
         }
 
@@ -5299,7 +5302,7 @@ namespace ForsakenLords.Tests
             Assert(hud.Contains("vpW >= 1160f && !(vpW < 1460f && crowdedCount >= 5)")
                 && hud.Contains("{st.Timber} Timb / {st.Ore} Ore"),
                 "RtsHud must dynamically hide _dayNightWell under 1280x720 top-bar crowding and label Victory HARVESTED as Timb / Ore.");
-            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)"),
+            Assert(judge.Contains("95_desktop_topbar_stress.png") && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)"),
                 "Judge v6 must verify Desktop_TopBarStress_1280x720 (stage 94).");
         }
 
@@ -5442,7 +5445,7 @@ namespace ForsakenLords.Tests
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(hud.Contains("\"New Co.\"") && hud.Contains("\"Split 1/2\"") && hud.Contains("(\"gather\", \"GATHER\""),
                 "RtsHud must expose New Co., Split 1/2, and radial GATHER actions.");
-            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)"),
+            Assert(judge.Contains("96_phone_land_warband_company_dock.png") && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)"),
                 "Judge v6 must verify Warband company dock on phone landscape (stage 95).");
         }
 
@@ -5507,7 +5510,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_contextCollapsed = false;")
                 && main.Contains("_hud.OnRequestUnitsCommandMenu += SelectDefaultUnitsForCommandMenu;")
                 && judge.Contains("97_phone_land_cmd_units_toggle.png")
-                && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)"),
+                && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)"),
                 "RtsHud must expose dedicated CMD/HUD dual toggles without HIDE HUD/SHOW HUD labels, auto-select units on CMD, and pass Judge stage 96.");
         }
 
@@ -6335,7 +6338,7 @@ namespace ForsakenLords.Tests
                 "Replay Theater bottom controls must stay compact enough to fit 844x390 phones unclipped.");
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("99_iphone_short_map_editor.png") && judge.Contains("100_iphone_short_replay_theater.png")
-                && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)"),
+                && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)"),
                 "Judge v6 must audit Map Editor and Replay Theater on 844x390 phones (stages 98-99).");
         }
 
@@ -7989,6 +7992,7 @@ namespace ForsakenLords.Tests
             }
             var sw = new SimulationWorld(seed: 299) { DisableEnemyAi = true };
             sw.StartSurvival();
+            sw.PendingBlessingChoices.Add(SurvivalBlessingKind.EliteReinforcements);
             sw.ApplySurvivalBlessing(SurvivalBlessingKind.EliteReinforcements);
             for (int i = 0; i < sw.Units.Count; i++)
             {
@@ -8103,7 +8107,7 @@ namespace ForsakenLords.Tests
 
             string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
             Assert(judge.Contains("103_phone_land_1920_to_phone_cmd.png") && judge.Contains("104_phone_land_tap_no_auto_cmd.png")
-                && judge.Contains("_stage <= 130") && judge.Contains("if (_stage > 130)")
+                && judge.Contains("_stage <= 131") && judge.Contains("if (_stage > 131)")
                 && judge.Contains("Phone UI must NOT show a BOX button") && judge.Contains("Phone HUD drawer too large"),
                 "Judge v6 must regression-test 1920->915 CMD, no auto-CMD on phone tap, no phone BOX button, and compact phone HUD size.");
         }
@@ -8694,7 +8698,7 @@ namespace ForsakenLords.Tests
             // 5. Portrait 430px CMD/QuickMenu sizing guards in RtsHud
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(FindRepoRoot()!, "Scripts", "UI", "RtsHud.cs"));
             Assert((hud.Contains("float portraitReserve = narrowPortCtx ? 78f : 118f;") || hud.Contains("float portraitReserve = narrowPortCtx ? 24f : 118f;"))
-                && hud.Contains("int maxCols = Math.Clamp((int)MathF.Floor((qVpW - 36f) / 72f)"),
+                && hud.Contains("int maxCols = IsPortraitPhoneLayout ? 4 : Math.Clamp((int)MathF.Floor((qVpW - 36f) / 72f)"),
                 "RtsHud must dynamically size portrait CMD dock and cap ShowUnitQuickMenu columns on 430px screens.");
         }
 
@@ -8986,10 +8990,11 @@ namespace ForsakenLords.Tests
             var pKeep = w.GetKeep(FactionId.Player)!;
             var fm = w.SpawnUnit(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(80, 0));
             float baseDmg = fm.AttackDamage;
+            w.PendingBlessingChoices.Add(SurvivalBlessingKind.ForgeOfTitans);
             Assert(w.ApplySurvivalBlessing(SurvivalBlessingKind.ForgeOfTitans), "ForgeOfTitans must apply cleanly.");
             Assert(MathF.Abs(w.PlayerDamageMult - 1.18f) < 0.01f && MathF.Abs(fm.AttackDamage - baseDmg) < 0.01f,
                 "ForgeOfTitans must scale PlayerDamageMult once without double-multiplying unit AttackDamage.");
-            for (int i = 0; i < 12; i++) w.ApplySurvivalBlessing(SurvivalBlessingKind.SwiftMarch);
+            for (int i = 0; i < 12; i++) { w.PendingBlessingChoices.Add(SurvivalBlessingKind.SwiftMarch); w.ApplySurvivalBlessing(SurvivalBlessingKind.SwiftMarch); }
             Assert(w.PlayerSpeedMult <= 1.601f, "SwiftMarch PlayerSpeedMult must be capped at 1.6x.");
 
             // 2. UseHeroConsumable must NOT delete unknown enum items
@@ -9898,7 +9903,7 @@ namespace ForsakenLords.Tests
             string root = FindRepoRoot()!;
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
             Assert(main.Contains("_editorTouchDown") && main.Contains("InputEventScreenDrag esd && _editorTouchDown")
-                && main.Contains("(_editorTouchDown || Godot.Input.IsMouseButtonPressed(MouseButton.Left))"),
+                && main.Contains("(_editorTouchDown || (Godot.Input.IsMouseButtonPressed(MouseButton.Left)"),
                 "Main.cs Map Editor must support continuous single-finger touch painting while deferring 2-finger pinch/pan.");
         }
 
@@ -10696,7 +10701,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("if (compactHeroIcons)")
                 && !hud.Contains("var entryBox = new VBoxContainer();"),
                 "RtsHud must keep zero orphaned entryBox CanvasItem leaks, instance-scope _touchSliders & cache tech StyleBoxes.");
-            Assert(hud.Contains("float blHalfW = MathF.Min(portBl ? 196f : 330f") && hud.Contains("bool multiLine = label.Contains('\\n');"),
+            Assert(hud.Contains("float blHalfW = MathF.Min(196f, MathF.Max(150f") && hud.Contains("bool multiLine = label.Contains('\\n');"),
                 "RtsHud must clamp portrait overlays and size multi-line AddCmdTile buttons cleanly.");
             Assert(wr.Contains("FOLLOW {followU.DisplayName}") && wr.Contains("_slashOuter26") && wr.Contains("Xeno organic Bio-Creep radius preview"),
                 "WorldRenderer must track moving RallyTargetUnitId, reuse slash scratch buffers & show per-tile/Bio-Creep ghost cells.");
@@ -10987,6 +10992,7 @@ namespace ForsakenLords.Tests
 
             // 2. AegisBastion persistently boosts newly spawned AND Dojo-evolved Player units via PlayerHpMult & SaveCodec
             var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 16341);
+            ws.PendingBlessingChoices.Add(SurvivalBlessingKind.AegisBastion);
             ws.ApplySurvivalBlessing(SurvivalBlessingKind.AegisBastion);
             Assert(ws.PlayerHpMult >= 1.19f, $"AegisBastion must raise PlayerHpMult (got {ws.PlayerHpMult}).");
             var fresh = ws.SpawnUnit(FactionId.Player, UnitType.Footman, ws.GetKeep(FactionId.Player)!.Center + new Vec2(140f, 0f));
@@ -11193,11 +11199,14 @@ namespace ForsakenLords.Tests
 
             // 2. Survival 2.0 new blessings (VampiricFury, BastionArtillery, VanguardChampion) & Boss loot
             var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 16421);
+            ws.PendingBlessingChoices.Add(SurvivalBlessingKind.VanguardChampion);
             Assert(ws.ApplySurvivalBlessing(SurvivalBlessingKind.VanguardChampion), "VanguardChampion blessing must succeed.");
             Assert(ws.GetActiveHeroes(FactionId.Player).Count >= 1, "VanguardChampion must summon a Lv.3 Hero when no Hero is active.");
+            ws.PendingBlessingChoices.Add(SurvivalBlessingKind.VampiricFury);
             Assert(ws.ApplySurvivalBlessing(SurvivalBlessingKind.VampiricFury), "VampiricFury blessing must succeed.");
             var tower = ws.SpawnBuilding(FactionId.Player, BuildingType.Watchtower, new Int2(ws.GetKeep(FactionId.Player)!.TileOrigin.X + 4, ws.GetKeep(FactionId.Player)!.TileOrigin.Y), true);
             float rng0 = ws.GetEffectiveTowerRange(tower);
+            ws.PendingBlessingChoices.Add(SurvivalBlessingKind.BastionArtillery);
             Assert(ws.ApplySurvivalBlessing(SurvivalBlessingKind.BastionArtillery), "BastionArtillery blessing must succeed.");
             Assert(ws.GetEffectiveTowerRange(tower) > rng0 * 1.15f, "BastionArtillery must extend tower range by +18%.");
 
@@ -11274,7 +11283,9 @@ namespace ForsakenLords.Tests
 
             // 2. Survival 2.0 never re-offers owned non-stacking VampiricFury / BastionArtillery & increments BossesSlainCount
             var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 16437);
+            ws.PendingBlessingChoices.Add(SurvivalBlessingKind.VampiricFury);
             ws.ApplySurvivalBlessing(SurvivalBlessingKind.VampiricFury);
+            ws.PendingBlessingChoices.Add(SurvivalBlessingKind.BastionArtillery);
             ws.ApplySurvivalBlessing(SurvivalBlessingKind.BastionArtillery);
             StepSeconds(ws, 145f, 0.25f);
             Assert(ws.SurvivalWave >= 2 && ws.PendingBlessingChoices.Count == 3,
@@ -11873,7 +11884,7 @@ namespace ForsakenLords.Tests
             }
             var kpS = ws.GetKeep(FactionId.Player)!;
             float keepBaseHp = kpS.MaxHp;
-            for (int k = 0; k < 6; k++) ws.ApplySurvivalBlessing(SurvivalBlessingKind.AegisBastion);
+            for (int k = 0; k < 6; k++) { ws.PendingBlessingChoices.Add(SurvivalBlessingKind.AegisBastion); ws.ApplySurvivalBlessing(SurvivalBlessingKind.AegisBastion); }
             Assert(ws.PlayerHpMult <= 2.001f && kpS.MaxHp <= MathF.Round(keepBaseHp * 2.01f),
                 $"Repeated AegisBastion picks must respect 2.0x cap on existing Keep (base={keepBaseHp}, now={kpS.MaxHp}).");
 
@@ -13814,12 +13825,14 @@ namespace ForsakenLords.Tests
             ws.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Fallen Aldric", BaseType = UnitType.Champion, Lineage = HeroLineage.Warlord, Level = 4 });
             ws.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Fallen Lyra", BaseType = UnitType.Archer, Lineage = HeroLineage.Warlord, Level = 3 });
             ws.Player.FallenHeroes.Add(new FallenHeroRecord { Name = "Fallen Solen", BaseType = UnitType.Acolyte, Lineage = HeroLineage.Archmage, Level = 2 });
+            ws.PendingBlessingChoices.Add(SurvivalBlessingKind.VanguardChampion);
             ws.ApplySurvivalBlessing(SurvivalBlessingKind.VanguardChampion);
             Assert(ws.Player.FallenHeroes.Count == 2 && ws.GetActiveHeroes(FactionId.Player).Count == 1,
                 $"VanguardChampion must revive fallen hero rather than exceeding MaxHeroesPerPlayer (fallen={ws.Player.FallenHeroes.Count}, active={ws.GetActiveHeroes(FactionId.Player).Count}).");
             Assert(ws.GetActiveHeroes(FactionId.Player)[0].Name == "Fallen Aldric" && ws.GetActiveHeroes(FactionId.Player)[0].HeroLevel == 5,
                 "Revived FallenHero must preserve name and gain +1 level.");
             // Extra VanguardChampion with active hero present must level up rather than exceeding 3 total heroes
+            ws.PendingBlessingChoices.Add(SurvivalBlessingKind.VanguardChampion);
             ws.ApplySurvivalBlessing(SurvivalBlessingKind.VanguardChampion);
             Assert(ws.GetActiveHeroes(FactionId.Player).Count + ws.Player.FallenHeroes.Count == 3,
                 "Total heroes (active + fallen) must never exceed MaxHeroesPerPlayer (3).");
@@ -14001,6 +14014,7 @@ namespace ForsakenLords.Tests
             // 3. NetSnapshotMsg round-trips ManualMoveTarget, TargetTile, Velocity, Evolution stats, Timeline, and Survival progress
             var survHost = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.IronVanguard, 5811);
             survHost.DisableEnemyAi = true;
+            survHost.PendingBlessingChoices.Add(SurvivalBlessingKind.ForgeOfTitans);
             survHost.ApplySurvivalBlessing(SurvivalBlessingKind.ForgeOfTitans);
             StepSeconds(survHost, 16f, 0.1f); // triggers Timeline sample at 15s
             var worker = survHost.Units.First(u => u.Faction == FactionId.Player && u.IsWorker);
@@ -14543,8 +14557,8 @@ namespace ForsakenLords.Tests
             // 5. Judge v6 Stage 129 Hero-Commander & Relic Popover + Custom Map round-trip
             Assert(judge.Contains("Desktop_HeroCmdrAndRelicPopover_1280x720")
                 && judge.Contains("130_desktop_hero_cmdr_relic_popover.png")
-                && judge.Contains("_stage <= 130")
-                && judge.Contains("if (_stage > 130)"),
+                && judge.Contains("_stage <= 131")
+                && judge.Contains("if (_stage > 131)"),
                 "RtsAiJudge must include Stage 129 (Desktop_HeroCmdrAndRelicPopover_1280x720).");
         }
 
@@ -14730,8 +14744,8 @@ namespace ForsakenLords.Tests
             Assert(judge.Contains("PhonePort_ReplayTheaterAndSaveConfirm_430x932")
                 && judge.Contains("131_phone_port_replay_save_confirm.png")
                 && judge.Contains("AuditSaveOverwriteConfirmForJudge()")
-                && judge.Contains("_stage <= 130")
-                && judge.Contains("if (_stage > 130)"),
+                && judge.Contains("_stage <= 131")
+                && judge.Contains("if (_stage > 131)"),
                 "RtsAiJudge must include Stage 130 (PhonePort_ReplayTheaterAndSaveConfirm_430x932).");
         }
 
@@ -14941,6 +14955,118 @@ namespace ForsakenLords.Tests
             Assert(GameCatalog.Peasant.MoveSpeed >= 100f && GameCatalog.Footman.MaxHp >= 185f && GameCatalog.Footman.TrainCostOre <= 25
                 && GameCatalog.Archer.TrainCostOre <= 30 && GameCatalog.Scytheling.TrainCostOre >= 35,
                 "Wave-64B Iron Crown vs Xeno Hive unit stat & cost tuning must be intact.");
+        }
+
+        private static void TestV171Wave65ANeutralCampsRelicsBeaconsAndSurvivalFixes()
+        {
+            // 1. Enemy Hero relic-strip guard (DropHeroRelic & TransferHeroRelic reject foreign requester)
+            var w1 = new SimulationWorld(1716501, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var ek1 = w1.GetKeep(FactionId.Enemy)!;
+            var eHero1 = w1.SpawnUnit(FactionId.Enemy, UnitType.Ravager, ek1.Center + new Vec2(-80f, 0f));
+            eHero1.IsHero = true; eHero1.HeroLevel = 3; eHero1.Relics.Add(RelicKind.CrownOfValor);
+            var eHero2 = w1.SpawnUnit(FactionId.Enemy, UnitType.Cerebrate, ek1.Center + new Vec2(-110f, 0f));
+            eHero2.IsHero = true; eHero2.HeroLevel = 3;
+            Assert(!w1.DropHeroRelic(eHero1.Id, 0, FactionId.Player) && eHero1.Relics.Count == 1,
+                "Player requester must NOT be able to drop an Enemy Hero's relic.");
+            Assert(!w1.TransferHeroRelic(eHero1.Id, 0, eHero2.Id, FactionId.Player) && eHero1.Relics.Count == 1,
+                "Player requester must NOT be able to transfer an Enemy Hero's relic.");
+            Assert(w1.DropHeroRelic(eHero1.Id, 0, FactionId.Enemy) && eHero1.Relics.Count == 0,
+                "Owning faction must still be able to drop its own Hero's relic.");
+
+            // 2. Survival Blessing double-click exploit guard (rejects pick when PendingBlessingChoices is empty)
+            var ws2 = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 1716502);
+            ws2.PendingBlessingChoices.Clear();
+            Assert(!ws2.ApplySurvivalBlessing(SurvivalBlessingKind.GoldenTribute),
+                "ApplySurvivalBlessing must reject calls when no draft is active (prevents double-click duplicate exploit).");
+            ws2.PendingBlessingChoices.Add(SurvivalBlessingKind.GoldenTribute);
+            Assert(ws2.ApplySurvivalBlessing(SurvivalBlessingKind.GoldenTribute), "First valid pick must succeed.");
+            Assert(!ws2.ApplySurvivalBlessing(SurvivalBlessingKind.GoldenTribute), "Immediate second duplicate pick must fail.");
+
+            // 3. AegisBastion & BastionArtillery must NOT full-heal unconstructed foundations to 100% HP
+            var ws3 = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 1716503);
+            var pk3 = ws3.GetKeep(FactionId.Player)!;
+            var rawBld = ws3.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(pk3.TileOrigin.X + 4, pk3.TileOrigin.Y), false);
+            rawBld.Hp = rawBld.MaxHp * 0.25f;
+            ws3.PendingBlessingChoices.Add(SurvivalBlessingKind.AegisBastion);
+            Assert(ws3.ApplySurvivalBlessing(SurvivalBlessingKind.AegisBastion), "AegisBastion must succeed.");
+            Assert(rawBld.Hp < rawBld.MaxHp * 0.5f, $"AegisBastion must preserve unconstructed HP ratio (got {rawBld.Hp}/{rawBld.MaxHp}).");
+            ws3.PendingBlessingChoices.Add(SurvivalBlessingKind.BastionArtillery);
+            Assert(ws3.ApplySurvivalBlessing(SurvivalBlessingKind.BastionArtillery), "BastionArtillery must succeed.");
+            Assert(rawBld.Hp < rawBld.MaxHp * 0.5f, $"BastionArtillery must not snap unconstructed building to 100% HP (got {rawBld.Hp}/{rawBld.MaxHp}).");
+
+            // 4. Burrowed SporeLurker must NOT capture or contest Starwarden Control Beacons
+            var w4 = new SimulationWorld(1716504, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.XenoHive, RaceId.IronCrown) { DisableEnemyAi = true };
+            if (w4.ControlBeacons.Count > 0)
+            {
+                var cb = w4.ControlBeacons[0];
+                cb.Owner = FactionId.Neutral; cb.CapturingFaction = FactionId.Neutral; cb.CaptureProgress = 0f;
+                var lurk = w4.SpawnUnit(FactionId.Player, UnitType.SporeLurker, cb.Position + new Vec2(10f, 0f));
+                lurk.IsBurrowed = true;
+                StepSeconds(w4, 2.0f, 0.1f);
+                Assert(cb.CaptureProgress <= 0.01f && cb.Owner == FactionId.Neutral,
+                    $"Burrowed SporeLurker must NOT capture Control Beacon (progress={cb.CaptureProgress:F2}).");
+            }
+
+            // 5. Provoked neutral campmates wake within 110px and respond to siege shelling > 255px away
+            var w5 = new SimulationWorld(1716505, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk5 = w5.GetKeep(FactionId.Player)!;
+            var n1 = w5.SpawnUnit(FactionId.Neutral, UnitType.ForestGolem, pk5.Center + new Vec2(420f, 0f));
+            var n2 = w5.SpawnUnit(FactionId.Neutral, UnitType.DireWolf, n1.Position + new Vec2(50f, 0f));
+            n1.IsSleeping = true; n2.IsSleeping = true;
+            n1.ManualGuardPos = n1.Position; n2.ManualGuardPos = n2.Position;
+            var cat = w5.SpawnUnit(FactionId.Player, UnitType.Catapult, n1.Position + new Vec2(-300f, 0f));
+            w5.IssueUnitAttackUnit(cat.Id, n1.Id);
+            StepSeconds(w5, 3.0f, 0.1f);
+            Assert(!n2.IsSleeping && n2.SleepProvokeTimer > 0f, "Damaging one neutral guard must wake nearby campmates within 110px.");
+
+            // 6. Static checks for CrystalBasilisk hitsAir telegraph & Squad HUD Relic key / Mercenary tiles / Enemy Relic inspect-only
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            Assert(sim.Contains("bu.Type is UnitType.EmberDrake or UnitType.CrystalBasilisk")
+                && sim.Contains("float nAggro = provoked ? 380f"),
+                "SimulationWorld must flag CrystalBasilisk telegraphs as hitsAir and use 380px provoked camp aggro.");
+            Assert(hud.Contains("bool ownedHero = hero.Faction == LocalFaction;")
+                && hud.Contains("Enemy Relic (inspect only)")
+                && hud.Contains("ltRelicKey")
+                && hud.Contains("if (lt != null && _world.IsUnitNearMerchant(lt) && sq.Faction == LocalFaction)"),
+                "RtsHud must block enemy relic stripping, hash Squad Hero relics, and render Squad Mercenary hiring tiles.");
+        }
+
+        private static void TestV171Wave65BMobileErgonomicsSafeAreaTouchAndJudgeStage131()
+        {
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+
+            // 1. Safe-area insets, Survival Blessing mobile layout, Map Editor portrait fit, QuickMenu drawer/minimap guard, Colorblind & Scroll unpress
+            Assert(hud.Contains("DisplayServer.GetDisplaySafeArea()")
+                && hud.Contains("GetBlessingAuditForJudge()")
+                && hud.Contains("_blessingRow.RemoveChild(ch); ch.QueueFree();")
+                && hud.Contains("_hidDrawerForQuickPopup")
+                && hud.Contains("ReleasePressedButtonsIn(_touchScrollTarget)")
+                && hud.Contains("SyncLassoColorblindVisuals()")
+                && hud.Contains("CbPositiveCol") && hud.Contains("CbNegativeCol")
+                && hud.Contains("_editorCopyBtn") && hud.Contains("_editorBackBtn"),
+                "RtsHud must implement Wave-65B safe-area insets, Blessing overlay safe zones, Map Editor portrait fit, QuickMenu drawer/minimap avoidance, Colorblind parity & scroll-drag button unpress.");
+
+            // 2. Touch camera wobble window, HUD-edge ghost-release purge & Map Editor touch hover fix
+            Assert(cam.Contains("_pendingReleaseTouchId")
+                && cam.Contains("bool inHoldWobbleWindow = AllowLongPress && !_touchHoldCancelled && !_touchIsDragging && heldSec >= 0.08;"),
+                "CameraTouchController must preserve LongPressWobblePx tolerance and purge HUD-swallowed single-finger lifts.");
+            Assert(main.Contains("if (est.Pressed && _editorTouchId < 0)")
+                && main.Contains("(_editorTouchDown || (Godot.Input.IsMouseButtonPressed(MouseButton.Left) && GetViewport().GuiGetHoveredControl() == null))"),
+                "Main.cs must not block Map Editor touch painting on stale GUI hover.");
+
+            // 3. Judge v6 Stage 131 Survival Blessing Overlay audit
+            Assert(judge.Contains("PhonePort_SurvivalBlessingOverlay_430x932")
+                && judge.Contains("132_phone_port_survival_blessing.png")
+                && judge.Contains("GetBlessingAuditForJudge()")
+                && judge.Contains("_stage <= 131")
+                && judge.Contains("if (_stage > 131)"),
+                "RtsAiJudge must include Stage 131 (PhonePort_SurvivalBlessingOverlay_430x932).");
         }
     }
 }

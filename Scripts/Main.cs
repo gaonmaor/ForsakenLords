@@ -378,7 +378,7 @@ namespace ForsakenLords
             {
                 if (@event is InputEventScreenTouch est)
                 {
-                    if (est.Pressed && _editorTouchId < 0 && GetViewport().GuiGetHoveredControl() == null)
+                    if (est.Pressed && _editorTouchId < 0)
                     {
                         _editorTouchId = est.Index;
                         _editorTouchDown = true;
@@ -1915,7 +1915,7 @@ namespace ForsakenLords
             {
                 if (_world == null) return;
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.RelicAction, EntityId = hid, TargetId = slot, IntArg = 0 }); _audio.PlayUiClick(); return; }
-                if (_world.DropHeroRelic(hid, slot))
+                if (_world.DropHeroRelic(hid, slot, _localFaction))
                 {
                     _audio.PlayUiClick();
                     _hud.ShowToast("Dropped relic on the ground", new Color(0.98f, 0.84f, 0.36f));
@@ -1926,7 +1926,7 @@ namespace ForsakenLords
                 if (_world == null) return;
                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.RelicAction, EntityId = fromId, TargetId = toId, IntArg = slot + 1 }); _audio.PlayUiClick(); return; }
                 var dst = _world.GetUnit(toId);
-                if (_world.TransferHeroRelic(fromId, slot, toId))
+                if (_world.TransferHeroRelic(fromId, slot, toId, _localFaction))
                 {
                     _audio.PlayUiClick();
                     _hud.ShowToast($"Passed relic -> {dst?.Name ?? "ally Hero"}!", new Color(1f, 0.88f, 0.34f));
@@ -4133,7 +4133,7 @@ namespace ForsakenLords
                 Vector2 ptrScreen = _editorTouchDown ? _editorTouchPos : GetViewport().GetMousePosition();
                 Vector2 mWorld = _camera.ScreenToWorld(ptrScreen);
                 _renderer.CursorWorldPos = mWorld;
-                bool mouseDown = !modalBlocking && (_editorTouchDown || Godot.Input.IsMouseButtonPressed(MouseButton.Left)) && _editorStampKind < 0 && GetViewport().GuiGetHoveredControl() == null;
+                bool mouseDown = !modalBlocking && _editorStampKind < 0 && (_editorTouchDown || (Godot.Input.IsMouseButtonPressed(MouseButton.Left) && GetViewport().GuiGetHoveredControl() == null));
                 if (mouseDown)
                 {
                     _hud.ClearMapEditorCodeFocus();
