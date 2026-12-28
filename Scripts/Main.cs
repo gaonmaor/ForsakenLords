@@ -1223,6 +1223,7 @@ namespace ForsakenLords
             {
                 _audio?.SetMuted(true);
                 if (_profile?.Data.PauseOnUnfocus != false && _inMatch && !_inReplayMode && !_inMapEditor
+                    && (_judge == null || !_judge.Active)
                     && (_lan == null || !_lan.IsConnectedMatch) && _world != null && _world.Status == MatchStatus.Playing && !_pauseMenuOpen)
                     SetPauseMenuOpen(true);
             }
