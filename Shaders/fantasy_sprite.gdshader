@@ -27,6 +27,8 @@ uniform float u_emissive_boost = 0.0;
 uniform float u_hit_flash = 0.0;
 uniform float u_heal_flash = 0.0;
 uniform float u_build_pct = 1.0;
+uniform vec4 u_build_col : source_color = vec4(1.0, 0.84, 0.34, 1.0);
+uniform vec4 u_unbuilt_col : source_color = vec4(0.52, 0.66, 0.85, 1.0);
 uniform float u_damage = 0.0;
 uniform vec4 u_damage_col : source_color = vec4(1.0, 0.36, 0.08, 1.0);
 uniform float u_dissolve = 0.0;
@@ -122,7 +124,7 @@ void fragment() {
             uv.y += u_action_swing * 0.018 * arm_mask;
         } else {
             float upper = smoothstep(0.72, 0.14, uv.y);
-            uv.x += u_action_swing * 0.062 * upper;
+            uv.x -= u_action_swing * 0.062 * upper;
             uv.y += abs(u_action_swing) * 0.024 * upper * (uv.x - 0.5);
         }
     }
@@ -183,16 +185,16 @@ void fragment() {
             rgb += u_rim_col.rgb * (rim_edge * u_rim_strength);
         }
 
-        // Construction bottom-up blueprint reveal with glowing golden construction seam
+        // Construction / Organic Bio-Morph bottom-up reveal with faction-accurate seam
         if (u_build_pct < 0.995) {
             float height_from_bottom = 1.0 - uv.y;
             float seam = 1.0 - smoothstep(0.0, 0.055, abs(height_from_bottom - u_build_pct));
             if (height_from_bottom > u_build_pct) {
                 float gray = dot(rgb, vec3(0.299, 0.587, 0.114));
-                rgb = mix(vec3(gray * 0.75), vec3(0.52, 0.66, 0.85), 0.28);
-                alpha *= 0.42;
+                rgb = mix(vec3(gray * 0.72), u_unbuilt_col.rgb, 0.34);
+                alpha *= 0.40;
             }
-            rgb += vec3(1.0, 0.84, 0.34) * (seam * 0.95);
+            rgb += u_build_col.rgb * (seam * 0.95);
         }
 
         // Heal emerald shimmer

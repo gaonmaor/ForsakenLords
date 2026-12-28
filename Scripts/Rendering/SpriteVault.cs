@@ -1109,6 +1109,7 @@ namespace ForsakenLords.Rendering
             HeroLineage.Warlord => HeroWarlord ?? UnitCommander ?? UnitLieutenant,
             HeroLineage.Shadowstalker => HeroShadowstalker ?? UnitArcher,
             HeroLineage.Archmage => HeroArchmage ?? UnitAcolyte,
+            HeroLineage.FolkSovereign => HeroDreadlord ?? UnitCommander ?? UnitLieutenant,
             _ => UnitCommander ?? UnitLieutenant
         };
 
@@ -1366,7 +1367,7 @@ namespace ForsakenLords.Rendering
                 if (inWindupPose)
                 {
                     Texture2D? wu = u.State == UnitState.Building
-                        ? (UnitPeasantChopUp ?? UnitPeasantBuild)
+                        ? (UnitPeasantBuild ?? UnitPeasantAction)
                         : (gatherTileKind == TileKind.OreVein ? (UnitPeasantMineUp ?? UnitPeasantMine) : (UnitPeasantChopUp ?? UnitPeasantAction));
                     if (wu != null) return wu;
                 }

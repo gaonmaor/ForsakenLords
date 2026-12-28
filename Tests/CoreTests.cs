@@ -508,6 +508,7 @@ namespace ForsakenLords.Tests
             Run("v1.65.0 Wave-38A: Minimap tactical orders/objectives, Ctrl+Shift+1-4 pin parity, Tab subgroups, multi-Lurker B, right-click jitter fix, burrowed/tower badges & hotkeys", TestV165Wave38AMinimapControlGroupsSubgroupCameraAndReadability);
             Run("v1.65.0 Wave-38B: Deterministic Hero stat/revival math, startup Armory cosmetics & Xeno banner, top-layer medal toasts, achievement integrity, Rank C/Survival & full-match timeline", TestV165Wave38BHeroRpgMedalsArmoryAndLedger);
             Run("v1.65.0 Wave-39A: Pure Enemy Relic guards (zero t=0 infighting), full-map Keep recall, non-blocking mid-cutscenes, live SlayBoss tracking, clickable Mission Pill & Survival wave preview/early-call", TestV165Wave39ACampaignRelicGuardsStoryBeatsSideQuestAndSurvival2);
+            Run("v1.65.0 Wave-39B: Worker walk/build pose fix, 4-tier distinct Hero auras on all Heroes, shader double-inversion fix, Hybrid slash & flyer hover, Unshaded Night VFX, Caldera roads/Night lava/SunkenCitadel & Dreadlord corpse", TestV165Wave39BVisualCraftHeroAurasShadersWeatherAndZeroGc);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -11555,6 +11556,57 @@ namespace ForsakenLords.Tests
                 "RtsHud must expose IsBlockingCutsceneVisible, clickable Mission Pill, NEXT WAVE +50 button, Xeno victory voice, and M8/X8 cross-arc CTA.");
             Assert(wrCs.Contains("bool sqExplored = _world.Map.GetFog(qt.X, qt.Y) != FogState.Unexplored;"),
                 "WorldRenderer must render Side Quest gold beacon softly through unexplored fog.");
+        }
+
+        private static void TestV165Wave39BVisualCraftHeroAurasShadersWeatherAndZeroGc()
+        {
+            string root = FindRepoRoot()!;
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string sv = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "SpriteVault.cs"));
+            string spShader = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_sprite.gdshader"));
+            string terShader = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
+
+            // 1. Worker walk vs chop/build windup fix & no axe<->hammer flicker
+            Assert(wr.Contains("else if (!movingEarly && (u.Type == UnitType.Peasant || u.Type == UnitType.Drone)")
+                && wr.Contains("else if (!moving && (u.State == UnitState.Gathering || u.State == UnitState.Building))")
+                && sv.Contains("u.State == UnitState.Building\n                        ? (UnitPeasantBuild ?? UnitPeasantAction)")
+                   || sv.Contains("u.State == UnitState.Building\r\n                        ? (UnitPeasantBuild ?? UnitPeasantAction)"),
+                "Workers must walk normally while in transit and use hammer pose during Building windup.");
+
+            // 2. All 4 Hero Aura tiers visible on ALL Heroes with distinct geometric motifs
+            Assert(wr.Contains("Tier 1: Solar Halo") && wr.Contains("Tier 2: Astral Frost")
+                && wr.Contains("Tier 3: Voidflame") && wr.Contains("Tier 0: Classic Gold"),
+                "WorldRenderer must render distinct 4-tier Armory aura silhouettes on all living Heroes.");
+
+            // 3. Texture-space double-inversion fix (bankMag + uv.x -= u_action_swing)
+            Assert(wr.Contains("float bank = bankMag;")
+                && !wr.Contains("actionSwing = 1.20f * parity * st * (sp.FlipH")
+                && spShader.Contains("uv.x -= u_action_swing * 0.062 * upper;"),
+                "WorldRenderer & fantasy_sprite.gdshader must avoid double-inverting FlipH bank and actionSwing.");
+
+            // 4. Hybrid slash FX, ranged glints, flyer hover & wing-wisp dust guard
+            Assert(wr.Contains("u.Spec.Style == CombatStyle.Hybrid") && wr.Contains("else if (isHoverPsi)")
+                && wr.Contains("else if (moving && !u.Spec.IsFlying)") && wr.Contains("(moving && !isHoverPsi)"),
+                "WorldRenderer must unlock Warden/Champion hybrid slashes, Cerebrate hover, and flyer wing wisps instead of mid-air dirt dust.");
+
+            // 5. Unshaded Night VFX/HP bars + dynamic zoom-safe weather bounds
+            Assert(wr.Contains("LightMode = CanvasItemMaterial.LightModeEnum.Unshaded")
+                && wr.Contains("Material = _unshadedMat")
+                && wr.Contains("float boxW = MathF.Max(1280f, visSpan.X * 1.12f);"),
+                "WorldRenderer must keep TopFx/OverFogBeacon layers Unshaded at Night and size weather bounds dynamically to camera zoom.");
+
+            // 6. Caldera roads, glowing Night lava, SunkenCitadel biome & Xeno bio-morph shader
+            Assert(terShader.Contains("uniform float u_night") && terShader.Contains("vec3 road_dirt") && terShader.Contains("float night_emissive")
+                && wr.Contains("MapPreset.SunkenCitadel => new Vector3(0.88f, 0.98f, 1.08f)")
+                && wr.Contains("u_build_col") && spShader.Contains("uniform vec4 u_build_col"),
+                "Terrain & Sprite shaders must support Caldera roads, glowing Night lava, SunkenCitadel biome, and Xeno bio-lime morph seams.");
+
+            // 7. Zero-GC draw array cleanup & Dreadlord corpse fidelity
+            Assert(wr.Contains("private static readonly Color[] _champDiscCols")
+                && !wr.Contains("Vector2[] corners = {")
+                && !wr.Contains("Vector2[] crystal = {")
+                && sv.Contains("HeroLineage.FolkSovereign => HeroDreadlord"),
+                "WorldRenderer must avoid per-frame Vector2[]/Color[] draw allocations and SpriteVault must preserve Dreadlord corpse art.");
         }
     }
 }
