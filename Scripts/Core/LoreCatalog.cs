@@ -460,7 +460,7 @@ namespace ForsakenLords.Core
             {
                 Title = "Mutators, Blessings & Armory",
                 Badge = "REPLAYABILITY • MASTERY",
-                Summary = "Toggle Skirmish Battle Mutators (Blood Moon, Rich Veins, Fogless, Heroic, Rapid Siege), pick 1 of 3 War Blessings every 3 Survival waves, review per-unit K/D in the War Ledger, and unlock Hero Auras & Keep Banners in Campaign.",
+                Summary = "Toggle Skirmish & Survival Battle Mutators (Blood Moon, Rich Veins, Fogless, Heroic, Rapid Siege, Relic Storm, Bounty Frenzy), pick 1 of 3 War Blessings in Survival, review per-unit K/D in the War Ledger, and unlock Hero Auras & Keep Banners in Campaign.",
                 Controls = "Battle Setup -> MUTATORS • Survival Wave 3/6/9 -> Draft Card • Campaign Modal -> Mastery Armory",
                 UnitIcon = UnitType.Dragon
             }

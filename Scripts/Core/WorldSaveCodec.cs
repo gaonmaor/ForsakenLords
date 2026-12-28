@@ -146,6 +146,7 @@ namespace ForsakenLords.Core
                 w.WriteNumber("cEv", st.CampaignEventStage);
                 w.WriteBoolean("cPh2", st.CampaignPhase2Triggered);
                 w.WriteNumber("sqB", st.SideQuestBossUnitId);
+                w.WriteNumber("rst", st.RelicStormTimer);
                 w.WriteNumber("aiStr", (int)st.EnemyStrategy);
                 w.WriteNumber("mut", (int)world.Mutators);
                 w.WriteNumber("pdm", world.PlayerDamageMult);
@@ -810,6 +811,7 @@ namespace ForsakenLords.Core
                     CampaignEventStage = we.GetProperty("cEv").GetInt32(),
                     CampaignPhase2Triggered = we.TryGetProperty("cPh2", out var cp2El) && cp2El.GetBoolean(),
                     SideQuestBossUnitId = we.TryGetProperty("sqB", out var sqbEl) ? sqbEl.GetInt32() : -1,
+                    RelicStormTimer = we.TryGetProperty("rst", out var rstEl) ? (float)rstEl.GetDouble() : 60f,
                     EnemyStrategy = we.TryGetProperty("aiStr", out var aiStrEl) ? (AiStrategyStyle)aiStrEl.GetInt32() : AiStrategyStyle.Balanced,
                     TargetWeather = (WeatherKind)we.GetProperty("tw").GetInt32(),
                     WeatherTimer = (float)we.GetProperty("wt").GetDouble(),

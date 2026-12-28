@@ -658,6 +658,7 @@ namespace ForsakenLords.Core
             public int CampaignEventStage;
             public bool CampaignPhase2Triggered;
             public int SideQuestBossUnitId = -1;
+            public float RelicStormTimer = 60f;
             public AiStrategyStyle EnemyStrategy;
             public WeatherKind TargetWeather;
             public float WeatherTimer;
@@ -751,6 +752,7 @@ namespace ForsakenLords.Core
                 CampaignEventStage = _campaignEventStage,
                 CampaignPhase2Triggered = _campaignPhase2Triggered,
                 SideQuestBossUnitId = _sideQuestBossUnitId,
+                RelicStormTimer = _relicStormTimer,
                 EnemyStrategy = EnemyStrategy,
                 TargetWeather = _targetWeather,
                 WeatherTimer = _weatherTimer,
@@ -823,6 +825,7 @@ namespace ForsakenLords.Core
             _campaignEventStage = st.CampaignEventStage;
             _campaignPhase2Triggered = st.CampaignPhase2Triggered;
             _sideQuestBossUnitId = st.SideQuestBossUnitId;
+            _relicStormTimer = st.RelicStormTimer > 0f ? st.RelicStormTimer : 60f;
             EnemyStrategy = st.EnemyStrategy;
             _targetWeather = st.TargetWeather;
             _weatherTimer = st.WeatherTimer;
@@ -1562,9 +1565,9 @@ namespace ForsakenLords.Core
             SurvivalBlessingKind.GoldenTribute => ("GOLDEN TRIBUTE", "+220 Ore & +220 Timber"),
             SurvivalBlessingKind.SwiftMarch => ("SWIFT MARCH", "+15% Speed & -20% CDs"),
             SurvivalBlessingKind.ArcaneSurge => ("ARCANE SURGE", "+1 Hero Level & Full Heal"),
-            SurvivalBlessingKind.VampiricFury => ("VAMPIRIC FURY", "All forces heal 15% of DMG dealt"),
-            SurvivalBlessingKind.BastionArtillery => ("BASTION ARTILLERY", "Towers & Keeps +30% DMG & Repair"),
-            SurvivalBlessingKind.VanguardChampion => ("VANGUARD CHAMPION", "Summon Lv.3 Hero (or +1 Lv & Relic)"),
+            SurvivalBlessingKind.VampiricFury => ("VAMPIRIC FURY", "Forces heal 15% of DMG dealt"),
+            SurvivalBlessingKind.BastionArtillery => ("BASTION ARTILLERY", "Towers +30% DMG, +18% Rng & Heal"),
+            SurvivalBlessingKind.VanguardChampion => ("VANGUARD CHAMPION", "Lv.3 Hero (or +1 Lv & Relic)"),
             _ => ("ELITE GUARD", "Spawn 2 Tier-2 Veterans")
         };
 
@@ -1695,9 +1698,12 @@ namespace ForsakenLords.Core
             {
                 SurvivalBlessingKind.ForgeOfTitans, SurvivalBlessingKind.AegisBastion,
                 SurvivalBlessingKind.GoldenTribute, SurvivalBlessingKind.SwiftMarch,
-                SurvivalBlessingKind.EliteReinforcements, SurvivalBlessingKind.VampiricFury,
-                SurvivalBlessingKind.BastionArtillery, SurvivalBlessingKind.VanguardChampion
+                SurvivalBlessingKind.EliteReinforcements, SurvivalBlessingKind.VanguardChampion
             };
+            if (!ActiveBlessings.Contains(SurvivalBlessingKind.VampiricFury))
+                pool.Add(SurvivalBlessingKind.VampiricFury);
+            if (!ActiveBlessings.Contains(SurvivalBlessingKind.BastionArtillery))
+                pool.Add(SurvivalBlessingKind.BastionArtillery);
             if (GetActiveHeroes(FactionId.Player).Count > 0)
                 pool.Add(SurvivalBlessingKind.ArcaneSurge);
             for (int i = 0; i < 3 && pool.Count > 0; i++)
@@ -5417,6 +5423,36 @@ namespace ForsakenLords.Core
             }
         }
 
+        public bool IsObjectiveRelicSealed(RelicDropEntity drop, out int guardCount)
+        {
+            guardCount = 0;
+            if (!drop.IsObjectiveRelic || drop.Collected) return false;
+            float guardR2 = 220f * 220f;
+            for (int gi = 0; gi < Units.Count; gi++)
+            {
+                var gu = Units[gi];
+                if (gu.IsAlive && !gu.IsHiddenInside && gu.Faction != FactionId.Player && Vec2.DistanceSquared(gu.Position, drop.Position) <= guardR2)
+                    guardCount++;
+            }
+            return guardCount > 0;
+        }
+
+        public UnitEntity? GetActiveDojoTrainee(BuildingEntity b)
+        {
+            if (b.ActiveTraineeIds.Count == 0) return null;
+            for (int i = 0; i < b.ActiveTraineeIds.Count; i++)
+            {
+                var tu = GetUnit(b.ActiveTraineeIds[i]);
+                if (tu != null && tu.IsAlive && tu.State == UnitState.TrainingInside) return tu;
+            }
+            for (int i = 0; i < b.ActiveTraineeIds.Count; i++)
+            {
+                var tu = GetUnit(b.ActiveTraineeIds[i]);
+                if (tu != null && tu.IsAlive) return tu;
+            }
+            return null;
+        }
+
         private void UpdateRelicPickups(float dt)
         {
             // RelicStorm mutator: drop a contested Relic or Tome at mid-map every 60s!
@@ -5437,19 +5473,26 @@ namespace ForsakenLords.Core
                 var drop = RelicDrops[r];
                 if (drop.Collected) continue;
                 if (drop.DropIgnoreTimer > 0f) drop.DropIgnoreTimer = Math.Max(0f, drop.DropIgnoreTimer - dt);
+                if (drop.SealedHintCooldown > 0f) drop.SealedHintCooldown = Math.Max(0f, drop.SealedHintCooldown - dt);
                 bool instant = GameCatalog.IsInstantConsumableRelic(drop.Kind);
                 // Guardian Seal: Objective Relics in campaign missions cannot be ghost-snatched while enemy/neutral guards stand within 220px!
-                if (drop.IsObjectiveRelic)
+                if (IsObjectiveRelicSealed(drop, out int sealGuards))
                 {
-                    bool guarded = false;
-                    float guardR2 = 220f * 220f;
-                    for (int gi = 0; gi < Units.Count; gi++)
+                    if (drop.SealedHintCooldown <= 0f)
                     {
-                        var gu = Units[gi];
-                        if (gu.IsAlive && !gu.IsHiddenInside && gu.Faction != FactionId.Player && Vec2.DistanceSquared(gu.Position, drop.Position) <= guardR2)
-                        { guarded = true; break; }
+                        for (int u = 0; u < Units.Count; u++)
+                        {
+                            var hero = Units[u];
+                            if (hero.IsAlive && !hero.IsHiddenInside && hero.IsHero && hero.Faction == FactionId.Player
+                                && Vec2.Distance(hero.Position, drop.Position) <= 72f)
+                            {
+                                drop.SealedHintCooldown = 3.5f;
+                                Events.Add(new SimEvent(SimEventKind.OrderIssued, drop.Position, FactionId.Player, sealGuards, $"GUARDIAN_SEAL|{sealGuards}"));
+                                break;
+                            }
+                        }
                     }
-                    if (guarded) continue;
+                    continue;
                 }
                 for (int u = 0; u < Units.Count; u++)
                 {
@@ -5517,7 +5560,7 @@ namespace ForsakenLords.Core
                         {
                             GetFaction(hero.Faction).Ore += 90;
                         }
-                        Events.Add(new SimEvent(SimEventKind.RelicCollected, hero.Position, hero.Faction, 0f, GameCatalog.GetRelicName(drop.Kind)));
+                        Events.Add(new SimEvent(SimEventKind.RelicCollected, hero.Position, hero.Faction, drop.IsObjectiveRelic ? 1f : 0f, GameCatalog.GetRelicName(drop.Kind)));
                         break;
                     }
                 }
@@ -5833,9 +5876,11 @@ namespace ForsakenLords.Core
                 if (SurvivalWave % 2 == 0)
                 {
                     Vec2 cachePos = ControlBeacons.Count > 0 ? ControlBeacons[(SurvivalWave / 2) % ControlBeacons.Count].Position : new Vec2(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
+                    Vec2 snappedCache = SnapWalkableWorldPos(cachePos, 6);
                     RelicKind ck = (SurvivalWave % 4 == 0) ? RelicKind.ScrollOfProtection : RelicKind.TomeOfWisdom;
-                    RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = ck, Position = SnapWalkableWorldPos(cachePos, 6) });
+                    RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = ck, Position = snappedCache });
                     Player.Ore += 40;
+                    Events.Add(new SimEvent(SimEventKind.OrderIssued, snappedCache, FactionId.Player, 40f, $"SUPPLY_CACHE|{GameCatalog.GetRelicName(ck)}"));
                 }
                 Events.Add(new SimEvent(SimEventKind.OrderIssued, spawnA, FactionId.Enemy, SurvivalWave, $"SURVIVAL_WAVE|{SurvivalWave}|{themeName}"));
             }
@@ -5880,7 +5925,7 @@ namespace ForsakenLords.Core
                     raider.Hp = raider.MaxHp;
                     IssueUnitAttackMove(raider.Id, pKeep.Center);
                 }
-                Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center, FactionId.Enemy, 4, "Tutorial 5/5: Defeat the scout raiders!"));
+                Events.Add(new SimEvent(SimEventKind.OrderIssued, pKeep.Center + new Vec2(360f, -180f), FactionId.Player, 4, "Tutorial 5/5: Defeat the scout raiders!"));
             }
             else if (TutorialStep == 4)
             {
@@ -6744,7 +6789,7 @@ namespace ForsakenLords.Core
                 }
                 if (activeInsideId >= 0 && activeInsideId != u.Id)
                     return true;
-                u.TrainingTimer -= dt;
+                u.TrainingTimer -= dt * ((Mutators & BattleMutator.RapidSiege) != 0 ? 2.0f : 1.0f);
                 if (u.TrainingTimer <= 0f)
                 {
                     UnitType evolved = u.TrainingTargetType.Value;
@@ -7790,6 +7835,7 @@ namespace ForsakenLords.Core
                 {
                     int bossPts = 500 * Math.Max(1, SurvivalWave);
                     SurvivalScore += bossPts;
+                    BossesSlainCount++;
                     Player.Ore += 150;
                     RelicKind bossRelic = (RelicKind)((SurvivalWave * 3) % 12);
                     RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = bossRelic, Position = SnapWalkableWorldPos(target.Position, 6) });

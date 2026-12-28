@@ -503,6 +503,7 @@ namespace ForsakenLords.Tests
             Run("v1.64.0 Wave-35A: >12 group orders, wounded squad micro, target priorities, Hold/Patrol squads, FIFO Dojo & Shift-queue", TestV164Wave35ACombatFeelPathingMicroAndCommands);
             Run("v1.64.0 Wave-35B: Guardian-sealed Relics, on-site rescues, Survival 2.0 3 blessings & Boss loot, RelicStorm/BountyFrenzy", TestV164Wave35BCampaignFunSurvival2AndDoctrines);
             Run("v1.64.0 Wave-35C: Obsidian Caldera Lava GPU shader, Xeno VFX purity, CommandPingKind, Hero HP bar, Tech detail refresh & zero-GC polygons", TestV164Wave35CVisualLavaXenoVfxDangerHudAndTechProgress);
+            Run("v1.64.0 Wave-36: Guardian Seal feedback, Survival 2.0 Blessing cards/dedupe/pings, RapidSiege Dojo 2x, FIFO UI, Xeno audio purity & WebAudio race", TestV164Wave36UxAudioGuardianSealSurvival2AndWebFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -5521,7 +5522,7 @@ namespace ForsakenLords.Tests
             string main = System.IO.File.ReadAllText(System.IO.Path.Combine(repoRoot!, "Scripts", "Main.cs"));
             Assert(hud.Contains("private void PositionSubtitleAboveDocks()")
                 && hud.Contains("dockTop - 10f")
-                && hud.Contains("Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 14f, 34f, 72f)")
+                && hud.Contains("Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 16f, 34f, 116f)")
                 && !hud.Contains("MathF.Max(34f, _subtitlePanel.Size.Y)")
                 && main.Contains("if (bld.Faction != _localFaction)")
                 && main.Contains("_world.PlaceBuilding(_localFaction, bt, origin"),
@@ -9439,7 +9440,7 @@ namespace ForsakenLords.Tests
                 && wr.Contains("Vector2 tang = new Vector2(d.X, d.Y - arcSlope).Normalized();")
                 && wr.Contains("ci.DrawLine(pos - d * 24f, pos, new Color(0.56f, 0.96f, 0.34f, 0.44f), 4.6f);")
                 && main.Contains("Melee units cannot hit flying targets")
-                && cam.Contains("else if (!_mouseLeftDragged && !wasLongLeftHold)"),
+                && cam.Contains("else if (!_mouseLeftDragged)"),
                 "WorldRenderer, Main & CameraTouchController must carry v1.56.0 M4 VFX, readability & ergonomics.");
         }
 
@@ -10624,7 +10625,7 @@ namespace ForsakenLords.Tests
                 && hud.Contains("_techStyleCache")
                 && hud.Contains("if (portraitHeroWrap)\r\n                {\r\n                    var entryBox = new VBoxContainer();") || hud.Contains("if (portraitHeroWrap)\n                {\n                    var entryBox = new VBoxContainer();"),
                 "RtsHud must fix orphaned entryBox CanvasItem leak, instance-scope _touchSliders & cache tech StyleBoxes.");
-            Assert(hud.Contains("float blHalfW = MathF.Min(310f") && hud.Contains("bool multiLine = label.Contains('\\n');"),
+            Assert(hud.Contains("float blHalfW = MathF.Min(portBl ? 196f : 330f") && hud.Contains("bool multiLine = label.Contains('\\n');"),
                 "RtsHud must clamp portrait overlays and size multi-line AddCmdTile buttons cleanly.");
             Assert(wr.Contains("FOLLOW {followU.DisplayName}") && wr.Contains("_slashOuter26") && wr.Contains("Xeno organic Bio-Creep radius preview"),
                 "WorldRenderer must track moving RallyTargetUnitId, reuse slash scratch buffers & show per-tile/Bio-Creep ghost cells.");
@@ -10883,15 +10884,15 @@ namespace ForsakenLords.Tests
                 && hud.Contains("AddQuickPopupTile(\"Leave Co.\"") && hud.Contains("int maxBCols = Math.Clamp("),
                 "RtsHud must use IsPortraitPhoneLayout, parent _subtitlePanel on _root, support warband/squad Quick Menu & clamp Building Quick Menu cols.");
             Assert(cam.Contains("public bool AllowLongPress { get; set; } = true;")
-                && cam.Contains("_mouseRightPressedInWorld") && cam.Contains("!_mouseLeftDragged && !wasLongLeftHold"),
-                "CameraTouchController must gate long-press on AllowLongPress, guard world right-click origin & suppress tap after long left-hold.");
+                && cam.Contains("_mouseRightPressedInWorld") && cam.Contains("else if (!_mouseLeftDragged)"),
+                "CameraTouchController must gate long-press on AllowLongPress, guard world right-click origin & handle slow left-clicks cleanly.");
             Assert(main.Contains("|| _pauseMenuOpen || _hud.HasOpenSubModal || _hud.IsCutsceneVisible")
                 && main.Contains("_camera.AllowLongPress = !HasPendingMode();")
                 && main.Contains("\"lore_iron_crown_prologue\"") && main.Contains("\"lore_xeno_hive_prologue\""),
                 "Main.cs must block hotkeys/camera during Pause/Modals/Cutscenes, sync AllowLongPress & map all Lore prologue subtitles.");
             Assert(aud.Contains("\"broodqueen_ready\"") && aud.Contains("\"leviathan_ready\"")
                 && aud.Contains("ev.Text.Contains(\"TECTONIC_GORE\")") && aud.Contains("if (action == \"warcry\")")
-                && aud.Contains("if (ev.Faction == LocalFaction) Play(\"sfx_hero_levelup\""),
+                && aud.Contains("if (ev.Faction == LocalFaction) Play(_xenoMode ? \"sfx_hivemind_evo_done\" : \"sfx_hero_levelup\""),
                 "RtsAudioEngine must reach broodqueen/leviathan ready voices, play Xeno apex casts, guard Xeno warcry/banner & gate enemy production SFX.");
             Assert(!web.Contains("|| activeSfx >= 16") && web.Contains("musicGainNode.gain.cancelScheduledValues(now);")
                 && web.Contains("const maxFetchMs = useNarr ? 8000 : 2200;"),
@@ -11178,6 +11179,86 @@ namespace ForsakenLords.Tests
             Assert(!wr.Contains("DrawColoredPolygon(new[]"), "WorldRenderer must have zero per-frame DrawColoredPolygon(new[]) allocations.");
             Assert(hud.Contains("HpBar = hpBar") && hud.Contains("rf.HpBar.AnchorRight") && hud.Contains("techDetailKey"), "RtsHud must wire live HeroStrip HpBar and ticking TECH detail progress.");
             Assert(mainCs.Contains("CommandPingKind.AttackTarget") && mainCs.Contains("CommandPingKind.Gather"), "Main.cs must dispatch distinct AttackTarget & Gather command pings.");
+        }
+
+        private static void TestV164Wave36UxAudioGuardianSealSurvival2AndWebFixes()
+        {
+            // 1. Guardian Seal emits throttled GUARDIAN_SEAL hint & IsObjectiveRelicSealed counts guardians
+            var w = new SimulationWorld(16436, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var kp = w.GetKeep(FactionId.Player)!;
+            var hero = w.SpawnUnit(FactionId.Player, UnitType.Champion, kp.Center + new Vec2(200f, 0f));
+            hero.IsHero = true; hero.HeroLevel = 2;
+            var relPos = hero.Position + new Vec2(12f, 0f);
+            var drop = new RelicDropEntity { Id = 99936, Kind = RelicKind.AegisShard, Position = relPos, IsObjectiveRelic = true };
+            w.RelicDrops.Add(drop);
+            var guard = w.SpawnUnit(FactionId.Neutral, UnitType.DireWolf, relPos + new Vec2(40f, 0f));
+            Assert(w.IsObjectiveRelicSealed(drop, out int gc) && gc == 1, $"Expected 1 relic guardian (got {gc}).");
+            w.Step(0.1f);
+            bool sawSealHint = w.Events.Exists(e => e.Kind == SimEventKind.OrderIssued && e.Text.StartsWith("GUARDIAN_SEAL|", StringComparison.Ordinal));
+            Assert(sawSealHint, "Hero approaching a Guardian-Sealed Objective Relic must emit GUARDIAN_SEAL feedback event.");
+            guard.Hp = 0f; guard.State = UnitState.Dead;
+            w.Step(0.1f);
+            bool sawResonance = w.Events.Exists(e => e.Kind == SimEventKind.RelicCollected && e.Value > 0.5f);
+            Assert(drop.Collected && sawResonance, "Claiming unlocked Objective Relic must emit RelicCollected Value=1f for Resonance Surge feedback.");
+
+            // 2. Survival 2.0 never re-offers owned non-stacking VampiricFury / BastionArtillery & increments BossesSlainCount
+            var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 16437);
+            ws.ApplySurvivalBlessing(SurvivalBlessingKind.VampiricFury);
+            ws.ApplySurvivalBlessing(SurvivalBlessingKind.BastionArtillery);
+            StepSeconds(ws, 145f, 0.25f);
+            Assert(ws.SurvivalWave >= 2 && ws.PendingBlessingChoices.Count == 3,
+                $"Survival Wave 2 must roll 3 blessing choices (wave={ws.SurvivalWave}, choices={ws.PendingBlessingChoices.Count}).");
+            Assert(!ws.PendingBlessingChoices.Contains(SurvivalBlessingKind.VampiricFury)
+                && !ws.PendingBlessingChoices.Contains(SurvivalBlessingKind.BastionArtillery),
+                "Owned non-stacking Survival blessings must not be re-offered.");
+            var sBoss = ws.SpawnUnit(FactionId.Enemy, UnitType.Champion, ws.GetKeep(FactionId.Player)!.Center + new Vec2(140f, 0f));
+            sBoss.Name = "Dreadlord W5"; sBoss.Hp = 1f;
+            var striker = ws.SpawnUnit(FactionId.Player, UnitType.Footman, sBoss.Position + new Vec2(-20f, 0f));
+            ws.IssueUnitAttackUnit(striker.Id, sBoss.Id);
+            int bosses0 = ws.BossesSlainCount;
+            StepSeconds(ws, 2.0f, 0.1f);
+            Assert(ws.BossesSlainCount > bosses0, "Slaying a Survival Wave Boss must increment BossesSlainCount.");
+
+            // 3. RapidSiege mutator speeds up Iron Crown Dojo TrainingInside 2x & GetActiveDojoTrainee skips distant walker
+            var wr = new SimulationWorld(16438, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            wr.ApplyMutators(BattleMutator.RapidSiege);
+            wr.Player.Timber = 900; wr.Player.Ore = 900;
+            var kpR = wr.GetKeep(FactionId.Player)!;
+            var bar = wr.SpawnBuilding(FactionId.Player, BuildingType.Barracks, new Int2(kpR.TileOrigin.X + 4, kpR.TileOrigin.Y), true);
+            var pWalk = wr.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(280f, 0f));
+            var pNear = wr.SpawnUnit(FactionId.Player, UnitType.Peasant, bar.Center + new Vec2(8f, 0f));
+            Assert(wr.SendUnitToBuilding(pWalk.Id, bar.Id) && wr.SendUnitToBuilding(pNear.Id, bar.Id), "Both trainees must queue at Barracks.");
+            wr.Step(0.1f);
+            var actTr = wr.GetActiveDojoTrainee(bar);
+            Assert(actTr != null && actTr.Id == pNear.Id && actTr.State == UnitState.TrainingInside,
+                "GetActiveDojoTrainee must return the trainee actively TrainingInside instead of distant walker [0].");
+            float tBefore = actTr!.TrainingTimer;
+            StepSeconds(wr, 1.0f, 0.1f);
+            Assert(tBefore - actTr.TrainingTimer >= 1.85f, $"RapidSiege must advance Dojo training at 2x speed (delta={tBefore - actTr.TrainingTimer:F2}s).");
+
+            // 4. Static guards: Audio purity, WebAudio async ducking & lore durations, Slow-click fix, HUD Toast/Blessing/EndGame 2-tap & SaveCodec rst
+            string root = FindRepoRoot()!;
+            string audioCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string indexHtml = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            string camCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string hudCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string mainCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string profCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Persistence", "PlayerProfile.cs"));
+            string saveCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "WorldSaveCodec.cs"));
+
+            Assert(audioCs.Contains("_webVoiceStartGrace") && audioCs.Contains("lore_chronicle_intro") && audioCs.Contains("\"ARCANE_HIT\"") && audioCs.Contains("\"SUNFIRE_HIT\""),
+                "RtsAudioEngine must include _webVoiceStartGrace, lore_* durations, and ARCANE_HIT/SUNFIRE_HIT routing.");
+            Assert(audioCs.Contains("\"BOSS SLAIN!\"") && audioCs.Contains("\"TALENT:\"") && audioCs.Contains("sfx_hivemind_under_attack"),
+                "RtsAudioEngine must route BOSS SLAIN, TALENT, and Xeno bio-SFX cleanly.");
+            Assert(indexHtml.Contains("pendingVoiceLoads") && indexHtml.Contains("src.onended") && indexHtml.Contains("__flCopyText") && indexHtml.Contains("__flStorageRemove"),
+                "index.html must include pendingVoiceLoads, musicNode onended cleanup, __flCopyText, and __flStorageRemove.");
+            Assert(!camCs.Contains("&& !wasLongLeftHold"), "CameraTouchController must not swallow stationary slow desktop left-clicks.");
+            Assert(hudCs.Contains("CONFIRM END?") && hudCs.Contains("FormatMutatorSummary") && hudCs.Contains("_cineBotPanel.Position.Y") && hudCs.Contains("GetActiveDojoTrainee"),
+                "RtsHud must wire 2-tap END GAME, Pause mutator badge, cutscene-safe subtitles, and active Dojo trainee UI.");
+            Assert(mainCs.Contains("SurvivalWave % 5 == 0") && mainCs.Contains("SURVIVAL_BOSS|") && mainCs.Contains("SUPPLY_CACHE|") && mainCs.Contains("__flCopyText") && mainCs.Contains("Company waypoint queued"),
+                "Main.cs must route Survival wave/boss/cache pings, % 5 boss music, Web clipboard, and Squad Shift-waypoints.");
+            Assert(profCs.Contains("LastMutators") && profCs.Contains("__flStorageRemove") && saveCs.Contains("\"rst\""),
+                "PlayerProfile & WorldSaveCodec must persist LastMutators, RelicStormTimer, and Web localStorage quota recovery.");
         }
     }
 }

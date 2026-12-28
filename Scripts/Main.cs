@@ -104,6 +104,7 @@ namespace ForsakenLords
         {
             _profile = new PlayerProfileStore();
             _profile.Load();
+            _selectedMutators = (BattleMutator)(_profile.Data.LastMutators & 0x7F);
 
             _camera = new CameraTouchController { Name = "Camera" };
             AddChild(_camera);
@@ -134,6 +135,7 @@ namespace ForsakenLords
 
             _hud = new RtsHud { Name = "RtsHud" };
             AddChild(_hud);
+            _hud.SetSelectedMutators(_selectedMutators);
             _lan = new LanMultiplayerController { Name = "LanMultiplayer" };
             AddChild(_lan);
             _lan.OnStatusChanged += status => _hud.SetLanStatus(status);
@@ -185,7 +187,7 @@ namespace ForsakenLords
                 _renderer.SpawnCommandPing(new Vector2(px, py), new Color(0.28f, 0.94f, 1f));
                 _hud.AddMinimapPing(new Vec2(px, py));
                 _hud.ShowToast($"PING: {msg}", new Color(0.36f, 0.92f, 1f));
-                _audio.PlayUiClick();
+                _audio.PlayTacticalPing();
             };
             _lan.OnPeerDisconnected += () =>
             {
@@ -1155,6 +1157,8 @@ namespace ForsakenLords
             _hud.OnToggleMutator += flag =>
             {
                 _selectedMutators ^= flag;
+                _profile.Data.LastMutators = (int)_selectedMutators;
+                _profile.Save();
                 _hud.SetSelectedMutators(_selectedMutators);
                 _audio.PlayUiClick();
             };
@@ -1509,7 +1513,6 @@ namespace ForsakenLords
                     _audio.PlayUiClick();
                     var th = _world.GetUnit(hid);
                     if (th != null) _renderer.SpawnCommandPing(new Vector2(th.Position.X, th.Position.Y), new Color(1f, 0.88f, 0.30f));
-                    _hud.ShowToast($"Talent: {GameCatalog.GetTalentName(tal)}!", new Color(1f, 0.86f, 0.34f));
                 }
             };
             _hud.OnCycleSquadFormation += sqId =>
@@ -1946,7 +1949,15 @@ namespace ForsakenLords
             {
                 if (_world == null) return;
                 string code = _world.Map.EncodeCustomMapCode();
-                DisplayServer.ClipboardSet(code);
+                if (OS.HasFeature("web"))
+                {
+                    string jsCode = code.Replace("\\", "\\\\").Replace("'", "\\'").Replace("\r", "").Replace("\n", "");
+                    JavaScriptBridge.Eval($"window.__flCopyText&&window.__flCopyText('{jsCode}');");
+                }
+                else
+                {
+                    DisplayServer.ClipboardSet(code);
+                }
                 _hud.SetMapEditorCode(code);
                 _hud.ShowToast("Map code copied to clipboard!", new Color(0.54f, 0.94f, 0.62f));
             };
@@ -3039,8 +3050,16 @@ namespace ForsakenLords
             _world = SimulationWorld.CreateSurvivalWorld(pRace, doc, 5501 + (int)(_profile.Data.MatchesPlayed * 17));
             if (_selectedMutators != BattleMutator.None) _world.ApplyMutators(_selectedMutators);
             ActivateMatchWorld();
-            _audio.PlayLoreVoice("lore_survival_chronicle");
-            ShowLoreSubtitleIfEnabled("lore_survival_chronicle");
+            if (pRace == RaceId.XenoHive)
+            {
+                _audio.PlayHeraldVoice("survival_wave");
+                if (_profile.Data.SubtitlesEnabled) _hud.ShowSubtitle("OVERMIND: Defend the Overhive! Endless hosts converge on the brood.", 6.5f);
+            }
+            else
+            {
+                _audio.PlayLoreVoice("lore_survival_chronicle");
+                ShowLoreSubtitleIfEnabled("lore_survival_chronicle");
+            }
             _hud.ShowToast(pRace == RaceId.XenoHive ? "ENDLESS SURVIVAL — Defend the Overhive!" : "ENDLESS SURVIVAL — Hold the Keep!", new Color(0.84f, 0.42f, 1f));
         }
 
@@ -3439,7 +3458,7 @@ namespace ForsakenLords
             bool bossActive = false;
             if (_inMatch && _world != null && _world.Status == MatchStatus.Playing)
             {
-                if (_world.IsSurvivalMode && _world.SurvivalWave > 0 && _world.SurvivalWave % 3 == 0) bossActive = true;
+                if (_world.IsSurvivalMode && _world.SurvivalWave > 0 && _world.SurvivalWave % 5 == 0) bossActive = true;
                 else if (_audio.CombatHeat > 0.25f)
                 {
                     for (int bi = 0; bi < _world.Units.Count; bi++)
@@ -3654,7 +3673,7 @@ namespace ForsakenLords
                                     _ => new Color(1f, 0.56f, 0.22f)
                                 };
                                 _hud.ShowToast(alertMsg, alertCol);
-                                if (_profile.Data.SubtitlesEnabled) _hud.ShowSubtitle($"[ALERT] {alertMsg}", 3.5f);
+                                if (_profile.Data.SubtitlesEnabled && !_hud.IsCutsceneVisible) _hud.ShowSubtitle($"[ALERT] {alertMsg}", 3.5f);
                             }
                         }
                         else if (ev.Kind == SimEventKind.HeroLevelUp && ev.Faction == _localFaction)
@@ -3685,19 +3704,59 @@ namespace ForsakenLords
                         {
                             bool isHostile = ev.Faction != _localFaction;
                             string clean = ev.Text.StartsWith("HERO: ") ? ev.Text.Substring(6) : ev.Text;
-                            _hud.ShowToast(isHostile
-                                ? (clean.Contains("DREADLORD") ? clean : $"ENEMY HERO: {clean}")
-                                : $"HERO: {clean}",
-                                isHostile ? new Color(1f, 0.30f, 0.26f) : new Color(1f, 0.86f, 0.32f));
+                            bool standaloneBanner = clean.StartsWith("BOSS SLAIN!", StringComparison.Ordinal)
+                                || clean.StartsWith("BONUS COMPLETE:", StringComparison.Ordinal)
+                                || clean.StartsWith("DAWN RELIEF:", StringComparison.Ordinal)
+                                || clean.StartsWith("APEX RELIEF:", StringComparison.Ordinal)
+                                || clean.StartsWith("REVIVED:", StringComparison.Ordinal);
+                            string msg = standaloneBanner
+                                ? clean
+                                : (isHostile ? (clean.Contains("DREADLORD") ? clean : $"ENEMY HERO: {clean}") : $"HERO: {clean}");
+                            _hud.ShowToast(msg, isHostile ? new Color(1f, 0.30f, 0.26f) : new Color(1f, 0.86f, 0.32f));
                         }
                         else if ((ev.Kind == SimEventKind.Promoted || ev.Kind == SimEventKind.CommanderOrder) && ev.Faction == _localFaction)
                             _hud.ShowToast(ev.Text, new Color(0.96f, 0.82f, 0.38f));
                         else if (ev.Kind == SimEventKind.RelicCollected && ev.Faction == _localFaction)
-                            _hud.ShowToast(ev.Text, new Color(0.98f, 0.86f, 0.38f));
+                            _hud.ShowToast(ev.Value > 0.5f ? $"Relic Resonance Surge! {ev.Text} (+50 Ore & Healed)" : ev.Text, new Color(0.98f, 0.86f, 0.38f));
                         else if ((ev.Kind == SimEventKind.UpgradeComplete || ev.Kind == SimEventKind.BuildingComplete) && ev.Faction == _localFaction)
                         {
                             string cleanTxt = ev.Text == "XENO_HIVE_READY" ? "Hive Structure Morphed!" : ev.Text;
                             _hud.ShowToast(cleanTxt, new Color(0.48f, 0.92f, 0.68f));
+                        }
+                        else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.StartsWith("GUARDIAN_SEAL|", StringComparison.Ordinal) && ev.Faction == _localFaction)
+                        {
+                            int gCnt = Math.Max(1, (int)MathF.Round(ev.Value));
+                            _hud.ShowToast($"Relic Sealed — Slay {gCnt} nearby Guardian{(gCnt == 1 ? "" : "s")} first!", new Color(1f, 0.44f, 0.30f));
+                        }
+                        else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.StartsWith("SURVIVAL_BOSS|", StringComparison.Ordinal))
+                        {
+                            var sp = ev.Text.Split('|');
+                            string wLabel = sp.Length >= 3 ? $"BOSS WAVE {sp[1]}: {sp[2]}!" : "BOSS WAVE INBOUND!";
+                            _hud.ShowToast(wLabel, new Color(1f, 0.28f, 0.24f));
+                            _hud.AddMinimapPing(ev.Position, AlertCategory.Army);
+                            RecordAlertHistory(ev.Position, wLabel);
+                        }
+                        else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.StartsWith("SURVIVAL_WAVE|", StringComparison.Ordinal))
+                        {
+                            var sp = ev.Text.Split('|');
+                            string wLabel = sp.Length >= 3 ? $"WAVE {sp[1]}: {sp[2]}" : "SURVIVAL WAVE INBOUND";
+                            _hud.ShowToast(wLabel, new Color(1f, 0.78f, 0.26f));
+                            _hud.AddMinimapPing(ev.Position, AlertCategory.Army);
+                        }
+                        else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.StartsWith("SUPPLY_CACHE|", StringComparison.Ordinal) && ev.Faction == _localFaction)
+                        {
+                            string cName = ev.Text.Length > 13 ? ev.Text.Substring(13) : "Supply Cache";
+                            _hud.ShowToast($"Supply Cache dropped: {cName} (+40 Ore)!", new Color(1f, 0.88f, 0.34f));
+                            _hud.AddMinimapPing(ev.Position, AlertCategory.Army);
+                            RecordAlertHistory(ev.Position, $"Supply Cache: {cName}");
+                        }
+                        else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.StartsWith("WAR BLESSING AVAILABLE!", StringComparison.Ordinal) && ev.Faction == _localFaction)
+                            _hud.ShowToast(ev.Text, new Color(0.86f, 0.56f, 1f));
+                        else if (ev.Kind == SimEventKind.OrderIssued && ev.Text.StartsWith("RELIC STORM:", StringComparison.Ordinal))
+                        {
+                            _hud.ShowToast(ev.Text, new Color(1f, 0.86f, 0.30f));
+                            _hud.AddMinimapPing(ev.Position, AlertCategory.Army);
+                            RecordAlertHistory(ev.Position, ev.Text);
                         }
                         else if (ev.Kind == SimEventKind.OrderIssued && ev.Text == "WORKER_IDLE_BUILDER" && ev.Faction == _localFaction)
                             _hud.ShowToast("Builder finished & is now idle [.]", new Color(1f, 0.84f, 0.28f));
@@ -4389,25 +4448,52 @@ namespace ForsakenLords
                         return;
                     }
                 }
-                // 5. Relic drop click (selected Hero collects Relic)
-                if (selU != null && selU.IsAlive && selU.IsHero)
+                // 5. Relic drop click (works for single Hero, Warband/Company with a Hero, or gives clear hint for non-Heroes!)
+            }
+            if (_selectedUnitId >= 0 || _selectedUnitIds.Count > 0 || _selectedSquadId >= 0)
+            {
+                Vec2 hTap = new(worldPos.X, worldPos.Y);
+                RelicDropEntity? clickedRelic = null;
+                for (int i = 0; i < _world.RelicDrops.Count; i++)
                 {
-                    Vec2 hTap = new(worldPos.X, worldPos.Y);
-                    for (int i = 0; i < _world.RelicDrops.Count; i++)
+                    var rd = _world.RelicDrops[i];
+                    if (!rd.Collected && Vec2.Distance(hTap, rd.Position) <= 44f) { clickedRelic = rd; break; }
+                }
+                if (clickedRelic != null)
+                {
+                    var activeIds = CollectActiveSelectionUnitIds();
+                    UnitEntity? heroInSel = null;
+                    for (int i = 0; i < activeIds.Count; i++)
                     {
-                        var rd = _world.RelicDrops[i];
-                        if (!rd.Collected && Vec2.Distance(hTap, rd.Position) <= 40f)
-                        {
-                            if (IsLanClient)
-                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = selU.Id, X = rd.Position.X, Y = rd.Position.Y });
-                            else
-                                _world.IssueUnitMove(selU.Id, rd.Position);
-                            _audio.PlayOrderMove();
-                            _renderer.SpawnCommandPing(new Vector2(rd.Position.X, rd.Position.Y), new Color(1f, 0.86f, 0.32f));
-                            _hud.ShowToast("Collecting Relic", new Color(1f, 0.86f, 0.34f));
-                            return;
-                        }
+                        var cu = _world.GetUnit(activeIds[i]);
+                        if (cu != null && cu.IsAlive && cu.IsHero) { heroInSel = cu; break; }
                     }
+                    bool sealedRelic = _world.IsObjectiveRelicSealed(clickedRelic, out int gCount);
+                    if (sealedRelic)
+                    {
+                        if (IsLanClient) SendLanGroupCommand(NetCmdKind.AttackMove, activeIds, clickedRelic.Position);
+                        else if (_selectedSquadId >= 0) _world.IssueSquadAttackTarget(_selectedSquadId, clickedRelic.Position);
+                        else if (activeIds.Count > 1) _world.IssueGroupAttackMove(activeIds, clickedRelic.Position, _groupFormation);
+                        else if (activeIds.Count == 1) _world.IssueUnitAttackMove(activeIds[0], clickedRelic.Position);
+                        _audio.PlayOrderAttack();
+                        _renderer.SpawnCommandPing(new Vector2(clickedRelic.Position.X, clickedRelic.Position.Y), new Color(1f, 0.40f, 0.28f), CommandPingKind.AttackMove);
+                        _hud.ShowToast($"Relic Sealed — Slay {gCount} nearby Guardian{(gCount == 1 ? "" : "s")} first!", new Color(1f, 0.48f, 0.34f));
+                        return;
+                    }
+                    if (heroInSel != null)
+                    {
+                        if (IsLanClient)
+                            _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.MoveUnit, EntityId = heroInSel.Id, X = clickedRelic.Position.X, Y = clickedRelic.Position.Y });
+                        else
+                            _world.IssueUnitMove(heroInSel.Id, clickedRelic.Position);
+                        _audio.PlayOrderMove();
+                        _renderer.SpawnCommandPing(new Vector2(clickedRelic.Position.X, clickedRelic.Position.Y), new Color(1f, 0.86f, 0.32f));
+                        _hud.ShowToast($"{heroInSel.Name} collecting Relic", new Color(1f, 0.86f, 0.34f));
+                        return;
+                    }
+                    bool isXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;
+                    _hud.ShowToast(isXeno ? "Only Heroes can claim Relics (Ascend at Lair/Overhive)" : "Only Heroes can claim Relics (Ascend at Altar)", new Color(1f, 0.82f, 0.36f));
+                    return;
                 }
             }
 
@@ -4586,7 +4672,7 @@ namespace ForsakenLords
                     else _world.IssueSquadAttackTarget(_selectedSquadId, hostileU.Position, targetUnitId: hostileU.Id);
                     _audio.PlayOrderAttack();
                     PlaySquadVoice(_selectedSquadId, "attack");
-                    _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f));
+                    _renderer.SpawnCommandPing(new Vector2(hostileU.Position.X, hostileU.Position.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                     _hud.ShowToast($"Company attacking {hostileU.DisplayName}", new Color(1f, 0.48f, 0.38f));
                     return;
                 }
@@ -4596,9 +4682,29 @@ namespace ForsakenLords
                     else _world.IssueSquadAttackTarget(_selectedSquadId, bld.Center, targetBuildingId: bld.Id);
                     _audio.PlayOrderAttack();
                     PlaySquadVoice(_selectedSquadId, "siege");
-                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f));
+                    _renderer.SpawnCommandPing(new Vector2(bld.Center.X, bld.Center.Y), new Color(1f, 0.34f, 0.30f), CommandPingKind.AttackTarget);
                     _hud.ShowToast($"Company sieging {bld.Spec.ShortName}", new Color(1f, 0.48f, 0.38f));
                     return;
+                }
+                if (!fromTouchDoubleTap && Godot.Input.IsKeyPressed(Key.Shift))
+                {
+                    var sqIds = CollectActiveSelectionUnitIds();
+                    if (sqIds.Count > 0)
+                    {
+                        var destV = new Vec2(worldPos.X, worldPos.Y);
+                        if (IsLanClient)
+                            SendLanGroupCommand(NetCmdKind.EnqueueWaypoint, sqIds, destV);
+                        else
+                        {
+                            var sqRef = _world.GetSquad(_selectedSquadId);
+                            _world.EnqueueGroupWaypoint(sqIds, destV, attackMove: false, sqRef?.Formation ?? FormationKind.Line);
+                        }
+                        _audio.PlayOrderMove();
+                        PlaySquadVoice(_selectedSquadId, "move");
+                        _renderer.SpawnCommandPing(worldPos, new Color(0.36f, 0.96f, 0.62f));
+                        _hud.ShowToast($"Company waypoint queued ({sqIds.Count} units)", new Color(0.48f, 0.96f, 0.68f));
+                        return;
+                    }
                 }
                 if (IsLanClient)
                 {

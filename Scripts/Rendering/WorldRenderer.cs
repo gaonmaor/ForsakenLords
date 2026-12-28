@@ -3424,17 +3424,24 @@ namespace ForsakenLords.Rendering
                 Vector2 rp = new(rd.Position.X, rd.Position.Y + MathF.Sin(_animTime * 4f + rd.Id) * 4f);
                 if (rd.IsObjectiveRelic)
                 {
-                    float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f + rd.Id);
-                    VisualCraft.DrawSoftGlow(ci, rp, 52f + pulse * 10f, new Color(0.28f, 0.92f, 1f, 0.30f + pulse * 0.16f));
-                    ci.DrawArc(rp, 34f + pulse * 10f, 0, Mathf.Tau, 28, new Color(0.32f, 0.95f, 1f, 0.72f), 2.4f);
-                    ci.DrawArc(rp, 26f, 0, Mathf.Tau, 24, new Color(1f, 0.88f, 0.32f, 0.85f), 2.0f);
+                    bool sealedByGuards = _world.IsObjectiveRelicSealed(rd, out int sealGuards);
+                    float pulse = 0.5f + 0.5f * MathF.Sin(_animTime * (sealedByGuards ? 5.8f : 4.5f) + rd.Id);
+                    Color glowCol = sealedByGuards ? new Color(1f, 0.34f, 0.22f, 0.32f + pulse * 0.16f) : new Color(0.28f, 0.92f, 1f, 0.30f + pulse * 0.16f);
+                    Color outerRing = sealedByGuards ? new Color(1f, 0.36f, 0.24f, 0.80f) : new Color(0.32f, 0.95f, 1f, 0.72f);
+                    Color innerRing = sealedByGuards ? new Color(1f, 0.68f, 0.22f, 0.88f) : new Color(1f, 0.88f, 0.32f, 0.85f);
+                    VisualCraft.DrawSoftGlow(ci, rp, 52f + pulse * 10f, glowCol);
+                    ci.DrawArc(rp, 34f + pulse * 10f, 0, Mathf.Tau, 28, outerRing, 2.4f);
+                    ci.DrawArc(rp, 26f, 0, Mathf.Tau, 24, innerRing, 2.0f);
                     if (!unexplored)
                     {
-                        if (chestTex != null) ci.DrawTextureRect(chestTex, new Rect2(rp - new Vector2(19f, 19f), new Vector2(38f, 38f)), false);
-                        else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(1f, 0.84f, 0.30f), false, 2.5f); }
+                        if (chestTex != null) ci.DrawTextureRect(chestTex, new Rect2(rp - new Vector2(19f, 19f), new Vector2(38f, 38f)), false, sealedByGuards ? new Color(1f, 0.72f, 0.66f) : Colors.White);
+                        else { ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), new Color(0.56f, 0.34f, 0.14f)); ci.DrawRect(new Rect2(rp - new Vector2(11, 8), new Vector2(22, 16)), innerRing, false, 2.5f); }
                     }
                     if (_fontBold != null)
-                        ci.DrawString(_fontBold, rp + new Vector2(-20f, -34f - pulse * 4f), "RELIC", HorizontalAlignment.Left, -1, 11, new Color(0.52f, 0.98f, 1f));
+                    {
+                        string rLbl = sealedByGuards ? $"SEALED ({sealGuards})" : "RELIC";
+                        ci.DrawString(_fontBold, rp + new Vector2(sealedByGuards ? -34f : -20f, -34f - pulse * 4f), rLbl, HorizontalAlignment.Left, -1, 11, sealedByGuards ? new Color(1f, 0.56f, 0.38f) : new Color(0.52f, 0.98f, 1f));
+                    }
                 }
                 else
                 {
@@ -4944,7 +4951,7 @@ namespace ForsakenLords.Rendering
 
                 if (b.ActiveTraineeIds.Count > 0 && b.Faction == LocalFaction)
                 {
-                    var tr = _world.GetUnit(b.ActiveTraineeIds[0]);
+                    var tr = _world.GetActiveDojoTrainee(b);
                     if (tr != null && tr.TrainingTargetType.HasValue)
                     {
                         string tName = GameCatalog.GetUnit(tr.TrainingTargetType.Value).Name.ToUpperInvariant();

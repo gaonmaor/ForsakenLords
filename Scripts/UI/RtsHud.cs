@@ -576,6 +576,8 @@ namespace ForsakenLords.UI
         private VBoxContainer? _loreBoxRef;
         private Label? _loreSubLbl;
         private Button? _pauseResumeBtn;
+        private Button? _pauseEndGameBtn;
+        private float _pauseEndConfirmTimer;
         private HBoxContainer? _pausePinnedRow;
         private Button? _manualBtn;
         private HBoxContainer? _pinStrip;
@@ -661,7 +663,7 @@ namespace ForsakenLords.UI
         private Button? _titleSettingsPill;
         private readonly Dictionary<BattleMutator, Button> _mutatorBtns = new();
         private PanelContainer? _blessingOverlay;
-        private HBoxContainer? _blessingRow;
+        private GridContainer? _blessingRow;
         private string _lastBlessingKey = "";
         private PanelContainer _saveLoadModal = null!;
         private VBoxContainer _saveLoadListBox = null!;
@@ -785,7 +787,7 @@ namespace ForsakenLords.UI
         private Label _modeBanner = null!;
         private Control _bannerPanel = null!;
         private VBoxContainer _toastLane = null!;
-        private sealed class ToastEntry { public PanelContainer Panel = null!; public float Life; public float MaxLife; }
+        private sealed class ToastEntry { public PanelContainer Panel = null!; public string Text = ""; public float Life; public float MaxLife; }
         private readonly List<ToastEntry> _toasts = new();
 
         private Control _tabBuild = null!;
@@ -1980,6 +1982,24 @@ namespace ForsakenLords.UI
                 _armyBtn.OffsetTop = armyTop;
                 _armyBtn.OffsetBottom = armyTop + armyH;
             }
+            if (_blessingOverlay != null)
+            {
+                bool portBl = portraitSafe || realVpW < 560f;
+                float blHalfW = MathF.Min(portBl ? 196f : 330f, MathF.Max(154f, (realVpW - 16f) * 0.5f));
+                float blTop = shortPhone ? 68f : 86f;
+                _blessingOverlay.OffsetLeft = -blHalfW;
+                _blessingOverlay.OffsetRight = blHalfW;
+                _blessingOverlay.OffsetTop = blTop;
+                _blessingOverlay.OffsetBottom = blTop + (portBl ? 210f : 108f);
+                if (_blessingRow != null)
+                {
+                    _blessingRow.Columns = portBl ? 1 : 3;
+                    float btnW = portBl ? Math.Clamp(blHalfW * 2f - 28f, 180f, 340f) : Math.Clamp((blHalfW * 2f - 44f) / 3f, 130f, 206f);
+                    float btnH = portBl ? 52f : 62f;
+                    foreach (Node ch in _blessingRow.GetChildren())
+                        if (ch is Button bb) bb.CustomMinimumSize = new Vector2(btnW, btnH);
+                }
+            }
             if (_toastLane != null)
             {
                 bool bannerVis = _bannerPanel != null && _bannerPanel.Visible;
@@ -1994,23 +2014,16 @@ namespace ForsakenLords.UI
                     float heroBot = _heroStrip.Position.Y + heroH;
                     top = MathF.Max(top, heroBot + 6f);
                 }
+                if (_blessingOverlay != null && _blessingOverlay.Visible)
+                {
+                    float blBot = _blessingOverlay.OffsetBottom > 10f ? _blessingOverlay.OffsetBottom : 200f;
+                    top = MathF.Max(top, blBot + 8f);
+                }
                 float toastHalfW = MathF.Min(230f, MathF.Max(140f, (realVpW - 16f) * 0.5f));
                 _toastLane.OffsetLeft = -toastHalfW;
                 _toastLane.OffsetRight = toastHalfW;
                 _toastLane.OffsetTop = top;
                 _toastLane.OffsetBottom = top + 118f;
-            }
-            if (_blessingOverlay != null)
-            {
-                float blHalfW = MathF.Min(310f, MathF.Max(160f, (realVpW - 16f) * 0.5f));
-                _blessingOverlay.OffsetLeft = -blHalfW;
-                _blessingOverlay.OffsetRight = blHalfW;
-                if (_blessingRow != null)
-                {
-                    float btnW = Math.Clamp((blHalfW * 2f - 40f) / 3f, 108f, 188f);
-                    foreach (Node ch in _blessingRow.GetChildren())
-                        if (ch is Button bb) bb.CustomMinimumSize = new Vector2(btnW, 46f);
-                }
             }
             if (_spectatorBanner != null)
             {
@@ -2514,14 +2527,29 @@ namespace ForsakenLords.UI
                 float a = te.Life < 0.55f ? Math.Clamp(te.Life / 0.55f, 0f, 1f) : 1f;
                 te.Panel.Modulate = new Color(1f, 1f, 1f, a);
             }
+            if (_pauseEndConfirmTimer > 0f)
+            {
+                _pauseEndConfirmTimer -= dt;
+                if (_pauseEndConfirmTimer <= 0f && _pauseEndGameBtn != null)
+                    _pauseEndGameBtn.Text = "END GAME";
+            }
         }
 
         public void ShowToast(string text, Color accentColor)
         {
             if (_toastLane == null || string.IsNullOrWhiteSpace(text)) return;
+            for (int i = 0; i < _toasts.Count; i++)
+            {
+                if (_toasts[i].Text == text && _toasts[i].Life > _toasts[i].MaxLife - 1.2f)
+                {
+                    _toasts[i].Life = _toasts[i].MaxLife;
+                    return;
+                }
+            }
             if ((_missionPill != null && _missionPill.Visible)
                 || (_heroStrip != null && _heroStrip.Visible)
-                || (_bannerPanel != null && _bannerPanel.Visible))
+                || (_bannerPanel != null && _bannerPanel.Visible)
+                || (_blessingOverlay != null && _blessingOverlay.Visible))
             {
                 Vector2 vpNow = GetViewport().GetVisibleRect().Size;
                 int mmHNow = vpNow.Y < 520f ? 106 : (vpNow.X < 1180f ? 128 : (vpNow.X >= 1760f ? 172 : 152));
@@ -2532,15 +2560,25 @@ namespace ForsakenLords.UI
                 _toasts[0].Panel.QueueFree();
                 _toasts.RemoveAt(0);
             }
+            float laneW = _toastLane.Size.X > 80f ? _toastLane.Size.X : MathF.Max(260f, _toastLane.OffsetRight - _toastLane.OffsetLeft);
+            float maxLblW = MathF.Max(140f, laneW - 34f);
+            float estW = MathF.Min(maxLblW, MathF.Max(140f, text.Length * 7.8f + 16f));
             var pc = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
             pc.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(accentColor.Lerp(new Color(0.58f, 0.56f, 0.64f), 0.58f), 14, 14, 6));
-            var lbl = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            var lbl = new Label
+            {
+                Text = text,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                AutowrapMode = text.Length * 7.8f > maxLblW ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off,
+                CustomMinimumSize = text.Length * 7.8f > maxLblW ? new Vector2(maxLblW, 0f) : new Vector2(estW, 0f),
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
             lbl.AddThemeFontOverride("font", _fontBold);
             lbl.AddThemeFontSizeOverride("font_size", 14);
             lbl.AddThemeColorOverride("font_color", accentColor.Lightened(0.28f));
             pc.AddChild(lbl);
             _toastLane.AddChild(pc);
-            _toasts.Add(new ToastEntry { Panel = pc, Life = 2.85f, MaxLife = 2.85f });
+            _toasts.Add(new ToastEntry { Panel = pc, Text = text, Life = 2.85f, MaxLife = 2.85f });
         }
 
         public void ClearToasts()
@@ -4059,8 +4097,16 @@ namespace ForsakenLords.UI
                 if (_activeTopModal != null) { _activeTopModal.Visible = false; _activeTopModal = null; }
                 _restorePauseOnModalClose = false;
                 _pauseSettingsOnly = false;
+                _pauseEndConfirmTimer = 0f;
+                if (_pauseEndGameBtn != null) _pauseEndGameBtn.Text = "END GAME";
                 if (_pauseHeaderLbl != null) _pauseHeaderLbl.Text = "PAUSED";
-                if (_pauseSubLbl != null) _pauseSubLbl.Text = "Match halted — quick actions & settings";
+                if (_pauseSubLbl != null)
+                {
+                    if (_world != null && _world.Mutators != BattleMutator.None)
+                        _pauseSubLbl.Text = $"Match halted  •  Mutators: {FormatMutatorSummary(_world.Mutators)}";
+                    else
+                        _pauseSubLbl.Text = "Match halted — quick actions & settings";
+                }
                 if (_pauseTabBtns.Length == 3) _pauseTabBtns[0].Visible = true;
                 if (_pauseResumeBtn != null) _pauseResumeBtn.Visible = true;
                 if (_pausePinnedRow != null) _pausePinnedRow.Visible = true;
@@ -4078,6 +4124,8 @@ namespace ForsakenLords.UI
             }
             else
             {
+                _pauseEndConfirmTimer = 0f;
+                if (_pauseEndGameBtn != null) _pauseEndGameBtn.Text = "END GAME";
                 _activeTopModal = null;
                 _restorePauseOnModalClose = false;
                 _pauseSettingsOnly = false;
@@ -5083,6 +5131,19 @@ namespace ForsakenLords.UI
             _battleSummaryLbl.Text = string.Join("  •  ", parts);
         }
 
+        private static string FormatMutatorSummary(BattleMutator m)
+        {
+            var names = new List<string>(7);
+            if ((m & BattleMutator.BloodMoon) != 0) names.Add("Blood Moon");
+            if ((m & BattleMutator.RichVeins) != 0) names.Add("Rich Veins");
+            if ((m & BattleMutator.FoglessWar) != 0) names.Add("Fogless");
+            if ((m & BattleMutator.HeroicAwakening) != 0) names.Add("Heroic");
+            if ((m & BattleMutator.RapidSiege) != 0) names.Add("Rapid Siege");
+            if ((m & BattleMutator.RelicStorm) != 0) names.Add("Relic Storm");
+            if ((m & BattleMutator.BountyFrenzy) != 0) names.Add("Bounty Frenzy");
+            return string.Join(", ", names);
+        }
+
         private void RefreshBlessingOverlay()
         {
             if (_world == null) return;
@@ -5092,15 +5153,16 @@ namespace ForsakenLords.UI
                 _blessingOverlay.AddThemeStyleboxOverride("panel", MakeOrnatePanelStyle(new Color(0.10f, 0.08f, 0.16f, 0.96f), 40, 12, 8));
                 _blessingOverlay.AnchorLeft = 0.5f; _blessingOverlay.AnchorRight = 0.5f;
                 _blessingOverlay.AnchorTop = 0; _blessingOverlay.AnchorBottom = 0;
-                _blessingOverlay.OffsetLeft = -310; _blessingOverlay.OffsetRight = 310;
-                _blessingOverlay.OffsetTop = 88; _blessingOverlay.OffsetBottom = 180;
+                _blessingOverlay.OffsetLeft = -330; _blessingOverlay.OffsetRight = 330;
+                _blessingOverlay.OffsetTop = 86; _blessingOverlay.OffsetBottom = 194;
                 var vb = new VBoxContainer(); vb.AddThemeConstantOverride("separation", 6);
                 var hdr = new Label { Text = "* WAR BLESSING — CHOOSE 1 OF 3 *", HorizontalAlignment = HorizontalAlignment.Center };
                 hdr.AddThemeFontOverride("font", _fontBold); hdr.AddThemeFontSizeOverride("font_size", 12);
                 hdr.AddThemeColorOverride("font_color", new Color(1f, 0.86f, 0.34f));
                 vb.AddChild(hdr);
-                _blessingRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-                _blessingRow.AddThemeConstantOverride("separation", 8);
+                _blessingRow = new GridContainer { Columns = IsPortraitPhoneLayout ? 1 : 3, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                _blessingRow.AddThemeConstantOverride("h_separation", 8);
+                _blessingRow.AddThemeConstantOverride("v_separation", 6);
                 vb.AddChild(_blessingRow);
                 _blessingOverlay.AddChild(vb);
                 _hudLayer.AddChild(_blessingOverlay);
@@ -5112,22 +5174,72 @@ namespace ForsakenLords.UI
                 return;
             }
             string key = string.Join(",", _world.PendingBlessingChoices);
+            bool needLayout = !_blessingOverlay.Visible;
             if (key != _lastBlessingKey && _blessingRow != null)
             {
                 _lastBlessingKey = key;
+                needLayout = true;
                 foreach (Node ch in _blessingRow.GetChildren()) ch.QueueFree();
                 for (int i = 0; i < _world.PendingBlessingChoices.Count; i++)
                 {
                     var kind = _world.PendingBlessingChoices[i];
                     var meta = SimulationWorld.GetBlessingMeta(kind);
-                    var b = MakeButton($"{meta.Title}\n{meta.ShortDesc}", new Color(0.52f, 0.30f, 0.68f), 46, 11);
-                    b.CustomMinimumSize = new Vector2(188, 46);
+                    (Texture2D? icon, Color col) = kind switch
+                    {
+                        SurvivalBlessingKind.ForgeOfTitans => (SpriteVault.IconUpgWeapon, new Color(0.84f, 0.38f, 0.22f)),
+                        SurvivalBlessingKind.AegisBastion => (SpriteVault.IconStatArmor, new Color(0.24f, 0.62f, 0.78f)),
+                        SurvivalBlessingKind.GoldenTribute => (SpriteVault.IconOre, new Color(0.86f, 0.68f, 0.18f)),
+                        SurvivalBlessingKind.SwiftMarch => (SpriteVault.IconCmdMove, new Color(0.26f, 0.70f, 0.52f)),
+                        SurvivalBlessingKind.ArcaneSurge => (SpriteVault.IconUpgArcane, new Color(0.46f, 0.36f, 0.86f)),
+                        SurvivalBlessingKind.VampiricFury => (SpriteVault.IconStatHp, new Color(0.78f, 0.22f, 0.36f)),
+                        SurvivalBlessingKind.BastionArtillery => (SpriteVault.IconUpgMasonry, new Color(0.64f, 0.48f, 0.24f)),
+                        SurvivalBlessingKind.VanguardChampion => (SpriteVault.IconCmdCrown, new Color(0.90f, 0.68f, 0.18f)),
+                        _ => (SpriteVault.IconCmdAttack, new Color(0.52f, 0.30f, 0.68f))
+                    };
+                    var b = MakeButton("", col, 62, 11);
+                    b.CustomMinimumSize = new Vector2(196, 62);
+                    b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                    b.ClipText = false;
+                    b.TooltipText = $"{meta.Title}: {meta.ShortDesc}";
+                    var cardBox = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                    cardBox.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+                    cardBox.OffsetLeft = 8; cardBox.OffsetRight = -8; cardBox.OffsetTop = 5; cardBox.OffsetBottom = -5;
+                    cardBox.AddThemeConstantOverride("separation", 6);
+                    if (icon != null)
+                    {
+                        cardBox.AddChild(new TextureRect
+                        {
+                            Texture = icon,
+                            CustomMinimumSize = new Vector2(24, 24),
+                            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                            MouseFilter = Control.MouseFilterEnum.Ignore
+                        });
+                    }
+                    var txtBox = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
+                    txtBox.AddThemeConstantOverride("separation", 1);
+                    var tLbl = new Label { Text = meta.Title, AutowrapMode = TextServer.AutowrapMode.Off, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = Control.MouseFilterEnum.Ignore };
+                    tLbl.AddThemeFontOverride("font", _fontBold); tLbl.AddThemeFontSizeOverride("font_size", 11);
+                    tLbl.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.72f));
+                    var dLbl = new Label { Text = meta.ShortDesc, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = Control.MouseFilterEnum.Ignore };
+                    dLbl.AddThemeFontOverride("font", _fontSemi); dLbl.AddThemeFontSizeOverride("font_size", 10);
+                    dLbl.AddThemeColorOverride("font_color", new Color(0.92f, 0.94f, 0.98f));
+                    txtBox.AddChild(tLbl); txtBox.AddChild(dLbl);
+                    cardBox.AddChild(txtBox);
+                    b.AddChild(cardBox);
                     SurvivalBlessingKind cap = kind;
                     b.Pressed += () => OnPickSurvivalBlessing?.Invoke(cap);
                     _blessingRow.AddChild(b);
                 }
             }
             _blessingOverlay.Visible = true;
+            if (needLayout)
+            {
+                Vector2 vpNow = GetViewport().GetVisibleRect().Size;
+                int mmHNow = vpNow.Y < 520f ? 106 : (vpNow.X < 1180f ? 128 : (vpNow.X >= 1760f ? 172 : 152));
+                ApplyOverlaySafeZones(Math.Max(480f, vpNow.X), Math.Max(320f, vpNow.Y), vpNow.Y < 520f, mmHNow);
+            }
         }
 
         private void RefreshContextDock(bool force)
@@ -6398,21 +6510,25 @@ namespace ForsakenLords.UI
             foreach (Node ch in row.GetChildren()) ch.QueueFree();
             int show = Math.Min(b.ActiveTraineeIds.Count, GameCatalog.MaxDojoQueue);
             int bIdCap = b.Id;
+            var activeTr = _world.GetActiveDojoTrainee(b);
             for (int i = 0; i < show; i++)
             {
                 var tr = _world.GetUnit(b.ActiveTraineeIds[i]);
                 if (tr == null) continue;
                 int uIdCap = tr.Id;
                 UnitType ut = tr.TrainingTargetType ?? tr.Type;
-                bool activeSlot = tr.State == UnitState.TrainingInside;
+                bool activeSlot = activeTr != null && tr.Id == activeTr.Id && tr.State == UnitState.TrainingInside;
+                bool waitingInside = !activeSlot && tr.State == UnitState.TrainingInside;
                 var slot = new Button
                 {
                     CustomMinimumSize = new Vector2(iconPx + 4, iconPx + 4),
                     FocusMode = Control.FocusModeEnum.None,
                     ClipContents = true,
                     TooltipText = activeSlot
-                        ? $"Training #{i + 1}: {GameCatalog.GetUnit(ut).Name} (tap to cancel & refund 100%)"
-                        : $"Walking in #{i + 1}: -> {GameCatalog.GetUnit(ut).Name} (tap to cancel & refund 100%)"
+                        ? $"Training now: {GameCatalog.GetUnit(ut).Name} (tap to cancel & refund 100%)"
+                        : (waitingInside
+                            ? $"Queued inside #{i + 1}: {GameCatalog.GetUnit(ut).Name} (tap to cancel & refund 100%)"
+                            : $"Walking in #{i + 1}: -> {GameCatalog.GetUnit(ut).Name} (tap to cancel & refund 100%)")
                 };
                 slot.SetMeta("compact_chip", true);
                 Color border = activeSlot ? new Color(1f, 0.84f, 0.30f, 0.98f) : new Color(0.46f, 0.68f, 0.92f, 0.78f);
@@ -6503,7 +6619,7 @@ namespace ForsakenLords.UI
             if (b.ActiveTraineeIds.Count > 0)
             {
                 SyncDojoQueueIconStrip(_bldgQueueIconRow, b, 24, ref _lastBldgQueueKey);
-                var tr = _world.GetUnit(b.ActiveTraineeIds[0]);
+                var tr = _world.GetActiveDojoTrainee(b);
                 if (tr != null && tr.TrainingTargetType.HasValue)
                 {
                     string tn = GameCatalog.GetUnit(tr.TrainingTargetType.Value).Name.ToUpperInvariant();
@@ -10192,8 +10308,22 @@ namespace ForsakenLords.UI
             _pauseResumeBtn = resume;
             var endGame = MakeAppleButton("END GAME", new Color(0.56f, 0.18f, 0.18f), 44, 15);
             endGame.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            endGame.TooltipText = "End the current match and return to the Main Menu";
-            endGame.Pressed += () => OnReturnToTitle?.Invoke();
+            endGame.TooltipText = "Tap twice to end the current match and return to the Main Menu";
+            _pauseEndGameBtn = endGame;
+            endGame.Pressed += () =>
+            {
+                if (_pauseEndConfirmTimer > 0f)
+                {
+                    _pauseEndConfirmTimer = 0f;
+                    endGame.Text = "END GAME";
+                    OnReturnToTitle?.Invoke();
+                }
+                else
+                {
+                    _pauseEndConfirmTimer = 3.5f;
+                    endGame.Text = "CONFIRM END?";
+                }
+            };
             pinnedTopRow.AddChild(resume);
             pinnedTopRow.AddChild(endGame);
             rootBox.AddChild(pinnedTopRow);
@@ -10490,13 +10620,20 @@ namespace ForsakenLords.UI
         private void PositionSubtitleAboveDocks()
         {
             if (_subtitlePanel == null || _subtitleLbl == null) return;
-            float vpH = Math.Max(320f, GetViewport().GetVisibleRect().Size.Y);
+            Vector2 vp = GetViewport().GetVisibleRect().Size;
+            float vpW = Math.Max(320f, vp.X);
+            float vpH = Math.Max(320f, vp.Y);
+            float halfW = MathF.Min(280f, vpW * 0.44f);
+            _subtitlePanel.OffsetLeft = -halfW;
+            _subtitlePanel.OffsetRight = halfW;
             float dockTop = vpH;
             if (_drawerPanel != null && _drawerPanel.Visible && _drawerPanel.Size.Y > 4f)
                 dockTop = MathF.Min(dockTop, _drawerPanel.Position.Y);
             if (_contextPanel != null && _contextPanel.Visible && _contextPanel.Size.Y > 4f)
                 dockTop = MathF.Min(dockTop, _contextPanel.Position.Y);
-            float subH = Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 14f, 34f, 72f);
+            if (_cutsceneOverlay != null && _cutsceneOverlay.Visible && _cineBotPanel != null && _cineBotPanel.Size.Y > 4f)
+                dockTop = MathF.Min(dockTop, _cineBotPanel.Position.Y);
+            float subH = Math.Clamp(_subtitleLbl.GetCombinedMinimumSize().Y + 16f, 34f, 116f);
             float bot = dockTop >= vpH - 4f ? (vpH - 24f) : (dockTop - 10f);
             float targetOffBot = bot - vpH;
             float targetOffTop = targetOffBot - subH;

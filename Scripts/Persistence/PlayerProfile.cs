@@ -44,6 +44,7 @@ namespace ForsakenLords.Persistence
         }
         public string CustomMapCode { get; set; } = "";
         public int LastDoctrine { get; set; }
+        public int LastMutators { get; set; }
         public int BestSurvivalWave { get; set; }
         public int BestSurvivalScore { get; set; }
         public bool TutorialCompleted { get; set; }
@@ -274,7 +275,7 @@ namespace ForsakenLords.Persistence
             {
                 if (IsWeb)
                 {
-                    if (json.Length > 1_500_000) return;
+                    if (json.Length > 600_000) return;
                     string escaped = EscapeJsString(json);
                     JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('latest_replay','{escaped}');");
                     return;
@@ -318,7 +319,7 @@ namespace ForsakenLords.Persistence
             {
                 if (IsWeb)
                 {
-                    if (json.Length > 2_000_000) return false;
+                    if (json.Length > 800_000) return false;
                     string escaped = EscapeJsString(json);
                     var res = JavaScriptBridge.Eval($"window.__flStorageSet?window.__flStorageSet('{SlotKey(slot)}','{escaped}'):false;");
                     return res.VariantType == Variant.Type.Bool && res.AsBool();
@@ -384,7 +385,7 @@ namespace ForsakenLords.Persistence
             {
                 if (IsWeb)
                 {
-                    JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SlotKey(slot)}','');");
+                    JavaScriptBridge.Eval($"window.__flStorageRemove?window.__flStorageRemove('{SlotKey(slot)}'):(window.__flStorageSet&&window.__flStorageSet('{SlotKey(slot)}',''));");
                     return;
                 }
                 string path = SlotPath(slot);
@@ -424,7 +425,12 @@ namespace ForsakenLords.Persistence
                 if (IsWeb)
                 {
                     string escaped = EscapeJsString(json);
-                    JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SaveKey}','{escaped}');");
+                    var ok = JavaScriptBridge.Eval($"window.__flStorageSet?window.__flStorageSet('{SaveKey}','{escaped}'):false;");
+                    if (!(ok.VariantType == Variant.Type.Bool && ok.AsBool()))
+                    {
+                        JavaScriptBridge.Eval("window.__flStorageRemove&&window.__flStorageRemove('latest_replay');");
+                        JavaScriptBridge.Eval($"window.__flStorageSet&&window.__flStorageSet('{SaveKey}','{escaped}');");
+                    }
                     return;
                 }
                 string path = SavePath;
