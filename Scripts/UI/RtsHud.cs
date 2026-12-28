@@ -700,6 +700,9 @@ namespace ForsakenLords.UI
         private Button? _armoryAuraBtn;
         private Button? _armoryBannerBtn;
         private Label? _armoryStarsLbl;
+        private Label? _armoryHintLbl;
+        private BattleMutator _hudSelectedMutators;
+        private PlayerProfileData? _lastSyncedProfile;
         private Label? _endRankBadgeLbl;
         private PanelContainer _briefingModal = null!;
         private Label _briefActLbl = null!;
@@ -1866,7 +1869,7 @@ namespace ForsakenLords.UI
                 if (_buildGrid != null)
                     for (int bi = 0; bi < _buildCards.Count; bi++) if (_buildCards[bi].Button.Visible) visBld++;
                 bool needsExtraTallPortraitDrawer = portraitPhone && (_activeTab == 1 || _activeTab == 2);
-                bool xenoCompactSixTab = _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive && (_activeTab == 1 || _activeTab == 2);
+                bool xenoCompactSixTab = portraitPhone && _world != null && _world.GetFaction(LocalFaction).Race == RaceId.XenoHive && (_activeTab == 1 || _activeTab == 2);
                 bool needsTallPortraitDrawer = portraitPhone && ((_activeTab == 0 && visBld > 8) || _activeTab == 3);
                 _drawerPanel.OffsetTop = xenoCompactSixTab ? -204 : (needsExtraTallPortraitDrawer ? -278 : (needsTallPortraitDrawer ? -238 : -180));
                 _drawerPanel.OffsetBottom = -8;
@@ -1981,8 +1984,10 @@ namespace ForsakenLords.UI
                     : (pillVis ? (shortPhone ? 90f : 104f) : (shortPhone ? 60f : 72f));
                 if (_heroStrip != null && _heroStrip.Visible && vpW < 1080f)
                 {
-                    float heroBot = _heroStrip.Position.Y + (portraitSafe ? 92f : 48f);
-                    top = MathF.Max(top, heroBot + 4f);
+                    float actualHeroH = _heroStrip.GetGlobalRect().Size.Y;
+                    float heroH = actualHeroH > 10f ? actualHeroH : (portraitSafe ? 92f : 48f);
+                    float heroBot = _heroStrip.Position.Y + heroH;
+                    top = MathF.Max(top, heroBot + 6f);
                 }
                 float toastHalfW = MathF.Min(230f, MathF.Max(140f, (realVpW - 16f) * 0.5f));
                 _toastLane.OffsetLeft = -toastHalfW;
@@ -2168,6 +2173,64 @@ namespace ForsakenLords.UI
             _bannerPanel != null && _bannerPanel.IsVisibleInTree(), _bannerPanel?.GetGlobalRect() ?? new Rect2(),
             _heroStrip != null && _heroStrip.IsVisibleInTree(), _heroStrip?.GetGlobalRect() ?? new Rect2()
         );
+        public (bool ToastVis, Rect2 ToastRect, bool HeroVis, Rect2 HeroRect, bool BannerVis, Rect2 BannerRect) GetToastAndHeroAuditRects()
+        {
+            bool tVis = false;
+            Rect2 tRect = new Rect2();
+            for (int i = 0; i < _toasts.Count; i++)
+            {
+                var p = _toasts[i].Panel;
+                if (p == null || !p.IsVisibleInTree()) continue;
+                var pr = p.GetGlobalRect();
+                if (pr.Size.X < 2f || pr.Size.Y < 2f) continue;
+                tRect = tVis ? tRect.Merge(pr) : pr;
+                tVis = true;
+            }
+            return (
+                tVis, tRect,
+                _heroStrip != null && _heroStrip.IsVisibleInTree(), _heroStrip?.GetGlobalRect() ?? new Rect2(),
+                _bannerPanel != null && _bannerPanel.IsVisibleInTree(), _bannerPanel?.GetGlobalRect() ?? new Rect2()
+            );
+        }
+        public (int TrainCount, int HiveCount, int Duplicates) GetXenoRosterTabAuditForJudge()
+        {
+            var trainTypes = new HashSet<UnitType>();
+            var hiveTypes = new HashSet<UnitType>();
+            int trainCount = 0, hiveCount = 0, dups = 0;
+            for (int i = 0; i < _trainBtns.Count; i++)
+            {
+                var tb = _trainBtns[i];
+                if (_tabXenoTrain != null && IsDescendantOf(tb.Button, _tabXenoTrain))
+                {
+                    trainCount++;
+                    if (!trainTypes.Add(tb.UnitType)) dups++;
+                }
+                else if (_tabXenoElite != null && IsDescendantOf(tb.Button, _tabXenoElite))
+                {
+                    hiveCount++;
+                    if (!hiveTypes.Add(tb.UnitType)) dups++;
+                }
+            }
+            foreach (var ut in trainTypes)
+                if (hiveTypes.Contains(ut)) dups++;
+            return (trainCount, hiveCount, dups);
+        }
+        public bool HasMapEditorToolbarButtonsForJudge(params string[] labels)
+        {
+            if (_mapEditorBar == null || !_mapEditorBar.IsVisibleInTree()) return false;
+            var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Node ch in _mapEditorBar.FindChildren("*", "Button", true, false))
+            {
+                if (ch is Button b)
+                {
+                    string t = ((b.FindChild("BtnLabel", true, false) as Label)?.Text ?? b.Text ?? "").Trim();
+                    if (!string.IsNullOrEmpty(t)) found.Add(t);
+                }
+            }
+            for (int i = 0; i < labels.Length; i++)
+                if (!found.Contains(labels[i])) return false;
+            return true;
+        }
         public Rect2 GetDrawerRectForJudge() => _drawerPanel?.GetGlobalRect() ?? new Rect2();
         public void SwitchDrawerTabForJudge(int tab) => SwitchDrawerTab(tab);
 
@@ -2430,7 +2493,9 @@ namespace ForsakenLords.UI
         public void ShowToast(string text, Color accentColor)
         {
             if (_toastLane == null || string.IsNullOrWhiteSpace(text)) return;
-            if (_missionPill != null && _missionPill.Visible)
+            if ((_missionPill != null && _missionPill.Visible)
+                || (_heroStrip != null && _heroStrip.Visible)
+                || (_bannerPanel != null && _bannerPanel.Visible))
             {
                 Vector2 vpNow = GetViewport().GetVisibleRect().Size;
                 int mmHNow = vpNow.Y < 520f ? 106 : (vpNow.X < 1180f ? 128 : (vpNow.X >= 1760f ? 172 : 152));
@@ -3220,7 +3285,8 @@ namespace ForsakenLords.UI
                     (int)AiStrategyStyle.Turtle => "Turtle AI",
                     _ => "Random AI"
                 };
-                _battleSummaryLbl.Text = $"{mapName}  •  {diffName}  •  {pRace} vs {eRace}  •  {aiName}";
+                _lastSyncedProfile = profile;
+                RefreshBattleSummaryLabel(profile);
             }
             string appVer = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
             string best = profile.BestWinSeconds > 0f ? $"{(int)(profile.BestWinSeconds / 60f):00}:{(int)(profile.BestWinSeconds % 60f):00}" : "—";
@@ -4038,7 +4104,15 @@ namespace ForsakenLords.UI
             RaceId foeEndRace = world?.GetFaction(LocalFaction == FactionId.Player ? FactionId.Enemy : FactionId.Player).Race ?? RaceId.IronCrown;
             string myBaseName = myEndRace == RaceId.XenoHive ? "Overhive" : "stronghold";
             string foeBaseName = foeEndRace == RaceId.XenoHive ? "Enemy Overhive" : "Enemy stronghold";
-            string summary = won ? $"{foeBaseName} fell in {timeStr}." : $"Your {myBaseName} fell after {timeStr}.";
+            string summary;
+            if (world != null && world.IsTutorialMode)
+                summary = won ? $"Tutorial complete in {timeStr}." : $"Tutorial ended after {timeStr}.";
+            else if (world != null && world.IsSurvivalMode)
+                summary = $"Survived {world.SurvivalWave} waves ({timeStr}).";
+            else if (won && world != null && world.ActiveMissionId > 0 && world.ActiveMissionGoalKind != MissionGoalKind.DestroyStronghold)
+                summary = $"Objective complete in {timeStr}.";
+            else
+                summary = won ? $"{foeBaseName} fell in {timeStr}." : $"Your {myBaseName} fell after {timeStr}.";
             _endStats.Text = summary;
             if (_endReportGrid != null)
             {
@@ -4903,11 +4977,58 @@ namespace ForsakenLords.UI
 
         public void SetSelectedMutators(BattleMutator mut)
         {
+            _hudSelectedMutators = mut;
             foreach (var kv in _mutatorBtns)
             {
                 bool on = (mut & kv.Key) != 0;
                 ApplyToggleStyle(kv.Value, new Color(0.84f, 0.44f, 0.20f), on);
             }
+            if (_lastSyncedProfile != null) RefreshBattleSummaryLabel(_lastSyncedProfile);
+        }
+
+        private void RefreshBattleSummaryLabel(PlayerProfileData profile)
+        {
+            if (_battleSummaryLbl == null) return;
+            string mapName = (MapPreset)Math.Clamp(profile.LastMapPreset, 0, 4) switch
+            {
+                MapPreset.ShatteredHighland => "Highland",
+                MapPreset.CrownBasin => "Crown Basin",
+                MapPreset.ObsidianCaldera => "Caldera",
+                MapPreset.SunkenCitadel => "Sunken Citadel",
+                _ => "Twin Fords"
+            };
+            string diffName = (SkirmishDifficulty)Math.Clamp(profile.LastDifficulty, 0, 2) switch
+            {
+                SkirmishDifficulty.Squire => "Squire",
+                SkirmishDifficulty.Forsaken => "Forsaken",
+                _ => "Lord"
+            };
+            string pRace = profile.LastPlayerRace == (int)RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
+            string eRace = profile.LastEnemyRace == (int)RaceId.XenoHive ? "Xeno Hive" : "Iron Crown";
+            string aiName = profile.LastAiStrategy switch
+            {
+                (int)AiStrategyStyle.Balanced => "Balanced AI",
+                (int)AiStrategyStyle.Rush => "Rush AI",
+                (int)AiStrategyStyle.EcoExpand => "Eco AI",
+                (int)AiStrategyStyle.TechAirSiege => "Air/Siege AI",
+                (int)AiStrategyStyle.Turtle => "Turtle AI",
+                _ => "Random AI"
+            };
+            var parts = new List<string> { mapName, diffName, $"{pRace} vs {eRace}", aiName };
+            var doc = (CommanderDoctrine)Math.Clamp(profile.LastDoctrine, 0, 4);
+            if (doc != CommanderDoctrine.Default)
+                parts.Add(GameCatalog.GetDoctrineName(doc));
+            if (_hudSelectedMutators != BattleMutator.None)
+            {
+                var activeMuts = new List<string>();
+                if ((_hudSelectedMutators & BattleMutator.BloodMoon) != 0) activeMuts.Add("Blood Moon");
+                if ((_hudSelectedMutators & BattleMutator.RichVeins) != 0) activeMuts.Add("Rich Veins");
+                if ((_hudSelectedMutators & BattleMutator.FoglessWar) != 0) activeMuts.Add("Fogless");
+                if ((_hudSelectedMutators & BattleMutator.HeroicAwakening) != 0) activeMuts.Add("Heroic");
+                if ((_hudSelectedMutators & BattleMutator.RapidSiege) != 0) activeMuts.Add("Rapid Siege");
+                parts.Add(activeMuts.Count == 1 ? activeMuts[0] : $"{activeMuts.Count} Mutators");
+            }
+            _battleSummaryLbl.Text = string.Join("  •  ", parts);
         }
 
         private void RefreshBlessingOverlay()
@@ -5463,7 +5584,7 @@ namespace ForsakenLords.UI
                             if ((b.Type == BuildingType.Barracks || b.Type == BuildingType.ArcaneSanctum) && hasBarD && hasSanD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Templar))
                                 AddCmdTile("-> Dawnbld", SpriteVault.ForUnitType(UnitType.Templar), new Color(0.94f, 0.76f, 0.32f), () => OnCrossTrainUnit?.Invoke(UnitType.Templar), $"Cross-Train Shieldguard/Sunpriest -> Dawnblade\n{GameCatalog.GetUnitTooltip(UnitType.Templar)}", GameCatalog.Templar.TrainCostTimber, GameCatalog.Templar.TrainCostOre);
                             if ((b.Type == BuildingType.ArcheryRange || b.Type == BuildingType.ArcaneSanctum) && hasArcD && hasSanD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Spellbow))
-                                AddCmdTile("-> Starfall", SpriteVault.ForUnitType(UnitType.Spellbow), new Color(0.44f, 0.68f, 0.96f), () => OnCrossTrainUnit?.Invoke(UnitType.Spellbow), $"Cross-Train Longbowman/Sunpriest -> Starfall\n{GameCatalog.GetUnitTooltip(UnitType.Spellbow)}", GameCatalog.Spellbow.TrainCostTimber, GameCatalog.Spellbow.TrainCostOre);
+                                AddCmdTile("-> Starweaver", SpriteVault.ForUnitType(UnitType.Spellbow), new Color(0.44f, 0.68f, 0.96f), () => OnCrossTrainUnit?.Invoke(UnitType.Spellbow), $"Cross-Train Longbowman/Sunpriest -> Starweaver\n{GameCatalog.GetUnitTooltip(UnitType.Spellbow)}", GameCatalog.Spellbow.TrainCostTimber, GameCatalog.Spellbow.TrainCostOre);
                             if (hasBarD && hasArcD && hasSanD && _world.IsUnitUnlockedInCampaign(LocalFaction, UnitType.Champion))
                                 AddCmdTile("-> Archon", SpriteVault.ForUnitType(UnitType.Champion), new Color(0.96f, 0.56f, 0.24f), () => OnCrossTrainUnit?.Invoke(UnitType.Champion), $"Tri-Master: Train any T2 Hybrid at its 3rd Dojo -> Grand Archon\n{GameCatalog.GetUnitTooltip(UnitType.Champion)}", GameCatalog.Champion.TrainCostTimber, GameCatalog.Champion.TrainCostOre);
                             if (b.Type == BuildingType.Barracks)
@@ -6911,8 +7032,10 @@ namespace ForsakenLords.UI
             edSeed.TooltipText = "Generate a new random map seed.";
             edSeed.Pressed += () => OnMapEditorNewSeed?.Invoke();
             var edUndo = MakeButton("UNDO", new Color(0.62f, 0.48f, 0.26f), 44, 12); edUndo.CustomMinimumSize = new Vector2(66, 44);
+            edUndo.TooltipText = "Undo last stroke [Ctrl+Z]";
             edUndo.Pressed += () => OnMapEditorUndo?.Invoke();
             var edRedo = MakeButton("REDO", new Color(0.54f, 0.56f, 0.32f), 44, 12); edRedo.CustomMinimumSize = new Vector2(66, 44);
+            edRedo.TooltipText = "Redo undone stroke [Ctrl+Y / Ctrl+Shift+Z]";
             edRedo.Pressed += () => OnMapEditorRedo?.Invoke();
             var edHeal = MakeButton("+HEAL", new Color(0.22f, 0.58f, 0.52f), 44, 11); edHeal.CustomMinimumSize = new Vector2(66, 44);
             edHeal.Pressed += () => OnMapEditorStampSelect?.Invoke(0);
@@ -9484,7 +9607,7 @@ namespace ForsakenLords.UI
 
                 var keysCard = new PanelContainer();
                 keysCard.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.95f), new Color(0.62f, 0.72f, 0.88f, 0.48f), 1, 12, 8));
-                var kl = new Label { Text = "QUICK SHORTCUTS:  [WASD] Pan   [V] A-Move   [L] Patrol   [Shift+RClick] Queue   [O] Form   [F6] Army   [1–4] Pins   [Q/E] Skill/Ult   [C/N] Items   [K] Ping   [B] Burrow   [Tab/.] Idle", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+                var kl = new Label { Text = "QUICK SHORTCUTS:  [WASD] Pan   [V] A-Move   [L] Patrol   [Shift+RClick] Queue   [O] Form   [F6] Army   [, / F7] Idle Army   [I] Wounded   [/] Prod   [1–4] Pins   [Q/E] Skill/Ult   [C/N] Items   [K] Ping   [B] Burrow   [H] Keep   [Space] Alert   [Tab/.] Idle Worker   [Alt+B/R/M] Militia/Repair/Mute", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
                 kl.AddThemeFontOverride("font", _fontBold); kl.AddThemeFontSizeOverride("font_size", 11); kl.AddThemeColorOverride("font_color", new Color(0.94f, 0.86f, 0.56f));
                 keysCard.AddChild(kl);
                 _loreContentBox.AddChild(keysCard);
@@ -9516,11 +9639,11 @@ namespace ForsakenLords.UI
                 tree.Nodes.Add(new TechNode { Label = "ARCHERY", SubLabel = "Longbowman", CostTimber = GameCatalog.ArcheryRange.CostTimber, CostOre = GameCatalog.ArcheryRange.CostOre, Pos = new(324, 268), Icon = SpriteVault.BldArcheryRange, Accent = steel, Detail = "Archery Range — Ranged Dojo. Evolves Peasants into Longbowmen (anti-air) and teaches the Archery art." });
                 tree.Nodes.Add(new TechNode { Label = "SANCTUM", SubLabel = "Sunpriest", CostTimber = GameCatalog.ArcaneSanctum.CostTimber, CostOre = GameCatalog.ArcaneSanctum.CostOre, Pos = new(324, 336), Icon = SpriteVault.BldArcaneSanctum, Accent = arc, Detail = "Arcane Sanctum — Trains Sunpriests (heal + Sunfire), teaches Arcane art, and researches Arcane Mastery." });
                 tree.Nodes.Add(new TechNode { Label = "WATCHTOWER", SubLabel = "Frost / Cannon", CostTimber = GameCatalog.Watchtower.CostTimber, CostOre = GameCatalog.Watchtower.CostOre, Pos = new(540, 74), Icon = SpriteVault.BldWatchtower, Accent = steel, Detail = "Watchtower — Upgrades into Arcane Frost Spire (single-target slow) or Heavy Cannon Bastion (AoE splash)." });
-                tree.Nodes.Add(new TechNode { Label = "STABLES", SubLabel = "Mounted Cavalry", CostTimber = GameCatalog.Stables.CostTimber, CostOre = GameCatalog.Stables.CostOre, Pos = new(540, 152), Icon = SpriteVault.BldStables, Accent = gold, Detail = "Warhorse Stables — Mounts Shieldguard->Sunlance, Longbowman->Windstrider, Sunpriest->Dawnstrider & Stormrider Captain." });
-                tree.Nodes.Add(new TechNode { Label = "BLACKSMITH", SubLabel = "Ballista • Arms", CostTimber = GameCatalog.Blacksmith.CostTimber, CostOre = GameCatalog.Blacksmith.CostOre, Pos = new(540, 232), Icon = SpriteVault.BldBlacksmith, Accent = fire, Detail = "Blacksmith — Researches Weapons/Armor, crafts Ironbolt Ballistas, and trains Ironbreaker, Arbalest & Pyromancer." });
+                tree.Nodes.Add(new TechNode { Label = "STABLES", SubLabel = "Mounted • Griffin", CostTimber = GameCatalog.Stables.CostTimber, CostOre = GameCatalog.Stables.CostOre, Pos = new(540, 152), Icon = SpriteVault.BldStables, Accent = gold, Detail = "Warhorse Stables — Mounts Shieldguard->Sunlance, Longbowman->Windstrider, Sunpriest->Dawnstrider, Stormrider Captain & Skyclaw Griffins (Keep T2+)." });
+                tree.Nodes.Add(new TechNode { Label = "BLACKSMITH", SubLabel = "Arms • Siege Tech", CostTimber = GameCatalog.Blacksmith.CostTimber, CostOre = GameCatalog.Blacksmith.CostOre, Pos = new(540, 232), Icon = SpriteVault.BldBlacksmith, Accent = fire, Detail = "Blacksmith — Researches Weapons, Armor & Torsion Guild siege upgrades; crafts Ironbolt Ballistas and trains Ironbreaker, Arbalest & Pyromancer." });
                 tree.Nodes.Add(new TechNode { Label = "ALTAR", SubLabel = "3 Heroes • Vigor", CostTimber = GameCatalog.AltarOfLords.CostTimber, CostOre = GameCatalog.AltarOfLords.CostOre, Pos = new(540, 310), Icon = SpriteVault.BldAltar, Accent = arc, Detail = "Altar of Lords — Ascends up to 3 Heroes, revives fallen Heroes keeping Relics, and researches Sacred Vigor." });
-                tree.Nodes.Add(new TechNode { Label = "FOUNDRY", SubLabel = "Sapper • Trebuchet", CostTimber = GameCatalog.SiegeWorkshop.CostTimber, CostOre = GameCatalog.SiegeWorkshop.CostOre, Pos = new(756, 134), Icon = SpriteVault.BldSiegeWorkshop, Accent = fire, Detail = "Siege Foundry (Requires Keep T2 + Blacksmith) — Builds Ballistas, Alchemist Sappers (2.8× fire splash), Brimstone Trebuchets & Torsion Guild." });
-                tree.Nodes.Add(new TechNode { Label = "WYRMSPIRE", SubLabel = "Dragon • Griffin", CostTimber = GameCatalog.DragonRoost.CostTimber, CostOre = GameCatalog.DragonRoost.CostOre, Pos = new(756, 252), Icon = SpriteVault.BldDragonRoost, Accent = fire, Detail = "Wyrmspire (Requires Keep T2 + Altar) — Hatches flying Emberwyrm Dragons, Skyclaw Griffins & Volcanic Scales." });
+                tree.Nodes.Add(new TechNode { Label = "FOUNDRY", SubLabel = "Sapper • Trebuchet", CostTimber = GameCatalog.SiegeWorkshop.CostTimber, CostOre = GameCatalog.SiegeWorkshop.CostOre, Pos = new(756, 134), Icon = SpriteVault.BldSiegeWorkshop, Accent = fire, Detail = "Siege Foundry (Requires Keep T2 + Blacksmith) — Builds Ballistas, Alchemist Sappers (2.8× fire splash) & Brimstone Trebuchets." });
+                tree.Nodes.Add(new TechNode { Label = "WYRMSPIRE", SubLabel = "Emberwyrm Dragon", CostTimber = GameCatalog.DragonRoost.CostTimber, CostOre = GameCatalog.DragonRoost.CostOre, Pos = new(756, 252), Icon = SpriteVault.BldDragonRoost, Accent = fire, Detail = "Wyrmspire (Requires Keep T2 + Altar) — Hatches flying Emberwyrm Dragons & researches Volcanic Scales." });
 
                 tree.Edges.AddRange(new[] { (0,1),(0,2),(0,3),(0,4),(2,5),(0,6),(3,7),(3,8),(3,9),(8,10),(9,11) });
                 var detailLbl = new Label { Text = _ironTechSelectedDetail, HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -9680,7 +9803,7 @@ namespace ForsakenLords.UI
                     var spec = GameCatalog.GetUnit(ut);
                     bool isXeno = spec.IsXeno;
                     if (_manualBestiaryFilter == 1 && (isXeno || isBoss)) continue;
-                    if (_manualBestiaryFilter == 2 && !isXeno) continue;
+                    if (_manualBestiaryFilter == 2 && (!isXeno || isBoss)) continue;
                     if (_manualBestiaryFilter == 3 && !isBoss) continue;
 
                     var info = LoreCatalog.GetUnitTacticalInfo(ut);
@@ -10223,7 +10346,7 @@ namespace ForsakenLords.UI
                  "Use bottom-left CMD to open/hide Unit Commands (auto-selects your army if nothing is selected) and HUD to open/hide Build/Train/Elite/Tech/Duty. Tap any unit/building or double-tap ground to gather, build, enter Dojos, or attack. Long-press any friendly unit, tower, or Keep for its floating Quick Menu. Drag inside menus/codex to touch-scroll.",
                  new Color(0.56f, 0.90f, 0.64f)),
                 ("HOTKEYS, SAVES & LAZY WORKERS",
-                 "WASD/Arrows pan · 1–4 & Ctrl+1–4 Pins · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · O Formation · C/N Hero Items · K Ping · F4 LAN Ping · F5/F9 Save/Load · H Keep · [.] or Tab idle \"! Zzz\" · Space Alert · B Burrow · V Attack-Move · ` Pause.",
+                 "WASD/Arrows pan · 1–4 & Ctrl+1–4 Pins · 5/0 Cmdr · F1–F3 Heroes · F6 All Army · , / F7 Idle Army · I Wounded · / Prod · O Formation · C/N Items · K Ping · F4 LAN Ping · F5/F9 Save/Load · H Keep · [.] or Tab Idle Worker · Space Alert · L Patrol · B Burrow · V A-Move · Alt+B/R/M Militia/Repair/Mute · ` Pause.",
                  new Color(1f, 0.84f, 0.34f)),
                 ("HEROES, FACTIONS & 16-MISSION STORY",
                  "Ascend up to 3 T2+ veterans into Heroes at the Altar or Overhive (100 Ore) — combat units show a dimmed 'Need Altar' / 'Need Lair' / 'Need T2+' hint tile until ready. Iron Crown cross-trains at Dojos; Xeno Hive morphs Drones on Bio-Creep with Overhive Larva (2× hatch). Includes LAN PvP & Survival 2.0.",
@@ -10263,9 +10386,21 @@ namespace ForsakenLords.UI
 
         public void SyncMasteryArmory(PlayerProfileData profile)
         {
-            if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"* {profile.CountTotalCampaignStars()}/48";
-            if (_armoryAuraBtn != null) _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)}";
-            if (_armoryBannerBtn != null) _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)}";
+            int auraUnlocked = 0, bannerUnlocked = 0;
+            for (int i = 0; i < 4; i++) { if (profile.IsAuraUnlocked(i)) auraUnlocked++; if (profile.IsBannerUnlocked(i)) bannerUnlocked++; }
+            if (_armoryStarsLbl != null) _armoryStarsLbl.Text = $"* {profile.CountTotalCampaignStars()}/48 Stars  •  {profile.Wins} Wins";
+            if (_armoryAuraBtn != null) _armoryAuraBtn.Text = $"Aura: {PlayerProfileData.GetAuraName(profile.SelectedHeroAura)} ({auraUnlocked}/4)";
+            if (_armoryBannerBtn != null) _armoryBannerBtn.Text = $"Banner: {PlayerProfileData.GetBannerName(profile.SelectedKeepBanner)} ({bannerUnlocked}/4)";
+            if (_armoryHintLbl != null)
+            {
+                string nextAura = !profile.IsAuraUnlocked(1) ? "Next Aura: Solar Halo (3*)"
+                    : (!profile.IsAuraUnlocked(2) ? "Next Aura: Astral Frost (10*)"
+                    : (!profile.IsAuraUnlocked(3) ? "Next Aura: Voidflame (18* or Survival W5)" : "All Hero Auras Unlocked!"));
+                string nextBanner = !profile.IsBannerUnlocked(1) ? "Next Banner: Gilded Sun (2 Wins)"
+                    : (!profile.IsBannerUnlocked(2) ? "Next Banner: Obsidian (5 Wins)"
+                    : (!profile.IsBannerUnlocked(3) ? "Next Banner: Starwarden (8* or Survival W3)" : "All Keep Banners Unlocked!"));
+                _armoryHintLbl.Text = $"{nextAura}  •  {nextBanner}";
+            }
             if (_minimap != null) _minimap.ColorblindMode = profile.ColorblindMode;
             if (_colorblindBtn != null) _colorblindBtn.Text = profile.ColorblindMode ? "PALETTE: COLORBLIND" : "PALETTE: STANDARD";
             if (_hudScaleBtn != null) _hudScaleBtn.Text = UiScalePolicy.SnapScalePct(profile.HudScalePct) == 100 ? "SCALE: DEFAULT" : "RESET TO 100%";
@@ -10410,7 +10545,7 @@ namespace ForsakenLords.UI
             var watchReplay = MakeButton("WATCH REPLAY", new Color(0.56f, 0.42f, 0.72f), 46, 14);
             watchReplay.CustomMinimumSize = new Vector2(144, 46);
             watchReplay.Pressed += () => { _endModal.Visible = false; OnOpenReplay?.Invoke(); };
-            var replay = MakeButton("PLAY AGAIN", new Color(0.28f, 0.56f, 0.32f), 46, 15); replay.CustomMinimumSize = new Vector2(126, 46); replay.Pressed += () => OnStartMatch?.Invoke();
+            var replay = MakeButton("PLAY AGAIN", new Color(0.28f, 0.56f, 0.32f), 46, 15); replay.CustomMinimumSize = new Vector2(126, 46); replay.Pressed += () => (OnRestartCurrentMode ?? OnStartMatch)?.Invoke();
             var menu = MakeButton("MAIN MENU", new Color(0.32f, 0.34f, 0.40f), 46, 15); menu.CustomMinimumSize = new Vector2(126, 46); menu.Pressed += () => OnReturnToTitle?.Invoke();
             btnRow.AddChild(_nextMissionBtn); btnRow.AddChild(watchReplay); btnRow.AddChild(replay); btnRow.AddChild(menu);
             if (!IsWeb) { var exit = MakeButton("EXIT", new Color(0.56f, 0.20f, 0.20f), 46, 15); exit.CustomMinimumSize = new Vector2(96, 46); exit.Pressed += () => OnExitGame?.Invoke(); btnRow.AddChild(exit); }
@@ -10484,6 +10619,10 @@ namespace ForsakenLords.UI
             _armoryBannerBtn.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             _armoryBannerBtn.Pressed += () => OnCycleKeepBanner?.Invoke();
             armBox.AddChild(_armoryBannerBtn);
+            _armoryHintLbl = new Label { Text = "Next Aura: Solar Halo (3*)  •  Next Banner: Gilded Sun (2 Wins)", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            _armoryHintLbl.AddThemeFontOverride("font", _fontSemi); _armoryHintLbl.AddThemeFontSizeOverride("font_size", 12);
+            _armoryHintLbl.AddThemeColorOverride("font_color", new Color(0.76f, 0.84f, 0.94f));
+            armBox.AddChild(_armoryHintLbl);
             armCard.AddChild(armBox);
             cArmory.AddChild(armCard);
             cBox.AddChild(cArmory);

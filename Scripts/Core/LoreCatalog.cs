@@ -362,7 +362,7 @@ namespace ForsakenLords.Core
                 Kind = RelicKind.HornOfTheAncients,
                 Name = "Horn of the Ancients",
                 OriginLore = "A gilded warhorn sounded at the founding of the Iron Crown; its call steels every heart within earshot.",
-                EffectSummary = "Aura: +10% Attack Damage to nearby allies."
+                EffectSummary = "Aura: +14% Attack Damage & +10% Move Speed to nearby allies (210px)."
             },
             new()
             {

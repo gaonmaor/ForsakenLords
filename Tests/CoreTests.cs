@@ -15,7 +15,7 @@ namespace ForsakenLords.Tests
             {
                 string root = FindRepoRoot()!;
                 bool fast = args.Length > 1 && args[1] == "--fast";
-                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.62.0", includeAllDifficulties: !fast, saveReplays: true);
+                var rep = CampaignPlaytestJudge.RunFullSuite(root, "1.63.0", includeAllDifficulties: !fast, saveReplays: true);
                 string md = CampaignPlaytestJudge.BuildMarkdownReport(rep);
                 string outPath = System.IO.Path.Combine(root, "CAMPAIGN_JUDGE_REPORT.md");
                 System.IO.File.WriteAllText(outPath, md, System.Text.Encoding.UTF8);
@@ -26,7 +26,7 @@ namespace ForsakenLords.Tests
                 foreach (var s in rep.Suggestions) Console.WriteLine("  [SUGGEST] " + s);
                 return 0;
             }
-            Console.WriteLine("=== Forsaken Lords Core Tests (v1.62.0) ===");
+            Console.WriteLine("=== Forsaken Lords Core Tests (v1.63.0) ===");
 
             Run("Deterministic map & valid Keep-to-Keep A* path", TestMapAndPathfinding);
             Run("All 3 map presets walkable & deterministic", TestAllMapPresets);
@@ -499,6 +499,7 @@ namespace ForsakenLords.Tests
             Run("v1.63.0 Wave-32B: Portrait IsPortraitPhoneLayout, Modal/Pause hotkey & camera guards, WebAudio stealing & Xeno audio purity", TestV163Wave32BPortraitTouchInputAudioAndWebAudio);
             Run("v1.63.0 Wave-33A: Attack-Move heals/auto-cast, Xeno morph-loop fix, Siege splash, Squire Dojos & persistent AegisBastion", TestV163Wave33ABalanceAutoCastMorphLoopAndSurvivalHp);
             Run("v1.63.0 Wave-33B: LAN RefreshPop/Income/Orders, Host disconnect, FLGZ replay, StartTime scrub & SaveCodec fv/bounds", TestV163Wave33BLanSaveReplayAndProfileHardening);
+            Run("v1.63.0 Wave-34: Codex/Tooltip parity, Modal UX, Squire cap, Spacebar 1-based alert & Judge v6 evolution", TestV163Wave34CodexModalUxAndJudgeEvolution);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9906,8 +9907,9 @@ namespace ForsakenLords.Tests
         {
             string root = FindRepoRoot()!;
             string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
-            Assert(sim.Contains("Enemy.Race == RaceId.XenoHive && spec.IsOrganic && type != BuildingType.BroodPit && CountWorkers(FactionId.Enemy) <= 2"),
-                "TryStartEnemyBuilding must never morph the Xeno AI's last 2 Drones into non-supply buildings.");
+            Assert(sim.Contains("int reserveWorkers = type == BuildingType.BroodPit ? 1 : 2;")
+                && sim.Contains("CountWorkers(FactionId.Enemy) - pendingMorphs <= reserveWorkers"),
+                "TryStartEnemyBuilding must subtract pending organic morphs and never morph the Xeno AI's last 2 Drones into non-supply buildings.");
         }
 
         private static void TestV157M19NoTrappedCampaignStarterUnits()
@@ -10987,6 +10989,51 @@ namespace ForsakenLords.Tests
                 "PlayerProfile must check Web __flStorageSet return value and expose LoadMatchSlotBackup.");
             Assert(main.Contains("FLGZ:") && main.Contains("LoadMatchSlotBackup(slot)") && main.Contains("_replayPlayer.Seek(_replayPlayer.StartTime, _world)"),
                 "Main.cs must store FLGZ compressed replays, recover corrupt saves from .bak & seek to ReplayPlayer.StartTime.");
+        }
+
+        private static void TestV163Wave34CodexModalUxAndJudgeEvolution()
+        {
+            // 1. Tooltip & Lore accuracy (525 HP Leviathan, zero 'hydra', complete specialist tooltips, accurate Scroll & Horn text)
+            string levTip = GameCatalog.GetUnitTooltip(UnitType.HiveLeviathan);
+            Assert(levTip.Contains("525 HP") && !levTip.Contains("560 HP"), $"HiveLeviathan tooltip must reflect 525 HP (got: {levTip}).");
+            string spitTip = GameCatalog.GetUnitTooltip(UnitType.AcidSpitter);
+            Assert(!spitTip.Contains("hydra", StringComparison.OrdinalIgnoreCase), $"AcidSpitter tooltip must not contain third-party term 'hydra': {spitTip}");
+            foreach (var ut in new[] { UnitType.Berserker, UnitType.Crossbowman, UnitType.Warlock, UnitType.Catapult, UnitType.GryphonRider })
+            {
+                string tip = GameCatalog.GetUnitTooltip(ut);
+                Assert(tip.Contains("(") && tip.Length > 95, $"{ut} must have a full role tooltip (got: {tip}).");
+            }
+            Assert(GameCatalog.GetRelicBonusSummary(RelicKind.ScrollOfProtection).Contains("Ward Scroll"),
+                "ScrollOfProtection summary must reflect stored consumable Ward Scroll behavior.");
+            var horn = Array.Find(LoreCatalog.Relics, r => r.Kind == RelicKind.HornOfTheAncients);
+            Assert(horn != null && horn.EffectSummary.Contains("+14%") && horn.EffectSummary.Contains("+10%"),
+                $"HornOfTheAncients LoreCatalog summary must match +14% DMG & +10% Speed (got: {horn?.EffectSummary}).");
+
+            // 2. Building unlock summaries match actual spawnable units
+            Assert(GameCatalog.GetBuildingUnlocksSummary(BuildingType.Overhive).Contains("Synapse Lord"), "Overhive unlock summary must mention Synapse Lord.");
+            Assert(GameCatalog.GetBuildingUnlocksSummary(BuildingType.SpawningPool).Contains("Void Stinger"), "SpawningPool unlock summary must mention Void Stinger.");
+            Assert(!GameCatalog.GetBuildingUnlocksSummary(BuildingType.SporeNest).Contains("Synapse Lord"), "SporeNest unlock summary must not list Synapse Lord.");
+
+            // 3. Static verification of HUD, Main & Judge Wave 34A/34B fixes
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string judge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Judge", "RtsAiJudge.cs"));
+            string campJudge = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "CampaignPlaytestJudge.cs"));
+
+            Assert(hud.Contains("AddCmdTile(\"-> Starweaver\"") && !hud.Contains("AddCmdTile(\"-> Starfall\""), "Dojo cross-train tile must use Starweaver, not Starfall.");
+            Assert(hud.Contains("if (_manualBestiaryFilter == 2 && (!isXeno || isBoss)) continue;"), "Bestiary XENO HIVE (12) filter must exclude neutral boss Void Stalker.");
+            Assert(hud.Contains("replay.Pressed += () => (OnRestartCurrentMode ?? OnStartMatch)?.Invoke();"), "End Modal PLAY AGAIN must restart current mode.");
+            Assert(hud.Contains("GetToastAndHeroAuditRects()") && hud.Contains("GetXenoRosterTabAuditForJudge()") && hud.Contains("HasMapEditorToolbarButtonsForJudge("),
+                "RtsHud must expose Wave 34B Judge audit helpers.");
+            Assert(main.Contains("int shownIdx = _alertHistoryCursor + 1;") && main.Contains("_alertHistory.Clear();"),
+                "Main.cs Spacebar alert ring must use 1-based shownIdx and clear history on ActivateMatchWorld.");
+            Assert(main.Contains("GameCatalog.GetDoctrinesForRace(r)") && main.Contains("key.Keycode == Key.Y"),
+                "Main.cs must reset incompatible race Doctrine on race swap and support Ctrl+Y Map Editor Redo.");
+            Assert(judge.Contains("PlainBtnOverflow") && judge.Contains("OrphanNodeDelta") && judge.Contains("GetXenoRosterTabAuditForJudge()") && judge.Contains("ValidateCustomMap(out _)"),
+                "RtsAiJudge must include Wave 34B plain-button overflow, orphan node delta, 6+6 Xeno audit & ValidateCustomMap checks.");
+            Assert(campJudge.Contains("SURVIVAL_BOSS|") && campJudge.Contains("SurvivalXenoWaveReached") && campJudge.Contains("SKIRMISH CURVE INVERTED"),
+                "CampaignPlaytestJudge must verify Survival Wave 5 Boss, Xeno Survival, and Skirmish curve inversion.");
         }
     }
 }

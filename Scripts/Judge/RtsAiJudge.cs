@@ -102,6 +102,8 @@ namespace ForsakenLords.Judge
         private bool _dojoDoorStressVerified;
         private bool _voiceLeakAuditVerified;
         private bool _multiModeVictoryVerified;
+        private long _orphanNodesAtMultiResStart = -1;
+        private long _orphanNodeDelta;
         private SimulationWorld? _showcaseWorld;
         // Judge v4 real multi-resolution viewport QA fields
         private int _multiResClips;
@@ -833,16 +835,30 @@ namespace ForsakenLords.Judge
                 }
             }
 
-            // STAGE 10: Custom Map Editor & Shareable Code -> Shot 17
+            // STAGE 10: Custom Map Editor, Undo/Redo, ValidateCustomMap & Shareable Code -> Shot 17
             if (_stage == 10)
             {
                 if (_stageWallTimer > 0.25f && !_shots.Contains("17_map_editor_and_share_code.png"))
                 {
+                    world.Map.PushEditorUndo();
                     world.Map.PaintTileBrush(24, 20, TileKind.Forest, 2);
+                    world.Map.PushEditorUndo();
                     world.Map.PaintTileBrush(30, 19, TileKind.OreVein, 1);
+                    world.Map.PushEditorUndo();
                     world.Map.PaintTileBrush(27, 25, TileKind.Water, 1);
+                    TileKind beforeUndo = world.Map.GetTile(27, 25);
+                    bool undoOk = world.Map.UndoEditorStroke();
+                    bool redoOk = world.Map.RedoEditorStroke() && world.Map.GetTile(27, 25) == beforeUndo;
+                    // Test ValidateCustomMap wall-block rejection & Undo recovery
+                    world.Map.PushEditorUndo();
+                    int midX = world.Map.Width / 2;
+                    for (int wy = 0; wy < world.Map.Height; wy++)
+                        world.Map.SetTile(midX, wy, TileKind.Water);
+                    bool wallRejected = !world.Map.ValidateCustomMap(out _);
+                    bool wallUndone = world.Map.UndoEditorStroke() && world.Map.ValidateCustomMap(out _);
                     string code = world.Map.EncodeCustomMapCode();
-                    _mapEditorVerified = (code.StartsWith("FLMAP2:", StringComparison.Ordinal) || code.StartsWith("FLMAP1:", StringComparison.Ordinal)) && code.Length > 15;
+                    _mapEditorVerified = (code.StartsWith("FLMAP2:", StringComparison.Ordinal) || code.StartsWith("FLMAP1:", StringComparison.Ordinal))
+                        && code.Length > 15 && undoOk && redoOk && wallRejected && wallUndone;
                     hud.SetMapEditorCode(code);
                     camera.Zoom = new Vector2(0.86f, 0.86f);
                     camera.FocusWorldPosition(new Vector2(27 * WorldMap.TileSize, 22 * WorldMap.TileSize));
@@ -1827,6 +1843,11 @@ namespace ForsakenLords.Judge
                 switch (_stage)
                 {
                     case 38:
+                        if (_orphanNodesAtMultiResStart < 0)
+                            _orphanNodesAtMultiResStart = (long)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
+                        renderer.IsTitleDiorama = true;
+                        hud.ShowTitleScreen();
+                        break;
                     case 44:
                         renderer.IsTitleDiorama = true;
                         hud.ShowTitleScreen();
@@ -2015,6 +2036,15 @@ namespace ForsakenLords.Judge
                         hud.SelectTab(_stage == 68 ? 1 : 2); // Xeno TRAIN / HIVE
                         hud.SetDrawerCollapsedForJudge(false);
                         hud.Refresh(1f, false);
+                        {
+                            var (xTr, xHv, xDup) = hud.GetXenoRosterTabAuditForJudge();
+                            if (xTr != 6 || xHv != 6 || xDup != 0)
+                            {
+                                _multiResOverlaps++;
+                                _multiResIssueSamples.Add($"[{tag}] XenoRosterTab mismatch: TRAIN={xTr} HIVE={xHv} dups={xDup} (expected 6+6, 0 dups)");
+                                GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Xeno TRAIN={xTr} HIVE={xHv} dups={xDup}!");
+                            }
+                        }
                         break;
                     case 70:
                         renderer.IsTitleDiorama = true;
@@ -2513,6 +2543,12 @@ namespace ForsakenLords.Judge
                         hud.ShowGameplayHud();
                         hud.SetMapEditorMode(true);
                         hud.SetMapEditorCode("FLMAP2:TwinFords:1490");
+                        if (!hud.HasMapEditorToolbarButtonsForJudge("UNDO", "REDO"))
+                        {
+                            _multiResHiddenFooters++;
+                            _multiResIssueSamples.Add($"[{tag}] Map Editor toolbar missing UNDO/REDO buttons!");
+                            GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Map Editor missing UNDO/REDO buttons!");
+                        }
                         break;
                     case 99:
                         hud.SetMapEditorMode(false);
@@ -2646,12 +2682,15 @@ namespace ForsakenLords.Judge
                             var tk = tw.GetKeep(FactionId.Player)!;
                             var hero = tw.SpawnUnit(FactionId.Player, UnitType.Champion, tk.Center + new Vec2(120, -40));
                             hero.IsHero = true; hero.HeroLevel = 2; hero.Name = "Aldric"; hero.HeroLineage = HeroLineage.Warlord;
+                            var hero2 = tw.SpawnUnit(FactionId.Player, UnitType.Templar, tk.Center + new Vec2(150, 10));
+                            hero2.IsHero = true; hero2.HeroLevel = 3; hero2.Name = "Seraphina"; hero2.HeroLineage = HeroLineage.Archmage;
                             tw.Map.RevealAll(); tw.Map.FogDirty = true;
                             renderer.BindWorld(tw); hud.BindWorld(tw, camera);
                             hud.SetDrawerCollapsedForJudge(true);
                             hud.SetContextCollapsedForJudge(true);
                             hud.SetModeBanner("Tap map to place Hovel (45 Timb • 20 Ore)");
                             hud.Refresh(1f, false);
+                            hud.ShowToast("HERO LEVEL UP! LV.3 TALENT READY!", new Color(1f, 0.86f, 0.34f));
                             camera.Zoom = new Vector2(1.08f, 1.08f);
                             camera.FocusWorldPosition(new Vector2(hero.Position.X, hero.Position.Y));
                         }
@@ -2703,6 +2742,7 @@ namespace ForsakenLords.Judge
                             hud.SetContextCollapsedForJudge(false);
                             hud.UpdateSelection(hero.Id, -1, -1);
                             hud.Refresh(1f, false);
+                            hud.ShowToast("Rally point set!", new Color(0.54f, 0.96f, 0.64f));
                             camera.Zoom = new Vector2(1.08f, 1.08f);
                             camera.FocusWorldPosition(new Vector2(hero.Position.X, hero.Position.Y));
                         }
@@ -3162,6 +3202,7 @@ namespace ForsakenLords.Judge
 
             if (_shots.Contains(shotName) && _stageWallTimer > 0.65f)
             {
+                hud.ClearToasts();
                 _stage++;
                 _stageWallTimer = 0f;
                 _multiResSetupDone = false;
@@ -3185,11 +3226,21 @@ namespace ForsakenLords.Judge
             if (vp.X < 1040f && hud.GetDrawerRectForJudge().Size.Y > 1f && hud.GetBottomDockAuditRects().DrawerVis)
             {
                 var dr = hud.GetDrawerRectForJudge();
-                float maxPhoneDrawerH = vp.X < 520f ? 280f : 184f;
+                float maxPhoneDrawerH = _stage == 116 ? 212f : (vp.X < 520f ? 280f : 184f);
                 if (dr.Size.Y > maxPhoneDrawerH || (vp.X >= 840f && dr.Size.X > 664f))
                 {
                     _multiResClips++;
                     GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Phone HUD drawer too large ({dr.Size.X:0}x{dr.Size.Y:0}, max 664x{maxPhoneDrawerH:0})!");
+                }
+            }
+            if (_stage == 116)
+            {
+                var (xTr, xHv, xDup) = hud.GetXenoRosterTabAuditForJudge();
+                if (xTr != 6 || xHv != 6 || xDup != 0)
+                {
+                    _multiResOverlaps++;
+                    _multiResIssueSamples.Add($"[{tag}] Portrait XenoRosterTab mismatch: TRAIN={xTr} HIVE={xHv} dups={xDup}");
+                    GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Portrait Xeno TRAIN={xTr} HIVE={xHv} dups={xDup}!");
                 }
             }
             var (bDockDVis, _, bDockCVis, _, bDockCmdBtnVis, _, bDockHudBtnVis, _) = hud.GetBottomDockAuditRects();
@@ -3212,13 +3263,25 @@ namespace ForsakenLords.Judge
                     GD.PrintErr($"[RtsAiJudge] FAIL {tag}: HUD toggle label '{hudTxt}' out of sync with DrawerPanel.Visible={bDockDVis}!");
                 }
             }
-            if (_stage == 106)
+            if (_stage == 106 || _stage == 109)
             {
-                var (bnVis, bnRect, hVis, hRect) = hud.GetBannerAndHeroAuditRects();
-                if (bnVis && hVis && bnRect.Intersects(hRect))
+                var (tVis, tRect, hVis, hRect, bnVis, bnRect) = hud.GetToastAndHeroAuditRects();
+                if (_stage == 106 && bnVis && hVis && bnRect.Intersects(hRect))
                 {
                     _multiResOverlaps++;
                     GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Mode banner {bnRect} overlaps hero strip {hRect}!");
+                }
+                if (tVis && hVis && tRect.Intersects(hRect))
+                {
+                    _multiResOverlaps++;
+                    _multiResIssueSamples.Add($"[{tag}] Toast {tRect} overlaps HeroStrip {hRect}!");
+                    GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Toast {tRect} overlaps hero strip {hRect}!");
+                }
+                if (tVis && bnVis && tRect.Intersects(bnRect))
+                {
+                    _multiResOverlaps++;
+                    _multiResIssueSamples.Add($"[{tag}] Toast {tRect} overlaps ModeBanner {bnRect}!");
+                    GD.PrintErr($"[RtsAiJudge] FAIL {tag}: Toast {tRect} overlaps mode banner {bnRect}!");
                 }
             }
             var foundReq = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -3426,6 +3489,31 @@ namespace ForsakenLords.Judge
                                 _buttonOverflowSamples.Add($"[{screenTag}] Overflow '{btnLbl.Text}' ({lr.Size.X:F0}px > {btnRect.Size.X:F0}px)");
                         }
                     }
+                    else if (btnLbl == null && !string.IsNullOrWhiteSpace(btn.Text) && !btn.ClipText && btn.AutowrapMode == TextServer.AutowrapMode.Off && btnRect.Size.X >= 8f)
+                    {
+                        var fnt = btn.GetThemeFont("font");
+                        int fsz = btn.GetThemeFontSize("font_size");
+                        if (fnt != null && fsz > 0)
+                        {
+                            float padL = 0f, padR = 0f;
+                            var sb = btn.GetThemeStylebox("normal");
+                            if (sb != null) { padL = MathF.Max(0f, sb.ContentMarginLeft); padR = MathF.Max(0f, sb.ContentMarginRight); }
+                            float iconW = btn.Icon != null ? (btn.ExpandIcon ? btnRect.Size.Y * 0.7f : MathF.Min(24f, btn.Icon.GetSize().X)) + btn.GetThemeConstant("h_separation") : 0f;
+                            float availW = MathF.Max(0f, btnRect.Size.X - padL - padR - iconW);
+                            float maxLineW = 0f;
+                            foreach (var line in btn.Text.Split('\n'))
+                            {
+                                float lw = fnt.GetStringSize(line, HorizontalAlignment.Left, -1, fsz).X;
+                                if (lw > maxLineW) maxLineW = lw;
+                            }
+                            if (maxLineW > availW + 2.5f)
+                            {
+                                _buttonTextOverflows++;
+                                if (_buttonOverflowSamples.Count < 8)
+                                    _buttonOverflowSamples.Add($"[{screenTag}] PlainBtnOverflow '{btn.Text.Replace('\n', ' ')}' ({maxLineW:F1}px > {availW:F1}px)");
+                            }
+                        }
+                    }
                 }
                 int cc = n.GetChildCount();
                 for (int i = 0; i < cc; i++) stack.Push(n.GetChild(i));
@@ -3590,7 +3678,9 @@ namespace ForsakenLords.Judge
                 && _realLongPressVerified && _dojoDoorStressVerified && _voiceLeakAuditVerified && _multiModeVictoryVerified;
             int sCombat = Math.Clamp((_kills >= 12 ? 3 : 1) + (_maxHeroLevel >= 6 ? 2 : 1) + (_heroSkillsCast >= 10 && _heroUltsCast >= 2 ? 2 : 1) + (_campaign16Verified ? 3 : 2) + (_xenoPlayerVerified ? 3 : 0) + (aiGateOk ? 2 : 0) - (liveTacticsOk ? 0 : 4), 0, 15);
             int sHud = Math.Clamp((!_hudHasOverlap ? 3 : 0) + (_hudMinBtnHeight >= 44f ? 2 : 1) + (!_hudCompactOverlap ? 1 : 0) + (_hudBuildIconsValid ? 2 : 0) + (_idleWorkerVerified ? 2 : 0) + (_buttonTextOverflows == 0 ? 2 : 0) + ((_multiResClips == 0 && _multiResOverlaps == 0 && _multiResHiddenFooters == 0 && _multiResBadHScrolls == 0) ? 3 : 0), 0, 15);
-            int sPerf = Math.Clamp((fps >= 90f ? 4 : (fps >= 60f ? 3 : 1)) + (_calderaAvgFps >= 90f ? 3 : (_calderaAvgFps >= 60f ? 2 : 0)) + (p99Ms <= 28f ? 2 : 1) + (_startBootMs <= 500f ? 1 : 0), 0, 10);
+            long orphanEnd = (long)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount);
+            _orphanNodeDelta = _orphanNodesAtMultiResStart >= 0 ? Math.Max(0L, orphanEnd - _orphanNodesAtMultiResStart) : 0L;
+            int sPerf = Math.Clamp((fps >= 90f ? 4 : (fps >= 60f ? 3 : 1)) + (_calderaAvgFps >= 90f ? 3 : (_calderaAvgFps >= 60f ? 2 : 0)) + (p99Ms <= 28f ? 2 : 1) + (_startBootMs <= 500f ? 1 : 0) - (_orphanNodeDelta > 5 ? 1 : 0), 0, 10);
             int totalScore = sVisual + sAnim + sAudio + sEcon + sCombat + sHud + sPerf;
             string tier = totalScore >= 92 ? "S-Tier (Genre Benchmark)" : (totalScore >= 84 ? "A-Tier (Classic RTS Quality)" : (totalScore >= 72 ? "B-Tier (Strong Indie RTS)" : "C-Tier (Early Access)"));
 
@@ -3660,6 +3750,7 @@ namespace ForsakenLords.Judge
                 MultiResHiddenFooters = _multiResHiddenFooters,
                 MultiResBadHScrolls = _multiResBadHScrolls,
                 MultiResIssueSamples = _multiResIssueSamples.ToArray(),
+                OrphanNodeDelta = _orphanNodeDelta,
                 AaaUiArtLoaded = _aaaUiArtLoaded,
                 NewUnitsSpritesLoaded = _newUnitsSpritesLoaded,
                 Campaign16Verified = _campaign16Verified,
@@ -3729,7 +3820,8 @@ namespace ForsakenLords.Judge
             sb.AppendLine($"| Action Animations | Action Pose Frames `{telemetry.ActionPoseFramesRendered}`, Slash Arcs `{telemetry.SlashArcsRendered}`, Heal Beams `{telemetry.CastBeamsRendered}`, Tree Shakes `{telemetry.TreeChopsShaken}`, Corpses `{telemetry.CorpsesSpawned}` |");
             sb.AppendLine($"| Orchestral Audio | Loaded `{telemetry.LoadedMusicTracks}` Music / `{telemetry.LoadedSfxClips}` SFX / `{telemetry.LoadedVoiceClips}` Voices; Played `{telemetry.DistinctMusicPlayed}` Themes / `{telemetry.DistinctSfxPlayed}` SFX |");
             sb.AppendLine($"| Compact Phone HUD | Overlap Detected: `{telemetry.HudCompactOverlap}` |");
-            sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 5×2 TRAIN) |");
+            sb.AppendLine($"| Playable Xeno Hive Audit | Verified: `{telemetry.XenoPlayerVerified}` (Creep, Burrow, Bile Bomber, Hero & 6+6 TRAIN/HIVE) |");
+            sb.AppendLine($"| Memory & Orphan Nodes | Multi-Res Orphan Node Delta: `{telemetry.OrphanNodeDelta}` |");
             sb.AppendLine($"| Idle Worker Marker Audit | Verified: `{telemetry.IdleWorkerMarkerVerified}` (Markers Rendered: `{telemetry.IdleMarkersRendered}`) |");
             sb.AppendLine($"| Map Editor & Replay | Map Editor: `{telemetry.MapEditorVerified}` • Replay Theater: `{telemetry.ReplayTheaterVerified}` • Menu Z-Order: `{telemetry.MenuZOrderVerified}` |");
             sb.AppendLine($"| Strategic Rival AI | Style `{telemetry.EnemyAiStrategy}`, Counter `{telemetry.EnemyAiCounterFocus}`, Real Produced `{telemetry.EnemyArmyProduced}`, Towers Up `{telemetry.EnemyTowersUpgraded}`, Scouts `{telemetry.EnemyScoutsDispatched}` |");

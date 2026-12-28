@@ -64,7 +64,7 @@ namespace ForsakenLords.Core
     public sealed class FullPlaythroughReport
     {
         public string GeneratedAt { get; set; } = "";
-        public string Version { get; set; } = "1.62.0";
+        public string Version { get; set; } = "1.63.0";
         public float WallSeconds { get; set; }
         public int TotalRuns { get; set; }
         public int Wins { get; set; }
@@ -74,7 +74,10 @@ namespace ForsakenLords.Core
         public int TutorialStepReached { get; set; }
         public int SurvivalWaveReached { get; set; }
         public int SurvivalBlessingsPicked { get; set; }
+        public int SurvivalBossesSpawned { get; set; }
         public int SurvivalScore { get; set; }
+        public int SurvivalXenoWaveReached { get; set; }
+        public int SurvivalXenoBlessingsPicked { get; set; }
         public bool SkirmishCrownOk { get; set; }
         public bool SkirmishXenoOk { get; set; }
         public int SkirmishSquireWins { get; set; }
@@ -392,6 +395,7 @@ namespace ForsakenLords.Core
             for (int ui = 0; ui < upgs.Length; ui++)
             {
                 var uk = upgs[ui];
+                if (workers < 5 && fs.Ore < 110) break;
                 if (uk == UpgradeKind.KeepTierUpgrade && (!hasCoreProd || workers < 6)) continue;
                 if (!w.IsUpgradeUnlockedInCampaign(FactionId.Player, uk)) continue;
                 if (w.HasUpgradeInProgress(FactionId.Player, uk)) continue;
@@ -702,13 +706,21 @@ namespace ForsakenLords.Core
                 w.Step(FixedDt);
                 if (w.PendingBlessingChoices.Count > 0)
                 {
-                    w.ApplySurvivalBlessing(w.PendingBlessingChoices[0]);
-                    report.SurvivalBlessingsPicked++;
+                    int beforeCount = w.ActiveBlessings.Count;
+                    bool applied = w.ApplySurvivalBlessing(w.PendingBlessingChoices[0]);
+                    if (applied && w.ActiveBlessings.Count > beforeCount)
+                        report.SurvivalBlessingsPicked++;
                 }
                 if (w.Events.Count > 0)
                 {
                     evBuf.Clear();
-                    for (int i = 0; i < w.Events.Count; i++) evBuf.Add(w.Events[i]);
+                    for (int i = 0; i < w.Events.Count; i++)
+                    {
+                        var ev = w.Events[i];
+                        if (ev.Text != null && ev.Text.StartsWith("SURVIVAL_BOSS|", StringComparison.Ordinal))
+                            report.SurvivalBossesSpawned++;
+                        evBuf.Add(ev);
+                    }
                     rec?.RecordTick(w, FixedDt, evBuf);
                     w.Events.Clear();
                 }
@@ -721,6 +733,30 @@ namespace ForsakenLords.Core
             }
             report.SurvivalWaveReached = w.SurvivalWave;
             report.SurvivalScore = w.SurvivalScore;
+
+            // Secondary fast Xeno Survival verification pass (190s, seed 7702)
+            var wx = SimulationWorld.CreateSurvivalWorld(RaceId.XenoHive, CommanderDoctrine.Default, 7702);
+            var dummyXeno = new CampaignRunTelemetry();
+            float btx = 0f;
+            while (wx.Status == MatchStatus.Playing && wx.ElapsedTime < 190f)
+            {
+                wx.Step(FixedDt);
+                if (wx.PendingBlessingChoices.Count > 0)
+                {
+                    int beforeX = wx.ActiveBlessings.Count;
+                    if (wx.ApplySurvivalBlessing(wx.PendingBlessingChoices[0]) && wx.ActiveBlessings.Count > beforeX)
+                        report.SurvivalXenoBlessingsPicked++;
+                }
+                wx.Events.Clear();
+                btx += FixedDt;
+                if (btx >= 1.2f) { btx = 0f; StepAutonomousPlayerBot(wx, ref dummyXeno); }
+            }
+            report.SurvivalXenoWaveReached = wx.SurvivalWave;
+
+            if (report.SurvivalWaveReached < 5 || report.SurvivalBossesSpawned < 1 || report.SurvivalBlessingsPicked < 2)
+                report.Findings.Add($"SURVIVAL 2.0 GATE: Crown reached W{report.SurvivalWaveReached}, Bosses={report.SurvivalBossesSpawned}, Blessings={report.SurvivalBlessingsPicked} (need W5+, Boss>=1, Blessings>=2).");
+            if (report.SurvivalXenoWaveReached < 3)
+                report.Findings.Add($"SURVIVAL 2.0 XENO GATE: Xeno only reached W{report.SurvivalXenoWaveReached} (need W3+).");
             return rec?.FinalizeMatch(w);
         }
 
@@ -759,18 +795,29 @@ namespace ForsakenLords.Core
                             if (t % 12 == 0) StepAutonomousPlayerBot(w, ref dummy);
                         }
                         runs++;
-                        bool won = w.Status == MatchStatus.Victory || (w.Status == MatchStatus.Playing && w.EnemiesSlainCount > w.EnemyEnemiesSlainCount + 4);
+                        bool won = diff == SkirmishDifficulty.Squire
+                            ? w.Status == MatchStatus.Victory
+                            : (w.Status == MatchStatus.Victory || (w.Status == MatchStatus.Playing && w.EnemiesSlainCount > w.EnemyEnemiesSlainCount + 4));
                         if (won) wins++;
-                        int pBld = 0; for (int bi = 0; bi < w.Buildings.Count; bi++) if (w.Buildings[bi].IsAlive && w.Buildings[bi].Faction == FactionId.Player) pBld++;
-                        report.SkirmishMatrixLog.Add($"{diff} {maps[mi]} {pr}v{er}: {w.Status} {(int)w.ElapsedTime}s K={w.EnemiesSlainCount}/L={w.EnemyEnemiesSlainCount} eKeep={(int)((w.GetKeep(FactionId.Enemy)?.HpRatio ?? 0f) * 100f)}% pArmy={w.GetCombatArmyCount(FactionId.Player)} pW={w.CountWorkers(FactionId.Player)} pBld={pBld} pPop={w.Player.PopUsed}/{w.Player.PopCap} T={w.Player.Timber} O={w.Player.Ore}");
+                        int pBld = 0, eBld = 0;
+                        for (int bi = 0; bi < w.Buildings.Count; bi++)
+                        {
+                            if (!w.Buildings[bi].IsAlive) continue;
+                            if (w.Buildings[bi].Faction == FactionId.Player) pBld++;
+                            else if (w.Buildings[bi].Faction == FactionId.Enemy) eBld++;
+                        }
+                        int eArmy = w.GetCombatArmyCount(FactionId.Enemy);
+                        report.SkirmishMatrixLog.Add($"{diff} {maps[mi]} {pr}v{er}: {w.Status} {(int)w.ElapsedTime}s K={w.EnemiesSlainCount}/L={w.EnemyEnemiesSlainCount} eKeep={(int)((w.GetKeep(FactionId.Enemy)?.HpRatio ?? 0f) * 100f)}% pArmy={w.GetCombatArmyCount(FactionId.Player)} eArmy={eArmy} pW={w.CountWorkers(FactionId.Player)} eW={w.CountWorkers(FactionId.Enemy)} pBld={pBld} eBld={eBld} pPop={w.Player.PopUsed}/{w.Player.PopCap} T={w.Player.Timber} O={w.Player.Ore}");
                     }
                 }
                 if (diff == SkirmishDifficulty.Squire) { report.SkirmishSquireWins = wins; report.SkirmishSquireRuns = runs; }
                 else if (diff == SkirmishDifficulty.Lord) { report.SkirmishLordWins = wins; report.SkirmishLordRuns = runs; }
                 else { report.SkirmishForsakenWins = wins; report.SkirmishForsakenRuns = runs; }
             }
-            if (report.SkirmishSquireRuns > 0 && report.SkirmishSquireWins * 100 / report.SkirmishSquireRuns < 75)
-                report.Findings.Add($"SKIRMISH SQUIRE TOO HARD: casual bot only won {report.SkirmishSquireWins}/{report.SkirmishSquireRuns} on Squire skirmish!");
+            if (report.SkirmishSquireRuns > 0 && report.SkirmishSquireWins < report.SkirmishSquireRuns)
+                report.Findings.Add($"SKIRMISH SQUIRE TOO HARD: casual bot only won {report.SkirmishSquireWins}/{report.SkirmishSquireRuns} organically on Squire skirmish!");
+            if (report.SkirmishSquireRuns > 0 && report.SkirmishForsakenWins > report.SkirmishSquireWins)
+                report.Findings.Add($"SKIRMISH CURVE INVERTED: Forsaken ({report.SkirmishForsakenWins}/{report.SkirmishForsakenRuns}) exceeded Squire ({report.SkirmishSquireWins}/{report.SkirmishSquireRuns})!");
         }
 
         private static void ScoreSingleMission(MissionSpec spec, CampaignRunTelemetry t)
@@ -856,11 +903,19 @@ namespace ForsakenLords.Core
             r.OverallStoryScore = sumS / r.Runs.Count;
 
             int feat = 0;
-            if (r.TutorialPassed) feat += 30;
-            if (r.SurvivalWaveReached >= 2) feat += 25;
-            if (r.SurvivalBlessingsPicked > 0) feat += 10;
-            if (r.SkirmishCrownOk) feat += 18;
-            if (r.SkirmishXenoOk) feat += 17;
+            if (r.TutorialPassed) feat += 25;
+            if (r.SurvivalWaveReached >= 5 && r.SurvivalBossesSpawned >= 1) feat += 20;
+            else if (r.SurvivalWaveReached >= 2) feat += 12;
+            if (r.SurvivalBlessingsPicked >= 2 && r.SurvivalXenoWaveReached >= 3) feat += 10;
+            else if (r.SurvivalBlessingsPicked > 0) feat += 5;
+            if (r.SkirmishCrownOk) feat += 15;
+            if (r.SkirmishXenoOk) feat += 15;
+            if (r.SkirmishSquireRuns > 0)
+            {
+                if (r.SkirmishSquireWins == r.SkirmishSquireRuns && r.SkirmishForsakenWins <= r.SkirmishSquireWins) feat += 15;
+                else if (r.SkirmishSquireWins * 100 / r.SkirmishSquireRuns >= 75) feat += 9;
+            }
+            else feat += 15;
             r.OverallFeatureScore = Math.Clamp(feat, 0, 100);
 
             // Check monotonic difficulty curve across Story / Veteran / Forsaken
@@ -1013,7 +1068,7 @@ namespace ForsakenLords.Core
             sb.AppendLine($"| Difficulty & Pacing Curve | `{r.OverallDifficultyScore}` | 100 | Across all 16 campaign missions & difficulties |");
             sb.AppendLine($"| Fun, Action & Engagement | `{r.OverallFunScore}` | 100 | Combat density, unit diversity, skills, tension & side-quests |");
             sb.AppendLine($"| Story, Voices & Narrative | `{r.OverallStoryScore}` | 100 | Cutscene beats, speaker diversity, `.ogg` coverage & unlocks |");
-            sb.AppendLine($"| Game Features & Modes | `{r.OverallFeatureScore}` | 100 | Tutorial `{r.TutorialStepReached}/5`, Survival W`{r.SurvivalWaveReached}` (`{r.SurvivalBlessingsPicked}` blessings), Skirmish C:`{r.SkirmishCrownOk}` X:`{r.SkirmishXenoOk}` |");
+            sb.AppendLine($"| Game Features & Modes | `{r.OverallFeatureScore}` | 100 | Tutorial `{r.TutorialStepReached}/5`, Survival Crown W`{r.SurvivalWaveReached}` (`{r.SurvivalBossesSpawned}` boss, `{r.SurvivalBlessingsPicked}` bless) & Xeno W`{r.SurvivalXenoWaveReached}`, Skirmish C:`{r.SkirmishCrownOk}` X:`{r.SkirmishXenoOk}` |");
             if (r.SkirmishSquireRuns > 0)
                 sb.AppendLine($"| Skirmish 3-Tier Matrix | `{(r.SkirmishSquireWins * 100 / r.SkirmishSquireRuns)}%` Squire | 100 | Squire `{r.SkirmishSquireWins}/{r.SkirmishSquireRuns}` • Lord `{r.SkirmishLordWins}/{r.SkirmishLordRuns}` • Forsaken `{r.SkirmishForsakenWins}/{r.SkirmishForsakenRuns}` |");
             if (r.SkirmishMatrixLog.Count > 0)

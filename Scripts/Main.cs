@@ -370,6 +370,13 @@ namespace ForsakenLords
             }
             if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
 
+            if (_inMapEditor && key.CtrlPressed && _world != null && (key.Keycode == Key.Y || (key.Keycode == Key.Z && key.ShiftPressed)))
+            {
+                if (_world.Map.RedoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Redid map edit", new Color(0.68f, 0.96f, 0.56f)); _audio.PlayUiClick(); }
+                else _hud.ShowToast("Nothing to redo", new Color(0.76f, 0.78f, 0.84f));
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             if (_inMapEditor && key.Keycode == Key.Z && key.CtrlPressed && _world != null)
             {
                 if (_world.Map.UndoEditorStroke()) { _hud.SetMapEditorCode(_world.Map.EncodeCustomMapCode()); _hud.ShowToast("Undid last edit", new Color(0.96f, 0.86f, 0.44f)); _audio.PlayUiClick(); }
@@ -640,9 +647,10 @@ namespace ForsakenLords
                         {
                             if (_alertHistoryCursor >= _alertHistory.Count) _alertHistoryCursor = 0;
                             var entry = _alertHistory[_alertHistoryCursor];
+                            int shownIdx = _alertHistoryCursor + 1;
                             _alertHistoryCursor = (_alertHistoryCursor + 1) % _alertHistory.Count;
                             _camera.FocusWorldPosition(new Vector2(entry.Pos.X, entry.Pos.Y));
-                            _hud.ShowToast($"Alert ({_alertHistoryCursor}/{_alertHistory.Count}): {entry.Label}", new Color(1f, 0.86f, 0.40f));
+                            _hud.ShowToast($"Alert ({shownIdx}/{_alertHistory.Count}): {entry.Label}", new Color(1f, 0.86f, 0.40f));
                         }
                         else
                         {
@@ -1122,6 +1130,7 @@ namespace ForsakenLords
             _hud.OnSelectCampaignDifficulty += diff => { _profile.Data.CampaignDifficulty = (int)diff; _profile.Save(); };
             _hud.OnCycleHeroAura += () =>
             {
+                int prevAura = _profile.Data.SelectedHeroAura;
                 for (int step = 1; step <= 4; step++)
                 {
                     int next = (_profile.Data.SelectedHeroAura + step) % 4;
@@ -1130,10 +1139,13 @@ namespace ForsakenLords
                 _profile.Save();
                 _renderer.CosmeticHeroAura = _profile.Data.SelectedHeroAura;
                 _hud.SyncMasteryArmory(_profile.Data);
+                if (_profile.Data.SelectedHeroAura == prevAura)
+                    _hud.ShowToast("Earn 3 Campaign Stars to unlock Solar Halo!", new Color(1f, 0.84f, 0.34f));
                 _audio.PlayUiClick();
             };
             _hud.OnCycleKeepBanner += () =>
             {
+                int prevBanner = _profile.Data.SelectedKeepBanner;
                 for (int step = 1; step <= 4; step++)
                 {
                     int next = (_profile.Data.SelectedKeepBanner + step) % 4;
@@ -1142,6 +1154,8 @@ namespace ForsakenLords
                 _profile.Save();
                 _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
                 _hud.SyncMasteryArmory(_profile.Data);
+                if (_profile.Data.SelectedKeepBanner == prevBanner)
+                    _hud.ShowToast("Win 2 battles to unlock Gilded Sun Banner!", new Color(1f, 0.84f, 0.34f));
                 _audio.PlayUiClick();
             };
             _hud.OnStartCampaignMission += StartCampaignMission;
@@ -1979,7 +1993,17 @@ namespace ForsakenLords
             _hud.OnSelectMapPreset += mp => { _profile.Data.LastMapPreset = (int)mp; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnSelectDifficulty += d => { _profile.Data.LastDifficulty = (int)d; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnSelectAiStrategy += s => { _profile.Data.LastAiStrategy = Math.Clamp(s, -1, 4); _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
-            _hud.OnSelectPlayerRace += r => { _profile.Data.LastPlayerRace = (int)r; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
+            _hud.OnSelectPlayerRace += r =>
+            {
+                _profile.Data.LastPlayerRace = (int)r;
+                var validDocs = GameCatalog.GetDoctrinesForRace(r);
+                bool docValid = false;
+                for (int di = 0; di < validDocs.Length; di++)
+                    if ((int)validDocs[di] == _profile.Data.LastDoctrine) { docValid = true; break; }
+                if (!docValid) _profile.Data.LastDoctrine = (int)CommanderDoctrine.Default;
+                _profile.Save();
+                _hud.SyncTitleConfig(_profile.Data);
+            };
             _hud.OnSelectEnemyRace += r => { _profile.Data.LastEnemyRace = (int)r; _profile.Save(); _hud.SyncTitleConfig(_profile.Data); };
             _hud.OnQueueXenoUnit += ut =>
             {
@@ -3263,6 +3287,8 @@ namespace ForsakenLords
             string appVer = ProjectSettings.GetSetting("application/config/version", "1.0.0").AsString();
             _replayRecorder.Begin(_world, appVer);
             CancelPendingModes();
+            _alertHistory.Clear();
+            _alertHistoryCursor = 0;
             for (int cgi = 0; cgi < _controlGroups.Length; cgi++) _controlGroups[cgi].Clear();
             _selectedUnitIds.Clear();
             SyncControlGroupPinsToHud();

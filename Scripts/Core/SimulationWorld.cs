@@ -1379,7 +1379,7 @@ namespace ForsakenLords.Core
 
         public string GetTutorialObjectiveText() => TutorialStep switch
         {
-            0 => "STEP 1/5: Move or Attack-Move a unit [Long-press / V]",
+            0 => "STEP 1/5: Move or Attack-Move a unit [Right-Click / Long-press / V]",
             1 => "STEP 2/5: Train a Peasant or build a structure",
             2 => "STEP 3/5: Send a Peasant to Barracks/Archery to evolve",
             3 => "STEP 4/5: Select a Watchtower and upgrade it",
@@ -8357,10 +8357,12 @@ namespace ForsakenLords.Core
                 else u.AssignedDuty = WorkerDuty.Auto;
             }
             bool oreStarved = fs.Ore < 120 && fs.Timber > fs.Ore + 350;
+            bool criticalOreLock = fs.Ore < 50 && fs.Timber >= 120 && pool.Count <= 2;
             foreach (var u in pool)
             {
                 if (u.AssignedDuty != WorkerDuty.Auto || u.ManualDutyOverride) continue;
-                if (bCur < bTgt) { u.AssignedDuty = WorkerDuty.BuildAndRepair; bCur++; }
+                if (criticalOreLock && oCur == 0) { u.AssignedDuty = WorkerDuty.MineOre; oCur++; }
+                else if (bCur < bTgt) { u.AssignedDuty = WorkerDuty.BuildAndRepair; bCur++; }
                 else if (oreStarved && oCur < Math.Max(oTgt, 2)) { u.AssignedDuty = WorkerDuty.MineOre; oCur++; }
                 else if (tCur < tTgt && oCur < oTgt)
                 {
@@ -8370,6 +8372,26 @@ namespace ForsakenLords.Core
                 else if (oCur < oTgt) { u.AssignedDuty = WorkerDuty.MineOre; oCur++; }
                 else if (tCur < tTgt) { u.AssignedDuty = WorkerDuty.GatherTimber; tCur++; }
                 else { u.AssignedDuty = (oreStarved || oCur <= tCur) ? WorkerDuty.MineOre : WorkerDuty.GatherTimber; if (u.AssignedDuty == WorkerDuty.GatherTimber) tCur++; else oCur++; }
+            }
+            // Escape critical worker-replacement Ore soft-lock: if <=2 workers remain with <50 Ore and >=120 Timber,
+            // ensure at least 1 non-manual worker mines Ore so the player can always afford a replacement Peasant/Drone!
+            if (criticalOreLock && oCur == 0 && pool.Count > 0)
+            {
+                var myKeep = GetKeep(faction);
+                bool keepCritical = myKeep != null && myKeep.IsAlive && myKeep.HpRatio < 0.35f;
+                for (int i = pool.Count - 1; i >= 0; i--)
+                {
+                    var u = pool[i];
+                    if (u.ManualDutyOverride || u.AssignedDuty == WorkerDuty.MineOre) continue;
+                    if (u.AssignedDuty == WorkerDuty.BuildAndRepair && keepCritical) continue;
+                    if (u.AssignedDuty == WorkerDuty.GatherTimber) tCur--;
+                    else if (u.AssignedDuty == WorkerDuty.BuildAndRepair) bCur--;
+                    u.AssignedDuty = WorkerDuty.MineOre;
+                    u.TargetTile = null;
+                    u.TargetBuildingId = -1;
+                    oCur++;
+                    break;
+                }
             }
             // Shift surplus non-manual Timber workers onto Ore when floating heavy Timber with starved Ore (never breaks ManualDutyOverride or drops Timber to 0)
             if (oreStarved && tCur > 1)
@@ -8706,8 +8728,19 @@ namespace ForsakenLords.Core
         private bool TryStartEnemyBuilding(BuildingType type, Int2 origin, int dx, int dy)
         {
             var spec = GameCatalog.GetBuilding(type);
-            if (Enemy.Race == RaceId.XenoHive && spec.IsOrganic && type != BuildingType.BroodPit && CountWorkers(FactionId.Enemy) <= 2)
-                return false;
+            if (Enemy.Race == RaceId.XenoHive && spec.IsOrganic)
+            {
+                int pendingMorphs = 0;
+                for (int bi = 0; bi < Buildings.Count; bi++)
+                {
+                    var eb = Buildings[bi];
+                    if (eb.IsAlive && eb.Faction == FactionId.Enemy && eb.Spec.IsOrganic && !eb.IsConstructed && !eb.IsMorphing)
+                        pendingMorphs++;
+                }
+                int reserveWorkers = type == BuildingType.BroodPit ? 1 : 2;
+                if (CountWorkers(FactionId.Enemy) - pendingMorphs <= reserveWorkers)
+                    return false;
+            }
             if (Enemy.Timber < spec.CostTimber || Enemy.Ore < spec.CostOre) return false;
             if (!HasBuildingRequirement(FactionId.Enemy, type, out _)) return false;
             // First pass: prefer 1-tile walkable clearance around existing structures so AI never boxes in workers/Dojos
@@ -8832,7 +8865,8 @@ namespace ForsakenLords.Core
                     if (TryStartEnemyBuilding(BuildingType.ArcheryRange, eKeep.TileOrigin, -7, 1))
                         _enemyBuildStage = Math.Max(_enemyBuildStage, 1);
                 }
-                if (Enemy.KeepTier < 2 && hasArchery)
+                bool allowSkirmishT2 = !(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire);
+                if (allowSkirmishT2 && Enemy.KeepTier < 2 && hasArchery)
                 {
                     if (!HasUpgradeInProgress(FactionId.Enemy, UpgradeKind.KeepTierUpgrade))
                         ResearchUpgrade(FactionId.Enemy, UpgradeKind.KeepTierUpgrade);
@@ -8982,7 +9016,7 @@ namespace ForsakenLords.Core
         private void UpdateEnemyCrownProduction(BuildingEntity eKeep, int workerTarget, int oreReserve)
         {
             RefreshPopulation();
-            if (ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire && GetCombatArmyCount(FactionId.Enemy) >= 10) return;
+            if (ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire && GetCombatArmyCount(FactionId.Enemy) >= 6) return;
             if (ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Lord && GetCombatArmyCount(FactionId.Enemy) >= 18) return;
             int curWorkers = CountWorkers(FactionId.Enemy);
 
@@ -9084,7 +9118,7 @@ namespace ForsakenLords.Core
                 if (EnemyCounterFocus == AiCounterFocus.AntiAir) QueueGryphon(FactionId.Enemy);
                 else if (!QueueDragon(FactionId.Enemy)) QueueGryphon(FactionId.Enemy);
             }
-            else if (stables != null && Enemy.KeepTier >= 2 && EnemyCounterFocus == AiCounterFocus.AntiAir && Enemy.Ore >= oreReserve + GameCatalog.GetUnit(UnitType.GryphonRider).TrainCostOre)
+            else if (!(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire) && stables != null && Enemy.KeepTier >= 2 && EnemyCounterFocus == AiCounterFocus.AntiAir && Enemy.Ore >= oreReserve + GameCatalog.GetUnit(UnitType.GryphonRider).TrainCostOre)
             {
                 QueueGryphon(FactionId.Enemy);
             }
@@ -9145,7 +9179,7 @@ namespace ForsakenLords.Core
             }
 
             RefreshPopulation();
-            if (ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire && GetCombatArmyCount(FactionId.Enemy) >= 10) return;
+            if (ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire && GetCombatArmyCount(FactionId.Enemy) >= 6) return;
             if (ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Lord && GetCombatArmyCount(FactionId.Enemy) >= 18) return;
             if (EnemyArmyProducedCount < 3) oreReserve = 0;
             int maxQueuesThisTick = ActiveMissionId == 0
@@ -9541,17 +9575,17 @@ namespace ForsakenLords.Core
             {
                 AiStrategyStyle.Rush => 4,
                 AiStrategyStyle.Turtle => 8,
-                _ => Difficulty switch { SkirmishDifficulty.Squire => 6, SkirmishDifficulty.Lord => 6, _ => 6 }
+                _ => Difficulty switch { SkirmishDifficulty.Squire => 5, SkirmishDifficulty.Lord => 6, _ => 6 }
             };
             // On SurviveTimer missions (M3/X3), scripted waves + Phase 2 own offensive pacing (no triple-stacking AI waves!)
             bool suppressAiAssault = ActiveMissionId > 0 && ActiveMissionGoalKind == MissionGoalKind.SurviveTimer;
             // Give casual/normal Skirmish players breathing room before the first enemy attack wave & between waves
             float skirmishFirstWaveMinTime = ActiveMissionId == 0
-                ? (Difficulty switch { SkirmishDifficulty.Squire => 120f, SkirmishDifficulty.Lord => 80f, _ => 0f })
+                ? (Difficulty switch { SkirmishDifficulty.Squire => 135f, SkirmishDifficulty.Lord => 80f, _ => 0f })
                 : 0f;
             if (ElapsedTime < skirmishFirstWaveMinTime || _enemyAttackCooldown > 0f)
                 suppressAiAssault = true;
-            int maxWaveSize = Difficulty == SkirmishDifficulty.Squire ? 8 : 12;
+            int maxWaveSize = Difficulty == SkirmishDifficulty.Squire ? 5 : 12;
             int minAttackSize = Math.Min(maxWaveSize, baseMin + Math.Min(4, _enemyAttackWaveCount));
             bool decisiveKillPush = totalEnemyCombat >= 10 && totalEnemyCombat >= totalPlayerCombat * 2 + 4 && Enemy.PopFree <= 4;
             if (decisiveKillPush && stagedCount < minAttackSize) stagedCount = minAttackSize;
@@ -9731,12 +9765,14 @@ namespace ForsakenLords.Core
                     if (TryStartEnemyBuilding(BuildingType.SporeNest, eKeep.TileOrigin, -7, 1)) placedThisTick++;
                 if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.EvoChamber, false) == null)
                     if (TryStartEnemyBuilding(BuildingType.EvoChamber, eKeep.TileOrigin, 3, 3)) placedThisTick++;
-                if (Enemy.KeepTier < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
+                bool allowXenoT2 = !(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire);
+                if (allowXenoT2 && Enemy.KeepTier < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.SpawningPool, true) != null)
                 {
                     if (!HasUpgradeInProgress(FactionId.Enemy, UpgradeKind.KeepTierUpgrade))
                         ResearchUpgrade(FactionId.Enemy, UpgradeKind.KeepTierUpgrade);
                 }
-                if (placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, false) == null &&
+                bool allowXenoT3 = !(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire);
+                if (allowXenoT3 && placedThisTick < 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, false) == null &&
                     (Enemy.KeepTier >= 2 || EnemyCounterFocus == AiCounterFocus.AntiAir || EnemyStrategy == AiStrategyStyle.TechAirSiege))
                     if (TryStartEnemyBuilding(BuildingType.BioSpire, eKeep.TileOrigin, -4, -3)) placedThisTick++;
                 bool xenoTurtle = EnemyStrategy == AiStrategyStyle.Turtle;
@@ -9753,7 +9789,6 @@ namespace ForsakenLords.Core
                     if (CountBuildingsOfType(FactionId.Enemy, BuildingType.SporeCannon) < targetSpores)
                         TryStartEnemyBuilding(BuildingType.SporeCannon, eKeep.TileOrigin, -5, -6);
                 }
-                bool allowXenoT3 = !(ActiveMissionId == 0 && Difficulty == SkirmishDifficulty.Squire);
                 float t3WaitXeno = Difficulty == SkirmishDifficulty.Lord ? 135f : 75f;
                 if (allowXenoT3 && Enemy.KeepTier == 2 && GetBuildingOfType(FactionId.Enemy, BuildingType.BioSpire, true) != null && ElapsedTime >= t3WaitXeno)
                 {
