@@ -1251,6 +1251,32 @@ namespace ForsakenLords.UI
         private SimulationWorld? _world;
         private FactionId _localFaction = FactionId.Player;
         public FactionId LocalFaction { get => _localFaction; set { _localFaction = value; if (_minimap != null) _minimap.LocalFaction = value; } }
+        public bool IsTouchDevice { get; set; }
+        private bool _sawTouchInput;
+        private float _voiceLoadPollTimer;
+        private bool _cachedWebVoiceLoading;
+        private int _lastTechCardsHash;
+
+        public override void _Notification(int what)
+        {
+            if (what == NotificationApplicationPaused || what == NotificationWMWindowFocusOut)
+            {
+                _touchScrollActive = false;
+                _touchScrollFinger = -1;
+                _touchScrollDragging = false;
+                _touchScrollTarget = null;
+                _touchScrollVel = Vector2.Zero;
+                _hudHoldBtn = null;
+                _hudHoldFinger = -1;
+                _hudHoldProvider = null;
+                _hudHoldTimer = 0f;
+                _hudHoldTriggered = false;
+                _pinHoldIdx = -1;
+                _pinHoldElapsed = 0f;
+                _pinHoldFired = false;
+            }
+        }
+
         private bool _revealAllUnits;
         public bool RevealAllUnits { get => _revealAllUnits; set { _revealAllUnits = value; if (_minimap != null) _minimap.RevealAllUnits = value; } }
         private bool _colorblindMode;
@@ -1564,6 +1590,7 @@ namespace ForsakenLords.UI
             }
             if (@event is InputEventScreenTouch st)
             {
+                _sawTouchInput = true;
                 if (st.Pressed)
                 {
                     if (!_touchScrollActive && !IsPointOnVisibleTouchSlider(st.Position))
@@ -1602,7 +1629,22 @@ namespace ForsakenLords.UI
                 }
                 _touchScrollAccumDist += MathF.Abs(sd.Relative.X) + MathF.Abs(sd.Relative.Y);
                 if (_touchScrollAccumDist >= 8f)
-                    _touchScrollDragging = true;
+                {
+                    if (!_touchScrollDragging)
+                    {
+                        _touchScrollDragging = true;
+                        if (_hudHoldBtn != null)
+                        {
+                            _hudSuppressNextPressBtn = _hudHoldBtn;
+                            _hudHoldBtn.ReleaseFocus();
+                            _hudHoldBtn = null;
+                            _hudHoldFinger = -1;
+                            _hudHoldProvider = null;
+                            _hudHoldTimer = 0f;
+                            _hudHoldTriggered = false;
+                        }
+                    }
+                }
                 if (_touchScrollDragging)
                 {
                     Vector2 delta = -sd.Relative;
@@ -2660,7 +2702,21 @@ namespace ForsakenLords.UI
                 _titleAtmos?.Step(dtT, bolt);
             }
             bool needVoiceCheck = (_cutsceneOverlay != null && _cutsceneOverlay.Visible) || (_subtitlePanel != null && _subtitlePanel.Visible);
-            bool webVoiceLoading = needVoiceCheck && (IsVoiceLoadingCheck?.Invoke() ?? false);
+            if (needVoiceCheck)
+            {
+                _voiceLoadPollTimer -= (float)delta;
+                if (_voiceLoadPollTimer <= 0f)
+                {
+                    _voiceLoadPollTimer = 0.10f;
+                    _cachedWebVoiceLoading = IsVoiceLoadingCheck?.Invoke() ?? false;
+                }
+            }
+            else
+            {
+                _voiceLoadPollTimer = 0f;
+                _cachedWebVoiceLoading = false;
+            }
+            bool webVoiceLoading = needVoiceCheck && _cachedWebVoiceLoading;
             if (_cutsceneOverlay != null && _cutsceneOverlay.Visible)
             {
                 if (!_cineHideHud) PositionCutsceneAboveDocks();
@@ -5251,129 +5307,156 @@ namespace ForsakenLords.UI
 
             // Organized drawn-icon Tech Grid (Base & Econ -> Core Army -> Specialists & Apex)
             // Hides campaign-locked upgrades & updates interactive Selected-Upgrade Detail Panel!
-            bool anyTechUnlocked = false;
-            bool selectedStillVisible = false;
-            UpgradeKind firstUnlocked = UpgradeKind.None;
             bool phoneTech = _compactHudMode || _layoutDecision.Tier == UiLayoutTier.Phone || GetViewport().GetVisibleRect().Size.X < 1040f;
+            var techHash = new HashCode();
+            techHash.Add(p.Race);
+            techHash.Add(p.Timber);
+            techHash.Add(p.Ore);
+            techHash.Add(p.KeepTier);
+            techHash.Add(_world.ActiveMissionId);
+            techHash.Add(_activeTab == 3);
+            techHash.Add(phoneTech);
+            techHash.Add(_techHasExplicitSelection);
+            techHash.Add(_selectedTechIsRevive);
+            techHash.Add(_selectedTechKind);
+            techHash.Add(p.WeaponUpgradeLevel); techHash.Add(p.ArmorUpgradeLevel); techHash.Add(p.ArcaneUpgradeLevel);
+            techHash.Add(p.SanctuaryUpgradeLevel); techHash.Add(p.MasonryUpgradeLevel); techHash.Add(p.TimberAxesLevel);
+            techHash.Add(p.WarBardingLevel); techHash.Add(p.DragonScaleLevel); techHash.Add(p.SiegeEngineeringLevel); techHash.Add(p.BattleTacticsLevel);
+            for (int bi = 0; bi < _world.Buildings.Count; bi++)
+            {
+                var wb = _world.Buildings[bi];
+                if (!wb.IsAlive || wb.Faction != LocalFaction) continue;
+                techHash.Add(wb.Type); techHash.Add(wb.IsConstructed); techHash.Add(wb.ActiveUpgrade);
+                if (wb.ActiveUpgrade != UpgradeKind.None) techHash.Add((int)MathF.Round(wb.UpgradeRatio * 100f));
+            }
+            int curTechHash = techHash.ToHashCode();
             Color cardBaseBg = p.Race == RaceId.XenoHive ? new Color(0.14f, 0.08f, 0.18f) : new Color(0.11f, 0.13f, 0.18f);
-            for (int ti = 0; ti < _techCards.Count; ti++)
-            {
-                var tc = _techCards[ti];
-                bool unlocked = _world.IsUpgradeUnlockedInCampaign(LocalFaction, tc.Kind);
-                tc.Button.Visible = unlocked;
-                if (!unlocked) continue;
-                anyTechUnlocked = true;
-                if (firstUnlocked == UpgradeKind.None) firstUnlocked = tc.Kind;
-                if (!_selectedTechIsRevive && _selectedTechKind == tc.Kind) selectedStillVisible = true;
-
-                int curLv = p.GetUpgradeLevel(tc.Kind);
-                int maxLv = GameCatalog.GetMaxUpgradeLevel(tc.Kind);
-                BuildingType reqBt = GameCatalog.GetUpgradeRequiredBuilding(tc.Kind, p.Race);
-                bool hasBldg = _world.GetBuildingOfType(LocalFaction, reqBt, true) != null;
-                var activeB = _world.GetActiveUpgradeBuilding(LocalFaction, tc.Kind);
-                var (ut, uo) = GameCatalog.GetUpgradeCost(tc.Kind, curLv);
-                string upgName = GameCatalog.GetUpgradeShortName(tc.Kind, p.Race);
-                tc.Button.TooltipText = GameCatalog.GetUpgradeTooltip(tc.Kind, curLv, p.Race);
-                bool isSel = _techHasExplicitSelection && !_selectedTechIsRevive && _selectedTechKind == tc.Kind;
-                int styleKey = (p.Race == RaceId.XenoHive ? 16 : 0) + (isSel ? 8 : (activeB != null ? 4 : (curLv >= maxLv ? 2 : 0)));
-                Color borderTint = isSel ? new Color(1f, 0.84f, 0.30f) : (activeB != null ? new Color(1f, 0.72f, 0.24f) : (curLv >= maxLv ? new Color(0.36f, 0.82f, 0.48f) : new Color(0.46f, 0.42f, 0.34f)));
-                if (!_techStyleCache.TryGetValue(styleKey, out var nStyle))
-                {
-                    nStyle = MakePanelStyle(isSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, borderTint, isSel ? 2 : 1, 3, 2);
-                    _techStyleCache[styleKey] = nStyle;
-                }
-                if (!_techStyleCache.TryGetValue(styleKey + 64, out var hStyle))
-                {
-                    hStyle = MakePanelStyle(cardBaseBg.Lightened(0.20f), borderTint.Lightened(0.15f), 2, 3, 2);
-                    _techStyleCache[styleKey + 64] = hStyle;
-                }
-                if (!ReferenceEquals(tc.Button.GetThemeStylebox("normal"), nStyle))
-                {
-                    tc.Button.AddThemeStyleboxOverride("normal", nStyle);
-                    tc.Button.AddThemeStyleboxOverride("hover", hStyle);
-                }
-
-                tc.ProgBar.Visible = true;
-                if (activeB != null)
-                {
-                    int pct = (int)MathF.Round(activeB.UpgradeRatio * 100f);
-                    tc.TitleLabel.Text = $"{curLv + 1}/{maxLv}";
-                    tc.TitleLabel.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.72f));
-                    tc.CostRow.Visible = false; tc.SubLabel.Visible = !phoneTech;
-                    tc.SubLabel.Text = $"{pct}%";
-                    tc.SubLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.44f));
-                    tc.Button.Modulate = new Color(1.06f, 0.98f, 0.84f);
-                    tc.ProgBar.Modulate = Colors.White;
-                    tc.ProgBar.Value = activeB.UpgradeRatio * 100f;
-                }
-                else if (curLv >= maxLv)
-                {
-                    tc.TitleLabel.Text = "MAX";
-                    tc.TitleLabel.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.68f));
-                    tc.CostRow.Visible = false; tc.SubLabel.Visible = !phoneTech;
-                    tc.SubLabel.Text = $"Lv.{maxLv}";
-                    tc.SubLabel.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.68f));
-                    tc.Button.Modulate = Colors.White;
-                    tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
-                    tc.ProgBar.Value = 0f;
-                }
-                else if (!hasBldg)
-                {
-                    tc.TitleLabel.Text = $"{curLv}/{maxLv}";
-                    tc.TitleLabel.AddThemeColorOverride("font_color", new Color(0.84f, 0.72f, 0.66f));
-                    tc.CostRow.Visible = false; tc.SubLabel.Visible = false;
-                    tc.Button.Modulate = new Color(0.84f, 0.80f, 0.86f);
-                    tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
-                    tc.ProgBar.Value = 0f;
-                }
-                else
-                {
-                    bool afford = p.Timber >= ut && p.Ore >= uo;
-                    tc.TitleLabel.Text = $"{curLv}/{maxLv}";
-                    tc.TitleLabel.AddThemeColorOverride("font_color", afford ? new Color(0.98f, 0.95f, 0.86f) : new Color(0.86f, 0.64f, 0.58f));
-                    tc.SubLabel.Visible = false; tc.CostRow.Visible = !phoneTech;
-                    if (tc.TimberLabel != null)
-                    {
-                        tc.TimberLabel.Text = ut.ToString();
-                        tc.TimberLabel.AddThemeColorOverride("font_color", p.Timber >= ut ? new Color(0.84f, 0.96f, 0.72f) : new Color(1f, 0.42f, 0.36f));
-                    }
-                    if (tc.OreLabel != null)
-                    {
-                        tc.OreLabel.Text = uo.ToString();
-                        tc.OreLabel.AddThemeColorOverride("font_color", p.Ore >= uo ? new Color(1f, 0.88f, 0.48f) : new Color(1f, 0.42f, 0.36f));
-                    }
-                    tc.Button.Modulate = afford ? Colors.White : new Color(0.76f, 0.70f, 0.70f);
-                    tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
-                    tc.ProgBar.Value = 0f;
-                }
-            }
-
-            // Hero Revive / Cap card
             bool reviveUnlocked = _world.IsHeroReviveUnlockedInCampaign(LocalFaction);
-            _reviveCardBtn.Visible = reviveUnlocked;
-            if (reviveUnlocked)
+            if (curTechHash != _lastTechCardsHash)
             {
-                anyTechUnlocked = true;
-                if (_selectedTechIsRevive) selectedStillVisible = true;
-            }
-            if (_tabTechBtn != null)
-            {
-                bool showTechTab = _world.ActiveMissionId <= 0 || anyTechUnlocked;
-                _tabTechBtn.Visible = showTechTab;
-                if (!showTechTab && _activeTab == 3) SwitchDrawerTab(0);
-            }
-            if (!selectedStillVisible)
-            {
-                if (firstUnlocked != UpgradeKind.None)
+                _lastTechCardsHash = curTechHash;
+                bool anyTechUnlocked = false;
+                bool selectedStillVisible = false;
+                UpgradeKind firstUnlocked = UpgradeKind.None;
+                for (int ti = 0; ti < _techCards.Count; ti++)
                 {
-                    _selectedTechKind = firstUnlocked;
-                    _selectedTechIsRevive = false;
-                    _techHasExplicitSelection = true;
+                    var tc = _techCards[ti];
+                    bool unlocked = _world.IsUpgradeUnlockedInCampaign(LocalFaction, tc.Kind);
+                    tc.Button.Visible = unlocked;
+                    if (!unlocked) continue;
+                    anyTechUnlocked = true;
+                    if (firstUnlocked == UpgradeKind.None) firstUnlocked = tc.Kind;
+                    if (!_selectedTechIsRevive && _selectedTechKind == tc.Kind) selectedStillVisible = true;
+                    if (_activeTab != 3) continue;
+
+                    int curLv = p.GetUpgradeLevel(tc.Kind);
+                    int maxLv = GameCatalog.GetMaxUpgradeLevel(tc.Kind);
+                    BuildingType reqBt = GameCatalog.GetUpgradeRequiredBuilding(tc.Kind, p.Race);
+                    bool hasBldg = _world.GetBuildingOfType(LocalFaction, reqBt, true) != null;
+                    var activeB = _world.GetActiveUpgradeBuilding(LocalFaction, tc.Kind);
+                    var (ut, uo) = GameCatalog.GetUpgradeCost(tc.Kind, curLv);
+                    string upgName = GameCatalog.GetUpgradeShortName(tc.Kind, p.Race);
+                    tc.Button.TooltipText = GameCatalog.GetUpgradeTooltip(tc.Kind, curLv, p.Race);
+                    bool isSel = _techHasExplicitSelection && !_selectedTechIsRevive && _selectedTechKind == tc.Kind;
+                    int styleKey = (p.Race == RaceId.XenoHive ? 16 : 0) + (isSel ? 8 : (activeB != null ? 4 : (curLv >= maxLv ? 2 : 0)));
+                    Color borderTint = isSel ? new Color(1f, 0.84f, 0.30f) : (activeB != null ? new Color(1f, 0.72f, 0.24f) : (curLv >= maxLv ? new Color(0.36f, 0.82f, 0.48f) : new Color(0.46f, 0.42f, 0.34f)));
+                    if (!_techStyleCache.TryGetValue(styleKey, out var nStyle))
+                    {
+                        nStyle = MakePanelStyle(isSel ? cardBaseBg.Lightened(0.16f) : cardBaseBg, borderTint, isSel ? 2 : 1, 3, 2);
+                        _techStyleCache[styleKey] = nStyle;
+                    }
+                    if (!_techStyleCache.TryGetValue(styleKey + 64, out var hStyle))
+                    {
+                        hStyle = MakePanelStyle(cardBaseBg.Lightened(0.20f), borderTint.Lightened(0.15f), 2, 3, 2);
+                        _techStyleCache[styleKey + 64] = hStyle;
+                    }
+                    if (!ReferenceEquals(tc.Button.GetThemeStylebox("normal"), nStyle))
+                    {
+                        tc.Button.AddThemeStyleboxOverride("normal", nStyle);
+                        tc.Button.AddThemeStyleboxOverride("hover", hStyle);
+                    }
+
+                    tc.ProgBar.Visible = true;
+                    if (activeB != null)
+                    {
+                        int pct = (int)MathF.Round(activeB.UpgradeRatio * 100f);
+                        tc.TitleLabel.Text = $"{curLv + 1}/{maxLv}";
+                        tc.TitleLabel.AddThemeColorOverride("font_color", new Color(1f, 0.94f, 0.72f));
+                        tc.CostRow.Visible = false; tc.SubLabel.Visible = !phoneTech;
+                        tc.SubLabel.Text = $"{pct}%";
+                        tc.SubLabel.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.44f));
+                        tc.Button.Modulate = new Color(1.06f, 0.98f, 0.84f);
+                        tc.ProgBar.Modulate = Colors.White;
+                        tc.ProgBar.Value = activeB.UpgradeRatio * 100f;
+                    }
+                    else if (curLv >= maxLv)
+                    {
+                        tc.TitleLabel.Text = "MAX";
+                        tc.TitleLabel.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.68f));
+                        tc.CostRow.Visible = false; tc.SubLabel.Visible = !phoneTech;
+                        tc.SubLabel.Text = $"Lv.{maxLv}";
+                        tc.SubLabel.AddThemeColorOverride("font_color", new Color(0.56f, 0.96f, 0.68f));
+                        tc.Button.Modulate = Colors.White;
+                        tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
+                        tc.ProgBar.Value = 0f;
+                    }
+                    else if (!hasBldg)
+                    {
+                        tc.TitleLabel.Text = $"{curLv}/{maxLv}";
+                        tc.TitleLabel.AddThemeColorOverride("font_color", new Color(0.84f, 0.72f, 0.66f));
+                        tc.CostRow.Visible = false; tc.SubLabel.Visible = false;
+                        tc.Button.Modulate = new Color(0.84f, 0.80f, 0.86f);
+                        tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
+                        tc.ProgBar.Value = 0f;
+                    }
+                    else
+                    {
+                        bool afford = p.Timber >= ut && p.Ore >= uo;
+                        tc.TitleLabel.Text = $"{curLv}/{maxLv}";
+                        tc.TitleLabel.AddThemeColorOverride("font_color", afford ? new Color(0.98f, 0.95f, 0.86f) : new Color(0.86f, 0.64f, 0.58f));
+                        tc.SubLabel.Visible = false; tc.CostRow.Visible = !phoneTech;
+                        if (tc.TimberLabel != null)
+                        {
+                            tc.TimberLabel.Text = ut.ToString();
+                            tc.TimberLabel.AddThemeColorOverride("font_color", p.Timber >= ut ? new Color(0.84f, 0.96f, 0.72f) : new Color(1f, 0.42f, 0.36f));
+                        }
+                        if (tc.OreLabel != null)
+                        {
+                            tc.OreLabel.Text = uo.ToString();
+                            tc.OreLabel.AddThemeColorOverride("font_color", p.Ore >= uo ? new Color(1f, 0.88f, 0.48f) : new Color(1f, 0.42f, 0.36f));
+                        }
+                        tc.Button.Modulate = afford ? Colors.White : new Color(0.76f, 0.70f, 0.70f);
+                        tc.ProgBar.Modulate = new Color(1f, 1f, 1f, 0f);
+                        tc.ProgBar.Value = 0f;
+                    }
                 }
-                else if (reviveUnlocked)
+
+                // Hero Revive / Cap card
+                _reviveCardBtn.Visible = reviveUnlocked;
+                if (reviveUnlocked)
                 {
-                    _selectedTechIsRevive = true;
-                    _techHasExplicitSelection = true;
+                    anyTechUnlocked = true;
+                    if (_selectedTechIsRevive) selectedStillVisible = true;
+                }
+                if (_tabTechBtn != null)
+                {
+                    bool showTechTab = _world.ActiveMissionId <= 0 || anyTechUnlocked;
+                    _tabTechBtn.Visible = showTechTab;
+                    if (!showTechTab && _activeTab == 3) SwitchDrawerTab(0);
+                }
+                if (!selectedStillVisible)
+                {
+                    if (firstUnlocked != UpgradeKind.None)
+                    {
+                        _selectedTechKind = firstUnlocked;
+                        _selectedTechIsRevive = false;
+                        _techHasExplicitSelection = true;
+                    }
+                    else if (reviveUnlocked)
+                    {
+                        _selectedTechIsRevive = true;
+                        _techHasExplicitSelection = true;
+                    }
                 }
             }
             bool revSel = _techHasExplicitSelection && _selectedTechIsRevive && reviveUnlocked;
@@ -8789,7 +8872,7 @@ namespace ForsakenLords.UI
         {
             btn.MouseEntered += () =>
             {
-                if (OS.HasFeature("android") || OS.HasFeature("ios")) return;
+                if (OS.HasFeature("android") || OS.HasFeature("ios") || OS.HasFeature("mobile") || IsTouchDevice || _sawTouchInput) return;
                 if (_hudHoldBtn != null) return;
                 var info = provider();
                 ShowHudInfoPopover(btn, info.Title, info.Body, info.Icon, fromTouch: false);

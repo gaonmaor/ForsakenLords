@@ -1279,7 +1279,12 @@ namespace ForsakenLords.Audio
                     case SimEventKind.HeroAbilityCast:
                         if (ev.Text == "CALL_TO_ARMS!")
                         {
-                            PlayThrottled("sfx_militia_bell", -3.0f, 0.50f, 0.03f);
+                            if (IsHeard(ev))
+                            {
+                                float bellSpDb = ev.Faction == LocalFaction ? 0f : SpatialDbOffset(ev.Position, cameraWorldPos, out bool bellCulled) - (bellCulled ? 100f : 0f);
+                                if (ev.Faction == LocalFaction || bellSpDb > -50f)
+                                    PlayThrottled("sfx_militia_bell", -3.0f + bellSpDb, 0.50f, 0.03f);
+                            }
                             if (ev.Faction == LocalFaction) PlayHeraldVoice("militia_bell");
                             break;
                         }

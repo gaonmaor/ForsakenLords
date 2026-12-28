@@ -67,7 +67,7 @@
             let pendingAmbience = null, sfxVoiceSeq = 0, narrSeq = 0;
             let voiceNode = null, voiceGainNode = null, activeVoiceId = null;
             let narrationNode = null, narrationGainNode = null, activeNarrationId = null;
-            let pendingVoiceLoads = 0;
+            let pendingVoiceLoads = 0, pendingNarrationLoads = 0;
             let sfxPlayedCount = 0, musicStartedCount = 0, voicesPlayedCount = 0;
             const buffers = new Map();
             const rawCache = new Map();
@@ -175,7 +175,7 @@
                     const vix = voiceLru.indexOf(id);
                     if (vix >= 0) voiceLru.splice(vix, 1);
                     voiceLru.push(id);
-                    while (voiceLru.length > 44) {
+                    while (voiceLru.length > 96) {
                         const evIdx = voiceLru.findIndex(k => k !== activeVoiceId && k !== activeNarrationId);
                         if (evIdx < 0) break;
                         const oldVoice = voiceLru.splice(evIdx, 1)[0];
@@ -441,12 +441,14 @@
                             const t0 = performance.now();
                             const maxFetchMs = useNarr ? 8000 : 2200;
                             pendingVoiceLoads++;
+                            if (useNarr) pendingNarrationLoads++;
                             fetchAsset(id, url).then(b => {
                                 if (isCur() && b && !isAudioBlocked() && c.state === 'running' && (performance.now() - t0) < maxFetchMs) {
                                     startBuf(b);
                                 }
                             }).finally(() => {
                                 pendingVoiceLoads = Math.max(0, pendingVoiceLoads - 1);
+                                if (useNarr) pendingNarrationLoads = Math.max(0, pendingNarrationLoads - 1);
                             });
                             return;
                         }
@@ -476,7 +478,7 @@
                     } catch (_) { }
                 },
                 isVoiceLoading() {
-                    return pendingVoiceLoads > 0;
+                    return pendingNarrationLoads > 0;
                 },
                 isVoicePlaying() {
                     return !!(voiceNode || narrationNode || pendingVoiceLoads > 0);
@@ -601,7 +603,14 @@
                         }
                         pendingAmbience = null;
                         if (ambId === id && ambNode && ambGainNode) {
-                            ambGainNode.gain.setTargetAtTime(Math.max(0.001, gain), c.currentTime, 0.25);
+                            const now = c.currentTime;
+                            if (typeof ambGainNode.gain.cancelAndHoldAtTime === 'function') {
+                                ambGainNode.gain.cancelAndHoldAtTime(now);
+                            } else {
+                                ambGainNode.gain.cancelScheduledValues(now);
+                                ambGainNode.gain.setValueAtTime(Math.max(0.0001, ambGainNode.gain.value), now);
+                            }
+                            ambGainNode.gain.setTargetAtTime(Math.max(0.001, gain), now, 0.25);
                             return;
                         }
                         if (ambNode) {

@@ -120,6 +120,10 @@ namespace ForsakenLords
                 _hud.HideRadialWheel(restoreContext: false);
                 _audio.PlayUiClick();
             };
+            _camera.OnPinchCancelMenu += () =>
+            {
+                _hud.HideRadialWheel(restoreContext: true);
+            };
             _camera.OnLassoUpdate += HandleLassoUpdate;
             _camera.OnLassoCommit += HandleLassoCommit;
             _camera.OnWorldDoubleTap += pos => HandleSmartCommand(pos, fromTouchDoubleTap: true);
@@ -212,6 +216,7 @@ namespace ForsakenLords
                     _renderer.CosmeticKeepBanner = _profile.Data.SelectedKeepBanner;
                     _renderer.ColorblindMode = _profile.Data.ColorblindMode;
                     _camera.ShakeScale = _profile.Data.ShakeScalePct / 100f;
+                    _audio.ResetMatchAudio(); _hud.ClearSubtitle();
                     _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
                     _hud.ShowToast("Rival disconnected from LAN match.", new Color(1f, 0.56f, 0.42f));
                 }
@@ -334,6 +339,7 @@ namespace ForsakenLords
                     _profile.Data.HudScalePct,
                     _profile.Data.UiLayoutOverride);
                 _isTouchDevice = isMobileOs || isWebTouch;
+                _hud.IsTouchDevice = _isTouchDevice;
 
                 var rootWin = GetTree().Root;
                 if (rootWin != null && MathF.Abs(rootWin.ContentScaleFactor - decision.ContentScale) > 0.01f)
@@ -1034,7 +1040,6 @@ namespace ForsakenLords
                             }
                             else
                             {
-                                _audio.PlayHeraldVoice("need_ore");
                                 _hud.ShowToast(isXenoP ? $"Need {GameCatalog.Drone.TrainCostOre} Ore (or free queue slot) for Drone!" : $"Need {GameCatalog.Peasant.TrainCostOre} Ore (or free queue slot) for Peasant!", new Color(1f, 0.56f, 0.32f));
                             }
                         }
@@ -2239,7 +2244,7 @@ namespace ForsakenLords
             _hud.OnReplayIntro += () =>
             {
                 _inMatch = false; _pauseMenuOpen = false; _camera.InputEnabled = false;
-                CancelPendingModes(); _hud.HideAll(); SyncSplashSize(); _splash.StartSplash();
+                CancelPendingModes(); _audio.ResetMatchAudio(); _hud.ClearSubtitle(); _hud.HideAll(); SyncSplashSize(); _splash.StartSplash();
             };
             _hud.OnExitGame += () => GetTree().Quit();
             _hud.OnTogglePauseMenu += () =>
@@ -3941,11 +3946,12 @@ namespace ForsakenLords
                     : _world.Status);
             MatchStatus localStatus = ResolveLocalMatchStatus();
             RaceId localRace = _world?.GetFaction(_localFaction).Race ?? RaceId.IronCrown;
-            _audio.LocalRaceIsXeno = _inMatch && localRace == RaceId.XenoHive;
-            bool dramaActive = (!_inMatch && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
+            bool matchOrReplayAudio = _inMatch || _inReplayMode;
+            _audio.LocalRaceIsXeno = matchOrReplayAudio && localRace == RaceId.XenoHive;
+            bool dramaActive = (!matchOrReplayAudio && _hud.IsLoreCodexVisible) || (_inMatch && _hud.IsCutsceneVisible);
             bool audioSoftened = _pauseMenuOpen || _hud.HasOpenSubModal;
-            _audio.SetMusicState(_inMatch, audioSoftened, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world?.Preset ?? MapPreset.TwinFords);
-            _audio.UpdateAmbience(_inMatch, audioSoftened, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, localRace);
+            _audio.SetMusicState(matchOrReplayAudio, audioSoftened, _splash.IsPlaying, _world?.NightFactor ?? 0f, 0f, xenoMusic, bossActive, dramaActive, localStatus, _world?.Preset ?? MapPreset.TwinFords);
+            _audio.UpdateAmbience(matchOrReplayAudio, audioSoftened, _world?.IsNight ?? false, _world?.CurrentWeather ?? WeatherKind.Clear, _world?.Preset ?? MapPreset.TwinFords, localRace);
 #if DEBUG
             if (_trailer != null && _trailer.Active)
             {

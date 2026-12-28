@@ -19,6 +19,7 @@ namespace ForsakenLords.Input
         public event Action<Vector2>? OnWorldRightClick;
         public event Action<Vector2, Vector2>? OnWorldLongPress; // (screenPos, worldPos)
         public event Action? OnHoldDragStart;
+        public event Action? OnPinchCancelMenu;
         public event Action<Rect2?>? OnLassoUpdate;
         public event Action<Rect2>? OnLassoCommit;
 
@@ -301,13 +302,16 @@ namespace ForsakenLords.Input
                 if (st.Pressed && (_holdDragLasso || _touchLongPressFired) && st.Index != _primaryTouchId)
                 {
                     // Second finger cancels hold-drag/Quick Menu and hands off cleanly to pinch zoom
+                    bool wasHoldDrag = _holdDragLasso;
                     _holdDragLasso = false;
                     _lassoActive = false;
                     _touchLongPressFired = false;
                     _touchHoldCancelled = true;
+                    _touchIsDragging = true;
                     _activeTouches[st.Index] = st.Position;
                     _prevPinchDist = ComputePinchDistance();
-                    OnHoldDragStart?.Invoke();
+                    if (wasHoldDrag) OnHoldDragStart?.Invoke();
+                    else OnPinchCancelMenu?.Invoke();
                     OnLassoUpdate?.Invoke(null);
                     GetViewport().SetInputAsHandled();
                     return;

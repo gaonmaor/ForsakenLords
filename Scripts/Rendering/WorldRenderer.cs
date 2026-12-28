@@ -224,10 +224,20 @@ namespace ForsakenLords.Rendering
         private byte[] _terrainBytes = Array.Empty<byte>();
         private readonly Dictionary<int, Sprite2D> _unitSprites = new();
         private readonly Dictionary<int, ShaderMaterial?> _unitMats = new();
+        private struct UnitDynShaderState
+        {
+            public float SwayAmp, BreathAmp, Bank, AnimMode, WalkAmp, ActionSwing, HitFlash, HealFlash, EmissiveBoost;
+        }
+        private struct BldgDynShaderState
+        {
+            public float BreathAmp, HitFlash, BuildPct, Damage;
+        }
         private readonly Dictionary<int, (FactionId Faction, FactionId Local, bool Colorblind, bool Emissive, uint EmissiveRgba)> _unitShaderCache = new();
+        private readonly Dictionary<int, UnitDynShaderState> _unitDynShaderCache = new();
         private readonly Dictionary<int, Sprite2D> _buildingSprites = new();
         private readonly Dictionary<int, ShaderMaterial?> _buildingMats = new();
         private readonly Dictionary<int, (FactionId Faction, FactionId Local, bool Colorblind, bool Emissive, uint EmissiveRgba)> _buildingShaderCache = new();
+        private readonly Dictionary<int, BldgDynShaderState> _buildingDynShaderCache = new();
         private readonly Dictionary<int, float> _buildingSmokeTimers = new();
         private readonly Dictionary<(int tx, int ty), (Sprite2D Sprite, Vector2 BasePos)> _propSpritesByTile = new();
         private readonly Dictionary<(int tx, int ty), float> _propShakeTimers = new();
@@ -519,6 +529,7 @@ namespace ForsakenLords.Rendering
         public void BindWorld(SimulationWorld world)
         {
             _world = world;
+            _animTime = 0f;
             SelectedUnitId = -1;
             SelectedBuildingId = -1;
             SelectedSquadId = -1;
@@ -601,11 +612,13 @@ namespace ForsakenLords.Rendering
             _unitSprites.Clear();
             _unitMats.Clear();
             _unitShaderCache.Clear();
+            _unitDynShaderCache.Clear();
             _unitAmbientTimers.Clear();
             _unitAnimStates.Clear();
             _buildingSprites.Clear();
             _buildingMats.Clear();
             _buildingShaderCache.Clear();
+            _buildingDynShaderCache.Clear();
             _buildingSmokeTimers.Clear();
             _worldObjSprites.Clear();
             _worldObjSeen.Clear();
@@ -1400,6 +1413,7 @@ namespace ForsakenLords.Rendering
         {
             float dt = (float)delta;
             _animTime += dt;
+            if (_animTime > 3600f) _animTime -= 3600f;
 
             for (int i = _floats.Count - 1; i >= 0; i--)
             {
@@ -2499,6 +2513,7 @@ namespace ForsakenLords.Rendering
                 _buildingSprites.Remove(id);
                 _buildingMats.Remove(id);
                 _buildingShaderCache.Remove(id);
+                _buildingDynShaderCache.Remove(id);
                 _buildingSmokeTimers.Remove(id);
                 _bldgHpTextCache.Remove(id);
                 for (int k = 0; k < 5; k++) _bldgPillTextCache.Remove(id * 8 + k);
@@ -2585,10 +2600,16 @@ namespace ForsakenLords.Rendering
                 if (bm != null)
                 {
                     bm.SetShaderParameter(SnTime, _animTime + b.Id * 0.7f);
-                    bm.SetShaderParameter(SnBreathAmp, b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && (b.ActiveTraineeIds.Count > 0 || b.TrainQueue.Count > 0) ? 0.008f : 0.0f));
-                    bm.SetShaderParameter(SnHitFlash, b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
-                    bm.SetShaderParameter(SnBuildPct, b.BuildRatio);
-                    bm.SetShaderParameter(SnDamage, b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f);
+                    float bBreath = b.Spec.IsOrganic ? 0.022f : (b.Faction == LocalFaction && (b.ActiveTraineeIds.Count > 0 || b.TrainQueue.Count > 0) ? 0.008f : 0.0f);
+                    float bHit = b.HitFlashTimer > 0f ? Math.Clamp(b.HitFlashTimer / 0.14f, 0f, 1f) : 0f;
+                    float bBuild = b.BuildRatio;
+                    float bDmg = b.IsConstructed ? Math.Clamp(1f - b.HpRatio, 0f, 1f) : 0f;
+                    bool hadBState = _buildingDynShaderCache.TryGetValue(b.Id, out var prevB);
+                    if (!hadBState || MathF.Abs(prevB.BreathAmp - bBreath) > 0.0005f) bm.SetShaderParameter(SnBreathAmp, bBreath);
+                    if (!hadBState || MathF.Abs(prevB.HitFlash - bHit) > 0.005f) bm.SetShaderParameter(SnHitFlash, bHit);
+                    if (!hadBState || MathF.Abs(prevB.BuildPct - bBuild) > 0.002f) bm.SetShaderParameter(SnBuildPct, bBuild);
+                    if (!hadBState || MathF.Abs(prevB.Damage - bDmg) > 0.005f) bm.SetShaderParameter(SnDamage, bDmg);
+                    _buildingDynShaderCache[b.Id] = new BldgDynShaderState { BreathAmp = bBreath, HitFlash = bHit, BuildPct = bBuild, Damage = bDmg };
                     bool emissive = b.Spec.IsOrganic || b.Type is BuildingType.ArcaneSanctum or BuildingType.Watchtower or BuildingType.AltarOfLords or BuildingType.Blacksmith or BuildingType.DragonRoost or BuildingType.SiegeWorkshop;
                     Color eCol = b.Spec.IsOrganic
                         ? new Color(0.42f, 0.96f, 0.34f)
@@ -2625,6 +2646,7 @@ namespace ForsakenLords.Rendering
                 _unitSprites.Remove(id);
                 _unitMats.Remove(id);
                 _unitShaderCache.Remove(id);
+                _unitDynShaderCache.Remove(id);
                 _unitAmbientTimers.Remove(id);
                 _unitAnimStates.Remove(id);
                 _lastStrideSign.Remove(id);
@@ -2744,6 +2766,14 @@ namespace ForsakenLords.Rendering
                     inAction = true;
                 }
 
+                bool inUnitView = IsTitleDiorama || u.BossTelegraphTimer > 0f || u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id) || spriteCull.HasPoint(new Vector2(u.Position.X, u.Position.Y));
+                bool effVisible = visible && inUnitView;
+                if (!effVisible)
+                {
+                    if (_unitSprites.TryGetValue(u.Id, out var hiddenSp)) hiddenSp.Visible = false;
+                    continue;
+                }
+
                 Texture2D? tex = SpriteVault.ForUnitDirectional(u, facingNorth, inAction, gatherKind, inWindup, isCarrying);
                 if (tex == null) continue;
                 if (inAction || inWindup) ActionPoseFramesRendered++;
@@ -2769,10 +2799,7 @@ namespace ForsakenLords.Rendering
                     _unitMats[u.Id] = mat;
                 }
 
-                bool inUnitView = IsTitleDiorama || u.BossTelegraphTimer > 0f || u.Id == SelectedUnitId || _selectedUnitSet.Contains(u.Id) || spriteCull.HasPoint(new Vector2(u.Position.X, u.Position.Y));
-                bool effVisible = visible && inUnitView;
-                sp.Visible = effVisible;
-                if (!effVisible) continue;
+                sp.Visible = true;
 
                 sp.Texture = tex;
                 bool moving = u.Velocity.Length() > 5f;
@@ -2996,17 +3023,25 @@ namespace ForsakenLords.Rendering
                 if (um != null)
                 {
                     um.SetShaderParameter(SnTime, _animTime + u.Id * 0.43f);
-                    um.SetShaderParameter(SnSwayAmp, u.IsLieutenant ? 0.015f : 0.008f);
                     um.SetShaderParameter(SnWindGust, _currentWindGust * 0.45f);
-                    um.SetShaderParameter(SnBreathAmp, isBallista ? 0.0f : 0.018f);
-                    um.SetShaderParameter(SnBank, isBallista ? 0f : bank);
-                    um.SetShaderParameter(SnAnimMode, animMode);
-                    um.SetShaderParameter(SnWingPhase, animSt.WingPhase);
-                    um.SetShaderParameter(SnWalkPhase, isBallista ? animSt.WheelAngle : u.AnimPhase);
-                    um.SetShaderParameter(SnWalkAmp, (moving && !isHoverPsi) ? (isBallista ? 0.028f : (isMounted ? 0.044f : (retreating ? 0.042f : 0.032f))) : 0.0f);
-                    um.SetShaderParameter(SnActionSwing, actionSwing);
-                    um.SetShaderParameter(SnHitFlash, u.HitFlashTimer > 0f ? Math.Clamp(u.HitFlashTimer / 0.14f, 0f, 1f) : 0f);
-                    um.SetShaderParameter(SnHealFlash, u.HealFlashTimer > 0f ? Math.Clamp(u.HealFlashTimer / 0.45f, 0f, 1f) : 0f);
+                    float uSway = u.IsLieutenant ? 0.015f : 0.008f;
+                    float uBreath = isBallista ? 0.0f : 0.018f;
+                    float uBank = isBallista ? 0f : bank;
+                    float uWalkAmp = (moving && !isHoverPsi) ? (isBallista ? 0.028f : (isMounted ? 0.044f : (retreating ? 0.042f : 0.032f))) : 0.0f;
+                    float uHit = u.HitFlashTimer > 0f ? Math.Clamp(u.HitFlashTimer / 0.14f, 0f, 1f) : 0f;
+                    float uHeal = u.HealFlashTimer > 0f ? Math.Clamp(u.HealFlashTimer / 0.45f, 0f, 1f) : 0f;
+                    float uEmBoost = isDragon ? (u.CastAnimTimer > 0f ? 1.85f : 0.52f) : -1f;
+                    bool hadUState = _unitDynShaderCache.TryGetValue(u.Id, out var prevU);
+                    if (!hadUState || MathF.Abs(prevU.SwayAmp - uSway) > 0.0005f) um.SetShaderParameter(SnSwayAmp, uSway);
+                    if (!hadUState || MathF.Abs(prevU.BreathAmp - uBreath) > 0.0005f) um.SetShaderParameter(SnBreathAmp, uBreath);
+                    if (!hadUState || MathF.Abs(prevU.Bank - uBank) > 0.004f) um.SetShaderParameter(SnBank, uBank);
+                    if (!hadUState || MathF.Abs(prevU.AnimMode - animMode) > 0.001f) um.SetShaderParameter(SnAnimMode, animMode);
+                    if (isDragon || isGryphon || isHoverPsi) um.SetShaderParameter(SnWingPhase, animSt.WingPhase);
+                    if (uWalkAmp > 0.001f || !hadUState || prevU.WalkAmp > 0.001f) um.SetShaderParameter(SnWalkPhase, isBallista ? animSt.WheelAngle : u.AnimPhase);
+                    if (!hadUState || MathF.Abs(prevU.WalkAmp - uWalkAmp) > 0.001f) um.SetShaderParameter(SnWalkAmp, uWalkAmp);
+                    if (!hadUState || MathF.Abs(prevU.ActionSwing - actionSwing) > 0.004f) um.SetShaderParameter(SnActionSwing, actionSwing);
+                    if (!hadUState || MathF.Abs(prevU.HitFlash - uHit) > 0.005f) um.SetShaderParameter(SnHitFlash, uHit);
+                    if (!hadUState || MathF.Abs(prevU.HealFlash - uHeal) > 0.005f) um.SetShaderParameter(SnHealFlash, uHeal);
                     bool emissive = isDragon || u.Type == UnitType.Acolyte || u.IsHero || u.BuffTimer > 0f || u.CastAnimTimer > 0f || u.OnCreep;
                     Color eCol = isDragon ? new Color(1f, 0.48f, 0.10f) : (u.IsHero ? (u.Spec.IsXeno ? new Color(0.84f, 0.36f, 0.98f) : new Color(1f, 0.86f, 0.34f)) : (u.OnCreep ? new Color(0.46f, 0.96f, 0.34f) : new Color(0.45f, 0.96f, 0.88f)));
                     var uKey = (u.Faction, LocalFaction, ColorblindMode, emissive, eCol.ToRgba32());
@@ -3015,8 +3050,13 @@ namespace ForsakenLords.Rendering
                         _unitShaderCache[u.Id] = uKey;
                         ApplyFactionShaderParams(um, u.Faction, LocalFaction, emissive, eCol, ColorblindMode);
                     }
-                    if (isDragon)
-                        um.SetShaderParameter(SnEmissiveBoost, u.CastAnimTimer > 0f ? 1.85f : 0.52f);
+                    if (isDragon && (!hadUState || MathF.Abs(prevU.EmissiveBoost - uEmBoost) > 0.01f))
+                        um.SetShaderParameter(SnEmissiveBoost, uEmBoost);
+                    _unitDynShaderCache[u.Id] = new UnitDynShaderState
+                    {
+                        SwayAmp = uSway, BreathAmp = uBreath, Bank = uBank, AnimMode = animMode,
+                        WalkAmp = uWalkAmp, ActionSwing = actionSwing, HitFlash = uHit, HealFlash = uHeal, EmissiveBoost = uEmBoost
+                    };
                 }
                 float unitAlpha = u.IsSummoned ? 0.82f : 1f;
                 if (u.IsBurrowed)

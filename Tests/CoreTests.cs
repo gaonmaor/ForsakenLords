@@ -546,6 +546,7 @@ namespace ForsakenLords.Tests
             Run("v1.69.0 Wave-57B: Hybrid touch tap unblocked, right-click marquee cleanup, touch BOX drag over HUD, inertia reset on pause, HandleWorldDoubleClick pending/enemy guard, RevealAllUnits Spectator/Replay-ALL burrowed Lurker parity, Minimap CustomMinimumSize zero, subgroup prune, fogged Relic guard & multi-unit Hero hotkey", TestV169Wave57BControlsMinimapFogAndSpectatorFixes);
             Run("v1.70.0 Wave-58B: SpineCrawler/BroodQueen burrow detection, Xeno Hero CDR stack floor (0.38), live Building HP & Shield/Broodlord chips, Colorblind Shield strip, Detected Lurker badge, true Bombard splash, Tower upgrade glow, Bestiary/Relics/Tooltip parity & Judge v6 Stages 126-128", TestV170Wave58BRenderingBalanceHudAndCodexFixes);
             Run("v1.70.0 Wave-58A: LAN GroupOrder RPC preserves Companies/Formations, New-Co Lieutenant fallback, Key.P expansion routing, NetUnitState ManualMove/TargetTile/Velocity/EvolutionStats, NetSnapshot Timeline/Survival/Campaign sync, Replay sim-time/Velocity/backward-scrub/DrainEvents & SaveCodec Wave-55A AI/CampGuardIds/WarcallerAura", TestV170Wave58ALanGroupOrderReplayAndSaveCodecFidelity);
+            Run("v1.70.0 Wave-59B: Mobile WASM stuck hover popover fix, RtsHud focus-loss/scroll-drag & 10Hz voice poll + Tech hash guard, WorldRenderer pre-alloc view cull + dirty shader uniforms + _animTime wrap, terrain textureGrad, WebAudio 96-LRU + pendingNarrationLoads + ambience ramp, FoW CallToArms bell & Replay music/pinch-cancel", TestV170Wave59BWebAudioShadersPerfAndMobileFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10199,7 +10200,7 @@ namespace ForsakenLords.Tests
             Assert(aud.Contains("public bool LocalRaceIsXeno") && !aud.Contains("_xenoMode = xenoActive;"),
                 "RtsAudioEngine must decouple LocalRaceIsXeno voice mode from xenoMusic so Crown vs Xeno keeps Herald voices and Xeno keeps Hive Mind voices.");
             Assert(main.Contains("_audio.LocalRaceIsXeno = _world.GetFaction(_localFaction).Race == RaceId.XenoHive;")
-                && main.Contains("_audio.LocalRaceIsXeno = _inMatch && localRace == RaceId.XenoHive;"),
+                && main.Contains("_audio.LocalRaceIsXeno = matchOrReplayAudio && localRace == RaceId.XenoHive;"),
                 "Main.cs must sync _audio.LocalRaceIsXeno on match start and every frame.");
 
             // 2. Promoted, CommanderOrder, HeroAscended & HeroAbilityCast must branch on _xenoMode and never leak human officer/hero/dreadlord clips
@@ -13623,7 +13624,7 @@ namespace ForsakenLords.Tests
 
             Assert(html.Contains("const isAudioBlocked = () => appMuted || tabHidden || document.hidden;")
                 && html.Contains("const voiceLru = [];")
-                && html.Contains("while (voiceLru.length > 44)")
+                && html.Contains("while (voiceLru.length > 96)")
                 && html.Contains("function isAssetTemporarilyFailed(id)")
                 && html.Contains("if (appMuted || document.hidden) return;"),
                 "WebAudio index.html must separate appMuted from tabHidden, bound voice PCM cache via voiceLru, and retry transient failures.");
@@ -14076,6 +14077,59 @@ namespace ForsakenLords.Tests
                 && main.Contains("_replayRecorder.RecordTick(_world, (float)delta * recStepScale * _world.SimSpeed, events);")
                 && main.Contains("_world.DrainEvents();"),
                 "Main.cs must route Key.P without EntityId, dispatch LAN group orders via GroupOrder, pass sim-scaled dt to ReplayRecorder, and drain events in Replay mode.");
+        }
+
+        private static void TestV170Wave59BWebAudioShadersPerfAndMobileFixes()
+        {
+            string root = FindRepoRoot()!;
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            string terrain = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Shaders", "fantasy_terrain.gdshader"));
+            string audio = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string cam = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Input", "CameraTouchController.cs"));
+            string wr = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+
+            // 1. WebAudio: 96-entry voiceLru (no boot thrash), separate pendingNarrationLoads, ambience cancelAndHoldAtTime
+            Assert(html.Contains("while (voiceLru.length > 96)")
+                && html.Contains("let pendingVoiceLoads = 0, pendingNarrationLoads = 0;")
+                && html.Contains("return pendingNarrationLoads > 0;")
+                && html.Contains("ambGainNode.gain.cancelAndHoldAtTime"),
+                "WebAudio index.html must use 96-entry voiceLru, separate pendingNarrationLoads for isVoiceLoading(), and cancel ambience ramp before setTargetAtTime.");
+
+            // 2. Terrain shader GLSL ES 3.00 mipmap derivative safety via textureGrad
+            Assert(terrain.Contains("vec2 dx_a = dFdx(uv_a);") && terrain.Contains("textureGrad(u_dirt_tex"),
+                "fantasy_terrain.gdshader must precompute dFdx/dFdy outside splat branches and sample via textureGrad.");
+
+            // 3. FoW-gated & spatially attenuated CALL_TO_ARMS! bell SFX
+            Assert(audio.Contains("if (ev.Text == \"CALL_TO_ARMS!\")")
+                && audio.Contains("float bellSpDb = ev.Faction == LocalFaction ? 0f : SpatialDbOffset(ev.Position, cameraWorldPos, out bool bellCulled)"),
+                "RtsAudioEngine must FoW-gate and spatially attenuate enemy CALL_TO_ARMS! militia bell SFX.");
+
+            // 4. CameraTouchController second-finger pinch cancel sets _touchIsDragging & fires OnPinchCancelMenu
+            Assert(cam.Contains("public event Action? OnPinchCancelMenu;")
+                && cam.Contains("else OnPinchCancelMenu?.Invoke();")
+                && main.Contains("_camera.OnPinchCancelMenu += () =>"),
+                "CameraTouchController & Main must handle pinch-cancel without spurious tap or collapsing CMD dock.");
+
+            // 5. WorldRenderer: _animTime wrap/reset, pre-alloc view culling, and dirty-tracked shader uniforms
+            Assert(wr.Contains("if (_animTime > 3600f) _animTime -= 3600f;")
+                && wr.Contains("_unitDynShaderCache") && wr.Contains("_buildingDynShaderCache")
+                && wr.Contains("if (_unitSprites.TryGetValue(u.Id, out var hiddenSp)) hiddenSp.Visible = false;"),
+                "WorldRenderer must wrap _animTime, cull before Sprite2D/ShaderMaterial alloc, and dirty-track unit/building shader uniforms.");
+
+            // 6. RtsHud: Mobile WebAssembly stuck hover popover guard, _Notification touch reset, 10Hz voice poll & tech hash dirty guard
+            Assert(hud.Contains("OS.HasFeature(\"mobile\") || IsTouchDevice || _sawTouchInput")
+                && hud.Contains("public override void _Notification(int what)")
+                && hud.Contains("_voiceLoadPollTimer = 0.10f;")
+                && hud.Contains("int curTechHash = techHash.ToHashCode();"),
+                "RtsHud must block mobile WASM hover popovers, reset touch state on focus loss, throttle Web voice loading poll to 10Hz, and dirty-guard Tech cards.");
+
+            // 7. Main: Replay Theater battle music/ambience, no dead need_ore voice, ResetMatchAudio on transitions
+            Assert(!main.Contains("PlayHeraldVoice(\"need_ore\")")
+                && main.Contains("bool matchOrReplayAudio = _inMatch || _inReplayMode;")
+                && main.Contains("_hud.IsTouchDevice = _isTouchDevice;"),
+                "Main must remove dead need_ore voice, enable battle music/ambience in Replay Theater, and forward IsTouchDevice to RtsHud.");
         }
     }
 }

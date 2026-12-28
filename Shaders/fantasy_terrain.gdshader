@@ -44,15 +44,20 @@ void fragment() {
     // Dual-scale sampling eliminates visible tiling repetition across wide camera zooms
     vec2 uv_a = wt * 0.27;
     vec2 uv_b = wt * 0.11 + vec2(3.7, 1.9);
+    // Precompute UV derivatives outside non-uniform splat branches for GLSL ES 3.00 mipmap safety
+    vec2 dx_a = dFdx(uv_a);
+    vec2 dy_a = dFdy(uv_a);
+    vec2 dx_b = dFdx(uv_b);
+    vec2 dy_b = dFdy(uv_b);
 
-    vec3 grass = mix(texture(u_grass_tex, uv_a).rgb, texture(u_grass_tex, uv_b).rgb, 0.26);
+    vec3 grass = mix(textureGrad(u_grass_tex, uv_a, dx_a, dy_a).rgb, textureGrad(u_grass_tex, uv_b, dx_b, dy_b).rgb, 0.26);
     vec3 dirt = vec3(0.0);
     if (dirt_w > 0.04) {
-        dirt = mix(texture(u_dirt_tex, uv_a * 1.15).rgb, texture(u_dirt_tex, uv_b * 1.1).rgb, 0.24);
+        dirt = mix(textureGrad(u_dirt_tex, uv_a * 1.15, dx_a * 1.15, dy_a * 1.15).rgb, textureGrad(u_dirt_tex, uv_b * 1.1, dx_b * 1.1, dy_b * 1.1).rgb, 0.24);
     }
     vec3 stone = vec3(0.0);
     if (stone_w > 0.06) {
-        stone = mix(texture(u_stone_tex, uv_a * 1.08).rgb, texture(u_stone_tex, uv_b).rgb, 0.25);
+        stone = mix(textureGrad(u_stone_tex, uv_a * 1.08, dx_a * 1.08, dy_a * 1.08).rgb, textureGrad(u_stone_tex, uv_b, dx_b, dy_b).rgb, 0.25);
     }
 
     // Animated dual-counterflow river water (or viscous molten magma on Obsidian Caldera)
@@ -61,7 +66,7 @@ void fragment() {
         float flow_spd = mix(1.0, 0.44, u_is_lava);
         vec2 w_uv1 = wt * 0.26 + vec2(u_time * 0.075 * flow_spd, u_time * 0.032 * flow_spd);
         vec2 w_uv2 = wt * 0.19 - vec2(u_time * 0.048 * flow_spd, -u_time * 0.055 * flow_spd);
-        water = mix(texture(u_water_tex, w_uv1).rgb, texture(u_water_tex, w_uv2).rgb, 0.44);
+        water = mix(textureGrad(u_water_tex, w_uv1, dx_a * 0.963, dy_a * 0.963).rgb, textureGrad(u_water_tex, w_uv2, dx_a * 0.704, dy_a * 0.704).rgb, 0.44);
     }
 
     // Subtle organic noise modulation along biome blend seams so edges feel hand-painted
