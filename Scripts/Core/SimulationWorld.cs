@@ -558,6 +558,7 @@ namespace ForsakenLords.Core
                 {
                     var b = GetUnit(_sideQuestBossUnitId);
                     if (b == null || !b.IsAlive) done = true;
+                    else SideQuestTargetPos = b.Position; // Live-track moving/kiting boss!
                 }
                 else
                 {
@@ -1212,8 +1213,8 @@ namespace ForsakenLords.Core
                 RelicKind[] rk = { RelicKind.CrownOfValor, RelicKind.AegisShard, RelicKind.FrostbiteOrb };
                 Vec2 mid = new(Map.WorldWidth * 0.5f, Map.WorldHeight * 0.5f);
                 Vec2[] spots = spec.Id == 12
-                    ? new[] { pKeep.Center + new Vec2(340f, -180f), mid + new Vec2(40f, -40f), mid + new Vec2(400f, -320f) }
-                    : new[] { pKeep.Center + new Vec2(360f, -180f), mid + new Vec2(-20f, 110f), mid + new Vec2(620f, -380f) };
+                    ? new[] { pKeep.Center + new Vec2(460f, -240f), mid + new Vec2(40f, -40f), mid + new Vec2(460f, -340f) }
+                    : new[] { pKeep.Center + new Vec2(480f, -240f), mid + new Vec2(-20f, 110f), mid + new Vec2(620f, -380f) };
                 int need = Math.Max(1, spec.GoalTargetCount);
                 void SpawnRelicGuard(FactionId gf, UnitType gt, Vec2 gpos)
                 {
@@ -1231,53 +1232,89 @@ namespace ForsakenLords.Core
                     Vec2 sp = spots[i % spots.Length];
                     Int2 tile = Map.FindNearestWalkableTile(Map.WorldToTile(sp).X, Map.WorldToTile(sp).Y, 6);
                     Vec2 wPos = Map.TileToWorldCenter(tile.X, tile.Y);
+                    // Clear any overlapping neutral creep camp near an Enemy-guarded Objective Relic so Neutral+Enemy never fight at t=0
+                    for (int ni = Units.Count - 1; ni >= 0; ni--)
+                    {
+                        var nu = Units[ni];
+                        if (nu.Faction == FactionId.Neutral && Vec2.Distance(nu.Position, wPos) <= 340f)
+                            Units.RemoveAt(ni);
+                    }
                     RelicDrops.Add(new RelicDropEntity { Id = _nextId++, Kind = rk[i % rk.Length], Position = wPos, IsObjectiveRelic = true });
-                    // Guard each objective relic with anchored neutral & faction guardians (never pulled away to rally!)
+                    // Pure thematic FactionId.Enemy Relic garrisons (never mix Neutral+Enemy at the same site or they slaughter each other at t=0!)
+                    bool xenoGuard = Enemy.Race == RaceId.XenoHive;
                     if (i == 0)
                     {
-                        SpawnRelicGuard(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(36f, 18f));
-                        SpawnRelicGuard(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(-34f, -22f));
-                        if (effDiff == SkirmishDifficulty.Forsaken)
+                        if (xenoGuard)
                         {
-                            if (spec.Id == 5) SpawnRelicGuard(FactionId.Enemy, UnitType.Scytheling, wPos + new Vec2(24f, -36f));
-                            else if (spec.Id == 12)
-                            {
-                                SpawnRelicGuard(FactionId.Enemy, UnitType.Footman, wPos + new Vec2(24f, -36f));
-                                SpawnRelicGuard(FactionId.Enemy, UnitType.Archer, wPos + new Vec2(-24f, 34f));
-                            }
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.Scytheling, wPos + new Vec2(36f, 18f));
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.Scytheling, wPos + new Vec2(-34f, -22f));
+                            if (effDiff != SkirmishDifficulty.Squire)
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.AcidSpitter, wPos + new Vec2(24f, -36f));
+                            if (effDiff == SkirmishDifficulty.Forsaken)
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.Ravager, wPos + new Vec2(-26f, 34f));
+                        }
+                        else
+                        {
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.Footman, wPos + new Vec2(36f, 18f));
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.Footman, wPos + new Vec2(-34f, -22f));
+                            if (effDiff != SkirmishDifficulty.Squire)
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.Archer, wPos + new Vec2(24f, -36f));
+                            if (effDiff == SkirmishDifficulty.Forsaken)
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.Footman, wPos + new Vec2(-26f, 34f));
                         }
                     }
                     else if (i == 1)
                     {
-                        SpawnRelicGuard(FactionId.Neutral, UnitType.ForestGolem, wPos + new Vec2(28f, -26f));
-                        SpawnRelicGuard(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(-40f, 22f));
-                        if (spec.Id == 5 && effDiff != SkirmishDifficulty.Squire)
+                        if (xenoGuard)
                         {
-                            SpawnRelicGuard(FactionId.Enemy, UnitType.Scytheling, wPos + new Vec2(-22f, -38f));
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.Ravager, wPos + new Vec2(28f, -26f));
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.Scytheling, wPos + new Vec2(-40f, 22f));
+                            if (effDiff != SkirmishDifficulty.Squire)
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.AcidSpitter, wPos + new Vec2(-22f, -38f));
                             if (effDiff == SkirmishDifficulty.Forsaken)
+                            {
                                 SpawnRelicGuard(FactionId.Enemy, UnitType.Ravager, wPos + new Vec2(40f, 26f));
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.AcidSpitter, wPos + new Vec2(-36f, -14f));
+                            }
                         }
-                        if (spec.Id == 12 && effDiff == SkirmishDifficulty.Forsaken)
+                        else
                         {
-                            SpawnRelicGuard(FactionId.Enemy, UnitType.GryphonRider, wPos + new Vec2(-18f, -42f));
-                            SpawnRelicGuard(FactionId.Enemy, UnitType.KnightRider, wPos + new Vec2(40f, 28f));
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.KnightRider, wPos + new Vec2(28f, -26f));
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.Footman, wPos + new Vec2(-40f, 22f));
+                            if (effDiff != SkirmishDifficulty.Squire)
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.Archer, wPos + new Vec2(-22f, -38f));
+                            if (effDiff == SkirmishDifficulty.Forsaken)
+                            {
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.GryphonRider, wPos + new Vec2(-18f, -42f));
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.Footman, wPos + new Vec2(40f, 28f));
+                            }
                         }
                     }
                     else
                     {
-                        SpawnRelicGuard(FactionId.Neutral, UnitType.CrystalBasilisk, wPos + new Vec2(34f, 16f));
-                        SpawnRelicGuard(FactionId.Neutral, UnitType.DireWolf, wPos + new Vec2(-36f, -28f));
-                        if (spec.Id == 5 && effDiff != SkirmishDifficulty.Squire)
+                        if (xenoGuard)
                         {
-                            SpawnRelicGuard(FactionId.Enemy, UnitType.AcidSpitter, wPos + new Vec2(46f, -24f));
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.Ravager, wPos + new Vec2(34f, 16f));
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.AcidSpitter, wPos + new Vec2(-36f, -28f));
+                            if (effDiff != SkirmishDifficulty.Squire)
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.Mutalisk, wPos + new Vec2(46f, -24f));
                             if (effDiff == SkirmishDifficulty.Forsaken)
+                            {
                                 SpawnRelicGuard(FactionId.Enemy, UnitType.Ravager, wPos + new Vec2(-24f, 40f));
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.AcidSpitter, wPos + new Vec2(12f, 44f));
+                            }
                         }
-                        if (spec.Id == 12 && effDiff != SkirmishDifficulty.Squire)
+                        else
                         {
-                            SpawnRelicGuard(FactionId.Enemy, UnitType.GryphonRider, wPos + new Vec2(-12f, -44f));
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.KnightRider, wPos + new Vec2(34f, 16f));
+                            SpawnRelicGuard(FactionId.Enemy, UnitType.Archer, wPos + new Vec2(-36f, -28f));
+                            if (effDiff != SkirmishDifficulty.Squire)
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.GryphonRider, wPos + new Vec2(-12f, -44f));
                             if (effDiff == SkirmishDifficulty.Forsaken)
-                                SpawnRelicGuard(FactionId.Enemy, UnitType.Archer, wPos + new Vec2(46f, -22f));
+                            {
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.KnightRider, wPos + new Vec2(46f, -22f));
+                                SpawnRelicGuard(FactionId.Enemy, UnitType.Archer, wPos + new Vec2(-24f, 40f));
+                            }
                         }
                     }
                 }
@@ -1451,17 +1488,51 @@ namespace ForsakenLords.Core
             RefreshPopulation();
         }
 
+        public string GetNextSurvivalWaveTheme()
+        {
+            int nextWave = SurvivalWave + 1;
+            int themeIdx = (nextWave - 1 + (nextWave - 1) / 5) % 5;
+            string baseTheme = themeIdx switch
+            {
+                0 => "Swarm Rush",
+                1 => "Siege Column",
+                2 => "Sky Raid",
+                3 => "Caster Coven",
+                _ => "Dual-Lane Pincer"
+            };
+            return nextWave % 5 == 0 ? $"BOSS {baseTheme}" : baseTheme;
+        }
+
+        public bool CanCallSurvivalWaveEarly =>
+            IsSurvivalMode && Status == MatchStatus.Playing && SurvivalWave >= 1 && SurvivalWaveTimer > 3.5f && PendingBlessingChoices.Count == 0;
+
+        public bool CallNextSurvivalWaveEarly()
+        {
+            if (!CanCallSurvivalWaveEarly) return false;
+            Player.Ore += 50;
+            SurvivalWaveTimer = 0.05f;
+            Events.Add(new SimEvent(SimEventKind.OrderIssued, GetKeep(FactionId.Player)?.Center ?? Vec2.Zero, FactionId.Player, 50f, "EARLY_WAVE_CALL|+50 Ore"));
+            return true;
+        }
+
         public string GetMissionProgressText()
         {
             if (IsSurvivalMode)
-                return $"WAVE {SurvivalWave}  •  NEXT {Math.Max(0, (int)MathF.Ceiling(SurvivalWaveTimer))}s  •  SCORE {SurvivalScore}";
+                return $"W{SurvivalWave}  •  NEXT: {GetNextSurvivalWaveTheme().ToUpperInvariant()} ({Math.Max(0, (int)MathF.Ceiling(SurvivalWaveTimer))}s)  •  {SurvivalScore} PTS";
             if (IsTutorialMode)
                 return GetTutorialObjectiveText();
             if (ActiveMissionId <= 0) return "";
+            if (ActiveMissionGoalKind == MissionGoalKind.DestroyStronghold)
+            {
+                var ek = GetKeep(FactionId.Enemy);
+                if (ek != null && ek.IsAlive && ek.HpRatio < 0.99f)
+                    return $"{ActiveMissionObjective} ({Math.Max(1, (int)MathF.Ceiling(ek.HpRatio * 100f))}%)";
+                return ActiveMissionObjective;
+            }
             return ActiveMissionGoalKind switch
             {
-                MissionGoalKind.SurviveTimer => $"SURVIVE {Math.Max(0, (int)(MissionGoalTimer - ElapsedTime)) / 60:00}:{Math.Max(0, (int)(MissionGoalTimer - ElapsedTime)) % 60:00}",
-                MissionGoalKind.CollectRelics => $"RELICS {MissionRelicsCollectedCount}/{MissionGoalTargetCount}",
+                MissionGoalKind.SurviveTimer => $"SURVIVE {Math.Max(0, (int)(MissionGoalTimer - ElapsedTime)) / 60:00}:{Math.Max(0, (int)(MissionGoalTimer - ElapsedTime)) % 60:00}  •  W{Math.Max(1, _enemyWaveIndex)}",
+                MissionGoalKind.CollectRelics => $"RELICS {MissionRelicsCollectedCount}/{MissionGoalTargetCount} (Hero)",
                 MissionGoalKind.DestroyStructures => $"{GameCatalog.GetBuilding(MissionGoalTargetBuilding).ShortName.ToUpperInvariant()} {MissionTargetsDestroyedCount}/{MissionGoalTargetCount}",
                 MissionGoalKind.CaptureRelays => $"RELAYS {CountOwnedRelays(FactionId.Player)}/{MissionGoalTargetCount}",
                 _ => ActiveMissionObjective
@@ -9813,24 +9884,36 @@ namespace ForsakenLords.Core
             if (_enemyRecallCooldown <= 0f)
             {
                 Vec2? threatPos = null;
+                bool isKeepThreat = false;
                 for (int b = 0; b < Buildings.Count; b++)
                 {
                     var kb = Buildings[b];
                     if (!kb.IsAlive || kb.Faction != FactionId.Enemy || kb.Type is BuildingType.Hovel or BuildingType.BroodPit or BuildingType.Watchtower or BuildingType.SpineCrawler or BuildingType.SporeCannon) continue;
-                    var thr = FindNearestHostileUnit(FactionId.Enemy, kb.Center, kb.Type is BuildingType.Keep or BuildingType.Overhive ? 380f : 240f);
-                    if (thr != null) { threatPos = thr.Position; break; }
+                    bool isStronghold = kb.Type is BuildingType.Keep or BuildingType.Overhive;
+                    var thr = FindNearestHostileUnit(FactionId.Enemy, kb.Center, isStronghold ? 380f : 240f);
+                    if (thr != null) { threatPos = thr.Position; isKeepThreat = isStronghold; break; }
                 }
                 if (threatPos.HasValue)
                 {
                     keepUnderThreat = true;
                     _enemyRecallCooldown = 2.5f;
+                    bool starterMission = ActiveMissionId > 0 && CampaignCatalog.GetMission(ActiveMissionId)?.GentleStarterMission == true;
+                    bool fullMapRecall = isKeepThreat && !starterMission;
                     int recalled = 0;
-                    for (int i = 0; i < Units.Count && recalled < 16; i++)
+                    float maxRecallDist = fullMapRecall ? float.MaxValue : 1050f;
+                    for (int i = 0; i < Units.Count && recalled < (fullMapRecall ? 20 : 16); i++)
                     {
                         var u = Units[i];
-                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHero || u.IsHiddenInside) continue;
+                        if (!u.IsAlive || u.Faction != FactionId.Enemy || !u.IsCombatUnit || u.IsHiddenInside) continue;
+                        if (!fullMapRecall && u.IsHero) continue;
                         if (u.State is UnitState.TrainingInside or UnitState.EnteringTraining or UnitState.Retreating) continue;
-                        if (Vec2.Distance(u.Position, threatPos.Value) <= 1050f)
+                        float distToThreat = Vec2.Distance(u.Position, threatPos.Value);
+                        if (isKeepThreat && u.IsHero && distToThreat > 720f)
+                        {
+                            int tpIdx = u.Consumables.IndexOf(HeroConsumableKind.TownPortal);
+                            if (tpIdx >= 0 && UseHeroConsumable(u.Id, tpIdx)) { recalled++; continue; }
+                        }
+                        if (distToThreat <= maxRecallDist)
                         {
                             if (u.IsBurrowed) ToggleBurrow(u.Id);
                             ClearTransientOrders(u);
@@ -10528,7 +10611,11 @@ namespace ForsakenLords.Core
                                 : ((_enemyWaveIndex >= 3 && wi <= 1) ? UnitType.KnightRider
                                 : (wi % 3 == 0 ? UnitType.Archer : UnitType.Footman));
                         float flankShift = (_enemyWaveIndex % 2 == 0) ? -145f : -65f;
-                        Vec2 spawnPos = eKeep.Center + new Vec2(flankShift + (wi % 4) * 26f, 80f + (wi / 4) * 26f);
+                        // Wave 3+ dual-lane pincer adds tactical tension to Holdout missions (M3/X3)
+                        bool secondFlank = _enemyWaveIndex >= 3 && wi % 2 == 1;
+                        Vec2 spawnPos = secondFlank
+                            ? eKeep.Center + new Vec2(-210f + (wi % 3) * 26f, -95f + (wi / 3) * 24f)
+                            : eKeep.Center + new Vec2(flankShift + (wi % 4) * 26f, 80f + (wi / 4) * 26f);
                         var wu = SpawnCampaignUnitSafe(FactionId.Enemy, wt, spawnPos);
                         SendCampaignWaveAttackMove(wu, pKeep.Center);
                     }
@@ -10552,12 +10639,28 @@ namespace ForsakenLords.Core
             var beat = spec.CutsceneBeats[_campaignEventStage];
             bool earlyObjectiveTrigger = beat.SpawnAction switch
             {
-                "M5_VEXARA_AMBUSH" => MissionTargetsDestroyedCount >= 1,
+                "M5_VEXARA_AMBUSH" => MissionTargetsDestroyedCount >= 1 || MissionRelicsCollectedCount >= 1,
                 "X5_DRAGONS" => eKeep.HpRatio < 0.85f,
                 "X6_RELAY_GUARD" => CountOwnedRelays(FactionId.Player) >= 2,
                 "M7_KRAXTHUL_FINALE" or "X7_CROWN_ARMADA" => eKeep.HpRatio < 0.65f,
                 _ => false
             };
+            // Event-drive key non-spawn story twists & onboarding beats so fast victories never skip them!
+            if (!earlyObjectiveTrigger && _campaignEventStage >= 1)
+            {
+                if (spec.Id == 1 && _campaignEventStage == 1 && (CountBuildingsOfType(FactionId.Player, BuildingType.Barracks) > 0 || CountBuildingsOfType(FactionId.Player, BuildingType.Hovel) > 0))
+                    earlyObjectiveTrigger = true;
+                else if (spec.Id == 9 && _campaignEventStage == 1 && (CountBuildingsOfType(FactionId.Player, BuildingType.SpawningPool) > 0 || CountBuildingsOfType(FactionId.Player, BuildingType.BroodPit) > 0))
+                    earlyObjectiveTrigger = true;
+                else if (spec.Id is 1 or 9 && _campaignEventStage == 2 && GetCombatArmyCount(FactionId.Player) >= 3)
+                    earlyObjectiveTrigger = true;
+                else if (spec.Id == 5 && _campaignEventStage == 1 && MissionRelicsCollectedCount >= 1)
+                    earlyObjectiveTrigger = true;
+                else if (spec.Id == 6 && _campaignEventStage >= 1 && MissionTargetsDestroyedCount >= 1)
+                    earlyObjectiveTrigger = true;
+                else if (spec.Id == 8 && _campaignEventStage >= 2 && (eKeep.HpRatio < 0.72f || EnemiesSlainCount >= 10))
+                    earlyObjectiveTrigger = true;
+            }
             if (ElapsedTime < beat.TriggerTimeSec && !earlyObjectiveTrigger) return;
             _campaignEventStage++;
 

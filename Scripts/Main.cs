@@ -1335,7 +1335,25 @@ namespace ForsakenLords
                 _audio.PlayUiClick();
             };
             _hud.OnStartCampaignMission += StartCampaignMission;
-            _hud.OnNextMission += () => { if (_world != null && _world.ActiveMissionId > 0 && _world.ActiveMissionId != 8 && _world.ActiveMissionId < CampaignCatalog.Missions.Length) StartCampaignMission(_world.ActiveMissionId + 1); };
+            _hud.OnNextMission += () =>
+            {
+                if (_world == null || _world.ActiveMissionId <= 0) return;
+                if (_world.ActiveMissionId != 8 && _world.ActiveMissionId < CampaignCatalog.Missions.Length)
+                    _hud.OpenMissionBriefing(_world.ActiveMissionId + 1);
+                else if (_world.ActiveMissionId == 8)
+                    _hud.OpenMissionBriefing(9);
+                else if (_world.ActiveMissionId == 16)
+                    _hud.OpenMissionBriefing(1);
+            };
+            _hud.OnClickMissionPill += FocusMissionOrSideQuest;
+            _hud.OnCallSurvivalWaveEarly += () =>
+            {
+                if (_world != null && _world.CallNextSurvivalWaveEarly())
+                {
+                    _audio.PlayOrderHorn();
+                    _hud.ShowToast($"Next Wave Incoming ({_world.GetNextSurvivalWaveTheme()}) — +50 Bonus Ore!", new Color(1f, 0.82f, 0.30f));
+                }
+            };
             _hud.OnHostLanMatch += port =>
             {
                 var pRace = (RaceId)Math.Clamp(_profile.Data.LastPlayerRace, 0, 1);
@@ -3515,6 +3533,50 @@ namespace ForsakenLords
             _hud.SyncTitleConfig(_profile.Data); _hud.ShowTitleScreen();
         }
 
+        private bool _missionPillToggleFocus;
+
+        private void FocusMissionOrSideQuest()
+        {
+            if (_world == null || !_inMatch) return;
+            _missionPillToggleFocus = !_missionPillToggleFocus;
+            if (_world.SideQuestActive && !_world.SideQuestCompleted && _world.SideQuestTargetPos.LengthSquared() > 1f && _missionPillToggleFocus)
+            {
+                _camera.FocusWorldPosition(new Vector2(_world.SideQuestTargetPos.X, _world.SideQuestTargetPos.Y));
+                _hud.AddMinimapPing(_world.SideQuestTargetPos, new Color(1f, 0.86f, 0.28f));
+                var sq = CampaignCatalog.GetSideQuest(_world.ActiveMissionId);
+                string msg = sq != null ? $"* BONUS: {sq.Description} ({sq.RewardSummary})" : $"* BONUS: {_world.SideQuestTitle}";
+                _hud.ShowToast(msg, new Color(1f, 0.88f, 0.36f));
+                _audio.PlayUiClick();
+                return;
+            }
+            Vec2? target = null;
+            if (_world.ActiveMissionGoalKind == MissionGoalKind.CollectRelics)
+            {
+                for (int i = 0; i < _world.RelicDrops.Count; i++)
+                    if (!_world.RelicDrops[i].Collected && _world.RelicDrops[i].IsObjectiveRelic) { target = _world.RelicDrops[i].Position; break; }
+            }
+            else if (_world.ActiveMissionGoalKind == MissionGoalKind.CaptureRelays)
+            {
+                for (int i = 0; i < _world.ControlBeacons.Count; i++)
+                    if (_world.ControlBeacons[i].Owner != _localFaction) { target = _world.ControlBeacons[i].Position; break; }
+            }
+            else if (_world.ActiveMissionGoalKind == MissionGoalKind.DestroyStructures)
+            {
+                for (int i = 0; i < _world.Buildings.Count; i++)
+                    if (_world.Buildings[i].IsAlive && _world.Buildings[i].Faction == FactionId.Enemy && _world.Buildings[i].Type == _world.MissionGoalTargetBuilding)
+                    { target = _world.Buildings[i].Center; break; }
+            }
+            if (!target.HasValue)
+                target = _world.GetKeep(FactionId.Enemy)?.Center ?? _world.GetKeep(_localFaction)?.Center;
+            if (target.HasValue)
+            {
+                _camera.FocusWorldPosition(new Vector2(target.Value.X, target.Value.Y));
+                _hud.AddMinimapPing(target.Value, new Color(0.98f, 0.78f, 0.30f));
+                _hud.ShowToast($"Objective: {_world.ActiveMissionObjective}", new Color(0.98f, 0.86f, 0.42f));
+                _audio.PlayUiClick();
+            }
+        }
+
         private void StartCampaignMission(int missionId)
         {
             _localFaction = FactionId.Player;
@@ -3523,6 +3585,8 @@ namespace ForsakenLords
             _world = SimulationWorld.CreateCampaignWorld(missionId, (SkirmishDifficulty)_profile.Data.CampaignDifficulty, priorMastery);
             ActivateMatchWorld();
             _hud.ShowToast($"{_world.ActiveMissionTitle} — {_world.ActiveMissionObjective}", new Color(1f, 0.88f, 0.42f));
+            if (!string.IsNullOrEmpty(_world.ActiveMissionUnlockCallout))
+                _hud.ShowToast(_world.ActiveMissionUnlockCallout, new Color(0.54f, 0.92f, 1f));
         }
 
         private void SyncProfileCosmeticsAndVisuals()
@@ -3777,7 +3841,7 @@ namespace ForsakenLords
 
             if (_judge?.Active != true)
             {
-                _camera.InputEnabled = _inMatch && !_pauseMenuOpen && !_hud.HasOpenSubModal && !_hud.IsCutsceneVisible && !_endModalShown;
+                _camera.InputEnabled = _inMatch && !_pauseMenuOpen && !_hud.HasOpenSubModal && !_hud.IsBlockingCutsceneVisible && !_endModalShown;
                 _camera.AllowLongPress = !HasPendingMode();
                 _renderer.CursorWorldPos = _camera.ScreenToWorld(GetViewport().GetMousePosition());
                 bool isMobileOs = OS.HasFeature("android") || OS.HasFeature("ios");
@@ -3788,7 +3852,9 @@ namespace ForsakenLords
             {
                 if (!_lan.IsClient && !_lan.IsSpectator)
                 {
-                    _accum += (float)delta;
+                    // Gentle 0.25x tactical slow-mo in single-player Survival while picking 1 of 3 War Blessings (or opening cutscene)!
+                    float stepScale = (!_lan.IsConnectedMatch && _world.IsSurvivalMode && _world.PendingBlessingChoices.Count > 0) ? 0.25f : 1.0f;
+                    _accum += (float)delta * stepScale;
                     int steps = 0;
                     while (_accum >= FixedDt && steps < 4) { _world.Step(FixedDt); _accum -= FixedDt; steps++; }
                 }
@@ -3824,14 +3890,20 @@ namespace ForsakenLords
                                 var portrait = Enum.IsDefined((UnitType)(int)MathF.Round(ev.Value))
                                     ? (UnitType)(int)MathF.Round(ev.Value)
                                     : UnitType.Footman;
-                                bool gentleMidTip = parts[3] != "1";
+                                bool gentleMidTip = parts[3] != "1" || _world.ElapsedTime >= 6.0f;
                                 float lineDur = string.IsNullOrEmpty(parts[2]) ? 4.8f : MathF.Max(7.8f, _audio.GetVoiceDurationSec(parts[2]) + 0.6f);
                                 _hud.ShowCutsceneLine(parts[0], parts[1], portrait, ev.Faction, parts[4], lineDur, hideHud: !gentleMidTip);
                                 _audio.PlayCinematicVoice(parts[2]);
                                 if (parts[3] == "1" && _judge?.Active != true)
                                 {
                                     _world.Map.RevealCircle(ev.Position, 7f);
-                                    _camera.FocusWorldPosition(new Vector2(ev.Position.X, ev.Position.Y));
+                                    if (_world.ElapsedTime < 6.0f)
+                                        _camera.FocusWorldPosition(new Vector2(ev.Position.X, ev.Position.Y));
+                                    else
+                                    {
+                                        _hud.AddMinimapPing(ev.Position, AlertCategory.Army);
+                                        RecordAlertHistory(ev.Position, parts[0]);
+                                    }
                                 }
                             }
                             continue;

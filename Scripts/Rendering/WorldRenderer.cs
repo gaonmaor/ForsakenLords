@@ -3486,17 +3486,17 @@ namespace ForsakenLords.Rendering
             if (_world.SideQuestActive && !_world.SideQuestCompleted)
             {
                 Int2 qt = _world.Map.WorldToTile(_world.SideQuestTargetPos);
-                if (_world.Map.GetFog(qt.X, qt.Y) != FogState.Unexplored)
-                {
-                    Vector2 qp = new(_world.SideQuestTargetPos.X, _world.SideQuestTargetPos.Y);
-                    float qpPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f);
-                    float ds = 16f + qpPulse * 4f;
-                    VisualCraft.DrawSoftGlow(ci, qp, 62f + qpPulse * 14f, new Color(1f, 0.84f, 0.24f, 0.28f + qpPulse * 0.14f));
+                bool sqExplored = _world.Map.GetFog(qt.X, qt.Y) != FogState.Unexplored;
+                Vector2 qp = new(_world.SideQuestTargetPos.X, _world.SideQuestTargetPos.Y);
+                float qpPulse = 0.5f + 0.5f * MathF.Sin(_animTime * 4.5f);
+                float ds = 16f + qpPulse * 4f;
+                float fogAlpha = sqExplored ? 1.0f : 0.62f;
+                VisualCraft.DrawSoftGlow(ci, qp, 62f + qpPulse * 14f, new Color(1f, 0.84f, 0.24f, (0.28f + qpPulse * 0.14f) * fogAlpha));
+                if (sqExplored)
                     DrawQuad(ci, qp + new Vector2(0, -ds - 14f), qp + new Vector2(ds, -14f), qp + new Vector2(0, ds - 14f), qp + new Vector2(-ds, -14f), new Color(1f, 0.86f, 0.24f, 0.90f));
-                    ci.DrawArc(qp, 42f + qpPulse * 12f, 0, Mathf.Tau, 28, new Color(1f, 0.86f, 0.30f, 0.55f), 2.0f);
-                    if (_fontBold != null)
-                        ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "* BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f));
-                }
+                ci.DrawArc(qp, 42f + qpPulse * 12f, 0, Mathf.Tau, 28, new Color(1f, 0.86f, 0.30f, 0.58f * fogAlpha), 2.2f);
+                if (_fontBold != null)
+                    ci.DrawString(_fontBold, qp + new Vector2(-28f, -ds - 24f), "* BONUS", HorizontalAlignment.Left, -1, 11, new Color(1f, 0.92f, 0.44f, fogAlpha));
             }
             for (int i = 0; i < _world.Shrines.Count; i++)
             {

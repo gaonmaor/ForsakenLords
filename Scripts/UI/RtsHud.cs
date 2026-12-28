@@ -791,6 +791,9 @@ namespace ForsakenLords.UI
         private LineEdit _lanPortEdit = null!;
         private PanelContainer _missionPill = null!;
         private Label _missionPillLbl = null!;
+        private Button? _callWaveBtn;
+        public event Action? OnClickMissionPill;
+        public event Action? OnCallSurvivalWaveEarly;
         private Button _nextMissionBtn = null!;
         private Label _endTitle = null!;
         private Label _endStats = null!;
@@ -3533,6 +3536,7 @@ namespace ForsakenLords.UI
         }
 
         public bool IsCutsceneVisible => _cutsceneOverlay != null && _cutsceneOverlay.Visible;
+        public bool IsBlockingCutsceneVisible => _cutsceneOverlay != null && _cutsceneOverlay.Visible && _cineHideHud;
 
         public void ShowCutsceneLine(string speaker, string title, UnitType portrait, FactionId faction, string dialogue, float durationSec = 7.8f, bool hideHud = true)
         {
@@ -3874,6 +3878,7 @@ namespace ForsakenLords.UI
         }
 
         public void ShowBriefingModalForJudge(int missionId) => ShowBriefingModal(missionId, playVoice: false);
+        public void OpenMissionBriefing(int missionId) { if (_endModal != null) _endModal.Visible = false; ShowBriefingModal(missionId, playVoice: true); }
         public void ShowWorkshopModalForJudge() { if (_workshopModal != null) OpenTopModal(_workshopModal, preservePauseReturn: false); }
         public void ShowHowToPlayModalForJudge() { if (_howToPlayModal != null) OpenTopModal(_howToPlayModal, preservePauseReturn: false); }
         public void ShowSaveLoadModalForJudge() => ShowSaveLoadModal(new SaveSlotMeta?[3], true);
@@ -4357,8 +4362,7 @@ namespace ForsakenLords.UI
                 {
                     _endEpilogueLbl.Text = $"\"{ms.VictoryEpilogue}\"";
                     _endEpilogueLbl.Visible = true;
-                    if (myEndRace != RaceId.XenoHive)
-                        OnPlayLoreVoice?.Invoke("lore_victory_chronicler");
+                    OnPlayLoreVoice?.Invoke(myEndRace == RaceId.XenoHive ? "hivemind_victory" : "lore_victory_chronicler");
                 }
                 else
                 {
@@ -4368,7 +4372,12 @@ namespace ForsakenLords.UI
             if (_nextMissionBtn != null)
             {
                 bool hasNext = activeMissionId > 0 && activeMissionId != 8 && activeMissionId < CampaignCatalog.Missions.Length;
-                _nextMissionBtn.Visible = won && hasNext;
+                bool arcFinale = won && (activeMissionId == 8 || activeMissionId == 16);
+                _nextMissionBtn.Visible = (won && hasNext) || arcFinale;
+                if (arcFinale)
+                    _nextMissionBtn.Text = activeMissionId == 8 ? "BEGIN XENO ARC" : "BEGIN CROWN ARC";
+                else
+                    _nextMissionBtn.Text = "NEXT MISSION";
             }
         }
 
@@ -4567,7 +4576,24 @@ namespace ForsakenLords.UI
                     if (_world.SideQuestActive)
                         pText += _world.SideQuestCompleted ? "  |  * BONUS CLEARED!" : $"  |  * {_world.SideQuestTitle}";
                     _missionPillLbl.Text = pText;
+                    if (_world.IsSurvivalMode)
+                    {
+                        string bls = _world.ActiveBlessings.Count > 0
+                            ? $"\nActive Blessings ({_world.ActiveBlessings.Count}): " + string.Join(", ", _world.ActiveBlessings.ConvertAll(b => SimulationWorld.GetBlessingMeta(b).Title))
+                            : "\nNo War Blessings yet (first draft at Wave 2).";
+                        _missionPill.TooltipText = $"Endless Survival — Next Wave: {_world.GetNextSurvivalWaveTheme()}{bls}";
+                    }
+                    else if (_world.ActiveMissionId > 0)
+                    {
+                        var sqSpec = CampaignCatalog.GetSideQuest(_world.ActiveMissionId);
+                        string sqTip = sqSpec != null
+                            ? $"\n* BONUS ({(_world.SideQuestCompleted ? "CLEARED" : "ACTIVE")}): {sqSpec.Description}\nReward: {sqSpec.RewardSummary}"
+                            : "";
+                        _missionPill.TooltipText = $"Objective: {_world.ActiveMissionObjective}{sqTip}\nClick to pan camera to objective / Side Quest!";
+                    }
                 }
+                if (_callWaveBtn != null)
+                    _callWaveBtn.Visible = showPill && _world.CanCallSurvivalWaveEarly;
                 if (pillChanged)
                 {
                     Vector2 vpNow = GetViewport().GetVisibleRect().Size;
@@ -7070,16 +7096,43 @@ namespace ForsakenLords.UI
             _toastLane.OffsetLeft = -230; _toastLane.OffsetRight = 230; _toastLane.OffsetTop = 72; _toastLane.OffsetBottom = 190;
             _root.AddChild(_toastLane);
 
-            // Compact top-center Campaign Objective Pill (only shown during Campaign missions)
-            _missionPill = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
-            _missionPill.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.88f), new Color(0.88f, 0.72f, 0.32f, 0.75f), 1, 10, 2));
+            // Compact interactive top-center Campaign / Survival Objective Pill (click to pan to Side Quest / Objective!)
+            _missionPill = new PanelContainer { Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
+            _missionPill.AddThemeStyleboxOverride("panel", MakePanelStyle(new Color(0.05f, 0.06f, 0.10f, 0.90f), new Color(0.88f, 0.72f, 0.32f, 0.78f), 1, 10, 2));
             _missionPill.AnchorLeft = 0.5f; _missionPill.AnchorRight = 0.5f; _missionPill.AnchorTop = 0; _missionPill.AnchorBottom = 0;
             _missionPill.OffsetLeft = -240; _missionPill.OffsetRight = 240; _missionPill.OffsetTop = 66; _missionPill.OffsetBottom = 88;
-            _missionPillLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+            _missionPill.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+            _missionPill.GuiInput += ev =>
+            {
+                if ((ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+                    || (ev is InputEventScreenTouch st && st.Pressed))
+                {
+                    OnClickMissionPill?.Invoke();
+                    _missionPill.AcceptEvent();
+                }
+            };
+            var pillRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            pillRow.AddThemeConstantOverride("separation", 6);
+            _missionPillLbl = new Label
+            {
+                Text = "",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                ClipText = true,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                MouseFilter = Control.MouseFilterEnum.Ignore
+            };
             _missionPillLbl.AddThemeFontOverride("font", _fontBold);
             _missionPillLbl.AddThemeFontSizeOverride("font_size", 11);
             _missionPillLbl.AddThemeColorOverride("font_color", new Color(0.98f, 0.90f, 0.48f));
-            _missionPill.AddChild(_missionPillLbl);
+            _callWaveBtn = MakeButton("NEXT WAVE +50", new Color(0.76f, 0.36f, 0.18f), 20, 10);
+            _callWaveBtn.CustomMinimumSize = new Vector2(96, 20);
+            _callWaveBtn.Visible = false;
+            _callWaveBtn.TooltipText = "Call the next Survival wave immediately for +50 Bonus Ore!";
+            _callWaveBtn.Pressed += () => OnCallSurvivalWaveEarly?.Invoke();
+            pillRow.AddChild(_missionPillLbl);
+            pillRow.AddChild(_callWaveBtn);
+            _missionPill.AddChild(pillRow);
             _hudLayer.AddChild(_missionPill);
 
             // Live Drag-Box Lasso visual marquee

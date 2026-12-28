@@ -507,6 +507,7 @@ namespace ForsakenLords.Tests
             Run("v1.64.0 Wave-37: Ground-siege vs air, Leviathan/Boss splash & Heavy armor, Crossbowman counter, IronVanguard/Adrenal, LAN symmetry, Save flags, Replay & MapEditor", TestV164Wave37BalanceAiLanSaveReplayAndMapEditor);
             Run("v1.65.0 Wave-38A: Minimap tactical orders/objectives, Ctrl+Shift+1-4 pin parity, Tab subgroups, multi-Lurker B, right-click jitter fix, burrowed/tower badges & hotkeys", TestV165Wave38AMinimapControlGroupsSubgroupCameraAndReadability);
             Run("v1.65.0 Wave-38B: Deterministic Hero stat/revival math, startup Armory cosmetics & Xeno banner, top-layer medal toasts, achievement integrity, Rank C/Survival & full-match timeline", TestV165Wave38BHeroRpgMedalsArmoryAndLedger);
+            Run("v1.65.0 Wave-39A: Pure Enemy Relic guards (zero t=0 infighting), full-map Keep recall, non-blocking mid-cutscenes, live SlayBoss tracking, clickable Mission Pill & Survival wave preview/early-call", TestV165Wave39ACampaignRelicGuardsStoryBeatsSideQuestAndSurvival2);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -9246,7 +9247,7 @@ namespace ForsakenLords.Tests
             Assert(wr.Contains("IsBuildingFootprintExplored(b)")
                 && wr.Contains("if (u.CampaignHeroId == CampaignHeroId.None)")
                 && wr.Contains("if (!valid && ColorblindMode)")
-                && wr.Contains("if (_world.Map.GetFog(qt.X, qt.Y) != FogState.Unexplored)"),
+                && wr.Contains("bool sqExplored = _world.Map.GetFog(qt.X, qt.Y) != FogState.Unexplored;"),
                 "WorldRenderer must check full building footprints, prevent double campaign crowns, fog-gate side quest, and support colorblind placement ghost.");
 
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
@@ -9685,7 +9686,7 @@ namespace ForsakenLords.Tests
                 && sim.Contains("if (SurvivalWave == 2 || (SurvivalWave >= 5 && (SurvivalWave - 2) % 3 == 0))")
                 && sim.Contains("MathF.Max(22f, 34f - _enemyWaveIndex * 2.5f)"),
                 "SimulationWorld must gate Story AI tower upgrades, grant Survival blessing at Wave 2, and pace SurviveTimer waves.");
-            Assert(main.Contains("bool gentleMidTip = parts[3] != \"1\";"),
+            Assert(main.Contains("bool gentleMidTip = parts[3] != \"1\" || _world.ElapsedTime >= 6.0f;"),
                 "Main.cs must keep HUD visible during non-focus transmissions (hideHud only when parts[3] == 1).");
 
             var m6 = CampaignCatalog.GetMission(6)!;
@@ -10479,7 +10480,7 @@ namespace ForsakenLords.Tests
                 "WorldRenderer must draw Xeno organic claw slashes, ichor bursts & MORPH progress labels.");
             Assert(main.Contains("bool xenoMusic = _world != null && _world.GetFaction(_localFaction).Race == RaceId.XenoHive;"),
                 "Main.cs must drive xenoMusic strictly from local player race, not enemy race.");
-            Assert(hud.Contains("if (myEndRace != RaceId.XenoHive)")
+            Assert(hud.Contains("myEndRace == RaceId.XenoHive ? \"hivemind_victory\" : \"lore_victory_chronicler\"")
                 && hud.Contains("AlertCategory.Keep => (xenoAlert ? \"!HIVE\" : \"!KEEP\"")
                 && hud.Contains("_compactIdleBtnIcon")
                 && hud.Contains("GameCatalog.GetHeroSkillShortLabel(h.HeroLineage)"),
@@ -11485,6 +11486,75 @@ namespace ForsakenLords.Tests
                 "RtsHud must parent _toastLane to _root, move to front, pass LocalFaction to Rating/Timeline, and separate Army/Eco scales.");
             Assert(wrCs.Contains("BuildingType.Keep or BuildingType.Overhive") && wrCs.Contains("Xeno Hive Armory Banner"),
                 "WorldRenderer must render Keep Banners on both Iron Crown Keeps and Xeno Overhives.");
+        }
+
+        private static void TestV165Wave39ACampaignRelicGuardsStoryBeatsSideQuestAndSurvival2()
+        {
+            // 1. M5 & X4 Objective Relics must NOT have mixed Neutral+Enemy guards slaughtering each other at t=0!
+            foreach (int mid in new[] { 5, 12 })
+            {
+                var wm = SimulationWorld.CreateCampaignWorld(mid, SkirmishDifficulty.Forsaken);
+                wm.DisableEnemyAi = true;
+                var relicGuardIds = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < wm.RelicDrops.Count; i++)
+                {
+                    var rd = wm.RelicDrops[i];
+                    if (!rd.IsObjectiveRelic) continue;
+                    bool hasEnemy = false, hasNeutral = false;
+                    for (int ui = 0; ui < wm.Units.Count; ui++)
+                    {
+                        var u = wm.Units[ui];
+                        if (!u.IsAlive || Vec2.Distance(u.Position, rd.Position) > 120f) continue;
+                        if (u.Faction == FactionId.Enemy) { hasEnemy = true; if (!relicGuardIds.Contains(u.Id)) relicGuardIds.Add(u.Id); }
+                        else if (u.Faction == FactionId.Neutral) hasNeutral = true;
+                    }
+                    Assert(hasEnemy && !hasNeutral, $"Mission {mid} Objective Relic #{i} must use pure Enemy guards (no Neutral+Enemy infighting).");
+                }
+                StepSeconds(wm, 6.0f, 0.2f);
+                int aliveAfter = 0;
+                for (int gi = 0; gi < relicGuardIds.Count; gi++)
+                    if (wm.GetUnit(relicGuardIds[gi]) is { IsAlive: true }) aliveAfter++;
+                Assert(aliveAfter == relicGuardIds.Count,
+                    $"Mission {mid} Relic guards lost units to t=0 infighting ({relicGuardIds.Count} -> {aliveAfter}).");
+                Assert(wm.GetMissionProgressText().Contains("(Hero)"), "CollectRelics progress text must remind player that Heroes pick up relics.");
+            }
+
+            // 2. Survival 2.0 Next-Wave preview + CallNextSurvivalWaveEarly (+50 Ore)
+            var ws = SimulationWorld.CreateSurvivalWorld(RaceId.IronCrown, CommanderDoctrine.Default, 16540);
+            Assert(ws.GetNextSurvivalWaveTheme().Length > 3 && ws.GetMissionProgressText().Contains("NEXT:"),
+                "Survival progress text must telegraph the upcoming wave theme.");
+            StepSeconds(ws, 45f, 0.25f); // trigger Wave 1
+            Assert(ws.SurvivalWave >= 1 && ws.CanCallSurvivalWaveEarly,
+                $"After Wave 1 spawns with timer > 3.5s, CanCallSurvivalWaveEarly must be true (wave={ws.SurvivalWave}, t={ws.SurvivalWaveTimer:F1}).");
+            int ore0 = ws.Player.Ore;
+            Assert(ws.CallNextSurvivalWaveEarly() && ws.Player.Ore == ore0 + 50 && ws.SurvivalWaveTimer <= 0.1f,
+                "CallNextSurvivalWaveEarly must grant +50 Ore and immediately advance SurvivalWaveTimer.");
+
+            // 3. Full-map Keep defense recall includes distant units (>1050px) & Hero when Enemy Keep is attacked
+            var wf = new SimulationWorld(16541, MapPreset.TwinFords, SkirmishDifficulty.Forsaken, RaceId.IronCrown, RaceId.XenoHive);
+            var eKeep = wf.GetKeep(FactionId.Enemy)!;
+            var farUnit = wf.SpawnUnit(FactionId.Enemy, UnitType.Ravager, wf.GetKeep(FactionId.Player)!.Center + new Vec2(160f, 0f));
+            Assert(Vec2.Distance(farUnit.Position, eKeep.Center) > 1100f, "Expected farUnit to start >1100px away from Enemy Keep.");
+            var attacker = wf.SpawnUnit(FactionId.Player, UnitType.Footman, eKeep.Center + new Vec2(-120f, 0f));
+            attacker.MaxHp = 5000f; attacker.Hp = 5000f;
+            wf.IssueUnitAttackBuilding(attacker.Id, eKeep.Id);
+            StepSeconds(wf, 3.5f, 0.1f);
+            Assert(farUnit.AttackMoveTarget.HasValue && Vec2.Distance(farUnit.AttackMoveTarget.Value, eKeep.Center) < 420f,
+                "When Enemy Keep is under siege, full-map recall must pull back distant forces (>1050px) to defend!");
+
+            // 4. Static guards: non-blocking mid-mission cutscenes, interactive Mission Pill, Xeno victory voice & briefing handoff
+            string root = FindRepoRoot()!;
+            string mainCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Main.cs"));
+            string hudCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string wrCs = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Rendering", "WorldRenderer.cs"));
+            Assert(mainCs.Contains("!_hud.IsBlockingCutsceneVisible") && mainCs.Contains("parts[3] != \"1\" || _world.ElapsedTime >= 6.0f")
+                && mainCs.Contains("_hud.OpenMissionBriefing(") && mainCs.Contains("FocusMissionOrSideQuest") && mainCs.Contains("PendingBlessingChoices.Count > 0) ? 0.25f"),
+                "Main.cs must keep mid-mission transmissions non-blocking, open Mission Briefings on NEXT MISSION, wire Mission Pill click, and apply 0.25x Survival Blessing slow-mo.");
+            Assert(hudCs.Contains("IsBlockingCutsceneVisible") && hudCs.Contains("OnClickMissionPill") && hudCs.Contains("OnCallSurvivalWaveEarly")
+                && hudCs.Contains("hivemind_victory") && hudCs.Contains("BEGIN XENO ARC"),
+                "RtsHud must expose IsBlockingCutsceneVisible, clickable Mission Pill, NEXT WAVE +50 button, Xeno victory voice, and M8/X8 cross-arc CTA.");
+            Assert(wrCs.Contains("bool sqExplored = _world.Map.GetFog(qt.X, qt.Y) != FogState.Unexplored;"),
+                "WorldRenderer must render Side Quest gold beacon softly through unexplored fog.");
         }
     }
 }
