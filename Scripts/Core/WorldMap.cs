@@ -733,18 +733,18 @@ namespace ForsakenLords.Core
             return result;
         }
 
-        public void FindPathInto(Vec2 from, Vec2 to, List<Vec2> result, int maxExpansions = 1400, int ignoreBuildingId = -1)
+        public void FindPathInto(Vec2 from, Vec2 to, List<Vec2> result, int maxExpansions = 3200, int ignoreBuildingId = -1)
         {
             result.Clear();
             Int2 start = WorldToTile(from);
-            Int2 goal = WorldToTile(to);
+            Int2 rawGoal = WorldToTile(to);
+            bool exactGoalWalkable = IsWalkableIgnoringBuilding(rawGoal.X, rawGoal.Y, ignoreBuildingId);
+            Int2 goal = exactGoalWalkable ? rawGoal : FindNearestWalkableTile(rawGoal.X, rawGoal.Y, 8, ignoreBuildingId);
             if (!IsWalkableIgnoringBuilding(start.X, start.Y, ignoreBuildingId))
                 start = FindNearestWalkableTile(start.X, start.Y, 6, ignoreBuildingId);
-            if (!IsWalkableIgnoringBuilding(goal.X, goal.Y, ignoreBuildingId))
-                goal = FindNearestWalkableTile(goal.X, goal.Y, 8, ignoreBuildingId);
             if (start == goal || Width * Height != _gScore.Length)
             {
-                result.Add(TileToWorldCenter(goal.X, goal.Y));
+                result.Add(exactGoalWalkable ? to : TileToWorldCenter(goal.X, goal.Y));
                 return;
             }
 
@@ -805,7 +805,10 @@ namespace ForsakenLords.Core
                     Int2 prev = tiles[i - 1], curr = tiles[i], next = tiles[i + 1];
                     if ((curr.X - prev.X) == (next.X - curr.X) && (curr.Y - prev.Y) == (next.Y - curr.Y)) continue;
                 }
-                result.Add(TileToWorldCenter(tiles[i].X, tiles[i].Y));
+                if (i == tiles.Count - 1 && bestIdx == goalIdx && exactGoalWalkable)
+                    result.Add(to);
+                else
+                    result.Add(TileToWorldCenter(tiles[i].X, tiles[i].Y));
             }
         }
 

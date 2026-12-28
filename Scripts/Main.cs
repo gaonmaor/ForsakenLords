@@ -801,20 +801,36 @@ namespace ForsakenLords
                     break;
                 case Key.Q:
                     {
-                        var selU = _selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null;
-                        if (selU == null && _selectedSquadId >= 0)
+                        UnitEntity? readyCaster = null;
+                        UnitEntity? cdCaster = null;
+                        UnitEntity? readyHero = null;
+                        UnitEntity? cdHero = null;
+                        void InspectQ(UnitEntity? cu)
+                        {
+                            if (cu == null || !cu.IsAlive || cu.IsHiddenInside || cu.Faction != _localFaction) return;
+                            if (cu.IsHero) { if (cu.HeroSkillCooldown <= 0.05f) readyHero ??= cu; else cdHero ??= cu; }
+                            else if (GameCatalog.HasSpecialSkill1(cu)) { if (cu.SpecialSkill1Cooldown <= 0.05f) readyCaster ??= cu; else cdCaster ??= cu; }
+                        }
+                        if (_selectedUnitIds.Count > 0) { for (int qi = 0; qi < _selectedUnitIds.Count; qi++) InspectQ(_world.GetUnit(_selectedUnitIds[qi])); }
+                        else if (_selectedUnitId >= 0) InspectQ(_world.GetUnit(_selectedUnitId));
+                        else if (_selectedSquadId >= 0)
                         {
                             var sq = _world.GetSquad(_selectedSquadId);
-                            if (sq != null) selU = _world.GetUnit(sq.LieutenantUnitId);
+                            if (sq != null) { InspectQ(_world.GetUnit(sq.LieutenantUnitId)); for (int qi = 0; qi < sq.MemberIds.Count; qi++) InspectQ(_world.GetUnit(sq.MemberIds[qi])); }
                         }
-                        if (selU != null && !selU.IsHero && GameCatalog.HasSpecialSkill1(selU))
+                        if (readyHero != null || (readyCaster == null && cdHero != null))
                         {
-                            if (IsLanClient)
-                            {
-                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = selU.Id, IntArg = 0 });
-                                PlaySpecialVoice(selU, 1);
-                            }
+                            var hero = readyHero ?? cdHero!;
+                            if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 2 }); if (hero.HeroSkillCooldown <= 0.05f) _audio.PlayOrderAttack(); }
+                            else if (_world.CastHeroSkill(hero.Id)) _audio.PlayOrderAttack();
+                            else _hud.ShowToast(hero.HeroSkillCooldown > 0.05f ? $"{GameCatalog.GetHeroSkillName(hero.HeroLineage)} ready in {MathF.Ceiling(hero.HeroSkillCooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
+                        }
+                        else if (readyCaster != null || cdCaster != null)
+                        {
+                            var selU = readyCaster ?? cdCaster!;
+                            if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = selU.Id, IntArg = 0 }); PlaySpecialVoice(selU, 1); }
                             else if (_world.CastUnitSpecial1(selU.Id)) PlaySpecialVoice(selU, 1);
+                            else _hud.ShowToast(selU.SpecialSkill1Cooldown > 0.05f ? $"Skill ready in {MathF.Ceiling(selU.SpecialSkill1Cooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
                         }
                         else
                         {
@@ -823,6 +839,7 @@ namespace ForsakenLords
                             {
                                 if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 2 }); if (hero.HeroSkillCooldown <= 0.05f) _audio.PlayOrderAttack(); }
                                 else if (_world.CastHeroSkill(hero.Id)) _audio.PlayOrderAttack();
+                                else _hud.ShowToast(hero.HeroSkillCooldown > 0.05f ? $"{GameCatalog.GetHeroSkillName(hero.HeroLineage)} ready in {MathF.Ceiling(hero.HeroSkillCooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
                             }
                         }
                         GetViewport().SetInputAsHandled();
@@ -830,29 +847,74 @@ namespace ForsakenLords
                     }
                 case Key.E:
                     {
-                        var selU = _selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null;
-                        if (selU == null && _selectedSquadId >= 0)
+                        UnitEntity? readyCaster = null;
+                        UnitEntity? cdCaster = null;
+                        UnitEntity? readyHero = null;
+                        UnitEntity? cdHero = null;
+                        void InspectE(UnitEntity? cu)
+                        {
+                            if (cu == null || !cu.IsAlive || cu.IsHiddenInside || cu.Faction != _localFaction) return;
+                            if (cu.IsHero) { if (cu.HeroLevel >= 6 && cu.HeroUltCooldown <= 0.05f) readyHero ??= cu; else cdHero ??= cu; }
+                            else if (GameCatalog.HasSpecialSkill2(cu)) { if (cu.SpecialSkill2Cooldown <= 0.05f) readyCaster ??= cu; else cdCaster ??= cu; }
+                        }
+                        if (_selectedUnitIds.Count > 0) { for (int ei = 0; ei < _selectedUnitIds.Count; ei++) InspectE(_world.GetUnit(_selectedUnitIds[ei])); }
+                        else if (_selectedUnitId >= 0) InspectE(_world.GetUnit(_selectedUnitId));
+                        else if (_selectedSquadId >= 0)
                         {
                             var sq = _world.GetSquad(_selectedSquadId);
-                            if (sq != null) selU = _world.GetUnit(sq.LieutenantUnitId);
+                            if (sq != null) { InspectE(_world.GetUnit(sq.LieutenantUnitId)); for (int ei = 0; ei < sq.MemberIds.Count; ei++) InspectE(_world.GetUnit(sq.MemberIds[ei])); }
                         }
-                        if (selU != null && !selU.IsHero && GameCatalog.HasSpecialSkill2(selU))
+                        if (readyHero != null || (readyCaster == null && cdHero != null))
                         {
-                            if (IsLanClient)
-                            {
-                                _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = selU.Id, IntArg = 1 });
-                                PlaySpecialVoice(selU, 2);
-                            }
+                            var hero = readyHero ?? cdHero!;
+                            if (hero.HeroLevel < 6) _hud.ShowToast($"Ultimate unlocks at Lv.6 ({hero.DisplayName} is Lv.{hero.HeroLevel})", new Color(1f, 0.72f, 0.36f));
+                            else if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 3 }); if (hero.HeroUltCooldown <= 0.05f) _audio.PlayOrderAttack(); }
+                            else if (_world.CastHeroUltimate(hero.Id)) _audio.PlayOrderAttack();
+                            else _hud.ShowToast(hero.HeroUltCooldown > 0.05f ? $"Ultimate ready in {MathF.Ceiling(hero.HeroUltCooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
+                        }
+                        else if (readyCaster != null || cdCaster != null)
+                        {
+                            var selU = readyCaster ?? cdCaster!;
+                            if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = selU.Id, IntArg = 1 }); PlaySpecialVoice(selU, 2); }
                             else if (_world.CastUnitSpecial2(selU.Id)) PlaySpecialVoice(selU, 2);
+                            else _hud.ShowToast(selU.SpecialSkill2Cooldown > 0.05f ? $"Skill ready in {MathF.Ceiling(selU.SpecialSkill2Cooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
                         }
                         else
                         {
                             var hero = GetActiveHotkeyHero();
                             if (hero != null)
                             {
-                                if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 3 }); if (hero.HeroUltCooldown <= 0.05f) _audio.PlayOrderAttack(); }
+                                if (hero.HeroLevel < 6) _hud.ShowToast($"Ultimate unlocks at Lv.6 ({hero.DisplayName} is Lv.{hero.HeroLevel})", new Color(1f, 0.72f, 0.36f));
+                                else if (IsLanClient) { _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.CastSkill, EntityId = hero.Id, IntArg = 3 }); if (hero.HeroUltCooldown <= 0.05f) _audio.PlayOrderAttack(); }
                                 else if (_world.CastHeroUltimate(hero.Id)) _audio.PlayOrderAttack();
+                                else _hud.ShowToast(hero.HeroUltCooldown > 0.05f ? $"Ultimate ready in {MathF.Ceiling(hero.HeroUltCooldown)}s" : "No valid target in range", new Color(1f, 0.72f, 0.36f));
                             }
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.F8:
+                    {
+                        var ids = GetActiveOrderUnitIds();
+                        if (ids.Count > 0)
+                        {
+                            if (IsLanClient) SendLanGroupCommand(NetCmdKind.HoldPosition, ids, Vec2.Zero);
+                            else _world.IssueGroupHold(ids);
+                            _audio.PlayUiClick();
+                            _hud.ShowToast($"Hold Position ({ids.Count})", new Color(0.56f, 0.88f, 1f));
+                        }
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                case Key.Backspace:
+                    {
+                        var ids = GetActiveOrderUnitIds();
+                        if (ids.Count > 0)
+                        {
+                            if (IsLanClient) SendLanGroupCommand(NetCmdKind.Stop, ids, Vec2.Zero);
+                            else _world.IssueGroupStop(ids);
+                            _audio.PlayUiClick();
+                            _hud.ShowToast($"Stop ({ids.Count})", new Color(0.92f, 0.78f, 0.44f));
                         }
                         GetViewport().SetInputAsHandled();
                         break;
@@ -983,6 +1045,40 @@ namespace ForsakenLords
             }
             var heroes = _world.GetActiveHeroes(_localFaction);
             return heroes.Count > 0 ? heroes[0] : null;
+        }
+
+        private List<int> GetActiveOrderUnitIds()
+        {
+            var ids = new List<int>();
+            if (_world == null) return ids;
+            if (_selectedUnitIds.Count > 0)
+            {
+                for (int i = 0; i < _selectedUnitIds.Count; i++)
+                {
+                    var u = _world.GetUnit(_selectedUnitIds[i]);
+                    if (u != null && u.IsAlive && !u.IsHiddenInside && u.Faction == _localFaction) ids.Add(u.Id);
+                }
+            }
+            else if (_selectedSquadId >= 0)
+            {
+                var sq = _world.GetSquad(_selectedSquadId);
+                if (sq != null)
+                {
+                    var lt = _world.GetUnit(sq.LieutenantUnitId);
+                    if (lt != null && lt.IsAlive && !lt.IsHiddenInside) ids.Add(lt.Id);
+                    for (int i = 0; i < sq.MemberIds.Count; i++)
+                    {
+                        var m = _world.GetUnit(sq.MemberIds[i]);
+                        if (m != null && m.IsAlive && !m.IsHiddenInside) ids.Add(m.Id);
+                    }
+                }
+            }
+            else if (_selectedUnitId >= 0)
+            {
+                var u = _world.GetUnit(_selectedUnitId);
+                if (u != null && u.IsAlive && !u.IsHiddenInside && u.Faction == _localFaction) ids.Add(u.Id);
+            }
+            return ids;
         }
 
         private void SendLanGroupCommand(NetCmdKind kind, System.Collections.Generic.List<int> unitIds, Vec2 dest, int targetId = -1)
@@ -3034,8 +3130,11 @@ namespace ForsakenLords
             var picked = combatOnly ? combat : workers;
             if (picked.Count > 0)
             {
-                _selectedUnitIds.Clear();
-                _selectedUnitIds.AddRange(picked);
+                bool additive = Godot.Input.IsKeyPressed(Key.Shift);
+                if (!additive)
+                    _selectedUnitIds.Clear();
+                for (int pi = 0; pi < picked.Count; pi++)
+                    if (!_selectedUnitIds.Contains(picked[pi])) _selectedUnitIds.Add(picked[pi]);
                 _selectedUnitId = _selectedUnitIds[0];
                 _selectedBuildingId = -1; _selectedSquadId = -1;
                 SyncSelectionToViews();
@@ -3773,7 +3872,7 @@ namespace ForsakenLords
                         else _lan.SendCommandToHost(new NetCommandMsg { Kind = NetCmdKind.EnqueueWaypoint, EntityId = _pendingAttackMoveUnitId, X = amDest.X, Y = amDest.Y, IntArg = 1 });
                     }
                     else if (_selectedUnitIds.Count > 1)
-                        for (int qi = 0; qi < _selectedUnitIds.Count; qi++) _world.EnqueueUnitWaypoint(_selectedUnitIds[qi], amDest, attackMove: true);
+                        _world.EnqueueGroupWaypoint(_selectedUnitIds, amDest, attackMove: true, _groupFormation);
                     else _world.EnqueueUnitWaypoint(_pendingAttackMoveUnitId, amDest, attackMove: true);
                     _hud.ShowToast("Attack-Move waypoint queued", new Color(1f, 0.56f, 0.36f));
                 }
@@ -3790,7 +3889,7 @@ namespace ForsakenLords
                 var amU = _world.GetUnit(_selectedUnitIds.Count > 1 ? _selectedUnitIds[0] : _pendingAttackMoveUnitId);
                 if (amU != null) _audio.PlayUnitOrderVoice(amU, "attack");
                 _renderer.SpawnCommandPing(worldPos, new Color(1f, 0.42f, 0.30f), CommandPingKind.AttackMove);
-                CancelPendingModes();
+                if (!shiftQueue) CancelPendingModes();
                 return;
             }
 
@@ -3964,7 +4063,20 @@ namespace ForsakenLords
                 }
                 _audio.PlaySelectUnit();
                 TriggerUnitSelectVoice(friendly);
-                if (friendly.IsLieutenant && friendly.SquadId >= 0) SelectSquad(friendly.SquadId);
+                if (Godot.Input.IsKeyPressed(Key.Shift) && (_selectedUnitIds.Count > 0 || _selectedUnitId >= 0))
+                {
+                    if (_selectedUnitIds.Count == 0 && _selectedUnitId >= 0) _selectedUnitIds.Add(_selectedUnitId);
+                    if (_selectedUnitIds.Contains(friendly.Id))
+                    {
+                        if (_selectedUnitIds.Count > 1) _selectedUnitIds.Remove(friendly.Id);
+                    }
+                    else _selectedUnitIds.Add(friendly.Id);
+                    _selectedUnitId = _selectedUnitIds[0];
+                    _selectedBuildingId = -1;
+                    _selectedSquadId = -1;
+                    SyncSelectionToViews();
+                }
+                else if (friendly.IsLieutenant && friendly.SquadId >= 0) SelectSquad(friendly.SquadId);
                 else SelectUnit(friendly.Id);
                 return;
             }
@@ -4190,9 +4302,10 @@ namespace ForsakenLords
                         }
                     }
 
-                    int directUid = _selectedUnitId >= 0 ? _selectedUnitId
-                        : (_selectedSquadId >= 0 ? (_world.GetSquad(_selectedSquadId)?.LieutenantUnitId ?? -1) : -1);
-                    if (directUid >= 0 && TrySmartTrainAtBuilding(directUid, bld))
+                    // Left-tap smart Dojo dispatch is reserved for Peasants (touch-friendly 1-tap training);
+                    // combat soldiers & Lieutenants use Right-Click / Quick Menu / Dojo dock so clicking your own buildings never steals them!
+                    var directU = _selectedUnitId >= 0 ? _world.GetUnit(_selectedUnitId) : null;
+                    if (directU != null && directU.IsWorker && TrySmartTrainAtBuilding(directU.Id, bld))
                         return;
 
                     if (_selectedUnitId >= 0)
@@ -4348,13 +4461,13 @@ namespace ForsakenLords
 
         private bool TrySelectVisibleSameType(UnitEntity u)
         {
-            if (_world == null || u.Faction != _localFaction || u.IsWorker || u.IsLieutenant) return false;
+            if (_world == null || u.Faction != _localFaction || u.IsLieutenant) return false;
             Vector2 halfVp = (GetViewport().GetVisibleRect().Size / Math.Max(0.1f, _camera.Zoom.X)) * 0.55f;
             var sameType = new List<int>();
             for (int i = 0; i < _world.Units.Count; i++)
             {
                 var c = _world.Units[i];
-                if (!c.IsAlive || c.IsHiddenInside || c.Faction != _localFaction || c.Type != u.Type || c.IsWorker || c.IsLieutenant) continue;
+                if (!c.IsAlive || c.IsHiddenInside || c.Faction != _localFaction || c.Type != u.Type || c.IsWorker != u.IsWorker || c.IsLieutenant) continue;
                 if (MathF.Abs(c.Position.X - _camera.Position.X) <= halfVp.X && MathF.Abs(c.Position.Y - _camera.Position.Y) <= halfVp.Y)
                     sameType.Add(c.Id);
             }
@@ -4366,7 +4479,8 @@ namespace ForsakenLords
             _selectedSquadId = -1;
             SyncSelectionToViews();
             _audio.PlaySelectUnit();
-            _hud.ShowToast($"Selected ×{sameType.Count} {u.Spec.Name} • Tap New Co. / ->Co.# / Split", new Color(0.46f, 0.88f, 1f));
+            string suffix = u.IsWorker ? " • Right-Click Ore/Timber/Build" : " • Tap New Co. / ->Co.# / Split";
+            _hud.ShowToast($"Selected ×{sameType.Count} {u.Spec.Name}{suffix}", new Color(0.46f, 0.88f, 1f));
             return true;
         }
 
@@ -4690,10 +4804,8 @@ namespace ForsakenLords
                             _hud.ShowToast($"Waypoint queued ({_selectedUnitIds.Count} units)", new Color(0.48f, 0.96f, 0.68f));
                             return;
                         }
-                        int queued = 0;
                         var destV = new Vec2(worldPos.X, worldPos.Y);
-                        for (int gi = 0; gi < _selectedUnitIds.Count; gi++)
-                            if (_world.EnqueueUnitWaypoint(_selectedUnitIds[gi], destV, attackMove: false)) queued++;
+                        int queued = _world.EnqueueGroupWaypoint(_selectedUnitIds, destV, attackMove: false, _groupFormation);
                         if (queued > 0)
                         {
                             _audio.PlayOrderMove();

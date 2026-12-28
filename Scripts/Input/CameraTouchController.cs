@@ -664,9 +664,12 @@ namespace ForsakenLords.Input
                     return;
                 }
                 if (!_mouseLeftDragged && mm.Position.DistanceTo(_mouseDownPos) >= TapThresholdPx)
+                {
                     _mouseLeftDragged = true;
-                if (_mouseLeftDragged)
-                    Position = ClampToBounds(Position - mm.Relative / Zoom);
+                    _lassoActive = true;
+                    _lassoStartScreen = _mouseDownPos;
+                    OnLassoUpdate?.Invoke(MakeScreenRect(_lassoStartScreen, mm.Position));
+                }
             }
         }
 

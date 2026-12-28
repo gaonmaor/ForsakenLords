@@ -500,6 +500,7 @@ namespace ForsakenLords.Tests
             Run("v1.63.0 Wave-33A: Attack-Move heals/auto-cast, Xeno morph-loop fix, Siege splash, Squire Dojos & persistent AegisBastion", TestV163Wave33ABalanceAutoCastMorphLoopAndSurvivalHp);
             Run("v1.63.0 Wave-33B: LAN RefreshPop/Income/Orders, Host disconnect, FLGZ replay, StartTime scrub & SaveCodec fv/bounds", TestV163Wave33BLanSaveReplayAndProfileHardening);
             Run("v1.63.0 Wave-34: Codex/Tooltip parity, Modal UX, Squire cap, Spacebar 1-based alert & Judge v6 evolution", TestV163Wave34CodexModalUxAndJudgeEvolution);
+            Run("v1.64.0 Wave-35A: >12 group orders, wounded squad micro, target priorities, Hold/Patrol squads, FIFO Dojo & Shift-queue", TestV164Wave35ACombatFeelPathingMicroAndCommands);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -10044,6 +10045,7 @@ namespace ForsakenLords.Tests
         private static void TestV158SquadAttackTargetNeverAbortsHome()
         {
             var w = new SimulationWorld(15830, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            w.Units.RemoveAll(u => u.Faction == FactionId.Neutral);
             var kp = w.GetKeep(FactionId.Player)!;
             Vec2 arena = new(w.Map.WorldWidth * 0.5f, w.Map.WorldHeight * 0.5f);
             var lt = w.SpawnUnit(FactionId.Player, UnitType.Warden, arena + new Vec2(-90f, 0f));
@@ -10061,7 +10063,7 @@ namespace ForsakenLords.Tests
             Assert(w.IssueSquadAttackTarget(sq.Id, e1.Position, targetUnitId: e1.Id), "IssueSquadAttackTarget must succeed.");
             StepSeconds(w, 8.0f, 0.1f);
             Assert(!sq.IsRetreating, "Player-directed squad assault must NOT auto-retreat home.");
-            Assert(!e1.IsAlive && !e2.IsAlive, "Squad must finish both enemies after target #1 falls.");
+            Assert(!e1.IsAlive && !e2.IsAlive, $"Squad must finish both enemies after target #1 falls (e1={e1.IsAlive}/{e1.Hp:F0}@{e1.Position.X:F0},{e1.Position.Y:F0} e2={e2.IsAlive}/{e2.Hp:F0}@{e2.Position.X:F0},{e2.Position.Y:F0} lt={lt.IsAlive}/{lt.State}@{lt.Position.X:F0},{lt.Position.Y:F0} f1={f1.IsAlive}/{f1.State} f2={f2.IsAlive}/{f2.State}).");
         }
 
         private static void TestV159DifficultyCalibrationSkirmishAndCampaign()
@@ -11034,6 +11036,63 @@ namespace ForsakenLords.Tests
                 "RtsAiJudge must include Wave 34B plain-button overflow, orphan node delta, 6+6 Xeno audit & ValidateCustomMap checks.");
             Assert(campJudge.Contains("SURVIVAL_BOSS|") && campJudge.Contains("SurvivalXenoWaveReached") && campJudge.Contains("SKIRMISH CURVE INVERTED"),
                 "CampaignPlaytestJudge must verify Survival Wave 5 Boss, Xeno Survival, and Skirmish curve inversion.");
+        }
+
+        private static void TestV164Wave35ACombatFeelPathingMicroAndCommands()
+        {
+            // 1. Group Move / Attack-Move / Patrol handles >12 units (no silent 12-unit drop!)
+            var w = new SimulationWorld(16401, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var keep = w.GetKeep(FactionId.Player)!;
+            var group16 = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < 16; i++)
+                group16.Add(w.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(90f + (i % 4) * 26f, -60f + (i / 4) * 26f)).Id);
+            int moved = w.IssueGroupMove(group16, keep.Center + new Vec2(320f, 0f));
+            Assert(moved == 16, $"IssueGroupMove must order all 16 units, not stop at 12 (got {moved}).");
+            int amMoved = w.IssueGroupAttackMove(group16, keep.Center + new Vec2(360f, 40f));
+            Assert(amMoved == 16, $"IssueGroupAttackMove must order all 16 units (got {amMoved}).");
+            int qAdded = w.EnqueueGroupWaypoint(group16, keep.Center + new Vec2(420f, 80f), attackMove: true);
+            Assert(qAdded == 16, $"EnqueueGroupWaypoint must queue waypoints for all 16 units (got {qAdded}).");
+
+            // 2. Wounded Company (<30% HP) honors player IssueSquadMove instead of auto-retreating back to Keep
+            var lt = w.SpawnUnit(FactionId.Player, UnitType.Warden, keep.Center + new Vec2(280f, 0f));
+            var mem = w.SpawnUnit(FactionId.Player, UnitType.Footman, keep.Center + new Vec2(295f, 15f));
+            Assert(w.PromoteToLieutenant(lt.Id, out var sq) && sq != null, "PromoteToLieutenant must succeed.");
+            w.AssignUnitToSquad(mem.Id, sq!.Id);
+            lt.Hp = lt.MaxHp * 0.20f;
+            mem.Hp = mem.MaxHp * 0.20f;
+            Vec2 fountainGoal = keep.Center + new Vec2(460f, -120f);
+            w.IssueSquadMove(sq.Id, fountainGoal);
+            for (int s = 0; s < 15; s++) w.Step(0.1f);
+            Assert(!sq.IsRetreating, "Manually moved wounded company (<30% HP) must NOT override player Move with IsRetreating!");
+
+            // 3. Hold Position & Patrol preserve Company membership when officer is in the group
+            var sqIds = new System.Collections.Generic.List<int> { lt.Id, mem.Id };
+            w.IssueGroupHold(sqIds);
+            Assert(mem.SquadId == sq.Id && mem.HoldManualPosition, "IssueGroupHold with officer in group must keep member in squad.");
+            w.IssueGroupPatrol(sqIds, keep.Center + new Vec2(380f, -40f));
+            Assert(mem.SquadId == sq.Id && mem.IsPatrolling, "IssueGroupPatrol with officer in group must keep member in squad.");
+            w.IssueGroupStop(sqIds);
+            Assert(Vec2.Distance(sq.ZoneCenter, lt.Position) < 48f, "IssueGroupStop must sync Officer ZoneCenter so squad halts in place.");
+
+            // 4. Attack-Move prioritizes armed combat units over unarmed workers & firing towers over passive Hovels
+            var w2 = new SimulationWorld(16402, MapPreset.TwinFords, SkirmishDifficulty.Squire) { DisableEnemyAi = true };
+            var k2 = w2.GetKeep(FactionId.Player)!;
+            var archer = w2.SpawnUnit(FactionId.Player, UnitType.Archer, k2.Center + new Vec2(220f, 0f));
+            var ePeasant = w2.SpawnUnit(FactionId.Enemy, UnitType.Peasant, archer.Position + new Vec2(60f, 0f));
+            ePeasant.Hp = ePeasant.MaxHp * 0.35f; // wounded worker closer than soldier!
+            var eSoldier = w2.SpawnUnit(FactionId.Enemy, UnitType.Footman, archer.Position + new Vec2(110f, 0f));
+            w2.IssueUnitAttackMove(archer.Id, archer.Position + new Vec2(200f, 0f));
+            float soldierHp0 = eSoldier.Hp;
+            for (int s = 0; s < 25; s++) w2.Step(0.1f);
+            Assert(eSoldier.Hp < soldierHp0, "Attack-Move Archer must prioritize combat soldier over nearby wounded Peasant.");
+
+            // 5. EnqueueUnitWaypoint during active combat queues waypoint instead of aborting focus attack
+            var eDummy = w2.SpawnUnit(FactionId.Enemy, UnitType.Footman, k2.Center + new Vec2(460f, 0f));
+            var hitter = w2.SpawnUnit(FactionId.Player, UnitType.Archer, k2.Center + new Vec2(360f, 0f));
+            w2.IssueUnitAttackUnit(hitter.Id, eDummy.Id);
+            w2.EnqueueUnitWaypoint(hitter.Id, k2.Center + new Vec2(260f, 80f), attackMove: false);
+            Assert(hitter.TargetUnitId == eDummy.Id && hitter.WaypointQueue.Count == 1,
+                "EnqueueUnitWaypoint during combat must keep focus attack and queue the waypoint.");
         }
     }
 }
