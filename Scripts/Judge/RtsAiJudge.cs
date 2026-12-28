@@ -266,6 +266,7 @@ namespace ForsakenLords.Judge
                 if (_titleShotDone && _stageWallTimer > 1.0f)
                 {
                     startNewMatch();
+                    _skipNextFrame = true;
                     if (world != null) world.SimSpeed = 1.0f;
                     _stage = 1;
                     _stageWallTimer = 0f;
@@ -779,6 +780,7 @@ namespace ForsakenLords.Judge
                     _savedIdleMarkers = renderer.IdleMarkersRendered;
                     hud.SetCompactHudMode(false);
                     startXenoMatch();
+                    _skipNextFrame = true;
                     _stage = 9;
                     _stageWallTimer = 0f;
                     return;
@@ -830,6 +832,7 @@ namespace ForsakenLords.Judge
                 if (_shots.Contains("14_xeno_player_gameplay.png") && _stageWallTimer > 1.0f)
                 {
                     openMapEditor();
+                    _skipNextFrame = true;
                     _stage = 10;
                     _stageWallTimer = 0f;
                     return;
@@ -870,6 +873,7 @@ namespace ForsakenLords.Judge
                 {
                     exitMapEditor();
                     openReplayTheater();
+                    _skipNextFrame = true;
                     _stage = 11;
                     _stageWallTimer = 0f;
                     return;
@@ -888,6 +892,7 @@ namespace ForsakenLords.Judge
                 if (_shots.Contains("18_replay_theater_scrubber.png") && _stageWallTimer > 0.65f && !_shots.Contains("19_survival_and_shrines.png"))
                 {
                     startSurvival();
+                    _skipNextFrame = true;
                     _stage = 19;
                     _stageWallTimer = 0f;
                     return;
@@ -925,6 +930,7 @@ namespace ForsakenLords.Judge
                 if (_shots.Contains("19_survival_and_shrines.png") && _stageWallTimer > 0.80f)
                 {
                     startTutorial();
+                    _skipNextFrame = true;
                     _stage = 20;
                     _stageWallTimer = 0f;
                     return;
@@ -953,6 +959,7 @@ namespace ForsakenLords.Judge
                 {
                     hud.HideRadialWheel();
                     hud.ShowLoreCodex(0);
+                    _skipNextFrame = true;
                     _stage = 21;
                     _stageWallTimer = 0f;
                     return;
@@ -1016,6 +1023,7 @@ namespace ForsakenLords.Judge
                     hud.CloseSaveLoadModal();
                     bool restoredPause = hud.GetTopVisibleModalName() == "Pause";
                     hud.ShowLoreCodex(0);
+                    _skipNextFrame = true;
                     bool loreOk = hud.GetTopVisibleModalName() == "LoreCodex";
                     _menuZOrderVerified = _menuZOrderVerified && restoredPause && loreOk;
                     if (!_menuZOrderVerified) GD.PrintErr($"[RtsAiJudge] Z-Order FAIL: restoredPause={restoredPause}, loreOk={loreOk}, top={hud.GetTopVisibleModalName()}");
@@ -1072,6 +1080,7 @@ namespace ForsakenLords.Judge
                 if (_shots.Contains("25_living_world_boss_and_landmarks.png") && _stageWallTimer > 1.1f)
                 {
                     hud.ShowLoreCodex(1); // Iron Crown interactive DAG Tech Tree
+                    _skipNextFrame = true;
                     _stage = 26;
                     _stageWallTimer = 0f;
                     return;
@@ -1089,6 +1098,7 @@ namespace ForsakenLords.Judge
                 if (_shots.Contains("26_field_manual_tech_tree.png") && _stageWallTimer > 0.90f)
                 {
                     hud.ShowLoreCodex(3); // 32-Unit Filterable Bestiary with stat bars & counters
+                    _skipNextFrame = true;
                     _stage = 27;
                     _stageWallTimer = 0f;
                     return;
@@ -1938,6 +1948,7 @@ namespace ForsakenLords.Judge
                         renderer.IsTitleDiorama = true;
                         hud.ShowTitleScreen();
                         hud.ShowLoreCodex(0);
+                    _skipNextFrame = true;
                         break;
                     case 49:
                     case 56:

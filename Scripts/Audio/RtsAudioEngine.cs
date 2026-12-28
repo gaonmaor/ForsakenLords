@@ -1535,6 +1535,8 @@ namespace ForsakenLords.Audio
                             bool parsedMeta = false;
                             UnitType diedType = UnitType.Footman;
                             HeroLineage diedLin = HeroLineage.None;
+                            bool hasKillerFaction = false;
+                            FactionId killerFaction = FactionId.Neutral;
                             if (!string.IsNullOrEmpty(ev.Text))
                             {
                                 var dp = ev.Text.Split('|');
@@ -1543,6 +1545,11 @@ namespace ForsakenLords.Audio
                                     parsedMeta = true;
                                     diedType = (UnitType)dui;
                                     diedLin = (HeroLineage)dli;
+                                    if (dp.Length >= 6 && int.TryParse(dp[5], out int kfi))
+                                    {
+                                        hasKillerFaction = true;
+                                        killerFaction = (FactionId)kfi;
+                                    }
                                 }
                             }
                             if (!culled && IsHeard(ev))
@@ -1552,7 +1559,7 @@ namespace ForsakenLords.Audio
                             }
                             if (parsedMeta)
                             {
-                                if (SimulationWorld.IsNeutralBoss(diedType))
+                                if (SimulationWorld.IsNeutralBoss(diedType) && (hasKillerFaction ? killerFaction == LocalFaction : IsHeard(ev)))
                                 {
                                     PlayThrottled("sfx_stinger_boss_slain", -3.0f, 2.0f, 0.02f);
                                     if (_clock - _lastBossSlainVoiceTime >= 2.5f)
@@ -2005,7 +2012,7 @@ namespace ForsakenLords.Audio
                     : playerRace == RaceId.XenoHive ? "amb_caldera_hive"
                     : preset == MapPreset.ObsidianCaldera ? "amb_volcano_magma"
                     : isNight ? "amb_night_crickets" : "amb_day_forest";
-                float g = (paused ? 0.08f : 0.20f) * _ambienceVolume;
+                float g = (paused ? 0.08f : 0.20f) * _ambienceVolume * _musicDuckCurrent;
                 if (_activeAmbienceId != wDesired || MathF.Abs(g - _lastWebAmbGain) > 0.005f)
                 {
                     _activeAmbienceId = wDesired;
@@ -2049,7 +2056,7 @@ namespace ForsakenLords.Audio
                     _ambiencePlayer.Play();
                 }
             }
-            float targetLin = MathF.Pow(10f, (paused ? -26f : -16f) / 20f) * _ambienceVolume;
+            float targetLin = MathF.Pow(10f, (paused ? -26f : -16f) / 20f) * _ambienceVolume * _musicDuckCurrent;
             float fadeIn = Math.Clamp(_ambCrossfade, 0f, 1f);
             float fadeOut = 1f - fadeIn;
             var actP = _ambActiveIsA ? _ambiencePlayer : (_ambiencePlayerB ?? _ambiencePlayer);
@@ -2152,9 +2159,9 @@ namespace ForsakenLords.Audio
                 if (!_voiceClips.TryGetValue(id, out _)) return;
             }
             int effPrio = isNarration ? Math.Max(3, priority) : priority;
-            if (!isNarration && effPrio < _activeVoicePriority && _clock < _activeVoiceUntilClock)
+            if (!isNarration && effPrio < _activeVoicePriority && (_clock < _activeVoiceUntilClock || (IsWeb && _activeVoicePriority >= 3 && _webVoicePlaying)))
             {
-                bool stillPlaying = IsWeb ? _webVoiceDuckTimer > 0.1f : ((_voicePlayer != null && _voicePlayer.Playing) || (_narrationPlayer != null && _narrationPlayer.Playing));
+                bool stillPlaying = IsWeb ? (_webVoiceDuckTimer > 0.1f || _webVoicePlaying) : ((_voicePlayer != null && _voicePlayer.Playing) || (_narrationPlayer != null && _narrationPlayer.Playing));
                 if (stillPlaying) return; // Never let low-priority unit click cut off urgent alerts, Hero Fallen, Boss Slain, or Narration!
             }
             _lastVoiceTime = _clock;

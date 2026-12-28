@@ -1167,7 +1167,7 @@ namespace ForsakenLords.Core
                     HeroXp = u.HeroXp,
                     TalentTier1 = (int)u.TalentTier1,
                     TalentTier2 = (int)u.TalentTier2,
-                    RelicsCsv = u.Relics.Count > 0 ? string.Join(",", u.Relics.ConvertAll(rk => ((int)rk).ToString())) : "",
+                    RelicsCsv = FormatRelicsCsv(u.Relics),
                     SquadId = u.SquadId,
                     HasVenomOrb = u.HasVenomOrb,
                     HasFrostArrows = u.HasFrostArrows,
@@ -1281,6 +1281,18 @@ namespace ForsakenLords.Core
             return s;
         }
 
+        private static string FormatRelicsCsv(List<RelicKind> relics)
+        {
+            if (relics.Count == 0) return "";
+            var sb = new System.Text.StringBuilder(relics.Count * 3);
+            for (int i = 0; i < relics.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append((int)relics[i]);
+            }
+            return sb.ToString();
+        }
+
         public static void ApplySnapshot(SimulationWorld w, NetSnapshotMsg s, bool snapPositions = false)
         {
             w.ElapsedTime = s.ElapsedTime;
@@ -1300,15 +1312,18 @@ namespace ForsakenLords.Core
             if ((int)w.CurrentWeather != s.Weather)
                 w.SetWeather((WeatherKind)s.Weather, s.Weather == 0 ? 0f : 1f);
 
+            var unitLookup = new Dictionary<int, UnitEntity>(w.Units.Count + s.Units.Count);
+            for (int i = 0; i < w.Units.Count; i++) unitLookup[w.Units[i].Id] = w.Units[i];
             var seenUnits = new HashSet<int>(s.Units.Count);
             for (int i = 0; i < s.Units.Count; i++)
             {
                 var su = s.Units[i];
                 seenUnits.Add(su.Id);
-                var existing = w.GetUnit(su.Id);
+                unitLookup.TryGetValue(su.Id, out var existing);
                 if (existing != null && existing.Faction != (FactionId)su.Faction)
                 {
                     w.Units.Remove(existing);
+                    unitLookup.Remove(su.Id);
                     existing = null;
                 }
                 if (existing != null)
@@ -1500,21 +1515,25 @@ namespace ForsakenLords.Core
                         foreach (var tok in su.RelicsCsv.Split(','))
                             if (int.TryParse(tok, out int ri)) nu.Relics.Add((RelicKind)ri);
                     w.Units.Add(nu);
+                    unitLookup[nu.Id] = nu;
                 }
             }
             for (int i = w.Units.Count - 1; i >= 0; i--)
                 if (!seenUnits.Contains(w.Units[i].Id)) w.Units.RemoveAt(i);
 
+            var bldgLookup = new Dictionary<int, BuildingEntity>(w.Buildings.Count + s.Buildings.Count);
+            for (int i = 0; i < w.Buildings.Count; i++) bldgLookup[w.Buildings[i].Id] = w.Buildings[i];
             var seenBldgs = new HashSet<int>(s.Buildings.Count);
             for (int i = 0; i < s.Buildings.Count; i++)
             {
                 var sb = s.Buildings[i];
                 seenBldgs.Add(sb.Id);
-                var existing = w.GetBuilding(sb.Id);
+                bldgLookup.TryGetValue(sb.Id, out var existing);
                 if (existing != null && (existing.Faction != (FactionId)sb.Faction || existing.Type != (BuildingType)sb.Type || existing.TileOrigin.X != sb.TileX || existing.TileOrigin.Y != sb.TileY))
                 {
                     w.Map.ClearBuildingOccupancy(existing.Id, existing.TileOrigin.X, existing.TileOrigin.Y, existing.WidthTiles, existing.HeightTiles);
                     w.Buildings.Remove(existing);
+                    bldgLookup.Remove(sb.Id);
                     existing = null;
                 }
                 if (existing != null)
@@ -1592,6 +1611,7 @@ namespace ForsakenLords.Core
                     if (!string.IsNullOrEmpty(sb.ActiveTraineesCsv))
                         nb.ActiveTraineeIds.AddRange(ParseUnitIdsCsv(sb.ActiveTraineesCsv));
                     w.Buildings.Add(nb);
+                    bldgLookup[nb.Id] = nb;
                     w.Map.SetBuildingOccupancy(nb.Id, nb.TileOrigin.X, nb.TileOrigin.Y, nb.WidthTiles, nb.HeightTiles);
                 }
             }

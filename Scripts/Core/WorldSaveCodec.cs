@@ -311,6 +311,20 @@ namespace ForsakenLords.Core
                     w.WriteEndArray();
                 }
                 w.WriteEndArray();
+                if (map.CustomObjectives.Count > 0)
+                {
+                    w.WriteStartArray("co");
+                    for (int i = 0; i < map.CustomObjectives.Count; i++)
+                    {
+                        var (ct, ck) = map.CustomObjectives[i];
+                        w.WriteStartArray();
+                        w.WriteNumberValue(ct.X);
+                        w.WriteNumberValue(ct.Y);
+                        w.WriteNumberValue(ck);
+                        w.WriteEndArray();
+                    }
+                    w.WriteEndArray();
+                }
                 w.WriteEndObject();
 
                 // Factions
@@ -664,6 +678,7 @@ namespace ForsakenLords.Core
                     w.WriteNumber("bdm", Fin(p.BuildingDamageMult, 1f));
                     w.WriteBoolean("sl", p.AppliesSlow);
                     w.WriteNumber("su", p.ShooterUnitId);
+                    if (!p.AllowOnHitSplash) w.WriteBoolean("ohs", false);
                     w.WriteNumber("lr", Fin(p.LifeRemaining, 0.1f));
                     w.WriteEndObject();
                 }
@@ -777,6 +792,19 @@ namespace ForsakenLords.Core
                 {
                     foreach (var entry in lmArr.EnumerateArray())
                         map.Landmarks.Add(new MapLandmark((LandmarkKind)entry[0].GetInt32(), new Vec2((float)entry[1].GetDouble(), (float)entry[2].GetDouble())));
+                }
+                map.CustomObjectives.Clear();
+                if (me.TryGetProperty("co", out var coArr) && coArr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var entry in coArr.EnumerateArray())
+                    {
+                        if (map.CustomObjectives.Count >= 8 || entry.ValueKind != JsonValueKind.Array || entry.GetArrayLength() < 3) continue;
+                        int cx = entry[0].GetInt32();
+                        int cy = entry[1].GetInt32();
+                        int ck = entry[2].GetInt32();
+                        if (map.InBounds(cx, cy) && ck is >= 0 and <= 2)
+                            map.CustomObjectives.Add((new Int2(cx, cy), (byte)ck));
+                    }
                 }
                 map.TerrainDirty = true;
                 map.FullTerrainRebuildNeeded = true;
@@ -1269,6 +1297,7 @@ namespace ForsakenLords.Core
                         BuildingDamageMult = (float)pe.GetProperty("bdm").GetDouble(),
                         AppliesSlow = pe.GetProperty("sl").GetBoolean(),
                         ShooterUnitId = pe.GetProperty("su").GetInt32(),
+                        AllowOnHitSplash = !pe.TryGetProperty("ohs", out var ohsEl) || ohsEl.GetBoolean(),
                         LifeRemaining = (float)pe.GetProperty("lr").GetDouble()
                     };
                     world.Projectiles.Add(proj);

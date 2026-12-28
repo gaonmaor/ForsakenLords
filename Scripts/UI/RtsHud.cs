@@ -2901,13 +2901,17 @@ namespace ForsakenLords.UI
                 }
             }
             // Subtle animated bob on active build menu card icon & context portrait
-            for (int i = 0; i < _buildCards.Count; i++)
+            if (_drawerPanel != null && _drawerPanel.Visible && !_drawerCollapsed && _activeTab == 0)
             {
-                var card = _buildCards[i];
-                bool isActive = _activePlacingType.HasValue && _activePlacingType.Value == card.Type;
-                float amp = isActive ? 3.2f : (card.Button.IsHovered() ? 2.2f : 0.0f);
-                card.Icon.Position = new Vector2(0, MathF.Sin(_uiAnimTime * 5.2f + i) * amp);
-                if (isActive) card.Button.Modulate = new Color(1.08f, 0.96f, 0.56f);
+                for (int i = 0; i < _buildCards.Count; i++)
+                {
+                    var card = _buildCards[i];
+                    bool isActive = _activePlacingType.HasValue && _activePlacingType.Value == card.Type;
+                    float amp = isActive ? 3.2f : (card.Button.IsHovered() ? 2.2f : 0.0f);
+                    if (amp > 0f || card.Icon.Position.Y != 0f)
+                        card.Icon.Position = new Vector2(0, MathF.Sin(_uiAnimTime * 5.2f + i) * amp);
+                    if (isActive) card.Button.Modulate = new Color(1.08f, 0.96f, 0.56f);
+                }
             }
             if (_contextPanel.Visible && _contextPortrait.Texture != null)
             {
@@ -3093,9 +3097,11 @@ namespace ForsakenLords.UI
             _lastContextKey = "";
             _lastHeroKey = "__reset__";
             _lastTrainCountKey = "";
+            Array.Fill(_lastPinStateKey, "");
         }
 
         private readonly string[] _lastPinLabels = { "1", "2", "3", "4" };
+        private readonly string[] _lastPinStateKey = { "", "", "", "" };
 
         public void UpdateControlGroupPins(string[] labels, bool[] filled, Color[]? colors = null, string[]? tooltips = null)
         {
@@ -3110,14 +3116,18 @@ namespace ForsakenLords.UI
                 string txt = compactPin ? FormatCompactPinLabel(raw, i) : raw;
                 bool isFilled = i < filled.Length && filled[i];
                 Color col = (colors != null && i < colors.Length) ? colors[i] : (isFilled ? new Color(0.40f, 0.62f, 0.86f) : new Color(0.20f, 0.24f, 0.34f));
-                btn.Text = txt;
-                btn.TooltipText = (tooltips != null && i < tooltips.Length && !string.IsNullOrEmpty(tooltips[i]))
+                string tip = (tooltips != null && i < tooltips.Length && !string.IsNullOrEmpty(tooltips[i]))
                     ? tooltips[i]
                     : (raw.EndsWith('+')
                         ? $"Tap to form Group {i + 1} from selected troops!"
                         : (raw.StartsWith('G')
                             ? $"Group {i + 1} (Tap: select • Double-tap: center • Right-click/Shift+Tap: add selected troops)"
                             : $"Group / Pin {i + 1} (Select troops & tap to form Group {i + 1})"));
+                string pKey = $"{txt}|{(isFilled ? 1 : 0)}|{col.ToRgba32()}|{tip}";
+                if (pKey == _lastPinStateKey[i]) continue;
+                _lastPinStateKey[i] = pKey;
+                btn.Text = txt;
+                btn.TooltipText = tip;
                 ApplyToggleStyle(btn, col, isFilled);
             }
         }
@@ -7856,14 +7866,16 @@ namespace ForsakenLords.UI
             }
         }
 
+        private readonly System.Text.StringBuilder _queueStripSb = new(64);
+
         private void SyncQueueIconStrip(HBoxContainer? row, BuildingEntity b, int iconPx, ref string cacheKey)
         {
             if (row == null) return;
-            var sb = new System.Text.StringBuilder();
-            sb.Append(b.Id).Append(':').Append(b.TrainQueue.Count).Append(':');
+            _queueStripSb.Clear();
+            _queueStripSb.Append(b.Id).Append(':').Append(b.TrainQueue.Count).Append(':');
             for (int i = 0; i < b.TrainQueue.Count; i++)
-                sb.Append((int)b.TrainQueue[i]).Append(',');
-            string key = sb.ToString();
+                _queueStripSb.Append((int)b.TrainQueue[i]).Append(',');
+            string key = _queueStripSb.ToString();
             row.Visible = b.TrainQueue.Count > 0;
             if (key == cacheKey) return;
             cacheKey = key;
@@ -10395,21 +10407,30 @@ namespace ForsakenLords.UI
             btn.Modulate = Colors.White;
         }
 
-        private static StyleBoxTexture MakeDirectAaaStyle(Texture2D tex, Color mod, int padH, int padV) => new()
+        private static readonly Dictionary<(ulong TexId, uint ModRgba, int PadH, int PadV), StyleBoxTexture> _directAaaStyleCache = new();
+
+        private static StyleBoxTexture MakeDirectAaaStyle(Texture2D tex, Color mod, int padH, int padV)
         {
-            Texture = tex,
-            TextureMarginLeft = 22,
-            TextureMarginRight = 22,
-            TextureMarginTop = 16,
-            TextureMarginBottom = 16,
-            AxisStretchHorizontal = StyleBoxTexture.AxisStretchMode.Stretch,
-            AxisStretchVertical = StyleBoxTexture.AxisStretchMode.Stretch,
-            ModulateColor = mod,
-            ContentMarginLeft = padH,
-            ContentMarginRight = padH,
-            ContentMarginTop = padV,
-            ContentMarginBottom = padV
-        };
+            var key = (tex.GetInstanceId(), mod.ToRgba32(), padH, padV);
+            if (_directAaaStyleCache.TryGetValue(key, out var cached)) return cached;
+            var sb = new StyleBoxTexture
+            {
+                Texture = tex,
+                TextureMarginLeft = 22,
+                TextureMarginRight = 22,
+                TextureMarginTop = 16,
+                TextureMarginBottom = 16,
+                AxisStretchHorizontal = StyleBoxTexture.AxisStretchMode.Stretch,
+                AxisStretchVertical = StyleBoxTexture.AxisStretchMode.Stretch,
+                ModulateColor = mod,
+                ContentMarginLeft = padH,
+                ContentMarginRight = padH,
+                ContentMarginTop = padV,
+                ContentMarginBottom = padV
+            };
+            if (_directAaaStyleCache.Count < 128) _directAaaStyleCache[key] = sb;
+            return sb;
+        }
 
         private (Label Title, Label? Sub) AddModalHeader(VBoxContainer box, string title, string subtitle, Color accent)
         {

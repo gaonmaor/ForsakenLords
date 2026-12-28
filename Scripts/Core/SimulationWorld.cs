@@ -1243,6 +1243,7 @@ namespace ForsakenLords.Core
             }
             if (pKeep != null && spec.Id == 6)
             {
+                SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.Hovel, new Int2(pKeep.TileOrigin.X - 3, pKeep.TileOrigin.Y - 2), true);
                 SpawnCampaignBuildingSafe(FactionId.Player, BuildingType.SiegeWorkshop, new Int2(pKeep.TileOrigin.X + 4, pKeep.TileOrigin.Y + 2), true);
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Ballista, pKeep.Center + new Vec2(168f, 26f));
                 SpawnCampaignUnitSafe(FactionId.Player, UnitType.Footman, pKeep.Center + new Vec2(150f, -28f));
@@ -3387,20 +3388,34 @@ namespace ForsakenLords.Core
 
             int armed = 0;
             float r2 = 480f * 480f;
-            for (int i = 0; i < Units.Count && armed < 8; i++)
+            Vec2 defendPt = FindNearestHostileUnit(faction, keep.Center, 480f)?.Position ?? keep.Center;
+            var candPeasants = new List<(UnitEntity Unit, float DistSq)>();
+            for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
                 if (!u.IsAlive || u.IsHiddenInside || u.Faction != faction || u.Type != UnitType.Peasant || u.IsHero || u.IsMilitia) continue;
                 if (u.State == UnitState.EnteringTraining || u.State == UnitState.TrainingInside) continue;
-                bool nearAnyKeep = false;
+                float bestKeepD2 = float.MaxValue;
                 for (int bi = 0; bi < Buildings.Count; bi++)
                 {
                     var kb = Buildings[bi];
-                    if (kb.IsAlive && kb.IsConstructed && kb.Faction == faction && kb.Type == BuildingType.Keep
-                        && Vec2.DistanceSquared(u.Position, kb.Center) <= r2)
-                    { nearAnyKeep = true; break; }
+                    if (kb.IsAlive && kb.IsConstructed && kb.Faction == faction && kb.Type == BuildingType.Keep)
+                    {
+                        float d2 = Vec2.DistanceSquared(u.Position, kb.Center);
+                        if (d2 <= r2)
+                        {
+                            // Prioritize peasants closest to the threatened/lowest-HP keep
+                            float prioD2 = kb.Id == keep.Id ? d2 * 0.25f : d2;
+                            if (prioD2 < bestKeepD2) bestKeepD2 = prioD2;
+                        }
+                    }
                 }
-                if (!nearAnyKeep) continue;
+                if (bestKeepD2 < float.MaxValue) candPeasants.Add((u, bestKeepD2));
+            }
+            candPeasants.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+            for (int ci = 0; ci < candPeasants.Count && armed < 8; ci++)
+            {
+                var u = candPeasants[ci].Unit;
                 u.MilitiaTimer = 35f;
                 u.MaxHp += 40f;
                 u.Hp = Math.Min(u.MaxHp, u.Hp + 40f);
@@ -3409,7 +3424,10 @@ namespace ForsakenLords.Core
                 u.TargetTile = null;
                 u.TargetBuildingId = -1;
                 ClearTransientOrders(u);
-                u.State = UnitState.Idle;
+                u.AttackMoveTarget = defendPt;
+                u.ManualGuardPos = keep.Center;
+                u.State = UnitState.Moving;
+                AssignPath(u, defendPt);
                 armed++;
             }
             if (armed == 0) return 0;
@@ -5501,6 +5519,7 @@ namespace ForsakenLords.Core
                         if (reachable.HasValue) rTile = reachable.Value;
                     }
                     b.RallyResourceTile = rTile;
+                    b.RallyResourceKind = resKind;
                     b.RallyTargetUnitId = -1;
                     b.RallyPoint = Map.TileToWorldCenter(rTile.X, rTile.Y);
                     string tag = resKind == TileKind.OreVein ? "Ore" : "Timber";
@@ -5509,6 +5528,7 @@ namespace ForsakenLords.Core
                 }
             }
             b.RallyResourceTile = null;
+            b.RallyResourceKind = TileKind.Grass;
             // Rally combat production buildings directly onto a friendly Hero/Officer/Unit!
             UnitEntity? followUnit = null;
             float bestFollowD = 42f;
@@ -5540,16 +5560,24 @@ namespace ForsakenLords.Core
             if (b.RallyTargetUnitId >= 0)
             {
                 var follow = GetUnit(b.RallyTargetUnitId);
-                if (follow != null && follow.IsAlive && !follow.IsHiddenInside && follow.Faction == b.Faction)
+                if (follow != null && follow.IsAlive && follow.Faction == b.Faction)
                 {
-                    b.RallyPoint = follow.Position;
+                    if (follow.IsHiddenInside)
+                    {
+                        var dojo = GetBuilding(follow.TrainingBuildingId);
+                        return SnapWalkableWorldPos(dojo?.Center ?? follow.Position, 6);
+                    }
+                    Vec2 dest = (follow.Spec.IsFlying && !spawnedUnit.Spec.IsFlying)
+                        ? SnapWalkableWorldPos(follow.Position, 6)
+                        : follow.Position;
+                    if (!follow.Spec.IsFlying) b.RallyPoint = follow.Position;
                     if (CanJoinSquadAsMember(spawnedUnit) && !spawnedUnit.Spec.IsSiege && !spawnedUnit.Spec.IsFlying && spawnedUnit.SquadId < 0 && follow.SquadId >= 0)
                     {
                         var fSq = GetSquad(follow.SquadId);
                         if (fSq != null && fSq.MemberIds.Count < GameCatalog.MaxSquadMembers)
                             AddUnitToSquad(spawnedUnit, fSq);
                     }
-                    return follow.Position;
+                    return dest;
                 }
                 b.RallyTargetUnitId = -1;
             }
@@ -7323,19 +7351,23 @@ namespace ForsakenLords.Core
                                 }
                                 else
                                 {
-                                    // Hop rally to an adjacent remaining resource tile in the same cluster before clearing!
+                                    // Hop rally to an adjacent remaining resource tile of the SAME kind first (avoiding hostile-guarded veins)!
                                     Vec2 rtWorld = Map.TileToWorldCenter(rt.X, rt.Y);
-                                    Int2? hop = Map.FindNearestResourceTile(rtWorld, TileKind.OreVein, 4)
-                                        ?? Map.FindNearestResourceTile(rtWorld, TileKind.Forest, 4);
+                                    TileKind prefKind = b.RallyResourceKind is TileKind.Forest or TileKind.OreVein ? b.RallyResourceKind : TileKind.OreVein;
+                                    TileKind altKind = prefKind == TileKind.Forest ? TileKind.OreVein : TileKind.Forest;
+                                    Int2? hop = Map.FindNearestResourceTile(rtWorld, prefKind, 4, null, t => IsResourceTileGuardedByHostile(b.Faction, t))
+                                        ?? Map.FindNearestResourceTile(rtWorld, altKind, 4, null, t => IsResourceTileGuardedByHostile(b.Faction, t));
                                     if (hop.HasValue)
                                     {
                                         b.RallyResourceTile = hop.Value;
+                                        b.RallyResourceKind = Map.GetTile(hop.Value.X, hop.Value.Y);
                                         b.RallyPoint = Map.TileToWorldCenter(hop.Value.X, hop.Value.Y);
                                         OrderWorkerToGatherTile(u.Id, hop.Value, manualOverride: false);
                                     }
                                     else
                                     {
                                         b.RallyResourceTile = null;
+                                        b.RallyResourceKind = TileKind.Grass;
                                         u.AssignedDuty = WorkerDuty.Auto;
                                     }
                                 }
@@ -7791,7 +7823,7 @@ namespace ForsakenLords.Core
                         u.MaxHp = Math.Max(GameCatalog.Peasant.MaxHp, u.MaxHp - 40f);
                         u.Hp = Math.Clamp(u.Hp, 1f, u.MaxHp);
                         u.Armor = Math.Max(0f, u.Armor - 2f);
-                        u.AttackDamage = GameCatalog.Peasant.AttackDamage * (1f + GetFaction(u.Faction).WeaponUpgradeLevel * 0.18f);
+                        u.AttackDamage = GameCatalog.Peasant.AttackDamage * (1f + GetFaction(u.Faction).WeaponUpgradeLevel * 0.18f) * MathF.Pow(1.10f, u.VeterancyRank);
                         RemoveUnitFromSquad(u);
                         ClearTransientOrders(u);
                         u.TargetUnitId = -1;
@@ -7913,7 +7945,15 @@ namespace ForsakenLords.Core
             {
                 var resumeBld = GetBuilding(u.TargetBuildingId);
                 if (resumeBld != null && resumeBld.IsAlive && resumeBld.Faction == u.Faction && (!resumeBld.IsConstructed || (!resumeBld.Spec.IsOrganic && resumeBld.Hp < resumeBld.MaxHp)))
-                    u.State = UnitState.Building;
+                {
+                    if (resumeBld.IsConstructed && FindNearestHostileUnit(u.Faction, resumeBld.Center, 240f) != null)
+                    {
+                        u.TargetBuildingId = -1;
+                        u.State = UnitState.Idle;
+                    }
+                    else
+                        u.State = UnitState.Building;
+                }
             }
 
             if (u.HoldManualPosition && !u.ManualMoveTarget.HasValue)
@@ -7925,7 +7965,7 @@ namespace ForsakenLords.Core
 
             if (u.State == UnitState.ReturningResource && u.CarriedAmount > 0)
             {
-                var dropOff = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
+                var dropOff = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind, excludeBlockedForWorkerId: u.Id);
                 if (dropOff == null) { u.Velocity = Vec2.Zero; return; } // Keep ReturningResource state so cargo auto-deposits once a drop-off is rebuilt!
                 Vec2 dropPt = NearestPointAroundBuilding(dropOff, u.Position);
                 if (DistanceToBuildingFootprint(u.Position, dropOff) <= 68f)
@@ -7942,8 +7982,8 @@ namespace ForsakenLords.Core
                         WorkerDuty.MineOre => TileKind.OreVein,
                         _ => u.CarriedResourceKind
                     };
-                    if (!u.TargetTile.HasValue || Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) != nextKind || Map.GetResource(u.TargetTile.Value.X, u.TargetTile.Value.Y) <= 0)
-                        u.TargetTile = Map.FindNearestResourceTile(u.Position, nextKind, nextKind == TileKind.OreVein ? 56 : 36, (u.Faction == FactionId.Player || DisableEnemyAi) ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null, t => IsResourceTileGuardedByHostile(u.Faction, t));
+                    if (!u.TargetTile.HasValue || Map.GetTile(u.TargetTile.Value.X, u.TargetTile.Value.Y) != nextKind || Map.GetResource(u.TargetTile.Value.X, u.TargetTile.Value.Y) <= 0 || IsWorkerBlockedFromTile(u.Id, u.TargetTile.Value))
+                        u.TargetTile = Map.FindNearestResourceTile(u.Position, nextKind, nextKind == TileKind.OreVein ? 56 : 36, (u.Faction == FactionId.Player || DisableEnemyAi) ? (t => CountWorkersTargetingTile(u.Faction, t, u.Id)) : null, t => IsResourceTileGuardedByHostile(u.Faction, t) || IsWorkerBlockedFromTile(u.Id, t));
                     if (u.TargetTile.HasValue) AssignPath(u, NearestAdjacentWalkable(u.TargetTile.Value, u.Position));
                 }
                 else MoveAlongPath(u, dropPt, dt);
@@ -7953,7 +7993,7 @@ namespace ForsakenLords.Core
             {
                 // Auto-recover carrying worker after transient path block so cargo is never silently lost!
                 u.State = UnitState.ReturningResource;
-                var recDrop = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
+                var recDrop = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind, excludeBlockedForWorkerId: u.Id);
                 if (recDrop != null) AssignPath(u, NearestPointAroundBuilding(recDrop, u.Position));
                 return;
             }
@@ -8069,7 +8109,7 @@ namespace ForsakenLords.Core
                     activeTileKind = desiredKind;
                     AssignPath(u, NearestAdjacentWalkable(u.TargetTile.Value, u.Position));
                 }
-                else if (hasValidTile && !IsResourceTileGuardedByHostile(u.Faction, u.TargetTile!.Value))
+                else if (hasValidTile && !IsResourceTileGuardedByHostile(u.Faction, u.TargetTile!.Value) && !IsWorkerBlockedFromTile(u.Id, u.TargetTile!.Value))
                 {
                     // Keep walking/harvesting our fallback tile and wait 3.0s before probing primary again
                     u.RepathTimer = 3.0f;
@@ -8077,7 +8117,7 @@ namespace ForsakenLords.Core
                 else
                 {
                     TileKind fallback = desiredKind == TileKind.Forest ? TileKind.OreVein : TileKind.Forest;
-                    u.TargetTile = Map.FindNearestResourceTile(u.Position, fallback, fallback == TileKind.OreVein ? 56 : 36, spreadFn, t => IsResourceTileGuardedByHostile(u.Faction, t));
+                    u.TargetTile = Map.FindNearestResourceTile(u.Position, fallback, fallback == TileKind.OreVein ? 56 : 36, spreadFn, t => IsResourceTileGuardedByHostile(u.Faction, t) || IsWorkerBlockedFromTile(u.Id, t));
                     if (u.TargetTile.HasValue)
                     {
                         activeTileKind = fallback;
@@ -9696,7 +9736,7 @@ namespace ForsakenLords.Core
                     }
                 }
                 Events.Add(new SimEvent(SimEventKind.UnitDied, target.Position, target.Faction, target.Id,
-                    string.Create(CultureInfo.InvariantCulture, $"{(int)target.Type}|{(int)target.Rank}|{(int)target.HeroLineage}|{target.FacingAngle:F2}|{(int)target.LtArchetype}")));
+                    string.Create(CultureInfo.InvariantCulture, $"{(int)target.Type}|{(int)target.Rank}|{(int)target.HeroLineage}|{target.FacingAngle:F2}|{(int)target.LtArchetype}|{(int)attackerFaction}")));
             }
         }
 
@@ -10280,12 +10320,22 @@ namespace ForsakenLords.Core
                         }
                         else if (u.IsWorker && u.State == UnitState.ReturningResource && u.CarriedAmount > 0)
                         {
-                            // Never drop cargo to Idle on transient choke block: try an alternate perimeter side of drop-off!
-                            var drop = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind);
+                            // Never drop cargo to Idle on transient choke block: try an alternate perimeter side or alternate drop-off!
+                            var drop = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind, excludeBlockedForWorkerId: u.Id);
                             if (drop != null)
                             {
                                 if (!TryAssignReachableBuildingPerimeter(u, drop))
-                                    AssignPath(u, NearestPointAroundBuilding(drop, u.Position));
+                                {
+                                    _workerBlockedBuilding[u.Id] = (drop.Id, ElapsedTime + 12f);
+                                    var altDrop = FindNearestDropOff(u.Faction, u.Position, u.CarriedResourceKind, excludeBlockedForWorkerId: u.Id);
+                                    if (altDrop != null && altDrop.Id != drop.Id)
+                                    {
+                                        if (!TryAssignReachableBuildingPerimeter(u, altDrop))
+                                            AssignPath(u, NearestPointAroundBuilding(altDrop, u.Position));
+                                    }
+                                    else
+                                        AssignPath(u, NearestPointAroundBuilding(drop, u.Position));
+                                }
                                 u.RepathTimer = 3.5f;
                             }
                         }
@@ -10876,16 +10926,16 @@ namespace ForsakenLords.Core
                 int baseWorkers = isGentleStarter ? 4 : (Difficulty switch { SkirmishDifficulty.Squire => isCrownAi ? 5 : 4, SkirmishDifficulty.Lord => isCrownAi ? 7 : 5, _ => isCrownAi ? 9 : 6 });
                 int maxWorkers = isGentleStarter ? 4 : (Difficulty switch { SkirmishDifficulty.Squire => 6, SkirmishDifficulty.Lord => isCrownAi ? 11 : 9, _ => isCrownAi ? 14 : 12 });
                 int workerTarget = Math.Min(maxWorkers, baseWorkers + Math.Max(0, enemyKeeps - 1) * 3);
-                int curWorkers = CountActiveGatherWorkers(FactionId.Enemy);
+                int curWorkers = CountWorkersAndQueued(FactionId.Enemy);
                 int workerOreGate = curWorkers < 4 ? 45 : (oreReserve + 45);
                 if (curWorkers < workerTarget && Enemy.Ore >= workerOreGate)
                 {
-                    for (int i = 0; i < Buildings.Count; i++)
+                    for (int i = 0; i < Buildings.Count && curWorkers < workerTarget; i++)
                     {
                         var kb = Buildings[i];
                         if (kb.IsAlive && kb.IsConstructed && kb.Faction == FactionId.Enemy && kb.Type is BuildingType.Keep or BuildingType.Overhive)
                         {
-                            if (kb.TrainQueue.Count < 2) QueuePeasant(kb.Id);
+                            if (kb.TrainQueue.Count < 2 && QueuePeasant(kb.Id)) curWorkers++;
                         }
                     }
                 }
@@ -11172,12 +11222,12 @@ namespace ForsakenLords.Core
                 UpdateEnemyXenoAiLogic(eKeep);
                 return;
             }
-            // Keep workers building/repairing unfinished or damaged enemy structures
+            // Keep workers building/repairing unfinished or damaged enemy structures (never march builders into active siege!)
             var unfinished = FindBuildingNeedingWork(FactionId.Enemy, eKeep.Center);
-            if (unfinished != null)
+            if (unfinished != null && (!unfinished.IsConstructed || FindNearestHostileUnit(FactionId.Enemy, unfinished.Center, 260f) == null))
             {
                 var builder = FindAvailableWorker(FactionId.Enemy, unfinished.Center, preferBuilders: true);
-                if (builder != null && builder.State != UnitState.Building)
+                if (builder != null && builder.State != UnitState.Building && !IsWorkerBlockedFromBuilding(builder.Id, unfinished.Id))
                 {
                     ClearTransientOrders(builder);
                     builder.TargetBuildingId = unfinished.Id;
@@ -12353,8 +12403,18 @@ namespace ForsakenLords.Core
                 var eb = Buildings[i];
                 if (eb.IsAlive && eb.Faction == FactionId.Enemy && eb.Spec.IsOrganic && !eb.IsConstructed && !eb.IsMorphing)
                 {
+                    bool droneAlreadyEnRoute = false;
+                    for (int ui = 0; ui < Units.Count; ui++)
+                    {
+                        var eu = Units[ui];
+                        if (eu.IsAlive && !eu.IsHiddenInside && eu.Faction == FactionId.Enemy && eu.Type == UnitType.Drone
+                            && eu.State == UnitState.Building && eu.TargetBuildingId == eb.Id)
+                        { droneAlreadyEnRoute = true; break; }
+                    }
+                    if (droneAlreadyEnRoute) continue;
                     var d = FindAvailableWorker(FactionId.Enemy, eb.Center, preferBuilders: true);
-                    if (d != null && d.State != UnitState.Building) { ClearTransientOrders(d); d.TargetBuildingId = eb.Id; d.State = UnitState.Building; AssignPath(d, NearestPointAroundBuilding(eb, d.Position)); }
+                    if (d != null && d.State != UnitState.Building && !IsWorkerBlockedFromBuilding(d.Id, eb.Id))
+                    { ClearTransientOrders(d); d.TargetBuildingId = eb.Id; d.State = UnitState.Building; AssignPath(d, NearestPointAroundBuilding(eb, d.Position)); }
                 }
             }
 
@@ -12490,6 +12550,7 @@ namespace ForsakenLords.Core
                 var w = Units[i];
                 if (!w.IsAlive || w.IsHiddenInside || w.Faction != faction || !w.IsWorker || w.IsMilitia || w.HoldManualPosition || w.FleeTimer > 0f) continue;
                 if (w.State == UnitState.EnteringTraining || w.State == UnitState.TrainingInside) continue;
+                if (IsWorkerBlockedFromBuilding(w.Id, damaged.Id)) continue;
                 if (w.State != UnitState.Idle && !(w.State == UnitState.Gathering && w.AssignedDuty == WorkerDuty.GatherTimber && !w.ManualDutyOverride)) continue;
                 float d2 = Vec2.DistanceSquared(w.Position, damaged.Center);
                 if (w.State == UnitState.Idle) d2 *= 0.25f;
@@ -13568,18 +13629,21 @@ namespace ForsakenLords.Core
             return best;
         }
 
-        private BuildingEntity? FindNearestDropOff(FactionId faction, Vec2 pos, TileKind? resKind = null)
+        private BuildingEntity? FindNearestDropOff(FactionId faction, Vec2 pos, TileKind? resKind = null, int excludeBlockedForWorkerId = -1)
         {
             BuildingEntity? best = null; float bestD2 = float.MaxValue;
+            BuildingEntity? fallback = null; float fallbackD2 = float.MaxValue;
             for (int i = 0; i < Buildings.Count; i++)
             {
                 var b = Buildings[i];
                 if (!b.IsAlive || !b.IsConstructed || b.Faction != faction || !b.Spec.IsDropOff) continue;
                 if (resKind == TileKind.OreVein && b.Type == BuildingType.LumberMill) continue;
                 float d2 = Vec2.DistanceSquared(pos, b.Center);
+                if (d2 < fallbackD2) { fallbackD2 = d2; fallback = b; }
+                if (excludeBlockedForWorkerId >= 0 && IsWorkerBlockedFromBuilding(excludeBlockedForWorkerId, b.Id)) continue;
                 if (d2 < bestD2) { bestD2 = d2; best = b; }
             }
-            return best;
+            return best ?? fallback;
         }
 
         private BuildingEntity? FindBuildingNeedingWork(FactionId faction, Vec2 pos, int excludeWorkerId = -1)

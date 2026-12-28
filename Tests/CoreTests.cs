@@ -566,6 +566,8 @@ namespace ForsakenLords.Tests
             Run("v1.72.0 Wave-67B: M4/M6 Xeno queue throttle & siege vanguard, M5/M8/X5/X6/X8 Forsaken fortifications & X8 Aldric boss, 16-mission frontier caches & Veteran scout raids, FlushActiveMatchTelemetry & Hero tutorial guard, Timeline even downsampling & time-proportional X-axis, Dojo UnitsTrained/Building damage/Accolades & End Modal Progression Rewards strip", TestV172Wave67BCampaignBalanceTimelineTelemetryAndPostMatchFixes);
             Run("v1.72.0 Wave-68A: On-hit splash baseRawDamage & reflect non-double-dip, spell projectile AllowOnHitSplash=false, ground hybrid !IsFlying melee fix, CanJoinSquadAsMember summon/burrow/Dojo guard, TomeOfWisdom single-Hero XP, BileBomber no fake veterancy & VampiricFury alive guard, Boss telegraph attackerUnitId & safe VoidStalker snap, squadless Officer self-aura & Enemy Stormrider skip Hero", TestV172Wave68ACombatSpellsRelicsAurasAndCampaignFixes);
             Run("v1.72.0 Wave-68B: Landscape Survival Blessing vs HeroStrip clearance & stale reset, In-Match LAN Chat focus-leak & modal/Enter guards, Escape LineEdit blur before MapEditor/LAN close, Desktop RMB Quick Menu drift fix, Company Subgroup [Tab] touch parity, non-shadowing Control Group pins & Judge v6 Stage 132", TestV172Wave68BHudTouchHotkeysSubgroupPinsAndJudgeStage132);
+            Run("v1.72.0 Wave-69A: Xeno AI single-Drone morph dispatch, Worker blocklist fallback/AutoRepair/drop-off parity, AutoRepair siege-flee safety, CallToArms AttackMove & Militia veterancy restore, Enemy multi-Keep CountWorkersAndQueued, RallyResourceKind & flying/Dojo follow-rally & M6 starting Hovel", TestV172Wave69AEconomyWorkersMilitiaRallyAiAndCampaign48Fixes);
+            Run("v1.72.0 Wave-69B: RtsHud pin/StyleBox cache & _buildCards bob gate, NetProtocol O(N) ApplySnapshot & zero-LINQ RelicsCsv, WorldSaveCodec AllowOnHitSplash & CustomObjectives round-trip, Neutral Boss FoW audio guard, Ambience ducking, WebAudio flushRawCache inflight & Judge transition frame skip", TestV172Wave69BPerfNetProtocolSaveCodecAudioFoWAndWebBridgeFixes);
 
             Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
             return _failed == 0 ? 0 : 1;
@@ -11826,7 +11828,7 @@ namespace ForsakenLords.Tests
             string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
 
             // 1. Voice priority arbitration, Boss-slain cooldown dedup, narration preempts SFX voice & ResetMatchAudio
-            Assert(aud.Contains("if (!isNarration && effPrio < _activeVoicePriority && _clock < _activeVoiceUntilClock)")
+            Assert(aud.Contains("if (!isNarration && effPrio < _activeVoicePriority && (_clock < _activeVoiceUntilClock")
                 && aud.Contains("if (isNarration && _voicePlayer != null && _voicePlayer != player && _voicePlayer.Playing)")
                 && aud.Contains("public void ResetMatchAudio()")
                 && aud.Contains("if (_clock - _lastBossSlainVoiceTime >= 2.5f)"),
@@ -12710,7 +12712,7 @@ namespace ForsakenLords.Tests
             // 4. WebAudio crossfade stop, voice gain sync, narration overlap guard & async subtitle pause
             Assert(html.Contains("fadingMusicNode") && html.Contains("fadingAmbNode")
                 && html.Contains("setVoiceGain(g)") && html.Contains("isVoiceLoading()")
-                && (html.Contains("if (!useNarr && narrationNode) return;") || html.Contains("if (!useNarr && (narrationNode || pendingNarrationLoads > 0)) return;")),
+                && (html.Contains("if (!useNarr && (narrationNode || pendingNarrationLoads > 0 || pendingNarration)) return;") || html.Contains("if (!useNarr && (narrationNode || pendingNarrationLoads > 0)) return;")),
                 "index.html must stop fading music/ambience on mute, expose setVoiceGain/isVoiceLoading, and prevent voice-over-narration overlap.");
             Assert(aud.Contains("SyncLiveVoiceGain()") && aud.Contains("IsWebVoiceLoading()")
                 && hud.Contains("if (!webVoiceLoading) _cineTimer -= cdt;"),
@@ -14687,7 +14689,7 @@ namespace ForsakenLords.Tests
             Assert(web.Contains("pendingNarration = { id, gain };")
                 && web.Contains("musicFadeUntil = now + 1.8;")
                 && web.Contains("if (now < musicFadeUntil)")
-                && web.Contains("(narrationNode || pendingNarrationLoads > 0)"),
+                && web.Contains("(narrationNode || pendingNarrationLoads > 0 || pendingNarration)"),
                 "WebAudio index.html must retry suspended narrations, preserve 1.8s music fade-in during voice ducking, and guard loading narrations.");
             Assert(cam.Contains("_touchStartPos = remPos;")
                 && cam.Contains("_hasZoomAnchor = false;")
@@ -15387,6 +15389,102 @@ namespace ForsakenLords.Tests
                 && judge.Contains("_stage <= 132")
                 && judge.Contains("if (_stage > 132)"),
                 "RtsAiJudge must include Stage 132 (PhoneLand_RewardsLedgerBlessingLava_915x412).");
+        }
+
+        private static void TestV172Wave69AEconomyWorkersMilitiaRallyAiAndCampaign48Fixes()
+        {
+            // 1. CallToArms issues AttackMove toward threat/Keep (not frozen Idle!) and preserves VeterancyRank on expiry
+            var w1 = new SimulationWorld(1726901, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk1 = w1.GetKeep(FactionId.Player)!;
+            var p1 = w1.SpawnUnit(FactionId.Player, UnitType.Peasant, pk1.Center + new Vec2(160f, 0f));
+            p1.VeterancyRank = 2;
+            var foe1 = w1.SpawnUnit(FactionId.Enemy, UnitType.Scytheling, pk1.Center + new Vec2(-220f, 0f));
+            int armed = w1.TriggerCallToArms(FactionId.Player);
+            Assert(armed >= 1 && p1.IsMilitia && p1.AttackMoveTarget.HasValue && p1.State == UnitState.Moving,
+                $"CallToArms must rally Militia with AttackMoveTarget instead of Idle (armed={armed}, militia={p1.IsMilitia}, am={p1.AttackMoveTarget.HasValue}, state={p1.State}).");
+            foe1.Hp = 0f; foe1.State = UnitState.Dead;
+            p1.MilitiaTimer = 0.05f;
+            w1.Step(0.1f);
+            float expectedVetDmg = GameCatalog.Peasant.AttackDamage * MathF.Pow(1.10f, 2);
+            Assert(!p1.IsMilitia && MathF.Abs(p1.AttackDamage - expectedVetDmg) < 0.01f,
+                $"Militia expiration must preserve VeterancyRank AttackDamage (got={p1.AttackDamage}, expected={expectedVetDmg}).");
+
+            // 2. RallyResourceKind preserves Forest preference when rallied Forest tile depletes
+            var w2 = new SimulationWorld(1726902, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk2 = w2.GetKeep(FactionId.Player)!;
+            var forestTile = w2.Map.FindNearestResourceTile(pk2.Center, TileKind.Forest, 20);
+            Assert(forestTile.HasValue, "TwinFords must have nearby Forest tile.");
+            Vec2 fPos = w2.Map.TileToWorldCenter(forestTile!.Value.X, forestTile.Value.Y);
+            Assert(w2.SetBuildingRallyPoint(pk2.Id, fPos), "SetBuildingRallyPoint on Forest must succeed.");
+            Assert(pk2.RallyResourceKind == TileKind.Forest, $"RallyResourceKind must record Forest (got {pk2.RallyResourceKind}).");
+
+            // 3. M6 Forsaken starts unblocked (PopUsed <= PopCap) with 2nd Hovel
+            var wm6 = SimulationWorld.CreateCampaignWorld(6, SkirmishDifficulty.Forsaken);
+            wm6.RefreshPopulation();
+            Assert(wm6.Player.PopUsed <= wm6.Player.PopCap,
+                $"M6 Forsaken must not start supply-blocked (Pop={wm6.Player.PopUsed}/{wm6.Player.PopCap}).");
+
+            // 4. Static checks for Xeno single-Drone morph dispatch, Worker blocklist fallback/AutoRepair, siege-flee safety & Enemy CountWorkersAndQueued
+            string root = FindRepoRoot()!;
+            string sim = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Core", "SimulationWorld.cs"));
+            Assert(sim.Contains("bool droneAlreadyEnRoute = false;")
+                && sim.Contains("int curWorkers = CountWorkersAndQueued(FactionId.Enemy);")
+                && sim.Contains("if (IsWorkerBlockedFromBuilding(w.Id, damaged.Id)) continue;")
+                && sim.Contains("int excludeBlockedForWorkerId = -1")
+                && sim.Contains("if (resumeBld.IsConstructed && FindNearestHostileUnit(u.Faction, resumeBld.Center, 240f) != null)"),
+                "SimulationWorld must guard Xeno single-Drone morph dispatch, Enemy multi-Keep worker count, AutoRepair/drop-off blocklists, and siege-flee safety.");
+        }
+
+        private static void TestV172Wave69BPerfNetProtocolSaveCodecAudioFoWAndWebBridgeFixes()
+        {
+            // 1. WorldSaveCodec round-trips ProjectileEntity.AllowOnHitSplash=false and WorldMap.CustomObjectives!
+            var w = new SimulationWorld(1726905, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var pk = w.GetKeep(FactionId.Player)!;
+            Int2 objTile = w.Map.FindNearestWalkableTile(w.Map.Width / 2, w.Map.Height / 2, 8);
+            w.Map.CustomObjectives.Clear();
+            w.Map.CustomObjectives.Add((objTile, 2));
+            w.Projectiles.Add(new ProjectileEntity
+            {
+                Id = 88811, Kind = ProjectileKind.Arrow, Faction = FactionId.Player,
+                StartPos = pk.Center, Position = pk.Center + new Vec2(30f, 0f),
+                Velocity = new Vec2(300f, 0f), FallbackTarget = pk.Center + new Vec2(200f, 0f),
+                Speed = 300f, Amount = 25f, AllowOnHitSplash = false, LifeRemaining = 2f
+            });
+            string json = WorldSaveCodec.Serialize(w, WorldSaveCodec.BuildMeta(w, 1, "1.72.0", "Wave69B"));
+            var w2 = WorldSaveCodec.Deserialize(json);
+            Assert(w2 != null, "WorldSaveCodec.Deserialize must succeed.");
+            Assert(w2!.Map.CustomObjectives.Count == 1 && w2.Map.CustomObjectives[0].Tile.Equals(objTile) && w2.Map.CustomObjectives[0].Kind == 2,
+                $"WorldSaveCodec must round-trip CustomObjectives (count={w2.Map.CustomObjectives.Count}).");
+            Assert(w2.Projectiles.Count == 1 && !w2.Projectiles[0].AllowOnHitSplash,
+                "WorldSaveCodec must round-trip ProjectileEntity.AllowOnHitSplash=false.");
+
+            // 2. NetProtocol.ApplySnapshot handles faction/type swap cleanly with O(N) lookup dicts & zero stale index refs
+            var wNet = new SimulationWorld(1726906, MapPreset.TwinFords, SkirmishDifficulty.Lord, RaceId.IronCrown, RaceId.XenoHive) { DisableEnemyAi = true };
+            var snap = NetProtocol.BuildSnapshot(wNet);
+            Assert(snap.Units.Count > 0, "BuildSnapshot must capture units.");
+            int firstId = snap.Units[0].Id;
+            snap.Units[0].Faction = (int)FactionId.Enemy; // force faction replacement in ApplySnapshot
+            NetProtocol.ApplySnapshot(wNet, snap, snapPositions: true);
+            var replaced = wNet.GetUnit(firstId);
+            Assert(replaced != null && replaced.Faction == FactionId.Enemy,
+                "ApplySnapshot must replace faction-changed unit cleanly without leaving stale dictionary entry.");
+
+            // 3. Static checks for RtsHud StyleBox/pin caches, Neutral Boss FoW audio guard, Ambience ducking & WebAudio flushRawCache inflight
+            string root = FindRepoRoot()!;
+            string hud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "UI", "RtsHud.cs"));
+            string aud = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Scripts", "Audio", "RtsAudioEngine.cs"));
+            string html = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "ForsakenLords.web", "wwwroot", "index.html"));
+            Assert(hud.Contains("_directAaaStyleCache") && hud.Contains("_lastPinStateKey") && hud.Contains("_queueStripSb")
+                && hud.Contains("if (_drawerPanel != null && _drawerPanel.Visible && !_drawerCollapsed && _activeTab == 0)"),
+                "RtsHud must cache pin states, StyleBoxTexture instances, queue StringBuilder, and gate _buildCards bob.");
+            Assert(aud.Contains("if (SimulationWorld.IsNeutralBoss(diedType) && (hasKillerFaction ? killerFaction == LocalFaction : IsHeard(ev)))")
+                && aud.Contains("_ambienceVolume * _musicDuckCurrent")
+                && aud.Contains("(IsWeb && _activeVoicePriority >= 3 && _webVoicePlaying)"),
+                "RtsAudioEngine must gate Neutral Boss slain stinger/voice by killer faction, duck ambience with _musicDuckCurrent, and protect Web narration priority.");
+            Assert(html.Contains("const dp = decodeArrayBuffer(id, ab).finally(() => inflight.delete(id));")
+                && html.Contains("narrationNode || pendingNarrationLoads > 0 || pendingNarration")
+                && html.Contains("if (pendingNarration) pendingNarration.gain = v;"),
+                "Web index.html must register flushRawCache decodes in inflight, guard pendingNarration, and update pendingNarration.gain.");
         }
     }
 }

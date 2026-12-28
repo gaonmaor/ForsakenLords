@@ -348,7 +348,9 @@
                 const entries = Array.from(rawCache.entries());
                 rawCache.clear();
                 for (const [id, ab] of entries) {
-                    decodeArrayBuffer(id, ab);
+                    if (buffers.has(id) || inflight.has(id)) continue;
+                    const dp = decodeArrayBuffer(id, ab).finally(() => inflight.delete(id));
+                    inflight.set(id, dp);
                 }
             };
 
@@ -436,7 +438,7 @@
                         const isCur = () => seq === (useNarr ? narrSeq : sfxVoiceSeq);
                         const startBuf = buf => {
                             if (!isCur()) return;
-                            if (!useNarr && (narrationNode || pendingNarrationLoads > 0)) return; // Never talk over active/loading cutscene/lore narration
+                            if (!useNarr && (narrationNode || pendingNarrationLoads > 0 || pendingNarration)) return; // Never talk over active/loading/queued cutscene/lore narration
                             stopCurrent();
                             trackStreamLru(id);
                             const src = c.createBufferSource();
@@ -500,6 +502,7 @@
                     try {
                         if (g <= 0.001) { this.stopVoice(); return; }
                         const v = Math.max(0.001, Math.min(1.5, g));
+                        if (pendingNarration) pendingNarration.gain = v;
                         if (voiceGainNode && ctx) voiceGainNode.gain.setTargetAtTime(v, ctx.currentTime, 0.04);
                         if (narrationGainNode && ctx) narrationGainNode.gain.setTargetAtTime(v, ctx.currentTime, 0.04);
                     } catch (_) { }

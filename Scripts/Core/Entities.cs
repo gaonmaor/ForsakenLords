@@ -266,6 +266,7 @@ namespace ForsakenLords.Core
         // Rally point for newly trained or evolved units
         public Vec2 RallyPoint { get; set; }
         public Int2? RallyResourceTile { get; set; }
+        public TileKind RallyResourceKind { get; set; } = TileKind.Grass;
         public int RallyTargetUnitId { get; set; } = -1;
 
         // Timed Blacksmith / building upgrade progression

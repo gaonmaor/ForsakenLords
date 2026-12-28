@@ -341,7 +341,13 @@ namespace ForsakenLords.Core
             int desiredWorkers = isXeno ? 9 : 11;
             if (workers < desiredWorkers && fs.PopFree > 0 && keep.TrainQueue.Count < 3)
                 w.QueueBuildingUnit(keep.Id, isXeno ? UnitType.Drone : UnitType.Peasant);
-            bool keepWorkersForEcon = !isXeno && workers <= 4;
+            bool keepWorkersForEcon = !isXeno && workers < 6;
+
+            // Detect enemy flyers / stealth threats so the autonomous player bot builds real anti-air & detectors
+            bool enemyHasAir = false;
+            for (int i = 0; i < w.Units.Count; i++)
+                if (w.Units[i].IsAlive && w.Units[i].Faction == FactionId.Enemy && w.Units[i].Spec.IsFlying) { enemyHasAir = true; break; }
+            bool enemyIsXeno = w.Enemy.Race == RaceId.XenoHive;
 
             // Supply houses when tight
             if (fs.PopFree <= 2 && fs.PopCap < 54)
@@ -349,6 +355,25 @@ namespace ForsakenLords.Core
                 BuildingType supBt = isXeno ? BuildingType.BroodPit : BuildingType.Hovel;
                 if (w.IsBuildingUnlockedInCampaign(FactionId.Player, supBt) && TryBotPlaceBuilding(w, keep, supBt))
                     tel.BuildingsBuilt++;
+            }
+
+            // Priority tech: Altar when FallenHeroes exist, ArcaneSanctum vs Xeno (detectors+healing), ArcheryRange vs enemy air
+            if (!isXeno)
+            {
+                BuildingType? urgentBt = null;
+                if (fs.FallenHeroes.Count > 0 && w.IsBuildingUnlockedInCampaign(FactionId.Player, BuildingType.AltarOfLords) && w.GetBuildingOfType(FactionId.Player, BuildingType.AltarOfLords, false) == null)
+                    urgentBt = BuildingType.AltarOfLords;
+                else if (enemyHasAir && w.IsBuildingUnlockedInCampaign(FactionId.Player, BuildingType.ArcheryRange) && w.GetBuildingOfType(FactionId.Player, BuildingType.ArcheryRange, false) == null)
+                    urgentBt = BuildingType.ArcheryRange;
+                else if (enemyIsXeno && fs.KeepTier >= 2 && w.IsBuildingUnlockedInCampaign(FactionId.Player, BuildingType.ArcaneSanctum) && w.GetBuildingOfType(FactionId.Player, BuildingType.ArcaneSanctum, false) == null)
+                    urgentBt = BuildingType.ArcaneSanctum;
+                if (urgentBt.HasValue)
+                {
+                    var uReq = GameCatalog.GetBuildingRequirement(urgentBt.Value);
+                    if (fs.KeepTier >= uReq.minKeepTier && (!uReq.reqBuilding.HasValue || w.GetBuildingOfType(FactionId.Player, uReq.reqBuilding.Value, true) != null)
+                        && TryBotPlaceBuilding(w, keep, urgentBt.Value))
+                        tel.BuildingsBuilt++;
+                }
             }
 
             // Build unlocked tech tree buildings (keep Ore reserve for Peasant training on Iron Crown so Dojos never stall!)
@@ -479,7 +504,7 @@ namespace ForsakenLords.Core
                 {
                     w.OrderMountCavalry(FactionId.Player, UnitType.KnightRider, -1, out _, out _);
                     var stab = w.GetBuildingOfType(FactionId.Player, BuildingType.Stables, true)!;
-                    if (fs.KeepTier >= 2 && fs.PopFree > 0 && stab.TrainQueue.Count < 1 && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.GryphonRider))
+                    if (fs.KeepTier >= 2 && fs.PopFree > 0 && stab.TrainQueue.Count < (enemyHasAir ? 2 : 1) && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.GryphonRider))
                         w.QueueBuildingUnit(stab.Id, UnitType.GryphonRider);
                 }
                 if (w.GetBuildingOfType(FactionId.Player, BuildingType.DragonRoost, true) != null && fs.PopFree > 0 && w.IsUnitUnlockedInCampaign(FactionId.Player, UnitType.Dragon))
@@ -546,8 +571,26 @@ namespace ForsakenLords.Core
             }
             if (homeThreat != null)
             {
-                w.IssueGroupAttackMove(armyIds, homeThreat.Position, FormationKind.Line);
-                return;
+                if (homeThreat.Spec.IsFlying)
+                {
+                    var aaDefenders = new List<int>(armyIds.Count);
+                    for (int ai = 0; ai < armyIds.Count; ai++)
+                    {
+                        var au = w.GetUnit(armyIds[ai]);
+                        if (au != null && SimulationWorld.CanAttackUnit(au, homeThreat)) aaDefenders.Add(au.Id);
+                    }
+                    if (aaDefenders.Count > 0)
+                    {
+                        w.IssueGroupAttackMove(aaDefenders, homeThreat.Position, FormationKind.Line);
+                        for (int ai = 0; ai < aaDefenders.Count; ai++) armyIds.Remove(aaDefenders[ai]);
+                    }
+                }
+                else
+                {
+                    w.IssueGroupAttackMove(armyIds, homeThreat.Position, FormationKind.Line);
+                    return;
+                }
+                if (armyIds.Count == 0) return;
             }
 
             // Bonus Side-Quest: send a small detachment on VisitShrine/RescueScouts once army >= 4, >= 8 for boss side-quests, or >= 10 on Survive/Relay
@@ -575,7 +618,9 @@ namespace ForsakenLords.Core
             int pushThreshold = defensiveOnlyMode ? 999
                 : (w.ActiveMissionId == 0 ? 10
                 : (w.ActiveMissionId is 1 or 9 ? 4
-                : (w.ActiveMissionId == 2 ? 7 : (w.ActiveMissionId == 8 ? 10 : 6))));
+                : (w.ActiveMissionId == 2 ? 7
+                : (w.ActiveMissionId == 8 ? 10
+                : (w.Difficulty == SkirmishDifficulty.Forsaken && w.ActiveMissionId is 6 or 7 ? 8 : 6)))));
             bool readyToPush = !defensiveOnlyMode && (armyIds.Count >= pushThreshold || (w.ElapsedTime >= 115f && armyIds.Count >= (w.ActiveMissionId == 0 ? 7 : 4)));
             if (!readyToPush) return;
 
@@ -645,18 +690,22 @@ namespace ForsakenLords.Core
             var spec = GameCatalog.GetBuilding(bt);
             if (w.Player.Timber < spec.CostTimber || w.Player.Ore < spec.CostOre) return false;
             int[] radii = { 4, 7, 10, 13 };
-            for (int ri = 0; ri < radii.Length; ri++)
+            for (int pass = 0; pass < 2; pass++)
             {
-                int r = radii[ri];
-                for (int dy = -r; dy <= r; dy += 3)
+                for (int ri = 0; ri < radii.Length; ri++)
                 {
-                    for (int dx = -r; dx <= r; dx += 3)
+                    int r = radii[ri];
+                    for (int dy = -r; dy <= r; dy += 3)
                     {
-                        if (Math.Abs(dx) != r && Math.Abs(dy) != r) continue;
-                        Int2 t = new(keep.TileOrigin.X + dx, keep.TileOrigin.Y + dy);
-                        if (w.Map.CanPlaceBuilding(bt, t.X, t.Y))
+                        for (int dx = -r; dx <= r; dx += 3)
                         {
-                            if (w.PlaceBuilding(FactionId.Player, bt, t, out _)) return true;
+                            if (Math.Abs(dx) != r && Math.Abs(dy) != r) continue;
+                            Int2 t = new(keep.TileOrigin.X + dx, keep.TileOrigin.Y + dy);
+                            if (pass == 0 && !w.Map.HasBuildingClearanceGap(bt, t.X, t.Y)) continue;
+                            if (w.Map.CanPlaceBuilding(bt, t.X, t.Y))
+                            {
+                                if (w.PlaceBuilding(FactionId.Player, bt, t, out _)) return true;
+                            }
                         }
                     }
                 }
